@@ -465,7 +465,8 @@
         const f = card.querySelector('[data-f="jToken"]'),
           token = f?.value.trim() || '';
         if (!token) return say(t(T.needTest), 'warn');
-        say(t(T.testing), 'warn');
+        // une ligne de passage ne signale rien : un genre sans style (la couleur du texte de la carte), pas l'ambre d'un avertissement (SOG-0590)
+        say(t(T.testing), 'info');
         /** Le message d'un échec du test (hors ligne, 404, 401, 403, sinon le texte du transport) et sa gravité : celui de « Tester » depuis toujours ; pour un projet GitLab, les trois textes qui parlent de l'administrateur et du jeton de projet (SOG-0575). */
         const gl = kind === 'gitlab',
           failure = err => [err?.offline ? t(T.offline) : err?.status === 404 ? t(gl ? T.e404Gl : T.e404) : err?.status === 401 ? t(
@@ -567,7 +568,8 @@
       }
       if (act === 'finish') {
         b.disabled = true;
-        say(t(T.finishing), 'warn');
+        // idem (SOG-0590)
+        say(t(T.finishing), 'info');
         const linked = h.access === 'same' || (['github', 'clone', 'adopt'].includes(h.access) && cur.done?.[5]);
         await h.own.put('device/identity.json', {
           ...h.c.identity(),

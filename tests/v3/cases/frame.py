@@ -2810,6 +2810,76 @@ def a70(c):
     c.check_errors()
 
 
+_A347_PASSING = {
+    'test': {'fr': 'Test…', 'en': 'Testing…', 'de': 'Test…', 'es': 'Probando…'},
+    'finish': {'fr': 'Synchronisation…', 'en': 'Synchronising…', 'de': 'Synchronisation…', 'es': 'Sincronizando…'}}
+
+
+@case('A347', 'Join the airline: the lines « Test… » and « Synchronisation… » that pass while the assistant works are plain text, not an amber warning', 'A', langs4=True, designs=('standard',),
+      screens=False, night=False,
+      rule='SOG-0590 (the ergonomist): the two lines of passage said nothing to warn about and took the kind of a warning; they take a kind with no style (the colour of the text of the card); the sentences do not change; the expectations are written in clear')
+def a347(c):
+    import datetime
+    lang = c.lang
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    soon = (datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=90)).isoformat()
+    st = {'hold': False, 'held': []}
+
+    def answer(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        if path.endswith('/user'):
+            body = {'id': 7, 'username': 'project_1_bot', 'bot': True}
+        elif path.endswith('/personal_access_tokens/self'):
+            body = {'scopes': ['api'], 'expires_at': soon}
+        else:
+            body = {'commit': {'id': 'abc123'}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def handler(route):
+        if st['hold']:
+            st['held'].append(route)
+        else:
+            answer(route)
+    c.context.route(re.compile(r'https://gitlab\.com/api/v4/'), handler)
+
+    def release():
+        st['hold'] = False
+        for _ in range(40):
+            while st['held']:
+                answer(st['held'].pop(0))
+            c.page.wait_for_timeout(100)
+
+    def passing(key, shot):
+        """Reads the line while the network holds it: its text, its kind, and whether its colour is the one of the text of the card (not the one of a warning)."""
+        want = norm(_A347_PASSING[key][lang])
+        for _ in range(100):
+            if norm(c.text('[data-card="join"] [data-msg]') or '') == want:
+                break
+            c.page.wait_for_timeout(100)
+        c.eq(norm(c.text('[data-card="join"] [data-msg]') or ''), want, 'the sentence of passage is the same as ever', what=f'{key} text')
+        kind, same = c.js("(() => { const m = document.querySelector('[data-card=\"join\"] [data-msg]'), card = document.querySelector('[data-card=\"join\"]'); return [m.dataset.kind, getComputedStyle(m).color === getComputedStyle(card).color] })()")
+        c.eq([kind in ('warn', 'err', 'ok'), same], [False, True], 'a passage says nothing to warn about: no kind of warning, the colour of the text of the card', what=f'{key} kind')
+        if lang == 'fr' and c.width == 390:
+            c.js("window.scrollTo(0, 0)")
+            c.shot(shot)
+
+    _gl_join(c, 5)
+    st['hold'] = True
+    c.page.fill('input[data-f="jToken"]', 'glpat-essai-invente-0000')
+    c.tap('[data-jact="test"]')
+    passing('test', 'A347_390_fr_test.png')
+    release()
+    c.until("document.querySelector('[data-card=\"join\"] [data-msg]')?.dataset.kind === 'ok'", timeout=15000, what='the test is accepted once the network answers')
+    c.tap('[data-jact="next"]')
+    c.until("!!document.querySelector('[data-card=\"join\"][data-step=\"7\"]')", what='step 5 leads to step 7')
+    st['hold'] = True
+    c.tap('[data-jact="finish"]')
+    passing('finish', 'A347_390_fr_fin.png')
+    release()
+    c.until("!document.querySelector('[data-jact=\"finish\"]')", timeout=20000, what='the assistant finishes once the network answers')
+    c.check_errors()
+
+
 @case('A71', 'Join the airline, a GitLab token that says what it is: a personal token is a question (No saves nothing), no expiry or too many rights is a warning', 'A', designs=('standard',),
       screens=False, night=False, rule='frame/settings SPEC 7 (§ 10.36 part 3, the token check): whoami before accepting; a personal token asks, No keeps nothing and Yes saves; an expiry missing or beyond a year, rights beyond api / read / write repository: said, not blocking')
 def a71(c):
