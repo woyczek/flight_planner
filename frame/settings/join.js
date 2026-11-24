@@ -173,8 +173,12 @@
       '«Generate token», y copie el token enseguida: no vuelve a mostrarse.'
     ]),
     s4Done: L4('Jeton copié', 'Token copied', 'Token kopiert', 'Token copiado'),
-    howto: L4('Le mode d’emploi de votre compagnie', 'Your airline’s how-to', 'Die Anleitung Ihrer Fluggesellschaft',
-      'Las instrucciones de su aerolínea'),
+    // l'objet de la ligne d'aide du pas 4 (SOG-0579) : l'écran dit son objet et mène au paragraphe de l'aide ; le mode d'emploi du fichier de configuration n'est plus affiché
+    createHelp: L4('Créer un compte ou un jeton', 'Create an account or a token', 'Ein Konto oder einen Token erstellen',
+      'Crear una cuenta o un token'),
+    // « : » : en français l'affichage y met son espace fine ; dans les autres langues le deux-points est collé au mot
+    helpColon: L4(' : ', ': ', ': ', ': '),
+    seeHelp: L4('voir l’aide', 'see the help', 'siehe Hilfe', 'ver la ayuda'),
     // 5
     s5: L4('Coller le jeton', 'Paste the token', 'Das Token einfügen', 'Pegar el token'),
     s5Hint: L4(
@@ -348,10 +352,9 @@
     if (step === 3) body = `<p>${fill(t(T.s3Give), { u: esc(s.user || '?'), r: esc(d.repo) })}</p><div class="f-row"><button type="button" data-jact="copyUser">${esc(t(T.copyUser))}</button></div>
       <p>${fill(t(T.s3Accept), V)}</p>${check(3, T.s3Done)}<p class="f-muted">${esc(t(T.s3Note))}</p>`;
     if (step === 4) {
-      const how = cfg.howto?.token || {},
-        text = how[t(['fr', 'en', 'de', 'es'])] || how.fr || '';
+      // la ligne d'aide est celle de l'assistant, jamais le texte du fichier de configuration (cfg.howto.token : non fiable, et il dit autre chose que l'aide) (SOG-0579)
       body = `<p>${fill(t(T.s4Hint), V)}</p>${list(classic ? T.ghClassic : T.ghSteps, V)}${classic ? `<p class="f-warn">${esc(t(T.classicNote))}</p>` : ''}${check(4, T.s4Done)}
-        ${text ? `<details class="f-cfghow"><summary>${esc(t(T.howto))}</summary><div class="f-doc">${h.howtoHtml(text)}</div></details>` : ''}`;
+        <p class="f-muted" data-jhelp>${esc(t(T.createHelp))}${esc(t(T.helpColon))}<a href="#help?m=settings&amp;a=settings-github-token" data-help-link>${esc(t(T.seeHelp))}</a></p>`;
     }
     if (step === 5) body = `<p>${esc(t(kind === 'gitlab' ? T.s5Gl : T.s5Hint))}</p>${kind === 'gitlab' ? `<dl class="f-dl"><dt>${esc(t(K.cfgPilot))}</dt><dd data-jtri>${esc(cfg.identity.trigram)}</dd></dl>` : ''}${h.fld('jToken', T.token, '', { type: 'password' })}<p class="f-msg" data-msg>${done[5] ? esc(t(T.ok, { b: d.branch })) : ''}</p>
       <div class="f-row"><button type="button" class="primary" data-jact="test">${esc(t(h.access === 'github' ? K.test : T.clone))}</button></div>`;

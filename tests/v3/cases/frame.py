@@ -2880,6 +2880,40 @@ def a347(c):
     c.check_errors()
 
 
+_A388_LINE = {'fr': 'Créer un compte ou un jeton : voir l’aide', 'en': 'Create an account or a token: see the help',
+              'de': 'Ein Konto oder einen Token erstellen: siehe Hilfe', 'es': 'Crear una cuenta o un token: ver la ayuda'}
+
+
+@case('A388', 'Join the airline, step 4 (GitHub): the assistant says its own line « Créer un compte ou un jeton : voir l\u2019aide » that leads to the paragraph of the help; the how-to text of the configuration file (an old file still carries one) is never shown', 'A',
+      langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0579 (the ergonomist): a text that explains a gesture belongs to the help; the screen says its object and links to the paragraph (settings-github-token); the text written in the configuration file is not the help and is not trusted; the expectations are written in clear')
+def a388(c):
+    lang = c.lang
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    mark = 'MODE-EMPLOI-DU-FICHIER-ANCIEN'
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.SogConfig && !!SogConfig.validate", what='the configuration helper is loaded')
+    cfg = c.js("(m) => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'github.com', repo: 'acme/data', branch: 'main', provider: 'github' }, howto: { token: { fr: m + ' fr', en: m + ' en', de: m + ' de', es: m + ' es' } } }).cfg", mark)
+    c.ok(mark in json.dumps(cfg.get('howto', {})), cfg.get('howto'), 'the old file still carries a how-to text (the case starts from it)')
+    c.open('settings', docs=LEVEL3 + [['device/join.json', {'cfg': cfg, 'step': 4, 'done': {}}, 'cache']], trigram='ZZZ')
+    c.page.evaluate("location.hash = '#settings?join=1'")
+    c.until("!!document.querySelector('[data-card=\"join\"][data-step=\"4\"]')", timeout=15000, what='the assistant is at step 4')
+    line, link = '[data-card="join"] [data-jhelp]', '[data-card="join"] [data-jhelp] a[data-help-link]'
+    c.eq([norm(c.text(line)), c.attr(link, 'href')], [norm(_A388_LINE[lang]), '#help?m=settings&a=settings-github-token'],
+         'the line says its object and leads to the paragraph of the GitHub token', what='help line')
+    c.eq([mark in c.text('[data-card="join"]'), c.count('[data-card="join"] .f-cfghow')], [False, 0], 'the text of the file is not shown, nor its fold', what='file text')
+    if lang == 'fr' and c.width == 390:
+        # the new line is under « Jeton copié », and the fixed bar of the tabs hides the foot of the window: it is brought into the middle of the window, then the capture shows it
+        c.js("() => { document.querySelector('[data-card=\"join\"] [data-jhelp]').scrollIntoView({block: 'center', behavior: 'instant'}) }")
+        c.wait(400)
+        seen = c.js("() => { const r = document.querySelector('[data-card=\"join\"] [data-jhelp]').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight] }")
+        c.ok(0 < seen[0] and seen[1] < seen[2] - 120, seen, 'the line of the help is in the window, above the bar of the tabs: the capture shows it')
+        c.shot('A388_390_fr_pas4.png')
+    c.tap(link)
+    c.until("location.hash === '#help?m=settings&a=settings-github-token' && !!document.getElementById('settings-github-token')", timeout=15000, what='the help opens on the paragraph')
+    c.check_errors()
+
+
 @case('A71', 'Join the airline, a GitLab token that says what it is: a personal token is a question (No saves nothing), no expiry or too many rights is a warning', 'A', designs=('standard',),
       screens=False, night=False, rule='frame/settings SPEC 7 (§ 10.36 part 3, the token check): whoami before accepting; a personal token asks, No keeps nothing and Yes saves; an expiry missing or beyond a year, rights beyond api / read / write repository: said, not blocking')
 def a71(c):
