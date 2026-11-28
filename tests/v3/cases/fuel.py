@@ -12937,6 +12937,55 @@ def f359(c):
     c.eq(got['jump'], 1000, 'the bound is JUMP_NM, 1 000 NM (the relay\'s, the ergonomist can change it)', what='JUMP_NM')
 
 
+@case('F360', 'Route step, a jump of more than 1 000 NM from one point to the next: the route is « à examiner » — a warning line before '
+      '« Copier pour Eurocontrol », said again by the notification of the copy; the copy stays possible', 'F', tags=('fuel',),
+      designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0735 (c), the relay\'s choice (A) by two written rules: SOG-0532 (a rule broken: a line before the button, said again at '
+      'the copy, the copy possible) and SOG-0529 (warn, never refuse); French only (SOG-0680); an invented route by coordinates')
+def f360(c):
+    # A. the sentences (route_lines.js jumpLines): the jumps of the LAST reading, only for its own text
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const L = await import('/modules/fuel/route_lines.js'),
+        h = { tt: (row, v) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), lang: () => 'fr' },
+        J = { text: 'XDEP XPA XPB XARR', list: [{ a: 'XPA', b: 'XPB', nm: 1234 }] };
+      return [L.jumpLines(J, 'XDEP XPA XPB XARR', h), L.jumpLines(J, 'XDEP XPA XARR', h), L.jumpLines(null, '', h)];
+    }""")
+    c.eq([[norm(x) for x in got[0]], got[1], got[2]],
+         [[norm('Route à examiner : XPA → XPB, 1 234 NM d’un point au suivant.')], [], []],
+         'one sentence per jump of the reading of THIS text; another text or no reading: nothing (red before: no jumpLines)', what='lines')
+    # B. the screen: a route by coordinates with a jump of about 1 700 NM
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['planned_at'] = '2026-11-18T09:30:00Z'
+            d[1]['route']['text'] = 'LFRS 4600N00100E 3000N03000E LFML'
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fpljumps]')", timeout=15000, what='the line before the copy')
+    line = norm(c.text(f'{FUEL} [data-fpl] [data-fpljumps]') or '')
+    c.ok(re.fullmatch(r'Route à examiner : 4600N00100E → 3000N03000E, [\d  \u202f]+ NM d’un point au suivant\.', line) is not None,
+         line, 'the jump said before « Copier pour Eurocontrol », in the relay\'s words (red before: absent)')
+    c.ok(c.js(f"document.querySelector('{FUEL} [data-fpl] [data-fpljumps]').classList.contains('f-warn')"), 'f-warn', 'a warning line')
+    c.ok(c.js(f"document.querySelector('{FUEL} [data-rwarn]')?.classList.contains('f-warn') && /4600N00100E/.test(document.querySelector('{FUEL} [data-rwarn]').textContent)"),
+         'rwarn', 'the line of the jump under the route is a warning too')
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    for w in (390, 1280):  # for the relay: the line before the copy
+        c.page.set_viewport_size({'width': w, 'height': 900})
+        c.settle()
+        c.shot(f'F360_{c.design}_{w}_{c.lang}.png')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.settle()
+    c.js(f"document.querySelector('{FUEL} [data-do=fplcopy]').click()")
+    c.until("(window.__notes || []).some(x => x.includes('Route à examiner'))", timeout=5000, what='the copy says the jump again')
+    said = [norm(x) for x in (c.js('window.__notes || []') or []) if 'Route à examiner' in x]
+    c.ok(bool(said) and all(x.startswith(('Plan de vol copié', 'Copie impossible ici')) and 'ne peut pas être copié' not in x
+                            for x in said), said,
+         'the notification of the copy repeats the route to examine; the copy is made, never refused for it')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
