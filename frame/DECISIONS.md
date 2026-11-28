@@ -3267,6 +3267,11 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Proof**: the policy produced is **identical byte for byte** to the one before the move — 2 678 bytes, for the three forms the launcher and the build send (general, meta tag, the page of `PAGES`), compared with the file of `313e04d38` run on the same tree. The hosts now read (six) add nothing: `value(hosts) == value()`.
 - **Counter-proof**: I67 is red on the old `csp_policy.py` (no guard: a module without `meta.js` was skipped with a `continue`, and with no module read the hosts were `[]`) and green on the new one: a copy of `modules/` with the `meta.js` of Fuel removed, then replaced by a file with no `export const meta`, makes `module_hosts()` raise `MetaError` naming the file; an empty list of modules (an empty `modules/`, or none) raises too — that was the old state, silent. I26 reads the meta in `meta.js`, I3 adds `modules/*/meta.js` to the files whose translation rows it checks, N145 reads `net` in `meta.js`.
 
+## 28 November 2026 — the launcher does not compress what it serves (SOG-0730)
+
+- **Fact** (BUGS, performance pass P5): `tools/launch.py` sends the files of the suite as they are, with no `Content-Encoding` (no gzip, no brotli); a file with a `?v=<hash>` goes out `public, max-age=31536000, immutable`, any other `no-cache`. On GitHub Pages the same files go out gzipped by the host (about a third of the bytes).
+- **Decision** (the ergonomist, via the relay): **NO compression in the launcher.** **Compression is the business of the R3 proxy, not of the launcher.** A launcher on the loopback has no network to save, and a compressing launcher is more code on the path of every request, to review, for no gain on the computer that runs it.
+
 ## 28 November 2026 — a deduced route marks the places whose place it deduced (SOG-0704)
 ## 28 November 2026 — the top safe area of the device is counted in the header (SOG-0716)
 
