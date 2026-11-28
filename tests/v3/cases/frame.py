@@ -12582,22 +12582,22 @@ def a394(c):
 
 
 def _hello_watcher(c, watch_js):
-    """The example module (dev only) declares a watcher (meta.watch = 'watch.js') whose file is `watch_js`; a simulated launcher gives the position of the simulator."""
+    """The example module (dev only) has a watcher (`watch: 'watch.js'` on its entry of the table of the applications, the ONLY place since SOG-0728) whose file is `watch_js`; a simulated launcher gives the position of the simulator."""
     mode = {'m': 'fix'}
     _sim_launcher(c, mode)
-    src = (ROOT / 'modules' / 'hello' / 'meta.js').read_text(encoding='utf-8')   # SOG-0728: the meta of a module is its own file
-    head = "  apps: ['pilot'],"
+    src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    head = "      label: ['Exemple', 'Example', 'Beispiel', 'Ejemplo'],"
     assert src.count(head) == 1
-    patched = src.replace(head, head + "\n  watch: 'watch.js',")
-    c.context.route(re.compile(r'/modules/hello/meta\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+    patched = src.replace(head, head + "\n      watch: 'watch.js',")
+    c.context.route(re.compile(r'/frame/app\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.context.route(re.compile(r'/modules/hello/watch\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=watch_js))
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")
     return mode
 
 
-@case('A395', 'A module\'s WATCHER (SOG-0617): a module declares meta.watch (one file of its folder); the frame imports it once per page, in every application, and calls start(ctx) with a ctx that lives as long as the PAGE (not the mounting) plus go(address) and has(id); a start that fails disturbs nothing', 'A',
+@case('A395', 'A module\'s WATCHER (SOG-0617): a module declares `watch` on its entry of the table of the applications (one file of its folder; no meta.watch since SOG-0728); the frame imports it once per page, in every application, and calls start(ctx) with a ctx that lives as long as the PAGE (not the mounting) plus go(address) and has(id); a start that fails disturbs nothing', 'A',
       designs=('standard',), screens=False, night=False, langs4=False,
-      rule="SOG-0617 (the ergonomist: the drawers of a mission are judged on EVERY screen during a flight, not only in the sheet of Missions): frame/app.js startWatchers(), pageLife, ctx.go / ctx.has; the example module (hello) stands for Missions")
+      rule="SOG-0617 (the ergonomist: the drawers of a mission are judged on EVERY screen during a flight, not only in the sheet of Missions): frame/app.js startWatchers(), pageLife, ctx.go / ctx.has; the example module (hello) stands for Missions; SOG-0728: the table of the applications is the only place of the declaration (the case gives the example its line by the route of frame/app.js)")
 def a395(c):
     watch = """export function start(ctx) {
   window.__w = (window.__w || 0) + 1; window.__wctx = ctx; window.__wfix = 0;
@@ -13266,4 +13266,120 @@ def a411(c):
       host.remove(); return out; }""")
     c.eq((r['plain'], r['ariafalse']), (1, 1), 'an active button, and aria-disabled="false", keep their full opacity', what='active')
     c.ok(r['aria'] < 1 and r['aria'] == r['dis'] == r['fbtn'], r, f'a plain button with aria-disabled="true" is as dim as a disabled one and as a .f-btn ({r["design"]})')
+    c.check_errors()
+
+
+def _blank_js(src):
+    """The source of a JS file with its comments, strings, templates and regex literals blanked (their length kept): what is left is code."""
+    out, i, n, last = [], 0, len(src), ''
+    while i < n:
+        c = src[i]
+        nx = src[i + 1] if i + 1 < n else ''
+        if c == '/' and nx == '/':
+            j = src.find('\n', i)
+            j = n if j < 0 else j
+            out.append(' ' * (j - i)); i = j; continue
+        if c == '/' and nx == '*':
+            j = src.find('*/', i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r'[^\n]', ' ', src[i:j])); i = j; continue
+        if c in '\'"':
+            j = i + 1
+            while j < n and src[j] != c:
+                j += 2 if src[j] == '\\' else 1
+            out.append(c + 'S' * (j - i - 1) + c); i = j + 1; last = c; continue
+        if c == '`':
+            j = i + 1; buf = ['`']
+            while j < n and src[j] != '`':
+                if src[j] == '\\':
+                    buf.append('SS'); j += 2; continue
+                if src[j] == '$' and j + 1 < n and src[j + 1] == '{':
+                    depth, k = 1, j + 2
+                    while k < n and depth:
+                        depth += (src[k] == '{') - (src[k] == '}')
+                        k += 1
+                    buf.append('${' + _blank_js(src[j + 2:k - 1]) + '}'); j = k; continue
+                buf.append('\n' if src[j] == '\n' else 'S'); j += 1
+            buf.append('`'); out.append(''.join(buf)); i = j + 1; last = '`'; continue
+        if c == '/' and (last == '' or last in '(,=:[!&|?{};+-*%<>~^'):
+            j, incls = i + 1, False
+            while j < n and (src[j] != '/' or incls) and src[j] != '\n':
+                if src[j] == '\\':
+                    j += 2; continue
+                incls = True if src[j] == '[' else False if src[j] == ']' else incls
+                j += 1
+            j += 1
+            while j < n and src[j].isalpha():
+                j += 1
+            out.append('R' * (j - i)); i = j; last = 'R'; continue
+        out.append(c)
+        if not c.isspace():
+            last = c
+        i += 1
+    return ''.join(out)
+
+
+@case('A412', 'The meta of a module is its own file (SOG-0728): every modules/<id>/ has a meta.js with only literals and PURE functions — no import, no access to window, document, storage or network — that module.js imports and re-exports; the frame (app.js, the Synchronisation card) imports a module.js only to OPEN its module, and `meta.watch` is gone', 'A', static=True,
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0728 (the ergonomist): readLevels imported the module.js of EVERY module of the application only to read level, fixed and title (1 048 KB of Fuel for 2.9 KB useful on #maps); the meta is a file of its own (T1), the frame reads only it until the module is opened (T2)")
+def a412(c):
+    root = c.root
+    mods = sorted(d.name for d in (root / 'modules').iterdir() if (d / 'module.js').is_file())
+    c.ok(len(mods) >= 10, mods, 'the modules are found (aircraft, atmosphere, data, flightlog, fuel, hello, maps, missions, report, website)')
+    bad = {}
+    for m in mods:
+        why = []
+        meta = root / 'modules' / m / 'meta.js'
+        if not meta.is_file():
+            bad[m] = ['no meta.js']
+            continue
+        code = _blank_js(meta.read_text(encoding='utf-8'))
+        if re.search(r'(^|[;}\s])import\b|\bimport\s*\(|\bexport\b[^\n]*\bfrom\b', code):
+            why.append('imports something')
+        if re.search(r'\b(window|document|localStorage|sessionStorage|fetch|navigator|globalThis|location|indexedDB|XMLHttpRequest|self|top|parent)\b', code):
+            why.append('touches the page: ' + ', '.join(sorted(set(re.findall(r'\b(window|document|localStorage|sessionStorage|fetch|navigator|globalThis|location|indexedDB|XMLHttpRequest|self|top|parent)\b', code)))))
+        if len(re.findall(r'\bexport\b', code)) != 1 or not re.search(r'^export const meta = \{', code, re.M):
+            why.append('must export `meta` and nothing else')
+        if re.search(r'^\s*watch\s*:', code, re.M):
+            why.append('declares meta.watch (the table of the applications is the only place)')
+        mod = _blank_js((root / 'modules' / m / 'module.js').read_text(encoding='utf-8'))
+        if not re.search(r"from\s*'\./meta\.js'", (root / 'modules' / m / 'module.js').read_text(encoding='utf-8')) or not re.search(r'\bexport\s*\{\s*meta\s*\}', mod):
+            why.append("module.js must import './meta.js' and re-export `meta`")
+        if re.search(r'export const meta\b', mod):
+            why.append('module.js still defines its meta')
+        if why:
+            bad[m] = why
+    c.eq(bad, {}, 'every module has a meta.js of literals and pure functions that its module.js imports and re-exports', what='meta.js')
+    # the frame imports a module.js to OPEN its module only
+    raw = (root / 'frame' / 'app.js').read_text(encoding='utf-8').splitlines()
+    uses = [i + 1 for i, l in enumerate(raw) if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
+    c.eq(len(uses), 3, 'frame/app.js names a module.js in three places only: importModule (the opening), the diagnostic of a module that did not load, and the list of the files kept offline (moduleFiles: the address, no import)', what='module.js in app.js: ' + str(uses))
+    c.eq([i + 1 for i, l in enumerate(raw) if re.search(r'import\([^)]*module\.js', l) and not l.lstrip().startswith(('//', '*', '/*'))], [], 'no import( of a module.js outside importModule (it goes through the variable `href`)', what='import(module.js)')
+    sync = [l for l in (root / 'frame' / 'settings' / 'sync_summary.js').read_text(encoding='utf-8').splitlines() if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
+    c.eq(sync, [], 'the Synchronisation card never imports a module.js (it reads the meta.js of the modules that title a path)', what='sync_summary')
+    c.eq([i + 1 for i, l in enumerate(raw) if re.search(r'\bmeta\.watch\b', l) and not l.lstrip().startswith(('//', '*', '/*')) and 'retiré' not in l], [], 'the frame does not read meta.watch any more', what='meta.watch in app.js')
+
+
+@case('A413', 'The frame reads the meta.js of the modules of the application, never their module.js (SOG-0728): a screen that is not a module (Réglages) asks for every meta.js of the application and no module.js; opening a module imports ITS module.js only', 'A',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0728 (the ergonomist): readLevels imported the module.js of every module of the application on every page (#maps loaded 1 048 KB of Fuel for 2.9 KB of meta); cold weight")
+def a413(c):
+    seen = []
+    c.context.on('request', lambda r: seen.append(r.url))
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello) is in the menu: the lightest module to open
+    c.open('settings')
+    c.until("!!window.SogFrame && !!window.SogFrame.APP", timeout=30000, what='the frame')
+    ids = sorted(set(c.js("() => window.SogFrame.APP.modules.map(m => m.id)")))
+    c.ok(len(ids) >= 5 and 'hello' in ids, ids, 'the application has its modules (and the example, on a developer\'s computer)')
+    def hits(kind):
+        return sorted({m.group(1) for u in seen for m in [re.search(r'/modules/([^/]+)/' + kind + r'\.js(?:\?|$)', u)] if m})
+    for _ in range(60):
+        if set(ids) <= set(hits('meta')):
+            break
+        c.wait(250)
+    c.eq(sorted(set(ids) - set(hits('meta'))), [], 'the frame asked for the meta.js of every module of the application (the Synchronisation card may ask for those of the modules that title a path: more, never fewer)', what='meta.js requested')
+    c.eq(hits('module'), [], 'the frame asked for NO module.js on a screen that is not a module', what='module.js requested')
+    c.js("() => { location.hash = '#hello' }")
+    c.until("document.querySelector('[data-module=hello]') !== null", timeout=30000, what='the example module opens')
+    c.eq(hits('module'), ['hello'], 'opening a module imports its module.js, and its alone', what='module.js after the opening')
     c.check_errors()
