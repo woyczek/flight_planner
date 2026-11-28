@@ -20,6 +20,8 @@
 //     n'en donne pas (regNeutral) ; hf : route océanique sans HF dans l'équipement. SOG-0483 : o.places { dep, arr, altn } = { name,
 //     lat, lon } — un départ, une arrivée ou un dégagement au code de liste d'une hélistation (« LF418 », pas d'indicateur OACI) s'écrit
 //     ZZZZ en case 13 / 16 et DEP/, DEST/, ALTN/ en case 18 (placeWord) ; sans position ni nom, le code est refusé (dep, arr, altn).
+//   SOG-0733 : o.typeOfficial === false (l'appelant : le type n'est pas un désignateur de la liste OACI, Doc 8643) — le type s'écrit
+//     ZZZZ en case 9 et TYP/<type> en case 18 (après REG/, avant ALTN/) ; notes.typ : ce type ; sans la valeur, le type tel quel.
 //   placeWord({ name, lat, lon }) : « 4542N00448E HELISTATION TEST » — la position en degrés et minutes, puis le nom réduit à l'alphabet
 //     du message (quarante signes) ; '' sans rien.
 
@@ -203,7 +205,7 @@ const yymmdd = d => `${pad(d.getUTCFullYear() % 100, 2)}${pad(d.getUTCMonth() + 
 
 /** Le message de plan de vol (voir l'en-tête) ; les règles de forme vérifiées, dites par leurs codes : id, type, wake, dep, arr, altn,
  *  speed, level, route, routeword, reg, eet, alphabet ; une catégorie de sillage inconnue est supposée « M » et dite (notes.wake).
- *  o : { id, type, wake, dep, arr, altn, reg, eobt: { at, now }, speedKt, levelFt, routeText, eetMin }. */
+ *  o : { id, type, typeOfficial, wake, dep, arr, altn, reg, eobt: { at, now }, speedKt, levelFt, routeText, eetMin }. */
 export function message(o = {}) {
   const up = v => String(v ?? '').toUpperCase().trim(),
     id = up(o.id) || NEUTRAL_ID,
@@ -227,7 +229,11 @@ export function message(o = {}) {
     }),
     errors = [];
   if (!/^[A-Z][A-Z0-9]{0,6}$/.test(id)) errors.push('id');
-  if (!/^[A-Z][A-Z0-9]{1,3}$/.test(type)) errors.push('type');
+  // SOG-0733 (EFPM228, ARCTYP : un type hors de la liste OACI refusé) : un type que l'appelant dit hors du Doc 8643 s'écrit ZZZZ en case 9
+  // et TYP/ en case 18 — texte libre, dans l'alphabet du message ; un désignateur de la liste garde la case 9
+  const typ = o.typeOfficial === false && type ? type.replace(/[^A-Z0-9 ]+/g, ' ').replace(/ +/g, ' ').trim().slice(0, 40) : '',
+    t9 = typ ? 'ZZZZ' : type;
+  if (!typ && !/^[A-Z][A-Z0-9]{1,3}$/.test(type)) errors.push('type');
   // SOG-0483 : un indicateur OACI (quatre lettres) d'abord ; sinon le code de liste d'une hélistation, écrit ZZZZ, son lieu en case 18
   const places = o.places && typeof o.places === 'object' ? o.places : {},
     at13 = (k, key) => isIcaoAlpha(k) ? [k, ''] : HELI.test(k) && placeWord(places[key]) ? ['ZZZZ', placeWord(places[key])] : null,
@@ -244,11 +250,11 @@ export function message(o = {}) {
   // SOG-0422 : Eurocontrol exige l'immatriculation (EUIFPS002A) ; seule une immatriculation qui casserait la forme bloque
   if (!/^[A-Z0-9]{2,7}$/.test(reg)) errors.push('reg');
   if (!(eet > 0 && eet < 100 * 60)) errors.push('eet');
-  // case 18 dans l'ordre de l'appendice 2 : PBN, DEP, DEST, DOF, REG, ALTN
+  // case 18 dans l'ordre de l'appendice 2 : PBN, DEP, DEST, DOF, REG, TYP, ALTN
   const i18 = [`PBN/${PBN}`, d13?.[1] ? `DEP/${d13[1]}` : '', a13?.[1] ? `DEST/${a13[1]}` : '', `DOF/${yymmdd(at)}`, `REG/${reg}`,
-      l13?.[1] ? `ALTN/${l13[1]}` : ''
+      typ ? `TYP/${typ}` : '', l13?.[1] ? `ALTN/${l13[1]}` : ''
     ].filter(Boolean).join(' '),
-    text = ['(FPL-' + id + '-IG', `-${type || 'ZZZZ'}/${wake || 'M'}-${EQUIPMENT}`, `-${d13 ? d13[0] : dep}${hhmm(at)}`, `-${r.route}`,
+    text = ['(FPL-' + id + '-IG', `-${t9 || 'ZZZZ'}/${wake || 'M'}-${EQUIPMENT}`, `-${d13 ? d13[0] : dep}${hhmm(at)}`, `-${r.route}`,
       `-${a13 ? a13[0] : arr}${pad(Math.floor(eet / 60), 2)}${pad(eet % 60, 2)}${altn ? ` ${l13 ? l13[0] : altn}` : ''}`, `-${i18})`
     ].join('\n');
   if (!ALPHABET.test(text)) errors.push('alphabet');
@@ -267,7 +273,8 @@ export function message(o = {}) {
       // SOG-0422 : la HF est exigée en espace océanique (EUROEGGX1A) ; l'équipement supposé ne l'invente pas : dit
       hf: r.oceanic && !EQUIPMENT.split('/')[0].includes('H'),
       regNeutral,
-      rounded: r.rounded
+      rounded: r.rounded,
+      typ // SOG-0733 : le type écrit en TYP/ (ZZZZ en case 9), '' sinon
     }
   };
 }

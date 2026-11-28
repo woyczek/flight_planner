@@ -12793,6 +12793,32 @@ def f355(c):
          what='one model per arguments')
 
 
+@case('F356', 'The ICAO flight plan of a type outside the ICAO list (Doc 8643): ZZZZ in item 9, TYP/ in item 18 after REG/ and before '
+      'ALTN/; a designator of the list stays in item 9', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0733 (the user\'s report, EFPM228 ARCTYP: Eurocontrol refuses a type outside the list; the rule of appendix 2, like '
+      'SOG-0483): the caller says whether the type is a designator of the list (typeOfficial); invented types and aerodromes')
+def f356(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""() => import('/modules/fuel/fpl.js').then(F => {
+      const base = { wake: 'L', reg: 'F-ZZHH', eobt: F.eobtOf('2026-12-31T23:55:00Z'), speedKt: 120, levelFt: 3000, eetMin: 90,
+          dep: 'LFZZ', arr: 'LFZY', altn: 'XH419', routeText: 'LFZZ ZZPTA ZZPTB LFZY', places: { altn: { name: 'Autre Test' } } },
+        L = m => m.text.split('\\n'),
+        out = m => [L(m)[1], L(m)[5], m.errors, m.notes.typ || ''];
+      return { off: out(F.message({ ...base, type: 'XQ9Z', typeOfficial: false })),
+        long: out(F.message({ ...base, type: 'XQ124', typeOfficial: false })),
+        list: out(F.message({ ...base, type: 'EC45', typeOfficial: true })),
+        unsaid: out(F.message({ ...base, type: 'EC45' })) };
+    })""")
+    c.eq(got['off'], ['-ZZZZ/L-SDGRWY/S', '-PBN/B2D2 DOF/261231 REG/FZZHH TYP/XQ9Z ALTN/AUTRE TEST)', [], 'XQ9Z'],
+         'an invented type outside the list: ZZZZ in item 9, TYP/ after REG/ and before ALTN/ (red before: « -XQ9Z/L », no TYP/)',
+         what='outside the list')
+    c.eq(got['long'], ['-ZZZZ/L-SDGRWY/S', '-PBN/B2D2 DOF/261231 REG/FZZHH TYP/XQ124 ALTN/AUTRE TEST)', [], 'XQ124'],
+         'five signs: never a designator, TYP/ takes it whole and the form of item 9 is no longer an error', what='five signs')
+    c.eq(got['list'], ['-EC45/L-SDGRWY/S', '-PBN/B2D2 DOF/261231 REG/FZZHH ALTN/AUTRE TEST)', [], ''],
+         'a designator of the list: in item 9, no TYP/', what='in the list')
+    c.eq(got['unsaid'], got['list'], 'the caller says nothing: the type as before', what='unsaid')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
