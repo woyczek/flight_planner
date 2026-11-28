@@ -5554,7 +5554,7 @@ def n181(c):
       'aircraft { type, registration }, status, role, updated_at, by } is the shape mine() and seanceOf() already read; its key never '
       'changes; every write re-reads the file and keeps every other line as it is; more than 2 000 lines, an unreadable file or another '
       'shape or a JSON text over 1 000 000 signs (read or to write): nothing is written; « Retirer » writes its author in `by` and keeps '
-      'the former one in `assigned_by`; module.js declares missions/affectations.json « keyed:assignments:mission+pilot+role » (the key of '
+      'the former one in `assigned_by`; meta.js declares missions/affectations.json « keyed:assignments:mission+pilot+role » (the key of '
       'tools/data_sync.py) — with « record » one line of two devices is lost')
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path

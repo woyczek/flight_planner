@@ -2,7 +2,7 @@
 <!-- Banc du calcul de « Affecter… » (modules/missions/assign.js, SOG-0443) : la saisie validée et refusée, la ligne construite (elle
      passe telle quelle par mine() de assigned.js et seanceOf() de drawers.js), l'insertion par la clé mission + pilot + role, le retrait
      (« annulée », jamais une suppression), le conflit à moins de deux heures, la liste d'une mission, un fichier hostile (rien n'est
-     écrit, rien ne lève) et LA FUSION : la règle déclarée par module.js, jouée par la couche de données du cadre
+     écrit, rien ne lève) et LA FUSION : la règle déclarée par meta.js, jouée par la couche de données du cadre
      (frame/store/frame_data.js, chargée telle quelle) — deux appareils qui ajoutent chacun une ligne gardent les deux ; avec « record »,
      une ligne est perdue (la contre-épreuve). Missions, trigrammes, indicatifs et immatriculations inventés. Page nue ;
      window.__bench = { done, pass, fail, rows }. -->
@@ -634,15 +634,16 @@
       }) === null && w.doc.assignments[0] === weird;
     })());
 
-  // ---- 8. la fusion : la règle déclarée par module.js, jouée par la couche de données du cadre (frame/store/frame_data.js)
+  // ---- 8. la fusion : la règle déclarée par meta.js, jouée par la couche de données du cadre (frame/store/frame_data.js)
   const FD = window.FrameData;
   ck('la couche de données du cadre est chargée (FrameData.merge, mergeText, adapter)', !!FD?.merge?.keyed && typeof FD?.mergeText ===
     'function' && typeof FD?.adapter === 'function');
-  // la déclaration de module.js, lue dans son texte : le préfixe du fichier, sa règle, AVANT « missions/ » (record)
-  const src = await fetch('../module.js?v=0').then(r => r.text()).catch(() => ''),
+  // la déclaration du module, lue dans le texte de meta.js (SOG-0728 T1 : la meta hors de module.js, qui la ré-exporte) : le préfixe du
+  // fichier, sa règle, AVANT « missions/ » (record)
+  const src = await fetch('../meta.js?v=0').then(r => r.text()).catch(() => ''),
     decl = /prefix:\s*'missions\/affectations\.json',\s*merge:\s*'([^']+)'/.exec(src),
     rule = decl?.[1] || '';
-  ck('module.js déclare missions/affectations.json en « keyed:assignments:mission+pilot+role », avant « missions/ » (record)', rule ===
+  ck('meta.js déclare missions/affectations.json en « keyed:assignments:mission+pilot+role », avant « missions/ » (record)', rule ===
     'keyed:assignments:mission+pilot+role' && src.indexOf("prefix: 'missions/affectations.json'") < src.indexOf("prefix: 'missions/',"),
     rule || 'absente');
   FD.adapter({
