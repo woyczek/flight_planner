@@ -3235,6 +3235,14 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Offline**: the file of each watcher of the table is added to the precache of every application (`moduleFiles`); its heavy dynamic imports are kept at their first use by the service worker, like any file a page asks for.
 - **Case A398**: no `module.js` of another application's module is loaded on that page, the watcher declared in the table IS loaded; red before (the old `startWatchers` loads seven foreign `module.js`).
 
+## 28 November 2026 — no dead end when a meta.js failed at the start (SOG-0732)
+
+- **Fact** (the limit said in T2, accepted by the ergonomist, with a condition): the browser keeps the failure of an address until the page is reloaded; `module.js` imports `./meta.js` under that address; so when `readLevels()` could not read a `meta.js`, the opening of the module fails, and the replay under `?retry=` (the card retried by itself every 5 s) fails the same way, for ever. The renewable address for `meta.js` is refused.
+- **Decision**: when the frame KNOWS that the meta of a module failed at the start (`metaFailed`, filled by `readLevels` on a failed import of `meta.js` — not on any other error), and only then: `importModule()` does not replay under `?retry=`, and the card of failure shows « Recharger la page » (`reloadApp('reload: meta.js')`, noted as any reload) in place of « Réessayer », with no timer and no listener of the launcher. A failure of `module.js` alone is unchanged.
+- **Debt SOG-0680** (French only): `frame/app.js`: `loadMetaDown`, `loadReload`.
+- **Case**: A414.
+- **`frame/app.js`**: 6 810 lines, the ceiling of I65 (the new lines were paid by shortening comments of the same file).
+
 ## 28 November 2026 — the frame reads the meta.js of the modules, a module.js only to open it: T2 (SOG-0728)
 
 - **Fact**: after T1 (the meta in `modules/<id>/meta.js`, `module.js` re-exporting it) the frame still imported every `module.js` (`readLevels`, `moduleFiles`, `sync_summary.metaOf`). The measure of what that costs: Fuel 1 492 KB, Missions 1 598 KB, the Map 1 262 KB; 4 314 KB in 198 files for the Pilot application, read on every page for three values.

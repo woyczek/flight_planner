@@ -974,6 +974,8 @@
       'Der Bildschirm „{m}“ konnte nicht geladen werden: keine Antwort aus dem Netz, und er ist nicht auf diesem Gerät gespeichert. Er lädt sich von selbst, sobald das Netz wieder da ist.',
       'No se pudo cargar la pantalla «{m}»: sin respuesta de la red y no está guardada en este dispositivo. Se cargará sola cuando vuelva la red.'
     ],
+    loadMetaDown: ['L’écran « {m} » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).'],
+    loadReload: ['Recharger la page'],
     loadDetails: ['Détails', 'Details', 'Details', 'Detalles'],
     loadCopy: ['Copier le diagnostic', 'Copy the diagnostic', 'Diagnose kopieren', 'Copiar el diagnóstico'],
     loadCopied: ['Diagnostic copié.', 'Diagnostic copied.', 'Diagnose kopiert.', 'Diagnóstico copiado.'],
@@ -3612,6 +3614,8 @@
    *  alors que la page vient d'une adresse locale), ou le réseau manque, ou une autre erreur dite telle quelle —, garde le diagnostic (écran, adresse demandée, réponse reçue, état du lanceur, erreur) derrière « Copier le
    *  diagnostic », et charge l'écran de lui-même au retour (toutes les 5 s tant que la carte est là et que l'adresse n'a pas changé, et à l'événement frame-launcher). */
   const failedModules = new Set(); // les modules dont l'import a échoué (redemandés sous une adresse neuve)
+  const metaFailed =
+    new Set(); // SOG-0732 : ceux dont la meta.js a échoué au démarrage : le navigateur garde l'échec, module.js l'importe, ni rejeu ni minuterie, « Recharger la page »
   /** Importe le module d'un écran (SOG-0631) : un import qui échoue (liaison faible : « Failed to fetch dynamically imported module », une fois sur ~190 ouvertures mesuré) est rejoué UNE fois, avant que l'écran
    *  ne dise « impossible à charger » ; le navigateur garde l'échec pour la MÊME adresse, le second essai en prend une neuve (?retry=) ; le premier raté est consigné (console), jamais en silence ; deux échecs : l'erreur
    *  du second remonte à l'appelant (la phrase d'aujourd'hui). Un module dont un chargement antérieur a déjà échoué est demandé d'emblée sous une adresse neuve (SOG-0267). */
@@ -3621,6 +3625,7 @@
     try {
       return await import(failedModules.has(id) ? fresh() : href);
     } catch (e) {
+      if (metaFailed.has(id)) throw e; // pas de rejeu : voir metaFailed
       console.warn(`module ${id}: import failed, tried again once`, e);
       failedModules.add(id);
       return import(fresh());
@@ -3641,7 +3646,8 @@
     const noAnswer = answer.startsWith('no answer'),
       local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
       down = noAnswer && (local || launcherState() === 'down'),
-      msg = down ? t(T.loadDown, {
+      metaDown = metaFailed.has(id),
+      msg = metaDown ? t(T.loadMetaDown).replace('{m}', id) : down ? t(T.loadDown, {
         m: id
       }) : noAnswer && navigator.onLine === false ? t(T.loadOffline, {
         m: id
@@ -3660,15 +3666,16 @@
         at: new Date().toISOString()
       }).map(([k, v]) => `${k}: ${v}`).join('\n');
     if (!box.isConnected || location.hash !== at) return;
-    box.innerHTML = `<div class="f-card" role="alert" data-loadfail="${down ? 'launcher' : noAnswer ? 'offline' : 'error'}"><p>${esc(msg)}</p><details><summary>${esc(t(T.loadDetails))}</summary><pre>${esc(diag)}</pre></details>
-      <p class="f-row"><button type="button" data-retry>${esc(t(T.need.retry))}</button> <button type="button" data-copy>${esc(t(T.loadCopy))}</button></p></div>`;
+    box.innerHTML = `<div class="f-card" role="alert" data-loadfail="${metaDown ? 'reload' : down ? 'launcher' : noAnswer ? 'offline' : 'error'}"><p>${esc(msg)}</p><details><summary>${esc(t(T.loadDetails))}</summary><pre>${esc(diag)}</pre></details>
+      <p class="f-row">${metaDown ? `<button type="button" data-reload>${esc(t(T.loadReload))}</button>` : `<button type="button" data-retry>${esc(t(T.need.retry))}</button>`} <button type="button" data-copy>${esc(t(T.loadCopy))}</button></p></div>`;
+    if (metaDown) box.querySelector('[data-reload]').onclick = () => reloadApp('reload: meta.js');
     const retry = () => {
       clearInterval(timer);
       window.removeEventListener('frame-launcher', onLauncher);
       if (box.isConnected && location.hash === at) route();
     };
     const onLauncher = ev => ev.detail?.state === 'up' && retry();
-    const timer = setInterval(async () => {
+    const timer = metaDown ? 0 : setInterval(async () => {
       if (!box.isConnected || location.hash !== at) {
         clearInterval(timer);
         window.removeEventListener('frame-launcher', onLauncher);
@@ -3683,8 +3690,8 @@
         /* toujours rien : on reste sur la carte */
       }
     }, 5000);
-    window.addEventListener('frame-launcher', onLauncher);
-    box.querySelector('[data-retry]').onclick = retry;
+    if (!metaDown) window.addEventListener('frame-launcher', onLauncher);
+    if (!metaDown) box.querySelector('[data-retry]').onclick = retry;
     box.querySelector('[data-copy]').onclick = async () => {
       // SOG-0468 (1) : la copie de frame/lib/clipboard.js (presse-papiers, puis execCommand, puis le diagnostic montré sélectionné dans un champ de la carte) et le dit : « copié »
       // seulement si c'est copié, sinon « copiez-le à la main » (la carte disait « copié » même quand les deux chemins échouaient)
@@ -3827,16 +3834,14 @@
   }
   /** Modules du menu au niveau de l'appareil (meta.level ≤ niveau) ; un module au niveau encore inconnu est montré. */
   const visibleModules = () => APP.modules.filter(m => (moduleLevel[m.id] ?? 1) <= level);
-  /** Niveau (meta.level), vue fixe (meta.fixed) et titre déclarés par chaque module, puis menu et barre redessinés ; module
-   *  illisible : niveau 1. SOG-0728 : on ne lit que `modules/<id>/meta.js` (des littéraux, aucun import : quelques octets), JAMAIS
-   *  `module.js`, dont le graphe d'imports pèse 1 Mo (Carburant) pour trois valeurs ; `module.js` n'est importé qu'à l'ouverture de son module. */
+  /** Niveau, vue fixe et titre de chaque module (SOG-0728 : lus dans `meta.js`, jamais `module.js`, importé à l'ouverture seulement), puis menu et barre
+   *  redessinés ; meta illisible : niveau 1. `writes` : la règle de fusion est connue sans monter le module (SOG-0443 : écriture en attente après un rechargement). */
   async function readLevels() {
     await Promise.all(APP.modules.map(async m => {
       try {
-        const meta = (await import(new URL(`modules/${m.id}/meta.js`, ROOT).href)).meta || {};
-        FD.declareRules(meta
-          .writes
-        ); // SOG-0443 : sa règle de fusion est connue même quand le module n'est pas monté (une écriture en attente envoyée après un rechargement)
+        const meta = await import(new URL(`modules/${m.id}/meta.js`, ROOT).href).then(x => x.meta || {}, e => Promise.reject(metaFailed.add(m
+          .id) && e));
+        FD.declareRules(meta.writes);
         moduleLevel[m.id] = levelFrom(meta.level ?? 1);
         moduleFixed[m.id] = meta.fixed === true;
         if (Array.isArray(meta.title)) moduleTitle[m.id] = meta.title;
@@ -3848,11 +3853,10 @@
     paintFixed(current?.id || ''); // le module déjà affiché peut se révéler fixe maintenant
     paintName(); // ... ou avoir un titre
   }
-  // SOG-0617, SOG-0630 : le veilleur de module — un module qui a quelque chose à surveiller HORS de son écran (les tiroirs d'une mission pendant un vol) le déclare, et le cadre importe SON FICHIER (un seul, de son dossier)
-  // UNE fois par page, dans TOUTES les applis (Missions aussi dans l'appli pilote, où le module n'est pas rangé), puis appelle `start(ctx)`. Où il se déclare : (1) dans la TABLE des applis de ce fichier, sur l'entrée du module
-  // (`watch: 'watch.js'`) — la table est déjà lue, AUCUN import : le cadre n'importe pas un module.js pour savoir ce qu'il surveille (le graphe d'import de tous les modules de toutes les applis,
-  // 75 à 159 fichiers de plus par page : SOG-0630). C'est le SEUL endroit (SOG-0728 : `meta.watch` est retiré, « le veilleur des missions vit dans la table APPS »). Le fichier peut exporter `meta` ({ reads, writes, launcher }) : les préfixes de
-  // données de son ctx. Le ctx est celui d'un module à vie de PAGE (jamais coupé par un démontage), plus `go(adresse)` (un module ou un écran de CETTE appli ; faux sinon) et `has(id)` (ce module est-il rangé dans cette appli ?).
+  // SOG-0617, SOG-0630 : le veilleur de module — ce qu'un module surveille HORS de son écran (les tiroirs d'une mission pendant un vol). Il se déclare dans la TABLE des applis de ce fichier, sur l'entrée du module
+  // (`watch: 'watch.js'`), le SEUL endroit (SOG-0728 : `meta.watch` est retiré, « le veilleur des missions vit dans la table APPS ») : la table est déjà lue, AUCUN import de module.js pour le savoir (SOG-0630 : 75 à 159 fichiers
+  // de plus par page). Le cadre importe SON FICHIER (un seul, de son dossier) UNE fois par page, dans TOUTES les applis, puis appelle `start(ctx)`. Le fichier peut exporter `meta` ({ reads, writes, launcher }) : les préfixes de
+  // données de son ctx, celui d'un module à vie de PAGE (jamais coupé par un démontage), plus `go(adresse)` (un module ou un écran de CETTE appli ; faux sinon) et `has(id)` (ce module est-il rangé dans cette appli ?).
   // Un `start` qui échoue est dit dans la console et ne gêne ni les autres veilleurs ni la page.
   const watchersStarted = new Set(),
     pageLife = new AbortController().signal,
@@ -6738,10 +6742,8 @@
     }
     selfNavigate('reload: new version', () => location.reload());
   }
-  /** Fichiers de tous les modules de l'application, à garder dès l'installation : le point d'entrée de chacun (module.js, SANS
-   *  l'importer), sa meta.js (lue : SOG-0728) et les fichiers que son meta.files déclare (chemins relatifs à module.js, donc à
-   *  meta.js) ; ceux de meta.lazy (lourds, gardés à leur premier usage) ne sont jamais préchargés ; meta illisible : le point
-   *  d'entrée seul. */
+  /** Fichiers de tous les modules de l'application, à garder dès l'installation : module.js (adresse, sans l'importer), meta.js et
+   *  ce que meta.files déclare ; meta.lazy (lourd, gardé au premier usage) jamais ; meta illisible : le point d'entrée seul. */
   async function moduleFiles() {
     const urls = [];
     for (const m of APP.modules) {
