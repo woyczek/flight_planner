@@ -145,6 +145,20 @@ export async function routeModel(text, {
       lon: +kv.lon
     };
     const c = await nearest(id, near);
+    // SOG-0735 (b) (AeroDB : « … MAK B11 ESS DCT GMMI », le MAK de la route au Maroc, le seul MAK de la base en Égypte) : un point que le
+    // MOTEUR a placé pour l'itinéraire pris (known, placed) l'emporte sur le candidat de la base quand celui-ci est à plus de JUMP_NM du
+    // point précédent, ou écarté comme lointain (far) ; ni lointain ni homonyme dit pour lui
+    const mine = !!(kv?.placed && near && Number.isFinite(+kv.lat) && Number.isFinite(+kv.lon)),
+      astray = mine && (!c || !Number.isFinite(+c.lat) || farIds.has(id) || nmOf(near, c) > JUMP_NM);
+    if (astray) {
+      far.splice(0, far.length, ...far.filter(x => x.id !== id));
+      farIds.delete(id);
+      homonyms.splice(0, homonyms.length, ...homonyms.filter(h => h.id !== id));
+      return {
+        lat: +kv.lat,
+        lon: +kv.lon
+      };
+    }
     if (c && Number.isFinite(+c.lat)) return {
       lat: +c.lat,
       lon: +c.lon,
@@ -424,7 +438,8 @@ export async function routeModel(text, {
 }
 /** Au-delà de 2 × la distance directe + cette marge, un lieu n'est pas celui de la route (SOG-0142 ; la règle du moteur d'AeroDB). */
 export const FAR_EXTRA_NM = 400;
-/** Au-delà de cette distance entre deux points consécutifs, le tronçon est dit (SOG-0142). */
+/** Au-delà de cette distance entre deux points consécutifs, le tronçon est dit (SOG-0142) ; un point placé par le moteur pour l'itinéraire
+ *  pris l'emporte sur un candidat de la base plus loin que cela du point précédent (SOG-0735 (b)). */
 export const JUMP_NM = 1000;
 /** Distance orthodromique en NM entre deux { lat, lon } : gcNm de geo.js (SOG-0468). */
 const nmOf = gcNm;
