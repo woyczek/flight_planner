@@ -13383,3 +13383,34 @@ def a413(c):
     c.until("document.querySelector('[data-module=hello]') !== null", timeout=30000, what='the example module opens')
     c.eq(hits('module'), ['hello'], 'opening a module imports its module.js, and its alone', what='module.js after the opening')
     c.check_errors()
+
+
+@case('A414', 'A module whose meta.js failed at the start of the page gets « Recharger la page » and no replay (SOG-0732): the browser keeps the failure of an address and module.js imports meta.js, so the replay under ?retry= fails the same way; a failure of module.js ALONE keeps the replay under ?retry=', 'A',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0732 (the ergonomist, condition of SOG-0728 T2): no dead end — when the frame KNOWS that the meta of a module failed (readLevels), and only then, the note of failure offers « Recharger la page » instead of the replay under ?retry=")
+def a414(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): the lightest module to open
+    seen = []
+    c.context.on('request', lambda r: seen.append(r.url))
+    flaky = {'n': 0}
+
+    def module_js(route):
+        flaky['n'] += 1
+        return route.abort('failed') if flaky['n'] == 1 else route.continue_()
+    c.context.route(re.compile(r'/modules/hello/module\.js'), module_js)
+    # 1. module.js ALONE fails (its first request): the replay under ?retry= stays, and the module opens
+    c.open('hello', wait=False)
+    c.until("document.querySelector('[data-module=hello]') !== null", timeout=30000, what='the module opens after the replay')
+    c.ok(any('/modules/hello/module.js?retry=' in u for u in seen), [u for u in seen if 'hello' in u], 'module.js alone failed: the replay under ?retry= was made')
+    c.eq(c.count('[data-loadfail]'), 0, 'and no card of failure is shown', what='no card')
+    # 2. its meta.js fails at the start (the frame knows it): « Recharger la page », no replay
+    del seen[:]
+    c.context.route(re.compile(r'/modules/hello/meta\.js'), lambda r: r.abort('failed'))
+    c.open('hello', wait=False)
+    c.until("document.querySelector('[data-loadfail=reload]') !== null", timeout=30000, what='the card of failure offers the reload')
+    c.eq(c.count('[data-loadfail=reload] [data-reload]'), 1, 'the card has the button « Recharger la page »', what='reload button')
+    c.eq(c.count('[data-loadfail] [data-retry]'), 0, 'and no « Réessayer »', what='no retry button')
+    if c.lang == 'fr':
+        c.eq(norm(c.text('[data-loadfail] [data-reload]')), 'Recharger la page', 'the button says « Recharger la page »', what='text')
+    c.wait(6000)   # past the 5 s of the replay timer
+    c.eq([u for u in seen if 'retry=' in u], [], 'no replay under ?retry= was tried (neither at once nor by the timer)', what='no replay')
