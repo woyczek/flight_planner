@@ -22,6 +22,8 @@
 //     ZZZZ en case 13 / 16 et DEP/, DEST/, ALTN/ en case 18 (placeWord) ; sans position ni nom, le code est refusé (dep, arr, altn).
 //   SOG-0733 : o.typeOfficial === false (l'appelant : le type n'est pas un désignateur de la liste OACI, Doc 8643) — le type s'écrit
 //     ZZZZ en case 9 et TYP/<type> en case 18 (après REG/, avant ALTN/) ; notes.typ : ce type ; sans la valeur, le type tel quel.
+//   typeFor(code, cat) → { type, official } : le type de la case 9 d'après le catalogue des types d'aerodb (SOG-0733, voir la fonction).
+//   TX.typ : la note de la copie pour un type écrit en TYP/ (français seul, dette SOG-0680).
 //   placeWord({ name, lat, lon }) : « 4542N00448E HELISTATION TEST » — la position en degrés et minutes, puis le nom réduit à l'alphabet
 //     du message (quarante signes) ; '' sans rien.
 
@@ -34,6 +36,33 @@ import {
 import {
   tokenize
 } from '../../frame/lib/route_text.js';
+
+/** SOG-0733 : la note sous la copie, quand le type est écrit en TYP/ (les mots du relais, en attente de l'ergonome ; français seul). */
+export const TX = {
+  typ: ['Type {t} absent de la liste OACI : écrit ZZZZ, et TYP/{t} en case 18.']
+};
+
+/** SOG-0733 (EFPM228, ARCTYP ; le relais, choix (C), « sources officielles d'abord ») : le type de la case 9 et son appartenance à la liste
+ *  OACI (Doc 8643), d'après le catalogue des types cat ({ record, canonical } d'aerodb) → { type, official }. Un désignateur est officiel
+ *  s'il APPARTIENT à la liste : la fiche porte doc8643, que le générateur (AircraftDB/update_aircraft_db.py, mark_doc8643) écrit d'après
+ *  la liste en cache ; une fiche sans ce drapeau (base pas encore régénérée) est officielle sauf « hors OACI » (icao false, ou sa source
+ *  le dit) ; un type absent de la base ne l'est pas. type : le désignateur auquel un alias de la base renvoie pour un type officiel, le
+ *  code tel quel sinon (TYP/). Sans catalogue, ou avec une base vide (pas lue, ou aucune sur le poste : elle ne dit rien d'un type) :
+ *  official undefined, le type tel quel — comme avant, jamais ZZZZ pour tous les types. */
+export function typeFor(code, cat) {
+  const raw = String(code ?? '').toUpperCase().trim();
+  if (!raw || typeof cat?.record !== 'function' || !(cat.size?.() > 0)) return {
+    type: raw,
+    official: undefined
+  };
+  const rec = cat.record(raw),
+    official = !rec ? false : typeof rec.doc8643 === 'boolean' ? rec.doc8643 : rec.icao !== false && !/hors OACI/i.test(String(rec
+      .source || ''));
+  return {
+    type: official ? String(cat.canonical?.(raw) || raw).toUpperCase() : raw,
+    official
+  };
+}
 
 /** L'identifiant par défaut : neutre, jamais l'immatriculation (rien de personnel ne part sans le geste du pilote). */
 export const NEUTRAL_ID = 'CHECK01';

@@ -5391,12 +5391,14 @@ function fplOf(C) {
     q = C?.q;
   if (!r.dep || !r.arr || !String(r.text || '').trim()) return null;
   const type = String(f.aircraft?.type || C?.sheet?.icao || '').toUpperCase(),
+    T = FPL.typeFor(type, S.A), // SOG-0733 : le désignateur de la liste OACI en case 9, sinon ZZZZ et TYP/ (fpl.js)
     eobt = FPL.eobtOf(f.planned_at);
   return {
     eobt,
     m: FPL.message({
       id: S.fplId || FPL.NEUTRAL_ID,
-      type,
+      type: T.type,
+      typeOfficial: T.official,
       wake: S.A?.classify?.(type)?.wtc || '',
       dep: r.dep,
       arr: r.arr,
@@ -5444,7 +5446,9 @@ function fplDraw(C, textOnly = false) {
       r: FPL.regWord(FPL.NEUTRAL_ID)
     }) : '', ...(n.joined || []).slice(0, 4).map(v => tt(TX.fplJoined, {
       v
-    })), n.wake ? tt(TX.fplWake) : ''].filter(Boolean),
+    })), n.wake ? tt(TX.fplWake) : '', n.typ ? tt(FPL.TX.typ, {
+      t: n.typ
+    }) : ''].filter(Boolean),
     bad = F.m.errors.length ? tt(TX.fplBad, {
       l: fplErrs(F.m)
     }) : '',
