@@ -8191,14 +8191,23 @@ function knownPoints(r, withProcs = true) {
   const known = new Map((r.points || []).filter(p => p?.id && Number.isFinite(+p.lat)).map(p => [p.id, p])),
     procs = withProcs && S.procs?.key === procsKey(S.flight) ? pubProcs(S.procs.procs) : null,
     T = S.takenPts;
-  // SOG-0372 (c, point 3) : les points placés par le moteur pour l'itinéraire pris (même départ et arrivée)
+  // SOG-0372 (c, point 3) : les points placés par le moteur pour l'itinéraire pris (même départ et arrivée) ; SOG-0735 (b) : marqués
+  // placed — ils l'emportent sur un homonyme de la base à plus de JUMP_NM du point précédent (route_model.js find), et sur un point
+  // gardé par une lecture d'avant à plus de JUMP_NM d'eux (cet homonyme-là) ; un point gardé plus près garde sa position
   if (T && T.dep === (r.dep || '') && T.arr === (r.arr || ''))
-    for (const [id, p] of T.map)
-      if (!known.has(id)) known.set(id, {
-        id,
-        lat: p.lat,
-        lon: p.lon
+    for (const [id, p] of T.map) {
+      const k = known.get(id),
+        e = {
+          id,
+          lat: p.lat,
+          lon: p.lon,
+          placed: true
+        };
+      known.set(id, !k || gcNm(k, e) > RM.JUMP_NM ? e : {
+        ...k,
+        placed: true
       });
+    }
   for (const p of procs ? Object.values(PR.endsOf(procs, [], r)) : [])
     if (p && p.lat !== null && p.lon !== null && !known.has(p.id)) known.set(p.id, {
       id: p.id,

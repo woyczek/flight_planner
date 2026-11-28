@@ -12903,6 +12903,40 @@ def f358(c):
          'no list read (index unavailable): nothing marked, the flags already written kept', what='no list')
 
 
+@case('F359', 'Reading the route: a point the route engine placed for the route taken wins over a homonym of the base more than '
+      '1 000 NM from the previous point; a base candidate nearer, or a point not placed by the engine, as before', 'F', tags=('fuel',),
+      designs=('standard',), screens=False,
+      rule='SOG-0735 (b) (AeroDB\'s fact: the engine writes a point of the route the base of the workstation knows only far away, and the '
+      'reading of route_model.js preferred that homonym to the point the engine placed, S.takenPts); invented points and base')
+def f359(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const RM = await import('/frame/lib/route_model.js');
+      // the base knows XQM only about 1 200 NM east of XPA (within the « far » bound of this flight, beyond JUMP_NM)
+      const P = { XDEP: [48, 0], XPA: [40, -4], XQM: [40, 22], XQN: [38.5, -5.5], XARR: [35, -6] };
+      const base = { coords: async id => P[id] ? { id, lat: P[id][0], lon: P[id][1] } : null, airways: async () => [],
+        state: () => ({ state: 'ready' }) };
+      const read = known => RM.routeModel('XDEP XPA XQM XARR', { dep: 'XDEP', arr: 'XARR', base, known: new Map(known) }),
+        out = m => [m.points.map(p => [p.id, p.lat, p.lon]).find(x => x[0] === 'XQM'), m.jumps.map(j => j.a + '-' + j.b), m.far.length,
+          m.homonyms.length],
+        placed = await read([['XQM', { id: 'XQM', lat: 38, lon: -5, placed: true }]]),
+        plain = await read([['XQM', { id: 'XQM', lat: 38, lon: -5 }]]),
+        // a base candidate NEAR the previous point (XQN is XQM's place here): aerodb first, as before
+        near = await RM.routeModel('XDEP XPA XQN XARR', { dep: 'XDEP', arr: 'XARR', base,
+          known: new Map([['XQN', { id: 'XQN', lat: 38, lon: -5, placed: true }]]) });
+      return { placed: out(placed), plain: out(plain), near: near.points.map(p => [p.id, p.lat, p.lon]).find(x => x[0] === 'XQN'),
+        jump: RM.JUMP_NM };
+    }""")
+    c.eq(got['placed'], [['XQM', 38, -5], [], 0, 0],
+         'the point the engine placed wins over the homonym 1 200 NM away: placed there, no jump, nothing said far (red before: the '
+         'homonym of the base kept, XPA-XQM and XQM-XARR said as jumps)', what='placed by the engine')
+    c.eq(got['plain'], [['XQM', 40, 22], ['XPA-XQM', 'XQM-XARR'], 0, 0],
+         'a known point the engine did not place: the base first, as before, the jumps said', what='not placed')
+    c.eq(got['near'], ['XQN', 38.5, -5.5], 'a base candidate nearer than JUMP_NM to the previous point: the base first, as before',
+         what='base near')
+    c.eq(got['jump'], 1000, 'the bound is JUMP_NM, 1 000 NM (the relay\'s, the ergonomist can change it)', what='JUMP_NM')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
