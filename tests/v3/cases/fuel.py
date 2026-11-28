@@ -12807,7 +12807,17 @@ def f356(c):
       return { off: out(F.message({ ...base, type: 'XQ9Z', typeOfficial: false })),
         long: out(F.message({ ...base, type: 'XQ124', typeOfficial: false })),
         list: out(F.message({ ...base, type: 'EC45', typeOfficial: true })),
-        unsaid: out(F.message({ ...base, type: 'EC45' })) };
+        unsaid: out(F.message({ ...base, type: 'EC45' })),
+        // typeFor on an invented catalogue of the interface of aerodb (record, canonical, size): the flag of the generator decides; a
+        // record without it (base not regenerated) is official unless « hors OACI »; absent: not; an empty base or none: as before
+        tf: (() => {
+          const db = { __aliases: { XQ1: 'XQAA' }, XQAA: { tdesig: 'XQAA', source: 'manual/common', doc8643: true },
+              XQBB: { tdesig: 'XQBB', source: 'ICAO Doc 8643', doc8643: false }, XQCC: { source: 'manual/common' },
+              XQDD: { source: 'Aviation Fanatic (hors OACI)' }, XQEE: { icao: false } },
+            cat = { size: () => 5, canonical: k => db.__aliases[k] || k, record: k => db[db.__aliases[k] || k] || null };
+          return [F.typeFor('xq1', cat), F.typeFor('XQBB', cat), F.typeFor('XQCC', cat), F.typeFor('XQDD', cat), F.typeFor('XQEE', cat),
+            F.typeFor('XQZZ', cat), F.typeFor('XQCC', { ...cat, size: () => 0 }), F.typeFor('XQCC', null)];
+        })() };
     })""")
     c.eq(got['off'], ['-ZZZZ/L-SDGRWY/S', '-PBN/B2D2 DOF/261231 REG/FZZHH TYP/XQ9Z ALTN/AUTRE TEST)', [], 'XQ9Z'],
          'an invented type outside the list: ZZZZ in item 9, TYP/ after REG/ and before ALTN/ (red before: « -XQ9Z/L », no TYP/)',
@@ -12817,6 +12827,80 @@ def f356(c):
     c.eq(got['list'], ['-EC45/L-SDGRWY/S', '-PBN/B2D2 DOF/261231 REG/FZZHH ALTN/AUTRE TEST)', [], ''],
          'a designator of the list: in item 9, no TYP/', what='in the list')
     c.eq(got['unsaid'], got['list'], 'the caller says nothing: the type as before', what='unsaid')
+    c.eq(got['tf'], [{'type': 'XQAA', 'official': True}, {'type': 'XQBB', 'official': False}, {'type': 'XQCC', 'official': True},
+                     {'type': 'XQDD', 'official': False}, {'type': 'XQEE', 'official': False}, {'type': 'XQZZ', 'official': False},
+                     {'type': 'XQCC'}, {'type': 'XQCC'}],
+         'typeFor: an alias of an official designator gives the designator; the flag of the generator wins over the source; without '
+         'it, « manual/common » official, « hors OACI » not; absent from the base: not; an empty base or none: as before (no flag said)',
+         what='typeFor')
+
+
+@case('F357', 'Route step, « Copier pour Eurocontrol » for a type outside the ICAO list: ZZZZ in item 9, TYP/ in item 18 and the note '
+      'that says it; an alias of an official designator writes the designator', 'F', tags=('fuel',), designs=('standard',),
+      screens=True, langs4=False,
+      rule='SOG-0733 (the user\'s report, EFPM228 ARCTYP; the relay\'s choice (C)): the flag doc8643 of the base decides, else absent or '
+      '« hors OACI »; the note in the relay\'s words, French only (SOG-0680); an invented base, sheet and types')
+def f357(c):
+    sheet = {'id': 'XQZZ', 'name': 'Type inventé', 'icao': 'XQZZ', 'unit': 'kg', 'usableFuel': 9000,
+             'cruise': {'tasKt': 300, 'fuelFlowPerHour': 900}}
+    base = {'__aliases': {'XQ1': 'XQAA'}, 'XQAA': {'tdesig': 'XQAA', 'model': 'Avion inventé', 'description': 'L2T', 'wtc': 'M',
+                                                   'source': 'manual/common', 'doc8643': True}}
+
+    def plan(kind):
+        docs = flight_docs()
+        for d in docs:
+            if d[0].endswith('current_flight.json'):
+                d[1]['planned_at'] = '2026-11-18T09:30:00Z'
+                d[1]['aircraft'].update({'type': kind, 'sheetId': 'XQZZ'})
+        c.page.set_viewport_size({'width': 390, 'height': 844})
+        c.open('fuel', docs=docs + [['aircraft/sheets/XQZZ.json', sheet, 'document'], ['AircraftDB/aircraft_db.json', base, 'document']])
+        wait_quote(c)
+        to_step(c, 1)
+        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fpltext]')", timeout=10000, what='the flight plan in its fold')
+        c.js(f"document.querySelector('{FUEL} details[data-fplfold]').open = true")
+        text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent") or ''
+        notes = [norm(x) for x in c.js(f"[...document.querySelectorAll('{FUEL} [data-fplnotes] li')].map(li => li.textContent)") or []]
+        return text.split('\n'), notes
+
+    lines, notes = plan('XQZZ')
+    c.ok(re.fullmatch(r'-ZZZZ/[LMH]-SDGRWY/S', lines[1] or '') is not None, lines[1],
+         'a type absent from the base: ZZZZ in item 9 (red before: « -XQZZ/M », refused by Eurocontrol)')
+    c.ok(re.fullmatch(r'-PBN/B2D2 DOF/\d{6} REG/FRAJA TYP/XQZZ\)', lines[-1] or '') is not None, lines[-1],
+         'TYP/ with the type, after REG/ (item 18 in the order of appendix 2)')
+    want = 'Type XQZZ absent de la liste OACI : écrit ZZZZ, et TYP/XQZZ en case 18.'
+    c.ok(norm(want) in notes, notes, 'the note under the copy says it, in the relay\'s words')
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    for w in (390, 1280):  # for the relay: the copy of a type outside the list, its note
+        c.page.set_viewport_size({'width': w, 'height': 900})
+        c.settle()
+        c.shot(f'F357_{c.design}_{w}_{c.lang}.png')
+    lines, notes = plan('XQ1')
+    c.eq(lines[1], '-XQAA/M-SDGRWY/S', 'an alias of the base that leads to an official designator: the designator in item 9, its wake',
+         what='alias')
+    c.ok('TYP/' not in (lines[-1] or '') and not any('TYP/' in x for x in notes), [lines[-1], notes], 'no TYP/, no note')
+
+
+@case('F358', 'The generator of the aircraft types marks each record by its MEMBERSHIP of the ICAO list (doc8643), whatever its source; '
+      'no list read: nothing marked', 'F', tags=('fuel', 'aircraft'), static=True,
+      rule='SOG-0733 (the relay, « sources officielles d\'abord »: a designator is official if it BELONGS to the list of Doc 8643 — the '
+      'source of a record does not say it); AircraftDB/update_aircraft_db.py mark_doc8643, at each write of the base; an invented base and '
+      'an invented list, never the base or the list of the workstation')
+def f358(c):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('update_aircraft_db_f358', ROOT / 'AircraftDB' / 'update_aircraft_db.py')
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    c.ok(callable(getattr(gen, 'mark_doc8643', None)), 'mark_doc8643', 'the generator has the marking (red before: absent)')
+    db = {'__aliases': {'XQ1': 'XQAA'}, 'XQAA': {'source': 'manual/common'}, 'XQBB': {'tdesig': 'XQBB', 'source': 'ICAO Doc 8643'},
+          'XQCC': {'source': 'ICAO Doc 8643 + EUROCONTROL'}, 'XQDD': {'source': 'Aviation Fanatic (hors OACI)', 'icao': False}}
+    n = gen.mark_doc8643(db, {'XQAA': {}, 'XQBB': {}, 'XQZZ': {}})
+    c.eq([n, {k: v.get('doc8643') for k, v in db.items() if not k.startswith('__')}, db['__meta']],
+         [2, {'XQAA': True, 'XQBB': True, 'XQCC': False, 'XQDD': False}, {'doc8643': 3}],
+         '« manual/common » in the list: official; a source that says « ICAO » but a designator absent from the list: not; the size of '
+         'the list in __meta', what='marked')
+    kept = {'XQAA': {'doc8643': True}}
+    c.eq([gen.mark_doc8643(kept, {}), kept], [None, {'XQAA': {'doc8643': True}}],
+         'no list read (index unavailable): nothing marked, the flags already written kept', what='no list')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '

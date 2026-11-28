@@ -657,6 +657,23 @@ def icao_record(code, icao_index):
     }
 
 
+def mark_doc8643(db, by_designator):
+    """SOG-0733 (EFPM228 ARCTYP : Eurocontrol refuse en case 9 un type hors de la liste OACI) : chaque fiche reçoit doc8643 — vrai si son
+    désignateur APPARTIENT à la liste officielle du Doc 8643 (by_designator, le cache de la liste), quelle que soit sa source (« manual/common »
+    compris : la source ne dit pas l'appartenance) ; __meta.doc8643 : le nombre de désignateurs de la liste lue. Liste vide (index
+    indisponible) : rien n'est marqué, les drapeaux déjà écrits restent. Retourne le nombre de fiches officielles, None sans liste."""
+    if not by_designator:
+        return None
+    n = 0
+    for code, rec in db.items():
+        if str(code).startswith("__") or not isinstance(rec, dict):
+            continue
+        rec["doc8643"] = normalize_key(rec.get("tdesig") or code) in by_designator
+        n += rec["doc8643"]
+    db.setdefault("__meta", {})["doc8643"] = len(by_designator)
+    return n
+
+
 # ---------------- EUROCONTROL ----------------
 
 def next_after(lines, label, validator=None, max_scan=5):
@@ -1433,6 +1450,7 @@ def main():
             "note": "ICAO Doc 8643 strong source; EUROCONTROL cross-check/wing; validated Wikipedia fallback only",
         })
         apply_overrides(db, aliases, overrides)
+        mark_doc8643(db, icao_index.get("by_designator", {}))  # SOG-0733 : après les corrections, sur toute la base
         save_js_db(args.out, db)
         HTTP.save_cache()
         last.update({"index":index, "code":code})
@@ -1480,7 +1498,7 @@ def main():
         db["__meta"]["interrupted_at"] = dt.datetime.now().isoformat(timespec="seconds")
         db["__meta"]["last_aircraft"] = last.get("code")
         try:
-            apply_overrides(db, aliases, overrides); save_js_db(args.out, db)
+            apply_overrides(db, aliases, overrides); mark_doc8643(db, icao_index.get("by_designator", {})); save_js_db(args.out, db)
         finally:
             HTTP.save_cache()
         print("\nCtrl+C : BDD et cache sauvegardés.", file=sys.stderr)
