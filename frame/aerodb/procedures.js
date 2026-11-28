@@ -353,6 +353,69 @@
     };
   }
 
+  /** Les branches en arc (RF) d'une fiche dont l'arc n'est pas encore développé en points (le centre n'avait pas de position à la lecture de la page : un point de la base) : le centre est cherché comme un point en route, l'arc est
+   *  développé (developArc ci-dessus) et inséré avant le point de fin ; une fiche dont la SEULE raison de doute était l'arc (`rf-arc`) et dont l'arc colle avec ce que la page imprime est rendue sûre (statut check), sinon elle reste
+   *  à vérifier. */
+  async function developRf(rec, lk, anchor) {
+    const out = [];
+    let done = 0,
+      open = 0;
+    for (const p of rec.points) {
+      if (p.leg === 'RF' && p.center && !p.arc && !out[out.length - 1]?.arc && p.lat != null) {
+        const prev = out[out.length - 1],
+          all = await lk.places(p.center),
+          d = x => (anchor ? (x.item.lat - anchor.lat) ** 2 + ((x.item.lon - anchor.lon) * Math.cos(anchor.lat * Math.PI / 180)) **
+            2 : 0),
+          best = all.slice().sort((a, b) => d(a) - d(b))[0],
+          res = prev && best ? developArc(best.item, prev, p, p.turn, p.radius, p.nm) : null;
+        if (res) {
+          res.points.forEach(q => out.push({
+            seq: 0,
+            id: null,
+            lat: q.lat,
+            lon: q.lon,
+            alt: null,
+            leg: 'RF',
+            arc: true,
+            ...(p.phase ? {
+              phase: p.phase
+            } : {})
+          }));
+          out.push(res.gaps.length ? {
+            ...p,
+            arcGaps: res.gaps
+          } : p);
+          done++;
+          if (res.gaps.length) open++;
+          continue;
+        }
+        open++;
+      }
+      out.push(p);
+    }
+    if (!done) return rec;
+    const codes = String(rec.doubt || '').split(',').filter(Boolean),
+      points = out.map((q, i) => ({
+        ...q,
+        seq: i + 1
+      }));
+    if (!open && rec.status === 'doubt' && codes.length === 1 && codes[0] === 'rf-arc') {
+      const {
+        doubt,
+        ...rest
+      } = rec;
+      return {
+        ...rest,
+        status: 'check',
+        points
+      };
+    }
+    return {
+      ...rec,
+      points
+    };
+  }
+
   /** Les POINTS DE ROUTE d'une procédure (les fixes nommés : liste des points, verrous, temps sur zone, export FMS / PLN) : jamais un point d'arc (`arc: true`, `id` null, SOG-0248) ni un point sans nom. */
   const fixesOf = points => arr(points).filter(p => p && p.id && !p.arc);
   /** Le TRACÉ d'une procédure (la Carte, le profil, les distances) : TOUS les points positionnés dans l'ordre de vol, arcs développés compris. */
@@ -365,6 +428,7 @@
     fixesOf,
     pathOf,
     developArc,
+    developRf,
     chartFor,
     chartWords,
     RANK,

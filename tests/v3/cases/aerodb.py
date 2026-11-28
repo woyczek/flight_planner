@@ -24109,3 +24109,47 @@ def k672(c):
     c.eq((r['known'].get('reason'), r['jobsAfterKnown']), ('failed', ['LFZA']), 'LFZA, an aerodrome of the base, starts its reading as before (the fake launcher failed it)', what='known')
     c.ok(r['noZone'].get('reason') != 'unknown-aerodrome' and r['jobsAfterNoZone'] == ['LFZA'], str(r['noZone']), 'a code of a State whose zone is not published cannot be judged: no « unknown-aerodrome », its own answer (no tables for this State)')
     c.eq(r['bad'].get('reason'), 'bad-icao', 'a code that is not four characters is still bad-icao', what='bad')
+
+
+@case('K673', 'Zone parts read from an older cycle (SOG-0735): a kind (airways, points, balises, VFR points) that the cycle in force of a zone carries EMPTY is read from the latest older cycle that has it non-empty — the route engine does so already (nav_data.Zone.dataset) — the zone said stale for that kind, nothing purged or copied; a kind that is not empty keeps its own cycle; the split folder of an older cycle before its whole file; a kind empty everywhere stays empty',
+      'K', tags=('aerodb', 'zones'), designs=('standard',), screens=False,
+      rule='SOG-0735 (the user, 29 Nov 2026: a route whose airway published for Morocco « n\'est pas reliée dans la base » and whose point MAK was placed in Egypt): the zone « ma » of the cycle in force had airways and points EMPTY (no V3 source reads them, INTEGRATION « the other 41 built zones »), while the older whole file (V2 pipeline) had 383 and 142; the engine read the older one, the page did not: two bases. Invented zones ZA (older whole file, older split folder empty), ZB (own airways), ZC (empty everywhere), ZD (older split folder AND older whole file, different)')
+def k673(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-27T12:00:00Z');
+      const kinds = ['meta', 'aerodromes', 'navaids', 'points', 'vrp', 'airways'];
+      const seg = (route, a, b) => ({ route, a: { id: a[0], lat: a[1], lon: a[2] }, b: { id: b[0], lat: b[1], lon: b[2] }, lower: 9500, upper: 19500, nm: 10 });
+      const split = (z, cycle, o = {}) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/${cycle}/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle, kind: 'meta', parserVersion: 30, data: {} } : { schema: 2, zone: z, cycle, kind: k, data: o[k] || [] }]));
+      const whole = (z, cycle, aero) => ({ [`sia/base/${z}/${cycle}.json`]: { schema: 1, zone: z, cycle, parserVersion: 18, airspaces: [], aero: { aerodromes: [], navaids: [], points: [], airways: [], ...aero } } });
+      const files = {
+        ...split('za', '2026-10-29', { navaids: [{ kind: 'VOR', id: 'NVA', lat: 31.5, lon: -8.0 }] }), ...split('za', '2026-10-01'),
+        ...whole('za', '2026-10-01', { airways: [seg('UA1-UB2', ['AAA', 31.4, -8.2], ['BBB', 31.8, -7.6])], points: [{ id: 'PTOLD', lat: 31.6, lon: -8.1 }], navaids: [{ kind: 'VOR', id: 'NVOLD', lat: 31.7, lon: -8.0 }] }),
+        ...split('zb', '2026-10-29', { airways: [seg('B1', ['CCC', 41.2, 1.2], ['DDD', 41.6, 1.8])] }), ...whole('zb', '2026-10-01', { airways: [seg('BOLD', ['EEE', 41.3, 1.3], ['FFF', 41.7, 1.9])] }),
+        ...split('zc', '2026-10-29'), ...whole('zc', '2026-10-01', {}),
+        ...split('zd', '2026-10-29'), ...split('zd', '2026-09-03', { airways: [seg('DSPLIT', ['GGG', 61.2, 3.2], ['HHH', 61.6, 3.8])] }), ...whole('zd', '2026-09-03', { airways: [seg('DWHOLE', ['III', 61.3, 3.3], ['JJJ', 61.7, 3.9])] }),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: {
+          za: { cycle: '2026-10-29', prefixes: ['ZA'], kb: { airways: 1 }, cells: { 31: [[-9, -7]] } }, zb: { cycle: '2026-10-29', prefixes: ['ZB'], kb: { airways: 1 }, cells: { 41: [[1, 2]] } },
+          zc: { cycle: '2026-10-29', prefixes: ['ZC'], kb: { airways: 1 }, cells: { 51: [[1, 2]] } }, zd: { cycle: '2026-10-29', prefixes: ['ZD'], kb: { airways: 1 }, cells: { 61: [[3, 4]] } } } }
+      };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => day });
+      const box = (lat, lon) => ({ bbox: [lon - 1, lat - 1, lon + 1, lat + 1] });
+      const out = {};
+      out.zaAirways = (await db.airways(box(31.5, -8))).map(w => w.route);
+      out.zaPoints = (await db.coordsAll('PTOLD')).map(x => x.kind);
+      out.zaNavaids = (await db.navaids(box(31.5, -8))).map(x => x.id);
+      out.zbAirways = (await db.airways(box(41.5, 1.5))).map(w => w.route);
+      out.zcAirways = (await db.airways(box(51.5, 1.5))).map(w => w.route);
+      out.zdAirways = (await db.airways(box(61.5, 3.5))).map(w => w.route);
+      out.stale = Object.fromEntries(db.stats().map(s => [s.zone, s.stale]));
+      return out;
+    }""")
+    c.eq(r['zaAirways'], ['UA1-UB2'], 'zone ZA: its airways are empty at the cycle in force, the latest older cycle that has them gives them (the double designator is a name of the base, kept) — red before: none, the route was « non reliée dans la base »', what='za airways')
+    c.eq(r['zaPoints'], ['point'], 'zone ZA: the point of the older whole file is found (the older split folder, empty, did not stop the search)', what='za points')
+    c.eq(r['zaNavaids'], ['NVA'], 'zone ZA: a kind that is NOT empty keeps its own cycle (the balises of the cycle in force, not those of the older one: the engine reads the same)', what='za navaids')
+    c.eq(r['zbAirways'], ['B1'], 'zone ZB: its own airways, never replaced by older ones', what='zb airways')
+    c.eq(r['zcAirways'], [], 'zone ZC: empty in every cycle: stays empty', what='zc airways')
+    c.eq(r['zdAirways'], ['DSPLIT'], 'zone ZD: in a cycle that has both, the split folder comes before the whole file (the engine reads the modern set first)', what='zd airways')
+    c.eq(r['stale'], {'za': {'airways': '2026-10-01', 'points': '2026-10-01'}, 'zb': None, 'zc': None, 'zd': {'airways': '2026-09-03'}},
+         'the zone says which kinds it reads from an older cycle (stats().stale): ZA airways and points, ZD airways; ZB and ZC none', what='stale')
