@@ -222,9 +222,9 @@
   }
 
   const metaCache = new Map(); // identifiant de module → promesse de son meta (ou null)
-  /** Le meta d'un module (son module.js, déjà chargé par le cadre pour son niveau), ou null s'il ne se charge pas. */
+  /** Le meta d'un module (son meta.js, déjà chargé par le cadre pour son niveau : SOG-0728, jamais le module.js et son graphe d'imports), ou null s'il ne se charge pas. */
   function metaOf(id) {
-    if (!metaCache.has(id)) metaCache.set(id, import(new URL(`modules/${id}/module.js`, ROOT).href).then(m => m?.meta || null, () => null));
+    if (!metaCache.has(id)) metaCache.set(id, import(new URL(`modules/${id}/meta.js`, ROOT).href).then(m => m?.meta || null, () => null));
     return metaCache.get(id);
   }
   /** Les meta des modules qui peuvent titrer un chemin : ceux de l'application (`mods`, ctx.modules) et TITLE_MODULES, ceux qui ont un titleOf. */

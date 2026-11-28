@@ -4,7 +4,7 @@
   //   · navigation : un verbe court par module (sept au plus), colonne à gauche sur écran ; sur téléphone, une barre d'onglets en bas (APP.tabs : Préparer · Carte · CR
   //     · Vols · Météo, un onglet = un groupe de modules ; Réglages est le ⚙ de l'en-tête) ; l'adresse (#module, #module?clé=valeur : la suite après « ? » est donnée
   //     au module en ctx.query) suffit à revenir sur un écran ; écrans du cadre : #conflicts, #settings (#device : ancien nom, même écran) ;
-  //   · chargeur : modules/<id>/module.js chargé à la demande (import()), qui exporte meta, mount(el, ctx) et unmount() ; ctx = { data (adaptateur de la couche de
+  //   · chargeur : modules/<id>/module.js chargé à la demande (import(), À L'OUVERTURE du module seulement ; la meta est lue dans modules/<id>/meta.js, SOG-0728), qui exporte meta, mount(el, ctx) et unmount() ; ctx = { data (adaptateur de la couche de
   //     données, préfixes déclarés dans meta), aerodb (service unique), t, lang, notify, dismissNote, ask, askText, writeFailure, writeFailText, memoryOnly, net,
   //     identity et airline (lecture seule), query } ; un module ne charge aucune feuille de style globale : il se sert des jetons du cadre (frame/frame.css, --sog-…)
   //     ;
@@ -3802,7 +3802,7 @@
       query: Object.freeze(Object.fromEntries(new URLSearchParams(i < 0 ? '' : h.slice(i + 1))))
     };
   }
-  // niveau de chaque module (meta.level, 1 par défaut), relevé au démarrage en important les points d'entrée
+  // niveau de chaque module (meta.level, 1 par défaut), relevé au démarrage en important les meta.js (jamais les module.js : SOG-0728)
   const moduleLevel = {},
     moduleFixed = {}; // meta.fixed de chaque module (vue pleine hauteur sans défilement de page), relevé avec le niveau
   let levelsP = null; // relevé des niveaux en cours (readLevels)
@@ -3827,20 +3827,19 @@
   }
   /** Modules du menu au niveau de l'appareil (meta.level ≤ niveau) ; un module au niveau encore inconnu est montré. */
   const visibleModules = () => APP.modules.filter(m => (moduleLevel[m.id] ?? 1) <= level);
-  /** Niveau (meta.level) et vue fixe (meta.fixed) déclarés par chaque module, puis menu et barre redessinés ; module
-   *  illisible : niveau 1. */
+  /** Niveau (meta.level), vue fixe (meta.fixed) et titre déclarés par chaque module, puis menu et barre redessinés ; module
+   *  illisible : niveau 1. SOG-0728 : on ne lit que `modules/<id>/meta.js` (des littéraux, aucun import : quelques octets), JAMAIS
+   *  `module.js`, dont le graphe d'imports pèse 1 Mo (Carburant) pour trois valeurs ; `module.js` n'est importé qu'à l'ouverture de son module. */
   async function readLevels() {
     await Promise.all(APP.modules.map(async m => {
       try {
-        const meta = (await import(new URL(`modules/${m.id}/module.js`, ROOT).href)).meta || {};
+        const meta = (await import(new URL(`modules/${m.id}/meta.js`, ROOT).href)).meta || {};
         FD.declareRules(meta
           .writes
         ); // SOG-0443 : sa règle de fusion est connue même quand le module n'est pas monté (une écriture en attente envoyée après un rechargement)
         moduleLevel[m.id] = levelFrom(meta.level ?? 1);
         moduleFixed[m.id] = meta.fixed === true;
         if (Array.isArray(meta.title)) moduleTitle[m.id] = meta.title;
-        startWatcher(m, meta, meta
-          .watch); // SOG-0630 : sa meta est DÉJÀ lue ici, le veilleur qu'elle déclare ne coûte aucun import de plus
       } catch {
         moduleLevel[m.id] = 1;
       }
@@ -3851,21 +3850,21 @@
   }
   // SOG-0617, SOG-0630 : le veilleur de module — un module qui a quelque chose à surveiller HORS de son écran (les tiroirs d'une mission pendant un vol) le déclare, et le cadre importe SON FICHIER (un seul, de son dossier)
   // UNE fois par page, dans TOUTES les applis (Missions aussi dans l'appli pilote, où le module n'est pas rangé), puis appelle `start(ctx)`. Où il se déclare : (1) dans la TABLE des applis de ce fichier, sur l'entrée du module
-  // (`watch: 'watch.js'`) — la table est déjà lue, AUCUN import : le cadre n'importe JAMAIS le module.js d'un module d'une autre appli pour lire sa meta (le graphe d'import de tous les modules de toutes les applis,
-  // 75 à 159 fichiers de plus par page : SOG-0630) ; (2) dans la `meta.watch` d'un module de l'appli COURANTE, dont readLevels lit déjà la meta (gratuit). Le fichier peut exporter `meta` ({ reads, writes, launcher }) : les préfixes de
+  // (`watch: 'watch.js'`) — la table est déjà lue, AUCUN import : le cadre n'importe pas un module.js pour savoir ce qu'il surveille (le graphe d'import de tous les modules de toutes les applis,
+  // 75 à 159 fichiers de plus par page : SOG-0630). C'est le SEUL endroit (SOG-0728 : `meta.watch` est retiré, « le veilleur des missions vit dans la table APPS »). Le fichier peut exporter `meta` ({ reads, writes, launcher }) : les préfixes de
   // données de son ctx. Le ctx est celui d'un module à vie de PAGE (jamais coupé par un démontage), plus `go(adresse)` (un module ou un écran de CETTE appli ; faux sinon) et `has(id)` (ce module est-il rangé dans cette appli ?).
   // Un `start` qui échoue est dit dans la console et ne gêne ni les autres veilleurs ni la page.
   const watchersStarted = new Set(),
     pageLife = new AbortController().signal,
     WATCH_FILE = /^[\w-]+\.js$/;
 
-  function startWatcher(m, moduleMeta, file) {
+  function startWatcher(m, file) {
     if (watchersStarted.has(m.id) || typeof file !== 'string' || !WATCH_FILE.test(file)) return;
     watchersStarted.add(m.id);
     (async () => {
       try {
         const mod = await import(new URL(`modules/${m.id}/${file}`, ROOT).href),
-          meta = mod.meta && typeof mod.meta === 'object' ? mod.meta : moduleMeta || {},
+          meta = mod.meta && typeof mod.meta === 'object' ? mod.meta : {},
           base = ctxFor(m, meta, Object.freeze({}), null, false, pageLife);
         await mod.start?.(Object.freeze(Object.create(base, {
           go: {
@@ -3889,7 +3888,7 @@
   /** Les veilleurs déclarés dans la table des applis (toutes les applis), sans importer un seul module.js. */
   function startWatchers() {
     for (const app of Object.values(APPS))
-      for (const m of app.modules || []) startWatcher(m, null, m.watch);
+      for (const m of app.modules || []) startWatcher(m, m.watch);
   }
   /** Menu des verbes du niveau de l'appareil (redessiné seulement quand la liste change), entrée courante marquée ; la
    *  barre d'onglets suit (screen : l'écran du cadre affiché, ou rien). */
@@ -6739,16 +6738,18 @@
     }
     selfNavigate('reload: new version', () => location.reload());
   }
-  /** Fichiers de tous les modules de l'application, à garder dès l'installation : le point d'entrée de chacun et les
-   *  fichiers que son meta.files déclare (chemins relatifs à module.js) ; ceux de meta.lazy (lourds, gardés à leur
-   *  premier usage) ne sont jamais préchargés ; module illisible : son point d'entrée seul. */
+  /** Fichiers de tous les modules de l'application, à garder dès l'installation : le point d'entrée de chacun (module.js, SANS
+   *  l'importer), sa meta.js (lue : SOG-0728) et les fichiers que son meta.files déclare (chemins relatifs à module.js, donc à
+   *  meta.js) ; ceux de meta.lazy (lourds, gardés à leur premier usage) ne sont jamais préchargés ; meta illisible : le point
+   *  d'entrée seul. */
   async function moduleFiles() {
     const urls = [];
     for (const m of APP.modules) {
-      const entry = new URL(`modules/${m.id}/module.js`, ROOT).href;
-      urls.push(entry);
+      const entry = new URL(`modules/${m.id}/module.js`, ROOT).href,
+        metaUrl = new URL(`modules/${m.id}/meta.js`, ROOT).href;
+      urls.push(entry, metaUrl);
       try {
-        const meta = (await import(entry)).meta || {},
+        const meta = (await import(metaUrl)).meta || {},
           lazy = new Set((meta.lazy || []).map(f => new URL(f, entry).href));
         for (const f of meta.files || []) {
           const u = new URL(f, entry).href;
