@@ -8352,12 +8352,13 @@ async function unresolvedZones(s, seq, points) {
   const zones = await Promise.resolve().then(() => A.zones()).catch(() => null);
   if (!Array.isArray(zones) || gone(s) || seq !== s.routeSeq) return;
   const lang = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(s.ctx.lang?.() || 'fr')),
-    memo = new Map();
+    memo = new Map(),
+    kept = await ZG.keptOf(s.ctx.data); // SOG-0739 : « à reconstruire » seulement si l'état gardé par Données le dit
   for (const row of s.unres.rows) {
     const p = points[row.i] || points[0],
       z = ZG.zoneAt(zones, p);
     if (!z) continue;
-    if (!memo.has(z.id)) memo.set(z.id, ZG.zoneState(A, z, p));
+    if (!memo.has(z.id)) memo.set(z.id, ZG.zoneState(A, z, p, kept));
     const state = await memo.get(z.id);
     if (gone(s) || seq !== s.routeSeq) return;
     row.gap = {
@@ -8416,7 +8417,7 @@ function procGap(icao) {
     let html = ph;
     if (!html && A.zones) {
       const c = await Promise.resolve().then(() => A.coords(k)).catch(() => null),
-        g = c ? await ZG.gapOf(A, c, lang).catch(() => null) : null;
+        g = c ? await ZG.gapOf(A, c, lang, null, await ZG.keptOf(s.ctx.data)).catch(() => null) : null;
       html = g ? ZG.gapHtml(g, {
         tt,
         esc,

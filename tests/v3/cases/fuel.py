@@ -3343,6 +3343,18 @@ def _route_typed(c, text):
     c.page.locator(rt).blur()
 
 
+def _in_force():
+    """The AIRAC cycle in force today (« AAAA-MM-JJ », 28 days from AIRAC 2401), the one the page computes (AERO_CYCLE may be the next)."""
+    ref, today = datetime.date(2024, 1, 25), datetime.datetime.now(datetime.timezone.utc).date()
+    return (ref + datetime.timedelta(days=(today - ref).days // 28 * 28)).isoformat()
+
+
+def _kept_doc(state):
+    """SOG-0739: the last state per zone kept on the device by Données (cache/data/status-last.json), France in `state`; invented."""
+    return ['cache/data/status-last.json', {'at': int(time.time() * 1000) - 600000, 'current': _in_force(), 'parserVersion': 27,
+                                            'zones': {'fr': {'state': state, 'reasons': []}}}, 'cache']
+
+
 _UNRES_JS = f"""(() => [...document.querySelectorAll('{FUEL} [data-unres-pt]')].map(e => [e.dataset.unresPt, e.dataset.zone || '', e.dataset.zstate || '',
   (e.querySelector('small')?.textContent || '').trim(),
   document.querySelector(`{FUEL} [data-zonegaps] [data-zonegap="${{e.dataset.zone}}"] a[data-zonelink]`)?.getAttribute('href') || '']))()"""
@@ -3354,16 +3366,24 @@ _UNRES_JS = f"""(() => [...document.querySelectorAll('{FUEL} [data-unres-pt]')].
       'than 1 000 NM said; an unknown point never a silent DCT — its probable zone and its state (not installed / installed without points or '
       'airways / cycle file missing: to rebuild), a link to Données on that zone; invented names and positions only')
 def f115(c):
-    # first (the browser's store outlives c.open): a base whose files are all of an older cycle — « à reconstruire », the link to update it
+    # first (the browser's store outlives c.open): a base whose files are all of an older cycle (a source by editions) — SOG-0739: the
+    # state Données keeps on the device decides, never the published cycles: kept « à jour », no line (red before: « à reconstruire »)
     old = (datetime.date.fromisoformat(AERO_CYCLE) - datetime.timedelta(days=56)).isoformat()
-    c.open('fuel', docs=flight_docs() + aero_docs(cycle=old, airfields=True, extra=_HOMONYM_EXTRA))
+    c.open('fuel', docs=flight_docs() + aero_docs(cycle=old, airfields=True, extra=_HOMONYM_EXTRA) + [_kept_doc('up-to-date')])
     wait_quote(c)
     _route_typed(c, 'LFRS LUGEN UNKFR NEPIX LFML')
     c.until(f"[...document.querySelectorAll('{FUEL} [data-unres-pt][data-zstate]')].length === 1", timeout=10000, what='the unknown point with its zone')
     u = {x[0]: x for x in c.js(_UNRES_JS)}
-    c.eq([u['UNKFR'][1], u['UNKFR'][2], u['UNKFR'][4]], ['fr', 'stale', '?app=maintenance#data?zone=fr'], 'UNKFR: France installed, its cycle file missing: to rebuild', what='stale')
-    # then the base of the cycle in force
-    c.open('fuel', docs=flight_docs(), airfields=True, aero_extra=_HOMONYM_EXTRA)
+    c.eq([u['UNKFR'][1], u['UNKFR'][2], u['UNKFR'][4]], ['fr', 'ok', ''], 'UNKFR: France kept up to date by Données: nothing said of its cycle', what='kept up to date')
+    # kept « à reconstruire »: the line, the link to update it
+    c.open('fuel', docs=flight_docs() + aero_docs(cycle=old, airfields=True, extra=_HOMONYM_EXTRA) + [_kept_doc('stale')])
+    wait_quote(c)
+    _route_typed(c, 'LFRS LUGEN UNKFR NEPIX LFML')
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-unres-pt][data-zstate]')].length === 1", timeout=10000, what='the unknown point with its zone')
+    u = {x[0]: x for x in c.js(_UNRES_JS)}
+    c.eq([u['UNKFR'][1], u['UNKFR'][2], u['UNKFR'][4]], ['fr', 'stale', '?app=maintenance#data?zone=fr'], 'UNKFR: France kept « à reconstruire » by Données: to rebuild', what='stale')
+    # then the base of the cycle in force (France kept up to date again: the store outlives c.open)
+    c.open('fuel', docs=flight_docs() + [_kept_doc('up-to-date')], airfields=True, aero_extra=_HOMONYM_EXTRA)
     wait_quote(c)
     _route_typed(c, _HOMONYM_ROUTE)
     d = cf_doc(c, lambda d: 'PAX' in [q.get('id') for q in (d.get('route') or {}).get('points') or []], 'the route read', timeout=10000)
@@ -12988,6 +13008,37 @@ def f360(c):
     c.ok(bool(said) and all(x.startswith(('Plan de vol copié', 'Copie impossible ici')) and 'ne peut pas être copié' not in x
                             and re.search(both, x) for x in said), said,
          'the notification of the copy repeats the two jumps, in order; the copy is made, never refused for it')
+
+
+@case('F361', '« Zone manquante »: « à reconstruire » only when the state Données keeps on the device says so — a zone published at the '
+      'previous cycle (a source by editions) kept up to date: no line; kept « à reconstruire »: the line and « Mettre à jour »; no state '
+      'known (no file, another cycle): nothing said of the cycle', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0739 (the user: Carburant said Italy « fichier du cycle absent — à reconstruire », Données said it up to date): the relay\'s '
+      'decision — the kept state (cache/data/status-last.json, ../data/status_kept.js), never the published cycles; « non installée » and '
+      '« ni points ni voies » as before; same words, same gesture; an invented zone XQ and an invented publication')
+def f361(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      window.AeroDB = { airacCycles: () => ['2031-03-13'] };  // the cycle in force of the fixture
+      const ZG = await import('/modules/fuel/zone_gap.js'),
+        z = { id: 'xq', published: true, names: ['XQ'] }, p = { lat: 40, lon: 20 },
+        A = (pts = 1) => ({ points: async () => Array.from({ length: pts }, (_, i) => ({ id: 'XQP' + i })),
+          publication: async () => ({ base: { xq: { cycles: { '2031-02-13': { rhythm: 'editions' } } } } }) }),
+        file = (state, current = '2031-03-13') => ({ at: Date.now(), current, parserVersion: 27, zones: { xq: { state, reasons: [] } } }),
+        data = f => ({ get: async path => path === 'cache/data/status-last.json' ? f : null }),
+        st = async (f, a = A(), zz = z) => ZG.zoneState(a, zz, p, await ZG.keptOf(data(f))),
+        tt = (row, v) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), esc = x => String(x),
+        line = async f => ZG.gapHtml(await ZG.gapOf(A(), p, 'fr', [{ ...z, frames: [[19, 39, 21, 41]] }], await ZG.keptOf(data(f))), { tt, esc });
+      const html = await line(file('stale'));
+      return [await st(file('up-to-date')), await st(file('stale')), await st(null), await st(file('stale', '2031-02-13')),
+        await st(file('never-built')), await st(file('up-to-date'), A(0)), await st(file('stale'), A(), { ...z, published: false }),
+        await line(file('up-to-date')), html.includes('XQ : base installée, fichier du cycle absent — à reconstruire'), html.includes('Mettre à jour XQ')];
+    }""")
+    c.eq(got[:7], ['ok', 'stale', 'ok', 'ok', 'ok', 'empty', 'absent'],
+         'kept up to date: nothing (red before: « stale » from the published cycle); kept « à reconstruire »: stale; no file, or kept under '
+         'another cycle: nothing said of the cycle; never built: not « à reconstruire »; no point around: empty; not published: absent',
+         what='states')
+    c.eq(got[7:], ['', True, True], 'no line for a zone kept up to date; kept « à reconstruire »: the same words and the same gesture', what='line')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
