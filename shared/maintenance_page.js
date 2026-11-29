@@ -3368,9 +3368,9 @@
   const aeroFetchMsg = {},
     aeroFetching = new Set();
   // ---- axes de ravitaillement : PDF de la MILAIP (DIRCAM, section ENR 5.7) → miam-enr-5-7-tracks.xml du dossier SIA
-  // pdf.js chargé à la demande (jsDelivr, réseau au premier import) ; texte des pages lu par AarTracks.parseEnr57,
+  // pdf.js chargé à la demande depuis la suite (shared/vendor/pdfjs/, Q-0140 lot C : plus de CDN, pas de réseau) ; texte des pages lu par AarTracks.parseEnr57,
   // anomalies (miam:issues) montrées avant l'écriture ; l'ancien fichier part dans _archives/, la base est mise à jour.
-  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+  const PDFJS = () => new URL('shared/vendor/pdfjs/', root()).href;
   let enr57 = null; // { busy, error, file, tracks, issues, edition, xml, written }
   /** HTML de l'état de l'import ENR 5.7 (enr57) : en cours, erreur, ou axes lus, anomalies, édition et bouton d'écriture. */
   function enr57Html() {
@@ -3411,15 +3411,15 @@
       if (!window.AarTracks) throw new Error('shared/aar_tracks.js');
       let pdfjs;
       try {
-        pdfjs = await import(`${PDFJS}pdf.min.mjs`);
+        pdfjs = await import(`${PDFJS()}pdf.min.mjs`);
       } catch {
-        throw new Error(t(['pdf.js injoignable (réseau nécessaire au premier import)',
-          'pdf.js unreachable (network needed for the first import)',
-          'pdf.js nicht erreichbar (Netz für den ersten Import nötig)',
-          'pdf.js inaccesible (red necesaria en la primera importación)'
+        throw new Error(t(['pdf.js introuvable dans la suite (shared/vendor/pdfjs)',
+          'pdf.js not found in the suite (shared/vendor/pdfjs)',
+          'pdf.js in der Suite nicht gefunden (shared/vendor/pdfjs)',
+          'pdf.js no encontrado en la suite (shared/vendor/pdfjs)'
         ]));
       }
-      pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
+      pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS()}pdf.worker.min.mjs`;
       const doc = await pdfjs.getDocument({
         data: new Uint8Array(await file.arrayBuffer())
       }).promise;

@@ -824,10 +824,10 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def guess_type(self, path):
-        """Type MIME servi ; config/repository_tree, sans extension, est un script."""
-        # config/repository_tree (sans extension) est un script : avec nosniff, servi en octet-stream il ne
-        # s'exécuterait pas (plus de menu ni de barre latérale)
-        if os.path.basename(str(path).split('?')[0]) == 'repository_tree':
+        """Type MIME servi ; config/repository_tree, sans extension, et les modules .mjs (pdf.js) sont des scripts."""
+        # repository_tree (sans extension) et les .mjs sont des scripts : avec nosniff, servis avec un autre type (octet-stream, ou
+        # celui du registre de Windows) ils ne s'exécuteraient pas (plus de menu ni de barre latérale ; pdf.js)
+        if (n := os.path.basename(str(path).split('?')[0])) == 'repository_tree' or n.lower().endswith('.mjs'):
             return 'text/javascript'
         return super().guess_type(path)
 

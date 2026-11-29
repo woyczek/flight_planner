@@ -1,8 +1,8 @@
 """Politique de sécurité du contenu (CSP) de la suite, commune au lanceur (en-tête, tools/launch.py) et au site sans
 lanceur (balise meta posée dans chaque page par tools/build_pages.py : GitHub Pages n'envoie pas d'en-têtes ; l'appli
 iOS reprend ce site). Les pages ne contactent (fetch, cartes, workers) que la suite et les services prévus : un script
-injecté ne peut plus envoyer les données ailleurs par requête. Scripts : ceux de la suite, en ligne (pages actuelles),
-pdf.js et acorn épinglés. Images : celles de la suite, en données (data:) ou locales (blob:) seulement (SOG-0574, décision de l'ergonome du
+injecté ne peut plus envoyer les données ailleurs par requête. Scripts : ceux de la suite (dont pdf.js, dans shared/vendor/pdfjs/), en ligne
+(pages actuelles), et acorn épinglé. Images : celles de la suite, en données (data:) ou locales (blob:) seulement (SOG-0574, décision de l'ergonome du
 23 nov. 2026 : une image d'un autre hôte est refusée ; les fonds de carte passent par fetch, donc par connect-src, pas par img-src). Liens et
 navigation : non restreints (liens d'aide) — fuite résiduelle documentée (docs/technique/AUDIT_SECURITE_2026-10-07.md, M2 ; APPLI_AUTONOME_SECURITE.md, S1).
 """
@@ -30,7 +30,7 @@ CONNECT = [
     # base mondiale des aérodromes (sources.airports) et purge de son cache
     'https://cdn.jsdelivr.net', 'https://purge.jsdelivr.net',
 ]
-SCRIPTS = ['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/', 'https://cdnjs.cloudflare.com/ajax/libs/acorn/']
+SCRIPTS = ['https://cdnjs.cloudflare.com/ajax/libs/acorn/']      # pdf.js n'est plus chargé d'un CDN : il est dans shared/vendor/pdfjs/ (Q-0140, lot C, 29 nov. 2026) ; jsDelivr reste en connect-src seulement (base mondiale des aérodromes)
 ORIGIN_RE = re.compile(r'^(?:https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?|http://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?)$')
 
 
