@@ -13421,3 +13421,5 @@ def a414(c):
         c.eq(norm(c.text('[data-loadfail] [data-reload]')), 'Recharger la page', 'the button says « Recharger la page »', what='text')
     c.wait(6000)   # past the 5 s of the replay timer
     c.eq([u for u in seen if 'retry=' in u], [], 'no replay under ?retry= was tried (neither at once nor by the timer)', what='no replay')
+    # the file we cut on purpose: when the service worker controls the page it answers 503 to the aborted meta.js, and the browser logs it (as in A263, roadmap.js)
+    c.errors[:] = [e for e in c.errors if '/modules/hello/meta.js' not in e]
