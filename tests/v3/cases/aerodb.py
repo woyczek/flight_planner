@@ -24183,3 +24183,49 @@ def k675(c):
     c.eq({k: v.startswith('À interpréter') for k, v in items.items()}, {'LF9200': True, 'LF9201': True},
          'the H24 rules of the departure and of the arrival, with no SID and no STAR read, stay « À interpréter » (red before: « Hors horaire au passage estimé (UTC) »)', what='assessment')
     c.eq(out['rad']['decided'], 0, 'and they are not counted decided', what='decided')
+
+
+@case('K674', 'Route engine, SOG-0735 (d): ONE designation per word of the written route — a segment the base names with a double designation (« A1-B2 ») is written with the designation of the word before it, else of the word after it, else its first; `Nav.format_path` and `written_route` write the same text; plain names, DCT and the reference routes are unchanged',
+      'K', static=True,
+      rule='SOG-0735 (d) (the user, 29 Nov 2026; the relay): the engine wrote « … FES M372 AGOVA H400-M372 MAK B11 ESS … » — « H400-M372 » is the name the Moroccan base publishes for a segment that belongs to two routes, but an ICAO plan carries ONE designator per route word and the IFPS does not know « H400-M372 ». Invented base: LFPO → EIDW over A1, with the middle segment published as « A1-B2 » and the last as B2')
+def k674(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools'), str(c.root / 'tests' / 'v3')]
+    import route_fixture as RF
+    from route_engine import engine, import_books as I, plan as PL
+    one = engine.single_names
+    c.eq(one(['DCT', 'M372', 'H400-M372', 'B11']), ['DCT', 'M372', 'M372', 'B11'], 'the designation of the word BEFORE it', what='before')
+    c.eq(one(['DCT', 'H400-M372', 'M372']), ['DCT', 'M372', 'M372'], 'else the one of the word AFTER it (it is the only one they share)', what='after')
+    c.eq(one(['L9', 'H400-M372', 'W1']), ['L9', 'H400', 'W1'], 'else the first', what='first')
+    c.eq(one(['UH400-UM372', 'UM372', 'DCT', 'A1', 'B2']), ['UM372', 'UM372', 'DCT', 'A1', 'B2'], 'a plain name, DCT and the others are unchanged (same length)', what='plain')
+    nodes = {k: {'id': k, 'lat': 50 + i * 0.1, 'lon': 1 + i * 0.1} for i, k in enumerate(['P0', 'P1', 'P2', 'P3'])}
+    nav = engine.Nav.__new__(engine.Nav)
+    nav.nodes = nodes
+    path = [('P0', 'P1', {'route': 'A1'}), ('P1', 'P2', {'route': 'A1-B2'}), ('P2', 'P3', {'route': 'B2'})]
+    legs = [{'via': e['route'], 'end': {'id': v}} for u, v, e in path]
+    c.eq((nav.format_path('P0', path), engine.written_route('P0', legs)), ('P0 A1 P2 B2 P3',) * 2, 'format_path and written_route write the SAME text (the test of the level marks compares them): the double segment joins the A1 word before it', what='format_path')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        d = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets())
+        I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(rad)[1]]))
+
+        def route(names):
+            aw = json.load(open(os.path.join(d, 'airways.json'), encoding='utf-8'))
+            for seg, name in zip(aw['data'], names):
+                seg['route'] = name
+            with open(os.path.join(d, 'airways.json'), 'w', encoding='utf-8') as f:
+                json.dump(aw, f)
+            PL.drop_contexts()
+            res = PL.compute({'dep': 'LFPO', 'arr': 'EIDW', 'fl': 90, 'date': '2026-11-09T12:00', 'enable_fra': False}, data, os.path.join(data, 'route', 'rad.json.gz'), None)
+            return res['primary']['route']
+        c.eq(route(['A1', 'A1', 'A1']), 'LFPO DCT OLZOM A1 BOYNE DCT EIDW', 'a reference route (plain names) is unchanged', what='plain route')
+        got = route(['A1', 'A1-B2', 'B2'])
+        c.eq(got, 'LFPO DCT OLZOM A1 KEPAD B2 BOYNE DCT EIDW', 'the computed route carries ONE designation per word: « A1-B2 » is written A1 (red before: « … A1 SITET A1-B2 KEPAD B2 … »)', what='double route')
+        c.ok('-' not in got.replace('LFPO DCT', ''), got, 'no compound designation is left in the text')

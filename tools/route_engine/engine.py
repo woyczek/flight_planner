@@ -14,6 +14,7 @@ from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de crois
 from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
 from . import space_dct      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
+from .designation import single_names      # SOG-0735 (d) : UNE désignation par mot de la route écrite (fonctions pures)
 
 HERE = Path(__file__).resolve().parent
 DATA_DIR = None   # SOG-0081 : dossier des données (sia/base, proc) posé par le travail du lanceur ; None : <root>/data, comme RouteSim 2
@@ -113,9 +114,9 @@ def yoyo(levels):
 def written_route(dep,legs,via=(),marks=None):
     """SOG-0401 : le texte de la route depuis ses tronçons, écrit comme `Nav.format_path` l'écrit (une voie, puis le point où elle se termine ; les tronçons qui se suivent sur la même voie ne font qu'un mot), avec, en plus, un groupe de niveau « POINT/Fnnn »
     sur le point de DÉPART des tronçons que `marks` désigne ({ indice du tronçon : niveau en centaines de pieds }) : ce point reste dans le texte, la voie est répétée après lui (« B1 SITET/F195 B1 KEPAD »). Le départ (indice 0) et l'arrivée n'en portent jamais."""
-    marks=marks or {}; words=[[dep,None]]; last=None
+    marks=marks or {}; words=[[dep,None]]; last=None; names=single_names([leg['via'] for leg in legs])
     for n,leg in enumerate(legs):
-        name=leg['via']; end=leg['end']['id']
+        name=names[n]; end=leg['end']['id']
         if end==words[-1][0]:continue      # SOG-0668 : jamais deux points identiques de suite (ROUTE138) : un tronçon qui revient au point écrit n'est pas écrit
         if n>0 and n in marks:words[-1][1]=marks[n]
         if last==name and last!='DCT' and words[-1][0] not in via and words[-1][1] is None:words[-1][0]=end
@@ -939,13 +940,14 @@ class Nav:
         return e
 
     def format_path(self,dep,path,via=()):
-        words=[dep]; last=None
+        words=[dep]; last=None; path=list(path); names=iter(single_names([e['route'] for u,v,e in path if e.get('kind')!='FRA_GATE']))
         for u,v,e in path:
             if e.get('kind')=='FRA_GATE': continue
+            name=next(names)
             if self.nodes[v]['id']==words[-1]: continue      # SOG-0668 : jamais deux points identiques de suite (ROUTE138 : un direct d'un point vers LUI-MÊME ; deux points de la base de même nom, à quelques mètres) : le tronçon qui revient au point écrit n'est pas écrit
-            if last==e['route'] and last!='DCT' and words[-1] not in via: words[-1]=self.nodes[v]['id']
-            else: words.extend([e['route'],self.nodes[v]['id']])
-            last=e['route']
+            if last==name and last!='DCT' and words[-1] not in via: words[-1]=self.nodes[v]['id']
+            else: words.extend([name,self.nodes[v]['id']])
+            last=name
         return ' '.join(words)
 
     def alternate_routes(self,dep,arr,fl,radius,blocks=(),count=3,profile_options=None,allow_steps=False,via=(),when=None,enable_fra=True,terminal=None,return_paths=False):
