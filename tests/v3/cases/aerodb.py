@@ -24153,3 +24153,33 @@ def k673(c):
     c.eq(r['zdAirways'], ['DSPLIT'], 'zone ZD: in a cycle that has both, the split folder comes before the whole file (the engine reads the modern set first)', what='zd airways')
     c.eq(r['stale'], {'za': {'airways': '2026-10-01', 'points': '2026-10-01'}, 'zb': None, 'zc': None, 'zd': {'airways': '2026-09-03'}},
          'the zone says which kinds it reads from an older cycle (stats().stale): ZA airways and points, ZD airways; ZB and ZC none', what='stale')
+
+
+@case('K675', 'Route engine, SOG-0736 (b): a rule of Annex 3A DEP / ARR with no leg to check (an aerodrome whose SID or STAR is not read: no leg of that phase) is NEVER classed « out of schedule » nor counted decided — it stays « À interpréter »; an H24 rule of the departure aerodrome on a route with no SID',
+      'K', static=True,
+      rule='SOG-0736 (the user, 29 Nov 2026: ES5548, Annex 3A DEP, « route obligatoire au départ d\'ESSA au FL095 et au-dessus », H24): the engine dropped it as « Hors horaire au passage estimé (UTC) » and counted it decided, because with no SID read for the aerodrome the list of legs to time was empty and any([]) is false; the same for every 3A rule of an aerodrome with no SID or STAR read. Invented aerodrome LFPO (no SID in the fixture base), rule LF9200 H24')
+def k675(c):
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools'), str(c.root / 'tests' / 'v3')]
+    import route_fixture as RF
+    from route_engine import import_books as I, plan as PL, view
+    pad = lambda row: row + [''] * (14 - len(row))
+    dep_head = ['Change Ind.', 'Valid From', 'Valid Until', 'DEP ID', 'DEP AD', 'Last PT SID / SID ID', 'DCT DEP PT', 'DEP FPL Options', 'DEP Time Applicability', 'DEP Operational Goal', 'DEP Remarks', 'NAS / FAB', 'Release Date', 'Special Event and  Crisis']
+    arr_head = ['Change Ind.', 'Valid From', 'Valid Until', 'ARR ID', 'ARR AD', 'First PT STAR / STAR ID', 'DCT ARR PT', 'ARR FPL Options', 'ARR Time Applicability', 'ARR Operational Goal', 'ARR Remarks', 'NAS / FAB', 'Release Date', 'Special Event and  Crisis']
+    rows = {'Annex 3A DEP': [dep_head, pad(['NEW', '29 OCT 2026 [2611]', 'UFN', 'LF9200', 'LFPO', '(OLZOM)', '', 'COMPULSORY FOR TFC\nRFL ABV FL045 IN LF', 'H24', 'Fixture departure rule'])],
+            'Annex 3A ARR': [arr_head, pad(['NEW', '29 OCT 2026 [2611]', 'UFN', 'LF9201', 'EIDW', '(BOYNE)', '', 'COMPULSORY FOR TFC\nRFL ABV FL045 IN LF', 'H24', 'Fixture arrival rule'])]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, [(n, rows.get(n, s)) for n, s in RF.rad_sheets()])
+        I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(rad)[1]]))
+        req = view.to_request({'action': 'compute', 'adep': 'LFPO', 'adest': 'EIDW', 'fl': 90, 'date': '2026-11-09T12:00'})
+        out = view.to_view(PL.compute(req, data, os.path.join(data, 'route', 'rad.json.gz'), None), req, include_raw=False)
+    items = {i['id']: i['assessment'] for i in out['rad']['items'] if i['id'] in ('LF9200', 'LF9201')}
+    c.eq({k: v.startswith('À interpréter') for k, v in items.items()}, {'LF9200': True, 'LF9201': True},
+         'the H24 rules of the departure and of the arrival, with no SID and no STAR read, stay « À interpréter » (red before: « Hors horaire au passage estimé (UTC) »)', what='assessment')
+    c.eq(out['rad']['decided'], 0, 'and they are not counted decided', what='decided')
