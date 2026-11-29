@@ -1,0 +1,9 @@
+pdf.js (Mozilla), version 4.10.38, licence Apache-2.0 (pdfjs.LICENSE).
+Source : registre npm, paquet pdfjs-dist@4.10.38, archive https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.10.38.tgz
+(10 346 793 octets), SHA-512 publiée par le registre, contrôlée avant extraction :
+  sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==
+Fichiers gardés (build/ de l'archive, tels quels) et leur SHA-256 en base 64 (la même que celle de jsDelivr) :
+  pdf.min.mjs         352 645 octets  J/wqBXoA+SpDNK0G4X29clmRKVTp+392QAvMpf0ZCpw=
+  pdf.worker.min.mjs  1 375 838 octets  G6oYRMicgKWyeXyRbnWrKSVL5G2OnLU8tjZNeq2EvjY=
+Posé le 29 nov. 2026 (Q-0140 : oui de l'utilisateur, lot C de l'audit de sécurité) : plus de chargement depuis un CDN, la politique
+de contenu n'ouvre plus script-src à jsDelivr. Ne jamais éditer ces fichiers ; une mise à jour = un nouveau SOURCE.txt et un nouveau contrôle.

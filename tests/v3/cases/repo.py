@@ -4477,3 +4477,47 @@ def i67(c):
         shutil.rmtree(tmp, ignore_errors=True)
     src = (c.root / 'tools' / 'csp_policy.py').read_text(encoding='utf-8')
     c.ok("'module.js'" not in src.split('def module_files')[1].split('def module_hosts')[0], '', 'module_files names no module.js')
+
+
+@case('I68', 'pdf.js is in the suite (shared/vendor/pdfjs/), not on a CDN: the files are the published ones (SHA-256 and SHA-512 of the source), the page loads them from the suite, and no policy opens script-src to jsDelivr (Q-0140, lot C)', 'I', static=True,
+      rule='Q-0140 (the user, 29 Nov 2026: « Oui aux trois »), audit lot 5 (C): pdf.js 4.10.38 was imported from cdn.jsdelivr.net with no integrity check, and script-src named that host; the two files of the npm package pdfjs-dist@4.10.38 (checked against the SHA-512 the registry publishes, then extracted) are in shared/vendor/pdfjs/, shared/maintenance_page.js imports them from the suite, tools/csp_policy.py SCRIPTS no longer names jsDelivr (connect-src keeps it: the world aerodrome base), the launcher serves .mjs as text/javascript. The counter-proof: with the old SCRIPTS the same check goes red')
+def i68(c):
+    import base64
+    import hashlib
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    P = importlib.import_module('csp_policy')
+    L = importlib.import_module('launch')
+    d = c.root / 'shared' / 'vendor' / 'pdfjs'
+    # the files are byte for byte the published ones (SHA-256 in base 64: the one jsDelivr publishes for the same files, written here in clear)
+    want = {'pdf.min.mjs': ('J/wqBXoA+SpDNK0G4X29clmRKVTp+392QAvMpf0ZCpw=', 352645),
+            'pdf.worker.min.mjs': ('G6oYRMicgKWyeXyRbnWrKSVL5G2OnLU8tjZNeq2EvjY=', 1375838)}
+    for name, (sha, size) in want.items():
+        b = (d / name).read_bytes()
+        c.eq((len(b), base64.b64encode(hashlib.sha256(b).digest()).decode()), (size, sha), f'{name}: the size and the SHA-256 of the published file', what=name)
+    srcnote = (d / 'SOURCE.txt').read_text(encoding='utf-8')
+    c.ok('sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==' in srcnote and 'pdfjs-dist@4.10.38' in srcnote, srcnote[:200],
+         'SOURCE.txt names the package, the version and the SHA-512 the registry publishes')
+    c.ok((d / 'pdfjs.LICENSE').is_file(), '', 'the licence is kept beside the files')
+    # the page loads them from the suite, never from a host
+    page = (c.root / 'shared' / 'maintenance_page.js').read_text(encoding='utf-8')
+    c.ok("new URL('shared/vendor/pdfjs/', root())" in page and 'cdn.jsdelivr.net/npm' not in page, '', 'maintenance_page.js: pdf.js comes from shared/vendor/pdfjs/ and no jsDelivr npm address is left')
+    # no policy gives script-src to jsDelivr: the header, the meta of the site without launcher, a page of the table
+    cut = lambda pol, name: next((x.strip() for x in pol.split(';') if x.strip().startswith(name + ' ')), '')
+    page_path = '/apps/outils/pelicandromes/index.html'
+    for what, pol in (('the launcher header', L.csp_policy()), ('the meta of the site without launcher', P.value(meta=True)), ('a page of the table', L.csp_policy(page_path))):
+        scripts = cut(pol, 'script-src')
+        c.ok('jsdelivr' not in scripts and "'self'" in scripts, scripts, f'{what}: script-src names no jsDelivr host')
+        c.ok('https://cdn.jsdelivr.net' in cut(pol, 'connect-src'), '', f'{what}: connect-src keeps jsDelivr (the world aerodrome base)')
+    # the module and its worker load from the suite: worker-src is 'self' blob: only
+    c.eq(cut(P.value(meta=True), 'worker-src'), "worker-src 'self' blob:", 'the worker of pdf.js loads from the suite', what='worker-src')
+    # the launcher serves .mjs as JavaScript (with nosniff a module of another type does not run)
+    c.eq(L.Setup.guess_type(None, 'shared/vendor/pdfjs/pdf.min.mjs'), 'text/javascript', 'the launcher serves .mjs as text/javascript', what='.mjs type')
+    c.eq(L.Setup.guess_type(None, 'shared/vendor/pdfjs/pdf.min.mjs?v=abc123'), 'text/javascript', 'also with a version in the address', what='.mjs type with ?v=')
+    # the counter-proof: with the old SCRIPTS the same check goes red (the guard sees the host)
+    old = P.SCRIPTS
+    try:
+        P.SCRIPTS = ['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/', *old]
+        c.ok('jsdelivr' in cut(P.value(meta=True), 'script-src'), '', 'with the old list the script-src names jsDelivr: the check above would fail')
+    finally:
+        P.SCRIPTS = old
