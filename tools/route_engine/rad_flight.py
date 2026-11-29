@@ -557,6 +557,7 @@ def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None
         # beginning during a segment, rather than only the departure clock.
         import datetime as dt
         timed=affected or ([i for i,l in enumerate(legs) if l['kind']=='SID'] if sheet.endswith('DEP') else [i for i,l in enumerate(legs) if l['kind'] in ['STAR','APPROACH_LINK']] if sheet.endswith('ARR') else list(range(len(legs))))
+        if not timed:continue      # SOG-0736 (b) : aucun tronçon à contrôler (un terrain sans SID ni STAR lue : la règle du départ ou de l'arrivée n'en vise aucun) : la règle n'est JAMAIS classée « hors horaire » (any([]) est faux) ni comptée décidée : elle reste « À interpréter »
         def run(applicability):
             outcomes=[]
             for util,clock in plist:
