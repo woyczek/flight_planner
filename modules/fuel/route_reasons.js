@@ -331,6 +331,9 @@ function airacNo(c) {
   const [y, m, d] = s.split('-').map(Number);
   return airacOf(new Date(Date.UTC(y, m - 1, d)));
 }
+/** La langue d'une phrase de ROWS : celle de l'écran si la rangée a ses quatre langues, sinon le français (une rangée en français seul,
+ *  dette SOG-0680) — les noms et les dates qu'elle contient sont dits dans SA langue : une seule langue par phrase (F306, train 19). */
+const rowLang = (row, lang) => Array.isArray(row) && row.length === 4 ? lang : 'fr';
 /** SOG-0695 (le relais, 27/11) : le cycle dit « cycle 2610 » (le numéro AIRAC) ; sans numéro, un vrai jour « du 01/10/2026 » ; ni l'un ni
  *  l'autre : '' (la ligne rend alors le texte du moteur, jamais une date fausse). */
 const cycleWords = (c, t, lang) => (n => n ? t(ROWS.staleNo, {
@@ -456,20 +459,21 @@ export function compose(reason, t, lang = 'fr', ctx = {}) {
       if (String(v.zone).toLowerCase() === 'be' && isDay(v.deposited)) return t(ROWS.staleBe, {
         date: dayOf(v.deposited, lang)
       });
-      const routes = Array.isArray(v.routes) ? v.routes.filter(has) : [],
-        zones = Array.isArray(v.zones) ? v.zones.filter(z => has(z?.zone) && cycleWords(z?.cycle, t, lang)) : [];
+      const sl = rowLang(ROWS.stale_cycle, lang), // la langue des phrases périmées : le nom de l'État et la date dans la même
+        routes = Array.isArray(v.routes) ? v.routes.filter(has) : [],
+        zones = Array.isArray(v.zones) ? v.zones.filter(z => has(z?.zone) && cycleWords(z?.cycle, t, sl)) : [];
       // SOG-0695 : plusieurs États (mergeStale) — « Allemagne (cycle …), Portugal (cycle …) : données périmées. … »
       if (zones.length > 1) return t(routes.length ? ROWS.staleMany : ROWS.staleMany0, {
         zones: zones.map(z => t(ROWS.staleOne, {
-          zone: zoneName(z.zone, lang),
-          cycle: cycleWords(z.cycle, t, lang)
+          zone: zoneName(z.zone, sl),
+          cycle: cycleWords(z.cycle, t, sl)
         })).join(', '),
         routes: routes.join(', ')
       });
-      if (!has(v.zone) || !cycleWords(v.cycle, t, lang)) return fallback;
+      if (!has(v.zone) || !cycleWords(v.cycle, t, sl)) return fallback;
       return t(routes.length ? ROWS.stale_cycle : ROWS.stale_cycle0, {
-        zone: zoneName(v.zone, lang),
-        cycle: cycleWords(v.cycle, t, lang),
+        zone: zoneName(v.zone, sl),
+        cycle: cycleWords(v.cycle, t, sl),
         routes: routes.join(', ')
       });
     }
