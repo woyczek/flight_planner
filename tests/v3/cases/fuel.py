@@ -13012,7 +13012,8 @@ def f360(c):
 
 @case('F361', '« Zone manquante »: « à reconstruire » only when the state Données keeps on the device says so — a zone published at the '
       'previous cycle (a source by editions) kept up to date: no line; kept « à reconstruire »: the line and « Mettre à jour »; no state '
-      'known (no file, another cycle): nothing said of the cycle', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      'known (no file, another cycle, kept less than two minutes ago): nothing said of the cycle', 'F', tags=('fuel',), designs=('standard',),
+      screens=False, langs4=False,
       rule='SOG-0739 (the user: Carburant said Italy « fichier du cycle absent — à reconstruire », Données said it up to date): the relay\'s '
       'decision — the kept state (cache/data/status-last.json, ../data/status_kept.js), never the published cycles; « non installée » and '
       '« ni points ni voies » as before; same words, same gesture; an invented zone XQ and an invented publication')
@@ -13024,7 +13025,7 @@ def f361(c):
         z = { id: 'xq', published: true, names: ['XQ'] }, p = { lat: 40, lon: 20 },
         A = (pts = 1) => ({ points: async () => Array.from({ length: pts }, (_, i) => ({ id: 'XQP' + i })),
           publication: async () => ({ base: { xq: { cycles: { '2031-02-13': { rhythm: 'editions' } } } } }) }),
-        file = (state, current = '2031-03-13') => ({ at: Date.now(), current, parserVersion: 27, zones: { xq: { state, reasons: [] } } }),
+        file = (state, current = '2031-03-13', ago = 6e5) => ({ at: Date.now() - ago, current, parserVersion: 27, zones: { xq: { state, reasons: [] } } }),
         data = f => ({ get: async path => path === 'cache/data/status-last.json' ? f : null }),
         st = async (f, a = A(), zz = z) => ZG.zoneState(a, zz, p, await ZG.keptOf(data(f))),
         tt = (row, v) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), esc = x => String(x),
@@ -13032,13 +13033,14 @@ def f361(c):
       const html = await line(file('stale'));
       return [await st(file('up-to-date')), await st(file('stale')), await st(null), await st(file('stale', '2031-02-13')),
         await st(file('never-built')), await st(file('up-to-date'), A(0)), await st(file('stale'), A(), { ...z, published: false }),
+        await st(file('stale', '2031-03-13', 3e4)),
         await line(file('up-to-date')), html.includes('XQ : base installée, fichier du cycle absent — à reconstruire'), html.includes('Mettre à jour XQ')];
     }""")
-    c.eq(got[:7], ['ok', 'stale', 'ok', 'ok', 'ok', 'empty', 'absent'],
+    c.eq(got[:8], ['ok', 'stale', 'ok', 'ok', 'ok', 'empty', 'absent', 'ok'],
          'kept up to date: nothing (red before: « stale » from the published cycle); kept « à reconstruire »: stale; no file, or kept under '
-         'another cycle: nothing said of the cycle; never built: not « à reconstruire »; no point around: empty; not published: absent',
-         what='states')
-    c.eq(got[7:], ['', True, True], 'no line for a zone kept up to date; kept « à reconstruire »: the same words and the same gesture', what='line')
+         'another cycle: nothing said of the cycle; never built: not « à reconstruire »; no point around: empty; not published: absent; '
+         'kept « à reconstruire » 30 s ago: not shown by Données, nothing said', what='states')
+    c.eq(got[8:], ['', True, True], 'no line for a zone kept up to date; kept « à reconstruire »: the same words and the same gesture', what='line')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
