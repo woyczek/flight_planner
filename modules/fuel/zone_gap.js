@@ -10,7 +10,8 @@
 //   zoneAt(zones, p) → la zone d'une position (le plus petit cadre qui la contient, sinon le plus proche) ; null sans zones.
 //   keptOf(data, cycle) → Promise<kept | null> : SOG-0739, le dernier état par zone gardé sur l'appareil par Données
 //     (cache/data/status-last.json, lu par ../data/status_kept.js, entrée NON FIABLE) ; `cycle` : le cycle AIRAC en vigueur « AAAA-MM-JJ »
-//     (par défaut celui d'AeroDB) — gardé sous un autre cycle, il ne dit rien ; null sans fichier lisible.
+//     (par défaut celui d'AeroDB) — gardé sous un autre cycle ou depuis moins de deux minutes, il ne dit rien (la règle de Données :
+//     keptStatus) ; null sans fichier lisible.
 //   zoneState(aerodb, z, p, kept) → Promise<'absent' | 'stale' | 'empty' | 'ok'> : pas publiée ; « à reconstruire » seulement si l'état
 //     gardé (keptOf) le dit, comme Données le montre (SOG-0739 : plus jamais déduit des cycles publiés, aveugle au rythme de la source) —
 //     sans état connu, rien n'est dit du cycle ; aucun point publié à 60 NM de p.
@@ -60,12 +61,11 @@ export const KEEP_READ = ['sia', 'ead', 'held', 'partial', 'unknown'];
 
 export const zoneHref = id => `?app=maintenance#data?zone=${encodeURIComponent(id)}`;
 
-/** SOG-0739 : l'état gardé sur l'appareil (voir l'en-tête). Carburant n'attend pas de réponse du lanceur : un état gardé depuis moins de
- *  deux minutes est la dernière lecture complète, celle que Données montre alors — il compte (l'instant passé est sans fin) ; un
- *  autre cycle AIRAC que celui de l'écriture : rien (keptStatus). */
+/** SOG-0739 : l'état gardé sur l'appareil (voir l'en-tête), jugé comme Données le montre (keptStatus) : gardé depuis moins de deux
+ *  minutes ou sous un autre cycle AIRAC, il n'est pas montré — Carburant se tait alors (le relais : le côté sûr). */
 export async function keptOf(data, cycle = window.AeroDB?.airacCycles?.(1)?.[0]) {
   const file = await Promise.resolve().then(() => data?.get?.(STATUS_LAST)).catch(() => null);
-  return keptStatus(file, Infinity, cycle);
+  return keptStatus(file, Date.now(), cycle);
 }
 
 /** L'état d'une zone pour une position qu'elle devrait porter (voir l'en-tête) ; `kept` : celui de keptOf, null sans état connu. */
