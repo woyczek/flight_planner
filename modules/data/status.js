@@ -20,10 +20,12 @@ import {
   S,
   serial,
   STATUS_LAST,
-  STATUS_LAST_FRESH_MS,
   STATUS_RETRY_MS,
   tt
 } from './state.js';
+import {
+  keptStatus
+} from './status_kept.js';
 import {
   refreshRows
 } from './screen.js';
@@ -140,19 +142,18 @@ function keepStatus(st) {
     if (w && typeof w.catch === 'function') w.catch(() => {});
   } catch {}
 }
-/** Au montage : le dernier état connu gardé sur l'appareil devient l'état montré (S.status, avec S.statusOld : aucune action ne part avant la lecture du lanceur), comme une entrée NON FIABLE (M.lastStatusOf) ; sans lanceur ni verbe base/status, avec un fichier illisible, sans date ou gardé depuis moins de deux minutes : rien. */
+/** Au montage : le dernier état connu gardé sur l'appareil devient l'état montré (S.status, avec S.statusOld : aucune action ne part avant la lecture du lanceur), comme une entrée NON FIABLE (keptStatus, status_kept.js, que Carburant lit aussi) ; sans lanceur ni verbe base/status, avec un fichier illisible, sans date ou gardé depuis moins de deux minutes : rien. */
 export function seedStatus(file) {
   if (S.status || !S.ctx.launcher || !statusKnown()) return;
-  const last = M.lastStatusOf(file);
-  if (!last) return;
-  S.statusKept = M.persistable(last.status).key; // ce que le fichier dit déjà : la même lecture ne le réécrit pas, montré ou non
-  if (Date.now() - last.at < STATUS_LAST_FRESH_MS) return;
-  const cur = S.d?.cat?.airac?.cycleOf?.(Date.now())
-    ?.date; // un cycle a changé depuis l'écriture : « à jour » d'hier ne l'est plus, le dire en vert serait faux : rien n'est montré
-  if (typeof cur === 'string' && last.status.current && last.status.current !== cur) return;
-  S.status = last.status;
+  const kept = keptStatus(file, Date.now(), S.d?.cat?.airac?.cycleOf?.(Date.now())
+    ?.date
+  ); // un cycle a changé depuis l'écriture : « à jour » d'hier ne l'est plus, le dire en vert serait faux : rien n'est montré (status_kept.js, la même règle que Carburant)
+  if (!kept) return;
+  S.statusKept = kept.key; // ce que le fichier dit déjà : la même lecture ne le réécrit pas, montré ou non
+  if (!kept.shown) return;
+  S.status = kept.status;
   S.statusOld = true;
-  S.statusAt = last.at;
+  S.statusAt = kept.at;
 }
 /** Une lecture COMPLÈTE de l'état n'a pas abouti (refus, lanceur muet, réponse illisible), alors que l'écran n'a pas d'état lu de ce poste (aucun, ou le dernier connu) : UNE relance automatique après STATUS_RETRY_MS ; si elle échoue aussi, le bouton « Réessayer » (statusGaveUp). Le minuteur s'arrête au démontage ; il ne repart pas si une lecture tourne ou a réussi entre-temps. */
 function readFailed() {
