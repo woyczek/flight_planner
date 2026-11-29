@@ -12829,9 +12829,10 @@ def f356(c):
     c.eq(got['unsaid'], got['list'], 'the caller says nothing: the type as before', what='unsaid')
     c.eq(got['tf'], [{'type': 'XQAA', 'official': True}, {'type': 'XQBB', 'official': False}, {'type': 'XQCC', 'official': True},
                      {'type': 'XQDD', 'official': False}, {'type': 'XQEE', 'official': False}, {'type': 'XQZZ', 'official': False},
-                     {'type': 'XQCC'}, {'type': 'XQCC'}],
+                     {'type': 'XQCC', 'official': None}, {'type': 'XQCC', 'official': None}],
          'typeFor: an alias of an official designator gives the designator; the flag of the generator wins over the source; without '
-         'it, « manual/common » official, « hors OACI » not; absent from the base: not; an empty base or none: as before (no flag said)',
+         'it, « manual/common » official, « hors OACI » not; absent from the base: not; an empty base or none: official undefined, said '
+         'nothing (None here)',
          what='typeFor')
 
 
@@ -12966,8 +12967,11 @@ def f360(c):
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fpljumps]')", timeout=15000, what='the line before the copy')
     line = norm(c.text(f'{FUEL} [data-fpl] [data-fpljumps]') or '')
-    c.ok(re.fullmatch(r'Route à examiner : 4600N00100E → 3000N03000E, [\d  \u202f]+ NM d’un point au suivant\.', line) is not None,
-         line, 'the jump said before « Copier pour Eurocontrol », in the relay\'s words (red before: absent)')
+    # the invented route has TWO jumps (4600N00100E → 3000N03000E, 3000N03000E → LFML): one sentence each, in the order of the route
+    jump = lambda a, b: rf'Route à examiner : {a} → {b}, [\d  \u202f]+ NM d’un point au suivant\.'
+    both = jump('4600N00100E', '3000N03000E') + ' ' + jump('3000N03000E', 'LFML')
+    c.ok(re.fullmatch(both, line) is not None, line,
+         'the two jumps said before « Copier pour Eurocontrol », each named, in order, in the relay\'s words (red before: absent)')
     c.ok(c.js(f"document.querySelector('{FUEL} [data-fpl] [data-fpljumps]').classList.contains('f-warn')"), 'f-warn', 'a warning line')
     c.ok(c.js(f"document.querySelector('{FUEL} [data-rwarn]')?.classList.contains('f-warn') && /4600N00100E/.test(document.querySelector('{FUEL} [data-rwarn]').textContent)"),
          'rwarn', 'the line of the jump under the route is a warning too')
@@ -12982,8 +12986,8 @@ def f360(c):
     c.until("(window.__notes || []).some(x => x.includes('Route à examiner'))", timeout=5000, what='the copy says the jump again')
     said = [norm(x) for x in (c.js('window.__notes || []') or []) if 'Route à examiner' in x]
     c.ok(bool(said) and all(x.startswith(('Plan de vol copié', 'Copie impossible ici')) and 'ne peut pas être copié' not in x
-                            for x in said), said,
-         'the notification of the copy repeats the route to examine; the copy is made, never refused for it')
+                            and re.search(both, x) for x in said), said,
+         'the notification of the copy repeats the two jumps, in order; the copy is made, never refused for it')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
