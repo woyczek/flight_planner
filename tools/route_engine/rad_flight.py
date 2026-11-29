@@ -89,7 +89,7 @@ MAX_ITEMS=60      # SOG-0532 lot 3b : au plus ce nombre d'éléments dans une li
 def numbered_items(clock):
     """SOG-0532 lot 3b (forme H6) : les éléments d'une liste NUMÉROTÉE d'horaires (« 1. H24 2. 04:00-22:00 », « 1. A. H24 1. B. 04:00-22:00 »), ou None quand l'horaire n'est pas une telle liste (ou qu'elle ne commence pas par un repère, ou compte plus de MAX_ITEMS éléments)."""
     text=' '.join(str(clock).split())
-    marks=list(re.finditer(r'(?:^|\s)\d{1,2}\.\s+(?:[A-Z]\.\s+)?',text))
+    marks=list(re.finditer(r'(?:^|\s)\d{1,2}\.\s+(?:[A-Za-z]\.\s+)?',text))      # SOG-0736 (a) : le RAD écrit « 3. a. » en minuscules (ED2329, LE2186…) comme « 3. A. »
     if len(marks)<2 or marks[0].start()!=0 or len(marks)>MAX_ITEMS:return None
     ends=[m.start() for m in marks[1:]]+[len(text)]
     return [text[m.end():e].strip() for m,e in zip(marks,ends)]
@@ -438,55 +438,59 @@ def places(term,ctx):
     if len(atoms)==1 and atoms[0].startswith('ARR '):return [len(nodes)+1]
     return None
 
+CONJUNCT=re.compile(r'\s*&\s*|\s+AND\s+')
+TERM=re.compile(r'(ARR/DEP|DEP/ARR|DEP|ARR|VIA|RFL|ABV|BLW|BTN)\s+([A-Z0-9_*(), /-]+)')
+
+def split_and(value):
+    """SOG-0736 (a) : les termes d'une conjonction « X & Y AND Z », coupée au niveau supérieur seulement (jamais dans une parenthèse : « VIA (A DCT B) », « AT (P1, P2) »)."""
+    atoms=[];depth=0;last=0;i=0
+    while i<len(value):
+        c=value[i]
+        if c=='(':depth+=1
+        elif c==')':depth=max(0,depth-1)
+        elif depth==0:
+            m=CONJUNCT.match(value,i)
+            if m and m.end()>i:
+                atoms.append(value[last:i]);i=last=m.end();continue
+        i+=1
+    atoms.append(value[last:])
+    return [a.strip() for a in atoms]
+
 def conjunction(value,ctx,rad):
-    matches=list(re.finditer(r'(ARR/DEP|DEP/ARR|DEP|ARR|VIA|RFL|ABV|BLW|BTN)\s+([A-Z0-9_*(), /-]+?)(?=\s*(?:&|\bAND\b|$))',value))
-    if not matches:return None
-    residue=value
-    tests=[]
-    for m in reversed(matches):residue=residue[:m.start()]+residue[m.end():]
-    if re.sub(r'\bAND\b|[&\s]','',residue):return None
-    for m in matches:
-        spec=m[2]
-        if m[1]=='BTN':      # SOG-0501 (e) : « BTN FL245-FL660 AT point » : le niveau du PROFIL au point, entre deux niveaux
-            a=BTN_ATOM.fullmatch('BTN '+spec.strip())
-            if not a:return None
-            t=between_test(a[1],a[2],a[3],ctx)
-            if t is None:return None
-            tests.append(t);continue
-        if m[1] in ('ABV','BLW') or (m[1]=='RFL' and re.search(r'\bAT\b',spec)):      # SOG-0401 : « ABV FLnnn AT point » : le niveau du PROFIL au point
-            a=AT_ATOM.fullmatch(((m[1]+' ') if m[1]!='RFL' else 'RFL ')+spec.strip()) if m[1]!='RFL' else AT_ATOM.fullmatch('RFL '+spec.strip())
-            if not a:
-                text=((m[1]+' ') if m[1]!='RFL' else 'RFL ')+spec.strip()
-                lst=AT_LIST.fullmatch(text)      # SOG-0501 (e) : une LISTE de points : vrai à l'un d'eux, faux à aucun, sinon non décidé
-                if lst:
-                    each=[at_test(lst[1],lst[2],x.strip(),ctx) for x in lst[3].split(',')]
-                    t=True if any(r is True for r in each) else False if all(r is False for r in each) else None
-                else:
-                    run=AT_RUN.fullmatch(text)      # SOG-0532 lot 3a (forme L1) : le niveau LE LONG d'une suite « (A UL607 B) »
-                    if not run:return None
-                    t=run_test(run[1],run[2],run[3],ctx)
-            else:t=at_test(a[1],a[2],a[3],ctx)
-            if t is None:return None
-            tests.append(t);continue
-        if m[1]=='RFL':      # SOG-0401 : le niveau demandé (ctx['fl'], le niveau déposé) ; inconnu ou sur la limite : non décidé
-            t=rfl_test(spec,ctx.get('fl'))
-            if t is None:return None
-            tests.append(t);continue
-        if m[1]=='VIA' and rad_via.read(spec.strip()) is not None:      # SOG-0401 (forme B) : « VIA (A DCT B) », « VIA (A L607 B) », « VIA (* DCT B) » : une SUITE, lue dans l'ordre du vol (vrai, faux, ou non décidé)
-            t=rad_via.match(spec.strip(),ctx.get('legs'),aliases,ctx.get('known'))
-            if t is None:return None
-            tests.append(t);continue
-        if names(spec)&{'AND','OR','EXC','DEP','ARR','VIA','ABV','BLW','FL','RFL','TYP','PBN','NOT','DCT','SID','STAR','BELOW','ABOVE','EXCEPT'}:return None
-        if m[1] in ['DEP','ARR','ARR/DEP','DEP/ARR']:
-            if any(not (re.fullmatch('[A-Z0-9_*]{4}',t) or t in rad.groups) for t in names(spec)):return None
-            tests.append(any(rad.match(spec,ctx[end]) for end in (['dep','arr'] if '/' in m[1] else [m[1].lower()])))      # SOG-0501 (e) : « ARR/DEP X » : X est le départ OU l'arrivée
-        else:
-            tokens=names(spec)
-            if any('_' in t or '*' in t for t in tokens):return None
-            if len(tokens)>1 and ',' not in spec:return None
-            if ctx.get('known') is not None and not tokens<=ctx['known']:return None
-            tests.append(bool(tokens & ctx['all']))
-    return all(tests)
+    """SOG-0736 (a) (B, décision de l'ergonome du 29/11) : une conjonction est FAUSSE dès qu'un de ses termes est décidé FAUX, même si un autre terme est illisible (« DEP EDDK & FLT-TYPE (M) » pour un vol d'un autre terrain : fausse sans savoir ce qu'est FLT-TYPE : de la logique, pas une supposition) ; vraie si tous les termes sont vrais ; sinon (aucun faux, un terme illisible) NON décidée. Avant : le premier terme illisible rendait toute la conjonction non décidée."""
+    results=[conjunction_term(atom,ctx,rad) for atom in split_and(value)]
+    return False if any(r is False for r in results) else None if any(r is None for r in results) else True
+
+def conjunction_term(atom,ctx,rad):
+    """Un terme d'une conjonction (un mot-clé et ses noms) : vrai, faux, ou None (illisible ou non décidé)."""
+    m=TERM.fullmatch(atom)
+    if not m:return None
+    kind,spec=m[1],m[2]
+    if kind=='BTN':      # SOG-0501 (e) : « BTN FL245-FL660 AT point » : le niveau du PROFIL au point, entre deux niveaux
+        a=BTN_ATOM.fullmatch('BTN '+spec.strip())
+        return between_test(a[1],a[2],a[3],ctx) if a else None
+    if kind in ('ABV','BLW') or (kind=='RFL' and re.search(r'\bAT\b',spec)):      # SOG-0401 : « ABV FLnnn AT point » : le niveau du PROFIL au point
+        a=AT_ATOM.fullmatch(((kind+' ') if kind!='RFL' else 'RFL ')+spec.strip()) if kind!='RFL' else AT_ATOM.fullmatch('RFL '+spec.strip())
+        if a:return at_test(a[1],a[2],a[3],ctx)
+        text=((kind+' ') if kind!='RFL' else 'RFL ')+spec.strip()
+        lst=AT_LIST.fullmatch(text)      # SOG-0501 (e) : une LISTE de points : vrai à l'un d'eux, faux à aucun, sinon non décidé
+        if lst:
+            each=[at_test(lst[1],lst[2],x.strip(),ctx) for x in lst[3].split(',')]
+            return True if any(r is True for r in each) else False if all(r is False for r in each) else None
+        run=AT_RUN.fullmatch(text)      # SOG-0532 lot 3a (forme L1) : le niveau LE LONG d'une suite « (A UL607 B) »
+        return run_test(run[1],run[2],run[3],ctx) if run else None
+    if kind=='RFL':return rfl_test(spec,ctx.get('fl'))      # SOG-0401 : le niveau demandé (ctx['fl'], le niveau déposé) ; inconnu ou sur la limite : non décidé
+    if kind=='VIA' and rad_via.read(spec.strip()) is not None:      # SOG-0401 (forme B) : « VIA (A DCT B) », « VIA (A L607 B) », « VIA (* DCT B) » : une SUITE, lue dans l'ordre du vol (vrai, faux, ou non décidé)
+        return rad_via.match(spec.strip(),ctx.get('legs'),aliases,ctx.get('known'))
+    if names(spec)&{'AND','OR','EXC','DEP','ARR','VIA','ABV','BLW','FL','RFL','TYP','PBN','NOT','DCT','SID','STAR','BELOW','ABOVE','EXCEPT'}:return None
+    if kind in ['DEP','ARR','ARR/DEP','DEP/ARR']:
+        if any(not (re.fullmatch('[A-Z0-9_*]{4}',t) or t in rad.groups) for t in names(spec)):return None
+        return any(rad.match(spec,ctx[end]) for end in (['dep','arr'] if '/' in kind else [kind.lower()]))      # SOG-0501 (e) : « ARR/DEP X » : X est le départ OU l'arrivée
+    tokens=names(spec)
+    if any('_' in t or '*' in t for t in tokens):return None
+    if len(tokens)>1 and ',' not in spec:return None
+    if ctx.get('known') is not None and not tokens<=ctx['known']:return None
+    return bool(tokens & ctx['all'])
 
 UNSURE='?'      # SOG-0401 : « le vol est sur la voie du segment, mais on ne sait pas s'il vole une portion DU segment » : ni applicable ni sans objet
 
