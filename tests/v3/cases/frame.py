@@ -13365,7 +13365,8 @@ def a412(c):
       rule="SOG-0728 (the ergonomist): readLevels imported the module.js of every module of the application on every page (#maps loaded 1 048 KB of Fuel for 2.9 KB of meta); cold weight")
 def a413(c):
     seen = []
-    c.context.on('request', lambda r: seen.append(r.url))
+    # the requests of the PAGE only: the service worker keeps module.js and meta.js offline by itself (the list of moduleFiles), which is not an import
+    c.context.on('request', lambda r: seen.append(r.url) if r.service_worker is None else None)
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello) is in the menu: the lightest module to open
     c.open('settings')
     c.until("!!window.SogFrame && !!window.SogFrame.APP", timeout=30000, what='the frame')
@@ -13391,10 +13392,12 @@ def a413(c):
 def a414(c):
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): the lightest module to open
     seen = []
-    c.context.on('request', lambda r: seen.append(r.url))
+    c.context.on('request', lambda r: seen.append(r.url) if r.service_worker is None else None)   # the page's requests: the service worker keeps module.js offline by itself
     flaky = {'n': 0}
 
     def module_js(route):
+        if route.request.service_worker is not None:   # the offline copy of the service worker is not the page's import
+            return route.continue_()
         flaky['n'] += 1
         return route.abort('failed') if flaky['n'] == 1 else route.continue_()
     c.context.route(re.compile(r'/modules/hello/module\.js'), module_js)
