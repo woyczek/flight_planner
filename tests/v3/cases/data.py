@@ -12307,3 +12307,57 @@ def l189(c):
     vis = c.js("(() => { const e = document.querySelector('[data-running], [data-busy-card]'); if (!e) return false; const q = e.getBoundingClientRect(); return q.bottom > 0 && q.top < innerHeight })()")
     c.ok(vis, str(vis), 'the link brings the progress of the operation under the eyes')
     c.check_errors()
+
+
+@case('L190', 'Données and Carburant: ONE small file reads the kept state of the zones (modules/data/status_kept.js, imported by both screens): what Données shows at the mount is what it answers, and « no state shown » is null, never a rule of its own (SOG-0739)', 'L',
+      static=True,
+      rule='SOG-0739 (the user: Carburant said Italy « database installed, the cycle’s file missing — to rebuild » while Données said every country up to date; the relay: ONE rule for one word, read from the state Données shows — base/status kept on the device —, in a small file both screens import, never modules/data whole): status_kept.js imports model_status.js only; seedStatus reads the kept state through keptStatus (the same freshness and cycle rules, the same order of writes); a zone with no state shown answers null')
+def l190(c):
+    import json
+    import os
+    import re
+    import shutil
+    import subprocess
+    root = os.path.join(str(c.root), 'modules', 'data')
+    rd = lambda f: open(os.path.join(root, f), encoding='utf-8').read()
+    kept, status, state, meta = rd('status_kept.js'), rd('status.js'), rd('state.js'), rd('meta.js')
+    c.eq(re.findall(r"from\s+'([^']+)'", kept), ['./model_status.js'], 'status_kept.js imports model_status.js alone (the pure calculation): a screen that is not Données imports it without loading modules/data', what='imports')
+    c.eq(re.findall(r"from\s+'([^']+)'", rd('model_status.js')), [], 'model_status.js imports nothing', what='model_status imports')
+    c.ok(re.search(r"import\s*\{\s*keptStatus\s*\}\s*from\s*'\./status_kept\.js'", status) is not None, '', 'status.js reads the kept state through keptStatus')
+    c.ok('lastStatusOf' not in status and 'STATUS_LAST_FRESH_MS' not in status, '', 'status.js holds no second copy of the rule (neither lastStatusOf nor the freshness delay)')
+    c.ok(re.search(r"export\s*\{\s*STATUS_LAST,\s*STATUS_LAST_FRESH_MS\s*\}\s*from\s*'\./status_kept\.js'", state) is not None, '', 'state.js re-exports the two constants of status_kept.js (one place for the path and the delay)')
+    c.ok("'status_kept.js'" in meta, '', 'status_kept.js is one of the files of the module (meta.files: offline from the first visit)')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: keptStatus was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const ms = fs.readFileSync('modules/data/model_status.js', 'utf8');
+const sk = fs.readFileSync('modules/data/status_kept.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'\.\/model_status\.js';/, '');
+const A = new Function((ms + '\n' + sk).replace(/^export /gm, '') + '\nreturn { keptStatus, keptZoneState, STATUS_LAST, STATUS_LAST_FRESH_MS };')();
+const now = 1e12, ok = { state: 'up-to-date', reasons: [], notices: [] }, stale = { state: 'stale', reasons: [{ code: 'inputs-changed' }], notices: [] };
+const file = (at, current) => ({ at, current: current === undefined ? '2026-11-26' : current, parserVersion: 3, zones: { it: ok, fr: stale, '__proto__': { state: 'failed' } } });
+const read = (k, ids) => k ? [k.shown, ...ids.map(i => A.keptZoneState(k, i))] : null;
+const out = {
+  hour: read(A.keptStatus(file(now - 36e5), now, '2026-11-26'), ['it', 'fr', 'zz', '__proto__']),
+  fresh: read(A.keptStatus(file(now - 1000), now, '2026-11-26'), ['it', 'fr']),
+  moved: read(A.keptStatus(file(now - 36e5), now, '2026-12-24'), ['it', 'fr']),
+  nocycle: read(A.keptStatus(file(now - 36e5), now, undefined), ['it']),
+  nocurrent: read(A.keptStatus(file(now - 36e5, ''), now, '2026-12-24'), ['it']),
+  none: [A.keptStatus(null, now, 'x'), A.keptStatus({ zones: {} }, now, 'x'), A.keptStatus({ at: 1, zones: {} }, now, 'x'), A.keptStatus({ at: 'x', zones: { it: ok } }, now, 'x'), A.keptZoneState(null, 'it'), A.keptZoneState(undefined, 'it')],
+  consts: [A.STATUS_LAST, A.STATUS_LAST_FRESH_MS],
+  key: typeof A.keptStatus(file(now - 36e5), now, '2026-11-26').key
+};
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.eq(got.get('hour'), [True, 'up-to-date', 'stale', None, None], 'a state kept an hour ago, of the cycle in force: shown; the zone says its state, a zone the file does not know says nothing, __proto__ is not a zone', what='shown')
+    c.eq(got.get('fresh'), [False, None, None], 'a state kept less than two minutes ago is not shown (the launcher is warm: its answer is at hand): no zone state', what='fresh')
+    c.eq(got.get('moved'), [False, None, None], 'a state written before the cycle changed is not shown (« up to date » of yesterday is not true): Carburant says nothing of the cycle either', what='cycle moved')
+    c.eq(got.get('nocycle'), [True, 'up-to-date'], 'without the cycle in force (the catalogue is not read yet) the state is shown, as seedStatus always did', what='no cycle')
+    c.eq(got.get('nocurrent'), [True, 'up-to-date'], 'a file that does not name its cycle is shown, as seedStatus always did', what='no current')
+    c.eq(got.get('none'), [None] * 6, 'an unreadable, empty or undated file, no state: null, never a state', what='none')
+    c.eq(got.get('consts'), ['cache/data/status-last.json', 120000], 'the path of the file and the freshness delay: unchanged', what='constants')
+    c.eq(got.get('key'), 'string', 'the text of the zones is given (the same reading is not written again)', what='key')
