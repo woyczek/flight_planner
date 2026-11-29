@@ -23,8 +23,9 @@ export const meta = {
     ];
   },
   // missions/ : « Préparer ce vol » du module Missions (#fuel?mission=<id>) ; cache/data/personal.json : la coche « usage personnel »
-  // de ce poste (module Données), lue seulement avant « Lire depuis Little Navmap » (SOG-0210)
-  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json'],
+  // de ce poste (module Données), lue seulement avant « Lire depuis Little Navmap » (SOG-0210) ; cache/data/status-last.json : le
+  // dernier état par zone gardé par Données, lu par zone_gap.js (SOG-0739 : « à reconstruire » seulement si Données le dit)
+  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json'],
   // « Calculer A → B » et « Contrôler » (SOG-0080) : le travail route/compute du lanceur (AeroDB, RouteSim), détecté par regen/verbs
   launcher: {
     routes: ['regen/job', 'regen/job/cancel', 'regen/verbs', 'folders'],
@@ -47,6 +48,7 @@ export const meta = {
     'altn_check.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'route_limits.js', 'ceiling.js', 'simbrief_fetch.js',
     'route_refused.js',
     'altn_wx.js', 'auto_limits.js', 'proc_partial.js', 'route_bounds.js',
+    '../data/status_kept.js', '../data/model_status.js', // SOG-0739 : importés par zone_gap.js (l'état gardé par Données)
     // SOG-0617 : le bloc « Suite de la mission » de Missions et ce qu'il importe
     '../../frame/lib/crossing.js', '../../frame/lib/precision.js', '../missions/assign.js', '../missions/assign_view.js',
     '../missions/assigned.js', '../missions/drawers.js', '../missions/drawers_run.js', '../missions/drawers_view.js',

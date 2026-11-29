@@ -8,9 +8,13 @@
 //     empty (installée, sa source ne porte ni points ni voies) ; ok (la zone est là) n'en fait pas.
 //   zoneHref(id) → l'adresse de Données sur la zone (application Maintenance ; la clé zone est lue par l'écran Données).
 //   zoneAt(zones, p) → la zone d'une position (le plus petit cadre qui la contient, sinon le plus proche) ; null sans zones.
-//   zoneState(aerodb, z, p) → Promise<'absent' | 'stale' | 'empty' | 'ok'> : en attendant les codes de base/status d'AeroDB, lu dans la
-//     publication — pas publiée ; tous ses cycles plus anciens que celui en vigueur ; aucun point publié à 60 NM de p.
-//   gapOf(aerodb, p, lang) → Promise<{ id, name, state } | null> : la zone d'une position et son état.
+//   keptOf(data, cycle) → Promise<kept | null> : SOG-0739, le dernier état par zone gardé sur l'appareil par Données
+//     (cache/data/status-last.json, lu par ../data/status_kept.js, entrée NON FIABLE) ; `cycle` : le cycle AIRAC en vigueur « AAAA-MM-JJ »
+//     (par défaut celui d'AeroDB) — gardé sous un autre cycle, il ne dit rien ; null sans fichier lisible.
+//   zoneState(aerodb, z, p, kept) → Promise<'absent' | 'stale' | 'empty' | 'ok'> : pas publiée ; « à reconstruire » seulement si l'état
+//     gardé (keptOf) le dit, comme Données le montre (SOG-0739 : plus jamais déduit des cycles publiés, aveugle au rythme de la source) —
+//     sans état connu, rien n'est dit du cycle ; aucun point publié à 60 NM de p.
+//   gapOf(aerodb, p, lang, zones, kept) → Promise<{ id, name, state } | null> : la zone d'une position et son état.
 //   stateText(gap, tt) → la phrase de l'état ; gapHtml(gap, { tt, esc, icao, lnm }) → la ligne en trois temps ('' pour ok).
 //   READABLE : les motifs d'un État dont les procédures se lisent à la demande (eAIP du SIA, EAD Basic) — le bouton de lecture dit
 //     « Lire à la demande » ; procHtml(state, { tt, esc, icao, lnm, lang }) → pour un État dont les procédures ne se lisent pas (tables en
@@ -21,6 +25,11 @@ import {
   zoneAt,
   isIcaoAlpha
 } from '../../frame/lib/ad_field.js'; // la zone d'une position, sortie avec le champ de terrain (SOG-0465)
+import {
+  keptStatus,
+  keptZoneState,
+  STATUS_LAST
+} from '../data/status_kept.js'; // SOG-0739 : l'état gardé par Données, lu par le petit fichier commun (jamais modules/data entier)
 export {
   zoneAt
 };
@@ -51,13 +60,18 @@ export const KEEP_READ = ['sia', 'ead', 'held', 'partial', 'unknown'];
 
 export const zoneHref = id => `?app=maintenance#data?zone=${encodeURIComponent(id)}`;
 
-/** L'état d'une zone pour une position qu'elle devrait porter (voir l'en-tête). */
-export async function zoneState(aerodb, z, p) {
+/** SOG-0739 : l'état gardé sur l'appareil (voir l'en-tête). Carburant n'attend pas de réponse du lanceur : un état gardé depuis moins de
+ *  deux minutes est la dernière lecture complète, celle que Données montre alors — il compte (l'instant passé est sans fin) ; un
+ *  autre cycle AIRAC que celui de l'écriture : rien (keptStatus). */
+export async function keptOf(data, cycle = window.AeroDB?.airacCycles?.(1)?.[0]) {
+  const file = await Promise.resolve().then(() => data?.get?.(STATUS_LAST)).catch(() => null);
+  return keptStatus(file, Infinity, cycle);
+}
+
+/** L'état d'une zone pour une position qu'elle devrait porter (voir l'en-tête) ; `kept` : celui de keptOf, null sans état connu. */
+export async function zoneState(aerodb, z, p, kept = null) {
   if (!z.published) return 'absent';
-  const pub = await Promise.resolve().then(() => aerodb.publication()).catch(() => null),
-    cur = window.AeroDB?.airacCycles?.(1)?.[0],
-    cycles = Object.keys(pub?.base?.[z.id]?.cycles || {});
-  if (cur && cycles.length && !cycles.some(c => c >= cur)) return 'stale'; // tous ses cycles plus anciens que celui en vigueur
+  if (keptZoneState(kept, z.id) === 'stale') return 'stale'; // Données la dit « à reconstruire »
   const near = await Promise.resolve().then(() => aerodb.points({
     lat: +p.lat,
     lon: +p.lon,
@@ -67,7 +81,7 @@ export async function zoneState(aerodb, z, p) {
 }
 
 /** La zone d'une position et son état (voir l'en-tête) ; null sans zones ou sans position. */
-export async function gapOf(aerodb, p, lang = 'fr', zones = null) {
+export async function gapOf(aerodb, p, lang = 'fr', zones = null, kept = null) {
   const list = zones || await Promise.resolve().then(() => aerodb?.zones?.()).catch(() => null),
     z = Array.isArray(list) ? zoneAt(list, p) : null;
   if (!z) return null;
@@ -75,7 +89,7 @@ export async function gapOf(aerodb, p, lang = 'fr', zones = null) {
   return {
     id: z.id,
     name: z.names?.[i] || z.id,
-    state: await zoneState(aerodb, z, p)
+    state: await zoneState(aerodb, z, p, kept)
   };
 }
 
