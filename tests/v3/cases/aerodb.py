@@ -24229,3 +24229,35 @@ def k674(c):
         got = route(['A1', 'A1-B2', 'B2'])
         c.eq(got, 'LFPO DCT OLZOM A1 KEPAD B2 BOYNE DCT EIDW', 'the computed route carries ONE designation per word: « A1-B2 » is written A1 (red before: « … A1 SITET A1-B2 KEPAD B2 … »)', what='double route')
         c.ok('-' not in got.replace('LFPO DCT', ''), got, 'no compound designation is left in the text')
+
+
+@case('K676', 'RAD rules, SOG-0736 (a) (B): the sub-marks of a numbered schedule are read in LOWER case (« 3. a. H24 »), and a conjunction is FALSE as soon as one of its terms is decided false, even when another term is unreadable (« DEP LFZZ & FLT-TYPE (M) » for a flight from another aerodrome); known terms all true with an unreadable one stay « à interpréter »',
+      'K', static=True,
+      rule='SOG-0736 (the user, 29 Nov 2026: ED2696 « 1. ARR EDDS & FLT-TYPE (M) … » and ED2990 refused by Eurocontrol, the engine said nothing; the ergonomist, 29 Nov: « un terme décidé FAUX rend la conjonction fausse : de la logique, pas une supposition »): before, the first unreadable term made the whole conjunction undecided, and « 2. a. H24 » (lower case, as the RAD writes it: ED2329, LE2186…) made the schedule unreadable (843 of 11 095 parts of the RAD 2612). Invented RAD and flight LFPO → EIDW over A1; aerodrome LFZZ')
+def k676(c):
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools'), str(c.root / 'tests' / 'v3')]
+    import route_fixture as RF
+    from route_engine import import_books as I, plan as PL, rad_flight, view
+    c.eq(rad_flight.numbered_items('1. H24 2. a. H24 2. b. 22:00-23:00 (23:00-00:00)'), ['H24', 'H24', '22:00-23:00 (23:00-00:00)'], 'the sub-marks of a numbered schedule are read in lower case as in upper case (red before: the mark stayed in the text)', what='lower case')
+    c.eq(rad_flight.clock_ok('1. H24\n2. a. H24\n2. b. H24'), True, 'and such a schedule is readable', what='readable')
+    c.eq(rad_flight.split_and('DEP LFZZ & VIA (A DCT B) AND ABV FL245 AT (P1, P2) & FLT-TYPE (M)'), ['DEP LFZZ', 'VIA (A DCT B)', 'ABV FL245 AT (P1, P2)', 'FLT-TYPE (M)'], 'a conjunction is cut at the top level only (never inside a parenthesis)', what='split')
+    pad = lambda row: row + [''] * (17 - len(row))
+    two_b = [RF.RAD_HEAD,
+             pad(['NEW', '29 OCT 2026 [2611]', 'UFN', 'LF9301', 'A1', 'OLZOM', 'SITET', '', 'ONLY AVBL FOR TFC\nDEP LFZZ & FLT-TYPE (M)', 'H24', 'C', 'false term + unreadable term']),
+             pad(['NEW', '29 OCT 2026 [2611]', 'UFN', 'LF9302', 'A1', 'SITET', 'KEPAD', '', 'NOT AVBL FOR TFC\nDEP LFPO & FLT-TYPE (M)', 'H24', 'C', 'true term + unreadable term']),
+             pad(['NEW', '29 OCT 2026 [2611]', 'UFN', 'LF9303', 'A1', 'KEPAD', 'BOYNE', '', 'NOT AVBL FOR TFC\n1. DEP LFZZ\n2. ARR EIDW', '1. H24\n2. a. H24\n2. b. H24', 'C', 'lower case sub-marks'])]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, [(n, two_b if n == 'Annex 2B' else s) for n, s in RF.rad_sheets()])
+        I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(rad)[1]]))
+        req = view.to_request({'action': 'check', 'adep': 'LFPO', 'adest': 'EIDW', 'fl': 90, 'date': '2026-11-09T12:00', 'route': 'LFPO DCT OLZOM A1 BOYNE DCT EIDW'})
+        out = view.to_view(PL.compute(req, data, os.path.join(data, 'route', 'rad.json.gz'), None), req, include_raw=False)
+    said = {i['id']: next((w for w in ('INFRACTION', 'À interpréter') if i['assessment'].startswith(w)), i['assessment']) for i in out['rad']['items'] if i['id'] in ('LF9301', 'LF9302', 'LF9303')}
+    c.eq(said, {'LF9301': 'INFRACTION', 'LF9302': 'À interpréter', 'LF9303': 'INFRACTION'},
+         'LF9301 (« ONLY AVBL … DEP LFZZ & FLT-TYPE (M) », flight from LFPO): INFRACTION, the false term decides (red before: « À interpréter »); LF9302 (the known term is TRUE, FLT-TYPE unreadable): stays « À interpréter »; LF9303 (lower case sub-marks, ARR EIDW true): INFRACTION (red before: unreadable schedule)', what='verdicts')
