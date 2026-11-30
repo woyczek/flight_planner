@@ -836,6 +836,26 @@ country from filename or merge the restricted helicopter LFN into RNAV airways.
 The growing licence list crosses the launcher's former10-id argument bound; the
 bound now follows the registered sources. No new Data page flow is introduced.
 
+30 November 2026 - SOG-0743 point 2: the three lists that named the sources one by one (the
+PDF ENR sources of upload.js, the sources that wait for a file in model_status.js, the
+sources the coverage table knows in model_coverage.js) are read from the generated index
+frame/aerodb/sources/index.json (AeroDB, tools/build_sources_index.py) through
+sources_index.js. A State added as a profile (Austria, Finland) is recognised at the upload,
+waits for its file and is in the coverage with no line written in the module. What remains
+written in model_coverage.js is the sources WITHOUT a profile. The index comes from the
+repository: it is read as an untrusted input (identifiers 2 to 24 signs, closed lists of
+ways and hands, texts bounded to 80 signs, 64 entries at most, a failing read keeps the last
+reading), mount reads it once, and meta.files keeps it offline. The bound of a source
+identifier in upload.js was 2 to 25 signs; it is now the schema's (2 to 24), the one of
+aero_cycles.SOURCE_ID. Case L195.
+The sources that WAIT for a file are those whose hand is « only » AND whose ENR 3.2 is deposited as a
+PDF (aimbe, naviair, enav, skyguide, and now austrocontrol, fintraffic): the others with the
+hand « only » (sia, nats, lfv, navpt) deposit a package and are planned as before (L144).
+model_status.js stays the pure calculation that imports NOTHING (L190, I26: Carburant reads it
+through status_kept.js and must not load modules/data, nor the index): it holds the list as a
+setting (setHandSources), which sources_index.js gives it at each reading of the index.
+
+
 30 November 2026 - SOG-0743 point 1: who has a SET in the list of the cycles (base_cycle.py,
 source_set). The set (the file in force and the one published in advance, read from the NAMES of
 the deposited files) is given by the way the profile takes the file in: `deposit-pdf`, the PDF

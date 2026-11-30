@@ -186,7 +186,8 @@ independent expected bank facts. K716-K720 are registered; final non-regression 
 deferred by user direction. No country base was installed by this source build.
 
 Italy ENR extension (29 November 2026): source enav / zone it participates in the
-same PDF_ENR_SOURCES outcome, personal-use map and direct-build follow-up as aimbe
+same PDF ENR outcome (the sources of the generated index with the way deposit-pdf, SOG-0743),
+personal-use map and direct-build follow-up as aimbe
 and naviair. The catalogue supplies the PDF chooser and multilingual source steps.
 No new upload transport or job contract. The source asks to check its publisher
 edition; direction and conditional availability are still unread.

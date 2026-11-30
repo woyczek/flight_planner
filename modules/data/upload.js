@@ -32,6 +32,10 @@ import {
   dropLines
 } from './belgium.js';
 import {
+  pdfEnrIds,
+  SOURCE_ID
+} from './sources_index.js'; // SOG-0743 : la liste des sources à profil et le motif d'un identifiant (2 à 24 signes, celui du schéma des profils), lus de l'index généré
+import {
   holdGesture,
   showBusy
 } from './busy.js';
@@ -50,10 +54,9 @@ const ROUTE_UPLOAD = 'base/upload';
 const MAX_BYTES = 1.5 * 1024 ** 3; // le plafond du lanceur : au-delà, rien n'est envoyé
 /** Les raisons de refus que le lanceur sait dire (liste fermée du contrat) : leur clé de TX.up.why. */
 const REASONS = ['too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused'];
-/** Un identifiant de source tel que le lanceur le dit dans `expected` : minuscules, chiffres et tiret bas, 2 à 25 signes (il peut nommer une source que le catalogue n'a pas : son identifiant en majuscules). */
-const SOURCE_ID = /^[a-z][a-z0-9_]{1,24}$/;
+/** Les sources dont l'ENR 3.2 se dépose en PDF : celle de Belgique, et toute source à profil qui a la voie `deposit-pdf` (l'index généré, sources_index.js : un État ajouté comme profil y est sans ligne écrite ici). */
+const isPdfEnr = id => id === BE_SOURCE || pdfEnrIds().includes(id);
 /** Les détails de refus de l'ENR 3.2 de Belgique (liste fermée du contrat d'AeroDB, SOG-0541) : `not-routes` (une autre page de l'ENR 3) et `no-amendment` (aucune date lisible) ont leur phrase ; les autres montrent le motif du lanceur. */
-const PDF_ENR_SOURCES = new Set([BE_SOURCE, 'naviair', 'enav', 'skyguide']);
 const BE_CODES = ['not-routes', 'no-amendment', 'not-enr', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values', 'pdf-missing',
   'pdf-version', 'pdf-path', 'pdf-timeout', 'pdf-failed', 'pdf-output', 'unread-direction'
 ];
@@ -109,7 +112,7 @@ export function outcome(r) {
     text: tt(TX.up.offline)
   };
   if (r?.ok && body.ok !== false) {
-    const src = typeof body.source === 'string' && (M.COV_SOURCES.includes(body.source) || PDF_ENR_SOURCES.has(body.source) ||
+    const src = typeof body.source === 'string' && (M.isCovSource(body.source) || isPdfEnr(body.source) ||
         /^eurocontrol(_rad)?$/.test(body.source)) ?
       nameOfSource(body.source) : '',
       route = typeof body.source === 'string' && /^eurocontrol(_rad)?$/.test(body
@@ -122,7 +125,7 @@ export function outcome(r) {
       source: typeof body.source === 'string' ? body.source : '',
       cycle: /^\d{4}-\d{2}-\d{2}$/.test(String(body.cycle ?? '')) ? body.cycle : '',
       // l'ENR 3.2 de Belgique (SOG-0541) : le jeu lu de la réponse et les noms que la zone garde (deux jeux au plus) ; rien d'autre n'est lu
-      ...(PDF_ENR_SOURCES.has(body.source) ? {
+      ...(isPdfEnr(body.source) ? {
         be: {
           entry: M.setEntryOf({
             ...body,
@@ -414,7 +417,7 @@ async function sendFile(zone, file, source, note) {
     else if (out.detail) out.text = out.detail; // le motif du lanceur (bornée, sans commande), à la place de « non reconnu »
     out.detail = '';
   }
-  const aim = out.kind !== 'fail' && PDF_ENR_SOURCES.has(out.source) && out.be ? dropLines(out.be.entry, out.be.kept, out.kind !== 'same',
+  const aim = out.kind !== 'fail' && isPdfEnr(out.source) && out.be ? dropLines(out.be.entry, out.be.kept, out.kind !== 'same',
     origin) : null;
   if (aim) {
     // un jeu en vigueur que rien ne lira tant que la coche d'usage personnel n'est pas cochée n'est pas « déposé » pour le pilote : la ligne et la notification disent ce qui manque, avec les mots de la coche (TX.up.tick), jamais « Pages déposées »
