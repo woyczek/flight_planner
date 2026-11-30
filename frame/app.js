@@ -2058,7 +2058,6 @@
     }
     paintFavicon();
   }
-  /** Relit l'identité et les usages de l'appareil, puis branche le transport qui leur correspond. */
   /** Les documents de l'appareil que loadDevice lit (liste fermée) : un autre document de device/ ne le relance pas. */
   const DEVICE_DOCS = new Set([KEYS, 'device/identity.json', 'device/usages.json', 'device/level.json', 'device/design.json',
     'device/live.json', 'device/layout.json'
@@ -2573,7 +2572,8 @@
   });
   let lastFlight = null, // vol courant (liveCheck)
     lastStatus = null, // état de la synchronisation (paintSync)
-    pendingReports = []; // CR à écrire, d'après cache/flightlog/pending.json
+    pendingReports = [], // CR à écrire, d'après cache/flightlog/pending.json
+    unsentRow = null; // SOG-0717 : ligne « n signalements non envoyés » (ctx.unsentRow)
   const statusViews = new Set(); // blocs d'état affichés (éléments) : redessinés quand l'état change, oubliés une fois retirés
 
   // lignes d'état publiées par les modules eux-mêmes (cache/<module>/status.json, INTEGRATION § 10.1) : texte prêt dans les quatre langues, adresse, passage éventuel à
@@ -2730,6 +2730,7 @@
       go: 'card:identity',
       attn: true
     });
+    if (unsentRow) items.push(unsentRow);
     items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
     // (l'expiration des jetons, le sien et ceux des pilotes sur le poste — SOG-0277 — est en tête de liste, après « Travail non gardé »)
     // la base aéronautique : trois états distincts, jamais « non publiée » pendant qu'elle charge ni sans accès
@@ -3253,7 +3254,6 @@
   }
   // états qui demandent l'attention (pastille orange du ⚙ sur téléphone) ; syncing, ok et local n'en demandent pas
   const ATTENTION = new Set(['pending', 'offline', 'conflicts', 'error']);
-  /** Écrit l'état du bouton (seulement s'il change). */
   /** « · <dépôt> » : le dépôt des données que cet appareil lit, NOMMÉ dans le bloc d'état (SOG-0235 : un ordinateur lisait un autre dépôt que le téléphone, sans que rien ne le dise) ;
    *  le nom du projet (et l'hôte quand ce n'est pas gitlab.com), jamais le jeton ; vide sans dépôt réglé. */
   function repoName(s) {
@@ -3270,8 +3270,8 @@
   }
 
   // SOG-0717 : un signalement « non envoyé » repart sans ouvrir Signaler (retour au premier plan, synchronisation réussie) ; rien n'est chargé tant que l'appareil n'en garde aucun
-  const reportsBack = () => own.get('device/signaler.json').then(r => r?.unsent?.length && need('signaler').then(() => SogSignaler
-    .flushUnsent(helpCtx()))).catch(() => {});
+  const reportsBack = lineOnly => own.get('device/signaler.json').then(r => r?.unsent?.length && need('signaler').then(() => SogSignaler
+    .flushUnsent(helpCtx(), lineOnly))).catch(() => {});
 
   function paintSync(s) {
     if (lastStatus && s.lastSync && s.lastSync !== lastStatus.lastSync) void reportsBack();
@@ -4402,7 +4402,6 @@
     layout[entry.id] : entry.pane && wideAuto.matches ? entry.pane : '';
   let pane = null, // { id, mod, el }
     layout = {};
-  /** Démonte le volet (changement de module, fermeture, écran devenu étroit). */
   /** Ferme le volet ; son module n'est démonté que s'il est arrivé (une navigation pendant son import le trouve à null :
    *  openPane voit alors le volet fermé et ne le monte pas). */
   function closePane() {
@@ -5045,6 +5044,7 @@
     own,
     root: ROOT,
     notify,
+    unsentRow: r => void(unsentRow = r) || paintStatus(), // SOG-0717 : Signaler dit ce qui attend, le bloc d'état le montre
     // le lanceur du poste pour la feuille de route (roadmap/priorities, regen/job) ; null sans lanceur ou sur un appareil appairé
     launcher: () => (launcherHere && !launcherHere.lan ? launcherClient()?.forModule({
       routes: ['regen/job']
@@ -6190,7 +6190,7 @@
       if (paths.includes(WEATHER_LEDGER)) readWeather();
     });
     readWeather();
-    readModuleLines();
+    readModuleLines(), void reportsBack(true); // un signalement non envoyé : sa ligne du bloc d'état, sans le renvoyer (SOG-0717)
     readPending();
     watchTokens(); // l'expiration des jetons (SOG-0277) : en fond, une relecture par jour au plus
     window.addEventListener('online', async () => {

@@ -13474,3 +13474,33 @@ def a415(c):
     c.eq(c.count(P), 0, 'a hidden panel is not posed', what='panels')
     c.eq(manuals(), [], 'and no manual is read for it', what='manuals asked for')
     c.check_errors()
+
+
+@case('A416', 'The Status block says that reports wait on the phone (SOG-0717): « 1 signalement non envoyé depuis le {date} », « {n} signalements non envoyés depuis le {date} » (the date is the oldest one, the agreement is the frame’s), « Ouvrir » leads to Signaler; nothing when nothing waits', 'A',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=False,
+      rule="SOG-0717 (the ergonomist: « un signalement qui attend huit jours sans le dire est un défaut »; her words of 30 Nov): the line appears only after a FAILED send (a report is « non envoyé » only then), never during the first try; French only (debt SOG-0680)")
+def a416(c):
+    row = '[data-card="status"] li[data-k="unsent"]'
+    mk = lambda i, at: {'id': f'SIG-012345678{i}', 'kind': 'bug', 'title': f'Retenu {i}', 'text': 'Il attend sur le téléphone.', 'screen': 'fuel', 'at': at, 'via': 'pilote'}
+    ident = ['device/identity.json', {'trigram': 'ABC'}, 'cache']
+    # nothing waits: no line
+    c.open('settings', docs=LEVEL3 + [ident])
+    c.until("!!document.querySelector('[data-card=\"status\"] .f-status-row')", timeout=20000, what='the Status block is drawn')
+    c.wait(1500)
+    c.eq(c.count(row), 0, 'nothing waits: no line', what='lines')
+    # three wait: the line counts them, dates the oldest
+    kept = {'unsent': [mk(1, '2026-11-24T12:00:00Z'), mk(2, '2026-11-20T12:00:00Z'), mk(3, '2026-11-22T12:00:00Z')]}
+    c.open('settings', docs=LEVEL3 + [ident, ['device/signaler.json', kept, 'cache']])
+    c.until(f"!!document.querySelector('{row}')", timeout=20000, what='the line of the reports that wait')
+    c.eq(norm(c.text(f'{row} .f-status-txt > span')), '3 signalements non envoyés depuis le 20/11/2026', 'the number, in the plural, and the date of the OLDEST', what='line')
+    c.eq(norm(c.text(f'{row} small')), 'Ouvrir', '« Ouvrir » is said', what='sub')
+    if c.width in (390, 1280):
+        c.js(f"document.querySelector('{row}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'A416_{c.width}_{c.lang}_statut.png')
+    c.tap(f'{row} [data-go]')
+    c.until("location.hash.startsWith('#signaler')", timeout=8000, what='the line leads to Signaler')
+    # one waits: the singular
+    c.open('settings', docs=LEVEL3 + [ident, ['device/signaler.json', {'unsent': [mk(1, '2026-11-24T12:00:00Z')]}, 'cache']])
+    c.until(f"!!document.querySelector('{row}')", timeout=20000, what='the line, one report')
+    c.eq(norm(c.text(f'{row} .f-status-txt > span')), '1 signalement non envoyé depuis le 24/11/2026', 'one report: the singular', what='line')
+    c.check_errors()
