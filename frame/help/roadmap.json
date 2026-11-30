@@ -5,8 +5,8 @@
  "generated": {
   "tool": "tools/roadmap_build.py",
   "organisation": "1c86d56",
-  "fiches": 751,
-  "untranslated": 203,
+  "fiches": 752,
+  "untranslated": 204,
   "priorities": 481,
   "capabilities_untranslated": 0
  },
@@ -3168,8 +3168,7 @@
      "fr": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
      "en": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
      "de": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
-     "es": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
-     "test": true
+     "es": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines"
     }
    ]
   },
@@ -3493,8 +3492,28 @@
      "fr": "Carte : « GPS ou réseau non activés : pas de position réelle. » reste à l'écran après l'arrivée d'une position",
      "en": "Carte : « GPS ou réseau non activés : pas de position réelle. » reste à l'écran après l'arrivée d'une position",
      "de": "Carte : « GPS ou réseau non activés : pas de position réelle. » reste à l'écran après l'arrivée d'une position",
-     "es": "Carte : « GPS ou réseau non activés : pas de position réelle. » reste à l'écran après l'arrivée d'une position",
-     "test": true
+     "es": "Carte : « GPS ou réseau non activés : pas de position réelle. » reste à l'écran après l'arrivée d'une position"
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-position-lue-dans-x-plane",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; position lue dans X-Plane",
+    "en": "Carte ; position lue dans X-Plane",
+    "de": "Carte ; position lue dans X-Plane",
+    "es": "Carte ; position lue dans X-Plane"
+   },
+   "items": [
+    {
+     "id": "SOG-0753",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carte : au sol, la position de l'avion n'est pas relevée assez souvent",
+     "en": "Carte : au sol, la position de l'avion n'est pas relevée assez souvent",
+     "de": "Carte : au sol, la position de l'avion n'est pas relevée assez souvent",
+     "es": "Carte : au sol, la position de l'avion n'est pas relevée assez souvent"
     }
    ]
   },
@@ -3537,8 +3556,7 @@
      "fr": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
      "en": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
      "de": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
-     "es": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
-     "test": true
+     "es": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft"
     }
    ]
   },
@@ -3580,8 +3598,7 @@
      "fr": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
      "en": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
      "de": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
-     "es": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
-     "test": true
+     "es": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC"
     }
    ]
   },
@@ -3807,8 +3824,7 @@
      "fr": "Carte : « Suivre » doit garder l'appareil ET son fantôme en vue",
      "en": "Carte : « Suivre » doit garder l'appareil ET son fantôme en vue",
      "de": "Carte : « Suivre » doit garder l'appareil ET son fantôme en vue",
-     "es": "Carte : « Suivre » doit garder l'appareil ET son fantôme en vue",
-     "test": true
+     "es": "Carte : « Suivre » doit garder l'appareil ET son fantôme en vue"
     }
    ]
   },
@@ -3998,8 +4014,7 @@
      "fr": "Carte : stockage plein, l'édition d'une route est perdue en quittant la Carte",
      "en": "Carte : stockage plein, l'édition d'une route est perdue en quittant la Carte",
      "de": "Carte : stockage plein, l'édition d'une route est perdue en quittant la Carte",
-     "es": "Carte : stockage plein, l'édition d'une route est perdue en quittant la Carte",
-     "test": true
+     "es": "Carte : stockage plein, l'édition d'une route est perdue en quittant la Carte"
     }
    ]
   },
@@ -11925,8 +11940,7 @@
      "fr": "Vol en cours : le suivi de position meurt après un changement de lieu dans X-Plane, et rien ne le dit",
      "en": "Vol en cours : le suivi de position meurt après un changement de lieu dans X-Plane, et rien ne le dit",
      "de": "Vol en cours : le suivi de position meurt après un changement de lieu dans X-Plane, et rien ne le dit",
-     "es": "Vol en cours : le suivi de position meurt après un changement de lieu dans X-Plane, et rien ne le dit",
-     "test": true
+     "es": "Vol en cours : le suivi de position meurt après un changement de lieu dans X-Plane, et rien ne le dit"
     }
    ]
   },
