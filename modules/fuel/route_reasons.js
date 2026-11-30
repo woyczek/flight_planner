@@ -197,9 +197,9 @@ export const ROWS = {
     '{from}–{to}: Direktstrecke von {nm} NM, Grenze {lim} NM in {space}', '{from}–{to}: directo de {nm} NM, límite {lim} NM en {space}'
   ],
   // AeroDB « composition » (2cf63220d) : l'espace d'une limite de direct qui en exclut d'autres, « LFFFACC hors LFFRAC et LFFRASW » —
-  // « hors » et « et » en français seul (dette SOG-0680)
-  spaceExcept: ['{space} hors {list}'],
-  spaceAnd: [' et '],
+  // dans les quatre langues, comme la phrase qui le porte (une seule langue par écran)
+  spaceExcept: ['{space} hors {list}', '{space} except {list}', '{space} außer {list}', '{space} salvo {list}'],
+  spaceAnd: [' et ', ' and ', ' und ', ' y '],
   // 5 : deux points (les valeurs demandées à AeroDB ; sans elles, le texte du moteur)
   level_yoyo: ['Descente au FL{down} à {downAt}, puis remontée au FL{up} à {upAt} (« yoyo »)',
     'Descent to FL{down} at {downAt}, then climb back to FL{up} at {upAt} (“yoyo”)',

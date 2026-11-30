@@ -6,7 +6,7 @@
 // graphique, jamais une écriture du vol. Ce fichier ne lit ni n'écrit rien ; le relevé est une entrée non fiable (nombres bornés).
 //
 // API :
-//   TX.now : l'étiquette (français seul, dette SOG-0680).
+//   TX.now : l'étiquette, dans les quatre langues (une seule langue par écran).
 //   scale(G, W, H) → { x(t), y(h), pl, pr, pt, pb, W, H } : la mise à l'échelle du graphique (la même pour le dessin et le point).
 //   climbSvg(G, [W, H0], h) → le SVG ; h = { esc, tt, label (la rangée du titre), flTxt, speedTxt, ticks }.
 //   nowAt(G, altFt) → { t, h, ias } : le point de la courbe à cette altitude (interpolé entre deux relevés de la table), ou null hors
@@ -16,7 +16,7 @@
 
 /** SOG-0761 : l'étiquette du point (les mots de l'ergonome ; la vitesse actuelle n'est pas dite : le relevé ne donne pas l'IAS). */
 export const TX = {
-  now: ['{a} · consigne {v}']
+  now: ['{a} · consigne {v}', '{a} · target {v}', '{a} · Vorgabe {v}', '{a} · consigna {v}']
 };
 
 /** La mise à l'échelle du graphique (voir l'en-tête). */
