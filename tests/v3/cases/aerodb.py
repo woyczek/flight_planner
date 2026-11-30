@@ -25879,6 +25879,7 @@ def k752(c):
       rule='SOG-0741 (the relay, 30 Nov 2026, the demands of the user on the common layer): « le dispatch générique des profils dans le writer de dépôt ; le natif fourni par pdf_guard, lié à l\'original ; le refus unread-direction avant toute installation ; la collection atomique » ; invented pages and invented profile only, nothing of the user\'s folder')
 def k753(c):
     import copy
+    import importlib
     import io
     import json
     import sys
@@ -25929,6 +25930,24 @@ def k753(c):
         with patch.object(common, 'convert', side_effect=piece):
             (code, body), data = deposit(f.native(flow='FB'), data_dir=str(Path(td) / 'data4'))
         c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists()), (422, 'collection-required', False), 'a document that is a piece of a collection is refused, never installed as the network of the State', what='collection')
+    # (Sécurisation) a part that gives no routes is refused BEFORE the positioned reading; a reader that fails on unexpected pages is not the owner (closed failure)
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        for name in ('schema.json', 'naviair.json'):
+            (folder / name).write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / name).read_bytes())
+        (folder / 'modelais.json').write_text(json.dumps(prof), encoding='utf-8')
+        three_one = text.replace('ENR 3.2', 'ENR 3.1')
+        asked = []
+        read = lambda data, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': [three_one][first:first + count], 'fonts': 0}
+        with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', side_effect=lambda *a: asked.append(1) or []):
+            code, body = U.receive(io.BytesIO(raw), len(raw), 'X.pdf', str(Path(td) / 'data'))
+        c.eq((code, body.get('code'), asked), (422, 'not-routes', []), 'an ENR 3.1 deposited on a profile with a direction layout is refused as « not-routes » WITHOUT the positioned reading', what='part')
+        compact = importlib.import_module('aip.readers.compact_rnav')
+        read = lambda data, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': [text][first:first + count], 'fonts': 0}
+        with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(compact, 'identify', side_effect=KeyError('unexpected')):
+            code, body = U.receive(io.BytesIO(raw), len(raw), 'X.pdf', str(Path(td) / 'data'))
+        c.eq((code, body.get('reason')), (422, 'unrecognised'), 'a reader that fails with an unexpected error on the pages is not their owner: the deposit is refused as unrecognised, no error reaches the server', what='closed failure')
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
