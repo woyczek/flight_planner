@@ -55,6 +55,9 @@ import * as FMS from '../../frame/lib/fms.js'; // plan de vol écrit pour X-Plan
 import * as ATIS from './atis.js';
 import * as DIR from './direct.js';
 import * as RLN from './route_lines.js'; // SOG-0679 : les lignes sous le champ de la route (extrait de resolveRoute)
+import {
+  autonomy
+} from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
 import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en partie, au-delà de la limite de raccord
@@ -1507,6 +1510,8 @@ const TX = {
     'Ningún consumo conocido: sin cálculo.'
   ],
   windRange: ['vent inconnu : fourchette', 'unknown wind: range', 'Wind unbekannt: Spanne', 'viento desconocido: horquilla'],
+  // SOG-0737 (l'ergonome, train 24) : le bloc au-dessus du carburant utilisable de la fiche ; français seul (dette SOG-0680)
+  overUsable: ['Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : étape hors d’autonomie.'],
   overMtow: ['Masse à l’atterrissage au-dessus de la MTOW.', 'Landing mass above MTOW.', 'Landemasse über MTOW.',
     'Masa al aterrizaje por encima de la MTOW.'
   ],
@@ -9319,11 +9324,12 @@ function refresh() {
   else if (!q.hasFuel) res.innerHTML = `<span class="f-warn">${esc(tt(TX.noFuel))}</span>`;
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
-      .blockHigh);
+        .blockHigh),
+      au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
       <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b>${esc(fuelTxt(q.trip, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b>${esc(distTxt(q.todNm))}</b></span></div>
-      ${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
+      ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   // détail du devis (replié)
   const det = $('[data-details]');
