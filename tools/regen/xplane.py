@@ -1,4 +1,4 @@
-"""Verbe xplane/build (SOG-0474 suite ; Q-0108 : « les deux ») : le réseau de repli X-Plane (Navigraph) pour les États SANS réseau officiel.
+"""Verbe xplane/build (SOG-0474 suite ; Q-0108 : « les deux ») : le réseau de repli X-Plane (Navigraph) pour les États SANS réseau officiel et, SOG-0748, le sens des voies des États officiels qui n'en ont pas.
 
 Le dossier d'X-Plane est celui que l'utilisateur a indiqué UNE fois (POST /__setup/xplane, data/local/xplane.json) ; il est REVALIDÉ ici (tools/xplane_net.check_folder : chemin absolu d'un lecteur local, ni UNC, ni « .. », ni lien ou
 jonction ; trois fichiers à noms FIXES sous Custom Data/ ou Resources/default data/). La coche « usage personnel » est celle du LANCEUR. Le travail lit earth_fix.dat, earth_nav.dat et earth_awy.dat (200 Mo au plus, relus pendant la
@@ -15,7 +15,7 @@ import personal_use
 import safe_json
 import xplane_net
 
-MIN_OFFICIAL = 20          # un État dont la base a moins de tronçons de voie n'a pas de réseau officiel
+MIN_OFFICIAL = 20          # un État dont la base a moins de tronçons de voie n'a pas de réseau officiel ; SOG-0748 : un État dont moins de MIN_OFFICIAL tronçons portent un SENS lu n'a pas non plus le sens (le repli le lui donne)
 REGION = (-32.0, 24.0, 62.0, 75.0)      # (ouest, sud, est, nord) : la région que le moteur de route sert (Europe, Méditerranée, Atlantique Nord) : le repli ne lit pas le monde
 ZONE = re.compile(r'[a-z]{2}\Z')
 MAX_ZONE_FILE = 64 * 1024 * 1024
@@ -43,7 +43,7 @@ def _in_region(boxes):
 
 
 def without_network(data, boxes):
-    """Les zones de la région de route dont la base n'a pas de réseau officiel (moins de MIN_OFFICIAL tronçons de voie au dernier cycle publié) ; l'ordre des noms."""
+    """Les zones de la région de route que le réseau X-Plane doit porter : celles dont la base n'a pas de réseau officiel (moins de MIN_OFFICIAL tronçons de voie au dernier cycle publié) et, SOG-0748, celles qui ont un réseau officiel mais dont moins de MIN_OFFICIAL tronçons portent un sens lu (`dir` : le repli leur donne le sens, jamais un second réseau : voir route_engine/xplane_fill.py) ; l'ordre des noms."""
     base = os.path.join(data, 'sia', 'base')
     out = []
     try:
@@ -57,14 +57,15 @@ def without_network(data, boxes):
             cycles = sorted(c for c in os.listdir(os.path.join(base, z)) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', c) and os.path.isdir(os.path.join(base, z, c)))
         except OSError:
             cycles = []
-        n = 0
+        n = k = 0
         for c in reversed(cycles):
             doc, why = safe_json.read(os.path.join(base, z, c, 'airways.json'), MAX_ZONE_FILE, encoding='utf-8')
             if not why:
                 d = doc.get('data') if isinstance(doc, dict) else None
                 n = len(d) if isinstance(d, list) else 0
+                k = sum(1 for w in d if isinstance(w, dict) and w.get('dir') in ('F', 'B', 'FB')) if n else 0      # SOG-0748 : les tronçons dont le sens est lu
                 break
-        if n < MIN_OFFICIAL:
+        if n < MIN_OFFICIAL or k < MIN_OFFICIAL:
             out.append(z)
     return out
 

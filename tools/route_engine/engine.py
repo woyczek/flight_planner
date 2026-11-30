@@ -13,6 +13,7 @@ from . import geo     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
 from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
+from . import xplane_fill      # SOG-0748 : le sens et les limites que le repli X-Plane donne à un État officiel sans sens, et le fait « sens des voies » en trois listes (fonctions pures)
 from . import space_dct      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
 from .designation import single_names      # SOG-0735 (d) : UNE désignation par mot de la route écrite (fonctions pures)
 
@@ -239,6 +240,8 @@ class Nav:
         except (ImportError,OSError,ValueError,KeyError,TypeError):return
         if not net or not isinstance(net.get('zones'),dict):return
         official={c['zone'] for c in self.coverage if (c.get('segments') or 0)>=self.XPLANE_MIN_OFFICIAL}
+        for zone,part in net['zones'].items():
+            if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici
         have={(frozenset((self.nodes[e['a']]['id'],self.nodes[e['b']]['id'])),e['route']) for e in self.edges}
         cycle=net.get('cycle') if isinstance(net.get('cycle'),str) and re.fullmatch(r'\d{4}',net.get('cycle')) else None
         used=[];total=0
@@ -308,12 +311,7 @@ class Nav:
 
     def direction_routes(self):
         """SOG-0669 : { (zone, voie) : la base donne le SENS de cette voie dans cet État } : au moins un tronçon de la voie, dans la zone, porte `dir` (F, B, FB) ; lu une fois sur les tronçons de voie de la base."""
-        if not hasattr(self,'_dir_routes'):
-            known={}
-            for e in self.edges:
-                if e.get('zone') and e.get('route'):
-                    k=(e['zone'],e['route']);known[k]=known.get(k,False) or e.get('dir') in ('F','B','FB')
-            self._dir_routes=known
+        if not hasattr(self,'_dir_routes'):self._dir_routes=xplane_fill.direction_of(self.edges)      # SOG-0748 : « official », « fallback » (le sens vient du repli X-Plane) ou False
         return self._dir_routes
 
     def keys_of(self,ident):
@@ -1222,7 +1220,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             lower=e.get('lower'),upper=e.get('upper'),node_constraints=e.get('node_constraints'),planned_speed_kt=e.get('planned_speed_kt'),speed_limit_ias=e.get('speed_limit_ias'),
             fra_floor_cap=e.get('fra_floor_cap'),procedure_id=e.get('procedure_id'),procedure_name=e.get('procedure_name'),procedure_partial=bool(e.get('partial')),procedure_airport=e.get('airport'),runways=e.get('runways'),source_zone=e.get('zone'),source_cycle=e.get('source_cycle') or nav.cycles.get(e.get('zone')),
             direction=({'F':'sens unique','B':'sens unique','FB':'double sens'}.get(e.get('dir'),'inconnue') if e['route']!='DCT' else 'non vérifiée'),
-            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src')))   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
+            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
     dep_elev=nav.ads.get(dep,{}).get('elev'); arr_elev=nav.ads.get(arr,{}).get('elev')
     flight_profile.elevation(dep,dep_elev); flight_profile.elevation(arr,arr_elev)      # SOG-0354 L5 (4) : une élévation hors de -1 500 à 30 000 ft est refusée, dite
     if dep_elev is None or arr_elev is None: issue('REVUE','Élévation AD absente : 0 ft utilisé pour le modèle vertical de simulation.')
@@ -1397,7 +1395,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     unknown_dir=[(z,name) for z in sorted(flown_dir) for name in flown_dir[z] if not dir_known.get((z,name))]
     for z,name in unknown_dir[:MAX_BAND_ISSUES]:issue('REVUE',f'Sens de {name} inconnu en {state_of(z)}.','direction_unknown',True,via=name,state=state_of(z))      # SOG-0669 : un point NON VÉRIFIÉ, nommé : le sens de cette voie n'est pas dans la base (la recherche la prend dans les deux sens)
     if len(unknown_dir)>MAX_BAND_ISSUES:issue('REVUE',f'{len(unknown_dir)-MAX_BAND_ISSUES} autre(s) voie(s) dont le sens est inconnu.','direction_unknown_more',False,count=len(unknown_dir)-MAX_BAND_ISSUES)
-    direction=[dict(code='direction',known=sorted({state_of(z) for z in flown_dir if all(dir_known.get((z,n)) for n in flown_dir[z])}),unknown=sorted({state_of(z) for z in flown_dir if not all(dir_known.get((z,n)) for n in flown_dir[z])}-{state_of(z) for z in flown_dir if all(dir_known.get((z,n)) for n in flown_dir[z])}))] if flown_dir else []      # SOG-0669 : le fait, STRUCTURÉ, sans phrase (l'écran la compose) : les États que la route traverse par des voies, ceux où la base A le sens et ceux où elle ne l'a pas
+    direction=xplane_fill.direction_fact(flown_dir,dir_known,state_of)      # SOG-0669 : le fait, STRUCTURÉ, sans phrase (l'écran la compose) : les États que la route traverse par des voies, en trois listes (SOG-0748) : `known` (la base a le sens), `fallback` (le sens vient du repli X-Plane, personnel) et `unknown` (ni l'un ni l'autre) ; par État le pire état de ses zones l'emporte
     gaps=[dict(name='FRA : géométrie et NPZ',reason='Points FRA, rôles E/X/I/A/D, niveaux numériques et horaires simples utilisés. Volumes des FRA, NPZ et règles complexes non fournis par la liste de points : les liaisons sont des candidates à contrôler.' if fra_loaded else 'Aucune liste FRA ne couvre cette date. Les DCT ne sont pas des autorisations FRA.'),
           *direction,
           dict(name='Vitesses limites',reason='Limites de vitesse absentes des fichiers airways ; vitesse sol saisie utilisée pour le profil.'),
@@ -1465,7 +1463,7 @@ def report(r):
     if r.get('proposal'):lines+=['','PROPOSITION DE REPLI NON VALIDÉE',r.get('proposal_note','')]
     if r.get('fra_stats'):lines+=['','FRA : '+str(r['fra_stats'])]
     if r.get('vfr_environment'):lines+=['','CONTRÔLES VFR : '+str(r['vfr_environment'])]
-    lines += ['','COUVERTURE DU CONTRÔLE']+[(g['name']+' : '+g['reason']) if 'name' in g else ('Sens des voies : connu en '+(', '.join(g.get('known') or []) or '—')+' ; inconnu en '+(', '.join(g.get('unknown') or []) or '—')+'.') for g in r.get('gaps',[]) if 'name' in g or g.get('code')=='direction']      # SOG-0669 : l'entrée « direction » est structurée (sans phrase) : le rapport écrit sa ligne
+    lines += ['','COUVERTURE DU CONTRÔLE']+[(g['name']+' : '+g['reason']) if 'name' in g else ('Sens des voies : connu en '+(', '.join(g.get('known') or []) or '—')+(' ; repli X-Plane (personnel) en '+', '.join(g['fallback']) if g.get('fallback') else '')+' ; inconnu en '+(', '.join(g.get('unknown') or []) or '—')+'.') for g in r.get('gaps',[]) if 'name' in g or g.get('code')=='direction']      # SOG-0669 : l'entrée « direction » est structurée (sans phrase) : le rapport écrit sa ligne
     if r.get('profile'):
         p=r['profile']; lines += ['','PROFIL VERTICAL',f'Vitesse sol {p["speed_kt"]:g} kt ; montée {p["climb_fpm"]:g} ft/min ; descente {p["descent_fpm"]:g} ft/min.',
             f'Stratégie {p["strategy"]} ; maximum atteint {p["max_altitude_ft"]:g} ft ; durée {p["duration_min"]:g} min.']
