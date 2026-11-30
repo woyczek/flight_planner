@@ -244,7 +244,9 @@ def chips_layout(c, bare, weather, what, n=None):
     c.ge(round(ch[-1]['r'] - p['r'] + 8, 1), 0, 'the chips are at the right of the line', what=f'{what}: chips right against sheet right')
     c.ge(round(g['ink']['r'] - p['r'] + 12, 1), 0, 'the drawing takes the whole width (no column at its right)', what=f'{what}: drawing right against sheet right')
     c.ge(round(g['ink']['t'] - h['b'], 1), -1, 'nothing between the head and the drawing', what=f'{what}: drawing top against head bottom')
-    c.le(round(g['ink']['t'] - h['b'], 1), 8, 'no row of chips above the drawing', what=f'{what}: drawing top against head bottom')
+    # SOG-0715 (4f0b252e0): the model and the run of the weather are ONE caption line above the cut ([data-wxrun]), not a row of chips: it is allowed between the head and the drawing
+    cap = c.js("() => { const p = document.querySelector('.mp-dbody [data-wxrun]'); return p ? Math.round(p.getBoundingClientRect().height) : 0 }") if weather else 0
+    c.le(round(g['ink']['t'] - h['b'] - cap, 1), 8, 'no row of chips above the drawing (the caption line of the weather run is not one)', what=f'{what}: drawing top against head bottom, caption {cap} px')
     hh = round(ch[0]['b'] - ch[0]['t'])
     if bare:
         c.le(abs(hh - 28), 1, 'bare handle: the chips are 28 px high (the primitive sets it)', what=f'{what}: chip height')
@@ -413,7 +415,9 @@ def drawing_fits(c, what, weather):
         c.wait(300)
         g = c.js(_GEO_JS)
         c.le(round(g['body']['b'] - g['panel']['b'], 1), 1, 'the body of the sheet stays inside the sheet', what=f'{what}: body bottom against sheet bottom')
-        c.le(abs(round(g['svg']['h'] - g['body']['h'], 1)), 2, 'the cut is drawn at the height of the body', what=f'{what}: cut {g["svg"]["h"]:.0f} px, body {g["body"]["h"]:.0f} px')
+        # SOG-0715 (4f0b252e0): the model and the run are written ABOVE the cut ([data-wxrun], one line): the cut is drawn at the height of the body MINUS that line
+        line = c.js("() => { const p = document.querySelector('.mp-dbody [data-wxrun]'); if (!p) return 0; const cs = getComputedStyle(p); return p.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) }")
+        c.le(abs(round(g['svg']['h'] - (g['body']['h'] - line), 1)), 2, 'the cut is drawn at the height of the body, less the line of the model and the run above it', what=f'{what}: cut {g["svg"]["h"]:.0f} px, body {g["body"]["h"]:.0f} px, run line {line:.0f} px')
         c.le(round(g['svg']['b'] - g['body']['b'], 1), 1, 'the bottom of the cut (distance axis) is inside the body, without scrolling', what=f'{what}: cut bottom against body bottom')
         c.ok(g['scroll'][0] <= g['scroll'][1] + 1, f'{what}: the body scrolls by {g["scroll"][0] - g["scroll"][1]} px', 'a drawing never needs a scroll')
         c.eq(g['wxAxis'], '1', 'the cut reports its axis inside the body (data-axis)', what=f'{what}: .mp-dbody data-axis')
