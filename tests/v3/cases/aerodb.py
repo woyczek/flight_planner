@@ -25725,3 +25725,31 @@ def k740(c):
     extra = {s for sources in BS.EXTRA.values() for s in sources}
     c.eq(sorted(extra - profiled - frozen - migrating), [], 'EXTRA: the same rule for the sources of a zone', what='EXTRA')
     c.ok(len(migrating) <= 5 and migrating <= set(BS.SOURCES), str(sorted(migrating)), 'the list of the sources migrating does not grow (five at most, each still written)')
+
+
+@case('K741', 'Source profiles, SOG-0741 step 0b (4): the tables that a profile feeds are DERIVED — for the Belgian source (the one profile of v3) CYCLED, ZONE_SOURCE, PERSONAL_CYCLED, EDITION_SOURCES, the recognition and the cycle of its files, the file that the build reads, SOURCE_FACTS, HANDS and EXTRA give, in clear in this case, what they gave when they were written by hand; a profile with no entry in SOURCES gets a plain one',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (specification 3 and 7): the written tables become derived, and a case compares the derived tables with the tables of today WRITTEN IN CLEAR in the case (here for aimbe, the only profile of v3; the four other sources with a dated file follow); nothing of aero_cycles.py or base_sources.py names the Belgian source any more, the next State is a profile')
+def k741(c):
+    import datetime
+    import importlib
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AC = importlib.import_module('aero_cycles')
+    BS = importlib.import_module('regen.base_sources')
+    c.eq((AC.CYCLED['aimbe'], AC.ZONE_SOURCE['be'], 'aimbe' in AC.PERSONAL_CYCLED, 'aimbe' in AC.EDITION_SOURCES, sorted(AC.CYCLED)), ('be', 'aimbe', True, False, ['aimbe', 'airnav', 'avians', 'enaire', 'enav', 'lfv', 'nats', 'naviair', 'navpt', 'sia', 'skyguide']),
+         'CYCLED, ZONE_SOURCE, PERSONAL_CYCLED and EDITION_SOURCES: the Belgian source is a source of the zone `be`, dated by a licence of personal use, published by AIRAC cycle, as before (and the dated sources of v3 are the same, with the three of SOG-0742 lot A)', what='cycled')
+    names = {'zones/be/aimbe_be_enr_20261126_20261129.geojson': ('aimbe', '2026-11-26'), 'zones/be/aimbe_be_enr_20261110_20261112.geojson': ('aimbe', '2026-10-29'), 'zones/be/aimbe_be_enr_20261340_20261129.geojson': None, 'zones/be/aimbe_be_enr_99990101_20261129.geojson': None,
+             'zones/fr/aimbe_be_enr_20261126_20261129.geojson': None, 'zones/pt/navpt_pt_enr_20261001.geojson': ('navpt', '2026-10-01'), 'zones/se/lfv_se_enr_20261029.geojson': ('lfv', '2026-10-29'), 'zones/gb/EG_AIP_DS_FULL_20261029.xml': ('nats', '2026-10-29')}
+    c.eq({k: AC.cycled(k) for k in names}, names, 'the cycle of a file: the Belgian one is the cycle of the later of the amendment and the deposit (an impossible date, a year 9999 and another zone are not a set), the others unchanged', what='cycle of a file')
+    rels = ['zones/be/aimbe_be_enr_20261126_20261129.geojson', 'zones/be/aimbe_be_enr_20260901_20260905.geojson', 'zones/be/aimbe_be_enr_20261231_20261129.geojson', 'zones/fr/other.json']
+    day = datetime.date(2026, 11, 30)
+    c.eq((AC.profile_filter(rels, day), AC.profile_selected('aimbe', rels, day), AC.profile_selected('nothing', rels, day)), (['zones/be/aimbe_be_enr_20261126_20261129.geojson', 'zones/fr/other.json'], 'zones/be/aimbe_be_enr_20261126_20261129.geojson', None),
+         'the build reads ONE file of the Belgian source, the set in force (the older set and the set published in advance sleep), and leaves the other files alone', what='selection')
+    c.eq((BS.SOURCE_FACTS['aimbe'], BS.HANDS['aimbe'], BS.EXTRA['be'], BS.sources_of('be'), BS.SOURCES['aimbe']['personal'], BS.SOURCES['aimbe']['rank'], BS.SOURCES['aimbe']['content']),
+         (('primary', 'airac', ('points', 'airways')), 'only', ('aimbe',), ('aimbe', 'openaip', 'mora', 'xplane'), 'licence', 'primary', ('points', 'airways')),
+         'SOURCE_FACTS, HANDS, EXTRA and the sources of the zone `be`: rank primary, rhythm airac, points and airways, by hand only, then the common ones', what='facts')
+    prof = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
+    c.eq(sorted(AC.PROFILES), sorted(p.stem for p in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if p.stem not in ('schema', 'index')), 'every profile of the folder is loaded by aero_cycles (a profile that is not valid is never loaded and is named by `aip.sources.problems`)', what='profiles')
+    c.ok(prof['id'] in BS.SOURCES and prof['id'] in BS.HANDS and prof['id'] in BS.SOURCE_FACTS, prof['id'], 'a profile has its entry in each table the launcher reads')

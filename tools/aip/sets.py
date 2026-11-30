@@ -8,7 +8,11 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import aero_cycles  # noqa: E402
+
+
+def _airac_start(day):
+    import aero_cycles      # here and not at the top: aero_cycles reads the profiles, which read this module
+    return aero_cycles.airac_start(day)
 
 TOKENS = ('effective', 'amendment', 'deposit', 'until')
 _SPLIT = re.compile(r'\{(effective|amendment|deposit|until)\}')
@@ -52,7 +56,7 @@ class Rule:
         eff = _day(dates[self.start])
         dep = _day(dates['deposit']) if 'deposit' in dates else eff
         today = _day(today or datetime.date.today())
-        cycle = aero_cycles.airac_start(max(eff, dep))
+        cycle = _airac_start(max(eff, dep))
         expires = (datetime.date.fromisoformat(cycle) + datetime.timedelta(days=28)).isoformat()
         state = 'future' if eff > today else 'expired' if today.isoformat() >= expires else 'current'
         return {'effective': eff.isoformat(), 'deposited': dep.isoformat(), 'cycle': cycle, 'state': state, 'expires': expires}
@@ -97,7 +101,7 @@ class Rule:
         """The AIRAC cycle (AAAA-MM-JJ) of a file of the source (path relative to data/sia/), None when it is not one."""
         path = str(rel).replace(chr(92), '/')
         d = self.dates_of(path.rsplit('/', 1)[-1]) if path.startswith(f'zones/{self.zone}/') else None
-        return aero_cycles.airac_start(max(d[self.start], d.get('deposit', d[self.start]))) if d else None
+        return _airac_start(max(d[self.start], d.get('deposit', d[self.start]))) if d else None
 
     def deposited_of(self, names, cycle):
         """The day of the DEPOSIT (AAAA-MM-JJ) of the set compiled in the cycle `cycle`, from the NAMES of the files of the zone; the latest if several; None without one."""
