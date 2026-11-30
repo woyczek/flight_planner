@@ -11689,3 +11689,63 @@ console.log(JSON.stringify({
     c.eq(got['mid1'], got['mid0'], 'a middle point is not touched by the view: the same place as before', what='middle')
     c.ok(got['tiny'][0] == 'left' and got['tiny'][1][0] == got['free'][1][0], str(got['tiny']), 'when no place fits in the view, none is dropped: the departure keeps its usual place')
     c.ok('SOG-0725' in src, '', 'the code names SOG-0725 where the places are filtered')
+
+
+@case('D346', 'SOG-0715: the weather of the route read offline says the age of its run in words when the run is more than 12 hours old (« AROME, run du 29/11 à 12 h UTC (il y a 28 h) »), the model and the hour alone below; the age is written by the formatter of the suite (fmtDur), never a second one', 'D',
+      tags=('maps',), screens=False, static=True,
+      rule="SOG-0715 (the ergonomist, 30 Nov, train 24): when the run of the forecast kept on the device is more than 12 hours old, its age is said in words — model, day and hour UTC of the run, then the age; below 12 hours the model and the hour are enough; the formatter of the age is the one of the suite (frame/lib/time.js fmtDur, the one of the age of the weather of Carburant), never a second; the name is computed when it is shown (wxName), not frozen when the forecast is read")
+def d346(c):
+    import shutil
+    import subprocess
+    mp = ROOT / 'modules' / 'maps'
+    rd = lambda f: (mp / f).read_text(encoding='utf-8')
+    run, weather, texts, meta = rd('wx_run.js'), rd('weather.js'), rd('texts.js'), rd('meta.js')
+    c.eq(re.findall(r"from\s+'([^']+)'", run), ['../../frame/lib/time.js'], 'wx_run.js imports only the time helpers of the suite (the one formatter of an age)', what='imports')
+    c.ok('fmtDur' in run and 'fmtDur' not in weather, '', 'the age is written by fmtDur of frame/lib/time.js, in wx_run.js alone (no second formatter in weather.js)')
+    c.ok(re.search(r"import\s*\{\s*runLabel\s*\}\s*from\s*'\./wx_run\.js'", weather) is not None and 'runLabel(S.wx.modelName, S.wx.run, Date.now()' in weather, '', 'wxName computes the name when it is shown, from the model and the run kept in the state (not frozen when the forecast was read)')
+    c.ok('label:' not in weather.split('async function windsOf')[0].split('modelName: name')[1][:400], '', 'the state of the forecast keeps the run (seconds), no frozen label')
+    c.ok("'wx_run.js?v=0'" in meta, '', 'wx_run.js is one of the files of the module (meta.files: offline from the first visit)')
+    m = re.search(r"wxRunOld:\s*\[(.*?)\n\s*\],", texts, re.S)
+    c.ok(m is not None, '', 'texts.js carries the words of the old run (wxRunOld)')
+    langs = re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1)) if m else []
+    c.eq(len(langs), 4, 'four languages (fr, en, de, es)', what='wxRunOld languages')
+    c.ok(all(all(k in t for k in ('{m}', '{d}', '{h}', '{a}')) for t in langs), str(langs), 'the four texts carry the model, the day, the hour and the age')
+    c.eq(langs[0] if langs else '', '{m}, run du {d} à {h} UTC (il y a {a})', 'the words of the ergonomist, in French', what='french')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: runLabel was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const strip = f => fs.readFileSync(f, 'utf8').replace(/^import[\s\S]*?from\s*'[^']+';/gm, '').replace(/^export /gm, '');
+const T = new Function(strip('frame/lib/time.js') + '\nreturn { fmtDur };')();
+const R = new Function('fmtDur', strip('modules/maps/wx_run.js') + '\nreturn { runLabel, RUN_OLD_S };')(T.fmtDur);
+const say = v => `${v.m}, run du ${v.d} à ${v.h} UTC (il y a ${v.a})`;
+const at = (iso) => Date.parse(iso);
+const run = at('2026-11-29T12:00:00Z') / 1000, h = 3600e3;
+const L = (n, r, now) => R.runLabel(n, r, now, say);
+console.log(JSON.stringify({
+  limit: R.RUN_OLD_S,
+  none: [L('', run, run * 1000), L('AROME', null, run * 1000), L('AROME', 0, run * 1000), L('AROME', NaN, run * 1000)],
+  recent: L('AROME', run, run * 1000 + 3 * h),
+  six: L('AROME', at('2026-11-29T06:00:00Z') / 1000, at('2026-11-29T06:00:00Z') + 2 * h),
+  edge: L('AROME', run, run * 1000 + 12 * h),
+  justOver: L('AROME', run, run * 1000 + 12 * h + 60000),
+  old: L('AROME', run, run * 1000 + 28 * h),
+  odd: L('ARPEGE', at('2026-11-29T00:00:00Z') / 1000, at('2026-11-30T06:15:00Z')),
+  said: []
+}));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in got, str(got.get('error', '')), 'runLabel runs under Node (wx_run.js and time.js are pure)')
+    if 'error' in got:
+        return
+    c.eq(got['limit'], 43200, 'the limit is 12 hours, in seconds', what='limit')
+    c.eq(got['none'], ['', 'AROME', 'AROME', 'AROME'], 'no model: nothing; no readable run: the model alone', what='none')
+    c.eq(got['recent'], 'AROME 12 h', 'a run of 3 hours: the model and the hour of the run, as before', what='recent')
+    c.eq(got['six'], 'AROME 6 h', 'the hour is not padded below 12 hours (as before)', what='six')
+    c.eq(got['edge'], 'AROME 12 h', 'exactly 12 hours: still the model and the hour (the age is said BEYOND 12 hours)', what='edge')
+    c.eq(got['justOver'], 'AROME, run du 29/11 à 12 h UTC (il y a 12 h 01)', 'one minute beyond 12 hours: the age in words', what='just over')
+    c.eq(got['old'], 'AROME, run du 29/11 à 12 h UTC (il y a 28 h)', 'a run of 28 hours: the day, the hour UTC and the age', what='old')
+    c.eq(got['odd'], 'ARPEGE, run du 29/11 à 00 h UTC (il y a 30 h 15)', 'the hour has two digits in the words; hours and minutes as fmtDur writes them', what='odd')
