@@ -24664,7 +24664,7 @@ def k732(c):
             'fr': {'cycle': '2026-11-26', 'prefixes': ['LF']}, 'es': {'cycle': '2026-11-26', 'prefixes': ['LE']}, 'ie': {'cycle': '2026-11-26', 'prefixes': ['EI']},
             'be': {'cycle': '2026-11-26', 'prefixes': ['EB']}, 'it': {'cycle': '2026-11-26', 'prefixes': ['LI']},
             'ca': {'cycle': '2026-11-26', 'prefixes': ['CY']},
-            'xx': {'cycle': '../x.json', 'prefixes': ['C:\\\\secret', 'XX']}}})      # a manifest written by anyone: a text for a cycle, a path for a prefix
+            'xx': {'cycle': '../x.json', 'prefixes': ['C:\\\\secret', 'XX', 'AB\n']}, 'yy': {'cycle': 5, 'prefixes': 7}}})      # a manifest written by anyone: a text for a cycle, a path for a prefix
         # procedures: LFAA reads clean (2 SID), LFBB has pages not read (1 SID), LFCC has none; Italy holds nothing
         put(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {
             'LFAA': {'SID': 2, 'STAR': 1, 'APP': 3, 'status': 'official'}, 'LFBB': {'SID': 1, 'STAR': 0, 'APP': 2, 'status': 'official'}, 'LFCC': {'SID': 0, 'STAR': 0, 'APP': 0, 'status': 'official'},
@@ -24719,6 +24719,86 @@ def k732(c):
     c.ok(md.startswith('# ') and md.count('\n| ') >= len(table['states']) + 1 and 'Geste attendu' in md, md[:80], 'the Markdown table has one line per State and the column of the gesture')
     c.eq(sorted({r['state'] for s in table['states'] for r in s['rows'].values()} - set(T.STATES)), [], 'only the four states', what='states')
     c.eq(sorted({r['gesture'] for s in table['states'] for r in s['rows'].values()} - set(T.GESTURES)), [], 'only the gestures of the closed list', what='gestures')
+
+
+@case('K734', 'Scope of the maps, the five layers and the five states (SOG-0754, contract of the ergonomist): `base/coverage` carries per zone a `scope` of five layers (spaces, airways and points, procedures, ground and VFR, others) each with one of five states (current, to redo, not done, fallback, none), the sources, the reader, the cycle read, the number read and a gesture of a closed list; derived by the SAME pure module as the table (tools/scope_rows.py), without a file read twice and without ever making `base/coverage` fail',
+      'K', static=True,
+      rule='SOG-0754 (the ergonomist, 30 Nov 2026): five LAYERS and five STATES per zone, the most unfavourable winning when several sources mix; « parseur autonome ou repli » is not a layer, it is the state `fallback` of each layer; the output is an EXTENSION of base/coverage (K540), not one more file; closed vocabularies; BUGS (30 Nov): the import is on demand and a failure of the scope never makes base/coverage fail, one reading for all the zones, a key `scope` per zone and a global one')
+def k734(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    RJ = _regen()
+    import scope_rows as R
+    import scope_table as T
+    fn, check = RJ.REGISTRY[('base', 'coverage')]
+
+    def w(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+
+    def zone(data, name, cycle, **kinds):
+        for kind, rows in kinds.items():
+            w(os.path.join(data, 'sia', 'base', name, cycle, kind + '.json'), {'schema': 2, 'data': rows})
+    seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+    spaces = [{'type': 'CTR', 'name': 'a'}, {'type': 'FIR', 'name': 'b'}, {'type': 'TMA', 'name': 'c'}]
+    aero = lambda *codes: {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[a, a, 40.0, 1.0, 10, 0, 0] for a in codes]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        zone(data, 'fr', '2026-11-26', airways=[seg(i) for i in range(25)], airspaces=spaces, points=[{'id': 'P'}], aeroindex=aero('LFAA'))
+        zone(data, 'es', '2026-11-26', airways=[], airspaces=spaces)
+        zone(data, 'es', '2026-10-29', airways=[seg(i) for i in range(25)], airspaces=spaces)
+        zone(data, 'it', '2026-11-26', airways=[], airspaces=spaces)
+        w(os.path.join(data, 'sia', 'base', 'it', '2026-10-01.json'), {'schema': 1, 'aero': {'airways': [seg(i) for i in range(30)]}})      # the old whole file, that the engine still reads
+        zone(data, 'ie', '2026-11-26', airways=[seg(i) for i in range(5)], airspaces=spaces)
+        zone(data, 'ca', '2026-11-26', airways=[], airspaces=[], aeroindex=aero('CYAA'))
+        zone(data, 'be', '2026-11-26', airways=[], airspaces=spaces)
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': p} for z, p in
+                                                                                    (('fr', ['LF']), ('es', ['LE']), ('it', ['LI']), ('ie', ['EI']), ('ca', ['CY']), ('be', ['EB']))}})
+        w(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'aerodromes': {'CYAA': {'SID': 0, 'STAR': 2, 'APP': 0, 'status': 'official'}, 'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'official'}}})
+        w(os.path.join(data, 'local', 'xplane', 'net_2610.json'), {'schema': 1, 'source': 'X', 'cycle': '2610', 'zones': {'ie': {'points': [], 'airways': []}}})
+        reads, handed = [], []
+        real, real_build = T._json, T.build
+        T._json = lambda path: (reads.append(path.replace(os.sep, '/')), real(path))[1]
+        T.build = lambda *a, **k: (handed.append(k.get('preread')), real_build(*a, **k))[1]
+        try:
+            r = fn(RJ.Job('base', 'coverage', {}), {}, {'data': data})
+        finally:
+            T._json, T.build = real, real_build
+        z = {k: v['scope']['layers'] for k, v in r['zones'].items() if 'scope' in v}
+        # the failure of the scope never makes base/coverage fail: no key `scope`, the rest unchanged
+        T.build = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom'))
+        try:
+            broken = fn(RJ.Job('base', 'coverage', {}), {}, {'data': data})
+        finally:
+            T.build = real_build
+    state = lambda zn, layer: (z[zn][layer]['state'], z[zn][layer]['gesture'])
+    c.eq(sorted(z), ['be', 'ca', 'es', 'fr', 'ie', 'it'], 'every zone of the coverage carries its `scope`', what='zones')
+    c.eq((r['scope']['layers'], r['scope']['states'], r['scope']['gestures']), (list(R.LAYERS), list(R.LAYER_STATES), list(R.GESTURES)), 'the global `scope` is the closed vocabulary: the five layers, the five states, the gestures', what='vocabulary')
+    c.eq(sorted({v['state'] for zn in z.values() for v in zn.values()} - set(R.LAYER_STATES)) + sorted({v['gesture'] for zn in z.values() for v in zn.values()} - set(R.GESTURES)), [], 'every state and every gesture is of the closed lists', what='closed')
+    c.eq((state('fr', 'spaces'), state('fr', 'airways'), z['fr']['airways']['points'], z['fr']['airways']['read']), (('current', 'none'), ('current', 'none'), 1, 25), 'France: spaces and airways up to date (the official source, the cycle in force), 25 airways, 1 point', what='fr')
+    c.eq((state('es', 'airways'), z['es']['airways']['cycle']), (('redo', 'rebuild'), '2026-10-29'), 'Spain: airways read at an older cycle than the one in force: to redo, the gesture is to rebuild the zone', what='es')
+    c.eq((state('it', 'spaces'), state('it', 'airways'), z['it']['airways']['sources'], z['it']['airways']['cycle']), (('fallback', 'none'), ('fallback', 'none'), ['legacy'], '2026-10-01'),
+         'Italy: no official reader of airspaces (openAIP alone) is the fallback; its airways are not « no reader »: the engine still reads an old whole set (30 airways of 2026-10-01): fallback, source `legacy`', what='it')
+    c.eq((state('ie', 'airways'), z['ie']['airways']['sources']), (('redo', 'tick-personal'), ['airnav']), 'Ireland: 5 official airways (fewer than 20) are read in part: to redo, the gesture is the box of personal use (the source of Ireland is under a personal licence); the X-Plane network of the workstation does not change an official source into a fallback', what='ie')
+    c.eq((state('ca', 'procedures'), z['ca']['procedures']['read'], state('ca', 'airways'), state('ca', 'spaces')), (('current', 'none'), {'sid': 0, 'star': 1, 'approach': 0}, ('none', 'none'), ('not-done', 'tick-personal')),
+         'Canada: STAR read and nothing else: the layer of procedures is NOT « none » (the sorts without anything are ignored when another has something), the three numbers are kept; no airways: none; a source of airspaces (under a personal licence) and none read: not done, tick the box', what='ca')
+    c.eq((state('be', 'airways'), state('fr', 'procedures')), (('not-done', 'tick-personal'), ('current', 'none')), 'Belgium: a source of airways under a personal licence and nothing read: not done, the gesture is the box of personal use', what='be')
+    c.eq(sorted(k for k in r['zones']['fr'] if k != 'scope'), sorted(k for k in broken['zones']['fr']), 'a failure of the scope: base/coverage still answers, with no `scope` of zone nor global, the rest of the line unchanged', what='failure')
+    c.ok('scope' not in broken and all('scope' not in v for v in broken['zones'].values()), str(broken.get('scope')), 'and no key `scope` is left behind')
+    manifest = [p for p in reads if p.endswith('/fr/2026-11-26/airways.json') or p.endswith('/fr/2026-11-26/airspaces.json')]
+    c.eq(manifest, [], 'no file is read twice: the airways and the airspaces that base/coverage has read for the cycle in force of a zone are not read again by the scope', what='no reread')
+    c.ok(handed and all(not isinstance(v, (list, dict)) or (isinstance(v, dict) and all(not isinstance(x, list) for x in v.values())) for p in handed[0].values() for v in p.values()), str(handed)[:200],
+         'what base/coverage hands over is a SUMMARY of a few numbers per zone, never the lists (kept for 84 zones they took the peak memory of the launcher from 165 to 383 MB; now 215)')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as old:
+        for n, rows in (('2026-11-26', []), ('2026-10-29', []), ('2026-09-03', []), ('2026-08-06', [seg(0)] * 30)):
+            w(os.path.join(old, 'sia', 'base', 'zz', n + '.json'), {'aero': {'airways': rows}})
+        bounded = T.legacy_airways(old, 'zz')
+    c.eq(bounded, (0, None), 'the old whole sets of a zone with no airways are read two at most (the newest ones): a folder stuffed with big files cannot slow the verb', what='bounded legacy')
+    c.eq(R.layers.__module__, 'scope_rows', 'the layers are derived by the pure module that the table uses (one logic)', what='one logic')
 
 
 @case('K731', 'Source profiles, SOG-0741 step 0a: frame/aerodb/sources/schema.json is the specification of the ergonomist in JSON Schema (ten fields of a profile and nothing more, no `knows`, a host only for a fetch, the dated file a template with four NAMED dates, no path nor function name), and every other file of frame/aerodb/sources/ (the Belgian profile, which nothing reads yet) is valid against it and agrees with the tables of today',

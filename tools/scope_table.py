@@ -74,8 +74,8 @@ def base_zones(data):
     zones = index.get('zones') if isinstance(index, dict) and isinstance(index.get('zones'), dict) else {}
     for z, e in zones.items():
         if re.fullmatch(r'[a-z]{2,3}', z) and isinstance(e, dict):
-            out[z] = {'cycle': e['cycle'] if isinstance(e.get('cycle'), str) and CYCLE.match(e['cycle']) else None,      # le manifeste est écrit par quiconque écrit data/ : une date, jamais un texte
-                      'prefixes': [p for p in e.get('prefixes') or [] if isinstance(p, str) and PREFIX.match(p)]}
+            out[z] = {'cycle': e['cycle'] if isinstance(e.get('cycle'), str) and CYCLE.fullmatch(e['cycle']) else None,      # le manifeste est écrit par quiconque écrit data/ : une date, jamais un texte
+                      'prefixes': [p for p in (e['prefixes'] if isinstance(e.get('prefixes'), list) else []) if isinstance(p, str) and PREFIX.fullmatch(p)]}
     try:
         for z in sorted(os.listdir(base)):
             if re.fullmatch(r'[a-z]{2,3}', z) and os.path.isdir(os.path.join(base, z)) and z not in out:
@@ -85,33 +85,112 @@ def base_zones(data):
     return out
 
 
-def airways_of(data, zone):
+def _distinct(items):
+    """(tronçons distincts, dont le sens est lu) d'une liste de tronçons : la clé est la voie et ses deux extrémités ; (0, 0) si rien ne se lit."""
+    seen = {}
+    for w in items:
+        try:
+            seen.setdefault((w['route'], w['a']['id'], w['b']['id']), w.get('dir') in ('F', 'B', 'FB'))
+        except (KeyError, TypeError, AttributeError):
+            continue
+    return len(seen), sum(1 for v in seen.values() if v)
+
+
+def summarize(lists, cycle, counts):
+    """Ce que base/coverage garde d'une zone pour le périmètre (jamais les listes : un résumé de quelques nombres, pour que le pic de mémoire du lanceur ne monte pas) : { cycle (celui de son cycle en vigueur), counts, airways_n (tronçons distincts, 0 si la liste est vide), airways_sense, airspaces_n, airways_seen / airspaces_seen (le fichier du cycle en vigueur a été lu : s'il est vide, il n'est pas relu) }."""
+    n, k = _distinct(lists.get('airways') or [])
+    return {'cycle': cycle, 'counts': dict(counts), 'airways_n': n, 'airways_sense': k, 'airspaces_n': len(lists.get('airspaces') or []), 'airways_seen': cycle is not None, 'airspaces_seen': cycle is not None}
+
+
+def airways_of(data, zone, preread=None):
     """(tronçons DISTINCTS, dont le sens est lu, cycle) du dernier cycle de la zone dont le fichier des voies n'est pas vide ; (0, 0, None) sans fichier. Un tronçon écrit plusieurs fois (une base construite sur trois fichiers d'un même jeu : SOG-0740) n'est compté qu'une fois : sa clé est la voie et ses deux extrémités."""
+    if preread and preread.get('airways_n') and preread.get('cycle'):      # base/coverage a déjà lu ce fichier (le cycle en vigueur de la zone) : il n'est pas relu
+        return preread['airways_n'], preread.get('airways_sense', 0), preread['cycle']
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
-        cycles = sorted((c for c in os.listdir(folder) if CYCLE.match(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
+        cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
         return 0, 0, None
     for c in cycles:
+        if preread and preread.get('cycle') == c and preread.get('airways_seen'):      # lu par base/coverage et vide : le cycle suivant, plus ancien
+            continue
         doc = _json(os.path.join(folder, c, 'airways.json'))
         items = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(items, list) and items:
-            seen = {}
-            for w in items:
-                try:
-                    seen.setdefault((w['route'], w['a']['id'], w['b']['id']), w.get('dir') in ('F', 'B', 'FB'))
-                except (KeyError, TypeError, AttributeError):
-                    continue
-            if seen:
-                return len(seen), sum(1 for v in seen.values() if v), c
+            n, k = _distinct(items)
+            if n:
+                return n, k, c
     return 0, 0, None
+
+
+def airspaces_of(data, zone, preread=None):
+    """(espaces, cycle) du dernier cycle de la zone dont le fichier des espaces n'est pas vide (une liste déjà lue par base/coverage pour le cycle en vigueur n'est pas relue) ; (0, None) sans fichier."""
+    if preread and preread.get('airspaces_n') and preread.get('cycle'):
+        return preread['airspaces_n'], preread['cycle']
+    folder = os.path.join(data, 'sia', 'base', zone)
+    try:
+        cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
+    except OSError:
+        return 0, None
+    for c in cycles:
+        if preread and preread.get('cycle') == c and preread.get('airspaces_seen'):
+            continue
+        doc = _json(os.path.join(folder, c, 'airspaces.json'))
+        items = doc.get('data') if isinstance(doc, dict) else None
+        if isinstance(items, list) and items:
+            return len(items), c
+    return 0, None
+
+
+def legacy_airways(data, zone):
+    """(tronçons, cycle) du plus récent fichier ENTIER ancien de la zone (data/sia/base/<zone>/<cycle>.json, le format d'avant le découpage, que le moteur lit encore quand la zone n'a plus de voies) ; (0, None) sans fichier. Lu seulement pour une zone qui n'a aucune voie dans ses cycles découpés."""
+    folder = os.path.join(data, 'sia', 'base', zone)
+    try:
+        names = sorted((n for n in os.listdir(folder) if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', n)), reverse=True)[:2]      # au plus les deux plus récents : quiconque écrit data/ ne ralentit pas le verbe en y déposant des fichiers de 80 Mo (revue de Sécurisation)
+    except OSError:
+        return 0, None
+    for n in names:
+        doc = _json(os.path.join(folder, n))
+        aero = doc.get('aero') if isinstance(doc, dict) else None
+        items = aero.get('airways') if isinstance(aero, dict) else None
+        if isinstance(items, list) and items:
+            count, _ = _distinct(items)
+            return count, n[:-5]
+    return 0, None
+
+
+def present_files(data, zone):
+    """{ obstacles, mora, cities } : le fichier du dernier cycle découpé de la zone existe et dépasse l'enveloppe vide (jamais lu : sa taille seule)."""
+    folder = os.path.join(data, 'sia', 'base', zone)
+    out = {'obstacles': False, 'mora': False, 'cities': False}
+    try:
+        cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
+    except OSError:
+        return out
+    if cycles:
+        for k in out:
+            try:
+                out[k] = os.path.getsize(os.path.join(folder, cycles[0], k + '.json')) > 300
+            except OSError:
+                pass
+    return out
+
+
+def space_sources(zone):
+    """Les sources déclarées pour la zone qui donnent des espaces (SOURCE_FACTS), primaires ou secondaires : [{ id, personal, hand, rank }]."""
+    out = []
+    for s in BS.sources_of(zone):
+        facts = BS.SOURCE_FACTS.get(s)
+        if facts and 'airspace' in facts[2]:
+            out.append({'id': s, 'personal': bool(BS.SOURCES.get(s, {}).get('personal')), 'hand': BS.HANDS.get(s, 'none'), 'rank': facts[0]})
+    return out
 
 
 def aeroindex_of(data, zone):
     """Les codes OACI à quatre signes du fichier des terrains du dernier cycle de la zone (aeroindex.json : champs + lignes) ; [] sans fichier."""
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
-        cycles = sorted((c for c in os.listdir(folder) if CYCLE.match(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
+        cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
         return []
     for c in cycles:
@@ -119,12 +198,14 @@ def aeroindex_of(data, zone):
         d = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(d, dict) and isinstance(d.get('rows'), list) and isinstance(d.get('fields'), list) and 'icao' in d['fields']:
             i = d['fields'].index('icao')
-            return [r[i] for r in d['rows'] if isinstance(r, list) and len(r) > i and isinstance(r[i], str) and ICAO.match(r[i])]
+            return [r[i] for r in d['rows'] if isinstance(r, list) and len(r) > i and isinstance(r[i], str) and ICAO.fullmatch(r[i])]
     return []
 
 
-def owners(data, zones):
+def owners(data, zones, airports=None):
     """({ OACI : zone }, { zone : préfixe OACI principal }) : un terrain est à la zone dont le fichier des terrains le porte ; s'il est dans plusieurs, à celle dont le préfixe principal (le plus fréquent de ses terrains) est le sien, sinon à la première par ordre alphabétique ; le préfixe principal est celui de tools/route_engine (zone_prefix)."""
+    if airports is not None:      # seules les zones dont un préfixe est celui d'un terrain à placer lisent leur fichier des terrains (base/coverage ne doit pas relire les quatre-vingts)
+        zones = {z: e for z, e in zones.items() if any(a.startswith(p) for a in airports for p in e['prefixes'])}
     codes = {z: aeroindex_of(data, z) for z in zones}
     main = {}
     for z, icaos in codes.items():
@@ -145,14 +226,14 @@ def held_airports(data):
     out = {}
     proc = os.path.join(data, 'proc')
     try:
-        cycles = sorted((c for c in os.listdir(proc) if CYCLE.match(c) and os.path.isdir(os.path.join(proc, c))), reverse=True)
+        cycles = sorted((c for c in os.listdir(proc) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(proc, c))), reverse=True)
     except OSError:
         cycles = []
     for path in ([os.path.join(proc, cycles[0], 'index.json')] if cycles else []) + [os.path.join(proc, 'manual', 'index.json')]:
         doc = _json(path)
         items = doc.get('aerodromes') if isinstance(doc, dict) else None
         for icao, v in (items.items() if isinstance(items, dict) else ()):
-            if ICAO.match(icao) and isinstance(v, dict):
+            if ICAO.fullmatch(icao) and isinstance(v, dict):
                 n = lambda k: v.get(k) if isinstance(v.get(k), int) and not isinstance(v.get(k), bool) and v.get(k) >= 0 else 0
                 out[icao] = {'SID': n('SID'), 'STAR': n('STAR'), 'APP': n('APP'), 'flags': n('pages_unread') + n('doubt') + n('partial')}
     return out
@@ -161,7 +242,7 @@ def held_airports(data):
 def listed_airports(path, suffix='.json'):
     """Les terrains dont un fichier `<OACI>.json` est dans le dossier ; [] sans dossier."""
     try:
-        return sorted(n[:-len(suffix)] for n in os.listdir(path) if n.endswith(suffix) and ICAO.match(n[:-len(suffix)]))
+        return sorted(n[:-len(suffix)] for n in os.listdir(path) if n.endswith(suffix) and ICAO.fullmatch(n[:-len(suffix)]))
     except OSError:
         return []
 
@@ -170,7 +251,7 @@ def ground_airports(data):
     """Les terrains dont le poste détient la couche sol (data/proc/ground/index.json, sinon les fichiers du dossier)."""
     doc = _json(os.path.join(data, 'proc', 'ground', 'index.json'))
     items = doc.get('aerodromes') if isinstance(doc, dict) and isinstance(doc.get('aerodromes'), dict) else doc if isinstance(doc, dict) else None
-    named = sorted(k for k in items if ICAO.match(k)) if isinstance(items, dict) else []
+    named = sorted(k for k in items if ICAO.fullmatch(k)) if isinstance(items, dict) else []
     return named or [x for x in listed_airports(os.path.join(data, 'proc', 'ground')) if x != 'index']
 
 
@@ -189,7 +270,7 @@ def record_sources(data, airports):
     out = set()
     proc = os.path.join(data, 'proc')
     try:
-        cycles = sorted((c for c in os.listdir(proc) if CYCLE.match(c) and os.path.isdir(os.path.join(proc, c))), reverse=True)
+        cycles = sorted((c for c in os.listdir(proc) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(proc, c))), reverse=True)
     except OSError:
         cycles = []
     for icao in sorted(airports)[:3]:
@@ -204,7 +285,7 @@ def record_sources(data, airports):
     return out
 
 
-def build(data, root=None, readers=None):
+def build(data, root=None, readers=None, preread=None):
     """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
     readers = proc_readers.READERS if readers is None else readers
@@ -224,7 +305,7 @@ def build(data, root=None, readers=None):
     for e in readers:
         for z in e.get('zones', ()):
             zones.setdefault(z, {'cycle': None, 'prefixes': list(e.get('prefixes', ()))})
-    owner, main = owners(data, zones)
+    owner, main = owners(data, zones, set(held) | set(vfr) | set(ground))
     by_zone = {}
     for icao, v in held.items():
         if icao in owner:
@@ -234,13 +315,19 @@ def build(data, root=None, readers=None):
         e = zones[z]
         wired, _none = scope_rows.wired_readers(z, readers)
         mine = by_zone.get(z, {})
-        count, sense, cycle = airways_of(data, z)
+        pre = (preread or {}).get(z)
+        count, sense, cycle = airways_of(data, z, pre)
+        spaces, spaces_cycle = airspaces_of(data, z, pre)
+        legacy = legacy_airways(data, z) if not count else (0, None)
         facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones},
+                 'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': (pre or {}).get('counts', {}).get('points', 0),
+                 'legacy': {'held': legacy[0], 'cycle': legacy[1]}, 'other': present_files(data, z),
                  'airports': mine, 'readers': wired, 'record_sources': record_sources(data, [a for a, v in mine.items() if v['SID'] or v['STAR'] or v['APP']]),
                  'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
                  'ground': {'airports': [a for a in ground if owner.get(a) == z], 'sources': ['aip-ground']}}
-        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': scope_rows.zone_rows(facts)})
-    return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
+        rows = scope_rows.zone_rows(facts)
+        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': rows, 'layers': scope_rows.layers(facts, rows)})
+    return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'layers': list(scope_rows.LAYERS), 'layerStates': list(scope_rows.LAYER_STATES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
 
 
 def cell(row, sort):
