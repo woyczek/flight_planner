@@ -12445,3 +12445,52 @@ console.log(JSON.stringify(out));
     c.eq(got['none'], ['', '', ''], 'no item with a name and a date: no sentence', what='none')
     c.eq([got['en'], got['de'], got['es']], ['Airways and points out of date: Morocco (cycle of 01/10/2026); no more recent source.', 'Luftstraßen und Punkte veraltet: Marokko (Zyklus vom 01/10/2026); keine neuere Quelle.', 'Aerovías y puntos desactualizados: Marruecos (ciclo del 01/10/2026); ninguna fuente más reciente.'], 'the three other languages', what='languages')
     c.eq(got['langs'], [4, 4], 'four languages for the sentence and for the item', what='four languages')
+
+
+_WAITING = "[...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente'))"
+
+
+@case('L191', 'Données: a start refused because the station is busy is not lost (SOG-0711): it waits in the queue of the FRAME (« En attente : … »), the card says it leaves by itself, and the same start goes alone when the station is free', 'L', tags=('data',), langs4=False,
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0711 (the ergonomist, 28 Nov): a gesture of Données refused because the station is busy was lost (SOG-0658 gave the frame a queue, not Données); it goes through THE queue of the frame (ctx.launcher.busy.later, one request per screen), never a second one; the card of the running operation no longer says nothing about the request')
+def l191(c):
+    card = '[data-build] [data-busy-card]'
+    R = _running(set='pdf', verb='scan', args={})
+    cfg, _ = _fixture()
+    st = _launcher(c, [_view('running')], start=(409, {'reason': 'busy', 'job': 'o1', 'running': R}), busy_running=R, verbs=_VERBS)
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.tap('[data-verb=build]')
+    c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
+    c.until(f"{_WAITING}.length === 1", timeout=8000, what="the note of the frame's queue: « En attente : … »")
+    c.ok(norm(c.text('#fNotes .f-note')).startswith('En attente : '), c.text('#fNotes .f-note'), 'the note says what waits')
+    c.eq(c.count(f'{card} [data-busy-later]'), 1, 'the card says that the request leaves by itself', what='line of the card')
+    builds = lambda: [p for p in st['posts'] if p.get('verb') == 'build']   # the reads of the state are other posts
+    c.eq(len(builds()), 1, 'the refused start was a build, sent once', what='builds sent')
+    first = dict(builds()[0])
+    # the station is free: the SAME start goes alone, and the screen follows it
+    st['start'] = (200, {'job': 'j1'})
+    c.until("!!document.querySelector('[data-build] [data-running]')", timeout=30000, what='the start that was refused runs, alone')
+    c.ok(len(builds()) >= 2 and all(p == first for p in builds()), builds(), 'the same start, with the same arguments, was sent again')
+    c.eq(c.js(f"{_WAITING}.length"), 0, 'the note of the queue is gone', what='notes')
+    c.check_errors()
+
+
+@case('L192', 'Données: « Annuler » on the waiting note drops the refused start: nothing leaves when the station is free (SOG-0711)', 'L', tags=('data',), langs4=False,
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0711 (the ergonomist): the request that waits in the frame is cancelled by the note\'s « Annuler » (the same object as everywhere else in the suite)')
+def l192(c):
+    R = _running(set='pdf', verb='scan', args={})
+    cfg, _ = _fixture()
+    st = _launcher(c, [_view('running')], start=(409, {'reason': 'busy', 'job': 'o1', 'running': R}), busy_running=R, verbs=_VERBS)
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.tap('[data-verb=build]')
+    c.until(f"{_WAITING}.length === 1", timeout=8000, what='the note of the queue')
+    c.js("() => { [...document.querySelectorAll('#fNotes .f-note button')].find(b => b.textContent.trim() === 'Annuler').click(); }")
+    c.until(f"{_WAITING}.length === 0", timeout=8000, what='« Annuler » removes the note')
+    n = len([p for p in st['posts'] if p.get('verb') == 'build'])
+    st['start'] = (200, {'job': 'j1'})
+    c.wait(7000)   # past two turns of the queue (5 s)
+    c.eq(len([p for p in st['posts'] if p.get('verb') == 'build']), n, 'nothing was sent after « Annuler », the station being free', what='builds sent')
+    c.check_errors()

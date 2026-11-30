@@ -268,10 +268,10 @@ export const TX = {
         'Diese Datei gleicht keiner hier übernommenen Quelle. Quellen, die das Senden übernimmt: {s}.',
         'Este archivo no se parece a ninguna fuente tomada aquí. Fuentes que toma el envío: {s}.'
       ],
-      busy: ['Le lanceur a un autre travail en cours : réessayez quand il aura fini.',
-        'The launcher is busy with another job: try again when it is over.',
-        'Der Launcher hat einen anderen Auftrag: versuchen Sie es nach dessen Ende erneut.',
-        'El lanzador está ocupado con otro trabajo: reinténtelo cuando termine.'
+      busy: ['Le lanceur a un autre travail en cours : le fichier partira dès qu’il aura fini.',
+        'The launcher is busy with another job: the file will be sent as soon as it is over.',
+        'Der Launcher hat einen anderen Auftrag: die Datei wird gesendet, sobald er fertig ist.',
+        'El lanzador está ocupado con otro trabajo: el archivo se enviará en cuanto termine.'
       ],
       'merge-pending': ['Une fusion est en attente dans data/ : terminez-la d’abord.', 'A merge is pending in data/: finish it first.',
         'In data/ steht eine Zusammenführung an: schließen Sie sie zuerst ab.', 'Hay una fusión pendiente en data/: termínela primero.'
@@ -2320,6 +2320,10 @@ export const TX = {
     // SOG-0658 : la phrase du cadre (frame/lib/busy.js), en français seul : en, de et es gardent leur titre (dette SOG-0680)
     title: ['Le poste est occupé : {n}', 'Another operation is running: {n}', 'Ein anderer Vorgang läuft: {n}',
       'Hay otra operación en curso: {n}'
+    ],
+    // SOG-0711 : le geste refusé attend dans la file du cadre (« En attente : … », « Annuler ») et repart seul
+    later: ['Votre demande partira dès qu’elle aura fini.', 'Your request will start as soon as it has finished.',
+      'Ihre Anfrage startet, sobald der Vorgang beendet ist.', 'Su solicitud se iniciará en cuanto termine.'
     ],
     started: ['Démarrée : {t}', 'Started: {t}', 'Gestartet: {t}', 'Iniciada: {t}'],
     step: ['Étape : {s}', 'Step: {s}', 'Schritt: {s}', 'Paso: {s}'],

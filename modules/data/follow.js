@@ -16,6 +16,10 @@ import {
   tt
 } from './state.js';
 import {
+  holdGesture,
+  opName
+} from './busy.js'; // SOG-0711 : la file du cadre tient le départ refusé
+import {
   journalWrite,
   load
 } from './screen.js';
@@ -397,7 +401,7 @@ async function endSheetsPlan(me, final) {
 }
 /** Un départ refusé (409 : une autre opération ; 429 : trop tôt ; 404 : lanceur ancien…) : la phrase, une notification. Après un
  *  409 on suit l'opération qui tourne, pour que le bouton redevienne actif à sa fin. */
-function refused(me, r) {
+function refused(me, r, g = null) {
   const f = M.refusal(r),
     set = S.run?.set || 'base',
     verb = S.run?.verb || 'build';
@@ -423,11 +427,26 @@ function refused(me, r) {
   S.busyHidden = null;
   renderBuild();
   if (!S.busy) S.ctx.notify(refusedText(f), 'err'); // la carte dit déjà quelle opération tourne : pas de notification de plus
-  if (f.key === 'busy') follow();
+  if (f.key === 'busy') {
+    if (g) holdLaunch(me, g);
+    follow();
+  }
+}
+/** SOG-0711 : le départ refusé parce que le poste est occupé repart seul, par la file du cadre (busy.js : holdGesture) ; une tranche de plus de 60 zones ou une étape de la chaîne ne
+ *  reprend que son propre départ (le suivi du reste ne repart pas) : la fin du travail rejoué se dit comme toute fin. */
+function holdLaunch(me, g) {
+  holdGesture(me, opName({
+    set: g.set,
+    verb: g.verb,
+    args: g.plain || g.args || {}
+  }), async () => settle(me, await launch(g.set, g.verb, g.args, g.ids, g.dry, g.plain), true));
 }
 /** Termine d'après ce que rend ctx.launcher.job ou .resume : une fin (état connu), un arrêt demandé (on attend la vraie fin du
  *  travail), un suivi détaché (démontage : rien), ou un refus. */
 export async function settle(me, r, live = true) {
+  const g = S === me ? S.launched :
+    null; // le départ dont c'est la fin (launch), pour le reprendre s'il est refusé parce que le poste est occupé
+  if (S === me) S.launched = null;
   if (S !== me || !r || r.detached) return;
   if (r.cancelled && !r.state) {
     // « Arrêter » : le cadre a envoyé l'annulation et rend la main ; la construction finit sa zone en cours, on suit sa vraie fin
@@ -454,7 +473,7 @@ export async function settle(me, r, live = true) {
     return renderBuild();
   }
   if (r.aborted) return;
-  return refused(me, r);
+  return refused(me, r, g);
 }
 /** Suit le travail connu (n'importe quel jeu et verbe) que le lanceur fait tourner (page rechargée, ou départ refusé pour cause d'opération
  *  en cours) ; si le dernier s'est terminé, en dit la fin. Ne bloque pas le montage. */
@@ -482,6 +501,14 @@ export async function follow() {
 export async function launch(set, verb, args, ids, dry = false, plain = null) {
   const me = S,
     ctrl = new AbortController();
+  S.launched = {
+    set,
+    verb,
+    args,
+    ids,
+    dry,
+    plain
+  };
   beginRun(ids, ctrl, set, verb, dry, plain);
   renderBuild();
   return serial(() => S.ctx.launcher.job(

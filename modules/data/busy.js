@@ -144,13 +144,28 @@ export function busyCardHtml(panel, place = 'head') {
       }) : '', true]
     ].filter(l => l[0]);
   return `<div class="f-card d-busy" data-busy-card${fromOther ? ' data-other' : ''} data-alive="${esc(r.alive || '')}" data-job="${esc(r.id)}"${r.cancelling ? ' data-cancelling' : ''} role="status">
-    <p><b data-busy-name>${esc(tt(TX.busy.title, { n: opName(r) }))}</b></p>
+    <p><b data-busy-name>${esc(tt(TX.busy.title, { n: opName(r) }))}</b></p>${S.busy && S.ctx?.launcher?.busy?.pending?.() ? `
+    <p data-busy-later>${esc(tt(TX.busy.later))}</p>` : ''}
     ${lines.map(([l, warn]) => `<p class="${warn ? 'f-warn' : 'f-muted'}" data-busy-line>${esc(l)}</p>`).join('')}
     ${p.total > 0 ? `<div class="d-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><i style="width:${p.pct}%"></i></div>` : ''}
     <p class="d-verbs"><button type="button" data-busy-act="see">${esc(tt(TX.busy.see))}</button>
       <button type="button" data-busy-act="stop"${r.cancelling ? ' disabled' : ''}>${esc(tt(TX.busy.stop))}</button>${M.canRelease(r) ? `
       <button type="button" data-busy-act="release">${esc(tt(TX.busy.release))}</button>` : ''}
       <button type="button" data-busy-act="hide">${esc(tt(TX.busy.hide))}</button></p></div>`;
+}
+/** SOG-0711 : un geste refusé parce que le poste est occupé n'est pas perdu : il passe par la file du CADRE (ctx.launcher.busy.later, frame/lib/busy.js : UNE demande par écran,
+ *  « En attente : {geste} » avec « Annuler », reprise seule quand le poste est libre, abandonnée au démontage), jamais par une file de l'écran. `run` rejoue le geste ; s'il est refusé
+ *  de nouveau, son propre refus le remet en file. Faux sans file (un cadre qui n'en donne pas : le geste reste refusé, la carte le dit). */
+export function holdGesture(me, label, run) {
+  const b = S.ctx?.launcher?.busy;
+  if (typeof b?.later !== 'function') return false;
+  b.later(label, async () => {
+    if (S !== me) return; // l'écran est démonté ou refait : rien ne part
+    S.other = null; // le poste est libre : ni l'état gris de l'opération d'avant ni sa carte ne retiennent le geste
+    S.busy = null;
+    return run();
+  });
+  return true;
 }
 /** Pose la carte d'une opération refusée (un envoi de fichier, par exemple) dans le panneau `panel`, à l'endroit `place` du geste (S.at, par défaut la barre d'état) ; l'écran reste gris tant qu'elle tourne et la suit (follow). */
 export function showBusy(running, panel, place) {
