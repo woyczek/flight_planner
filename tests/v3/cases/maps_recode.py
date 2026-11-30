@@ -11823,7 +11823,8 @@ def d347(c):
 
 _FOLLOW_JS = """() => { const e = document.querySelector('.mp-follow'), w = e && e.querySelector('[data-why]'), l = e && e.querySelector('.mp-fl-line'), r = e ? e.getBoundingClientRect() : null,
   lr = l ? l.getBoundingClientRect() : null;
-  return { hidden: e ? e.hidden : null, why: w ? w.dataset.why : null, text: w ? w.textContent.trim() : (e ? e.textContent.trim().slice(0, 60) : null), toggle: !!(e && e.querySelector('[data-follow-toggle]')),
+  const lv = document.querySelector('svg.mp-live'), lp = lv && lv.querySelector('g.mp-live-plane'), lb = lp ? lp.getBoundingClientRect() : null;
+  return { liveShown: !!(lv && getComputedStyle(lv).display !== 'none' && lb && (lb.width > 0 || lb.height > 0)), hidden: e ? e.hidden : null, why: w ? w.dataset.why : null, text: w ? w.textContent.trim() : (e ? e.textContent.trim().slice(0, 60) : null), toggle: !!(e && e.querySelector('[data-follow-toggle]')),
     lineH: lr ? Math.round(lr.height) : null, inView: r ? (r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1) : null, wide: document.documentElement.scrollWidth > innerWidth + 1 } }"""
 
 
@@ -11851,6 +11852,7 @@ def d348(c):
         c.eq(r['why'], want, f'{name}: the reason is in the page (data-why)', what='why')
         c.eq(norm(r['text']), norm(text), f'{name}: the words of the ergonomist', what='text')
         c.ok(r['inView'] and not r['wide'] and not r['hidden'], str(r), f'{name}: the line is on the screen, inside the window, nothing wider than the screen')
+        c.ok(not r['liveShown'], str(r), f'{name}: no live marker is drawn while no fix is shown (measured at the render: display none or an empty box), not an aeroplane at the corner of the map')
         return r
     # 0. a flight that follows: the closed line and its button, no reason (the witness, and the height every line must keep)
     open_(_started())
@@ -11939,7 +11941,7 @@ def d350(c):
 
 
 _LIVE_JS = """() => { const sv = document.querySelector('svg.mp-live'), S = window.__mp.S, p = sv && sv.querySelector('g.mp-live-plane'), l = sv && sv.querySelector('polyline');
-  return { on: !!(S.live && S.live.on), has: !!sv, hidden: sv ? sv.hidden : null, tf: p ? p.getAttribute('transform') : null, pts: l ? (l.getAttribute('points') || '').split(' ').filter(Boolean).length : 0,
+  return { on: !!(S.live && S.live.on), has: !!sv, hidden: sv ? sv.hasAttribute('hidden') : null, tf: p ? p.getAttribute('transform') : null, pts: l ? (l.getAttribute('points') || '').split(' ').filter(Boolean).length : 0,
     draws: performance.getEntriesByName('maps:draw:start').length, wanted: window.SogFrame ? window.SogFrame.live.wanted() : null, wide: document.documentElement.scrollWidth > innerWidth + 1 } }"""
 
 
@@ -11965,7 +11967,7 @@ def d351(c):
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     # 1. the Map asks the fast cadence and the live marker is drawn at the first fix
-    c.until("() => !!document.querySelector('svg.mp-live') && !document.querySelector('svg.mp-live').hidden", timeout=30000, what='the live marker is drawn')
+    c.until("() => !!document.querySelector('svg.mp-live') && !document.querySelector('svg.mp-live').hasAttribute('hidden')", timeout=30000, what='the live marker is drawn')
     r = c.js(_LIVE_JS)
     c.eq(r['wanted'], 2000, 'the Map asks the frame for a fix every 2 s', what='wanted')
     c.ok(r['on'] and not r['wide'], str(r), 'the live marker is on, nothing wider than the screen')
