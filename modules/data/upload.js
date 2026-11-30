@@ -32,6 +32,7 @@ import {
   dropLines
 } from './belgium.js';
 import {
+  holdGesture,
   showBusy
 } from './busy.js';
 import {
@@ -288,7 +289,8 @@ export async function startUpload(zone, file, source = '') {
 }
 /** L'envoi lui-même et ce qui le suit (la prise, la construction) : voir startUpload ; `note.chained` : un travail du lanceur suit l'envoi. */
 async function sendFile(zone, file, source, note) {
-  const me = S;
+  const me = S,
+    picked = file; // le fichier tel que l'utilisateur l'a choisi : celui que la file du cadre renvoie (SOG-0711)
   if (!file || zoneUploadOff() || !/^[a-z0-9_-]{2,12}$/.test(zone || '')) return;
   let name = String(file.name || '').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, 120) || '?';
   const dircam = source === DIRCAM_SOURCE,
@@ -431,6 +433,8 @@ async function sendFile(zone, file, source, note) {
   else renderBuild();
   if (out.running) showBusy(out.running,
     'base'); // la carte de l'opération en cours, dans le panneau de la base, avec Voir / Arrêter / Libérer
+  // SOG-0711 : refusé parce que le poste est occupé, le fichier n'est pas perdu : la file du cadre le renvoie seul quand le poste est libre
+  if ((r?.reason || r?.body?.reason) === 'busy') holdGesture(me, origin, () => startUpload(zone, picked, source));
   S.ctx.notify(out.text, out.kind === 'fail' ? 'err' : aim && !aim.kept ? 'warn' : 'ok');
   // le fichier est rangé là où « Prendre le fichier téléchargé » lit (data/local/upload/) : le parcours normal suit — le plan, la prise, puis la construction de la zone reconnue
   if (aim) return aimTaken(out.zone || zone, aim,
