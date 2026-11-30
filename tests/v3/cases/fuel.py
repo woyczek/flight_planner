@@ -13841,6 +13841,34 @@ def f375(c):
     c.shot(f'F375_{c.design}_1280_{c.lang}.png')
 
 
+@case('F377', 'A LATE flight: the timetable already says « cruise », the altitude of the fix is still under the cruise level — the point '
+      'of « Consignes de montée » is there: the altitude decides, the timetable only rules the descent out', 'F', tags=('fuel',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0761, the ergonomist\'s choice (B) on the relay\'s question (30 Nov): « l\'altitude relevée décide ; l\'horaire ne sert qu\'à '
+      'écarter la descente » — a flight late on its timetable still climbs when the timetable says cruise; a FAKE launcher answered by '
+      'routes (SOG-0757), an invented flight and fix')
+def f377(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    fix = {'lat': 46.9, 'lon': -1.4, 'altFt': 8500, 'aglFt': 8410, 'onGround': False, 'headingDeg': 120, 'trackDeg': 120, 'gsKt': 200,
+           'source': 'xplane'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fix)))
+    docs = flight_docs(started=True) + [['cache/fuel/ui.json', {'open': {'climb': True}, 'step': 3}, 'cache']]
+    ago = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=35)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['started'] = {'at': ago}  # 35 minutes after the start: past the top of climb of the timetable, before its descent
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    d = cf_doc(c, lambda d: ((d.get('progress') or {}).get('phase')) == 'cruise', 'the timetable says « cruise » (progress.phase)', timeout=20000)
+    c.ok(d['progress']['phase'] == 'cruise', d.get('progress'), 'the premise: the timetable of this flight is in cruise')
+    c.until("() => /^FL085 /.test((document.querySelector('[data-module=fuel] g[data-climbnow] text')?.textContent || '').replace(/\\s+/g, ' '))",
+            timeout=25000, what='the point at 8 500 ft although the timetable says cruise (the altitude decides)')
+    st = c.js(_F375_STATE)
+    c.eq([st['circle'], st['onCurve']], [True, True], 'the point on the curve', what='late flight')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
