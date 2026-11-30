@@ -13539,6 +13539,47 @@ def f371(c):
          'the sentence of « Non vérifiable » says the base\'s name too')
 
 
+@case('F372', 'Going to the Map and back to Fuel without any gesture, three times, on a flight under way: the current flight is never '
+      'written again — the progress (planned position, fuel remaining) is written at most once a minute, the minute read in the record '
+      'itself, not only in the page that a mount makes new', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0758 (BUGS, diagnosing SOG-0756: 24 writes « by fuel » for 24 round trips without a gesture, each one redrawing the whole Map '
+      'and wearing the guard of SOG-0209; measured: only `progress` changed — its time, the fuel remaining of the provisional quote of the '
+      'mount); SOG-0757: no request reaches a simulator; an invented flight started 20 minutes ago')
+def f372(c):
+    c.context.route(re.compile(r'/__setup/sim/'), lambda r: r.fulfill(status=204, body=''))  # SOG-0757: never a simulator
+    docs = flight_docs(started=True)
+    ago = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=20)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['started'] = {'at': ago}  # in the climb: the fuel remaining moves by about 4 kg between two mounts
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    c.wait(3500)  # the opening over (SOG-0750: at most 2.5 s), the progress of this mount written
+
+    def trip():
+        c.js("() => { location.hash = '#maps' }")
+        c.until("() => location.hash.startsWith('#maps') && !!document.querySelector('[data-module=maps]')", timeout=15000, what='the Map')
+        c.wait(1200)
+        c.js("() => { location.hash = '#fuel' }")
+        wait_quote(c)
+        c.wait(3500)  # beyond the opening and the 300 ms of the write
+
+    trip()  # a first round trip, not counted: what the network brought late (the winds of the points) is written once
+    t0 = time.time()
+    seen = [json.dumps(cf_doc(c, lambda d: True, 'the flight record'), sort_keys=True)]
+    for _ in range(3):
+        trip()
+        seen.append(json.dumps(cf_doc(c, lambda d: True, 'the flight record'), sort_keys=True))
+    writes = [sorted(k for k in set(json.loads(b)) | set(json.loads(a)) if json.loads(a).get(k) != json.loads(b).get(k))
+              for a, b in zip(seen, seen[1:]) if a != b]
+    c.ok(time.time() - t0 < 55, round(time.time() - t0), 'the three round trips inside the minute of the progress (else the case says nothing)')
+    c.eq(writes, [], 'three round trips without a gesture: no write of the flight (red before: one per mount, `progress` and `updated_at`)',
+         what='writes')
+    p = (json.loads(seen[-1]).get('progress') or {})
+    c.ok(p.get('at') and p.get('phase'), p, 'the progress of the flight under way is there (written at the first mount)')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,

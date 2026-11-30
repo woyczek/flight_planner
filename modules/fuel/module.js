@@ -8063,8 +8063,12 @@ function updateProgress(force = false) {
   if (!next && !CF.FUEL_PROGRESS.some(k => f.progress?.[k] != null)) return; // rien de fuel à effacer (actual seul : au cadre)
   if (!force && next && f.progress && mine(next) === mine(f.progress)) return;
   // la position prévue avance à chaque rendu (une écriture du cadre en provoque un) : écrite au plus une fois par
-  // minute, sauf changement de phase, effacement ou demande expresse
-  if (!force && next && f.progress && next.phase === f.progress.phase && Date.now() - (S.progressWritten || 0) < 60000) {
+  // minute, sauf changement de phase, effacement ou demande expresse ; SOG-0758 : la minute se lit aussi dans le vol enregistré
+  // (progress.at, un instant passé seulement : une entrée non fiable), car S est neuf à chaque montage — un aller-retour sans geste
+  // réécrivait le vol (le devis du montage, provisoire, faisait varier les kilos restants)
+  const wrote = Date.parse(f.progress?.at || ''),
+    last = Math.max(S.progressWritten || 0, Number.isFinite(wrote) && wrote <= Date.now() ? wrote : 0);
+  if (!force && next && f.progress && next.phase === f.progress.phase && Date.now() - last < 60000) {
     return; // f.progress reste la dernière écrite : la suivante part dès la minute passée
   }
   S.progressWritten = next ? Date.now() : 0;
