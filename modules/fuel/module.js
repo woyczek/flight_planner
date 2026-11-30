@@ -60,6 +60,7 @@ import {
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », un lien vers la page de dépôt d'IVAO
+import * as CC from './climb_chart.js'; // « Consignes de montée » et SOG-0761 : le point de l'altitude courante
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
@@ -2647,28 +2648,23 @@ function decisionSvg(C, box) {
     <rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}" fill="transparent" data-pick data-x0="${pl}" data-x1="${W - pr}" data-max="${D.xmax}" style="cursor:crosshair"/>
   </svg>`;
 }
-/** Profil de la montée : altitude selon le temps, un repère par relevé (Badin à côté), niveau visé en tirets. */
-function climbSvg(G, box) {
-  const [W, H0] = svgSize(box), H = Math.round(H0 * .8), pl = 48, pr = 64, pt = 12, pb = 28,
-    tMax = Math.max(1, G.minutes) * 1.04,
-    x = t => pl + t / tMax * (W - pl - pr),
-    y = h => pt + (1 - h / (G.top * 1.05)) * (H - pt - pb),
-    d = G.rows.map((r, i) => `${i ? 'L' : 'M'}${x(r.t).toFixed(1)},${y(r.h).toFixed(1)}`).join('');
-  // Badin écrit à côté d'un repère seulement s'il ne chevauche pas le précédent (14 px), le niveau toujours
-  let lastY = Infinity;
-  const label = G.rows.map((r, i) => {
-    const yy = y(r.h),
-      keep = i === G.rows.length - 1 || lastY - yy >= 14 && y(G.top) - yy < -14;
-    if (keep) lastY = yy;
-    return keep;
-  });
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tt(TX.climbGuide))}" class="fu-svg" data-chart="climb">
-    ${ticks(0, tMax, 4).map(v => `<line x1="${x(v)}" x2="${x(v)}" y1="${pt}" y2="${H - pb}" class="fu-grid"/><text x="${x(v)}" y="${H - pb + 16}" text-anchor="middle">${Math.round(v)}′</text>`).join('')}
-    <line x1="${pl}" x2="${W - pr}" y1="${y(G.top)}" y2="${y(G.top)}" class="fu-plan"/>
-    <text x="${pl - 6}" y="${y(G.top) + 4}" text-anchor="end">${flTxt(G.top)}</text>
-    <path d="${d}" class="fu-line-f"/>
-    ${G.rows.map((r, i) => `<circle cx="${x(r.t)}" cy="${y(r.h)}" r="3.5" class="fu-best"/>${label[i] ? `<text x="${x(r.t) + 7}" y="${y(r.h) + 4}" class="fu-time">${esc(speedTxt(r.ias))}</text>` : ''}`).join('')}
-  </svg>`;
+/** « Consignes de montée » (climb_chart.js) : les aides du dessin. */
+const climbH = () => ({
+  esc,
+  tt,
+  label: TX.climbGuide,
+  flTxt,
+  speedTxt,
+  ticks
+});
+/** SOG-0761 : le point de l'altitude courante sur la courbe de montée, redessiné seul à chaque relevé (ctx.live.watch) — vol démarré, en
+ *  vol, sous le niveau de croisière (moins 300 ft) et pas en descente prévue ; sans position : rien. */
+function climbNow(fix = S.ctx.live?.last) {
+  const f = S.flight,
+    alt = +fix?.altFt,
+    on = !!f?.started?.at && Number.isFinite(alt) && fix.onGround !== true && alt < (+S.C?.levelFt || 0) - 300 && f.progress?.phase !==
+    'descent';
+  CC.drawNow(S.body?.querySelector('[data-climb]'), S.C?.G, on ? alt : NaN, climbH());
 }
 
 // ---------------------------------------------------------------- styles du module (jetons du cadre)
@@ -2923,6 +2919,7 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-inv{fill:var(--sog-chart-4);opacity:.18}
 [data-module="fuel"] .fu-now{stroke:var(--sog-chart-2);stroke-width:1.5;stroke-dasharray:5 3}
 [data-module="fuel"] .fu-best{fill:var(--sog-chart-3)}
+[data-module="fuel"] .fu-now{fill:#c62828;stroke:var(--sog-surface);stroke-width:1.5}[data-module="fuel"] .fu-nowline{stroke:#c62828;stroke-width:1;stroke-dasharray:2 3}[data-module="fuel"] .fu-nowtext{fill:#c62828;font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--sog-surface);stroke-width:3px} /* SOG-0761 : la teinte du repère de l'avion de la Carte (maps/render.js, palette actual) */
 [data-module="fuel"] .fu-fast{fill:var(--sog-chart-4)}
 [data-module="fuel"] .fu-planpt{fill:var(--sog-fg);stroke:var(--sog-surface);stroke-width:1.5}
 [data-module="fuel"] .fu-legend .fu-dia{display:inline-block;width:9px;height:9px;margin-right:7px;background:var(--sog-fg);transform:rotate(45deg) scale(.85)}
@@ -9331,9 +9328,10 @@ function refresh(now = false) {
     }) : '',
     clSum = $('[data-fold="climb"] > summary');
   if (clSum) clSum.textContent = climbRpm ? `${tt(TX.climbGuide)} · ${climbRpm}` : tt(TX.climbGuide);
-  if ($('[data-fold="climb"]').open) cl.innerHTML = G ? climbSvg(G, cl) + `<div class="f-scroll"><table class="f-table"><thead><tr><th class="f-num">${esc(tt(TX.alt))}${altUnit ? ` (${esc(altLabel())})` : ''}</th><th class="f-num">${esc(tt(TX.thr))}</th><th class="f-num">RPM</th><th class="f-num">IAS (${esc(speedLabel())})</th><th class="f-num">${esc(vsLabel())}</th><th class="f-num">${esc(unit)}/h</th><th class="f-num">Mach</th><th class="f-num">${esc(tt(TX.time))}</th><th class="f-num">${esc(unit)}</th></tr></thead><tbody>
+  if ($('[data-fold="climb"]').open) cl.innerHTML = G ? CC.climbSvg(G, svgSize(cl), climbH()) + `<div class="f-scroll"><table class="f-table"><thead><tr><th class="f-num">${esc(tt(TX.alt))}${altUnit ? ` (${esc(altLabel())})` : ''}</th><th class="f-num">${esc(tt(TX.thr))}</th><th class="f-num">RPM</th><th class="f-num">IAS (${esc(speedLabel())})</th><th class="f-num">${esc(vsLabel())}</th><th class="f-num">${esc(unit)}/h</th><th class="f-num">Mach</th><th class="f-num">${esc(tt(TX.time))}</th><th class="f-num">${esc(unit)}</th></tr></thead><tbody>
       ${G.rows.map(r => `<tr><td class="f-num">${r.h ? altUnit ? altNum(r.h) : flTxt(r.h) : 'GND'}</td><td class="f-num">${Math.round(r.frac * 100)} %</td><td class="f-num">${r.rpm ? Math.round(r.rpm) : '—'}</td><td class="f-num">${speedNum(r.ias)}</td><td class="f-num">${vsNum(r.roc)}</td><td class="f-num">${Math.round(r.ff)}</td><td class="f-num">${r.mach.toFixed(2)}</td><td class="f-num">${hmm(r.t)}</td><td class="f-num">${Math.round(r.f)}</td></tr>`).join('')}
     </tbody></table></div>${G.reached ? '' : `<p class="f-warn">${esc(tt(TX.notReached, { r: vsTxt(20) }))}</p>`}` : `<p class="f-muted">${esc(tt(C.perf ? TX.noDistance : TX.noModel))}</p>`;
+  climbNow(); // SOG-0761
   // débit de ce vol (dans les réglages)
   const eb = $('[data-entrybox]');
   // dans l'unité du devis (SOG-0059 : la case disait kg/h et lisait des kg/h quelle que soit l'unité choisie), le libellé la dit
@@ -9682,7 +9680,8 @@ export async function mount(el, ctx) {
       ?.route || {}),
     run: () => S === self && refresh(true)
   });
-  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C))); // SOG-0752 : hors connexion, le bouton d'IVAO grisé
+  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(f => S === self && climbNow(f)) || (
+    () => {})); // SOG-0752 : hors connexion, le bouton d'IVAO grisé ; SOG-0761 : le point de l'altitude courante, seul redessiné
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
   S.RC = createRouteComplete({
     ctx,
