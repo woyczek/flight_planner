@@ -25786,6 +25786,56 @@ def k750(c):
         c.eq((check({'zones': ['ch'], 'personal': ['austrocontrol']}) is not None, [check({'zones': ['ch'], 'personal': [bad]}) for bad in ('a b', '1abc', 'a' * 25, 'x', '../up')]), (True, [None] * 5), 'a long id is accepted, what is not an id is refused: ' + verb, what=verb)
 
 
+@case('K751', 'Source profiles, SOG-0741 (the delivery of the user, step 2): on the INVENTED extracts of lot A, the new families (compact_rnav, symbol_rnav, spaced_rnav) give at least what the legacy readers of lot A gave — same points, same legs, same route, ends, distance and limits for Denmark and Switzerland — and every difference is written here in clear: what the new reading adds (direction fields, tracks, MEA and MOCA), what it no longer carries (`bands`, `remarks`, `incomplete`: read by no consumer of the base), and the two places where it gives LESS (Italy: a leg split across two pages without the printed proof, and the whole page without the printed general note on missing values, are refused or left out); to be removed with the legacy modules',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, 30 Nov 2026): « DK, IT et CH : ses familles v1 REMPLACENT les modules legacy du lot A ; prouve sur les extraits INVENTÉS des cas que, pour chaque État, la nouvelle lecture donne au moins ce que donnait l\'ancienne ; tout écart est dit » ; invented extracts only (the pages of K684, K716, K721), nothing of the user\'s documents')
+def k751(c):
+    import datetime
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    _reader_modules()
+    from aip import common, readers, sets, sources
+    profiles = sources.load()
+    day = '2026-11-29'
+    note = '\nWhen data are missing\nthe last\nreported values apply'
+
+    def legs(g):
+        return [f['properties'] for f in g['features'] if f['properties'].get('sog') == 'airway']
+
+    def points(g):
+        return sorted((f['properties'].get('id') or f['properties'].get('name') or '', tuple(f['geometry']['coordinates'])) for f in g['features'] if f['geometry']['type'] == 'Point')
+
+    def both(sid, module, pages):
+        old = importlib.import_module(module).convert(pages, day)[0]
+        p = profiles[sid]
+        new = common.convert(readers.load(p['reader']), p, sets.Rule(p), pages, datetime.date.fromisoformat(day))[0]
+        return old, new
+
+    for sid, module, pages, expect in (
+            ('naviair', 'naviair_enr', _dk_enr_pages(), (1, 1, ['bands', 'incomplete', 'remarks'], ['dir', 'directionBands', 'directionEvidence', 'directionFloors', 'levelDirections', 'magTracks', 'mea', 'moca'])),
+            ('skyguide', 'skyguide_enr', _ch_enr_pages(), (2, 2, ['incomplete'], ['dir', 'directionBands', 'directionEvidence', 'directionFloors', 'levelDirections', 'trk']))):
+        old, new = both(sid, module, pages)
+        lo, ln = legs(old), legs(new)
+        shared = set(lo[0]) & set(ln[0])
+        c.eq((points(old) == points(new), len(lo), len(ln), sorted(set(lo[0]) - set(ln[0])), sorted(set(ln[0]) - set(lo[0])), [k for k in sorted(shared) if any(a[k] != b[k] for a, b in zip(lo, ln))]),
+             (True, expect[0], expect[1], expect[2], expect[3], []), f'{sid}: the same points and the same legs, field by field on everything the two readings carry; the differences are the ones written (the old keys that the new reading no longer carries, the new ones it adds)', what=sid)
+    old_pages = _it_enr_pages()
+    old = importlib.import_module('enav_enr').convert(old_pages, day)[0]
+    p = profiles['enav']
+    try:
+        common.convert(readers.load(p['reader']), p, sets.Rule(p), old_pages, datetime.date.fromisoformat(day))
+        refused = None
+    except common.Refusal as e:
+        refused = e.reason
+    c.eq(refused, 'not-enr', 'enav: WITHOUT the printed general note on missing values, the family REFUSES the document (the legacy reader read it with the inheritance assumed): said, never silent', what='enav note')
+    pages = [old_pages[0] + note] + old_pages[1:]
+    new = common.convert(readers.load(p['reader']), p, sets.Rule(p), pages, datetime.date.fromisoformat(day))[0]
+    lo, ln = legs(old), legs(new)
+    c.eq((points(old) == points(new), len(lo), len(ln), [(x['a'], x['b']) for x in lo], [(x['a'], x['b']) for x in ln]), (True, 2, 1, [('AXOPA', 'AXOPB'), ('AXOPB', 'AXOPC')], [('AXOPB', 'AXOPC')]),
+         'enav WITH the note: the same points, but ONE leg less — the leg that starts at the foot of page 1 and continues on page 2 (the legacy reader joined it; the family needs the printed proof of a split leg: same route on consecutive pages, the repeated table heading, its own distance): GIVES LESS, said', what='enav split leg')
+
+
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
       'K', static=True,
       rule='SOG-0738 (the ergonomist, 30 Nov 2026): « une zone a un réseau officiel si l’une de ses sources déclarées, de rang primaire, annonce des voies ET si sa base en a au moins 20 ; la déclaration vient des tables et des profils, sans aucune liste de zones à la main ; le moteur et xplane/build prennent cette même fonction » (tools/route_engine/official.py)')
