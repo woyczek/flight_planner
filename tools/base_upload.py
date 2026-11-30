@@ -31,7 +31,7 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (ZipFile le charge entier en mémoire avant tout autre contrôle)
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
-EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide']       # les sources que base/pickup prend (dites avec `unrecognised`)
+EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
 NATS_MEMBER = re.compile(r'^EG_(AIP|OBS|UAS)_.*?(\d{8})\.xml\Z', re.I | re.A)
@@ -108,41 +108,41 @@ def _airac_ids(today=None):
     return out
 
 
-def _pdf_enr_texts(path, data):
+def _pdf_first(path, data):
+    """The first slice of a PDF of the ENR (at most 201 pages, by the bounded child of pdf_guard): (texts, total number of pages)."""
     import pdf_guard
     try:
-        import enav_enr
-        import skyguide_enr
-        deadline = time.monotonic()+120
         result = pdf_guard.read_text(data, path, count=201, timeout=AIP_BE_TIMEOUT)
-        texts = result['texts']
-        if enav_enr.owns(texts):
-            total = result['pages']
-            if not isinstance(total, int) or not 1 <= total <= enav_enr.MAX_PAGES:
-                raise Refused('unrecognised', 'trop de pages ENAV', EXPECTED, code='too-many-pages')
-            if len(texts) != min(201, total):
-                raise Refused('unrecognised', 'lecture ENAV incomplète', EXPECTED, code='pdf-output')
-            while len(texts) < total:
-                count = min(200, total-len(texts))
-                remaining = deadline-time.monotonic()
-                if remaining < 1:
-                    raise pdf_guard.PdfError('timeout', 'délai global ENAV dépassé')
-                part = pdf_guard.read_text(data, path, first=len(texts), count=count,
-                                           timeout=min(AIP_BE_TIMEOUT, remaining))
-                if time.monotonic() > deadline:
-                    raise pdf_guard.PdfError('timeout', 'délai global ENAV dépassé')
-                if part['pages'] != total or len(part['texts']) != count:
-                    raise Refused('unrecognised', 'lecture ENAV incomplète', EXPECTED, code='pdf-output')
-                texts.extend(part['texts'])
-        elif skyguide_enr.owns(texts):
-            total = result['pages']
-            if not isinstance(total,int) or not 1 <= total <= skyguide_enr.MAX_PAGES:
-                raise Refused('unrecognised','trop de pages Skyguide',EXPECTED,code='too-many-pages')
-            if len(texts) != total:
-                raise Refused('unrecognised','lecture suisse incomplète',EXPECTED,code='pdf-output')
-        return texts
+        return result['texts'], result['pages']
     except pdf_guard.PdfError as e:
         raise Refused('unrecognised', f'PDF non lu : {str(e)[:200]}', EXPECTED, code=f'pdf-{e.reason}') from None
+
+
+def _pdf_rest(path, data, texts, total):
+    """The pages after the first slice, in bounded slices (200) under ONE global deadline: the whole document or a refusal, never the first pages published as a country source."""
+    import pdf_guard
+    texts = list(texts)
+    deadline = time.monotonic() + 120
+    try:
+        while len(texts) < total:
+            count = min(200, total - len(texts))
+            remaining = deadline - time.monotonic()
+            if remaining < 1:
+                raise pdf_guard.PdfError('timeout', 'délai global dépassé')
+            part = pdf_guard.read_text(data, path, first=len(texts), count=count, timeout=min(AIP_BE_TIMEOUT, remaining))
+            if time.monotonic() > deadline:
+                raise pdf_guard.PdfError('timeout', 'délai global dépassé')
+            if part['pages'] != total or len(part['texts']) != count:
+                raise Refused('unrecognised', 'lecture incomplète', EXPECTED, code='pdf-output')
+            texts.extend(part['texts'])
+    except pdf_guard.PdfError as e:
+        raise Refused('unrecognised', f'PDF non lu : {str(e)[:200]}', EXPECTED, code=f'pdf-{e.reason}') from None
+    return texts
+
+
+def _pdf_enr_texts(path, data):
+    """The first slice of the texts (the identification reads no more): kept under its name for the Belgian reader."""
+    return _pdf_first(path, data)[0]
 
 
 def _direction_native(path,data):
@@ -158,43 +158,48 @@ def _direction_native(path,data):
         raise Refused('unrecognised',str(error)[:200],EXPECTED,code='bad-values') from None
 
 
-def _naviair(path, data, today, texts):
-    import naviair_enr
+def _profiled_pdf(path, data, today, texts, total):
+    """SOG-0741: a PDF of the ENR read by the PROFILE that owns it — no « if the source is X » here: every profile that takes a deposit of a PDF (`intake` holds deposit-pdf) and whose reader is of the contract v1 is asked whether the printed pages are its own (the State, the publisher, the ENR heading, the amendments); one owner reads, two owners refuse, none: None (the Belgian reader, of the old contract, is asked next). The native evidence of the direction columns is taken from the original by the bounded child BEFORE the reading (a lazy evidence is ignored in silence by the readers), when the profile declares a direction layout. Rend { source, zone, name, cycle, pdf_enr, <source>: {...} } or None."""
+    from aip import common, readers, sets, sources
+    profiles = sources.load()
+    owned = []
+    for sid in sorted(profiles):
+        p = profiles[sid]
+        if 'deposit-pdf' not in p['intake'] or readers.contract_of(p['reader']) != 'v1':
+            continue
+        reader = readers.load(p['reader'])
+        try:
+            reader.identify(texts[:reader.MAX_PAGES], p)
+        except common.Refusal as r:
+            if r.reason == 'not-enr':
+                continue      # not the pages of this State: the next profile
+        owned.append(sid)      # its pages (or defective pages of its State: the reading says why)
+    if not owned:
+        return None
+    if len(owned) > 1:
+        raise Refused('unrecognised', 'ce PDF ressemble à plusieurs sources (' + ', '.join(owned) + ')', EXPECTED, code='ambiguous')
+    sid = owned[0]
+    p = profiles[sid]
+    reader = readers.load(p['reader'])
+    if not isinstance(total, int) or not 1 <= total <= reader.MAX_PAGES:
+        raise Refused('unrecognised', 'trop de pages pour cette source', EXPECTED, code='too-many-pages')
+    if len(texts) != min(201, total):
+        raise Refused('unrecognised', 'lecture incomplète', EXPECTED, code='pdf-output')
+    texts = _pdf_rest(path, data, texts, total)
     day = today or datetime.date.today()
+    native = _direction_native(path, data) if (p.get('layout') or {}).get('directionMode') else None
+    rule = sets.Rule(p)
     try:
-        g, n_points, n_segments, info, (eff, dep) = naviair_enr.convert(texts, day,native=lambda:_direction_native(path,data))
-    except naviair_enr.Refusal as r:
+        g, n_points, n_segments, info, (eff, dep) = common.convert(reader, p, rule, texts, day, native=native)
+    except common.Refusal as r:
         raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
-    return {'source': 'naviair', 'zone': 'dk', 'name': naviair_enr.file_name(eff, dep),
-            'cycle': naviair_enr.status(eff, dep, day)['cycle'],
-            'naviair': {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info,
-                        'effective': eff, 'deposited': dep, 'today': day}}
-
-
-def _enav(path, data, today, texts):
-    import enav_enr
-    day = today or datetime.date.today()
-    try:
-        g, np, ns, info, (eff,dep) = enav_enr.convert(texts, day,native=lambda:_direction_native(path,data))
-    except enav_enr.Refusal as r:
-        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
-    return {'source': 'enav', 'zone': 'it', 'name': enav_enr.file_name(eff,dep),
-            'cycle': enav_enr.status(eff,dep,day)['cycle'],
-            'enav': {'geojson': g, 'points': np, 'segments': ns, 'info': info,
-                     'effective': eff, 'deposited': dep, 'today': day}}
-
-
-def _skyguide(path, data, today, texts):
-    import skyguide_enr
-    day = today or datetime.date.today()
-    try:
-        g,np,ns,info,(eff,dep) = skyguide_enr.convert(texts,day,native=lambda:_direction_native(path,data))
-    except skyguide_enr.Refusal as r:
-        raise Refused('unrecognised',r.message,EXPECTED,code=r.reason) from None
-    return {'source':'skyguide','zone':'ch','name':skyguide_enr.file_name(eff,dep),
-            'cycle':skyguide_enr.status(eff,dep,day)['cycle'],
-            'skyguide':{'geojson':g,'points':np,'segments':ns,'info':info,
-                        'effective':eff,'deposited':dep,'today':day}}
+    if (g.get('skipped') or {}).get('requires_collection'):
+        raise Refused('unrecognised', 'ce document est une pièce d’une collection : une voie seule ne remplace pas le jeu national', EXPECTED, code='collection-required')
+    g.setdefault('editionVerified', False)      # the lifecycle never says that the edition of a deposited PDF is the one in force at the publisher (the dates are the printed ones: lot A, kept for every profile)
+    dates = {rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})}
+    status = rule.status(dates, day)
+    return {'source': sid, 'zone': p['zone'], 'name': rule.file_name(**dates), 'cycle': status['cycle'], 'pdf_enr': sid,
+            sid: {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
 
 
 def _aim_be(path, data, today, texts=None):
@@ -314,16 +319,10 @@ def recognise(path, hint='', today=None, data=None):
     if head[:4] == b'%PDF' and AVIANS_PDF.fullmatch(hint or ''):      # SOG-0368 : le PDF de l'eAIP d'Islande est refusé (pas de second lecteur pour un repli), en disant QUOI déposer
         raise Refused('unrecognised', 'c’est le PDF ; ici c’est la PAGE de l’eAIP d’Islande qui se dépose : ouvrez-la par le lien de la carte, puis Enregistrer sous…', EXPECTED)
     if head[:4] == b'%PDF' and data:          # SOG-0541 : l'ENR 3.2 de l'AIP de Belgique et du Luxembourg (le PDF de l'EAD), reconnu par son TITRE écrit dedans
-        import naviair_enr
-        import enav_enr
-        import skyguide_enr
-        texts = _pdf_enr_texts(path, data)
-        if skyguide_enr.owns(texts):
-            return _skyguide(path,data,today,texts)
-        if enav_enr.owns(texts):
-            return _enav(path, data, today, texts)
-        if naviair_enr.owns(texts):
-            return _naviair(path, data, today, texts)
+        texts, total = _pdf_first(path, data)
+        rec = _profiled_pdf(path, data, today, texts, total)
+        if rec:
+            return rec
         rec = _aim_be(path, data, today, texts)
         if rec:
             return rec
@@ -354,17 +353,22 @@ def _write_aimbe(base, info, size, digest):
 
 
 def _write_pdf_enr(base, info, size, digest, source):
-    """Atomic private-source writer and existing two-set retention for ENR PDFs."""
+    """Atomic private-source writer and existing two-set retention for ENR PDFs. A profile (contract v1) says the name of the file, the dates and the state of its sets (aip/sets.py); the Belgian reader, of the old contract, says them itself. A profile that declares a direction layout is NEVER installed with a leg whose direction is unread (`unread-direction`: the candidate stays under data/local/directions/), whether or not the reading attached an audit."""
     import aim_be_enr
-    import naviair_enr
-    import enav_enr
-    import skyguide_enr
-    readers = {'skyguide': (skyguide_enr,'ch'), 'aimbe': (aim_be_enr,'be'), 'naviair': (naviair_enr,'dk'), 'enav': (enav_enr,'it')}
-    reader, zone = readers.get(source, (None,None))
-    if reader is None or not reader.FILE.fullmatch(info.get('name', '')):
+    from aip import common, readers, sets, sources
+    profile = sources.load().get(source)
+    rule = None
+    if profile is not None and readers.contract_of(profile['reader']) == 'v1':
+        rule, zone = sets.Rule(profile), profile['zone']
+        if rule.dates_of(info.get('name', '')) is None:
+            raise Refused('unrecognised', 'nom de dérivé ENR refusé', EXPECTED, code='bad-values')
+    elif source == 'aimbe' and aim_be_enr.FILE.fullmatch(info.get('name', '')):
+        zone = 'be'
+    else:
         raise Refused('unrecognised', 'nom de dérivé ENR refusé', EXPECTED, code='bad-values')
     a = info[source]
-    if a['geojson'].get('directionAudit',{}).get('required'):
+    required = a['geojson'].get('directionAudit', {}).get('required') or bool(profile and (profile.get('layout') or {}).get('directionMode'))
+    if required:
         from route_engine.directions import valid_metadata
         airways=[f['properties'] for f in a['geojson'].get('features',[]) if f.get('properties',{}).get('sog')=='airway']
         unknown=sum(p.get('dir') not in ('F','B','FB') or not valid_metadata(p) for p in airways)
@@ -387,20 +391,30 @@ def _write_pdf_enr(base, info, size, digest, source):
         os.replace(part, os.path.join(folder, info['name']))
     finally:
         _drop(part)
-    sets = {}
+    sets_found = {}
     for n in os.listdir(folder):
-        m = reader.FILE.fullmatch(n)
         p = os.path.join(folder, n)
-        if m and os.path.isfile(p) and not os.path.islink(p):
-            sets.setdefault(m.group(1), []).append((m.group(2), n))
+        if not (os.path.isfile(p) and not os.path.islink(p)):
+            continue
+        if rule is not None:
+            d = rule.dates_of(n)
+            key, second = (d[rule.start].isoformat(), d.get('deposit', d[rule.start]).isoformat()) if d else (None, None)
+        else:
+            m = aim_be_enr.FILE.fullmatch(n)
+            key, second = (m.group(1), m.group(2)) if m else (None, None)
+        if key:
+            sets_found.setdefault(key, []).append((second, n))
     keep = set()
-    for eff in sorted(sets, reverse=True)[:reader.KEEP_SETS]:
-        keep.add(max(sets[eff])[1])
-    for names in sets.values():
+    for eff in sorted(sets_found, reverse=True)[:common.KEEP_SETS]:
+        keep.add(max(sets_found[eff])[1])
+    for names in sets_found.values():
         for _, n in names:
             if n not in keep:
                 _drop(os.path.join(folder, n))
-    st = reader.status(a['effective'], a['deposited'], a['today'])
+    if rule is not None:
+        st = rule.status({rule.start: a['effective'], **({'deposit': a['deposited']} if 'deposit' in rule.names else {})}, a['today'])
+    else:
+        st = aim_be_enr.status(a['effective'], a['deposited'], a['today'])
     return {'ok': True, 'source': source, 'zone': zone, 'name': info['name'], 'size': size, 'replaced': True, 'sha256': digest, 'cycle': st['cycle'], 'effective': st['effective'], 'deposited': st['deposited'], 'state': st['state'], 'expires': st['expires'],
             'amendment': a['geojson']['amendment'], 'routes': a['geojson']['routes'], 'points': a['points'], 'segments': a['segments'], 'unjoined': a['geojson']['skipped']['unjoined'], 'kept': sorted(keep)}
 
@@ -497,7 +511,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                 return no('type', str(e)[:120])
             _drop(tmp)
             return 200, {'ok': True, 'source': info['source'], 'zone': info['zone'], 'name': done[0], 'names': done, 'kind': info.get('kind', ''), 'size': got, 'replaced': True, 'sha256': h.hexdigest()}
-        if info.get('naviair') or info.get('enav') or info.get('skyguide'):
+        if info.get('pdf_enr'):
             source, zone = info['source'], info['zone']
             try:
                 # Retain the raw PDF locally for replay; it never enters data/sia.

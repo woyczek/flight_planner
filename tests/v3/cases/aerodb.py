@@ -22027,14 +22027,17 @@ def k724(c):
     from pathlib import Path
     from unittest.mock import patch
     raw=b'%PDF-invented Italy complete-section seam'
-    blank="AIP - Italia\nENR 3.2 - 2\n26 NOV 2026\nENAV - Roma (A12/26)"
-    pages=[blank]*482+_it_enr_pages()
+    blank=lambda n:f"AIP - Italia\nENR 3.2 Z901 - {n}\nAIRAC effective date 26 NOV 2026\nENAV - Roma (A12/26)\nENR 3.2 - AREA NAVIGATION ROUTES"
+    # the family wants the printed general note on missing values in the first two pages (the legacy reader assumed it): said in DECISIONS, K751
+    pages=[blank(1)+"\nWhen data are missing\nthe last\nreported values apply"]+[blank(2)]*481+_it_enr_pages()
     def read(data,path,first=0,count=201,timeout=40):
         return {'pages':484,'texts':pages[first:first+count],'fonts':0}
+    native=_enr_native('enav',first_page=483)      # the leg that the family reads (AXOPB to AXOPC) prints its OWN minima: the family does not take them from the leg above, which it does not read (K751)
+    native[1]['words'].extend({'text':t,'x0':x-4,'x1':x+4,'top':270,'bottom':278,'font':'Verdana'} for t,x in (('100',317),('110',361)) if not any(w['text']==t and w['top']==270 for w in native[1]['words']))
     with tempfile.TemporaryDirectory() as folder:
-        with patch('pdf_guard.read_text',side_effect=read) as bounded, patch.object(U,'_direction_native',return_value=_enr_native('enav',first_page=483)):
+        with patch('pdf_guard.read_text',side_effect=read) as bounded, patch.object(U,'_direction_native',return_value=native):
             code,body=U.receive(io.BytesIO(raw),len(raw),'EK_ENR_3_2_en.pdf',folder)
-        c.eq((code,body.get('source'),body.get('zone'),body.get('points'),body.get('segments')),(200,'enav','it',3,2),'all pages are read before content-based conversion; the filename is irrelevant',what='intake')
+        c.eq((code,body.get('source'),body.get('zone'),body.get('points'),body.get('segments')),(200,'enav','it',3,1),'all pages are read before content-based conversion; the filename is irrelevant (ONE leg: the one split across two pages has no printed proof, K751)',what='intake')
         c.eq([(x.kwargs.get('first',0),x.kwargs['count']) for x in bounded.call_args_list],[(0,201),(201,200),(401,83)],'no raised per-child page cap and no silent truncation',what='slices')
         c.ok(all(0<x.kwargs['timeout']<=40 for x in bounded.call_args_list),str(bounded.call_args_list),'every child retains a hard bounded timeout')
         c.eq((Path(folder)/'local/upload'/body['raw']).read_bytes(),raw,'unchanged raw source retained locally for replay',what='raw')
@@ -22260,17 +22263,26 @@ def _enr_native(source,first_page=None):
     names={'naviair':['AXOPA','AXOPB'],'skyguide':['AXOPA','XYZ','AXOPC'],
            'austrocontrol':['AXOPA','AXOPB','AXOPC'],'enav':['AXOPA','AXOPB','AXOPC']}[source]
     route={'naviair':'Z321','skyguide':'Z901','austrocontrol':'L901','enav':'Z901'}[source]
+    arrow_font={'naviair':'Symbol'}.get(source,'Verdana')      # the font that the profile of the family declares for the arrows
     def word(text,x,y,font='Verdana'):
-        return {'text':text,'x0':x-4,'x1':x+4,'top':y,'bottom':y+(20 if text in ('↑','↓') else 8),'font':font}
+        return {'text':text,'x0':x-4,'x1':x+4,'top':y,'bottom':y+(20 if text in ('↑','↓') else 8),'font':font if text not in ('↑','↓') else arrow_font}
     def page(number):
         h=layout['header_anchor']
-        return {'page':number,'height':842,'words':[word(h['text'],h['reference'],100)],'rules':[]}
+        return {'page':number,'width':600,'height':842,'words':[word(h['text'],h['reference'],100)],'rules':[]}
+    printed={'naviair':_dk_enr_pages,'enav':_it_enr_pages,'skyguide':_ch_enr_pages}[source]()
+    def coordinates(name):
+        # the printed coordinates of the point, as separate words (the family binds the evidence to them: a position that the page does not print is refused)
+        text='\n'.join(printed)
+        m=re.search(r'\b'+re.escape(name)+r'\b\)?[\s\n]*((?:[0-9]{6,7}[NSEW]|[0-9]{2,3}°[0-9]{2}\'[0-9]{2}\'\'[NSEW]|[0-9]{2,3} [0-9]{2} [0-9]{2} [NSEW])(?:\s+(?:[0-9]{6,7}[NSEW]|[0-9]{2,3}°[0-9]{2}\'[0-9]{2}\'\'[NSEW]|[0-9]{2,3} [0-9]{2} [0-9]{2} [NSEW])))',text)
+        return m.group(1).split() if m else ['450000N','0100000E']
     first=first_page or (2 if source=='skyguide' else 1)
     pages=[page(first),page(first+1)] if source=='enav' else [page(first)]
     for i,name in enumerate(names):
         p=pages[1] if source=='enav' and i else pages[0]
         y=750 if source=='enav' and i==0 else (200+(i-1)*120 if source=='enav' else 200+i*120)
-        p['words'].extend([word(name,layout['point_x'][0]+20,y),word('450000N 0100000E',layout['point_x'][0]+20,y+12)])
+        x=layout['point_x'][0]+20
+        p['words'].append(word(name,x,y))
+        p['words'].extend(word(token,x+12*k,y+12) for k,token in enumerate(coordinates(name)))
     for i in range(len(names)-1):
         p=pages[1] if source=='enav' else pages[0];y=150+i*110 if source=='enav' else 260+i*120
         for label,bounds in layout['columns'].items():
@@ -25860,6 +25872,63 @@ def k752(c):
     segments = [{'page': 1}] * 200
     pages = [{'page': 1, 'width': 600, 'height': 800, 'words': [{'text': 'a', 'font': 'f', 'x0': 1, 'x1': 2, 'top': 1, 'bottom': 2}] * 100, 'rules': [{'x0': 1, 'x1': 2, 'top': 1}] * 30000}]
     c.eq((N._validated(pages, segments), len(N._validated(pages, segments[:20]))), ([], 1), 'the work counts the rules: 200 legs on a page of 30 000 rules is refused (12 000 000 steps), 20 legs are accepted', what='rules work')
+
+
+@case('K753', 'The writer of the deposits dispatches BY PROFILE (SOG-0741, the delivery of the user, step 4): a State that is only a profile in a folder of profiles (an INVENTED one, with an invented family reading) is recognised by the printed pages, read and installed by the ordinary upload with no line of code for it; two profiles that both own the pages refuse (`ambiguous`); a profile that declares a direction layout is NEVER installed with a direction unread (`unread-direction`, the candidate kept under data/local/directions/); a document that is one piece of a collection is refused (`collection-required`) until the collection intake exists',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, 30 Nov 2026, the demands of the user on the common layer): « le dispatch générique des profils dans le writer de dépôt ; le natif fourni par pdf_guard, lié à l\'original ; le refus unread-direction avant toute installation ; la collection atomique » ; invented pages and invented profile only, nothing of the user\'s folder')
+def k753(c):
+    import copy
+    import io
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    sys.path.insert(0, str(ROOT / 'tools'))
+    _reader_modules()
+    from cases import aip_pdf_fixtures as f
+    import base_upload as U
+    from aip import common, sources
+    raw = b'%PDF-invented model State'
+    text = f.page('compact_rnav')
+    prof = f.profile('compact_rnav')
+    prof['id'] = 'modelais'
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        for name in ('schema.json', 'naviair.json'):
+            (folder / name).write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / name).read_bytes())
+        (folder / 'modelais.json').write_text(json.dumps(prof), encoding='utf-8')
+        read = lambda data, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': [text][first:first + count], 'fonts': 0}
+
+        def deposit(native, name='X.pdf', data_dir=None):
+            data = data_dir or str(Path(td) / 'data')
+            with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', return_value=native):
+                return U.receive(io.BytesIO(raw), len(raw), name, data), data
+        (code, body), data = deposit(f.native(flow='FB'))
+        c.eq((code, body.get('source'), body.get('zone'), body.get('points'), body.get('segments'), sorted(p.name for p in (Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'))),
+             (200, 'modelais', 'xx', 2, 1, ['modelais_xx_enr_20261112_' + body['deposited'].replace('-', '') + '.geojson']),
+             'an invented State that is a profile only: recognised by the printed pages, read by its family, installed under zones/xx with the name of its template; no line of code for it', what='new State')
+        g = json.loads((Path(data) / 'sia' / 'zones' / 'xx' / body['name']).read_text(encoding='utf-8'))
+        c.eq((g['editionVerified'], g['pdfSha256'] == body['sha256'], [x['properties']['dir'] for x in g['features'] if x['properties']['sog'] == 'airway']), (False, True, ['FB']), 'the derived file says it carries no verified edition and the hash of the original; the direction is the printed one', what='provenance')
+        (code, body), data = deposit([], data_dir=str(Path(td) / 'data2'))
+        c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists(), len(list((Path(data) / 'local' / 'directions').rglob('*.candidate.json')))), (422, 'unread-direction', False, 1),
+             'native evidence that reads nothing: the profile declares a direction layout, the set is NOT installed (no zones/xx), the candidate is kept for the diagnosis', what='unread direction')
+        twin = dict(prof, id='modelais2', file='modelais2_xx_enr_{effective}_{deposit}.geojson')
+        (folder / 'modelais2.json').write_text(json.dumps(twin), encoding='utf-8')
+        (code, body), data = deposit(f.native(flow='FB'), data_dir=str(Path(td) / 'data3'))
+        c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists()), (422, 'ambiguous', False), 'two profiles that both own the printed pages: nothing is read, nothing is installed', what='ambiguous')
+        (folder / 'modelais2.json').unlink()
+        real = common.convert
+
+        def piece(*a, **k):
+            r = real(*a, **k)
+            r[0]['skipped']['requires_collection'] = 1
+            return r
+        with patch.object(common, 'convert', side_effect=piece):
+            (code, body), data = deposit(f.native(flow='FB'), data_dir=str(Path(td) / 'data4'))
+        c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists()), (422, 'collection-required', False), 'a document that is a piece of a collection is refused, never installed as the network of the State', what='collection')
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
