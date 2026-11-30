@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- Banc de la cadence des relevés du simulateur (frame/lib/live_cadence.js, SOG-0753) : la règle (demande d'un module, au sol en mouvement, arrêt sur deux relevés, vol et inconnu, page non
+     visible, levée) sur des relevés inventés. Page nue ; window.__cadenceBench = { done, pass, fail, rows } pour un pilote (Playwright). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>live_cadence — bench</title>
+</head>
+<body>
+<pre id="out"></pre>
+<script type="module">
+  import {
+    liveCadence
+  } from '../live_cadence.js?v=0';
+  const rows = [],
+    out = document.getElementById('out');
+  const ck = (name, ok, detail = '') => {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail
+    });
+    out.textContent += `${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}\n`;
+  };
+  const ground = gsKt => ({
+      onGround: true,
+      gsKt
+    }),
+    run = (c, list) => list.map(f => c.delay(f));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let seen = true;
+  const mk = () => liveCadence({
+    visible: () => seen
+  });
+
+  // sans demande d'un module : toujours 5 s, quel que soit le relevé
+  let c = mk(), r = run(c, [0, 3, .5, .5, 40].map(ground));
+  ck('sans demande : 5 s quels que soient les relevés', same(r, [5e3, 5e3, 5e3, 5e3, 5e3]), r.join());
+  ck('sans demande : wanted() = 0', c.wanted() === 0, c.wanted());
+
+  // la suite du cas du relais : gs 0 → 3 kt → 0,5 → 0,5 : 5 s → 2 s → 2 s → 5 s
+  c = mk();
+  const off = c.want({
+    everyMs: 2e3
+  });
+  r = run(c, [0, 3, .5, .5].map(ground));
+  ck('avec demande : gs 0, 3, 0,5, 0,5 → 5 s, 2 s, 2 s, 5 s', same(r, [5e3, 2e3, 2e3, 5e3]), r.join());
+  ck('la demande dit sa cadence', c.wanted() === 2e3, c.wanted());
+  r = run(c, [3, 3, 1.5, 0.99, 1.2, 0.99, 0.99].map(ground));
+  ck('en mouvement quelle que soit la vitesse après ; de 1 à 2 kt l\'état reste ; deux relevés < 1 kt de SUITE arrêtent (un relevé de 1,2 kt les sépare : il faut deux de plus)', same(r, [2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 5e3]), r.join());
+  r = run(c, [{
+    onGround: false,
+    gsKt: 120
+  }, ground(3), {
+    onGround: null,
+    gsKt: 3
+  }, ground(3), ground(null), ground(3), null, ground(3), ground(300)]);
+  ck('en vol, « au sol » inconnu, gs inconnue, aucun relevé : 5 s (l\'inconnu n\'est jamais « au sol en mouvement ») ; au sol à 300 kt (atterrissage) : 2 s', same(r, [5e3, 2e3, 5e3, 2e3, 5e3, 2e3, 5e3, 2e3, 2e3]), r.join());
+
+  // page non visible : 5 s ; revenue visible, la décision reprend d'après le relevé
+  seen = false;
+  r = run(c, [3, 3].map(ground));
+  ck('page non visible : 5 s malgré la demande', same(r, [5e3, 5e3]), r.join());
+  seen = true;
+  r = run(c, [ground(3)]);
+  ck('page visible de nouveau : la cadence demandée revient avec le relevé suivant', same(r, [2e3]), r.join());
+
+  // levée : la fonction rendue ; une levée de trop est sans effet ; plusieurs demandes : la plus petite
+  off();
+  off();
+  r = run(c, [ground(3)]);
+  ck('levée : 5 s, une seconde levée est sans effet', same(r, [5e3]) && c.wanted() === 0, r.join());
+  const a = c.want({
+      everyMs: 3e3
+    }),
+    b = c.want({
+      everyMs: 1500
+    }),
+    d = c.want({
+      everyMs: 1500
+    });
+  ck('plusieurs demandes : la plus petite l\'emporte', c.wanted() === 1500 && run(c, [ground(3)])[0] === 1500, c.wanted());
+  b();
+  ck('deux demandes de la même valeur : en lever une laisse l\'autre', c.wanted() === 1500, c.wanted());
+  d();
+  ck('puis la plus grande reste', c.wanted() === 3e3 && run(c, [ground(3)])[0] === 3e3, c.wanted());
+  a();
+  ck('toutes levées : 0', c.wanted() === 0, c.wanted());
+
+  // bornes : 1 s à 5 s, une valeur illisible vaut 2 s
+  const lo = c.want({
+      everyMs: 10
+    }),
+    lw = c.wanted();
+  lo();
+  const hi = c.want({
+      everyMs: 60e3
+    }),
+    hw = c.wanted();
+  hi();
+  const bad = c.want({
+      everyMs: 'x'
+    }),
+    bw = c.wanted();
+  bad();
+  const def = c.want(),
+    dw = c.wanted();
+  def();
+  ck('bornes : 10 ms → 1 s, 60 s → 5 s, illisible et absent → 2 s', same([lw, hw, bw, dw], [1e3, 5e3, 2e3, 2e3]), [lw, hw, bw, dw].join());
+
+  // levée au démontage (un AbortSignal) ; une vie déjà finie ne demande rien
+  const ac = new AbortController();
+  c.want({
+    everyMs: 2e3
+  }, ac.signal);
+  const before = c.wanted();
+  ac.abort();
+  ck('le démontage (abort) lève la demande', before === 2e3 && c.wanted() === 0, [before, c.wanted()].join());
+  const dead = c.want({
+    everyMs: 2e3
+  }, ac.signal);
+  ck('une vie déjà finie ne demande rien', c.wanted() === 0 && typeof dead === 'function', c.wanted());
+
+  // la cadence lente est celle qu'on donne
+  const slow = liveCadence({
+    slowMs: 7e3,
+    visible: () => true
+  });
+  ck('la cadence lente est le slowMs donné', slow.delay(ground(0)) === 7e3, slow.delay(ground(0)));
+  window.__cadenceBench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.map(r => `${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.detail}`)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__cadenceBench.pass} PASS · ${window.__cadenceBench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

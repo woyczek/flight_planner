@@ -60,7 +60,7 @@ export const TIER_TEXT = Object.freeze({
  *  le sol restent les règles de la clé) ; un posé de précision sur un terrain de la route (ORIGIN, DESTINATION) l'a aussi, sans palier. */
 export const AD_NM = 1;
 /** La période d'un relevé du simulateur, en secondes (LIVE_SIM de frame/app.js) : un écart permis plus court (`maxGapSec`) ne peut
- *  jamais être tenu. */
+ *  jamais être tenu. C'est la période LENTE, la plus longue : la cadence rapide de la Carte au sol (2 s, SOG-0753) ne la dépasse jamais. */
 export const FIX_PERIOD_SEC = 5;
 /** Une distance de constat arrondie au millième de mille. */
 const roundNm = d => Math.round(d * 1000) / 1000;
