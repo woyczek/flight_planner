@@ -13580,6 +13580,68 @@ def f372(c):
     c.ok(p.get('at') and p.get('phase'), p, 'the progress of the flight under way is there (written at the first mount)')
 
 
+@case('F373', 'Choosing an approach takes by itself its ONE transition that starts at the last known point of the arrival — the end '
+      'of the STAR chosen, else the last point of the route —; two that start there, or none: nothing is taken; the pilot\'s choice of '
+      'another transition is kept', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0751 (the user\'s report: « la choisir par défaut, non ? »; the relay\'s criteria, rule SOG-0569: the approach in the '
+      'continuity of the arrival; no new word); an INVENTED aerodrome LFVF: one runway, one final, two transitions, one STAR')
+def f373(c):
+    from fixtures.procedures import pt, rec, file as proc_file
+    # A. the rule (app_trans.js, pure)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const A = await import('/modules/fuel/app_trans.js'),
+        t = (id, first) => ({ id, points: [{ id: first }, { id: 'VF024' }] }),
+        star = { points: [{ id: 'VFS01' }, { id: 'VFBBB' }, { id: 'RW24' }, { id: 'VFMAP', phase: 'missed' }] };
+      return [A.lastKnownFix(star, [], 'LFVF'), A.lastKnownFix(null, [{ id: 'LFRS' }, { id: 'VFAAA' }, { id: 'LFVF' }], 'LFVF'),
+        A.lastKnownFix(null, [], 'LFVF'), A.defaultAppTrans([t('a', 'VFAAA'), t('b', 'VFBBB')], 'VFAAA'),
+        A.defaultAppTrans([t('a', 'VFAAA'), t('b', 'VFAAA')], 'VFAAA'), A.defaultAppTrans([t('a', 'VFAAA')], 'VFCCC'),
+        A.defaultAppTrans([t('a', 'VFAAA')], ''), A.defaultAppTrans([t('a', '<b>')], '<b>')];
+    }""")
+    c.eq(got, ['VFBBB', 'VFAAA', '', 'a', None, None, None, None], 'the last known point: the end of the STAR (never its threshold nor its '
+         'missed approach), else the last point of the route before the aerodrome; the transition taken only when it is the only one there',
+         what='rule')
+    # B. the screen: an invented aerodrome, the route ends at VFAAA
+    final = rec('LFVF', 'APP', 'RNP24', ['24'], [pt(1, 'VF024', 46.0, 4.0, {'type': 'at', 'ft': 3000}), pt(2, 'RW24', 46.05, 3.8)])
+    ta = rec('LFVF', 'APP', 'RNP24', ['24'], [pt(1, 'VFAAA', 46.3, 4.5), pt(2, 'VF024', 46.0, 4.0)], transition='VFAAA')
+    tb = rec('LFVF', 'APP', 'RNP24', ['24'], [pt(1, 'VFBBB', 45.8, 4.6), pt(2, 'VF024', 46.0, 4.0)], transition='VFBBB')
+    star = rec('LFVF', 'STAR', 'VFS1A', ['24'], [pt(1, 'VFS01', 45.5, 5.0), pt(2, 'VFBBB', 45.8, 4.6)])
+    docs = proc_docs() + [[f'proc/2026-10-01/LFVF.json', proc_file('LFVF', [final, ta, tb, star]), 'reference']]
+    fl = flight_docs()
+    for d in fl:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFRS LUGEN VFAAA LFVF', 'dep': 'LFRS', 'arr': 'LFVF',
+                             'points': [{'id': 'LFRS', 'lat': 47.1569, 'lon': -1.6078}, {'id': 'LUGEN', 'lat': 46.5833, 'lon': -1.2},
+                                        {'id': 'VFAAA', 'lat': 46.3, 'lon': 4.5}, {'id': 'LFVF', 'lat': 46.06, 'lon': 3.75}],
+                             'distanceNm': 400, 'trackDeg': 95}
+    c.open('fuel', docs=docs + fl, airfields=True)
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-app\"] option')].some(o => /LFVF/.test(o.value))",
+            what='the approach list of LFVF is drawn')
+    pick_proc(c, 'p-arr-app', final['id'])
+    d = cf_doc(c, lambda d: (procs_of(d, 'arr') or {}).get('app') == final['id'], 'the approach is written')
+    c.eq((procs_of(d, 'arr') or {}).get('appTrans'), ta['id'], 'no STAR: the transition that starts at VFAAA, the last point of the route, '
+         'is taken with the approach (red before: none)', what='route')
+    # the STAR chosen ends at VFBBB: the approach chosen again takes the transition that starts there
+    pick_proc(c, 'p-arr-star', star['id'])
+    cf_doc(c, lambda d: (procs_of(d, 'arr') or {}).get('star') == star['id'], 'the STAR is written')
+    c.eq((procs_of(cf_doc(c, lambda d: True, 'the flight record'), 'arr') or {}).get('appTrans'), ta['id'],
+         'a STAR chosen afterwards never replaces the transition already there', what='kept')
+    pick_proc(c, 'p-arr-app', '')
+    cf_doc(c, lambda d: 'app' not in (procs_of(d, 'arr') or {}), 'the approach removed')
+    pick_proc(c, 'p-arr-app', final['id'])
+    d = cf_doc(c, lambda d: (procs_of(d, 'arr') or {}).get('app') == final['id'], 'the approach is written again')
+    c.eq((procs_of(d, 'arr') or {}).get('appTrans'), tb['id'], 'with the STAR: the transition that starts at its end, VFBBB', what='star')
+    # the pilot chooses the other one: kept
+    pick_proc(c, 'p-arr-appTrans', ta['id'])
+    d = cf_doc(c, lambda d: (procs_of(d, 'arr') or {}).get('appTrans') == ta['id'], 'the pilot\'s transition is written')
+    c.settle()
+    c.wait(800)
+    c.eq((procs_of(cf_doc(c, lambda d: True, 'the flight record'), 'arr') or {}).get('appTrans'), ta['id'],
+         'the pilot\'s choice stays', what='pilot')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,

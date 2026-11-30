@@ -43,6 +43,7 @@ import {
   fold as foldHtml
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite (renommé : createProcedures a SA fonction fold(side), le pli de la carte, qui masquerait l'import)
 import * as PR from '../../frame/lib/procedures.js';
+import * as AT from './app_trans.js'; // SOG-0751 : la transition d'approche qui commence au dernier point connu de l'arrivée
 import * as RT from '../../frame/lib/route_text.js';
 import {
   gcNm
@@ -1710,7 +1711,18 @@ export function createProcedures(host) {
       }
     }
     if (field === 'sid' || field === 'star') delete o.trans;
-    if (field === 'app') delete o.appTrans;
+    if (field === 'app') {
+      delete o.appTrans;
+      // SOG-0751 (règle SOG-0569) : la transition qui commence au dernier point connu de l'arrivée (fin de la STAR choisie, sinon dernier
+      // point de la route), quand elle est la seule, est prise avec l'approche ; le pilote en choisit une autre ensuite s'il veut
+      const app = typeof val === 'string' ? recsNow().get(val) : null;
+      if (side === 'arr' && app) {
+        const apps = [...recsNow().values()].filter(x => x?.kind === 'APP' && x.icao === app.icao),
+          star = typeof o.star === 'string' ? recsNow().get(o.star) : null,
+          t = AT.defaultAppTrans(PR.appChoices(apps).transitionsOf(val), AT.lastKnownFix(star, r?.points, r?.arr));
+        if (t) o.appTrans = t;
+      }
+    }
     if (o.appTrans && o.appTrans === o.app) delete o.appTrans; // la transition d'une approche n'est pas l'approche elle-même
     // l'autre côté reste tel quel : un « aucune » posé sur tout le côté (null) n'est pas changé en « pas choisi »
     r.procedures = {
