@@ -11798,6 +11798,8 @@ def d347(c):
     # a run of 28 hours: alert, the age in words
     old = now() - datetime.timedelta(hours=28)
     r = read(old)
+    if c.lang == 'fr':
+        c.shot(f'D347_{c.width}_old.png')   # before the assertions: a failure keeps its capture
     c.ok(r['visible'] and r['inView'], str(r), 'the line is on the screen, inside the window')
     c.ok(r['whole'] and not r['wide'], str(r), 'the line is whole (not cut by an ellipsis) and nothing is wider than the screen')
     c.ok(r['above'] and r['axis'] == '1', str(r), 'the line is above the cut and the distance axis of the cut stays in view')
@@ -11805,16 +11807,14 @@ def d347(c):
     t = norm(r['text'])
     c.ok(t.startswith(norm(r['model'])) and day in t and hh in t and 'UTC' in t and '28 h' in t, t, f'a run of 28 hours says the model, the day {day}, the hour {hh} UTC and the age in words (template: {tpl})')
     c.ok('f-warn' in r['cls'], r['cls'], 'in alert (f-warn) beyond 12 hours')
-    if c.lang == 'fr':
-        c.shot(f'D347_{c.width}_old.png')
     # a run of 3 hours: the model and the hour, as before, discreet
     recent = now() - datetime.timedelta(hours=3)
     r = read(recent)
+    if c.lang == 'fr':
+        c.shot(f'D347_{c.width}_recent.png')   # before the assertions: a failure keeps its capture
     c.eq(norm(r['text']), norm(f"{r['model']} {recent.hour} h"), 'a recent run: the model and the UTC hour of the run', what='recent')
     c.ok('f-muted' in r['cls'] and 'f-warn' not in r['cls'], r['cls'], 'discreet (f-muted) below 12 hours')
     c.ok(r['above'] and r['axis'] == '1' and r['visible'], str(r), 'the axis stays in view')
-    if c.lang == 'fr':
-        c.shot(f'D347_{c.width}_recent.png')
     # a run that is not known: the model alone, never an invented hour
     r = read(None)
     c.eq(norm(r['text']), norm(r['model']), 'a run not known: the model alone', what='unknown')
