@@ -974,6 +974,95 @@
       'Persönliche Nutzung; Naviair-Bedingungen (GEN 0.1 § 6).', 'Uso personal; condiciones Naviair (GEN 0.1 § 6).'
     ]
   }, {
+    id: 'aimbe',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // the country sheet of Belgium takes this source from the LIST of the cycle (regime `hand`, the sentences of the deposit): named by a zone here, the sheet would draw it BEFORE the list is read, as « Prise seule par le lanceur » (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['AIM Belgique (AIP Belgique et Luxembourg)', 'AIM Belgium (Belgium and Luxembourg AIP)',
+      'AIM Belgien (AIP Belgien und Luxemburg)', 'AIM Bélgica (AIP Bélgica y Luxemburgo)'
+    ],
+    url: 'https://www.ead.eurocontrol.int/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2 ; sens et disponibilité non lus.',
+      'ENR 3.2 RNAV points and segments; direction and availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2; sentido y disponibilidad sin leer.'
+    ],
+    pub: 'AIM Belgium',
+    credit: ['Source : AIM Belgium AIP', 'Source: AIM Belgium AIP', 'Quelle: AIM Belgium AIP', 'Fuente: AIM Belgium AIP'],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions d’AIM Belgium applicables.', 'Personal use; AIM Belgium terms apply.',
+      'Persönliche Nutzung; Bedingungen von AIM Belgium gelten.', 'Uso personal; condiciones de AIM Belgium.'
+    ]
+  }, {
+    id: 'austrocontrol',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['at'],
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Austro Control (AIP Autriche)', 'Austro Control (Austria AIP)', 'Austro Control (AIP Österreich)',
+      'Austro Control (AIP de Austria)'
+    ],
+    url: 'https://www.austrocontrol.at/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2, con su sentido; disponibilidad sin leer.'
+    ],
+    pub: 'Austro Control',
+    credit: ['Source : Austro Control AIP', 'Source: Austro Control AIP', 'Quelle: Austro Control AIP', 'Fuente: Austro Control AIP'],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions d’Austro Control applicables.', 'Personal use; Austro Control terms apply.',
+      'Persönliche Nutzung; Bedingungen von Austro Control gelten.', 'Uso personal; condiciones de Austro Control.'
+    ]
+  }, {
+    id: 'fintraffic',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['fi'],
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Fintraffic (AIP Finlande)', 'Fintraffic (Finland AIP)', 'Fintraffic (AIP Finnland)', 'Fintraffic (AIP de Finlandia)'],
+    url: 'https://www.fintraffic.fi/',
+    gives: [
+      'Points et tronçons RNAV de l’ENR 3.2 (un document par voie, assemblés en un jeu), avec leur sens ; disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments (one document per route, assembled into one set), with their direction; availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 (ein Dokument je Strecke, zu einem Satz zusammengefügt) mit Richtung; Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2 (un documento por ruta, reunidos en un conjunto), con su sentido; disponibilidad sin leer.'
+    ],
+    pub: 'Fintraffic ANS',
+    credit: ['Source : Fintraffic ANS AIP', 'Source: Fintraffic ANS AIP', 'Quelle: Fintraffic ANS AIP', 'Fuente: Fintraffic ANS AIP'],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de Fintraffic applicables.', 'Personal use; Fintraffic terms apply.',
+      'Persönliche Nutzung; Bedingungen von Fintraffic gelten.', 'Uso personal; condiciones de Fintraffic.'
+    ]
+  }, {
     id: 'skyguide',
     rhythm: 'airac',
     group: 'base',

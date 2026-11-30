@@ -26266,6 +26266,48 @@ def k757(c):
         c.eq((gone['ok'], [(x['why']) for x in gone['discarded']], len(gone['routes'])), (True, ['gone'], 1), 'a piece that disappears during the assembly is named (gone) and the job goes on with the others: it does not die', what='gone')
 
 
+@case('K760', 'The case « Je certifie… » names every source of personal licence (SOG-0741, the captures of BUGS: « Licence d\'usage personnel » with NO name for a source absent from the catalogue — aimbe already today): every source of `PERSONAL` (modules/data/model_sets.js) and every PROFILE under a licence of personal use has an entry of `frame/aerodb/catalogue.js` with its name and its licence in four languages and an https link, and the zones of the page that read the dated source of each profile (`CYCLED_ZONES` of aerodb.js) are its zones',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, 30 Nov 2026): « toute source de PERSONAL a une entrée de catalogue avec un nom ×4, rouge avant à cause d\'aimbe » ; the catalogue is read by node (the same loading as the page: airac.js, then catalogue.js), nothing is invented: a source without a known page is linked to its publisher')
+def k760(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lib import Skip
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import sources
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    script = """const fs=require('fs'),vm=require('vm');const dir=process.argv[2];
+const ctx={document:{currentScript:{src:'http://x/frame/aerodb/catalogue.js'}},location:{href:'http://x/'},navigator:{}};ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['airac.js','catalogue.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),ctx,{filename:f});
+const C=ctx.AeroCatalogue;console.log(JSON.stringify(C.SOURCES.map(s=>({id:s.id,n:s.n,lic:s.lic,url:C.urlOf(s,'2611'),zones:s.zones}))));"""
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'dump.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'aerodb')], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-300:], 'the catalogue loads in node')
+    catalogue = {e['id']: e for e in json.loads(out.stdout)}
+    text = (ROOT / 'modules' / 'data' / 'model_sets.js').read_text(encoding='utf-8')
+    block = text[text.index('export const PERSONAL = {'):]
+    block = block[:block.index('\n};')]
+    personal = [m for m in re.findall(r'^  ([a-z0-9_]+): \{\n    kind: \'licence\'', block, re.M)]
+    profiled = [i for i, p in sorted(sources.load().items()) if p['licence'] == 'personal']
+    four = lambda a: isinstance(a, list) and len(a) == 4 and all(isinstance(t, str) and len(t.strip()) > 5 for t in a)
+    missing = sorted(i for i in set(personal) | set(profiled) if not (i in catalogue and four(catalogue[i]['n']) and four(catalogue[i]['lic']) and re.match(r'https://', catalogue[i]['url'] or '')))
+    c.eq((missing, len(personal) >= 10, 'aimbe' in personal and 'aimbe' in profiled), ([], True, True),
+         'every source of personal licence of the page and of the profiles has its entry of the catalogue (name and licence in four languages, an https link): the box « Je certifie… » never lists a licence with no name', what='named')
+    geo = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    zones = dict(re.findall(r"\b([a-z]{2}): '([a-z0-9_]+)'", geo[geo.index('CYCLED_ZONES = {'):geo.index('CYCLED_ZONES = {') + 600]))
+    import aero_cycles as A
+    c.eq(zones, {z: s for s, z in A.CYCLED.items()}, 'the zones of the page that have a dated source are the zones of the launcher (CYCLED_ZONES of aerodb.js = aero_cycles.CYCLED, profiles included)', what='cycled zones')
+
+
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
       'K', static=True,
       rule='SOG-0738 (the ergonomist, 30 Nov 2026): « une zone a un réseau officiel si l’une de ses sources déclarées, de rang primaire, annonce des voies ET si sa base en a au moins 20 ; la déclaration vient des tables et des profils, sans aucune liste de zones à la main ; le moteur et xplane/build prennent cette même fonction » (tools/route_engine/official.py)')
