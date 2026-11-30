@@ -71,7 +71,11 @@ export function liveStart() {
       class: 'mp-live-plane'
     });
   plane.append(halo, body);
-  svg.hidden = true;
+  // un <svg> n'a pas la propriété `hidden` (HTMLElement seulement) : `svg.hidden = …` posait un simple champ et le repère restait dessiné en (0,0), noir ; c'est l'ATTRIBUT que la feuille de style (svg.mp-live[hidden]) lit
+  const show = on => {
+    if (svg.hasAttribute('hidden') === on) svg.toggleAttribute('hidden', !on);
+  };
+  show(false);
   svg.append(trail, plane);
   S.box.append(svg);
   S.live = {
@@ -103,7 +107,7 @@ export function liveStart() {
     }
     const tf = `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${(last.hdg ?? 0).toFixed(0)})`;
     if (plane.getAttribute('transform') !== tf) plane.setAttribute('transform', tf);
-    if (svg.hidden) svg.hidden = false;
+    show(true);
     svg.dataset.at = `${q.x.toFixed(0)},${q.y.toFixed(0)}`;
   };
   const off = () => {
@@ -111,7 +115,7 @@ export function liveStart() {
     S.live.on = false;
     S.live.last = null;
     S.live.pts = [];
-    svg.hidden = true;
+    show(false);
     schedule(); // le repère écrit dans le vol revient, une fois
   };
   const onFix = fix => {
