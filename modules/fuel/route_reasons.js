@@ -10,7 +10,8 @@
 // API :
 //   ROWS : les textes, en quatre langues [fr, en, de, es] (les marques « (s) » accordées par le cadre, frame/lib/plural.js).
 //   compose(reason, t, lang, ctx) → la phrase ; `reason` = { code, values, text } borné par route_engine.js (reasonsOf) ; `t(row, vars)`
-//     traduit et accorde (ctx.t) ; ctx = { fl } (le niveau de l'itinéraire, pour no_conforming_route). Une valeur requise absente, un
+//     traduit et accorde (ctx.t) ; ctx = { fl, states, zones } (le niveau de l'itinéraire, pour no_conforming_route ; la table des
+//     préfixes OACI et la liste des zones d'aerodb, pour les noms d'État). Une valeur requise absente, un
 //     code inconnu ou `other` : le `text` du moteur (avec la mention de langue hors du français) ; '' sans rien.
 // Les valeurs sont posées telles quelles : l'appelant écrit la phrase par textContent ou esc, jamais en HTML.
 
@@ -252,17 +253,15 @@ const flOf = v => String(Math.round(+v)).padStart(3, '0');
 /** SOG-0530 : un angle en degrés entiers de 0 à 359 (sinon faux) ; écrit sur trois chiffres (« 085 », l'ergonome : zéros de tête gardés). */
 const degOk = v => Number.isInteger(v) && v >= 0 && v <= 359,
   degOf = v => String(v).padStart(3, '0');
-/** Le nom d'une ZONE de la base dans la langue de l'écran (« be » → « Belgique » : les zones sont des codes de pays, stale_cycle) ; jamais
- *  pour un préfixe OACI du RAD (stateName, SOG-0556) ; un code qui n'en est pas un : son code en capitales. */
-export function zoneName(z, lang) {
-  const code = String(z).toUpperCase();
-  try {
-    return /^[A-Z]{2}$/.test(code) ? new Intl.DisplayNames([lang], {
-      type: 'region'
-    }).of(code) || code : code;
-  } catch {
-    return code;
-  }
+/** Le nom d'une ZONE de la base dans la langue de l'écran (« be » → « Belgique », stale_cycle) : un de ses quatre noms [fr, en, de, es]
+ *  de la liste des zones d'aerodb (`zones`, zones() : les noms que Données dit) ; jamais Intl (SOG-0556 : 85 noms d'Intl ne sont pas
+ *  ceux de la base, « Congo-Kinshasa », « Myanmar (Birmanie) »… ; « XB » y est « Pseudo-Bidi ») ; une zone hors de la liste, ou sans
+ *  nom dans la langue : son code en capitales. Jamais pour un préfixe OACI du RAD (stateName). */
+export function zoneName(z, lang, zones) {
+  const code = String(z).toUpperCase().slice(0, 8),
+    row = (Array.isArray(zones) ? zones : []).find(x => String(x?.id || '').toUpperCase() === code),
+    name = Array.isArray(row?.names) ? row.names[['fr', 'en', 'de', 'es'].indexOf(lang)] : null;
+  return typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : code;
 }
 /** SOG-0541 : un jour AAAA-MM-JJ lisible (une entrée non fiable) — année 2000 à 2100, un jour qui existe. */
 export function isDay(d) {
@@ -468,14 +467,14 @@ export function compose(reason, t, lang = 'fr', ctx = {}) {
       // SOG-0695 : plusieurs États (mergeStale) — « Allemagne (cycle …), Portugal (cycle …) : données périmées. … »
       if (zones.length > 1) return t(routes.length ? ROWS.staleMany : ROWS.staleMany0, {
         zones: zones.map(z => t(ROWS.staleOne, {
-          zone: zoneName(z.zone, sl),
+          zone: zoneName(z.zone, sl, ctx?.zones),
           cycle: cycleWords(z.cycle, t, sl)
         })).join(', '),
         routes: routes.join(', ')
       });
       if (!has(v.zone) || !cycleWords(v.cycle, t, sl)) return fallback;
       return t(routes.length ? ROWS.stale_cycle : ROWS.stale_cycle0, {
-        zone: zoneName(v.zone, sl),
+        zone: zoneName(v.zone, sl, ctx?.zones),
         cycle: cycleWords(v.cycle, t, sl),
         routes: routes.join(', ')
       });

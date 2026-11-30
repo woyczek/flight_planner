@@ -10,7 +10,7 @@
 //   said(r) → vrai pour une raison stale_cycle que la ligne dit (une zone et un cycle AAAA-MM-JJ lisibles ; la ligne belge du jour de
 //     dépôt, SOG-0541, reste la sienne).
 //   staleLine(plans, h) → la phrase pour les raisons « non vérifiable » des itinéraires `plans` (une zone une fois, son cycle le plus
-//     ancien, dans l'ordre de la route) ; '' sans zone périmée. h = { tt, lang(), states(), zones() }.
+//     ancien, dans l'ordre de la route) ; '' sans zone périmée. h = { tt, lang(), states(), zones() } ; un nom jamais pris à Intl.
 //   dropSaid(list) → la liste sans les raisons que la ligne dit.
 
 import {
@@ -56,13 +56,13 @@ export function tables(s, aerodb, redraw) {
 export const said = r => isStaleCycle(r) && /^[a-z]{2,3}$/i.test(String(r.values?.zone || '')) && isDay(r.values?.cycle);
 
 /** Le nom d'État d'une zone : par la table de SOG-0556, d'après le premier préfixe OACI de la zone que la table connaît ; sinon le nom
- *  de la zone publiée dans la langue de l'écran ; sinon le nom du pays du code de la zone (un code de pays, jamais un préfixe). */
+ *  de la zone publiée dans la langue de l'écran ; sinon son code en capitales — jamais Intl (zoneName). */
 function nameOf(zone, h) {
-  const lang = h.lang(),
-    states = h.states(),
-    z = (h.zones() || []).find(x => x?.id === zone),
+  const states = h.states(),
+    zones = h.zones(),
+    z = (zones || []).find(x => x?.id === zone),
     p = (Array.isArray(z?.prefixes) ? z.prefixes : []).map(x => String(x).toUpperCase()).find(x => states && Object.hasOwn(states, x));
-  return p ? stateName(p, h.tt, states) : z?.names?.[Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang))] || zoneName(zone, lang);
+  return p ? stateName(p, h.tt, states) : zoneName(zone, h.lang(), zones);
 }
 
 /** La phrase des zones périmées des itinéraires (voir l'en-tête). */
