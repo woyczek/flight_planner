@@ -162,17 +162,19 @@ def _profiled_pdf(path, data, today, texts, total):
     """SOG-0741: a PDF of the ENR read by the PROFILE that owns it — no « if the source is X » here: every profile that takes a deposit of a PDF (`intake` holds deposit-pdf) and whose reader is of the contract v1 is asked whether the printed pages are its own (the State, the publisher, the ENR heading, the amendments); one owner reads, two owners refuse, none: None (the Belgian reader, of the old contract, is asked next). The native evidence of the direction columns is taken from the original by the bounded child BEFORE the reading (a lazy evidence is ignored in silence by the readers), when the profile declares a direction layout. Rend { source, zone, name, cycle, pdf_enr, <source>: {...} } or None."""
     from aip import common, readers, sets, sources
     profiles = sources.load()
-    owned = []
+    owned, found = [], {}
     for sid in sorted(profiles):
         p = profiles[sid]
-        if 'deposit-pdf' not in p['intake'] or readers.contract_of(p['reader']) != 'v1':
+        if 'deposit-pdf' not in p['intake'] or readers.contract_of(p['reader']) != 'v1' or 'until' in sets.Rule(p).names:      # a name with an end date cannot be written from a deposit
             continue
         reader = readers.load(p['reader'])
         try:
-            reader.identify(texts[:reader.MAX_PAGES], p)
+            found[sid] = reader.identify(texts[:reader.MAX_PAGES], p)
         except common.Refusal as r:
             if r.reason == 'not-enr':
                 continue      # not the pages of this State: the next profile
+        except Exception:      # any other failure of a reader on pages that it did not expect: NOT its pages (closed failure, never an error up to the server)
+            continue
         owned.append(sid)      # its pages (or defective pages of its State: the reading says why)
     if not owned:
         return None
@@ -185,6 +187,9 @@ def _profiled_pdf(path, data, today, texts, total):
         raise Refused('unrecognised', 'trop de pages pour cette source', EXPECTED, code='too-many-pages')
     if len(texts) != min(201, total):
         raise Refused('unrecognised', 'lecture incomplète', EXPECTED, code='pdf-output')
+    part = (found.get(sid) or {}).get('part')
+    if part is not None and part not in (p.get('layout') or {}).get('parts', ['3.2']):      # the part is known from the identification: no positioned reading for a page that gives no routes
+        raise Refused('unrecognised', f'ENR {part} : cette page ne sert pas au calcul des routes', EXPECTED, code='not-routes')
     texts = _pdf_rest(path, data, texts, total)
     day = today or datetime.date.today()
     native = _direction_native(path, data) if (p.get('layout') or {}).get('directionMode') else None
