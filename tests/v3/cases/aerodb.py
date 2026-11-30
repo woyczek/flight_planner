@@ -25872,6 +25872,11 @@ def k754(c):
         with patch('proc_pdf.limited', side_effect=lambda *a, **k: asked.append(a) or b'\x89PNG\r\n\x1a\n' + b'x' * 20):
             shown = ask(data, '/previews/VAC-aaaaaaaaaaaa-LFXX-1.png')
         c.eq((shown.status, len(asked), asked[0][0] if asked else None, bool([n for n in sys.modules if n == 'pypdfium2'])), (200, 1, '_render_preview', False), 'a preview is drawn by the bounded child (proc_pdf.limited), never by a PDF library of the launcher\'s process', what='preview child')
+    with tempfile.TemporaryDirectory() as td2:      # no batch built: the page SAYS so, in the language asked (the workbench never looks empty without a word)
+        none = Path(td2) / 'chart-review'
+        fr, en, other = ask(none, '/'), ask(none, '/?lang=en'), ask(none, '/api/inventory')
+        c.eq((fr.status, 'Aucun lot de cartes' in fr.wfile.getvalue().decode(), en.status, 'No chart batch is built' in en.wfile.getvalue().decode(), other.status, none.exists()),
+             (200, True, 200, True, 404, False), 'no batch built: the page says it in four languages (French by default), every other path answers « not built », and nothing is created', what='empty state')
     from vac_server import clean_fields
     dirty = {'fields': [{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}, 'extra': '<img src=x>'}]}
     c.eq((clean_fields(dirty), [bool(x) for x in (clean_fields({'fields': []}),)]), ([{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}}], [False]), 'a correction field is rebuilt with its only keys: a key more in the file written is dropped (Sécurisation)', what='fields')
