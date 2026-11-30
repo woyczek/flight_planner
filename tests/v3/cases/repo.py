@@ -4609,3 +4609,15 @@ console.log(JSON.stringify(out));
     # the page that makes the brief still reads the library the way it did, and asks it of nobody else
     page = (c.root / 'apps' / 'cpco' / 'mission_editor.html').read_text(encoding='utf-8')
     c.ok('<script src="jspdf.umd.min.js"></script>' in page and 'window.jspdf' in page and 'cdn.jsdelivr.net' not in page, '', 'mission_editor.html reads apps/cpco/jspdf.umd.min.js (window.jspdf.jsPDF), no CDN')
+
+
+@case('I71', "The fake launcher of the cases tells « no issue » from « no answer given »: st['issues'] = [] answers NO issue, only an absent key answers the default error (« RAD LF9999 ») — an empty list is falsy in Python and was taken for « absent » (F366 was red for it; F309, F310 and F365 were green for a wrong reason)", 'I', static=True,
+      rule="SOG-0757 (the bench, 30 Nov 2026): the handler of `/__setup/regen/job` in tests/v3/cases/fuel.py read `st.get('issues') or [default]`: `issues = []`, which says « no issue at all », was answered with the default error; the key is read by presence, so a case that asks for none gets none")
+def i71(c):
+    src = (c.root / 'tests' / 'v3' / 'cases' / 'fuel.py').read_text(encoding='utf-8')
+    c.ok("st.get('issues') or" not in src, '', "the fake launcher never reads « st.get('issues') or … »: an empty list would be taken for « absent »")
+    c.eq(src.count("st['issues'] if 'issues' in st else"), 1, 'the answer of the check reads the key by presence, once', what='handler')
+    # what the line does, run: absent → the default error; [] → none; a list → that list
+    expr = "st['issues'] if 'issues' in st else [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}]"
+    d = lambda st: eval(expr, {}, {'st': st})
+    c.eq([d({}), d({'issues': []}), d({'issues': [{'level': 'review'}]})], [[{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], [], [{'level': 'review'}]], 'absent: the default error; empty: none; a list: that list', what='behaviour')

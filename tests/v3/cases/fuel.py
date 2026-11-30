@@ -3095,7 +3095,7 @@ def _route_launcher(c, verbs):
                 dict(dict(common, ok=True, alternatives=phase(st.get('alts') or alts, a), segments=alts[0]['segments'], issues=[], message='2 alternative(s).',
                      **({'cache': st['cache']} if st.get('cache') else {})), **(st.get('extra') or {})) if a.get('action') == 'compute' else \
                 dict(dict(common, ok=True, alternatives=[st.get('check') or checked], segments=(st.get('check') or checked)['segments'],
-                     issues=st.get('issues') or [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], message=''), **(st.get('extra_check') or {}))
+                     issues=st['issues'] if 'issues' in st else [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], message=''), **(st.get('extra_check') or {}))   # absent: the default error; `issues = []`: NO issue (an empty list is not « absent »)
             body = {'id': 'j' + str(len(st['posts'])), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
@@ -13188,7 +13188,7 @@ def f366(c):
     ok3 = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
     # A. a pasted route: the copy starts the check, which is incomplete and finds no deviation
     st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, ok3, sid=False), incomplete=True)
-    # no issue at all (an empty st['issues'] is falsy: the fake launcher would answer its default error, « RAD LF9999 », one deviation)
+    # no issue at all (st['issues'] = [] says it since the fake launcher tells « absent » from « empty », I71; `extra_check` kept: it is read by this case)
     st['extra_check'] = {'issues': []}
     c.page.set_viewport_size({'width': 390, 'height': 844})
     open_proc(c)
