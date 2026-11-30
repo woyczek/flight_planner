@@ -7,8 +7,9 @@
 //   (« » sans eux) ; h = { tt(rangée, valeurs) (la traduction du module), TX (les textes de module.js : awyBad, unresolved, farPt,
 //   homonyms, jump), esc (l'échappement de module.js), lang() (la langue du montage, pour les nombres) }.
 //   jumpLines(jumps, text, h) : SOG-0735 (c), « Route à examiner : … » pour chaque saut de la DERNIÈRE lecture (jumps = { text, list },
-//   gardé par module.js) quand elle est celle du texte de route courant ; [] sinon — la ligne avant « Copier pour Eurocontrol » et la
-//   notification de la copie (la copie reste possible : SOG-0532, SOG-0529) ; TX.jumpReview, français seul (dette SOG-0680).
+//   gardé par module.js) quand elle est celle du texte de route courant ; [] sinon — la notification de la copie (la copie reste
+//   possible : SOG-0532, SOG-0529 ; à l'écran, le saut n'est dit qu'une fois, sous la route : SOG-0735 (1)) ; TX.jumpReview, français
+//   seul (dette SOG-0680).
 //   readingPaint(body, reading, flightFt, h) : SOG-0679, la lecture en clair de la route sous son champ (reading de
 //   frame/lib/route_model.js, flightFt : le niveau du devis) — règles de vol, paliers, vitesses et montées en croisière, niveau de tête,
 //   « Non compris », points non situés ; TX : ses textes, quatre langues (les lignes ajoutées depuis le 26/11 : français seul). Les noms viennent du texte du pilote ou du vol : textContent, esc.
@@ -69,7 +70,7 @@ export function jumpLines(jumps, text, h) {
 }
 
 export const TX = {
-  // SOG-0735 (c) (le relais, choix (A) : SOG-0532, SOG-0529) : un saut de plus de JUMP_NM rend la route « à examiner », dit avant la copie
+  // SOG-0735 (c) (le relais, choix (A) : SOG-0532, SOG-0529) : un saut de plus de JUMP_NM rend la route « à examiner », dit par la copie
   jumpReview: ['Route à examiner : {a} → {b}, {nm} NM d’un point au suivant.'],
   // SOG-0679 (l'ergonome, 26/11) : la lecture en clair de la route, sous son champ ; chaque ligne quand elle a lieu d'être
   rules: ['Règles de vol : {l} — {s}.', 'Flight rules: {l} — {s}.', 'Flugregeln: {l} — {s}.', 'Reglas de vuelo: {l} — {s}.'],

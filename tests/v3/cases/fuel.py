@@ -12958,11 +12958,13 @@ def f359(c):
     c.eq(got['jump'], 1000, 'the bound is JUMP_NM, 1 000 NM (the relay\'s, the ergonomist can change it)', what='JUMP_NM')
 
 
-@case('F360', 'Route step, a jump of more than 1 000 NM from one point to the next: the route is « à examiner » — a warning line before '
-      '« Copier pour Eurocontrol », said again by the notification of the copy; the copy stays possible', 'F', tags=('fuel',),
+@case('F360', 'Route step, a jump of more than 1 000 NM from one point to the next: the route is « à examiner » — said ONCE on screen, '
+      'under the route (no line above « Copier pour Eurocontrol »), said again by the notification of the copy; the copy stays possible',
+      'F', tags=('fuel',),
       designs=('standard',), screens=True, langs4=False,
       rule='SOG-0735 (c), the relay\'s choice (A) by two written rules: SOG-0532 (a rule broken: a line before the button, said again at '
-      'the copy, the copy possible) and SOG-0529 (warn, never refuse); French only (SOG-0680); an invented route by coordinates')
+      'the copy, the copy possible) and SOG-0529 (warn, never refuse); SOG-0735 (1), the ergonomist (train 24): said once, under the '
+      'route, the line above the copy removed, the notification unchanged; French only (SOG-0680); an invented route by coordinates')
 def f360(c):
     # A. the sentences (route_lines.js jumpLines): the jumps of the LAST reading, only for its own text
     c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
@@ -12985,18 +12987,18 @@ def f360(c):
     c.open('fuel', docs=docs)
     wait_quote(c)
     to_step(c, 1)
-    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fpljumps]')", timeout=15000, what='the line before the copy')
-    line = norm(c.text(f'{FUEL} [data-fpl] [data-fpljumps]') or '')
+    c.until(f"/4600N00100E/.test(document.querySelector('{FUEL} [data-rwarn]')?.textContent || '')", timeout=15000,
+            what='the jump under the route')
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=10000, what='« Copier pour Eurocontrol »')
     # the invented route has TWO jumps (4600N00100E → 3000N03000E, 3000N03000E → LFML): one sentence each, in the order of the route
     jump = lambda a, b: rf'Route à examiner : {a} → {b}, [\d  \u202f]+ NM d’un point au suivant\.'
     both = jump('4600N00100E', '3000N03000E') + ' ' + jump('3000N03000E', 'LFML')
-    c.ok(re.fullmatch(both, line) is not None, line,
-         'the two jumps said before « Copier pour Eurocontrol », each named, in order, in the relay\'s words (red before: absent)')
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-fpl] [data-fpljumps]').classList.contains('f-warn')"), 'f-warn', 'a warning line')
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-rwarn]')?.classList.contains('f-warn') && /4600N00100E/.test(document.querySelector('{FUEL} [data-rwarn]').textContent)"),
-         'rwarn', 'the line of the jump under the route is a warning too')
-    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
-    for w in (390, 1280):  # for the relay: the line before the copy
+    c.ok(c.js(f"document.querySelector('{FUEL} [data-rwarn]')?.classList.contains('f-warn')"), 'rwarn', 'the jump under the route, a warning')
+    fpl = norm(c.text(f'{FUEL} [data-fpl]') or '')
+    c.ok(c.js(f"!document.querySelector('{FUEL} [data-fpl] [data-fpljumps]')") and 'Route à examiner' not in fpl, fpl,
+         'said ONCE on screen: no line above « Copier pour Eurocontrol » any more (red before: [data-fpljumps] « Route à examiner … »)')
+    c.js(f"document.querySelector('{FUEL} [data-rwarn]').scrollIntoView({{block: 'center'}})")
+    for w in (390, 1280):  # for the relay: the jump under the route, the copy without a line above it
         c.page.set_viewport_size({'width': w, 'height': 900})
         c.settle()
         c.shot(f'F360_{c.design}_{w}_{c.lang}.png')
