@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Train 25: four red cases put right** (SOG-0741 0b, SOG-0742; K43, K152, K469, K743) — `aip_pdf_directions` reads its cache and its checkpoints through `safe_json` (no guard of its own: K469), the bound of the `personal` list is checked at `MAX_PERSONAL + 1` (K43), the launcher of K152 has the folder of the profiles, the invented package profile has `intake` as a list (K743).
 - **Catalogue: the cards of Naviair, ENAV and Skyguide say the world of lot A** (SOG-0742; cases K141, K183, K206 put right; `frame/aerodb/catalogue.js`) — Naviair is used for Denmark alone (the Faroe Islands and Greenland are no more read), the paths of ENAV and Skyguide are written with « › », the ENAV download path is marked « à vérifier », the card of Skyguide has no `why`.
 - **Data: the Naviair label of the page has the hyphen of the launcher's mirror** (`shared/aero_zones.js`; case K52 green again) — the four labels had a long dash where the mirror and the two other States of the lot A have a hyphen.
 - **Sources: the hand of a profile comes from the ordered list of its ways in** (SOG-0741, fix of the train 25; cases K719, K725, K731, K741 green again; `tools/aip/sources.py` `hand_of`, `tools/regen/base_sources.py`) — the line that derived the hand still compared the old string form of `intake`: with the list, every deposit source became « fallback » (the Danish and Italian cards, K719 and K725).
