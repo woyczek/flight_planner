@@ -20,6 +20,7 @@ import os
 import re
 import secrets
 import struct
+import threading
 import time
 import urllib.parse
 import zipfile
@@ -145,13 +146,13 @@ def _pdf_enr_texts(path, data):
     return _pdf_first(path, data)[0]
 
 
-def _direction_native(path,data):
+def _direction_native(path,data,keep=8):
     import pdf_guard
     from aip_pdf_directions import capture
     if os.path.getsize(path)>32*1024*1024:raise Refused('unrecognised','ENR positioned input exceeds bounds',EXPECTED,code='bad-values')
     try:
         with open(path,'rb') as file:body=file.read(32*1024*1024+1)
-        return capture(body,data)
+        return capture(body,data,keep=keep)
     except pdf_guard.PdfError as error:
         raise Refused('unrecognised',str(error)[:200],EXPECTED,code='pdf-'+error.reason) from None
     except ValueError as error:
@@ -190,6 +191,9 @@ def _profiled_pdf(path, data, today, texts, total):
     part = (found.get(sid) or {}).get('part')
     if part is not None and part not in (p.get('layout') or {}).get('parts', ['3.2']):      # the part is known from the identification: no positioned reading for a page that gives no routes
         raise Refused('unrecognised', f'ENR {part} : cette page ne sert pas au calcul des routes', EXPECTED, code='not-routes')
+    if (p.get('layout') or {}).get('atomicCollection') and found.get(sid):      # a piece of a collection (one document, one route): put in reserve, nothing is read further, nothing is installed
+        ident = found[sid]
+        return {'source': sid, 'zone': p['zone'], 'name': None, 'cycle': None, 'stage': {'route': ident['amendments'][0]['route'], 'date': common.day_of(ident['latest']['date']).isoformat(), 'amdt': ident['latest']['amdt'], 'pages': total}}
     texts = _pdf_rest(path, data, texts, total)
     day = today or datetime.date.today()
     native = _direction_native(path, data) if (p.get('layout') or {}).get('directionMode') else None
@@ -424,6 +428,237 @@ def _write_pdf_enr(base, info, size, digest, source):
             'amendment': a['geojson']['amendment'], 'routes': a['geojson']['routes'], 'points': a['points'], 'segments': a['segments'], 'unjoined': a['geojson']['skipped']['unjoined'], 'kept': sorted(keep)}
 
 
+COLLECTION_FOLDER = ('local', 'collections')
+COLLECT_PIECES = 120               # pieces of one collection (Finland: 28)
+COLLECT_PIECE = 32 * 1024 * 1024      # one piece in reserve: what the positioned reading takes
+COLLECT_SOURCE = 512 * 1024 * 1024      # the reserve of one source
+COLLECT_ALL = 2 * 1024 * 1024 * 1024      # all the reserves
+COLLECT_FREE = 1024 * 1024 * 1024      # free space that must stay on the disk after a piece
+COLLECT_AGE = 7 * 86400                # a piece waits at most seven days
+COLLECT_TIME = 20 * 60                 # the assembly: at most twenty minutes
+PIECE_NAME = re.compile(r'[0-9a-f]{64}\.pdf\Z')
+SIDE_NAME = re.compile(r'[0-9a-f]{64}\.json\Z')
+SOURCE_ID = re.compile(r'[a-z][a-z0-9_]{1,23}\Z')
+COLLECT_LOCK = threading.Lock()
+
+
+def _reserve(data, source, create=False):
+    """The folder of the reserve of a source: data/local/collections/<source>, a real folder inside data/ (never a link, never outside)."""
+    base = os.path.realpath(data)
+    if not isinstance(source, str) or not SOURCE_ID.match(source):
+        raise Refused('unrecognised', 'source inconnue', EXPECTED, code='bad-values')
+    folder = os.path.join(base, *COLLECTION_FOLDER, source)
+    if create:
+        os.makedirs(folder, exist_ok=True)
+    if os.path.lexists(folder) and (os.path.islink(folder) or os.path.commonpath([os.path.realpath(folder), base]) != base):
+        raise OSError('réserve hors de data/ ou lien')
+    return folder
+
+
+def _files(folder):
+    """[(name, path, size, mtime)] of the regular files of the reserve that have a name of the reserve (a piece, its note, a part in writing)."""
+    out = []
+    try:
+        for entry in os.scandir(folder):
+            if entry.is_file(follow_symlinks=False) and (PIECE_NAME.match(entry.name) or SIDE_NAME.match(entry.name) or entry.name.startswith('.recv-') and entry.name.endswith('.part')):
+                st = entry.stat(follow_symlinks=False)
+                out.append((entry.name, entry.path, st.st_size, st.st_mtime))
+    except OSError:
+        pass
+    return out
+
+
+def _tidy(folder):
+    """Out of THIS folder only: the pieces and notes older than seven days, the parts older than an hour."""
+    now = time.time()
+    for name, path, _size, mtime in _files(folder):
+        if now - mtime > (3600 if name.endswith('.part') else COLLECT_AGE):
+            _drop(path)
+
+
+def _all_size(base):
+    total = 0
+    root = os.path.join(base, *COLLECTION_FOLDER)
+    try:
+        for entry in os.scandir(root):
+            if entry.is_dir(follow_symlinks=False):
+                total += sum(f[2] for f in _files(entry.path) if PIECE_NAME.match(f[0]))
+    except OSError:
+        pass
+    return total
+
+
+def stage_piece(data, source, zone, tmp, digest, size, meta):
+    """Puts a piece of a collection in RESERVE (data/local/collections/<source>/<sha256>.pdf, the name is the hash and nothing else) and notes what the identification read (route, date, amendment, pages): nothing is converted, nothing is installed. The bounds are checked at the RECEPTION, under one lock: a piece of at most 32 MB, 120 pieces, 512 MB for the source, 2 GB for all the reserves, free space on the disk. The same hash is the same file."""
+    import shutil
+    with COLLECT_LOCK:
+        folder = _reserve(data, source, True)
+        _tidy(folder)
+        if size > COLLECT_PIECE:
+            raise Refused('too-large', f'une pièce de plus de {COLLECT_PIECE // (1024 * 1024)} Mo', EXPECTED)
+        dest = os.path.join(folder, digest + '.pdf')
+        known = os.path.isfile(dest) and not os.path.islink(dest)
+        if not known:
+            base = os.path.realpath(data)
+            pieces = [f for f in _files(folder) if PIECE_NAME.match(f[0])]
+            if len(pieces) >= COLLECT_PIECES:
+                raise Refused('too-large', f'plus de {COLLECT_PIECES} pièces dans cette collection', EXPECTED)
+            if sum(f[2] for f in pieces) + size > COLLECT_SOURCE or _all_size(base) + size > COLLECT_ALL:
+                raise Refused('too-large', 'la réserve des collections est pleine', EXPECTED)
+            if shutil.disk_usage(folder).free < COLLECT_FREE + size:
+                raise Refused('disk', 'pas assez de place sur le disque pour garder cette pièce', EXPECTED)
+            part = os.path.join(folder, f'.recv-{secrets.token_hex(6)}.part')
+            try:
+                with open(tmp, 'rb') as src, open(part, 'xb') as out:
+                    shutil.copyfileobj(src, out, CHUNK)
+                os.replace(part, dest)
+            finally:
+                _drop(part)
+        side = os.path.join(folder, digest + '.json')
+        part = os.path.join(folder, f'.recv-{secrets.token_hex(6)}.part')
+        try:
+            with open(part, 'xb') as out:
+                out.write(json.dumps({'route': meta['route'], 'date': meta['date'], 'amdt': meta['amdt'], 'pages': meta['pages']}).encode('utf-8'))
+            os.replace(part, side)
+        finally:
+            _drop(part)
+        status = collection_status(data, source)
+    return {'ok': True, 'staged': True, 'known': known, 'source': source, 'zone': zone, 'sha256': digest, 'size': size, 'route': meta['route'], 'date': meta['date'], 'amendment': meta['amdt'],
+            'pieces': status['pieces'], 'routes': status['routes']}
+
+
+def collection_status(data, source):
+    """What the reserve of a source holds, for the screen: { pieces, bytes, routes: the NAMES of the routes read (sorted), items: [{ sha256, route, date }] }."""
+    import safe_json
+    folder = _reserve(data, source)
+    pieces = [f for f in _files(folder) if PIECE_NAME.match(f[0])]
+    items = []
+    for name, _path, size, _m in sorted(pieces):
+        note, why = safe_json.read(os.path.join(folder, name[:-4] + '.json'), 4096, encoding='utf-8')
+        if not why and isinstance(note, dict) and isinstance(note.get('route'), str) and isinstance(note.get('date'), str):
+            items.append({'sha256': name[:-4], 'route': note['route'][:12], 'date': note['date'][:10]})
+    return {'pieces': len(pieces), 'bytes': sum(f[2] for f in pieces), 'routes': sorted({i['route'] for i in items}), 'items': items}
+
+
+def collection_drop(data, source):
+    """Empties the reserve of ONE source (the pieces, their notes and the parts: nothing else)."""
+    with COLLECT_LOCK:
+        folder = _reserve(data, source)
+        files = _files(folder)
+        for _name, path, _size, _m in files:
+            _drop(path)
+    return {'ok': True, 'source': source, 'dropped': len(files)}
+
+
+def _known_routes(base, zone):
+    """The names of the routes that the workstation holds today for a zone (the last cycle of its base), or []: bounded, a name is kept only if it is short text."""
+    import safe_json
+    folder = os.path.join(base, 'sia', 'base', zone)
+    try:
+        cycles = sorted(n for n in os.listdir(folder) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', n) and os.path.isdir(os.path.join(folder, n)))
+    except OSError:
+        return []
+    if not cycles:
+        return []
+    doc, why = safe_json.read(os.path.join(folder, cycles[-1], 'airways.json'), 256 * 1024 * 1024, encoding='utf-8')
+    rows = doc.get('data') if not why and isinstance(doc, dict) else None
+    return sorted({r['route'] for r in rows if isinstance(r, dict) and isinstance(r.get('route'), str) and len(r['route']) <= 12}) if isinstance(rows, list) else []
+
+
+def assemble(data, source, today=None, cancelled=None):
+    """The ASSEMBLY of a collection (a job of the launcher: `base/collect`): reads each piece of the reserve (its hash recomputed: a piece that changed is left out), chooses the pieces by route (`aip.collection.select`), reads them through the bounded child with their native evidence, merges them (`aip.collection.merge`) and installs ONE set by the ordinary writer (`unread-direction` and the atomic write included); the reserve is emptied AFTER, of the pieces of the snapshot taken at the start only (a piece dated after the day stays). Returns the result of the writer with the notes of the assembly: the pieces replaced, the pieces not installed (future), the routes left out, the points in conflict, the pieces left out and why, and the routes known to the workstation that the collection lacks (a warning, never a refusal)."""
+    from aip import collection as C, common, readers, sets, sources
+    p = sources.load().get(source)
+    if p is None or readers.contract_of(p['reader']) != 'v1' or not (p.get('layout') or {}).get('atomicCollection'):
+        raise Refused('unrecognised', 'cette source n’est pas une collection', EXPECTED, code='not-a-collection')
+    base = os.path.realpath(data)
+    day = today or datetime.date.today()
+    rule, reader = sets.Rule(p), readers.load(p['reader'])
+    with COLLECT_LOCK:
+        folder = _reserve(base, source)
+        _tidy(folder)
+        snapshot = sorted(f[0] for f in _files(folder) if PIECE_NAME.match(f[0]))
+    if not snapshot:
+        raise Refused('unrecognised', 'aucune pièce en réserve', EXPECTED, code='empty-collection')
+    deadline = time.monotonic() + COLLECT_TIME
+    discarded, items = [], []
+
+    def stop():
+        if time.monotonic() > deadline:
+            raise Refused('unrecognised', 'délai de l’assemblage dépassé', EXPECTED, code='pdf-timeout')
+        return bool(cancelled and cancelled())
+
+    def pages_of(path):
+        texts, total = _pdf_first(path, base)
+        if not isinstance(total, int) or not 1 <= total <= reader.MAX_PAGES or len(texts) != total:
+            raise Refused('unrecognised', 'pages hors limite', EXPECTED, code='too-many-pages')
+        return texts, total
+    for name in snapshot:
+        if stop():
+            return {'ok': False, 'cancelled': True}
+        path, digest = os.path.join(folder, name), name[:-4]
+        try:
+            if _sha(path) != digest:
+                discarded.append({'sha256': digest, 'why': 'changed'})
+                continue
+            info = reader.identify(pages_of(path)[0], p)
+            if info.get('part') not in (p.get('layout') or {}).get('parts', ['3.2']):
+                discarded.append({'sha256': digest, 'why': 'not-routes'})
+                continue
+            items.append({'sha': digest, 'route': info['amendments'][0]['route'], 'date': common.day_of(info['latest']['date'])})
+        except Refused as r:
+            discarded.append({'sha256': digest, 'why': r.code or r.reason})
+        except common.Refusal as r:
+            discarded.append({'sha256': digest, 'why': r.reason})
+    plan = C.select(items, day)
+    converted, pages = {}, {}
+    for route, group in plan['chosen'].items():
+        for item in group:
+            if stop():
+                return {'ok': False, 'cancelled': True}
+            path = os.path.join(folder, item['sha'] + '.pdf')
+            try:
+                texts, total = pages_of(path)
+                native = _direction_native(path, base, keep=len(snapshot) + 2)      # the cache of the native evidence must hold every piece, or each one is read twice
+                converted[item['sha']] = common.convert(reader, p, rule, texts, day, native=native)[0]
+                pages[item['sha']] = total
+            except Refused as r:
+                discarded.append({'sha256': item['sha'], 'route': route, 'why': r.code or r.reason})
+            except common.Refusal as r:
+                discarded.append({'sha256': item['sha'], 'route': route, 'why': r.reason})
+    merged = C.merge(plan['chosen'], converted, day, pages)
+    g = merged['geojson']
+    if g is None:
+        raise Refused('unrecognised', 'aucune voie lue dans cette collection', EXPECTED, code='no-routes')
+    g.setdefault('editionVerified', False)
+    g['skipped'].setdefault('unjoined', 0)
+    points = sum(1 for f in g['features'] if f['properties'].get('sog') == 'point')
+    legs = sum(1 for f in g['features'] if f['properties'].get('sog') == 'airway')
+    dates = {rule.start: merged['amendment'], **({'deposit': day} if 'deposit' in rule.names else {})}
+    info = {'name': rule.file_name(**dates), source: {'geojson': g, 'points': points, 'segments': legs, 'effective': merged['amendment'], 'deposited': day, 'today': day}}
+    result = _write_pdf_enr(base, info, sum(os.path.getsize(os.path.join(folder, n)) for n in snapshot if os.path.isfile(os.path.join(folder, n))), g['collection']['sha256'], source)
+    kept = set(merged['pieces'])
+    waiting = {x['sha'] for x in plan['future']}
+    raw = os.path.join(base, *FOLDER)
+    os.makedirs(raw, exist_ok=True)
+    with COLLECT_LOCK:
+        for name in snapshot:
+            path = os.path.join(folder, name)
+            if name[:-4] in kept and os.path.isfile(path):
+                target = os.path.join(raw, f'{source}-{p["zone"]}-{name[:-4]}.pdf')
+                if os.path.lexists(target):
+                    _drop(path)
+                else:
+                    os.replace(path, target)      # the original stays for the replay, as for every deposit
+            elif name[:-4] not in waiting:
+                _drop(path)
+            if name[:-4] not in waiting:
+                _drop(os.path.join(folder, name[:-4] + '.json'))
+    held = set(_known_routes(base, p['zone']))
+    return {**result, 'collection': True, 'pieces': len(kept), 'routes': merged['routes'], 'replaced': plan['replaced'], 'future': plan['future'], 'left_out': merged['left_out'], 'discarded': discarded,
+            'points_in_conflict': len(merged['points_in_conflict']), 'legs_removed': merged['legs_removed'], 'known_missing': sorted(held - set(merged['routes']))}
+
+
 def _sha(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -516,6 +751,15 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                 return no('type', str(e)[:120])
             _drop(tmp)
             return 200, {'ok': True, 'source': info['source'], 'zone': info['zone'], 'name': done[0], 'names': done, 'kind': info.get('kind', ''), 'size': got, 'replaced': True, 'sha256': h.hexdigest()}
+        if info.get('stage'):                               # a piece of a collection: kept in reserve until the assembly (`assemble`), never installed alone
+            try:
+                return 200, stage_piece(base, info['source'], info['zone'], tmp, h.hexdigest(), got, info['stage'])
+            except Refused as r:
+                return no(r.reason, r.message, r.expected, code=r.code)
+            except OSError as e:
+                return no('disk', str(e)[:120])
+            finally:
+                _drop(tmp)
         if info.get('pdf_enr'):
             source, zone = info['source'], info['zone']
             try:

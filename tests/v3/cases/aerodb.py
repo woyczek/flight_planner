@@ -25889,6 +25889,7 @@ def k753(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     _reader_modules()
     from cases import aip_pdf_fixtures as f
+    import aero_cycles      # BEFORE the patch of the folder of the profiles: aero_cycles reads them when it is first imported
     import base_upload as U
     from aip import common, sources
     raw = b'%PDF-invented model State'
@@ -25948,6 +25949,138 @@ def k753(c):
         with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(compact, 'identify', side_effect=KeyError('unexpected')):
             code, body = U.receive(io.BytesIO(raw), len(raw), 'X.pdf', str(Path(td) / 'data'))
         c.eq((code, body.get('reason')), (422, 'unrecognised'), 'a reader that fails with an unexpected error on the pages is not their owner: the deposit is refused as unrecognised, no error reaches the server', what='closed failure')
+
+
+@case('K756', 'A national set made of route documents (SOG-0741, Finland, `aip.collection`): per route the piece with the most recent date that is not after the day — the older pieces are REPLACED and named, a piece dated after the day is not installed and is named; the same route, the same date, two hashes keep one piece if the legs read are equal and otherwise drop the route and name it; a point that two pieces place differently is removed with every leg that ends on it; the set takes the most recent printed date of the pieces kept and the day of the assembly',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the ergonomist, 30 Nov 2026, Q2 and Q3 of the collection of Finland: « l\'UNION des voies, chacune à sa date » ; « le plus récent qui n\'est pas après aujourd\'hui ; les pièces remplacées sont nommées ; même voie, même date, deux empreintes : une seule si les tronçons sont égaux, sinon la voie est écartée et nommée, comme un point en conflit »); invented pieces')
+def k756(c):
+    import datetime
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import collection as C
+    d = datetime.date
+    pieces = [{'sha': 'a' * 64, 'route': 'L1', 'date': d(2026, 10, 29)}, {'sha': 'b' * 64, 'route': 'L1', 'date': d(2026, 11, 12)}, {'sha': 'c' * 64, 'route': 'L2', 'date': d(2026, 12, 24)},
+              {'sha': 'd' * 64, 'route': 'L2', 'date': d(2026, 11, 5)}, {'sha': 'e' * 64, 'route': 'L3', 'date': d(2026, 12, 24)}, {'sha': 'f' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}, {'sha': '0' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}]
+    plan = C.select(pieces, d(2026, 11, 30))
+    c.eq(({r: [p['sha'][0] for p in v] for r, v in plan['chosen'].items()}, [(x['route'], x['old'], x['new']) for x in plan['replaced']], [(x['route'], x['date']) for x in plan['future']]),
+         ({'L1': ['b'], 'L2': ['d'], 'L4': ['0', 'f']}, [('L1', '2026-10-29', '2026-11-12')], [('L2', '2026-12-24'), ('L3', '2026-12-24')]),
+         'per route the most recent piece not after the day; the older one is replaced (named); a piece after the day is not installed (named), and a route that has only such pieces is not in the set; two hashes at the same date stay together for the comparison', what='select')
+
+    def point(i, lon, lat):
+        return {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [lon, lat]}, 'properties': {'sog': 'point', 'id': i}}
+
+    def leg(route, a, b, nm=1.0):
+        return {'type': 'Feature', 'geometry': {'type': 'LineString', 'coordinates': [[10, 45], [10, 45.01]]}, 'properties': {'sog': 'airway', 'route': route, 'a': a, 'b': b, 'nm': nm, 'dir': 'FB'}}
+
+    def piece(route, a, b, at=45.0, nm=1.0):
+        return {'type': 'FeatureCollection', 'name': 'x', 'issue': 'x', 'source': 'x', 'amendment': {'date': '2026-11-12', 'amdt': '005/2026', 'pages': 2}, 'skipped': {'unjoined': 1, 'requires_collection': 1},
+                'features': [point(a, 10, 45.0), point(b, 10, at), leg(route, a, b, nm)], 'directionAudit': {'required': True, 'complete': True, 'known': 1, 'unknown': 0, 'unread': []}}
+    chosen = {'L1': [{'sha': '1' * 64, 'route': 'L1', 'date': d(2026, 11, 12)}], 'L2': [{'sha': '2' * 64, 'route': 'L2', 'date': d(2026, 11, 5)}], 'L4': [{'sha': '0' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}, {'sha': 'f' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}],
+              'L5': [{'sha': '5' * 64, 'route': 'L5', 'date': d(2026, 11, 12)}]}
+    conv = {'1' * 64: piece('L1', 'AAA', 'BBB', 45.01), '2' * 64: piece('L2', 'BBB', 'CCC', 45.02), '0' * 64: piece('L4', 'DDD', 'EEE', 45.01), 'f' * 64: piece('L4', 'DDD', 'EEE', 45.01, nm=2.0),
+            '5' * 64: piece('L5', 'CCC', 'FFF', 45.5)}
+    m = C.merge({k: chosen[k] for k in ('L1', 'L4')}, conv, d(2026, 11, 30))
+    c.eq((m['routes'], m['left_out'], m['amendment'], m['geojson']['deposited'], m['geojson']['issue'], m['geojson']['collection']['pieces'], 'requires_collection' in m['geojson']['skipped']),
+         (['L1'], [{'route': 'L4', 'date': '2026-11-12'}], d(2026, 11, 12), '2026-11-30', '2026-11-12', 1, False),
+         'L4: two hashes that read different legs: the route is dropped and named; the set takes the date printed on its most recent piece and the day of the assembly, and carries no more the mark that said « one piece of a collection »', what='merge')
+    same = {'L4': [{'sha': '0' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}, {'sha': 'f' * 64, 'route': 'L4', 'date': d(2026, 11, 12)}]}
+    twin = C.merge(same, {'0' * 64: piece('L4', 'DDD', 'EEE'), 'f' * 64: piece('L4', 'DDD', 'EEE')}, d(2026, 11, 30))
+    c.eq((twin['routes'], twin['left_out'], twin['pieces'][0][0]), (['L4'], [], '0'), 'two hashes that read EQUAL legs: one piece is kept (the smallest hash), nothing is dropped', what='equal twins')
+    clash = C.merge({'L1': chosen['L1'], 'L2': chosen['L2']}, conv, d(2026, 11, 30))
+    c.eq((clash['routes'], clash['points_in_conflict'], clash['legs_removed'], clash['geojson']), ([], ['BBB'], 2, None), 'a point that two pieces place differently (BBB at 45.01 and at 45.02 — 0.01 degree apart) is removed with the legs that end on it: here every leg of the two routes, so nothing is left and nothing is installed', what='conflict')
+    c.ok(set(C.PHRASES) == {'replaced', 'future', 'conflict'} and all(len(v) == 4 and '{voie}' in ''.join(v) for v in C.PHRASES.values()), str(sorted(C.PHRASES)), 'the sentences of the assembly exist in the four languages, with the tokens that the screen resolves')
+
+
+@case('K757', 'The intake of a collection (SOG-0741, Finland, `atomicCollection`): each piece reaches the reserve by the ordinary upload (name = hash, nothing converted, nothing installed, the NAMES of the routes read are given back), the bounds are checked at the reception (the piece, the number of pieces, the same hash is the same file), and the assembly installs ONE set — the pieces replaced and the pieces dated after the day are named, a piece that changed is left out, the original of each piece kept stays under local/upload, the pieces waiting stay in reserve, and the routes known to the workstation that the collection lacks are warned (never a refusal); a direction left unread installs nothing',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, 30 Nov 2026; Sécurisation: the bounds, the hash recomputed at the assembly, one lock, the cleaning of this folder only, the reserve emptied AFTER and only of the snapshot): invented pieces (the split family of the delivery, a fictional State), nothing of the user\'s folder')
+def k757(c):
+    import datetime
+    import hashlib
+    import io
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    sys.path.insert(0, str(ROOT / 'tools'))
+    _reader_modules()
+    from cases import aip_marked_fixtures as f
+    import aero_cycles      # BEFORE the patch of the folder of the profiles: aero_cycles reads them when it is first imported
+    import base_upload as U
+    from aip import sources
+    prof = f.profile('split_rnav')
+    prof['id'] = 'modelais'
+    prof['file'] = 'modelais_xx_enr_{amendment}_{deposit}.geojson'
+    PAGES, NATIVE = {}, {}
+
+    def piece(route, day, tag='', second='FGHIJ', evidence=True):
+        raw = f'%PDF-1.4 invented {route} {day} {tag}'.encode()
+        PAGES[raw] = [f.split(route=route, day=day).replace('FGHIJ', second)]
+        value = f.native('FB')
+        value[0]['words'][1]['text'] = route
+        NATIVE[raw] = value if evidence else []
+        return raw
+    today = datetime.date(2026, 11, 30)
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        (folder / 'modelais.json').write_text(json.dumps(prof), encoding='utf-8')
+        data = str(Path(td) / 'data')
+        read = lambda d, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': PAGES[Path(path).read_bytes()][first:first + count], 'fonts': 0}
+        native = lambda path, d, keep=8: NATIVE[Path(path).read_bytes()]
+
+        def send(raw, name='X.pdf'):
+            with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', side_effect=native):
+                return U.receive(io.BytesIO(raw), len(raw), name, data)
+
+        def run(**kw):
+            with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', side_effect=native):
+                return U.assemble(data, 'modelais', today=today, **kw)
+        old, new, other, future = piece('Z810', '29 OCT 2026'), piece('Z810', '12 NOV 2026'), piece('Z811', '12 NOV 2026'), piece('Z812', '24 DEC 2026')
+        got = [send(x) for x in (old, new, other, future)]
+        c.eq([(code, b.get('staged'), b.get('route'), b.get('date'), b.get('pieces')) for code, b in got], [(200, True, 'Z810', '2026-10-29', 1), (200, True, 'Z810', '2026-11-12', 2), (200, True, 'Z811', '2026-11-12', 3), (200, True, 'Z812', '2026-12-24', 4)],
+             'each piece is kept in reserve by the ordinary upload, with its route and its date, and the number of pieces held: nothing is installed', what='staged')
+        c.eq((got[3][1]['routes'], sorted(p.name for p in (Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf')) == sorted(hashlib.sha256(x).hexdigest() + '.pdf' for x in (old, new, other, future)), (Path(data) / 'sia' / 'zones' / 'xx').exists()),
+             (['Z810', 'Z811', 'Z812'], True, False), 'the names of the routes read come back, the name of a piece in reserve is its hash alone, and nothing is under sia/zones', what='reserve')
+        again = send(new)
+        c.eq((again[0], again[1].get('known'), again[1].get('pieces')), (200, True, 4), 'the same hash again is the same file: nothing more in reserve', what='same hash')
+        with patch.object(U, 'COLLECT_PIECES', 4):
+            full = send(piece('Z813', '12 NOV 2026'))
+        with patch.object(U, 'COLLECT_PIECE', 10):
+            big = send(piece('Z814', '12 NOV 2026'))
+        c.eq((full[0], full[1].get('reason'), big[0], big[1].get('reason'), U.collection_status(data, 'modelais')['pieces']), (413, 'too-large', 413, 'too-large', 4), 'a fifth piece above the number allowed and a piece above the size allowed are refused at the RECEPTION: nothing is added to the reserve', what='bounds')
+        (Path(data) / 'sia' / 'base' / 'xx' / '2026-10-29').mkdir(parents=True)
+        (Path(data) / 'sia' / 'base' / 'xx' / '2026-10-29' / 'airways.json').write_text(json.dumps({'data': [{'route': 'Z810'}, {'route': 'Z899'}]}), encoding='utf-8')
+        result = run()
+        files = sorted(p.name for p in (Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'))
+        c.eq((result['ok'], result['routes'], result['pieces'], [(x['route'], x['old'], x['new']) for x in result['replaced']], [(x['route'], x['date']) for x in result['future']], result['known_missing'], files, result['name']),
+             (True, ['Z810', 'Z811'], 2, [('Z810', '2026-10-29', '2026-11-12')], [('Z812', '2026-12-24')], ['Z899'], ['modelais_xx_enr_20261112_20261130.geojson'], 'modelais_xx_enr_20261112_20261130.geojson'),
+             'ONE set: the union of the routes each at its own date (Z810 of 12 Nov, Z811), named after the most recent date printed and the day of the assembly; the piece replaced and the piece of 24 Dec (not installed) are named; the route that the workstation knows and the collection lacks is warned', what='assembled')
+        left = sorted(p.name for p in (Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf'))
+        raw = sorted(p.name for p in (Path(data) / 'local' / 'upload').glob('modelais-xx-*.pdf'))
+        c.eq((left, raw), ([hashlib.sha256(future).hexdigest() + '.pdf'], sorted('modelais-xx-' + hashlib.sha256(x).hexdigest() + '.pdf' for x in (new, other))),
+             'after the installation the reserve holds only the piece dated after the day; the originals of the pieces kept stay under local/upload for the replay', what='after')
+        g = json.loads((Path(data) / 'sia' / 'zones' / 'xx' / result['name']).read_text(encoding='utf-8'))
+        c.eq((g['collection']['pieces'], g['deposited'], g['issue'], g['editionVerified'], 'requires_collection' in g['skipped']), (2, '2026-11-30', '2026-11-12', False, False), 'the set says its pieces, its date of assembly and that no edition is verified', what='provenance')
+        for x in (old, new, other):
+            send(x)
+        (Path(data) / 'local' / 'collections' / 'modelais' / (hashlib.sha256(other).hexdigest() + '.pdf')).write_bytes(b'%PDF-1.4 changed after the reception')
+        changed = run()
+        c.eq((changed['routes'], [(d['why']) for d in changed['discarded']]), (['Z810'], ['changed']), 'a piece whose hash is no longer its name is left out (named), the others are assembled', what='changed')
+        send(piece('Z815', '12 NOV 2026', evidence=False))
+        folder_data = Path(data) / 'sia' / 'zones' / 'xx'
+        before = sorted(p.name for p in folder_data.iterdir())
+        try:
+            run()
+            refused = None
+        except U.Refused as r:
+            refused = r.code
+        c.eq((refused, sorted(p.name for p in folder_data.iterdir())), ('unread-direction', before), 'a piece whose direction is unread: the whole assembly installs nothing (the candidate is kept under local/directions), the set already installed is untouched', what='unread')
+        dropped = U.collection_drop(data, 'modelais')
+        c.eq((dropped['ok'], U.collection_status(data, 'modelais')['pieces']), (True, 0), 'the reserve of ONE source is emptied by its own gesture', what='drop')
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',

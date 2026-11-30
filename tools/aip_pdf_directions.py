@@ -43,7 +43,7 @@ def _prune(folder,keep=8):
     except OSError:pass
 
 
-def capture(body,data,max_pages=2000,progress=None):
+def capture(body,data,max_pages=2000,progress=None,keep=8):
     import pdf_guard
     if type(max_pages) is not int or not 1<=max_pages<=2000:raise ValueError('positioned ENR page bound differs')
     signature=hashlib.sha256((Path(__file__).with_name('pdf_words_child.py')).read_bytes()).hexdigest()[:16]
@@ -80,7 +80,7 @@ def capture(body,data,max_pages=2000,progress=None):
     write(cache,{'sha256':digest,'pages':pages})
     import shutil
     shutil.rmtree(cache.with_suffix(''),ignore_errors=True)      # the checkpoints are of no use once the cache is written
-    _prune(cache.parent)
+    _prune(cache.parent,keep)
     return pages
 
 
