@@ -27,7 +27,7 @@ def scope(job, args, ctx):
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}
     return {'ok': True, 'scope': {'layers': list(scope_rows.LAYERS), 'states': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'gestures': list(scope_rows.GESTURES)},
-            'zones': {st['zone']: {'layers': st['layers'], 'other': st['other']} for st in table['states']}}
+            'zones': {st['zone']: {'layers': st['layers'], 'other': st['other'], 'unreadable': st['unreadable']} for st in table['states']}}
 
 
 def check(a):
