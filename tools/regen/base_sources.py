@@ -131,6 +131,16 @@ SOURCES = {
             'AIM Belgium — AIP Belgium and Luxembourg (ENR 3.2, RNAV routes)',
             'AIM Belgien — AIP Belgien und Luxemburg (ENR 3.2, RNAV-Strecken)',
             'AIM Bélgica — AIP Bélgica y Luxemburgo (ENR 3.2, rutas RNAV)'), personal='licence'),
+    'austrocontrol': _src('manual', (      # SOG-0743 : un État qui n'est qu'un profil (frame/aerodb/sources/austrocontrol.json) ; les mots de shared/aero_zones.js (K52)
+            'Austro Control GmbH - AIP AUSTRIA',
+            'Austro Control GmbH - AIP AUSTRIA',
+            'Austro Control GmbH - AIP AUSTRIA',
+            'Austro Control GmbH - AIP AUSTRIA'), personal='licence'),
+    'fintraffic': _src('manual', (      # SOG-0743 : un État qui n'est qu'un profil (frame/aerodb/sources/fintraffic.json) ; les mots de shared/aero_zones.js (K52)
+            'FINTRAFFIC ANS - AIP FINLAND',
+            'FINTRAFFIC ANS - AIP FINLAND',
+            'FINTRAFFIC ANS - AIP FINLAND',
+            'FINTRAFFIC ANS - AIP FINLAND'), personal='licence'),
     'skyguide': _src('manual', (
             'Skyguide - AIP Suisse (ENR 3.2, routes RNAV)',
             'Skyguide - Switzerland AIP (ENR 3.2, RNAV routes)',

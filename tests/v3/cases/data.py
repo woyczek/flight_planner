@@ -12553,3 +12553,35 @@ def l195(c):
     meta = (ROOT / 'modules' / 'data' / 'meta.js').read_text(encoding='utf-8')
     c.ok("'sources_index.js'" in meta and "'../../frame/aerodb/sources/index.json'" in meta, '', 'sources_index.js and the generated index are two files of the module (meta.files: offline from the first visit)')
     c.check_errors()
+
+
+@case('L196', "Données: Austria and Finland, States that are ONLY a profile, are in the page's catalogue of sources (SOG-0743 point 3): a card in four languages (the publisher's name as the launcher derives it from the profile, personal licence, the hand « only », rhythm « editions »), their zone lists them, the list of the sources of personal use knows them, and the points the launcher reads come from the profiles (no name written)", 'L', tags=('data',), phone=False,
+      rule="SOG-0743 (the relay, 30 Nov 2026, train 26 point 3): shared/aero_zones.js had no austrocontrol and no fintraffic, so the page showed no card for Austria and Finland and the box « Je certifie… » did not know them; the card is the one of the delivery of the AeroDB session (the label is the publisher and the State as the launcher derives them from the profile, the same in the four languages; compared with the Python mirror by K52); modules/data/model_sets.js (PERSONAL) names them like the others (L1 compares it with the page), tools/regen/base_state.py derives POINT_SOURCES from the profiles")
+def l196(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/vrp_sources.html', wait_until='load')
+    c.page.add_script_tag(url=f'{c.base}/shared/carto/aero_zones_geo.js')
+    c.page.add_script_tag(url=f'{c.base}/shared/aero_zones.js')
+    r = c.js("""async () => { const A = window.AeroZones, S = await import('/modules/data/model_sets.js'), out = {};
+      for (const id of ['austrocontrol', 'fintraffic', 'skyguide']) { const v = A.SOURCES[id]; out[id] = v ? { label: v.label, gives: v.gives, howto: v.howto, personal: v.personal, hand: v.hand, rank: v.rank, rhythm: v.rhythm, content: v.content, kind: v.kind, age: v.age, licence: v.licence } : null }
+      const zone = id => (A.zones().find(z => z.id === id) || {}).sources || null;
+      return { out, at: zone('at'), fi: zone('fi'), names: { at: window.AERO_ZONES_GEO.at.n, fi: window.AERO_ZONES_GEO.fi.n }, personal: { at: S.PERSONAL.austrocontrol, fi: S.PERSONAL.fintraffic }, file: A.fileSource('zones/at/austrocontrol_at_enr_20261126_20261120.geojson') } }""")
+    for sid, zone, w in (('austrocontrol', 'at', 'Austro Control'), ('fintraffic', 'fi', 'FINTRAFFIC')):
+        v = r['out'][sid]
+        c.ok(v is not None, '', f'{sid}: the page has a card')
+        if v is None:
+            continue
+        c.eq([len(v['label']), len(v['gives']), len(v['howto'])], [4, 4, 4], f'{sid}: label, what it gives and how to take it in four languages', what=f'{sid} x4')
+        c.ok(all(w in lab for lab in v['label']) and all(len(t) > 20 for t in v['howto']) and all('ENR' in t for t in v['gives']), str(v['label']), f'{sid}: the label names the publisher, in each language; what it gives and how to take it are said (ENR) in each')
+        c.eq([v['kind'], v['personal'], v['hand'], v['rank'], v['rhythm'], v['content'], v['age']], ['manual', 'licence', 'only', 'primary', 'editions', ['points', 'airways'], 'file'], f'{sid}: a file to deposit, personal licence, hand only, primary, editions, points and airways', what=f'{sid} fields')
+        c.ok(sid in (r[zone] or []), str(r[zone]), f'the zone {zone} lists {sid} among its sources')
+        c.eq(r['personal'][zone], {'kind': 'licence', 'zones': [zone]}, f'{sid}: the sources of personal use (box « Je certifie… ») know it', what=f'{sid} personal')
+    c.eq(r['file'], {'zone': 'at', 'source': 'austrocontrol'}, 'a file zones/at/austrocontrol_at_enr_… is attributed to Austria and austrocontrol', what='fileSource')
+    # the launcher: the points it reads come from the profiles, no name written for the States that are only a profile
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    BSt = importlib.import_module('regen.base_state')
+    c.ok({'austrocontrol', 'fintraffic', 'aimbe', 'naviair', 'enav', 'skyguide'} <= set(BSt.POINT_SOURCES), str(BSt.POINT_SOURCES), 'POINT_SOURCES holds the States that are a profile, Austria and Finland among them')
+    src = (ROOT / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
+    c.ok("'austrocontrol'" not in src and "'fintraffic'" not in src, '', 'base_state.py names neither Austria nor Finland: POINT_SOURCES reads the profiles')
+    c.check_errors()
