@@ -46,7 +46,7 @@ export const meta = {
     'suggest.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_reasons.js', 'zone_gap.js', 'fpl.js',
     'altn_check.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'autonomy.js', 'copy_said.js', 'route_timing.js',
-    'route_limits.js',
+    'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
     'ceiling.js',
     'simbrief_fetch.js',
     'route_refused.js',

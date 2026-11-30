@@ -10400,8 +10400,8 @@ def f305(c):
 
 @case('F306', 'Route step, Belgian airways of a past cycle: when the engine gives the day the Belgian set was deposited, the reason reads '
       '« Routes belges d’un cycle passé (déposées le 03/10/2026). », the date in the format of the screen; without that day, or with a day '
-      'that cannot be read, the generic sentence (since SOG-0695 « Belgique : données périmées (cycle …). Route calculée sur ces données. », '
-      'French only)',
+      'that cannot be read, since SOG-0735 (2) the line at the head of « Ce que le contrôle ne couvre pas » (« Voies et points périmés : '
+      'Belgique (cycle du 01/10/2026) ; aucune source plus récente. »), not in the route\'s group',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0541 (the relay, 22 Nov: the words decided by the ergonomist; AeroDB e4a583cae, frame/aerodb/INTEGRATION.md: '
       '`stale_cycle` { zone, cycle, current, routes, deposited? }, deposited AAAA-MM-JJ, year 2000-2100); a fake launcher, invented routes')
@@ -10419,14 +10419,16 @@ def f306(c):
              unverifiable=stale()),
         dict(_alt(3, 'Via XQ3', 'LFRS NTS1A LUGEN XQ3 NEPIX MEN1A LFML', 374, 270, segs), verdict='unverifiable', violations=[],
              unverifiable=stale(deposited='1999-13-45'))]
+    # SOG-0735 (2) — changed on purpose: without a readable deposit day, the zone is said at the head of the fold (Données' sentence, four
+    # languages: modules/data/zone_stale.js), no longer in the route's group
     want = {'fr': ('Routes belges d’un cycle passé (déposées le 03/10/2026).',
-                   'Belgique : données périmées (cycle 2610). Route calculée sur ces données. Voies concernées : XQ1.'),
+                   'Voies et points périmés : Belgique (cycle du 01/10/2026) ; aucune source plus récente.'),
             'en': ('Belgian routes of a past cycle (deposited 10/03/2026).',
-                   'Belgique : données périmées (cycle 2610). Route calculée sur ces données. Voies concernées : XQ1.'),  # SOG-0695: French only (SOG-0680)
+                   'Airways and points out of date: Belgium (cycle of 10/01/2026); no more recent source.'),
             'de': ('Belgische Routen eines vergangenen Zyklus (hinterlegt am 03.10.2026).',
-                   'Belgique : données périmées (cycle 2610). Route calculée sur ces données. Voies concernées : XQ1.'),
+                   'Luftstraßen und Punkte veraltet: Belgien (Zyklus vom 01.10.2026); keine neuere Quelle.'),
             'es': ('Rutas belgas de un ciclo pasado (depositadas el 03/10/2026).',
-                   'Belgique : données périmées (cycle 2610). Route calculée sur ces données. Voies concernées : XQ1.')}[c.lang]
+                   'Aerovías y puntos desactualizados: Bélgica (ciclo del 01/10/2026); ninguna fuente más reciente.')}[c.lang]
     docs = proc_flight()
     for d in docs:
         if d[0].endswith('current_flight.json'):
@@ -10445,8 +10447,11 @@ def f306(c):
         lines[name] = norm(c.text(f'{A} [data-alt="{i}"] li[data-reason=stale_cycle]') or '')
     c.eq(lines.get('Via XQ1'), norm(want[0]), 'the day the Belgian set was deposited, in the format of the screen (red before: the '
          'generic sentence)', what='deposited')
-    c.eq(lines.get('Via XQ2'), norm(want[1]), 'without that day: the generic sentence, unchanged', what='generic')
-    c.eq(lines.get('Via XQ3'), norm(want[1]), 'a day that cannot be read: the generic sentence, never the raw value', what='unreadable')
+    c.eq([lines.get('Via XQ2'), lines.get('Via XQ3')], ['', ''], 'without that day, or a day that cannot be read: not in the route\'s '
+         'group any more (SOG-0735 (2): never both)', what='generic')
+    c.js(f"document.querySelector('{FUEL} [data-rlimits]').open = true")
+    c.eq(norm(c.text(f'{FUEL} [data-rlimits] [data-gapstale]') or ''), norm(want[1]), 'said once, at the head of « Ce que le contrôle ne '
+         'couvre pas », never the raw value', what='head of the fold')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
         c.settle()
@@ -13213,6 +13218,69 @@ def f366(c):
     c.ok(len(got) == 1 and got[0].startswith(INC), got, 'ONE notification: the taken route\'s check, incomplete, said again (red before: '
          '« contrôle sans erreur »)')
     c.eq(len(checks()), n0, 'a taken route is not checked again', what='no relaunch')
+
+
+@case('F365', '« Ce que le contrôle ne couvre pas »: a zone read at an old cycle is said at its HEAD — « Voies et points périmés : '
+      '{État} (cycle du {date}), … ; aucune source plus récente. », one line for the route, « Sens des voies » whole below it; the engine\'s '
+      'reason « Cycle de navigation périmé pour … » is then not said in the « Non vérifiable » group (never both)', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0735 (2), the ergonomist\'s words (train 24) and his answer (A): « au même endroit que » the line « Sens des voies », at the '
+      'head of the fold; the sentence of Données (modules/data/zone_stale.js, BUGS\' file, the same words); the State names by SOG-0556; '
+      'French only here; invented reasons, a fake launcher')
+def f365(c):
+    # A. the line (stale_line.js): one zone once, its oldest cycle, in the order of the route; the Belgian deposit line and an unreadable
+    #    cycle are not said by it, and stay in their group
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const SL = await import('/modules/fuel/stale_line.js'),
+        tt = (row, v = {}) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? ''),
+        st = (zone, cycle, x = {}) => ({ code: 'stale_cycle', values: { zone, cycle, routes: ['XQ1'], ...x }, text: 'Cycle de navigation périmé' }),
+        plans = [{ reasons: { unverifiable: [st('xa', '2031-10-01'), st('xb', '2031-09-03'), { code: 'network_gap', values: {} }] } },
+          { reasons: { unverifiable: [st('xa', '2031-09-03'), st('be', '2031-10-01', { deposited: '2031-10-15' }), st('xc', 'bad')] } }],
+        h = { tt, lang: () => 'fr', states: () => ({ XA: ['Xaland', 'Xaland', 'Xaland', 'Xaland'] }),
+          zones: () => [{ id: 'xa', prefixes: ['XA'], names: ['zone xa'] }, { id: 'xb', prefixes: ['QQ'], names: ['Bêland'] }] };
+      return [SL.staleLine(plans, h), SL.dropSaid(plans[1].reasons.unverifiable).map(r => r.values.zone),
+        SL.dropSaid(plans[0].reasons.unverifiable).map(r => r.code), SL.staleLine([], h), SL.staleLine(null, h)];
+    }""")
+    c.eq(got[0], 'Voies et points périmés : Xaland (cycle du 03/09/2031), Bêland (cycle du 03/09/2031) ; aucune source plus récente.',
+         'one line: each zone once at its oldest cycle, named by the table of SOG-0556 (its prefix), else by the published zone',
+         what='line')
+    c.eq(got[1:], [['be', 'xc'], ['network_gap'], '', ''], 'the Belgian deposit line and an unreadable cycle stay in their group; the '
+         'other reasons stay; no stale zone: no line', what='kept')
+    # B. the screen: « Contrôler » answers an invented route with two zones read at an old cycle and another point not verifiable
+    st = _route_launcher(c, ['route/compute'])
+    stale = lambda z: {'code': 'stale_cycle', 'values': {'zone': z, 'cycle': '2026-10-01', 'routes': ['UN10']},
+                       'text': f'Cycle de navigation périmé pour {z.upper()} : 2026-10-01, source de UN10 (LUGEN → NEPIX).'}
+    st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')],
+                            sid=False), verdict='unverifiable', violations=[],
+                       unverifiable=[stale('ma'), stale('it'), {'code': 'network_gap', 'values': {'from_point': 'LUGEN', 'to_point': 'NEPIX', 'nm': 61},
+                                                                 'text': 'y'}])
+    st['issues'] = []
+    st['extra_check'] = {'gaps': [{'code': 'direction', 'known': ['LF'], 'unknown': []},
+                                  {'name': 'RAD complet', 'reason': 'Seules les interdictions simples H24.'}]}
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]')", timeout=10000, what='« Contrôler »')
+    c.tap(f'{FUEL} [data-do="rcheck"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rlimits]')", timeout=10000, what='the fold of what the check does not cover')
+    c.js(f"document.querySelector('{FUEL} [data-routealts] [data-rlimits]').open = true")
+    c.until(f"!!document.querySelector('{FUEL} [data-rlimits] [data-gapstale]')", timeout=5000, what='the line (red before: absent)')
+    first = c.js(f"""(() => {{ const f = document.querySelector('{FUEL} [data-rlimits]'),
+        p = [...f.querySelectorAll('p')]; return [p[0]?.hasAttribute('data-gapstale'), p.findIndex(x => x.hasAttribute('data-gapdir')),
+        p.findIndex(x => x.hasAttribute('data-gapstale'))] }})()""")
+    c.eq([first[0], first[1] > first[2]], [True, True], 'at the HEAD of the fold, « Sens des voies » below it, whole', what='place')
+    line = norm(c.text(f'{FUEL} [data-rlimits] [data-gapstale]') or '')
+    c.eq(line, 'Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 01/10/2026) ; aucune source plus récente.',
+         'the ergonomist\'s words, the States named, the dates of their cycles', what='words')
+    group = norm(c.text(f'{FUEL} [data-routealts] [data-reasons=unverifiable]') or '')
+    c.ok('périmé' not in group and c.count(f'{FUEL} [data-routealts] [data-reason=stale_cycle]') == 0, group,
+         'the engine\'s reason « Cycle de navigation périmé » not said again in « Non vérifiable » (never both)')
+    c.ok(c.count(f'{FUEL} [data-routealts] [data-reason=network_gap]') == 1, group, 'the other point not verifiable stays in its group')
+    for w in (390, 1280):  # for the relay: the head of the fold
+        c.page.set_viewport_size({'width': w, 'height': 900})
+        c.settle()
+        c.js(f"document.querySelector('{FUEL} [data-rlimits]').scrollIntoView({{block: 'start'}})")
+        c.shot(f'F365_{c.design}_{w}_{c.lang}.png')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '

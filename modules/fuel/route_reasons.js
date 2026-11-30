@@ -254,7 +254,7 @@ const degOk = v => Number.isInteger(v) && v >= 0 && v <= 359,
   degOf = v => String(v).padStart(3, '0');
 /** Le nom d'une ZONE de la base dans la langue de l'écran (« be » → « Belgique » : les zones sont des codes de pays, stale_cycle) ; jamais
  *  pour un préfixe OACI du RAD (stateName, SOG-0556) ; un code qui n'en est pas un : son code en capitales. */
-function zoneName(z, lang) {
+export function zoneName(z, lang) {
   const code = String(z).toUpperCase();
   try {
     return /^[A-Z]{2}$/.test(code) ? new Intl.DisplayNames([lang], {
@@ -265,7 +265,7 @@ function zoneName(z, lang) {
   }
 }
 /** SOG-0541 : un jour AAAA-MM-JJ lisible (une entrée non fiable) — année 2000 à 2100, un jour qui existe. */
-function isDay(d) {
+export function isDay(d) {
   const m = typeof d === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
   if (!m || +m[1] < 2000 || +m[1] > 2100) return false;
   const x = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
@@ -280,7 +280,7 @@ export function stateName(p, t, names) {
   return Array.isArray(row) && row.length === 4 && row.every(x => typeof x === 'string' && x) ? t(row) : code;
 }
 /** Une date ISO (AAAA-MM-JJ) en date courte de l'écran ; la chaîne telle quelle sinon. */
-function dayOf(d, lang) {
+export function dayOf(d, lang) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d));
   if (!m) return String(d);
   try {
@@ -342,12 +342,15 @@ const cycleWords = (c, t, lang) => (n => n ? t(ROWS.staleNo, {
   d: dayOf(c, lang)
 }) : '')(airacNo(c));
 
+/** Une raison stale_cycle d'un cycle périmé — la ligne belge du jour de dépôt (SOG-0541) mise à part : elle reste la sienne. */
+export const isStaleCycle = r => r?.code === 'stale_cycle' && !(String(r.values?.zone).toLowerCase() === 'be' && isDay(r.values
+  ?.deposited));
 /** SOG-0695 (l'ergonome) : les cycles périmés de plusieurs États d'une même route sur UNE ligne — les raisons stale_cycle réunies en une
  *  (values.zones [{ zone, cycle }], les voies réunies, dans l'ordre), à la place de la première ; la ligne belge du jour de dépôt
  *  (SOG-0541) reste la sienne ; une seule raison : la liste inchangée. */
 export function mergeStale(list) {
   const all = Array.isArray(list) ? list : [],
-    st = all.filter(r => r?.code === 'stale_cycle' && !(String(r.values?.zone).toLowerCase() === 'be' && isDay(r.values?.deposited)));
+    st = all.filter(isStaleCycle);
   if (st.length < 2) return all;
   const routes = [...new Set(st.flatMap(r => Array.isArray(r.values?.routes) ? r.values.routes : []))],
     one = {
