@@ -12467,6 +12467,7 @@ def l193(c):
     c.until(f"{_WAITING}.length === 1", timeout=8000, what="the note of the frame's queue: « En attente : … »")
     c.ok(norm(c.text('#fNotes .f-note')).startswith('En attente : '), c.text('#fNotes .f-note'), 'the note says what waits')
     c.eq(c.count(f'{card} [data-busy-later]'), 1, 'the card says that the request leaves by itself', what='line of the card')
+    c.shot(f'L193_{c.width}_fr_attente.png')   # the card: « Votre demande partira dès qu'elle aura fini. »
     builds = lambda: [p for p in st['posts'] if p.get('verb') == 'build']   # the reads of the state are other posts
     c.eq(len(builds()), 1, 'the refused start was a build, sent once', what='builds sent')
     first = dict(builds()[0])
