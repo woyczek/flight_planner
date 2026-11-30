@@ -221,8 +221,8 @@
     naviair: {
       kind: 'manual',
       readable: true,
-      label: L4('Naviair — AIP Danemark (ENR 3.2, routes RNAV)', 'Naviair — Denmark AIP (ENR 3.2, RNAV routes)',
-        'Naviair — AIP Dänemark (ENR 3.2, RNAV-Strecken)', 'Naviair — AIP Dinamarca (ENR 3.2, rutas RNAV)'),
+      label: L4('Naviair - AIP Danemark (ENR 3.2, routes RNAV)', 'Naviair - Denmark AIP (ENR 3.2, RNAV routes)',
+        'Naviair - AIP Dänemark (ENR 3.2, RNAV-Strecken)', 'Naviair - AIP Dinamarca (ENR 3.2, rutas RNAV)'),
       gives: L4('points et tronçons RNAV confirmés, avec leur sens ; limites partielles, disponibilité non lue',
         'confirmed RNAV points and segments, with their direction; partial limits, availability unread',
         'bestätigte RNAV-Punkte und -Segmente mit Richtung; Grenzen teilweise, Verfügbarkeit ungelesen',
