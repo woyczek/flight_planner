@@ -409,7 +409,7 @@ def list_inputs(data, today=None):
         zdirs = []
     for z in zdirs:
         scan(os.path.join(root, 'zones', z), f'zones/{z}/', lambda n: bool(INPUT_EXT.search(n)))
-    keep = set(aero_cycles.latest_filter(aero_cycles.nats_filter(aero_cycles.profile_filter(out, today))))      # SOG-0740 : de NATS, le fichier du cycle bâti pour chaque jeu (AIP, obstacles, zones de drones : trois fichiers complets de trois cycles écrivaient chaque voie trois fois) ; SOG-0541 : de l'ENR 3.2 de Belgique, seul le jeu en vigueur est lu (un jeu publié à l'avance dort dans zones/be/, deux jeux ne se fusionnent pas)
+    keep = set(aero_cycles.nats_filter(aero_cycles.profile_filter(out, today)))      # SOG-0740 : de NATS, le fichier du cycle bâti pour chaque jeu (AIP, obstacles, zones de drones : trois fichiers complets de trois cycles écrivaient chaque voie trois fois) ; SOG-0541 : de l'ENR 3.2 de Belgique, seul le jeu en vigueur est lu (un jeu publié à l'avance dort dans zones/be/, deux jeux ne se fusionnent pas)
     out = {rel: path for rel, path in out.items() if rel in keep}
     for name, (_, path) in aero_cycles.moved_sources(data).items():
         out.setdefault(name, path)      # SOG-0144 : un même nom aux deux endroits se lit à data/sia/ (la copie que la page lit sur /data/sia/, sans la route du travail : un lanceur plus ancien, un dossier d'entrées copié à la main)

@@ -22318,7 +22318,7 @@ def k736(c):
              (reader_name, reader.file_name(day, deposit), True, mode, mode),
              f'{sid}: the reader is the one named, the template of the file gives the name that the reader writes (and recognises), the direction layout is the mode that the reader reads', what=sid + ' reader')
         c.eq([k for k in p['cases'] if not re.search(r"^@case\('%s'" % k, bank, re.M)], [], f'{sid}: every case the profile names exists in the bank', what=sid + ' cases')
-    c.eq(sorted(q.name for q in sources.glob('*.json') if q.name not in ('schema.json', 'index.json')), ['aimbe.json', 'enav.json', 'naviair.json', 'skyguide.json'], 'the profiles of this train: Belgium (0a) and the three States of lot A, nothing else', what='files')
+    c.eq(sorted(q.name for q in sources.glob('*.json') if q.name not in ('schema.json', 'index.json')), ['aimbe.json', 'airnav.json', 'avians.json', 'enav.json', 'lfv.json', 'naviair.json', 'navpt.json', 'skyguide.json'], 'the profiles of this train: Belgium (0a), the three States of lot A and the four dated-file sources of v3 (Ireland, Iceland, Portugal, Sweden), nothing else', what='files')
 
 
 @case('K737', 'ENR positioned words, SOG-0742 lot A (the review of Sécurisation asked): the pages that the readers use, whether they come from the child, a checkpoint or the cache of a previous reading (files that nobody has to trust), are checked before use (a list of pages, integer page numbers, finite numbers, texts of bounded length), a cache or a checkpoint that is not an object is refused, and a printed note longer than 400 characters is never searched',
@@ -25463,7 +25463,7 @@ def k731(c):
     c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'file', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
     c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'file', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout` and `members`', what='required')
-    c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
+    c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
     files = sorted(p for p in sources.glob('*.json') if p.name not in ('schema.json', 'index.json'))
     c.ok(files, [p.name for p in files], 'there is at least one profile (the Belgian one)')
     bad = {p.name: _json_schema_errors(json.loads(p.read_text(encoding='utf-8')), schema) for p in files}
@@ -25507,11 +25507,14 @@ def k731(c):
         'intake with a repeat': broken(intake=['deposit-pdf', 'deposit-pdf']),
         'a host with no fetch in the list': broken(intake=['deposit-pdf', 'deposit-package'], host='eaip.example.org'),
         'a fetch of two with no host': broken(intake=['fetch', 'deposit-package']),
+        'pages deposited for a source that is not Avians': broken(intake=['deposit-pages']),
+        'a fetch and pages deposited for a source that is not Avians': broken(intake=['fetch', 'deposit-pages'], host='eaip.example.org'),
     }
     c.eq({k: bool(v) for k, v in refused.items()}, {k: True for k in refused}, 'what the schema forbids is refused by the validator (a `knows`, a fetch without a host, a host without a fetch, an unknown date, a path, a regular expression in the layout, a label…)', what='refused')
     ok_fetch = broken(intake=['fetch'], host='eaip.example.org')
     c.eq((broken(intake=['fetch', 'deposit-package'], host='eaip.example.org'), broken(intake=['deposit-package', 'fetch'], host='eaip.example.org'), broken(intake=['deposit-pdf']), broken(intake=['ead'])), ([], [], [], []), 'an ordered list of two (a fetch with the deposit of a package as a fallback, in either order) is accepted with its host; a deposit alone and the EAD alone need none', what='intake of two')
     c.eq(ok_fetch, [], 'a fetch with its host is accepted', what='fetch ok')
+    c.eq((broken(id='avians', intake=['fetch', 'deposit-pages'], host='eaip.example.org'), broken(id='avians', intake=['deposit-pages'])), ([], []), 'the way `deposit-pages` (the pages of an eAIP dropped one by one) is open ONLY to the profile of Avians, alone or after a fetch', what='pages ok')
     # three INVENTED profiles, one for each real form, are accepted
     package = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Invented AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'editions', 'licence': '',
                'intake': ['deposit-package'], 'file': 'xxpkg_enr_{effective}.geojson', 'reader': 'xx_eaip', 'cases': ['K900'],
@@ -25621,7 +25624,7 @@ def k738(c):
         got, bad = sorted(sources.load(td)), sources.problems(td)
     c.eq((got, bad), (['modelx'], sorted(['host:nohost', 'file:twodates', 'name:othername', 'reader:noreader', 'schema:path', 'schema:badschema', 'unreadable:broken'])),
          'the loader keeps the valid profile and NAMES each one it refuses (a field the schema does not know, a name that is not its id, a reader outside the closed table or a path, a fetch whose host is not in the closed list, a template that names a date twice, a broken file)', what='loader')
-    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe', 'enav', 'naviair', 'skyguide']), 'the real folder: every profile is loaded and none is refused (Belgium, and the three States of SOG-0742 lot A)', what='real folder')
+    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe', 'airnav', 'avians', 'enav', 'lfv', 'naviair', 'navpt', 'skyguide']), 'the real folder: every profile is loaded and none is refused (Belgium, the three States of SOG-0742 lot A, Ireland, Iceland, Portugal and Sweden)', what='real folder')
     c.eq((readers.known('model'), readers.known('tools/x.py'), readers.known('Model'), readers.known(None), readers.contract_of('model'), readers.contract_of('aim_be_enr')), (True, False, False, False, 'v1', 'legacy'), 'the table is closed: an identifier is a key or nothing', what='table')
     try:
         readers.load('../etc/passwd')
@@ -25718,14 +25721,15 @@ def k740(c):
     folder = ROOT / 'frame' / 'aerodb' / 'sources'
     profiled = {p.stem for p in folder.glob('*.json')} - {'schema', 'index'}
     frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'nats', 'enaire', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
-    migrating = {'aimbe', 'airnav', 'avians', 'navpt', 'lfv'}      # dated-file sources of v3 still written by hand: they leave when their derivation is delivered, none enters
+    migrating = set()      # the dated-file sources of v3 that were written by hand (aimbe, airnav, avians, navpt, lfv) have all left: each is a profile now, none enters
     c.eq(sorted(frozen - set(BS.SOURCES)), [], 'the thirteen frozen sources are still in the written table (none was dropped without notice)', what='frozen present')
     for label, table in (('SOURCES', BS.SOURCES), ('SOURCE_FACTS', BS.SOURCE_FACTS), ('HANDS', BS.HANDS)):
         c.eq(sorted(set(table) - profiled - frozen - migrating), [], f'{label}: a source that is not frozen, not migrating and has no profile is in a written table: it must enter by a profile', what=label)
     c.eq(sorted(set(AC.CYCLED) - profiled - frozen - migrating), [], 'CYCLED: the same rule for the dated sources of aero_cycles', what='CYCLED')
     extra = {s for sources in BS.EXTRA.values() for s in sources}
     c.eq(sorted(extra - profiled - frozen - migrating), [], 'EXTRA: the same rule for the sources of a zone', what='EXTRA')
-    c.ok(len(migrating) <= 5 and migrating <= set(BS.SOURCES), str(sorted(migrating)), 'the list of the sources migrating does not grow (five at most, each still written)')
+    c.eq(sorted({'aimbe', 'airnav', 'avians', 'navpt', 'lfv'} - profiled), [], 'the five dated-file sources of v3 written by hand in the past are all profiles now (nothing is « migrating » any more)', what='migrated')
+    c.eq(sorted(({'aimbe', 'airnav', 'avians', 'navpt', 'lfv'} & set(AC.CYCLED)) - set(AC.PROFILES)), [], 'and none of them is written in CYCLED: aero_cycles derives them', what='derived')
 
 
 @case('K741', 'Source profiles, SOG-0741 step 0b (4): the tables that a profile feeds are DERIVED — for the Belgian source (the one profile of v3) CYCLED, ZONE_SOURCE, PERSONAL_CYCLED, EDITION_SOURCES, the recognition and the cycle of its files, the file that the build reads, SOURCE_FACTS, HANDS and EXTRA give, in clear in this case, what they gave when they were written by hand; a profile with no entry in SOURCES gets a plain one',
@@ -25754,3 +25758,77 @@ def k741(c):
     prof = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
     c.eq(sorted(AC.PROFILES), sorted(p.stem for p in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if p.stem not in ('schema', 'index')), 'every profile of the folder is loaded by aero_cycles (a profile that is not valid is never loaded and is named by `aip.sources.problems`)', what='profiles')
     c.ok(prof['id'] in BS.SOURCES and prof['id'] in BS.HANDS and prof['id'] in BS.SOURCE_FACTS, prof['id'], 'a profile has its entry in each table the launcher reads')
+
+
+@case('K748', 'Source profiles, SOG-0741 (lot sources): the CLOSED list of the hosts is a mapping « host → publisher » (AirNav Ireland: www.airnav.ie; Avians: eaip.avians.is and its second host eaip.isavia.is), the host of a profile that is fetched is registered for ITS publisher, and a reader follows a link only to a host of the SAME publisher as the entry host of the profile — a link to a listed host of ANOTHER publisher, to a host outside the list, or to a look-alike is refused (`aip.sources.may_follow`); the legacy reader of Avians follows exactly the hosts of its publisher',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, the three hosts: « un hôte de la liste, mais d\'un autre éditeur, est refusé » ; the profile declares its entry host in `host`, no plural field): hosts written in the DECISIONS one entry each; static case, red before the function exists')
+def k748(c):
+    import json
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import sources
+    import avians_eaip
+    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else)', what='hosts')
+    c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sorted(sources.HOSTS)), 'plain host names: no scheme, no path, no port')
+    profiles = sources.load()
+    fetched = {i: p for i, p in profiles.items() if 'fetch' in p['intake']}
+    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
+    airnav, avians = profiles['airnav'], profiles['avians']
+    c.eq((sources.may_follow(avians, 'eaip.avians.is'), sources.may_follow(avians, 'eaip.isavia.is'), sources.may_follow(airnav, 'www.airnav.ie')), (True, True, True), 'Avians: its entry host and its second host; AirNav: its own', what='same publisher')
+    c.eq((sources.may_follow(avians, 'www.airnav.ie'), sources.may_follow(airnav, 'eaip.avians.is'), sources.may_follow(airnav, 'eaip.isavia.is')), (False, False, False), 'a host of the list but of ANOTHER publisher is refused, both ways', what='another publisher')
+    c.eq(tuple(sources.may_follow(avians, h) for h in ('evil.example.org', 'eaip.avians.is.evil.org', 'eaip.avians.is:8443', 'EAIP.AVIANS.IS', '', None, 'isavia.is')), (False,) * 7, 'a host outside the list, a look-alike, a port, another case, an empty or no host is refused', what='outside')
+    c.eq((sources.may_follow({'zone': 'xx'}, 'eaip.avians.is'), sources.may_follow({'host': 'nowhere.example.org'}, 'eaip.avians.is')), (False, False), 'a profile with no entry host, or with a host outside the list, follows nothing', what='no entry')
+    bad = json.loads(json.dumps(avians))
+    bad['publisher'] = 'AirNav Ireland'      # the host of Avians declared for another publisher: the profile is not loaded
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for name in ('schema.json',):
+            (Path(td) / name).write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / name).read_bytes())
+        (Path(td) / 'avians.json').write_text(json.dumps(bad), encoding='utf-8')
+        problems = sources.problems(td)
+    c.eq(problems, ['host:avians'], 'a profile whose host is registered for another publisher is NOT loaded and is named (host:avians)', what='refused')
+    c.eq(sorted(avians_eaip.HOSTS), sorted(h for h, e in sources.HOSTS.items() if e == 'Avians'), 'the legacy reader of Avians follows exactly the hosts that the list registers for Avians (one list, said twice nowhere else)', what='reader')
+
+
+@case('K749', 'Source profiles, SOG-0741 (lot sources): the five dated-file sources of v3 written by hand (Belgium, Ireland, Iceland, Portugal, Sweden) are PROFILES now — CYCLED, ZONE_SOURCE, PERSONAL_CYCLED, EDITION_SOURCES, SOURCE_FACTS, HANDS, EXTRA, the recognition and the cycle of their files and the file that the build reads give, in clear in this case, what they gave when they were written; the hand is derived from the ordered list of the ways in (only deposits: « only »; a fetch then a deposit: « fallback »; a fetch alone: « none »)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (step 3, the four others): « remplacer _AIRNAV/_NAVPT/_AVIANS/_LFV et latest_filter par la version générique à partir du gabarit (gabarit à une seule date = édition) » ; HANDS from the list; the way `deposit-pages` only for Avians; the values of the old tables written in clear')
+def k749(c):
+    import datetime
+    import importlib
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AC = importlib.import_module('aero_cycles')
+    BS = importlib.import_module('regen.base_sources')
+    four = {'airnav': 'ie', 'avians': 'is', 'navpt': 'pt', 'lfv': 'se'}
+    c.eq(({s: AC.CYCLED[s] for s in four}, {z: AC.ZONE_SOURCE[z] for z in four.values()}, all(s in AC.PERSONAL_CYCLED for s in four), sorted(set(AC.EDITION_SOURCES) & set(four))), (four, {z: s for s, z in four.items()}, True, ['navpt']),
+         'each source is of its zone, under a licence of personal use, and only Portugal is published by editions (as the old tables said)', what='tables')
+    c.eq({s: (BS.SOURCE_FACTS[s], BS.HANDS[s], BS.EXTRA[four[s]], BS.sources_of(four[s])) for s in four},
+         {'airnav': (('primary', 'airac', ('points', 'airways')), 'none', ('airnav',), ('airnav', 'openaip', 'mora', 'xplane')),
+          'avians': (('primary', 'airac', ('points', 'airways')), 'fallback', ('avians',), ('avians', 'openaip', 'mora', 'xplane')),
+          'navpt': (('primary', 'editions', ('points', 'airways')), 'only', ('navpt',), ('navpt', 'openaip', 'mora', 'xplane')),
+          'lfv': (('primary', 'airac', ('points', 'airways')), 'only', ('lfv',), ('lfv', 'openaip', 'mora', 'xplane'))},
+         'the three facts, the hand, the sources of the zone: what the written tables said (AirNav fetched alone, Avians fetched with a deposit of pages as a fallback, NAV Portugal and LFV by deposit only)', what='facts')
+    names = {'zones/ie/airnav_ie_enr_20261029.geojson': ('airnav', '2026-10-29'), 'zones/is/avians_is_enr_20261126.geojson': ('avians', '2026-11-26'), 'zones/pt/navpt_pt_enr_20261001.geojson': ('navpt', '2026-10-01'),
+             'zones/se/lfv_se_enr_20261126.geojson': ('lfv', '2026-11-26'), 'zones/se/lfv_se_enr_20261340.geojson': None, 'zones/fr/airnav_ie_enr_20261029.geojson': None, 'zones/ie/airnav_ie_enr_20261029.json': None,
+             'zones/ie/airnav_ie_enr_99990101.geojson': None}
+    c.eq({k: AC.cycled(k) for k in names}, names, 'the recognition and the cycle of a file by the template: another zone, another extension, an impossible date and a year out of 2000-2100 (a folder that any pilot can fill) are no set', what='cycle of a file')
+    rels = [f'zones/{z}/{s}_{z}_enr_{d}.geojson' for s, z in four.items() for d in ('20261029', '20261126')] + ['zones/se/other_se.geojson', 'XML_SIA_2026-11-26.xml']
+    day = datetime.date(2026, 11, 30)
+    want = [f'zones/{z}/{s}_{z}_enr_20261126.geojson' for s, z in four.items()] + ['zones/se/other_se.geojson', 'XML_SIA_2026-11-26.xml']
+    c.eq((sorted(AC.profile_filter(rels, day)), sorted(AC.latest_filter(rels, day)), sorted(want)), (sorted(want),) * 3, 'the build reads ONE edition of each source, the latest held (the older edition sleeps: nothing is purged, nothing is read twice); the other files are left (`latest_filter` is the same rule under its old name)', what='edition read')
+    c.eq(AC.profile_filter(['zones/is/avians_is_enr_20261029.geojson', 'zones/is/avians_is_enr_20261224.geojson'], datetime.date(2026, 11, 30)), ['zones/is/avians_is_enr_20261224.geojson'], 'a set of EDITIONS (one date in the template) keeps the latest held, even an edition to come, as before (a set of AMENDMENTS, with a deposit date, keeps the one in force: Belgium, K741)', what='edition to come')
+    c.eq(AC.report(rels, day)['avians'], {'cycle': '2026-11-26', 'current': '2026-11-26', 'stale': False}, 'the cycle of a source is the cycle of its edition in force', what='report')
+    c.eq({k: BS.hand_of(k2) for k, k2 in (('d', ['deposit-pdf']), ('pk', ['deposit-package']), ('pg', ['deposit-pages']), ('f', ['fetch']), ('fd', ['fetch', 'deposit-package']), ('fp', ['fetch', 'deposit-pages']), ('df', ['deposit-pdf', 'fetch']))},
+         {'d': 'only', 'pk': 'only', 'pg': 'only', 'f': 'none', 'fd': 'fallback', 'fp': 'fallback', 'df': 'fallback'}, 'the hand from the ordered list of the ways in: only deposits → only; a fetch and a deposit → fallback; a fetch alone → none', what='hand')
+    folder = ROOT / 'frame' / 'aerodb' / 'sources'
+    prof = {i: json.loads((folder / f'{i}.json').read_text(encoding='utf-8')) for i in ('airnav', 'avians', 'navpt', 'lfv')}
+    c.eq({i: (p['intake'], p['file']) for i, p in prof.items()},
+         {'airnav': (['fetch'], 'airnav_ie_enr_{effective}.geojson'), 'avians': (['fetch', 'deposit-pages'], 'avians_is_enr_{effective}.geojson'), 'navpt': (['deposit-package'], 'navpt_pt_enr_{effective}.geojson'), 'lfv': (['deposit-package'], 'lfv_se_enr_{effective}.geojson')},
+         'the ways in and the template of the file of each: one date, the day of effect of the edition (a template with one date is an edition)', what='profiles')
+    legacy = importlib.import_module('aip.readers')
+    c.eq({i: (p['reader'], legacy.contract_of(p['reader'])) for i, p in prof.items()}, {'airnav': ('airnav_eaip', 'legacy'), 'avians': ('avians_eaip', 'legacy'), 'navpt': ('eaip_annexe15', 'legacy'), 'lfv': ('lfv_eaip', 'legacy')}, 'their readers are the ones written before the contract, in the closed table as `legacy` (kept as they are until their turn)', what='readers')

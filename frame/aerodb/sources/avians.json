@@ -1,0 +1,26 @@
+{
+  "id": "avians",
+  "zone": "is",
+  "kind": "enr",
+  "publisher": "Avians",
+  "country": "Iceland",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "fetch",
+    "deposit-pages"
+  ],
+  "host": "eaip.avians.is",
+  "file": "avians_is_enr_{effective}.geojson",
+  "reader": "avians_eaip",
+  "cases": [
+    "K243",
+    "K279",
+    "K733"
+  ]
+}

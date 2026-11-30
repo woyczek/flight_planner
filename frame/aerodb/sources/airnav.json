@@ -1,0 +1,25 @@
+{
+  "id": "airnav",
+  "zone": "ie",
+  "kind": "enr",
+  "publisher": "AirNav Ireland",
+  "country": "Ireland",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "fetch"
+  ],
+  "host": "www.airnav.ie",
+  "file": "airnav_ie_enr_{effective}.geojson",
+  "reader": "airnav_eaip",
+  "cases": [
+    "K70",
+    "K71",
+    "K733"
+  ]
+}

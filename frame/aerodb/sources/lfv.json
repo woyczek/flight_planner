@@ -1,0 +1,25 @@
+{
+  "id": "lfv",
+  "zone": "se",
+  "kind": "enr",
+  "publisher": "LFV",
+  "country": "Sweden",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "lfv_se_enr_{effective}.geojson",
+  "reader": "lfv_eaip",
+  "cases": [
+    "K122",
+    "K127",
+    "K146",
+    "K733"
+  ]
+}

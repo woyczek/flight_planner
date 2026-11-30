@@ -59,15 +59,15 @@
       "enum": ["", "personal"]
     },
     "intake": {
-      "description": "How the data comes in: an ORDERED LIST of one or two ways, the preferred first, with no repeat. deposit-pdf (a PDF the user drops), deposit-package (a complete package the user drops), fetch (the launcher takes it, from `host`), ead (through the EAD, SOG-0745). [deposit-pdf]: a deposit alone; [fetch]: taken by the launcher with no deposit; [fetch, deposit-package]: taken by the launcher, with the deposit of a package as a fallback. `host` is required when the list holds fetch, and refused otherwise.",
+      "description": "How the data comes in: an ORDERED LIST of one or two ways, the preferred first, with no repeat. deposit-pdf (a PDF the user drops), deposit-package (a complete package the user drops), fetch (the launcher takes it, from `host`), deposit-pages (the pages of an eAIP dropped one by one, recognised by their content: open ONLY to the existing reader of Avians, until a model reader of that shape exists), ead (through the EAD, SOG-0745). [deposit-pdf]: a deposit alone; [fetch]: taken by the launcher with no deposit; [fetch, deposit-package]: taken by the launcher, with the deposit of a package as a fallback. `host` is required when the list holds fetch, and refused otherwise.",
       "type": "array",
       "minItems": 1,
       "maxItems": 2,
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["deposit-pdf", "deposit-package", "fetch", "ead"] }
+      "items": { "type": "string", "enum": ["deposit-pdf", "deposit-package", "deposit-pages", "fetch", "ead"] }
     },
     "host": {
-      "description": "The host the launcher fetches from, ONLY when intake holds fetch; every host must be in the closed list of the hosts decided (a case says it).",
+      "description": "The host the launcher fetches from, ONLY when intake holds fetch; the host must be in the closed list of the hosts decided (`aip.sources.HOSTS`: host -> publisher) AND registered for the publisher of the profile (a case says it).",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]{2,120}[a-z0-9]$"
     },
@@ -124,6 +124,10 @@
       "items": { "type": "string", "pattern": "^[A-Z][0-9]{1,4}$" }
     }
   },
+  "anyOf": [
+    { "properties": { "intake": { "items": { "not": { "const": "deposit-pages" } } } } },
+    { "properties": { "id": { "const": "avians" } }, "required": ["id"] }
+  ],
   "if": { "properties": { "intake": { "not": { "items": { "not": { "const": "fetch" } } } } }, "required": ["intake"] },
   "then": { "required": ["host"] },
   "else": { "not": { "required": ["host"] } }

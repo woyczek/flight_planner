@@ -80,12 +80,13 @@ class Rule:
                 'next': min(later, key=lambda s: (s['effective'], s['deposited'])) if later else None}
 
     def selected(self, rels, today=None):
-        """The ONLY file that the build reads: the set in force at `today` (the latest whose date of effect is not after today); a set published in advance sleeps in the folder until its date; None without one."""
+        """The ONLY file that the build reads. A template that names a DEPOSIT date is a set of amendments: the set in force at `today` (the latest whose date of effect is not after today; a set published in advance sleeps in the folder until its date). A template with ONE date is a set of EDITIONS (a file per edition, each complete, the name carries its date): the latest edition held, as it always was (an edition to come is kept: its cycle is the one to come). None without one."""
         today = _day(today or datetime.date.today())
+        editions = 'deposit' not in self.names
         best = None
         for path, d, _st in self._found(rels, today):
             key = (d[self.start], d.get('deposit', d[self.start]))
-            if key[0] <= today and (best is None or key > best[0]):
+            if (editions or key[0] <= today) and (best is None or key > best[0]):
                 best = (key, path)
         return best[1] if best else None
 

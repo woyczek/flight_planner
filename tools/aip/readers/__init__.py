@@ -11,6 +11,10 @@ TABLE = {
     'naviair_enr': ('naviair_enr', 'legacy'),      # Naviair, Denmark, ENR 3.2 (SOG-0742 lot A)
     'enav_enr': ('enav_enr', 'legacy'),      # ENAV, Italy, ENR 3.2 (SOG-0742 lot A)
     'skyguide_enr': ('skyguide_enr', 'legacy'),      # Skyguide, Switzerland, ENR 3.2 (SOG-0742 lot A)
+    'airnav_eaip': ('airnav_eaip', 'legacy'),      # AirNav Ireland, eAIP pages (SOG-0741 lot sources: the reader written before the contract, kept as it is)
+    'avians_eaip': ('avians_eaip', 'legacy'),      # Avians, Iceland, eAIP pages
+    'eaip_annexe15': ('eaip_annexe15', 'legacy'),      # the eAIP in the layout of the annex 15 (NAV Portugal)
+    'lfv_eaip': ('lfv_eaip', 'legacy'),      # LFV, Sweden, the offline eAIP
     'model': ('aip.readers.model', 'v1'),
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }

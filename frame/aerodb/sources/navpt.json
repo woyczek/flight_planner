@@ -1,0 +1,26 @@
+{
+  "id": "navpt",
+  "zone": "pt",
+  "kind": "enr",
+  "publisher": "NAV Portugal",
+  "country": "Portugal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "navpt_pt_enr_{effective}.geojson",
+  "reader": "eaip_annexe15",
+  "cases": [
+    "K174",
+    "K176",
+    "K195",
+    "K243",
+    "K733"
+  ]
+}
