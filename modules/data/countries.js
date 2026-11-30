@@ -10,6 +10,7 @@ import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import {
+  dayText,
   staleCycleOf,
   staleText
 } from './zone_stale.js'; // SOG-0735 (2) : la phrase des voies et points périmés, la même que sous la route de Carburant
@@ -1125,7 +1126,7 @@ function olderHtml(id) {
   const cycle = staleCycleOf(S.cw.older.get(id)?.stale);
   return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}">${esc(staleText([{
     name: nameOf(id),
-    date: dateOf(cycle)
+    date: dayText(cycle, lang())
   }], tt))}</p>` : '';
 }
 /** Une zone hors pays qui lit les routes NAT : la validité se lit à l'ouverture de sa fiche (rien demandé au réseau : aerodb.natState), puis la fiche se redessine (SOG-0370). */
