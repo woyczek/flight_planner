@@ -25620,7 +25620,7 @@ def k738(c):
         got, bad = sorted(sources.load(td)), sources.problems(td)
     c.eq((got, bad), (['modelx'], sorted(['host:nohost', 'file:twodates', 'name:othername', 'reader:noreader', 'schema:path', 'schema:badschema', 'unreadable:broken'])),
          'the loader keeps the valid profile and NAMES each one it refuses (a field the schema does not know, a name that is not its id, a reader outside the closed table or a path, a fetch whose host is not in the closed list, a template that names a date twice, a broken file)', what='loader')
-    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe']), 'the real folder: every profile is loaded and none is refused', what='real folder')
+    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe', 'enav', 'naviair', 'skyguide']), 'the real folder: every profile is loaded and none is refused (Belgium, and the three States of SOG-0742 lot A)', what='real folder')
     c.eq((readers.known('model'), readers.known('tools/x.py'), readers.known('Model'), readers.known(None), readers.contract_of('model'), readers.contract_of('aim_be_enr')), (True, False, False, False, 'v1', 'legacy'), 'the table is closed: an identifier is a key or nothing', what='table')
     try:
         readers.load('../etc/passwd')

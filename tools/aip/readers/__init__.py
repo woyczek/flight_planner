@@ -8,6 +8,9 @@ import importlib
 
 TABLE = {
     'aim_be_enr': ('aim_be_enr', 'legacy'),      # AIM Belgium, ENR 3.2 (SOG-0541): the first reader, kept as it is
+    'naviair_enr': ('naviair_enr', 'legacy'),      # Naviair, Denmark, ENR 3.2 (SOG-0742 lot A)
+    'enav_enr': ('enav_enr', 'legacy'),      # ENAV, Italy, ENR 3.2 (SOG-0742 lot A)
+    'skyguide_enr': ('skyguide_enr', 'legacy'),      # Skyguide, Switzerland, ENR 3.2 (SOG-0742 lot A)
     'model': ('aip.readers.model', 'v1'),      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 
