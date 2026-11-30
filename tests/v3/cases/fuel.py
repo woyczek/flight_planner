@@ -12373,12 +12373,14 @@ def f343(c):
     got = c.js("""async () => {
       const R = await import('/modules/fuel/route_reasons.js');
       const t = (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v?.[k] ?? m);
-      const r = v => R.compose({ code: 'stale_cycle', values: v, text: 'x' }, t, 'fr');
+      // the zones of the base, an invented list in the form of aerodb's zones() (SOG-0556: their names, never Intl's)
+      const zones = [{ id: 'de', names: ['Allemagne', 'Germany', 'Deutschland', 'Alemania'] }, { id: 'pt', names: ['Portugal', 'Portugal', 'Portugal', 'Portugal'] }];
+      const r = v => R.compose({ code: 'stale_cycle', values: v, text: 'x' }, t, 'fr', { zones });
       const two = R.mergeStale([{ code: 'stale_cycle', values: { zone: 'de', cycle: '2026-10-01', routes: ['XQ1'] } }, { code: 'other', values: {} },
         { code: 'stale_cycle', values: { zone: 'pt', cycle: '2026-09-03', routes: ['XQ2', 'XQ1'] } }]);
       return [r({ zone: 'de', cycle: '2026-10-01', current: '2026-10-29', routes: ['XQ1', 'XQ2'] }),
         r({ zone: 'de', cycle: '2026-10-01', current: '2026-10-29', routes: [] }),
-        two.map(x => x.code), R.compose(two[0], t, 'fr'), r({ zone: 'de', cycle: '2026-13-45', routes: [] })];
+        two.map(x => x.code), R.compose(two[0], t, 'fr', { zones }), r({ zone: 'de', cycle: '2026-13-45', routes: [] })];
     }""")
     sp = lambda x: x.replace('\u202f', ' ').replace('\u00a0', ' ')
     c.eq([sp(got[0]), sp(got[1]), got[2], sp(got[3]), sp(got[4])],
@@ -13500,6 +13502,41 @@ def f370(c):
             h1 = c.js("Math.round(document.querySelector('[data-module=fuel]').getBoundingClientRect().height)")
             c.ok(opened and h1 > h0, [opened, h0, h1], '390: a fold of the step opened, the module taller')
             c.eq(c.js('window.__f370'), 0, '390: the module grown, its width unchanged: no redraw (red before: one)', what='fold draws')
+
+
+@case('F371', 'The name of a zone of the base (« Voies et points périmés », « {État} : données périmées ») is one of ITS four names '
+      '[fr, en, de, es] — the names Données says —, never Intl\'s: a zone with one name, in English, is said by its code (« XB », never '
+      '« Pseudo-Bidi »), a zone the base does not know by its code; the real table of the base names « cd » « République démocratique du '
+      'Congo », not Intl\'s « Congo-Kinshasa »', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0556 (State names from aerodb\'s tables, never Intl; the relay, train 25, after F365: the English line fell to Intl and '
+      'said « Pseudo-Bidi »; 85 zone-language pairs where Intl\'s name is not the base\'s); invented zones')
+def f371(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    c.page.add_script_tag(url=c.base + '/frame/aerodb/zones.js')  # the zones of the base (window.AERODB_ZONES), as aerodb.zones() lists them
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/route_reasons.js'), SL = await import('/modules/fuel/stale_line.js'),
+        one = [{ id: 'xb', names: ['Bêland'] }], four = [{ id: 'xb', names: ['Bêland', 'Beland', 'Beland', 'Belandia'] }],
+        tt = i => (row, v = {}) => row[i].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? ''),
+        st = (zone, cycle) => ({ code: 'stale_cycle', values: { zone, cycle, routes: [] }, text: 'x' }),
+        line = (lang, zones) => SL.staleLine([{ reasons: { unverifiable: [st('xb', '2031-09-03')] } }],
+          { tt: tt(['fr', 'en', 'de', 'es'].indexOf(lang)), lang: () => lang, states: () => ({}), zones: () => zones }),
+        base = Object.entries(window.AERODB_ZONES || {}).map(([id, z]) => ({ id, names: z.n }));
+      return [R.zoneName('xb', 'en', one), R.zoneName('xb', 'fr', one), R.zoneName('xb', 'en', four), R.zoneName('xb', 'en', []),
+        R.zoneName('xb', 'en'), line('en', one), line('en', four), line('fr', null),
+        R.zoneName('cd', 'fr', base), R.zoneName('mm', 'fr', base), base.length > 100,
+        R.compose(st('cd', '2026-10-01'), tt(0), 'fr', { zones: base })];
+    }""")
+    c.eq(got[:5], ['XB', 'Bêland', 'Beland', 'XB', 'XB'], 'a zone with one name: in English its code, never Intl\'s « Pseudo-Bidi » '
+         '(red before); its four names: the one of the language; a zone the base does not know: its code', what='zoneName')
+    c.eq(got[5:8], ['Airways and points out of date: XB (cycle of 03/09/2031); no more recent source.',
+                    'Airways and points out of date: Beland (cycle of 03/09/2031); no more recent source.',
+                    'Voies et points périmés : XB (cycle du 03/09/2031) ; aucune source plus récente.'],
+         'the line of « Ce que le contrôle ne couvre pas »: the same rule (red before: « Pseudo-Bidi »); the zones not read yet: the code',
+         what='line')
+    c.eq(got[8:11], ['République démocratique du Congo', 'Birmanie', True], 'the real table of the base: its names, those of Données '
+         '(red before: Intl\'s « Congo-Kinshasa », « Myanmar (Birmanie) »)', what='base')
+    c.ok(str(got[11]).replace('\u202f', ' ').startswith('République démocratique du Congo : données périmées'), got[11],
+         'the sentence of « Non vérifiable » says the base\'s name too')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '

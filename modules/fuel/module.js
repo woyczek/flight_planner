@@ -4560,6 +4560,7 @@ async function routeAsk(action) {
   // SOG-0134 : un second appui pendant un calcul ne lance rien ; le temps de chaque étape est gardé (routeTiming)
   // SOG-0736 (3) : rend { n } (contrôle fait, n écarts sous la route) ou { cause } (pas de contrôle : la phrase de l'écran)
   if (S.routeBusy) return noCheck(tt(TX.rBusy));
+  pageTables(); // les noms des États et des zones lus pendant le travail du moteur : la réponse les dit, jamais leurs codes
   const s = S,
     r = S.flight.route || {},
     o = CF.proceduresOf(S.flight),
@@ -5327,7 +5328,7 @@ const RLMH = {
   ROWS: RR.ROWS,
   perfDefault: () => perfDefaultHtml(),
   states: () => eadStates(), // SOG-0669 : les noms des États du sens des voies (SOG-0556)
-  zones: () => pageTables().zones, // SOG-0735 (2) : la zone, nommée par son préfixe OACI
+  zones: () => pageTables().zones, // SOG-0735 (2) : la zone, nommée par ses noms de la base (jamais Intl)
   lang: () => S.ctx.lang()
 };
 const limitsHtml = (n, plans = n?.plans) => RLM.limitsHtml(n, RLMH, SL.staleLine(plans, RLMH)); // SOG-0735 (2) : les itinéraires montrés
@@ -6902,7 +6903,8 @@ function verdictsHtml(a, open = false) {
     line = r => {
       const text = esc(RR.compose(r, tt, lang, {
           fl: a.fl,
-          states: eadStates() // SOG-0556 : le nom d'un État du RAD d'après son préfixe OACI
+          states: eadStates(), // SOG-0556 : le nom d'un État du RAD d'après son préfixe OACI
+          zones: pageTables().zones // et celui d'une zone de la base : ses noms à elle, jamais Intl
         }) || '—'),
         nv = r.code === 'rad_unread' ? (a.notVerified || []).find(x => x.state === String(r.values?.state || '').toUpperCase()) : null,
         it = nv?.items || [],
