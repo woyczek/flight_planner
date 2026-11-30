@@ -3,8 +3,8 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-11-30",
-  "tests": 493,
-  "verdicts": 305
+  "tests": 494,
+  "verdicts": 312
  },
  "apps": [
   "pilote",
@@ -1136,10 +1136,16 @@
    },
    "test": "Carte avec une route longue (KDEN → LEMO) : une douzaine de repères de distance au plus à l'écran, à pas rond ; sur le profil, l'axe porte quelques repères lisibles (1000, 2000…), plus une bande serrée.",
    "since": "2026-11-10",
-   "state": "ko",
+   "state": "ok",
    "delivered": "2026-11-10T12:08:24Z",
-   "comment": "bien. les barbules maintenant.",
-   "at": "2026-11-10T14:58:19Z"
+   "at": "2026-11-30T10:13:05Z",
+   "history": [
+    {
+     "verdict": "ko",
+     "comment": "bien. les barbules maintenant.",
+     "at": "2026-11-10T14:58:19Z"
+    }
+   ]
   },
   {
    "id": "SOG-0178",
@@ -1808,10 +1814,16 @@
    },
    "test": "Recharge la page. Carburant, un vol, « Calculer A → B » : ouvre le détail du DEUXIÈME itinéraire sans le choisir. Passe à la Carte en grand : la fenêtre « Itinéraires proposés » est là, le deuxième ouvert avec son détail. Reviens à Carburant : la liste et le détail sont toujours là. Recharge la page : toujours là, sans recalcul. « Choisir cet itinéraire » puis « Prendre » : tout part, et rien ne revient. Essaie aussi « Fermer les propositions ».",
    "since": "2026-11-12",
-   "state": "reserve",
+   "state": "ok",
    "delivered": "2026-11-13T20:34:22Z",
-   "comment": "oui, c’est bon pour ça. mais sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic.",
-   "at": "2026-11-14T10:53:04Z"
+   "at": "2026-11-30T10:12:47Z",
+   "history": [
+    {
+     "verdict": "reserve",
+     "comment": "oui, c’est bon pour ça. mais sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic.",
+     "at": "2026-11-14T10:53:04Z"
+    }
+   ]
   },
   {
    "id": "SOG-0225",
@@ -6226,8 +6238,9 @@
    },
    "test": "Recharge la page. Carte, un vol sans position réelle : la note « GPS ou réseau non activés : pas de position réelle. » paraît une fois. Allume le simulateur (ou une source de position) : la note disparaît aussitôt que l'avion apparaît sur la carte.",
    "since": "2026-11-24",
-   "state": "todo",
-   "delivered": "2026-11-24T02:44:18Z"
+   "state": "ok",
+   "delivered": "2026-11-24T02:44:18Z",
+   "at": "2026-11-30T10:13:05Z"
   },
   {
    "id": "SOG-0602",
@@ -6292,8 +6305,9 @@
    },
    "test": "Pas facile à reproduire : il faut un appareil dont le stockage est plein. Si cela arrive : sur la Carte, modifie la route ; la note « Route non enregistrée : le stockage de cet appareil est plein. Libérez de la place dans Réglages › Données hors ligne. » s'affiche et le ⚙ a un point rouge. Va dans Réglages, libère de la place, reviens : la route modifiée est là, enregistrée, la note et le point rouge ont disparu.",
    "since": "2026-11-25",
-   "state": "todo",
-   "delivered": "2026-11-25T03:36:40Z"
+   "state": "ok",
+   "delivered": "2026-11-25T03:36:40Z",
+   "at": "2026-11-30T10:12:55Z"
   },
   {
    "id": "SOG-0609",
@@ -6413,8 +6427,9 @@
    },
    "test": "Relance le lanceur et recharge la page. Démarre un vol dans la suite, puis change de lieu (ou recharge le vol) DANS X-Plane : la position sur la Carte suit le nouveau lieu, sans relancer le lanceur. Coupe X-Plane en vol : au bout de 2 minutes, « Position perdue depuis 2 min. » s'affiche une fois, et disparaît quand X-Plane revient.",
    "since": "2026-11-24",
-   "state": "todo",
-   "delivered": "2026-11-24T15:06:41Z"
+   "state": "ok",
+   "delivered": "2026-11-24T15:06:41Z",
+   "at": "2026-11-30T10:12:55Z"
   },
   {
    "id": "SOG-0624",
@@ -6512,8 +6527,9 @@
    },
    "test": "Recharge la page. Démarre un vol et laisse X-Plane donner la position. Sur la Carte, touche « Suivre » (l'avion) : le zoom ne change pas. Si l'avion prévu (creux, « prévu … ») est près de ton avion, la carte se centre entre les deux et les garde à l'écran ; s'il est loin, la carte suit ton avion seul.",
    "since": "2026-11-25",
-   "state": "todo",
-   "delivered": "2026-11-25T08:44:51Z"
+   "state": "ok",
+   "delivered": "2026-11-25T08:44:51Z",
+   "at": "2026-11-30T10:13:05Z"
   },
   {
    "id": "SOG-0635",
@@ -6785,8 +6801,9 @@
    },
    "test": "Carte : un vol bas (FL100) avec un appareil à plafond haut ; le profil reste à l'échelle du vol et le bord haut dit « Plafond : FL… ↑ » ; monte un point au-dessus du plafond : le trait du plafond apparaît à sa hauteur.",
    "since": "2026-11-27",
-   "state": "todo",
-   "delivered": "2026-11-28T08:25:34Z"
+   "state": "ok",
+   "delivered": "2026-11-28T08:25:34Z",
+   "at": "2026-11-30T10:12:37Z"
   },
   {
    "id": "SOG-0695",
@@ -6971,8 +6988,9 @@
    },
    "test": "Carte : un vol au FL100 avec un appareil à plafond FL110 ; en haut à droite du profil, « Plafond : FL110 » ; aucun texte « Plafond » dans le tracé, et « TOC » / « TOD » ne sont barrés par aucune ligne.",
    "since": "2026-11-28",
-   "state": "todo",
-   "delivered": "2026-11-28T13:28:04Z"
+   "state": "ok",
+   "delivered": "2026-11-28T13:28:04Z",
+   "at": "2026-11-30T10:12:37Z"
   },
   {
    "id": "SOG-0723",
@@ -6982,8 +7000,9 @@
    },
    "test": "Carte : une route dont le TOC tombe sur un point ; le nom du point est écrit, son cercle et le losange du TOC se voient tous les deux, « TOC » est écrit à côté.",
    "since": "2026-11-28",
-   "state": "todo",
-   "delivered": "2026-11-28T14:14:51Z"
+   "state": "ok",
+   "delivered": "2026-11-28T14:14:51Z",
+   "at": "2026-11-30T10:12:37Z"
   },
   {
    "id": "SOG-0724",
@@ -7111,6 +7130,16 @@
    "test": "X-Plane coché et son réseau présent sur l'appareil : contrôle une route par la Belgique ou l'Espagne ; « Repris d'X-Plane : … » nomme ces États, jamais « vérifié ». Sans réseau X-Plane, rien ne change.",
    "since": "2026-11-30",
    "state": "known"
+  },
+  {
+   "id": "SOG-0749",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : une route LFPO → LFBD refusée par Eurocontrol (direct interdit à la frontière de la FRA sud-ouest, route obligatoire du RAD à l'arrivée)"
+   },
+   "test": "Carburant, LFPO → LFBD au FL290 : « Calculer A → B » puis « Copier pour Eurocontrol » ; la page dit, avant ou au moment de la copie, que le contrôle est incomplet (« Contrôle incomplet faute de données : à vérifier sous la route. »).",
+   "since": "2026-11-30",
+   "state": "known"
   }
  ],
  "decisions": [
@@ -7200,6 +7229,21 @@
    "since": "2026-11-30",
    "state": "todo",
    "recommended": 0
+  },
+  {
+   "id": "Q-0154",
+   "fiche": "SOG-0753",
+   "app": "pilote",
+   "question": "Carte au roulage : sur quel appareil, et par quelle adresse, regardes-tu la Carte en roulant ?",
+   "context": "Ta demande du 30/11 (« au sol, il faut des relevés plus fréquents sur la vue carte » ; « pas la peine de refresh toutes les secondes à l'arrêt »). La correction prévue suit la position lue dans X-Plane toutes les 2 s en mouvement au sol. Elle sert le PC, et un téléphone ou une tablette QUI OUVRE LA SUITE À L'ADRESSE DU PC (réseau local, appareil appairé). Un téléphone qui ouvre la suite par GitHub, l'appli installée ou le relais de la compagnie n'a pas accès au simulateur : sa position vient de son GPS (toutes les 10 s) ou d'IVAO / VATSIM, et la correction ne change rien pour lui.",
+   "options": [
+    "Sur le PC",
+    "Sur un téléphone ou une tablette, à l'adresse du PC (réseau local)",
+    "Sur un téléphone, par GitHub, l'appli installée ou le relais",
+    "Plusieurs de ces façons"
+   ],
+   "since": "2026-11-30",
+   "state": "todo"
   }
  ],
  "paths": {
