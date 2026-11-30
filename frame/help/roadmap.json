@@ -5,8 +5,8 @@
  "generated": {
   "tool": "tools/roadmap_build.py",
   "organisation": "1c86d56",
-  "fiches": 747,
-  "untranslated": 199,
+  "fiches": 749,
+  "untranslated": 201,
   "priorities": 481,
   "capabilities_untranslated": 0
  },
@@ -1270,6 +1270,15 @@
      "en": "Fuel: the page freezes as soon as the LQSA arrival is entered (EGGW → LQSA)",
      "de": "Kraftstoff: Die Seite friert ein, sobald die Ankunft LQSA eingegeben ist (EGGW → LQSA)",
      "es": "Combustible: la página se congela en cuanto se introduce la llegada LQSA (EGGW → LQSA)"
+    },
+    {
+     "id": "SOG-0750",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture",
+     "en": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture",
+     "de": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture",
+     "es": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture"
     }
    ]
   },
@@ -1842,6 +1851,27 @@
      "de": "Automatische Routenberechnung: zwischen zwei fernen Plätzen der Orthodrome folgen",
      "es": "Cálculo automático de ruta: entre dos aeródromos lejanos, seguir la ortodrómica",
      "rank": 33
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-moteur-de-route-fra-rad",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; moteur de route ; FRA ; RAD",
+    "en": "Carburant ; moteur de route ; FRA ; RAD",
+    "de": "Carburant ; moteur de route ; FRA ; RAD",
+    "es": "Carburant ; moteur de route ; FRA ; RAD"
+   },
+   "items": [
+    {
+     "id": "SOG-0749",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carburant : une route LFPO → LFBD refusée par Eurocontrol (direct interdit à la frontière de la FRA sud-ouest, route obligatoire du RAD à l'arrivée)",
+     "en": "Carburant : une route LFPO → LFBD refusée par Eurocontrol (direct interdit à la frontière de la FRA sud-ouest, route obligatoire du RAD à l'arrivée)",
+     "de": "Carburant : une route LFPO → LFBD refusée par Eurocontrol (direct interdit à la frontière de la FRA sud-ouest, route obligatoire du RAD à l'arrivée)",
+     "es": "Carburant : une route LFPO → LFBD refusée par Eurocontrol (direct interdit à la frontière de la FRA sud-ouest, route obligatoire du RAD à l'arrivée)"
     }
    ]
   },
@@ -11936,11 +11966,12 @@
     {
      "id": "SOG-0740",
      "kind": "bug",
-     "state": "later",
+     "state": "done",
      "fr": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
      "en": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
      "de": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
-     "es": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés"
+     "es": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
+     "test": true
     },
     {
      "id": "SOG-0741",

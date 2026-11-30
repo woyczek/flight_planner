@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-11-30",
-  "tests": 486,
+  "tests": 493,
   "verdicts": 305
  },
  "apps": [
@@ -6877,6 +6877,16 @@
    "delivered": "2026-11-28T08:05:11Z"
   },
   {
+   "id": "SOG-0711",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : un geste refusé quand le poste est occupé est perdu"
+   },
+   "test": "Maintenance › Données, pendant une mise à jour en cours, demande-en une autre : « En attente : … » avec « Annuler », et « Votre demande partira dès qu'elle aura fini. » ; elle part seule à la fin.",
+   "since": "2026-11-30",
+   "state": "known"
+  },
+  {
    "id": "SOG-0712",
    "app": "compagnie",
    "title": {
@@ -6915,10 +6925,10 @@
    "title": {
     "fr": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11"
    },
-   "test": "Carte, au téléphone, en mode avion : la carte se déplace au doigt et se zoome au pincement ; la route reste tracée.",
+   "test": "Hors connexion, avec une prévision gardée depuis plus de 12 h : « Météo de la route » dit « AROME, run du … à … h UTC (il y a … h) » ; sous 12 h, le modèle et l'heure seulement.",
    "since": "2026-11-28",
    "state": "todo",
-   "delivered": "2026-11-28T12:28:47Z"
+   "delivered": "2026-11-30T09:44:20Z"
   },
   {
    "id": "SOG-0716",
@@ -6937,10 +6947,10 @@
    "title": {
     "fr": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs"
    },
-   "test": "Téléphone : envoie un signalement sans réseau, puis rallume le réseau et reviens dans l'appli ; il part sans rouvrir Signaler.",
+   "test": "Si un signalement n'a pas pu partir : le bloc « État » dit « {n} signalement(s) non envoyé(s) depuis le {date} » ; « Ouvrir » mène à Signaler. La ligne n'apparaît qu'après un envoi échoué.",
    "since": "2026-11-28",
    "state": "todo",
-   "delivered": "2026-11-28T12:28:47Z"
+   "delivered": "2026-11-30T09:44:20Z"
   },
   {
    "id": "SOG-0721",
@@ -6987,6 +6997,26 @@
    "delivered": "2026-11-28T13:28:04Z"
   },
   {
+   "id": "SOG-0725",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte"
+   },
+   "test": "Carte au téléphone (390), une route : le libellé du départ et celui de l'arrivée sont entiers, jamais coupés par le bord de l'écran.",
+   "since": "2026-11-30",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0729",
+   "app": "pilote",
+   "title": {
+    "fr": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans"
+   },
+   "test": "Ouvre un écran : il paraît sans attendre le manuel ; le texte de « Comment s'en servir » paraît quand tu déplies le pli.",
+   "since": "2026-11-30",
+   "state": "known"
+  },
+  {
    "id": "SOG-0732",
    "app": "maintenance",
    "title": {
@@ -7009,15 +7039,25 @@
    "delivered": "2026-11-29T15:34:25Z"
   },
   {
+   "id": "SOG-0734",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts"
+   },
+   "test": "Carburant, deux terrains sans route calculée : au-dessus de « Copier pour Eurocontrol », la ligne « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
+   "since": "2026-11-30",
+   "state": "known"
+  },
+  {
    "id": "SOG-0735",
    "app": "pilote",
    "title": {
     "fr": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »"
    },
-   "test": "Carburant, une route avec un saut de plus de 1 000 NM d'un point au suivant : au-dessus de « Copier pour Eurocontrol », « Route à examiner : A → B, n NM d'un point au suivant. » (d) : une route calculée sur une voie à double nom s'écrit avec un seul nom par mot (jamais « H400-M372 »).",
+   "test": "Une route avec un saut de plus de 1 000 NM : le saut est dit une fois, sous la route, rien au-dessus de la copie. Une route par un État lu à un cycle ancien : le pli fermé s'appelle « Ce que le contrôle ne couvre pas · données périmées » et commence par « Voies et points périmés : … ; aucune source plus récente. » ; Maintenance › Données dit la même date sur la fiche de l'État.",
    "since": "2026-11-29",
    "state": "todo",
-   "delivered": "2026-11-29T23:09:20Z"
+   "delivered": "2026-11-30T09:44:20Z"
   },
   {
    "id": "SOG-0736",
@@ -7025,10 +7065,20 @@
    "title": {
     "fr": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW"
    },
-   "test": "Carburant, « Contrôler » une route au départ d'un terrain dont aucune SID n'est lue : ses règles RAD de départ sont dites « à interpréter », jamais « hors horaire ». Sur une route déjà contrôlée avant, moins de règles « à interpréter », et aucune erreur nouvelle.",
+   "test": "« Copier pour Eurocontrol » : la route est copiée tout de suite, puis la notification dit « Route copiée. Le contrôle y trouve {n} écart(s) : voir sous la route. », « Route copiée. Contrôle : aucun écart détecté. » ou « Route copiée. Contrôle incomplet faute de données : à vérifier sous la route. » — jamais « aucun écart » quand la page dit « contrôle incomplet ».",
    "since": "2026-11-30",
    "state": "todo",
-   "delivered": "2026-11-29T17:24:36Z"
+   "delivered": "2026-11-30T09:44:20Z"
+  },
+  {
+   "id": "SOG-0737",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part"
+   },
+   "test": "Un vol dont l'étape dépasse l'autonomie de l'appareil : le Résultat dit « Carburant au bloc (…) au-dessus du carburant utilisable de la fiche (…) : étape hors d'autonomie. », les deux quantités dans la même unité.",
+   "since": "2026-11-30",
+   "state": "known"
   },
   {
    "id": "SOG-0739",
@@ -7040,6 +7090,27 @@
    "since": "2026-11-30",
    "state": "todo",
    "delivered": "2026-11-29T16:11:42Z"
+  },
+  {
+   "id": "SOG-0740",
+   "app": "maintenance",
+   "title": {
+    "fr": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés"
+   },
+   "test": "Maintenance › Données : reconstruis le Royaume-Uni. Puis Carburant, une route sur une voie britannique : chaque voie paraît une seule fois, et le Royaume-Uni est dit avec des voies.",
+   "since": "2026-11-30",
+   "state": "todo",
+   "delivered": "2026-11-30T08:26:59Z"
+  },
+  {
+   "id": "SOG-0748",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)"
+   },
+   "test": "X-Plane coché et son réseau présent sur l'appareil : contrôle une route par la Belgique ou l'Espagne ; « Repris d'X-Plane : … » nomme ces États, jamais « vérifié ». Sans réseau X-Plane, rien ne change.",
+   "since": "2026-11-30",
+   "state": "known"
   }
  ],
  "decisions": [
@@ -7088,107 +7159,32 @@
    "state": "todo"
   },
   {
-   "id": "Q-0148",
-   "fiche": "",
-   "app": "",
-   "question": "js-yaml : ton oui de Q-0140 nomme 4.1.1, mais les avis officiels disent que 4.1.1 reste touchée. Quelle version prendre ?",
-   "context": "Recherche de Sécurisation (29/11, avis GitHub officiels et registre npm) : js-yaml 4.1.1 reste touchée par quatre avis, jusqu'à la version 4.3.2 (fusion de clés « << », « !!omap », surconsommation de processeur, haute gravité). Les fichiers de missions, écrits par n'importe quel pilote, sont lus par js-yaml : c'est le cas exposé. 4.3.2 est le correctif de la même lignée 4.x (même façon de l'appeler). Fichier : dist/js-yaml.min.js du paquet npm js-yaml@4.3.2, contrôlé par la somme SHA-512 publiée ; la taille exacte du fichier est donnée avant le téléchargement. Rien n'est téléchargé avant ton clic.",
-   "options": [
-    "4.3.2 (corrige les quatre avis)",
-    "4.1.1 comme écrit dans Q-0140, les avis connus laissés",
-    "Pas maintenant"
-   ],
-   "since": "2026-11-29",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0149",
-   "fiche": "",
-   "app": "",
-   "question": "jsPDF : ton oui de Q-0140 nomme une version 3, mais toute la 3.x reste touchée par des avis critiques. Quelle version prendre ?",
-   "context": "Recherche de Sécurisation (29/11, avis GitHub officiels et registre npm) : toute la lignée 3.x de jsPDF (jusqu'à 3.0.4) reste touchée (CVE-2025-68428, critique, corrigée en 4.0.0 ; d'autres, critiques ou hautes, corrigées en 4.2.0 et 4.2.1, dont une injection HTML dans les fonctions de sortie). jsPDF fait les PDF du brief et du compte rendu. 4.2.1 est un changement de version majeure : un cas de contre-épreuve et une vérification du PDF du brief l'accompagnent. Fichier : dist/jspdf.umd.min.js du paquet npm jspdf@4.2.1, contrôlé par la somme SHA-512 publiée ; la taille exacte est donnée avant le téléchargement. pdf.js 4.10.38 n'est pas touché et reste tel quel. Rien n'est téléchargé avant ton clic.",
-   "options": [
-    "4.2.1 (corrige les avis ; contre-épreuve et vérification du PDF du brief)",
-    "3.0.4 comme écrit dans Q-0140, les avis critiques laissés",
-    "Pas maintenant"
-   ],
-   "since": "2026-11-29",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0140",
-   "fiche": "",
-   "app": "",
-   "question": "Trois bibliothèques de la suite sont anciennes : faut-il chercher les avis officiels puis les mettre à jour ?",
-   "context": "Relevé de Sécurisation (lecture seule) : js-yaml 4.1.0 (deux copies) lit les fichiers de missions, qu'écrit n'importe quel pilote ; jsPDF 2.5.2 fait les PDF de brief et de compte rendu ; pdf.js 4.10.38 est chargé depuis cdn.jsdelivr.net, sans contrôle d'intégrité, pour la page de maintenance. Les failles corrigées par les versions récentes sont citées DE MÉMOIRE, NON VÉRIFIÉES : il faut une recherche sur les avis officiels (ton mot est nécessaire), puis le téléchargement de chaque fichier depuis sa source officielle (nom, source et taille te seront donnés avant). Trois lots séparés, chacun avec un cas de contre-épreuve : (A) js-yaml 4.1.1, (C) pdf.js copié dans le dépôt et jsdelivr retiré de la CSP, (B) jsPDF 3.x. PRÉCISIONS DE SÉCURISATION (23/11, sans réseau) : (A) frame/lib/js-yaml.min.js et sa copie shared/mission_core/vendor/js-yaml.min.js (39 432 octets chacune, identiques), remplacées par dist/js-yaml.min.js du paquet npm js-yaml@4.1.1 (dépôt nodeca/js-yaml, MIT) ; la contre-épreuve est DÉJÀ MESURÉE ROUGE sur 4.1.0 (une clé de fusion « << » d'un YAML de mission peut changer le prototype de l'objet lu). (C) pdfjs-dist@4.10.38 (dépôt mozilla/pdf.js, Apache-2.0), même version, copié dans le dépôt : pdf.min.mjs et pdf.worker.min.mjs, tailles non mesurées (centaines de Ko, environ 1 Mo) ; cdn.jsdelivr.net quitte la liste des scripts. (B) apps/cpco/jspdf.umd.min.js (366 128 octets, 2.5.2) par dist/jspdf.umd.min.js d'une version 3 de jsPDF (dépôt parallax/jsPDF, MIT), version exacte fixée d'après l'avis officiel. Chaque fichier est contrôlé à la réception par la somme SHA-512 publiée par le registre npm. Rien n'est téléchargé ni cherché avant ton clic. AJOUT (23/11, 16 h 31) : ce oui couvre aussi la lecture, sur cdnjs, du fichier acorn.min.js 8.11.3 que la page de contrôle tools/verify_format.html charge déjà, pour en calculer l'empreinte d'intégrité (aucun hôte nouveau). C'est un téléchargement, d'où sa place ici.",
-   "options": [
-    "Oui aux trois (recherche d'avis, puis js-yaml 4.1.1, pdf.js 4.10.38, jsPDF 3.x depuis leurs sources officielles)",
-    "Oui, mais (A) seulement pour commencer",
-    "Pas maintenant",
-    "Autre (dans le texte)"
-   ],
-   "since": "2026-11-23",
-   "state": "answered",
-   "recommended": 0,
-   "choice": 0,
-   "text": "",
-   "at": "2026-11-29T17:37:07Z"
-  },
-  {
-   "id": "Q-0141",
+   "id": "Q-0150",
    "fiche": "SOG-0573",
    "app": "maintenance",
-   "question": "Rouvrir le projet du registre signé pour que la suite choisisse l'application (cpco, client) par le rôle du pilote ?",
-   "context": "Les applications pilot, company et maintenance sont livrées (SOG-0112, choisies par ?app=). « cpco » (aujourd'hui les pages V2) et « client » n'existent pas, et le choix par le rôle demande le registre signé de Sécurisation, projet clos le 21/10 (code dormant). Ce que ce oui autorise : rouvrir CE projet, dans le seul périmètre du rôle du pilote lu depuis le registre signé (aucun nouvel hôte, aucun secret nouveau) ; Sécurisation dresse d'abord l'état de ce qu'il faudrait, l'ergonome décide ensuite des lots. Rien n'est codé avant.",
+   "question": "Rôle du pilote : que doit décider le rôle lu dans le registre signé ?",
+   "context": "État dressé par Sécurisation le 30/11 (lecture seule, rien codé ; docs/technique/SOG-0573_SIGNED_REGISTRY_STATE.md) : le registre signé (clés de poste, registre chaîné, enrôlement) n'existe qu'en V2, avec deux rôles, admin_centre et utilisateur. Le cadre V3 ne lit aucun rôle : l'application s'ouvre par l'adresse (?app=), toutes les applications sont servies à tous. La signature empêche seulement de se donner un rôle par un fichier forgé ; elle ne protège quelque chose que si le rôle décide des actions permises. Si le rôle ne choisit que l'application ouverte par défaut, le registre signé n'est pas nécessaire pour cette fiche (un réglage suffit). S'il décide aussi des actions permises, le registre signé en est la source : environ trois lots, chacun relu par Sécurisation.",
    "options": [
-    "Oui : rouvrir le registre signé, périmètre « rôle du pilote » seulement, état de Sécurisation d'abord",
-    "Pas maintenant : cpco reste en pages V2",
-    "Autre (dans le texte)"
+    "Seulement l'application ouverte par défaut (pas de registre signé pour cette fiche)",
+    "Aussi les actions permises (le registre signé en est la source ; environ trois lots)",
+    "Pas maintenant"
    ],
-   "since": "2026-11-23",
-   "state": "answered",
-   "recommended": 1,
-   "choice": 0,
-   "text": "",
-   "at": "2026-11-29T17:37:45Z"
+   "since": "2026-11-30",
+   "state": "todo"
   },
   {
-   "id": "Q-0144",
-   "fiche": "SOG-0620",
-   "app": "compagnie",
-   "question": "Niveaux de guidage d'une mission : qui règle le niveau d'aide ?",
-   "context": "Vous voulez guider le pilote avec plusieurs niveaux, de la prise en charge totale à « tu as le brief, tu auras les messages, pour le reste débrouille-toi ». L'ergonome concevra les niveaux et en fera une maquette ; il faut d'abord savoir qui choisit le niveau.",
+   "id": "Q-0151",
+   "fiche": "SOG-0573",
+   "app": "maintenance",
+   "question": "Rôles : garder les deux rôles existants, ou en créer de nouveaux ?",
+   "context": "État dressé par Sécurisation le 30/11 (lecture seule, rien codé ; docs/technique/SOG-0573_SIGNED_REGISTRY_STATE.md) : le registre signé (clés de poste, registre chaîné, enrôlement) n'existe qu'en V2, avec deux rôles, admin_centre et utilisateur. Le cadre V3 ne lit aucun rôle : l'application s'ouvre par l'adresse (?app=), toutes les applications sont servies à tous. La signature empêche seulement de se donner un rôle par un fichier forgé ; elle ne protège quelque chose que si le rôle décide des actions permises. Aujourd'hui : admin_centre et utilisateur ; le code V2 rabat tout autre rôle sur « utilisateur ». De nouveaux rôles (cpco, client) demandent un changement de la V2 dans le même lot. Cette question ne compte que si Q-0150 donne « aussi les actions permises ».",
    "options": [
-    "L'auteur de la mission fixe l'aide MAXIMALE permise ; le pilote peut choisir moins",
-    "Le pilote seul",
-    "L'auteur de la mission seul"
+    "Les deux rôles existants, associés aux applications",
+    "Nouveaux rôles cpco et client (changement de la V2 dans le même lot)",
+    "Pas maintenant"
    ],
-   "since": "2026-11-24",
-   "state": "answered",
-   "recommended": 0,
-   "choice": 0,
-   "text": "",
-   "at": "2026-11-29T17:36:49Z"
-  },
-  {
-   "id": "Q-0145",
-   "fiche": "SOG-0620",
-   "app": "compagnie",
-   "question": "Clé composite d'un tiroir (plusieurs objets ou conditions) : quand s'ouvre-t-elle par défaut ?",
-   "context": "Vous voulez qu'une clé puisse être un ensemble (plusieurs objets à trouver, ou plusieurs conditions). Aujourd'hui une clé est unique. L'ergonome la conçoit avec la route qui se déplie et les niveaux de guidage ; il faut savoir la règle par défaut.",
-   "options": [
-    "Quand TOUT est réuni ; l'auteur peut cocher « l'un ou l'autre »",
-    "Dès que l'un des éléments est réuni",
-    "L'auteur choisit toujours, sans défaut"
-   ],
-   "since": "2026-11-24",
-   "state": "answered",
-   "recommended": 0,
-   "choice": 0,
-   "text": "",
-   "at": "2026-11-29T17:36:57Z"
+   "since": "2026-11-30",
+   "state": "todo"
   }
  ],
  "paths": {
@@ -7362,6 +7358,21 @@
        "SOG-0622",
        "SOG-0420",
        "SOG-0608"
+      ],
+      "optional": true
+     },
+     {
+      "gesture": "Carte au téléphone (390), une route dont le départ est près du bord de l'écran.",
+      "expect": "Les libellés du départ et de l'arrivée sont entiers, jamais coupés par le bord.",
+      "fiches": [
+       "SOG-0725"
+      ]
+     },
+     {
+      "gesture": "Hors connexion, avec une prévision gardée depuis plus de 12 h : ouvre « Météo de la route ».",
+      "expect": "Le titre dit « AROME, run du … à … h UTC (il y a … h) » ; avec une prévision de moins de 12 h, le modèle et l'heure seulement.",
+      "fiches": [
+       "SOG-0715"
       ],
       "optional": true
      }
@@ -7911,6 +7922,43 @@
        "SOG-0586",
        "SOG-0653"
       ]
+     },
+     {
+      "gesture": "Vol LFPG → EGLL au FL250 : « Calculer A → B », puis « Copier pour Eurocontrol ». Ensuite, colle une route tapée à la main sans la contrôler, et copie-la.",
+      "expect": "(1) La route est copiée tout de suite ; la notification dit « Route copiée. Contrôle : aucun écart détecté. », « … {n} écart(s) : voir sous la route. » ou « Contrôle incomplet faute de données : à vérifier sous la route. », jamais « aucun écart » si la page dit « contrôle incomplet ». (2) Pour la route collée, le contrôle part de lui-même et son résultat paraît sous la route.",
+      "fiches": [
+       "SOG-0736"
+      ]
+     },
+     {
+      "gesture": "Garde les deux terrains et vide la route (aucune route calculée) ; regarde au-dessus de « Copier pour Eurocontrol ». Puis colle une route avec un saut de plus de 1 000 NM entre deux points.",
+      "expect": "(1) « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler. (2) Le saut est dit une seule fois, sous la route ; rien au-dessus du bouton ; la notification de la copie le redit.",
+      "fiches": [
+       "SOG-0734",
+       "SOG-0735"
+      ]
+     },
+     {
+      "gesture": "Contrôle une route qui traverse un État que Maintenance › Données dit lu à un cycle ancien.",
+      "expect": "Le pli fermé s'appelle « Ce que le contrôle ne couvre pas · données périmées ». Ouvert, il commence par « Voies et points périmés : {État} (cycle du …) ; aucune source plus récente. », puis la ligne « Sens des voies » entière. La date est la même que dans Données.",
+      "fiches": [
+       "SOG-0735"
+      ]
+     },
+     {
+      "gesture": "Un vol dont l'étape dépasse l'autonomie de l'appareil (un appareil léger sur une très longue étape) : regarde le Résultat.",
+      "expect": "« Carburant au bloc (…) au-dessus du carburant utilisable de la fiche (…) : étape hors d'autonomie. », les deux quantités dans la même unité.",
+      "fiches": [
+       "SOG-0737"
+      ]
+     },
+     {
+      "gesture": "Si X-Plane est coché et son réseau présent sur l'appareil : contrôle une route par la Belgique ou l'Espagne.",
+      "expect": "« Repris d'X-Plane : … » nomme ces États ; ils ne sont jamais dits « vérifié ». Sans réseau X-Plane, la phrase est celle d'avant.",
+      "fiches": [
+       "SOG-0748"
+      ],
+      "optional": true
      }
     ]
    },
@@ -8011,6 +8059,22 @@
       "fiches": [
        "SOG-0261",
        "SOG-0266"
+      ],
+      "optional": true
+     },
+     {
+      "gesture": "Maintenance › Données : ouvre la fiche d'un État lu à un cycle ancien, puis reconstruis le Royaume-Uni.",
+      "expect": "(1) La fiche dit « Voies et points périmés : {État} (cycle du …) ; aucune source plus récente. » (2) Après la reconstruction, dans Carburant, une route sur une voie britannique : chaque voie paraît une fois, et le Royaume-Uni est dit avec des voies.",
+      "fiches": [
+       "SOG-0735",
+       "SOG-0740"
+      ]
+     },
+     {
+      "gesture": "Maintenance › Données : pendant une mise à jour en cours, demandes-en une autre.",
+      "expect": "« En attente : … » avec « Annuler » ; la carte dit « Votre demande partira dès qu'elle aura fini. » ; la demande part seule à la fin.",
+      "fiches": [
+       "SOG-0711"
       ],
       "optional": true
      }
@@ -8136,6 +8200,21 @@
        "SOG-0631",
        "SOG-0732",
        "SOG-0430"
+      ],
+      "optional": true
+     },
+     {
+      "gesture": "Ouvre un écran dont le pli « Comment s'en servir » est fermé, puis déplie-le.",
+      "expect": "L'écran paraît sans attendre le manuel ; le texte paraît au dépliage.",
+      "fiches": [
+       "SOG-0729"
+      ]
+     },
+     {
+      "gesture": "Si un signalement n'a pas pu partir : regarde le bloc « État ».",
+      "expect": "« {n} signalement(s) non envoyé(s) depuis le {date} », avec « Ouvrir » qui mène à Signaler ; la ligne n'apparaît qu'après un envoi échoué.",
+      "fiches": [
+       "SOG-0717"
       ],
       "optional": true
      }
