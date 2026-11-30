@@ -2,7 +2,7 @@
 import argparse, copy, hashlib, json, re, secrets, sys, threading, webbrowser
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse,unquote
+from urllib.parse import urlparse,unquote,parse_qs
 from vac_parser import AD_CODE_PATTERN,DEFAULT_OUTPUT,DEFAULT_SOURCE,read,write,stamp,sha,apply_corrections,all_features,inverse_xy,correction_items
 
 HERE=Path(__file__).resolve().parent
@@ -193,12 +193,28 @@ _MOUNTS={}
 _MOUNT_LOCK=threading.Lock()
 
 
+EMPTY=('Aucun lot de cartes n’est construit sur ce poste. Le lot se prépare avec l’outil de vérification des cartes de l’utilisateur et se range dans data/local/chart-review ; il n’y a rien à afficher tant qu’il n’existe pas.',
+       'No chart batch is built on this workstation. The batch is prepared with the user’s chart review tool and is kept in data/local/chart-review; there is nothing to show until it exists.',
+       'Auf diesem Rechner ist kein Kartenstapel erstellt. Der Stapel wird mit dem Kartenprüfwerkzeug des Benutzers vorbereitet und in data/local/chart-review abgelegt; bis dahin gibt es nichts anzuzeigen.',
+       'No hay ningún lote de cartas construido en este puesto. El lote se prepara con la herramienta de verificación de cartas del usuario y se guarda en data/local/chart-review; no hay nada que mostrar hasta que exista.')
+
+def empty_page(request):
+    """The state of a workbench with no batch: a page that SAYS so, in the language of the page (`?lang=`, French by default); static text, nothing from a file."""
+    import html
+    lang=parse_qs(urlparse(request.path).query).get('lang',['fr'])[0]
+    index=['fr','en','de','es'].index(lang) if lang in ('fr','en','de','es') else 0
+    body=f'<!doctype html><html lang="{["fr","en","de","es"][index]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>—</title></head><body><p>{html.escape(EMPTY[index])}</p></body></html>'.encode('utf8')
+    request.send_response(200);request.send_header('Content-Type','text/html; charset=utf-8');request.send_header('Cache-Control','no-store');request.send_header('Content-Length',str(len(body)));request.end_headers()
+    request.wfile.write(body)
+
 def mounted(request,data,mount):
     """Reuse this handler on the launcher's socket, headers and loopback guards."""
     if request._lan() or request._relay() or not request._local_host() or not request._same_origin():
         return request._json({'error':'workstation only'},403)
     data=Path(data).resolve()
-    if not (data/'index.json').is_file():return request._json({'error':'Chart review batch not built'},404)
+    if not (data/'index.json').is_file():
+        if request.command=='GET' and urlparse(request.path).path.rstrip('/')==mount:return empty_page(request)
+        return request._json({'error':'Chart review batch not built'},404)
     key=(str(data),mount)
     with _MOUNT_LOCK:
         if key not in _MOUNTS:_MOUNTS[key]=make_handler(data,secrets.token_urlsafe(32),mount)
