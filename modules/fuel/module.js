@@ -61,6 +61,7 @@ import {
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
+import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
 import * as SL from './stale_line.js'; // SOG-0735 (2) : la ligne des zones périmées, et les tables de la page
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
@@ -2959,6 +2960,7 @@ ${AWX.CSS}
    puis trois tuiles sur une rangée, libellé et valeur chacun sur une ligne. Règles du module sur .f-bar et .f-tiles
    (primitives du cadre inchangées). */
 [data-module="fuel"] .fu-result{display:block;padding:8px 12px}
+[data-module="fuel"] .fu-result:is(:empty,[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
 [data-module="fuel"] .fu-big{font-size:var(--sog-h1);font-weight:700;line-height:1.2}
@@ -3066,8 +3068,9 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result" aria-live="polite"></div>`;
-  S.body.oninput = S.body.onchange = e => onPlanInput(e);
+  S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), onPlanInput(e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
+    if (e.isTrusted) S.batch?.end();
     if (S.AD.onKey(e) || S.RC.onKey(e)) return; // liste de terrains ou de route ouverte : ↑ ↓ Entrée Échap sont à elle
     if (e.key !== 'Enter') return;
     if (e.target.dataset?.k === 'addpt') {
@@ -3081,7 +3084,7 @@ function renderPlanBody() {
   renderPts();
   rhumbWarn(S.flight.route); // Q-0019 : la ligne des directs trop longs au compas, dès le dessin
   renderRinfo();
-  S.body.onclick = e => S.AD.onClick(e) || S.RC.onClick(e) || onPlanClick(e);
+  S.body.onclick = e => (e.isTrusted && S.batch?.end(), S.AD.onClick(e) || S.RC.onClick(e) || onPlanClick(e));
   S.AD.paint();
   S.P.reset(); // le corps est neuf : refresh dessine la carte des procédures
   refresh();
@@ -3829,6 +3832,7 @@ async function wxFetch(loud = false) {
   isaHint();
   if (S.flight.weather?.real) applyRealWind();
   else if (S.C) renderDa(S.C);
+  s.batch?.done('wx'); // SOG-0750 : la météo des terrains et les vents prévus lus, ou en échec — arrivés
 }
 // ---------------------------------------------------------------- vents et températures en altitude (Open-Meteo)
 /** Clé de la prévision gardée : positions des points de la route et heure visée (à l'heure près). */
@@ -9221,7 +9225,7 @@ function openInLinks(C) {
   box.innerHTML = list.map(l => l.href ? `<a class="f-item" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}<small class="f-muted">${esc(l.why || '')}</small></a>` : `<span class="f-item fu-off" aria-disabled="true">${esc(l.label)}<small class="f-muted">${esc(l.why || '')}</small></span>`).join('');
 }
 
-function refresh() {
+function refresh(now = false) {
   if (!S?.body || S.view !== 'plan') return;
   if (S.refsPending || S.flightPending) {
     const res = S.body.querySelector('[data-block="result"]'),
@@ -9239,6 +9243,7 @@ function refresh() {
     if (!S.flightPending) S.P.sync();
     return;
   }
+  if (!now && S.batch?.hold()) return; // SOG-0750 : pendant l'ouverture, regroupé (open_batch.js)
   S.body.querySelector('[data-block="result"]')?.removeAttribute('data-loading');
   directDraw(); // SOG-0088 : la carte du direct suit le vol (démarré ou non, route changée)
   ensureProcs(); // les procédures choisies, lues par aerodb une fois par clé : le devis court ensuite sur leur chemin
@@ -9675,6 +9680,13 @@ export async function mount(el, ctx) {
     gone: () => gone(self)
   });
   S.stops.push(S.AD.stop);
+  // SOG-0750 (l'ergonome) : l'ouverture regroupe ses entrées tardives — le dégagement, la météo des terrains et les vents prévus
+  S.batch = OB.createBatch({
+    expect: () => (r => [r.arr && r.altn ? 'altn' : '', ctx.net?.online?.() !== false && (r.dep || r.arr) ? 'wx' : ''])(self.flight
+      ?.route || {}),
+    run: () => S === self && refresh(true)
+  });
+  S.stops.push(S.batch.stop);
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
   S.RC = createRouteComplete({
     ctx,
@@ -9931,8 +9943,11 @@ export async function mount(el, ctx) {
     S.body?.querySelector('[data-reng]')?.toggleAttribute('hidden', !on);
     S.body?.querySelector('[data-rengnone]')?.toggleAttribute('hidden', on); // SOG-0322 : dit, sans le lanceur
   });
-  // dessins à la largeur de l'écran
-  const ro = new ResizeObserver(() => {
+  // dessins à la largeur de l'écran ; SOG-0750 : seulement quand la LARGEUR change (un contenu qui grandit ne redessine pas tout)
+  const ro = new ResizeObserver(es => {
+    const w = Math.round(es.at(-1)?.contentRect?.width || 0);
+    if (w === S.roW) return;
+    S.roW = w;
     clearTimeout(S.roTimer);
     S.roTimer = setTimeout(refresh, 150);
   });
@@ -10677,6 +10692,7 @@ function altnGeo(r) {
       key,
       state: 'unknown'
     };
+    S.batch?.done('altn'); // SOG-0750 : le dégagement lu (ou introuvable : compté comme arrivé)
     refresh();
   });
   return S.altnGeo;

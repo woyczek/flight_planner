@@ -1,0 +1,72 @@
+// V3 fuel — l'ouverture regroupe ses entrées tardives (SOG-0750, la règle de l'ergonome du 30 nov. 2026). Le premier devis se calcule
+// tout de suite avec ce qui est sur l'appareil, mais HORS du premier affichage (la page se dessine d'abord, sa place réservée) ; pendant
+// l'ouverture, les rafraîchissements suivants attendent les entrées tardives (le dégagement, la météo des terrains et les vents prévus) :
+// UN recalcul et UN redessin quand toutes sont arrivées ou ont échoué (un échec compte comme une arrivée), au plus tard à `wait` ms. Après,
+// une entrée qui arrive recalcule comme avant ; un geste du pilote termine l'attente aussitôt (il calcule avec ce qui est là). Aucune
+// mémoire : le devis garde la sienne (SOG-0435, quote_calc.js). Ce fichier ne lit que ses arguments ; aucune écriture.
+//
+// API : createBatch({ wait, expect, run, later }) → { hold(), done(kind), end(), stop(), open }
+//   expect() → les entrées tardives attendues pour CE vol ('altn', 'wx'), lue au premier rafraîchissement (le vol est alors connu) ;
+//   run() : le rafraîchissement lui-même (sans attente) ; later(f) : f après le premier affichage (par défaut : l'image suivante, puis une
+//   tâche ; au plus tard 100 ms, pour une page cachée qui ne dessine pas).
+//   hold() → vrai si ce rafraîchissement attend (le premier, renvoyé après l'affichage ; les suivants, regroupés) ; faux : il a lieu.
+//   done(kind) : une entrée arrivée ou en échec ; la dernière déclenche le rafraîchissement regroupé (s'il y en a un d'attendu).
+//   end() : un geste du pilote — l'attente finit, le rafraîchissement attendu a lieu tout de suite. stop() : le démontage, rien de plus.
+
+/** Après le premier affichage : l'image suivante puis une tâche, ou 100 ms au plus (une seule fois). */
+function afterPaint(f) {
+  let done = false;
+  const go = () => done || (done = true, f());
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(go, 0));
+  setTimeout(go, 100);
+}
+
+/** Le regroupement de l'ouverture (voir l'en-tête). */
+export function createBatch({
+  wait = 2500,
+  expect = () => [],
+  run,
+  later = afterPaint
+}) {
+  let open = true,
+    first = true,
+    wanted = false,
+    need = null,
+    timer = null;
+  const close = flush => {
+    if (!open) return;
+    open = false;
+    clearTimeout(timer);
+    if (flush && wanted) run();
+    wanted = false;
+  };
+  return {
+    get open() {
+      return open;
+    },
+    hold() {
+      if (!open) return false;
+      if (first) {
+        first = false;
+        need = new Set((expect() || []).filter(Boolean));
+        timer = setTimeout(() => close(true), wait);
+        later(() => open ? (wanted = false, run()) : null);
+        wanted = true; // le premier devis attend l'affichage ; un geste avant lui le fait partir aussitôt (end)
+        return true;
+      }
+      if (!need.size) {
+        close(false); // plus rien d'attendu : CE rafraîchissement est celui qui regroupe
+        return false;
+      }
+      wanted = true;
+      return true;
+    },
+    done(kind) {
+      if (!open || !need) return;
+      need.delete(kind);
+      if (!need.size) close(true);
+    },
+    end: () => close(true),
+    stop: () => close(false)
+  };
+}
