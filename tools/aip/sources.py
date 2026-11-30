@@ -66,3 +66,10 @@ def problems(folder=None):
 
 def rule_of(profile):
     return sets.Rule(profile)
+
+
+def hand_of(intake):
+    """The hand of a source from the ordered list of its ways in (SOG-0741, decision of the ergonomist: no field `hand`): only deposits → « only » (the launcher tries nothing), a fetch with a deposit as a second way → « fallback » (it takes the file itself, the deposit is a fallback after a failure), a fetch alone → « none » (nothing to deposit); the EAD is a way that the USER takes (no profile uses it yet: to confirm with the first one)."""
+    taken = 'fetch' in intake
+    deposit = any(w.startswith('deposit-') for w in intake)
+    return 'fallback' if taken and deposit else 'none' if taken else 'only'

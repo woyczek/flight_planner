@@ -217,7 +217,7 @@ SOURCE_FACTS = {
 }
 for _sid, _p in aero_cycles.PROFILES.items():      # SOG-0741 (0b): what a PROFILE says (frame/aerodb/sources/<id>.json) is DERIVED, never written here: the three facts, the hand (a deposit is « only », a fetch « fallback »), and a source with no entry below gets a plain one (its label is the publisher and the State as the profile gives them: the four languages come with the index of the screen)
     SOURCE_FACTS[_sid] = (_p['rank'], _p['cadence'], tuple(_p['contents']))
-    HANDS[_sid] = 'only' if _p['intake'] in ('deposit-pdf', 'deposit-package') else 'fallback'
+    HANDS[_sid] = aero_cycles._profiles.hand_of(_p['intake'])      # the hand from the ordered list of the ways in (aip/sources.py)
     if _sid not in SOURCES:
         SOURCES[_sid] = _src('manual', (f"{_p['publisher']} - AIP {_p['country']}",) * 4, personal='licence' if _p['licence'] == 'personal' else '')
 for _sid, (_rank, _rhythm, _content) in SOURCE_FACTS.items():
