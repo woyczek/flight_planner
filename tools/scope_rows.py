@@ -9,7 +9,7 @@ Quatre états d'une sorte : `read` (lue sur ce poste), `partial` (lue en partie)
 MIN_OFFICIAL = 20       # le seuil du moteur (engine.XPLANE_MIN_OFFICIAL, regen/xplane.MIN_OFFICIAL) : un État dont la base a moins de tronçons de voie n'a pas de réseau officiel
 SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground')
 STATES = ('read', 'partial', 'reader-idle', 'none')
-GESTURES = ('none', 'read-procedures', 'deposit-file', 'rebuild', 'tick-personal')
+GESTURES = ('none', 'read-procedures', 'deposit-file', 'rebuild', 'tick-personal', 'give-xplane-folder')      # SOG-0738 : `give-xplane-folder` : donner le dossier d'X-Plane (Données › X-Plane), seulement pour une zone de la RÉGION du repli dont les voies sont le jeu figé
 PROCEDURE_KINDS = (('sid', 'SID'), ('star', 'STAR'), ('approach', 'APP'))
 
 
@@ -112,11 +112,11 @@ def layer_airways(f, row):
     fallback = None
     if state == 'none' and (row['fallback'] or f.get('legacy', {}).get('held')):
         state = 'fallback'
-        sources = (['xplane'] if row['fallback'] else []) + (['legacy'] if f.get('legacy', {}).get('held') else [])
+        sources = (['xplane'] if row['fallback'] else []) + (['xplane-frozen'] if f.get('legacy', {}).get('held') else [])      # SOG-0738 : l'ancien jeu entier des zones SANS source officielle des voies est le jeu X-Plane du 29/10, FIGÉ (sa cause)
         fallback = sources[0]
     cause = 'partial' if row['state'] == 'partial' else _cause(state, 'old-cycle' if older else 'old-reader', fallback)
     return {'state': state, 'cause': cause, 'sources': sources, 'reader': list(row['sources']), 'cycle': row['cycle'] or f.get('legacy', {}).get('cycle'), 'read': row['held'] or f.get('legacy', {}).get('held', 0),
-            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'gesture': _gesture(state, cause, f.get('declared') or [])}
+            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'gesture': 'give-xplane-folder' if cause == 'xplane-frozen' and f.get('region') else _gesture(state, cause, f.get('declared') or [])}
 
 
 def layer_procedures(rows, f):
@@ -144,5 +144,5 @@ def other_of(f):
 def layers(f, rows):
     """Les quatre couches d'une zone. `f` : les faits de zone_rows + { spaces, points, legacy, declared, old_reader } ; `rows` : zone_rows(f). Chaque couche : { state, cause, sources, reader, cycle, read, known, gesture } (listes closes : LAYER_STATES, CAUSES, GESTURES)."""
     return {'spaces': layer_spaces({**(f.get('spaces') or {}), 'old_reader': f.get('old_reader')}),
-            'airways': layer_airways({**f['airways'], 'points': f.get('points', 0), 'legacy': f.get('legacy') or {}, 'old_reader': f.get('old_reader'), 'declared': f['airways'].get('sources') or []}, rows['airways']),
+            'airways': layer_airways({**f['airways'], 'points': f.get('points', 0), 'legacy': f.get('legacy') or {}, 'old_reader': f.get('old_reader'), 'declared': f['airways'].get('sources') or [], 'region': f.get('region', False)}, rows['airways']),
             'procedures': layer_procedures(rows, f), 'ground_vfr': layer_ground_vfr(rows)}

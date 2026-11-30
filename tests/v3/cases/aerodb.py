@@ -16748,8 +16748,9 @@ def k355(c):
             json.dump([], f)
         results_cache.ENABLED = False
         from route_engine import engine
+        from route_engine import official as _official
         floor = engine.Nav.XPLANE_MIN_OFFICIAL
-        engine.Nav.XPLANE_MIN_OFFICIAL = 3      # the invented network has 4 segments: « official » from 3 (the real threshold is 20)
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3; _official.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',))      # the invented network has 4 segments: « official » from 3 (the real threshold is 20), and a source DECLARED for the invented zone (SOG-0738: the declaration is part of the definition)
         try:
             def run():
                 res = PL.compute(view.to_request({'action': 'compute', 'adep': 'EGLL', 'adest': 'LQXX', 'date': '2026-11-10T10:30', 'alternatives': False, 'proposals': False, 'fl': 350}), data, radz, fra)
@@ -16763,6 +16764,7 @@ def k355(c):
         finally:
             results_cache.ENABLED = True
             engine.Nav.XPLANE_MIN_OFFICIAL = floor
+            _official.FACTS = None
     c.ok(without[1] and 'UN700' not in without[1] and not without[2], str(without[:3]), 'without the file: the route of the official network, no X-Plane line (the fallback « no network » of K349 applies)')
     c.eq(with_net[0], 'CONTRÔLE PARTIEL — À VÉRIFIER', 'with the file the route is returned to examine', what='status')
     c.ok(bool(with_net[1]) and 'PTEEE UN700 YYBBB' in with_net[1] and 'UN999' not in with_net[1], str(with_net[1]), 'the route follows the fallback airway (PTEEE UN700 YYBBB) and never the extra segment of a zone that HAS an official network (UN999)')
@@ -24885,8 +24887,9 @@ def k727(c):
         import json
         with open(os.path.join(d, 'airways.json'), 'w', encoding='utf-8') as f:
             json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': 'airways', 'data': [seg('A1', 'OLZOM', 'SITET'), seg('A1', 'SITET', 'KEPAD'), seg('K9', 'KEPAD', 'BOYNE', dir='B'), seg('K9', 'BOYNE', 'OLZOM', dir='FB')]}, f)
+        from route_engine import official as _official
         floor = engine.Nav.XPLANE_MIN_OFFICIAL
-        engine.Nav.XPLANE_MIN_OFFICIAL = 3
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3; _official.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',))      # SOG-0738: a source DECLARED for the invented zone
         try:
             def nav():
                 engine.DATA_DIR = None
@@ -24897,6 +24900,7 @@ def k727(c):
             n1 = nav()
         finally:
             engine.Nav.XPLANE_MIN_OFFICIAL = floor
+            _official.FACTS = None
     sense = lambda n: sorted((e['route'], e.get('dir'), e.get('dir_src')) for e in n.edges)
     c.eq(sense(n0), [('A1', None, None), ('A1', None, None), ('K9', 'B', None), ('K9', 'FB', None)], 'without the local network: the sense of the base and nothing else, no mark', what='no net')
     c.eq([{k: v for k, v in x.items() if k in ('zone', 'segments', 'dir_from_xplane', 'limits_from_xplane')} for x in n0.coverage], [{'zone': 'xx', 'segments': 4}], 'and the coverage has no count of the fallback', what='coverage')
@@ -24943,13 +24947,15 @@ def k728(c):
         with open(os.path.join(data, 'sia', 'base', 'xx', '2026-10-29', 'airways.json'), 'w', encoding='utf-8') as f:
             json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': 'airways', 'data': official}, f)
         X.save(data, {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'xx': {'points': [], 'airways': net_ways}}})
+        from route_engine import official as _official
         floor = engine.Nav.XPLANE_MIN_OFFICIAL
-        engine.Nav.XPLANE_MIN_OFFICIAL = 3
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3; _official.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',))      # SOG-0738: a source DECLARED for the invented zone
         try:
             engine.DATA_DIR = None
             n = engine.Nav(td, datetime.date(2026, 11, 10))
         finally:
             engine.Nav.XPLANE_MIN_OFFICIAL = floor
+            _official.FACTS = None
         build_zones = XB.without_network(data, {'xx': [[-5.0, 40.0, 5.0, 60.0]]})
     ids = lambda e: (n.nodes[e['a']]['id'], n.nodes[e['b']]['id'])
     by = {(e['route'], ids(e)): e for e in n.edges}
@@ -25758,6 +25764,137 @@ def k741(c):
     prof = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
     c.eq(sorted(AC.PROFILES), sorted(p.stem for p in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if p.stem not in ('schema', 'index')), 'every profile of the folder is loaded by aero_cycles (a profile that is not valid is never loaded and is named by `aip.sources.problems`)', what='profiles')
     c.ok(prof['id'] in BS.SOURCES and prof['id'] in BS.HANDS and prof['id'] in BS.SOURCE_FACTS, prof['id'], 'a profile has its entry in each table the launcher reads')
+
+
+@case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
+      'K', static=True,
+      rule='SOG-0738 (the ergonomist, 30 Nov 2026): « une zone a un réseau officiel si l’une de ses sources déclarées, de rang primaire, annonce des voies ET si sa base en a au moins 20 ; la déclaration vient des tables et des profils, sans aucune liste de zones à la main ; le moteur et xplane/build prennent cette même fonction » (tools/route_engine/official.py)')
+def k744(c):
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import official as O
+    importlib.import_module('regen.base_sources')
+    X = importlib.import_module('regen.xplane')
+    kept = O.FACTS
+    O.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways')), 'sc': ('secondary', 'none', ('airways',)), 'pn': ('primary', 'airac', ('points',))}, lambda z: {'za': ('ps',), 'zb': ('sc',), 'zc': ('pn',), 'zd': ()}[z])
+    try:
+        c.eq((O.is_official('za', 20), O.is_official('za', 19), O.is_official('zb', 500), O.is_official('zc', 500), O.is_official('zd', 500), O.is_official('za', True), O.is_official('za', None), O.is_official('za', '30')),
+             (True, False, False, False, False, False, False, False), 'the definition: a primary source declared that announces airways AND 20 legs by kinds; 19 legs, a secondary source, a primary one that gives no airways, no source, a boolean, a text: not official', what='definition')
+        c.eq(sorted(O.zones([{'zone': 'za', 'fresh': 20}, {'zone': 'zb', 'fresh': 5}, {'zone': 'zd', 'fresh': 900}])), ['za'], 'zones() takes the coverage of the engine', what='zones')
+    finally:
+        O.FACTS = kept
+    c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('nl', 108), O.declared('it'), O.declared('fr')),
+         (False, True, False, True, True, False, False, ['enav'], ['sia']),
+         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and the Netherlands have NO source declared that announces airways: « repli », whatever the old set holds', what='real tables')
+    c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
+         (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
+    c.eq((X.official is O, X.MIN_OFFICIAL, O.MIN_OFFICIAL), (True, 20, 20), 'xplane/build takes the SAME function as the engine, with the same threshold', what='one function')
+
+
+@case('K745', 'SOG-0738, the engine and the X-Plane network (invented base, a FALSE X-Plane folder: nothing of the user’s is read): WITHOUT a built network no route changes (not one leg of the frozen set is taken out); WITH it, it REPLACES the frozen set of a zone that is not official, which is kept (never purged), marked and restored when the network is empty or has no valid leg; an official zone and a zone with legs of its last cycle keep theirs',
+      'K', static=True,
+      rule='SOG-0738 (the ergonomist, 30 Nov 2026), conditions: (1) the frozen set is never purged: kept, marked « stale », it serves again when the network is absent or empty; (2) without a built network no route changes; (3) a case on an INVENTED base, red before; (4) a false X-Plane folder in the cases, nothing of the simulator or of the user’s files')
+def k745(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import engine as E, official as O
+
+    def chain(prefix, n, lat0, lon0, route, lower=5000, upper=46000):
+        ps = [{'id': f'{prefix}{i}', 'lat': lat0 + .1 * i, 'lon': lon0} for i in range(n + 1)]
+        return ps, [{'route': f'{route}{i}', 'a': ps[i], 'b': ps[i + 1], 'lower': lower, 'upper': upper} for i in range(n)]
+
+    def flat(data, zone, ways, ps):
+        os.makedirs(os.path.join(data, 'sia', 'base', zone), exist_ok=True)
+        with open(os.path.join(data, 'sia', 'base', zone, '2026-10-01.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 1, 'zone': zone, 'cycle': '2026-10-01', 'aero': {'aerodromes': [{'icao': zone.upper() + 'AA', 'id': zone.upper() + 'AA', 'lat': ps[0]['lat'], 'lon': ps[0]['lon'], 'name': 'x', 'type': 'AD'}], 'points': ps, 'airways': ways, 'navaids': [], 'vrp': []}}, f)
+
+    def kinds(data, zone, ways, ps, cycle='2026-11-26'):
+        folder = os.path.join(data, 'sia', 'base', zone, cycle)
+        os.makedirs(folder, exist_ok=True)
+        files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[zone.upper() + 'AA', 'x', ps[0]['lat'], ps[0]['lon'], 10, 0, 0]]}, 'points': ps, 'navaids': [], 'airways': ways}
+        for k, v in files.items():
+            with open(os.path.join(folder, k + '.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': zone, 'cycle': cycle, 'kind': k, 'data': v}, f)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(os.path.join(data, 'route'))
+        for zone, lat in (('zf', 40.0), ('ze', 41.0), ('zi', 42.0)):      # frozen zones: the old whole file only (25 legs)
+            ps, ways = chain(zone.upper(), 25, lat, 5.0, 'F')
+            flat(data, zone, ways, ps)
+        ps, ways = chain('ZO', 25, 43.0, 5.0, 'O')
+        kinds(data, 'zo', ways, ps)      # official: 25 legs by kinds
+        ps, ways = chain('ZP', 5, 44.0, 5.0, 'P')
+        kinds(data, 'zp', ways, ps)      # 5 legs by kinds: not official
+        net_ps, net_ways = chain('XF', 22, 40.0, 7.0, 'N')
+        bad = [{'route': 'BAD', 'a': net_ps[0], 'b': net_ps[1], 'lower': 30000, 'upper': 5000}]      # lower > upper: not a valid leg
+        net = {'cycle': '2610', 'zones': {'zf': {'points': [], 'airways': net_ways}, 'ze': {'points': [], 'airways': []}, 'zi': {'points': [], 'airways': bad},
+                                          'zo': {'points': [], 'airways': chain('XO', 3, 43.0, 7.0, 'M')[1]}, 'zp': {'points': [], 'airways': chain('XP', 3, 44.0, 7.0, 'Q')[1]}}}
+        O.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',))
+        kept_dir = E.DATA_DIR
+        E.DATA_DIR = data
+        try:
+            def build():
+                nav = E.Nav(str(ROOT), '2026-11-30')
+                by = {}
+                for e in nav.edges:
+                    by.setdefault(e['zone'], []).append(e)
+                return nav, by
+            before, by0 = build()
+            os.makedirs(os.path.join(data, 'local', 'xplane'))
+            with open(os.path.join(data, 'local', 'xplane', 'net_2610.json'), 'w', encoding='utf-8') as f:
+                json.dump(net, f)
+            after, by1 = build()
+        finally:
+            E.DATA_DIR = kept_dir
+            O.FACTS = None
+    names = lambda by, z: sorted({e['route'][0] for e in by.get(z, [])})
+    cov = lambda nav, z: [(x.get('fresh'), x.get('frozen', False)) for x in nav.coverage if x['zone'] == z]
+    c.eq({z: (len(by0.get(z, [])), names(by0, z)) for z in ('zf', 'ze', 'zi', 'zo', 'zp')}, {'zf': (25, ['F']), 'ze': (25, ['F']), 'zi': (25, ['F']), 'zo': (25, ['O']), 'zp': (5, ['P'])},
+         'WITHOUT a built network: the legs of every zone are the ones of the base, the frozen sets included (nothing is taken out, no route changes)', what='without net')
+    c.eq((cov(before, 'zf'), cov(before, 'zo'), cov(before, 'zp')), ([(0, False)], [(25, False)], [(5, False)]), 'the coverage says the legs of the LAST cycle by kinds (`fresh`): 0 for the frozen whole file, 25 and 5 for the kinds', what='fresh')
+    c.eq({z: (len(by1.get(z, [])), names(by1, z)) for z in ('zf', 'ze', 'zi', 'zo', 'zp')}, {'zf': (22, ['N']), 'ze': (25, ['F']), 'zi': (25, ['F']), 'zo': (25, ['O']), 'zp': (8, ['P', 'Q'])},
+         'WITH the network: it REPLACES the frozen set of the zone that is not official (zf: 22 legs of X-Plane instead of 25); an EMPTY network (ze) and one with no valid leg (zi) leave the frozen set; the official zone (zo) is not touched (its X-Plane legs are ignored); a zone with legs of its last cycle (zp) keeps them and takes the network besides, as before', what='with net')
+    c.eq(sorted(e['src'] for e in by1['zf']), ['xplane'] * 22, 'the legs of the network are marked `xplane`', what='marked')
+    c.eq(({z: len(v) for z, v in after.frozen.items()}, [x.get('frozen') for x in after.coverage if x['zone'] == 'zf'], [x.get('frozen') for x in after.coverage if x['zone'] in ('ze', 'zi')]),
+         ({'zf': 25}, [True, None], [None, None]), 'the frozen set of zf is KEPT (25 legs, never purged) and its line of coverage is marked `frozen`; the zones restored are not marked', what='frozen kept')
+
+
+@case('K746', 'SOG-0738, the scope of the maps (base/scope): the airways of a zone with NO official source that the engine reads only in the FROZEN old whole set (the X-Plane set of 29 Oct) are « fallback », cause `xplane-frozen`, and the gesture « give the X-Plane folder » (`give-xplane-folder`) ONLY for the zones of the REGION of the fallback (outside it nothing can be asked for); once the network of the workstation holds the zone the cause is `xplane` and there is no gesture',
+      'K', static=True,
+      rule='SOG-0738 (the ergonomist, 30 Nov 2026): « dans base/scope : repli, cause « jeu X-Plane du 29/10, figé », et le geste « donner le dossier d\'X-Plane » seulement pour les États de la REGION, qui reste inchangée »; the 17 States are said « repris d\'X-Plane », never verified; invented base, a false X-Plane network, nothing of the user\'s')
+def k746(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    RJ = _regen()
+    import scope_rows as R
+    fn, _check = RJ.REGISTRY[('base', 'scope')]
+
+    def w(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+    seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 30.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 30.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        for zone in ('ma', 'tr', 'vn'):      # three zones with no official source of airways: only the old whole file (25 legs); Morocco and Turkey are in the REGION of the fallback, Viet Nam is not
+            w(os.path.join(data, 'sia', 'base', zone, '2026-10-01.json'), {'schema': 1, 'aero': {'airways': [seg(i) for i in range(25)]}})
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-10-01', 'prefixes': [p]} for z, p in (('ma', 'GM'), ('tr', 'LT'), ('vn', 'VV'))}})
+        before = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+        w(os.path.join(data, 'local', 'xplane', 'net_2610.json'), {'cycle': '2610', 'zones': {'tr': {'points': [], 'airways': [seg(i) for i in range(5)]}}})      # a FALSE network of the workstation: Turkey only
+        after = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+    pick = lambda r, z: (r['zones'][z]['layers']['airways']['state'], r['zones'][z]['layers']['airways']['cause'], r['zones'][z]['layers']['airways']['gesture'])
+    c.ok('give-xplane-folder' in R.GESTURES and R.GESTURES.index('give-xplane-folder') == len(R.GESTURES) - 1, str(R.GESTURES), 'the new gesture is in the closed list (added at the end)')
+    c.eq({z: pick(before, z) for z in ('ma', 'tr', 'vn')}, {'ma': ('fallback', 'xplane-frozen', 'give-xplane-folder'), 'tr': ('fallback', 'xplane-frozen', 'give-xplane-folder'), 'vn': ('fallback', 'xplane-frozen', 'none')},
+         'WITHOUT the network of the workstation: the frozen set is the fallback (cause `xplane-frozen`); the gesture « give the X-Plane folder » only for Morocco and Turkey, which the fallback can serve; Viet Nam is out of its region: no gesture', what='frozen')
+    c.eq({z: pick(after, z) for z in ('ma', 'tr', 'vn')}, {'ma': ('fallback', 'xplane-frozen', 'give-xplane-folder'), 'tr': ('fallback', 'xplane', 'none'), 'vn': ('fallback', 'xplane-frozen', 'none')},
+         'once the network holds Turkey the cause is `xplane` (the current fallback) and there is nothing to ask; the others keep the frozen set', what='built')
 
 
 @case('K748', 'Source profiles, SOG-0741 (lot sources): the CLOSED list of the hosts is a mapping « host → publisher » (AirNav Ireland: www.airnav.ie; Avians: eaip.avians.is and its second host eaip.isavia.is), the host of a profile that is fetched is registered for ITS publisher, and a reader follows a link only to a host of the SAME publisher as the entry host of the profile — a link to a listed host of ANOTHER publisher, to a host outside the list, or to a look-alike is refused (`aip.sources.may_follow`); the legacy reader of Avians follows exactly the hosts of its publisher',

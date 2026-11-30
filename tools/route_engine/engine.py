@@ -14,7 +14,7 @@ from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de crois
 from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
 from . import xplane_fill      # SOG-0748 : le sens et les limites que le repli X-Plane donne à un État officiel sans sens, et le fait « sens des voies » en trois listes (fonctions pures)
-from . import space_dct      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
+from . import space_dct;from . import official as official_net      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
 from .designation import single_names      # SOG-0735 (d) : UNE désignation par mot de la route écrite (fonctions pures)
 
 HERE = Path(__file__).resolve().parent
@@ -212,7 +212,7 @@ class Nav:
                 seen_edges.add(signature);count+=1
                 self.edges.append(dict(a=a,b=b,route=w['route'],lower=w.get('lower'),upper=w.get('upper'),dir=w.get('dir'),   # SOG-0078 : dir ('F' a→b, 'B' b→a, 'FB' les deux ; absent : inconnu)
                     nm=nm(self.nodes[a],self.nodes[b]),zone=zone.name,source_cycle=datasets.cycles['airways']))
-            self.coverage.append(dict(zone=zone.name,cycle=datasets.cycles['airways'] or self.cycles[zone.name],segments=count,
+            self.coverage.append(dict(zone=zone.name,cycle=datasets.cycles['airways'] or self.cycles[zone.name],segments=count,fresh=official_net.fresh_of(count,datasets.cycles['airways'],self.cycles[zone.name],datasets.sources['airways']),      # SOG-0738 : les tronçons du DERNIER cycle par genres (jamais le jeu figé)
                 dataset_cycles=datasets.cycles,sources=datasets.sources['airways']))
         self._xplane_overlay()      # SOG-0474 suite (Q-0108) : le réseau de repli X-Plane, personnel et local, pour les États SANS réseau officiel
         if not self.edges: raise ValueError('Aucun segment airway dans les cycles disponibles à cette date.')
@@ -239,7 +239,7 @@ class Nav:
             net=xplane_net.net_of(str(self.data_dir))
         except (ImportError,OSError,ValueError,KeyError,TypeError):return
         if not net or not isinstance(net.get('zones'),dict):return
-        official={c['zone'] for c in self.coverage if (c.get('segments') or 0)>=self.XPLANE_MIN_OFFICIAL}
+        official=official_net.zones(self.coverage,self.XPLANE_MIN_OFFICIAL);frozen={z:official_net.freeze(self,z) for z,p in net['zones'].items() if z not in official and isinstance(p,dict) and isinstance(p.get('airways'),list) and p['airways']}      # SOG-0738 : UNE définition du réseau officiel ; le repli REMPLACE le jeu figé d'une zone (gardé, jamais purgé)
         for zone,part in net['zones'].items():
             if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici
         have={(frozenset((self.nodes[e['a']]['id'],self.nodes[e['b']]['id'])),e['route']) for e in self.edges}
@@ -263,6 +263,7 @@ class Nav:
                 a,b=ends
                 have.add(signature);count+=1
                 self.edges.append(dict(a=a,b=b,route=w['route'],lower=lo,upper=up,dir=w.get('dir') if w.get('dir') in ('F','B','FB') else None,nm=nm(self.nodes[a],self.nodes[b]),zone=zone,src='xplane',source_cycle=None))      # le cycle d'X-Plane (« 2610 ») n'est pas une date ISO : il est dit dans `nav.xplane`
+            if not count and frozen.get(zone):official_net.restore(self,zone,frozen[zone])      # SOG-0738 : un repli vide ou sans arête valide : le jeu figé resert
             if count:
                 used.append(zone);total+=count
                 self.coverage.append(dict(zone=zone,cycle=None,segments=count,dataset_cycles={},sources=['xplane']))
