@@ -1563,6 +1563,10 @@
         placer: pl,
         pal,
         zoom: zv,
+        view: Object.freeze({
+          W,
+          H
+        }), // la vue (px) : un texte de rang (1) de la route y reste entièrement (SOG-0725)
         crossesRoute: crossed, // vrai si le trait de la route coupe ce rectangle (les cartouches des voies non suivies ne restent pas dessous, SOG-0515)
         natFlight // le vol vu des routes NAT (flight_time.js natFlightOf) : { dir, at } ou null
       });
