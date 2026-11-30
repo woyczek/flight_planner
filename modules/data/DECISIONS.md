@@ -835,3 +835,16 @@ with source skyguide, own ch attribution and the personal permission. Do not inf
 country from filename or merge the restricted helicopter LFN into RNAV airways.
 The growing licence list crosses the launcher's former10-id argument bound; the
 bound now follows the registered sources. No new Data page flow is introduced.
+
+30 November 2026 - SOG-0743 point 1: who has a SET in the list of the cycles (base_cycle.py,
+source_set). The set (the file in force and the one published in advance, read from the NAMES of
+the deposited files) is given by the way the profile takes the file in: `deposit-pdf`, the PDF
+that the user deposits (aimbe, naviair, enav, skyguide, austrocontrol, fintraffic). It is NOT
+given by the rhythm of the source: a first version read the sets of the sources of rhythm
+« editions » only, and the pass of Securisation found the inverse of what was meant (the four of
+the lot A are on an AIRAC rhythm in the mirror of the sources, so they lost their set - the cycle
+held, the « stale » state, item['set'] - and NAVPT, which never had one, got one). Counter-proof:
+case I73 asserts the set of aimbe, naviair, enav and skyguide in the list and the ABSENCE of a set
+for sia, nats, enaire, airnav, avians, lfv and navpt; with a rule by rhythm in source_set, I73 is
+RED on these five lines (the four lose their set, navpt gets one); with the way of the profile it
+is green. K179 stays green.
