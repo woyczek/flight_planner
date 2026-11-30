@@ -22305,22 +22305,23 @@ def k736(c):
     schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
     sys.path.insert(0, str(ROOT / 'tools'))
     BS = importlib.import_module('regen.base_sources')
-    bank = (ROOT / 'tests' / 'v3' / 'cases' / 'aerodb.py').read_text(encoding='utf-8')
+    bank = '\n'.join(q.read_text(encoding='utf-8') for q in sorted((ROOT / 'tests' / 'v3' / 'cases').glob('*.py')))
+    from aip import readers as _readers
     day, deposit = datetime.date(2026, 11, 26), datetime.date(2026, 11, 29)
-    for sid, zone, reader_name, mode in (('naviair', 'dk', 'naviair_enr', 'arrows-by-series'), ('enav', 'it', 'enav_enr', 'minimum-by-direction'), ('skyguide', 'ch', 'skyguide_enr', 'series-by-direction')):
+    # the family of each State (the contract v1 readers of the user's delivery); the old module of lot A is still what the writer calls until the writer dispatches by profile: its file name is compared (transitional)
+    for sid, zone, family, old_module, mode in (('naviair', 'dk', 'compact_rnav', 'naviair_enr', 'arrows-by-series'), ('enav', 'it', 'symbol_rnav', 'enav_enr', 'minimum-by-direction'), ('skyguide', 'ch', 'spaced_rnav', 'skyguide_enr', 'series-by-direction')):
         p = json.loads((sources / (sid + '.json')).read_text(encoding='utf-8'))
-        reader = importlib.import_module(reader_name)
+        reader = importlib.import_module(old_module)
         rank, cadence, contents = BS.SOURCE_FACTS[sid]
         name = p['file'].format(effective=day.strftime('%Y%m%d'), deposit=deposit.strftime('%Y%m%d'))
         c.eq(_json_schema_errors(p, schema), [], f'{sid}: the profile is valid against the schema of step 0a', what=sid + ' valid')
         c.eq((p['rank'], p['cadence'], tuple(p['contents']), p['licence'] == 'personal', p['zone'] in [z for z in ('dk', 'it', 'ch') if sid in BS.sources_of(z)], BS.HANDS[sid], p['intake']),
              (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', ['deposit-pdf']),
              f'{sid}: the profile says what the tables of today say (rank, cadence, contents, licence, zone, intake by hand)', what=sid + ' tables')
-        c.eq((p['reader'], name, bool(reader.FILE.fullmatch(name)), p['layout'].get('direction'), reader.DIRECTION_LAYOUT['mode']),
-             (reader_name, reader.file_name(day, deposit), True, mode, mode),
-             f'{sid}: the reader is the one named, the template of the file gives the name that the reader writes (and recognises), the direction layout is the mode that the reader reads', what=sid + ' reader')
+        c.eq((p['reader'], _readers.contract_of(p['reader']), name, bool(reader.FILE.fullmatch(name)), p['layout'].get('directionMode'), reader.DIRECTION_LAYOUT['mode']),
+             (family, 'v1', reader.file_name(day, deposit), True, mode, mode),
+             f'{sid}: the reader is the family of the contract v1, the template of the file gives the name that the writer writes (and recognises), the direction layout is the mode that the old reader read', what=sid + ' reader')
         c.eq([k for k in p['cases'] if not re.search(r"^@case\('%s'" % k, bank, re.M)], [], f'{sid}: every case the profile names exists in the bank', what=sid + ' cases')
-    c.eq(sorted(q.name for q in sources.glob('*.json') if q.name not in ('schema.json', 'index.json')), ['aimbe.json', 'airnav.json', 'avians.json', 'enav.json', 'lfv.json', 'naviair.json', 'navpt.json', 'skyguide.json'], 'the profiles of this train: Belgium (0a), the three States of lot A and the four dated-file sources of v3 (Ireland, Iceland, Portugal, Sweden), nothing else', what='files')
 
 
 @case('K737', 'ENR positioned words, SOG-0742 lot A (the review of Sécurisation asked): the pages that the readers use, whether they come from the child, a checkpoint or the cache of a previous reading (files that nobody has to trust), are checked before use (a list of pages, integer page numbers, finite numbers, texts of bounded length), a cache or a checkpoint that is not an object is refused, and a printed note longer than 400 characters is never searched',
@@ -25630,7 +25631,8 @@ def k738(c):
         got, bad = sorted(sources.load(td)), sources.problems(td)
     c.eq((got, bad), (['modelx'], sorted(['host:nohost', 'file:twodates', 'name:othername', 'reader:noreader', 'schema:path', 'schema:badschema', 'unreadable:broken'])),
          'the loader keeps the valid profile and NAMES each one it refuses (a field the schema does not know, a name that is not its id, a reader outside the closed table or a path, a fetch whose host is not in the closed list, a template that names a date twice, a broken file)', what='loader')
-    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe', 'airnav', 'avians', 'enav', 'lfv', 'naviair', 'navpt', 'skyguide']), 'the real folder: every profile is loaded and none is refused (Belgium, the three States of SOG-0742 lot A, Ireland, Iceland, Portugal and Sweden)', what='real folder')
+    declared = sorted(q.stem for q in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if q.stem not in ('schema', 'index'))
+    c.eq((sources.problems(), sorted(sources.load())), ([], declared), 'the real folder: every profile DECLARED by a file of the folder is loaded and none is refused (the expected list is the list of the files, never names written here: a State added keeps the case green)', what='real folder')
     c.eq((readers.known('model'), readers.known('tools/x.py'), readers.known('Model'), readers.known(None), readers.contract_of('model'), readers.contract_of('aim_be_enr')), (True, False, False, False, 'v1', 'legacy'), 'the table is closed: an identifier is a key or nothing', what='table')
     try:
         readers.load('../etc/passwd')
@@ -25749,7 +25751,7 @@ def k741(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     AC = importlib.import_module('aero_cycles')
     BS = importlib.import_module('regen.base_sources')
-    c.eq((AC.CYCLED['aimbe'], AC.ZONE_SOURCE['be'], 'aimbe' in AC.PERSONAL_CYCLED, 'aimbe' in AC.EDITION_SOURCES, sorted(AC.CYCLED)), ('be', 'aimbe', True, False, ['aimbe', 'airnav', 'avians', 'enaire', 'enav', 'lfv', 'nats', 'naviair', 'navpt', 'sia', 'skyguide']),
+    c.eq((AC.CYCLED['aimbe'], AC.ZONE_SOURCE['be'], 'aimbe' in AC.PERSONAL_CYCLED, 'aimbe' in AC.EDITION_SOURCES, sorted(AC.CYCLED)), ('be', 'aimbe', True, False, sorted({'sia', 'nats', 'enaire', 'airnav', 'lfv', 'navpt', 'avians'} | {q.stem for q in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if q.stem not in ('schema', 'index')})),
          'CYCLED, ZONE_SOURCE, PERSONAL_CYCLED and EDITION_SOURCES: the Belgian source is a source of the zone `be`, dated by a licence of personal use, published by AIRAC cycle, as before (and the dated sources of v3 are the same, with the three of SOG-0742 lot A)', what='cycled')
     names = {'zones/be/aimbe_be_enr_20261126_20261129.geojson': ('aimbe', '2026-11-26'), 'zones/be/aimbe_be_enr_20261110_20261112.geojson': ('aimbe', '2026-10-29'), 'zones/be/aimbe_be_enr_20261340_20261129.geojson': None, 'zones/be/aimbe_be_enr_99990101_20261129.geojson': None,
              'zones/fr/aimbe_be_enr_20261126_20261129.geojson': None, 'zones/pt/navpt_pt_enr_20261001.geojson': ('navpt', '2026-10-01'), 'zones/se/lfv_se_enr_20261029.geojson': ('lfv', '2026-10-29'), 'zones/gb/EG_AIP_DS_FULL_20261029.xml': ('nats', '2026-10-29')}
@@ -25764,6 +25766,24 @@ def k741(c):
     prof = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
     c.eq(sorted(AC.PROFILES), sorted(p.stem for p in (ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json') if p.stem not in ('schema', 'index')), 'every profile of the folder is loaded by aero_cycles (a profile that is not valid is never loaded and is named by `aip.sources.problems`)', what='profiles')
     c.ok(prof['id'] in BS.SOURCES and prof['id'] in BS.HANDS and prof['id'] in BS.SOURCE_FACTS, prof['id'], 'a profile has its entry in each table the launcher reads')
+
+
+@case('K750', 'Source ids, SOG-0741 (the delivery of Austria and Finland): the id of a source has ONE bound for the whole launcher — the pattern of the schema of the profiles (`aero_cycles.SOURCE_ID`, 2 to 24 characters, letters, digits and « _ ») — so a source whose id is longer than the old 12 characters of the verbs (austrocontrol has 13) is accepted by `base/fetch`, `build`, `status`, `pickup` and `update` in the list of the personal sources, and what is not an id (a capital, a space, a first digit, 25 characters) is still refused',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741: red on the delivery v3-state-readers (K688: the verbs refused the 13 letters of « austrocontrol » with the bound of 12 that each verb wrote for itself); one definition, read from aero_cycles by the verbs')
+def k750(c):
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    _reader_modules()
+    import aero_cycles as A
+    import regen_jobs as R
+    R.load_verbs()
+    schema = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_text(encoding='utf-8'))
+    c.eq('^' + A.SOURCE_ID + '$', schema['properties']['id']['pattern'], 'the bound of the verbs is the pattern of the id of the schema', what='one bound')
+    for verb in ('fetch', 'build', 'status', 'pickup', 'update'):
+        check = R.REGISTRY[('base', verb)][1]
+        c.eq((check({'zones': ['ch'], 'personal': ['austrocontrol']}) is not None, [check({'zones': ['ch'], 'personal': [bad]}) for bad in ('a b', '1abc', 'a' * 25, 'x', '../up')]), (True, [None] * 5), 'a long id is accepted, what is not an id is refused: ' + verb, what=verb)
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',

@@ -14,6 +14,7 @@ import os
 import re
 
 REF = datetime.date(2024, 1, 25)  # AIRAC 2401
+SOURCE_ID = r'[a-z][a-z0-9_]{1,23}'      # the shape of the id of a source: the pattern of the schema of the profiles (frame/aerodb/sources/schema.json), ONE bound for the verbs of the launcher (austrocontrol has 13 letters: the old bound of 12 refused it)
 CYCLED = {'sia': 'fr', 'nats': 'gb', 'enaire': 'es'}  # source cyclée → sa zone, ÉCRITE (les trois sources sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
 from aip import sources as _profiles  # noqa: E402
 
