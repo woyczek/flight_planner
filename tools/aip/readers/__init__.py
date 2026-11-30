@@ -7,6 +7,9 @@ The value of an entry is `(module, contract)`: `contract` is `v1` for a reader o
 import importlib
 
 TABLE = {
+    'compact_rnav': ('aip.readers.compact_rnav', 'v1'),
+    'symbol_rnav': ('aip.readers.symbol_rnav', 'v1'),
+    'spaced_rnav': ('aip.readers.spaced_rnav', 'v1'),
     'aim_be_enr': ('aim_be_enr', 'legacy'),      # AIM Belgium, ENR 3.2 (SOG-0541): the first reader, kept as it is
     'naviair_enr': ('naviair_enr', 'legacy'),      # Naviair, Denmark, ENR 3.2 (SOG-0742 lot A)
     'enav_enr': ('enav_enr', 'legacy'),      # ENAV, Italy, ENR 3.2 (SOG-0742 lot A)

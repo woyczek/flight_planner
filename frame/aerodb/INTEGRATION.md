@@ -1391,6 +1391,63 @@ This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
 
 **One definition of the official network (SOG-0738, 30 Nov 2026; cases K744, K745, K746)**: `tools/route_engine/official.py` (`is_official`, `zones`, `declared`, `fresh_of`, `freeze`, `restore`), taken by `Nav._xplane_overlay` and by `regen/xplane.without_network`; `Nav.coverage` carries `fresh` (the legs of the last cycle by kinds) and, for a zone whose frozen set was replaced by the network of X-Plane, `frozen: true` (the set stays in `nav.frozen`). `base/scope`: the cause `xplane-frozen` and the gesture `give-xplane-folder` (closed lists extended: the last of each).
 
+
+## Profile PDF families: reader delivery (K800–K809)
+
+The readers accept text pages and optional positioned evidence supplied by the
+caller. They open no file, extract no PDF and use no network. Original PDFs and
+replay candidates stay in the workstation's ignored local data. The counts below
+are observations of those retained documents, not embedded fixtures and not a
+claim that every published row was recovered.
+
+| State | Profile | Family | Pages | Points | Segments | Directions read / unknown | Unjoined / conflicting identities |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Denmark | naviair | compact_rnav | 36 | 222 | 273 | 273 / 0 | 19 / 1 |
+| Italy | enav | symbol_rnav | 484 | 690 | 996 | 996 / 0 | 47 / 0 |
+| Switzerland | skyguide | spaced_rnav | 90 | 153 | 232 | 232 / 0 | 6 / 1 |
+
+Directions refer to the printed point order (`F`, `B`, `FB`). Cruising series,
+directional minimum levels and named exclusive level restrictions remain separate
+fields; the bearing never supplies traffic permission. Every direction cell needs
+unique coordinate-matched anchors and bounded native words. Missing, ambiguous,
+unsupported or damaged native evidence leaves `direction_unknown` positive.
+Geometry with conflicting positions, a missing endpoint, an inconsistent count or
+a failed printed-distance check is discarded, never joined around a gap.
+
+**Integration request, not implemented in this reader delivery.** The supplied
+loader base exposes `common.convert(..., native=...)`; its upload writer still has
+no generic profile dispatch, no native-evidence bridge and no generic
+`unread-direction` installation refusal. The common writer must first identify the
+part, obtain positioned evidence through the existing `pdf_guard` child, bind it
+to the exact original and validate/prune its caches; pass it to the chosen reader;
+then refuse installation when any retained segment lacks `dir`. The screen's
+index must be generated from the profiles. No automatic fallback to `FB` is
+permitted. These shared files are outside this lot.
+
+**Pilot gesture.** After that common connection is delivered, deposit the original
+ENR 3.2 PDF in Data through the launcher, with personal use enabled. This lot alone
+does not enable that action for the three new profiles. Do not rename or edit the
+original to force recognition. No installed base was replaced by this replay.
+SID, STAR, approaches, VAC/VACH, taxiways, temporary activation/NOTAM conditions,
+and unjoined ENR geometry are not read by these families.
+
+**Repeatable regression.** Run `python tests/v3/run.py --tag airways-readers --jobs 4`.
+K800–K803 cover compact coordinates, all three flows, damaged native evidence,
+geometry gaps, conflicts, ownership, dates, alternate profile parameters and the
+common derivative. K804–K806 cover symbolic coordinates, directional minima,
+continuations, explicit inheritance and refusals. K807–K809 cover spaced
+coordinates, wrapped tracks, MEA/MOCA, named restrictions and unresolved notes.
+Every fixture is invented and every expected value is written in the case.
+
+
+The required tagged pass currently reports **13 cases: 12 passed, 1 failed**.
+All K800–K809 pass. K738 still expects the real profile folder to contain exactly
+`['aimbe']`, even when valid profiles are added. Request to the common-case owner:
+derive that expected list from declared profile files (excluding schema/index),
+while retaining validation and refusal assertions. Do not append State names to
+the case. This delivery leaves that shared case unchanged and does not call the
+full tagged pass green.
+
 **Source profiles and the contract of a reader (SOG-0741 step 0b (1), 30 Nov 2026; cases K738, K739)**: `tools/aip/` — `sources.load()` (the valid profiles of `frame/aerodb/sources/`, `sources.problems()` names the others), `sets.Rule(profile)` (name, recognition, cycle, state, set in force, file read by the build, all derived from the template of the profile), `readers.TABLE` (the closed table identifier → module; `readers.load(id)` imports nothing else), `common.convert(reader, profile, rule, texts, deposit)` (the common part of a reading) and the model reader `readers/model.py`. Nothing reads these yet in the launcher: the existing tables are unchanged. The contract for the tool that writes the readers is SPEC.md § 5 octies.
 
 **The four dated-file sources of v3 are profiles (SOG-0741 lot sources, 30 Nov 2026; cases K748, K749)**: `frame/aerodb/sources/{airnav,avians,navpt,lfv}.json`, readers `airnav_eaip`, `avians_eaip`, `eaip_annexe15`, `lfv_eaip` (closed table, `legacy`); the tables are derived (`aero_cycles.CYCLED`, `PERSONAL_CYCLED`, `EDITION_SOURCES`; `base_sources.SOURCE_FACTS`, `HANDS` by `hand_of(intake)`, `EXTRA`); `intake` may hold `deposit-pages` for Avians only; `aip.sources.HOSTS` is a mapping host → publisher and `aip.sources.may_follow(profile, host)` says where a reader may follow a link.

@@ -1,9 +1,5 @@
 {
-  "id": "naviair",
-  "zone": "dk",
   "kind": "enr",
-  "publisher": "Naviair",
-  "country": "Denmark",
   "contents": [
     "points",
     "airways"
@@ -11,20 +7,60 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": ["deposit-pdf"],
+  "intake": [
+    "deposit-pdf"
+  ],
+  "id": "naviair",
+  "zone": "dk",
+  "publisher": "Naviair",
+  "country": "DENMARK",
   "file": "naviair_dk_enr_{effective}_{deposit}.geojson",
-  "reader": "naviair_enr",
+  "reader": "compact_rnav",
+  "cases": [
+    "K800",
+    "K801",
+    "K802",
+    "K803"
+  ],
   "layout": {
     "parts": [
       "3.2"
     ],
-    "direction": "arrows-by-series"
-  },
-  "cases": [
-    "K716",
-    "K717",
-    "K718",
-    "K719",
-    "K720"
-  ]
+    "bounds": [
+      54,
+      59,
+      2,
+      17
+    ],
+    "directionMode": "arrows-by-series",
+    "directionLabels": [
+      "odd",
+      "even"
+    ],
+    "directionColumns": [
+      314,
+      344,
+      344,
+      374
+    ],
+    "directionHeader": "Odd",
+    "directionAnchor": [
+      32904,
+      70,
+      150
+    ],
+    "pointWindow": [
+      65,
+      165
+    ],
+    "routeWindow": [
+      35,
+      165
+    ],
+    "directionFont": "Symbol",
+    "downGlyph": [
+      61472,
+      61615
+    ]
+  }
 }

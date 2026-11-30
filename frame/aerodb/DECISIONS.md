@@ -4528,3 +4528,20 @@ This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
 - **Compatibility**: the cases of an invented base that lowered `Nav.XPLANE_MIN_OFFICIAL` (K355, K727, K728) now also declare a source for the invented zone (`official.FACTS`), the declaration being part of the definition.
 - **Recipe, one sentence for the user**: after a rebuild with X-Plane ticked, fly an Atlantic crossing and a route through the Netherlands: each is unchanged, or each difference is said.
 - **Review of Sécurisation (30 Nov, two conditions kept)**: (1) the withdrawal of the frozen set and its return are in ONE `try` of `_xplane_overlay`: on any error `official.rollback` puts every withdrawn set back and takes off the network legs already laid (case K744, `rollback`); (2) case K747 reads the REAL list of the zones of the base: every zone with at least 20 legs by kinds at its last cycle declares a primary source of airways, so none loses its « official » by the new definition (only the 18 zones above differ, the 66 others are identical; the case is skipped when the base is not on the machine). `engine.py` is at its ceiling of 1500 lines: no room left.
+
+
+## PDF RNAV families under the profile contract
+
+A layout family owns identification and geometry, while two pure helpers share
+bounded table fields and supplied native direction cells. State constants remain
+in the flat profile layout; adding a State with an existing layout requires only
+its profile and cases. The reader registry and case registry are the only code
+tables extended. No host is introduced: these profiles accept a deposited PDF.
+
+A positively read flow is not proof of complete document coverage. Skipped
+geometry and conflicting identities are counted separately. A missing native
+cell remains unknown; only the common writer may issue `unread-direction` and
+refuse installation. Until generic profile dispatch, guarded native acquisition
+and that refusal are connected, these readers are reviewable and replayable but
+not a new installation path. The integration request belongs to the shared-layer
+owner; it is not implemented in a reader delivery.
