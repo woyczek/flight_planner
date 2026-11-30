@@ -12474,6 +12474,9 @@ def l193(c):
     # the station is free: the SAME start goes alone, and the screen follows it
     st['start'] = (200, {'job': 'j1'})
     c.until("!!document.querySelector('[data-build] [data-running]')", timeout=30000, what='the start that was refused runs, alone')
+    end = time.time() + 15   # the fake launcher is already « running » when the card appears; the queue sends the start again on its next turn (5 s)
+    while len(builds()) < 2 and time.time() < end:
+        c.wait(250)
     c.ok(len(builds()) >= 2 and all(p == first for p in builds()), builds(), 'the same start, with the same arguments, was sent again')
     c.eq(c.js(f"{_WAITING}.length"), 0, 'the note of the queue is gone', what='notes')
     c.check_errors()
