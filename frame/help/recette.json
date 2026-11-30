@@ -7185,6 +7185,21 @@
    ],
    "since": "2026-11-30",
    "state": "todo"
+  },
+  {
+   "id": "Q-0152",
+   "fiche": "SOG-0752",
+   "app": "pilote",
+   "question": "Dépôt du plan de vol sur IVAO / VATSIM : Sécurisation peut-elle lire leur documentation officielle sur le dépôt d'un plan de vol (API ou lien prérempli) ?",
+   "context": "Ta demande du 30/11 (« envoyer le FPL sur IVAO, et/ou VATSIM en un clic, préenregistré »). Sécurisation sait aujourd'hui LIRE les plans (IVAO avec la clé de la suite, VATSIM sans clé) mais pas les DÉPOSER : il faut lire la documentation officielle des deux réseaux, en lecture seule, rien de téléchargé ni d'envoyé. Sans cela, la voie sûre reste « copier le plan OACI puis ouvrir la page de dépôt du réseau » en un clic. Un dépôt par API demandera de toute façon ton jeton personnel sur ton appareil (Q-0142).",
+   "options": [
+    "Oui, lecture seule de leur documentation officielle",
+    "Non : copier le plan puis ouvrir la page du réseau suffit",
+    "Pas maintenant"
+   ],
+   "since": "2026-11-30",
+   "state": "todo",
+   "recommended": 0
   }
  ],
  "paths": {

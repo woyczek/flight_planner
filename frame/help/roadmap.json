@@ -5,8 +5,8 @@
  "generated": {
   "tool": "tools/roadmap_build.py",
   "organisation": "1c86d56",
-  "fiches": 749,
-  "untranslated": 201,
+  "fiches": 751,
+  "untranslated": 203,
   "priorities": 481,
   "capabilities_untranslated": 0
  },
@@ -2197,6 +2197,15 @@
      "de": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
      "es": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
      "test": true
+    },
+    {
+     "id": "SOG-0751",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Carburant : l'approche choisie ne prend pas d'elle-même la transition qui commence au dernier point connu de l'arrivée",
+     "en": "Carburant : l'approche choisie ne prend pas d'elle-même la transition qui commence au dernier point connu de l'arrivée",
+     "de": "Carburant : l'approche choisie ne prend pas d'elle-même la transition qui commence au dernier point connu de l'arrivée",
+     "es": "Carburant : l'approche choisie ne prend pas d'elle-même la transition qui commence au dernier point connu de l'arrivée"
     }
    ]
   },
@@ -2533,6 +2542,27 @@
      "de": "NAT-Tracks im Schritt Route: das Lesen gelingt, ohne dass der Bildschirm es zeigt; der Vorschlag auf veralteten Tracks bleibt; die übernommene Route ergibt « unbekannte Punkte »",
      "es": "Rutas NAT en el paso Ruta: la lectura del día funciona sin que la pantalla lo muestre; la propuesta calculada con rutas caducadas permanece; la ruta tomada da « puntos desconocidos »",
      "rank": 325
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-reseaux-ivao-et-vatsim-services-externes",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; réseaux IVAO et VATSIM ; services externes",
+    "en": "Carburant ; réseaux IVAO et VATSIM ; services externes",
+    "de": "Carburant ; réseaux IVAO et VATSIM ; services externes",
+    "es": "Carburant ; réseaux IVAO et VATSIM ; services externes"
+   },
+   "items": [
+    {
+     "id": "SOG-0752",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : déposer le plan de vol sur IVAO ou VATSIM en un geste",
+     "en": "Carburant : déposer le plan de vol sur IVAO ou VATSIM en un geste",
+     "de": "Carburant : déposer le plan de vol sur IVAO ou VATSIM en un geste",
+     "es": "Carburant : déposer le plan de vol sur IVAO ou VATSIM en un geste"
     }
    ]
   },
@@ -13674,6 +13704,9 @@
   "SIG-612c92c861": {
    "fiche": "SOG-0695"
   },
+  "SIG-6282c4a94a": {
+   "fiche": "SOG-0751"
+  },
   "SIG-628f61d047": {
    "fiche": "SOG-0335"
   },
@@ -13883,6 +13916,9 @@
   },
   "SIG-f61406f59d": {
    "fiche": "SOG-0407"
+  },
+  "SIG-f6a00a0334": {
+   "fiche": "SOG-0752"
   },
   "SIG-fb2edb7d93": {
    "fiche": "SOG-0404"
