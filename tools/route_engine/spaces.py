@@ -2,7 +2,7 @@
 
 Le fichier `airspaces.json` d'une zone est une donnée du dépôt des données : jamais digne de confiance. Ici : un fichier lu par `safe_json` (taille bornée, jamais d'exception), au plus MAX_SPACES espaces, MAX_RINGS anneaux par espace, MAX_RING_POINTS sommets par anneau et MAX_POINTS sommets en tout ; des nombres FINIS, une latitude de −90 à 90 et une longitude de −180 à 180 (un sommet hors de ces limites ou un anneau de moins de trois sommets est écarté) ; rien n'est écrit.
 
-`read(folder, types)` → [{ name, type, lower_ft, upper_ft, rings, box }] ; `inside(space, lat, lon)` : dans l'un des anneaux (règle pair-impair : un anneau dans un anneau est un trou) ; `covers(space, lat, lon, ft)` : de plus, dans les limites verticales (une limite inconnue n'est jamais devinée : faux).
+`read(folder, types)` → [{ name, code, type, lower_ft, upper_ft, rings, box }] ; `inside(space, lat, lon)` : dans l'un des anneaux (règle pair-impair : un anneau dans un anneau est un trou) ; `covers(space, lat, lon, ft)` : de plus, dans les limites verticales (une limite inconnue n'est jamais devinée : faux).
 Les anneaux de la base sont [lat, lon] (SPEC) ; ceux des FIR et des UIR sont SIMPLIFIÉS à la construction (quelques dizaines de sommets : un repère, jamais une frontière à la minute) : un test à moins de quelques milles d'une limite n'est pas décidé par l'appelant.
 """
 import os
@@ -18,6 +18,7 @@ MAX_SPACES = 30000
 MAX_RINGS = 64
 MAX_RING_POINTS = 20000
 MAX_POINTS = 1500000
+CODE = re.compile(r'[A-Z0-9]{2,12}')
 LEVEL = re.compile(r'^\s*(?:FL\s*(\d{1,3})|(\d{1,6})\s*(?:FT|F)?\s*(?:AMSL|AGL|ASFC|MSL|ALT)?)\s*$', re.I)
 
 
@@ -78,7 +79,8 @@ def parse(rows, types=None):
             lats = [p[0] for r in rings for p in r]
             lons = [p[1] for r in rings for p in r]
             name = row.get('name') if isinstance(row.get('name'), str) else ''
-            out.append(dict(name=name[:120], type=str(row.get('type') or '')[:12], lower_ft=level_ft(row.get('lower')), upper_ft=level_ft(row.get('upper')), rings=rings, box=(min(lats), max(lats), min(lons), max(lons))))
+            code = row.get('code') if isinstance(row.get('code'), str) and CODE.fullmatch(row.get('code')) else ''      # SOG-0749 lot 1 : l'indicatif que le SIA donne à une FIR, une UIR, une cellule de route libre (le RAD les nomme ainsi) ; absent d'une base d'avant : ''
+            out.append(dict(name=name[:120], code=code, type=str(row.get('type') or '')[:12], lower_ft=level_ft(row.get('lower')), upper_ft=level_ft(row.get('upper')), rings=rings, box=(min(lats), max(lats), min(lons), max(lons))))
     except (OverflowError, ValueError, TypeError, AttributeError):      # revue de Sécurisation : jamais d'exception chez l'appelant sur un fichier du dépôt des données : ce qui est déjà lu est rendu
         return out
     return out

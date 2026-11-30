@@ -24824,6 +24824,67 @@ def k734(c):
             w(os.path.join(old, 'sia', 'base', 'zz', n + '.json'), {'aero': {'airways': rows}})
         bounded = T.legacy_airways(old, 'zz')
     c.eq(bounded, (0, None), 'the old whole sets of a zone with no airways are read two at most (the newest ones): a folder stuffed with big files cannot slow the verb', what='bounded legacy')
+@case('K735', 'Route engine, SOG-0749 (lot 2): a COMPOSED space of the RAD (Annex 3B FRA LIM: « LFFFACC except (LFFRAC, LFFRASW) », « LFRRACC EXC LFFRANW », « LFBBACC ») is linked to the spaces of the base by their code (the FIR LFFF, the cell LFFRAC); a direct that spends more than 5 NM inside the space, outside the exceptions, in the band of the line, and is longer than its limit, gets ONE line (the most severe rule), level REVUE, never ERROR; an exception the base cannot name makes the rule « not decided », said once; a base with no code (before lot 1) says nothing',
+      'K', static=True,
+      rule='SOG-0749 lot 2 (the relay, 30 Nov 2026): the RAD names its spaces by a code; the SIA gives it (lot 1: `code`); « X EXC Y » and « X except (Y, Z) » are read, bands above/abv, below/blw, between/btn, H24, a limit in NM; the whole length of the direct is tested (a point every ~2 NM, great circle, the level interpolated between the two ends), inside = X without the Y, in the band; threshold: more than 5 NM inside, in absolute (simplified contours, cells\' arcs not developed); ONE line per direct, the most severe rule; REVUE, the route computation never uses it; the legs of the free route are included, the connector and the procedures not, nor a leg that touches the departure or the arrival (their own limit, ROUTE134 / ROUTE135); an exception unlinked: the rule is not decided, said once; no code in the base: nothing is said (dormant, the answer is the one of today)')
+def k735(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    from route_engine import space_compose as C, space_dct as D
+    pad = lambda *x: list(x) + [''] * (12 - len(x))
+    rows = [pad('', 'x', 'UFN', 'R1', 'ZZAAACC except (ZZRAC, ZZRAD)', 'above FL65', 'H24', '0NM'),
+            pad('', 'x', 'UFN', 'R2', 'ZZAAACC', 'ABV FL65', 'H24', '50 NM'),
+            pad('', 'x', 'UFN', 'R3', 'ZZBBACC EXC ZZNOPE', 'BTN FL195-FL305', 'H24', '0NM'),
+            pad('', 'x', 'UFN', 'R4', 'ZZQQACC', 'BLW FL195', 'H24', '0NM'),
+            pad('', 'x', 'UFN', 'R5', 'ZZAAACC', 'above FL65', '06:00-18:00', '0NM'),
+            pad('DEL', 'x', 'UFN', 'R6', 'ZZAAACC', 'above FL65', 'H24', '0NM'),
+            pad('', 'x', 'UFN', 'R7', 'EGTTNFRA', 'above FL245', 'H24', '0NM'),
+            pad('', 'x', 'UFN', 'R8', 'ZZAAACC', 'above FL65', 'H24', '0NM\nExcept type M')]
+    rad = types.SimpleNamespace(book={'sheets': {D.SHEET: [{'v': v, 'row': i + 2} for i, v in enumerate(rows)]}}, active=lambda r: True)
+    ring = lambda s, n, w, e: [[s, w], [s, e], [n, e], [n, w]]
+    sp = lambda code, kind, name, *box, **extra: dict(type=kind, name=name, key='[ZZ][' + name + ']', rings=[ring(*box)], **({'code': code} if code else {}), **extra)
+
+    def nav_of(td, spaces):
+        folder = os.path.join(td, 'sia', 'base', 'xx', '2026-11-26')
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, 'airspaces.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-11-26', 'kind': 'airspaces', 'data': spaces}, f)
+        return types.SimpleNamespace(data_dir=td, cycles={'xx': '2026-11-26'}, zone_prefix={'xx': 'ZZ'})
+    leg = lambda a, b, nm, f0, f1=None, **x: {**dict(via='DCT', start=dict(id=a[0], lat=a[1], lon=a[2]), end=dict(id=b[0], lat=b[1], lon=b[2]), nm=nm, altitude_start_ft=f0, altitude_end_ft=f0 if f1 is None else f1), **x}
+    legs = [leg(('A1', 42, 1), ('A2', 42, 9), 357, 35000),                      # the whole length inside ZZAA, above FL65: 357 NM against 0 (R1) and 50 (R2)
+            leg(('B1', 45, 3), ('B2', 45, 7), 170, 35000),                      # crosses the cell ZZRAC (lon 4..6): about 85 NM outside the cell
+            leg(('C1', 45, 4.5), ('C2', 45, 5.5), 42, 35000),                   # entirely in the cell: outside the exception, nothing
+            leg(('D1', 39, 5), ('D2', 40.03, 5), 62, 35000),                    # enters the FIR by 2 NM: under the 5 NM threshold, nothing
+            leg(('E1', 42, 1), ('E2', 42, 9), 357, 5000),                       # below the band (FL65): nothing
+            leg(('F1', 41, 1), ('F2', 41, 1.4), 20, 35000),                     # 20 NM: under the limit of R2 (50) but not of R1 (0): flagged by R1
+            leg(('G1', 42, 1), ('G2', 42, 9), 357, 35000, via='AIRWAY'),        # not a direct
+            leg(('ZZAD', 42, 1), ('H2', 42, 9), 357, 35000),                    # touches the departure: its own limit
+            leg(('I1', 42, 1), ('I2', 42, 9), 357, 35000, connector=True),      # a connector
+            leg(('J1', 55, 1), ('J2', 55, 9), 300, 25000),                      # in ZZBB, FL250, band of R3 (the exception ZZNOPE is unknown): not decided
+            leg(('K1', 42, 1), ('K2', 42, 9), 357, 8000, kind='FRA')]           # a free-route leg: included (R1: 0 NM above FL65)
+    spaces = [sp('ZZAA', 'FIR', 'AAFIR', 40, 50, 0, 10), sp('ZZAA', 'UIR', 'AAUIR', 40, 50, 0, 10), sp('ZZRAC', 'FRA', 'CELLC', 44, 46, 4, 6), sp('ZZRAD', 'FRA', 'CELLD', 47, 48, 0, 1), sp('ZZBB', 'FIR', 'BBFIR', 50, 60, 0, 10)]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        nav = nav_of(td, spaces)
+        out = D.check(rad, legs, [], True, 'ZZAD', 'ZZAE', True, nav)
+        none = D.check(rad, legs, [], True, 'ZZAD', 'ZZAE', True)
+        nav2 = nav_of(os.path.join(td, 'nocode'), [{k: v for k, v in s.items() if k != 'code'} for s in spaces])
+        before = D.check(rad, legs, [], True, 'ZZAD', 'ZZAE', True, nav2)
+        parsed = C.rows(rad)
+    flagged = {(i[2]['values']['from_point'], i[2]['values']['to_point']): i for i in out if len(i) > 2 and i[2]['code'] == 'space_dct_limit'}
+    said = [i for i in out if 'non décidée' in i[1]]
+    c.eq([(r['id'], r['x'], r['ys'], r['lo_ft'], r['hi_ft'], r['nm']) for r in parsed], [('R1', 'ZZAAACC', ['ZZRAC', 'ZZRAD'], 6500, 99900, 0), ('R2', 'ZZAAACC', [], 6500, 99900, 50), ('R3', 'ZZBBACC', ['ZZNOPE'], 19500, 30500, 0), ('R4', 'ZZQQACC', [], 0, 19500, 0)], 'the lines read: « X except (Y, Z) », « X EXC Y », « X », ABV / above / BTN FL..-FL.. / BLW; H24 only, a limit alone (« 0NM\\nExcept type M » is not read), no row marked DEL, London (EGTTNFRA) is left to space_dct', what='rows')
+    c.eq((C.band('BTN FL195-FL305'), C.band('Between FL065 .. FL115'), C.band('Between SFC..FL065'), C.band('abv FL095'), C.band('blw FL195'), C.band('No Limit'), C.band('')), ((19500, 30500), (6500, 11500), (0, 6500), (9500, 99900), (0, 19500), None, None), 'the bands: above / abv, below / blw, between / btn with « .. » or « - », SFC; no band: not read', what='bands')
+    c.eq(sorted(flagged), [('A1', 'A2'), ('B1', 'B2'), ('F1', 'F2'), ('K1', 'K2')], 'the directs that spend more than 5 NM inside ZZAAACC (outside the cells ZZRAC and ZZRAD) in the band and exceed the limit: the whole length is tested (A1-A2, B1-B2, a free-route leg K1-K2); the leg inside the cell, the 2 NM edge, the leg below the band, the airway, the leg that touches the departure and the connector are left alone', what='flagged')
+    c.eq((all(i[0] == 'REVUE' for i in out), [i[2]['values']['limit_nm'] for _k, i in sorted(flagged.items())]), (True, [0, 0, 0, 0]), 'REVUE, never ERREUR (the computation of the routes does not use it); ONE line per direct, the most severe rule (0 NM of R1 over the 50 NM of R2)', what='level one line')
+    b = flagged[('B1', 'B2')][2]['values']
+    c.ok(60 <= b['inside_nm'] <= 110 and b['nm'] == 170 and b['space'] == 'ZZAAACC' and b['except'] == ['ZZRAC', 'ZZRAD'] and b['rule'] == 'R1', str(b), 'the direct that crosses the cell: the length INSIDE the space outside the exception is about half of it (85 NM), the values give the space, its exceptions and the rule')
+    c.eq((len(said), 'ZZNOPE' in said[0][1] and 'R3' in said[0][1] if said else None), (1, True), 'the exception the base cannot name (ZZNOPE): the rule R3 is not decided, said ONCE, with the code that is missing; the rule of ZZQQACC (a FIR the base does not have) says nothing', what='undecided')
+    c.eq((none, before), ([], []), 'without `nav` (an old call) nothing is added; a base with NO code (before lot 1): nothing is said, the answer is the one of today', what='dormant')
+    c.eq(C.link('ZZAAACC', C.codes_of(nav, {'ZZAAACC'}))[0]['type'], 'FIR', 'ZZAAACC is the FIR ZZAA (the FIR wins over the UIR of the same code)', what='link')
 
 
 @case('K731', 'Source profiles, SOG-0741 step 0a: frame/aerodb/sources/schema.json is the specification of the ergonomist in JSON Schema (ten fields of a profile and nothing more, no `knows`, a host only for a fetch, the dated file a template with four NAMED dates, no path nor function name), and every other file of frame/aerodb/sources/ (the Belgian profile, which nothing reads yet) is valid against it and agrees with the tables of today',
