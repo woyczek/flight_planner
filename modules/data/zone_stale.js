@@ -10,6 +10,8 @@
 //   KINDS : les sortes qui retombent sur un cycle plus ancien ;
 //   staleCycleOf(stale) → le cycle à dire pour une zone : le PLUS ANCIEN des cycles lus (un « AAAA-MM-JJ » valide) ; null sans sorte périmée
 //     (stale null, vide ou illisible : une entrée non fiable, rien d'autre qu'une date n'est reprise) ;
+//   dayText(iso, lang) → « 01/10/2026 » : la date du cycle, ÉCRITE ICI pour les deux écrans (jour avant mois dans toutes les langues sauf l'allemand « 01.10.2026 » : fr-FR, en-GB, de-DE,
+//     es-ES, jamais le mois d'abord de l'anglais américain) ; '' pour autre chose qu'un « AAAA-MM-JJ » ;
 //   itemText(name, date, tt) → « Maroc (cycle du 01/10/2026) » ;
 //   staleText(items, tt) → « Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 01/10/2026) ; aucune source plus récente. »
 //     (items : [{ name, date }] ; '' sans item) ; tt(rangée, variables) est le traducteur de l'écran.
@@ -32,6 +34,27 @@ export function staleCycleOf(stale) {
   const days = KINDS.map(k => Object.hasOwn(stale, k) ? stale[k] : null).filter(v => typeof v === 'string' && DAY.test(v) && !Number.isNaN(
     Date.parse(v)));
   return days.length ? days.sort()[0] : null;
+}
+
+const LOCALES = {
+  fr: 'fr-FR',
+  en: 'en-GB',
+  de: 'de-DE',
+  es: 'es-ES'
+};
+
+export function dayText(iso, lang) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3])
+    return ''; // un jour qui n'existe pas (2026-13-45) ne se lit pas
+  return d.toLocaleDateString(LOCALES[lang] || LOCALES.fr, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
 }
 
 export const itemText = (name, date, tt) => tt(TX.item, {

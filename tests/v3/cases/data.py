@@ -12419,7 +12419,7 @@ def l192(c):
     script = r"""
 const fs = require('fs');
 const src = fs.readFileSync('modules/data/zone_stale.js', 'utf8').replace(/^export /gm, '');
-const A = new Function(src + '\nreturn { KINDS, TX, staleCycleOf, itemText, staleText };')();
+const A = new Function(src + '\nreturn { KINDS, TX, staleCycleOf, itemText, staleText, dayText };')();
 const tt = lang => (row, v) => row[lang].replace(/\{(\w+)\}/g, (m, k) => v[k]);
 const out = {
   cycle: [A.staleCycleOf({ airways: '2026-10-29', points: '2026-10-01' }), A.staleCycleOf({ points: '2026-11-26' }), A.staleCycleOf(null), A.staleCycleOf({}), A.staleCycleOf([]), A.staleCycleOf('2026-10-01'),
@@ -12430,7 +12430,8 @@ const out = {
   en: A.staleText([{ name: 'Morocco', date: '01/10/2026' }], tt(1)),
   de: A.staleText([{ name: 'Marokko', date: '01/10/2026' }], tt(2)),
   es: A.staleText([{ name: 'Marruecos', date: '01/10/2026' }], tt(3)),
-  langs: [A.TX.stale.length, A.TX.item.length]
+  langs: [A.TX.stale.length, A.TX.item.length],
+  days: ['fr', 'en', 'de', 'es', 'xx'].map(l => A.dayText('2026-10-01', l)).concat([A.dayText('2026-10-29', 'en'), A.dayText('x', 'fr'), A.dayText('2026-13-45', 'fr'), A.dayText(null, 'en'), A.dayText('2026-10-01T00:00', 'fr')])
 };
 console.log(JSON.stringify(out));
 """
@@ -12445,6 +12446,7 @@ console.log(JSON.stringify(out));
     c.eq(got['none'], ['', '', ''], 'no item with a name and a date: no sentence', what='none')
     c.eq([got['en'], got['de'], got['es']], ['Airways and points out of date: Morocco (cycle of 01/10/2026); no more recent source.', 'Luftstraßen und Punkte veraltet: Marokko (Zyklus vom 01/10/2026); keine neuere Quelle.', 'Aerovías y puntos desactualizados: Marruecos (ciclo del 01/10/2026); ninguna fuente más reciente.'], 'the three other languages', what='languages')
     c.eq(got['langs'], [4, 4], 'four languages for the sentence and for the item', what='four languages')
+    c.eq(got['days'], ['01/10/2026', '01/10/2026', '01.10.2026', '01/10/2026', '01/10/2026', '29/10/2026', '', '', '', ''], 'the date of the cycle is written HERE, for both screens: day before month in English too (01/10/2026 is the 1st of October, never the 10th of January), « . » in German; anything but a real YYYY-MM-DD says nothing', what='days')
 
 
 _WAITING = "[...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente'))"
