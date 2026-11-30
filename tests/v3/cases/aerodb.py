@@ -24594,6 +24594,41 @@ def _json_schema_errors(value, schema, path='$'):
     return errs
 
 
+@case('K733', 'Raw sources, SOG-0755: the build reads ONE file of each source of editions (Sweden, Ireland, Portugal, Iceland) — the latest edition — so a segment is written once (Sweden: 923 segments of which 468 distinct, with the editions of 29 Oct and 26 Nov kept side by side), the old editions stay where they are, and what is not of that form (NATS, Belgium, the SIA, a name with an impossible date) is left as it is',
+      'K', static=True,
+      rule='SOG-0755 (the relay, 30 Nov 2026; the rule written for SOG-0740: « un seul fichier par jeu, pour toute source datée », the file of the cycle built is read, the old ones are kept): found by SOG-0754 on the workstation: zones/se holds lfv_se_enr_20261029.geojson and lfv_se_enr_20261126.geojson, each a COMPLETE edition, and the build read both (455 segments twice); red before: both files are read, on an invented folder with two editions of a source other than NATS')
+def k733(c):
+    import importlib
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    B = importlib.import_module('regen.base')
+    old = {'se': 'lfv_se_enr_20261029.geojson', 'ie': 'airnav_ie_enr_20261029.geojson', 'pt': 'navpt_pt_enr_20261029.geojson', 'is': 'avians_is_enr_20261029.geojson'}
+    new = {k: v.replace('20261029', '20261126') for k, v in old.items()}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        sia = Path(td) / 'sia'
+        for z in old:
+            (sia / 'zones' / z).mkdir(parents=True)
+            for n in (old[z], new[z]):
+                (sia / 'zones' / z / n).write_text('{}', encoding='utf-8')
+        (sia / 'zones' / 'se' / 'lfv_se_enr_20269999.geojson').write_text('{}', encoding='utf-8')      # an impossible date: no edition
+        (sia / 'zones' / 'se' / 'other_se.geojson').write_text('{}', encoding='utf-8')      # a file of another source: not touched
+        (sia / 'zones' / 'gb').mkdir(parents=True)
+        for n in ('EG_AIP_DS_FULL_20261029.xml', 'EG_AIP_DS_FULL_20261126.xml'):      # NATS keeps its own rule (SOG-0740): one AIP file as well
+            (sia / 'zones' / 'gb' / n).write_text('<x/>', encoding='utf-8')
+        reads = sorted(r for r in B.list_inputs(td))
+        on_disk = sorted(p.name for z in old for p in (sia / 'zones' / z).iterdir())
+    got = {z: sorted(r.split('/')[-1] for r in reads if r.startswith(f'zones/{z}/')) for z in old}
+    c.eq(got, {'se': [new['se'], 'other_se.geojson'], 'ie': [new['ie']], 'pt': [new['pt']], 'is': [new['is']]},
+         'two editions in each of Sweden, Ireland, Portugal and Iceland: the build reads the latest ONE (red without the filter: both), the file of another source is left, the name with an impossible date (20269999) is no edition and is not read', what='latest')
+    c.eq(sorted(r.split('/')[-1] for r in reads if r.startswith('zones/gb/')), ['EG_AIP_DS_FULL_20261126.xml'], 'NATS still has its own rule: one AIP file (SOG-0740)', what='nats')
+    c.ok(all(n in on_disk for n in list(old.values()) + list(new.values())), str(on_disk), 'nothing is purged: the old editions are still on disk (they are only not read)')
+    names = ['zones/se/' + n for n in (old['se'], new['se'], 'other_se.geojson')] + ['XML_SIA_2026-11-26.xml', 'zones/be/aimbe_be_enr_20260219_20261122.geojson']
+    c.eq(A.latest_filter(names), ['zones/se/' + new['se'], 'zones/se/other_se.geojson', 'XML_SIA_2026-11-26.xml', 'zones/be/aimbe_be_enr_20260219_20261122.geojson'], 'the filter keeps the order and leaves the SIA and Belgium (their own rules) alone', what='filter')
+
+
 @case('K731', 'Source profiles, SOG-0741 step 0a: frame/aerodb/sources/schema.json is the specification of the ergonomist in JSON Schema (ten fields of a profile and nothing more, no `knows`, a host only for a fetch, the dated file a template with four NAMED dates, no path nor function name), and every other file of frame/aerodb/sources/ (the Belgian profile, which nothing reads yet) is valid against it and agrees with the tables of today',
       'K', static=True,
       rule='SOG-0741 (the ergonomist, 30 Nov 2026, step 0a): « un profil par source, seule déclaration de la source ; champs id, zone, kind, publisher, country, contents, rank, cadence, licence, intake, host (seulement si fetch), file (gabarit à dates nommées), reader (liste close), layout et members, cases » ; no translated text, no `knows`; the profile of a source already on v3 (Belgium) changes no behaviour: nothing reads it; the validator of the case is the standard library only')
