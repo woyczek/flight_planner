@@ -165,6 +165,8 @@ export function holdGesture(me, label, run) {
     S.busy = null;
     return run();
   });
+  // refused() dessine la carte AVANT de mettre la demande en file : on la redessine, la file la connaît maintenant (data-busy-later)
+  renderBuild();
   return true;
 }
 /** Pose la carte d'une opération refusée (un envoi de fichier, par exemple) dans le panneau `panel`, à l'endroit `place` du geste (S.at, par défaut la barre d'état) ; l'écran reste gris tant qu'elle tourne et la suit (follow). */
