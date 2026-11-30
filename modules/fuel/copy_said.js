@@ -4,7 +4,7 @@
 //
 // API :
 //   TX : les quatre phrases, français seul (dette SOG-0680).
-//   copySaid(out, tt, fail) → la phrase du résultat : out = { n, incomplete } (le contrôle fait, n écarts dits sous la route ; 0 : aucun,
+//   copySaid(out, tt, fail, rows = TX) → la phrase du résultat (rows : les quatre phrases ; SOG-0752 : celles d'IVAO) : out = { n, incomplete } (le contrôle fait, n écarts dits sous la route ; 0 : aucun,
 //     dit « aucun écart détecté » seulement d'un contrôle COMPLET, SOG-0081) ou { cause } (pas de contrôle : une phrase déjà dite à
 //     l'écran, reprise sans son point final ; `fail` sans cause) ; tt(rangée, valeurs).
 //   keptOf(route, rcheck, violations) → le résultat d'une route déjà contrôlée et inchangée, ou null : prise du calcul (route.from
@@ -22,12 +22,12 @@ export const TX = {
 
 /** SOG-0736 (3) : la phrase du résultat (voir l'en-tête) ; une cause qui commence par une majuscule suivie d'une minuscule passe en
  *  minuscule après les deux-points (« Le poste… » → « le poste… »), un sigle reste tel quel. */
-export function copySaid(out, tt, fail = '') {
-  if (Number.isFinite(out?.n)) return tt(out.n ? TX.copyChecked : out.incomplete ? TX.copyIncomplete : TX.copyCheckOk, {
+export function copySaid(out, tt, fail = '', rows = TX) {
+  if (Number.isFinite(out?.n)) return tt(out.n ? rows.copyChecked : out.incomplete ? rows.copyIncomplete : rows.copyCheckOk, {
     n: out.n
   });
   const c = String(out?.cause || fail).trim().replace(/[\s.…]+$/, '');
-  return tt(TX.copyNoCheck, {
+  return tt(rows.copyNoCheck, {
     cause: /^\p{Lu}\p{Ll}/u.test(c) ? c[0].toLowerCase() + c.slice(1) : c
   });
 }

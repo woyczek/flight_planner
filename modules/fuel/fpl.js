@@ -23,7 +23,11 @@
 //   SOG-0733 : o.typeOfficial === false (l'appelant : le type n'est pas un désignateur de la liste OACI, Doc 8643) — le type s'écrit
 //     ZZZZ en case 9 et TYP/<type> en case 18 (après REG/, avant ALTN/) ; notes.typ : ce type ; sans la valeur, le type tel quel.
 //   typeFor(code, cat) → { type, official } : le type de la case 9 d'après le catalogue des types d'aerodb (SOG-0733, voir la fonction).
-//   TX.typ : la note de la copie pour un type écrit en TYP/ (français seul, dette SOG-0680).
+//   TX.typ : la note de la copie pour un type écrit en TYP/ (français seul, dette SOG-0680) ; TX.err : les règles de forme qui échouent,
+//     par code (sorties de module.js, plafond I65).
+//   SOG-0752 : message(o).fields — les cases dont le texte est fait (une seule fabrique : le texte copié et le lien de dépôt sur IVAO,
+//     fpl_ivao.js) : { id, neutralId, rules, kind, type, wake, equipment, transponder, dep, at, route, arr, eetMin, altn, speedKt, levelFl,
+//     item18: [« PBN/… », « REG/… »…], regNeutral }.
 //   placeWord({ name, lat, lon }) : « 4542N00448E HELISTATION TEST » — la position en degrés et minutes, puis le nom réduit à l'alphabet
 //     du message (quarante signes) ; '' sans rien.
 
@@ -39,7 +43,36 @@ import {
 
 /** SOG-0733 : la note sous la copie, quand le type est écrit en TYP/ (les mots du relais, en attente de l'ergonome ; français seul). */
 export const TX = {
-  typ: ['Type {t} absent de la liste OACI : écrit ZZZZ, et TYP/{t} en case 18.']
+  typ: ['Type {t} absent de la liste OACI : écrit ZZZZ, et TYP/{t} en case 18.'],
+  // SOG-0402 / SOG-0422 : les règles de forme qui échouent, par code (« Le message ne peut pas être copié : … »)
+  err: {
+    id: ['identifiant (une lettre puis 6 lettres ou chiffres au plus)', 'identification (a letter then 6 letters or digits at most)',
+      'Kennung (ein Buchstabe, dann höchstens 6 Buchstaben oder Ziffern)',
+      'identificación (una letra y luego 6 letras o cifras como máximo)'
+    ],
+    type: ['type OACI de l’aéronef', 'ICAO aircraft type', 'ICAO-Luftfahrzeugmuster', 'tipo OACI de la aeronave'],
+    dep: ['départ (quatre lettres)', 'departure (four letters)', 'Abflug (vier Buchstaben)', 'salida (cuatro letras)'],
+    arr: ['arrivée (quatre lettres)', 'arrival (four letters)', 'Ankunft (vier Buchstaben)', 'llegada (cuatro letras)'],
+    altn: ['dégagement (quatre lettres)', 'alternate (four letters)', 'Ausweich (vier Buchstaben)', 'alternativo (cuatro letras)'],
+    speed: ['vitesse de croisière', 'cruise speed', 'Reisegeschwindigkeit', 'velocidad de crucero'],
+    level: ['niveau de croisière (FL010 à FL660)', 'cruise level (FL010 to FL660)', 'Reiseflugfläche (FL010 bis FL660)',
+      'nivel de crucero (FL010 a FL660)'
+    ],
+    route: ['route vide', 'empty route', 'leere Route', 'ruta vacía'],
+    reg: ['immatriculation de la fiche hors de la forme OACI (2 à 7 lettres et chiffres)',
+      'registration of the sheet not in ICAO form (2 to 7 letters and digits)',
+      'Kennzeichen des Blatts nicht in ICAO-Form (2 bis 7 Buchstaben und Ziffern)',
+      'matrícula de la ficha fuera de la forma OACI (2 a 7 letras y cifras)'
+    ],
+    routeword: ['route : élément hors de la forme OACI « {t} »', 'route: element not in ICAO form “{t}”',
+      'Route: Element nicht in ICAO-Form „{t}“', 'ruta: elemento fuera de la forma OACI «{t}»'
+    ],
+    eet: ['durée estimée', 'estimated time', 'geschätzte Dauer', 'duración estimada'],
+    alphabet: ['caractère hors de l’alphabet du message', 'character outside the message alphabet',
+      'Zeichen außerhalb des Nachrichtenalphabets',
+      'carácter fuera del alfabeto del mensaje'
+    ]
+  }
 };
 
 /** SOG-0733 (EFPM228, ARCTYP ; le relais, choix (C), « sources officielles d'abord ») : le type de la case 9 et son appartenance à la liste
@@ -280,15 +313,39 @@ export function message(o = {}) {
   if (!/^[A-Z0-9]{2,7}$/.test(reg)) errors.push('reg');
   if (!(eet > 0 && eet < 100 * 60)) errors.push('eet');
   // case 18 dans l'ordre de l'appendice 2 : PBN, DEP, DEST, DOF, REG, TYP, ALTN
-  const i18 = [`PBN/${PBN}`, d13?.[1] ? `DEP/${d13[1]}` : '', a13?.[1] ? `DEST/${a13[1]}` : '', `DOF/${yymmdd(at)}`, `REG/${reg}`,
-      typ ? `TYP/${typ}` : '', l13?.[1] ? `ALTN/${l13[1]}` : ''
-    ].filter(Boolean).join(' '),
-    text = ['(FPL-' + id + '-IG', `-${t9 || 'ZZZZ'}/${wake || 'M'}-${EQUIPMENT}`, `-${d13 ? d13[0] : dep}${hhmm(at)}`, `-${r.route}`,
-      `-${a13 ? a13[0] : arr}${pad(Math.floor(eet / 60), 2)}${pad(eet % 60, 2)}${altn ? ` ${l13 ? l13[0] : altn}` : ''}`, `-${i18})`
+  // SOG-0752 : les cases d'abord (fields), le texte ensuite, fait d'elles seules — le lien de dépôt sur IVAO lit les mêmes (fpl_ivao.js)
+  const [equipment, transponder] = EQUIPMENT.split('/'),
+    fields = {
+      id,
+      neutralId: id === NEUTRAL_ID,
+      rules: 'I',
+      kind: 'G',
+      type: t9 || 'ZZZZ',
+      wake: wake || 'M',
+      equipment,
+      transponder,
+      dep: d13 ? d13[0] : dep,
+      at,
+      route: r.route,
+      arr: a13 ? a13[0] : arr,
+      eetMin: eet,
+      altn: altn ? l13 ? l13[0] : altn : '',
+      speedKt: speed,
+      levelFl: level,
+      item18: [`PBN/${PBN}`, d13?.[1] ? `DEP/${d13[1]}` : '', a13?.[1] ? `DEST/${a13[1]}` : '', `DOF/${yymmdd(at)}`, `REG/${reg}`,
+        typ ? `TYP/${typ}` : '', l13?.[1] ? `ALTN/${l13[1]}` : ''
+      ].filter(Boolean),
+      regNeutral
+    },
+    f = fields,
+    text = [`(FPL-${f.id}-${f.rules}${f.kind}`, `-${f.type}/${f.wake}-${f.equipment}/${f.transponder}`, `-${f.dep}${hhmm(f.at)}`,
+      `-${f.route}`, `-${f.arr}${pad(Math.floor(f.eetMin / 60), 2)}${pad(f.eetMin % 60, 2)}${f.altn ? ` ${f.altn}` : ''}`,
+      `-${f.item18.join(' ')})`
     ].join('\n');
   if (!ALPHABET.test(text)) errors.push('alphabet');
   return {
     text,
+    fields,
     errors,
     notes: {
       oceanic: r.oceanic,

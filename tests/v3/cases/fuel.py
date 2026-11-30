@@ -13642,6 +13642,97 @@ def f373(c):
          'the pilot\'s choice stays', what='pilot')
 
 
+@case('F374', '« Déposer sur IVAO ↗ » beside « Copier pour Eurocontrol »: shown only with an IVAO identifier in the profile; the link '
+      'opens IVAO\'s official filing page in a new tab IN the gesture (noopener, noreferrer), its plan from the SAME fabric as the copied '
+      'text (ZZZZ and TYP/, item 18, equipment), then the check runs, said « Plan de vol ouvert sur IVAO … »; offline the button is greyed '
+      'with its reason', 'F', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0752 lot 1 (the user: « envoyer le FPL sur IVAO … en un clic, préenregistré »; the ergonomist\'s decision of 30 Nov: a LINK '
+      'to fpl.ivao.aero/flight-plans/create?flightPlan=<JSON in base64>, no request of the suite to that host, no token, no secret; the '
+      'fields of IVAO\'s CreateFlightPlanDto); French only (SOG-0680); an invented flight, identifier and plans')
+def f374(c):
+    # A. one fabric: the copied text and the link from the same message() (fpl.js fields), on invented plans
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'),
+        at = new Date(Date.UTC(2031, 2, 4, 9, 35)),
+        base = { id: 'XQT12', type: 'C30J', wake: 'M', dep: 'LFRS', arr: 'LFML', altn: 'LFMT', reg: 'F-XQAB', eobt: { at, now: false },
+          speedKt: 330, levelFt: 27000, routeText: 'LFRS LUGEN UN10 NEPIX LFML', eetMin: 72 },
+        decode = u => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(new URL(u).searchParams.get('flightPlan')), ch => ch.charCodeAt(0)))),
+        both = o => { const m = FPL.message(o), u = IV.urlOf(m.fields); return { text: m.text.split('\\n'), url: u, plan: u ? decode(u) : null }; };
+      return { plain: both(base), typ: both({ ...base, type: 'XQ ÉTUDE', typeOfficial: false }),
+        heli: both({ ...base, dep: 'LF418', places: { dep: { name: 'Helistation test', lat: 45.7, lon: 4.8 } } }),
+        neutral: both({ ...base, id: FPL.NEUTRAL_ID, reg: '' }),
+        long: IV.urlOf({ ...FPL.message(base).fields, route: 'N0330F270 ' + Array(1500).fill('XQPNT DCT').join(' ') }),
+        host: IV.HOST };
+    }""")
+    p, t = got['plain']['plan'], got['plain']['text']
+    c.ok(got['plain']['url'].startswith('https://fpl.ivao.aero/flight-plans/create?flightPlan='), got['plain']['url'][:80],
+         'the official filing page of IVAO, the plan in base64 (UTF-8 first)')
+    c.eq([t[0], t[1], t[2], t[3], t[4], t[5]],
+         [f"(FPL-{p['callsign']}-{p['flightRules']}{p['flightType']}",
+          f"-{p['aircraftId']}/{p['aircraftWakeTurbulence']}-{''.join(p['aircraftEquipments'])}/{''.join(p['aircraftTransponderTypes'])}",
+          f"-{p['departureId']}{p['departureTime'] // 3600:02d}{p['departureTime'] % 3600 // 60:02d}",
+          f"-N{p['cruisingSpeed']:04d}F{p['altitude']:03d} {p['route']}",
+          f"-{p['arrivalId']}{p['eet'] // 3600:02d}{p['eet'] % 3600 // 60:02d} {p['alternativeId']}",
+          f"-{p['remarks']})"],
+         'the six boxes of the copied text are the fields of the link, one by one', what='same plan')
+    ty, he, ne = got['typ']['plan'], got['heli']['plan'], got['neutral']['plan']
+    c.eq([ty['aircraftId'], 'TYP/XQ TUDE' in ty['remarks'] or 'TYP/XQ ETUDE' in ty['remarks'], any(x.startswith('-ZZZZ/') for x in got['typ']['text'])],
+         ['ZZZZ', True, True], 'a type outside the ICAO list: ZZZZ and TYP/ in the link as in the text', what='ZZZZ TYP/')
+    c.eq([he['departureId'], 'DEP/' in he['remarks']], ['ZZZZ', True], 'a heliport: ZZZZ and DEP/ in the link as in the text', what='heliport')
+    c.eq(['callsign' in ne, 'REG/' in ne.get('remarks', '')], [False, False], 'the neutral identifier and registration of the copy are '
+         'never sent to IVAO (the pilot types his own)', what='neutral')
+    c.eq(got['long'], '', 'a plan longer than the address allows: no link (never a route cut short)', what='bounded')
+    # B. the screen at 390: no IVAO identifier, no button
+    c.page.add_init_script(script="""window.__opened = []; window.open = (u, t, f) => { window.__opened.push([String(u), t, f]); return null; };""")
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', flight=True)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=15000, what='« Copier pour Eurocontrol »')
+    c.eq(c.count(f'{FUEL} [data-do=fplivao]'), 0, 'no IVAO identifier in the profile: no button', what='hidden')
+    # with an invented IVAO identifier: the button beside the copy, its line below
+    c.open('fuel', flight=True, identity={'ivao': '123456'})
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]')", timeout=15000, what='« Déposer sur IVAO ↗ » (red before: absent)')
+    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]').parentElement.children].map(b => b.dataset.do || '')")
+    c.eq(row[:2], ['fplcopy', 'fplivao'], 'beside « Copier pour Eurocontrol », in its row', what='place')
+    c.eq(norm(c.text(f'{FUEL} [data-fpl] [data-do=fplivao]') or ''), 'Déposer sur IVAO ↗', 'the words of the button', what='button')
+    c.eq(norm(c.text(f'{FUEL} [data-fpl] [data-ivaoline]') or ''), 'Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien '
+         'n’est déposé sans votre validation sur la page d’IVAO.', 'the line below', what='line')
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F374_{c.design}_390_{c.lang}.png')
+    # the gesture: the tab opens IN it (before any wait), then the check, said with IVAO's words
+    c.js("window.__n0 = (window.__notes || []).length")
+    opened = c.js(f"(() => {{ document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
+    c.eq(len(opened), 1, 'the tab opened within the click itself (a tab opened after a wait is blocked on a phone)', what='in the gesture')
+    c.eq(opened[0][1:], ['_blank', 'noopener,noreferrer'], 'a new tab that does not see the suite', what='noopener')
+    text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.ok(opened[0][0].startswith('https://fpl.ivao.aero/flight-plans/create?flightPlan=') and text.split('\n')[2][1:5] == 'LFRS', opened[0][0][:80],
+         'the official page, the plan of this flight')
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    c.until(f"{said}.some(n => n.startsWith('Plan de vol ouvert sur IVAO'))", timeout=15000, what='the notification of the check')
+    notes = c.js(said)
+    c.ok(all(not n.startswith('Route copiée') and not n.startswith('Plan de vol copié') for n in notes), notes,
+         'one notification, with IVAO\'s words, never the copy\'s')
+    # offline: greyed, its reason beside it, nothing opens
+    c.context.set_offline(True)
+    try:
+        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-ivaooff]')", timeout=8000, what='offline: the reason beside the button')
+        c.eq([c.js(f"document.querySelector('{FUEL} [data-do=fplivao]').getAttribute('aria-disabled')"),
+              norm(c.text(f'{FUEL} [data-fpl] [data-ivaooff]') or '')],
+             ['true', 'Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'], 'greyed, with its reason', what='offline')
+        n = c.js(f"(() => {{ document.querySelector('{FUEL} [data-do=fplivao]').click(); return window.__opened.length; }})()")
+        c.eq(n, 1, 'offline, the click opens nothing', what='offline click')
+    finally:
+        c.context.set_offline(False)
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.settle()
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F374_{c.design}_1280_{c.lang}.png')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
