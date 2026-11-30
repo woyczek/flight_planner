@@ -75,6 +75,32 @@
    "hand": "fallback"
   },
   {
+   "id": "enaire",
+   "zone": "es",
+   "kind": "enr",
+   "publisher": "ENAIRE",
+   "country": "Spain",
+   "state": [
+    "Espagne",
+    "Spain",
+    "Spanien",
+    "España"
+   ],
+   "contents": [
+    "airspace",
+    "navaids",
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "fetch"
+   ],
+   "hand": "none"
+  },
+  {
    "id": "enav",
    "zone": "it",
    "kind": "enr",
@@ -111,6 +137,33 @@
     "Suecia"
    ],
    "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "nats",
+   "zone": "gb",
+   "kind": "enr",
+   "publisher": "NATS",
+   "country": "United Kingdom",
+   "state": [
+    "Royaume-Uni",
+    "United Kingdom",
+    "Vereinigtes Königreich",
+    "Reino Unido"
+   ],
+   "contents": [
+    "airspace",
+    "aerodromes",
+    "navaids",
     "points",
     "airways"
    ],
