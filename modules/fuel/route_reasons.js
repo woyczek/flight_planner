@@ -196,6 +196,10 @@ export const ROWS = {
     '{from}–{to}: direct of {nm} NM, limit {lim} NM in {space}',
     '{from}–{to}: Direktstrecke von {nm} NM, Grenze {lim} NM in {space}', '{from}–{to}: directo de {nm} NM, límite {lim} NM en {space}'
   ],
+  // AeroDB « composition » (2cf63220d) : l'espace d'une limite de direct qui en exclut d'autres, « LFFFACC hors LFFRAC et LFFRASW » —
+  // « hors » et « et » en français seul (dette SOG-0680)
+  spaceExcept: ['{space} hors {list}'],
+  spaceAnd: [' et '],
   // 5 : deux points (les valeurs demandées à AeroDB ; sans elles, le texte du moteur)
   level_yoyo: ['Descente au FL{down} à {downAt}, puis remontée au FL{up} à {upAt} (« yoyo »)',
     'Descent to FL{down} at {downAt}, then climb back to FL{up} at {upAt} (“yoyo”)',
@@ -262,6 +266,15 @@ export function zoneName(z, lang, zones) {
     row = (Array.isArray(zones) ? zones : []).find(x => String(x?.id || '').toUpperCase() === code),
     name = Array.isArray(row?.names) ? row.names[['fr', 'en', 'de', 'es'].indexOf(lang)] : null;
   return typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : code;
+}
+/** L'espace d'une limite de direct (space_dct_limit) : « X », « X hors Y1 et Y2 » (except), puis « (règle) » (rule) ; sans except ni rule,
+ *  l'espace seul — la phrase d'avant (les deux espaces de Londres). Les valeurs sont celles du moteur, bornées (route_engine.js valuesOf). */
+function spaceWords(v, t) {
+  const ex = (Array.isArray(v.except) ? v.except : []).filter(has).map(String);
+  return `${ex.length ? t(ROWS.spaceExcept, {
+    space: v.space,
+    list: ex.join(t(ROWS.spaceAnd))
+  }) : v.space}${has(v.rule) ? ` (${v.rule})` : ''}`;
 }
 /** SOG-0541 : un jour AAAA-MM-JJ lisible (une entrée non fiable) — année 2000 à 2100, un jour qui existe. */
 export function isDay(d) {
@@ -408,7 +421,7 @@ export function compose(reason, t, lang = 'fr', ctx = {}) {
         to: v.to_point,
         nm: nmOf(v.nm, lang),
         lim: nmOf(v.limit_nm, lang),
-        space: v.space
+        space: spaceWords(v, t)
       }) : fallback;
     case 'level_yoyo':
       return has(v.down_point) && has(v.down_fl) && has(v.up_point) && has(v.up_fl) ? t(ROWS.level_yoyo, {

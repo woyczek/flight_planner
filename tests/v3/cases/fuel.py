@@ -13733,6 +13733,30 @@ def f374(c):
     c.shot(f'F374_{c.design}_1280_{c.lang}.png')
 
 
+@case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
+      '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='AeroDB « composition » (2cf63220d, the relay for train 25): space_dct_limit gives space (X alone), except (the Ys), rule (the RAD '
+      'id), from_point, to_point, nm, limit_nm, inside_nm; « hors » in French only (SOG-0680); an invented fact')
+def f376(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const RE = await import('/modules/fuel/route_engine.js'), RR = await import('/modules/fuel/route_reasons.js'),
+        t = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+        lim = v => ({ code: 'space_dct_limit', values: { from_point: 'XQPAA', to_point: 'XQPBB', nm: 48, limit_nm: 0, inside_nm: 48, ...v }, text: 'z' }),
+        n = RE.normalize({ ok: true, alternatives: [{ id: 'a1', name: 'Direct', route: 'XQAD1 XQPAA XQPBB XQAD2', distanceNm: 300, fl: 270,
+          segments: [], verdict: 'violates', violations: [lim({ space: 'LFFFACC', except: ['LFFRAC', 'LFFRASW'], rule: 'LF9999' }),
+            lim({ space: 'EGTTLON' }), lim({ space: 'LFFFACC', except: ['LFFRAC'] }), lim({ space: 'LFFFACC', rule: 'LF9999' })] }] }, 'compute', {});
+      return (n.plans[0]?.reasons?.violates || []).map(r => RR.compose(r, t, 'fr'));
+    }""")
+    c.eq(got, ['XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW (LF9999)',
+               'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans EGTTLON',
+               'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC',
+               'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC (LF9999)'],
+         'the space with its exclusions and its rule, through the engine\'s response as the screen reads it (red before: « dans LFFFACC », '
+         'the whole FIR); without them, the sentence of before', what='space')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
