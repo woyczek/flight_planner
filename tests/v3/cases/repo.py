@@ -33,7 +33,8 @@ STRING = r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)"""
 
 @case('I1', 'Neutral fingerprints', 'I', static=True, rule='CLAUDE.md before commit 2: references stay at ?v=0')
 def i1(c):
-    rc, out, err = c.git('grep', '-nP', r'\?v=(?!0(?![0-9A-Za-z]))[0-9A-Za-z]+', '--', '*.html', '*.js', '*.css', ':!apps/aide/docs_bundle.js')
+    # excluded: the generated docs bundle and the third-party jsPDF (minified code holds the ternary `?v=v` in its text, not a stamp)
+    rc, out, err = c.git('grep', '-nP', r'\?v=(?!0(?![0-9A-Za-z]))[0-9A-Za-z]+', '--', '*.html', '*.js', '*.css', ':!apps/aide/docs_bundle.js', ':!apps/cpco/jspdf.umd.min.js')
     if rc not in (0, 1):
         raise Fail(f'git grep failed: {err.strip()[:200]}', 'git grep runs')
     hits = [l for l in out.splitlines() if l]
