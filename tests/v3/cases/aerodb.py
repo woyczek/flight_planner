@@ -25780,6 +25780,99 @@ def k741(c):
     c.ok(prof['id'] in BS.SOURCES and prof['id'] in BS.HANDS and prof['id'] in BS.SOURCE_FACTS, prof['id'], 'a profile has its entry in each table the launcher reads')
 
 
+@case('K754', 'The chart-review workbench on the launcher (SOG-0741, the delivery of the user): the SAME handler as the standalone server is mounted under /__setup/chart-review — served after every refusal of the launcher (GET) and after the `_allowed()` refusal (POST), only for the workstation, with the map library of the suite and no third-party host, the PDF libraries never loaded in the launcher\'s process, an original that a data file names refused unless it is the retained copy `sources/<sha256>.pdf` of the review (a real file, bounded), a write refused without the token, with a wrong code or an oversized body, and nothing written outside the review folder',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (the relay, 30 Nov 2026, the user\'s request « porter ce truc au sein du lanceur » : LE MÊME code, avec les gardes du lanceur ; Sécurisation, avant le montage) : the route after the refusals, the token, the bounded child, writes under data/local, no route off the workstation; invented PDF bytes only, no chart or aerodrome of the user')
+def k754(c):
+    import io
+    import json
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    launch = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8').replace('\r\n', '\n')
+    get = launch[launch.index('    def do_GET(self):'):]
+    get = get[:get.index('\n    def ', 20)]
+    c.ok(0 < get.index('self._lan_gate()') < get.index('self._refused()') < get.index('self._data_script_refused()') < get.index("startswith('/__setup/chart-review/')"), get[:300],
+         'GET: the route of the workbench comes AFTER the gates of the LAN and the relay, the hidden paths and the refused data scripts')
+    post = launch[launch.index('    def do_POST(self):'):]
+    post = post[:post.index('\n    def ', 20)]
+    c.ok(0 < post.index('self._allowed()') < post.index("startswith('/__setup/chart-review/')"), post[:300], 'POST: the route comes AFTER the refusal of `_allowed()` (the header of the workstation)')
+    from vac_server import mounted
+    prefix = '/__setup/chart-review'
+
+    class Reply:
+        def __init__(self, path, command='GET', body=b'', headers=None):
+            self.path, self.command = path, command
+            self.headers = {'Host': '127.0.0.1:8042', **(headers or {})}
+            self.server = SimpleNamespace(server_port=8042)
+            self.wfile, self.rfile, self.sent, self.status = io.BytesIO(), io.BytesIO(body), {}, None
+            self.lan = False
+        def _lan(self): return self.lan
+        def _relay(self): return False
+        def _local_host(self): return True
+        def _same_origin(self): return True
+        def _json(self, value, status=200): self.status = status; self.wfile.write(json.dumps(value).encode())
+        def send_response(self, status): self.status = status
+        def send_header(self, name, value): self.sent[name] = value
+        def end_headers(self): self.sent['launcher-headers'] = 'kept'
+
+    def ask(data, path, command='GET', body=b'', headers=None):
+        r = Reply(prefix + path, command, body, headers)
+        mounted(r, str(data), prefix)
+        return r
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'chart-review'
+        (data / 'sources').mkdir(parents=True)
+        good = b'%PDF-1.4 invented original'
+        import hashlib
+        name = hashlib.sha256(good).hexdigest() + '.pdf'
+        (data / 'sources' / name).write_bytes(good)
+        outside = Path(td) / 'elsewhere.pdf'
+        outside.write_bytes(b'%PDF-1.4 outside of the review')
+        sources = {'VAC-aaaaaaaaaaaa': {'file': str(data / 'sources' / name), 'sha256': hashlib.sha256(good).hexdigest()}, 'VAC-bbbbbbbbbbbb': {'file': str(outside), 'sha256': '0' * 64},
+                   'VAC-cccccccccccc': {'file': str(data / 'sources' / 'not-a-digest.pdf'), 'sha256': '0' * 64}}
+        (data / 'sources' / 'not-a-digest.pdf').write_bytes(b'%PDF-1.4 a name that is not a digest')
+        (data / 'index.json').write_text(json.dumps({'aerodromes': [{'icao': 'LFXX', 'sources': sources}]}), encoding='utf-8')
+        before = set(sys.modules)
+        page = ask(data, '/')
+        text = page.wfile.getvalue().decode('utf-8')
+        token = re.search(r'name="vac-token" content="([^"]+)"', text)
+        c.ok(page.status == 200 and token and '/modules/maps/lib/maplibre-gl.js' in text and not re.search(r'https?://(?!www\.w3\.org)', text) and page.sent['launcher-headers'] == 'kept',
+             text[:300], 'the page is served on the launcher\'s socket with ITS headers, the map library of the suite and no third-party host')
+        c.ok(not [n for n in set(sys.modules) - before if n.startswith(('pypdfium2', 'pdfplumber', 'pypdf', 'PIL'))], str(sorted(set(sys.modules) - before))[:200], 'opening the workbench loads no PDF library in the launcher\'s process')
+        lan = Reply(prefix + '/')
+        lan.lan = True
+        mounted(lan, str(data), prefix)
+        foreign = ask(data, '/', headers={'Origin': 'https://example.invalid'})
+        c.eq((lan.status, foreign.status), (403, 403), 'a LAN device and a foreign origin are refused: the workbench is for the workstation only', what='scope')
+        got = {k: ask(data, '/source/' + k + '/LFXX') for k in sources}
+        c.eq((got['VAC-aaaaaaaaaaaa'].status, got['VAC-aaaaaaaaaaaa'].wfile.getvalue(), got['VAC-bbbbbbbbbbbb'].status, got['VAC-cccccccccccc'].status), (200, good, 400, 400),
+             'an original: only the retained copy sources/<sha256>.pdf is served; the path that a data file names outside it, or a name that is not a digest, is refused', what='original')
+        with patch('vac_server.MAX_ORIGINAL', 8):
+            small = ask(data, '/source/VAC-aaaaaaaaaaaa/LFXX')
+        c.eq(small.status, 400, 'a retained original above the bound is refused', what='bound')
+        wrong = ask(data, '/api/feedback/LFXX', 'POST', b'{}', {'X-VAC-Token': 'wrong', 'Content-Length': '2'})
+        none = ask(data, '/api/feedback/LFXX', 'POST', b'{}', {'Content-Length': '2'})
+        c.eq((wrong.status, none.status), (403, 403), 'a write without the token of the page, or with another one, is refused', what='token')
+        headers = {'X-VAC-Token': token.group(1)}
+        badcode = ask(data, '/api/feedback/lfxx;x', 'POST', b'{}', {**headers, 'Content-Length': '2'})
+        big = ask(data, '/api/feedback/LFXX', 'POST', b'{}', {**headers, 'Content-Length': str(6_000_000)})
+        unknown = ask(data, '/api/anything/LFXX', 'POST', b'{}', {**headers, 'Content-Length': '2'})
+        c.eq((badcode.status, big.status, unknown.status), (400, 400, 404), 'a code of aerodrome that is not one, an oversized body and an unknown action are refused', what='write refusals')
+        c.eq(sorted(p.relative_to(data).as_posix() for p in data.rglob('*') if p.is_file()), sorted(['index.json', 'sources/' + name, 'sources/not-a-digest.pdf']), 'no refused request wrote anything in the review folder', what='nothing written')
+        asked = []
+        (data / 'base').mkdir()
+        (data / 'base' / 'LFXX.json').write_text(json.dumps({'ad': 'LFXX', 'vac': {'charts': {'VAC-aaaaaaaaaaaa': {'source': sources['VAC-aaaaaaaaaaaa'], 'pages': [{'pdfPage': 1}]}}, 'sources': sources}}), encoding='utf-8')
+        with patch('proc_pdf.limited', side_effect=lambda *a, **k: asked.append(a) or b'\x89PNG\r\n\x1a\n' + b'x' * 20):
+            shown = ask(data, '/previews/VAC-aaaaaaaaaaaa-LFXX-1.png')
+        c.eq((shown.status, len(asked), asked[0][0] if asked else None, bool([n for n in sys.modules if n == 'pypdfium2'])), (200, 1, '_render_preview', False), 'a preview is drawn by the bounded child (proc_pdf.limited), never by a PDF library of the launcher\'s process', what='preview child')
+
+
 @case('K750', 'Source ids, SOG-0741 (the delivery of Austria and Finland): the id of a source has ONE bound for the whole launcher — the pattern of the schema of the profiles (`aero_cycles.SOURCE_ID`, 2 to 24 characters, letters, digits and « _ ») — so a source whose id is longer than the old 12 characters of the verbs (austrocontrol has 13) is accepted by `base/fetch`, `build`, `status`, `pickup` and `update` in the list of the personal sources, and what is not an id (a capital, a space, a first digit, 25 characters) is still refused',
       'K', static=True, tags=('airways-readers',),
       rule='SOG-0741: red on the delivery v3-state-readers (K688: the verbs refused the 13 letters of « austrocontrol » with the bound of 12 that each verb wrote for itself); one definition, read from aero_cycles by the verbs')

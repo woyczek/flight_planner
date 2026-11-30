@@ -1391,6 +1391,8 @@ This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
 
 **One definition of the official network (SOG-0738, 30 Nov 2026; cases K744, K745, K746)**: `tools/route_engine/official.py` (`is_official`, `zones`, `declared`, `fresh_of`, `freeze`, `restore`), taken by `Nav._xplane_overlay` and by `regen/xplane.without_network`; `Nav.coverage` carries `fresh` (the legs of the last cycle by kinds) and, for a zone whose frozen set was replaced by the network of X-Plane, `frozen: true` (the set stays in `nav.frozen`). `base/scope`: the cause `xplane-frozen` and the gesture `give-xplane-folder` (closed lists extended: the last of each).
 
+**The chart-review workbench on the launcher (SOG-0741, 30 Nov 2026; case K754)**: `/__setup/chart-review/` (GET and POST) → `vac_server.mounted(self, data/local/chart-review, '/__setup/chart-review')`; for BUGS, in `tools/launch.py`: the method `_chart_review` and its two calls, one in `do_GET` after the refusals, one in `do_POST` after `_allowed()` (the 11 lines of dae1f3d39, unchanged). For V3 Frame, in `frame/legacy.js`: an entry `launcher: true` to the route, mounted in the same train.
+
 
 ## Profile PDF families: reader deliveries (K800–K829)
 
