@@ -24773,6 +24773,21 @@ def k734(c):
         plain = cov(RJ.Job('base', 'coverage', {}), {}, {'data': data})
         z = {k: v['layers'] for k, v in r['zones'].items()}
         other = {k: v['other'] for k, v in r['zones'].items()}
+        other_data = os.path.join(td, 'other')      # a second call that starts while the first one is reading (the verb is PARALLEL: the page asks again, a second screen): it must not empty the list of the first one
+        zone(other_data, 'fr', '2026-11-26', now, airways=[seg(i) for i in range(25)], airspaces=spaces)
+        w(os.path.join(other_data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {'fr': {'cycle': '2026-11-26', 'prefixes': ['LF']}}})
+        inner = []
+        real_points = T.points_of
+
+        def points_then_nested(d, zn):
+            if zn == 'tr' and not inner:      # the first call has read the cut file of `tr` and is about to answer
+                inner.append(T.build(other_data)['states'][0]['unreadable'])
+            return real_points(d, zn)
+        T.points_of = points_then_nested
+        try:
+            nested = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+        finally:
+            T.points_of = real_points
         broken = T.build
         T.build = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom'))
         try:
@@ -24802,6 +24817,7 @@ def k734(c):
     c.ok(all(set(ls) == set(R.LAYERS) for ls in z.values()), str(sorted(set().union(*[set(ls) for ls in z.values()]))), 'no layer « other » in a zone')
     c.eq((failed, 'ok' in r and r['ok']), ({'ok': False, 'reason': 'unreadable'}, True), 'a failure of the computation (an unreadable file, an error of the module) answers { ok: false, reason: unreadable }, never an exception to the launcher', what='failure')
     c.eq(({k: v['unreadable'] for k, v in r['zones'].items() if k in ('fr', 'es', 'de', 'tr')}, r['ok']), ({'fr': False, 'es': False, 'de': False, 'tr': True}, True), 'a file that a rebuild is writing at this moment (JSON cut in the middle) does not make the verb fail: the zone is said `unreadable` (reading impossible), the others are read; no write, no lock on data/', what='cut file')
+    c.eq((inner, nested['zones']['tr']['unreadable'], nested['zones']['fr']['unreadable']), ([False], True, False), 'two calls that overlap (a second one starts while the first is reading): the second does not empty the list of the first, whose cut file stays said `unreadable`; the second answers for itself (nothing unreadable)', what='nested calls')
     c.eq(R.layers.__module__, 'scope_rows', 'the layers are derived by the pure module that the table uses (one logic)', what='one logic')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as old:
         for n, rows in (('2026-11-26', []), ('2026-10-29', []), ('2026-09-03', []), ('2026-08-06', [seg(0)] * 30)):
