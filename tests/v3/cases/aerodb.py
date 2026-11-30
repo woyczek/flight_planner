@@ -24474,6 +24474,68 @@ def k729(c):
     c.eq(engine_inside, [], 'the legitimate difference, written: a flight of 20 Nov (22 days after the cycle read) is not « périmé » for the engine (it judges against the date of the flight), the card of the zone still says its cycle (it judges against the cycle in force)', what='difference')
 
 
+@case('K730', 'Space identifiers, SOG-0749 (lot 1): the identifier (codeId) that the SIA AIXM 4.5 gives to a FIR, a UIR and a free route cell (an Ase of type RAS and local type FRA: « LFFRASW » for « FRANCE FRA - SOUTH-WEST CELL ») is KEPT in the base as `code` of the XML_SIA space of the same type and name — nothing reads it yet: an engine answer is the same with and without it, and a base built before has none and works as today',
+      'K', tags=('aerodb',), phone=False,
+      rule='SOG-0749 (the ergonomist, 30 Nov 2026, lot 1): the link between the spaces the RAD names (LFFRASW, LFRRACC…) and the outlines of the base exists in the official file of the SIA (AIXM 4.5: codeId) but the base keeps the XML_SIA spaces, which have a type and a name only; the identifier is joined by type + name (never guessed: two codes for one type and name give none), added never replaced, bounded (2 to 12 capitals or digits); AIXM 5.1 (NATS, ENAIRE) already keeps the designator as `key`; red before: the functions do not exist')
+def k730(c):
+    import gzip
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests' / 'v3')]
+    import route_fixture as RF
+    from route_engine import import_books as I, plan as PL, view, results_cache
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const fr = document.createElement('iframe'); document.body.appendChild(fr); const w = fr.contentWindow;
+      const load = src => new Promise((ok, no) => { const s = w.document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); w.document.head.appendChild(s); });
+      await load('/shared/sia_base.js'); await load('/shared/aero_sources.js');
+      const ase = (mid, type, id, name, local = '') => `<Ase><AseUid mid="${mid}"><codeType>${type}</codeType><codeId>${id}</codeId></AseUid>${local ? `<txtLocalType>${local}</txtLocalType>` : ''}<txtName>${name}</txtName></Ase>`;
+      const aixm = `<AIXM-Snapshot>${ase('1', 'FIR', 'LFEE', 'REIMS')}${ase('2', 'UIR', 'LFFF', 'FRANCE')}${ase('3', 'RAS', 'LFFRASW', 'FRANCE FRA - SOUTH-WEST CELL', 'FRA')}`
+        + `${ase('4', 'RAS', 'LFXXXX', 'NOT A FREE ROUTE CELL', 'SECTOR')}${ase('5', 'FIR', 'bad code', 'BADLAND')}${ase('6', 'FIR', 'AAAA', 'TWICE')}${ase('7', 'FIR', 'BBBB', 'TWICE')}${ase('8', 'R', 'LFR12', '12')}`
+        + `${ase('9', 'FIR', 'LFBB', '  bordeaux ')}</AIXM-Snapshot>`;
+      const codes = w.SiaBase.parseAixmCodes(new w.DOMParser().parseFromString(aixm, 'application/xml'));
+      const esp = (pk, t, nom) => `<Espace pk="${pk}" lk="[LF][${t} ${nom}]"><Territoire pk="100" lk="[LF]"/><TypeEspace>${t}</TypeEspace><Nom>${nom}</Nom></Espace>`;
+      const part = (pk, geo) => `<Partie pk="${pk}0"><Espace pk="${pk}"/><NomPartie>.</NomPartie><Geometrie>${geo}</Geometrie></Partie>`;
+      const g = '45.0,1.0 45.0,2.0 46.0,2.0 46.0,1.0';
+      const names = [['1', 'FIR', 'REIMS'], ['2', 'UIR', 'FRANCE'], ['3', 'FRA', 'FRANCE FRA - SOUTH-WEST CELL'], ['4', 'FRA', 'FRANCE FRA - EAST CELL'], ['5', 'FIR', 'TWICE'], ['6', 'R', '12'], ['7', 'FIR', 'BORDEAUX'], ['8', 'UIR', 'REIMS']];
+      const xml = `<SiaExport><EspaceS>${names.map(n => esp(...n)).join('')}</EspaceS><PartieS>${names.map(n => part(n[0], g)).join('')}</PartieS></SiaExport>`;
+      const list = w.SiaBase.parseXmlSiaAirspaces(xml);
+      list.find(a => a.name === 'FRANCE').code = 'KEEP';
+      const joined = w.SiaBase.joinCodes(list, codes);
+      const before = w.SiaBase.joinCodes(list.map(a => ({ ...a })), []);
+      return { codes, joined, before, got: list.map(a => [a.type, a.name, a.code ?? null]) };
+    }""")
+    c.eq(r['codes'], [{'type': 'FIR', 'name': 'REIMS', 'code': 'LFEE'}, {'type': 'UIR', 'name': 'FRANCE', 'code': 'LFFF'}, {'type': 'FRA', 'name': 'FRANCE FRA - SOUTH-WEST CELL', 'code': 'LFFRASW'},
+                      {'type': 'FIR', 'name': 'TWICE', 'code': 'AAAA'}, {'type': 'FIR', 'name': 'TWICE', 'code': 'BBBB'}, {'type': 'FIR', 'name': 'BORDEAUX', 'code': 'LFBB'}],
+         'AIXM 4.5: the code of a FIR, a UIR and a free route cell (RAS of local type FRA) with its name in capitals and spaces folded; a RAS that is not a free route cell, a code with a space, and a R are not codes', what='codes')
+    c.eq(r['got'], [['FIR', 'REIMS', 'LFEE'], ['UIR', 'FRANCE', 'KEEP'], ['FRA', 'FRANCE FRA - SOUTH-WEST CELL', 'LFFRASW'], ['FRA', 'FRANCE FRA - EAST CELL', None], ['FIR', 'TWICE', None], ['R', '12', None],
+                    ['FIR', 'BORDEAUX', 'LFBB'], ['UIR', 'REIMS', None]],
+         'joined by type + name: the FIR, the cell and the FIR BORDEAUX (case and spaces folded) get theirs; a code already there is not replaced; a cell the AIXM does not name, two different codes for one type and one name, a R, and a UIR of the name of a FIR get none', what='join')
+    c.eq((r['joined'], r['before']), (3, 0), 'three spaces received a code; with no AIXM codes (a base built from the XML_SIA alone) nothing is added', what='counts')
+    # nothing reads it: the engine answers the same with and without `code` on the spaces of the base
+    def fly(with_code):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, rad = _sog532_bench(td, zone='xx', base_cycle='2026-10-29')
+            sp = [{'type': 'FIR', 'name': 'ZZ FIR', 'key': '[ZZ][FIR ZZ FIR]', 'src': 'sia', 'rings': [[[49.0, -1.0], [49.0, 14.0], [51.0, 14.0], [51.0, -1.0], [49.0, -1.0]]]},
+                  {'type': 'FRA', 'name': 'ZZ FRA CELL', 'key': '[ZZ][FRA ZZ FRA CELL]', 'src': 'sia', 'rings': [[[49.5, 2.0], [49.5, 10.0], [50.5, 10.0], [50.5, 2.0], [49.5, 2.0]]]}]
+            if with_code:
+                sp[0]['code'], sp[1]['code'] = 'ZZZZ', 'ZZFRAC'
+            with open(os.path.join(data, 'sia', 'base', 'xx', '2026-10-29', 'airspaces.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': 'airspaces', 'data': sp}, f)
+            results_cache.ENABLED = False
+            try:
+                res = PL.compute(view.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 250, 'date': '2026-11-10T10:30', 'alternatives': False, 'proposals': False}), data, rad, None)
+            finally:
+                results_cache.ENABLED = True
+            p = res['primary']
+            return p.get('status'), p.get('route'), p.get('verdict'), [(i.get('level'), i.get('text')) for i in p.get('issues', [])]
+    plain, coded = fly(False), fly(True)
+    c.ok(bool(plain[1]), str(plain[:3]), 'the invented flight is computed (a route is found)')
+    c.eq(coded, plain, 'the answer (status, route, verdict, remarks) is the same with and without `code` on the spaces: a base built before this lot has none and everything works as today', what='unchanged')
+
+
 def _json_schema_errors(value, schema, path='$'):
     """SOG-0741 (0a): a small validator of the subset of JSON Schema that frame/aerodb/sources/schema.json uses (the suite has no schema library; the launcher side is the standard library only): type, enum, const, pattern, minLength, maxLength, minimum, maximum, minItems, maxItems, uniqueItems, items, properties, required, additionalProperties, propertyNames, maxProperties, oneOf, anyOf, not, if / then / else. Returns the list of the paths that fail; a keyword that it does not know is an error (the schema cannot say what the validator does not read)."""
     import json
