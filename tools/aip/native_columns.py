@@ -38,7 +38,7 @@ def _validated(native,segments):
         for rule in rules:
             if not isinstance(rule,dict) or not all(_finite(rule.get(k),-2,height+2 if k=='top' else width+2) for k in ('x0','x1','top')):return []
         pages[page['page']]=page
-    work=sum(len(pages.get(s.get('page'),{}).get('words',[])) for s in segments)
+    work=sum(len(pages.get(s.get('page'),{}).get('words',[]))+2*len(pages.get(s.get('page'),{}).get('rules',[])) for s in segments)      # the rules count too: `_cell` walks them for each column of each leg
     return native if work<=10000000 else []
 
 

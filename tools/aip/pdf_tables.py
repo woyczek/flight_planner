@@ -258,7 +258,11 @@ def read_symbol(texts,layout,info):
             current['valid']=current['valid'] and len(lines)>marker+2 and lines[marker+1]==route and bool(SPEC.fullmatch(lines[marker+2]))
         current['sequence']=meta['sequence'];current['events']+=marked_events(lines[marker+1:],'symbol',layout['bounds'],meta['page'])
     inherit=bool(layout.get('inheritLimits'))
-    if inherit and not any('When data are missing' in window(lines_of(t),i,3) and 'last' in window(lines_of(t),i,3) and 'reported values' in window(lines_of(t),i,3) for t in texts[:2] for i in range(len(lines_of(t)))):raise Refusal('not-enr','printed numeric inheritance rule absent')
+    if inherit:
+        first=[lines_of(t) for t in texts[:2]]      # cut ONCE: a page of 100 000 short lines was cut again at every line (quadratic, Sécurisation)
+        def printed(lines,i):
+            text=window(lines,i,3);return 'When data are missing' in text and 'last' in text and 'reported values' in text
+        if not any(printed(lines,i) for lines in first for i in range(len(lines))):raise Refusal('not-enr','printed numeric inheritance rule absent')
     for group in groups:
         if not group['valid']:unjoined+=max(1,len(group['events'])-1);continue
         inherited=None
