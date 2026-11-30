@@ -142,6 +142,8 @@
   /** Heure de l'appli : fmtZ (« 16:30Z »), fmtZLocal (« 16:30Z (18:30) »), fmtDateZ (date UTC et heure Z). */
   const tz = (fn, iso) => TZ?.[fn]?.(iso, lang()) ?? '';
   const ROOT = new URL('../', document.currentScript.src).href;
+  let CAD = null; // SOG-0753
+  import(new URL('frame/lib/live_cadence.js?v=0', ROOT).href).then(m => CAD = m.liveCadence()).catch(console.warn);
   // l'empreinte (?v=) avec laquelle cette page a chargé son app.js : celle que le lanceur posait quand sa page a été servie ; vide hors lanceur
   const OWN_STAMP = new URL(document.currentScript.src).searchParams.get('v') || '';
   // SOG-0407 : l'empreinte de TOUT ce que le lanceur servait au cadre (frame/, modules/) quand cette page a été servie — posée par le lanceur dans la page (<meta name="sog-suite">), vide hors lanceur ;
@@ -2096,8 +2098,7 @@
       const first = accessKey === undefined || accessKey === null || accessKey === '';
       accessKey = key;
       aerodb?.refresh();
-      // dépôt, fournisseur ou jeton changés en cours de page : passage tout de suite, sans attendre l'intervalle ni un
-      // rechargement (la première lecture au démarrage a déjà le sien)
+      // dépôt, fournisseur ou jeton changés en cours de page : passage tout de suite, sans attendre l'intervalle ni un rechargement (la première lecture au démarrage a déjà le sien)
       if (!first && navigator.onLine !== false) FD.sync({
         reason: 'config'
       }).catch(() => {});
@@ -2209,8 +2210,7 @@
       label: ['Material', 'Material', 'Material', 'Material'],
       textured: false
     }, {
-      // ordinateur seulement (desktop : html.f-desk) : métal brossé, verre, boutons gel (frame/design/aqua.css) ; ailleurs, le
-      // choix reste mémorisé et le cadre pose standard
+      // ordinateur seulement (desktop : html.f-desk) : métal brossé, verre, boutons gel (frame/design/aqua.css) ; ailleurs, le choix reste mémorisé et le cadre pose standard
       id: 'aqua',
       label: ['Aqua', 'Aqua', 'Aqua', 'Aqua'],
       textured: true,
@@ -4694,8 +4694,7 @@
         policy: 'reference'
       }))
     });
-    // les chemins publiés revalidés aussitôt (FD.revalidate) : l'appareil lit les nouvelles versions ; hors ligne, ses copies
-    // sont écartées (relues à la prochaine lecture)
+    // les chemins publiés revalidés aussitôt (FD.revalidate) : l'appareil lit les nouvelles versions ; hors ligne, ses copies sont écartées (relues à la prochaine lecture)
     const done = list.slice(from | 0, (from | 0) + (r.groups?.length || 0)).flatMap(paths);
     if (done.length && (await ev.revalidate(done)).offline)
       for (const x of done) await ev.evict(x).catch(() => 0);
@@ -5207,8 +5206,7 @@
         level: moduleLevel[m.id] ?? 1
       }))),
       cutAccess,
-      // bloc « État » de tête (lignes de l'ancien pop-up « i ») : html() donne la carte à la valeur du moment, bind(carte) la
-      // rend vivante (voir statusBlock, bindStatus)
+      // bloc « État » de tête (lignes de l'ancien pop-up « i ») : html() donne la carte à la valeur du moment, bind(carte) la rend vivante (voir statusBlock, bindStatus)
       status: Object.freeze({
         html: statusBlock,
         bind: bindStatus
@@ -5366,8 +5364,7 @@
       aerodb,
       level: () => level,
       launcher: () => launcherHere,
-      // routes du lanceur déclarées par l'écran (launcher: { routes }), par le même client que les modules ; null sans lanceur
-      // sur ce poste (ou depuis un appareil appairé)
+      // routes du lanceur déclarées par l'écran (launcher: { routes }), par le même client que les modules ; null sans lanceur sur ce poste (ou depuis un appareil appairé)
       ...(s.launcher ? {
         routes: () => {
           const c = launcherHere && !launcherHere.lan ? launcherClient() : null;
@@ -5589,11 +5586,12 @@
   async function simTick() {
     clearTimeout(simTimer);
     if (!live.active || !launcherHere) return;
+    let p = null;
     try {
       const r = await launcherRequest('sim/position', {
-          signal: AbortSignal.timeout?.(LIVE_SIM_TIMEOUT)
-        }),
-        p = r?.status === 200 ? r.body : null;
+        signal: AbortSignal.timeout?.(LIVE_SIM_TIMEOUT)
+      });
+      p = r?.status === 200 ? r.body : null;
       if (live.active && (p?.source === 'xplane' || p?.source === 'lnm')) {
         simAt = Date.now();
         onFix(p.source, {
@@ -5611,7 +5609,7 @@
     } catch {
       /* lanceur fermé : nouvel essai au tour suivant */
     }
-    if (live.active) simTimer = setTimeout(simTick, LIVE_SIM);
+    if (live.active) simTimer = setTimeout(simTick, CAD?.delay(p) ?? LIVE_SIM);
   }
   /** Session en ligne du pilote (sans simulateur ni GPS récents) : IVAO puis VATSIM ; relais toutes les 15 s, direct
    *  toutes les 60 s. */
@@ -5809,6 +5807,9 @@
     return {
       /** (SOG-0447) Appelle fn(relevé) à chaque relevé valide (une copie gelée) ; rend la fonction qui désabonne ; le démontage du module désabonne de lui-même. */
       watch: fn => watchFixes(fn, life),
+      /** (SOG-0753) Demande la cadence rapide des relevés du simulateur ({ everyMs }, 1 à 5 s) : le cadre l'applique au sol en mouvement, page visible ; rend la levée (aussi faite au démontage). */
+      want: o => CAD?.want(o, life) ?? (() => {}),
+      wanted: () => CAD?.wanted() ?? 0,
       watchers: () => fixWatchers.size,
       status: !live.active ? 'off' : live.source ? 'tracking' : 'waiting',
       source: live.source,
@@ -6259,8 +6260,7 @@
       paintStatus(); // la ligne « Nouvelle version disponible » du bloc d'état, et la pastille du ⚙
       sayUpdate(true);
     });
-    // différée (✕), la note revient au prochain moment calme : retour de l'appli au premier plan (ici), changement de module
-    // (route) ; jamais de rechargement sans geste
+    // différée (✕), la note revient au prochain moment calme : retour de l'appli au premier plan (ici), changement de module (route) ; jamais de rechargement sans geste
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sayUpdate());
     // orientation verrouillée en portrait en appli installée (V3_SPECIFICATION.md § 7.1, 24 oct 2026) : effective seulement avec le manifeste « orientation » ou la
     // coque Capacitor ; Safari ne l'honore pas, d'où la disposition en paysage (f-land, au début de ce fichier) ; en page de navigateur l'appel échoue et c'est attendu

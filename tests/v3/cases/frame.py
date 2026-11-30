@@ -13504,3 +13504,62 @@ def a416(c):
     c.until(f"!!document.querySelector('{row}')", timeout=20000, what='the line, one report')
     c.eq(norm(c.text(f'{row} .f-status-txt > span')), '1 signalement non envoyé depuis le 24/11/2026', 'one report: the singular', what='line')
     c.check_errors()
+
+
+@case('A417', 'The fixes of the SIMULATOR come faster on the ground when a module asks (SOG-0753): the rule (bench frame/lib/test/live_cadence.html) and, on a fake launcher with a clock the case drives, the periods 5 s, 2 s, 2 s, 5 s for a ground speed 0, 3, 0.5, 0.5 kt; with no request of a module, 5 s whatever the speed; a hidden page, 5 s; the request lifted, 5 s', 'A',
+      tags=('launcher',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0753 (the user: « au sol, il faut des relevés plus fréquents sur la vue carte » and « à l'arrêt, pas la peine de refresh toutes les secondes »): simTick re-armed at LIVE_SIM = 5 s whatever happened; frame/lib/live_cadence.js decides (the frame), a module only ASKS (ctx.live.want({ everyMs })), lifted at the unmount; the simulator source only; the written flight (10 s, 30 m, 50 ft) does not change; no request to the user's X-Plane in a test: the launcher is a fake")
+def a417(c):
+    _bench(c, 'frame/lib/test/live_cadence.html', '__cadenceBench')
+    mode = {'m': 'fix', 'hits': 0, 'i': 0}
+    _sim_launcher(c, mode)
+    q = []                                                  # the ground speeds the fake simulator gives, one per request (the last one repeats)
+
+    def sim(route):
+        mode['hits'] += 1
+        mode['i'] += 1
+        gs = q.pop(0) if len(q) > 1 else (q[0] if q else 0)
+        fix = {'lat': 47.1 + mode['i'] * 0.0001, 'lon': -1.6, 'altFt': 100, 'aglFt': 0, 'onGround': True, 'headingDeg': 90, 'trackDeg': 90, 'gsKt': gs, 'source': 'xplane', 'at': '2026-11-30T10:00:00Z'}
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(fix))
+    c.context.route(re.compile(r'/__setup/sim/position'), sim)
+    q[:] = [0]
+    c.page.add_init_script("window.__simAt = []; const f = window.fetch; window.fetch = function (u, ...a) { if (String((u && u.url) || u).includes('sim/position')) window.__simAt.push(Date.now()); return f.call(this, u, ...a) }")   # the clock time of each request
+    c.page.clock.install()
+    c.open('fuel', flight=True, started=True, wait=False)
+    c.until("!!window.SogFrame && window.SogFrame.live.status === 'tracking'", timeout=30000, what='a first position is received')
+
+    def gaps(n_steps, want_hits):
+        """Runs the clock by half seconds until `want_hits` more requests came (or n_steps); the gaps between them, as « slow » (about 5 s) or « fast » (about 2 s) on the clock of the page: a gap is the period PLUS the time the answer takes, so it is read by class, never by a count."""
+        before = len(c.js("() => window.__simAt"))
+        for _ in range(n_steps):
+            c.page.clock.run_for(500)
+            c.wait(100)
+            t = c.js("() => window.__simAt")
+            if len(t) - before >= want_hits:
+                break
+        t = t[before:]
+        return ['slow' if y - x >= 4000 else 'fast' for x, y in zip(t, t[1:])], len(t)
+    # 1. no request of a module: 5 s whatever the speed (3 kt, 40 kt, then two reports at rest: the state of the cadence is « stopped » for the next step)
+    q[:] = [3, 40, 0, 0]
+    g, n = gaps(60, 4)
+    c.eq(g, ['slow'] * 3, 'no request of a module: every 5 s on the ground at 3 kt, 40 kt and at rest', what='gaps')
+    c.eq(c.js("() => window.SogFrame.live.wanted()"), 0, 'nothing is asked', what='wanted')
+    # 2. a module asks: gs 0, 3, 0.5, 0.5 kt -> the periods 5 s, 2 s, 2 s, 5 s (the first request already armed the next one at 5 s)
+    q[:] = [0, 3, 0.5, 0.5, 0.5]
+    c.js("() => { window.__off = window.SogFrame.live.want({ everyMs: 2000 }) }")
+    c.eq(c.js("() => window.SogFrame.live.wanted()"), 2000, 'the request is held by the frame', what='wanted')
+    g, n = gaps(80, 5)
+    c.eq(g[-4:], ['slow', 'fast', 'fast', 'slow'], 'ground speed 0, 3, 0.5, 0.5 kt: 5 s, 2 s, 2 s, 5 s between the requests', what=f'gaps, {n} requests')
+    # 3. a hidden page: 5 s, whatever the request
+    c.js("() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true })")
+    q[:] = [3, 3, 3, 3]
+    g, n = gaps(40, 3)
+    c.eq(g[-2:], ['slow'] * 2, 'a page that is not visible: every 5 s even when asked', what='gaps')
+    c.js("() => { delete document.visibilityState }")
+    # 4. the request lifted: 5 s
+    c.js("() => window.__off()")
+    c.eq(c.js("() => window.SogFrame.live.wanted()"), 0, 'the request is lifted', what='wanted')
+    q[:] = [3, 3, 3, 3]
+    g, n = gaps(40, 3)
+    c.eq(g[-2:], ['slow'] * 2, 'the request lifted: every 5 s again', what='gaps')
+    c.check_errors()

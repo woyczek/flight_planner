@@ -652,7 +652,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
          API (port 8965, `/api/sim/info`). It answers `{ lat, lon, altFt, aglFt, onGround, headingDeg, trackDeg, gsKt,
          source: 'xplane' | 'lnm', at }` (SOG-0447: `aglFt` the height above the ground in feet, `onGround`, `headingDeg` the TRUE heading; each is null — UNKNOWN, never 0 nor « in flight » — when the source does not give it: X-Plane gives
          the three (`y_agl`, `onground_any`, `true_psi`), Little Navmap the height and the ground state only when its API carries them and never the true heading), or 204 when no simulator gives a position. **Cadence (not
-         changed)**: the page asks every 5 s (`LIVE_SIM`), the launcher answers at most once a second, `ctx.live.last` follows each fix, and `progress.actual` is written at most every 10 s (`LIVE_WRITE`), only when the
+         changed)**: the page asks every 5 s (`LIVE_SIM`; 2 s on the ground, in movement, page visible, when a module asks: `ctx.live.want`, SOG-0753, `frame/lib/live_cadence.js`), the launcher answers at most once a second, `ctx.live.last` follows each fix, and `progress.actual` is written at most every 10 s (`LIVE_WRITE`), only when the
          aircraft moved more than 30 m or changed altitude by 50 ft or more.
        - The two ports can be changed in `tools/.sim.json` (`{ "xplane": 8086, "lnm": 8965 }`, local, never
          versioned). The host is always the local machine, and the launcher makes at most one pass a second.
