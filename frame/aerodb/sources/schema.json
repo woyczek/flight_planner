@@ -80,7 +80,7 @@
       "pattern": "^[a-z][a-z0-9_]{1,31}$"
     },
     "layout": {
-      "description": "The parameters of the layout that the reader understands (the pages, the columns, the units…): a bounded object of short plain values; no free pattern, no address, no path.",
+      "description": "The parameters of the layout that the reader understands (the pages, the columns, the units, the bounds…): a bounded object of short plain values (a boolean, a bounded integer, a short word, a list of words OR a list of bounded integers, never mixed); no free pattern, no address, no path.",
       "type": "object",
       "maxProperties": 24,
       "propertyNames": { "pattern": "^[a-z][A-Za-z0-9_]{0,31}$" },
@@ -89,16 +89,28 @@
           { "type": "boolean" },
           { "type": "integer", "minimum": -100000, "maximum": 100000 },
           { "type": "string", "maxLength": 120, "pattern": "^[A-Za-z0-9 _.,:()'+-]*$" },
-          { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 80, "pattern": "^[A-Za-z0-9 _.,:()'+-]*$" } }
+          {
+            "type": "array",
+            "maxItems": 64,
+            "anyOf": [
+              { "items": { "type": "string", "maxLength": 80, "pattern": "^[A-Za-z0-9 _.,:()'+-]*$" } },
+              { "items": { "type": "integer", "minimum": -100000, "maximum": 100000 } }
+            ]
+          }
         ]
       }
     },
     "members": {
-      "description": "The members of a package the reader takes (names of files or pages), for intake deposit-package: bounded plain names.",
-      "type": "array",
-      "maxItems": 64,
-      "uniqueItems": true,
-      "items": { "type": "string", "maxLength": 80, "pattern": "^[A-Za-z0-9_.()-][A-Za-z0-9 _.()-]*$" }
+      "description": "The members of a package or of an edition that the reader takes: an object ROLE -> NAME (cover, points, gen, routes…; the keys have the form of those of layout, 16 at most), the value a name or a list of 64 names at most. A name is a RELATIVE path inside the package or the edition: plain segments separated by « / », four at most, none of which begins with a dot (so neither « . » nor « .. »), e.g. « eAIP/XX-ENR 4.4-en-GB.html ». Allowed for deposit-package and for fetch.",
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9_]{0,31}$" },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "maxLength": 400, "pattern": "^[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}(?:/[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}){0,3}$" },
+          { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "maxLength": 400, "pattern": "^[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}(?:/[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}){0,3}$" } }
+        ]
+      }
     },
     "cases": {
       "description": "The cases of the suite that cover the source (identifiers K505…).",

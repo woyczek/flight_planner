@@ -24475,11 +24475,11 @@ def k729(c):
 
 
 def _json_schema_errors(value, schema, path='$'):
-    """SOG-0741 (0a): a small validator of the subset of JSON Schema that frame/aerodb/sources/schema.json uses (the suite has no schema library; the launcher side is the standard library only): type, enum, const, pattern, minLength, maxLength, minimum, maximum, minItems, maxItems, uniqueItems, items, properties, required, additionalProperties, propertyNames, maxProperties, oneOf, not, if / then / else. Returns the list of the paths that fail; a keyword that it does not know is an error (the schema cannot say what the validator does not read)."""
+    """SOG-0741 (0a): a small validator of the subset of JSON Schema that frame/aerodb/sources/schema.json uses (the suite has no schema library; the launcher side is the standard library only): type, enum, const, pattern, minLength, maxLength, minimum, maximum, minItems, maxItems, uniqueItems, items, properties, required, additionalProperties, propertyNames, maxProperties, oneOf, anyOf, not, if / then / else. Returns the list of the paths that fail; a keyword that it does not know is an error (the schema cannot say what the validator does not read)."""
     import json
     import re
     known = {'$schema', '$id', 'title', 'description', 'type', 'enum', 'const', 'pattern', 'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'uniqueItems', 'items', 'properties', 'required',
-             'additionalProperties', 'propertyNames', 'maxProperties', 'oneOf', 'not', 'if', 'then', 'else'}
+             'additionalProperties', 'propertyNames', 'maxProperties', 'oneOf', 'anyOf', 'not', 'if', 'then', 'else'}
     errs = [f'{path}: keyword {k} not read by the validator' for k in schema if k not in known]
     kinds = {'string': str, 'object': dict, 'array': list, 'boolean': bool, 'integer': int}
     t = schema.get('type')
@@ -24521,6 +24521,8 @@ def _json_schema_errors(value, schema, path='$'):
                 errs += _json_schema_errors(x, schema['additionalProperties'], f'{path}.{k}')
     if 'oneOf' in schema and sum(1 for s in schema['oneOf'] if not _json_schema_errors(value, s, path)) != 1:
         errs.append(f'{path}: not exactly one of the forms')
+    if 'anyOf' in schema and all(_json_schema_errors(value, s, path) for s in schema['anyOf']):
+        errs.append(f'{path}: none of the forms')
     if 'not' in schema and not _json_schema_errors(value, schema['not'], path):
         errs.append(f'{path}: a form that is refused')
     if 'if' in schema:
@@ -24573,10 +24575,26 @@ def k731(c):
         'a regex in the layout': broken(layout={'parts': ['(a+)+$/../x']}),
         'text in 4 languages': broken(label={'fr': 'x', 'en': 'x'}),
         'missing cadence': broken(cadence=KeyError),
+        'a member that climbs': broken(intake='deposit-package', members={'points': 'a/../b'}),
+        'a member that begins with a dot': broken(intake='deposit-package', members={'points': '.hidden/x.html'}),
+        'a segment that begins with a dot': broken(intake='deposit-package', members={'points': 'eAIP/.x.html'}),
+        'five segments': broken(intake='deposit-package', members={'points': 'a/b/c/d/e.html'}),
+        'an absolute member': broken(intake='deposit-package', members={'points': '/eAIP/x.html'}),
+        'members as a list': broken(intake='deposit-package', members=['eAIP/x.html']),
+        'too many roles': broken(intake='deposit-package', members={f'r{i}': 'x.html' for i in range(17)}),
+        'a mixed layout list': broken(layout={'bounds': [48, 'north', -2]}),
     }
     c.eq({k: bool(v) for k, v in refused.items()}, {k: True for k in refused}, 'what the schema forbids is refused by the validator (a `knows`, a fetch without a host, a host without a fetch, an unknown date, a path, a regular expression in the layout, a label…)', what='refused')
     ok_fetch = broken(intake='fetch', host='eaip.example.org')
     c.eq(ok_fetch, [], 'a fetch with its host is accepted', what='fetch ok')
+    # three INVENTED profiles, one for each real form, are accepted
+    package = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Invented AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'editions', 'licence': '',
+               'intake': 'deposit-package', 'file': 'xxpkg_enr_{effective}.geojson', 'reader': 'xx_eaip', 'cases': ['K900'],
+               'members': {'cover': 'eAIP/XX-GEN 0.1-en-GB.html', 'points': 'eAIP/XX-ENR 4.4-en-GB.html', 'routes': ['eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html']},
+               'layout': {'bounds': [48, 57, -2, 10], 'columns': 6, 'twoLines': True, 'dropFirst': False, 'suffix': '-en-GB'}}
+    fetch = {**package, 'id': 'xxfetch', 'intake': 'fetch', 'host': 'eaip.example.org', 'file': 'xxfetch_enr_{amendment}.geojson', 'layout': {'words': ['route', 'from', 'to'], 'unit': 'ft'},
+             'members': {'routes': 'AIP/ENR 3.3-en-GB.html'}}
+    c.eq([_json_schema_errors(x, schema) for x in (package, fetch, be)], [[], [], []], 'three invented profiles are accepted, one for each real form: a package dropped (members by role with a sub-folder, a layout with bounds, a number of columns, two booleans and a suffix), a fetch (host, members by role, a layout with a list of words), a PDF dropped with no members (the Belgian one)', what='forms')
     # nothing changes: the profile agrees with the tables of today (rank, cadence, contents, licence, zone, hand)
     sys.path.insert(0, str(ROOT / 'tools'))
     BS = importlib.import_module('regen.base_sources')
