@@ -60,8 +60,15 @@ def preview_file(data,name,confined=False):
     write(metadata,{'sha256':source['sha256'],'pdfPage':number})
     return target
 
+def clean_fields(patch):
+    """Each field of a correction rebuilt with its ONLY keys (id, chartKind, sourceSha256, values): a key more in the file written is dropped."""
+    fields=patch.get('fields',[])
+    if not isinstance(fields,list) or len(fields)>1000 or any(not isinstance(f,dict) or not isinstance(f.get('values',{}),dict) for f in fields):raise ValueError('Champs de correction invalides')
+    return [{'id':f.get('id'),'chartKind':f.get('chartKind'),'sourceSha256':f.get('sourceSha256'),'values':dict(f.get('values') or {})} for f in fields]
+
 def normalise_patch(base, patch):
     if patch.get('icao')!=base['ad']:raise ValueError('AD de correction incorrect')
+    patch=dict(patch,fields=clean_fields(patch))
     tested=apply_corrections(base,patch)
     if tested['vac']['corrections']['stale']: raise ValueError('Corrections obsolètes ou sommets inconnus : '+', '.join(tested['vac']['corrections']['stale']))
     byid=correction_items(base)

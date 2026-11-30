@@ -25871,6 +25871,11 @@ def k754(c):
         with patch('proc_pdf.limited', side_effect=lambda *a, **k: asked.append(a) or b'\x89PNG\r\n\x1a\n' + b'x' * 20):
             shown = ask(data, '/previews/VAC-aaaaaaaaaaaa-LFXX-1.png')
         c.eq((shown.status, len(asked), asked[0][0] if asked else None, bool([n for n in sys.modules if n == 'pypdfium2'])), (200, 1, '_render_preview', False), 'a preview is drawn by the bounded child (proc_pdf.limited), never by a PDF library of the launcher\'s process', what='preview child')
+    from vac_server import clean_fields
+    dirty = {'fields': [{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}, 'extra': '<img src=x>'}]}
+    c.eq((clean_fields(dirty), [bool(x) for x in (clean_fields({'fields': []}),)]), ([{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}}], [False]), 'a correction field is rebuilt with its only keys: a key more in the file written is dropped (Sécurisation)', what='fields')
+    page_js = (ROOT / 'tools' / 'report-vfr' / 'vac-app.js').read_text(encoding='utf-8')
+    c.ok('${v.terrainElevationFt}' not in page_js and "${v.terrainElevationFt??'—'}" not in page_js and '${v.fatoElevationFt}' not in page_js and '${num(v.terrainElevationFt)}' in page_js and '${num(v.fatoElevationFt)}' in page_js, 'raw interpolation', 'the elevations of a chart reach the page as numbers or a dash, never a raw value of a file (Sécurisation)')
 
 
 @case('K750', 'Source ids, SOG-0741 (the delivery of Austria and Finland): the id of a source has ONE bound for the whole launcher — the pattern of the schema of the profiles (`aero_cycles.SOURCE_ID`, 2 to 24 characters, letters, digits and « _ ») — so a source whose id is longer than the old 12 characters of the verbs (austrocontrol has 13) is accepted by `base/fetch`, `build`, `status`, `pickup` and `update` in the list of the personal sources, and what is not an id (a capital, a space, a first digit, 25 characters) is still refused',

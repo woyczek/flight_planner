@@ -854,13 +854,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
 
     def do_HEAD(self):
         """HEAD : mêmes refus que GET."""
-        if self._lan_gate() or self._relay_gate():
-            return None
+        if self._lan_gate() or self._relay_gate(): return None
         why = self._refused()
         if why:
             return self._deny(why)
-        if self._stamped(head=True):
-            return None
+        if self._stamped(head=True): return None
         return super().do_HEAD()
 
     def _stamped(self, head=False):
@@ -901,18 +899,14 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
         return True
 
-    def _chart_review(self):
-        """Load the shared chart workbench only when its local route is requested."""
-        folder=os.path.join(ROOT,'tools','report-vfr')
-        if folder not in sys.path:sys.path.append(folder)
-        import vac_server
-        return vac_server.mounted(self,os.path.join(DATA,'local','chart-review'),'/__setup/chart-review')
+    def _chart_review(self):      # the chart workbench of the user, the SAME handler as his standalone server (SOG-0741)
+        sys.path[:0] = [p for p in (os.path.join(ROOT, 'tools', 'report-vfr'),) if p not in sys.path]
+        import vac_server; return vac_server.mounted(self, os.path.join(DATA, 'local', 'chart-review'), '/__setup/chart-review')
 
     def do_GET(self):
         """GET : refus (chemins cachés, autre site, scripts de données hors format), index du pool refaits avant d'être
         servis, routes /__setup/, sinon fichier statique."""
-        if self._lan_gate() or self._relay_gate():
-            return None
+        if self._lan_gate() or self._relay_gate(): return None
         why = self._refused()
         if why:
             return self._deny(why)
@@ -921,8 +915,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # index du pool demandés : refaits d'abord (fichiers changés depuis le démarrage : git, autre poste, éditeur),
         # leurs signatures doivent dire vrai — une page sert sa copie d'un fichier tant que sa signature n'a pas changé
         idx = self.path.split('?')[0]
-        if idx.startswith('/__setup/chart-review/'):
-            return self._chart_review()
+        if idx.startswith('/__setup/chart-review/'): return self._chart_review()
         if idx.endswith('/data/disponibilites/_index.json'):
             with INDEX_LOCK:  # serveur à fils : une seule réécriture à la fois
                 index_availability()
@@ -935,20 +928,17 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             if r:
                 return getattr(self, r[0])(self.path.split('?')[0])
             return self._json({'error': 'méthode refusée'}, 405)
-        if self._stamped():
-            return None
+        if self._stamped(): return None
         return super().do_GET()
 
     def do_POST(self):
         """POST /__setup/… (page servie ici seulement) : synchronisation, secrets, imports, jeu d'essai, clone et dépôt
         des données."""
-        if self._lan_gate() or self._relay_gate():
-            return None
+        if self._lan_gate() or self._relay_gate(): return None
         path = self.path.split('?')[0]
         if not path.startswith('/__setup/') or not self._allowed():
             return self._json({'error': 'refusé'}, 403)
-        if path.startswith('/__setup/chart-review/'):
-            return self._chart_review()
+        if path.startswith('/__setup/chart-review/'): return self._chart_review()
         if path in STREAM_POSTS and self.command == 'POST' and not self._lan():      # un fichier de plusieurs centaines de Mo : le gestionnaire lit le corps lui-même, en flux (jamais en mémoire)
             return getattr(self, ROUTES[('POST', path)][0])(path, None)
         try:
@@ -961,8 +951,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if size < 0 or size > limit:
             return self._json({'error': 'fichier trop gros'}, 413)
         body = self.rfile.read(size) if size else b''
-        if path in LNMPERF_ROUTES:
-            return self._lnmperf(body)
+        if path in LNMPERF_ROUTES: return self._lnmperf(body)
         if self.command != 'POST':
             return self._json({'error': 'méthode refusée'}, 405)
         r = ROUTES.get(('POST', path))  # routes /__setup/ (table ROUTES : gestionnaire, public)
