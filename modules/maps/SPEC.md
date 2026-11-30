@@ -1146,7 +1146,7 @@ cursor until all fingers are up.
 - **One action, « Route weather »** (SOG-0139, 9 Nov): the chip and the sheet are named by what the pilot wants, « Route weather »
   (not « Weather cross-section »). The kept forecast is tried first (cache only); without one, the **click** reads it (`ctx.weather.grid`,
   not cache only: the store asks only for what is missing) and the cut is drawn as soon as the data are in. Once read, the name
-  says the model chosen by the route's middle and the run's hour in UTC: « Route weather · AROME 12 h » (chip title and bare handle).
+  says the model chosen by the route's middle and the run's hour in UTC: « Route weather · AROME 12 h » (chip title and bare handle); a run of more than 12 hours says its age in words (SOG-0715, `wx_run.js`: « AROME, run du 29/11 à 12 h UTC (il y a 28 h) », the age by `fmtDur` of the suite).
   There is no separate « show » button. From a path that is not a click (sheet reopened on the weather view) nothing is read by
   itself: the panel shows the one action (`data-wxget`, « Route weather »). A refused reading (offline, daily limit, other) says why in
   its own line with « Try again » and the link to `#atmosphere`; atmosphere's files not loadable (offline, never cached): one muted

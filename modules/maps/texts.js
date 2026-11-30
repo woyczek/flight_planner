@@ -821,6 +821,10 @@ export const TX = {
   },
   lgMRoute: ['Route de la mission', 'Mission route', 'Missionsroute', 'Ruta de la misión'],
   wxTitle: ['Météo de la route', 'Route weather', 'Streckenwetter', 'Meteo de la ruta'],
+  // SOG-0715 : le run de plus de 12 h dit son jour, son heure UTC et son âge en mots (modules/maps/wx_run.js) ; {h} porte déjà « h » (« 12 h »)
+  wxRunOld: ['{m}, run du {d} à {h} UTC (il y a {a})', '{m}, run of {d} at {h} UTC ({a} ago)', '{m}, Lauf vom {d} um {h} UTC (vor {a})',
+    '{m}, pasada del {d} a las {h} UTC (hace {a})'
+  ],
   wxGetHint: ['lit la prévision et montre la coupe', 'reads the forecast and shows the cross-section',
     'liest die Vorhersage und zeigt den Schnitt',
     'lee la previsión y muestra el corte'

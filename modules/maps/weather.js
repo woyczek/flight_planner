@@ -25,6 +25,9 @@ import {
   TX
 } from './texts.js';
 import {
+  runLabel
+} from './wx_run.js';
+import {
   WORLD_NM,
   xpNames
 } from './data.js';
@@ -163,14 +166,15 @@ async function loadWeather(key, fetchNow = false, gesture = null) {
       samples: places,
       locs: o.locs
     });
-    const run = Number.isFinite(+r.run) ? new Date(+r.run * 1000).getUTCHours() : null,
-      name = String(model?.short || model?.name || r.model?.short || r.model?.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16);
+    const name = String(model?.short || model?.name || r.model?.short || r.model?.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0,
+      16);
     return {
       key,
       state: 'ok',
       modelId: model?.id || '',
       modelName: name,
-      label: name ? `${name}${run != null ? ` ${run} h` : ''}` : '', // « AROME 12 h » : le modèle choisi par le milieu de la route, dit après coup
+      run: Number.isFinite(+r.run) ? +r.run :
+      null, // le run du modèle (secondes depuis 1970) : son nom (« AROME 12 h », puis son âge en mots au-delà de 12 h) est écrit par wxName, jamais figé
       draw: Sx.drawSection,
       legend: Sx.sectionLegend,
       o
@@ -435,7 +439,10 @@ export async function ensureWinds() {
   schedule();
 }
 /** Le nom de la coupe : « Météo de la route », puis « · AROME 12 h » une fois la prévision lue (titre de la poignée et du bouton). */
-export const wxName = () => S?.wx?.state === 'ok' && S.wx.label ? `${tt(TX.wxTitle)} · ${S.wx.label}` : tt(TX.wxTitle);
+export const wxName = () => {
+  const l = S?.wx?.state === 'ok' ? runLabel(S.wx.modelName, S.wx.run, Date.now(), v => tt(TX.wxRunOld, v)) : '';
+  return l ? `${tt(TX.wxTitle)} · ${l}` : tt(TX.wxTitle);
+};
 /** Coupe redessinée (taille, curseur, design, fenêtre) sans relire la prévision. */
 export function redrawWeather() {
   if (S?.dpanel === 'weather') openData('weather', S.dkey, S.dtitle, weatherBuild(S.dkey), S.dlabel);
