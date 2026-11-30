@@ -13118,7 +13118,7 @@ def f363(c):
 
 
 @case('F364', 'Route step, « Copier pour Eurocontrol » on a pasted route never checked: the copy is made, then the check runs at once; '
-      'its result is said under the route and by a notification « Route copiée. Le contrôle y trouve {n} erreur(s) : voir sous la route. »; '
+      'its result is said under the route and by a notification « Route copiée. Le contrôle y trouve {n} écart(s) : voir sous la route. »; '
       'copied again unchanged: the result said again, no second check; nothing blocks', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
       screens=True, langs4=False,
       rule='SOG-0736 (3), the ergonomist\'s words (train 24; AeroDB\'s fact of 29 Nov: « Contrôler » only ran on its tap, a pasted route '
@@ -13144,7 +13144,7 @@ def f364(c):
     n = c.js(f"(document.querySelector('{FUEL} [data-routealts] [data-faults] > summary')?.textContent.match(/\\d+/) || [''])[0]")
     notes = [x for x in (c.js(said) or []) if x.startswith('Route copiée')]
     c.ok(n.isdigit() and int(n) > 0, n, 'the invented check has deviations, counted under the route')
-    errs = f'{n} erreur' + ('s' if n.isdigit() and int(n) > 1 else '')  # « (s) » agreed by the frame
+    errs = f'{n} écart' + ('s' if n.isdigit() and int(n) > 1 else '')  # « (s) » agreed by the frame; « écart », the word of the screen
     c.eq(notes, [f'Route copiée. Le contrôle y trouve {errs} : voir sous la route.'], 'one notification, the count said under the route',
          what='notification')
     c.ok(any(x.startswith(('Plan de vol copié', 'Copie impossible ici')) for x in (c.js(said) or [])), c.js(said),
@@ -13160,6 +13160,59 @@ def f364(c):
     again = c.js(said) or []
     c.ok(len(again) == 1 and again[0].startswith(f'Route copiée. Le contrôle y trouve {errs} : voir sous la route.'), again,
          'ONE notification, the result of the check said again')
+
+
+@case('F366', 'Route step, « Copier pour Eurocontrol » on a route whose check is INCOMPLETE and finds no deviation: the copy says '
+      '« Route copiée. Contrôle incomplet faute de données : à vérifier sous la route. », never « aucun écart détecté » — for a pasted route '
+      '(the check started by the copy) and for a route taken from the computation (no second check, ONE notification)', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0736 (3), the ergonomist\'s reading of the diff of 678968baf (30 Nov): the check gave { n } without looking at « incomplete » '
+      '— « contrôle sans erreur » above « contrôle incomplet » (against SOG-0081); the screen says « écart », not « erreur »; the taken route '
+      'counts as « Contrôler » counts; French only (SOG-0680); a fake launcher, an invented check and route')
+def f366(c):
+    INC = 'Route copiée. Contrôle incomplet faute de données : à vérifier sous la route.'
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    checks = lambda: [p for p in st['posts'] if (p.get('args') or {}).get('action') == 'check']
+    st = _route_launcher(c, ['route/compute'])
+    ok3 = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
+    # A. a pasted route: the copy starts the check, which is incomplete and finds no deviation
+    st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, ok3, sid=False), incomplete=True)
+    st['issues'] = []
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    open_proc(c)
+    c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')
+    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=15000, what='« Copier pour Eurocontrol »')
+    c.settle()
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until(f"{said}.some(n => n.startsWith('Route copiée.'))", timeout=15000, what='the notification of the check')
+    notes = [x for x in (c.js(said) or []) if x.startswith('Route copiée')]
+    c.eq(notes, [INC], 'an incomplete check without deviation: « à vérifier », never « aucun écart détecté » (red before: « contrôle sans '
+         'erreur »)', what='pasted')
+    c.eq(len(checks()), 1, 'the copy started the check', what='check')
+    c.js(f"document.querySelector('{FUEL} [data-routealts]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F366_{c.design}_390_{c.lang}_incomplete.png')
+    # B. a route taken from the computation, its check incomplete without deviation: the copy says it again, no second check
+    st.pop('check')
+    st['alts'] = [dict(_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML', 370, 270, ok3), incomplete=True)]
+    open_proc(c)
+    _compute_now(c, st)
+    R = f'{FUEL} [data-altlist] [data-alt="0"]'
+    c.until(f"!!document.querySelector('{R} [data-do=rtake]')", timeout=10000, what='« Choisir »')
+    c.tap(f'{R} [data-do="rtake"]')
+    cf_doc(c, lambda d: (d.get('route') or {}).get('from') == 'engine', 'the route taken, written')
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=10000, what='« Copier pour Eurocontrol »')
+    c.settle()
+    n0 = len(checks())
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until(f"{said}.length > 0", timeout=5000, what='the copy said')
+    c.wait(800)
+    got = c.js(said) or []
+    c.ok(len(got) == 1 and got[0].startswith(INC), got, 'ONE notification: the taken route\'s check, incomplete, said again (red before: '
+         '« contrôle sans erreur »)')
+    c.eq(len(checks()), n0, 'a taken route is not checked again', what='no relaunch')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '

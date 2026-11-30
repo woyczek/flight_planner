@@ -4554,6 +4554,12 @@ function renderDa(C) {
 
 /** Niveau du plan fixé (ft) : champ, vol courant, résultats. */
 // ---------------------------------------------------------------- calcul et contrôle de route (SOG-0080, SOG-0081)
+/** Les lignes d'écart d'un itinéraire, celles que la page dit sous la route — SOG-0532 (3) : les règles enfreintes dites par leurs codes
+ *  (le groupe « Règles connues enfreintes ») ne repassent pas en texte ; SOG-0736 (3) : comptées pareil pour « Contrôler » et la prise. */
+const faultsOf = a => RE.faultLines(a?.reasons?.violates?.length ? {
+  ...a,
+  errors: []
+} : a);
 /** SOG-0736 (3) : la suite d'une demande sans contrôle, et sa cause (routeAsk). */
 const noCheck = cause => ({
   cause
@@ -4642,22 +4648,19 @@ async function routeAskRun(s, act, r, o, box, retry) {
       errors: a?.errors || [],
       violations: a?.faulty ? a.violations : 0 // SOG-0532 (4)
     };
-    // SOG-0532 (3) : les règles enfreintes dites par leurs codes (le groupe « Règles connues enfreintes ») ne repassent pas en texte
-    const lines = RE.faultLines(a?.reasons?.violates?.length ? {
-        ...a,
-        errors: []
-      } : a),
+    const lines = faultsOf(a),
       ok = !a?.verdict || a.verdict === 'conform' ? `<p class="f-muted" data-rcheck>${esc(tt(TX.rCheckOk))}</p>` : '';
     if (box) box.innerHTML = `${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
     S.ralts = null;
     if (a) altsPublish('check', [a], [r.points || []]); // la route tapée est déjà lue : ses points (INTEGRATION § 3 bis)
-    S.rcheck.n = lines.length; // SOG-0736 (3) : les écarts dits sous la route, redits par une copie de la même route
+    Object.assign(S.rcheck, { // SOG-0736 (3) : les écarts dits sous la route et le contrôle incomplet, redits par une copie
+      n: lines.length,
+      incomplete: a?.incomplete === true
+    });
     renderPts();
     refresh();
     routeDrawn(s);
-    return {
-      n: lines.length
-    };
+    return S.rcheck;
   }
   S.ralts = {
     list: n.plans,
@@ -5509,13 +5512,12 @@ async function fplCopy() {
     }) : '', ...RLN.jumpLines(S.rjumps, S.flight.route?.text, RLH)].filter(Boolean).join(' '); // SOG-0735 (c) : les sauts, repris
   // SOG-0736 (3) : copié dans le geste (Safari sur iPhone refuse après une attente) ; une route contrôlée inchangée (S.rcheck, ou prise
   // du calcul : jugée par le moteur, routeViolations) redit son résultat dans CETTE notification, sans relancer le contrôle
-  const rt = String(S.flight.route?.text || ''),
-    kept = S.flight.route?.from === 'engine' ? routeViolations() : S.rcheck && S.rcheck.text === rt && Number.isFinite(S.rcheck.n) ? S
-    .rcheck.n : null,
-    head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept != null ? `${copySaid({ n: kept })}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
+  const kept = CS.keptOf(S.flight.route, S.rcheck, routeViolations()),
+    head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept ? `${copySaid(kept)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
     tt(hf ? TX.fplCopiedHf : TX.fplCopied);
-  S.ctx.notify(`${head}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`, shown || hf || direct || stale || kept ? 'warn' : 'ok');
-  if (kept == null) copyCheck(!shown);
+  S.ctx.notify(`${head}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`, shown || hf || direct || stale || kept && !CS.good(kept) ?
+    'warn' : 'ok');
+  if (!kept) copyCheck(!shown);
 }
 /** SOG-0736 (3) : le contrôle de la route copiée, lancé aussitôt après la copie ; son résultat est dessiné sous la route (routeAsk) et
  *  dit par une notification — sauf quand le texte n'a été que montré (rien n'est « copié ») ; rien ne bloque. */
@@ -5523,7 +5525,7 @@ async function copyCheck(say) {
   const s = S,
     out = await routeAsk('check');
   if (gone(s) || !out || !say) return;
-  S.ctx.notify(copySaid(out), out.n === 0 ? 'ok' : 'warn');
+  S.ctx.notify(copySaid(out), CS.good(out) ? 'ok' : 'warn');
 }
 /** SOG-0736 (3) : la phrase du résultat (copy_said.js). */
 const copySaid = out => CS.copySaid(out, tt, tt(TX.rFail));
@@ -6639,7 +6641,9 @@ function routeTake(i) {
     from: 'engine',
     typed: [],
     calcFl: [a.fl, S.ralts?.fl, S.ralts?.n?.level?.fl].find(flOk) ?? null,
-    violations: a.faulty ? a.violations : 0 // SOG-0532 (4) : dit avant « Copier pour Eurocontrol »
+    violations: a.faulty ? a.violations : 0, // SOG-0532 (4) : dit avant « Copier pour Eurocontrol »
+    checkN: faultsOf(a).length, // SOG-0736 (3) : redits par la copie, comptés comme « Contrôler » les compte
+    incomplete: a.incomplete === true
   });
   ta.dispatchEvent(new Event('change', {
     bubbles: true
