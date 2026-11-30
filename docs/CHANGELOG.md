@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Fuel: a leg beyond the aircraft's usable fuel is said** (SOG-0737; cases F362, F363) — « Carburant au bloc (…) au-dessus du carburant utilisable de la fiche (…) : étape hors d’autonomie. », both quantities in the same unit.
 - **Fuel: a jump of more than 1 000 NM is said once, under the route** (SOG-0735 (1); case F360) — no more second line above « Copier pour Eurocontrol »; the notification of the copy still says it.
 - **Map: the weather of the route read offline says the age of its run in words beyond 12 hours** (SOG-0715; case D346 new; `modules/maps/wx_run.js`) — « Route weather · AROME, run du 29/11 à 12 h UTC (il y a 28 h) » when the run kept on the device is more than 12 hours old, « AROME 12 h » below; the age is written by the formatter of the suite (`fmtDur`), the name when it is shown (the age follows the clock); four languages; manual ×4.
 - **Map: the departure and the arrival of the route are no longer cut by the edge of the view** (SOG-0725, a minor defect seen on the phone: « LFRS » written partly outside the map; case D345 new) — `routeLabels` is given the size of the view (`env.view`) and, for the two ends only, asks only the places of their label that fit in it, the label being written there even over another text; the other points keep their four places.

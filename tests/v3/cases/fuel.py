@@ -13049,7 +13049,7 @@ def f361(c):
       'overHigh when the high end of the wind range does, the shortfall; nothing compared without a usable fuel, a fuel flow or a block',
       'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0737 (Features\' reading of 29 Nov: Carburant never compared the block with usableFuel — a leg of 20 h for a light '
-      'aircraft was said nowhere); the pure part, prepared before the ergonomist\'s words; invented values')
+      'aircraft was said nowhere); the pure part, the screen in F363; invented values')
 def f362(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
     got = c.js("""async () => {
@@ -13068,6 +13068,44 @@ def f362(c):
          what='over')
     c.eq(got[3:], [None] * 6, 'nothing compared: no usable fuel, a usable fuel of 0, no fuel flow, no block, no quote, no sheet',
          what='nothing')
+
+
+@case('F363', 'Result: a block fuel above the usable fuel of the sheet says « étape hors d’autonomie », the block and the usable fuel in '
+      'the SAME unit (the display unit, the sheet in another one); a block that holds says nothing', 'F', tags=('fuel', 'aircraft'),
+      designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0737, the ergonomist\'s words (train 24): « Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : '
+      'étape hors d’autonomie. », both quantities compared and shown in the same unit; French only (SOG-0680); invented sheets')
+def f363(c):
+    def open_with(usable):
+        sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': usable,
+                 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 5000}}
+        docs = flight_docs()
+        for d in docs:
+            if d[0].endswith('current_flight.json'):
+                d[1]['aircraft']['sheetId'] = 'C30J'
+        docs.append(['pilot/ABC/fuel.json', {'schema': 1, 'displayUnit': 'kg', 'entries': {}}, 'document'])
+        c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', sheet, 'document']])
+        wait_quote(c)
+        c.settle()
+
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    open_with(1000)  # 1 000 lb usable: about 454 kg, far below the block of the flight
+    sel = '[data-module=fuel] [data-block="result"] [data-overusable]'
+    c.until(f"!!document.querySelector('{sel}')", timeout=10000, what='the line « hors d’autonomie » (red before: absent)')
+    line = norm(c.text(sel) or '')
+    m = re.fullmatch(r'Carburant au bloc \(([\d ]+) kg\) au-dessus du carburant utilisable de la fiche \(454 kg\) : étape hors '
+                     r'd’autonomie\.', line)
+    c.ok(m is not None, line, 'the ergonomist\'s words, the block and the usable fuel both in kg (the sheet is in lb: 1 000 lb = 454 kg)')
+    c.ok(m is not None and int(m.group(1).replace(' ', '')) > 454, line, 'the block said is above the usable fuel said')
+    c.ok(c.js(f"document.querySelector('{sel}').classList.contains('f-warn')"), 'f-warn', 'a warning line')
+    for w in (390, 1280):  # for the relay: the result with the line
+        c.page.set_viewport_size({'width': w, 'height': 900})
+        c.settle()
+        c.js(f"document.querySelector('{sel}').scrollIntoView({{block: 'center'}})")
+        c.shot(f'F363_{c.design}_{w}_{c.lang}.png')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    open_with(400000)  # a block that holds
+    c.ok(c.js(f"!document.querySelector('{sel}')"), 'none', 'a block within the usable fuel: nothing said')
 
 
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '

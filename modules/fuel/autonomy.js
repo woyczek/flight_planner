@@ -1,5 +1,5 @@
-// V3 fuel — l'autonomie (SOG-0737, préparé sans ses mots) : le carburant au bloc du devis comparé au « Carburant utilisable » de la fiche
-// (usableFuel, frame/aerodb/sheets.js). Aucune phrase ici : les mots de l'écran viennent de l'ergonome, par le relais.
+// V3 fuel — l'autonomie (SOG-0737) : le carburant au bloc du devis comparé au « Carburant utilisable » de la fiche (usableFuel,
+// frame/aerodb/sheets.js). Aucune phrase ici : la ligne de l'écran (TX.overUsable, les mots de l'ergonome) est dans module.js.
 //
 // API :
 //   autonomy(quote, sheet) → null | { usable, block, blockHigh, over, overHigh, short }
