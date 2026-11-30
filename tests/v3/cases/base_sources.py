@@ -4083,7 +4083,7 @@ def k524(c):
             c.eq(sorted(set(urls)), ['FR-ENR-1.7-fr-FR.html'], 'France up to date, only the levels table missing: the ENR 1.7 page alone is asked (no ENR 5.1, no openAIP, no other source)', what='narrowed')
             # the zone to update (a source of the cycle newer than the build: not up to date): every source is called again, as before
             urls.clear()
-            (data / 'sia' / 'XML_SIA_2999-01-01.xml').write_text('<x/>', encoding='utf-8')
+            (data / 'sia' / 'XML_SIA_2100-01-01.xml').write_text('<x/>', encoding='utf-8')
             r = fetch(RJ.Job('base', 'fetch', {}), check_f({'zones': ['fr'], 'personal': []}), ctx)
             c.ok(len(set(urls)) > 1, str(sorted(set(urls))), 'a zone that is not up to date keeps every source of the country')
     finally:
