@@ -12501,3 +12501,55 @@ def l194(c):
     c.wait(7000)   # past two turns of the queue (5 s)
     c.eq(len([p for p in st['posts'] if p.get('verb') == 'build']), n, 'nothing was sent after « Annuler », the station being free', what='builds sent')
     c.check_errors()
+
+
+_L195_JS = r"""async () => {
+  const I = await import('/modules/data/sources_index.js'), M = await import('/modules/data/model.js');
+  const ok = { schema: 1, sources: [] };
+  const mk = (id, over = {}) => ({ id, zone: 'xx', publisher: 'Pub', country: 'Land', intake: ['deposit-pdf'], hand: 'only', personal: true, ...over });
+  const hostile = I.parseSourcesIndex({
+    schema: 1, sources: [mk('ok_one'), mk('ok_one'), mk('Caps'), mk('a'), mk('x'.repeat(25)), mk('goodzone', { zone: 'X!' }), mk('badhand', { hand: 'both' }), mk('badway', { intake: ['deposit-pdf', 'telepathy'] }),
+      mk('three', { intake: ['fetch', 'deposit-pdf', 'ead'] }), mk('empty', { intake: [] }), mk('fetchfirst', { intake: ['fetch', 'deposit-pdf'], hand: 'fallback' }), null, 7, 'x', mk('long_text', { publisher: 'P\u0000\u0007ub' + 'x'.repeat(200) })]
+  }).map(s => s.id);
+  const wrong = [I.parseSourcesIndex(null), I.parseSourcesIndex({ schema: 2, sources: [mk('okay')] }), I.parseSourcesIndex({ schema: 1, sources: 'x' }), I.parseSourcesIndex({ schema: 1, sources: Array.from({ length: 90 }, (_, i) => mk('s' + String(i).padStart(2, '0'))) })].map(a => a.length);
+  const pub = I.parseSourcesIndex({ schema: 1, sources: [mk('long_text', { publisher: 'P\u0000\u0007ub' + 'x'.repeat(200) })] })[0].publisher;
+  // the real index, read from the repository the way the module reads it
+  I.setSourcesIndex(ok);
+  const before = { ids: I.profileIds(), cov: M.isCovSource('austrocontrol') };
+  const loaded = await I.loadSourcesIndex();
+  const ids = I.profileIds();
+  const pdf = I.pdfEnrIds(), hand = I.handIds();
+  // a failing read keeps the previous reading
+  const kept = await I.loadSourcesIndex(async () => { throw new Error('offline') });
+  const keptAfter404 = await I.loadSourcesIndex(async () => ({ ok: false }));
+  // the three consumers, on a State that is only a profile
+  const cov = M.coverageOf({ state: 'done', result: { ok: true, zones: { at: { cycle: '2026-11-26', counts: { points: 3 }, sources: { declared: ['austrocontrol', 'zzz_unknown', 'fintraffic'], present: ['austrocontrol'] } } } } });
+  const status = M.statusOf({ state: 'done', result: { ok: true, current: '2026-11-26', parserVersion: 1, zones: { at: { state: 'never-built', reasons: [{ code: 'source-missing', source: 'austrocontrol' }], buildable: false }, zz: { state: 'never-built', reasons: [{ code: 'source-missing', source: 'zzz_unknown' }], buildable: false } } } });
+  const plan = status ? M.downloadPlan(status, ['at', 'zz']) : null;
+  return { hostile, wrong, pub, before, loadedCount: loaded.length, ids, pdf, hand, kept: kept.length, keptAfter404: keptAfter404.length,
+    declared: cov?.[0]?.declared, present: cov?.[0]?.present, plan: plan ? { waiting: plan.waiting, fetch: plan.fetch, unknown: plan.unknown } : null }
+}"""
+
+
+@case('L195', 'Données: the lists of the sources that have a PROFILE are READ from the generated index (frame/aerodb/sources/index.json), not written State by State (SOG-0743 point 2): the sources whose ENR 3.2 is deposited as a PDF, those whose hand is « only » (waiting for a file), those the coverage table knows — Austria and Finland (profiles only) are in all three, a source that is neither written nor in the index is ignored, a hostile or unreadable index is read as nothing, and the index is declared in meta.files (kept offline)', 'L', tags=('data',), phone=False,
+      rule='SOG-0743 (the relay, 30 Nov 2026, train 26 point 2): modules/data/upload.js (PDF_ENR_SOURCES), model_status.js (the hand sources that wait) and model_coverage.js (COV_SOURCES) named the sources one by one: a State added as a profile (austrocontrol, fintraffic) was neither recognised at the upload, nor waiting, nor in the coverage; sources_index.js reads the generated index (validated: identifiers 2 to 24 signs, closed lists of ways and hands, texts bounded, 64 entries at most), mount reads it once, and a failing read keeps the last reading; the bound of an identifier is the one of aero_cycles.SOURCE_ID')
+def l195(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js(_L195_JS)
+    c.eq(r['hostile'], ['ok_one', 'fetchfirst', 'long_text'], 'a hostile index keeps what is valid: no doubled identifier, no capital, none under 2 or over 24 signs, no bad zone, hand, way or number of ways, no entry that is not an object', what='parse')
+    c.eq(r['wrong'], [0, 0, 0, 64], 'a document that is not an index (null, schema 2, sources not a list) is read as nothing; ninety entries are cut to 64', what='bounds')
+    c.ok('\u0000' not in r['pub'] and '\u0007' not in r['pub'] and len(r['pub']) == 80, repr(r['pub']), 'a text of the repository is bounded to 80 signs and keeps no control character')
+    c.eq(r['before'], {'ids': [], 'cov': False}, 'before any reading, no source with a profile is known: the lists are the written ones alone', what='nothing read')
+    c.ok({'aimbe', 'austrocontrol', 'enav', 'fintraffic', 'naviair', 'skyguide'} <= set(r['ids']) and r['loadedCount'] == len(r['ids']), str(r['ids']), 'the index of the repository is read: the sources with a profile, Austria and Finland among them')
+    c.ok({'austrocontrol', 'fintraffic'} <= set(r['pdf']), str(r['pdf']), 'the sources whose ENR 3.2 is deposited as a PDF come from the index: Austria and Finland are there with no line written for them')
+    c.ok({'austrocontrol', 'fintraffic'} <= set(r['hand']), str(r['hand']), 'the sources whose hand is « only » (a file to deposit) come from the index')
+    c.eq([r['kept'], r['keptAfter404']], [len(r['ids']), len(r['ids'])], 'a read that fails (offline, 404) keeps the last reading, without an error', what='kept')
+    c.eq([r['declared'], r['present']], [['austrocontrol', 'fintraffic'], ['austrocontrol']], 'the coverage table keeps Austria and Finland in its sources, and drops a source that is neither written nor in the index', what='coverage')
+    c.eq(r['plan'], {'waiting': ['at'], 'fetch': ['zz'], 'unknown': []}, 'a State whose file is missing from a source of the index WAITS for a file (nothing to download); the same reason on an unknown source does not', what='waiting')
+    # no State is named one by one any more in the three places; the files are declared
+    for f in ('upload.js', 'model_status.js', 'model_coverage.js'):
+        src = (ROOT / 'modules' / 'data' / f).read_text(encoding='utf-8')
+        c.ok(not any(w in src for w in ("'naviair'", "'enav'", "'skyguide'", 'PDF_ENR_SOURCES')), f, f'{f} names no State one by one')
+    meta = (ROOT / 'modules' / 'data' / 'meta.js').read_text(encoding='utf-8')
+    c.ok("'sources_index.js'" in meta and "'../../frame/aerodb/sources/index.json'" in meta, '', 'sources_index.js and the generated index are two files of the module (meta.files: offline from the first visit)')
+    c.check_errors()

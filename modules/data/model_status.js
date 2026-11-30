@@ -1,6 +1,12 @@
 // V3 data — le calcul pur de l'état par zone (SPEC § 5.9, V3_SPECIFICATION § 10.44, SOG-0071 temps 2) : la lecture fermée de la réponse du verbe base/status (frame/aerodb/INTEGRATION.md « The state per zone »), le plan de « Mettre à jour » et la teinte
 // d'une zone d'après son état. Rien n'est dessiné ici et rien n'est demandé : le lanceur répond, la page lit et traduit les codes (texts.js). Tout ce que le lanceur dit est lu comme une entrée non fiable : listes fermées, textes courts, nombres bornés.
 
+/** Les sources dont l'ENR 3.2 se dépose en PDF et dont la main est à l'utilisateur seul : leur fichier manquant ou périmé se DÉPOSE, rien ne se télécharge (SOG-0541). Posée par sources_index.js à chaque lecture de l'index généré (SOG-0743) ; ce fichier-ci n'importe rien : Carburant le lit (status_kept.js) sans charger modules/data (L190, I26). */
+let HAND = [];
+export const setHandSources = ids => {
+  HAND = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
+};
+
 /** Les états d'une zone que le lanceur donne ; « en cours » (building) est celui de la page, jamais celui du lanceur. */
 export const ZONE_STATES = Object.freeze(['up-to-date', 'stale', 'never-built', 'failed']);
 /** Les codes de raison que la page sait dire (frame/aerodb/INTEGRATION.md) ; un code inconnu est gardé sous `unknown` (la zone reste signalée, sa raison est dite sans détail). */
@@ -262,7 +268,7 @@ export function downloadPlan(status, ids) {
       out.unknown.push(id);
       out.fetch.push(id);
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
-    else if (z.reasons.some(r => r.code === 'pickup-waiting' || (['aimbe', 'naviair', 'enav', 'skyguide'].includes(r.source) && !z
+    else if (z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z
         .buildable &&
         isHandReason(
           r)))) out.waiting

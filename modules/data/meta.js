@@ -23,7 +23,7 @@ export const meta = {
     'status.js', 'packs.js', 'model_world.js', 'world.js', 'model_coverage.js', 'covtable.js', 'upload.js', 'model_busy.js', 'busy.js',
     'model_countries.js', 'countries.js', 'model_todo.js', 'todo.js', 'later.js', 'registry.js', 'tours.js', 'model_tours.js',
     'model_setstate.js', 'setstate.js', 'xplane.js',
-    'zipmember.js', 'belgium.js', 'model_mapview.js',
+    'zipmember.js', 'belgium.js', 'model_mapview.js', 'sources_index.js', '../../frame/aerodb/sources/index.json',
     'mapview.js',
     'model_thread.js',
     'zoneop.js', 'select.js',

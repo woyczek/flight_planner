@@ -6,6 +6,9 @@ import {
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
 import * as M from './model.js';
 import {
+  loadSourcesIndex
+} from './sources_index.js';
+import {
   TX
 } from './texts.js';
 import {
@@ -538,6 +541,8 @@ function helpGroup() {
 }
 /** Monte l'écran dans el : le titre, les écouteurs, le « ? » de l'aide, puis la lecture et le dessin. */
 export async function mount(el, ctx) {
+  await loadSourcesIndex
+    (); // SOG-0743 : les sources à profil (dépôt en PDF, main, couverture) viennent de l'index généré, lu avant toute lecture du lanceur
   setState({
     el,
     ctx,
