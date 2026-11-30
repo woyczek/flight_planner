@@ -1,0 +1,108 @@
+{
+ "chapters": {
+  "pilot": {
+   "fuel": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   },
+   "maps": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   },
+   "atmosphere": {
+    "fr": "Comment s'en servir",
+    "en": "How to use it",
+    "de": "So geht's",
+    "es": "Cómo usarlo"
+   },
+   "report": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   },
+   "flightlog": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   },
+   "website": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   },
+   "settings": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   }
+  },
+  "company": {
+   "missions": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht's",
+    "es": "Cómo usarlo"
+   },
+   "aircraft": {
+    "fr": "Comment s'en servir",
+    "en": "How to use it",
+    "de": "So geht's",
+    "es": "Cómo usarlo"
+   },
+   "settings": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   }
+  },
+  "maintenance": {
+   "data": {
+    "fr": "Comment s'en servir",
+    "en": "How to use it",
+    "de": "So geht's",
+    "es": "Cómo usarla"
+   },
+   "aircraft": {
+    "fr": "Comment s'en servir",
+    "en": "How to use it",
+    "de": "So geht's",
+    "es": "Cómo usarlo"
+   },
+   "settings": {
+    "fr": "Comment s'en servir",
+    "en": "How to use",
+    "de": "So geht’s",
+    "es": "Cómo usarlo"
+   }
+  }
+ },
+ "tutorials": {
+  "join-airline": [
+   "fr",
+   "en",
+   "de",
+   "es"
+  ],
+  "prepare-flight": [
+   "fr",
+   "en",
+   "de",
+   "es"
+  ],
+  "write-report": [
+   "fr",
+   "en",
+   "de",
+   "es"
+  ]
+ }
+}
