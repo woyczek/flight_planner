@@ -13354,6 +13354,106 @@ def f367(c):
     c.shot(f'F367_{c.design}_390_{c.lang}.png')
 
 
+@case('F368', 'The opening of Fuel groups its late inputs (open_batch.js): the first quote after the first paint; then ONE refresh when '
+      'the alternate and the weather have arrived or failed (a failure is an arrival), at most at the deadline; a gesture never waits; '
+      'nothing expected: nothing waits', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0750, the ergonomist\'s rule (30 Nov): the first quote at once with what is on the device, out of the first paint; one '
+      'recalculation and one redraw for the late inputs, at most at 2.5 s; a gesture computes at once; no new memory')
+def f368(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const { createBatch } = await import('/modules/fuel/open_batch.js'), out = {};
+      const make = (expect, wait = 60000) => { const b = { runs: 0, later: null };
+        b.B = createBatch({ wait, expect: () => expect, run: () => b.runs++, later: f => { b.later = f; } }); return b; };
+      // the opening: the first refresh waits for the paint, then the late inputs are grouped
+      let b = make(['altn', 'wx']);
+      out.first = [b.B.hold(), b.runs];
+      b.later();
+      out.afterPaint = b.runs;
+      out.grouped = [b.B.hold(), b.B.hold(), b.runs];
+      b.B.done('altn');
+      out.oneLeft = b.runs;
+      b.B.done('wx');  // the weather arrived, or failed: the same
+      out.all = [b.runs, b.B.open, b.B.hold()];
+      // a gesture during the wait: at once, and nothing waits after it
+      b = make(['altn', 'wx']);
+      b.B.hold(); b.later(); b.B.hold();
+      b.B.end();
+      out.gesture = [b.runs, b.B.open, b.B.hold()];
+      // a gesture before the first paint: the first quote at once, the paint's turn does nothing more
+      b = make(['wx']);
+      b.B.hold(); b.B.end(); b.later();
+      out.early = b.runs;
+      // nothing expected (offline, no alternate): nothing waits after the first quote
+      b = make([]);
+      b.B.hold(); b.later();
+      out.none = [b.B.hold(), b.runs];
+      // the deadline: the grouped refresh at most at `wait`
+      b = make(['wx'], 80);
+      b.B.hold(); b.later(); b.B.hold();
+      await new Promise(r => setTimeout(r, 200));
+      out.deadline = [b.runs, b.B.open];
+      return out;
+    }""")
+    c.eq([got['first'], got['afterPaint']], [[True, 0], 1], 'the first quote is not drawn in the first paint, it comes right after', what='first')
+    c.eq([got['grouped'], got['oneLeft']], [[True, True, 1], 1], 'during the opening the refreshes wait, one input left: still one', what='grouped')
+    c.eq(got['all'], [2, False, False], 'the last input (arrived or failed): ONE refresh, then nothing waits', what='all')
+    c.eq(got['gesture'], [2, False, False], 'a gesture: the waiting refresh at once, nothing waits after it', what='gesture')
+    c.eq(got['early'], 1, 'a gesture before the paint: one quote, not two', what='early')
+    c.eq(got['none'], [False, 1], 'nothing expected: the next refresh is not held', what='none')
+    c.eq(got['deadline'], [2, False], 'an input that never comes: the grouped refresh at the deadline', what='deadline')
+
+
+_F369_INIT = """(() => {
+  window.__f369 = { calcs: 0, draws: 0, h: [] };
+  let cur;
+  Object.defineProperty(window, 'FuelModel', { configurable: true, get: () => cur, set: v => {
+    cur = v && Object.assign({}, v, { quote: (...a) => (window.__f369.q = (window.__f369.q || 0) + 1, v.quote(...a)) });
+  } });
+  new MutationObserver(() => {
+    const r = document.querySelector('[data-module=fuel] [data-block="result"]');
+    if (!r || r.__f369) return;
+    r.__f369 = 1;
+    let prev = Math.round(r.getBoundingClientRect().height);
+    new MutationObserver(() => {
+      const now = Math.round(r.getBoundingClientRect().height);
+      if (r.querySelector('[data-ctxunit]')) {  // a drawing of the quote (never the loading line)
+        window.__f369.draws++;
+        if (!window.__f369.h.length) window.__f369.h.push(prev, now);
+      }
+      prev = now;
+    }).observe(r, { childList: true });
+  }).observe(document, { childList: true, subtree: true });
+})();"""
+
+
+@case('F369', 'Opening Fuel on an unchanged flight: the quote is drawn TWICE — at once with what is on the device, then once when the late '
+      'inputs (alternate, weather of the aerodromes, winds aloft) have arrived or failed — never five times; its place is reserved before '
+      'the first one (nothing jumps)', 'F', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0750 (the profile of SOG-0727: at the opening, five refreshes each recomputing about 33 quotes and redrawing, long tasks of 55 '
+      'to 115 ms; the ergonomist\'s rule: exactly two calculations and two drawings); the case\'s flight and sheet, invented')
+def f369(c):
+    c.page.add_init_script(script=_F369_INIT)
+    sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000}}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', sheet, 'document']])
+    wait_quote(c)
+    c.wait(4000)  # beyond the deadline (2.5 s): every late input arrived, failed or given up
+    got = c.js("window.__f369")
+    quotes = got.get('q') or 0
+    c.eq(got['draws'], 2, 'the result drawn twice: the first quote, then the grouped one (red before: one drawing per refresh)', what='draws')
+    c.ok(quotes > 0 and quotes <= 2 * 40, quotes, 'the quote computed twice at most (about 33 quotes each: the series of levels; red '
+         'before: about 195)')
+    h = got['h']
+    c.ok(len(h) == 2 and abs(h[1] - h[0]) <= 8, h, 'the place of the result reserved before the first quote: nothing jumps at 390')
+    c.js("document.querySelector('[data-module=fuel] [data-block=\"result\"]').scrollIntoView({block: 'end'})")
+    c.shot(f'F369_{c.design}_390_{c.lang}.png')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
