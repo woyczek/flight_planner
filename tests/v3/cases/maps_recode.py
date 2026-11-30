@@ -11610,3 +11610,82 @@ def d344(c):
         c.ok(share >= .6, f'{name}: {round(share, 2)} of the diamond is still its colour', f'{name}: the diamond stays readable at its place (the ring of the point does not wipe it)')
         c.shot(f'D344_{c.width}_{name}.png')
     c.check_errors()
+
+
+@case('D345', 'SOG-0725: the departure and the arrival of the route on the Map are never cut by the edge of the view (a phone): only the places of their label that fit in the view are asked, and the label is written there even if another text is under it', 'D',
+      tags=('maps',), screens=False, static=True,
+      rule="SOG-0725 (a minor defect, Essais on D344 at 390 px: LFRS, the departure, written partly outside the view, cut by the left edge of the map; the relay: the departure and the arrival are served first, a text of rank (1) stays in the view, else it takes another place round its point): routeLabels reads the size of the view in env.view; for the two ends only, the places that go beyond it are dropped (when none fits, all stay as before); a middle point keeps its four places in the same order; without env.view nothing changes")
+def d345(c):
+    import shutil
+    import subprocess
+    src = (ROOT / 'modules' / 'maps' / 'render_route.js').read_text(encoding='utf-8')
+    rd = (ROOT / 'modules' / 'maps' / 'render.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"view:\s*Object\.freeze\(\{\s*W,\s*H\s*\}\)", rd) is not None, '', 'render.js gives the size of the view to the route labels (env.view = { W, H })')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: routeLabels was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const code = fs.readFileSync('modules/maps/render_route.js', 'utf8');
+const kit = {
+  halo() {},
+  ask(pl, req) {
+    const boxes = (req.boxes || []).filter(Boolean);
+    for (const r of boxes) if (pl.take(r)) { req.paint && req.paint(r); return r; }
+    if (!req.force) return null;
+    if (req.force === 'reserve') pl.add(boxes[0]);
+    req.paint && req.paint(boxes[0]);
+    return boxes[0];
+  }
+};
+const R = { kit, parts: {} };
+new Function('window', code)({ MapsRender: R });
+const P = R.parts.route;
+const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+const placer = () => { const l = []; return { l, free: r => !l.some(q => hit(r, q)), add: r => (l.push(r), true), take(r) { return this.free(r) ? this.add(r) : false; } }; };
+// the departure LFRS 30 px from the left edge of a 390 px view; the two places on its right are taken by other things
+const toC = (lat, lon) => ({ x: lon, y: lat });
+const route = [{ id: 'LFRS', lat: 300, lon: 30 }, { id: 'MID', lat: 300, lon: 200 }, { id: 'LFRN', lat: 300, lon: 360 }];
+const run = (env, blocked, pts = route) => {
+  const pl = placer();
+  for (const b of blocked) pl.add(b);
+  return P.routeLabels(pts, toC, 1, pl, [], null, env);
+};
+const theme = { accent: '#000' };
+const right = (x, y) => ({ x0: x, y0: y, x1: x + 90, y1: y + 20 });
+const edge = (L) => L.map(t => { const w = t.text.length * t.size * .6; return t.align === 'right' ? [t.x - w, t.x] : [t.x, t.x + w]; });
+const view = Object.freeze({ W: 390, H: 700 });
+const free = run({ theme, view }, []);
+// NE and SE of LFRS taken (a symbol, a screen label)
+const jam = [right(36, 300), right(36, 308)];
+const cut = run({ theme }, jam);
+const kept = run({ theme, view }, jam);
+const lf = L => L.find(t => t.text === 'LFRS');
+const mid = L => L.find(t => t.text === 'MID');
+// a middle point with its two right places taken keeps its old order (the left): not touched by the view
+const midJam = [right(207, 300), right(207, 308)];
+const m0 = run({ theme }, midJam), m1 = run({ theme, view }, midJam);
+// a departure whose four places all go beyond the view keeps them (nothing is dropped)
+const tiny = run({ theme, view: Object.freeze({ W: 20, H: 700 }) }, []);
+console.log(JSON.stringify({
+  free: [lf(free).align, edge([lf(free)])[0]],
+  cut: [lf(cut).align, edge([lf(cut)])[0]],
+  kept: [lf(kept).align, edge([lf(kept)])[0]],
+  mid0: mid(m0) && [mid(m0).align, mid(m0).x], mid1: mid(m1) && [mid(m1).align, mid(m1).x],
+  tiny: [lf(tiny).align, edge([lf(tiny)])[0]]
+}));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in got, str(got.get('error', '')), 'routeLabels runs under Node (its script is a classic one: window.MapsRender)')
+    if 'error' in got:
+        return
+    W = 390
+    inside = lambda e: e[0] >= 0 and e[1] <= W
+    c.eq(got['free'][0], 'left', 'nothing in the way: the departure keeps its usual place (north-east, to the right of its point)', what='free')
+    c.ok(not inside(got['cut'][1]), str(got['cut']), 'witness (without env.view, the old behaviour): with the two right places taken the departure goes to the LEFT of its point and is cut by the edge')
+    c.ok(inside(got['kept'][1]) and got['kept'][0] == 'left', str(got['kept']), 'with env.view the departure stays whole in the view (a place on the right, even over another text)')
+    c.eq(got['mid1'], got['mid0'], 'a middle point is not touched by the view: the same place as before', what='middle')
+    c.ok(got['tiny'][0] == 'left' and got['tiny'][1][0] == got['free'][1][0], str(got['tiny']), 'when no place fits in the view, none is dropped: the departure keeps its usual place')
+    c.ok('SOG-0725' in src, '', 'the code names SOG-0725 where the places are filtered')

@@ -86,6 +86,16 @@
       f0 = 12 * scale,
       out = [];
     if (pts.length < 2) return out;
+    // SOG-0725 : un texte de rang (1) (le départ, l'arrivée) reste entièrement dans la vue (env.view) : seules ses places qui y tiennent sont
+    // demandées (dans le même ordre), et s'il n'en est aucune toutes le restent ; il est écrit même sans place libre (force) : mieux vaut un
+    // nom lisible par-dessus un autre texte qu'un nom coupé par le bord
+    const v = env?.view,
+      inView = (spots, end) => {
+        if (!end || !v) return spots;
+        const fits = b => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= v.W && b.y1 <= v.H,
+          fit = spots.filter(fits);
+        return fit.length ? fit : spots;
+      };
     // SOG-0723 : le départ et l'arrivée sont servis en premier (et réservés), puis les noms des autres points
     const order = [...pts.keys()].sort((a, b) => ((b === 0 || b === pts.length - 1) ? 1 : 0) - ((a === 0 || a === pts.length - 1) ? 1 :
       0));
@@ -122,7 +132,7 @@
         anchor: q,
         force: end ? 'reserve' : false, // les deux bouts toujours écrits ET réservés : les autres textes les contournent
         // SOG-0723 : le nom du point passe avant « TOC » / « TOD » (le losange est réservé avant lui, jamais déplacé) : à sa place habituelle (nord-est), sinon sud-est, nord-ouest, sud-ouest
-        boxes: [r, {
+        boxes: inView([r, {
           x0: r.x0,
           y0: q.y + 8 * scale,
           x1: r.x1,
@@ -139,7 +149,7 @@
           x1: q.x - 10 * scale,
           y1: q.y + 8 * scale + (r.y1 - r.y0),
           align: 'right'
-        }],
+        }], end),
         paint: b => out.push({
           text,
           x: b.align === 'right' ? b.x1 : b.x0,
