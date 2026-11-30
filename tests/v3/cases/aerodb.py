@@ -24423,7 +24423,7 @@ def k729(c):
     import os
     import sys
     import tempfile
-    sys.path[:0] = [str(c.root / 'tools')]
+    sys.path[:0] = [str(ROOT / 'tools')]
     from route_engine import plan as P, view as V
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, rad = _sog532_bench(td, zone='xx', base_cycle='2026-10-29')
@@ -24442,8 +24442,8 @@ def k729(c):
         for k, v in {'meta': {}, 'points': [{'id': 'PTAAA', 'lat': 40.0, 'lon': 1.0}], 'navaids': [{'kind': 'VOR', 'id': 'NVA', 'lat': 40.1, 'lon': 1.1}], 'airways': [{'route': 'L1', 'a': {'id': 'PTAAA', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': 'PTBBB', 'lat': 40.5, 'lon': 1.5}, 'lower': 9500, 'upper': 19500, 'nm': 10}]}.items():
             files[f'sia/base/yy/2026-11-26/{k}.json'] = {'schema': 2, 'zone': 'yy', 'cycle': '2026-11-26', 'kind': k, 'data': v}
         files['sia/base/index.json'] = {'schema': 2, 'kind': 'index', 'zones': {
-            'xx': {'cycle': '2026-11-26', 'prefixes': ['ZZ'], 'kb': {'airways': 1, 'points': 1, 'navaids': 1}, 'cells': {50: [[0, 12]]}},
-            'yy': {'cycle': '2026-11-26', 'prefixes': ['YY'], 'kb': {'airways': 40, 'points': 30, 'navaids': 5}, 'cells': {40: [[1, 2]]}}}}
+            'xx': {'cycle': '2026-11-26', 'prefixes': ['ZZ'], 'kb': {'airways': 1, 'points': 1, 'navaids': 1}, 'cells': {'50': [[0, 12]]}},
+            'yy': {'cycle': '2026-11-26', 'prefixes': ['YY'], 'kb': {'airways': 40, 'points': 30, 'navaids': 5}, 'cells': {'40': [[1, 2]]}}}}
 
         def fly(day):
             p = P.compute(V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 250, 'date': day, 'alternatives': False, 'proposals': False}), data, rad, None)['primary']
