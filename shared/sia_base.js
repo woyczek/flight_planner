@@ -1027,6 +1027,43 @@
     }
     return [...grouped.values()];
   }
+  /** SOG-0749 (lot 1) : l'identifiant (codeId) que l'AIXM 4.5 donne aux FIR, aux UIR et aux cellules de route libre (un Ase de type RAS et de type local FRA : « LFFRASW » pour « FRANCE FRA - SOUTH-WEST CELL »). L'XML_SIA, d'où la base tient ces espaces,
+   *  n'a que leur type et leur nom : l'identifiant du RAD (LFFRASW, LFRRACC sans « ACC »…) était perdu. [{ type, name (majuscules, espaces repliés), code }] ; un code mal formé n'est pas gardé. */
+  function parseAixmCodes(doc) {
+    const out = [];
+    for (const ase of doc.getElementsByTagName('Ase')) {
+      const uid = ase.getElementsByTagName('AseUid')[0];
+      if (!uid) continue;
+      const raw = txt(uid, 'codeType').toUpperCase(),
+        type = raw === 'RAS' && txt(ase, 'txtLocalType').toUpperCase() === 'FRA' ? 'FRA' : raw,
+        code = txt(uid, 'codeId').trim();
+      if (/^(FIR|UIR|FRA)$/.test(type) && /^[A-Z0-9]{2,12}$/.test(code)) out.push({
+        type,
+        name: txt(ase, 'txtName').replace(/\s+/g, ' ').trim().toUpperCase(),
+        code
+      });
+    }
+    return out;
+  }
+  /** SOG-0749 (lot 1) : l'identifiant va aux FIR, UIR et cellules FRA de l'XML_SIA qui ont le même type et le même nom ; `code` est ajouté, jamais remplacé ; deux identifiants différents pour un même type et un même nom : aucun
+   *  (rien n'est deviné). Rien ne lit encore ce champ. Rend le nombre d'espaces qui l'ont reçu. */
+  function joinCodes(airspaces, codes) {
+    const by = new Map;
+    for (const c of codes || []) {
+      const k = c.type + '|' + c.name;
+      by.set(k, by.has(k) && by.get(k) !== c.code ? null : c.code);
+    }
+    let n = 0;
+    for (const a of airspaces || []) {
+      if (a.code || !/^(FIR|UIR|FRA)$/.test(a.type)) continue;
+      const code = by.get(a.type + '|' + String(a.name || '').replace(/\s+/g, ' ').trim().toUpperCase());
+      if (code) {
+        a.code = code;
+        n++;
+      }
+    }
+    return n;
+  }
   /** Obstacles de l'AIXM : hauteur maximale (ft) par cellule de 1° ({ 'lat|lon': ft }). */
   function parseAixmObstacles(text) {
     const out = {};
@@ -1618,6 +1655,7 @@
     const city = files.find(f => /^villes_geonames\.csv$/i.test(f.name)) || await appAsset('villes_geonames.csv');
     let airspaces = [],
       aixmAirspaces = [],
+      aixmCodes = [],
       obstacleMax = {},
       aero = null,
       vfrPoints = [];
@@ -1639,6 +1677,7 @@
         const doc = new DOMParser().parseFromString(t, 'application/xml');
         if (doc.querySelector('parsererror')) throw new Error(`AIXM 4.5 invalide : ${f.name}`);
         aixmAirspaces = parseAixmAirspaces(doc);
+        aixmCodes = parseAixmCodes(doc); // SOG-0749 (lot 1)
         await step('Analyse de l’AIXM : obstacles…', 0.3 * f.size);
         obstacleMax = parseAixmObstacles(t);
         await step('Analyse de l’AIXM : aérodromes et balises…', 0.2 * f.size);
@@ -1646,6 +1685,7 @@
         doneUnits += 0.3 * f.size;
       } else doneUnits += f.size;
     }
+    joinCodes(airspaces, aixmCodes);
     if (aixmAirspaces.length) {
       joinUsualNames(airspaces, aixmAirspaces);
       airspaces = airspaces.filter(a => !AIXM_TYPES.has(a.type)).concat(aixmAirspaces);
@@ -3170,6 +3210,8 @@
     majorCities,
     frenchFirRings,
     priorityRingsFromXmlSia,
+    parseAixmCodes,
+    joinCodes,
     sameFamilyOverlaps,
     joinZones,
     patch,
