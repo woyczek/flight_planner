@@ -4626,6 +4626,55 @@ def i71(c):
     c.eq([d({}), d({'issues': []}), d({'issues': [{'level': 'review'}]})], [[{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], [], [{'level': 'review'}]], 'absent: the default error; empty: none; a list: that list', what='behaviour')
 
 
+@case('I73', "Launcher, the list of the cycles (SOG-0743 point 1): a source that has a PROFILE gets its sets from the rule of its profile (aero_cycles.RULES), no line per State in tools/regen/base_cycle.py — an INVENTED profile is read like the four of the lot A, the four give what the readers of their own gave (no change), a source without a profile gives None", 'I', static=True,
+      rule="SOG-0743 (the relay of 30 Nov, train 26 point 1): base_cycle.py:187 named « aimbe / naviair / enav / skyguide » one by one and called the module of each: a profile added by a new State (austrocontrol, fintraffic) had no cycle in the list of the cycles; the line is now regen.base_cycle.sets_of(sid, rels, today), the rule of the profile or None; the case is red before (the function does not exist) and keeps what the four returned (equal to the sets_of of their modules on the same names)")
+def i73(c):
+    import copy
+    import importlib
+    import sys
+    sys.path.insert(0, str(c.root / 'tools'))
+    B = importlib.import_module('regen.base_cycle')
+    A = importlib.import_module('aero_cycles')
+    sets = importlib.import_module('aip.sets')
+    c.ok(callable(getattr(B, 'sets_of', None)), '', 'regen.base_cycle.sets_of(sid, rels, today) exists: the one place where a source gets its sets')
+    today = '2026-11-27'
+    src = (c.root / 'tools' / 'regen' / 'base_cycle.py').read_text(encoding='utf-8')
+    c.ok(not any(m in src for m in ('aim_be_enr', 'naviair_enr', 'enav_enr', 'skyguide_enr')), '', 'no line per State left in base_cycle.py (no reader module of a State is named there)')
+    # WHO has a set: by the way the profile takes the file in (a PDF deposited by the user), not by the rhythm of the source (the four of the lot A are on an AIRAC rhythm, NAVPT is on editions: K179, the pass of Sécurisation)
+    pdf = sorted(sid for sid, p in A.PROFILES.items() if 'deposit-pdf' in p['intake'])
+    c.eq(pdf, ['aimbe', 'austrocontrol', 'enav', 'fintraffic', 'naviair', 'skyguide'], 'the sources that deposit their ENR 3.2 as a PDF are the six of the lot A and of Austria and Finland', what='pdf sources')
+    # the four of the lot A: the same sets as the reader of their own (what they gave before)
+    legacy = {'aimbe': 'aim_be_enr', 'naviair': 'naviair_enr', 'enav': 'enav_enr', 'skyguide': 'skyguide_enr'}
+    for sid, mod in legacy.items():
+        rule = A.RULES[sid]
+        d1 = dict(zip(rule.names, ['2026-11-26', '2026-11-20']))
+        d2 = dict(zip(rule.names, ['2026-12-24', '2026-11-22']))
+        rels = [f'zones/{rule.zone}/' + rule.file_name(**d1), f'zones/{rule.zone}/' + rule.file_name(**d2)]
+        old = importlib.import_module(mod).sets_of(rels, today)
+        c.eq(B.sets_of(sid, rels, today), old, f'{sid}: the sets are what the reader of its own gave (in force and published in advance)', what=sid)
+        c.eq(B.source_set(sid, rels, today), old, f'{sid}: the list of the cycles gets that set (the one in force gives the cycle and the « stale » state; it is not dropped because the rhythm of the source is AIRAC)', what=sid + ' in the list')
+        c.ok(old and old['inForce'] and old['inForce']['cycle'], str(old), f'{sid}: the set in force gives a cycle')
+        c.eq(B.sets_of(sid, [], today), importlib.import_module(mod).sets_of([], today), f'{sid}: no file, same answer', what=sid + ' empty')
+    # the others keep the cycle that the launcher holds: no set, even where a file name could be read (NAVPT never had one)
+    for sid in ('sia', 'nats', 'enaire', 'airnav', 'avians', 'lfv', 'navpt'):
+        c.eq(B.source_set(sid, ['zones/xx/some_file_2026-11-26.xml'], today), None, f'{sid}: no set in the list of the cycles (it keeps the cycle of the launcher)', what=sid + ' none')
+    # a profile INVENTED: a State that has no module of its own
+    prof = copy.deepcopy(A.PROFILES['naviair'])
+    prof.update(id='xxsrc', zone='xx', file='xxsrc_xx_enr_{effective}_{deposit}.geojson')
+    rule = sets.Rule(prof)
+    A.RULES['xxsrc'] = rule
+    try:
+        names = [f'zones/xx/' + rule.file_name(effective='2026-11-26', deposit='2026-11-20'), 'zones/xx/' + rule.file_name(effective='2026-12-24', deposit='2026-11-22')]
+        got = B.sets_of('xxsrc', names, today)
+        c.ok(got is not None and got['inForce'] and got['inForce']['effective'] == '2026-11-26' and got['next'] and got['next']['effective'] == '2026-12-24', str(got),
+             'an invented profile: the set in force and the one published in advance are read from the names (no module, no line written for it)')
+        c.eq(got, rule.sets_of(names, today), 'and they are the rule of its profile', what='rule')
+    finally:
+        A.RULES.pop('xxsrc', None)
+    c.eq(B.sets_of('xxsrc', names, today), None, 'a source without a profile (the profile is gone): None', what='no profile')
+    c.eq(B.sets_of('faa', ['zones/us/x.geojson'], today), None, 'a source that has no profile (faa, a written list): None, as before', what='faa')
+
+
 @case('I72', 'The index of the screen of the sources (frame/aerodb/sources/index.json) is GENERATED from the profiles (tools/build_sources_index.py), is up to date, holds only what the screen displays (no layout, no members, no file pattern, no reader, no host, no cases), is deterministic, and is refused for a profile that is not valid (SOG-0741, decision of the ergonomist: « généré par un outil comme build_help.py ; un cas statique I vérifie qu\'il est à jour »)', 'I', static=True,
       rule='SOG-0741 (the ergonomist, 30 Nov 2026): « côté écran : frame/aerodb/sources/index.json, GÉNÉRÉ par un outil ; il ne contient que ce que l\'écran affiche (ni layout ni members) ; Données seul le lit, en une requête ; un cas statique I vérifie qu\'il est à jour » ; invented profile and invented names only')
 def i72(c):

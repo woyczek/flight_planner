@@ -27,10 +27,6 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import aero_cycles  # noqa: E402
-import aim_be_enr  # noqa: E402
-import naviair_enr  # noqa: E402
-import enav_enr  # noqa: E402
-import skyguide_enr  # noqa: E402
 import proc_readers  # noqa: E402
 import regen_jobs  # noqa: E402
 import types  # noqa: E402
@@ -141,6 +137,19 @@ def contents_of(items):
     return out
 
 
+def sets_of(sid, rels, today=None):
+    """The sets of a source from the NAMES of its files, for EVERY source that has a profile (SOG-0741, SOG-0743): the rule is the profile's (aero_cycles.RULES), never a line per State here; None for a source without a profile."""
+    rule = aero_cycles.RULES.get(sid)
+    return rule.sets_of(rels, today) if rule else None
+
+
+def source_set(sid, rels, today=None):
+    """The set that a source gives to the list of the cycles (SOG-0541, SOG-0743): only the sources whose ENR 3.2 is a PDF DEPOSITED by the user (the way `deposit-pdf` of the profile: the editions are dated in the names of the files) have one; the other sources (SIA, NATS, ENAIRE, AIRNAV, Avians, LFV, NAVPT) keep the cycle that the launcher holds."""
+    if 'deposit-pdf' not in ((aero_cycles.PROFILES.get(sid) or {}).get('intake') or ()):
+        return None
+    return sets_of(sid, rels, today)
+
+
 def run(job, args, ctx):
     data = ctx['data']
     today = ctx.get('today')
@@ -184,7 +193,7 @@ def run(job, args, ctx):
         ats = [t for (z, s), t in latest.items() if s == sid and (only is None or z == only)]
         at = max(ats) if ats else None
         held = (cycles.get(sid) or {}).get('cycle') if sid in aero_cycles.CYCLED else None
-        aim_set = (aim_be_enr.sets_of(rels, today) if sid == 'aimbe' else naviair_enr.sets_of(rels, today) if sid == 'naviair' else enav_enr.sets_of(rels, today) if sid == 'enav' else skyguide_enr.sets_of(rels,today) if sid == 'skyguide' else None)      # SOG-0541 : le jeu EN VIGUEUR dit le cycle et le « périmé » (jamais celui publié à l'avance), à défaut celui publié à l'avance
+        aim_set = source_set(sid, rels, today)      # SOG-0541 : le jeu EN VIGUEUR dit le cycle et le « périmé » (jamais celui publié à l'avance), à défaut celui publié à l'avance
         if aim_set:
             held = (aim_set['inForce'] or aim_set['next'] or {}).get('cycle')
         rhythm = src.get('rhythm')      # SOG-0369 : le rythme que le catalogue dit (airac | editions | daily | none) ; « none » : jamais « en retard » (elle dit son âge)
