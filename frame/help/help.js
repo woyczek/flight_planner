@@ -90,6 +90,15 @@
   /** Application dont le manuel est lu (c.app : pilot, maintenance ; frame/help/<app>.<langue>.md), Pilote par défaut. */
   const appOf = c => /^[a-z]+$/.test(c?.app || '') ? c.app : 'pilot';
   const tuts = {}; // « id.langue » → promesse du texte d'un tutoriel (null s'il est introuvable)
+  let chaptersIndex; // promesse de frame/help/chapters.json (null s'il est introuvable)
+  /** L'index de l'aide (frame/help/chapters.json, produit par build_help.py : quelques centaines d'octets) : le titre du pli de chaque
+   *  chapitre et les langues de chaque tutoriel, de quoi poser le panneau « Comment s'en servir » et la carte d'accueil SANS lire le
+   *  manuel (187 Ko) ni les tutoriels : le texte n'est lu qu'à la demande, au pli ouvert (SOG-0729). */
+  const index = c => chaptersIndex ||= fetch(new URL('frame/help/chapters.json', c.root), {
+    cache: 'no-cache'
+  }).then(r => r.ok ? r.json() : null).catch(() => null);
+  /** Langues où chercher un tutoriel, dans l'ordre : celle de l'appli, l'anglais (sa langue d'écriture), le français. */
+  const tutorialLangs = c => [...new Set([LANGS.includes(c.lang()) ? c.lang() : 'fr', 'en', 'fr'])];
 
   /** Texte du manuel de l'application affichée dans la langue de l'appli (repli : français) ; null s'il est introuvable. */
   async function manual(c) {
@@ -110,7 +119,7 @@
     const get = l => tuts[`${id}.${l}`] ||= fetch(new URL(`frame/help/tutorial/${id}.${l}.md`, c.root), {
       cache: 'no-cache'
     }).then(r => r.ok ? r.text() : null).catch(() => null);
-    for (const l of [...new Set([LANGS.includes(c.lang()) ? c.lang() : 'fr', 'en', 'fr'])]) {
+    for (const l of tutorialLangs(c)) {
       const text = await get(l);
       if (text) return {
         text: l === 'fr' ? frTypo(text) : text,
@@ -125,7 +134,7 @@
   function files(l, c = {}) {
     const lg = LANGS.includes(l) ? l : 'fr',
       tl = lg === 'fr' || lg === 'en' ? [lg] : [lg, 'en'];
-    return [`${appOf(c)}.${lg}.md`, ...(c.tutorials === false ? [] : TUTORIALS.flatMap(x => tl.map(k => `tutorial/${x.id}.${k}.md`)))];
+    return ['chapters.json', `${appOf(c)}.${lg}.md`, ...(c.tutorials === false ? [] : TUTORIALS.flatMap(x => tl.map(k => `tutorial/${x.id}.${k}.md`)))];
   }
   /** Note la carte d'accueil comme vue (device/help.json : welcomed) ; elle ne revient plus, et celle encore posée sous
    *  l'écran d'aide (le module reste dessous) est retirée. */
@@ -235,24 +244,45 @@
     }
   }
 
-  /** Panneau replié « Comment s'en servir » d'un module (élément à poser avant le module) ; null sans chapitre. */
+  const fills = new WeakMap(); // pli « Comment s'en servir » → sa lecture du manuel (une seule, à la première ouverture)
+  /** Panneau replié « Comment s'en servir » d'un module (élément à poser avant le module) ; null sans chapitre. SOG-0729 : posé
+   *  avec le titre de l'index (chapters.json) ; le manuel n'est lu qu'à l'ouverture du pli (tout de suite s'il était resté ouvert),
+   *  jamais pour un pli masqué ; sans index (hors ligne avant la première copie), l'ancienne lecture du manuel. */
   async function panel(id, c) {
-    const ch = split(await manual(c)).chapters[id],
-      sec = howTo(ch);
-    if (!sec) return null;
-    const state = (await c.own.get('device/help.json').catch(() => null)) || {},
-      d = document.createElement('details');
+    const state = (await c.own.get('device/help.json').catch(() => null)) || {};
     if (state.hidden?.[id]) return null; // masquée sur cet appareil (✕) : rouverte par « Revoir les premiers pas » de l'aide
+    const l = LANGS.includes(c.lang()) ? c.lang() : 'fr',
+      ix = await index(c),
+      titles = ix?.chapters?.[appOf(c)]?.[id];
+    if (ix && !titles) return null; // pas de chapitre pour ce module
+    const first = ix ? null : howTo(split(await manual(c)).chapters[id]);
+    if (!ix && !first) return null;
+    const raw = titles?.[l] || titles?.fr,
+      title = first ? first.title : l === 'fr' || !titles[l] ? frTypo(raw) : raw,
+      d = document.createElement('details');
     d.className = 'f-card f-help';
     d.dataset.help = id;
     d.open = !!state.open?.[id];
-    d.innerHTML = `<summary><span>${esc(sec.title)}</span><button type="button" class="f-help-x" data-x aria-label="${esc(c.t(T.hide))}" title="${esc(c.t(T.hide))}">✕</button></summary><div class="f-doc">${md(sec.body).html}</div><p><a href="#help?m=${encodeURIComponent(id)}">${esc(c.t(T.chapter))}</a></p>`;
-    labelTables(d, c.t);
-    // le chapitre de l'écran d'aide porte les mêmes ancres : ici elles ne sont que des repères (data-a), jamais deux id
-    for (const n of d.querySelectorAll('a[id]')) {
-      n.dataset.a = n.id;
-      n.removeAttribute('id');
-    }
+    d.innerHTML = `<summary><span>${esc(title)}</span><button type="button" class="f-help-x" data-x aria-label="${esc(c.t(T.hide))}" title="${esc(c.t(T.hide))}">✕</button></summary><div class="f-doc"></div><p><a href="#help?m=${encodeURIComponent(id)}">${esc(c.t(T.chapter))}</a></p>`;
+    const body = d.querySelector('.f-doc');
+    /** Le texte de la première section du chapitre, lu dans le manuel ; faux si le manuel est introuvable. */
+    const fill = async () => {
+      const sec = first || howTo(split(await manual(c)).chapters[id]);
+      if (!sec) {
+        body.innerHTML = `<p class="f-muted">${esc(c.t(T.missing))}</p>`;
+        return false;
+      }
+      body.innerHTML = md(sec.body).html;
+      labelTables(body, c.t);
+      // le chapitre de l'écran d'aide porte les mêmes ancres : ici elles ne sont que des repères (data-a), jamais deux id
+      for (const n of body.querySelectorAll('a[id]')) {
+        n.dataset.a = n.id;
+        n.removeAttribute('id');
+      }
+      return true;
+    };
+    let ready = null;
+    fills.set(d, () => ready ||= fill().then(ok => ok || (ready = null)));
     d.querySelector('[data-x]').onclick = async e => {
       e.preventDefault(); // le bouton est dans le <summary> : il ne plie ni ne déplie
       e.stopPropagation();
@@ -260,6 +290,7 @@
       await setHidden(c, id, true);
     };
     d.addEventListener('toggle', async () => {
+      if (d.open) fills.get(d)();
       const s = (await c.own.get('device/help.json').catch(() => null)) || {};
       await c.own.put('device/help.json', {
         ...s,
@@ -270,6 +301,7 @@
         updated_at: new Date().toISOString()
       });
     });
+    if (d.open) await fills.get(d)(); // resté ouvert sur cet appareil : son texte est là dès qu'il est posé
     return d;
   }
   /** ctx.help d'un module : open(sujet) ouvre son panneau (au paragraphe dont le sujet en gras commence par sujet) ;
@@ -280,12 +312,16 @@
         const d = view.querySelector(`[data-help="${CSS.escape(id)}"]`);
         if (!d) return false;
         d.open = true;
-        const s = String(subject).toLowerCase(),
-          p = s && ([...d.querySelectorAll('p')].find(x => x.querySelector('strong')?.textContent.toLowerCase().startsWith(s)) ||
+        const s = String(subject).toLowerCase();
+        // SOG-0729 : le texte du pli est lu à la demande : on défile quand il est là
+        (fills.get(d)?.() ?? Promise.resolve()).then(() => {
+          const p = s && ([...d.querySelectorAll('p')].find(x => x.querySelector('strong')?.textContent.toLowerCase().startsWith(
+              s)) ||
             d.querySelector(`[data-a="${CSS.escape(subject)}"]`)?.closest('p, li'));
-        (p || d).scrollIntoView({
-          block: 'start',
-          behavior: 'smooth'
+          (p || d).scrollIntoView({
+            block: 'start',
+            behavior: 'smooth'
+          });
         });
         return true;
       },
@@ -293,11 +329,16 @@
     });
   }
 
-  /** Liste des tutoriels (liens #help?t=<id>), « (en anglais) » quand la langue de l'appli manque. */
-  async function tutorialList(c) {
+  /** Liste des tutoriels (liens #help?t=<id>), « (en anglais) » quand la langue de l'appli manque ; fromIndex : les langues
+   *  viennent de l'index (chapters.json), aucun tutoriel n'est lu (la carte d'accueil, SOG-0729). */
+  async function tutorialList(c, fromIndex = false) {
     if (c.tutorials === false) return ''; // les tutoriels sont ceux de Pilote : pas dans le manuel d'une autre application
+    const known = fromIndex ? (await index(c))?.tutorials : null;
     const items = await Promise.all(TUTORIALS.map(async x => {
-      const got = await tutorial(c, x.id);
+      const lang = known?.[x.id] && tutorialLangs(c).find(k => known[x.id].includes(k)),
+        got = known?.[x.id] ? lang && {
+          lang
+        } : await tutorial(c, x.id);
       return got ? `<li><a href="#help?t=${encodeURIComponent(x.id)}">${esc(c.t(x.title))}</a>${got.lang !== c.lang() ? ` <span class="f-muted">${esc(c.t(T.inEnglish))}</span>` : ''}</li>` : '';
     }));
     return items.join('');
@@ -317,7 +358,7 @@
   async function welcome(c) {
     const s = (await c.own.get('device/help.json').catch(() => null)) || {};
     if (s.welcomed) return null;
-    const list = await tutorialList(c);
+    const list = await tutorialList(c, true);
     if (!list) return null;
     const d = document.createElement('div');
     d.className = 'f-card f-welcome';

@@ -31,7 +31,7 @@ For the agent of a module. The rules of the help itself are in [SPEC.md](SPEC.md
 
 ## 2. Nothing else to do in the module
 
-- The frame draws the folded panel at the top of the module as soon as the chapter is in the manual. `meta.help: false`
+- The frame draws the folded panel at the top of the module as soon as the chapter is in the manual — read from `frame/help/chapters.json` (written by `build_help.py`), NOT from the manual: the manual is read when the fold is opened (SOG-0729). `meta.help: false`
   hides it. The reader can dismiss it with its ✕ for good (per module, on the device); the chapter then offers "Show the
   first steps again".
 - `ctx.help.open('<subject>')` opens the panel at a paragraph (for a "?" next to a hard field, for instance);

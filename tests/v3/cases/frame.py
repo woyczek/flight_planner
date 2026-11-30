@@ -13423,3 +13423,54 @@ def a414(c):
     c.eq([u for u in seen if 'retry=' in u], [], 'no replay under ?retry= was tried (neither at once nor by the timer)', what='no replay')
     # the file we cut on purpose: when the service worker controls the page it answers 503 to the aborted meta.js, and the browser logs it (as in A263, roadmap.js)
     c.errors[:] = [e for e in c.errors if '/modules/hello/meta.js' not in e]
+
+
+@case('A415', 'The « Comment s’en servir » panel and the welcome card are posed from the index of the help (chapters.json) and the manual is read only when the fold is opened (SOG-0729): no manual of 187 KB and no tutorial at the opening of a screen; unfolding reads the manual of the application once; a fold left open reads it at once; a hidden fold reads nothing', 'A',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0729 (the ergonomist, performances P4): pilot.fr.md (187 KB), company.fr.md (131 KB), maintenance.fr.md (111 KB) were asked for at the opening of every screen to draw a FOLDED panel; the text is read on demand, the offline help keeps working (the service worker keeps the manual and the index)")
+def a415(c):
+    seen = []
+    c.context.on('request', lambda r: seen.append(r.url) if r.service_worker is None else None)   # the page's own requests, not the precache of the service worker
+
+    def manuals():
+        return [u for u in seen if re.search(r'/frame/help/(pilot|company|maintenance)\.[a-z]{2}\.md', u)]
+    m, P = '[data-module="flightlog"]', '[data-help="flightlog"]'
+    text = f"(document.querySelector('{P} .f-doc') || {{ textContent: '' }}).textContent.trim().length"
+    c.open('flightlog', flights=3)
+    c.until(f"!!document.querySelector('{P}')", timeout=15000, what='the panel is posed')
+    c.wait(1500)   # time for the frame to ask for anything else
+    c.eq(manuals(), [], 'at the opening the page asks for NO manual', what='manuals asked for')
+    c.eq([u for u in seen if '/frame/help/tutorial/' in u], [], 'and no tutorial (the welcome card is posed from the index)', what='tutorials asked for')
+    c.ok(any(u.split('?')[0].endswith('/frame/help/chapters.json') for u in seen), [u for u in seen if '/frame/help/' in u], 'the index of the help is asked for instead')
+    if c.count('[data-welcome]'):
+        c.eq(c.count('[data-welcome] a[href^="#help?t="]'), 3, 'the welcome card lists the three tutorials', what='tutorial links')
+    c.eq(c.js(f"document.querySelector('{P}').open"), False, 'the panel is folded', what='open')
+    c.eq(c.js(text), 0, 'and has no text yet', what='text length')
+    c.ok(len(norm(c.text(f'{P} summary span'))) > 3, c.text(f'{P} summary span'), 'its title is there, from the index')
+    # unfolding reads the manual of the application, once
+    c.tap(f'{P} summary')
+    c.until(f"{text} > 40", timeout=15000, what='the text of the fold')
+    c.eq(len(manuals()), 1, 'unfolding reads the manual of the application once', what='manuals asked for')
+    c.until_doc('device/help.json', lambda d: d and d.get('open', {}).get('flightlog') is True, what='the device keeps the fold open')
+    # folded again, then opened by the module's own call (ctx.help.open): the text is already read, nothing more is asked for
+    c.tap(f'{P} summary')
+    c.until_doc('device/help.json', lambda d: d and d.get('open', {}).get('flightlog') is False, what='the device keeps the fold closed')
+    c.eq(c.js(f"window.SogHelp.forModule('flightlog', document).open('')"), True, 'ctx.help.open opens the fold', what='open() result')
+    c.until(f"document.querySelector('{P}').open", what='the fold is open')
+    c.until_doc('device/help.json', lambda d: d and d.get('open', {}).get('flightlog') is True, what='the device keeps it open')
+    c.eq(len(manuals()), 1, 'the manual is not asked for a second time', what='manuals asked for')
+    # left open: its text is there at once after a reload
+    del seen[:]
+    c.page.reload(wait_until='load')
+    c.ready('flightlog')
+    c.until(f"!!document.querySelector('{P}') && document.querySelector('{P}').open && {text} > 40", timeout=15000, what='a fold left open shows its text')
+    # hidden (✕): nothing is read for it
+    c.tap(f'{P} [data-x]')
+    c.until_doc('device/help.json', lambda d: d and d.get('hidden', {}).get('flightlog') is True, what='the device keeps the panel hidden')
+    del seen[:]
+    c.page.reload(wait_until='load')
+    c.ready('flightlog')
+    c.wait(1500)
+    c.eq(c.count(P), 0, 'a hidden panel is not posed', what='panels')
+    c.eq(manuals(), [], 'and no manual is read for it', what='manuals asked for')
+    c.check_errors()

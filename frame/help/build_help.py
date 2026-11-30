@@ -19,6 +19,9 @@ Règles :
     français obligatoires, un seul titre « # » en tête, chaque image citée présente dans tutorial/img/, sinon refus ;
     une traduction porte <!-- en: <empreinte> --> de l'anglais (« à retraduire » sinon) ; allemand ou espagnol absent :
     signalé (l'anglais est affiché) ;
+  · chapters.json (SOG-0729) : pour chaque application, le titre de la première section « ## … » de chaque chapitre (par langue),
+    et les langues de chaque tutoriel : le cadre pose le panneau replié « Comment s'en servir » et la carte d'accueil SANS lire
+    le manuel (187 Ko) ni les tutoriels ; le texte n'est lu qu'à la demande (le pli ouvert) ;
   · --check : vérifie et dit ce qui changerait, sans écrire.
 Usage : python frame/help/build_help.py [--check]
 """
@@ -159,6 +162,13 @@ def anchor_errors(mid, texts):
     return out
 
 
+def tutorial_langs():
+    """{ id du tutoriel : [langues présentes] } (TUTORIALS de help.js), dans l'ordre de LANGS."""
+    m = re.search(r'const TUTORIALS = \[(.*?)\];', read(os.path.join(HERE, 'help.js')), re.S)
+    ids = re.findall(r"\bid:\s*'([\w-]+)'", m.group(1)) if m else []
+    return {t: [l for l in LANGS if os.path.isfile(os.path.join(HERE, 'tutorial', f'{t}.{l}.md'))] for t in ids}
+
+
 def tutorial_check():
     """Tutoriels (TUTORIALS de help.js) : (erreurs, notes) — anglais et français présents, titre, images, empreintes."""
     errors, notes = [], []
@@ -261,6 +271,18 @@ def main(args):
                 if not check:
                     with open(p, 'w', encoding='utf-8', newline='\n') as f:
                         f.write(out)
+    # SOG-0729 : l'index lu à la place du manuel (titre du pli de chaque chapitre, langues des tutoriels)
+    index = {'chapters': {}, 'tutorials': tutorial_langs()}
+    for a, ms in apps.items():
+        ids = [m for m in ms if m in chapter] + [mid for mid, _ in FRAME_CHAPTERS if mid in chapter]
+        index['chapters'][a] = {i: {lang: re.search(r'^## +(.+)$', t, re.M).group(1).strip() for lang, t in chapter[i].items()} for i in ids}
+    out = json.dumps(index, ensure_ascii=False, indent=1) + '\n'
+    p = os.path.join(HERE, 'chapters.json')
+    if not os.path.isfile(p) or read(p) != out:
+        changed.append('frame/help/chapters.json')
+        if not check:
+            with open(p, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(out)
     print(f'{", ".join(counts)} chapitre(s) ; {len(changed)} fichier(s) {"à écrire" if check else "écrit(s)"}' + (f' : {", ".join(changed)}' if changed else ''))
 
 
