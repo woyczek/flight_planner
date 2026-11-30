@@ -13737,7 +13737,8 @@ def f374(c):
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='AeroDB « composition » (2cf63220d, the relay for train 25): space_dct_limit gives space (X alone), except (the Ys), rule (the RAD '
-      'id), from_point, to_point, nm, limit_nm, inside_nm; « hors » in French only (SOG-0680); an invented fact')
+      'id), from_point, to_point, nm, limit_nm, inside_nm; « hors » and the climb label in the four languages (one language per '
+      'screen, the relay on the capture of SOG-0761); an invented fact')
 def f376(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
     got = c.js("""async () => {
@@ -13747,7 +13748,9 @@ def f376(c):
         n = RE.normalize({ ok: true, alternatives: [{ id: 'a1', name: 'Direct', route: 'XQAD1 XQPAA XQPBB XQAD2', distanceNm: 300, fl: 270,
           segments: [], verdict: 'violates', violations: [lim({ space: 'LFFFACC', except: ['LFFRAC', 'LFFRASW'], rule: 'LF9999' }),
             lim({ space: 'EGTTLON' }), lim({ space: 'LFFFACC', except: ['LFFRAC'] }), lim({ space: 'LFFFACC', rule: 'LF9999' })] }] }, 'compute', {});
-      return (n.plans[0]?.reasons?.violates || []).map(r => RR.compose(r, t, 'fr'));
+      const en = (row, v = {}) => String(row[1]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), CC = await import('/modules/fuel/climb_chart.js');
+      return [...(n.plans[0]?.reasons?.violates || []).map(r => RR.compose(r, t, 'fr')), RR.compose(n.plans[0].reasons.violates[0], en, 'en'),
+        CC.TX.now.map(r => r.replace('{a}', 'FL085').replace('{v}', '155 kt'))];
     }""")
     c.eq(got, ['XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW (LF9999)',
                'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans EGTTLON',
@@ -13755,6 +13758,10 @@ def f376(c):
                'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC (LF9999)'],
          'the space with its exclusions and its rule, through the engine\'s response as the screen reads it (red before: « dans LFFFACC », '
          'the whole FIR); without them, the sentence of before', what='space')
+    # one language per screen (the relay, 30 Nov): the words of the exclusion and the label of the climb point in the four languages
+    c.eq(got[4:], ['XQPAA–XQPBB: direct of 48 NM, limit 0 NM in LFFFACC except LFFRAC and LFFRASW (LF9999)',
+                   ['FL085 · consigne 155 kt', 'FL085 · target 155 kt', 'FL085 · Vorgabe 155 kt', 'FL085 · consigna 155 kt']],
+         'the English screen says them in English (never « hors », never « consigne »)', what='languages')
 
 
 _F375_STATE = """() => { const g = document.querySelector('[data-module=fuel] svg[data-chart=climb] g[data-climbnow]'),
