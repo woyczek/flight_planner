@@ -830,7 +830,7 @@ raw sources are no longer published: `tools/data_template/.gitignore` ignores `s
 - **Tests**: K52 (mirror), K53 (arguments, registration, `MIN_GAP`, error codes), K54 (`base/fetch` on a fake network, a temporary git repository), K55 (`base/purge` on a temporary tree),
   K56 (the template `.gitignore` through `git check-ignore`). No test downloads anything: `aero_fetch.get` and the provider functions are replaced.
 
-## 5 octies. Source profiles and the contract of an ENR reader (SOG-0741, step 0b, 1 December 2026)
+## 5 octies. Source profiles and the contract of an ENR reader (SOG-0741, step 0b, 30 November 2026)
 
 **Goal** (the user: « there may be 350 readers in the end »): adding a State whose layout is known is ADDING files, never changing one. The tool that writes a reader for a State delivers files that conform to this section, and nothing else.
 
@@ -842,9 +842,9 @@ raw sources are no longer published: `tools/data_template/.gitignore` ignores `s
 
 1. `frame/aerodb/sources/<id>.json` — the PROFILE, the only declaration of the source (`schema.json` is its schema; no translated text, no path, no free pattern: `reader` is an identifier, `file` a template with four named dates, `layout` a bounded object of short plain values).
 2. `tools/aip/readers/<family>.py` — only if its LAYOUT is new (a family serves every State that prints the same layout: what differs between two States is in the `layout` and the `country` of their profiles). One line in the closed table `tools/aip/readers/__init__.py` (`TABLE`: identifier → module, `v1`).
-3. Its cases (`tests/v3/cases/aerodb.py`, the numbers given by the ergonomist, invented fixtures only: no page, no name, no number of a user's file).
+3. Its cases, in a file of their OWN, `tests/v3/cases/aip_<family>.py` (never in `aerodb.py`, the most modified file of the repository: a tool that appended there would conflict at every rebase), with case numbers given by the RELAY (the range K800 to K899 is kept for the files of the families of the user's tool) and invented fixtures only (no page, no name, no number of a user's file). The runner reads a list of the case files, `CASE_FILES` in `tests/v3/lib.py`: a new file is NAMED there, one entry: the second and last line allowed outside new files (the first is the line of `TABLE`).
 
-The diff of an inclusion therefore contains NEW files (a profile, a reader module, cases) and ONE added line in `TABLE`; the review is the review of those files (Sécurisation reads the parser as a parser of an untrusted document). Nothing of the route ENGINE is delivered in a lot of readers: the control of the cruising-level series, floors and bands is a lot of its own (a module apart from `engine.py`, measured on the reference flights).
+The diff of an inclusion therefore contains NEW files (a profile, a reader module, a file of cases) and exactly TWO added lines in existing files (`TABLE`, `CASE_FILES`); the review is the review of those files (Sécurisation reads the parser as a parser of an untrusted document). Nothing of the route ENGINE is delivered in a lot of readers: the control of the cruising-level series, floors and bands is a lot of its own (a module apart from `engine.py`, measured on the reference flights).
 
 ### The three things a reader exposes (contract `v1`)
 
@@ -874,7 +874,7 @@ A reader keeps nothing. Whatever the common code keeps for a document (a cache o
 
 ### The model
 
-`tools/aip/readers/model.py` is the MODEL reader (invented layout, about 100 lines: copy it, keep its structure, delete what the layout does not need); case K738 is the MODEL case (an invented profile, the reading, the refusals, the dates, the loader that names what it refuses). K739 holds the three static rules (no « if the source is X »; every host of a profile is in the closed list `aip.sources.HOSTS`, a host is ADDED there by decision; every reader of a profile is a key of `TABLE`, and every module of the folder is a key). A new family's cases are written on the same model: invented pages in the layout, one case for ownership (the State, the heading, the amendment on every page), one for the legs (the printed distance, a point that cannot be read, a continuation), one for the bounds and the refusals, one for the deposit through `base/upload`.
+`tools/aip/readers/model.py` is the MODEL reader (invented layout, about 100 lines: copy it, keep its structure, delete what the layout does not need); case K738 is the MODEL case (an invented profile, the reading, the refusals, the dates, the loader that names what it refuses). K739 holds the three static rules (no « if the source is X »; every host of a profile is in the closed list `aip.sources.HOSTS`, a host is ADDED there by decision; every reader of a profile is a key of `TABLE`, and every module of the folder is a key). A new family's cases (file `aip_<family>.py`) are written on the same model: invented pages in the layout, one case for ownership (the State, the heading, the amendment on every page), one for the legs (the printed distance, a point that cannot be read, a continuation), one for the bounds and the refusals, one for the deposit through `base/upload`.
 
 ## 6. Invariants
 
