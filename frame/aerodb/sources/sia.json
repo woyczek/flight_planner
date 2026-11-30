@@ -1,0 +1,38 @@
+{
+  "id": "sia",
+  "zone": "fr",
+  "kind": "enr",
+  "publisher": "SIA France",
+  "country": "France",
+  "contents": [
+    "airspace",
+    "aerodromes",
+    "navaids",
+    "points",
+    "vfr_points",
+    "airways",
+    "obstacles"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "",
+  "intake": [
+    "deposit-package"
+  ],
+  "folder": "root",
+  "caseless": true,
+  "files": {
+    "aixm": "AIXM4.5_all_FR_OM_{effective:iso}.xml",
+    "xml_sia": "XML_SIA_{effective:iso}.xml",
+    "derive": "sia-airspaces-{effective:iso}.xml"
+  },
+  "dating": [
+    "aixm",
+    "xml_sia",
+    "derive"
+  ],
+  "reader": "sia",
+  "cases": [
+    "K76"
+  ]
+}

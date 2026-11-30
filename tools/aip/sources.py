@@ -22,6 +22,7 @@ HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a 
 }
 SKIP = ('schema.json', 'index.json')
 FOLDER_WORDS = {'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}      # the words of the root folder RESERVED to the sources of today (a NEW State that publishes AIXM 5.1 goes in the folder of its zone): a profile that writes `folder` must be in this list under that word
+CASELESS_SOURCES = ('sia',)      # `caseless` is an INHERITANCE of the SIA (its patterns ignored the case); closed to the new profiles
 LABEL_SOURCES = ('enaire',)      # `{label}` is open to ENAIRE alone
 
 
@@ -60,6 +61,9 @@ def _read(folder):
                     continue
                 if '{label' in json.dumps(p.get('files') or p.get('file')) and p['id'] not in LABEL_SOURCES:
                     problems.append(f'label:{sid}')
+                    continue
+                if p.get('caseless') and p['id'] not in CASELESS_SOURCES:
+                    problems.append(f'caseless:{sid}')
                     continue
                 if p.get('dater') and p['dater'] not in readers.DATERS:
                     problems.append(f'dater:{sid}')

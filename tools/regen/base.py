@@ -67,7 +67,6 @@ MANIFEST = 'manifest.json'
 MAJOR = 'cities_major.json'
 ZONE_ID = re.compile(r'^[a-z0-9_-]{2,12}$')
 CYCLE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-AIRAC_NAME = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4}-\d{2}-\d{2})\.xml$', re.I)
 SAFE_NAME = re.compile(r'^[\w .()+-]{1,150}$')          # nom de fichier d'entrée admis (jamais « | », « # », « % », « : », séparateur)
 INPUT_EXT = re.compile(r'\.(xml|geojson|json|txt|air)$', re.I)
 SUB_DIRS = ('openaip', 'aixm5', 'geojson')               # sous-dossiers des sources dans data/sia/ (sia_base.js : SOURCE_DIRS) ; zones/<zone>/ en plus
@@ -378,7 +377,7 @@ def check(a):
     return {'zones': zones, 'personal': sorted(set(personal))}
 
 
-SIA_RAW = aero_cycles.SIA_RAW  # les XML bruts du SIA (la racine de data/sia/ avant le déplacement ; leur nouvel emplacement : tools/aero_cycles.py)
+sia_name = aero_cycles.sia_name  # les XML bruts du SIA (la racine de data/sia/ avant le déplacement ; leur nouvel emplacement : tools/aero_cycles.py)
 
 
 def list_inputs(data, today=None):
@@ -434,7 +433,7 @@ def airac_in_force(today=None):
 def cycle_of(inputs, today=None):
     """Cycle de la construction : la date la plus récente des fichiers du SIA datés (la règle de sia_base.js › build), sinon le cycle AIRAC en
     vigueur."""
-    dates = sorted({m.group(1) for rel in inputs for m in [AIRAC_NAME.match(rel)] if m})
+    dates = sorted({d for rel in inputs for d in [aero_cycles.sia_date(rel)] if d})
     return dates[-1] if dates else airac_in_force(today)
 
 
@@ -861,7 +860,7 @@ def build(job, args, ctx):
            # et qui gardent le précédent (dites, jamais en silence), et d'où viennent les XML du SIA (l'emplacement nouveau, ou l'ancien en repli)
            'builtWith': {s: v['cycle'] for s, v in sources.items()},
            'previous': [{'source': s, 'cycle': v['cycle'], 'current': v['current']} for s, v in sources.items() if v['cycle'] and v['stale']],
-           'siaFrom': {'new': [m['name'] for m in moved], 'legacy': sorted(rel for rel in legacy if SIA_RAW.match(rel))},
+           'siaFrom': {'new': [m['name'] for m in moved], 'legacy': sorted(rel for rel in legacy if sia_name(rel))},
            'built': built, 'failed': failed, 'unread': [u for u in unread if u['zone'] in built], 'excluded': excluded,
            'big': [b for z in built for b in st[z].get('big', [])], 'readCap': cap,
            'commits': [{'zone': z, 'commit': st[z].get('commit')} for z in built], 'zones': {z: dict(st[z]) for z in zones},

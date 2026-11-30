@@ -44,13 +44,14 @@ class Rule:
         if self.dated == bool(profile.get('dater')):      # a template with a date does not name a dater, a template without one MUST (the date is in the content)
             raise ValueError('a template with a date takes no dater, a template with none needs one')
         folder = profile.get('folder', 'zone')
+        self.caseless = bool(profile.get('caseless'))      # an INHERITANCE of the SIA (its patterns were caseless): closed to the new profiles
         if folder not in FOLDERS:
             raise ValueError('the folder is not one of the words of the closed list')
         self.zone, self.template = str(profile['zone']), template
         self.prefix = f'zones/{self.zone}/' if FOLDERS[folder] is None else FOLDERS[folder]
         self.start = next(iter(starts)) if starts else None
         self.parts = parts
-        self.file = re.compile(re.escape(parts[0]) + ''.join(f'(?P<{n}>{LABEL if n == "label" else _FORMS[self.forms[n]][0]})' + re.escape(parts[i + 1]) for i, n in enumerate(self.names)) + r'\Z', re.A)
+        self.file = re.compile(re.escape(parts[0]) + ''.join(f'(?P<{n}>{LABEL if n == "label" else _FORMS[self.forms[n]][0]})' + re.escape(parts[i + 1]) for i, n in enumerate(self.names)) + r'\Z', re.A | (re.I if self.caseless else 0))
         self.name = parts[0].rstrip('_')      # the name of the collection: what comes before the first date, without the last « _ »
 
     def file_name(self, **dates):
@@ -72,6 +73,16 @@ class Rule:
         """Is this path (relative to data/sia/) a file of the rule BY ITS SHAPE (the folder, the name), whatever its date: the files that a dater reads, and the files that a filter must not leave."""
         path = str(rel).replace(chr(92), '/')
         return path.startswith(self.prefix) and bool(self.file.fullmatch(path[len(self.prefix):]))
+
+    def shape(self, rel):
+        """The RAW parts of a path of the rule (relative to data/sia/), as written in the name (strings, no date checked), or None: for the lists of dates that look at the shape alone."""
+        path = str(rel).replace(chr(92), '/')
+        m = self.file.fullmatch(path[len(self.prefix):]) if path.startswith(self.prefix) else None
+        return m.groupdict() if m else None
+
+    def name_matches(self, name):
+        """Is this NAME (the last segment, in whatever folder: the folders of the cycles under data/local/sources/) a file of the rule by its shape."""
+        return bool(self.file.fullmatch(str(name)))
 
     def status(self, dates, today=None):
         """The state of a set at `today`: { effective, deposited, cycle (the AIRAC cycle of the later of the date of effect and the deposit), state ('future' | 'current' | 'expired'), expires (the start of the NEXT cycle, from which it is out of date) }."""
@@ -151,14 +162,21 @@ class RoleRules:
         if not isinstance(files, dict) or not dating or any(r not in files for r in dating):
             raise ValueError('the roles that date the cycle are not roles of the files')
         self.zone = str(profile['zone'])
-        self.roles = {r: Rule({'zone': self.zone, 'file': t, 'folder': profile.get('folder', 'zone'), 'dater': profile.get('dater')}) for r, t in files.items()}
+        self.roles = {r: Rule({'zone': self.zone, 'file': t, 'folder': profile.get('folder', 'zone'), 'dater': profile.get('dater'), 'caseless': profile.get('caseless')}) for r, t in files.items()}
         self.dating = dating
         self.name = self.roles[dating[0]].name
         self.start = self.roles[dating[0]].start
         self.dated = self.roles[dating[0]].dated
+        self.keeps_all = profile.get('folder') == 'root'      # the files of the root folder (the SIA): the build reads EVERY cycle that is there and chooses the cycle itself; nothing is left out of the list
 
     def matches(self, rel):
         return any(rule.matches(rel) for rule in self.roles.values())
+
+    def shape(self, rel):
+        return next((x for x in (rule.shape(rel) for rule in self.roles.values()) if x), None)
+
+    def name_matches(self, name):
+        return any(rule.name_matches(name) for rule in self.roles.values())
 
     def role_of(self, name):
         """The role whose template the NAME has (by its shape alone), or None."""
@@ -184,7 +202,7 @@ class RoleRules:
     def filter(self, rels, today=None):
         """The paths `rels` without the files of this source that the build does not read; the order is kept."""
         rels = list(rels)
-        if not self.dated:
+        if not self.dated or self.keeps_all:
             return rels
         prefix = self.roles[self.dating[0]].prefix
         keep, limit = set(), None

@@ -97,6 +97,10 @@
       "type": "string",
       "enum": ["root", "aixm5"]
     },
+    "caseless": {
+      "description": "true: the names of the files are read WITHOUT regard to the case. An INHERITANCE of the SIA (its patterns ignored the case before the profiles): CLOSED to the new profiles (a case keeps the list of the sources that may write it).",
+      "type": "boolean"
+    },
     "dater": {
       "description": "A profile whose templates have NO date names the dater, in a closed table, that reads the date of the file from its CONTENT (aixm51_validity: the start of validity of an AIXM 5.1 set); a profile with a date in its templates refuses it. Named by the format, not by the publisher.",
       "type": "string",
