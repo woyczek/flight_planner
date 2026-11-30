@@ -138,7 +138,7 @@ def parse(texts,native=None):
     kept=[s for s in segments if s['a']['id'] not in conflicts and s['b']['id'] not in conflicts]
     if native is not None:
         from aip_pdf_directions import enrich
-        enrich(kept,native,DIRECTION_LAYOUT)
+        enrich(kept,native() if callable(native) else native,DIRECTION_LAYOUT)      # `native` may be a function: the positioned reading runs only when the document is known to give routes
     return list(points.values()),kept,{'routes':sorted(routes),'unread':unread,'conflicting_points':sorted(conflicts),'unjoined':len(unread)+len(segments)-len(kept)}
 
 

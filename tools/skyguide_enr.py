@@ -71,7 +71,10 @@ def _point(block):
     offset = 0
     for i,line in enumerate(parts[:6]):
         offset += len(line)+1
-        m = _POS.fullmatch(' '.join(x.strip() for x in parts[:i+1]).strip())
+        joined = ' '.join(' '.join(parts[:i+1]).split())      # white space reduced to single spaces BEFORE the pattern: a line of 200 000 spaces is a line of none (the pattern below is quadratic on a long run of spaces)
+        if len(joined) > 400:      # a position line is never that long: not searched
+            continue
+        m = _POS.fullmatch(joined)
         if m:
             break
     if not m:
@@ -167,7 +170,7 @@ def parse(texts,native=None):
     kept = [s for s in segments if s['a']['id'] not in conflicts and s['b']['id'] not in conflicts]
     if native is not None:
         from aip_pdf_directions import enrich
-        enrich(kept,native,DIRECTION_LAYOUT)
+        enrich(kept,native() if callable(native) else native,DIRECTION_LAYOUT)      # `native` may be a function: the positioned reading runs only when the document is known to give routes
         from aip_directions import named_band_notes
         named_band_notes(kept,texts,DIRECTION_NOTES)
     return list(points.values()),kept,{'routes':sorted(routes),'unread':unread,'conflicting_points':sorted(conflicts),

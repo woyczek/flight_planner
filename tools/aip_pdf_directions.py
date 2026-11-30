@@ -26,14 +26,34 @@ def _sound(pages,limit=2000):
     return pages
 
 
+def _load(path,limit):
+    """The JSON object of a cache or a checkpoint, or None on ANY failure (absent, over `limit` bytes, unreadable, deeply nested, not an object): such a file is ignored and the reading is redone, never a failure of the deposit."""
+    try:
+        if not path.is_file() or path.stat().st_size>limit:return None
+        value=json.loads(path.read_text(encoding='utf-8'))
+    except (OSError,ValueError,RecursionError,TypeError,MemoryError):return None
+    return value if type(value) is dict else None
+
+
+def _prune(folder,keep=8):
+    """The `keep` newest entries of a folder of caches stay; the older ones (a file, or a folder of checkpoints) are removed: the cache does not grow for ever."""
+    import shutil
+    try:
+        entries=sorted(folder.iterdir(),key=lambda p:p.stat().st_mtime,reverse=True)
+        for old in entries[keep:]:
+            shutil.rmtree(old,ignore_errors=True) if old.is_dir() else old.unlink(missing_ok=True)
+    except OSError:pass
+
+
 def capture(body,data,max_pages=2000,progress=None):
     import pdf_guard
     if type(max_pages) is not int or not 1<=max_pages<=2000:raise ValueError('positioned ENR page bound differs')
     signature=hashlib.sha256((Path(__file__).with_name('pdf_words_child.py')).read_bytes()).hexdigest()[:16]
     digest=hashlib.sha256(body).hexdigest();cache=Path(data).resolve()/'local/directions/native'/signature/(digest+'.json')
-    if cache.exists() and cache.stat().st_size<=128*1024*1024:
-        value=json.loads(cache.read_text(encoding='utf-8'))
-        if type(value) is dict and value.get('sha256')==digest:return _sound(value.get('pages'),max_pages)
+    value=_load(cache,128*1024*1024)
+    if value and value.get('sha256')==digest:
+        try:return _sound(value.get('pages'),max_pages)
+        except ValueError:pass      # a cache that is not sound is ignored: the reading is redone
     pdf_guard.require('vectors')
     pages=[];total=None;deadline=time.monotonic()+300
     child=str(Path(__file__).with_name('pdf_words_child.py'))
@@ -41,10 +61,13 @@ def capture(body,data,max_pages=2000,progress=None):
         while total is None or len(pages)<total:
             first=len(pages);packet=cache.with_suffix('')/(str(first).zfill(5)+'.json')
             count=min(8,(total or max_pages)-first)
-            if packet.exists() and packet.stat().st_size<=4*1024*1024:
-                part=json.loads(packet.read_text(encoding='utf-8'))
-                if type(part) is not dict or part.get('sha256')!=digest or part.get('first')!=first:raise ValueError('positioned ENR checkpoint differs')
-            else:
+            part=_load(packet,4*1024*1024)
+            if part is not None:
+                try:
+                    if part.get('sha256')!=digest or part.get('first')!=first or type(part.get('total')) is not int:raise ValueError('checkpoint differs')
+                    _sound(part.get('pages'),8)
+                except ValueError:part=None      # a checkpoint that is not sound is ignored: its pages are read again
+            if part is None:
                 remaining=deadline-time.monotonic()
                 if remaining<1:raise ValueError('positioned ENR batch time exceeded; completed pages retained for replay')
                 result=pdf_guard.read_text(str(root),str(path),first=first,count=count,timeout=min(40,remaining),child=child)
@@ -56,7 +79,11 @@ def capture(body,data,max_pages=2000,progress=None):
             if len(part['pages'])!=min(count,total-first):raise ValueError('incomplete positioned ENR checkpoint')
             pages.extend(_sound(part['pages'],8))
             if progress:progress(len(pages),total)
-    write(cache,{'sha256':digest,'pages':pages});return pages
+    write(cache,{'sha256':digest,'pages':pages})
+    import shutil
+    shutil.rmtree(cache.with_suffix(''),ignore_errors=True)      # the checkpoints are of no use once the cache is written
+    _prune(cache.parent)
+    return pages
 
 
 def _anchor(words,ident,layout,expected=None):
