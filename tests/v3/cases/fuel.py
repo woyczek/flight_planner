@@ -13045,6 +13045,31 @@ def f361(c):
     c.eq(got[8:], ['', True, True], 'no line for a zone kept up to date; kept « à reconstruire »: the same words and the same gesture', what='line')
 
 
+@case('F362', 'Autonomy: the block fuel of the quote compared with the usable fuel of the sheet — over when the nominal block exceeds it, '
+      'overHigh when the high end of the wind range does, the shortfall; nothing compared without a usable fuel, a fuel flow or a block',
+      'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0737 (Features\' reading of 29 Nov: Carburant never compared the block with usableFuel — a leg of 20 h for a light '
+      'aircraft was said nowhere); the pure part, prepared before the ergonomist\'s words; invented values')
+def f362(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""async () => {
+      const { autonomy } = await import('/modules/fuel/autonomy.js'),
+        q = (block, blockHigh = block, hasFuel = true) => ({ hasFuel, block, blockHigh }),
+        sheet = { unit: 'kg', usableFuel: 150 };
+      return [autonomy(q(120, 140), sheet), autonomy(q(120, 160), sheet), autonomy(q(900, 1000), sheet),
+        autonomy(q(120), { unit: 'kg' }), autonomy(q(120), { usableFuel: 0 }), autonomy(q(120, 140, false), sheet),
+        autonomy(q(0), sheet), autonomy(null, sheet), autonomy(q(120), null)];
+    }""")
+    c.eq(got[0], {'usable': 150, 'block': 120, 'blockHigh': 140, 'over': False, 'overHigh': False, 'short': 0},
+         'a block that holds, the whole wind range too', what='holds')
+    c.eq([got[1]['over'], got[1]['overHigh'], got[1]['short']], [False, True, 0], 'the high end of the wind range over the usable fuel',
+         what='high end')
+    c.eq([got[2]['over'], got[2]['overHigh'], got[2]['short']], [True, True, 750], 'a block six times the usable fuel: over, by 750',
+         what='over')
+    c.eq(got[3:], [None] * 6, 'nothing compared: no usable fuel, a usable fuel of 0, no fuel flow, no block, no quote, no sheet',
+         what='nothing')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
