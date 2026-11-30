@@ -58,9 +58,9 @@ import * as RLN from './route_lines.js'; // SOG-0679 : les lignes sous le champ 
 import {
   autonomy
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
-import * as CS from './copy_said.js';
-import *
-as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65) // SOG-0736 (3) : la phrase du contrôle lancé par la copie
+import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
+import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
+import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
 import * as SL from './stale_line.js'; // SOG-0735 (2) : la ligne des zones périmées, et les tables de la page
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
@@ -2576,41 +2576,24 @@ function compute() {
         return null; // une entrée non sérialisable : pas de signature, le calcul est refait (jamais un devis gardé à tort)
       }
     })();
-  if (sig && S.computeMemo?.sig === sig) return S.computeMemo.out;
-  const q = distanceNm > 0 ? altnAdd(M.quote(qIn), qIn, sheet, levelFt) : null,
-    D = perf && q ? L.requoteSeries(L.decisionSeries(perf, {
-      distanceNm,
-      wc: q.windKnown ? q.wc : 0
-    }, goal, o), h => M.quote({
-      ...qIn,
-      levelFt: h,
-      // une seule base pour tous les points de la courbe, le niveau du plan compris : vol à plat à ce niveau, avec le vent
-      // de la prévision à ce niveau quand la météo réelle le donne, sans les paliers de la route (un point calculé
-      // autrement que ses voisins fait un pic) ; le devis réel du plan est le repère à part (D.plan)
-      wind: aloftMeanAt(h) || qIn.wind,
-      steps: null
-    }), {
-      h: levelFt,
-      quote: q
-    }) : null,
-    G = perf && levelFt > 0 ? L.climbGuide(perf, levelFt, goal, o) : null;
-  const out = {
+  // le devis, la décision du niveau et le guide de montée, gardés pour une signature inchangée (SOG-0435) : quote_calc.js (SOG-0750)
+  const r = QC.quoteCalc({
+    M,
+    L,
+    qIn,
+    goal,
+    o,
+    perf,
     sheet,
     source,
-    perf,
-    q,
-    D,
-    G,
-    goal,
     levelFt,
-    nm: distanceNm, // la distance du devis (quote.distanceNm)
-    qIn // SOG-0545 : les entrées du devis, la base du chiffrage de chaque route proposée (routeFigures)
-  };
-  S.computeMemo = {
+    distanceNm,
     sig,
-    out
-  };
-  return out;
+    altn: q0 => altnAdd(q0, qIn, sheet, levelFt),
+    windAt: aloftMeanAt
+  }, S.computeMemo);
+  S.computeMemo = r.memo;
+  return r.out;
 }
 
 // ---------------------------------------------------------------- dessins SVG
