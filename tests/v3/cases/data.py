@@ -12373,7 +12373,7 @@ def l191(c):
     pre = ['Voies et points périmés : ', 'Airways and points out of date: ', 'Luftstraßen und Punkte veraltet: ', 'Aerovías y puntos desactualizados: '][li]
     post = ['aucune source plus récente.', 'no more recent source.', 'keine neuere Quelle.', 'ninguna fuente más reciente.'][li]
     # Spain: airways read at the cycle of 1 Oct, points at the cycle of 29 Oct — the OLDEST is said; France: nothing stale
-    st, _x4 = _l89_open(c, {}, extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
+    st, _x4 = _l89_open(c, {'sia_seen': False}, extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
     calls = lambda: c.js('window.__stub.calls') or {}
     _l89_sheet(c, 'es')
     c.until("!!document.querySelector('[data-sheet=es] [data-sheet-older]')", timeout=8000, what='the line of the older cycle on the sheet of Spain')
