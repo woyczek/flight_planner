@@ -8,7 +8,6 @@
   · `procSources` : d'où viennent ces procédures (SOG-0264) : les sortes de source (`eaip` : l'eAIP du SIA, `cifp` : la FAA, `ead-basic` : l'EAD d'EUROCONTROL) des enregistrements d'un à trois terrains détenus de la zone ; [] sans procédure (les fiches de Little Navmap, gardées en mémoire de la page, n'y sont pas) ;
   · `ground` : le nombre de terrains de la zone dont la couche sol (data/proc/ground/<OACI>.json) est détenue ;
   · `sources.declared` : les sources que la suite déclare pour la zone (base_sources.sources_of) ; `present` : celles dont un fichier est dans data/sia/ (file_source) ;
-  · `scope` (SOG-0754) : par zone, `{ layers: { spaces, airways, procedures, ground_vfr, other : { state, sources, reader, cycle, read, known, gesture } } }` : cinq COUCHES, cinq ÉTATS (current : à jour ; redo : à reprendre ; not-done : pas faites ; fallback : repli ; none : inexistantes), le geste attendu de l'utilisateur dans une liste close (none, read-procedures, deposit-file, rebuild, tick-personal) ; et `scope` global { layers, states, gestures } (le vocabulaire) ; absents si le calcul échoue ; dérivé par tools/scope_rows.py (une seule logique, avec tools/scope_table.py) ;
   · `has` : oui / non par colonne du tableau (au moins un enregistrement : points, navaids, airways, airspaces, fir, procedures, ground) — la page y ajoute la source et la licence de son catalogue (frame/aerodb/catalogue.js) ; la licence n'est pas ici.
 Une zone sans fichier lisible est rendue avec des comptes à 0 : rien n'est inventé. Bibliothèque standard seulement.
 """
@@ -130,24 +129,12 @@ def coverage(job, args, ctx):
     except (OSError, AttributeError, TypeError):
         pass
     zones = {}
-    pre = {}
-    try:
-        import scope_table
-        summarize = scope_table.summarize
-    except Exception:  # noqa: BLE001  (le périmètre est une extension : sans lui le verbe rend ce qu'il rendait)
-        summarize = None
     for zone in sorted(index):
         e = index[zone] if isinstance(index[zone], dict) else {}
         cycle = str(e.get('cycle') or '')
         folder = os.path.join(base, zone, cycle) if CYCLE.match(cycle) else ''
-        lists = {k: _read(os.path.join(folder, k + '.json')) if folder else [] for k in KINDS}      # SOG-0754 : chaque fichier de la zone est lu UNE fois (les espaces l'étaient deux) et sa liste est gardée pour le périmètre
-        counts = {k: len(v) for k, v in lists.items()}
-        spaces = lists['airspaces']
-        if summarize:      # un RÉSUMÉ de quelques nombres, jamais les listes : le pic de mémoire du lanceur ne monte pas (mesuré : les listes de 84 zones gardées le portaient de 165 à 383 Mo)
-            try:
-                pre[zone] = summarize(lists, cycle if folder else None, counts)
-            except Exception:  # noqa: BLE001
-                summarize = None
+        counts = {k: len(_read(os.path.join(folder, k + '.json'))) if folder else 0 for k in KINDS}
+        spaces = _read(os.path.join(folder, 'airspaces.json')) if folder else []
         counts['fir'] = sum(1 for a in spaces if isinstance(a, dict) and str(a.get('type')) in ('FIR', 'UIR'))
         prefixes = tuple(p for p in (e.get('prefixes') or []) if isinstance(p, str) and 1 <= len(p) <= 4)
         mine = lambda held: sum(1 for k in held if k.startswith(prefixes)) if prefixes else 0
@@ -165,19 +152,7 @@ def coverage(job, args, ctx):
                        'sources': {'declared': list(S.sources_of(zone)) if S else [], 'present': sorted(present.get(zone, ()))},
                        'has': {'points': counts['points'] > 0, 'navaids': counts['navaids'] > 0, 'airways': counts['airways'] > 0, 'airspaces': counts['airspaces'] > 0, 'fir': counts['fir'] > 0,
                                'procedures': mine(held_proc) > 0, 'ground': mine(held_ground) > 0}}
-    out = {'ok': True, 'zones': zones}
-    try:      # SOG-0754 : le périmètre des cartes par zone et par couche (tools/scope_table.py, dérivation pure tools/scope_rows.py), à la demande ; jamais une panne en chaîne : sans lui, ni `scope` de zone ni `scope` global, le reste est inchangé
-        import scope_table
-        table = scope_table.build(data, readers=proc_readers.READERS, preread=pre)
-        for st in table['states']:
-            if st['zone'] in zones:
-                zones[st['zone']]['scope'] = {'layers': st['layers']}
-        out['scope'] = {'layers': table['definitions']['layers'], 'states': table['definitions']['layerStates'], 'gestures': table['definitions']['gestures']}
-    except Exception:  # noqa: BLE001  (un fichier illisible, une zone inconnue, une erreur du module : le verbe rend ce qu'il rendait)
-        for z in zones.values():
-            z.pop('scope', None)
-        out.pop('scope', None)
-    return out
+    return {'ok': True, 'zones': zones}
 
 
 def check(a):

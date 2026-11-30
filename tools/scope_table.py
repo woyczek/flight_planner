@@ -35,6 +35,7 @@ import safe_json  # noqa: E402
 import scope_rows  # noqa: E402
 from scope_rows import GESTURES, MIN_OFFICIAL, SORTS, STATES  # noqa: E402,F401  (la dérivation est dans scope_rows : une seule logique)
 from regen import base_sources as BS  # noqa: E402
+from regen import base_state  # noqa: E402
 
 MAX_BYTES = 80 * 1024 * 1024
 VFR_READER_ZONES = ('fr',)      # le verbe `vfr/build` du lanceur (tools/regen/vfr.py) ne lit que les cartes VAC du SIA : la France (le seul fait écrit à la main ici ; K732 le compare à l'en-tête du verbe)
@@ -96,24 +97,14 @@ def _distinct(items):
     return len(seen), sum(1 for v in seen.values() if v)
 
 
-def summarize(lists, cycle, counts):
-    """Ce que base/coverage garde d'une zone pour le périmètre (jamais les listes : un résumé de quelques nombres, pour que le pic de mémoire du lanceur ne monte pas) : { cycle (celui de son cycle en vigueur), counts, airways_n (tronçons distincts, 0 si la liste est vide), airways_sense, airspaces_n, airways_seen / airspaces_seen (le fichier du cycle en vigueur a été lu : s'il est vide, il n'est pas relu) }."""
-    n, k = _distinct(lists.get('airways') or [])
-    return {'cycle': cycle, 'counts': dict(counts), 'airways_n': n, 'airways_sense': k, 'airspaces_n': len(lists.get('airspaces') or []), 'airways_seen': cycle is not None, 'airspaces_seen': cycle is not None}
-
-
-def airways_of(data, zone, preread=None):
+def airways_of(data, zone):
     """(tronçons DISTINCTS, dont le sens est lu, cycle) du dernier cycle de la zone dont le fichier des voies n'est pas vide ; (0, 0, None) sans fichier. Un tronçon écrit plusieurs fois (une base construite sur trois fichiers d'un même jeu : SOG-0740) n'est compté qu'une fois : sa clé est la voie et ses deux extrémités."""
-    if preread and preread.get('airways_n') and preread.get('cycle'):      # base/coverage a déjà lu ce fichier (le cycle en vigueur de la zone) : il n'est pas relu
-        return preread['airways_n'], preread.get('airways_sense', 0), preread['cycle']
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
         cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
         return 0, 0, None
     for c in cycles:
-        if preread and preread.get('cycle') == c and preread.get('airways_seen'):      # lu par base/coverage et vide : le cycle suivant, plus ancien
-            continue
         doc = _json(os.path.join(folder, c, 'airways.json'))
         items = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(items, list) and items:
@@ -123,18 +114,14 @@ def airways_of(data, zone, preread=None):
     return 0, 0, None
 
 
-def airspaces_of(data, zone, preread=None):
+def airspaces_of(data, zone):
     """(espaces, cycle) du dernier cycle de la zone dont le fichier des espaces n'est pas vide (une liste déjà lue par base/coverage pour le cycle en vigueur n'est pas relue) ; (0, None) sans fichier."""
-    if preread and preread.get('airspaces_n') and preread.get('cycle'):
-        return preread['airspaces_n'], preread['cycle']
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
         cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
         return 0, None
     for c in cycles:
-        if preread and preread.get('cycle') == c and preread.get('airspaces_seen'):
-            continue
         doc = _json(os.path.join(folder, c, 'airspaces.json'))
         items = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(items, list) and items:
@@ -157,6 +144,29 @@ def legacy_airways(data, zone):
             count, _ = _distinct(items)
             return count, n[:-5]
     return 0, None
+
+
+def points_of(data, zone):
+    """Vrai si le dernier cycle découpé de la zone a des points (le fichier dépasse l'enveloppe vide : sa TAILLE seule, jamais lu : le compte exact coûterait une seconde de lecture pour toutes les zones) ; faux sans fichier."""
+    folder = os.path.join(data, 'sia', 'base', zone)
+    try:
+        cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
+        return bool(cycles) and os.path.getsize(os.path.join(folder, cycles[0], 'points.json')) > 300
+    except OSError:
+        return False
+
+
+def old_reader(data, zone, current, parser):
+    """Vrai si la base de la zone au cycle en vigueur a été construite par un lecteur (parseur) plus ancien que celui du moment : `parserVersion` lu dans les 512 premiers octets de meta.json (il y est en tête : jamais le fichier entier), contre la version de la page (catalogue.js) ; faux si l'une ou l'autre ne se lit pas."""
+    if not current or not parser or not CYCLE.fullmatch(str(current)):
+        return False
+    try:
+        with open(os.path.join(data, 'sia', 'base', zone, current, 'meta.json'), 'rb') as f:
+            head = f.read(512).decode('utf-8', 'replace')
+    except OSError:
+        return False
+    m = re.search(r'"parserVersion"\s*:\s*(\d{1,4})', head)
+    return bool(m) and int(m[1]) < parser
 
 
 def present_files(data, zone):
@@ -285,7 +295,7 @@ def record_sources(data, airports):
     return out
 
 
-def build(data, root=None, readers=None, preread=None):
+def build(data, root=None, readers=None):
     """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
     readers = proc_readers.READERS if readers is None else readers
@@ -305,6 +315,7 @@ def build(data, root=None, readers=None, preread=None):
     for e in readers:
         for z in e.get('zones', ()):
             zones.setdefault(z, {'cycle': None, 'prefixes': list(e.get('prefixes', ()))})
+    parser = base_state.parser_version()
     owner, main = owners(data, zones, set(held) | set(vfr) | set(ground))
     by_zone = {}
     for icao, v in held.items():
@@ -315,19 +326,19 @@ def build(data, root=None, readers=None, preread=None):
         e = zones[z]
         wired, _none = scope_rows.wired_readers(z, readers)
         mine = by_zone.get(z, {})
-        pre = (preread or {}).get(z)
-        count, sense, cycle = airways_of(data, z, pre)
-        spaces, spaces_cycle = airspaces_of(data, z, pre)
+        count, sense, cycle = airways_of(data, z)
+        spaces, spaces_cycle = airspaces_of(data, z)
         legacy = legacy_airways(data, z) if not count else (0, None)
         facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones},
-                 'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': (pre or {}).get('counts', {}).get('points', 0),
-                 'legacy': {'held': legacy[0], 'cycle': legacy[1]}, 'other': present_files(data, z),
+                 'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': points_of(data, z),
+                 'old_reader': old_reader(data, z, e.get('cycle'), parser),
+                 'legacy': {'held': legacy[0], 'cycle': legacy[1]},
                  'airports': mine, 'readers': wired, 'record_sources': record_sources(data, [a for a, v in mine.items() if v['SID'] or v['STAR'] or v['APP']]),
                  'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
                  'ground': {'airports': [a for a in ground if owner.get(a) == z], 'sources': ['aip-ground']}}
         rows = scope_rows.zone_rows(facts)
-        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': rows, 'layers': scope_rows.layers(facts, rows)})
-    return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'layers': list(scope_rows.LAYERS), 'layerStates': list(scope_rows.LAYER_STATES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
+        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': rows, 'layers': scope_rows.layers(facts, rows), 'other': scope_rows.other_of(present_files(data, z))})
+    return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'layers': list(scope_rows.LAYERS), 'layerStates': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
 
 
 def cell(row, sort):

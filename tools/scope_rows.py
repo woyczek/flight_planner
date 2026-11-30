@@ -60,18 +60,22 @@ def zone_rows(f):
     return rows
 
 
-# ---- les CINQ COUCHES et les CINQ ÉTATS de l'écran (SOG-0754, contrat de l'ergonome du 30 nov. 2026) : une correspondance des six sortes ci-dessus, par zone ; « parseur autonome ou repli » n'est pas une couche : c'est l'état `fallback` de chaque couche
-LAYERS = ('spaces', 'airways', 'procedures', 'ground_vfr', 'other')
+# ---- les QUATRE COUCHES et les CINQ ÉTATS de l'écran (SOG-0754, contrat de l'ergonome du 30 nov. 2026) : une correspondance des six sortes ci-dessus, par zone ; « parseur autonome ou repli » n'est pas une couche : c'est l'état `fallback` de chaque couche ;
+# « Autres » (obstacles, MORA, villes) n'est pas une couche : un objet à part, présent ou absent, sans état
+LAYERS = ('spaces', 'airways', 'procedures', 'ground_vfr')
 LAYER_STATES = ('current', 'redo', 'not-done', 'fallback', 'none')      # à jour, à reprendre, pas faites, repli, inexistantes
+# une CAUSE par état (liste close) : redo : old-cycle (lue d'un cycle plus ancien que celui en vigueur), old-reader (construite par un lecteur plus ancien que celui du moment), partial (lue en partie) ; not-done : never-read ; none : no-reader ;
+# fallback : l'identifiant de la source de repli (openaip, xplane, legacy…) ; current : aucune
+CAUSES = ('old-cycle', 'old-reader', 'partial', 'never-read', 'no-reader')
 SOURCE_STATE = {'read': 'current', 'partial': 'redo', 'reader-idle': 'not-done', 'none': 'none'}
 ORDER = {'current': 0, 'redo': 1, 'fallback': 2, 'not-done': 3, 'none': 4}      # du plus favorable au plus défavorable : quand plusieurs sources se mêlent, le plus défavorable l'emporte
 
 
-def _gesture(state, sources, older):
-    """Le geste d'une couche : à reprendre ou pas faite ; une source d'un État sous licence personnelle demande la case, une source déposée à la main demande le dépôt, sinon reconstruire."""
-    if state not in ('redo', 'not-done'):
+def _gesture(state, cause, sources):
+    """Le geste d'une couche, SEULEMENT pour ce qui dépend de l'utilisateur : une lecture en partie n'a AUCUN geste ; un cycle ancien ou une pas faite d'une source sous licence personnelle demande la case, d'une source déposée à la main le dépôt, sinon reconstruire ; un lecteur plus ancien : reconstruire."""
+    if state not in ('redo', 'not-done') or cause == 'partial':
         return 'none'
-    if older and state == 'redo':
+    if cause in ('old-cycle', 'old-reader'):
         return 'rebuild'
     return 'tick-personal' if any(s['personal'] for s in sources) else 'deposit-file' if any(s['hand'] in ('only', 'fallback') for s in sources) else 'rebuild'
 
@@ -83,54 +87,62 @@ def _worst(rows, keys):
     return max(live, key=ORDER.get) if live else 'none'
 
 
+def _cause(state, redo=None, fallback=None):
+    return {'redo': redo, 'not-done': 'never-read', 'none': 'no-reader', 'fallback': fallback}.get(state)
+
+
 def layer_spaces(f):
-    """Couche « Espaces ». `f` : { held (espaces de la base), cycle, current, sources ([{ id, personal, hand, rank }] : les sources déclarées qui donnent des espaces) }."""
+    """Couche « Espaces ». `f` : { held (espaces de la base), cycle, current, old_reader (la zone a été construite par un lecteur plus ancien), sources ([{ id, personal, hand, rank }] : les sources déclarées qui donnent des espaces) }."""
     sources, held = f.get('sources') or [], f.get('held', 0)
     primary = [s for s in sources if s['rank'] == 'primary']
+    older = bool(f.get('cycle') and f.get('current') and f['cycle'] < f['current'])
     if held:
-        state = ('current' if not (f.get('cycle') and f.get('current') and f['cycle'] < f['current']) else 'redo') if primary else 'fallback'
+        state = ('redo' if older or f.get('old_reader') else 'current') if primary else 'fallback'
     else:
         state = 'not-done' if sources else 'none'
-    return {'state': state, 'sources': [s['id'] for s in sources], 'reader': [s['id'] for s in primary], 'cycle': f.get('cycle'), 'read': held, 'known': None,
-            'gesture': _gesture(state, primary or sources, True)}
+    cause = _cause(state, 'old-cycle' if older else 'old-reader', (sources[0]['id'] if sources else None))
+    return {'state': state, 'cause': cause, 'sources': [s['id'] for s in sources], 'reader': [s['id'] for s in primary], 'cycle': f.get('cycle'), 'read': held, 'known': None, 'gesture': _gesture(state, cause, primary or sources)}
 
 
 def layer_airways(f, row):
-    """Couche « Voies et points » : les voies (la ligne `airways`), puis les points ; sans lecteur officiel, le repli (X-Plane du poste, ou un jeu ancien que le moteur lit encore) est l'état `fallback`. `f` : les faits des voies + { points, legacy: { held, cycle } }."""
-    state = 'redo' if row['state'] == 'read' and row['gesture'] == 'rebuild' else SOURCE_STATE[row['state']]      # lue, mais d'un cycle plus ancien que celui en vigueur : à reprendre
+    """Couche « Voies et points » : les voies (la ligne `airways`), puis les points ; sans lecteur officiel, le repli (X-Plane du poste, ou un jeu entier ancien que le moteur lit encore) est l'état `fallback`. `f` : les faits des voies + { points, legacy: { held, cycle }, old_reader }."""
+    older = row['state'] == 'read' and row['gesture'] == 'rebuild'
+    state = 'redo' if older or (row['state'] == 'read' and f.get('old_reader')) else SOURCE_STATE[row['state']]
     sources = list(row['sources'])
+    fallback = None
     if state == 'none' and (row['fallback'] or f.get('legacy', {}).get('held')):
         state = 'fallback'
         sources = (['xplane'] if row['fallback'] else []) + (['legacy'] if f.get('legacy', {}).get('held') else [])
-    return {'state': state, 'sources': sources, 'reader': list(row['sources']), 'cycle': row['cycle'] or f.get('legacy', {}).get('cycle'), 'read': row['held'] or f.get('legacy', {}).get('held', 0),
-            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'gesture': row['gesture'] if state in ('redo', 'not-done') else 'none'}
+        fallback = sources[0]
+    cause = 'partial' if row['state'] == 'partial' else _cause(state, 'old-cycle' if older else 'old-reader', fallback)
+    return {'state': state, 'cause': cause, 'sources': sources, 'reader': list(row['sources']), 'cycle': row['cycle'] or f.get('legacy', {}).get('cycle'), 'read': row['held'] or f.get('legacy', {}).get('held', 0),
+            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'gesture': _gesture(state, cause, f.get('declared') or [])}
 
 
 def layer_procedures(rows, f):
-    """Couche « Procédures » : les départs, les arrivées et les approches (trois nombres gardés), le plus défavorable des trois."""
+    """Couche « Procédures » : les départs, les arrivées et les approches (trois nombres gardés), le plus défavorable des trois ; une lecture en partie (pages non lues, doute) n'a aucun geste ; rien lu avec un lecteur câblé : « Lire les procédures »."""
     keys = ('sid', 'star', 'approach')
     state = _worst(rows, keys)
-    gesture = 'read-procedures' if any(rows[k]['gesture'] == 'read-procedures' for k in keys) else 'none'
-    return {'state': state, 'sources': sorted({x for k in keys for x in rows[k]['sources']}), 'reader': sorted(e['id'] for e in f['readers']), 'cycle': None,
-            'read': {k: rows[k]['held'] for k in keys}, 'known': None, 'gesture': gesture if state in ('redo', 'not-done') else 'none'}
+    cause = _cause(state, 'partial')
+    return {'state': state, 'cause': cause, 'sources': sorted({x for k in keys for x in rows[k]['sources']}), 'reader': sorted(e['id'] for e in f['readers']), 'cycle': None,
+            'read': {k: rows[k]['held'] for k in keys}, 'known': None, 'gesture': 'read-procedures' if state == 'not-done' and any(rows[k]['gesture'] == 'read-procedures' for k in keys) else 'none'}
 
 
 def layer_ground_vfr(rows):
     """Couche « Sol et VFR » : les cartes à vue et la couche sol."""
     keys = ('vfr', 'ground')
     state = _worst(rows, keys)
-    gesture = 'rebuild' if rows['vfr']['gesture'] == 'rebuild' else 'none'
-    return {'state': state, 'sources': sorted({x for k in keys for x in rows[k]['sources']}), 'reader': [], 'cycle': None, 'read': {k: rows[k]['held'] for k in keys}, 'known': None,
-            'gesture': gesture if state in ('redo', 'not-done') else 'none'}
+    return {'state': state, 'cause': _cause(state, 'partial'), 'sources': sorted({x for k in keys for x in rows[k]['sources']}), 'reader': [], 'cycle': None, 'read': {k: rows[k]['held'] for k in keys}, 'known': None,
+            'gesture': 'rebuild' if state == 'not-done' and rows['vfr']['gesture'] == 'rebuild' else 'none'}
 
 
-def layer_other(f):
-    """Couche « Autres » : les obstacles, la grille MORA et les villes de la base de la zone (présents ou non : `f` = { obstacles, mora, cities } en vrai ou faux)."""
-    present = {k: bool(f.get(k)) for k in ('obstacles', 'mora', 'cities')}
-    return {'state': 'current' if any(present.values()) else 'none', 'sources': [], 'reader': [], 'cycle': None, 'read': present, 'known': None, 'gesture': 'none'}
+def other_of(f):
+    """« Autres » : un objet à part, SANS état : { obstacles, mora, cities } présents ou absents dans la base de la zone (`f` = { obstacles, mora, cities } en vrai ou faux)."""
+    return {k: bool(f.get(k)) for k in ('obstacles', 'mora', 'cities')}
 
 
 def layers(f, rows):
-    """Les cinq couches d'une zone. `f` : les faits de zone_rows + { spaces, points, legacy, other } ; `rows` : zone_rows(f). Chaque couche : { state, sources, reader, cycle, read, known, gesture } (listes closes : LAYER_STATES, GESTURES)."""
-    return {'spaces': layer_spaces(f.get('spaces') or {}), 'airways': layer_airways({**f['airways'], 'points': f.get('points', 0), 'legacy': f.get('legacy') or {}}, rows['airways']),
-            'procedures': layer_procedures(rows, f), 'ground_vfr': layer_ground_vfr(rows), 'other': layer_other(f.get('other') or {})}
+    """Les quatre couches d'une zone. `f` : les faits de zone_rows + { spaces, points, legacy, declared, old_reader } ; `rows` : zone_rows(f). Chaque couche : { state, cause, sources, reader, cycle, read, known, gesture } (listes closes : LAYER_STATES, CAUSES, GESTURES)."""
+    return {'spaces': layer_spaces({**(f.get('spaces') or {}), 'old_reader': f.get('old_reader')}),
+            'airways': layer_airways({**f['airways'], 'points': f.get('points', 0), 'legacy': f.get('legacy') or {}, 'old_reader': f.get('old_reader'), 'declared': f['airways'].get('sources') or []}, rows['airways']),
+            'procedures': layer_procedures(rows, f), 'ground_vfr': layer_ground_vfr(rows)}
