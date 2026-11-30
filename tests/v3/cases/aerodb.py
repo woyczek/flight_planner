@@ -25670,11 +25670,12 @@ def k739(c):
     broken = []
     for key, (module, contract) in readers.TABLE.items():
         m = importlib.import_module(module)
-        if contract == 'v1':
+        if contract in ('v1', 'v1-package'):
             if module.rsplit('.', 1)[-1] != getattr(m, 'FAMILY', None) or key != getattr(m, 'FAMILY', None):
                 broken.append((key, 'FAMILY is not the key and the module name'))
-            if type(getattr(m, 'MAX_PAGES', None)) is not int or not 1 <= m.MAX_PAGES <= 2000:
-                broken.append((key, 'MAX_PAGES'))
+            limit, top = ('MAX_PAGES', 2000) if contract == 'v1' else ('MAX_MEMBER_CHARS', 8000000)
+            if type(getattr(m, limit, None)) is not int or not 1 <= getattr(m, limit) <= top:
+                broken.append((key, limit))
             if not callable(getattr(m, 'identify', None)) or not callable(getattr(m, 'read', None)):
                 broken.append((key, 'identify / read'))
         elif contract != 'legacy':
