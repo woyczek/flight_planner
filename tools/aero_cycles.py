@@ -15,7 +15,7 @@ import re
 
 REF = datetime.date(2024, 1, 25)  # AIRAC 2401
 SOURCE_ID = r'[a-z][a-z0-9_]{1,23}'      # the shape of the id of a source: the pattern of the schema of the profiles (frame/aerodb/sources/schema.json), ONE bound for the verbs of the launcher (austrocontrol has 13 letters: the old bound of 12 refused it)
-CYCLED = {'sia': 'fr', 'enaire': 'es'}  # source cyclée → sa zone, ÉCRITE (les deux sources sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
+CYCLED = {'sia': 'fr'}  # source cyclée → sa zone, ÉCRITE (la source sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
 from aip import sources as _profiles  # noqa: E402
 
 PROFILES = _profiles.load()      # SOG-0741 (0b): the sources with a profile (frame/aerodb/sources/<id>.json) are DERIVED, not written here; a new State adds a profile and no line of this file
@@ -23,7 +23,6 @@ RULES = {_sid: _profiles.rule_of(_p) for _sid, _p in PROFILES.items()}      # th
 CYCLED.update({_sid: _p['zone'] for _sid, _p in PROFILES.items()})      # source cyclée → sa zone
 ZONE_SOURCE = {z: s for s, z in CYCLED.items()}
 _SIA = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4})-(\d{2})-(\d{2})\.xml$', re.I)
-_ENAIRE = re.compile(r'^aixm5/LE_[A-Za-z0-9_]*_AIP_DS_FULL_(?:Airspace|EnRoute)\.xml$')
 _VALID = re.compile(rb'<gml:validTime>\s*<gml:TimePeriod[^>]*>\s*<gml:beginPosition>(\d{4})-(\d{2})-(\d{2})')
 ENAIRE_MAX = 64 * 1024 * 1024  # un jeu ENAIRE fait une dizaine de Mo : au-delà, il n'est pas lu pour son cycle
 
@@ -68,9 +67,11 @@ def cycled(rel, root=None, today=None):
             cycle = rule.cycle_of(rel)
             if cycle:
                 return sid, cycle
-        if root and _ENAIRE.match(rel):
-            c = enaire_cycle(os.path.join(root, *rel.split('/')), today)
-            return ('enaire', c) if c else None
+        if root:      # the sources whose date is in the CONTENT of the file (a dater of the closed table): ENAIRE
+            for sid, rule in RULES.items():
+                if PROFILES[sid].get('dater') and rule.matches(rel):
+                    c = DATERS[PROFILES[sid]['dater']](os.path.join(root, *rel.split('/')), today)
+                    return (sid, c) if c else None
     except ValueError:  # une date impossible dans un nom : pas de cycle
         return None
     return None
@@ -129,7 +130,7 @@ def report(rels, today=None, root=None):
 
 
 EDITION_SOURCES = ()      # les sources publiées par ÉDITIONS, pas à chaque AIRAC (NAV Portugal : « valid from 01 OCT 2026 » reste en vigueur jusqu'à l'édition suivante) : l'édition détenue, déjà en vigueur, vaut le cycle en vigueur (SOG-0260) ; ce que dit leur profil (cadence editions)
-PERSONAL_CYCLED = ('enaire',)    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
+PERSONAL_CYCLED = ()    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
 
 
 EDITION_SOURCES = (*EDITION_SOURCES, *(i for i, p in PROFILES.items() if p['cadence'] == 'editions'))      # SOG-0741 : ce que dit un profil
@@ -179,3 +180,6 @@ def moved_sources(data):
         except OSError:
             continue
     return out
+
+
+DATERS = {'aixm51_validity': enaire_cycle}      # the functions of the closed table of the daters (aip.readers.DATERS lists the names)

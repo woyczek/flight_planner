@@ -15,8 +15,10 @@ def _airac_start(day):
     return aero_cycles.airac_start(day)
 
 TOKENS = ('effective', 'amendment', 'deposit', 'until')
-_TOKEN = re.compile(r'\{(effective|amendment|deposit|until)(?::(iso))?\}')      # a named date and, after a colon, the FORM of its eight digits: none = AAAAMMJJ, `iso` = AAAA-MM-JJ
+_TOKEN = re.compile(r'\{(effective|amendment|deposit|until|label)(?::(iso))?\}')      # a named date and, after a colon, the FORM of its eight digits: none = AAAAMMJJ, `iso` = AAAA-MM-JJ
 _FORMS = {None: (r'\d{8}', '%Y%m%d'), 'iso': (r'\d{4}-\d{2}-\d{2}', '%Y-%m-%d')}
+LABEL = r'[A-Za-z0-9_]{1,40}'      # the ONE token that dates nothing (the label of an amendment in a name, ENAIRE): a bounded segment, never a key nor a piece of a path
+FOLDERS = {'zone': None, 'root': '', 'aixm5': 'aixm5/'}      # the folder of the files under data/sia/ by its WORD: the folder of the zone (the default, never written) or one of the two words reserved to the sources of today; the path lives here, never in a profile
 
 
 def _day(value):
@@ -35,28 +37,41 @@ class Rule:
             self.forms[m.group(1)] = m.group(2)
             at = m.end()
         parts.append(template[at:])
-        if len(set(self.names)) != len(self.names) or len({'effective', 'amendment'} & set(self.names)) != 1:
-            raise ValueError('the template of the file names one date twice, or does not name exactly one of {effective} and {amendment}')
+        starts = {'effective', 'amendment'} & set(self.names)
+        if len(set(self.names)) != len(self.names) or len(starts) > 1 or self.forms.get('label'):
+            raise ValueError('the template of the file names one date twice, names both {effective} and {amendment}, or gives a form to {label}')
+        self.dated = bool(starts)
+        if self.dated == bool(profile.get('dater')):      # a template with a date does not name a dater, a template without one MUST (the date is in the content)
+            raise ValueError('a template with a date takes no dater, a template with none needs one')
+        folder = profile.get('folder', 'zone')
+        if folder not in FOLDERS:
+            raise ValueError('the folder is not one of the words of the closed list')
         self.zone, self.template = str(profile['zone']), template
-        self.start = 'effective' if 'effective' in self.names else 'amendment'
+        self.prefix = f'zones/{self.zone}/' if FOLDERS[folder] is None else FOLDERS[folder]
+        self.start = next(iter(starts)) if starts else None
         self.parts = parts
-        self.file = re.compile(re.escape(parts[0]) + ''.join(f'(?P<{n}>{_FORMS[self.forms[n]][0]})' + re.escape(parts[i + 1]) for i, n in enumerate(self.names)) + r'\Z', re.A)
+        self.file = re.compile(re.escape(parts[0]) + ''.join(f'(?P<{n}>{LABEL if n == "label" else _FORMS[self.forms[n]][0]})' + re.escape(parts[i + 1]) for i, n in enumerate(self.names)) + r'\Z', re.A)
         self.name = parts[0].rstrip('_')      # the name of the collection: what comes before the first date, without the last « _ »
 
     def file_name(self, **dates):
         """The name of the file for these dates (datetime.date or AAAA-MM-JJ), one per named date of the template."""
-        return self.parts[0] + ''.join(_day(dates[n]).strftime(_FORMS[self.forms[n]][1]) + self.parts[i + 1] for i, n in enumerate(self.names))
+        return self.parts[0] + ''.join((str(dates[n]) if n == 'label' else _day(dates[n]).strftime(_FORMS[self.forms[n]][1])) + self.parts[i + 1] for i, n in enumerate(self.names))
 
     def dates_of(self, name):
         """{ date name: datetime.date } of a file NAME (the last segment of a path), None when it is not of the rule or has an impossible date. The name comes from a folder that any pilot of the repository can fill: a year outside 2000-2100 is not a set."""
         m = self.file.fullmatch(str(name))
-        if not m:
+        if not m or not self.dated:
             return None
         try:
-            out = {k: datetime.date.fromisoformat(v) if self.forms[k] == 'iso' else datetime.date(int(v[:4]), int(v[4:6]), int(v[6:])) for k, v in m.groupdict().items()}
+            out = {k: datetime.date.fromisoformat(v) if self.forms[k] == 'iso' else datetime.date(int(v[:4]), int(v[4:6]), int(v[6:])) for k, v in m.groupdict().items() if k != 'label'}
         except ValueError:
             return None
         return out if all(2000 <= d.year <= 2100 for d in out.values()) else None
+
+    def matches(self, rel):
+        """Is this path (relative to data/sia/) a file of the rule BY ITS SHAPE (the folder, the name), whatever its date: the files that a dater reads, and the files that a filter must not leave."""
+        path = str(rel).replace(chr(92), '/')
+        return path.startswith(self.prefix) and bool(self.file.fullmatch(path[len(self.prefix):]))
 
     def status(self, dates, today=None):
         """The state of a set at `today`: { effective, deposited, cycle (the AIRAC cycle of the later of the date of effect and the deposit), state ('future' | 'current' | 'expired'), expires (the start of the NEXT cycle, from which it is out of date) }."""
@@ -70,7 +85,7 @@ class Rule:
 
     def _found(self, rels, today=None):
         out = []
-        prefix = f'zones/{self.zone}/'
+        prefix = self.prefix
         for rel in rels:
             path = str(rel).replace(chr(92), '/')
             d = self.dates_of(path[len(prefix):]) if path.startswith(prefix) else None      # directly in the folder of the zone: a file in a folder below is no set
@@ -89,6 +104,8 @@ class Rule:
     def selected(self, rels, today=None):
         """The ONLY file that the build reads. A template that names a DEPOSIT date is a set of amendments: the set in force at `today` (the latest whose date of effect is not after today; a set published in advance sleeps in the folder until its date). A template with ONE date is a set of EDITIONS (a file per edition, each complete, the name carries its date): the latest edition held, as it always was (an edition to come is kept: its cycle is the one to come). None without one."""
         today = _day(today or datetime.date.today())
+        if not self.dated:
+            return None
         editions = 'deposit' not in self.names
         best = None
         for path, d, _st in self._found(rels, today):
@@ -100,15 +117,17 @@ class Rule:
     def filter(self, rels, today=None):
         """The paths `rels` without the files of this source that the build does not read (see `selected`); the order is kept."""
         rels = list(rels)
+        if not self.dated:      # the files whose date is in their content: none is left out here
+            return rels
         keep = self.selected(rels, today)
-        prefix = f'zones/{self.zone}/'
+        prefix = self.prefix
         mine = lambda path: path.startswith(prefix) and bool(self.file.fullmatch(path[len(prefix):]))      # by the NAME alone: a name of the rule with an impossible date is not a set, and is not read either
         return [r for r in rels if not mine(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') == keep]
 
     def cycle_of(self, rel):
         """The AIRAC cycle (AAAA-MM-JJ) of a file of the source (path relative to data/sia/), None when it is not one."""
         path = str(rel).replace(chr(92), '/')
-        d = self.dates_of(path[len(f'zones/{self.zone}/'):]) if path.startswith(f'zones/{self.zone}/') else None
+        d = self.dates_of(path[len(self.prefix):]) if path.startswith(self.prefix) else None
         return _airac_start(max(d[self.start], d.get('deposit', d[self.start]))) if d else None
 
     def deposited_of(self, names, cycle):
@@ -132,10 +151,14 @@ class RoleRules:
         if not isinstance(files, dict) or not dating or any(r not in files for r in dating):
             raise ValueError('the roles that date the cycle are not roles of the files')
         self.zone = str(profile['zone'])
-        self.roles = {r: Rule({'zone': self.zone, 'file': t}) for r, t in files.items()}
+        self.roles = {r: Rule({'zone': self.zone, 'file': t, 'folder': profile.get('folder', 'zone'), 'dater': profile.get('dater')}) for r, t in files.items()}
         self.dating = dating
         self.name = self.roles[dating[0]].name
         self.start = self.roles[dating[0]].start
+        self.dated = self.roles[dating[0]].dated
+
+    def matches(self, rel):
+        return any(rule.matches(rel) for rule in self.roles.values())
 
     def role_of(self, name):
         """The role whose template the NAME has (by its shape alone), or None."""
@@ -161,7 +184,9 @@ class RoleRules:
     def filter(self, rels, today=None):
         """The paths `rels` without the files of this source that the build does not read; the order is kept."""
         rels = list(rels)
-        prefix = f'zones/{self.zone}/'
+        if not self.dated:
+            return rels
+        prefix = self.roles[self.dating[0]].prefix
         keep, limit = set(), None
         for r in self.dating:
             rule = self.roles[r]
