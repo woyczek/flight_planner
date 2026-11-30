@@ -116,7 +116,19 @@ def inside_area(line, uir, fras, west, lat, lon):
     return S.inside(uir, lat, lon) and not any(S.inside(f, lat, lon) for f in out)
 
 
-def check(rad, legs, spaces, typed, dep=None, arr=None, coded=False):
+def check(rad, legs, spaces, typed, dep=None, arr=None, coded=False, nav=None):
+    """SOG-0749 lot 2 : avec `nav`, les espaces COMPOSÉS de la RAD (`space_compose` : « LFFFACC except (LFFRAC, LFFRASW) ») s'ajoutent aux lignes de Londres ; sans lui, rien ne change."""
+    out = _london(rad, legs, spaces, typed, dep, arr, coded)
+    if nav is None:
+        return out
+    from . import space_compose      # ici et non en tête : `space_compose` lit `space_dct`
+    try:
+        return out + space_compose.check(rad, legs, nav, dep, arr, coded)
+    except (TypeError, ValueError, AttributeError, KeyError, IndexError, OverflowError, OSError):      # des données du dépôt mal formées ne font pas tomber le calcul : dit, jamais deviné
+        return out + [('REVUE', "Limite des directs d'un espace composé non décidée : les contours de la base ne sont pas lisibles.")]
+
+
+def _london(rad, legs, spaces, typed, dep=None, arr=None, coded=False):
     """[(niveau, texte)] : les directs trop longs pour la zone (ERREUR pour une route tapée, REVUE sinon) et ce qui n'est pas décidé (REVUE) ; `spaces` : les espaces de la base de Londres (`spaces.read`) ou une fonction qui les rend (lue seulement si un direct est dans la tranche d'une ligne)."""
     lines = rows(rad)
     if not lines:
