@@ -194,9 +194,8 @@ SOURCES = {
 CONTENTS = ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles', 'aar_tracks', 'mil_routes', 'nat_tracks', 'mora')
 RANKS = ('primary', 'secondary')
 RHYTHMS = ('airac', 'editions', 'daily', 'none')
-HANDS = {'sia': 'only', 'dircam': 'only', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
+HANDS = {'dircam': 'only', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
 SOURCE_FACTS = {
-    'sia': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')),
     'dircam': ('primary', 'none', ('aar_tracks',)),
     'openaip': ('secondary', 'none', ('airspace', 'aerodromes', 'navaids', 'vfr_points')),
     'faa': ('primary', 'airac', ('airspace', 'mil_routes', 'points', 'navaids', 'airways')),
@@ -223,7 +222,7 @@ assert set(HANDS) == set(SOURCES) and set(HANDS.values()) <= {'only', 'fallback'
 
 COMMON = ('openaip', 'mora', 'xplane')
 OWN = {'nat': ('nat', 'xplane')}  # zones hors pays : leurs seules sources
-EXTRA = {'fr': ('sia', 'dircam', 'enr51'), 'de': ('dfs',), 'gb': ('ukmil',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
+EXTRA = {'fr': ('dircam', 'enr51'), 'de': ('dfs',), 'gb': ('ukmil',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
 for _sid, _p in aero_cycles.PROFILES.items():
     _here = EXTRA.get(_p['zone'], ())      # SOG-0741: the sources of a zone that profiles declare come FIRST (the order of NATS before UK Mil is the one it had), then the ones that are written
     EXTRA[_p['zone']] = (*[x for x in _here if x in aero_cycles.PROFILES], _sid, *[x for x in _here if x not in aero_cycles.PROFILES])

@@ -25479,7 +25479,7 @@ def k731(c):
     import sys
     sources = ROOT / 'frame' / 'aerodb' / 'sources'
     schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
-    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'dater', 'dating', 'file', 'files', 'folder', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
+    c.eq(sorted(schema['properties']), ['cadence', 'caseless', 'cases', 'contents', 'country', 'dater', 'dating', 'file', 'files', 'folder', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
     c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout`, `members`, and `file` OR `files` with `dating` (a rule of the schema, K759)', what='required')
     c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
@@ -25740,7 +25740,7 @@ def k740(c):
     AC = importlib.import_module('aero_cycles')
     folder = ROOT / 'frame' / 'aerodb' / 'sources'
     profiled = {p.stem for p in folder.glob('*.json')} - {'schema', 'index'}
-    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
+    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
     migrating = set()      # the dated-file sources of v3 that were written by hand (aimbe, airnav, avians, navpt, lfv) have all left: each is a profile now, none enters
     c.eq(sorted(frozen - set(BS.SOURCES)), [], 'the thirteen frozen sources are still in the written table (none was dropped without notice)', what='frozen present')
     for label, table in (('SOURCES', BS.SOURCES), ('SOURCE_FACTS', BS.SOURCE_FACTS), ('HANDS', BS.HANDS)):
@@ -26705,8 +26705,8 @@ def k761(c):
     BS = importlib.import_module('regen.base_sources')
     c.eq((A.CYCLED['enaire'], 'enaire' in A.PERSONAL_CYCLED, BS.SOURCE_FACTS['enaire'], BS.HANDS['enaire'], BS.sources_of('es'), sources.HOSTS['aip.enaire.es'], sorted(readers.DATERS) == sorted(A.DATERS)),
          ('es', True, ('primary', 'airac', ('airspace', 'navaids', 'points', 'airways')), 'none', ('enaire', 'openaip', 'mora', 'xplane'), 'ENAIRE', True), 'the tables of ENAIRE are derived; the host of the Spanish AIP is registered for ENAIRE; the two lists of the daters (names, functions) say the same', what='tables')
-    c.eq((sources.FOLDER_WORDS, sorted(i for i, q in sources.load().items() if q.get('folder'))), ({'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}, ['enaire']),
-         'the words of the folder are RESERVED to the sources of today: the list « source → word » is written here; the only profile that writes the field is ENAIRE', what='reserved words')
+    c.eq((sources.FOLDER_WORDS, sorted(i for i, q in sources.load().items() if q.get('folder'))), ({'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}, ['enaire', 'sia']),
+         'the words of the folder are RESERVED to the sources of today: the list « source → word » is written here; the only profiles that write the field are ENAIRE and the SIA', what='reserved words')
     base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'enaire.json').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory() as td:
         folder = Path(td)
@@ -26724,3 +26724,70 @@ def k761(c):
         loaded = sorted(sources.load(str(folder)))
     c.eq((loaded, found), (['enaire', 'sia'], sorted(['file:datedwithdater', 'file:undatedwithoutdater', 'folder:datedatfolder', 'folder:newstate', 'folder:unreserved', 'label:labelled', 'schema:labelform', 'schema:thirdword', 'schema:unknowndater'])),
          'the loader refuses: the word of the folder for a source that is not in the reserved list (a NEW State goes in the folder of its zone), `{label}` for a source that is not ENAIRE, a dater with a date in the templates, no dater without a date, an unknown dater, a form on the label, a word that is not in the closed list; `sia` and `enaire` keep their words', what='loader')
+
+
+@case('K762', 'Source profiles, SOG-0741 step 0c (4): the SIA is a profile — three ROLES (aixm, xml_sia, derive) with the date written AAAA-MM-JJ, the three dating the cycle, in the ROOT folder, the case ignored (`caseless`: an INHERITANCE of the SIA, closed to the new profiles); the THREE recognisers of today (`_SIA` of the cycle, `AIRAC_NAME` of the list of the dates of the build, `SIA_RAW` of the raw XML in the old and the new place) are drawn from the profile and give the same results on invented names, but for the declared differences (the end of the name `\\Z` and, with it, the digits and the years of the rule of the profiles); the filter of a profile of the root folder removes NOTHING (every cycle that is there is read, the build chooses)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0c (the ergonomist, 30 Nov 2026): « le SIA : les trois reconnaisseurs dérivés du profil, rôles aixm, xml_sia et derive, {effective:iso}, les trois datants, dossier root ; `caseless: true` RÉSERVÉ au SIA par la liste close, fermé aux profils neufs ; `\\Z` : OUI, déclaré ; un profil de dossier root ne retire rien ; porte : égalité, ancien et nouvel emplacement compris » ; invented names and files')
+def k762(c):
+    import datetime
+    import importlib
+    import json
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    from aip import sources
+    B = importlib.import_module('regen.base')
+    BS = importlib.import_module('regen.base_sources')
+    # the three expressions of TODAY (before this lot), in clear
+    _sia = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4})-(\d{2})-(\d{2})\.xml$', re.I)
+    airac_name = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4}-\d{2}-\d{2})\.xml$', re.I)
+    sia_raw = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4}-\d{2}-\d{2})\.xml\Z', re.I | re.A)
+
+    def old_cycled(n):
+        m = _sia.match(n)
+        if not m:
+            return None
+        try:
+            return 'sia', A.airac_start(datetime.date(*map(int, m.groups())))
+        except (ValueError, OverflowError):
+            return None
+    names = ['XML_SIA_2026-10-29.xml', 'XML_SIA_2026-11-26.xml', 'AIXM4.5_all_FR_OM_2026-10-29.xml', 'sia-airspaces-2026-10-01.xml', 'xml_sia_2026-10-29.xml', 'XML_SIA_2026-10-29.XML', 'Sia-Airspaces-2026-10-29.xml',
+             'AIXM4.5_ALL_FR_OM_2026-10-29.xml', 'XML_SIA_20261029.xml', 'XML_SIA_2026-13-45.xml', 'XML_SIA_2026-10-29.xml.bak', 'XML_SIA_2026-10-29.json', 'zones/fr/XML_SIA_2026-10-29.xml', 'sub/XML_SIA_2026-10-29.xml',
+             'XML_SIA_26-10-29.xml', 'export_xml_bd_SIA_2026-10-29.zip', 'EG_AIP_DS_FULL_20261029.xml', 'XML_SIA_2026-10-29.xml\n', 'XML_SIA_\u0662\u0660\u0662\u0666-10-29.xml', 'XML_SIA_1999-10-29.xml', 'XML_SIA_2101-01-21.xml']
+    old = {n: (old_cycled(n), (airac_name.match(n) or [None, None])[1], bool(sia_raw.match(n))) for n in names}
+    new = {n: (A.cycled(n), A.sia_date(n), A.sia_name(n)) for n in names}
+    differ = sorted(n for n in names if old[n] != new[n])
+    c.eq(differ, sorted(['XML_SIA_2026-10-29.xml\n', 'XML_SIA_\u0662\u0660\u0662\u0666-10-29.xml', 'XML_SIA_1999-10-29.xml', 'XML_SIA_2101-01-21.xml']),
+         'EQUALITY of the three recognisers on 21 invented names (the case of the letters, the other extension, the other folder, an impossible day, no dashes, a short year, another source…): the ONLY differences are the end of the name (`\\Z`: a name with a line feed at its end), and with the rule of the profiles the digits (ASCII) and the years (2000 to 2100)', what='equality')
+    c.eq([new[n] for n in names[:3]], [(('sia', '2026-10-29'), '2026-10-29', True), (('sia', '2026-11-26'), '2026-11-26', True), (('sia', '2026-10-29'), '2026-10-29', True)], 'and what is accepted is dated as before', what='accepted')
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td)
+        for cycle, files in (('2026-10-29', ('XML_SIA_2026-10-29.xml', 'AIXM4.5_all_FR_OM_2026-10-29.xml', 'notes.txt', 'XML_SIA_20261029.xml')), ('2026-11-26', ('xml_sia_2026-11-26.XML', 'aixm4.5_all_fr_om_2026-11-26.xml', 'sia-airspaces-2026-11-26.xml.bak'))):
+            (data / 'local' / 'sources' / 'sia' / cycle).mkdir(parents=True)
+            for n in files:
+                (data / 'local' / 'sources' / 'sia' / cycle / n).write_text('<x/>', encoding='utf-8')
+        moved = sorted(A.moved_sources(str(data)))
+    c.eq((moved, moved == sorted(n for n in moved if sia_raw.match(n))), (sorted(['XML_SIA_2026-10-29.xml', 'AIXM4.5_all_FR_OM_2026-10-29.xml', 'xml_sia_2026-11-26.XML', 'aixm4.5_all_fr_om_2026-11-26.xml']), True),
+         'the NEW place of the raw XML (a folder per cycle): the same names are taken as by `SIA_RAW`, the case ignored; the note, the name without dashes and the other extension are not', what='new place')
+    legacy = ['XML_SIA_2026-10-01.xml', 'XML_SIA_2026-10-29.xml', 'sia-airspaces-2026-11-26.xml', 'zones/gb/EG_AIP_DS_FULL_20261029.xml', 'XML_SIA_2026-13-45.xml']
+    c.eq((B.cycle_of(legacy), sorted(r for r in legacy if B.sia_name(r)), A.profile_filter(legacy, datetime.date(2026, 11, 30)) == legacy),
+         ('2026-13-45', sorted(r for r in legacy if sia_raw.match(r)), True),
+         'the cycle of the build is the newest date WRITTEN in a name of the SIA, as before (even an impossible day: the list of the dates looks at the shape alone), the old place is the same names, and the filter removes NOTHING with several cycles there', what='build')
+    p = sources.load()['sia']
+    c.eq((p['folder'], p['caseless'], p['files'], p['dating'], p['intake'], p['reader'], p['licence'], A.CYCLED['sia'], BS.SOURCE_FACTS['sia'], BS.HANDS['sia'], BS.EXTRA['fr']),
+         ('root', True, {'aixm': 'AIXM4.5_all_FR_OM_{effective:iso}.xml', 'xml_sia': 'XML_SIA_{effective:iso}.xml', 'derive': 'sia-airspaces-{effective:iso}.xml'}, ['aixm', 'xml_sia', 'derive'], ['deposit-package'], 'sia', '', 'fr',
+          ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')), 'only', ('sia', 'dircam', 'enr51')),
+         'the profile of the SIA and the tables that it derives (the zone, the three facts, the hand, the order of the sources of France)', what='profile')
+    base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'sia.json').read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        for sid, v in {'sia': base, 'newstate': dict(base, zone='xx', folder=None), 'caselessstate': dict(base, zone='xx', folder=None, files=dict(base['files'], aixm='X_{effective:iso}.xml')), 'strict': dict(base, caseless=None)}.items():
+            (folder / (sid + '.json')).write_text(json.dumps(dict({k: x for k, x in v.items() if x is not None}, id=sid, cases=['K762'])), encoding='utf-8')
+        found, loaded = sources.problems(str(folder)), sorted(sources.load(str(folder)))
+    c.eq((sources.CASELESS_SOURCES, sorted(i for i, q in sources.load().items() if q.get('caseless')), loaded, found), (('sia',), ['sia'], ['sia'], ['caseless:caselessstate', 'caseless:newstate', 'folder:strict']),
+         'the field `caseless` is an INHERITANCE of the SIA, closed to the new profiles: the list « source → field » is written here, the only profile that writes it is the SIA; any other that writes it is refused (`caseless:id`), and the folder `root` is refused to any other (`folder:id`)', what='closed')

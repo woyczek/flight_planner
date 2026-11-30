@@ -15,14 +15,13 @@ import re
 
 REF = datetime.date(2024, 1, 25)  # AIRAC 2401
 SOURCE_ID = r'[a-z][a-z0-9_]{1,23}'      # the shape of the id of a source: the pattern of the schema of the profiles (frame/aerodb/sources/schema.json), ONE bound for the verbs of the launcher (austrocontrol has 13 letters: the old bound of 12 refused it)
-CYCLED = {'sia': 'fr'}  # source cyclée → sa zone, ÉCRITE (la source sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
+CYCLED = {}  # source cyclée → sa zone, ÉCRITE (aucune : toutes les sources datées ont un profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
 from aip import sources as _profiles  # noqa: E402
 
 PROFILES = _profiles.load()      # SOG-0741 (0b): the sources with a profile (frame/aerodb/sources/<id>.json) are DERIVED, not written here; a new State adds a profile and no line of this file
 RULES = {_sid: _profiles.rule_of(_p) for _sid, _p in PROFILES.items()}      # the rule of the dated file of each (aip/sets.py)
 CYCLED.update({_sid: _p['zone'] for _sid, _p in PROFILES.items()})      # source cyclée → sa zone
 ZONE_SOURCE = {z: s for s, z in CYCLED.items()}
-_SIA = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4})-(\d{2})-(\d{2})\.xml$', re.I)
 _VALID = re.compile(rb'<gml:validTime>\s*<gml:TimePeriod[^>]*>\s*<gml:beginPosition>(\d{4})-(\d{2})-(\d{2})')
 ENAIRE_MAX = 64 * 1024 * 1024  # un jeu ENAIRE fait une dizaine de Mo : au-delà, il n'est pas lu pour son cycle
 
@@ -60,9 +59,6 @@ def cycled(rel, root=None, today=None):
     dans le fichier."""
     rel = str(rel).replace('\\', '/')
     try:
-        m = _SIA.match(rel)
-        if m:
-            return 'sia', airac_start(datetime.date(*map(int, m.groups())))
         for sid, rule in RULES.items():      # the sources with a profile: the name, the dates and the cycle come from the template of the profile (aip/sets.py)
             cycle = rule.cycle_of(rel)
             if cycle:
@@ -154,7 +150,15 @@ def zone_cycle(zone, sources):
 
 
 # ---------------------------------------------------------------------------------------------------------- où sont les XML bruts du SIA (DATA_MAP § 4, lot C2)
-SIA_RAW = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4}-\d{2}-\d{2})\.xml\Z', re.I | re.A)   # les XML bruts du SIA (la racine de data/sia/ avant le déplacement)
+def sia_name(name):
+    """Is this NAME a raw XML of the SIA (the shape of a file of the profile `sia`, the case ignored: the inheritance), in the root of data/sia/ or in a folder of a cycle."""
+    return 'sia' in RULES and RULES['sia'].name_matches(name)
+
+
+def sia_date(rel):
+    """The date AAAA-MM-JJ AS WRITTEN in the name of a file of the SIA at the root of data/sia/ (no date is checked: the list of the dates of the build), or None."""
+    shape = RULES['sia'].shape(rel) if 'sia' in RULES else None
+    return shape['effective'] if shape else None
 LOCAL_SOURCES = 'local/sources'                                                                              # data/local/sources/<source>/<cycle>/ : l'emplacement des sources brutes datées (DATA_MAP § 4)
 
 
@@ -175,7 +179,7 @@ def moved_sources(data):
         try:
             with os.scandir(os.path.join(sia_raw_dir(data), cy)) as it:
                 for e in it:
-                    if SIA_RAW.match(e.name) and not e.is_symlink() and e.is_file(follow_symlinks=False):
+                    if sia_name(e.name) and not e.is_symlink() and e.is_file(follow_symlinks=False):
                         out[e.name] = (cy, e.path)
         except OSError:
             continue

@@ -224,6 +224,35 @@
    "hand": "only"
   },
   {
+   "id": "sia",
+   "zone": "fr",
+   "kind": "enr",
+   "publisher": "SIA France",
+   "country": "France",
+   "state": [
+    "France (métropole et outre-mer)",
+    "France (mainland and overseas)",
+    "Frankreich (Mutterland und Übersee)",
+    "Francia (metrópoli y ultramar)"
+   ],
+   "contents": [
+    "airspace",
+    "aerodromes",
+    "navaids",
+    "points",
+    "vfr_points",
+    "airways",
+    "obstacles"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": false,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "skyguide",
    "zone": "ch",
    "kind": "enr",
