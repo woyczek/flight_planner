@@ -1,0 +1,16 @@
+{
+  "id": "aimbe",
+  "zone": "be",
+  "kind": "enr",
+  "publisher": "AIM Belgium",
+  "country": "Belgium and Luxembourg",
+  "contents": ["points", "airways"],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": "deposit-pdf",
+  "file": "aimbe_be_enr_{amendment}_{deposit}.geojson",
+  "reader": "aim_be_enr",
+  "layout": { "parts": ["3.2"] },
+  "cases": ["K505", "K506", "K507", "K508", "K509", "K511", "K512"]
+}

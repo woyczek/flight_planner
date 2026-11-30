@@ -24472,3 +24472,115 @@ def k729(c):
     c.ok(r['airwaysAfter'], r, 'and the zone is usable afterwards (its airways are the older ones, read once)')
     c.eq((engine_late, r['xx']['airways']), (['2026-10-29'], '2026-10-29'), 'THE WITNESS: a route that crosses the zone, flown on 30 Nov, gets from the engine `stale_cycle` with the cycle 2026-10-29, the SAME date as staleOf(zone).airways: the two screens write one date', what='witness')
     c.eq(engine_inside, [], 'the legitimate difference, written: a flight of 20 Nov (22 days after the cycle read) is not « périmé » for the engine (it judges against the date of the flight), the card of the zone still says its cycle (it judges against the cycle in force)', what='difference')
+
+
+def _json_schema_errors(value, schema, path='$'):
+    """SOG-0741 (0a): a small validator of the subset of JSON Schema that frame/aerodb/sources/schema.json uses (the suite has no schema library; the launcher side is the standard library only): type, enum, const, pattern, minLength, maxLength, minimum, maximum, minItems, maxItems, uniqueItems, items, properties, required, additionalProperties, propertyNames, maxProperties, oneOf, not, if / then / else. Returns the list of the paths that fail; a keyword that it does not know is an error (the schema cannot say what the validator does not read)."""
+    import json
+    import re
+    known = {'$schema', '$id', 'title', 'description', 'type', 'enum', 'const', 'pattern', 'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'uniqueItems', 'items', 'properties', 'required',
+             'additionalProperties', 'propertyNames', 'maxProperties', 'oneOf', 'not', 'if', 'then', 'else'}
+    errs = [f'{path}: keyword {k} not read by the validator' for k in schema if k not in known]
+    kinds = {'string': str, 'object': dict, 'array': list, 'boolean': bool, 'integer': int}
+    t = schema.get('type')
+    if t and (not isinstance(value, kinds[t]) or (t == 'integer' and isinstance(value, bool)) or (t != 'boolean' and t != 'integer' and isinstance(value, bool))):
+        return errs + [f'{path}: not a {t}']
+    if 'enum' in schema and value not in schema['enum']:
+        errs.append(f'{path}: not in the list')
+    if 'const' in schema and value != schema['const']:
+        errs.append(f'{path}: not the constant')
+    if isinstance(value, str):
+        if 'pattern' in schema and not re.search(schema['pattern'], value):
+            errs.append(f'{path}: does not match the pattern')
+        if len(value) > schema.get('maxLength', 1 << 30) or len(value) < schema.get('minLength', 0):
+            errs.append(f'{path}: length')
+    if isinstance(value, int) and not isinstance(value, bool):
+        if value > schema.get('maximum', 1 << 62) or value < schema.get('minimum', -(1 << 62)):
+            errs.append(f'{path}: out of range')
+    if isinstance(value, list):
+        if len(value) > schema.get('maxItems', 1 << 30) or len(value) < schema.get('minItems', 0):
+            errs.append(f'{path}: number of items')
+        if schema.get('uniqueItems') and len({json.dumps(x, sort_keys=True) for x in value}) != len(value):
+            errs.append(f'{path}: items repeat')
+        for i, x in enumerate(value):
+            if 'items' in schema:
+                errs += _json_schema_errors(x, schema['items'], f'{path}[{i}]')
+    if isinstance(value, dict):
+        props = schema.get('properties', {})
+        errs += [f'{path}.{k}: missing' for k in schema.get('required', []) if k not in value]
+        if len(value) > schema.get('maxProperties', 1 << 30):
+            errs.append(f'{path}: too many properties')
+        for k, x in value.items():
+            if 'propertyNames' in schema:
+                errs += _json_schema_errors(k, schema['propertyNames'], f'{path}.{k}(name)')
+            if k in props:
+                errs += _json_schema_errors(x, props[k], f'{path}.{k}')
+            elif schema.get('additionalProperties') is False:
+                errs.append(f'{path}.{k}: property not in the schema')
+            elif isinstance(schema.get('additionalProperties'), dict):
+                errs += _json_schema_errors(x, schema['additionalProperties'], f'{path}.{k}')
+    if 'oneOf' in schema and sum(1 for s in schema['oneOf'] if not _json_schema_errors(value, s, path)) != 1:
+        errs.append(f'{path}: not exactly one of the forms')
+    if 'not' in schema and not _json_schema_errors(value, schema['not'], path):
+        errs.append(f'{path}: a form that is refused')
+    if 'if' in schema:
+        branch = schema.get('then') if not _json_schema_errors(value, schema['if'], path) else schema.get('else')
+        if branch:
+            errs += _json_schema_errors(value, branch, path)
+    return errs
+
+
+@case('K731', 'Source profiles, SOG-0741 step 0a: frame/aerodb/sources/schema.json is the specification of the ergonomist in JSON Schema (ten fields of a profile and nothing more, no `knows`, a host only for a fetch, the dated file a template with four NAMED dates, no path nor function name), and every other file of frame/aerodb/sources/ (the Belgian profile, which nothing reads yet) is valid against it and agrees with the tables of today',
+      'K', static=True,
+      rule='SOG-0741 (the ergonomist, 30 Nov 2026, step 0a): « un profil par source, seule déclaration de la source ; champs id, zone, kind, publisher, country, contents, rank, cadence, licence, intake, host (seulement si fetch), file (gabarit à dates nommées), reader (liste close), layout et members, cases » ; no translated text, no `knows`; the profile of a source already on v3 (Belgium) changes no behaviour: nothing reads it; the validator of the case is the standard library only')
+def k731(c):
+    import copy
+    import json
+    import importlib
+    import sys
+    sources = ROOT / 'frame' / 'aerodb' / 'sources'
+    schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
+    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'file', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
+         'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
+    c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'file', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout` and `members`', what='required')
+    c.eq(schema['properties']['intake']['enum'], ['deposit-pdf', 'deposit-package', 'fetch', 'ead'], 'intake is the closed list of the specification', what='intake')
+    files = sorted(p for p in sources.glob('*.json') if p.name not in ('schema.json', 'index.json'))
+    c.ok(files, [p.name for p in files], 'there is at least one profile (the Belgian one)')
+    bad = {p.name: _json_schema_errors(json.loads(p.read_text(encoding='utf-8')), schema) for p in files}
+    c.eq({k: v for k, v in bad.items() if v}, {}, 'every profile of frame/aerodb/sources/ is valid against the schema', what='valid')
+    c.eq([json.loads(p.read_text(encoding='utf-8'))['id'] + '.json' for p in files], [p.name for p in files], 'a profile is named after its id', what='names')
+    be = json.loads((sources / 'aimbe.json').read_text(encoding='utf-8'))
+    # the validator itself refuses what the schema forbids (a validator that accepts everything proves nothing)
+    def broken(**change):
+        p = copy.deepcopy(be)
+        for k, v in change.items():
+            if v is KeyError:
+                p.pop(k, None)
+            else:
+                p[k] = v
+        return _json_schema_errors(p, schema)
+    c.eq(broken(), [], 'the Belgian profile as it is: no error', what='base')
+    refused = {
+        'knows': broken(knows=['direction']),
+        'fetch without host': broken(intake='fetch'),
+        'host without fetch': broken(host='example.org'),
+        'unknown date': broken(file='aimbe_{today}.geojson'),
+        'path in the name': broken(file='../aimbe_{amendment}.geojson'),
+        'reader as a path': broken(reader='tools/aim_be_enr.py'),
+        'content outside the list': broken(contents=['points', 'weather']),
+        'intake outside the list': broken(intake='download'),
+        'no cases': broken(cases=[]),
+        'a regex in the layout': broken(layout={'parts': ['(a+)+$/../x']}),
+        'text in 4 languages': broken(label={'fr': 'x', 'en': 'x'}),
+        'missing cadence': broken(cadence=KeyError),
+    }
+    c.eq({k: bool(v) for k, v in refused.items()}, {k: True for k in refused}, 'what the schema forbids is refused by the validator (a `knows`, a fetch without a host, a host without a fetch, an unknown date, a path, a regular expression in the layout, a label…)', what='refused')
+    ok_fetch = broken(intake='fetch', host='eaip.example.org')
+    c.eq(ok_fetch, [], 'a fetch with its host is accepted', what='fetch ok')
+    # nothing changes: the profile agrees with the tables of today (rank, cadence, contents, licence, zone, hand)
+    sys.path.insert(0, str(ROOT / 'tools'))
+    BS = importlib.import_module('regen.base_sources')
+    rank, cadence, contents = BS.SOURCE_FACTS['aimbe']
+    c.eq((be['rank'], be['cadence'], tuple(be['contents']), be['licence'] == 'personal', be['id'] in BS.sources_of(be['zone']), BS.HANDS['aimbe'], be['intake']),
+         (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', 'deposit-pdf'),
+         'the Belgian profile says what the tables of today say of that source (rank, cadence, contents, licence, zone, intake by hand): nothing is changed, nothing reads it yet', what='tables')
