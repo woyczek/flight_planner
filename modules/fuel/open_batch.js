@@ -5,12 +5,16 @@
 // une entrée qui arrive recalcule comme avant ; un geste du pilote termine l'attente aussitôt (il calcule avec ce qui est là). Aucune
 // mémoire : le devis garde la sienne (SOG-0435, quote_calc.js). Ce fichier ne lit que ses arguments ; aucune écriture.
 //
-// API : createBatch({ wait, expect, run, later }) → { hold(), done(kind), end(), stop(), open }
-//   expect() → les entrées tardives attendues pour CE vol ('altn', 'wx'), lue au premier rafraîchissement (le vol est alors connu) ;
+// API : createBatch({ wait, expect, run, later }) → { hold(), done(kind), end(), stop(), open } ; widthGate(el)
+//   expect() → les entrées tardives attendues pour CE vol ('altn', 'wx', 'route' : la première lecture de la route), lue au premier
+//   rafraîchissement (le vol est alors connu) ;
 //   run() : le rafraîchissement lui-même (sans attente) ; later(f) : f après le premier affichage (par défaut : l'image suivante, puis une
 //   tâche ; au plus tard 100 ms, pour une page cachée qui ne dessine pas).
 //   hold() → vrai si ce rafraîchissement attend (le premier, renvoyé après l'affichage ; les suivants, regroupés) ; faux : il a lieu.
-//   done(kind) : une entrée arrivée ou en échec ; la dernière déclenche le rafraîchissement regroupé (s'il y en a un d'attendu).
+//   done(kind) → vrai pendant l'ouverture : l'entrée (arrivée ou en échec) est remise au regroupement, qui la dessinera — l'appelant ne
+//   rafraîchit pas lui-même (sinon un dessin de plus, F369) ; la dernière déclenche le rafraîchissement regroupé. Faux après l'ouverture.
+//   widthGate(el) → f(entrées du ResizeObserver) : vrai seulement quand la LARGEUR du contenu change, la première observation (celle
+//   de la largeur déjà dessinée) comprise : elle ne redessine rien.
 //   end() : un geste du pilote — l'attente finit, le rafraîchissement attendu a lieu tout de suite. stop() : le démontage, rien de plus.
 
 /** Après le premier affichage : l'image suivante puis une tâche, ou 100 ms au plus (une seule fois). */
@@ -62,11 +66,32 @@ export function createBatch({
       return true;
     },
     done(kind) {
-      if (!open || !need) return;
+      if (!open || !need) return false;
       need.delete(kind);
+      wanted = true; // une entrée arrivée veut son recalcul : le regroupement le fait
       if (!need.size) close(true);
+      return true;
     },
     end: () => close(true),
     stop: () => close(false)
+  };
+}
+
+/** La largeur du contenu de `el`, arrondie (celle que donne contentRect du ResizeObserver). */
+function contentWidth(el) {
+  const cs = getComputedStyle(el),
+    px = k => parseFloat(cs[k]) || 0;
+  return Math.round(el.getBoundingClientRect().width - px('paddingLeft') - px('paddingRight') - px('borderLeftWidth') - px(
+    'borderRightWidth'));
+}
+
+/** Le filtre du ResizeObserver (voir l'en-tête) : part de la largeur au montage. */
+export function widthGate(el) {
+  let w = contentWidth(el);
+  return es => {
+    const n = Math.round(es.at(-1)?.contentRect?.width || 0);
+    if (n === w) return false;
+    w = n;
+    return true;
   };
 }

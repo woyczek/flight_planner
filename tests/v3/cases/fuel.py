@@ -8910,7 +8910,10 @@ def f281(c):
     keys = ('speed_kt', 'climb_fpm', 'descent_fpm', 'terminal_speed_kt')
     # 1. a BE9L with its sheet: the four... three fields (no APD in the base of the case: no terminal speed, nothing invented)
     opened({'type': 'BE9L', 'sheetId': 'BE9L', 'registration': 'F-ZZBE'}, [['aircraft/sheets/BE9L.json', _BE9L, 'document']])
-    d = cf_doc(c, lambda d: bool((d.get('profile') or {}).get('climbFpm')), 'the profile of the quote written for the Map')
+    # the profile WRITTEN BY THE QUOTE, never the one the bench seeds with its flight (lib.FLIGHT: 1 800 ft/min both ways): since SOG-0750
+    # the first quote comes right after the first paint, and the seeded profile was read before it
+    seeded = flight_docs()[1][1]['profile']
+    d = cf_doc(c, lambda d: bool((d.get('profile') or {}).get('climbFpm')) and d['profile'] != seeded, 'the profile of the quote written for the Map')
     prof = d['profile']
     for act in ('compute', 'check'):
         a = asked(act)
