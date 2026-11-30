@@ -58,7 +58,9 @@ import * as RLN from './route_lines.js'; // SOG-0679 : les lignes sous le champ 
 import {
   autonomy
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
-import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
+import * as CS from './copy_said.js';
+import *
+as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65) // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
 import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en partie, au-delà de la limite de raccord
@@ -269,20 +271,6 @@ const TX = {
     'Vuelo transoceánico: la búsqueda puede tardar hasta 20 segundos'
   ],
   rBusyS: ['Calcul en cours… {s} s', 'Computing… {s} s', 'Berechnung läuft… {s} s', 'Calculando… {s} s'],
-  rTimeLauncher: ['Calculé en {t} s — dont {p} s chez le lanceur.', 'Computed in {t} s — {p} s of it at the launcher.',
-    'Berechnet in {t} s — davon {p} s beim Starter.', 'Calculado en {t} s — de ellos {p} s en el lanzador.'
-  ],
-  rTimeDraw: ['Calculé en {t} s — dont {p} s de dessin.', 'Computed in {t} s — {p} s of it drawing.',
-    'Berechnet in {t} s — davon {p} s Zeichnen.',
-    'Calculado en {t} s — de ellos {p} s de dibujo.'
-  ],
-  rTimeMap: ['Calculé en {t} s — dont {p} s de dessin sur la Carte.', 'Computed in {t} s — {p} s of it drawing on the Map.',
-    'Berechnet in {t} s — davon {p} s Zeichnen auf der Karte.', 'Calculado en {t} s — de ellos {p} s de dibujo en el Mapa.'
-  ],
-  rTimeCheck: ['Calculé en {t} s — dont {p} s pour joindre le lanceur.', 'Computed in {t} s — {p} s of it to reach the launcher.',
-    'Berechnet in {t} s — davon {p} s, um den Starter zu erreichen.', 'Calculado en {t} s — de ellos {p} s para alcanzar el lanzador.'
-  ],
-  rTimeCopy: ['Copier le diagnostic', 'Copy the diagnostic', 'Diagnose kopieren', 'Copiar el diagnóstico'],
   // SOG-0514 : sans devis, la route est calculée et contrôlée avec les vitesses par défaut du moteur
   rDefaultPerf: [
     'Vitesses par défaut du moteur (450 kt, 2 000 ft/min) : aucune performance connue pour cet aéronef, ses niveaux sont jugés comme ceux d’un avion rapide.',
@@ -295,9 +283,6 @@ const TX = {
     'Copying is not possible here: the text is shown, copy it by hand.',
     'Kopieren ist hier nicht möglich: Der Text wird angezeigt, kopieren Sie ihn von Hand.',
     'No se puede copiar aquí: el texto se muestra, cópielo a mano.'
-  ],
-  rTimeCopied: ['Diagnostic du calcul copié.', 'Diagnostic of the computation copied.', 'Diagnose der Berechnung kopiert.',
-    'Diagnóstico del cálculo copiado.'
   ],
   // SOG-0208 : un bouton qui ne fait rien sans le dire est un défaut ; le lanceur est vérifié à l'appui
   // SOG-0322 : le site publié (sans lanceur) dit pourquoi il n'y a pas de calcul d'itinéraire, au lieu de ne rien proposer
@@ -5225,8 +5210,7 @@ async function natRead(force = false) {
 // instants du dernier calcul (l'appui, le départ de la demande au lanceur, la réponse, la liste dessinée) et, la Carte à côté, son dessin
 // des tracés (l'événement maps-route-alts-drawn) ; gardés sur l'appareil (cache/fuel/route_timing.json, jamais envoyé), en millisecondes,
 // sans route ni adresse au-delà de départ → arrivée. Au-delà de 3 s, la ligne le dit en clair, avec « Copier le diagnostic ».
-const ROUTE_TIMING = 'cache/fuel/route_timing.json',
-  SLOW_MS = 3000;
+const ROUTE_TIMING = 'cache/fuel/route_timing.json'; // les textes, les parts et le seuil (3 s) : route_timing.js
 /** SOG-0283 (Sécurisation, audit 170) : le vol est écrit par n'importe quel appareil ; du départ et de l'arrivée, seul un indicatif reconnu
  *  (lettres et chiffres, 12 signes au plus, la règle du nom d'un point du direct) entre dans le document de l'appareil et le diagnostic ;
  *  sinon « ? ». */
@@ -5269,23 +5253,11 @@ function routeDrawn(s) {
     routeTiming(s);
   }));
 }
-/** Les durées du dernier calcul (ms) : joindre le lanceur (l'appui → la demande), le lanceur (demande → réponse), le dessin de la liste,
- *  celui de la Carte s'il est arrivé, le total. */
-function timingOf(T) {
-  const ms = v => Number.isFinite(v) ? Math.max(0, Math.round(v)) : null;
-  return {
-    reach: ms(T.t1 - T.t0),
-    launcher: ms(T.t2 - T.t1),
-    draw: ms(T.t3 - T.t2),
-    map: ms(T.t4 - T.t2),
-    total: ms(Math.max(T.t3 || 0, T.t4 || 0) - T.t0)
-  };
-}
 /** La ligne du calcul : rien sous 3 s ; au-delà, la durée et sa plus grande part (« Calculé en 7,4 s — dont 6,8 s chez le lanceur. »),
  *  avec « Copier le diagnostic » ; le document de l'appareil écrit. */
 function routeTiming(s) {
   const T = s.rtime,
-    d = timingOf(T),
+    d = RTM.timingOf(T),
     line = s.body?.querySelector('[data-rtime]');
   s.ctx.data.put(ROUTE_TIMING, {
     schema: 1,
@@ -5294,20 +5266,15 @@ function routeTiming(s) {
     route: `${T.dep} → ${T.arr}`,
     ms: d
   })?.catch?.(() => {});
+  const part = RTM.slowPart(d); // la plus grande part d'un calcul de plus de 3 s (route_timing.js)
   if (!line) return;
-  if (!(d.total > SLOW_MS)) return void(line.hidden = true);
+  if (!part) return void(line.hidden = true);
   const sec = v => (v / 1000).toLocaleString(s.ctx.lang(), {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1
     }),
-    parts = [
-      ['launcher', TX.rTimeLauncher],
-      ['draw', TX.rTimeDraw],
-      ['map', TX.rTimeMap],
-      ['reach', TX.rTimeCheck]
-    ].filter(([k]) => d[k] != null).sort((a, b) => d[b[0]] - d[a[0]]),
-    [k, row] = parts[0];
-  line.innerHTML = `${esc(tt(row, { t: sec(d.total), p: sec(d[k]) }))} <button type="button" class="fu-linkbtn" data-do="rtimecopy">${esc(tt(TX.rTimeCopy))}</button>`;
+    [k, row] = part;
+  line.innerHTML = `${esc(tt(row, { t: sec(d.total), p: sec(d[k]) }))} <button type="button" class="fu-linkbtn" data-do="rtimecopy">${esc(tt(RTM.TX.rTimeCopy))}</button>`;
   line.dataset.part = k;
   line.hidden = false;
 }
@@ -5315,11 +5282,10 @@ function routeTiming(s) {
 async function routeTimingCopy() {
   const T = S.rtime;
   if (!T) return;
-  const d = timingOf(T),
-    text = `SOG route ${T.act} ${T.dep} → ${T.arr} · ${T.at} · reach ${d.reach} ms · launcher ${d.launcher} ms · draw ${d.draw} ms · map ${d.map ?? '—'} ms · total ${d.total} ms`;
+  const text = RTM.diagText(T, RTM.timingOf(T));
   // SOG-0468 (1) : « copié » seulement s'il l'est ; le texte seulement montré : « copiez-le à la main »
   await copyAndTell(S.ctx, text, {
-    ok: tt(TX.rTimeCopied),
+    ok: tt(RTM.TX.rTimeCopied),
     manual: tt(TX.copyManual)
   });
 }
