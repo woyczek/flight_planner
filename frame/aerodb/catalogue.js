@@ -1014,21 +1014,16 @@
         url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
         home: 'https://www.ead.eurocontrol.int/'
       },
-      why: ['Préférer le paquet officiel complet si disponible ; sinon prendre l’ENR via EAD.',
-        'Prefer a complete official package when available; otherwise obtain ENR through EAD.',
-        'Ein vollständiges offizielles Paket bevorzugen; sonst ENR über EAD beziehen.',
-        'Preferir un paquete oficial completo; en su defecto obtener ENR en EAD.'
-      ],
       files: [{
         name: 'LS_ENR_3_2_en.pdf',
         verified: true,
         what: ['ENR 3.2 Suisse complet', 'Complete Switzerland ENR 3.2', 'Vollständiges ENR 3.2 Schweiz',
           'ENR 3.2 Suiza completo'
         ],
-        where: ['EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
-          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
-          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
-          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3'
+        where: ['EAD Basic › AIP Library › LS › Civil › EN › AIP › ENR › ENR_3',
+          'EAD Basic › AIP Library › LS › Civil › EN › AIP › ENR › ENR_3',
+          'EAD Basic › AIP Library › LS › Civil › EN › AIP › ENR › ENR_3',
+          'EAD Basic › AIP Library › LS › Civil › EN › AIP › ENR › ENR_3'
         ],
         gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.', 'RNAV routes; verify the edition with the publisher.',
           'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.', 'Rutas RNAV; comprobar la edición con el editor.'
@@ -1080,10 +1075,10 @@
         name: 'LI_ENR_3_2_en.pdf',
         verified: false, // EAD fallback verified; the ENAV download path still needs checking.
         what: ['ENR 3.2 Italie complet', 'Complete Italy ENR 3.2', 'Vollständiges ENR 3.2 Italien', 'ENR 3.2 Italia completo'],
-        where: ['ENAV eAIP ; à défaut EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
-          'ENAV eAIP; fallback EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
-          'ENAV eAIP; sonst EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
-          'ENAV eAIP; alternativa EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3'
+        where: ['ENAV eAIP › à défaut EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
+          'ENAV eAIP › fallback EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
+          'ENAV eAIP › sonst EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
+          'ENAV eAIP › alternativa EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3'
         ],
         gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.', 'RNAV routes; verify the edition with the publisher.',
           'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.', 'Rutas RNAV; comprobar la edición con el editor.'

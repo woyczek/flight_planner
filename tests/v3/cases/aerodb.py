@@ -6909,8 +6909,8 @@ def k141(c):
     c.eq((st['naviair']['page']['url'], [(f['name'], f.get('url')) for f in st['naviair']['files']], r['naviair']), (
         'https://aim.naviair.dk/en/', [(n, 'https://aim.naviair.dk/media/files/mmsbfi0p2t1/EK_ENR_3_2_en.pdf' if n == 'EK_ENR_3_2_en.pdf' else None) for n in (
             'EK_ENR_3_1_en.pdf', 'EK_ENR_3_2_en.pdf', 'EK_ENR_3_3_en.pdf', 'EK_ENR_3_4_en.pdf', 'EK_ENR_4_1_en.pdf', 'EK_ENR_4_4_en.pdf', 'BG_ENR_3_1_en.pdf', 'BG_ENR_3_2_en.pdf', 'BG_ENR_4_1_en.pdf', 'BG_ENR_4_4_en.pdf', 'EK_ENR_3_1_en.pdf')],
-        {'status': 'candidate', 'zones': ['dk', 'fo', 'gl'], 'localOnly': True, 'publish': False, 'build': 'none', 'lic': True}),
-        'Denmark, Greenland and the Faroe Islands (SOG-0262): the ENR files of the three AIPs (EK_ for Denmark and the Faroe Islands, BG_ for Greenland), the source is a candidate (« non lu par la suite »): local only, nothing published, no build, the licence line cites GEN 0.1 § 6 in four languages', what='naviair')
+        {'status': 'used', 'zones': ['dk'], 'localOnly': False, 'publish': True, 'build': 'worker', 'lic': True}),
+        'Denmark (SOG-0262, SOG-0742 lot A): the ENR files of the three AIPs stay NAMED for the user (EK_ for Denmark and the Faroe Islands, BG_ for Greenland), but the source is USED for Denmark ALONE: its reader refuses the pages that do not say « AIP DENMARK », so the Faroe Islands and Greenland are no more covered; it is published and built by the worker, the licence line cites GEN 0.1 § 6 in four languages', what='naviair')
     c.eq(sorted(f['name'] for f in st['nats']['files']), ['EG_AIP_DS_<AAAAMMJJ>_XML.zip', 'EG_OBS_DS_AREA1_FULL_<AAAAMMJJ>_XML.zip', 'EG_UAS_…_XML.zip'], 'NATS: the three sets the pickup takes, each named', what='nats files')
     c.eq(st['sia']['page']['url'], 'https://www.sia.aviation-civile.gouv.fr/produits-numeriques-en-libre-disposition/donnees-aeronautiques-xml-airac-10-26.html', 'SIA: the page of the cycle asked for, resolved at the source (not a front page)', what='sia cycle')
 
@@ -8588,8 +8588,8 @@ def k183(c):
             if f.get('where') and not all(' › ' in w or w.startswith('http') for w in f['where']):
                 bad.append(tag + ' where is not a path')
     c.ok(not bad and len(r['steps']) >= 10, str(bad) + ' ' + str(sorted(r['steps'])), 'every file taken by hand has what, where (a path) and file in four languages, and says if its path was followed')
-    c.eq(sorted(unverified), sorted(['ukmil:ENR-5-2.pdf', 'vac:AD-2.<OACI>.pdf']),
-         'the paths the sites did not let us follow (UK Mil, VAC) are marked « à vérifier »: nothing else, and nothing guessed (the FAA, DIRCAM and FRA paths were given by the user: SOG-0273)', what='unverified')
+    c.eq(sorted(unverified), sorted(['enav:LI_ENR_3_2_en.pdf', 'ukmil:ENR-5-2.pdf', 'vac:AD-2.<OACI>.pdf']),
+         'the paths the sites did not let us follow (ENAV since lot A: the EAD path is verified, the ENAV download path is not; UK Mil, VAC) are marked « à vérifier »: nothing else, and nothing guessed (the FAA, DIRCAM and FRA paths were given by the user: SOG-0273)', what='unverified')
     nv = r['steps']['naviair']
     ek = [f for f in nv if f['file'] == 'EK_ENR_3_1_en.pdf']
     c.eq([('01. AIP Danmark' in f['where'][1], '03. AIP Færøerne' in f['where'][1]) for f in ek], [(True, False), (False, True)], 'the two « EK » of Naviair (Denmark and the Faroe Islands) bear the same name and are told apart by their path', what='EK')
