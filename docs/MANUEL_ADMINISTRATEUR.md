@@ -649,3 +649,14 @@ Quelques lectures facultatives exigent des bibliothèques Python que le lanceur 
 - Ne versionnez pas `defa_local_store.yaml` : il contient des données personnelles.
 - Mise à jour du code : Maintenance › Mises à jour, ou `python tools/update_suite.py update`. Une mise à jour du code ne touche pas aux données.
 Pour aller plus loin : [Manuel d'exploitation](MANUEL_EXPLOITATION.md), § 2 et § 3 ; [Installation](INSTALL.md).
+
+
+Danemark — voies aériennes : dans Maintenance > Données > Danemark, coche l’usage personnel et dépose le PDF ENR 3.2 de l’AIP avec « Choisir le fichier… ». La lecture puis la construction suivent le parcours habituel. Le PDF reste local pour rejeu. La lecture est partielle : limites verticales et disponibilités peuvent rester non lues. Le sens de chaque voie est lu dans les colonnes de niveaux publiées ; si un sens reste illisible, l’édition n’est pas installée (l’ancienne reste) et le document garde sa place locale pour reprendre la lecture. Le calcul des routes n’applique pas encore ces sens. SID, STAR, approches et taxiways viendront ensuite.
+
+Italie — voies aériennes : Maintenance > Données > Italie, usage personnel, puis « Choisir le fichier… » avec le PDF ENR 3.2 complet. Le lecteur ENAV suit les pages de continuation et garde le PDF localement. Vérifie l’édition auprès du fournisseur ; les disponibilités restent non lues. Le sens de chaque voie est lu dans les colonnes de niveaux publiées ; si un sens reste illisible, l’édition n’est pas installée (l’ancienne reste) et le document garde sa place locale pour reprendre la lecture. Le calcul des routes n’applique pas encore ces sens. Privilégie le téléchargement officiel de l’AIP national complet lorsqu’il est proposé, puis les sections nationales ; l’EAD sert de recours.
+
+```powershell
+python -B -X utf8 tools/base_upload.py --file data/local/upload/LI_ENR_3_2_en.pdf --data data/local/enav-replay
+```
+
+Suisse — voies aériennes : Maintenance > Données > Suisse, usage personnel, puis « Choisir le fichier… » avec le PDF ENR 3.2 complet. Le lecteur Skyguide conserve le PDF et signale les positions contradictoires. Vérifie l’édition auprès du fournisseur ; les disponibilités restent non lues. Le sens de chaque voie est lu dans les colonnes de niveaux publiées ; si un sens reste illisible, l’édition n’est pas installée (l’ancienne reste) et le document garde sa place locale pour reprendre la lecture. Le calcul des routes n’applique pas encore ces sens. Le réseau hélicoptère ENR 3.3 est séparé. La sélection de toutes les sources personnelles, X-Plane inclus, reste acceptée.

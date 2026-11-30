@@ -34,7 +34,7 @@ import zone_publish  # noqa: E402  (l'état de publication de chaque zone, SOG-0
 RECORD_DIR = ('local', 'build')
 ORDER = ('index-orphan', 'never-built', 'failed', 'pickup-waiting', 'source-newer', 'personal-undeclared', 'inputs-changed', 'source-unbuilt', 'parser-old', 'files-missing', 'source-unread', 'source-missing', 'source-old')
 BUILDABLE = {'index-orphan', 'never-built', 'failed', 'source-newer', 'inputs-changed', 'source-unbuilt', 'parser-old', 'files-missing'}
-POINT_SOURCES = ('sia', 'nats', 'enaire', 'airnav', 'dfs', 'lfv', 'faa', 'navpt', 'avians', 'aimbe')      # les sources dont la suite lit les points ou les voies aériennes (openAIP n'en porte pas)
+POINT_SOURCES = ('sia', 'nats', 'enaire', 'airnav', 'dfs', 'lfv', 'faa', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide')      # les sources dont la suite lit les points ou les voies aériennes (openAIP n'en porte pas)
 MAX_ZONES = 60
 
 
@@ -382,7 +382,7 @@ def check_status(a):
             return None
         out['zones'] = c['zones']
     personal = a.get('personal', [])
-    if not isinstance(personal, list) or len(personal) > 10 or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal):
+    if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal):
         return None
     out['personal'] = sorted(set(personal))
     return out
@@ -486,8 +486,8 @@ def explain(verb):
         personal = a.get('personal', [])
         if verb in ('build', 'status', 'update', 'fetch', 'pickup'):
             personal = personal or []
-            if not isinstance(personal, list) or len(personal) > 10:
-                return {'reason': 'bad-source', 'message': 'personal: a list of 10 sources at most'}
+            if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL:
+                return {'reason': 'bad-source', 'message': f'personal: a list of {aero_cycles.MAX_PERSONAL} sources at most'}
             for p in personal:
                 ok = isinstance(p, str) and re.fullmatch(r'[a-z0-9]{2,12}', p.strip().lower()) and (verb != 'fetch' or not S or p.strip().lower() in S.SOURCES)
                 if not ok:

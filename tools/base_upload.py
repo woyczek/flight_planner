@@ -31,7 +31,7 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (ZipFile le charge entier en mémoire avant tout autre contrôle)
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
-EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe']       # les sources que base/pickup prend (dites avec `unrecognised`)
+EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
 NATS_MEMBER = re.compile(r'^EG_(AIP|OBS|UAS)_.*?(\d{8})\.xml\Z', re.I | re.A)
@@ -108,15 +108,100 @@ def _airac_ids(today=None):
     return out
 
 
-def _aim_be(path, data, today):
-    """SOG-0541 : un PDF de l'ENR 3 de l'AIP de Belgique et du Luxembourg, reconnu par le TITRE écrit dedans (jamais par son nom), lu par le sous-processus borné de pdf_guard (jamais ici). Rend { source: 'aimbe', zone: 'be', name, cycle, aimbe: { geojson, … } } ; None si le titre n'est pas celui d'une partie de l'ENR 3 ; Refused (`code`) pour une partie qui ne sert pas aux routes (ENR 3.1, 3.3, 3.4 : rien n'est lu ni gardé), un PDF sans date d'amendement lisible ou plus de deux cycles à l'avance, un PDF que la lecture n'a pas pu ouvrir."""
-    import aim_be_enr
+def _pdf_enr_texts(path, data):
     import pdf_guard
     try:
-        read = pdf_guard.read_text(data, path, count=aim_be_enr.MAX_PAGES + 1, timeout=AIP_BE_TIMEOUT)
+        import enav_enr
+        import skyguide_enr
+        deadline = time.monotonic()+120
+        result = pdf_guard.read_text(data, path, count=201, timeout=AIP_BE_TIMEOUT)
+        texts = result['texts']
+        if enav_enr.owns(texts):
+            total = result['pages']
+            if not isinstance(total, int) or not 1 <= total <= enav_enr.MAX_PAGES:
+                raise Refused('unrecognised', 'trop de pages ENAV', EXPECTED, code='too-many-pages')
+            if len(texts) != min(201, total):
+                raise Refused('unrecognised', 'lecture ENAV incomplète', EXPECTED, code='pdf-output')
+            while len(texts) < total:
+                count = min(200, total-len(texts))
+                remaining = deadline-time.monotonic()
+                if remaining < 1:
+                    raise pdf_guard.PdfError('timeout', 'délai global ENAV dépassé')
+                part = pdf_guard.read_text(data, path, first=len(texts), count=count,
+                                           timeout=min(AIP_BE_TIMEOUT, remaining))
+                if time.monotonic() > deadline:
+                    raise pdf_guard.PdfError('timeout', 'délai global ENAV dépassé')
+                if part['pages'] != total or len(part['texts']) != count:
+                    raise Refused('unrecognised', 'lecture ENAV incomplète', EXPECTED, code='pdf-output')
+                texts.extend(part['texts'])
+        elif skyguide_enr.owns(texts):
+            total = result['pages']
+            if not isinstance(total,int) or not 1 <= total <= skyguide_enr.MAX_PAGES:
+                raise Refused('unrecognised','trop de pages Skyguide',EXPECTED,code='too-many-pages')
+            if len(texts) != total:
+                raise Refused('unrecognised','lecture suisse incomplète',EXPECTED,code='pdf-output')
+        return texts
     except pdf_guard.PdfError as e:
         raise Refused('unrecognised', f'PDF non lu : {str(e)[:200]}', EXPECTED, code=f'pdf-{e.reason}') from None
-    texts = read['texts']
+
+
+def _direction_native(path,data):
+    import pdf_guard
+    from aip_pdf_directions import capture
+    if os.path.getsize(path)>32*1024*1024:raise Refused('unrecognised','ENR positioned input exceeds bounds',EXPECTED,code='bad-values')
+    try:
+        with open(path,'rb') as file:body=file.read(32*1024*1024+1)
+        return capture(body,data)
+    except pdf_guard.PdfError as error:
+        raise Refused('unrecognised',str(error)[:200],EXPECTED,code='pdf-'+error.reason) from None
+    except ValueError as error:
+        raise Refused('unrecognised',str(error)[:200],EXPECTED,code='bad-values') from None
+
+
+def _naviair(path, data, today, texts):
+    import naviair_enr
+    day = today or datetime.date.today()
+    try:
+        g, n_points, n_segments, info, (eff, dep) = naviair_enr.convert(texts, day,native=_direction_native(path,data))
+    except naviair_enr.Refusal as r:
+        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
+    return {'source': 'naviair', 'zone': 'dk', 'name': naviair_enr.file_name(eff, dep),
+            'cycle': naviair_enr.status(eff, dep, day)['cycle'],
+            'naviair': {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info,
+                        'effective': eff, 'deposited': dep, 'today': day}}
+
+
+def _enav(path, data, today, texts):
+    import enav_enr
+    day = today or datetime.date.today()
+    try:
+        g, np, ns, info, (eff,dep) = enav_enr.convert(texts, day,native=_direction_native(path,data))
+    except enav_enr.Refusal as r:
+        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
+    return {'source': 'enav', 'zone': 'it', 'name': enav_enr.file_name(eff,dep),
+            'cycle': enav_enr.status(eff,dep,day)['cycle'],
+            'enav': {'geojson': g, 'points': np, 'segments': ns, 'info': info,
+                     'effective': eff, 'deposited': dep, 'today': day}}
+
+
+def _skyguide(path, data, today, texts):
+    import skyguide_enr
+    day = today or datetime.date.today()
+    try:
+        g,np,ns,info,(eff,dep) = skyguide_enr.convert(texts,day,native=_direction_native(path,data))
+    except skyguide_enr.Refusal as r:
+        raise Refused('unrecognised',r.message,EXPECTED,code=r.reason) from None
+    return {'source':'skyguide','zone':'ch','name':skyguide_enr.file_name(eff,dep),
+            'cycle':skyguide_enr.status(eff,dep,day)['cycle'],
+            'skyguide':{'geojson':g,'points':np,'segments':ns,'info':info,
+                        'effective':eff,'deposited':dep,'today':day}}
+
+
+def _aim_be(path, data, today, texts=None):
+    """SOG-0541 : un PDF de l'ENR 3 de l'AIP de Belgique et du Luxembourg, reconnu par le TITRE écrit dedans (jamais par son nom), lu par le sous-processus borné de pdf_guard (jamais ici). Rend { source: 'aimbe', zone: 'be', name, cycle, aimbe: { geojson, … } } ; None si le titre n'est pas celui d'une partie de l'ENR 3 ; Refused (`code`) pour une partie qui ne sert pas aux routes (ENR 3.1, 3.3, 3.4 : rien n'est lu ni gardé), un PDF sans date d'amendement lisible ou plus de deux cycles à l'avance, un PDF que la lecture n'a pas pu ouvrir."""
+    import aim_be_enr
+    if texts is None:
+        texts = _pdf_enr_texts(path, data)
     try:
         info = aim_be_enr.identify(texts)
     except aim_be_enr.Refusal as r:
@@ -229,7 +314,17 @@ def recognise(path, hint='', today=None, data=None):
     if head[:4] == b'%PDF' and AVIANS_PDF.fullmatch(hint or ''):      # SOG-0368 : le PDF de l'eAIP d'Islande est refusé (pas de second lecteur pour un repli), en disant QUOI déposer
         raise Refused('unrecognised', 'c’est le PDF ; ici c’est la PAGE de l’eAIP d’Islande qui se dépose : ouvrez-la par le lien de la carte, puis Enregistrer sous…', EXPECTED)
     if head[:4] == b'%PDF' and data:          # SOG-0541 : l'ENR 3.2 de l'AIP de Belgique et du Luxembourg (le PDF de l'EAD), reconnu par son TITRE écrit dedans
-        rec = _aim_be(path, data, today)
+        import naviair_enr
+        import enav_enr
+        import skyguide_enr
+        texts = _pdf_enr_texts(path, data)
+        if skyguide_enr.owns(texts):
+            return _skyguide(path,data,today,texts)
+        if enav_enr.owns(texts):
+            return _enav(path, data, today, texts)
+        if naviair_enr.owns(texts):
+            return _naviair(path, data, today, texts)
+        rec = _aim_be(path, data, today, texts)
         if rec:
             return rec
     if head[:4] == b'%PDF' or first == b'<':
@@ -255,10 +350,29 @@ def _publish_registry(base):
 
 
 def _write_aimbe(base, info, size, digest):
-    """Écrit le dérivé de l'ENR 3.2 de Belgique sous data/sia/zones/be/ (nom aimbe_be_enr_<amendement>_<dépôt>.geojson, atomique), puis retire ce qu'il remplace : un jeu de même date d'amendement déposé plus tôt, et tout ce qui dépasse KEEP_SETS jeux (celui en vigueur et celui publié à l'avance). Rend le corps de la réponse (SOG-0541)."""
+    return _write_pdf_enr(base, info, size, digest, 'aimbe')
+
+
+def _write_pdf_enr(base, info, size, digest, source):
+    """Atomic private-source writer and existing two-set retention for ENR PDFs."""
     import aim_be_enr
-    a = info['aimbe']
-    folder = os.path.join(base, 'sia', 'zones', 'be')
+    import naviair_enr
+    import enav_enr
+    import skyguide_enr
+    readers = {'skyguide': (skyguide_enr,'ch'), 'aimbe': (aim_be_enr,'be'), 'naviair': (naviair_enr,'dk'), 'enav': (enav_enr,'it')}
+    reader, zone = readers.get(source, (None,None))
+    if reader is None or not reader.FILE.fullmatch(info.get('name', '')):
+        raise Refused('unrecognised', 'nom de dérivé ENR refusé', EXPECTED, code='bad-values')
+    a = info[source]
+    if a['geojson'].get('directionAudit',{}).get('required'):
+        from route_engine.directions import valid_metadata
+        airways=[f['properties'] for f in a['geojson'].get('features',[]) if f.get('properties',{}).get('sog')=='airway']
+        unknown=sum(p.get('dir') not in ('F','B','FB') or not valid_metadata(p) for p in airways)
+        if unknown:
+            from proc_replay import write
+            write(os.path.join(base,'local','directions',source,info['name']+'.candidate.json'),a['geojson'])
+            raise Refused('unrecognised',f'ENR direction incomplete: {unknown}/{len(airways)} segment(s) unread; candidate retained locally, source not installed',EXPECTED,code='unread-direction')
+    folder = os.path.join(base, 'sia', 'zones', zone)
     os.makedirs(folder, exist_ok=True)
     if os.path.commonpath([os.path.realpath(folder), base]) != base:
         raise OSError('dossier hors de data/')
@@ -275,19 +389,19 @@ def _write_aimbe(base, info, size, digest):
         _drop(part)
     sets = {}
     for n in os.listdir(folder):
-        m = aim_be_enr.FILE.fullmatch(n)
+        m = reader.FILE.fullmatch(n)
         p = os.path.join(folder, n)
         if m and os.path.isfile(p) and not os.path.islink(p):
             sets.setdefault(m.group(1), []).append((m.group(2), n))
     keep = set()
-    for eff in sorted(sets, reverse=True)[:aim_be_enr.KEEP_SETS]:
+    for eff in sorted(sets, reverse=True)[:reader.KEEP_SETS]:
         keep.add(max(sets[eff])[1])
     for names in sets.values():
         for _, n in names:
             if n not in keep:
                 _drop(os.path.join(folder, n))
-    st = aim_be_enr.status(a['effective'], a['deposited'], a['today'])
-    return {'ok': True, 'source': 'aimbe', 'zone': 'be', 'name': info['name'], 'size': size, 'replaced': True, 'sha256': digest, 'cycle': st['cycle'], 'effective': st['effective'], 'deposited': st['deposited'], 'state': st['state'], 'expires': st['expires'],
+    st = reader.status(a['effective'], a['deposited'], a['today'])
+    return {'ok': True, 'source': source, 'zone': zone, 'name': info['name'], 'size': size, 'replaced': True, 'sha256': digest, 'cycle': st['cycle'], 'effective': st['effective'], 'deposited': st['deposited'], 'state': st['state'], 'expires': st['expires'],
             'amendment': a['geojson']['amendment'], 'routes': a['geojson']['routes'], 'points': a['points'], 'segments': a['segments'], 'unjoined': a['geojson']['skipped']['unjoined'], 'kept': sorted(keep)}
 
 
@@ -383,6 +497,26 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                 return no('type', str(e)[:120])
             _drop(tmp)
             return 200, {'ok': True, 'source': info['source'], 'zone': info['zone'], 'name': done[0], 'names': done, 'kind': info.get('kind', ''), 'size': got, 'replaced': True, 'sha256': h.hexdigest()}
+        if info.get('naviair') or info.get('enav') or info.get('skyguide'):
+            source, zone = info['source'], info['zone']
+            try:
+                # Retain the raw PDF locally for replay; it never enters data/sia.
+                raw = os.path.join(folder, f'{source}-{zone}-{h.hexdigest()}.pdf')
+                if os.path.lexists(raw):
+                    if os.path.islink(raw) or _sha(raw) != h.hexdigest():
+                        raise OSError('copie locale ENR existante différente ou lien')
+                else:
+                    os.replace(tmp, raw)
+                info[source]['geojson']['pdfSha256'] = h.hexdigest()
+                result = _write_pdf_enr(base, info, got, h.hexdigest(), source)
+                result['raw'] = os.path.basename(raw)
+                return 200, result
+            except Refused as r:
+                return no(r.reason, r.message, r.expected, code=r.code)
+            except OSError as e:
+                return no('disk', str(e)[:120])
+            finally:
+                _drop(tmp)
         if info.get('aimbe'):                               # SOG-0541 : l'ENR 3.2 de Belgique : le PDF n'est pas gardé, seul son dérivé (zones/be/) l'est
             try:
                 return 200, _write_aimbe(base, info, got, h.hexdigest())
@@ -422,3 +556,24 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
     except OSError as e:
         _drop(tmp)
         return no('disk', str(e)[:120])
+
+
+def main(argv=None):
+    """CLI replay of the same intake as Choose the file; no separate importer."""
+    import argparse
+    parser = argparse.ArgumentParser(description='Déposer un fichier par le même lecteur que Données / Choisir le fichier.')
+    parser.add_argument('--file', required=True, help='fichier source déjà téléchargé')
+    parser.add_argument('--data', required=True, help='dossier de données cible ; utiliser un dossier isolé pour un rejeu')
+    args = parser.parse_args(argv)
+    try:
+        with open(args.file, 'rb') as raw:
+            code, result = receive(raw, os.fstat(raw.fileno()).st_size, os.path.basename(args.file), os.path.abspath(args.data))
+    except OSError as error:
+        print(json.dumps({'ok': False, 'reason': 'disk', 'message': str(error)[:120]}, ensure_ascii=False))
+        return 1
+    print(json.dumps({'http': code, **result}, ensure_ascii=False))
+    return 0 if code == 200 and result.get('ok') else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

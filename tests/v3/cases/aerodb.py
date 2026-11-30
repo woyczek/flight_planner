@@ -21829,6 +21829,102 @@ def k667(c):
     reader = type('Reader', (), {'pages': [Page(font)]})()
     with patch.object(P, 'pdf_reader', return_value=reader), patch.object(P, 'rows_from_pdf', return_value=['legacy']), patch.object(N, 'supplement', side_effect=ValueError('unread')):
         c.eq(P._iac_pages_of('chart.pdf'), (1, [['legacy', '@@IAC_POSITION_UNREAD']]), 'the failure of the optional position reading does not discard the legacy rows', what='optional failure')
+
+
+@case('K716', 'Naviair ENR ownership uses the printed country, part and every page amendment', 'K', static=True,
+      tags=('airways-readers',), rule='Invented Danish native text; EK also names Faroese files, never select a country or cycle from the filename')
+def k716(c):
+    _reader_modules()
+    import naviair_enr as N
+    pages=_dk_enr_pages()
+    c.eq(N.identify(pages)['latest'],{'amdt':'006/2024','date':'2024-06-13'},'an unchanged page keeps its amendment date, not the current AIRAC',what='amendment')
+    for changed in [pages[0].replace('AIP DENMARK','AIP FAROE ISLANDS'),pages[0].replace('13 JUN 24','31 FEB 24'),pages[0].replace('ENR 3.2 - 1','ENR 4.4 - 1')]:
+        try:N.identify([changed]);got='accepted'
+        except N.Refusal as e:got=e.reason
+        c.ok(got in ('not-enr','no-amendment'),got,'a foreign or undated page cannot establish this source')
+    bad=pages+[pages[0].replace('AIP DENMARK','AIP GREENLAND')]
+    try:N.identify(bad);got='accepted'
+    except N.Refusal as e:got=e.reason
+    c.eq(got,'not-enr','ownership applies to every page, not just the first',what='mixed country')
+
+
+@case('K717', 'Published ENR direction columns bind exact route legs, cruising series and level restrictions', 'K', static=True,
+      tags=('airways-readers',), rule='Invented northbound one-NM leg at55N; missing point/track, inconsistent distance and multiple vertical strata stay explicit')
+def k717(c):
+    _reader_modules()
+    import naviair_enr as N
+    import datetime
+    g,np,ns,_,_=N.convert(_dk_enr_pages(),datetime.date(2026,11,29))
+    f=next(f for f in g['features'] if f['properties']['sog']=='airway');p=f['properties']
+    c.eq((np,ns,p['a'],p['b'],f['geometry']['coordinates']),(2,1,'AXOPA','AXOPB',[[10.0,55.0],[10.0,55.016667]]),'two own-source endpoints, in published order',what='geometry')
+    c.eq((p['lower'],p['upper'],p['nm'],p['trk']),(3500,19500,1.0,0),'only the immediately printed single band is read',what='leg fields')
+    c.ok('dir' not in p and p['incomplete']==['direction','availability'],str(p),'flattened text without column ownership remains unknown')
+    _enr_direction_contract(c)
+    border=N.convert([_dk_enr_pages()[0].replace('AXOPA\n','AXOPA (FIR BDRY)\n')],datetime.date(2026,11,29))[0]
+    c.eq(next(f['properties']['remarks'] for f in border['features'] if f['properties'].get('id')=='AXOPA'),'FIR BDRY','explicit FIR boundaries retain the standard point remark used by aerodb',what='FIR marker')
+    for page in [s.replace('000°/180°','unread track') for s in _dk_enr_pages()]+[s.replace('1.0\nFL','20.0\nFL') for s in _dk_enr_pages()]+[s.replace('550100N','556100N') for s in _dk_enr_pages()]:
+        try:N.convert([page],datetime.date(2026,11,29));got='accepted'
+        except N.Refusal as e:got=e.reason
+        c.eq(got,'no-routes','an unread point/track or inconsistent distance never creates an airway',what='leg refusal')
+    bands=_dk_enr_pages()[0].replace('Class C','Class C\n3500 FT\n1500 FT\nClass E')
+    multi=N.convert([bands],datetime.date(2026,11,29))[0]
+    p=next(f['properties'] for f in multi['features'] if f['properties']['sog']=='airway')
+    c.eq((p['lower'],p['upper'],len(p['bands'])),(None,None,2),'multiple source strata are preserved without widening the usable interval',what='vertical strata')
+
+
+@case('K718', 'Danish PDF deposit follows normal base/upload, keeps raw evidence and writes only its zone derivative', 'K', static=True,
+      tags=('airways-readers',), rule='Bounded PDF seam with invented page; misleading filename, one extraction, hash retention and source-specific date/zone')
+def k718(c):
+    _reader_modules()
+    import base_upload as U
+    import tempfile,io,json,hashlib
+    from pathlib import Path
+    from unittest.mock import patch
+    raw=b'%PDF-invented Danish deposit seam';digest=hashlib.sha256(raw).hexdigest()
+    with tempfile.TemporaryDirectory() as folder:
+        with patch('pdf_guard.read_text',return_value={'texts':_dk_enr_pages(),'pages':1,'fonts':[]}) as read, patch.object(U,'_direction_native',return_value=_enr_native('naviair')):
+            code,body=U.receive(io.BytesIO(raw),len(raw),'EB_ENR_3_3_en.pdf',folder)
+        c.eq((code,body.get('source'),body.get('zone'),read.call_count),(200,'naviair','dk',1),'content wins over the Belgian filename; extraction happens once',what='normal upload')
+        kept=Path(folder)/'local/upload'/body['raw']
+        c.eq(kept.read_bytes(),raw,'the raw PDF remains local for replay',what='raw evidence')
+        g=json.loads((Path(folder)/'sia/zones/dk'/body['name']).read_text(encoding='utf-8'))
+        c.eq((g['pdfSha256'],body['segments'],len(list((Path(folder)/'sia/zones/dk').iterdir()))),(digest,1,1),'only the private source derivative feeds the standard builder',what='derived source')
+
+
+@case('K719', 'Naviair dates and attribution feed the existing aerodb source plan without mixing editions', 'K', static=True,
+      tags=('airways-readers',), rule='Invented amendment/deposit filenames; personal-use gate, current/future selection, source/zone catalogue and flight-date filtering')
+def k719(c):
+    _reader_modules()
+    import aero_cycles as A
+    import naviair_enr as N
+    import datetime
+    import regen_jobs
+    regen_jobs.load_verbs()
+    bs=regen_jobs.REGISTRY[('base','fetch')][0].__globals__
+    d=datetime.date(2026,11,29);old='zones/dk/'+N.file_name('2026-06-13',d);future='zones/dk/'+N.file_name('2026-12-24',d)
+    c.eq((A.CYCLED['naviair'],A.cycled(old),bs['file_source'](old)),('dk',('naviair','2026-11-26'),{'zone':'dk','source':'naviair'}),'the source is dated by the amendment/deposit rule and belongs to Denmark',what='source wiring')
+    c.eq(A.aimbe_filter([old,future],d),[old],'only the in-force set is built; future data stays separate',what='edition filter')
+    c.eq(A.aimbe_filter([old,future],datetime.date(2026,12,24)),[future],'the next edition takes over at its actual effective date',what='future becomes current')
+    c.eq(A.used_sources({'naviair':{}},[]),{},'an unconfirmed personal-use source is not read',what='personal gate')
+    c.ok('naviair' in bs['sources_of']('dk') and bs['SOURCES']['naviair']['hand']=='only',str(bs['sources_of']('dk')),'the existing source card, pickup/build plan and state use the same registration')
+
+
+@case('K720', 'The shared PDF writer refuses untrusted derivative names and nonfinite data', 'K', static=True,
+      tags=('airways-readers',), rule='Actual atomic writer boundary, no PDF/network: traversal or nonfinite bands cannot write a Naviair source')
+def k720(c):
+    _reader_modules()
+    import base_upload as U
+    import naviair_enr as N
+    import tempfile,datetime
+    from pathlib import Path
+    day=datetime.date(2026,11,29)
+    for name,g in [('../escape.geojson',{}),(N.file_name('2026-06-13',day),{'bad':float('inf')})]:
+        with tempfile.TemporaryDirectory() as folder:
+            info={'name':name,'naviair':{'geojson':g}}
+            try:U._write_pdf_enr(folder,info,1,'0'*64,'naviair');got='accepted'
+            except U.Refused as e:got=e.code
+            c.eq(got,'bad-values','the actual derived-file boundary refuses the input',what='write refusal')
+            c.eq(list(Path(folder).rglob('*.geojson')),[],'no derivative is published by a refused write',what='nothing written')
 def _reader_fixture(name):
     return (ROOT / 'tests/v3/fixtures/procedure_readers' / name).read_text(encoding='utf-8')
 
@@ -21863,6 +21959,424 @@ def _lfrh_published_context():
             'faf': S.parse_faf(data_rows)['25'], 'navigation_type': S.parse_faf_details(data_rows)['25']['kind'],
             'matf': {**S.parse_matf(data_rows)['25'], 'source_file': source, 'cycle': '2026-11-26'}}
     return F, S, profile, context, data, rows, file, data_rows
+
+
+@case('K721', 'Italy PDF ownership requires its printed ENAV country, part and each amendment', 'K', static=True,
+      tags=('airways-readers',), rule='Invented ENAV-layout pages; country is not taken from LI filename and retrieval is not a verified edition')
+def k721(c):
+    _reader_modules()
+    import enav_enr as E
+    pages=_it_enr_pages()
+    info=E.identify(pages)
+    c.eq((info['pages'],info['latest']),(2,{'date':'2026-11-26','amdt':'A12/26'}),'read the actual latest printed page amendment',what='identity')
+    for changed in [pages[1].replace('Italia','Elsewhere'), pages[1].replace('26 NOV','31 FEB'),pages[1].replace('3.2 Z901','3.1 Z901')]:
+        try:E.identify([pages[0],changed]);got='accepted'
+        except E.Refusal as e:got=e.reason
+        c.ok(got in ('not-enr','no-amendment'),got,'foreign, undated or mixed-part pages are refused')
+    for part in ('3.1','3.3'):
+        nil="AIP - Italia\nENR "+part+" - 1\n26 NOV 2026\nENAV - Roma (A12/26)\nNIL"
+        try:E.convert([nil]);got='accepted'
+        except E.Refusal as e:got=e.reason
+        c.eq(got,'not-routes','a NIL section is recognised without inventing route data',what='NIL')
+
+
+@case('K722', 'Italian continuation legs join only adjacent route pages, with their own endpoints and distance', 'K', static=True,
+      tags=('airways-readers',), rule='Independent expected two northbound one-NM legs; a leading continuation leg belongs to the preceding page point')
+def k722(c):
+    _reader_modules()
+    import enav_enr as E
+    g,np,ns,_,_=E.convert(_it_enr_pages(),'2026-11-29')
+    f=[x for x in g['features'] if x['properties']['sog']=='airway']
+    c.eq((np,ns,[(x['properties']['a'],x['properties']['b']) for x in f]),(3,2,[('AXOPA','AXOPB'),('AXOPB','AXOPC')]),'leading continuation geometry and the next row keep published order',what='joins')
+    c.eq([x['geometry']['coordinates'] for x in f],[[[10.0,45.0],[10.0,45.016667]],[[10.0,45.016667],[10.0,45.033333]]],'independent exact coordinates for the invented one-NM legs',what='geometry')
+    c.eq([(x['properties']['lower'],x['properties']['upper'],x['properties']['nm'],x['properties']['trk']) for x in f],[(3500,19500,1.0,0)]*2,'AMSL feet, FL and documented omitted-limit inheritance; MNM FL is never a limit',what='limits')
+    c.ok(g['editionVerified'] is False and all('dir' not in x['properties'] for x in f),str(g.get('editionVerified')),'retrieval is not current-edition proof; flattened arrows without columns remain unknown')
+    wrapped=[p.replace('AXOPA',"INVENTED DVOR/DME\n'XYZ'") for p in _it_enr_pages()]
+    c.eq(E.convert(wrapped,'2026-11-29')[0]['features'][0]['properties']['id'],'XYZ','a wrapped quoted beacon identifier is read from its own table row',what='beacon')
+
+
+@case('K723', 'Unread Italian points, page gaps and mismatched geometry never create shortcuts', 'K', static=True,
+      tags=('airways-readers',), rule='Invalid middle coordinate interrupts both legs; missing route page/track and inconsistent printed distance stay unread')
+def k723(c):
+    _reader_modules()
+    import enav_enr as E
+    pages=_it_enr_pages()
+    variants=[ [pages[0],pages[1].replace("45°01'00''N","45°61'00''N")],
+               [pages[0],pages[1].replace('Z901 - 2','Z901 - 3').replace('000° / 180°','unread')],
+               [pages[0],pages[1].replace('000° / 180°','unread')],
+               [pages[0],pages[1].replace('1.0','20.0')], pages[1:],
+               [pages[0].replace('\nZ901\n(RNAV','\nZ902\n(RNAV'),pages[1]] ]
+    for variant in variants:
+        try:E.convert(variant,'2026-11-29');got='accepted'
+        except E.Refusal as e:got=e.reason
+        c.eq(got,'no-routes','no usable printed connection means no route derivative',what='refused shortcut')
+    broken=[pages[0],pages[1].replace('FL195\n3500ft\nAMSL','FL195\nunread lower')]
+    g=E.convert(broken,'2026-11-29')[0]
+    c.eq([(f['properties']['lower'],f['properties']['upper']) for f in g['features'] if f['properties']['sog']=='airway'],[(None,None)]*2,'an invalid partial band resets inheritance; arrows cannot fill it',what='unknown limits')
+
+
+@case('K724', 'Italian upload reads the complete 484-page section in bounded slices and retains its raw PDF', 'K', static=True,
+      tags=('airways-readers',), rule='Invented pages at the end of a 484-page section; actual receive/writer with bounded PDF seam, incomplete slices refuse')
+def k724(c):
+    _reader_modules()
+    import base_upload as U
+    import tempfile,io,json,hashlib
+    from pathlib import Path
+    from unittest.mock import patch
+    raw=b'%PDF-invented Italy complete-section seam'
+    blank="AIP - Italia\nENR 3.2 - 2\n26 NOV 2026\nENAV - Roma (A12/26)"
+    pages=[blank]*482+_it_enr_pages()
+    def read(data,path,first=0,count=201,timeout=40):
+        return {'pages':484,'texts':pages[first:first+count],'fonts':0}
+    with tempfile.TemporaryDirectory() as folder:
+        with patch('pdf_guard.read_text',side_effect=read) as bounded, patch.object(U,'_direction_native',return_value=_enr_native('enav',first_page=483)):
+            code,body=U.receive(io.BytesIO(raw),len(raw),'EK_ENR_3_2_en.pdf',folder)
+        c.eq((code,body.get('source'),body.get('zone'),body.get('points'),body.get('segments')),(200,'enav','it',3,2),'all pages are read before content-based conversion; the filename is irrelevant',what='intake')
+        c.eq([(x.kwargs.get('first',0),x.kwargs['count']) for x in bounded.call_args_list],[(0,201),(201,200),(401,83)],'no raised per-child page cap and no silent truncation',what='slices')
+        c.ok(all(0<x.kwargs['timeout']<=40 for x in bounded.call_args_list),str(bounded.call_args_list),'every child retains a hard bounded timeout')
+        c.eq((Path(folder)/'local/upload'/body['raw']).read_bytes(),raw,'unchanged raw source retained locally for replay',what='raw')
+        g=json.loads((Path(folder)/'sia/zones/it'/body['name']).read_text(encoding='utf-8'))
+        c.eq((g['amendment']['pages'],g['pdfSha256'],g['editionVerified']),(484,hashlib.sha256(raw).hexdigest(),False),'the derived source carries complete page evidence and hash, without a verified edition claim',what='provenance')
+    with tempfile.TemporaryDirectory() as folder:
+        with patch('pdf_guard.read_text',side_effect=[read(None,None),{'pages':484,'texts':[],'fonts':0}]):
+            code,body=U.receive(io.BytesIO(raw),len(raw),'LI_ENR_3_2_en.pdf',folder)
+        c.eq((code,body.get('code')),(422,'pdf-output'),'an incomplete slice refuses the whole deposit',what='incomplete read')
+        c.eq(list(Path(folder).rglob('*.geojson')),[],'a truncated PDF never publishes its first pages as a country source',what='no partial source')
+
+
+@case('K725', 'Italy uses the standard personal source, single-set cycle and atomic writer boundaries', 'K', static=True,
+      tags=('airways-readers',), rule='Actual source registry, lifecycle and writer; future sets stay separate and untrusted names/nonfinite data refuse')
+def k725(c):
+    _reader_modules()
+    import enav_enr as E
+    import aero_cycles as A
+    import base_upload as U
+    import regen_jobs,datetime,tempfile
+    from pathlib import Path
+    regen_jobs.load_verbs()
+    bs=regen_jobs.REGISTRY[('base','fetch')][0].__globals__
+    day=datetime.date(2026,11,29)
+    old='zones/it/'+E.file_name('2026-11-26',day)
+    future='zones/it/'+E.file_name('2026-12-24',day)
+    c.eq((A.CYCLED['enav'],A.cycled(old),bs['file_source'](old)),('it',('enav','2026-11-26'),{'zone':'it','source':'enav'}),'the normal source attribution owns Italy',what='wiring')
+    c.eq((A.aimbe_filter([future,old],day),A.used_sources({'enav':{}},[])),([old],{}),'one in-force set and the existing personal-use gate',what='gates')
+    c.ok('enav' in bs['sources_of']('it') and bs['SOURCES']['enav']['hand']=='only',str(bs['sources_of']('it')),'normal source planning sees the manual Italian source')
+    c.eq(E.sets_of([old,future],day)['next']['effective'],'2026-12-24','the future set remains explicit',what='next')
+    for name,g in [('../escape.geojson',{}),(E.file_name(day,day),{'bad':float('inf')})]:
+        with tempfile.TemporaryDirectory() as folder:
+            try:U._write_pdf_enr(folder,{'name':name,'enav':{'geojson':g}},1,'0'*64,'enav');got='accepted'
+            except U.Refused as e:got=e.code
+            c.eq(got,'bad-values','the shared actual writer refuses invalid Italian derivatives',what='writer refusal')
+            c.eq(list(Path(folder).rglob('*.geojson')),[],'nothing is published after refusal',what='no write')
+
+
+def _ch_enr_pages():
+    """Invented facts in the observed Swiss layout, including a wrapped beacon."""
+    def page(n,body):
+        return f'AIP SWITZERLAND ENR 3.2 - {n}\nSKYGUIDE, CH-8602 WANGEN BEI DUBENDORF\n'+body+'\nAIRAC AMDT 012 2026\nAIRAC 26 NOV 2026'
+    index=page(1,'ENR 3.2 AREA NAVIGATION ROUTES\nIndex of route tables')
+    table=page(2,"Z901\n(RNAV 5)\nR AXOPA 46 00 00 N 008 00 00 E\n000°\n180° 1.0 NM\nFL195\n3500 ft\nMEA = 5000 ft\nMOCA = 2900 ft\nForwards\nOdd Even ± 5 NM\nR\nInvented beacon\nDVOR/DME\n(XYZ)\n46 01 00 N 008 00 00 E\n000° 1.0 NM\nFL195\n3500 ft\nMEA = 5000 ft\nMOCA = 3000 ft\nEven ± 5 NM\nR AXOPC 46 02 00 N 008 00 00 E")
+    return [index,table]
+
+
+@case('K684', 'Swiss country, complete page order and page amendments own the ENR source; LFN stays separate', 'K', static=True,
+      tags=('airways-readers',), rule='Invented Swiss-layout identity; every page is checked, NIL and restricted ENR3.3 are never general RNAV routes')
+def k684(c):
+    _reader_modules()
+    import skyguide_enr as S
+    pages=_ch_enr_pages()
+    c.eq(S.identify(pages)['latest'],{'date':'2026-11-26','amdt':'012/2026'},'latest printed amendment, not inferred AIRAC freshness',what='identity')
+    for changed in [pages[1].replace('SWITZERLAND','ELSEWHERE'),pages[1].replace('3.2 - 2','3.2 - 3'),pages[1].replace('26 NOV','31 FEB')]:
+        try:S.identify([pages[0],changed]);got='accepted'
+        except S.Refusal as e:got=e.reason
+        c.ok(got in ('not-enr','no-amendment'),got,'foreign, missing or undated pages are refused')
+    for part in ('3.1','3.3'):
+        text=pages[0].replace('3.2',part)
+        try:S.convert([text],'2026-11-29');got='accepted'
+        except S.Refusal as e:got=e.reason
+        c.eq(got,'not-routes','NIL and the helicopter network cannot populate general RNAV airways',what='other part')
+
+
+@case('K685', 'Swiss wrapped reporting points keep exact consecutive geometry and distinct vertical facts', 'K', static=True,
+      tags=('airways-readers',), rule='Two independent northbound one-NM legs at46N, wrapped beacon, FL/feet/MEA/MOCA and compact FL cells; no traffic direction from extraction arrows')
+def k685(c):
+    _reader_modules()
+    import skyguide_enr as S
+    g,np,ns,_,_=S.convert(_ch_enr_pages(),'2026-11-29')
+    f=[f for f in g['features'] if f['properties']['sog']=='airway']
+    c.eq((np,ns,[(x['properties']['a'],x['properties']['b']) for x in f]),(3,2,[('AXOPA','XYZ'),('XYZ','AXOPC')]),'a standalone reporting symbol and a wrapped beacon remain an event between the legs',what='points')
+    c.eq([x['geometry']['coordinates'] for x in f],[[[8.0,46.0],[8.0,46.016667]],[[8.0,46.016667],[8.0,46.033333]]],'exact independently specified source geometry',what='geometry')
+    c.eq([(x['properties']['lower'],x['properties']['upper'],x['properties']['mea'],x['properties']['moca']) for x in f],[(3500,19500,5000,2900),(3500,19500,5000,3000)],'floor, ceiling, MEA and MOCA stay distinct facts',what='vertical columns')
+    c.eq([x['properties']['magTracks'] for x in f],[[0,180],[0]],'magnetic tracks retain their printed order without claiming forward orientation',what='tracks')
+    c.ok(g['editionVerified'] is False and all('dir' not in x['properties'] for x in f),str(g['editionVerified']),'flattened labels without verified direction columns remain unknown')
+    packed=[p.replace('FL195\n3500 ft\nMEA = 5000 ft','FL660FL245 ForwardsEven') for p in _ch_enr_pages()]
+    p=next(f['properties'] for f in S.convert(packed,'2026-11-29')[0]['features'] if f['properties']['sog']=='airway')
+    c.eq((p['lower'],p['upper'],p['mea']),(24500,66000,None),'observed compact FL cells do not fabricate a missing MEA',what='compact limits')
+    border=[p.replace('R AXOPA ','R AXOPA (FIR/UIR BDRY) ') for p in _ch_enr_pages()]
+    p=next(f['properties'] for f in S.convert(border,'2026-11-29')[0]['features'] if f['properties'].get('id')=='AXOPA')
+    c.eq(p['remarks'],'FIR BDRY; UIR BDRY','the explicit boundary survives for the existing GeoJSON reader',what='boundary')
+
+
+@case('K686', 'Unread or conflicting Swiss positions never disappear into a shortcut', 'K', static=True,
+      tags=('airways-readers',), rule='Invalid wrapped middle point and inconsistent distance refuse; repeated id with conflicting coordinates removes every incident leg')
+def k686(c):
+    _reader_modules()
+    import skyguide_enr as S
+    pages=_ch_enr_pages()
+    for changed in [pages[1].replace('46 01 00','46 61 00'),pages[1].replace('1.0 NM','20.0 NM'),pages[1].replace('000°','999°')]:
+        try:S.convert([pages[0],changed],'2026-11-29');got='accepted'
+        except S.Refusal as e:got=e.reason
+        c.eq(got,'no-routes','the reporting symbol remains a barrier even when its coordinates or leg are unreadable',what='no shortcut')
+    third=pages[1].replace('3.2 - 2','3.2 - 3').replace('Z901','Z902').replace('AXOPA','AXOPD').replace('46 01 00','46 03 00')
+    points,segments,stats=S.parse(pages+[third])
+    c.eq((stats['conflicting_points'],len(segments),any(p['id']=='XYZ' for p in points)),(['XYZ'],0,False),'no last-wins position and no surviving leg through a conflicted point',what='conflict')
+    rounded=[pages[0],pages[1].replace('180° 1.0 NM','180° 1 NM').replace('46 01 00','46 00 36')]
+    g=S.convert(rounded,'2026-11-29')[0]
+    c.eq(len([f for f in g['features'] if f['properties']['sog']=='airway']),1,'an integer NM distance admits its stated half-NM rounding, not a made-up precise decimal',what='printed precision')
+
+
+@case('K687', 'Swiss standard upload retains the original and refuses incomplete extraction', 'K', static=True,
+      tags=('airways-readers',), rule='Actual receive/writer with invented bounded PDF seam; content wins over filename, original/hash retained, short section and LFN refused')
+def k687(c):
+    _reader_modules()
+    import base_upload as U
+    import tempfile,io,json,hashlib
+    from pathlib import Path
+    from unittest.mock import patch
+    raw=b'%PDF-invented Swiss upload seam'
+    with tempfile.TemporaryDirectory() as folder:
+        with patch('pdf_guard.read_text',return_value={'texts':_ch_enr_pages(),'pages':2,'fonts':0}) as read, patch.object(U,'_direction_native',return_value=_enr_native('skyguide')):
+            code,r=U.receive(io.BytesIO(raw),len(raw),'LI_ENR_3_3_en.pdf',folder)
+        c.eq((code,r.get('source'),r.get('zone'),r.get('points'),r.get('segments'),read.call_count),(200,'skyguide','ch',3,2,1),'the normal source intake chooses the Swiss contents, once',what='intake')
+        c.eq((Path(folder)/'local/upload'/r['raw']).read_bytes(),raw,'unchanged raw evidence retained locally',what='raw')
+        g=json.loads((Path(folder)/'sia/zones/ch'/r['name']).read_text(encoding='utf-8'))
+        c.eq(g['pdfSha256'],hashlib.sha256(raw).hexdigest(),'the private source identifies its retained original',what='hash')
+    with tempfile.TemporaryDirectory() as folder:
+        with patch('pdf_guard.read_text',return_value={'texts':_ch_enr_pages(),'pages':90,'fonts':0}):
+            code,r=U.receive(io.BytesIO(raw),len(raw),'LS_ENR_3_2_en.pdf',folder)
+        c.eq((code,r.get('code')),(422,'pdf-output'),'a short extraction never installs a partial country source',what='complete section')
+        c.eq(list(Path(folder).rglob('*.geojson')),[],'no derivative after refusal',what='no write')
+
+
+@case('K688', 'Swiss source lifecycle and all registered personal sources work across the ordinary aerodb verbs', 'K', static=True,
+      tags=('airways-readers',), rule='The tenth licensed source plus X-Plane crosses the old hard-coded ten; existing verbs share the registry-derived cap and still reject excess input')
+def k688(c):
+    _reader_modules()
+    import skyguide_enr as S
+    import aero_cycles as A
+    import regen_jobs as R
+    import datetime
+    R.load_verbs()
+    bs=R.REGISTRY[('base','fetch')][0].__globals__
+    day=datetime.date(2026,11,29);old='zones/ch/'+S.file_name('2026-10-01',day);future='zones/ch/'+S.file_name('2026-12-24',day)
+    c.eq((A.cycled(old),bs['file_source'](old)),(('skyguide','2026-11-26'),{'zone':'ch','source':'skyguide'}),'Swiss source and normal amendment/deposit lifecycle',what='wiring')
+    c.eq((A.aimbe_filter([future,old],day),A.used_sources({'skyguide':{}},[])),([old],{}),'one in-force set; personal source not read without the box',what='gates')
+    personal=list(A.PERSONAL_CYCLED)+['xplane']
+    c.ok(len(personal)>10 and len(personal)<=A.MAX_PERSONAL,str(personal),'all registered personal sources fit, including X-Plane')
+    for verb in ('fetch','build','status','pickup','update'):
+        check=R.REGISTRY[('base',verb)][1]
+        got=check({'zones':['ch'],'personal':personal})
+        c.ok(got is not None,verb,'the normal verb accepts the complete source selection')
+        c.eq(check({'zones':['ch'],'personal':['xplane']*(A.MAX_PERSONAL+1)}),None,'excess input remains bounded',what=verb+' excess')
+    c.ok(R.REGISTRY[('base','cycle')][1]({'personal':personal,'zone':'ch'}) is not None,'cycle','the cycle view accepts the same list')
+    c.eq(S.sets_of([old,future],day)['next']['effective'],'2026-12-24','future data remains separate',what='next')
+
+
+def _lvnl_pages():
+    """Invented coordinates/route and miniature nested-table package, no AIP copy."""
+    cover='<h2>THE NETHERLANDS</h2><h2>LVNL</h2><p>Effective date : 26 NOV 2026</p><p>AIRAC AMDT 12/2026</p>'
+    points='<table class="ENR_4_4_table">'+''.join('<tr><td>'+name+'</td><td>'+pos+'</td><td>Z901</td><td></td></tr>' for name,pos in [
+        ('AXOPA','520000N 0040000E'),('AXOPB','520100.1N 0040000.0E'),('AXOPC','520200N 0040000E')])+'</table>'
+    def point(name,pos,rid):
+        return '<tr id="'+rid+'"><td><table class="ENR_3_2_title"><tr><td>∆</td><td>'+name+'</td></tr><tr><td></td><td>'+pos+'</td></tr></table></td><td colspan="7"></td></tr>'
+    def leg(name):
+        cells=['RNAV 5','','<table><tr><td>000°</td></tr><tr><td>180°</td></tr><tr><td>1.0 NM</td></tr></table>','FL 195 3500 FT AMSL Class C','↓','↑','5 NM','NIL']
+        return '<tr id="'+name+'_1_colored">'+''.join('<td>'+x+'</td>' for x in cells)+'</tr>'
+    routes='<h2>ENR 3.2 AREA NAVIGATION ROUTES</h2><table class="ENR_3_2_table ENR_3_2_Z901_IndSubTable"><tr><td>Z901</td><td colspan="7">Total route length 2.0 NM</td></tr>'
+    routes+=point('AXOPA','520000N 0040000E','AXOPA')+leg('AXOPA')+point('AXOPB','520100N 0040000E','AXOPB')+leg('AXOPB')+point('AXOPC','520200N 0040000E','9_999')+'</table>'
+    return cover,'<h2>ENR 4.4</h2>'+points,routes
+
+
+def _lvnl_zip(cover=None,points=None,routes=None):
+    import io,zipfile
+    c,p,r=_lvnl_pages();buffer=io.BytesIO()
+    files={'index.html':'<html>invented national package</html>','EH-Cover Page-en-GB.html':cover if cover is not None else c,
+           'eAIP/EH-GEN 0.1-en-GB.html':'<p>Netherlands, invented fixture publisher statement.</p>',
+           'eAIP/EH-ENR 4.4-en-GB.html':points if points is not None else p,
+           'eAIP/EH-Merged_ENR 3.2-en-GB.html':routes if routes is not None else r}
+    with zipfile.ZipFile(buffer,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for n,t in files.items():z.writestr('invented/'+n,t)
+    return buffer.getvalue()
+
+
+def _dk_enr_pages():
+    """Invented points/route and footers; the measured Danish column order only."""
+    return ['\n'.join(['AIP DENMARK','NAVIAIR','ENR 3.2 - 1','ENR 3.2 Area Navigation Routes',
+                       'Z321','(RNAV 5)','AXOPA','550000N 0100000E','AXOPB','550100N 0100000E',
+                       'NIL','000°/180°','1.0','FL 195','3500 FT','Class C','\uf0af','\uf0ad',
+                       'Total DIST:','1.0 NM','13 JUN 24','AIRAC AMDT 06/24'])]
+
+
+def _enr_direction_contract(c):
+    # the control of the route ENGINE (graph by floor / series / band, `permits`) and the Austrian family are NOT in this train: they come back with the engine lot and lot B
+    import copy,tempfile
+    from pathlib import Path
+    import naviair_enr as DK,enav_enr as IT,skyguide_enr as CH
+    from aip_directions import columns,named_band_notes
+    from aip_pdf_directions import enrich
+    import base_upload as U
+    c.eq(columns(['↓','↑'],{'columns':{'odd':0,'even':1}})['levelDirections'],{'F':['odd'],'B':['even']},'arrows follow printed point order rather than compass track',what='columns')
+    for module,pages,native in ((DK,_dk_enr_pages(),_enr_native('naviair')),(IT,_it_enr_pages(),_enr_native('enav')),(CH,_ch_enr_pages(),_enr_native('skyguide'))):
+        g=module.convert(pages,'2026-11-29',native=native)[0]
+        legs=[f['properties'] for f in g['features'] if f['properties']['sog']=='airway']
+        c.ok(g['directionAudit']['complete'] and all(x.get('dir')=='FB' for x in legs),str(g['directionAudit']),'every invented published directional column reaches GeoJSON')
+    native=_enr_native('naviair');shifted=copy.deepcopy(native)
+    for w in shifted[0]['words']:w['x0']+=30;w['x1']+=30
+    legs=DK.parse(_dk_enr_pages(),native=shifted)[1]
+    c.eq(legs[0].get('levelDirections'),{'F':['odd'],'B':['even']},'header determines the mirrored-page column shift',what='mirrored margins')
+    broken=copy.deepcopy(native);broken[0]['words'][-1]['text']='\uf099'
+    g=DK.convert(_dk_enr_pages(),'2026-11-29',native=broken)[0]
+    c.eq(g['directionAudit']['unknown'],1,'unsupported glyph cannot become a one-way or bidirectional permission',what='unknown glyph')
+    with tempfile.TemporaryDirectory() as folder:
+        name=DK.file_name('2026-11-26','2026-11-29')
+        try:U._write_pdf_enr(folder,{'name':name,'naviair':{'geojson':g}},1,'0'*64,'naviair');got='accepted'
+        except U.Refused as e:got=e.code
+        c.eq(got,'unread-direction','normal writer blocks an incomplete directional derivative',what='install refusal')
+        c.ok(not (Path(folder)/'sia/zones/dk').exists() and len(list((Path(folder)/'local/directions').rglob('*.candidate.json')))==1,folder,'candidate remains available for local diagnosis')
+    pts,legs,_=IT.parse(_it_enr_pages(),IT.identify(_it_enr_pages()),_enr_native('enav'))
+    c.eq([s.get('directionFloors') for s in legs],[{'F':10000,'B':11000}]*2,'general-note numeric inheritance stays per contiguous route and direction',what='minimum inheritance')
+    for segment in legs:segment['page']=1
+    named_band_notes(legs,['From AXOPC to AXOPA southbound only available below FL195',''],CH.DIRECTION_NOTES)
+    c.eq([s.get('directionBands') for s in legs],[{'B':{'upper':19500,'upperExclusive':True}}]*2,'named source endpoint order restricts both intermediate legs',what='directional band')
+
+
+def _enr_native(source,first_page=None):
+    """Invented positioned facts, independent of any publisher PDF or decoder."""
+    import importlib
+    layout=importlib.import_module(source+'_enr').DIRECTION_LAYOUT
+    names={'naviair':['AXOPA','AXOPB'],'skyguide':['AXOPA','XYZ','AXOPC'],
+           'austrocontrol':['AXOPA','AXOPB','AXOPC'],'enav':['AXOPA','AXOPB','AXOPC']}[source]
+    route={'naviair':'Z321','skyguide':'Z901','austrocontrol':'L901','enav':'Z901'}[source]
+    def word(text,x,y,font='Verdana'):
+        return {'text':text,'x0':x-4,'x1':x+4,'top':y,'bottom':y+(20 if text in ('↑','↓') else 8),'font':font}
+    def page(number):
+        h=layout['header_anchor']
+        return {'page':number,'height':842,'words':[word(h['text'],h['reference'],100)],'rules':[]}
+    first=first_page or (2 if source=='skyguide' else 1)
+    pages=[page(first),page(first+1)] if source=='enav' else [page(first)]
+    for i,name in enumerate(names):
+        p=pages[1] if source=='enav' and i else pages[0]
+        y=750 if source=='enav' and i==0 else (200+(i-1)*120 if source=='enav' else 200+i*120)
+        p['words'].extend([word(name,layout['point_x'][0]+20,y),word('450000N 0100000E',layout['point_x'][0]+20,y+12)])
+    for i in range(len(names)-1):
+        p=pages[1] if source=='enav' else pages[0];y=150+i*110 if source=='enav' else 260+i*120
+        for label,bounds in layout['columns'].items():
+            x=sum(bounds)/2
+            if source=='enav':
+                p['words'].append(word('↓' if label=='F' else '↑',x,y))
+                if i==0:p['words'].append(word('100' if label=='F' else '110',x,y+10))
+            elif source=='skyguide':p['words'].append(word('Odd' if label=='F' else 'Even',x,y))
+            else:p['words'].append(word('↓' if label=='odd' else '↑',x,y))
+    return pages
+
+
+def _it_enr_pages():
+    """Invented reporting points, positions, route and legs; observed ENAV layout."""
+    header = "AIP - Italia\nENR 3.2 Z901 - {n}\nAIRAC effective date 26 NOV 2026\nENAV - Roma (A12/26)\nENR 3.2 - AREA NAVIGATION ROUTES\n1 2 3 4 5 6\n"
+    # The first printed leg starts the second page: it belongs to AXOPA above.
+    a = "Z901\n(RNAV 5)\n▲ AXOPA\n45°00'00''N 010°00'00''E\n"
+    b = "000° / 180°\n1.0\nFL195\n3500ft\nAMSL\n5 100↓ 110↑\n▲ AXOPB\n45°01'00''N 010°00'00''E\n000° / 180°\n1.0\n5 100↓ 110↑\n▲ AXOPC\n45°02'00''N 010°00'00''E\nNOTE REMARKS"
+    return [header.format(n=1)+a, header.format(n=2)+b]
+
+
+@case('K736', 'Source profiles, SOG-0742 lot A (SOG-0741 0a): the profiles of the Danish (naviair), Italian (enav) and Swiss (skyguide) sources are valid against the schema AND say what the tables of today and their reader say (rank, cadence, contents, licence, zone, intake by hand, name of the dated file, direction layout, cases that exist); nothing reads the profiles yet',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0742 lot A (the relay, condition 3): the present wiring is accepted for these three States ONLY, with their JSON profile valid against the schema of step 0a; a case checks that the profile and the tables say the same thing, as K731 does for Belgium: tools/regen/base_sources.py (rank, cadence, contents, licence, zone, hand), the reader (file_name, DIRECTION_LAYOUT mode) and the bank of cases')
+def k736(c):
+    import datetime
+    import importlib
+    import json
+    import re
+    import sys
+    sources = ROOT / 'frame' / 'aerodb' / 'sources'
+    schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
+    sys.path.insert(0, str(ROOT / 'tools'))
+    BS = importlib.import_module('regen.base_sources')
+    bank = (ROOT / 'tests' / 'v3' / 'cases' / 'aerodb.py').read_text(encoding='utf-8')
+    day, deposit = datetime.date(2026, 11, 26), datetime.date(2026, 11, 29)
+    for sid, zone, reader_name, mode in (('naviair', 'dk', 'naviair_enr', 'arrows-by-series'), ('enav', 'it', 'enav_enr', 'minimum-by-direction'), ('skyguide', 'ch', 'skyguide_enr', 'series-by-direction')):
+        p = json.loads((sources / (sid + '.json')).read_text(encoding='utf-8'))
+        reader = importlib.import_module(reader_name)
+        rank, cadence, contents = BS.SOURCE_FACTS[sid]
+        name = p['file'].format(effective=day.strftime('%Y%m%d'), deposit=deposit.strftime('%Y%m%d'))
+        c.eq(_json_schema_errors(p, schema), [], f'{sid}: the profile is valid against the schema of step 0a', what=sid + ' valid')
+        c.eq((p['rank'], p['cadence'], tuple(p['contents']), p['licence'] == 'personal', p['zone'] in [z for z in ('dk', 'it', 'ch') if sid in BS.sources_of(z)], BS.HANDS[sid], p['intake']),
+             (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', 'deposit-pdf'),
+             f'{sid}: the profile says what the tables of today say (rank, cadence, contents, licence, zone, intake by hand)', what=sid + ' tables')
+        c.eq((p['reader'], name, bool(reader.FILE.fullmatch(name)), p['layout'].get('direction'), reader.DIRECTION_LAYOUT['mode']),
+             (reader_name, reader.file_name(day, deposit), True, mode, mode),
+             f'{sid}: the reader is the one named, the template of the file gives the name that the reader writes (and recognises), the direction layout is the mode that the reader reads', what=sid + ' reader')
+        c.eq([k for k in p['cases'] if not re.search(r"^@case\('%s'" % k, bank, re.M)], [], f'{sid}: every case the profile names exists in the bank', what=sid + ' cases')
+    c.eq(sorted(q.name for q in sources.glob('*.json') if q.name not in ('schema.json', 'index.json')), ['aimbe.json', 'enav.json', 'naviair.json', 'skyguide.json'], 'the profiles of this train: Belgium (0a) and the three States of lot A, nothing else', what='files')
+
+
+@case('K737', 'ENR positioned words, SOG-0742 lot A (the review of Sécurisation asked): the pages that the readers use, whether they come from the child, a checkpoint or the cache of a previous reading (files that nobody has to trust), are checked before use (a list of pages, integer page numbers, finite numbers, texts of bounded length), a cache or a checkpoint that is not an object is refused, and a printed note longer than 400 characters is never searched',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0742 lot A: `capture` validates (`_sound`) what it takes from the cache and the checkpoints under data/local/directions/native/ and from the child; a poisoned file gives ValueError (the deposit says bad-values), never a KeyError or an unbounded read; `named_band_notes` skips lines of more than 400 characters (bounded scan); invented pages only')
+def k737(c):
+    import copy
+    import hashlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aip_pdf_directions as P
+    from aip_directions import named_band_notes
+    good = {'page': 1, 'height': 842, 'width': 595, 'words': [{'text': 'Odd', 'x0': 300.0, 'x1': 320.0, 'top': 100.0, 'bottom': 108.0, 'font': 'Verdana'}], 'rules': [{'x0': 10.0, 'x1': 200.0, 'top': 50.0}]}
+    c.eq(P._sound([good]), [good], 'a well formed page is kept as it is', what='sound')
+
+    def refused(value, limit=2000):
+        try:
+            P._sound(value, limit)
+        except ValueError:
+            return True
+        return False
+    bad = {}
+    nan = copy.deepcopy(good)
+    nan['words'][0]['x0'] = float('nan')
+    bad['nan'] = nan
+    bad['text number'] = dict(good, words=[dict(good['words'][0], text=7)])
+    bad['text too long'] = dict(good, words=[dict(good['words'][0], text='x' * 201)])
+    bad['no font'] = dict(good, words=[{k: v for k, v in good['words'][0].items() if k != 'font'}])
+    bad['page as text'] = dict(good, page='1')
+    bad['bool number'] = dict(good, height=True)
+    bad['rule without top'] = dict(good, rules=[{'x0': 1.0, 'x1': 2.0}])
+    bad['words not a list'] = dict(good, words={'a': 1})
+    c.eq({k: refused([v]) for k, v in bad.items()}, {k: True for k in bad}, 'a page with a NaN, a text that is a number or too long, a word without font, a page number as text, a boolean for a number, a rule without position, words that are not a list: refused', what='bad pages')
+    c.eq((refused({'pages': []}), refused([good] * 3, 2), refused([[]]), refused('x')), (True, True, True, True), 'not a list, too many pages, a page that is not an object: refused', what='shapes')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        body = b'%PDF-1.4 invented'
+        digest = hashlib.sha256(body).hexdigest()
+        cache = Path(td, 'local', 'directions', 'native', hashlib.sha256(Path(P.__file__).with_name('pdf_words_child.py').read_bytes()).hexdigest()[:16], digest + '.json')
+        cache.parent.mkdir(parents=True)
+        got = {}
+        for label, value in (('list', []), ('poisoned page', {'sha256': digest, 'pages': [dict(good, words=[{'text': 1}])]}), ('good', {'sha256': digest, 'pages': [good]})):
+            cache.write_text(json.dumps(value), encoding='utf-8')
+            try:
+                got[label] = P.capture(body, td)
+            except ValueError:
+                got[label] = 'refused'
+            except Exception as e:  # noqa: BLE001
+                got[label] = type(e).__name__
+        c.eq(got, {'list': got['list'], 'poisoned page': 'refused', 'good': [good]}, 'a cache that holds a poisoned page is refused (ValueError), a good one is served without the child', what='cache')
+        c.ok(got['list'] != 'KeyError' and got['list'] != 'AttributeError', str(got['list']), 'a cache that is not an object never ends in an AttributeError (it falls back to the reading, whatever the child answers)')
+    notes = [{'route': 'Z1', 'a': {'id': 'AAAAA'}, 'b': {'id': 'BBBBB'}, 'page': 1}]
+    layout = {'trigger': r'bound.*only available (?:below|above)', 'pattern': r'From (?P<origin>[A-Z]{2,5}) to (?P<target>[A-Z]{2,5}) [a-z-]+bound only available below FL(?P<level>\d{2,3})', 'limit': 'upper', 'exclusive': True}
+    named_band_notes(notes, ['From AAAAA to BBBBB northbound only available below FL195' + ' ' * 500], layout)
+    c.eq(('directionBands' in notes[0], 'directionUnread' in notes[0]), (False, False), 'a note line of more than 400 characters is never searched (bounded scan): nothing is bound and nothing is claimed', what='long line')
+    named_band_notes(notes, ['From AAAAA to BBBBB northbound only available below FL195'], layout)
+    c.eq(notes[0].get('directionBands'), {'F': {'upper': 19500, 'upperExclusive': True}}, 'the same note, short, binds the limit to the leg in the order of the printed points', what='short line')
 
 @case('K556', 'French final-fix labels: FAF altitude, reversed FAF/FAP and ILS/LOC variant are read without including VOR fixes', 'K', static=True,
       tags=('procedure-readers', 'fr-ils'), rule='User 25 Nov 2026: France ILS first; real LFZG DATA 01, LFZB DATA 02 and LFZE DATA 01 labels')
@@ -22785,7 +23299,7 @@ def k633(c):
     import proc_readers as R
     c.eq(sorted(R.no_reader_zones()), ['ca', 'dk', 'fo', 'gl', 'se'], 'the register names the five states with no reader of procedures, as the launcher said before', what='no-reader zones')
     c.eq((sorted(cov['PROC_NO_READER']), tuple(cov['PROC_NO_READER']) == tuple(R.no_reader_zones())), (['ca', 'dk', 'fo', 'gl', 'se'], True), 'the coverage verb takes its list from the register', what='coverage list')
-    c.eq({k: tuple(v) for k, v in cyc['NO_READER_ZONES'].items()}, {'naviair': ('dk', 'fo', 'gl'), 'navcan_aip': ('ca',)}, 'the cycle verb takes the states whose dropped files are not read from the register (Sweden has no dropped file: its ENR is read)', what='cycle list')
+    c.eq({k: tuple(v) for k, v in cyc['NO_READER_ZONES'].items()}, {'naviair': ('fo', 'gl'), 'navcan_aip': ('ca',)}, 'the cycle verb takes the states whose dropped files are not read from the register (Sweden has no dropped file: its ENR is read; the Danish ENR 3.2 is read since SOG-0742 lot A, so only the Faroe Islands and Greenland stay listed)', what='cycle list')
     c.eq([cov['proc_reader']('dk', 0), cov['proc_reader']('dk', 3), cov['proc_reader']('fr', 0), cov['proc_reader']('fr', 12), cov['proc_reader']('xx', 0)], ['none', 'readable', 'unchecked', 'readable', 'unchecked'], 'readable when procedures are held, none when the register says no reader, unchecked otherwise', what='proc_reader')
     c.eq(R.status('se', 0, [{'zones': ('se',), 'reader': None}]), 'none', 'the status follows the register that it is given', what='given register')
     c.eq(R.status('se', 0, []), 'unchecked', 'a state absent from the register is unchecked, never guessed none', what='absent state')

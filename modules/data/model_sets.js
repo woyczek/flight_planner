@@ -40,6 +40,18 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['pt']
   },
+  skyguide: {
+    kind: 'licence',
+    zones: ['ch']
+  },
+  enav: {
+    kind: 'licence',
+    zones: ['it']
+  },
+  naviair: {
+    kind: 'licence',
+    zones: ['dk']
+  },
   aimbe: {
     kind: 'licence',
     zones: ['be']

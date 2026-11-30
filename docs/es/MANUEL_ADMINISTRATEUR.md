@@ -616,3 +616,14 @@ Algunas lecturas opcionales necesitan bibliotecas Python que el lanzador nunca i
 - No versione `defa_local_store.yaml`: contiene datos personales.
 - Actualización del código: Mantenimiento › Actualizaciones, o `python tools/update_suite.py update`. Una actualización del código no toca los datos.
 Para saber más: [Manual de explotación](../MANUEL_EXPLOITATION.md), § 2 y § 3; [Instalación](../INSTALL.md).
+
+
+Aerovías de Dinamarca: en Mantenimiento > Datos > Dinamarca, confirme el uso personal y deposite el PDF ENR3.2 del AIP con «Elegir el archivo…». La lectura y construcción siguen el proceso habitual. El PDF queda local para repetirlo. La lectura es parcial: límites verticales y disponibilidad pueden quedar sin leer. El sentido de cada aerovía se lee en las columnas de niveles publicadas; si un sentido sigue ilegible, la edición no se instala (se conserva la anterior) y el documento queda local para volver a leerlo. El cálculo de rutas todavía no aplica esos sentidos. SID, STAR, aproximaciones y calles de rodaje vendrán después.
+
+Italia, aerovías: Maintenance > Datos > Italia, uso personal y «Elegir el archivo…» con el PDF ENR 3.2 completo. El lector ENAV sigue las páginas de continuación y conserva el PDF localmente. Comprueba la edición con el editor; la disponibilidad queda sin leer. El sentido de cada aerovía se lee en las columnas de niveles publicadas; si un sentido sigue ilegible, la edición no se instala (se conserva la anterior) y el documento queda local para volver a leerlo. El cálculo de rutas todavía no aplica esos sentidos. Se prefiere la descarga oficial del AIP nacional completo, después las secciones nacionales; EAD es la alternativa.
+
+```powershell
+python -B -X utf8 tools/base_upload.py --file data/local/upload/LI_ENR_3_2_en.pdf --data data/local/enav-replay
+```
+
+Suiza, aerovías: Maintenance > Datos > Suiza, uso personal y «Elegir el archivo…» con el PDF ENR 3.2 completo. El lector Skyguide conserva el PDF y señala posiciones contradictorias. Comprueba la edición con el editor; la disponibilidad queda sin leer. El sentido de cada aerovía se lee en las columnas de niveles publicadas; si un sentido sigue ilegible, la edición no se instala (se conserva la anterior) y el documento queda local para volver a leerlo. El cálculo de rutas todavía no aplica esos sentidos. La red de helicópteros ENR 3.3 permanece separada. Se admite seleccionar todas las fuentes personales, incluido X-Plane.

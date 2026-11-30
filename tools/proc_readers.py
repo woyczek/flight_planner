@@ -70,9 +70,9 @@ READERS = (
      'source': {'name': 'eAIP pages of the States, stored by the roadmap (proc_roadmap)', 'id': 'aip-ground'}, 'licence': {'name': None, 'redistribution': None, 'written_in': None},
      'fixtures': ('ground',)},
     # the States with NO reader of procedures (SOG-0615): the screen says so (« La suite n'a pas de lecteur de procédures pour cet État »)
-    {'id': 'none-naviair', 'reader': None, 'layouts': (), 'zones': ('dk', 'fo', 'gl'), 'prefixes': ('EK', 'BG'), 'state': 'Denmark, Faroe Islands, Greenland',
+    {'id': 'none-naviair', 'reader': None, 'layouts': (), 'zones': ('dk', 'fo', 'gl'), 'prefixes': ('EK', 'BG'), 'state': 'Denmark, Faroe Islands, Greenland (no reader of PROCEDURES; the ENR 3.2 airways of Denmark ARE read, SOG-0742 lot A: only the Faroe Islands and Greenland files stay dropped and unread)',
      'source': {'name': 'Naviair files dropped by hand', 'id': 'naviair'}, 'licence': {'name': None, 'redistribution': None, 'written_in': None},
-     'fixtures': (), 'dropped_source': 'naviair'},
+     'fixtures': (), 'dropped_source': 'naviair', 'dropped_zones': ('fo', 'gl')},
     {'id': 'none-navcan', 'reader': None, 'layouts': (), 'zones': ('ca',), 'prefixes': ('CY', 'CZ'), 'state': 'Canada',
      'source': {'name': 'AIP of NAV CANADA, files dropped by hand', 'id': 'navcan_aip'}, 'licence': {'name': None, 'redistribution': None, 'written_in': None},
      'fixtures': (), 'dropped_source': 'navcan_aip'},
@@ -89,7 +89,7 @@ def no_reader_zones(readers=None):
 
 def dropped_unread_sources(readers=None):
     """{ id of a source whose files are dropped by hand and never read: its zone codes } (what `base/cycle` calls `NO_READER_ZONES`)."""
-    return {e['dropped_source']: tuple(e['zones']) for e in (READERS if readers is None else readers) if e.get('dropped_source')}
+    return {e['dropped_source']: tuple(e.get('dropped_zones', e['zones'])) for e in (READERS if readers is None else readers) if e.get('dropped_source')}      # `dropped_zones`: the zones whose files stay unread when the source is read for another one (the Danish ENR 3.2 is read, the Faroese and Greenland files are not)
 
 
 def status(zone, held, readers=None):

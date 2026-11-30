@@ -53,8 +53,9 @@ const REASONS = ['too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pe
 /** Un identifiant de source tel que le lanceur le dit dans `expected` : minuscules, chiffres et tiret bas, 2 à 25 signes (il peut nommer une source que le catalogue n'a pas : son identifiant en majuscules). */
 const SOURCE_ID = /^[a-z][a-z0-9_]{1,24}$/;
 /** Les détails de refus de l'ENR 3.2 de Belgique (liste fermée du contrat d'AeroDB, SOG-0541) : `not-routes` (une autre page de l'ENR 3) et `no-amendment` (aucune date lisible) ont leur phrase ; les autres montrent le motif du lanceur. */
+const PDF_ENR_SOURCES = new Set([BE_SOURCE, 'naviair', 'enav', 'skyguide']);
 const BE_CODES = ['not-routes', 'no-amendment', 'not-enr', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values', 'pdf-missing',
-  'pdf-version', 'pdf-path', 'pdf-timeout', 'pdf-failed', 'pdf-output'
+  'pdf-version', 'pdf-path', 'pdf-timeout', 'pdf-failed', 'pdf-output', 'unread-direction'
 ];
 const nameOfSource = id => (id === BE_SOURCE ? tt(TX.be.name) : catSource(id)?.n?.[li()] || String(id).toUpperCase()).replace(
   /\s*\(.*\)\s*$/, '');
@@ -108,7 +109,7 @@ export function outcome(r) {
     text: tt(TX.up.offline)
   };
   if (r?.ok && body.ok !== false) {
-    const src = typeof body.source === 'string' && (M.COV_SOURCES.includes(body.source) || body.source === BE_SOURCE ||
+    const src = typeof body.source === 'string' && (M.COV_SOURCES.includes(body.source) || PDF_ENR_SOURCES.has(body.source) ||
         /^eurocontrol(_rad)?$/.test(body.source)) ?
       nameOfSource(body.source) : '',
       route = typeof body.source === 'string' && /^eurocontrol(_rad)?$/.test(body
@@ -121,7 +122,7 @@ export function outcome(r) {
       source: typeof body.source === 'string' ? body.source : '',
       cycle: /^\d{4}-\d{2}-\d{2}$/.test(String(body.cycle ?? '')) ? body.cycle : '',
       // l'ENR 3.2 de Belgique (SOG-0541) : le jeu lu de la réponse et les noms que la zone garde (deux jeux au plus) ; rien d'autre n'est lu
-      ...(body.source === BE_SOURCE ? {
+      ...(PDF_ENR_SOURCES.has(body.source) ? {
         be: {
           entry: M.setEntryOf({
             ...body,
@@ -151,8 +152,11 @@ export function outcome(r) {
       .message, // le motif en clair du lanceur (la bibliothèque le rend dans `message`, « HTTP 422 » à défaut : ce n'est pas un motif)
       given = [r?.expected, body.expected].find(Array.isArray) || [],
       expected = [...new Set(given.filter(x => typeof x === 'string' && SOURCE_ID.test(x)))].slice(0, 10).map(nameOfSource).join(', '),
-      row = !expected && Object.hasOwn(TX.up.whyNone, reason) ? TX.up.whyNone[reason] : TX.up.why[reason],
-      said = reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) ? said0.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu,
+      directionUnread = reason === 'unrecognised' && (r?.code ?? body.code) === 'unread-direction',
+      row = directionUnread ? TX.up.directionUnread : !expected && Object.hasOwn(TX.up.whyNone, reason) ? TX.up.whyNone[reason] : TX.up.why[
+        reason],
+      said = !directionUnread && reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) ? said0.replace(
+        /[\p{Cc}\p{Zl}\p{Zp}]/gu,
         ' ').trim().slice(0, 240) : '';
     return {
       kind: 'fail',
@@ -261,9 +265,9 @@ async function dircamTake(file, signal) {
 }
 /** Ce qui suit l'ENR 3.2 de Belgique reçue (SOG-0541) : le lanceur a lu le PDF et écrit le jeu, rien n'est à prendre. Un jeu EN VIGUEUR, nouveau et gardé : la construction de la zone suit (la page enchaîne), à condition que la coche d'usage personnel soit cochée (la source est
  *  à licence personnelle : sans elle rien ne la lirait, la ligne le dit et rien ne part) ; un jeu à venir dort jusqu'à sa date (l'état de la zone passera à « entrées modifiées » de lui-même), un jeu inchangé ne change rien. */
-async function aimTaken(zone, aim, note) {
+async function aimTaken(zone, aim, note, source = BE_SOURCE) {
   if (!aim.build) return;
-  if (!selectionOf([zone]).personal.includes(BE_SOURCE))
+  if (!selectionOf([zone]).personal.includes(source))
     return renderBuild(); // la ligne dit déjà qu'il faut cocher ; la coche cochée, « Mettre à jour ce pays » fait le reste
   note.chained = true;
   renderBuild();
@@ -410,11 +414,11 @@ async function sendFile(zone, file, source, note) {
     else if (out.detail) out.text = out.detail; // le motif du lanceur (bornée, sans commande), à la place de « non reconnu »
     out.detail = '';
   }
-  const aim = out.kind !== 'fail' && out.source === BE_SOURCE && out.be ? dropLines(out.be.entry, out.be.kept, out.kind !== 'same',
+  const aim = out.kind !== 'fail' && PDF_ENR_SOURCES.has(out.source) && out.be ? dropLines(out.be.entry, out.be.kept, out.kind !== 'same',
     origin) : null;
   if (aim) {
     // un jeu en vigueur que rien ne lira tant que la coche d'usage personnel n'est pas cochée n'est pas « déposé » pour le pilote : la ligne et la notification disent ce qui manque, avec les mots de la coche (TX.up.tick), jamais « Pages déposées »
-    const waits = aim.build && !selectionOf([out.zone || zone]).personal.includes(BE_SOURCE),
+    const waits = aim.build && !selectionOf([out.zone || zone]).personal.includes(out.source),
       lines = waits ? [tt(TX.up.tick)] : aim.lines;
     if (lines.length) out.text = lines.join(' ');
     S.zoneMsg.set(out.zone || zone, {
@@ -438,7 +442,7 @@ async function sendFile(zone, file, source, note) {
   S.ctx.notify(out.text, out.kind === 'fail' ? 'err' : aim && !aim.kept ? 'warn' : 'ok');
   // le fichier est rangé là où « Prendre le fichier téléchargé » lit (data/local/upload/) : le parcours normal suit — le plan, la prise, puis la construction de la zone reconnue
   if (aim) return aimTaken(out.zone || zone, aim,
-    note); // le PDF de l'ENR 3.2 est lu à l'envoi par le lanceur et n'est pas gardé : aucune prise ne suit
+    note, out.source); // le PDF de l'ENR 3.2 est lu à l'envoi par le lanceur et n'est pas gardé : aucune prise ne suit
   note.chained = out.kind !== 'fail' && !dircam;
   if (out.kind === 'fail' || dircam) return; // le PDF de l'ENR 5.7 est lu par la page, pas pris par le lanceur : rien ne suit ici
   const own = pickSource(out.zone || zone);

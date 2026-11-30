@@ -717,6 +717,380 @@
       'Sin condiciones de reutilización leídas: uso personal'
     ]
   }, {
+    id: 'naviair',
+    steps: {
+      page: {
+        url: 'https://aim.naviair.dk/en/',
+        home: 'https://aim.naviair.dk/'
+      },
+      files: [{
+        name: 'EK_ENR_3_1_en.pdf',
+        what: ['Le Danemark — les routes conventionnelles (ENR 3.1)',
+          'Denmark — the conventional routes (ENR 3.1)',
+          'Dänemark — die konventionellen Strecken (ENR 3.1)',
+          'Dinamarca — las rutas convencionales (ENR 3.1)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
+        ],
+        verified: true,
+        gives: [
+          'Danemark · ENR 3.1 routes conventionnelles (AIP Denmark). Le préfixe EK_ sert le Danemark ET les îles Féroé : la page a deux AIP, les noms sont les mêmes, le navigateur ajoute « (1) » au second',
+          'Denmark · ENR 3.1 conventional routes (AIP Denmark). The prefix EK_ serves Denmark AND the Faroe Islands: the page has two AIPs, the names are the same, the browser adds « (1) » to the second',
+          'Dänemark · ENR 3.1 konventionelle Strecken (AIP Denmark). Das Präfix EK_ gilt für Dänemark UND die Färöer: die Seite hat zwei AIP, die Namen sind gleich, der Browser hängt dem zweiten « (1) » an',
+          'Dinamarca · ENR 3.1 rutas convencionales (AIP Denmark). El prefijo EK_ sirve a Dinamarca Y a las Feroe: la página tiene dos AIP, los nombres son iguales, el navegador añade « (1) » al segundo'
+        ]
+      }, {
+        name: 'EK_ENR_3_2_en.pdf',
+        what: ['Le Danemark — les routes RNAV (ENR 3.2)',
+          'Denmark — the RNAV routes (ENR 3.2)',
+          'Dänemark — die RNAV-Strecken (ENR 3.2)',
+          'Dinamarca — las rutas RNAV (ENR 3.2)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes'
+        ],
+        verified: true,
+        url: 'https://aim.naviair.dk/media/files/mmsbfi0p2t1/EK_ENR_3_2_en.pdf',
+        gives: [
+          'Danemark · ENR 3.2 routes RNAV (36 pages) — le lien direct est celui d’une édition passée : la page liste le fichier du cycle',
+          'Denmark · ENR 3.2 RNAV routes (36 pages) — the direct link is that of a past edition: the page lists the file of the cycle',
+          'Dänemark · ENR 3.2 RNAV-Strecken (36 Seiten) — der Direktlink ist der einer früheren Ausgabe: die Seite listet die Datei des Zyklus',
+          'Dinamarca · ENR 3.2 rutas RNAV (36 páginas) — el enlace directo es el de una edición pasada: la página lista el archivo del ciclo'
+        ]
+      }, {
+        name: 'EK_ENR_3_3_en.pdf',
+        what: ['Le Danemark — les autres routes (ENR 3.3)',
+          'Denmark — the other routes (ENR 3.3)',
+          'Dänemark — die sonstigen Strecken (ENR 3.3)',
+          'Dinamarca — las otras rutas (ENR 3.3)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes'
+        ],
+        verified: true,
+        gives: ['Danemark · ENR 3.3 autres routes',
+          'Denmark · ENR 3.3 other routes',
+          'Dänemark · ENR 3.3 andere Strecken',
+          'Dinamarca · ENR 3.3 otras rutas'
+        ]
+      }, {
+        name: 'EK_ENR_3_4_en.pdf',
+        what: ['Le Danemark — les circuits d\'attente en route (ENR 3.4)',
+          'Denmark — the en-route holdings (ENR 3.4)',
+          'Dänemark — die Streckenwarteschleifen (ENR 3.4)',
+          'Dinamarca — las esperas en ruta (ENR 3.4)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding'
+        ],
+        verified: true,
+        gives: ['Danemark · ENR 3.4 attentes en route',
+          'Denmark · ENR 3.4 en-route holding',
+          'Dänemark · ENR 3.4 Warteverfahren auf der Strecke',
+          'Dinamarca · ENR 3.4 esperas en ruta'
+        ]
+      }, {
+        name: 'EK_ENR_4_1_en.pdf',
+        what: ['Le Danemark — les aides radio en route (ENR 4.1)',
+          'Denmark — the en-route radio navigation aids (ENR 4.1)',
+          'Dänemark — die Funknavigationsanlagen auf der Strecke (ENR 4.1)',
+          'Dinamarca — las radioayudas en ruta (ENR 4.1)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route'
+        ],
+        verified: true,
+        gives: [
+          'Danemark · ENR 4.1 aides radio — ATTENTION : un fichier de ce nom peut être celui des îles Féroé (le contenu le dit : « AIP FAEROE ISLANDS ») ; celui du Danemark est à reprendre sur la page « AIP Denmark »',
+          'Denmark · ENR 4.1 radio navigation aids — CAUTION: a file of this name can be the Faroe Islands’ (the content says so: « AIP FAEROE ISLANDS »); the Danish one is to be taken again on the « AIP Denmark » page',
+          'Dänemark · ENR 4.1 Funknavigationshilfen — ACHTUNG: eine Datei dieses Namens kann die der Färöer sein (der Inhalt sagt es: « AIP FAEROE ISLANDS »); die dänische ist auf der Seite « AIP Denmark » neu zu nehmen',
+          'Dinamarca · ENR 4.1 radioayudas — ATENCIÓN: un archivo con este nombre puede ser el de las Feroe (el contenido lo dice: « AIP FAEROE ISLANDS »); el danés se vuelve a tomar en la página « AIP Denmark »'
+        ]
+      }, {
+        name: 'EK_ENR_4_4_en.pdf',
+        what: ['Le Danemark — les désignateurs de points significatifs (ENR 4.4)',
+          'Denmark — the designators for significant points (ENR 4.4)',
+          'Dänemark — die Bezeichner signifikanter Punkte (ENR 4.4)',
+          'Dinamarca — los designadores de puntos significativos (ENR 4.4)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points'
+        ],
+        verified: true,
+        gives: ['Danemark · ENR 4.4 points désignés (10 pages)',
+          'Denmark · ENR 4.4 designated points (10 pages)',
+          'Dänemark · ENR 4.4 benannte Punkte (10 Seiten)',
+          'Dinamarca · ENR 4.4 puntos designados (10 páginas)'
+        ]
+      }, {
+        name: 'BG_ENR_3_1_en.pdf',
+        what: ['Le Groenland — les routes conventionnelles (ENR 3.1)',
+          'Greenland — the conventional routes (ENR 3.1)',
+          'Grönland — die konventionellen Strecken (ENR 3.1)',
+          'Groenlandia — las rutas convencionales (ENR 3.1)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
+        ],
+        verified: true,
+        gives: ['Groenland (AIP Greenland) · ENR 3.1 routes conventionnelles',
+          'Greenland (AIP Greenland) · ENR 3.1 conventional routes',
+          'Grönland (AIP Greenland) · ENR 3.1 konventionelle Strecken',
+          'Groenlandia (AIP Greenland) · ENR 3.1 rutas convencionales'
+        ]
+      }, {
+        name: 'BG_ENR_3_2_en.pdf',
+        what: ['Le Groenland — les routes RNAV (ENR 3.2)',
+          'Greenland — the RNAV routes (ENR 3.2)',
+          'Grönland — die RNAV-Strecken (ENR 3.2)',
+          'Groenlandia — las rutas RNAV (ENR 3.2)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes'
+        ],
+        verified: true,
+        gives: ['Groenland · ENR 3.2 routes RNAV',
+          'Greenland · ENR 3.2 RNAV routes',
+          'Grönland · ENR 3.2 RNAV-Strecken',
+          'Groenlandia · ENR 3.2 rutas RNAV'
+        ]
+      }, {
+        name: 'BG_ENR_4_1_en.pdf',
+        what: ['Le Groenland — les aides radio en route (ENR 4.1)',
+          'Greenland — the en-route radio navigation aids (ENR 4.1)',
+          'Grönland — die Funknavigationsanlagen auf der Strecke (ENR 4.1)',
+          'Groenlandia — las radioayudas en ruta (ENR 4.1)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route'
+        ],
+        verified: true,
+        gives: ['Groenland · ENR 4.1 aides radio',
+          'Greenland · ENR 4.1 radio navigation aids',
+          'Grönland · ENR 4.1 Funknavigationshilfen',
+          'Groenlandia · ENR 4.1 radioayudas'
+        ]
+      }, {
+        name: 'BG_ENR_4_4_en.pdf',
+        what: ['Le Groenland — les désignateurs de points significatifs (ENR 4.4)',
+          'Greenland — the designators for significant points (ENR 4.4)',
+          'Grönland — die Bezeichner signifikanter Punkte (ENR 4.4)',
+          'Groenlandia — los designadores de puntos significativos (ENR 4.4)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
+          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points'
+        ],
+        verified: true,
+        gives: ['Groenland · ENR 4.4 points désignés',
+          'Greenland · ENR 4.4 designated points',
+          'Grönland · ENR 4.4 benannte Punkte',
+          'Groenlandia · ENR 4.4 puntos designados'
+        ]
+      }, {
+        name: 'EK_ENR_3_1_en.pdf',
+        what: ['Les îles Féroé — les routes conventionnelles (ENR 3.1)',
+          'the Faroe Islands — the conventional routes (ENR 3.1)',
+          'die Färöer — die konventionellen Strecken (ENR 3.1)',
+          'las islas Feroe — las rutas convencionales (ENR 3.1)'
+        ],
+        where: [
+          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
+          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
+        ],
+        verified: true,
+        gives: [
+          'Îles Féroé (AIP Faroe Islands) · ENR 3.1, 4.1 et 4.4 : mêmes noms EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, pages « NIL » pour les routes et les points ; 4.1 : les stations',
+          'Faroe Islands (AIP Faroe Islands) · ENR 3.1, 4.1 and 4.4: the same names EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, « NIL » pages for routes and points; 4.1: the stations',
+          'Färöer (AIP Faroe Islands) · ENR 3.1, 4.1 und 4.4: dieselben Namen EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, « NIL »-Seiten für Strecken und Punkte; 4.1: die Stationen',
+          'Islas Feroe (AIP Faroe Islands) · ENR 3.1, 4.1 y 4.4: los mismos nombres EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, páginas « NIL » para rutas y puntos; 4.1: las estaciones'
+        ]
+      }]
+    },
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['dk'],
+    fetch: {
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'AIP Denmark ENR 3.2',
+      pick: {
+        glob: '*.pdf',
+        name: 'AIP Denmark ENR 3.2'
+      }
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Naviair (AIP Danemark)', 'Naviair (Denmark AIP)', 'Naviair (AIP Dänemark)', 'Naviair (AIP de Dinamarca)'],
+    url: 'https://aim.naviair.dk/en',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2 ; limites partielles, sens et disponibilités non lus.',
+      'ENR 3.2 RNAV points and segments; partial limits, direction and availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2; Grenzen teilweise, Richtung und Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2; límites parciales, sentido y disponibilidad sin leer.'
+    ],
+    pub: 'Naviair',
+    credit: ['Source : Naviair AIP Denmark', 'Source: Naviair AIP Denmark',
+      'Quelle: Naviair AIP Denmark', 'Fuente: Naviair AIP Denmark'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions Naviair (GEN 0.1 § 6).', 'Personal use; Naviair terms apply (GEN 0.1 § 6).',
+      'Persönliche Nutzung; Naviair-Bedingungen (GEN 0.1 § 6).', 'Uso personal; condiciones Naviair (GEN 0.1 § 6).'
+    ]
+  }, {
+    id: 'skyguide',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['ch'],
+    fetch: {
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'LS_ENR_3_2_en.pdf',
+      pick: {
+        glob: '*.pdf',
+        name: 'LS_ENR_3_2_en.pdf'
+      }
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Skyguide (AIP Suisse)', 'Skyguide (Switzerland AIP)', 'Skyguide (AIP Schweiz)', 'Skyguide (AIP Suiza)'],
+    url: 'https://www.skybriefing.com/publications',
+    gives: ['Points et tronçons RNAV ENR 3.2 ; sens et disponibilités non lus. ENR 3.3 hélicoptère exclu.',
+      'ENR 3.2 RNAV points and segments; direction and availability unread. ENR 3.3 helicopter network excluded.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen. ENR-3.3-Hubschraubernetz ausgeschlossen.',
+      'Puntos y tramos RNAV ENR 3.2; sentido y disponibilidad sin leer. Red de helicópteros ENR 3.3 excluida.'
+    ],
+    pub: 'Skyguide',
+    credit: ['Source : Skyguide AIP Switzerland', 'Source: Skyguide AIP Switzerland',
+      'Quelle: Skyguide AIP Switzerland', 'Fuente: Skyguide AIP Switzerland'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions Skyguide applicables.', 'Personal use; Skyguide terms apply.',
+      'Persönliche Nutzung; Skyguide-Bedingungen gelten.', 'Uso personal; condiciones de Skyguide.'
+    ],
+    steps: {
+      page: {
+        url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
+        home: 'https://www.ead.eurocontrol.int/'
+      },
+      why: ['Préférer le paquet officiel complet si disponible ; sinon prendre l’ENR via EAD.',
+        'Prefer a complete official package when available; otherwise obtain ENR through EAD.',
+        'Ein vollständiges offizielles Paket bevorzugen; sonst ENR über EAD beziehen.',
+        'Preferir un paquete oficial completo; en su defecto obtener ENR en EAD.'
+      ],
+      files: [{
+        name: 'LS_ENR_3_2_en.pdf',
+        verified: true,
+        what: ['ENR 3.2 Suisse complet', 'Complete Switzerland ENR 3.2', 'Vollständiges ENR 3.2 Schweiz',
+          'ENR 3.2 Suiza completo'
+        ],
+        where: ['EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
+          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
+          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3',
+          'EAD Basic > AIP Library > LS > Civil > EN > AIP > ENR > ENR_3'
+        ],
+        gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.', 'RNAV routes; verify the edition with the publisher.',
+          'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.', 'Rutas RNAV; comprobar la edición con el editor.'
+        ]
+      }]
+    }
+  }, {
+    id: 'enav',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['it'],
+    fetch: {
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'LI_ENR_3_2_en.pdf',
+      pick: {
+        glob: '*.pdf',
+        name: 'LI_ENR_3_2_en.pdf'
+      }
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['ENAV (AIP Italie)', 'ENAV (Italy AIP)', 'ENAV (AIP Italien)', 'ENAV (AIP Italia)'],
+    url: 'https://www.enav.it/en/online-services',
+    gives: ['Points et tronçons RNAV ENR 3.2 ; sens et disponibilités non lus.',
+      'ENR 3.2 RNAV points and segments; direction and availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV ENR 3.2; sentido y disponibilidad sin leer.'
+    ],
+    pub: 'ENAV',
+    credit: ['Source : ENAV AIP Italia', 'Source: ENAV AIP Italia',
+      'Quelle: ENAV AIP Italia', 'Fuente: ENAV AIP Italia'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions ENAV applicables.', 'Personal use; ENAV terms apply.',
+      'Persönliche Nutzung; ENAV-Bedingungen gelten.', 'Uso personal; condiciones de ENAV.'
+    ],
+    steps: {
+      page: {
+        url: 'https://www.enav.it/en/online-services',
+        home: 'https://www.enav.it/'
+      },
+      files: [{
+        name: 'LI_ENR_3_2_en.pdf',
+        verified: false, // EAD fallback verified; the ENAV download path still needs checking.
+        what: ['ENR 3.2 Italie complet', 'Complete Italy ENR 3.2', 'Vollständiges ENR 3.2 Italien', 'ENR 3.2 Italia completo'],
+        where: ['ENAV eAIP ; à défaut EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
+          'ENAV eAIP; fallback EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
+          'ENAV eAIP; sonst EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3',
+          'ENAV eAIP; alternativa EAD Basic, LI, Civil, EN, AIP, ENR, ENR_3'
+        ],
+        gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.', 'RNAV routes; verify the edition with the publisher.',
+          'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.', 'Rutas RNAV; comprobar la edición con el editor.'
+        ]
+      }]
+    }
+  }, {
     id: 'navpt',
     rhythm: 'editions',
     group: 'base',
@@ -1024,273 +1398,6 @@
       'The file AIP_OFFLINE.zip (offline eAIP, about 1 GB), left in Downloads: only a few pages of it are read.',
       'Die Datei AIP_OFFLINE.zip (Offline-eAIP, rund 1 GB) im Download-Ordner: nur einige Seiten werden gelesen.',
       'El archivo AIP_OFFLINE.zip (eAIP sin conexión, unos 1 GB), dejado en Descargas: solo se leen algunas páginas.'
-    ]
-  }, {
-    // Danemark (Naviair) : source déposée à la main, NON LUE par la suite (SOG-0189 / SOG-0153, 10 nov. 2026 ; SOG-0615 : la promesse « lecture à venir » est retirée, la suite est en gel et
-    // aucun lecteur n'est prévu — le mot est fixe, il se lèvera au dégel, SOG-0614). Rien n'est lu par le lanceur ;
-    // un lecteur local, s'il existait, écrirait dans data/local seulement, jamais dans sia/base (les conditions de l'AIP danois, GEN 0.1 § 6,
-    // interdisent toute reproduction sans accord écrit de l'autorité : frame/aerodb/NAVIAIR_LICENCE_REQUEST.md).
-    id: 'naviair',
-    localOnly: true,
-    group: 'base',
-    steps: {
-      page: {
-        url: 'https://aim.naviair.dk/en/',
-        home: 'https://aim.naviair.dk/'
-      },
-      files: [{
-        name: 'EK_ENR_3_1_en.pdf',
-        what: ['Le Danemark — les routes conventionnelles (ENR 3.1)',
-          'Denmark — the conventional routes (ENR 3.1)',
-          'Dänemark — die konventionellen Strecken (ENR 3.1)',
-          'Dinamarca — las rutas convencionales (ENR 3.1)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
-        ],
-        verified: true,
-        gives: [
-          'Danemark · ENR 3.1 routes conventionnelles (AIP Denmark). Le préfixe EK_ sert le Danemark ET les îles Féroé : la page a deux AIP, les noms sont les mêmes, le navigateur ajoute « (1) » au second',
-          'Denmark · ENR 3.1 conventional routes (AIP Denmark). The prefix EK_ serves Denmark AND the Faroe Islands: the page has two AIPs, the names are the same, the browser adds « (1) » to the second',
-          'Dänemark · ENR 3.1 konventionelle Strecken (AIP Denmark). Das Präfix EK_ gilt für Dänemark UND die Färöer: die Seite hat zwei AIP, die Namen sind gleich, der Browser hängt dem zweiten « (1) » an',
-          'Dinamarca · ENR 3.1 rutas convencionales (AIP Denmark). El prefijo EK_ sirve a Dinamarca Y a las Feroe: la página tiene dos AIP, los nombres son iguales, el navegador añade « (1) » al segundo'
-        ]
-      }, {
-        name: 'EK_ENR_3_2_en.pdf',
-        what: ['Le Danemark — les routes RNAV (ENR 3.2)',
-          'Denmark — the RNAV routes (ENR 3.2)',
-          'Dänemark — die RNAV-Strecken (ENR 3.2)',
-          'Dinamarca — las rutas RNAV (ENR 3.2)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes'
-        ],
-        verified: true,
-        url: 'https://aim.naviair.dk/media/files/mmsbfi0p2t1/EK_ENR_3_2_en.pdf',
-        gives: [
-          'Danemark · ENR 3.2 routes RNAV (36 pages) — le lien direct est celui d’une édition passée : la page liste le fichier du cycle',
-          'Denmark · ENR 3.2 RNAV routes (36 pages) — the direct link is that of a past edition: the page lists the file of the cycle',
-          'Dänemark · ENR 3.2 RNAV-Strecken (36 Seiten) — der Direktlink ist der einer früheren Ausgabe: die Seite listet die Datei des Zyklus',
-          'Dinamarca · ENR 3.2 rutas RNAV (36 páginas) — el enlace directo es el de una edición pasada: la página lista el archivo del ciclo'
-        ]
-      }, {
-        name: 'EK_ENR_3_3_en.pdf',
-        what: ['Le Danemark — les autres routes (ENR 3.3)',
-          'Denmark — the other routes (ENR 3.3)',
-          'Dänemark — die sonstigen Strecken (ENR 3.3)',
-          'Dinamarca — las otras rutas (ENR 3.3)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.3 Other Routes'
-        ],
-        verified: true,
-        gives: ['Danemark · ENR 3.3 autres routes',
-          'Denmark · ENR 3.3 other routes',
-          'Dänemark · ENR 3.3 andere Strecken',
-          'Dinamarca · ENR 3.3 otras rutas'
-        ]
-      }, {
-        name: 'EK_ENR_3_4_en.pdf',
-        what: ['Le Danemark — les circuits d\'attente en route (ENR 3.4)',
-          'Denmark — the en-route holdings (ENR 3.4)',
-          'Dänemark — die Streckenwarteschleifen (ENR 3.4)',
-          'Dinamarca — las esperas en ruta (ENR 3.4)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.4 En-Route Holding'
-        ],
-        verified: true,
-        gives: ['Danemark · ENR 3.4 attentes en route',
-          'Denmark · ENR 3.4 en-route holding',
-          'Dänemark · ENR 3.4 Warteverfahren auf der Strecke',
-          'Dinamarca · ENR 3.4 esperas en ruta'
-        ]
-      }, {
-        name: 'EK_ENR_4_1_en.pdf',
-        what: ['Le Danemark — les aides radio en route (ENR 4.1)',
-          'Denmark — the en-route radio navigation aids (ENR 4.1)',
-          'Dänemark — die Funknavigationsanlagen auf der Strecke (ENR 4.1)',
-          'Dinamarca — las radioayudas en ruta (ENR 4.1)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route'
-        ],
-        verified: true,
-        gives: [
-          'Danemark · ENR 4.1 aides radio — ATTENTION : un fichier de ce nom peut être celui des îles Féroé (le contenu le dit : « AIP FAEROE ISLANDS ») ; celui du Danemark est à reprendre sur la page « AIP Denmark »',
-          'Denmark · ENR 4.1 radio navigation aids — CAUTION: a file of this name can be the Faroe Islands’ (the content says so: « AIP FAEROE ISLANDS »); the Danish one is to be taken again on the « AIP Denmark » page',
-          'Dänemark · ENR 4.1 Funknavigationshilfen — ACHTUNG: eine Datei dieses Namens kann die der Färöer sein (der Inhalt sagt es: « AIP FAEROE ISLANDS »); die dänische ist auf der Seite « AIP Denmark » neu zu nehmen',
-          'Dinamarca · ENR 4.1 radioayudas — ATENCIÓN: un archivo con este nombre puede ser el de las Feroe (el contenido lo dice: « AIP FAEROE ISLANDS »); el danés se vuelve a tomar en la página « AIP Denmark »'
-        ]
-      }, {
-        name: 'EK_ENR_4_4_en.pdf',
-        what: ['Le Danemark — les désignateurs de points significatifs (ENR 4.4)',
-          'Denmark — the designators for significant points (ENR 4.4)',
-          'Dänemark — die Bezeichner signifikanter Punkte (ENR 4.4)',
-          'Dinamarca — los designadores de puntos significativos (ENR 4.4)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 01. AIP Danmark › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points'
-        ],
-        verified: true,
-        gives: ['Danemark · ENR 4.4 points désignés (10 pages)',
-          'Denmark · ENR 4.4 designated points (10 pages)',
-          'Dänemark · ENR 4.4 benannte Punkte (10 Seiten)',
-          'Dinamarca · ENR 4.4 puntos designados (10 páginas)'
-        ]
-      }, {
-        name: 'BG_ENR_3_1_en.pdf',
-        what: ['Le Groenland — les routes conventionnelles (ENR 3.1)',
-          'Greenland — the conventional routes (ENR 3.1)',
-          'Grönland — die konventionellen Strecken (ENR 3.1)',
-          'Groenlandia — las rutas convencionales (ENR 3.1)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
-        ],
-        verified: true,
-        gives: ['Groenland (AIP Greenland) · ENR 3.1 routes conventionnelles',
-          'Greenland (AIP Greenland) · ENR 3.1 conventional routes',
-          'Grönland (AIP Greenland) · ENR 3.1 konventionelle Strecken',
-          'Groenlandia (AIP Greenland) · ENR 3.1 rutas convencionales'
-        ]
-      }, {
-        name: 'BG_ENR_3_2_en.pdf',
-        what: ['Le Groenland — les routes RNAV (ENR 3.2)',
-          'Greenland — the RNAV routes (ENR 3.2)',
-          'Grönland — die RNAV-Strecken (ENR 3.2)',
-          'Groenlandia — las rutas RNAV (ENR 3.2)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.2 Area Navigation Routes'
-        ],
-        verified: true,
-        gives: ['Groenland · ENR 3.2 routes RNAV',
-          'Greenland · ENR 3.2 RNAV routes',
-          'Grönland · ENR 3.2 RNAV-Strecken',
-          'Groenlandia · ENR 3.2 rutas RNAV'
-        ]
-      }, {
-        name: 'BG_ENR_4_1_en.pdf',
-        what: ['Le Groenland — les aides radio en route (ENR 4.1)',
-          'Greenland — the en-route radio navigation aids (ENR 4.1)',
-          'Grönland — die Funknavigationsanlagen auf der Strecke (ENR 4.1)',
-          'Groenlandia — las radioayudas en ruta (ENR 4.1)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.1 Radio Navigation Aids - En Route'
-        ],
-        verified: true,
-        gives: ['Groenland · ENR 4.1 aides radio',
-          'Greenland · ENR 4.1 radio navigation aids',
-          'Grönland · ENR 4.1 Funknavigationshilfen',
-          'Groenlandia · ENR 4.1 radioayudas'
-        ]
-      }, {
-        name: 'BG_ENR_4_4_en.pdf',
-        what: ['Le Groenland — les désignateurs de points significatifs (ENR 4.4)',
-          'Greenland — the designators for significant points (ENR 4.4)',
-          'Grönland — die Bezeichner signifikanter Punkte (ENR 4.4)',
-          'Groenlandia — los designadores de puntos significativos (ENR 4.4)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points',
-          'Naviair AIM (aim.naviair.dk) › 04. AIP Grønland › AIP PART 2 - EN ROUTE (ENR) › ENR 4 RADIO NAVIGATION AIDS SYSTEMS › ENR 4.4 Designators for Significant Points'
-        ],
-        verified: true,
-        gives: ['Groenland · ENR 4.4 points désignés',
-          'Greenland · ENR 4.4 designated points',
-          'Grönland · ENR 4.4 benannte Punkte',
-          'Groenlandia · ENR 4.4 puntos designados'
-        ]
-      }, {
-        name: 'EK_ENR_3_1_en.pdf',
-        what: ['Les îles Féroé — les routes conventionnelles (ENR 3.1)',
-          'the Faroe Islands — the conventional routes (ENR 3.1)',
-          'die Färöer — die konventionellen Strecken (ENR 3.1)',
-          'las islas Feroe — las rutas convencionales (ENR 3.1)'
-        ],
-        where: [
-          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
-          'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes'
-        ],
-        verified: true,
-        gives: [
-          'Îles Féroé (AIP Faroe Islands) · ENR 3.1, 4.1 et 4.4 : mêmes noms EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, pages « NIL » pour les routes et les points ; 4.1 : les stations',
-          'Faroe Islands (AIP Faroe Islands) · ENR 3.1, 4.1 and 4.4: the same names EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, « NIL » pages for routes and points; 4.1: the stations',
-          'Färöer (AIP Faroe Islands) · ENR 3.1, 4.1 und 4.4: dieselben Namen EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, « NIL »-Seiten für Strecken und Punkte; 4.1: die Stationen',
-          'Islas Feroe (AIP Faroe Islands) · ENR 3.1, 4.1 y 4.4: los mismos nombres EK_ENR_3_1_en.pdf, EK_ENR_4_1_en.pdf, EK_ENR_4_4_en.pdf, páginas « NIL » para rutas y puntos; 4.1: las estaciones'
-        ]
-      }]
-    },
-    zones: ['dk', 'fo', 'gl'],
-    fetch: {
-      how: 'pick',
-      glob: '*_ENR_*_en*.pdf',
-      name: 'EK_….pdf'
-    },
-    build: {
-      runtime: 'none',
-      id: null
-    },
-    publish: false,
-    no: null,
-    status: 'candidate',
-    n: ['Naviair (AIP du Danemark)', 'Naviair (AIP Denmark)', 'Naviair (AIP Dänemark)', 'Naviair (AIP de Dinamarca)'],
-    url: 'https://aim.naviair.dk/en/',
-    gives: [
-      'Les routes (ENR 3.2), les espaces (ENR 2.1) et les procédures (AD 2) du Danemark. État : non lu par la suite.',
-      'The routes (ENR 3.2), airspaces (ENR 2.1) and procedures (AD 2) of Denmark. State: not read by the suite.',
-      'Die Strecken (ENR 3.2), Lufträume (ENR 2.1) und Verfahren (AD 2) Dänemarks. Stand: von der Suite nicht gelesen.',
-      'Las rutas (ENR 3.2), los espacios (ENR 2.1) y los procedimientos (AD 2) de Dinamarca. Estado: no leído por la suite.'
-    ],
-    pub: 'Naviair (Danemark), pour la Trafikstyrelsen',
-    credit: ['Source : Naviair, AIP Danemark', 'Source: Naviair, AIP Denmark', 'Quelle: Naviair, AIP Dänemark',
-      'Fuente: Naviair, AIP Dinamarca'
-    ],
-    date: '2026-11-10',
-    lic: [
-      'AIP du Danemark (GEN 0.1 § 6) : aucune reproduction sans accord écrit de l’autorité danoise ; lu sur ce poste seulement, jamais publié (demande d’accord prête)',
-      'AIP of Denmark (GEN 0.1 § 6): no reproduction without the written permission of the Danish authority; read on this workstation only, never published (permission request ready)',
-      'AIP Dänemarks (GEN 0.1 § 6): keine Vervielfältigung ohne schriftliche Erlaubnis der dänischen Behörde; nur auf diesem Rechner gelesen, nie veröffentlicht (Anfrage bereit)',
-      'AIP de Dinamarca (GEN 0.1 § 6): ninguna reproducción sin permiso escrito de la autoridad danesa; leído solo en este equipo, nunca publicado (solicitud lista)'
-    ],
-    how: [
-      'Les fichiers EK_….pdf de la page Naviair, laissés dans Téléchargements ; rien n’est lu pour l’instant.',
-      'The EK_….pdf files from the Naviair page, left in Downloads; nothing is read for now.',
-      'Die EK_….pdf-Dateien der Naviair-Seite im Download-Ordner; vorerst wird nichts gelesen.',
-      'Los archivos EK_….pdf de la página de Naviair, dejados en Descargas; por ahora no se lee nada.'
     ]
   }, {
     id: 'nat',

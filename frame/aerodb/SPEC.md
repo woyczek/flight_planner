@@ -898,3 +898,51 @@ A reader keeps nothing. Whatever the common code keeps for a document (a cache o
 ## 7. Out of scope (later lots)
 
 Dropping the whole format (when the ergonomics session ends it); the vertical profile and terrain; airspace activation by date and time; persistence of the indexes between page loads.
+
+
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+## Italy ENR PDF source, 29 November 2026
+
+The enav source owns zone it, manual/personal/primary/airac, points and airways.
+tools/enav_enr.py reads printed AIP Italia / ENAV headers on every page. Only ENR3.2
+is a route source. The existing PDF intake/writer, personal gate, GeoJSON builder,
+amendment/deposit lifecycle and in-force/future selection serve it. Full extraction
+is required, <=600 pages in bounded child slices, <=120s total extraction. Printed
+consecutive endpoints and a distance consistent with coordinates are mandatory.
+Only adjacent same-route numbered pages continue a leg. The source general-note
+inheritance applies to omitted vertical cells; invalid cells/points reset it.
+Direction and availability remain unread. The source has editionVerified:false;
+page amendments and retrieval are not a publisher-edition verification. Keep the
+unchanged PDF locally and derived provenance; never commit raw source content.
+Prefer verified official complete national editions for acquisition, then national
+sections, then EAD fallback. See AIRWAYS_READERS.md for measured replay and bank.
+
+## Swiss ENR and explicit EAD fallback, 29 November 2026
+
+Source skyguide owns ch, manual/personal/primary/airac, points and airways. Read only
+the complete ENR3.2 section: every page country/part/sequence/amendment, reporting
+events including wrapped beacons and invalid points, own track/distance and two
+consecutive endpoints. Geometry must match printed NM precision; conflicting ids
+invalidate all incident legs. Distinct source floor/ceiling/MEA/MOCA and compact
+FL cells are retained; direction and availability are unprocessed. ENR3.3 LFN is
+restricted helicopter work and is refused by this general network reader. The
+existing private GeoJSON source, personal/future guards and upload/build flow apply.
+editionVerified:false distinguishes page amendments/deposit lifecycle from a
+verified current national edition. Preserve original PDFs locally. Prefer verified
+official whole-AIP packages, then national sections, then explicit EAD fallback.
+
+Personal argument bounds for
+the normal jobs derive from registered licensed sources plus X-Plane (minimum10),
+so adding a country never makes the complete valid personal selection too long.

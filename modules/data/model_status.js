@@ -262,7 +262,10 @@ export function downloadPlan(status, ids) {
       out.unknown.push(id);
       out.fetch.push(id);
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
-    else if (z.reasons.some(r => r.code === 'pickup-waiting' || (r.source === 'aimbe' && !z.buildable && isHandReason(r)))) out.waiting
+    else if (z.reasons.some(r => r.code === 'pickup-waiting' || (['aimbe', 'naviair', 'enav', 'skyguide'].includes(r.source) && !z
+        .buildable &&
+        isHandReason(
+          r)))) out.waiting
       .push(
         id
       ); // l'ENR 3.2 de Belgique manque ou est périmée (source-missing, source-old) : un fichier à déposer, rien à télécharger (SOG-0541)

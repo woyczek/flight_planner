@@ -203,6 +203,12 @@ export const TX = {
   },
   // « Choisir le fichier… » (SOG-0199) : l'envoi d'un fichier choisi au lanceur, qui le reconnaît par son contenu
   up: {
+    directionUnread: [
+      'Certains sens des voies restent illisibles. La source n’est pas installée ; les documents sont conservés pour reprendre la lecture.',
+      'Some airway directions remain unreadable. The source is not installed; the documents are retained for another reading.',
+      'Einige Streckenrichtungen bleiben unlesbar. Die Quelle wird nicht installiert; die Dokumente bleiben für einen erneuten Leseversuch erhalten.',
+      'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no se instala; los documentos se conservan para volver a leerlos.'
+    ],
     choose: ['Choisir le fichier…', 'Choose the file…', 'Datei wählen…', 'Elegir el archivo…'],
     // le fichier vu dans Téléchargements est le geste principal ; ce lien-ci ouvre le sélecteur pour un autre (SOG-0244)
     chooseOther: ['Choisir un autre fichier…', 'Choose another file…', 'Andere Datei wählen…', 'Elegir otro archivo…'],

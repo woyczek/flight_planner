@@ -373,7 +373,7 @@ def check(a):
     if not 1 <= len(zones) <= 60 or any(not isinstance(z, str) or z not in _IDS for z in zones) or len(set(zones)) != len(zones):
         return None
     personal = a.get('personal', [])
-    if not isinstance(personal, list) or len(personal) > 10 or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal):
+    if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal):
         return None
     return {'zones': zones, 'personal': sorted(set(personal))}
 

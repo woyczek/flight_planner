@@ -76,8 +76,16 @@ def to_geojson(name, source, points, segments, issue, remark='remarks', extra=()
     for s in segments:
         props = {'sog': 'airway', 'route': s['route'], 'a': s['a']['id'], 'b': s['b']['id'], 'lower': lim(s['lower']), 'upper': lim(s['upper'])}
         props.update({k: s[k] for k in extra})
+        for key in ('dir','levelDirections','directionFloors','directionBands','directionEvidence','directionUnread'):
+            if key in s:props[key]=s[key]
         feats.append({'type': 'Feature', 'geometry': {'type': 'LineString', 'coordinates': [[s['a']['lon'], s['a']['lat']], [s['b']['lon'], s['b']['lat']]]}, 'properties': props})
-    return {'type': 'FeatureCollection', 'name': name, 'issue': issue, 'source': source, 'features': feats}
+    result={'type': 'FeatureCollection', 'name': name, 'issue': issue, 'source': source, 'features': feats}
+    if any('directionEvidence' in s or 'directionUnread' in s or 'direction' in s.get('incomplete',[]) for s in segments):
+        from aip_directions import audit
+        result['directionAudit']=audit(segments)
+        for feature in feats:
+            if feature['properties']['sog']=='airway':feature['properties']['directionRequired']=True
+    return result
 
 
 def out_name(name, issue):

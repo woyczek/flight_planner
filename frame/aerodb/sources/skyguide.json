@@ -1,0 +1,31 @@
+{
+  "id": "skyguide",
+  "zone": "ch",
+  "kind": "enr",
+  "publisher": "Skyguide",
+  "country": "Switzerland",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": "deposit-pdf",
+  "file": "skyguide_ch_enr_{effective}_{deposit}.geojson",
+  "reader": "skyguide_enr",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "direction": "series-by-direction"
+  },
+  "cases": [
+    "K684",
+    "K685",
+    "K686",
+    "K687",
+    "K688",
+    "K717"
+  ]
+}

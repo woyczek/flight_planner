@@ -4376,6 +4376,67 @@ The user asked (« une liste globale de tous les refreshs à faire, avec une coc
 - **Measured**: the 144 reference flights of the matrix replayed on the real base with the codes of the SIA added (a temporary data folder outside `data/`, the airspaces of `fr` at the cycles of 26 Oct and 26 Nov with the 22 `code` that lot 1 adds, the rest by junction): ONLY the 12 flights of LFPG towards North America change, each by ONE more line (« ROUTE165 … OPALE..KUNAV (49 NM, 49 NM inside) … LFFFACC hors LFFRAC, LFFRASW above FL65 … 0 NM », level REVUE) and the text of the report; routes, verdicts, violations and statuses are identical (the REVUE has no `unverifiable` mark: the verdict does not use it). Without the codes (the real base of today) nothing changes at all. The case K735 (invented base, red before: the module does not exist) covers the forms, the bands, the whole-length test, the 2 NM edge, the cell, the connector, the leg that touches the departure, an exception the base cannot name and a base without code.
 
 
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+
+## 29 November 2026 - complete national AIP packages before EAD
+
+The owner clarified source priority: a verified direct official download of a whole
+national AIP edition is preferred to taking its documents through EAD. Keep the
+package under local for replay; the document's declared edition/effective dates
+remain distinct from download/deposit dates. National section downloads come next;
+EAD is the fallback. Acquisition transport does not select or replace the country's
+layout reader. Do not invent a package URL or treat a single airport/mirror chart
+pack as a complete national AIP. See AIRWAYS_READERS.md for observed access evidence.
+
+## Italy follows the current source method, 29 November 2026
+
+Read actual ENAV tables with a stdlib country adapter and the existing aerodb
+upload/build path, rather than importing the earlier branch coordinator. An EAD
+deposit was needed because no complete national package link was verified. Preserve
+all three acquired original sections locally. A 484-page section requires complete
+bounded extraction, not raising the child cap or truncating to201. Continuation
+and omitted vertical cells follow printed ENAV general notes; unresolved rows never
+bridge points. Do not infer direction from cruising arrows or current edition from
+the download day. The existing PDF-source lifecycle is retained, with explicit
+unverified edition evidence. Add CLI replay of the same receive function and
+invented independent bank cases; final non-regression remains deferred by the user.
+
+## Switzerland and repeatable EAD transport, 29 November 2026
+
+No public complete Swiss AIP package link was confirmed at the publisher; use the
+configured EAD fallback and retain3original ENR PDFs. Add a stdlib ENR3.2 reader
+inside the current aerodb source method, not the older branch coordinator. Native
+text wraps reporting symbols and beacon names: every symbol is an event, including
+bad coordinates, and a conflict never chooses the last position. Respect printed
+NM precision, distinct vertical fields and compact FL cells; do not infer traffic
+permissions from extraction artifacts. Restricted ENR3.3 LFN stays outside general
+RNAV routing. The existing source lifecycle stays, with explicit unverified edition.
+Ship the reusable EAD acquisition CLI over the existing client, so acquisition and
+replay do not depend on session scratch scripts. Fix the old10-personal-source
+argument cap: Switzerland makes ten licensed sources plus X-Plane; derive one bound
+from the source registry across existing jobs, preserving their validation rules.
+Cases use invented data and remain unexecuted until the final non-regression.
+
+The source migration also removes the duplicate legacy Naviair candidate entry,
+keeping its original11-file acquisition inventory on the active Danish RNAV source.
+K141 now checks a single Naviair identity and the active state while retaining
+the original link, filename, four-language licence and acquisition-step checks.
+This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
+
+
+
 
 
 
