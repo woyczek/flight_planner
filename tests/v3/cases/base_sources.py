@@ -772,10 +772,10 @@ def k64(c):
     # one rule with the source table (shared/aero_zones.js, mirrored in base_sources): the same source for each dated file, the same zone per source
     c.eq([BS.file_source(n)['source'] for n in names if C.cycled(n)], [C.cycled(n)[0] for n in names if C.cycled(n)], 'each dated file belongs to the source the table says', what='mirror files')
     c.ok(all(s in BS.sources_of(z) for s, z in C.CYCLED.items()), str(C.CYCLED), 'each dated source is a source of its zone in the table')
-    c.ok(not any(s in C.CYCLED for z in ('de', 'it', 'us', 'ca', 'nat') for s in BS.sources_of(z)), 'others', 'zones fed only by sources without AIRAC have no dated source')
+    c.ok(not any(s in C.CYCLED for z in ('de', 'us', 'ca', 'nat') for s in BS.sources_of(z)), 'others', 'zones fed only by sources without AIRAC have no dated source (Italy is not one of them since SOG-0742 lot A: ENAV is a dated source)')
     rep = C.report(names, d(2026, 11, 1))
     c.eq(rep, {'sia': {'cycle': '2026-10-29', 'current': '2026-10-29', 'stale': False}, 'nats': {'cycle': '2026-10-01', 'current': '2026-10-29', 'stale': True},
-               'enaire': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'airnav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lfv': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'navpt': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'avians': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'aimbe': {'cycle': None, 'current': '2026-10-29', 'stale': False}},
+               'enaire': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'airnav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lfv': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'navpt': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'avians': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'aimbe': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'naviair': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'enav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'skyguide': {'cycle': None, 'current': '2026-10-29', 'stale': False}},
          'report: the newest cycle of each source (NATS: the AIP alone dates it, SOG-0077; ENAIRE: none without its folder), stale when older than the cycle in force', what='report')
     c.eq(C.report([], d(2026, 11, 1))['sia'], {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'no file: no cycle, not stale', what='no file')
     # base/fetch: the plan (in the view from the start) and the end carry it
@@ -789,7 +789,7 @@ def k64(c):
             view, res = _run(RJ, BS, 'fetch', {'zones': ['de']}, ctx)
         cur = C.airac_start()
         want = {'sia': {'cycle': '2026-10-01', 'current': cur, 'stale': '2026-10-01' < cur}, 'nats': {'cycle': '2026-10-01', 'current': cur, 'stale': '2026-10-01' < cur},
-                'enaire': {'cycle': None, 'current': cur, 'stale': False}, 'airnav': {'cycle': None, 'current': cur, 'stale': False}, 'lfv': {'cycle': None, 'current': cur, 'stale': False}, 'navpt': {'cycle': None, 'current': cur, 'stale': False}, 'avians': {'cycle': None, 'current': cur, 'stale': False}, 'aimbe': {'cycle': None, 'current': cur, 'stale': False}}
+                'enaire': {'cycle': None, 'current': cur, 'stale': False}, 'airnav': {'cycle': None, 'current': cur, 'stale': False}, 'lfv': {'cycle': None, 'current': cur, 'stale': False}, 'navpt': {'cycle': None, 'current': cur, 'stale': False}, 'avians': {'cycle': None, 'current': cur, 'stale': False}, 'aimbe': {'cycle': None, 'current': cur, 'stale': False}, 'naviair': {'cycle': None, 'current': cur, 'stale': False}, 'enav': {'cycle': None, 'current': cur, 'stale': False}, 'skyguide': {'cycle': None, 'current': cur, 'stale': False}}
         c.eq((view['sources'], res['sources']), (want, want), 'the plan and the end of base/fetch give the cycle held per dated source', what='fetch sources')
 
 
@@ -2604,7 +2604,7 @@ def k283(c):
     from pathlib import Path
     RJ, BS, AF, DS = _mods()
     c.eq({k: v['hand'] for k, v in BS.SOURCES.items()},
-         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
+         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
           'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'},
          'the catalogue says how the hand enters each source: `only` (the launcher tries nothing: SIA, NATS, LFV, DIRCAM and NAV Portugal, SOG-0318), `fallback` (taken alone, the deposit is only a fallback: Iceland, UK Mil, openAIP, FAA), `none` (the others)', what='hand')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
@@ -2809,7 +2809,8 @@ def k182(c):
         by = {i['id']: i for i in v['sources']}
         c.eq((sorted(by)[:3], by['nats']['regime'], by['nats']['hand']['expected'][:1], v['addWillAsk']['hand'][0]['id'], v['addWillAsk']['personal']), (['mora', 'nats', 'openaip'], 'hand', ['EG_AIP_DS_*_XML.zip'], 'nats', ['nats']),
              'the United Kingdom: its sources, NATS by hand with the file pattern it expects, under personal use', what='gb')
-        c.eq([(view('dk')['addWillAsk']['noReader']), (view('ca')['addWillAsk']['noReader']), view('xx')], [['naviair'], ['navcan_aip'], {'zone': 'xx', 'known': False}], 'Denmark and Canada say what the suite does not read yet; an unknown zone is `known: false`', what='noReader')
+        c.eq([(view('dk')['addWillAsk']['noReader']), (view('ca')['addWillAsk']['noReader']), view('xx')], [[], ['navcan_aip'], {'zone': 'xx', 'known': False}], 'Canada says what the suite does not read yet; Denmark no longer does (SOG-0742 lot A reads its ENR 3.2: only the Faroe Islands and Greenland files stay unread: `fo` and `gl` still say Naviair); an unknown zone is `known: false`', what='noReader')
+        c.eq([view('fo')['addWillAsk']['noReader'], view('gl')['addWillAsk']['noReader']], [['naviair'], ['naviair']], 'the Faroe Islands and Greenland: the Naviair files that the suite does not read', what='noReader fo gl')
 
 
 @case('K185', 'Sources « indisponibles chez l\'éditeur » (DIRCAM, UK Mil; SOG-0273): the catalogue carries `unavailable` and base/cycle shelves them apart — state `unavailable`, never « late » nor « to do », absent from the next cycle\'s to-take list — and the FAA is ONE deliverable (the full subscription) whose page and file addresses follow the cycle', 'K',
