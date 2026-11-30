@@ -1,5 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id),
+  num = x => typeof x === 'number' && Number.isFinite(x) ? x : '—',
   esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -422,7 +423,7 @@ function renderDetails() {
   }
   $('adSubtitle').textContent = `${features().length} tracés extraits · ${a.points.length} points publiés / repères · analyse partielle`;
   const rows = v.circuits.filter(c => visible(c.chartKind));
-  $('details').innerHTML = `<div class="name">${esc(entry.name||a.ad)}</div><div class="elevation"><div class="metric"><b>${v.terrainElevationFt??'—'} <small>ft</small></b>Altitude terrain</div>${v.fatoElevationFt!=null?`<div class="metric"><b>${v.fatoElevationFt} <small>ft</small></b>Altitude FATO</div>`:''}</div>
+  $('details').innerHTML = `<div class="name">${esc(entry.name||a.ad)}</div><div class="elevation"><div class="metric"><b>${num(v.terrainElevationFt)} <small>ft</small></b>Altitude terrain</div>${v.fatoElevationFt!=null?`<div class="metric"><b>${num(v.fatoElevationFt)} <small>ft</small></b>Altitude FATO</div>`:''}</div>
  <div class="notice">${v.extractionMode==='automatic_candidates'?'Extraction automatique candidate. Pistes, mains, sens et restrictions restent à relire.':'Sélections relues sur les cartes locales ; portée partielle.'} Calage géographique à vérifier.</div>
  <div class="hint">${Object.entries(v.sources).flatMap(([kind,src])=>[`<a href="${esc(window.ChartWorkbench.url(`/source/${kind}/${a.ad}`))}" target="_blank" rel="noopener">Ouvrir ${kind}</a>`,...(src.supplements||[]).map((p,i)=>`<a href="${esc(window.ChartWorkbench.url(`/source/${kind}/${a.ad}/${i}`))}" target="_blank" rel="noopener">Complément ${esc(kind)} : ${esc(p.name)}</a>`)]).join(' · ')}</div>
  ${(v.quality?.unresolvedMapPages||[]).length?`<p class="notice">${v.quality.unresolvedMapPages.length} page(s) avec calage non résolu : les tracés correspondants ne sont pas placés sur la carte.</p>`:''}
