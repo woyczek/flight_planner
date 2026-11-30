@@ -59,6 +59,7 @@ import {
   autonomy
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
+import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », un lien vers la page de dépôt d'IVAO
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
@@ -678,34 +679,6 @@ const TX = {
     'Die Nachricht kann nicht kopiert werden: {l}.',
     'El mensaje no puede copiarse: {l}.'
   ],
-  fplErr: {
-    id: ['identifiant (une lettre puis 6 lettres ou chiffres au plus)', 'identification (a letter then 6 letters or digits at most)',
-      'Kennung (ein Buchstabe, dann höchstens 6 Buchstaben oder Ziffern)',
-      'identificación (una letra y luego 6 letras o cifras como máximo)'
-    ],
-    type: ['type OACI de l’aéronef', 'ICAO aircraft type', 'ICAO-Luftfahrzeugmuster', 'tipo OACI de la aeronave'],
-    dep: ['départ (quatre lettres)', 'departure (four letters)', 'Abflug (vier Buchstaben)', 'salida (cuatro letras)'],
-    arr: ['arrivée (quatre lettres)', 'arrival (four letters)', 'Ankunft (vier Buchstaben)', 'llegada (cuatro letras)'],
-    altn: ['dégagement (quatre lettres)', 'alternate (four letters)', 'Ausweich (vier Buchstaben)', 'alternativo (cuatro letras)'],
-    speed: ['vitesse de croisière', 'cruise speed', 'Reisegeschwindigkeit', 'velocidad de crucero'],
-    level: ['niveau de croisière (FL010 à FL660)', 'cruise level (FL010 to FL660)', 'Reiseflugfläche (FL010 bis FL660)',
-      'nivel de crucero (FL010 a FL660)'
-    ],
-    route: ['route vide', 'empty route', 'leere Route', 'ruta vacía'],
-    reg: ['immatriculation de la fiche hors de la forme OACI (2 à 7 lettres et chiffres)',
-      'registration of the sheet not in ICAO form (2 to 7 letters and digits)',
-      'Kennzeichen des Blatts nicht in ICAO-Form (2 bis 7 Buchstaben und Ziffern)',
-      'matrícula de la ficha fuera de la forma OACI (2 a 7 letras y cifras)'
-    ],
-    routeword: ['route : élément hors de la forme OACI « {t} »', 'route: element not in ICAO form “{t}”',
-      'Route: Element nicht in ICAO-Form „{t}“', 'ruta: elemento fuera de la forma OACI «{t}»'
-    ],
-    eet: ['durée estimée', 'estimated time', 'geschätzte Dauer', 'duración estimada'],
-    alphabet: ['caractère hors de l’alphabet du message', 'character outside the message alphabet',
-      'Zeichen außerhalb des Nachrichtenalphabets',
-      'carácter fuera del alfabeto del mensaje'
-    ]
-  },
   // SOG-0398 : la ligne sous les terrains — l'état du dégagement (SOG-0690 b : altn_wx.js chosenSay), ses critères dans un pli ; la tête
   // de la ligne (le relais, 28/11 : « Dégagement XQAL : », puis le verdict en mots)
   altnHead: ['Dégagement {id} :', 'Alternate {id}:', 'Ausweichflugplatz {id}:', 'Alternativo {id}:'],
@@ -3598,6 +3571,7 @@ function onPlanClick(e) {
   const limits = e.target.closest('details[data-rlimits] > summary');
   if (limits) radListFill(limits.parentElement); // SOG-0401 : le détail du RAD, écrit à l'ouverture du pli
   if (e.target.closest('[data-do="fplcopy"]')) return fplCopy(); // SOG-0402 : « Copier pour Eurocontrol »
+  if (e.target.closest('[data-do="fplivao"]')) return fplCopy(true); // SOG-0752 : « Déposer sur IVAO ↗ »
   const gf = e.target.closest('[data-do="rgofl"]');
   if (gf) return recomputeAt(+gf.dataset.fl); // SOG-0391 (b bis) : « Recalculer à FLxxx »
   const rb = e.target.closest('[data-do="rcompute"],[data-do="rcheck"],[data-do="rtake"]');
@@ -5443,13 +5417,22 @@ function fplDraw(C, textOnly = false) {
     vio = routeViolations(), // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
     // SOG-0734 (un plan copié en « DCT » de plus de 2 000 NM : l'avertissement n'était que dans le pli fermé) : une route qui n'est qu'un
     // direct le dit avant le bouton, avec les mêmes phrases que la notification de la copie ; la copie reste possible
-    dl = fplDirectNotes(F.m).join(' ');
+    dl = fplDirectNotes(F.m).join(' '),
+    // SOG-0752 : « Déposer sur IVAO ↗ » à côté de la copie, seulement avec un identifiant IVAO dans Mon profil (fpl_ivao.js)
+    iv = IV.rowParts({
+      show: !!String(S.ctx.identity?.ivao || '').trim(),
+      online: S.ctx.net?.online?.() !== false,
+      url: bad ? '' : IV.urlOf(F.m.fields)
+    }, {
+      tt,
+      esc
+    });
   if (stale) {
     // SOG-0572 (l'ergonome) : l'état est dit sous la route (staleDraw) ; ici une ligne courte, sans bouton
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button>${iv.btn}</div>${iv.line}${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
@@ -5473,12 +5456,13 @@ function fplDirectNotes(m) {
 }
 /** SOG-0402 : les règles de forme qui échouent, dites ; SOG-0422 : l'élément de route hors forme cité (un tiret, une ponctuation). */
 function fplErrs(m) {
-  return m.errors.map(k => tt(TX.fplErr[k], {
+  return m.errors.map(k => tt(FPL.TX.err[k], {
     t: (m.notes?.bad || []).slice(0, 3).join(' ')
   })).join(', ');
 }
-/** SOG-0402 : copie le message, seulement quand ses règles de forme passent ; sinon le pli s'ouvre sur ce qui échoue. */
-async function fplCopy() {
+/** SOG-0402 : copie le message, seulement quand ses règles de forme passent ; sinon le pli s'ouvre sur ce qui échoue. SOG-0752 : `ivao`
+ *  — le même plan ouvert sur la page de dépôt d'IVAO (nouvel onglet, dans le geste), puis le même contrôle, dit avec ses mots. */
+async function fplCopy(ivao = false) {
   const F = fplOf(S.C),
     fold = S.body?.querySelector('details[data-fplfold]');
   if (!F || routeStale(S.C)) return; // SOG-0572 : jamais la copie d'une route prise périmée
@@ -5488,7 +5472,9 @@ async function fplCopy() {
       l: fplErrs(F.m)
     }), 'warn');
   }
-  const how = await copyText(F.m.text),
+  const url = ivao ? IV.urlOf(F.m.fields) : '';
+  if (ivao && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
+  const how = ivao ? IV.open(url) : await copyText(F.m.text), // SOG-0752 : l'onglet s'ouvre dans le geste, avant toute attente
     shown = how === 'shown', // SOG-0468 (1) : le texte seulement montré — jamais « copié »
     hf = !!F.m.notes.hf;
   if (fold) fold.open = true;
@@ -5504,7 +5490,11 @@ async function fplCopy() {
   // SOG-0736 (3) : copié dans le geste (Safari sur iPhone refuse après une attente) ; une route contrôlée inchangée (S.rcheck, ou prise
   // du calcul : jugée par le moteur, routeViolations) redit son résultat dans CETTE notification, sans relancer le contrôle
   const kept = CS.keptOf(S.flight.route, S.rcheck, routeViolations()),
-    head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept ? `${copySaid(kept)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
+    more = `${hf ? ` ${tt(TX.fplNoHf)}` : ''}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`;
+  // SOG-0752 : sur IVAO, les quatre phrases de la copie avec « Plan de vol ouvert sur IVAO » ; une seule notification
+  if (ivao) return kept ? S.ctx.notify(`${copySaid(kept, IV.TX.said)}${more}`, more || !CS.good(kept) ? 'warn' : 'ok') : copyCheck(true,
+    IV.TX.said, more);
+  const head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept ? `${copySaid(kept)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
     tt(hf ? TX.fplCopiedHf : TX.fplCopied);
   S.ctx.notify(`${head}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`, shown || hf || direct || stale || kept && !CS.good(kept) ?
     'warn' : 'ok');
@@ -5512,14 +5502,14 @@ async function fplCopy() {
 }
 /** SOG-0736 (3) : le contrôle de la route copiée, lancé aussitôt après la copie ; son résultat est dessiné sous la route (routeAsk) et
  *  dit par une notification — sauf quand le texte n'a été que montré (rien n'est « copié ») ; rien ne bloque. */
-async function copyCheck(say) {
+async function copyCheck(say, rows, more = '') {
   const s = S,
     out = await routeAsk('check');
   if (gone(s) || !out || !say) return;
-  S.ctx.notify(copySaid(out), CS.good(out) ? 'ok' : 'warn');
+  S.ctx.notify(`${copySaid(out, rows)}${more}`, CS.good(out) && !more ? 'ok' : 'warn');
 }
-/** SOG-0736 (3) : la phrase du résultat (copy_said.js). */
-const copySaid = out => CS.copySaid(out, tt, tt(TX.rFail));
+/** SOG-0736 (3) : la phrase du résultat (copy_said.js) ; rows : les phrases d'IVAO (SOG-0752), sinon celles de la copie. */
+const copySaid = (out, rows) => CS.copySaid(out, tt, tt(TX.rFail), rows);
 /** SOG-0398 : l'attente au plus des lectures de la base pour la ligne du dégagement (terrain, couverture). */
 const ALTN_CHK_WAIT_MS = 4000;
 /** SOG-0398 : l'enregistrement COMPLET d'un terrain (hardLen, runways) ; sur une zone découpée, aerodromes({ icao }) peut rendre l'élément
@@ -9692,7 +9682,7 @@ export async function mount(el, ctx) {
       ?.route || {}),
     run: () => S === self && refresh(true)
   });
-  S.stops.push(S.batch.stop);
+  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C))); // SOG-0752 : hors connexion, le bouton d'IVAO grisé
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
   S.RC = createRouteComplete({
     ctx,
