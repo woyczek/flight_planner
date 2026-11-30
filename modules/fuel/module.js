@@ -62,6 +62,7 @@ import * as CS from './copy_said.js';
 import *
 as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65) // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
+import * as SL from './stale_line.js'; // SOG-0735 (2) : la ligne des zones périmées, et les tables de la page
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
 import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en partie, au-delà de la limite de raccord
 import * as SBF from './simbrief_fetch.js'; // SOG-0677 : le dernier OFP SimBrief, sa demande et sa réponse (extrait)
@@ -5338,9 +5339,11 @@ const RLMH = {
   TX,
   ROWS: RR.ROWS,
   perfDefault: () => perfDefaultHtml(),
-  states: () => eadStates() // SOG-0669 : les noms des États du sens des voies (SOG-0556)
+  states: () => eadStates(), // SOG-0669 : les noms des États du sens des voies (SOG-0556)
+  zones: () => pageTables().zones, // SOG-0735 (2) : la zone, nommée par son préfixe OACI
+  lang: () => S.ctx.lang()
 };
-const limitsHtml = n => RLM.limitsHtml(n, RLMH);
+const limitsHtml = (n, plans = n?.plans) => RLM.limitsHtml(n, RLMH, SL.staleLine(plans, RLMH)); // SOG-0735 (2) : les itinéraires montrés
 /** SOG-0401 : le détail du contrôle RAD, écrit à l'ouverture du pli seulement (la liste peut compter 1 500 conditions) — les espaces
  *  inconnus et leurs règles, puis les conditions laissées à examiner (cent au plus, puis leur nombre). */
 function radListFill(fold) {
@@ -6221,7 +6224,7 @@ function routeAltsDraw() {
     '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
     limitation: '',
     gaps: []
-  });
+  }, A.list);
 }
 // ---------------------------------------------------------------- les itinéraires pour la Carte (SOG-0134 a, INTEGRATION § 3 bis)
 // La Carte dessine les itinéraires (décision d'ergonomie du 9 nov. : une seule carte, la vraie) ; Carburant les lit en positions avec
@@ -6798,23 +6801,10 @@ function routeStale(C = S.C) {
     levelOnly: !other
   };
 }
-/** SOG-0556 : la table des préfixes OACI d'aerodb (EAD_STATES : préfixe → noms [fr, en, de, es]) — lue une fois ; null tant qu'elle ne
- *  l'est pas (la liste est redessinée à la réponse ; en attendant, le code). */
-function eadStates() {
-  if (!S || S.eadStates !== undefined) return S?.eadStates ?? null;
-  S.eadStates = null;
-  const s = S;
-  Promise.resolve().then(() => s.ctx.aerodb?.sources?.()).catch(() => null).then(src => {
-    if (gone(s)) return;
-    const ead = src?.EAD_STATES && typeof src.EAD_STATES === 'object' ? src.EAD_STATES : {},
-      out = {};
-    for (const [k, v] of Object.entries(ead))
-      if (/^[A-Z]{2}$/.test(k) && Array.isArray(v?.names)) out[k] = v.names;
-    s.eadStates = out;
-    if (s.ralts?.list?.length) routeAltsDraw();
-  });
-  return null;
-}
+/** SOG-0556 : la table des préfixes OACI d'aerodb (EAD_STATES), et la liste des zones (SOG-0735 (2)) — lues une fois (stale_line.js) ;
+ *  null tant qu'elles ne le sont pas (la liste est redessinée à la réponse ; en attendant, le code). */
+const pageTables = (s = S) => SL.tables(s, s?.ctx.aerodb, () => !gone(s) && s.ralts?.list?.length && routeAltsDraw()),
+  eadStates = () => pageTables().states;
 /** SOG-0548 : ce que Carburant tient des procédures d'un terrain — { SID, STAR } (vrai : au moins une lue dans la base) ; null tant que
  *  la base n'a pas répondu (la liste est redessinée à la réponse). Gardé par terrain (S.procHave), relu après une lecture. */
 function procHave(icao) {
@@ -6940,7 +6930,8 @@ function verdictsHtml(a, open = false) {
     },
     R = {
       ...R0,
-      unverifiable: RR.mergeStale(R0.unverifiable) // SOG-0695 : les cycles périmés de plusieurs États sur une ligne
+      // SOG-0735 (2) : une zone périmée est dite en tête de « Ce que le contrôle ne couvre pas » (SL.staleLine), jamais ici en plus
+      unverifiable: RR.mergeStale(SL.dropSaid(R0.unverifiable))
     };
   // la ligne des règles qui visent un espace aérien entier (SOG-0538, sans nombre) : SOG-0552 (l'ergonome, 23/11) — jamais dans les cartes
   // de la liste (dite une fois au-dessus) ; le contrôle d'une route tapée (open, pas une liste) la garde sous son verdict

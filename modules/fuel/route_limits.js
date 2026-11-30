@@ -6,11 +6,15 @@
 //   (route_engine.js normalize : limitation, gaps, rad) ; h = { tt(rangée, valeurs), esc, TX (les textes de module.js : rLimits), ROWS
 //   (route_reasons.js : terrainRules, terrainRules1, more), perfDefault() (la ligne des performances par défaut de module.js) }. Tout ce
 //   qui vient du moteur ou du RAD est échappé (esc). SOG-0669 : h.states() (la table des préfixes OACI d'aerodb, null tant qu'elle n'est pas
-//   lue) nomme les États du sens des voies ; TX : ses textes, quatre langues.
+//   lue) nomme les États du sens des voies ; TX : ses textes, quatre langues. SOG-0735 (2) : en tête du pli, « Voies et points
+//   périmés : … » (stale_line.js, d'après les raisons stale_cycle des itinéraires n.plans ; h.lang(), h.zones()).
 
 import {
   stateName
 } from './route_reasons.js';
+import {
+  staleLine
+} from './stale_line.js'; // SOG-0735 (2) : « Voies et points périmés », en tête du pli
 import {
   fold
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite
@@ -58,14 +62,14 @@ function gapHtml(g, h) {
 
 /** Ce que le contrôle ne couvre pas (le contrat le demande : « aucune incompatibilité » ne vaut que pour ce qui est contrôlé) : la phrase
  *  du moteur et ses domaines hors contrôle, repliés. */
-export const limitsHtml = (n, h) => h.perfDefault() + (n.limitation || n.gaps.length || n.rad ? fold({
+export const limitsHtml = (n, h, st = staleLine(n.plans, h)) => h.perfDefault() + (st || n.limitation || n.gaps.length || n.rad ? fold({
   cls: 'fu-rlimits',
   attrs: {
     'data-rlimits': true
   },
   title: h.tt(h.TX.rLimits),
   sumCls: 'f-muted',
-  body: `${n.limitation ? `<p class="f-muted">${h.esc(n.limitation)}</p>` : ''}${n.gaps.map(g => gapHtml(g, h)).join('')}${terrainHtml(n.rad?.terrain_rules, h)}${n.rad ? '<div data-radlist></div>' : ''}`
+  body: `${st ? `<p class="f-warn" data-gapstale>${h.esc(st)}</p>` : ''}${n.limitation ? `<p class="f-muted">${h.esc(n.limitation)}</p>` : ''}${n.gaps.map(g => gapHtml(g, h)).join('')}${terrainHtml(n.rad?.terrain_rules, h)}${n.rad ? '<div data-radlist></div>' : ''}`
 }) : '');
 /** SOG-0539 (l'ergonome) : les règles du RAD qui citent un terrain du vol et un espace non lu — un fait du VOL, hors de tout verdict : une
  *  fois par écran, dans « Ce que le contrôle ne couvre pas » (liste et « Contrôler »), le départ d'abord, aucune ligne à 0 ; chaque ligne
