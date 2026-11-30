@@ -25799,6 +25799,13 @@ def k744(c):
     O.rollback(nav, gone)
     c.eq((kept, sorted(e['route'] for e in nav.edges), nav.coverage[0].get('frozen'), nav.frozen), ((2, True, ['zf']), ['F1', 'F2', 'K1'], None, {}),
          'an error between the withdrawal of the frozen set and its return (Sécurisation): `rollback` puts the frozen set back, takes off the legs of the network already laid for the zone and the mark; a zone with legs of its last cycle (zk) was never withdrawn', what='rollback')
+    two = types.SimpleNamespace(edges=[{'zone': 'za', 'route': 'A1', 'src': None}, {'zone': 'za', 'route': 'A2', 'src': None}, {'zone': 'zb', 'route': 'B1', 'src': None}],
+                                coverage=[{'zone': 'za', 'fresh': 0}, {'zone': 'zb', 'fresh': 0}])
+    gone2 = {'za': O.freeze(two, 'za'), 'zb': O.freeze(two, 'zb')}
+    O.restore(two, 'za', gone2['za'])      # the loop had already put zone A back (a network with no valid leg for it), then zone B raised
+    O.rollback(two, gone2)
+    c.eq((sorted(e['route'] for e in two.edges), two.frozen), (['A1', 'A2', 'B1'], {}),
+         'two zones, A already put back by the loop and B raising (Sécurisation): after `rollback` each leg of A is in the graph ONCE (a zone no more in nav.frozen is not put back twice) and B is back', what='rollback twice')
 
 
 @case('K745', 'SOG-0738, the engine and the X-Plane network (invented base, a FALSE X-Plane folder: nothing of the user’s is read): WITHOUT a built network no route changes (not one leg of the frozen set is taken out); WITH it, it REPLACES the frozen set of a zone that is not official, which is kept (never purged), marked and restored when the network is empty or has no valid leg; an official zone and a zone with legs of its last cycle keep theirs',

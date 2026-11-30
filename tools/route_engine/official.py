@@ -64,6 +64,6 @@ def restore(nav, zone, gone):
 def rollback(nav, frozen):
     """Une erreur a interrompu le repli : le jeu figé de CHAQUE zone retirée est remis et les arêtes du repli déjà posées pour elle sont ôtées (jamais un graphe sans ces zones)."""
     for zone, gone in frozen.items():
-        if gone:
+        if gone and zone in nav.__dict__.get('frozen', {}):      # a zone that is no more in nav.frozen was already put back by the loop: never twice
             nav.edges = [e for e in nav.edges if not (e.get('zone') == zone and e.get('src') == 'xplane')]
             restore(nav, zone, gone)
