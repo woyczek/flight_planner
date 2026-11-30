@@ -100,7 +100,7 @@ const sleep = (ms, signal) => new Promise(r => {
 // tables) partent tout de suite ; l'envoi de ce qui attend dans data/ (crochet `before`) ne retient qu'un travail qui peut lire ce que les pages écrivent, et au plus
 // BEFORE_MAX_MS : passé ce délai le travail part avec ce que data/ porte et le cadre le dit (onWait). Mesuré : « Calculer » attendait toute la passe en cours (38,7 s
 // pour un envoi de 40 s) alors que le calcul de route ne lit que la base, les procédures et les performances construites.
-const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/cycle', 'base/last', 'aircraft/registry', 'route/compute',
+const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/cycle', 'base/last', 'aircraft/registry', 'route/compute',
   'route/levels', 'route/fra-points', 'ground/state', 'stats/output',
   'proc/lnm', 'signalement/lister', 'signalement/detail'
 ];
