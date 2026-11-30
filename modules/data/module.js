@@ -358,7 +358,12 @@ const zoneEl = e => e.target.closest?.('[data-hz]');
 function onZoneOver(e) {
   if (e.pointerType === 'touch') return;
   const z = zoneEl(e);
-  if (z) hoverZone(z.dataset.hz);
+  // le pointeur arrive sur autre chose qu'un pays : plus rien n'est survolé (la ligne sous le pointeur a pu être redessinée : son « pointerout » n'arrive alors jamais sur un pays)
+  hoverZone(z ? z.dataset.hz : '');
+}
+
+function onZoneLeave(e) {
+  if (e.pointerType !== 'touch') hoverZone('');
 }
 
 function onZoneOut(e) {
@@ -642,6 +647,9 @@ export async function mount(el, ctx) {
   S.body.addEventListener('pointerout', onGroupOut);
   S.body.addEventListener('pointerover', onZoneOver);
   S.body.addEventListener('pointerout', onZoneOut);
+  S.body.addEventListener('pointerleave',
+    onZoneLeave
+  ); // le pointeur quitte l'écran des données (l'en-tête, un autre volet) : même quand le pays survolé a été redessiné sous lui et n'envoie plus de « pointerout »
   S.body.addEventListener('keydown', onKey);
   S.body.addEventListener('pointerdown', onPackDown);
   S.body.addEventListener('pointerdown', mapDown); // le zoom et le déplacement de la carte du monde (mapview.js)
