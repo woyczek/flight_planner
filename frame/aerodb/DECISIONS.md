@@ -4545,3 +4545,22 @@ refuse installation. Until generic profile dispatch, guarded native acquisition
 and that refusal are connected, these readers are reviewable and replayable but
 not a new installation path. The integration request belongs to the shared-layer
 owner; it is not implemented in a reader delivery.
+
+
+## Atomic route-document collections and printed page fragments
+
+A collection of per-route PDFs is one State source, not one profile or one
+installable State set per route. The split-row layout declares `atomicCollection`
+and the reader exports integer `requires_collection`; the common intake must
+honor it before installing. The profile's date template identifies the assembled
+State set, never successive overwrites by route fragments. Completeness, edition
+selection, global point conflicts and atomic publication belong to that common
+intake, requested in the commit and left outside a reader delivery.
+
+A field split at a page boundary is read only when the same printed route has
+consecutive pages, one exact repeated table heading, one own distance, the two
+matching source endpoints and the declared native-cell evidence. No missing
+value follows from a bearing or a neighbor. Unknown body pages break the chain.
+Printed metadata-only backs and PERM/END terminators are counted separately.
+The existing page-field, geodesic and native-cell helpers serve these additional
+families unchanged; every State-specific constant stays in its JSON profile.
