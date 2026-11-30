@@ -357,7 +357,7 @@ const lumOf = ([r, g, b]) => {
   return .2126 * f(r) + .7152 * f(g) + .0722 * f(b);
 };
 /** La couleur de l'avion assombrie jusqu'à un contraste de 4,5 avec le liseré blanc (le design de nuit a des teintes claires) : lisible sur n'importe quel fond. */
-function planeInk(col) {
+export function planeInk(col) {
   let rgb = rgbOf(col),
     n = 0;
   while ((1.05) / (lumOf(rgb) + .05) < 4.5 && n++ < 12) rgb = rgb.map(v => Math.round(v * .88));
@@ -366,16 +366,20 @@ function planeInk(col) {
 /** Avion vu de dessus orienté au cap (degrés vrais), plein ou creux, liseré clair de 6 px (celui du fond, sombre la nuit, ne le détachait pas du plus chargé des fonds) ; la POINTE
  *  de la flèche est sur la position (utilisateur, 29 octobre : « c'est la pointe de la flèche qui doit indiquer la position, pas son centre »). Écrit sur le contexte brut : le
  *  contexte thématique de la Carte remplace un blanc écrit par valeur par un jeton du design (SOG-0297). */
+/** Les quatre sommets de l'avion de rayon r, pointe en (0, 0), cap 0° vers le haut : la forme du repère écrit (canvas, drawPlane) ET du repère vivant (SVG, live_view.js, SOG-0753) — une seule forme, une seule taille. */
+export const planePts = r => [
+  [0, 0],
+  [r * .75, r * 1.8],
+  [0, r * 1.35],
+  [-r * .75, r * 1.8]
+];
 export function drawPlane(ctx, c, hdg, col, filled, r = 9) {
   ctx = ctx.canvas?.getContext?.('2d') || ctx;
   ctx.save();
   ctx.translate(c.x, c.y);
   ctx.rotate((+hdg || 0) * Math.PI / 180);
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(r * .75, r * 1.8);
-  ctx.lineTo(0, r * 1.35);
-  ctx.lineTo(-r * .75, r * 1.8);
+  planePts(r).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
   ctx.closePath();
   ctx.lineJoin = 'round';
   ctx.lineWidth = 6;
@@ -547,7 +551,7 @@ export function drawProgress(ctx, toC) {
       t: fmtZ(new Date().toISOString())
     }), q.x + 12, q.y - 12, acc);
   }
-  if (st.actual) {
+  if (st.actual && !S.live?.on) { // SOG-0753 : un relevé vivant montré (live_view.js) tient lieu du repère écrit dans le vol
     const q = toC(st.actual.lat, nearLon(st.actual.lon, ref)),
       tr = S.trail || [],
       prev = tr.length > 1 ? tr[tr.length - 2] : null,

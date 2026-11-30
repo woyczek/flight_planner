@@ -1296,6 +1296,12 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
     derived at each reading); older than 2 minutes: greyed,
     "Position from n min ago"; the source labelled (`gps`, `network`, `ivao`, `vatsim`, `xplane` "X-Plane", `lnm` "Little
     Navmap"; any other value: no label); on the profile a filled dot at the actual distance and altitude;
+  - **the live marker** (SOG-0753, `live_view.js`, `live_move.js`): while the Map is mounted it subscribes to `ctx.live.watch` and asks `ctx.live.want({ everyMs: 2000 })`
+    (the frame gives 2 s only on the ground, at more than 2 kt, the page visible — `frame/lib/live_cadence.js`); each fix repaints a small `svg.mp-live` over the map (THE aeroplane of
+    the written marker — `planePts(PLANE_R)` and `planeInk` of `flight_time.js`, the white edge of 6 px, the same size and ink, to 1 px (D351) — along the track, else the heading, and the trail: the last point of the frame's trail, then the fixes of the session, 120 at most) — never a full draw. A fix repaints
+    only if the aircraft moved by 2 m or turned by 3° since the one drawn (`moved`): at rest nothing is written. While a live fix is shown the marker written in the flight
+    (above) gives way; without a fix for 20 s it comes back; a map moved by the user repaints the svg at the new projection (`S.liveMove`, called by `draw.js`).
+    The live points are not kept: after a reload the trail is the frame's again (10 s, 30 m).
   - **the progress line** (first of the notes): ahead or late in minutes and NM (both positions projected on the route;
     time at `actual.gsKt`, else 250 kt), cross-track distance and side, actual altitude against the planned one; without an
     actual position "GPS or network not enabled" with a button that calls `ctx.live.enable()` (also said once by

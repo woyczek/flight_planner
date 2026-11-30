@@ -171,6 +171,7 @@ export function cancelDraw() {
  *  et le dessin léger permis s'il y a de quoi ; au prochain tour d'animation, un dessin léger s'il est dû, sinon la copie suit ; le
  *  dessin complet attend le repos. Sans dessin complet encore (fond uni, premier dessin), le dessin complet tout de suite. */
 export function moving() {
+  S?.liveMove?.(); // SOG-0753 : le repère vivant suit la carte (live_view.js)
   clearTimeout(sched.rest);
   sched.rest = setTimeout(settle, REST_MS);
   if (!S?.map || !S.frame?.ok) return tick('full');
@@ -919,6 +920,7 @@ function draw() {
     toC); // un point de la route survolé ailleurs : lui et ses tronçons, sans recadrer (SOG-0321)
   if (!mission && !pick && isStarted(S.route.flight)) drawProgress(ctx, toC);
   S.toC = toC;
+  S.liveMove?.();
   if (S.edit.on) got('edit')?.drawEdit(ctx, toC);
   if (S.data && !S.drawn) {
     S.drawn = true;
