@@ -53,7 +53,8 @@
     CYCLE = /^\d{4}-\d{2}-\d{2}$/,
     ZONE = /^[a-z0-9_-]{1,32}$/,
     SOURCE = /^[a-z0-9]{2,12}$/,
-    SIA_RAW = /^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml$/,
+    SIA_RAW =
+    /^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml$/i, // la casse est ignorée comme par le lanceur (tools/aero_cycles.py sia_name, le profil sia : `caseless`) et par la règle de la page (shared/aero_zones.js SIA_ROOT)
     PART = /^[\p{L}\p{N}_ .()+-]{1,150}$/u; // un composant de chemin : la règle SAFE_NAME de tools/regen/base.py
   /** Un nom relatif de data/sia/ : composants non vides, ni « . » ni « .. », pas de « / » de tête, de « \ » ni de « : » (le composant n'admet ni l'un ni l'autre). */
   const safeRel = rel => typeof rel === 'string' && rel.length <= 400 && rel.split('/').every(p => p !== '.' && p !== '..' && PART.test(
@@ -159,7 +160,7 @@
       }
       // la France a la priorité sur les autres sources : sans le SIA dans cette construction, les contours de ses FIR sont lus à part
       let priorityRings = null;
-      const sia = [...inputs, ...raw.keys()].find(rel => rel === `XML_SIA_${cycle}.xml`);
+      const sia = [...inputs, ...raw.keys()].find(rel => rel.toLowerCase() === `xml_sia_${cycle}.xml`);
       if (!zones.includes('fr') && sia) {
         const r = await fetch(raw.get(sia) || '/data/sia/' + sia, {
           cache: 'no-store',

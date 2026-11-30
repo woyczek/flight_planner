@@ -26791,3 +26791,36 @@ def k762(c):
         found, loaded = sources.problems(str(folder)), sorted(sources.load(str(folder)))
     c.eq((sources.CASELESS_SOURCES, sorted(i for i, q in sources.load().items() if q.get('caseless')), loaded, found), (('sia',), ['sia'], ['sia'], ['caseless:caselessstate', 'caseless:newstate', 'folder:strict']),
          'the field `caseless` is an INHERITANCE of the SIA, closed to the new profiles: the list « source → field » is written here, the only profile that writes it is the SIA; any other that writes it is refused (`caseless:id`), and the folder `root` is refused to any other (`folder:id`)', what='closed')
+
+
+@case('K763', 'SOG-0762: the page of the build reads the raw XML of the SIA with the SAME rule as the launcher — the case ignored: `headless.js` (the validation of the raw sources of the new place and the XML_SIA file of the priority rings of the FIR) gives, on invented names, the same answer as `aero_cycles.sia_name` (the profile `sia`, `caseless`); before, a lower-case name of the new place was listed by the launcher and the build was REFUSED as a whole (« bad raw source »), and at the root the file XML_SIA of the cycle was skipped in silence for the rings of the FIR',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0762 (the relay, 30 Nov 2026, found by the lot of the SIA): headless.js:56 SIA_RAW was case-sensitive while the launcher and shared/aero_zones.js SIA_ROOT ignore the case, and line 162 compared the exact name; the file is READ (it is not skipped in silence): the page is aligned, `caseless` stays; invented names')
+def k763(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lib import Skip
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    text = (ROOT / 'frame' / 'aerodb' / 'build' / 'headless.js').read_text(encoding='utf-8')
+    names = ['XML_SIA_2026-10-29.xml', 'xml_sia_2026-10-29.xml', 'XML_SIA_2026-10-29.XML', 'Sia-Airspaces-2026-10-29.xml', 'aixm4.5_all_fr_om_2026-10-29.xml', 'XML_SIA_20261029.xml', 'XML_SIA_2026-10-29.xml.bak',
+             'zones/fr/XML_SIA_2026-10-29.xml', 'XML_SIA_2026-10-29.xml\n', 'EG_AIP_DS_FULL_20261029.xml']
+    script = """const fs=require('fs');const t=fs.readFileSync(process.argv[2],'utf8');
+const m=/SIA_RAW\\s*=\\s*(\\/\\^.+?\\/[a-z]*),/.exec(t);const lit=m[1],k=lit.lastIndexOf('/');const re=new RegExp(lit.slice(1,k),lit.slice(k+1));
+console.log(JSON.stringify({flags:re.flags,answers:JSON.parse(process.argv[3]).map(n=>re.test(n))}));"""
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'probe.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'aerodb' / 'build' / 'headless.js'), json.dumps(names)], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-300:], 'the pattern of the page is read from headless.js')
+    got = json.loads(out.stdout)
+    c.eq((got['flags'], got['answers']), ('i', [A.sia_name(n) for n in names]), 'the pattern of the page ignores the case and answers like the launcher on every name (the end of the name, the other folder, the other extension, the other source included)', what='same rule')
+    c.ok('rel.toLowerCase() === `xml_sia_${cycle}.xml`' in text and 'rel === `XML_SIA_${cycle}.xml`' not in text, 'exact name', 'the XML_SIA file of the cycle (the rings of the FIR) is found whatever its case')
