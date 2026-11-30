@@ -901,7 +901,7 @@ def check_pickup(a):
     dry = a.get('dry', True)
     zips = a.get('zips', {})
     personal = a.get('personal')
-    if personal is not None and (not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal)):
+    if personal is not None and (not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(aero_cycles.SOURCE_ID, p) for p in personal)):
         return None
     if zones is None or not isinstance(dry, bool) or not isinstance(zips, dict) or len(zips) > len(PICKUP) + 1:
         return None

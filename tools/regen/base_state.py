@@ -382,7 +382,7 @@ def check_status(a):
             return None
         out['zones'] = c['zones']
     personal = a.get('personal', [])
-    if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal):
+    if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(aero_cycles.SOURCE_ID, p) for p in personal):
         return None
     out['personal'] = sorted(set(personal))
     return out
@@ -489,7 +489,7 @@ def explain(verb):
             if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL:
                 return {'reason': 'bad-source', 'message': f'personal: a list of {aero_cycles.MAX_PERSONAL} sources at most'}
             for p in personal:
-                ok = isinstance(p, str) and re.fullmatch(r'[a-z0-9]{2,12}', p.strip().lower()) and (verb != 'fetch' or not S or p.strip().lower() in S.SOURCES)
+                ok = isinstance(p, str) and re.fullmatch(aero_cycles.SOURCE_ID, p.strip().lower()) and (verb != 'fetch' or not S or p.strip().lower() in S.SOURCES)
                 if not ok:
                     return {'reason': 'bad-source', 'source': str(p)[:20], 'message': f'source not admitted: {str(p)[:20]}'}
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):

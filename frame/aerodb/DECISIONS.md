@@ -4564,3 +4564,9 @@ value follows from a bearing or a neighbor. Unknown body pages break the chain.
 Printed metadata-only backs and PERM/END terminators are counted separately.
 The existing page-field, geodesic and native-cell helpers serve these additional
 families unchanged; every State-specific constant stays in its JSON profile.
+
+## 30 November 2026 — SOG-0741: integration of the delivery v3-state-readers (1): the profiles, the tables of the cases, ONE bound for the id of a source
+
+- **Taken**: the two commits of the user's delivery (402928b4e: Denmark, Italy, Switzerland; eb47c006c: Austria, Finland) laid on the head of the train 25 (+ the fix of the hand), nothing of his clone touched. His profiles of naviair, enav and skyguide (readers of the contract v1: `compact_rnav`, `symbol_rnav`, `spaced_rnav`) REPLACE those of lot A; the three legacy modules are no longer named by any profile (they stay for the writer until it dispatches by profile).
+- **Cases**: K736 now says what the profiles of the families say (reader of the contract v1, file name, direction mode); K738 and K741 no longer write the list of the States in clear: the expected list is the list of the files of `frame/aerodb/sources/` (the request of the user's delivery, « no State name in a case »), so a State added never reddens them.
+- **ONE bound for the id of a source** (K750, red before): the verbs of the launcher each wrote `[a-z0-9]{2,12}` for the ids of the personal sources, while the schema allows 24: `austrocontrol` (13 letters) was refused by `base/build`, `status`, `pickup` and `update` (K688 red). `aero_cycles.SOURCE_ID` is the pattern of the schema; the four verbs read it. A change for BUGS' files `tools/regen/base.py`, `base_sources.py`, `base_state.py`, four lines.
