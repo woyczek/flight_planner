@@ -1,0 +1,11 @@
+js-yaml (nodeca), version 4.3.2, licence MIT (js-yaml.LICENSE). Deux copies identiques : ce dossier et frame/lib/js-yaml.min.js.
+Source : registre npm, paquet js-yaml@4.3.2, archive https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz
+(227 545 octets), SHA-512 publiée par le registre, contrôlée avant extraction :
+  sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==
+Fichier gardé (dist/js-yaml.min.js de l'archive, tel quel) : 43 644 octets, SHA-256 en base 64 (la même que celle de jsDelivr) :
+  MjkVYGAZkLtuDaq9gQajWmpTneCIUyQTkxpwpMtPR2k=
+Posé le 30 nov. 2026 (Q-0140 lot A, Q-0148 : choix de l'utilisateur, « 4.3.2 (corrige les quatre avis) ») : remplace la 4.1.0. Avis lus avant
+(GitHub, nodeca/js-yaml) : GHSA-h67p-54hq-rp68, GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh, tous de surconsommation de CPU à la lecture
+d'un YAML hostile (fusions « << » en chaîne ou répétées, !!omap) : les missions viennent de n'importe quel pilote. Nouvelles bornes par défaut de
+la 4.3.x : maxDepth 100, maxTotalMergeKeys 10 000 (un document qui les dépasse est refusé, avec une erreur). Ne jamais éditer ces fichiers ;
+une mise à jour = un nouveau SOURCE et un nouveau contrôle (cas I69).

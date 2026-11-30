@@ -4521,3 +4521,45 @@ def i68(c):
         c.ok('jsdelivr' in cut(P.value(meta=True), 'script-src'), '', 'with the old list the script-src names jsDelivr: the check above would fail')
     finally:
         P.SCRIPTS = old
+
+
+@case('I69', 'js-yaml 4.3.2 (the published file, two identical copies): a hostile YAML of merges or depth is refused with an error, a normal mission reads and writes as before (Q-0140 lot A)', 'I', static=True,
+      rule='Q-0140 / Q-0148 (the user, 30 Nov 2026: « 4.3.2 (corrige les quatre avis) »), audit lot 5 (A): js-yaml 4.1.0 read every YAML of the suite (missions written by any pilot) and was open to four CPU-exhaustion advisories (GHSA-h67p-54hq-rp68, GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh: merge keys repeated or chained, !!omap); frame/lib/js-yaml.min.js and shared/mission_core/vendor/js-yaml.min.js are now the dist/js-yaml.min.js of the npm package js-yaml@4.3.2 (SHA-512 of the registry checked before extraction, SHA-256 kept here). Red before: the 4.1.0 file loaded the three hostile documents below with no error (played on the old file on 30 Nov)')
+def i69(c):
+    import base64
+    import hashlib
+    import json
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node absent: the library is run in node')
+    a = c.root / 'frame' / 'lib' / 'js-yaml.min.js'
+    b = c.root / 'shared' / 'mission_core' / 'vendor' / 'js-yaml.min.js'
+    raw = a.read_bytes()
+    c.eq(raw, b.read_bytes(), 'the two copies are the same bytes', what='copies')
+    c.eq((len(raw), base64.b64encode(hashlib.sha256(raw).digest()).decode()), (43644, 'MjkVYGAZkLtuDaq9gQajWmpTneCIUyQTkxpwpMtPR2k='), 'the size and the SHA-256 of dist/js-yaml.min.js of js-yaml@4.3.2', what='published file')
+    note = (c.root / 'shared' / 'mission_core' / 'vendor' / 'js-yaml.SOURCE.txt').read_text(encoding='utf-8')
+    c.ok('sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==' in note and 'js-yaml@4.3.2' in note, note[:160], 'js-yaml.SOURCE.txt names the package, the version and the SHA-512 of the registry')
+    c.ok('| js-yaml | 4.3.2 |' in (c.root / 'LICENSE.md').read_text(encoding='utf-8'), '', 'LICENSE.md gives the version')
+    script = r"""
+const fs = require('fs'); const m = { exports: {} };
+new Function('module', 'exports', fs.readFileSync(process.argv[1], 'utf8')).call(m.exports, m, m.exports);
+const y = m.exports, out = {};
+const tryLoad = (k, s) => { try { y.load(s); out[k] = 'loaded'; } catch (e) { out[k] = 'error: ' + String(e.message).split('\n')[0].slice(0, 60); } };
+tryLoad('empty', 'arr: &arr [' + Array(300).fill('{}').join(',') + ']\ntargets:\n' + ' - <<: *arr\n'.repeat(100));
+tryLoad('repeat', 'a: &a {' + Array.from({ length: 50 }, (_, i) => 'k' + i + ': 0').join(', ') + '}\nb: {<<: [' + Array(500).fill('*a').join(', ') + ']}\n');
+tryLoad('depth', '['.repeat(150) + ']'.repeat(150));
+out.normal = y.load('base: &b {a: 1, b: 2}\nx:\n  <<: *b\n  c: 3\nl: [1, 2, {z: 1}]\n');
+out.dump = y.dump({ a: [1, { b: 'x' }], s: 'é' });
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script, str(a)], capture_output=True, text=True, timeout=60, encoding='utf-8')
+    c.eq(r.returncode, 0, 'node reads the library', what=r.stderr[-200:])
+    got = json.loads(r.stdout)
+    for k in ('empty', 'repeat', 'depth'):
+        c.ok(got[k].startswith('error: '), got[k], f'the hostile document « {k} » is refused with an error (the 4.1.0 file loaded it)')
+    c.eq(got['normal'], {'base': {'a': 1, 'b': 2}, 'x': {'a': 1, 'b': 2, 'c': 3}, 'l': [1, 2, {'z': 1}]}, 'a normal document (anchor, merge, list) reads as before', what='normal')
+    c.eq(got['dump'], 'a:\n  - 1\n  - b: x\ns: é\n', 'and a dump writes as before', what='dump')
+    # no page of the suite asks the library of a CDN (the pelicandromes original is kept as it came: its CDN calls are refused by the policy)
+    left = [str(f.relative_to(c.root)) for p in ('frame', 'modules', 'shared', 'apps') for f in (c.root / p).rglob('*')
+            if f.suffix in ('.js', '.html') and f.name not in ('js-yaml.min.js', 'original.html') and 'cdn.jsdelivr.net/npm/js-yaml' in f.read_text(encoding='utf-8', errors='ignore')]
+    c.eq(left, [], 'no file asks js-yaml of jsDelivr', what='CDN address')
