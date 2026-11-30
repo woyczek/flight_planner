@@ -12616,11 +12616,14 @@ def a395(c):
     c.eq(c.js("() => [window.__whas, window.__wsurface.every(Boolean)]"), [[True, False, True], True], 'has(id): the modules of this application only (Fuel yes, Missions no, the example yes); the ctx carries the module surface plus go and has', what='ctx')
     c.until("window.__wfix >= 1", timeout=30000, what='the watcher receives the positions')
     # the ctx lives as long as the page: moving between modules does not cut its subscription
-    c.js("() => { location.hash = '#weather' }")
-    c.until("location.hash === '#weather'", what='another module')
+    # « weather » is the id of a TAB, not of a module: '#weather' left Fuel mounted, and Fuel watches the fixes while it is mounted since
+    # SOG-0761 (its point of « Consignes de montée »); '#atmosphere' is the module of that tab (no pane beside it): Fuel is unmounted
+    c.js("() => { location.hash = '#atmosphere' }")
+    c.until("location.hash === '#atmosphere' && !document.querySelector('[data-module=fuel]')", timeout=20000, what='another module, Fuel unmounted')
     n = c.js("() => window.__wfix")
     c.until(f"window.__wfix > {n}", timeout=30000, what='the watcher still receives positions after the change of module')
-    c.eq(c.js("() => window.SogFrame.live.watchers()"), 1, 'one subscription: the unmounting of other modules did not cut it', what='subscription')
+    c.eq(c.js("() => window.SogFrame.live.watchers()"), 1, 'one subscription: the unmounting of other modules did not cut it (and the one of Fuel '
+         'went with its unmounting)', what='subscription')
     c.eq(c.js("() => window.__w"), 1, 'started once', what='once')
     # go(address): an address of a module of this application, else false and nothing moves
     got = c.js("() => [window.__wctx.go('#fuel?focus=mission'), location.hash, window.__wctx.go('#missions'), window.__wctx.go('javascript:alert(1)'), window.__wctx.go(''), location.hash]")
