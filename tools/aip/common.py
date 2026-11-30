@@ -15,7 +15,7 @@ MAX_PAGES_LIMIT = 2000
 MAX_AHEAD_DAYS = 56      # a set whose latest amendment date is more than two cycles after the day of the deposit is not taken (a misread date)
 KEEP_SETS = 2      # sets kept at most in a zone: the one in force and the one published in advance
 MAX_NM = 2000      # a published distance beyond (or zero, or infinite) is not a leg
-MAX_LINE = 400      # a printed line is short: a longer one is never searched (a bounded scan, no regular expression runs on it)
+MAX_LINE = 400      # a printed line is short: a longer one is discarded (a bounded scan: no regular expression runs on it)
 
 
 class Refusal(ValueError):
@@ -33,8 +33,13 @@ def day_of(value):
 
 
 def lines_of(text):
-    """The non-empty lines of a page, stripped, each cut to MAX_LINE (a line of 100 000 spaces is a line of none)."""
-    return [' '.join(line.split())[:MAX_LINE] for line in str(text).splitlines() if line.strip()]
+    """The non-empty lines of a page, white space reduced to single spaces; a line of more than MAX_LINE signs is DISCARDED (never searched, never cut: the first 400 signs of a long line are not a line), a line of 100 000 spaces is a line of none."""
+    out = []
+    for line in str(text).splitlines():
+        line = ' '.join(line.split())
+        if line and len(line) <= MAX_LINE:
+            out.append(line)
+    return out
 
 
 def dated(info, deposit):
