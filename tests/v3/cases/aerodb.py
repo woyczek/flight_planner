@@ -25802,6 +25802,7 @@ def k754(c):
     post = launch[launch.index('    def do_POST(self):'):]
     post = post[:post.index('\n    def ', 20)]
     c.ok(0 < post.index('self._allowed()') < post.index("startswith('/__setup/chart-review/')"), post[:300], 'POST: the route comes AFTER the refusal of `_allowed()` (the header of the workstation)')
+    c.ok('sys.path.append(folder)' in launch and 'sys.path[:0]' not in launch[launch.index('def _chart_review'):launch.index('def _chart_review') + 400], 'path order', 'the folder of the workbench is added at the END of sys.path: nothing of it covers a module of the suite')
     from vac_server import mounted
     prefix = '/__setup/chart-review'
 
@@ -25876,6 +25877,63 @@ def k754(c):
     c.eq((clean_fields(dirty), [bool(x) for x in (clean_fields({'fields': []}),)]), ([{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}}], [False]), 'a correction field is rebuilt with its only keys: a key more in the file written is dropped (Sécurisation)', what='fields')
     page_js = (ROOT / 'tools' / 'report-vfr' / 'vac-app.js').read_text(encoding='utf-8')
     c.ok('${v.terrainElevationFt}' not in page_js and "${v.terrainElevationFt??'—'}" not in page_js and '${v.fatoElevationFt}' not in page_js and '${num(v.terrainElevationFt)}' in page_js and '${num(v.fatoElevationFt)}' in page_js, 'raw interpolation', 'the elevations of a chart reach the page as numbers or a dash, never a raw value of a file (Sécurisation)')
+
+
+@case('K755', 'The pages of the chart-review workbench write no value of a data file raw into the page (SOG-0741, the review of Sécurisation, « la page est sur l\'origine du lanceur »): in every template written to `innerHTML` under tools/report-vfr, no `${…}` is a bare value of a file (a path such as `r.chartKind`, `kind`, `c.pdfPage`, `v.terrainElevationFt??\'—\'`): each goes through `esc`, `num`, `numOrEmpty` or `encodeURIComponent` (a length, a `toFixed` and a ternary of literal texts are allowed); a colour taken from a file goes into an attribute only if it is `#` and hexadecimal digits',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (Sécurisation, 30 Nov 2026): « tout ${…} d\'un gabarit passe par esc (ou Number.isFinite puis String) ; un cas statique qui, par le même balayage de gabarits, échoue sur tout ${…} non enveloppé » ; the sweep is applied to a template written for the case as well (red before)')
+def k755(c):
+    import re
+
+    def templates(src):
+        """Every template literal written to `innerHTML` (and the templates nested in its expressions): the list of the expressions of its `${…}`, nested ones included."""
+        out = []
+
+        def template(i):
+            # src[i] is the opening backtick: returns the index after the closing one; appends the expressions found
+            i += 1
+            while i < len(src):
+                ch = src[i]
+                if ch == '\\':
+                    i += 2
+                    continue
+                if ch == '`':
+                    return i + 1
+                if ch == '$' and src[i + 1:i + 2] == '{':
+                    j, depth, start = i + 2, 1, i + 2
+                    while depth:
+                        d = src[j]
+                        if d == '`':
+                            j = template(j)
+                            continue
+                        if d in '\'"':
+                            k = j + 1
+                            while src[k] != d:
+                                k += 2 if src[k] == '\\' else 1
+                            j = k + 1
+                            continue
+                        depth += (d == '{') - (d == '}')
+                        j += 1
+                    out.append(src[start:j - 1])
+                    i = j
+                    continue
+                i += 1
+            return i
+        for m in re.finditer(r'innerHTML\s*=\s*`', src):
+            template(m.end() - 1)
+        return out
+    bare = re.compile(r"[A-Za-z_$][\w$]*(?:\??\.[\w$]+|\[[^\]]+\])*(?:\s*\?\?\s*(?:'[^']*'|\"[^\"]*\"|[A-Za-z_$][\w$.?]*))?")
+    unsafe = lambda src: [e.strip() for e in templates(src) if bare.fullmatch(e.strip()) and not e.strip().endswith('.length')]
+    c.eq(unsafe('x.innerHTML = `<b>${r.chartKind}</b> ${esc(r.id)} ${a.points.length} ${v.t??\'—\'} ${rows.map(r => `<i>${kind}</i>`).join(\'\')}`'), ['r.chartKind', "v.t??'—'", 'kind'],
+         'the sweep itself: a bare value, a bare value with a default and a bare value inside a nested template fail; esc(), a length and a call do not', what='sweep')
+    found = {}
+    for path in sorted((ROOT / 'tools' / 'report-vfr').glob('*.js')):
+        bad = unsafe(path.read_text(encoding='utf-8'))
+        if bad:
+            found[path.name] = bad
+    c.eq(found, {}, 'no template written to innerHTML under tools/report-vfr interpolates a bare value of a file', what='templates')
+    js = (ROOT / 'tools' / 'report-vfr' / 'vac-app.js').read_text(encoding='utf-8')
+    c.ok("setAttribute('fill', f.displayColor" not in js and "/^#[0-9a-fA-F]{3,8}$/.test(f.displayColor)" in js, 'raw colour', 'a colour taken from a file goes into the SVG only if it is # and hexadecimal digits')
 
 
 @case('K750', 'Source ids, SOG-0741 (the delivery of Austria and Finland): the id of a source has ONE bound for the whole launcher — the pattern of the schema of the profiles (`aero_cycles.SOURCE_ID`, 2 to 24 characters, letters, digits and « _ ») — so a source whose id is longer than the old 12 characters of the verbs (austrocontrol has 13) is accepted by `base/fetch`, `build`, `status`, `pickup` and `update` in the list of the personal sources, and what is not an id (a capital, a space, a first digit, 25 characters) is still refused',
