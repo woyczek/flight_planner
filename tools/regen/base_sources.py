@@ -211,7 +211,7 @@ SOURCE_FACTS = {
     'xplane': ('secondary', 'none', ('airspace', 'navaids', 'points', 'airways', 'mora')),
     'mora': ('secondary', 'none', ('mora',)),
 }
-hand_of = aero_cycles._profiles.hand_of      # SOG-0741: the hand from the ordered list of the ways in (aip/sources.py: one function, said once)
+hand_of = aero_cycles._profiles.hand_of      # SOG-0741: the hand from the ordered list of the ways in (aip/sources.py: one function, said once, read by the tables here and by the index of the screen)
 
 
 for _sid, _p in aero_cycles.PROFILES.items():      # SOG-0741 (0b): what a PROFILE says (frame/aerodb/sources/<id>.json) is DERIVED, never written here: the three facts, the hand (a deposit is « only », a fetch « fallback »), and a source with no entry below gets a plain one (its label is the publisher and the State as the profile gives them: the four languages come with the index of the screen)

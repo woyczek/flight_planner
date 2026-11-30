@@ -1,0 +1,198 @@
+{
+ "schema": 1,
+ "sources": [
+  {
+   "id": "aimbe",
+   "zone": "be",
+   "kind": "enr",
+   "publisher": "AIM Belgium",
+   "country": "Belgium and Luxembourg",
+   "state": [
+    "Belgique",
+    "Belgium",
+    "Belgien",
+    "Bélgica"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "airnav",
+   "zone": "ie",
+   "kind": "enr",
+   "publisher": "AirNav Ireland",
+   "country": "Ireland",
+   "state": [
+    "Irlande",
+    "Ireland",
+    "Irland",
+    "Irlanda"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "fetch"
+   ],
+   "hand": "none"
+  },
+  {
+   "id": "avians",
+   "zone": "is",
+   "kind": "enr",
+   "publisher": "Avians",
+   "country": "Iceland",
+   "state": [
+    "Islande",
+    "Iceland",
+    "Island",
+    "Islandia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "fetch",
+    "deposit-pages"
+   ],
+   "hand": "fallback"
+  },
+  {
+   "id": "enav",
+   "zone": "it",
+   "kind": "enr",
+   "publisher": "ENAV",
+   "country": "Italy",
+   "state": [
+    "Italie",
+    "Italy",
+    "Italien",
+    "Italia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "lfv",
+   "zone": "se",
+   "kind": "enr",
+   "publisher": "LFV",
+   "country": "Sweden",
+   "state": [
+    "Suède",
+    "Sweden",
+    "Schweden",
+    "Suecia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "naviair",
+   "zone": "dk",
+   "kind": "enr",
+   "publisher": "Naviair",
+   "country": "Denmark",
+   "state": [
+    "Danemark",
+    "Denmark",
+    "Dänemark",
+    "Dinamarca"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "navpt",
+   "zone": "pt",
+   "kind": "enr",
+   "publisher": "NAV Portugal",
+   "country": "Portugal",
+   "state": [
+    "Portugal",
+    "Portugal",
+    "Portugal",
+    "Portugal"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "skyguide",
+   "zone": "ch",
+   "kind": "enr",
+   "publisher": "Skyguide",
+   "country": "Switzerland",
+   "state": [
+    "Suisse",
+    "Switzerland",
+    "Schweiz",
+    "Suiza"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  }
+ ]
+}
