@@ -13454,6 +13454,54 @@ def f369(c):
     c.shot(f'F369_{c.design}_390_{c.lang}.png')
 
 
+_F370_DRAWS = """(() => { const r = document.querySelector('[data-module=fuel] [data-block="result"]'); window.__f370 = 0;
+  new MutationObserver(() => { if (r.querySelector('[data-ctxunit]')) window.__f370++; }).observe(r, { childList: true }); return true; })()"""
+_F370_GEO = """(() => { const r = document.querySelector('[data-module=fuel] [data-block="result"]').getBoundingClientRect(),
+  p = document.querySelector('aside.f-pane')?.getBoundingClientRect();
+  return { ih: innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), wide: document.documentElement.scrollWidth <= innerWidth + 1,
+    pane: p ? [Math.round(p.top), Math.round(p.bottom)] : null, draws: window.__f370 }; })()"""
+
+
+@case('F370', 'A change of HEIGHT only never redraws the step of Fuel — the window taller then shorter (the address bar of Safari folding on '
+      'a phone) at 390 and 1280, and at 390 a fold opened (the module grows, its width unchanged): no drawing of the quote, the result bar '
+      'still whole in the window, nothing wider than the screen, and at 1280 the Map pane beside Fuel fills its new height', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0750 (the ergonomist, train 25: the proof of the ResizeObserver change — only a change of WIDTH redraws, the drawings follow '
+      'the width, svgSize; the height of the window only moves CSS: the mission pane in --f-vh); the case\'s flight and sheet, invented')
+def f370(c):
+    sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000}}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+    for w, hs in ((390, (844, 1000, 640)), (1280, (900, 1100, 700))):
+        c.page.set_viewport_size({'width': w, 'height': hs[0]})
+        c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', sheet, 'document']])
+        wait_quote(c)
+        c.wait(3000)  # the opening over (SOG-0750: at most 2.5 s)
+        if w > 1200:
+            c.until("!!document.querySelector('aside.f-pane')", timeout=10000, what='1280: the Map pane beside Fuel')
+        c.js(_F370_DRAWS)
+        for h in hs[1:]:
+            c.page.set_viewport_size({'width': w, 'height': h})
+            c.wait(600)  # beyond the 150 ms of the ResizeObserver
+            g = c.js(_F370_GEO)
+            c.eq(g['draws'], 0, f'{w} × {h}: the height alone redraws nothing', what=f'{w}x{h} draws')
+            c.ok(g['top'] >= 0 and g['bottom'] <= g['ih'] + 1 and g['wide'], g, f'{w} × {h}: the result bar whole in the window, nothing wider')
+            if w > 1200:
+                c.ok(g['pane'] and g['ih'] - 40 <= g['pane'][1] <= g['ih'] + 1, g, f'{w} × {h}: the Map pane fills the new height')
+        c.shot(f'F370_{c.design}_{w}_{c.lang}.png')
+        if w < 1200:
+            # a fold opened: the module grows, its width does not change (red before: the ResizeObserver redrew the whole step)
+            h0 = c.js("Math.round(document.querySelector('[data-module=fuel]').getBoundingClientRect().height)")
+            opened = c.js("""(() => { const d = document.querySelector('[data-module=fuel] .fu-step:not([hidden]) details:not([open])');
+              if (d) d.open = true; return !!d; })()""")
+            c.wait(600)
+            h1 = c.js("Math.round(document.querySelector('[data-module=fuel]').getBoundingClientRect().height)")
+            c.ok(opened and h1 > h0, [opened, h0, h1], '390: a fold of the step opened, the module taller')
+            c.eq(c.js('window.__f370'), 0, '390: the module grown, its width unchanged: no redraw (red before: one)', what='fold draws')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
