@@ -855,6 +855,21 @@ model_status.js stays the pure calculation that imports NOTHING (L190, I26: Carb
 through status_kept.js and must not load modules/data, nor the index): it holds the list as a
 setting (setHandSources), which sources_index.js gives it at each reading of the index.
 
+30 November 2026 - SOG-0743 point 3: Austria (austrocontrol) and Finland (fintraffic), States
+that are ONLY a profile. Their card in the page's catalogue (shared/aero_zones.js: label, what
+it gives, how to take it, licence, the zone lists them) is the one of the AeroDB delivery
+(train 26): the label is the publisher and the State as the launcher derives them from the
+profile, the same in the four languages, and the texts say that Finland's PDFs are kept in
+reserve then assembled. This lot brings what that card did not: the Python mirror
+(tools/regen/base_sources.py, compared by K52, same labels as the page), the sources of
+personal use (model_sets.js PERSONAL, compared with the page by L1), and the points the
+launcher reads (POINT_SOURCES, base_state.py), derived from the profiles. A first version of
+the card written here, with the words of enav, skyguide and naviair, gave way to AeroDB's: it
+said « the complete PDF » for Finland, which is several. Left for the index: a label could be
+COMPOSED from the generated index, which would drop the written cards; not done here. The
+catalogue of the sources (frame/aerodb/catalogue.js) is NOT written by this lot. Case L196.
+
+
 
 30 November 2026 - SOG-0743 point 1: who has a SET in the list of the cycles (base_cycle.py,
 source_set). The set (the file in force and the one published in advance, read from the NAMES of

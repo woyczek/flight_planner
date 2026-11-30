@@ -52,6 +52,14 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['dk']
   },
+  austrocontrol: {
+    kind: 'licence',
+    zones: ['at']
+  },
+  fintraffic: {
+    kind: 'licence',
+    zones: ['fi']
+  },
   aimbe: {
     kind: 'licence',
     zones: ['be']
