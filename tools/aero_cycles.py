@@ -146,6 +146,30 @@ def nats_filter(rels):
     return [r for r in rels if not _NATS_SET.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') in keep]
 
 
+_EDITIONS = (_AIRNAV, _NAVPT, _AVIANS, _LFV)      # les sources d'ÉDITIONS d'un État : un fichier par édition, daté dans son nom (SOG-0755)
+
+
+def latest_filter(rels):
+    """SOG-0755 : les chemins `rels` sans les anciennes éditions des sources d'un État dont le nom porte la date de leur édition (Irlande, Portugal, Islande, Suède : zones/<zone>/<source>_<zone>_enr_AAAAMMJJ.geojson). Chaque fichier est une édition COMPLÈTE : en lire deux écrit chaque tronçon deux fois (la Suède : 923 tronçons pour 468, avec les éditions du 29 octobre et du 26 novembre) ; la construction lit la plus récente de chaque source et de chaque zone, les anciens fichiers restent où ils sont (rien n'est lu qui ne soit lu, rien n'est purgé) ;
+    ce qui n'est pas de cette forme (NATS : nats_filter ; la Belgique : aimbe_filter ; le SIA, un fichier dont la date est mal formée) est laissé tel quel ; l'ordre est gardé."""
+    rels = list(rels)
+    best = {}
+    for rel in rels:
+        rel = str(rel).replace(chr(92), '/')
+        for pattern in _EDITIONS:
+            m = pattern.match(rel)
+            if m:
+                try:
+                    day = datetime.date(*map(int, m.groups()))
+                except ValueError:
+                    break
+                if pattern not in best or day > best[pattern][0]:
+                    best[pattern] = (day, rel)
+                break
+    keep = {rel for _, rel in best.values()}
+    return [r for r in rels if not any(p.match(str(r).replace(chr(92), '/')) for p in _EDITIONS) or str(r).replace(chr(92), '/') in keep]
+
+
 def report(rels, today=None, root=None):
     """{ source cyclée: { cycle (le plus récent de ses fichiers présents, None sans fichier), current, stale } } pour un ensemble de
     chemins relatifs de data/sia/ (root : ce dossier, pour lire le cycle des jeux ENAIRE) ; stale : un cycle connu plus ancien que le cycle en vigueur."""
