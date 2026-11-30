@@ -1,0 +1,35 @@
+{
+  "id": "enaire",
+  "zone": "es",
+  "kind": "enr",
+  "publisher": "ENAIRE",
+  "country": "Spain",
+  "contents": [
+    "airspace",
+    "navaids",
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "fetch"
+  ],
+  "host": "aip.enaire.es",
+  "folder": "aixm5",
+  "files": {
+    "airspace": "LE_{label}_AIP_DS_FULL_Airspace.xml",
+    "enroute": "LE_{label}_AIP_DS_FULL_EnRoute.xml"
+  },
+  "dating": [
+    "airspace",
+    "enroute"
+  ],
+  "dater": "aixm51_validity",
+  "reader": "aixm5",
+  "cases": [
+    "K726",
+    "K733"
+  ]
+}

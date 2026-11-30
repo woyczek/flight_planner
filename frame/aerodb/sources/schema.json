@@ -75,14 +75,14 @@
       "description": "The template of the name of the dated file the build reads; the dates are NAMED: {effective} (the day the data takes effect), {amendment} (the date of the amendment), {deposit} (the day it was dropped), {until} (the day it stops being valid); a date has the form AAAAMMJJ, or AAAA-MM-JJ when it is written `{effective:iso}`. The expression that recognises a name and the meaning of its dates are derived from it.",
       "type": "string",
       "maxLength": 120,
-      "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)(?::iso)?\\})+$"
+      "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)(?::iso)?\\}|\\{label\\})+$"
     },
     "files": {
       "description": "SEVERAL dated files of one source, as NAMED ROLES (role -> template, the form of `members`): never a bare list, never a wildcard. Each template names its date as `file` does. The files are the ones of the folder of the zone. Instead of `file`, with `dating`.",
       "type": "object",
       "maxProperties": 8,
       "propertyNames": { "pattern": "^[a-z][A-Za-z0-9_]{0,31}$" },
-      "additionalProperties": { "type": "string", "maxLength": 120, "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)(?::iso)?\\})+$" }
+      "additionalProperties": { "type": "string", "maxLength": 120, "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)(?::iso)?\\}|\\{label\\})+$" }
     },
     "dating": {
       "description": "With `files`: the roles whose files date the cycle of the source (NATS: the AIP only); the other roles are held to the cycle of those (the newest file that is not of a later cycle). Roles of `files`, at least one.",
@@ -91,6 +91,16 @@
       "maxItems": 8,
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9_]{0,31}$" }
+    },
+    "folder": {
+      "description": "The folder of the dated files under data/sia/, by a WORD of a closed list: absent = the folder of the zone (zones/<zone>/, the default, never written); `root` = data/sia/ itself (the SIA only); `aixm5` = data/sia/aixm5/ (ENAIRE, then DFS and the FAA when they become profiles). A new State that publishes AIXM 5.1 goes in the folder of its zone. The path lives in the code, never in a profile.",
+      "type": "string",
+      "enum": ["root", "aixm5"]
+    },
+    "dater": {
+      "description": "A profile whose templates have NO date names the dater, in a closed table, that reads the date of the file from its CONTENT (aixm51_validity: the start of validity of an AIXM 5.1 set); a profile with a date in its templates refuses it. Named by the format, not by the publisher.",
+      "type": "string",
+      "enum": ["aixm51_validity"]
     },
     "reader": {
       "description": "The identifier of the reader, in the closed table « identifier → module » of tools/aip/readers/ (a profile never carries a path or a function name).",

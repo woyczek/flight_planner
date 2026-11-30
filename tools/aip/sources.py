@@ -2,6 +2,7 @@
 
 `load()` → `{ id: profile }`, each profile valid against `frame/aerodb/sources/schema.json`, named after its id, with a reader that is a key of the closed table, a host (only for a fetch) that is in the closed list of the hosts decided, and a template of the name that `aip.sets.Rule` accepts. A profile that fails any of these is NOT loaded and is named in `problems()` (the build never runs on a profile that nobody can trust). The files are read bounded (`safe_json`): at most MAX_FILES profiles of at most MAX_BYTES, nothing is written, nothing is executed.
 """
+import json
 import os
 import sys
 
@@ -16,9 +17,12 @@ MAX_BYTES = 64 * 1024
 HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from: a host is ADDED here by a decision (one entry of frame/aerodb/DECISIONS.md each), never read from a profile alone
     'www.airnav.ie': 'AirNav Ireland',      # the publisher of the Irish AIP (read-only eAIP pages)
     'eaip.avians.is': 'Avians',      # the publisher of the Icelandic AIP (read-only eAIP pages)
+    'aip.enaire.es': 'ENAIRE',      # the publisher of the Spanish AIP: its AIXM 5.1 sets, read-only, already taken by tools/aero_fetch.py
     'eaip.isavia.is': 'Avians',      # the second host of the SAME publisher, same pages (the page of the editions of Avians links its editions there): never the host of a profile of another publisher
 }
 SKIP = ('schema.json', 'index.json')
+FOLDER_WORDS = {'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}      # the words of the root folder RESERVED to the sources of today (a NEW State that publishes AIXM 5.1 goes in the folder of its zone): a profile that writes `folder` must be in this list under that word
+LABEL_SOURCES = ('enaire',)      # `{label}` is open to ENAIRE alone
 
 
 def _read(folder):
@@ -51,6 +55,15 @@ def _read(folder):
         else:
             try:
                 rule_of(p)
+                if p.get('folder') and p['id'] not in FOLDER_WORDS.get(p['folder'], ()):
+                    problems.append(f'folder:{sid}')
+                    continue
+                if '{label' in json.dumps(p.get('files') or p.get('file')) and p['id'] not in LABEL_SOURCES:
+                    problems.append(f'label:{sid}')
+                    continue
+                if p.get('dater') and p['dater'] not in readers.DATERS:
+                    problems.append(f'dater:{sid}')
+                    continue
             except (ValueError, KeyError):
                 problems.append(f'file:{sid}')
                 continue

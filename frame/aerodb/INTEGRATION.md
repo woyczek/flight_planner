@@ -1508,3 +1508,5 @@ activation/NOTAM restrictions remain outside these ENR readers.
 **Step 0c, first lot (SOG-0741, 30 Nov 2026; case K758)**: `aip.readers.PAGE_READERS` (the second closed table) and the form `{effective:iso}` of a date (`aip.sets.Rule`, the pattern of `frame/aerodb/sources/schema.json`); no profile uses them yet. The order that follows: NATS, ENAIRE, the SIA last.
 
 **Step 0c, NATS (SOG-0741, 30 Nov 2026; case K759)**: `frame/aerodb/sources/nats.json` (`files`, `dating`, reader `aixm5`); `aip.sets.RoleRules`; `aip.sources.rule_of` (a rule for `file`, a rule of roles for `files`); the schema takes `file` or `files` + `dating`. Next: ENAIRE (the token `{label}`, the dater of the content), then the SIA.
+
+**Step 0c, ENAIRE (SOG-0741, 30 Nov 2026; case K761)**: `frame/aerodb/sources/enaire.json` (`folder`, `dater`, `{label}`); `aip.sets` (`LABEL`, `FOLDERS`, the rule of an undated template: nothing left out by the filter, the date read by the dater), `aip.sources` (`FOLDER_WORDS`, `LABEL_SOURCES`, the host `aip.enaire.es`), `aip.readers.DATERS`, `aero_cycles.DATERS`. Next: the SIA, last.

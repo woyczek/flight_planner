@@ -25479,7 +25479,7 @@ def k731(c):
     import sys
     sources = ROOT / 'frame' / 'aerodb' / 'sources'
     schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
-    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'dating', 'file', 'files', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
+    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'dater', 'dating', 'file', 'files', 'folder', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
     c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout`, `members`, and `file` OR `files` with `dating` (a rule of the schema, K759)', what='required')
     c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
@@ -25740,7 +25740,7 @@ def k740(c):
     AC = importlib.import_module('aero_cycles')
     folder = ROOT / 'frame' / 'aerodb' / 'sources'
     profiled = {p.stem for p in folder.glob('*.json')} - {'schema', 'index'}
-    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'enaire', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
+    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
     migrating = set()      # the dated-file sources of v3 that were written by hand (aimbe, airnav, avians, navpt, lfv) have all left: each is a profile now, none enters
     c.eq(sorted(frozen - set(BS.SOURCES)), [], 'the thirteen frozen sources are still in the written table (none was dropped without notice)', what='frozen present')
     for label, table in (('SOURCES', BS.SOURCES), ('SOURCE_FACTS', BS.SOURCE_FACTS), ('HANDS', BS.HANDS)):
@@ -26665,3 +26665,62 @@ def k759(c):
         loaded = sorted(sources.load(str(folder)))
     c.eq((loaded, found), (['okfile', 'okfiles'], sorted(['file:notarole', 'file:tworoles', 'schema:baddate', 'schema:baddating', 'schema:both', 'schema:datingonly', 'schema:list', 'schema:neither', 'schema:nodating', 'schema:wildcard'])),
          'the schema takes `file` OR `files` with `dating`: both, neither, `files` without `dating`, `dating` with `file`, an empty `dating`, a list in place of the roles, a wildcard, an unknown form of date are refused; a role of `dating` that is not a role, and a role that names two dates, are refused with the reason `file`', what='schema')
+
+
+@case('K761', 'Source profiles, SOG-0741 step 0c (3): ENAIRE is a profile — the date is in the CONTENT of its files (a dater of the closed table, named by the FORMAT: `aixm51_validity`), its name has the ONE token that dates nothing (`{label}`, a bounded segment, open to ENAIRE alone), its files are in the folder `aixm5` (a WORD of a closed list, reserved to the sources of today); the recogniser drawn from the profile gives the same couple (source, cycle) as the expression of today on invented names, EXCEPT the declared tightening (the label is 1 to 40 characters); the rules of the three new fields are refused where they must be',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0c (the ergonomist, 30 Nov 2026, decisions 3, 4 and 5 and the conditions of the third word): « un seul jeton `{label}`, ouvert à ENAIRE SEUL ; le dossier racine par un MOT d\'une liste close, réservé aux sources d\'aujourd\'hui (un cas statique tient la liste « source → mot » et refuse tout autre profil qui écrit ce champ) ; le dateur nommé par le FORMAT, deux listes distinctes (le mot du dossier, le dateur) ; porte du lot : un cas d\'égalité » ; invented names and invented files')
+def k761(c):
+    import datetime
+    import json
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    from aip import readers, sets, sources
+    today = datetime.date(2026, 11, 30)
+    expression = re.compile(r'^aixm5/LE_[A-Za-z0-9_]*_AIP_DS_FULL_(?:Airspace|EnRoute)\.xml$')      # the expression of TODAY (before this lot), in clear
+    xml = '<gml:validTime><gml:TimePeriod gml:id="t"><gml:beginPosition>2026-11-12</gml:beginPosition></gml:TimePeriod></gml:validTime>'
+    long = 'A' * 41
+    names = ['aixm5/LE_Amdt_A_2026_11_AIP_DS_FULL_Airspace.xml', 'aixm5/LE_Amdt_A_2026_11_AIP_DS_FULL_EnRoute.xml', 'aixm5/LE_X_AIP_DS_FULL_Airspace.xml', 'aixm5/LE_Amdt_A_2026_11_AIP_DS_FULL_Obstacles.xml',
+             'zones/es/LE_Amdt_A_2026_11_AIP_DS_FULL_Airspace.xml', 'aixm5/x/LE_Amdt_A_2026_11_AIP_DS_FULL_Airspace.xml', 'aixm5/LE_Amdt_A_2026_11_AIP_DS_FULL_Airspace.json', 'aixm5/le_x_aip_ds_full_airspace.xml',
+             'aixm5/LE_A-B_AIP_DS_FULL_Airspace.xml', 'EG_AIP_DS_FULL_20261029.xml', 'aixm5/LE__AIP_DS_FULL_Airspace.xml', f'aixm5/LE_{long}_AIP_DS_FULL_Airspace.xml']
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        for n in names:
+            (root / n).parent.mkdir(parents=True, exist_ok=True)
+            (root / n).write_text(xml, encoding='utf-8')
+        old = lambda n: ('enaire', A.enaire_cycle(str(root / n), today)) if expression.match(n) else None
+        differ = [n for n in names if old(n) != A.cycled(n, str(root), today)]
+        got = [A.cycled(n, str(root), today) for n in names[:3]]
+        bare = A.cycled(names[0])
+    c.eq((differ, got, bare), (['aixm5/LE__AIP_DS_FULL_Airspace.xml', f'aixm5/LE_{long}_AIP_DS_FULL_Airspace.xml'], [('enaire', '2026-10-29')] * 3, None),
+         'EQUALITY on invented names and invented files: the date comes from the CONTENT, as before; the other kind, the other folder, a folder below, the other extension, the lower case, a hyphen, another source give nothing, as before; without the folder of the files nothing is read; the ONLY differences are the empty label and the label of more than 40 characters (the declared tightening)', what='equality')
+    p = sources.load()['enaire']
+    c.eq((p['folder'], p['dater'], p['files'], p['dating'], p['intake'], p['host'], p['reader'], 'file' in p), ('aixm5', 'aixm51_validity', {'airspace': 'LE_{label}_AIP_DS_FULL_Airspace.xml', 'enroute': 'LE_{label}_AIP_DS_FULL_EnRoute.xml'}, ['airspace', 'enroute'], ['fetch'], 'aip.enaire.es', 'aixm5', False),
+         'the profile of ENAIRE: two roles with the label, the folder aixm5, the dater of the AIXM 5.1 validity, taken by the launcher from the host of the Spanish AIP, read by the page', what='profile')
+    import importlib
+    BS = importlib.import_module('regen.base_sources')
+    c.eq((A.CYCLED['enaire'], 'enaire' in A.PERSONAL_CYCLED, BS.SOURCE_FACTS['enaire'], BS.HANDS['enaire'], BS.sources_of('es'), sources.HOSTS['aip.enaire.es'], sorted(readers.DATERS) == sorted(A.DATERS)),
+         ('es', True, ('primary', 'airac', ('airspace', 'navaids', 'points', 'airways')), 'none', ('enaire', 'openaip', 'mora', 'xplane'), 'ENAIRE', True), 'the tables of ENAIRE are derived; the host of the Spanish AIP is registered for ENAIRE; the two lists of the daters (names, functions) say the same', what='tables')
+    c.eq((sources.FOLDER_WORDS, sorted(i for i, q in sources.load().items() if q.get('folder'))), ({'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}, ['enaire']),
+         'the words of the folder are RESERVED to the sources of today: the list « source → word » is written here; the only profile that writes the field is ENAIRE', what='reserved words')
+    base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'enaire.json').read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        labels = {'airspace': 'LE_{label}_A.xml', 'enroute': 'LE_{label}_E.xml'}
+        dated = {'airspace': 'LE_{effective}_Airspace.xml', 'enroute': 'LE_{effective}_EnRoute.xml'}
+        without = lambda v, *keys: {k: x for k, x in v.items() if k not in keys}
+        variants = {'enaire': base, 'newstate': dict(base, zone='xx'), 'labelled': without(dict(base, zone='xx'), 'folder'), 'datedwithdater': dict(base, files=dated),
+                    'undatedwithoutdater': without(base, 'dater'), 'unknowndater': dict(base, dater='enaire'), 'labelform': dict(base, files={'airspace': 'LE_{label:iso}_A.xml', 'enroute': 'LE_{label}_E.xml'}),
+                    'thirdword': dict(base, folder='zone'), 'unreserved': dict(base, zone='xx', files=labels), 'datedatfolder': without(dict(base, zone='xx', files=dated), 'dater'),
+                    'sia': without(dict(base, zone='xx', files=dated, folder='root'), 'dater')}
+        for sid, v in variants.items():
+            (folder / (sid + '.json')).write_text(json.dumps(dict(v, id=sid, cases=['K761'])), encoding='utf-8')
+        found = sources.problems(str(folder))
+        loaded = sorted(sources.load(str(folder)))
+    c.eq((loaded, found), (['enaire', 'sia'], sorted(['file:datedwithdater', 'file:undatedwithoutdater', 'folder:datedatfolder', 'folder:newstate', 'folder:unreserved', 'label:labelled', 'schema:labelform', 'schema:thirdword', 'schema:unknowndater'])),
+         'the loader refuses: the word of the folder for a source that is not in the reserved list (a NEW State goes in the folder of its zone), `{label}` for a source that is not ENAIRE, a dater with a date in the templates, no dater without a date, an unknown dater, a form on the label, a word that is not in the closed list; `sia` and `enaire` keep their words', what='loader')

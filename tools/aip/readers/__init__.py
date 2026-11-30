@@ -26,6 +26,8 @@ TABLE = {
 
 PAGE_READERS = ('sia', 'dircam', 'aixm5', 'geojson', 'openaip', 'xplane')      # the SECOND closed table (SOG-0741, 0c): the readers of the PAGE, the ids of `SOURCES` of shared/aero_sources.js (the formats that the page reads: AIXM 4.5 of the SIA, AIXM 5.1 of NATS, ENAIRE, DFS and the FAA, GeoJSON, openAIP, X-Plane…); a profile names one when the page, not a module of the launcher, reads the source. Nothing here is a path, a function name or a pattern; a case compares the list with the file of the page, both ways.
 
+DATERS = ('aixm51_validity',)      # the CLOSED table of the daters (SOG-0741, 0c): the way to read the date of a file from its CONTENT when its name has none; named by the FORMAT (AIXM 5.1: the start of validity), never by the publisher. The function is in aero_cycles (`enaire_cycle`): bounded bytes, never executed.
+
 
 def known(identifier):
     return isinstance(identifier, str) and (identifier in TABLE or identifier in PAGE_READERS)
