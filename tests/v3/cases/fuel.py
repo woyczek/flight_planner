@@ -9047,13 +9047,14 @@ def f287(c):
 
 
 @case('F288', 'Route step, « Copier pour Eurocontrol »: item 15 is NEVER empty — a route that is only the departure and the arrival is a '
-      'direct, written « DCT »; the fold and the copy say what to do (« no route computed between … : compute one or type it ») and that '
+      'direct, written « DCT »; a warning line before the copy, and the copy, say what to do (« no route computed between … : compute one or type it ») and '
       'its length, directs being limited by Eurocontrol according to the region (no prediction: the own sentences of the route check when it '
       'judged the route)', 'F', tags=('fuel',), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0529 (2) (the user passed the IFPS a plan with an EMPTY route field, LFBY → LFST at FL090: « EFPM214: MISSING ROUTE DATA »; '
       'the copy had refused « route vide », but the review fold showed the whole text, its item 15 ending at the speed-level group, and '
       'it was copied from there by hand); the relay: never written empty, « DCT » for a direct, say what to do; nothing invented: the '
-      'judgement of the route check of AeroDB when there is one, else the length only')
+      'judgement of the route check of AeroDB when there is one, else the length only; SOG-0734 (the user: a plan copied as a « DCT » of more '
+      'than 2 000 NM, the warning was in the closed fold only): said before the copy, as the broken rules and the jumps are')
 def f288(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     got = c.js("""() => import('/modules/fuel/fpl.js').then(F => {
@@ -9089,10 +9090,18 @@ def f288(c):
             'de': ('Keine Route zwischen LFRS und LFML berechnet: berechnen oder eingeben',
                    'Direktflüge sind von Eurocontrol je nach Region begrenzt'),
             'es': ('Ninguna ruta calculada entre LFRS y LFML: calcule una o escríbala', 'Eurocontrol limita los directos según la región')}[c.lang]
-    notes = norm(c.text(f'{FUEL} [data-fpl] [data-fplnotes]') or '')
-    c.ok(all(norm(w) in notes for w in want), notes, 'the fold says what to do, and the length of the direct (no prediction)')
-    c.ok(re.search(r'\b3[5-9]\d NM\b', notes) is not None and 'probab' not in notes.lower(), notes,
+    # SOG-0734: said BEFORE the copy, as a warning line (red before: only in the closed fold), no longer repeated in the fold
+    line = norm(c.text(f'{FUEL} [data-fpl] [data-fpldirect]') or '')
+    c.ok(all(norm(w) in line for w in want), line, 'the line before the copy says what to do, and the length of the direct (no prediction)')
+    c.ok(re.search(r'\b3[5-9]\d NM\b', line) is not None and 'probab' not in line.lower(), line,
          'the length of the direct said (LFRS → LFML, about 370 NM), never « probably refused »')
+    c.ok(c.js(f"""(() => {{ const p = document.querySelector('{FUEL} [data-fpl] [data-fpldirect]'),
+        b = document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]');
+      return !!p && p.classList.contains('f-warn') && !p.closest('details') &&
+        !!(p.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); }})()"""), 'f-warn',
+         'a warning line, outside the fold, before « Copier pour Eurocontrol »')
+    notes = norm(c.text(f'{FUEL} [data-fpl] [data-fplnotes]') or '')
+    c.ok(norm(want[0]) not in notes, notes, 'not said a second time in the fold')
     c.eq(c.js(f"document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]').getAttribute('aria-disabled')"), None,
          'the copy is offered (a direct is a route)', what='copy')
     c.js("window.__n0 = (window.__notes || []).length")
