@@ -7435,7 +7435,8 @@ def f256(c):
     op = c.js(f"+getComputedStyle(document.querySelector('{FUEL} [data-do=fplcopy]')).opacity")
     c.ok(op < 1, op, '« Copier pour Eurocontrol » unavailable looks greyed (the opacity of the frame)')
     c.js(f"document.querySelector('{FUEL} [data-do=fplcopy]').click()")
-    want = norm(tx(T, 'routeword', L)).split('{')[0].strip()
+    # the words of the form rules live in fpl.js since SOG-0752 lot 1 (TX.err, beside the message that uses them)
+    want = norm(tx('modules/fuel/fpl.js', 'routeword', L)).split('{')[0].strip()
     c.until(f"(window.__notes || []).some(x => x.replace(/\\s+/g, ' ').includes({json.dumps(want)}))", timeout=5000, what='the button says the element')
     bad = norm(c.text(f'{FUEL} [data-fplbad]') or '')
     c.ok(want in bad and 'ZZ-AB' in bad, bad, 'the fold says the element not in ICAO form, named')
@@ -13692,7 +13693,9 @@ def f374(c):
     c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=15000, what='« Copier pour Eurocontrol »')
     c.eq(c.count(f'{FUEL} [data-do=fplivao]'), 0, 'no IVAO identifier in the profile: no button', what='hidden')
     # with an invented IVAO identifier: the button beside the copy, its line below
-    c.open('fuel', flight=True, identity={'ivao': '123456'})
+    # the flight WITHOUT its own identity document (flight_docs writes device/identity.json with the trigram alone, after the one of
+    # `identity`: with flight=True the identifier was erased and the button never came)
+    c.open('fuel', docs=[d for d in flight_docs() if d[0] != 'device/identity.json'], identity={'ivao': '123456'})
     wait_quote(c)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]')", timeout=15000, what='« Déposer sur IVAO ↗ » (red before: absent)')
