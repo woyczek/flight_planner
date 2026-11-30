@@ -20,6 +20,8 @@ import {
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite
 
 export const TX = {
+  // SOG-0735 (2), choix (c) de l'ergonome : le pli reste fermé, son TITRE dit le fait quand il contient « Voies et points périmés »
+  staleTitle: ['{t} · données périmées', '{t} · out-of-date data', '{t} · veraltete Daten', '{t} · datos desactualizados'],
   // SOG-0669 (l'ergonome, 26/11) : le sens des voies, par État — vérifié où la base l'a, inconnu ailleurs ; la partie « Inconnu » ne
   // s'écrit que s'il y en a ; les limites de vitesse ont leur propre ligne (celle du moteur)
   // les phrases arrêtées par l'ergonome (26/11) : sans préposition (les États en liste), un point-virgule avant la conséquence
@@ -67,8 +69,10 @@ export const limitsHtml = (n, h, st = staleLine(n.plans, h)) => h.perfDefault() 
   attrs: {
     'data-rlimits': true
   },
-  title: h.tt(h.TX.rLimits),
-  sumCls: 'f-muted',
+  title: st ? h.tt(TX.staleTitle, {
+    t: h.tt(h.TX.rLimits)
+  }) : h.tt(h.TX.rLimits),
+  sumCls: st ? 'f-warn' : 'f-muted',
   body: `${st ? `<p class="f-warn" data-gapstale>${h.esc(st)}</p>` : ''}${n.limitation ? `<p class="f-muted">${h.esc(n.limitation)}</p>` : ''}${n.gaps.map(g => gapHtml(g, h)).join('')}${terrainHtml(n.rad?.terrain_rules, h)}${n.rad ? '<div data-radlist></div>' : ''}`
 }) : '');
 /** SOG-0539 (l'ergonome) : les règles du RAD qui citent un terrain du vol et un espace non lu — un fait du VOL, hors de tout verdict : une
