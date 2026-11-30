@@ -4621,3 +4621,63 @@ def i71(c):
     expr = "st['issues'] if 'issues' in st else [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}]"
     d = lambda st: eval(expr, {}, {'st': st})
     c.eq([d({}), d({'issues': []}), d({'issues': [{'level': 'review'}]})], [[{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], [], [{'level': 'review'}]], 'absent: the default error; empty: none; a list: that list', what='behaviour')
+
+
+@case('I72', 'The index of the screen of the sources (frame/aerodb/sources/index.json) is GENERATED from the profiles (tools/build_sources_index.py), is up to date, holds only what the screen displays (no layout, no members, no file pattern, no reader, no host, no cases), is deterministic, and is refused for a profile that is not valid (SOG-0741, decision of the ergonomist: « généré par un outil comme build_help.py ; un cas statique I vérifie qu\'il est à jour »)', 'I', static=True,
+      rule='SOG-0741 (the ergonomist, 30 Nov 2026): « côté écran : frame/aerodb/sources/index.json, GÉNÉRÉ par un outil ; il ne contient que ce que l\'écran affiche (ni layout ni members) ; Données seul le lit, en une requête ; un cas statique I vérifie qu\'il est à jour » ; invented profile and invented names only')
+def i72(c):
+    import importlib
+    import json
+    sys.path.insert(0, str(c.root / 'tools'))
+    B = importlib.import_module('build_sources_index')
+    p = subprocess.run([sys.executable, 'tools/build_sources_index.py', '--check'], capture_output=True, encoding='utf-8', errors='replace', cwd=str(c.root))
+    c.ok(p.returncode == 0, f'build_sources_index.py --check exited {p.returncode}: {(p.stdout + p.stderr).strip()[-200:]}', 'the index of the sources is up to date (regenerate it with python tools/build_sources_index.py)')
+    have = json.loads((c.root / 'frame' / 'aerodb' / 'sources' / 'index.json').read_text(encoding='utf-8'))
+    ids = sorted(q.stem for q in (c.root / 'frame' / 'aerodb' / 'sources').glob('*.json') if q.stem not in ('schema', 'index'))
+    c.eq((have['schema'], [e['id'] for e in have['sources']]), (1, ids), 'one line for each profile of the folder, by identifier', what='lines')
+    c.eq(sorted({k for e in have['sources'] for k in e}), sorted(B.FIELDS), 'only what the screen displays: no layout, members, file pattern, reader, host or cases', what='fields')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-index-'))
+    try:
+        folder = tmp / 'sources'
+        folder.mkdir()
+        shutil.copy(c.root / 'frame' / 'aerodb' / 'sources' / 'schema.json', folder / 'schema.json')
+        (tmp / 'geo.js').write_text('// invented\nwindow.AERO_ZONES_GEO = ' + json.dumps({'xx': {'n': ['Xlande', 'Xland', 'Xland', 'Xlandia'], 'r': []}}) + ';\n', encoding='utf-8')
+        prof = {'id': 'xxfet', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Invented AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal',
+                'intake': ['fetch', 'deposit-package'], 'host': 'www.airnav.ie', 'file': 'xxfet_xx_enr_{effective}.geojson', 'reader': 'model_package', 'layout': {'a': 1}, 'members': {'cover': 'a/b.html'}, 'cases': ['K1']}
+        prof['publisher'] = 'AirNav Ireland'      # the host of the closed list is registered for this publisher
+        (folder / 'xxfet.json').write_text(json.dumps(prof), encoding='utf-8')
+        other = dict(prof, id='xxdep', zone='yy', intake=['deposit-pdf'], licence='', publisher='Other AIS')
+        other.pop('host')
+        (folder / 'xxdep.json').write_text(json.dumps(other), encoding='utf-8')
+        text = B.build(str(folder), str(tmp / 'geo.js'))
+        doc = json.loads(text)
+        c.eq([(e['id'], e['state'], e['hand'], e['personal'], e['intake']) for e in doc['sources']],
+             [('xxdep', None, 'only', False, ['deposit-pdf']), ('xxfet', ['Xlande', 'Xland', 'Xland', 'Xlandia'], 'fallback', True, ['fetch', 'deposit-package'])],
+             'the names of the State come from the table of the zones (None for a zone it does not know), the hand is derived from the ways in, a licence of personal use is a flag', what='entries')
+        c.eq(sorted({k for e in doc['sources'] for k in e}), sorted(B.FIELDS), 'the invented profiles carry a layout and members that the index does not', what='no layout')
+        c.ok(text == B.build(str(folder), str(tmp / 'geo.js')) and text.endswith('}\n') and '\r' not in text, 'two builds differ or the ending is not one line feed', 'deterministic: same text twice, no date, a single line feed')
+        (folder / 'xxbad.json').write_text(json.dumps(dict(prof, id='xxbad', reader='nowhere')), encoding='utf-8')
+        try:
+            B.build(str(folder), str(tmp / 'geo.js'))
+            refused = False
+        except ValueError:
+            refused = True
+        c.ok(refused, 'a profile with a reader outside the table was indexed', 'a profile that is not valid is refused: no index of profiles that nobody can trust')
+        (folder / 'xxbad.json').unlink()
+        # the tool writes only when the file differs, and --check writes nothing
+        out = tmp / 'index.json'
+        old_out = B.OUT
+        B.OUT = str(out)
+        try:
+            real = B.build()
+            out.write_text('{"stale": true}\n', encoding='utf-8')
+            code_check = B.main(['--check'])
+            kept = out.read_text(encoding='utf-8')
+            code_write = B.main([])
+            written = out.read_bytes().decode('utf-8')
+            code_again = B.main(['--check'])
+        finally:
+            B.OUT = old_out
+        c.eq((code_check, kept, code_write, written == real, code_again), (1, '{"stale": true}\n', 0, True, 0), 'a stale index: --check says so and writes nothing; the tool then writes the text that the profiles give, and the check passes', what='check and write')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
