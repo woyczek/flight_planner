@@ -240,34 +240,36 @@ class Nav:
         except (ImportError,OSError,ValueError,KeyError,TypeError):return
         if not net or not isinstance(net.get('zones'),dict):return
         official=official_net.zones(self.coverage,self.XPLANE_MIN_OFFICIAL);frozen={z:official_net.freeze(self,z) for z,p in net['zones'].items() if z not in official and isinstance(p,dict) and isinstance(p.get('airways'),list) and p['airways']}      # SOG-0738 : UNE définition du réseau officiel ; le repli REMPLACE le jeu figé d'une zone (gardé, jamais purgé)
-        for zone,part in net['zones'].items():
-            if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici
-        have={(frozenset((self.nodes[e['a']]['id'],self.nodes[e['b']]['id'])),e['route']) for e in self.edges}
-        cycle=net.get('cycle') if isinstance(net.get('cycle'),str) and re.fullmatch(r'\d{4}',net.get('cycle')) else None
-        used=[];total=0
-        for zone,part in sorted(net['zones'].items()):
-            if zone in official or not isinstance(part,dict) or not isinstance(part.get('airways'),list):continue
-            count=0
-            for w in part['airways']:
-                if not isinstance(w,dict) or not isinstance(w.get('route'),str) or not isinstance(w.get('a'),dict) or not isinstance(w.get('b'),dict):continue
-                if not (self.valid(w['a']) and self.valid(w['b'])) or not isinstance(w['a'].get('id'),str) or not isinstance(w['b'].get('id'),str):continue
-                signature=(frozenset((w['a']['id'],w['b']['id'])),w['route'])
-                if signature in have:continue
-                lo,up=w.get('lower'),w.get('upper')
-                if not (isinstance(lo,(int,float)) and isinstance(up,(int,float)) and 0<=lo<=up<=99900):continue
-                ends=[]
-                for end in ('a','b'):
-                    before=len(self.nodes);key=self.add(dict(id=w[end]['id'],lat=w[end]['lat'],lon=w[end]['lon']))
-                    if len(self.nodes)>before:self.nodes[key]['local']='xplane'      # SOG-0474 suite (Sécurisation) : la marque, PAR POINT, d'une position venue d'X-Plane (Navigraph) ; un point déjà connu d'une source officielle n'est pas marqué ; elle suit le point dans les tronçons et les points de la réponse : Carburant n'écrit jamais sa position au dépôt du groupe (xpStrip, F255)
-                    ends.append(key)
-                a,b=ends
-                have.add(signature);count+=1
-                self.edges.append(dict(a=a,b=b,route=w['route'],lower=lo,upper=up,dir=w.get('dir') if w.get('dir') in ('F','B','FB') else None,nm=nm(self.nodes[a],self.nodes[b]),zone=zone,src='xplane',source_cycle=None))      # le cycle d'X-Plane (« 2610 ») n'est pas une date ISO : il est dit dans `nav.xplane`
-            if not count and frozen.get(zone):official_net.restore(self,zone,frozen[zone])      # SOG-0738 : un repli vide ou sans arête valide : le jeu figé resert
-            if count:
-                used.append(zone);total+=count
-                self.coverage.append(dict(zone=zone,cycle=None,segments=count,dataset_cycles={},sources=['xplane']))
-        if used:self.xplane=dict(cycle=cycle,zones=used,segments=total)
+        try:
+            for zone,part in net['zones'].items():
+                if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici
+            have={(frozenset((self.nodes[e['a']]['id'],self.nodes[e['b']]['id'])),e['route']) for e in self.edges}
+            cycle=net.get('cycle') if isinstance(net.get('cycle'),str) and re.fullmatch(r'\d{4}',net.get('cycle')) else None
+            used=[];total=0
+            for zone,part in sorted(net['zones'].items()):
+                if zone in official or not isinstance(part,dict) or not isinstance(part.get('airways'),list):continue
+                count=0
+                for w in part['airways']:
+                    if not isinstance(w,dict) or not isinstance(w.get('route'),str) or not isinstance(w.get('a'),dict) or not isinstance(w.get('b'),dict):continue
+                    if not (self.valid(w['a']) and self.valid(w['b'])) or not isinstance(w['a'].get('id'),str) or not isinstance(w['b'].get('id'),str):continue
+                    signature=(frozenset((w['a']['id'],w['b']['id'])),w['route'])
+                    if signature in have:continue
+                    lo,up=w.get('lower'),w.get('upper')
+                    if not (isinstance(lo,(int,float)) and isinstance(up,(int,float)) and 0<=lo<=up<=99900):continue
+                    ends=[]
+                    for end in ('a','b'):
+                        before=len(self.nodes);key=self.add(dict(id=w[end]['id'],lat=w[end]['lat'],lon=w[end]['lon']))
+                        if len(self.nodes)>before:self.nodes[key]['local']='xplane'      # SOG-0474 suite (Sécurisation) : la marque, PAR POINT, d'une position venue d'X-Plane (Navigraph) ; un point déjà connu d'une source officielle n'est pas marqué ; elle suit le point dans les tronçons et les points de la réponse : Carburant n'écrit jamais sa position au dépôt du groupe (xpStrip, F255)
+                        ends.append(key)
+                    a,b=ends
+                    have.add(signature);count+=1
+                    self.edges.append(dict(a=a,b=b,route=w['route'],lower=lo,upper=up,dir=w.get('dir') if w.get('dir') in ('F','B','FB') else None,nm=nm(self.nodes[a],self.nodes[b]),zone=zone,src='xplane',source_cycle=None))      # le cycle d'X-Plane (« 2610 ») n'est pas une date ISO : il est dit dans `nav.xplane`
+                if not count and frozen.get(zone):official_net.restore(self,zone,frozen[zone])      # SOG-0738 : un repli vide ou sans arête valide : le jeu figé resert
+                if count:
+                    used.append(zone);total+=count
+                    self.coverage.append(dict(zone=zone,cycle=None,segments=count,dataset_cycles={},sources=['xplane']))
+            if used:self.xplane=dict(cycle=cycle,zones=used,segments=total)
+        except BaseException:official_net.rollback(self,frozen);raise      # SOG-0738 (Sécurisation) : une erreur entre le retrait du jeu figé et le retour : il est remis, jamais perdu jusqu'au redémarrage
 
     def sharp_turn(self,previous,u,v,incoming,e):
         """SOG-0501 : vrai si la route `previous` → `u` → `v` vire à `u` de plus de TURN_MAX_DEG ; faux pour un raccord, une porte, un point sans position (nœud FRA ou de procédure) ; mémorisé par triplet."""
