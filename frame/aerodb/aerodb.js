@@ -1606,6 +1606,33 @@
         valueOf,
         emit
       }) ?? got).catch(() => got);
+    /** SOG-0735 (2) : les sorties que le cycle en vigueur d'une zone peut porter VIDES et que `older` lit à un cycle plus ancien. Un fichier vide fait 1 Ko au plus au manifeste (l'enveloppe). */
+    const STALE_KINDS = ['airways', 'points', 'navaids', 'vrp'],
+      staleMemo = new Map();
+    /** SOG-0735 (2) : `{ airways?, points?, navaids?, vrp? : 'AAAA-MM-JJ' }` = ce que `z.stale` vaut après la lecture de la zone (le cycle RÉELLEMENT lu de chaque sortie que son cycle en vigueur porte vide), `null`
+     *  pour une zone inconnue du manifeste, non publiée, lue entière ou sans sortie périmée ; ne lit (comme toute lecture de zone) que les sorties que le manifeste dit vides (kb de 1 Ko au plus) ; JAMAIS d'erreur ;
+     *  mémorisé pour la zone ouverte (une zone rouverte, ou une lecture encore en cours, refait le calcul). La fiche d'une zone dans Données le demande sans que rien ne soit ouvert. */
+    function staleOf(id) {
+      const memo = staleMemo.get(id);
+      if (memo && memo.z === loaded.get(id)) return memo.p;
+      const p = (async () => {
+        const e = (await published()).zones?.[id],
+          z = e && await loadZone(id);
+        if (!z?.split) return null;
+        const kb = e.kb?.[z.cycle] ?? e.kb,
+          kinds = STALE_KINDS.filter(k => !(kb?.[k] > 1));
+        await Promise.all(kinds.map(k => part(z, k)));
+        const done = kinds.every(k => z.parts.has(k));
+        if (done) staleMemo.set(id, {
+          z,
+          p
+        });
+        return z.stale && Object.keys(z.stale).length ? {
+          ...z.stale
+        } : null;
+      })().catch(() => null);
+      return p;
+    }
     /** Données d'une sorte d'une zone (lues une fois) : tableau, objet (obstaclemax, meta) ; vides si absentes. */
     function part(z, kind) {
       if (z.parts.has(kind)) return z.parts.get(kind);
@@ -3804,6 +3831,8 @@
       lnmperf,
       /** Données gardées hors ligne (voir l'en-tête). */
       offline,
+      /** SOG-0735 (2) : les sorties d'une zone lues à un cycle plus ancien que le sien : `{ airways?, points?, navaids?, vrp? : cycle réellement lu } | null`, sans que la zone ait été ouverte avant. */
+      staleOf,
       /** Mesures : par zone ouverte, cycle, format, octets lus et durée par sorte, index construits. */
       stats: () => [...loaded.values()].map(z => ({
         zone: z.id,

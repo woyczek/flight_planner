@@ -24413,3 +24413,62 @@ def k728(c):
     c.eq(engine.xplane_fill.direction_fact({'za': ['L1'], 'zb': ['L2'], 'zc': ['L3']}, knownz, lambda z: 'LF' if z in ('za', 'zb') else 'ED'),
          [{'code': 'direction', 'known': [], 'fallback': ['LF'], 'unknown': ['ED']}], 'two zones of one State: the worst state wins (known and fallback: fallback); another State unknown', what='worst')
     c.eq(build_zones, ['xx'], 'the build writes this zone: its base has 7 segments but none with a sense (fewer than 20 with a sense)', what='build zone')
+
+
+@case('K729', 'Zone read at an older cycle, SOG-0735 (2): `aerodb.staleOf(zone)` says, without the zone opened before, the cycle ACTUALLY read of each kind (airways, points, navaids, VFR points) that the cycle in force carries empty — the same date as the `stale_cycle` reason of the route engine for a route that crosses the zone (the two screens write one date); null for a zone with nothing stale, unknown or whole; no throw; only the kinds that the manifest says empty are read',
+      'K', tags=('aerodb', 'zones'), designs=('standard',), screens=False,
+      rule='SOG-0735 (2) (BUGS, the relay, 30 Nov 2026): the card of a zone in Data says « Voies et points périmés : {État} (cycle du {date}) ; aucune source plus récente. » and the fuel page writes the cycle of `stale_cycle`: for one zone and its airways the two dates must be the SAME (the rule: never two sentences that contradict each other); they differ legitimately in two ways only: the engine judges against the DATE OF THE FLIGHT (28 days or more) where the page judges against the cycle in force, and only for a zone the route crosses; red before: `staleOf` does not exist')
+def k729(c):
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools')]
+    from route_engine import plan as P, view as V
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _sog532_bench(td, zone='xx', base_cycle='2026-10-29')
+        old, new = (os.path.join(data, 'sia', 'base', 'xx', cy) for cy in ('2026-10-29', '2026-11-26'))
+        os.makedirs(new)
+        files = {}
+        for name in os.listdir(old):
+            doc = json.load(open(os.path.join(old, name), encoding='utf-8'))
+            files[f'sia/base/xx/2026-10-29/{name}'] = doc
+            empty = {**doc, 'cycle': '2026-11-26', 'data': [] if name in ('points.json', 'navaids.json', 'airways.json') else doc['data']}
+            files[f'sia/base/xx/2026-11-26/{name}'] = empty
+            json.dump(empty, open(os.path.join(new, name), 'w', encoding='utf-8'))
+        for cy in ('2026-10-29', '2026-11-26'):
+            files[f'sia/base/xx/{cy}/meta.json'] = {'schema': 2, 'zone': 'xx', 'cycle': cy, 'kind': 'meta', 'data': {}}
+        # a zone whose cycle in force carries every kind: nothing to say, nothing read
+        for k, v in {'meta': {}, 'points': [{'id': 'PTAAA', 'lat': 40.0, 'lon': 1.0}], 'navaids': [{'kind': 'VOR', 'id': 'NVA', 'lat': 40.1, 'lon': 1.1}], 'airways': [{'route': 'L1', 'a': {'id': 'PTAAA', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': 'PTBBB', 'lat': 40.5, 'lon': 1.5}, 'lower': 9500, 'upper': 19500, 'nm': 10}]}.items():
+            files[f'sia/base/yy/2026-11-26/{k}.json'] = {'schema': 2, 'zone': 'yy', 'cycle': '2026-11-26', 'kind': k, 'data': v}
+        files['sia/base/index.json'] = {'schema': 2, 'kind': 'index', 'zones': {
+            'xx': {'cycle': '2026-11-26', 'prefixes': ['ZZ'], 'kb': {'airways': 1, 'points': 1, 'navaids': 1}, 'cells': {50: [[0, 12]]}},
+            'yy': {'cycle': '2026-11-26', 'prefixes': ['YY'], 'kb': {'airways': 40, 'points': 30, 'navaids': 5}, 'cells': {40: [[1, 2]]}}}}
+
+        def fly(day):
+            p = P.compute(V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 250, 'date': day, 'alternatives': False, 'proposals': False}), data, rad, None)['primary']
+            return [x['values']['cycle'] for x in p.get('unverifiable') or [] if x['code'] == 'stale_cycle' and x['values']['zone'] == 'xx']
+        engine_late, engine_inside = fly('2026-11-30'), fly('2026-11-20')
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async (files) => {
+      const make = (reader) => AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-30T12:00:00Z') });
+      const ok = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = make(ok), out = {};
+      out.hasIt = typeof db.staleOf === 'function';
+      out.xx = await db.staleOf('xx');
+      out.xxAgain = await db.staleOf('xx');
+      out.yy = await db.staleOf('yy');
+      out.unknown = await db.staleOf('nowhere');
+      out.opened = Object.fromEntries(db.stats().map(s => [s.zone, s.reads.map(x => x.split(' ')[0]).sort()]));
+      out.airwaysAfter = (await db.airways({ bbox: [0, 49, 13, 51] })).length > 0;
+      const broken = make({ read: async () => { throw new Error('no'); }, list: async () => { throw new Error('no'); }, watch: () => () => {} });
+      out.broken = await broken.staleOf('xx');
+      return out;
+    }""", files)
+    c.ok(r['hasIt'], r, '`aerodb.staleOf` is a public function')
+    c.eq(r['xx'], {'airways': '2026-10-29', 'points': '2026-10-29'}, 'the zone whose cycle in force (2026-11-26) has airways and points EMPTY: each is said at the cycle really read (2026-10-29); the balises are empty at both cycles (nothing to say), and the kinds the manifest does not say empty are not asked', what='xx')
+    c.eq((r['xxAgain'], r['unknown'], r['yy'], r['broken']), (r['xx'], None, None, None), 'asked again: the same; a zone unknown to the manifest, a zone with nothing stale, a reader that fails: null, never an error', what='null cases')
+    c.eq(r['opened']['yy'], ['meta', 'vrp'], 'the zone whose airways, points and balises the manifest does not say empty reads its meta and the VFR points (no file, said absent without any reading) only: the others are not read to answer', what='gate')
+    c.ok(r['airwaysAfter'], r, 'and the zone is usable afterwards (its airways are the older ones, read once)')
+    c.eq((engine_late, r['xx']['airways']), (['2026-10-29'], '2026-10-29'), 'THE WITNESS: a route that crosses the zone, flown on 30 Nov, gets from the engine `stale_cycle` with the cycle 2026-10-29, the SAME date as staleOf(zone).airways: the two screens write one date', what='witness')
+    c.eq(engine_inside, [], 'the legitimate difference, written: a flight of 20 Nov (22 days after the cycle read) is not « périmé » for the engine (it judges against the date of the flight), the card of the zone still says its cycle (it judges against the cycle in force)', what='difference')
