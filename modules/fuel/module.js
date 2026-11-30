@@ -58,6 +58,7 @@ import * as RLN from './route_lines.js'; // SOG-0679 : les lignes sous le champ 
 import {
   autonomy
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
+import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
 import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en partie, au-delà de la limite de raccord
@@ -4568,34 +4569,42 @@ function renderDa(C) {
 
 /** Niveau du plan fixé (ft) : champ, vol courant, résultats. */
 // ---------------------------------------------------------------- calcul et contrôle de route (SOG-0080, SOG-0081)
+/** SOG-0736 (3) : la suite d'une demande sans contrôle, et sa cause (routeAsk). */
+const noCheck = cause => ({
+  cause
+});
 /** « Calculer A → B » (compute : les points saisis sont des passages imposés) ou « Contrôler » (check : la route saisie telle
  *  quelle), par le travail route/compute du lanceur dans la forme de l'écran (contrat d'AeroDB, frame/aerodb/INTEGRATION.md) ; la réponse, nettoyée
  *  (RE.normalize), donne la liste des itinéraires (calculate) ou les segments fautifs marqués dans la liste des points (validate). Un
  *  refus du moteur est dit avec sa phrase. La saisie n'est jamais touchée ici. */
 async function routeAsk(action) {
   // SOG-0134 : un second appui pendant un calcul ne lance rien ; le temps de chaque étape est gardé (routeTiming)
-  if (S.routeBusy) return;
+  // SOG-0736 (3) : rend { n } (contrôle fait, n écarts sous la route) ou { cause } (pas de contrôle : la phrase de l'écran)
+  if (S.routeBusy) return noCheck(tt(TX.rBusy));
   const s = S,
     r = S.flight.route || {},
     o = CF.proceduresOf(S.flight),
     box = S.body?.querySelector('[data-routealts]'),
     act = action === 'compute' ? 'compute' : 'check';
-  if (!S.routeEngine) return; // sans moteur au montage, les boutons ne sont pas montrés
-  if (routeFl() != null && !flOk(routeFl())) return rboundDraw(); // SOG-0721 (b) : un niveau hors de FL010 à FL660, rien ne part
+  if (!S.routeEngine) return noCheck(tt(TX.rNoLauncher)); // sans moteur au montage, les boutons ne sont pas montrés
+  if (routeFl() != null && !flOk(routeFl())) { // SOG-0721 (b) : un niveau hors de FL010 à FL660, rien ne part
+    rboundDraw();
+    return noCheck(S.body?.querySelector('[data-rbound]')?.textContent || tt(TX.rFail));
+  }
   S.noProcAsked = true; // SOG-0638 : la route est demandée — un terrain au catalogue vide le dit, le calcul part quand même
   noProcPaint();
   // SOG-0208 : jamais un appui sans suite — les terrains manquants, puis le lanceur vérifié à l'appui, dits à la place des itinéraires
   const retry = `<button type="button" class="fu-linkbtn" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(TX.rRetry))}</button>`;
   if (!r.dep || !r.arr) {
     if (box) box.innerHTML = `<p class="f-warn" data-rneed>${esc(tt(TX.rNeedAds))}</p>`;
-    return;
+    return noCheck(tt(TX.rNeedAds));
   }
   // SOG-0354 : un vol qui traverse l'océan (le critère du moteur) peut demander jusqu'à 20 s de recherche : la ligne d'attente le dit ;
   // la réponse la remplace (rien de plus quand c'est une route)
   if (box) box.innerHTML = `<p class="f-muted" data-rbusy>${esc(tt(TX.rBusy))}</p>${oceanCrossing(r) ? `<p class="f-muted" data-rocean>${esc(tt(TX.rBusyOcean))}</p>` : ''}`;
   routeBusy(s, true, act);
   try {
-    await routeAskRun(s, act, r, o, box, retry);
+    return await routeAskRun(s, act, r, o, box, retry);
   } finally {
     routeBusy(s, false);
   }
@@ -4613,7 +4622,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
   await altsMoreStop(); // SOG-0296 : une nouvelle demande arrête la recherche des variantes de la précédente
   if (!(await RE.answers(S.ctx.launcher))) {
     if (!gone(s) && box) box.innerHTML = `<p class="f-warn" data-rnolauncher>${esc(tt(TX.rNoLauncher))} ${retry}</p>`;
-    return;
+    return noCheck(tt(TX.rNoLauncher));
   }
   if (gone(s) || !S.body) return;
   altsClear(); // une nouvelle demande : la Carte n'a plus d'itinéraires à dessiner
@@ -4625,7 +4634,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
   if (gone(s) || !S.body) return;
   if (!res) { // le lanceur a répondu à l'appui puis pas au calcul : dit en place, avec « Réessayer »
     if (box) box.innerHTML = `<p class="f-warn" data-rfail>${esc(tt(TX.rFail))} ${retry}</p>`;
-    return;
+    return noCheck(tt(TX.rFail));
   }
   // la demande : sans `fl`, le niveau du calcul est celui du moteur (SOG-0389) ; sans heure du vol, l'heure présente (SOG-0391 b : « now »,
   // pour la lecture de la réponse seulement, jamais envoyé au lanceur)
@@ -4637,7 +4646,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     // la ligne d'un calcul refusé (SOG-0206, SOG-0125 : sans RAD, le lien vers sa ligne de Données) : modules/fuel/route_refused.js
     if (box) box.innerHTML = RF.refusedHtml(n, act, RLH, n.reason === 'busy' ? RF.waitFree(S.ctx.launcher, n, tt(act === 'compute' ?
       RF.TX.waitCompute : RF.TX.waitCheck), () => routeAsk(act)) : ''); // SOG-0658 : le poste occupé, la demande attend et part seule
-    return;
+    return noCheck(n.message || (RF.TX.rWhy[n.reason] ? tt(RF.TX.rWhy[n.reason]) : tt(TX.rFail)));
   }
   if (act === 'check') {
     const a = n.plans[0];
@@ -4657,9 +4666,13 @@ async function routeAskRun(s, act, r, o, box, retry) {
     if (box) box.innerHTML = `${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
     S.ralts = null;
     if (a) altsPublish('check', [a], [r.points || []]); // la route tapée est déjà lue : ses points (INTEGRATION § 3 bis)
+    S.rcheck.n = lines.length; // SOG-0736 (3) : les écarts dits sous la route, redits par une copie de la même route
     renderPts();
     refresh();
-    return routeDrawn(s);
+    routeDrawn(s);
+    return {
+      n: lines.length
+    };
   }
   S.ralts = {
     list: n.plans,
@@ -5528,9 +5541,26 @@ async function fplCopy() {
     stale = [nv ? tt(TX.fplViolations, {
       n: nv
     }) : '', ...RLN.jumpLines(S.rjumps, S.flight.route?.text, RLH)].filter(Boolean).join(' '); // SOG-0735 (c) : les sauts, repris
-  S.ctx.notify(`${shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : tt(hf ? TX.fplCopiedHf : TX.fplCopied)}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`,
-    shown || hf || direct || stale ? 'warn' : 'ok');
+  // SOG-0736 (3) : copié dans le geste (Safari sur iPhone refuse après une attente) ; une route contrôlée inchangée (S.rcheck, ou prise
+  // du calcul : jugée par le moteur, routeViolations) redit son résultat dans CETTE notification, sans relancer le contrôle
+  const rt = String(S.flight.route?.text || ''),
+    kept = S.flight.route?.from === 'engine' ? routeViolations() : S.rcheck && S.rcheck.text === rt && Number.isFinite(S.rcheck.n) ? S
+    .rcheck.n : null,
+    head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept != null ? `${copySaid({ n: kept })}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
+    tt(hf ? TX.fplCopiedHf : TX.fplCopied);
+  S.ctx.notify(`${head}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`, shown || hf || direct || stale || kept ? 'warn' : 'ok');
+  if (kept == null) copyCheck(!shown);
 }
+/** SOG-0736 (3) : le contrôle de la route copiée, lancé aussitôt après la copie ; son résultat est dessiné sous la route (routeAsk) et
+ *  dit par une notification — sauf quand le texte n'a été que montré (rien n'est « copié ») ; rien ne bloque. */
+async function copyCheck(say) {
+  const s = S,
+    out = await routeAsk('check');
+  if (gone(s) || !out || !say) return;
+  S.ctx.notify(copySaid(out), out.n === 0 ? 'ok' : 'warn');
+}
+/** SOG-0736 (3) : la phrase du résultat (copy_said.js). */
+const copySaid = out => CS.copySaid(out, tt, tt(TX.rFail));
 /** SOG-0398 : l'attente au plus des lectures de la base pour la ligne du dégagement (terrain, couverture). */
 const ALTN_CHK_WAIT_MS = 4000;
 /** SOG-0398 : l'enregistrement COMPLET d'un terrain (hardLen, runways) ; sur une zone découpée, aerodromes({ icao }) peut rendre l'élément
