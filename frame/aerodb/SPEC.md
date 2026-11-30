@@ -830,6 +830,48 @@ raw sources are no longer published: `tools/data_template/.gitignore` ignores `s
 - **Tests**: K52 (mirror), K53 (arguments, registration, `MIN_GAP`, error codes), K54 (`base/fetch` on a fake network, a temporary git repository), K55 (`base/purge` on a temporary tree),
   K56 (the template `.gitignore` through `git check-ignore`). No test downloads anything: `aero_fetch.get` and the provider functions are replaced.
 
+## 5 octies. Source profiles and the contract of an ENR reader (SOG-0741, step 0b, 1 December 2026)
+
+**Goal** (the user: « there may be 350 readers in the end »): adding a State whose layout is known is ADDING files, never changing one. The tool that writes a reader for a State delivers files that conform to this section, and nothing else.
+
+### What a State adds
+
+1. `frame/aerodb/sources/<id>.json` — the PROFILE, the only declaration of the source (`schema.json` is its schema; no translated text, no path, no free pattern: `reader` is an identifier, `file` a template with four named dates, `layout` a bounded object of short plain values).
+2. `tools/aip/readers/<family>.py` — only if its LAYOUT is new (a family serves every State that prints the same layout: what differs between two States is in the `layout` and the `country` of their profiles). One line in the closed table `tools/aip/readers/__init__.py` (`TABLE`: identifier → module, `v1`).
+3. Its cases (`tests/v3/cases/aerodb.py`, the numbers given by the ergonomist, invented fixtures only: no page, no name, no number of a user's file).
+
+The diff of an inclusion therefore contains NEW files (a profile, a reader module, cases) and ONE added line in `TABLE`; the review is the review of those files (Sécurisation reads the parser as a parser of an untrusted document). Nothing of the route ENGINE is delivered in a lot of readers: the control of the cruising-level series, floors and bands is a lot of its own (a module apart from `engine.py`, measured on the reference flights).
+
+### The three things a reader exposes (contract `v1`)
+
+A module of `tools/aip/readers/` exposes, and nothing else is called:
+
+- `FAMILY` — a string equal to its module name and to its key in `TABLE`; `MAX_PAGES` — an integer from 1 to 2000 (the pages it accepts; the common part refuses more: `too-many-pages`).
+- `identify(texts, profile)` → `{ part, pages, amendments: [{ page, date, amdt }], latest: { date, amdt } }`. `texts` is the list of the TEXT of each page (given by the bounded child of `pdf_guard`: the reader never opens a file). It raises `Refusal('not-enr', …)` when the State printed on a page is not `profile['country']` or the heading is not an ENR heading (a document of another State is refused whatever its file name says: ownership comes from the printed pages), and `Refusal('no-amendment', …)` when a page has no readable amendment and date. `date` is `AAAA-MM-JJ`.
+- `read(texts, profile)` (or `read(texts, profile, *, native=None)` for a layout whose directions are read from positioned words, SOG-0742) → `{ points: [{ id, lat, lon, remarks? }], segments: [{ route, a, b, nm, trk, page, lower, upper, … }], extra: (names of the fields of a segment to keep), stats: { counters } }`. A leg is emitted ONLY with its own printed track and distance and two consecutive valid points whose geodesic distance agrees with the printed one (2 % or a quarter of a mile); anything else is COUNTED in `stats` (integers only) and never bridged into a shortcut. Two positions for one point: the point is dropped, never one of them kept. Lower and upper are feet (`None` when unread, `inf` for « UNL »).
+
+The common part — `aip/common.convert(reader, profile, rule, texts, deposit)` — does the rest, once: the part check (`profile['layout']['parts']`), the dates of the set (the latest amendment, refused when more than 56 days after the day of the deposit), the number of points and legs, the GeoJSON (`eaip_annexe15.to_geojson`), the check that no number is infinite, and the name of the file (`aip/sets.Rule`, derived from `profile['file']`).
+
+### What a reader never does
+
+No file (it is given texts), no network, no process, no `eval` / `exec` / `import` of a name that comes from the text, no write. It never reads `profile['id']`, `['zone']` or `['reader']`, nor compares anything with the id of a source (case K739: a reader serves a FAMILY). Every pattern it runs is ANCHORED and LINEAR on a line: the line is first cut by `aip.common.lines_of` (white space reduced to single spaces, 400 signs at most), so a line of 100 000 spaces costs nothing; no nested quantifier, no `(.+?)\s+…\Z` on an unbounded line (that form is quadratic: it was measured at 0.27 s for 8 000 spaces, so minutes for a page, outside every time limit of the child). A number is read as a number (finite, in its bounds) before it is used. A page it does not understand is COUNTED or refused, never guessed.
+
+### The refusals (closed list)
+
+`aip.common.REASONS`: `not-enr`, `not-routes` (an ENR part that gives no route), `no-amendment`, `too-many-pages`, `no-routes`, `too-many-objects`, `bad-values`. Each is said in words on the screen (modules/data/texts.js) with the message of the reader after it; `Refusal` cannot be built with another reason. (`unread-direction`, an edition whose direction is incomplete, belongs to the writer of the deposit, not to a reader.) A reader raises `Refusal` or returns; an exception of any other class is a bug and fails its case.
+
+### Caches and checkpoints
+
+A reader keeps nothing. Whatever the common code keeps for a document (a cache of positioned words, a checkpoint) is a file that nobody has to trust: it is VALIDATED before use and an absent or invalid file is IGNORED and recomputed, never a failure of the deposit (a deeply nested JSON, a field of the wrong type, a size over the limit: all caught); what it keeps is bounded in number and size (a ceiling on the folder), under `data/local/`, with names computed from a hash (never taken from the document).
+
+### The dated file and the cycle (derived)
+
+`profile['file']` names the dated file with `{effective}` (the day the data takes effect) or `{amendment}` (the date of the amendment) — exactly one of them — and optionally `{deposit}` (the day it was dropped) and `{until}`; each is eight digits. `aip/sets.Rule` derives from it the recognition of a name (an impossible date or a year outside 2000–2100 is not a set: the folder is filled by any pilot of the repository), the cycle (the AIRAC cycle of the later of the date of effect and the day of the deposit), the state (`future`, `current`, `expired`), the set in force and the set published in advance, the ONLY file the build reads, and the deposit of a cycle. For the Belgian profile these give, rule for rule, what `aim_be_enr` and `aero_cycles` give (case K738).
+
+### The model
+
+`tools/aip/readers/model.py` is the MODEL reader (invented layout, about 100 lines: copy it, keep its structure, delete what the layout does not need); case K738 is the MODEL case (an invented profile, the reading, the refusals, the dates, the loader that names what it refuses). K739 holds the three static rules (no « if the source is X »; every host of a profile is in the closed list `aip.sources.HOSTS`, a host is ADDED there by decision; every reader of a profile is a key of `TABLE`, and every module of the folder is a key). A new family's cases are written on the same model: invented pages in the layout, one case for ownership (the State, the heading, the amendment on every page), one for the legs (the printed distance, a point that cannot be read, a continuation), one for the bounds and the refusals, one for the deposit through `base/upload`.
+
 ## 6. Invariants
 
 1. aerodb's reader never writes the base. The builders (`frame/aerodb/build/` and the tools `tools/proc_*.py`) produce the

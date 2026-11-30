@@ -24602,3 +24602,155 @@ def k731(c):
     c.eq((be['rank'], be['cadence'], tuple(be['contents']), be['licence'] == 'personal', be['id'] in BS.sources_of(be['zone']), BS.HANDS['aimbe'], be['intake']),
          (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', 'deposit-pdf'),
          'the Belgian profile says what the tables of today say of that source (rank, cadence, contents, licence, zone, intake by hand): nothing is changed, nothing reads it yet', what='tables')
+
+
+@case('K738', 'Source profiles, SOG-0741 step 0b (1): the loader of the profiles (`tools/aip/sources.py`), the dated-set rule DERIVED from a profile (`aip/sets.py`: name, recognition, dates, cycle, state, set in force) and the contract of a reader on the MODEL reader (`aip/readers/model.py`: identify + read, everything else common in `aip/common.convert`); the Belgian profile gives, rule for rule, what `aim_be_enr` and `aero_cycles` give today',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (the ergonomist, 30 Nov and 1 Dec 2026): adding a State = ADDING files; a profile is the only declaration of its dated file (a template with four NAMED dates), the meaning of the dates and the cycle are derived; a reader only identifies and reads (the contract of SPEC § 5 octies), the part check, the dates, the bounds, the GeoJSON and the closed list of the refusals are common; a profile that is not valid is never loaded (and said); the Belgian source, the one profile of v3, must give EXACTLY what its hand-written functions give (name, sets, selection, cycle, deposit, state)')
+def k738(c):
+    import copy
+    import datetime
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import common, readers, schema, sets, sources
+    import aero_cycles as AC
+    import aim_be_enr as BE
+    sch = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_text(encoding='utf-8'))
+    # ---- the derived rule, against the hand-written Belgian functions
+    be = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
+    rule = sets.Rule(be)
+    name = rule.file_name(amendment='2026-11-26', deposit='2026-11-29')
+    rels = ['zones/be/' + name, 'zones/be/aimbe_be_enr_20261231_20261129.geojson', 'zones/be/aimbe_be_enr_20260901_20260905.geojson', 'zones/be/aimbe_be_enr_99990101_20261129.geojson', 'zones/be/aimbe_be_enr_20261340_20261129.geojson', 'zones/fr/aimbe_be_enr_20261126_20261129.geojson', 'zones/be/other.geojson']
+    today = datetime.date(2026, 11, 30)
+    c.eq((name, rule.name, rule.start, rule.names), (BE.file_name('2026-11-26', '2026-11-29'), 'aimbe_be_enr', 'amendment', ['amendment', 'deposit']), 'the name of the file, the name of the collection and the date of effect come from the template of the profile: the very name that aim_be_enr writes', what='name')
+    c.eq((rule.sets_of(rels, '2026-11-30'), rule.status(rule.dates_of(name), '2026-11-30')), (BE.sets_of(rels, '2026-11-30'), BE.status('2026-11-26', '2026-11-29', '2026-11-30')), 'the sets in force and in advance and the state of a set: what aim_be_enr says (an impossible date, a year 9999, another zone, another name: not a set)', what='sets')
+    c.eq((rule.filter(rels, today), rule.selected(rels, today), rule.cycle_of('zones/be/' + name), rule.deposited_of([name], '2026-11-26')), (AC.aimbe_filter(rels, today), AC.aimbe_selected(rels, today), AC.cycled('zones/be/' + name)[1], BE.deposited_of([name], '2026-11-26')), 'the file that the build reads, the cycle of a file and the deposit of a cycle: what aero_cycles and aim_be_enr say', what='selection')
+    one = {**be, 'file': 'xx_{effective}.geojson'}
+    c.eq((sets.Rule(one).start, sets.Rule(one).status({'effective': '2026-12-01'}, '2026-11-30')['state'], sets.Rule(one).cycle_of('zones/be/xx_20261201.geojson')), ('effective', 'future', '2026-11-26'), 'a template with {effective} alone: the date of effect is that one, the deposit is the same day (its cycle is the one that contains it)', what='effective')
+    for label, template in (('twice', 'x_{amendment}_{amendment}.geojson'), ('both', 'x_{effective}_{amendment}.geojson'), ('none', 'x_{deposit}.geojson')):
+        try:
+            sets.Rule({**be, 'file': template})
+            got = 'accepted'
+        except ValueError:
+            got = 'refused'
+        c.eq(got, 'refused', f'a template that names a date {label}: refused', what='template ' + label)
+    # ---- the contract, on the model reader and an invented profile
+    profile = {'id': 'modelx', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': 'deposit-pdf',
+               'file': 'modelx_xx_enr_{effective}_{deposit}.geojson', 'reader': 'model', 'layout': {'parts': ['3.2'], 'bounds': [40, 50, 0, 20]}, 'cases': ['K738']}
+    c.eq(schema.errors(profile, sch), [], 'the invented profile is valid against the schema', what='profile')
+    page = lambda n, body, state='XLAND': f'MODEL AIS AIP {state}\nENR 3.2 - {n}\nAMDT 05/26 12 NOV 26\n' + body
+    leg = '000°/180° 1.0 NM FL100 FL200\n'
+    good = [page(1, 'Z1\nABCDE 450000N 0100000E\n' + leg + 'FGHIJ 450100N 0100000E\n' + leg + 'KLMNO 450200N 0100000E\n')]
+    r = readers.load('model')
+    prule = sets.Rule(profile)
+    deposit = datetime.date(2026, 11, 20)
+    g, n_points, n_legs, info, (eff, dep) = common.convert(r, profile, prule, good, deposit)
+    legs = [f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway']
+    c.eq((n_points, n_legs, [(x['a'], x['b'], x['nm'], x['lower'], x['upper']) for x in legs], g['routes'], str(eff), str(dep), g['name'], g['source'], prule.file_name(effective=eff, deposit=dep)),
+         (3, 2, [('ABCDE', 'FGHIJ', 1.0, 10000, 20000), ('FGHIJ', 'KLMNO', 1.0, 10000, 20000)], ['Z1'], '2026-11-12', '2026-11-20', 'modelx_xx_enr', 'Model AIS AIP Xland, ENR 3.2', 'modelx_xx_enr_20261112_20261120.geojson'),
+         'the model reader reads two legs from three points; the common part gives the dates, the name of the collection, the source and the name of the file, all from the profile', what='convert')
+
+    def refused(texts, prof=profile, when=deposit):
+        try:
+            common.convert(r, prof, prule, texts, when)
+            return 'accepted'
+        except common.Refusal as e:
+            return e.reason
+    c.eq({'other State': refused([page(1, 'x', 'YLAND')]), 'other part': refused([good[0].replace('ENR 3.2', 'ENR 3.1')]), 'no date': refused([good[0].replace('AMDT 05/26 12 NOV 26', 'AMDT')]), 'no leg': refused([page(1, 'Z1\nABCDE 450000N 0100000E\n')]), 'no page': refused([]),
+          'a number': refused([good[0].replace('1.0 NM', '9.0 NM')]), 'outside the window': refused([good[0].replace(' 450', ' 350')]), 'future date': refused(good, when=datetime.date(2026, 8, 1)), 'too many pages': refused([good[0]] * 201)},
+         {'other State': 'not-enr', 'other part': 'not-routes', 'no date': 'no-amendment', 'no leg': 'no-routes', 'no page': 'not-enr', 'a number': 'no-routes', 'outside the window': 'no-routes', 'future date': 'no-amendment', 'too many pages': 'too-many-pages'},
+         'every refusal is one of the closed list, with its reason: another State, another part, an amendment without a date, no leg confirmed (a distance that disagrees, a point outside the window of the layout), no page, a date too far after the deposit, too many pages', what='refusals')
+    c.ok(all(x in common.REASONS for x in ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values')) and len(common.REASONS) == 7, str(common.REASONS), 'the closed list of the refusals has the seven reasons that the screen says')
+    try:
+        common.Refusal('anything', 'x')
+        invented = 'accepted'
+    except ValueError:
+        invented = 'refused'
+    c.eq(invented, 'refused', 'a refusal outside the closed list cannot be made', what='closed')
+    import time
+    long_line = page(1, 'Z1\n' + ' ' * 100000 + 'ABCDE 450000N 0100000E\n' + leg + 'FGHIJ 450100N 0100000E\n' + 'x' * 100000 + '\n' + ' ' * 100000 + '1')
+    started = time.monotonic()
+    got_long = refused([long_line])
+    c.ok(time.monotonic() - started < 1.0 and got_long == 'accepted', f'{got_long} in {time.monotonic() - started:.2f} s', 'a page with lines of 100 000 spaces and of 100 000 letters is read in under a second (a printed line is reduced to single spaces and cut to 400 signs before any pattern runs)')
+    # ---- the loader says what it refuses
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def put(fid, doc):
+            with open(os.path.join(td, fid + '.json'), 'w', encoding='utf-8') as f:
+                json.dump(doc, f)
+        with open(os.path.join(td, 'schema.json'), 'w', encoding='utf-8') as f:
+            json.dump(sch, f)
+        put('modelx', profile)
+        put('badschema', {**profile, 'id': 'badschema', 'knows': ['direction']})
+        put('othername', {**profile, 'id': 'something'})
+        put('noreader', {**profile, 'id': 'noreader', 'reader': 'no_such_reader'})
+        put('path', {**profile, 'id': 'path', 'reader': 'tools/aim_be_enr.py'})
+        put('nohost', {**profile, 'id': 'nohost', 'intake': 'fetch', 'host': 'eaip.example.org'})
+        put('twodates', {**profile, 'id': 'twodates', 'file': 'x_{amendment}_{amendment}.geojson'})
+        with open(os.path.join(td, 'broken.json'), 'w', encoding='utf-8') as f:
+            f.write('{"id": "broken", "zone": ')
+        got, bad = sorted(sources.load(td)), sources.problems(td)
+    c.eq((got, bad), (['modelx'], sorted(['host:nohost', 'file:twodates', 'name:othername', 'reader:noreader', 'schema:path', 'schema:badschema', 'unreadable:broken'])),
+         'the loader keeps the valid profile and NAMES each one it refuses (a field the schema does not know, a name that is not its id, a reader outside the closed table or a path, a fetch whose host is not in the closed list, a template that names a date twice, a broken file)', what='loader')
+    c.eq((sources.problems(), sorted(sources.load())), ([], ['aimbe']), 'the real folder: every profile is loaded and none is refused', what='real folder')
+    c.eq((readers.known('model'), readers.known('tools/x.py'), readers.known('Model'), readers.known(None), readers.contract_of('model'), readers.contract_of('aim_be_enr')), (True, False, False, False, 'v1', 'legacy'), 'the table is closed: an identifier is a key or nothing', what='table')
+    try:
+        readers.load('../etc/passwd')
+        loaded = 'loaded'
+    except ValueError:
+        loaded = 'refused'
+    c.eq(loaded, 'refused', 'nothing that is not a key of the table is ever imported', what='no import')
+
+
+@case('K739', 'Source profiles, SOG-0741 step 0b (2): the three static cases of the specification — no « if the source is X » in `tools/aip/readers/` (a reader is a FAMILY of layouts: nothing in it reads the id or the zone of a profile, nor compares with the id of a source), every host of a profile is in the closed list of the hosts decided, every reader of a profile is a key of the closed table (and every module of the readers folder is a key, and each reader of the contract has the three things the contract asks)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (specification 6): « aucun « si la source est X » dans tools/aip/readers/ ; tout host de profil est dans la liste close des hôtes décidés ; tout reader de profil est dans la table close » ; the table is closed in BOTH directions (a module that the table does not name is a dead file, a key without a module is a broken profile), and a reader of the contract exposes FAMILY (its module name), MAX_PAGES (1 to 2000), identify and read')
+def k739(c):
+    import ast
+    import importlib
+    import json
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import readers, sources
+    BS = importlib.import_module('regen.base_sources')
+    folder = ROOT / 'tools' / 'aip' / 'readers'
+    modules = sorted(p.stem for p in folder.glob('*.py') if p.stem != '__init__')
+    profiles = sources.load()
+    ids = set(profiles) | set(BS.SOURCES) | {p['zone'] for p in profiles.values()} | set(BS.EXTRA) | {'aimbe', 'naviair', 'enav', 'skyguide'}
+    ids -= {'model', 'nat'}      # `model` is the family of the model reader (its own name), `nat` is not a State
+    found = []
+    for name in modules:
+        tree = ast.parse((folder / (name + '.py')).read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value in ('id', 'zone', 'reader') and isinstance(node.value, ast.Name) and node.value.id in ('profile', 'p'):
+                found.append((name, node.lineno, 'reads ' + str(node.slice.value) + ' of the profile'))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'get' and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value in ('id', 'zone', 'reader') and isinstance(node.func.value, ast.Name) and node.func.value.id in ('profile', 'p'):
+                found.append((name, node.lineno, 'reads ' + str(node.args[0].value) + ' of the profile'))
+            if isinstance(node, ast.Compare):
+                for side in [node.left, *node.comparators]:
+                    for x in ast.walk(side):
+                        if isinstance(x, ast.Constant) and isinstance(x.value, str) and x.value in ids:
+                            found.append((name, node.lineno, 'compares with the id « ' + x.value + ' »'))
+    c.eq(found, [], 'no reader reads the id, the zone or the reader of a profile or compares with the id of a source: a reader serves a FAMILY, what differs between two States is in the `layout` and the `country` of their profiles', what='no « if the source is X »')
+    c.ok(modules and all((folder / (m + '.py')).stat().st_size < 64 * 1024 for m in modules), str(modules), 'there is at least one reader (the model) and none is larger than 64 KB')
+    hosts = [(i, p.get('host')) for i, p in profiles.items() if p.get('host') or p['intake'] == 'fetch']
+    c.eq([i for i, h in hosts if h not in sources.HOSTS], [], 'every host of a profile is in the closed list of the hosts decided (a fetch names one, nothing else does)', what='hosts')
+    c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sources.HOSTS), 'the hosts of the closed list are plain host names, no scheme, no path, no port')
+    c.eq(sorted(i for i, p in profiles.items() if not readers.known(p['reader'])), [], 'every reader of a profile is a key of the closed table', what='readers known')
+    c.eq(sorted(m for m in modules if m not in {v[0].rsplit('.', 1)[-1] for v in readers.TABLE.values() if v[0].startswith('aip.readers.')}), [], 'every module of the readers folder is named by the table: no dead file', what='no dead module')
+    broken = []
+    for key, (module, contract) in readers.TABLE.items():
+        m = importlib.import_module(module)
+        if contract == 'v1':
+            if module.rsplit('.', 1)[-1] != getattr(m, 'FAMILY', None) or key != getattr(m, 'FAMILY', None):
+                broken.append((key, 'FAMILY is not the key and the module name'))
+            if type(getattr(m, 'MAX_PAGES', None)) is not int or not 1 <= m.MAX_PAGES <= 2000:
+                broken.append((key, 'MAX_PAGES'))
+            if not callable(getattr(m, 'identify', None)) or not callable(getattr(m, 'read', None)):
+                broken.append((key, 'identify / read'))
+        elif contract != 'legacy':
+            broken.append((key, 'contract'))
+    c.eq(broken, [], 'each entry of the table is of the contract (FAMILY = its key and its module, MAX_PAGES from 1 to 2000, identify and read) or marked legacy', what='contract')

@@ -1,0 +1,27 @@
+"""The CLOSED table of the ENR readers, « identifier → module » (SOG-0741, 0b): the only table common to all the sources, loaded on demand.
+
+A profile (`frame/aerodb/sources/<id>.json`) names its reader by an identifier (`reader`); the identifier must be a key of TABLE, and nothing else of a profile ever decides which code runs: never a path of a module, never the name of a function, never a pattern. To add a family of layout: ONE module in this folder, ONE line here, its cases; a State whose layout is already a family adds only its profile.
+
+The value of an entry is `(module, contract)`: `contract` is `v1` for a reader written to the contract of frame/aerodb/SPEC.md (§ 5 octies: `identify(texts, profile)` and `read(texts, profile)`, the dates, the name, the bounds, the GeoJSON and the refusals being common: `aip.common.convert`), or `legacy` for a reader written before it (the Belgian one: `identify` and `convert` of its own, kept as it is until its turn).
+"""
+import importlib
+
+TABLE = {
+    'aim_be_enr': ('aim_be_enr', 'legacy'),      # AIM Belgium, ENR 3.2 (SOG-0541): the first reader, kept as it is
+    'model': ('aip.readers.model', 'v1'),      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
+}
+
+
+def known(identifier):
+    return isinstance(identifier, str) and identifier in TABLE
+
+
+def contract_of(identifier):
+    return TABLE[identifier][1]
+
+
+def load(identifier):
+    """The module of a reader of the table; ValueError for an identifier that is not a key (never an import of a name that comes from a file)."""
+    if not known(identifier):
+        raise ValueError('reader outside the closed table')
+    return importlib.import_module(TABLE[identifier][0])

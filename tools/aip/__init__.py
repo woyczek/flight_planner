@@ -1,0 +1,1 @@
+"""SOG-0741 (0b): the sources of the en-route part of the AIPs, declared by a PROFILE (`frame/aerodb/sources/<id>.json`) and read by a reader of a closed table (`aip.readers`). Adding a State whose layout is known = ADDING files (a profile, a reader module if its layout is new, its cases): no existing file changes."""
