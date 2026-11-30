@@ -12450,10 +12450,10 @@ console.log(JSON.stringify(out));
 _WAITING = "[...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente'))"
 
 
-@case('L191', 'Données: a start refused because the station is busy is not lost (SOG-0711): it waits in the queue of the FRAME (« En attente : … »), the card says it leaves by itself, and the same start goes alone when the station is free', 'L', tags=('data',), langs4=False,
+@case('L193', 'Données: a start refused because the station is busy is not lost (SOG-0711): it waits in the queue of the FRAME (« En attente : … »), the card says it leaves by itself, and the same start goes alone when the station is free', 'L', tags=('data',), langs4=False,
       designs=('standard',), screens=False, night=False,
       rule='SOG-0711 (the ergonomist, 28 Nov): a gesture of Données refused because the station is busy was lost (SOG-0658 gave the frame a queue, not Données); it goes through THE queue of the frame (ctx.launcher.busy.later, one request per screen), never a second one; the card of the running operation no longer says nothing about the request')
-def l191(c):
+def l193(c):
     card = '[data-build] [data-busy-card]'
     R = _running(set='pdf', verb='scan', args={})
     cfg, _ = _fixture()
@@ -12476,10 +12476,10 @@ def l191(c):
     c.check_errors()
 
 
-@case('L192', 'Données: « Annuler » on the waiting note drops the refused start: nothing leaves when the station is free (SOG-0711)', 'L', tags=('data',), langs4=False,
+@case('L194', 'Données: « Annuler » on the waiting note drops the refused start: nothing leaves when the station is free (SOG-0711)', 'L', tags=('data',), langs4=False,
       designs=('standard',), screens=False, night=False,
       rule='SOG-0711 (the ergonomist): the request that waits in the frame is cancelled by the note\'s « Annuler » (the same object as everywhere else in the suite)')
-def l192(c):
+def l194(c):
     R = _running(set='pdf', verb='scan', args={})
     cfg, _ = _fixture()
     st = _launcher(c, [_view('running')], start=(409, {'reason': 'busy', 'job': 'o1', 'running': R}), busy_running=R, verbs=_VERBS)
