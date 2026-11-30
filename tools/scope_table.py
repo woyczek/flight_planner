@@ -47,9 +47,14 @@ STATE_FR = {'read': 'lu', 'partial': 'lu en partie', 'reader-idle': 'lecteur san
 GESTURE_FR = {'none': '—', 'read-procedures': 'Lire les procédures', 'deposit-file': 'déposer un fichier', 'rebuild': 'reconstruire la zone', 'tick-personal': 'cocher l’usage personnel'}
 
 
+UNREADABLE = []      # les fichiers qui EXISTENT mais n'ont pas pu être lus (JSON tronqué par une reconstruction en cours, fichier trop gros) ; remis à zéro par `build`, lus par zone : « lecture impossible », jamais une panne du verbe
+
+
 def _json(path):
-    """Le JSON d'un fichier de données, lu en un passage borné (safe_json) ; None s'il manque ou s'il est illisible."""
+    """Le JSON d'un fichier de données, lu en un passage borné (safe_json) ; None s'il manque ou s'il est illisible (un fichier présent mais illisible est noté dans UNREADABLE)."""
     doc, why = safe_json.read(path, MAX_BYTES, encoding='utf-8')
+    if why and os.path.isfile(path) and len(UNREADABLE) < 5000:
+        UNREADABLE.append(os.path.normpath(path))
     return None if why else doc
 
 
@@ -299,6 +304,7 @@ def build(data, root=None, readers=None):
     """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
     readers = proc_readers.READERS if readers is None else readers
+    del UNREADABLE[:]
     zones = base_zones(data)
     names = zone_names(root)
     held = held_airports(data)
@@ -337,7 +343,8 @@ def build(data, root=None, readers=None):
                  'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
                  'ground': {'airports': [a for a in ground if owner.get(a) == z], 'sources': ['aip-ground']}}
         rows = scope_rows.zone_rows(facts)
-        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': rows, 'layers': scope_rows.layers(facts, rows), 'other': scope_rows.other_of(present_files(data, z))})
+        folder = os.path.normpath(os.path.join(data, 'sia', 'base', z)) + os.sep
+        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'unreadable': any(p.startswith(folder) for p in UNREADABLE), 'rows': rows, 'layers': scope_rows.layers(facts, rows), 'other': scope_rows.other_of(present_files(data, z))})
     return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'layers': list(scope_rows.LAYERS), 'layerStates': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
 
 

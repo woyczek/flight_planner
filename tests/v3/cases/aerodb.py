@@ -24761,8 +24761,11 @@ def k734(c):
         zone(data, 'ca', '2026-11-26', now, airways=[], airspaces=[], aeroindex=aero('CYAA'))
         zone(data, 'be', '2026-11-26', now, airways=[], airspaces=spaces)
         zone(data, 'de', '2026-11-26', 1, airways=[seg(i) for i in range(25)], airspaces=spaces)      # built by a parser older than the one of the day
+        zone(data, 'tr', '2026-11-26', now, airspaces=spaces)
+        with open(os.path.join(data, 'sia', 'base', 'tr', '2026-11-26', 'airways.json'), 'w', encoding='utf-8') as f:      # a file that a rebuild is writing at this very moment: cut in the middle
+            f.write('{"schema": 2, "data": [{"route": "A1", "a": {"id": "P1", "lat": 4')
         w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': p} for z, p in
-                                                                                    (('fr', ['LF']), ('es', ['LE']), ('it', ['LI']), ('ie', ['EI']), ('ca', ['CY']), ('be', ['EB']), ('de', ['ED']))}})
+                                                                                    (('fr', ['LF']), ('es', ['LE']), ('it', ['LI']), ('ie', ['EI']), ('ca', ['CY']), ('be', ['EB']), ('de', ['ED']), ('tr', ['LT']))}})
         w(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'aerodromes': {'CYAA': {'SID': 0, 'STAR': 2, 'APP': 0, 'status': 'official'}, 'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'official'}}})
         w(os.path.join(data, 'proc', 'manual', 'index.json'), {'schema': 1, 'aerodromes': {'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'check', 'pages_unread': 4, 'doubt': 0, 'partial': 0}}})
         w(os.path.join(data, 'local', 'xplane', 'net_2610.json'), {'schema': 1, 'source': 'X', 'cycle': '2610', 'zones': {'ie': {'points': [], 'airways': []}}})
@@ -24798,6 +24801,7 @@ def k734(c):
     c.eq((other['fr'], other['it']), ({'obstacles': True, 'mora': False, 'cities': False}, {'obstacles': False, 'mora': False, 'cities': False}), '« Others » is an object apart, with no state: the obstacles, the MORA grid and the cities present or absent in the base of the zone (by the size of the file: France has obstacles only here)', what='other')
     c.ok(all(set(ls) == set(R.LAYERS) for ls in z.values()), str(sorted(set().union(*[set(ls) for ls in z.values()]))), 'no layer « other » in a zone')
     c.eq((failed, 'ok' in r and r['ok']), ({'ok': False, 'reason': 'unreadable'}, True), 'a failure of the computation (an unreadable file, an error of the module) answers { ok: false, reason: unreadable }, never an exception to the launcher', what='failure')
+    c.eq(({k: v['unreadable'] for k, v in r['zones'].items() if k in ('fr', 'es', 'de', 'tr')}, r['ok']), ({'fr': False, 'es': False, 'de': False, 'tr': True}, True), 'a file that a rebuild is writing at this moment (JSON cut in the middle) does not make the verb fail: the zone is said `unreadable` (reading impossible), the others are read; no write, no lock on data/', what='cut file')
     c.eq(R.layers.__module__, 'scope_rows', 'the layers are derived by the pure module that the table uses (one logic)', what='one logic')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as old:
         for n, rows in (('2026-11-26', []), ('2026-10-29', []), ('2026-09-03', []), ('2026-08-06', [seg(0)] * 30)):
