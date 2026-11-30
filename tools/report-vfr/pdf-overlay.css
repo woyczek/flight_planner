@@ -1,15 +1,282 @@
 /* PDF controls extend the existing workbench without changing saved data. */
-.map-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px}
-.pdf-controls{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding-top:10px;border-top:1px solid #e0e8eb;font-size:11px}
-.pdf-switch{white-space:nowrap;font-weight:600}
-.pdf-controls select{width:auto;min-width:115px;max-width:165px;font-size:11px;padding:6px}
-.range-control{display:flex;align-items:center;gap:6px;white-space:nowrap;color:#496472}
-.range-control input{width:86px;accent-color:#16766e;cursor:pointer}
-.range-control output{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;color:#1c4555}
-#pdfOnly{padding:6px 10px;font-size:11px;white-space:nowrap}
-#pdfOnly[aria-pressed=true]{background:#173e51;border-color:#173e51;color:#fff;box-shadow:0 0 0 2px #bbd6de}
-#pdfStatus{font-size:10px;color:#607a87}
-#sourcePanel{top:var(--map-toolbar-bottom,180px)}
-.maplibregl-ctrl-top-right{top:var(--map-toolbar-bottom,180px)!important}
-#sourceSvg[hidden]{display:none}
-@media(max-width:1150px){.map-toolbar{grid-template-columns:1fr}.tools{flex-wrap:wrap;gap:8px}.pdf-controls{gap:8px 10px}.range-control input{width:72px}}
+.map-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px
+}
+.pdf-controls {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid #e0e8eb;
+  font-size: 11px
+}
+.pdf-switch {
+  white-space: nowrap;
+  font-weight: 600
+}
+.pdf-controls select {
+  width: auto;
+  min-width: 115px;
+  max-width: 165px;
+  font-size: 11px;
+  padding: 6px
+}
+.range-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: #496472
+}
+.range-control input {
+  width: 86px;
+  accent-color: #16766e;
+  cursor: pointer
+}
+.range-control output {
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #1c4555
+}
+#pdfOnly {
+  padding: 6px 10px;
+  font-size: 11px;
+  white-space: nowrap
+}
+#pdfOnly[aria-pressed=true] {
+  background: #173e51;
+  border-color: #173e51;
+  color: #fff;
+  box-shadow: 0 0 0 2px #bbd6de
+}
+#pdfStatus {
+  font-size: 10px;
+  color: #607a87
+}
+#sourcePanel {
+  top: var(--map-toolbar-bottom, 180px)
+}
+.maplibregl-ctrl-top-right {
+  top: var(--map-toolbar-bottom, 180px) !important
+}
+#sourceSvg[hidden] {
+  display: none
+}
+.chart-review {
+  padding: 10px;
+  border-bottom: 1px solid #d4dfe3;
+  background: #fff;
+  font-size: 11px
+}
+.chart-review label {
+  display: block;
+  margin: 7px 0
+}
+.chart-review select,
+.chart-review input:not([type=checkbox]) {
+  width: 100%;
+  margin: 3px 0
+}
+.chart-review p {
+  margin: 5px 0
+}
+.review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px
+}
+.review-buttons button {
+  font-size: 10px;
+  padding: 5px
+}
+#sourcePanel {
+  display: flex;
+  flex-direction: column
+}
+#sourcePanel[hidden] {
+  display: none
+}
+#sourceScroll {
+  flex: 1;
+  min-height: 0;
+  height: auto
+}
+.chart-review {
+  flex-shrink: 0;
+  max-height: 240px;
+  overflow: auto
+}
+#sourcePanel.pixel-review {
+  left: 18px;
+  right: 18px;
+  width: auto
+}
+.pixel-review #sourceCanvas {
+  max-width: 1200px;
+  margin: auto
+}
+@media(max-width:1150px) {
+  .map-toolbar {
+    grid-template-columns: 1fr
+  }
+  .tools {
+    flex-wrap: wrap;
+    gap: 8px
+  }
+  .pdf-controls {
+    gap: 8px 10px
+  }
+  .range-control input {
+    width: 72px
+  }
+}
+
+/* The PDF stays visible beside the calibration steps. */
+#workbenchTitle {
+  font-size: 15px;
+  max-width: 290px
+}
+#globalStatus {
+  font-size: 11px;
+  max-width: 680px
+}
+#familyFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+#familyFilters label {
+  white-space: nowrap
+}
+#sourceBody {
+  flex: 1;
+  min-height: 0;
+  display: flex
+}
+#reviewControls {
+  flex: 0 0 310px;
+  overflow: auto;
+  background: #fff;
+  border-right: 1px solid #d4dfe3
+}
+#reviewControls[hidden] {
+  display: none
+}
+#sourceScroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto
+}
+#workPanel {
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5
+}
+#workPanel h2 {
+  font-size: 15px
+}
+#workPanel details {
+  margin: 12px 0;
+  border-top: 1px solid #d4dfe3;
+  padding-top: 8px
+}
+#workPanel summary {
+  font-weight: bold;
+  cursor: pointer
+}
+#workPanel select,
+#workPanel input {
+  width: 100%;
+  margin: 4px 0;
+  padding: 6px
+}
+#workPanel label {
+  display: block
+}
+.calibration-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 5px;
+  align-items: end;
+  margin: 8px 0
+}
+.calibration-reference button {
+  margin-bottom: 4px;
+  font-size: 11px;
+  padding: 6px
+}
+#reviewSave {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 9px;
+  background: #edf4f7;
+  border-bottom: 1px solid #d4dfe3
+}
+#reviewSave button {
+  font-size: 12px
+}
+.chart-review {
+  max-height: none;
+  overflow: visible
+}
+.chart-task {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0;
+  padding: 10px;
+  overflow-wrap: anywhere
+}
+.chart-task strong,
+.chart-task span,
+.chart-task small {
+  display: block;
+  margin: 3px 0
+}
+.chart-task small {
+  color: #496472
+}
+.inventory nav {
+  height: 24vh;
+  min-height: 95px;
+  max-height: 280px
+}
+#taskFilter {
+  width: 100%;
+  margin: 6px 0
+}
+#nextWork {
+  width: 100%;
+  margin-bottom: 8px
+}
+#legacySave[hidden] {
+  display: none
+}
+@media(max-width:900px) {
+  #reviewControls {
+    flex-basis: 250px
+  }
+  #sourcePanel.pixel-review {
+    left: 3px;
+    right: 3px
+  }
+  .calibration-reference {
+    grid-template-columns: 1fr
+  }
+}
+@media(max-width:650px) {
+  #sourceBody {
+    flex-direction: column
+  }
+  #reviewControls {
+    flex: 0 0 42%;
+    border-right: 0;
+    border-bottom: 1px solid #d4dfe3
+  }
+}

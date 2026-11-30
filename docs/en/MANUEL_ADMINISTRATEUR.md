@@ -595,6 +595,10 @@ A few optional readings need Python libraries that the launcher never imports: *
 - **Install**: double-click `installer_bibliotheques.cmd` (Windows) or run `sh installer_bibliotheques.sh` (macOS / Linux), in the folder of the suite. The script says the Python interpreter it uses, what it is going to install (name and requested version) and from where (`https://pypi.org/simple`), then asks “y/N” (no by default), once for PDF reading and once for OCR. It installs for your account only (`--user`, never as an administrator: it refuses to run that way), takes prebuilt versions only, never lowers a version (a library newer than the bound is left as it is) and reads the visible versions again at the end. `--dry-run` shows the command without running anything. **Then restart the launcher.**
 - The names and bounds (`pypdf>=6.21.4,<7`, …) are in one file, `tools/requirements-optional.txt`, read by the script and by the launcher; a line that is not of the form “name>=minimum,<maximum” of a library of the closed list (a pip option, an address, a path) makes the whole file refused.
 
+### Chart review workbench
+
+The chart review workbench (VAC, VACH, approaches, SID, STAR) opens from the launcher: menu "Old pages (V2) › Chart review workbench", or the address `/__setup/chart-review/?icao=LFBD` of this workstation's launcher. It works on the workstation only, never through the local network, the relay or GitHub Pages. It reads the batch prepared under `data/local/chart-review/` (never tracked, never synchronised): without it the workbench answers "batch not built". Your corrections, your target JSON and your findings are saved in that folder only and are found again when you reload; the original PDFs are kept there under their hash. Previews are drawn by the launcher's bounded PDF reader (optional libraries, see above) and the base map is the one of the suite's Map. The workbench installs no procedure.
+
 ### The `data/` folder
 
 - The application and the data are separate. `data/` is a separate, private git repository, placed in the application folder; the code repository ignores it.
