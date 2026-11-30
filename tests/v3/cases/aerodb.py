@@ -21426,13 +21426,13 @@ def k662(c):
         args1 = dict(args, route='KAXS DCT XS1 L1 XM1 DCT KAXE')
         p1 = P.compute(view.to_request(args1), data, os.path.join(data, 'route', 'rad.json.gz'), os.path.join(data, 'route', 'fra.json.gz'))['primary']
     direction = [g for g in p['gaps'] if g.get('code') == 'direction']
-    c.eq(direction, [{'code': 'direction', 'known': ['KA'], 'unknown': ['KU']}], 'the answer says by a STRUCTURED entry (no phrase, no name) the States that the route crosses by airways, written by their OACI prefix (the main one of the aerodromes of the zone: KA, KU — not the code of the zone, xa, xb): the direction is read in KA, not in KU — red before: no such entry, only the line « Sens et vitesses limites »', what='gap')
+    c.eq(direction, [{'code': 'direction', 'known': ['KA'], 'fallback': [], 'unknown': ['KU']}], 'the answer says by a STRUCTURED entry (no phrase, no name) the States that the route crosses by airways, written by their OACI prefix (the main one of the aerodromes of the zone: KA, KU — not the code of the zone, xa, xb): the direction is read in KA, not in KU — red before: no such entry, only the line « Sens et vitesses limites »', what='gap')
     points = [(i['code'], i['values']['via'], i['values']['state'], i['text']) for i in p['issues'] if str(i.get('code', '')).startswith('direction')]
     c.eq(points, [('direction_unknown', 'L2', 'KU', 'Sens de L2 inconnu en KU.')], 'the airway taken in the State where its direction is unknown is a point NOT VERIFIED, named (once per airway and State); the airway of KA, whose direction the base gives, is not', what='point')
     c.eq(([u['code'] for u in p['unverifiable'] if u['code'].startswith('direction')], p['verdict']), (['direction_unknown'], 'unverifiable'), 'the point is in the list of what the control could not verify; the verdict stays « unverifiable »', what='verdict')
     c.eq(([g.get('name') for g in p['gaps'] if g.get('name') and 'ens' in g['name'].lower()], [g['name'] for g in p['gaps'] if g.get('name') == 'Vitesses limites' and 'sens' not in g['reason'].lower()]), ([], ['Vitesses limites']), 'the line of the limits of speed keeps its phrase and no longer says « sens » (the false half is gone)', what='speeds')
     d1 = [g for g in p1['gaps'] if g.get('code') == 'direction']
-    c.eq((d1, [i for i in p1['issues'] if str(i.get('code', '')).startswith('direction')]), ([{'code': 'direction', 'known': ['KA'], 'unknown': []}], []), 'a route that takes only the airway whose direction the base gives: the State is « known », no point not verified', what='known only')
+    c.eq((d1, [i for i in p1['issues'] if str(i.get('code', '')).startswith('direction')]), ([{'code': 'direction', 'known': ['KA'], 'fallback': [], 'unknown': []}], []), 'a route that takes only the airway whose direction the base gives: the State is « known », no point not verified', what='known only')
 
 
 @case('K536', 'Route engine, SOG-0576 (lot C, the family C): the search no longer flies a lane of Switzerland or Italy above the floor of the free route (`CAP_SEARCH` true by default: the ceiling of those lanes is the floor in the graph of the search) — with another route it takes that one and the control finds nothing to say about the floor; with none it searches AGAIN without the cap (never a route lost, never a bridge over a gap that the cap alone makes): the route is the one of the lane and the control says the infraction',
@@ -24297,3 +24297,119 @@ def k726(c):
     c.eq(A.nats_filter(names), ['zones/gb/' + n for n in (aip[1], obs[1], uas[1])] + ['zones/gb/' + other[0], 'XML_SIA_2027-01-21.xml'], 'the filter keeps the order, leaves every other source alone, and a name with an impossible date is no set', what='filter')
     c.eq(A.report(names)['nats']['cycle'], '2027-01-21', 'the cycle the zone is given is the one of the file the build reads (the newest AIP)', what='report')
     c.ok('airways' in BS.SOURCE_FACTS['nats'][2], BS.SOURCE_FACTS['nats'], 'NATS is declared to give airways (the reader reads 220 routes and 1 217 segments of the UK AIP)')
+
+
+@case('K727', 'X-Plane fallback, SOG-0748: with NO local network the airways of an official State are exactly what the base gives (no sense, no mark, no count) — the answer says « unknown » for its sense; and a State whose base already gives the sense is not touched by a network that says the contrary',
+      'K', static=True,
+      rule='SOG-0748 (the ergonomist, 30 Nov 2026, choice B): the fallback only gives what the official network does not know; without data/local/xplane the engine reads the base alone; the fact « sense of the airways » (SOG-0669) is now three lists known / fallback / unknown, and without the fallback `fallback` is empty; red before: the fact has two lists')
+def k727(c):
+    import datetime
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools'), str(c.root / 'tests' / 'v3')]
+    import route_fixture as RF
+    import xplane_net as X
+    from route_engine import engine
+    pos = {'OLZOM': (48.15, 2.26), 'SITET': (50.2, 0.2), 'KEPAD': (52.0, -3.0), 'BOYNE': (53.62, -5.35)}
+    pt = lambda i: {'id': i, 'lat': pos[i][0], 'lon': pos[i][1]}
+    seg = lambda route, a, b, **k: {'route': route, 'a': pt(a), 'b': pt(b), 'lower': 9500, 'upper': 66000, **k}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        d = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+        import json
+        with open(os.path.join(d, 'airways.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': 'airways', 'data': [seg('A1', 'OLZOM', 'SITET'), seg('A1', 'SITET', 'KEPAD'), seg('K9', 'KEPAD', 'BOYNE', dir='B'), seg('K9', 'BOYNE', 'OLZOM', dir='FB')]}, f)
+        floor = engine.Nav.XPLANE_MIN_OFFICIAL
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3
+        try:
+            def nav():
+                engine.DATA_DIR = None
+                return engine.Nav(td, datetime.date(2026, 11, 10))
+            n0 = nav()
+            X.save(data, {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'xx': {'points': [], 'airways': [
+                {**seg('K9', 'KEPAD', 'BOYNE'), 'dir': 'F'}, {**seg('K9', 'BOYNE', 'OLZOM'), 'dir': 'F'}]}}})
+            n1 = nav()
+        finally:
+            engine.Nav.XPLANE_MIN_OFFICIAL = floor
+    sense = lambda n: sorted((e['route'], e.get('dir'), e.get('dir_src')) for e in n.edges)
+    c.eq(sense(n0), [('A1', None, None), ('A1', None, None), ('K9', 'B', None), ('K9', 'FB', None)], 'without the local network: the sense of the base and nothing else, no mark', what='no net')
+    c.eq([{k: v for k, v in x.items() if k in ('zone', 'segments', 'dir_from_xplane', 'limits_from_xplane')} for x in n0.coverage], [{'zone': 'xx', 'segments': 4}], 'and the coverage has no count of the fallback', what='coverage')
+    c.eq(sense(n1), [('A1', None, None), ('A1', None, None), ('K9', 'B', None), ('K9', 'FB', None)], 'with a network that gives a sense to segments the base already gives it for (K9: B and FB): the base wins, nothing is replaced, nothing is marked', what='base wins')
+    state = lambda z: 'LF'
+    F = lambda n, flown: engine.xplane_fill.direction_fact(flown, n.direction_routes(), state)
+    c.eq(F(n0, {'xx': ['A1']}), [{'code': 'direction', 'known': [], 'fallback': [], 'unknown': ['LF']}], 'the fact is three lists: A1 has no sense in the base, no fallback: unknown', what='unknown')
+    c.eq((F(n0, {'xx': ['K9']}), F(n0, {})), ([{'code': 'direction', 'known': ['LF'], 'fallback': [], 'unknown': []}], []), 'K9 has its sense in the base: known, `fallback` empty ; a route with no airway: no fact', what='known')
+
+
+@case('K728', 'X-Plane fallback, SOG-0748: an official State WITHOUT sense receives from the local network the sense and the limits of the EQUAL segments (same ends, same airway), field by field, never replacing an official value, marked on the segment and counted in the coverage; no segment is added to it; the fact says « fallback » for what it took, and per State the worst state wins',
+      'K', static=True,
+      rule='SOG-0748 (the ergonomist, 30 Nov 2026, choice B and its five conditions): « le repli n\'ajoute des tronçons qu\'à une zone sans réseau officiel ; pour une zone officielle sans sens, il donne seulement le sens et les limites aux tronçons officiels égaux » — field by field, strict equality (the ends are the same points: an identifier alone is not enough), no deduction along an airway cut otherwise, each value says its source (`dir_src`, `limits_src`), the count by zone in the coverage; the zones the build writes are those with fewer than 20 segments or fewer than 20 with a sense; red before: the official segments stay without sense')
+def k728(c):
+    import datetime
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path[:0] = [str(c.root / 'tools'), str(c.root / 'tests' / 'v3')]
+    import route_fixture as RF
+    import xplane_net as X
+    from route_engine import engine
+    from regen import xplane as XB
+    pos = {'OLZOM': (48.15, 2.26), 'SITET': (50.2, 0.2), 'KEPAD': (52.0, -3.0), 'BOYNE': (53.62, -5.35)}
+    pt = lambda i, far=0.0: {'id': i, 'lat': pos[i][0] + far, 'lon': pos[i][1]}
+    seg = lambda route, a, b, far=0.0, **k: {'route': route, 'a': pt(a, far), 'b': pt(b), 'lower': 9500, 'upper': 66000, **k}
+    official = [
+        seg('A1', 'OLZOM', 'SITET'),                 # the network gives F, written the same way; its limits (1000 / 99000) are NOT taken: the base has its own
+        seg('A1', 'SITET', 'KEPAD'),                 # the network writes it KEPAD -> SITET with F: here it is B
+        seg('A1', 'KEPAD', 'BOYNE'),                 # F, and a namesake KEPAD 3 degrees away that says B: not the same segment
+        seg('B2', 'SITET', 'BOYNE'),                 # two equal segments that contradict each other (F and B): nothing is taken
+        {'route': 'C3', 'a': pt('OLZOM'), 'b': pt('KEPAD'), 'upper': 66000},      # no lower limit, no sense: the network gives 3000 for the lower limit, and no sense (it has none)
+        seg('D4', 'OLZOM', 'BOYNE'),                 # the network has D4 OLZOM-SITET only: the airway is cut otherwise, nothing is deduced
+        seg('F7', 'KEPAD', 'OLZOM', dir='FB')]       # the base gives FB: the network says F, the base wins
+    x = lambda route, a, b, **k: {**seg(route, a, b), **k}
+    net_ways = [x('A1', 'OLZOM', 'SITET', dir='F', lower=1000, upper=99000), x('A1', 'KEPAD', 'SITET', dir='F'), x('A1', 'KEPAD', 'BOYNE', dir='F'), {**seg('A1', 'KEPAD', 'BOYNE', far=3.0), 'dir': 'B'},
+                x('B2', 'SITET', 'BOYNE', dir='F'), x('B2', 'SITET', 'BOYNE', dir='B'), x('C3', 'OLZOM', 'KEPAD', lower=3000, upper=40000), x('D4', 'OLZOM', 'SITET', dir='FB'),
+                x('F7', 'KEPAD', 'OLZOM', dir='F'), x('E5', 'SITET', 'OLZOM', dir='FB')]      # E5 is in no official segment: it is NEVER added
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        with open(os.path.join(data, 'sia', 'base', 'xx', '2026-10-29', 'airways.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': 'airways', 'data': official}, f)
+        X.save(data, {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'xx': {'points': [], 'airways': net_ways}}})
+        floor = engine.Nav.XPLANE_MIN_OFFICIAL
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3
+        try:
+            engine.DATA_DIR = None
+            n = engine.Nav(td, datetime.date(2026, 11, 10))
+        finally:
+            engine.Nav.XPLANE_MIN_OFFICIAL = floor
+        build_zones = XB.without_network(data, {'xx': [[-5.0, 40.0, 5.0, 60.0]]})
+    ids = lambda e: (n.nodes[e['a']]['id'], n.nodes[e['b']]['id'])
+    by = {(e['route'], ids(e)): e for e in n.edges}
+    c.eq(len(n.edges), 7, 'no segment is added: seven official segments, the network\'s E5 and the other pieces stay out', what='no segment added')
+    c.eq({k: (e.get('dir'), e.get('dir_src')) for k, e in by.items()},
+         {('A1', ('OLZOM', 'SITET')): ('F', 'xplane'), ('A1', ('SITET', 'KEPAD')): ('B', 'xplane'), ('A1', ('KEPAD', 'BOYNE')): ('F', 'xplane'), ('B2', ('SITET', 'BOYNE')): (None, None),
+          ('C3', ('OLZOM', 'KEPAD')): (None, None), ('D4', ('OLZOM', 'BOYNE')): (None, None), ('F7', ('KEPAD', 'OLZOM')): ('FB', None)},
+         'the sense of the equal segment: as written (F), turned over when the network writes it the other way (B), the namesake 3 degrees away is not it, a contradiction gives nothing, a segment cut otherwise nothing, and the sense of the base is never replaced (FB)', what='senses')
+    a1, c3 = by[('A1', ('OLZOM', 'SITET'))], by[('C3', ('OLZOM', 'KEPAD'))]
+    c.eq(((a1['lower'], a1['upper'], a1.get('limits_src')), (c3.get('lower'), c3['upper'], c3.get('limits_src'))), ((9500, 66000, None), (3000, 66000, 'xplane')),
+         'the limits: an official value is never replaced (1000 / 99000 not taken), a limit the base lacks is taken (3000) and says its source, the other one (40000) stays the base\'s', what='limits')
+    cov = [{k: v for k, v in z.items() if k in ('zone', 'segments', 'dir_from_xplane', 'limits_from_xplane')} for z in n.coverage]
+    c.eq(cov, [{'zone': 'xx', 'segments': 7, 'dir_from_xplane': 3, 'limits_from_xplane': 1}], 'the coverage says, for the zone, the official segments that received a sense (3 of 7) and a limit (1)', what='coverage')
+    state = lambda z: 'LF'
+    known = n.direction_routes()
+    c.eq({k: known[k] for k in sorted(known)}, {('xx', 'A1'): 'fallback', ('xx', 'B2'): False, ('xx', 'C3'): False, ('xx', 'D4'): False, ('xx', 'F7'): 'official'},
+         'the sense of a route: « fallback » when it comes from the network, « official » when the base gives it', what='routes')
+    F = lambda flown: engine.xplane_fill.direction_fact(flown, known, state)
+    c.eq([F({'xx': ['A1']}), F({'xx': ['F7']}), F({'xx': ['A1', 'F7']}), F({'xx': ['A1', 'B2']})],
+         [[{'code': 'direction', 'known': [], 'fallback': ['LF'], 'unknown': []}], [{'code': 'direction', 'known': ['LF'], 'fallback': [], 'unknown': []}],
+          [{'code': 'direction', 'known': [], 'fallback': ['LF'], 'unknown': []}], [{'code': 'direction', 'known': [], 'fallback': [], 'unknown': ['LF']}]],
+         'the fact in three lists: a route by the network\'s sense is « fallback », by the base\'s « known », and in a State the worst route wins (unknown, then fallback, then known)', what='fact')
+    knownz = {('za', 'L1'): 'official', ('zb', 'L2'): 'fallback', ('zc', 'L3'): False}
+    c.eq(engine.xplane_fill.direction_fact({'za': ['L1'], 'zb': ['L2'], 'zc': ['L3']}, knownz, lambda z: 'LF' if z in ('za', 'zb') else 'ED'),
+         [{'code': 'direction', 'known': [], 'fallback': ['LF'], 'unknown': ['ED']}], 'two zones of one State: the worst state wins (known and fallback: fallback); another State unknown', what='worst')
+    c.eq(build_zones, ['xx'], 'the build writes this zone: its base has 7 segments but none with a sense (fewer than 20 with a sense)', what='build zone')
