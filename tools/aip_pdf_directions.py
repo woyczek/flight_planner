@@ -43,10 +43,22 @@ def _prune(folder,keep=8):
     except OSError:pass
 
 
+def _signature():
+    return hashlib.sha256((Path(__file__).with_name('pdf_words_child.py')).read_bytes()).hexdigest()[:16]
+
+
+def forget(digest,data):
+    """Removes the cache of the native evidence of ONE document (its hash) and the checkpoints of its reading: the files of this hash only."""
+    import shutil
+    if not re.fullmatch(r'[0-9a-f]{64}',str(digest)):return
+    cache=Path(data).resolve()/'local/directions/native'/_signature()/(digest+'.json')
+    shutil.rmtree(cache.with_suffix(''),ignore_errors=True);cache.unlink(missing_ok=True)
+
+
 def capture(body,data,max_pages=2000,progress=None,keep=8):
     import pdf_guard
     if type(max_pages) is not int or not 1<=max_pages<=2000:raise ValueError('positioned ENR page bound differs')
-    signature=hashlib.sha256((Path(__file__).with_name('pdf_words_child.py')).read_bytes()).hexdigest()[:16]
+    signature=_signature()
     digest=hashlib.sha256(body).hexdigest();cache=Path(data).resolve()/'local/directions/native'/signature/(digest+'.json')
     value=_load(cache,128*1024*1024)
     if value and value.get('sha256')==digest:

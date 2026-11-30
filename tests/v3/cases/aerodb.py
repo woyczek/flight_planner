@@ -26073,14 +26073,36 @@ def k757(c):
         send(piece('Z815', '12 NOV 2026', evidence=False))
         folder_data = Path(data) / 'sia' / 'zones' / 'xx'
         before = sorted(p.name for p in folder_data.iterdir())
+        import aip_pdf_directions as D
+        cache = Path(data) / 'local' / 'directions' / 'native' / D._signature()
+        hashes = [p.stem for p in (Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf')]
+        for h in hashes:      # the native evidence that the readings of the job leave behind (a cache and the checkpoints of each piece), and one of ANOTHER document
+            (cache / h).mkdir(parents=True, exist_ok=True)
+            (cache / h / '00000.json').write_text('{}', encoding='utf-8')
+            (cache / (h + '.json')).write_text('{}', encoding='utf-8')
+        (cache / ('9' * 64 + '.json')).write_text('{}', encoding='utf-8')
         try:
             run()
             refused = None
         except U.Refused as r:
             refused = r.code
         c.eq((refused, sorted(p.name for p in folder_data.iterdir())), ('unread-direction', before), 'a piece whose direction is unread: the whole assembly installs nothing (the candidate is kept under local/directions), the set already installed is untouched', what='unread')
+        c.eq(sorted(p.name for p in cache.iterdir()), ['9' * 64 + '.json'], 'whatever the end of the job (here a refusal), the native caches of ITS pieces are removed (the disk stays within the bounds of the reserve); the cache of another document is not touched (Sécurisation)', what='native caches')
         dropped = U.collection_drop(data, 'modelais')
         c.eq((dropped['ok'], U.collection_status(data, 'modelais')['pieces']), (True, 0), 'the reserve of ONE source is emptied by its own gesture', what='drop')
+        for x in (new, other):
+            send(x)
+        names = sorted(p.name for p in (Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf'))
+        real, count = U._sha, []
+
+        def vanishing(path):
+            count.append(path)
+            if len(count) == 1:      # a concurrent upload cleaned the folder, a piece reached seven days, the reserve was emptied: the OTHER piece is gone
+                (Path(data) / 'local' / 'collections' / 'modelais' / names[1]).unlink()
+            return real(path)
+        with patch.object(U, '_sha', side_effect=vanishing):
+            gone = run()
+        c.eq((gone['ok'], [(x['why']) for x in gone['discarded']], len(gone['routes'])), (True, ['gone'], 1), 'a piece that disappears during the assembly is named (gone) and the job goes on with the others: it does not die', what='gone')
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
