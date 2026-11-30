@@ -1,0 +1,9 @@
+jsPDF (parallax), version 4.2.1, licence MIT (jspdf.LICENSE). Utilisé par apps/cpco/mission_editor.html (brief, dossiers d'opération, exercice : window.jspdf.jsPDF).
+Source : registre npm, paquet jspdf@4.2.1, archive https://registry.npmjs.org/jspdf/-/jspdf-4.2.1.tgz
+(3 963 861 octets), SHA-512 publiée par le registre, contrôlée avant extraction :
+  sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==
+Fichier gardé (dist/jspdf.umd.min.js de l'archive, tel quel) : 420 165 octets, SHA-256 en base 64 (la même que celle de jsDelivr) :
+  5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=
+Posé le 30 nov. 2026 (Q-0140 lot B, Q-0149 : choix de l'utilisateur, « 4.2.1 (corrige les avis) ») : remplace la 2.5.2. Avis lus avant (GitHub, parallax/jsPDF) :
+toute la lignée 3.x (≤ 3.0.4) restait touchée (CVE-2025-68428 critique, injection HTML dans les méthodes de sortie, injection d'objets PDF, DoS d'images) ; la 4.0.0 ne
+change, pour un navigateur, que le chargement de fichiers de Node. Ne jamais éditer ce fichier ; une mise à jour = un nouveau SOURCE et un nouveau contrôle (cas I70).

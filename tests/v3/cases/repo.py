@@ -4563,3 +4563,41 @@ console.log(JSON.stringify(out));
     left = [str(f.relative_to(c.root)) for p in ('frame', 'modules', 'shared', 'apps') for f in (c.root / p).rglob('*')
             if f.suffix in ('.js', '.html') and f.name not in ('js-yaml.min.js', 'original.html') and 'cdn.jsdelivr.net/npm/js-yaml' in f.read_text(encoding='utf-8', errors='ignore')]
     c.eq(left, [], 'no file asks js-yaml of jsDelivr', what='CDN address')
+
+
+@case('I70', 'jsPDF 4.2.1 (the published file): a hostile text put in a script or in an annotation colour cannot leave its PDF string, and the brief of the editor is still made (Q-0140 lot B)', 'I', static=True,
+      rule='Q-0140 / Q-0149 (the user, 30 Nov 2026: « 4.2.1 (corrige les avis) »), audit lot 5 (B): apps/cpco/jspdf.umd.min.js was jsPDF 2.5.2, open to the whole list of advisories of the 3.x and 4.0-4.2 lines (GHSA-9vjf-qc39-jprp object injection by addJS, GHSA-7x6v-j9x4-qf24 by the colour of a free text annotation, GHSA-wfv2-pwc8-crg5 HTML injection in the output methods…); it is now the dist/jspdf.umd.min.js of the npm package jspdf@4.2.1 (SHA-512 of the registry checked before extraction, SHA-256 kept here). Red before: the 2.5.2 file wrote `/JS (x) >> /INJECTED (1)` and `color:#0 0 0) /INJECTED2 (1)` (the string closed by the hostile text; played on the old file on 30 Nov)')
+def i70(c):
+    import base64
+    import hashlib
+    import json
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node absent: the library is run in node')
+    f = c.root / 'apps' / 'cpco' / 'jspdf.umd.min.js'
+    raw = f.read_bytes()
+    c.eq((len(raw), base64.b64encode(hashlib.sha256(raw).digest()).decode()), (420165, '5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ='), 'the size and the SHA-256 of dist/jspdf.umd.min.js of jspdf@4.2.1', what='published file')
+    note = (c.root / 'apps' / 'cpco' / 'jspdf.SOURCE.txt').read_text(encoding='utf-8')
+    c.ok('sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==' in note and 'jspdf@4.2.1' in note, note[:160], 'jspdf.SOURCE.txt names the package, the version and the SHA-512 of the registry')
+    c.ok('| jsPDF | 4.2.1 |' in (c.root / 'LICENSE.md').read_text(encoding='utf-8'), '', 'LICENSE.md gives the version')
+    script = r"""
+const fs = require('fs'); const m = { exports: {} };
+new Function('module', 'exports', fs.readFileSync(process.argv[1], 'utf8')).call(m.exports, m, m.exports);
+const { jsPDF } = m.exports, out = {};
+let d = new jsPDF(); d.addJS('x) >> /INJECTED (1'); let s = d.output();
+out.addJS = (s.split('\n').find(l => l.includes('INJECTED')) || '').trim();
+d = new jsPDF(); d.createAnnotation({ type: 'freetext', bounds: { x: 10, y: 10, w: 50, h: 10 }, contents: 'a', color: '0 0 0) /INJECTED2 (1' }); s = d.output();
+out.freetext = (s.match(/.{30}INJECTED2.{12}/) || [''])[0];
+d = new jsPDF(); d.text('Brief é œ', 10, 10); d.addPage(); d.text('page 2', 10, 10); out.pages = d.getNumberOfPages(); out.head = d.output().slice(0, 5);
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script, str(f)], capture_output=True, text=True, timeout=60, encoding='utf-8')
+    c.eq(r.returncode, 0, 'node reads the library', what=r.stderr[-200:])
+    got = json.loads(r.stdout)
+    bs = chr(92)
+    c.ok(f'x{bs}) >> /INJECTED' in got['addJS'] and '(x) >>' not in got['addJS'], got['addJS'], 'a script with a closing parenthesis stays inside its PDF string (the closing parenthesis is escaped)')
+    c.ok(f'0 0 0{bs}) /INJECTED2' in got['freetext'], got['freetext'], 'a colour of a free text annotation cannot close its string either')
+    c.eq((got['pages'], got['head']), (2, '%PDF-'), 'a document of two pages is made', what='document')
+    # the page that makes the brief still reads the library the way it did, and asks it of nobody else
+    page = (c.root / 'apps' / 'cpco' / 'mission_editor.html').read_text(encoding='utf-8')
+    c.ok('<script src="jspdf.umd.min.js"></script>' in page and 'window.jspdf' in page and 'cdn.jsdelivr.net' not in page, '', 'mission_editor.html reads apps/cpco/jspdf.umd.min.js (window.jspdf.jsPDF), no CDN')
