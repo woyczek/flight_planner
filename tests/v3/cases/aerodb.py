@@ -24646,26 +24646,32 @@ def k732(c):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(obj, f)
 
-    def zone_files(data, zone, cycle, airways, icaos):
+    def zone_files(data, zone, cycle, airways, icaos, repeat=1, sense=0):
         folder = os.path.join(data, 'sia', 'base', zone, cycle)
-        seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
-        put(os.path.join(folder, 'airways.json'), {'schema': 2, 'zone': zone, 'cycle': cycle, 'kind': 'airways', 'data': [seg(i) for i in range(airways)]})
+        seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000, **({'dir': 'F'} if i < sense else {})}
+        put(os.path.join(folder, 'airways.json'), {'schema': 2, 'zone': zone, 'cycle': cycle, 'kind': 'airways', 'data': [seg(i) for _ in range(repeat) for i in range(airways)]})      # `repeat` : le même tronçon écrit plusieurs fois (SOG-0740)
         put(os.path.join(folder, 'aeroindex.json'), {'schema': 2, 'zone': zone, 'cycle': cycle, 'kind': 'aeroindex', 'data': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[a, a, 40.0, 1.0, 10, 0, 0] for a in icaos]}})
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         zone_files(data, 'fr', '2026-11-26', 25, ['LFAA', 'LFBB', 'LFCC'])
-        zone_files(data, 'es', '2026-10-29', 25, ['LEAA'])
+        zone_files(data, 'es', '2026-10-29', 25, ['LEAA'], repeat=3, sense=10)
+        zone_files(data, 'ca', '2026-11-26', 0, ['CYAA'])
         zone_files(data, 'ie', '2026-11-26', 5, ['EIAA'])
         zone_files(data, 'be', '2026-11-26', 0, ['EBAA'])
         zone_files(data, 'it', '2026-11-26', 0, ['LIAA'])
         put(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'kind': 'index', 'zones': {
             'fr': {'cycle': '2026-11-26', 'prefixes': ['LF']}, 'es': {'cycle': '2026-11-26', 'prefixes': ['LE']}, 'ie': {'cycle': '2026-11-26', 'prefixes': ['EI']},
             'be': {'cycle': '2026-11-26', 'prefixes': ['EB']}, 'it': {'cycle': '2026-11-26', 'prefixes': ['LI']},
+            'ca': {'cycle': '2026-11-26', 'prefixes': ['CY']},
             'xx': {'cycle': '../x.json', 'prefixes': ['C:\\\\secret', 'XX']}}})      # a manifest written by anyone: a text for a cycle, a path for a prefix
         # procedures: LFAA reads clean (2 SID), LFBB has pages not read (1 SID), LFCC has none; Italy holds nothing
         put(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {
-            'LFAA': {'SID': 2, 'STAR': 1, 'APP': 3, 'status': 'official'}, 'LFBB': {'SID': 1, 'STAR': 0, 'APP': 2, 'status': 'official'}, 'LFCC': {'SID': 0, 'STAR': 0, 'APP': 0, 'status': 'official'}}})
+            'LFAA': {'SID': 2, 'STAR': 1, 'APP': 3, 'status': 'official'}, 'LFBB': {'SID': 1, 'STAR': 0, 'APP': 2, 'status': 'official'}, 'LFCC': {'SID': 0, 'STAR': 0, 'APP': 0, 'status': 'official'},
+            'CYAA': {'SID': 0, 'STAR': 2, 'APP': 0, 'status': 'official'}}})
+        # the records say where they come from (the `kind` of the source of their first procedure): the State with no reader of the register (Canada) holds airports read from a public file
+        put(os.path.join(data, 'proc', '2026-11-26', 'LFAA.json'), {'procedures': [{'kind': 'SID', 'source': {'kind': 'eaip', 'ref': 'x'}}]})
+        put(os.path.join(data, 'proc', '2026-11-26', 'CYAA.json'), {'procedures': [{'kind': 'STAR', 'source': {'kind': 'cifp', 'ref': 'x'}}]})
         put(os.path.join(data, 'proc', 'manual', 'index.json'), {'schema': 1, 'aerodromes': {
             'LFBB': {'SID': 1, 'STAR': 0, 'APP': 2, 'status': 'check', 'pages_unread': 3, 'doubt': 0}, 'EIAA': {'SID': 4, 'STAR': 0, 'APP': 0, 'status': 'check', 'pages_unread': 0, 'doubt': 0, 'partial': 0}}})
         put(os.path.join(data, 'sia', 'vfr', 'LFAA.json'), {'x': 1})
@@ -24679,12 +24685,18 @@ def k732(c):
         T.main(['--data', data, '--format', 'json', '--out', out])
         written = json.load(open(out, encoding='utf-8'))
         by = {s['zone']: s['rows'] for s in table['states']}
+        # an entry of the register that names NO zone is a tool of the workstation: no reader of the launcher, so no gesture; an entry that names the zone is one
+        tool = {'id': 'tool', 'reader': 'proc_x', 'zones': (), 'prefixes': ('LI',), 'source': {'id': 'tool'}, 'licence': {}}
+        wired = {'id': 'wired', 'reader': 'proc_x', 'zones': ('it',), 'prefixes': ('LI',), 'source': {'id': 'ead-basic'}, 'licence': {}}
+        by_tool = {s['zone']: s['rows'] for s in T.build(data, readers=[tool])['states']}
+        by_wired = {s['zone']: s['rows'] for s in T.build(data, readers=[tool, wired])['states']}
+        pure = (ROOT / 'tools' / 'scope_rows.py').read_text(encoding='utf-8')
         text = json.dumps(table, ensure_ascii=False)
         md = T.markdown(table)
         path_in_table = td in text or '.json' in text or '\\\\' in text or 'secret' in text
         trapped = (by['xx']['airways']['cycle'], [s['prefixes'] for s in table['states'] if s['zone'] == 'xx'], [s['cycle'] for s in table['states'] if s['zone'] == 'xx'])
     c.eq((table == again, written == table, before == after), (True, True, True), 'replayable (the same files give the same table, and the table written by `--out` is it) and read-only (no file created or changed under the data)', what='replay')
-    c.eq(by['fr']['airways'], {'state': 'read', 'held': 25, 'cycle': '2026-11-26', 'sources': ['sia'], 'fallback': '', 'gesture': 'none'}, 'France: 25 airways at the cycle in force, the official source named, nothing to do', what='fr airways')
+    c.eq(by['fr']['airways'], {'state': 'read', 'held': 25, 'sense': 0, 'cycle': '2026-11-26', 'sources': ['sia'], 'fallback': '', 'gesture': 'none'}, 'France: 25 airways at the cycle in force, the official source named, nothing to do', what='fr airways')
     c.eq(by['es']['airways']['gesture'], 'rebuild', 'Spain: 25 airways but read at a cycle older than the one in force (2026-10-29): rebuild the zone', what='es rebuild')
     c.eq((by['ie']['airways']['state'], by['ie']['airways']['held'], by['ie']['airways']['fallback'], by['ie']['airways']['gesture']), ('partial', 5, 'xplane', 'tick-personal'), 'Ireland: 5 segments (fewer than 20) are read in part, the X-Plane fallback of the workstation is said, the official source asks the box of personal use', what='ie airways')
     c.eq((by['be']['airways']['state'], by['be']['airways']['gesture'], by['it']['airways']['state'], by['it']['airways']['gesture']), ('reader-idle', 'tick-personal', 'none', 'none'),
@@ -24693,6 +24705,12 @@ def k732(c):
          'France SID: two airports read, one of them with pages not read: read in part (2 airports, 1 to check); STAR: one airport, nothing flagged: read; approaches: two airports', what='fr procedures')
     c.eq((by['it']['sid']['state'], by['it']['sid']['gesture'], by['be']['sid']['state'], by['be']['sid']['gesture']), ('reader-idle', 'read-procedures', 'reader-idle', 'read-procedures'),
          'Italy and Belgium: the register has a reader for the State and the workstation holds nothing: « Lire les procédures »', what='idle')
+    c.eq((by_tool['it']['sid']['state'], by_tool['it']['sid']['gesture'], by_wired['it']['sid']['state'], by_wired['it']['sid']['gesture']), ('none', 'none', 'reader-idle', 'read-procedures'),
+         'an entry of the register that names no zone (a tool of the workstation, « not wired in the launcher ») is no reader for the pilot and gives no gesture; the one that names the zone does', what='tool')
+    c.eq((by['ca']['star']['state'], by['ca']['star']['held'], by['ca']['star']['sources'], by['ca']['star']['gesture'], by['fr']['sid']['sources']), ('read', 1, ['cifp'], 'none', ['eaip']),
+         'the source of what is read is the one the records say (a State with no reader of the register holds airports read from a public file: source cifp, nothing to do); never an empty source', what='record sources')
+    c.eq((by['es']['airways']['held'], by['es']['airways']['sense']), (25, 10), 'the same segment written three times is ONE (25, not 75), and the part of them whose sense is read is counted (10)', what='distinct')
+    c.ok(not re.search(r'\bopen\(|\bimport (?:os|sys|subprocess|socket|json)\b|\bsafe_json\b', pure), 'scope_rows', 'the derivation of the rows (tools/scope_rows.py) is PURE: it opens no file, imports nothing that reads (the same function is called by the table and by base/coverage)')
     c.eq((by['fr']['vfr']['state'], by['fr']['vfr']['held'], by['be']['vfr']['state'], by['fr']['ground']['state'], by['fr']['ground']['held']), ('read', 1, 'none', 'read', 1),
          'VFR charts: the one of France is read (one airport), no reader for the other States; the ground layer: one airport of France read', what='vfr ground')
     c.ok('dk' in by and by['dk']['sid']['state'] == 'none' and by['dk']['airways']['state'] == 'none', str(by.get('dk', {}).get('sid')), 'a State that the register names with no reader (Denmark) has its line even without a zone in the base: no reader')

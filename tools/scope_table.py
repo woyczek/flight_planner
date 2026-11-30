@@ -32,13 +32,12 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import proc_readers  # noqa: E402
 import safe_json  # noqa: E402
+import scope_rows  # noqa: E402
+from scope_rows import GESTURES, MIN_OFFICIAL, SORTS, STATES  # noqa: E402,F401  (la dérivation est dans scope_rows : une seule logique)
 from regen import base_sources as BS  # noqa: E402
 
-MIN_OFFICIAL = 20       # le seuil du moteur (engine.XPLANE_MIN_OFFICIAL, regen/xplane.MIN_OFFICIAL) : un État dont la base a moins de tronçons de voie n'a pas de réseau officiel
 MAX_BYTES = 80 * 1024 * 1024
-SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground')
-STATES = ('read', 'partial', 'reader-idle', 'none')
-GESTURES = ('none', 'read-procedures', 'deposit-file', 'rebuild', 'tick-personal')
+VFR_READER_ZONES = ('fr',)      # le verbe `vfr/build` du lanceur (tools/regen/vfr.py) ne lit que les cartes VAC du SIA : la France (le seul fait écrit à la main ici ; K732 le compare à l'en-tête du verbe)
 CYCLE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 ICAO = re.compile(r'^[A-Z0-9]{4}$')
 PREFIX = re.compile(r'^[A-Z0-9]{1,4}$')
@@ -87,18 +86,25 @@ def base_zones(data):
 
 
 def airways_of(data, zone):
-    """(nombre de tronçons, cycle) du dernier cycle de la zone dont le fichier des voies n'est pas vide ; (0, None) sans fichier."""
+    """(tronçons DISTINCTS, dont le sens est lu, cycle) du dernier cycle de la zone dont le fichier des voies n'est pas vide ; (0, 0, None) sans fichier. Un tronçon écrit plusieurs fois (une base construite sur trois fichiers d'un même jeu : SOG-0740) n'est compté qu'une fois : sa clé est la voie et ses deux extrémités."""
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
         cycles = sorted((c for c in os.listdir(folder) if CYCLE.match(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
-        return 0, None
+        return 0, 0, None
     for c in cycles:
         doc = _json(os.path.join(folder, c, 'airways.json'))
         items = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(items, list) and items:
-            return len(items), c
-    return 0, None
+            seen = {}
+            for w in items:
+                try:
+                    seen.setdefault((w['route'], w['a']['id'], w['b']['id']), w.get('dir') in ('F', 'B', 'FB'))
+                except (KeyError, TypeError, AttributeError):
+                    continue
+            if seen:
+                return len(seen), sum(1 for v in seen.values() if v), c
+    return 0, 0, None
 
 
 def aeroindex_of(data, zone):
@@ -168,12 +174,6 @@ def ground_airports(data):
     return named or [x for x in listed_airports(os.path.join(data, 'proc', 'ground')) if x != 'index']
 
 
-def registry_of(zone, main_prefix, readers=None):
-    """(entrées du registre avec un lecteur pour cet État, vrai si le registre dit qu'il n'y en a AUCUN) d'après tools/proc_readers.py : une entrée nomme la zone, ou ne nomme aucune zone et nomme le préfixe principal de l'État."""
-    entries = [e for e in (proc_readers.READERS if readers is None else readers) if zone in e.get('zones', ()) or (not e.get('zones') and main_prefix and main_prefix in e.get('prefixes', ()))]
-    return [e for e in entries if e.get('reader')], any(not e.get('reader') for e in entries)
-
-
 def airway_sources(zone):
     """Les sources déclarées pour la zone qui donnent des voies (SOURCE_FACTS), dans l'ordre de la zone : [{ id, personal, hand }]."""
     out = []
@@ -184,48 +184,30 @@ def airway_sources(zone):
     return out
 
 
-def airways_row(data, zone, entry, fallback_zones):
-    """La sorte « voies » d'une zone : état, nombre de tronçons, cycle lu, sources, repli, geste."""
-    count, cycle = airways_of(data, zone)
-    sources = airway_sources(zone)
-    if count >= MIN_OFFICIAL:
-        state = 'read'
-    elif count:
-        state = 'partial'
-    else:
-        state = 'reader-idle' if sources else 'none'
-    current = entry.get('cycle')
-    if state == 'read' and cycle and current and cycle < current:
-        gesture = 'rebuild'
-    elif state in ('reader-idle', 'partial') and sources:
-        gesture = 'tick-personal' if any(s['personal'] for s in sources) else 'deposit-file' if any(s['hand'] in ('only', 'fallback') for s in sources) else 'rebuild'
-    else:
-        gesture = 'none'
-    return {'state': state, 'held': count, 'cycle': cycle, 'sources': [s['id'] for s in sources], 'fallback': 'xplane' if zone in fallback_zones else '', 'gesture': gesture}
+def record_sources(data, airports):
+    """Les sortes de source (cifp, eaip, ead-basic…) que portent les enregistrements d'au plus trois des terrains détenus (la même lecture que `procSources` de base/coverage) : le mot `kind` de la première procédure de chaque fichier ; jamais le texte d'un fichier, seulement un mot de la forme ^[a-z][a-z0-9-]{1,23}$."""
+    out = set()
+    proc = os.path.join(data, 'proc')
+    try:
+        cycles = sorted((c for c in os.listdir(proc) if CYCLE.match(c) and os.path.isdir(os.path.join(proc, c))), reverse=True)
+    except OSError:
+        cycles = []
+    for icao in sorted(airports)[:3]:
+        for folder in ([os.path.join(proc, 'manual')] + [os.path.join(proc, c) for c in cycles[:1]]):
+            doc = _json(os.path.join(folder, icao + '.json'))
+            procs = doc.get('procedures') if isinstance(doc, dict) else None
+            first = procs[0] if isinstance(procs, list) and procs and isinstance(procs[0], dict) else {}
+            src = first.get('source') if isinstance(first.get('source'), dict) else {}
+            if isinstance(src.get('kind'), str) and re.fullmatch(r'[a-z][a-z0-9-]{1,23}', src['kind']):
+                out.add(src['kind'])
+                break
+    return out
 
 
-def procedure_row(kind, state_airports, held, readers, no_reader):
-    """Une sorte de procédures (SID, STAR ou APP) d'un État : `state_airports` = ses terrains détenus (OACI → compte) ; `readers` = ses lecteurs du registre ; `no_reader` : le registre dit qu'il n'y en a aucun."""
-    have = {a: v for a, v in state_airports.items() if v[kind]}
-    flagged = sorted(a for a, v in have.items() if v['flags'])
-    if have:
-        state = 'partial' if flagged else 'read'
-    else:
-        state = 'reader-idle' if readers else 'none'
-    gesture = 'read-procedures' if state in ('partial', 'reader-idle') and readers else 'none'
-    return {'state': state, 'held': len(have), 'items': sum(v[kind] for v in have.values()), 'flagged': len(flagged), 'known': len(state_airports),
-            'sources': sorted({e['source'].get('id') or e['source'].get('name') for e in readers if isinstance(e.get('source'), dict)}), 'gesture': gesture}
-
-
-def listed_row(airports, readers, gesture_if_idle, key_sources):
-    """Une sorte portée par un fichier par terrain (cartes à vue, sol) : `airports` = ceux de l'État qui en ont ; `readers` : vrai si un lecteur existe pour cet État."""
-    state = 'read' if airports else 'reader-idle' if readers else 'none'
-    return {'state': state, 'held': len(airports), 'sources': key_sources if state != 'none' else [], 'gesture': gesture_if_idle if state == 'reader-idle' else 'none'}
-
-
-def build(data, root=None):
-    """La table : { generated: { data, zones }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit."""
+def build(data, root=None, readers=None):
+    """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
+    readers = proc_readers.READERS if readers is None else readers
     zones = base_zones(data)
     names = zone_names(root)
     held = held_airports(data)
@@ -239,7 +221,7 @@ def build(data, root=None):
         net = None
     fallback_zones = set(net['zones']) if isinstance(net, dict) and isinstance(net.get('zones'), dict) else set()
     # le registre peut nommer une zone que la base ne porte pas (le Danemark, le Canada…) : elle a sa ligne
-    for e in proc_readers.READERS:
+    for e in readers:
         for z in e.get('zones', ()):
             zones.setdefault(z, {'cycle': None, 'prefixes': list(e.get('prefixes', ()))})
     owner, main = owners(data, zones)
@@ -250,14 +232,14 @@ def build(data, root=None):
     out = []
     for z in sorted(zones):
         e = zones[z]
-        readers, no_reader = registry_of(z, main.get(z))
+        wired, _none = scope_rows.wired_readers(z, readers)
         mine = by_zone.get(z, {})
-        rows = {'airways': airways_row(data, z, e, fallback_zones)}
-        for key, kind in (('sid', 'SID'), ('star', 'STAR'), ('approach', 'APP')):
-            rows[key] = procedure_row(kind, mine, held, readers, no_reader)
-        rows['vfr'] = listed_row([a for a in vfr if owner.get(a) == z], z == 'fr', 'rebuild', ['sia'] if z == 'fr' else [])
-        rows['ground'] = listed_row([a for a in ground if owner.get(a) == z], any(x['id'] == 'aip-ground' or z in x.get('zones', ()) for x in proc_readers.READERS if x.get('reader')) and z in ('fr', 'gb', 'ie'), 'read-procedures', ['aip-ground'])
-        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': rows})
+        count, sense, cycle = airways_of(data, z)
+        facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones},
+                 'airports': mine, 'readers': wired, 'record_sources': record_sources(data, [a for a, v in mine.items() if v['SID'] or v['STAR'] or v['APP']]),
+                 'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
+                 'ground': {'airports': [a for a in ground if owner.get(a) == z], 'sources': ['aip-ground']}}
+        out.append({'zone': z, 'name': names.get(z), 'prefixes': e['prefixes'], 'cycle': e['cycle'], 'rows': scope_rows.zone_rows(facts)})
     return {'generated': {'zones': len(out), 'sorts': list(SORTS)}, 'definitions': {'states': list(STATES), 'gestures': list(GESTURES), 'minOfficial': MIN_OFFICIAL}, 'states': out}
 
 
@@ -279,7 +261,7 @@ def markdown(table):
     lines = ['# Périmètre des cartes par État', '', 'Table GÉNÉRÉE par `python tools/scope_table.py` (SOG-0754) : rien n’est tenu à la main. Quatre états par sorte : ' + ' ; '.join(f'`{k}` = {v}' for k, v in STATE_FR.items()) + '.', '',
              '| État | ' + ' | '.join(LABEL[s] for s in SORTS) + ' | Source | Geste attendu |', '|---|' + '---|' * (len(SORTS) + 2)]
     for st in table['states']:
-        sources = [f"voies : {', '.join(st['rows']['airways']['sources'])}" if st['rows']['airways']['sources'] else '', f"procédures : {', '.join(st['rows']['sid']['sources'])}" if st['rows']['sid']['sources'] else '',
+        sources = [f"voies : {', '.join(st['rows']['airways']['sources'])}" if st['rows']['airways']['sources'] else '', f"procédures : {', '.join(sorted({x for k in ('sid', 'star', 'approach') for x in st['rows'][k]['sources']}))}" if any(st['rows'][k]['sources'] for k in ('sid', 'star', 'approach')) else '',
                    'repli : X-Plane' if st['rows']['airways']['fallback'] else '']
         gestures = []
         for s in SORTS:
