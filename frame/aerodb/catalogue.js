@@ -960,10 +960,10 @@
     status: 'used',
     n: ['Naviair (AIP Danemark)', 'Naviair (Denmark AIP)', 'Naviair (AIP Dänemark)', 'Naviair (AIP de Dinamarca)'],
     url: 'https://aim.naviair.dk/en',
-    gives: ['Points et tronçons RNAV de l’ENR 3.2 ; limites partielles, sens et disponibilités non lus.',
-      'ENR 3.2 RNAV points and segments; partial limits, direction and availability unread.',
-      'RNAV-Punkte und -Segmente aus ENR 3.2; Grenzen teilweise, Richtung und Verfügbarkeit ungelesen.',
-      'Puntos y tramos RNAV de ENR 3.2; límites parciales, sentido y disponibilidad sin leer.'
+    gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; limites partielles, disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments, with their direction; partial limits, availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Grenzen teilweise, Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2, con su sentido; límites parciales, disponibilidad sin leer.'
     ],
     pub: 'Naviair',
     credit: ['Source : Naviair AIP Denmark', 'Source: Naviair AIP Denmark',
@@ -996,10 +996,10 @@
     status: 'used',
     n: ['Skyguide (AIP Suisse)', 'Skyguide (Switzerland AIP)', 'Skyguide (AIP Schweiz)', 'Skyguide (AIP Suiza)'],
     url: 'https://www.skybriefing.com/publications',
-    gives: ['Points et tronçons RNAV ENR 3.2 ; sens et disponibilités non lus. ENR 3.3 hélicoptère exclu.',
-      'ENR 3.2 RNAV points and segments; direction and availability unread. ENR 3.3 helicopter network excluded.',
-      'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen. ENR-3.3-Hubschraubernetz ausgeschlossen.',
-      'Puntos y tramos RNAV ENR 3.2; sentido y disponibilidad sin leer. Red de helicópteros ENR 3.3 excluida.'
+    gives: ['Points et tronçons RNAV ENR 3.2, avec leur sens ; disponibilité non lue. ENR 3.3 hélicoptère exclu.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread. ENR 3.3 helicopter network excluded.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen. ENR-3.3-Hubschraubernetz ausgeschlossen.',
+      'Puntos y tramos RNAV ENR 3.2, con su sentido; disponibilidad sin leer. Red de helicópteros ENR 3.3 excluida.'
     ],
     pub: 'Skyguide',
     credit: ['Source : Skyguide AIP Switzerland', 'Source: Skyguide AIP Switzerland',
@@ -1058,10 +1058,10 @@
     status: 'used',
     n: ['ENAV (AIP Italie)', 'ENAV (Italy AIP)', 'ENAV (AIP Italien)', 'ENAV (AIP Italia)'],
     url: 'https://www.enav.it/en/online-services',
-    gives: ['Points et tronçons RNAV ENR 3.2 ; sens et disponibilités non lus.',
-      'ENR 3.2 RNAV points and segments; direction and availability unread.',
-      'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen.',
-      'Puntos y tramos RNAV ENR 3.2; sentido y disponibilidad sin leer.'
+    gives: ['Points et tronçons RNAV ENR 3.2, avec leur sens ; disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV ENR 3.2, con su sentido; disponibilidad sin leer.'
     ],
     pub: 'ENAV',
     credit: ['Source : ENAV AIP Italia', 'Source: ENAV AIP Italia',
