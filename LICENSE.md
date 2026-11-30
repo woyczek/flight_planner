@@ -32,7 +32,7 @@ CC BY-SA 4.0, dans la mesure où des droits d'auteur s'y attachent.
 |---|---|---|---|---|
 | MapLibre GL JS (script et feuille de style) | 5.6.0 | BSD 3-Clause | `shared/carto/maplibre-gl.js`, `maplibre-gl.css` | © MapLibre contributors (et Mapbox pour le code d'origine) — <https://github.com/maplibre/maplibre-gl-js/blob/v5.6.0/LICENSE.txt> |
 | Natural Earth, Admin 0 – Countries 1:50m (contours simplifiés des zones de données aéronautiques) | 5.1.2 | domaine public | `shared/carto/aero_zones_geo.js` (généré par `tools/build_aero_zones.py`) | Made with Natural Earth — <https://www.naturalearthdata.com/about/terms-of-use/> |
-| jsPDF | 2.5.2 | MIT | `apps/cpco/jspdf.umd.min.js` | © James Hall, yWorks GmbH et contributeurs — <https://github.com/parallax/jsPDF> |
+| jsPDF | 4.2.1 | MIT | `apps/cpco/jspdf.umd.min.js` (licence : `jspdf.LICENSE`) | © James Hall, yWorks GmbH et contributeurs — <https://github.com/parallax/jsPDF> |
 | Modèle de Poll et Schumann (croisière, porté en JavaScript) et ses paramètres d'avions (69 avions de ligne, codes équivalents) | pycontrails 0.64 (fichiers `ps-*-20250328.csv`) | Apache 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)) | `shared/fuel_poll_schumann.js` (paramètres générés par `tools/build_fuel_poll_schumann.py`) | © 2021-present Contrails.org and the Breakthrough Energy Foundation — <https://github.com/contrailcirrus/pycontrails> ; modifications : partie croisière seule, sans plafond de poussée ni limite de Mach selon l'altitude |
 | js-yaml | 4.3.2 | MIT | `shared/mission_core/vendor/js-yaml.min.js` (licence : `js-yaml.LICENSE`) | © 2011-2015 Vitaly Puzrin — <https://github.com/nodeca/js-yaml> |
 
