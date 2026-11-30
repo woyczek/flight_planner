@@ -11,7 +11,7 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": "deposit-pdf",
+  "intake": ["deposit-pdf"],
   "file": "naviair_dk_enr_{effective}_{deposit}.geojson",
   "reader": "naviair_enr",
   "layout": {
