@@ -136,6 +136,9 @@ import {
 import {
   followStart
 } from './follow.js';
+import {
+  liveStart
+} from './live_view.js';
 
 export {
   meta
@@ -396,6 +399,8 @@ export async function mount(el, ctx) {
   S.stops.push(atcStart()); // les contrôleurs en ligne IVAO / VATSIM, lus tant que leur couche est allumée (SOG-0094)
   S.stops.push(lvEvents()); // la fiche d'un espace de la liste (SOG-0163)
   S.stops.push(followStart()); // le suivi du vol (SOG-0304) : sous la carte au téléphone, une colonne de 340 px dès 1 000 px
+  S.stops.push(
+    liveStart()); // SOG-0753 : le repère et la trace des relevés du simulateur, 2 s au sol en mouvement (frame : ctx.live.watch et want)
   S.stops.push(directEvents()); // « Direct vers ce point » des fiches : l'adresse de Carburant, jamais le vol (SOG-0088)
   if (ctx.aerodb?.on) S.stops.push(ctx.aerodb.on('change', e => {
     if (!S || (e?.aircraft && !e.zone && !e.changed)) return; // la base appareils ne touche pas la carte

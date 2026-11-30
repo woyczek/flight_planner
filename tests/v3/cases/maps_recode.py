@@ -11914,3 +11914,94 @@ def d349(c):
         c.eq(c.js(_FOLLOW_JS)['why'], None, f'round trip {i + 1}: no reason on a flight that follows', what='why')
     c.eq(c.js("() => document.querySelectorAll('[data-module=\"maps\"]').length"), 1, 'one Map in the page after eight round trips', what='mounts')
     c.check_errors()
+
+
+@case('D350', 'SOG-0753 (the Map, way B): the rule of the live marker is exact — a fix redraws it only if the aircraft moved by 2 m or turned by 3° (2.0 m yes, 1.9 m no; 3.0° yes, 2.9° no; five identical fixes: no redraw), the heading is the track (else the heading, else none), the turn is taken the short way round (359° → 1° is 2°), and the live trail keeps 120 points', 'D',
+      tags=('maps',), screens=False, designs=('standard',), langs4=False,
+      rule="SOG-0753 (the ergonomist: « à l'arrêt rien ne se redessine » ; au sol, le repère ne bouge que de 2 m ou 3° au moins): modules/maps/live_move.js is pure (no import, no page) and carries the whole rule, so that the page that draws only asks it; the thresholds are read from the module itself and tested on both sides of each")
+def d350(c):
+    c.open('maps', flight=False)
+    r = c.js("""async () => { const M = await import('/modules/maps/live_move.js'), lat0 = 47, lon0 = -1.6, d = 180 / Math.PI / 6371e3;
+      const at = (m, hdg) => ({ lat: lat0 + m * d, lon: lon0, trackDeg: hdg, headingDeg: null }), prev = { lat: lat0, lon: lon0, hdg: 90 };
+      return { min: [M.MIN_M, M.MIN_DEG, M.TRAIL_MAX], m20: M.metres(prev, at(2.0, 90)), yes2: M.moved(prev, at(2.0, 90)), no19: M.moved(prev, at(1.9, 90)), yes3: M.moved(prev, at(0, 93)), no29: M.moved(prev, at(0, 92.9)),
+        five: [1, 2, 3, 4, 5].filter(() => M.moved(prev, at(0, 90))).length, first: M.moved(null, at(0, 90)),
+        hTrack: M.headingOf({ trackDeg: 120, headingDeg: 130 }), hHead: M.headingOf({ trackDeg: null, headingDeg: 130 }), hNone: M.headingOf({ trackDeg: null, headingDeg: null }), hWrap: M.headingOf({ trackDeg: -10 }),
+        wrap: M.turn(359, 1), back: M.turn(90, 270), unk: M.turn(null, 10) } }""")
+    c.eq(r['min'], [2, 3, 120], 'the thresholds: 2 m, 3°, 120 points of live trail', what='constants')
+    c.ok(abs(r['m20'] - 2.0) < 0.01, str(r['m20']), 'the metres between two positions are the great-circle metres (the case builds 2.0 m)')
+    c.ok(r['yes2'] and not r['no19'], str(r), '2.0 m redraws, 1.9 m does not')
+    c.ok(r['yes3'] and not r['no29'], str(r), '3.0° redraws, 2.9° does not')
+    c.eq(r['five'], 0, 'five identical fixes after the first: no redraw at all', what='redraws')
+    c.ok(r['first'], '', 'no marker drawn yet: the first fix draws it')
+    c.eq([r['hTrack'], r['hHead'], r['hNone'], r['hWrap']], [120, 130, None, 350], 'the heading is the track, else the heading, else none; negative angles wrapped', what='headings')
+    c.eq([r['wrap'], r['back'], r['unk']], [2, 180, 0], 'the turn is the short way round (359° to 1° is 2°); an unknown heading is no turn', what='turns')
+    c.check_errors()
+
+
+_LIVE_JS = """() => { const sv = document.querySelector('svg.mp-live'), S = window.__mp.S, p = sv && sv.querySelector('g.mp-live-plane'), l = sv && sv.querySelector('polyline');
+  return { on: !!(S.live && S.live.on), has: !!sv, hidden: sv ? sv.hidden : null, tf: p ? p.getAttribute('transform') : null, pts: l ? (l.getAttribute('points') || '').split(' ').filter(Boolean).length : 0,
+    draws: performance.getEntriesByName('maps:draw:start').length, wanted: window.SogFrame ? window.SogFrame.live.wanted() : null, wide: document.documentElement.scrollWidth > innerWidth + 1 } }"""
+
+
+@case('D351', 'SOG-0753 (the Map, way B): with a flight started and a simulator that moves on the ground, the Map asks the fast cadence (2 s), draws a LIVE marker (an aeroplane pointing along its track) and its trail between two writings of the flight WITHOUT a full redraw (fewer full draws than fixes), the marker turns with the heading, at rest NOTHING is written in the marker (no attribute changes), and leaving the Map lifts the request (fake launcher and fake simulator only: no request ever leaves the page)', 'D',
+      tags=('maps',), screens=True, designs=('standard',), langs4=False,
+      rule="SOG-0753 (the user: « au sol, il faut des relevés plus fréquents sur la vue carte » and « à l'arrêt, pas la peine de refresh toutes les secondes »): modules/maps/live_view.js subscribes to ctx.live.watch and asks ctx.live.want({ everyMs: 2000 }) while the Map is mounted; the marker and the trail are a small SVG over the map (svg.mp-live), repainted at each fix that moved 2 m or turned 3° (live_move.js), never by a full draw (draw.js); the marker written in the flight (drawProgress) gives way while a live fix is shown and comes back 20 s after the last one; both guards: the launcher and the simulator are fabricated by the case (routes), no request reaches a real X-Plane")
+def d351(c):
+    st = {'i': 0, 'mode': 'move', 'hdg': 90, 'hits': 0}
+    fixed = {'lat': 46.1, 'lon': -0.7}
+
+    def sim(route):
+        st['hits'] += 1
+        if st['mode'] == 'move':
+            st['i'] += 1
+            fixed.update(lat=46.1 + st['i'] * 0.0002, lon=-0.7 + st['i'] * 0.0001)
+        gs = 15 if st['mode'] == 'move' else 0
+        fix = {**fixed, 'altFt': 120, 'aglFt': 0, 'onGround': True, 'headingDeg': st['hdg'], 'trackDeg': st['hdg'], 'gsKt': gs, 'source': 'xplane', 'at': iso(now())}
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(fix))
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), sim)
+    c.open('maps', docs=fdocs(_started()), flight=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    # 1. the Map asks the fast cadence and the live marker is drawn at the first fix
+    c.until("() => !!document.querySelector('svg.mp-live') && !document.querySelector('svg.mp-live').hidden", timeout=30000, what='the live marker is drawn')
+    r = c.js(_LIVE_JS)
+    c.eq(r['wanted'], 2000, 'the Map asks the frame for a fix every 2 s', what='wanted')
+    c.ok(r['on'] and not r['wide'], str(r), 'the live marker is on, nothing wider than the screen')
+    # 2. it moves: points added, fewer full draws than fixes
+    d0, h0 = r['draws'], st['hits']
+    c.until(f"() => document.querySelector('svg.mp-live polyline').getAttribute('points').split(' ').filter(Boolean).length >= {r['pts'] + 7}", timeout=40000, what='seven more points on the trail')
+    r2 = c.js(_LIVE_JS)
+    fixes = st['hits'] - h0
+    c.ok(r2['draws'] - d0 <= max(2, fixes // 3), f"draws {r2['draws'] - d0}, fixes {fixes}", 'between two writings of the flight, fixes do not cause a full draw (a write of the flight does, one in about six fixes)')
+    c.ok('rotate(90)' in (r2['tf'] or ''), str(r2['tf']), 'the aeroplane points along its track (90°)')
+    # the live marker IS the written marker: same shape, same size (box of the canvas drawing, to 1 px), same ink, same white edge (the ergonomist, 30 Nov: « 60 % de sa taille »)
+    m = c.js("""async () => { const FT = await import('/modules/maps/flight_time.js'), S = window.__mp.S, g = document.querySelector('svg.mp-live g.mp-live-plane'), r = g.getBoundingClientRect(),
+      halo = g.querySelector('path[stroke-width="6"]'), body = g.querySelector('path[stroke-width="2.5"]'), cv = document.createElement('canvas'); cv.width = 200; cv.height = 200;
+      const ctx = cv.getContext('2d'), pal = window.MapsRender.palette(!!S.theme.dark).actual; FT.drawPlane(ctx, { x: 100, y: 100 }, 90, pal, true, FT.PLANE_R);
+      const d = ctx.getImageData(0, 0, 200, 200).data; let x0 = 999, y0 = 999, x1 = -1, y1 = -1;
+      for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (d[(y * 200 + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+      return { live: [r.width + 6, r.height + 6], written: [x1 - x0 + 1, y1 - y0 + 1], fill: body.getAttribute('fill'), ink: FT.planeInk(pal), edge: halo.getAttribute('stroke') } }""")
+    c.ok(abs(m['live'][0] - m['written'][0]) <= 1 and abs(m['live'][1] - m['written'][1]) <= 1, str(m), 'the live marker has the bounding box of the written marker, to 1 px (the box of the aeroplane drawn by drawPlane at the same heading, edge included)')
+    c.eq([m['fill'], m['edge']], [m['ink'], '#ffffff'], 'same ink and same white edge as the written marker', what='colour')
+    if c.lang == 'fr':
+        c.shot(f'D351_{c.width}_moving.png')
+    # 3. it turns: the marker turns with the heading
+    st['hdg'] = 180
+    c.until("() => (document.querySelector('svg.mp-live g.mp-live-plane').getAttribute('transform') || '').includes('rotate(180)')", timeout=20000, what='the marker turns to 180°')
+    # 4. at rest: the same fix again — NOTHING is written in the marker (the case counts the changes itself, the code under test does not know)
+    st['mode'] = 'rest'
+    c.until("() => window.SogFrame.live.last && window.SogFrame.live.last.gsKt === 0", timeout=20000, what='the simulator reports rest')
+    c.wait(12000)                                                          # the last writing of the flight (10 s after the last move) is over: what follows is the rest alone
+    c.js("() => { window.__mut = 0; window.__obs = new MutationObserver(m => { window.__mut += m.length }); window.__obs.observe(document.querySelector('svg.mp-live'), { attributes: true, subtree: true, childList: true }); window.__d0 = performance.getEntriesByName('maps:draw:start').length; return true }")
+    c.wait(9000)
+    rest = c.js("() => ({ mut: window.__mut, draws: performance.getEntriesByName('maps:draw:start').length - window.__d0 })")
+    c.eq(rest['mut'], 0, 'at rest: no attribute of the marker or the trail changes in 9 s', what='mutations')
+    c.eq(rest['draws'], 0, 'at rest: no full draw either', what='draws')
+    # 5. leaving the Map lifts the request, and the marker is gone with the page
+    c.js("() => { location.hash = '#fuel' }")
+    c.until("() => !!document.querySelector('[data-module=\"fuel\"]')", timeout=20000, what='Fuel')
+    c.eq(c.js("() => window.SogFrame.live.wanted()"), 0, 'the Map left: the frame is asked nothing any more', what='wanted')
+    c.eq(c.count('svg.mp-live'), 0, 'and no live marker stays in the page', what='svg')
+    c.check_errors()
