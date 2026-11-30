@@ -5459,14 +5459,15 @@ function fplDraw(C, textOnly = false) {
   }
   const open = !!box.querySelector('details[data-fplfold]')?.open,
     stale = routeStale(C), // SOG-0572 : une route prise périmée — la copie n'est pas offerte, l'état et « Recalculer » à sa place
-    vio = routeViolations(), // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
-    jl = RLN.jumpLines(S.rjumps, S.flight.route?.text, RLH).join(' '); // SOG-0735 (c) : la route à examiner, la copie reste possible
+    // SOG-0735 (1) (l'ergonome) : un saut de plus de JUMP_NM est dit UNE fois, sous la route ([data-rwarn]) ; plus de ligne ici — la
+    // notification de la copie le redit (fplCopy)
+    vio = routeViolations(); // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
   if (stale) {
     // SOG-0572 (l'ergonome) : l'état est dit sous la route (staleDraw) ; ici une ligne courte, sans bouton
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}${jl ? `<p class="f-warn" data-fpljumps>${esc(jl)}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
@@ -8329,7 +8330,7 @@ function resolveRoute(normalize = true) {
     S.rjumps = {
       text: String(r.text || ''),
       list: jumps
-    }; // SOG-0735 (c) : les sauts de CE texte, dits avant la copie (fplDraw) et par elle (fplCopy)
+    }; // SOG-0735 (c) : les sauts de CE texte, redits par la copie (fplCopy) ; à l'écran, sous la route seulement (SOG-0735 (1))
     // SOG-0372 : une route NAT du texte absente des routes du jour lues, dite calmement
     S.natLetters = natTracks;
     S.natDirect = natDirect; // SOG-0372 : les traversées restées en direct, dites par natTrackWarn
