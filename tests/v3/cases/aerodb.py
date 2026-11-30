@@ -24265,7 +24265,7 @@ def k676(c):
 
 @case('K726', 'Raw sources, SOG-0740: the build reads ONE file of each NATS set — the one of the cycle it builds — so a segment of an airway is written once (three AIP files of three cycles in `zones/gb/` wrote every one of the 1 217 segments three times: 3 651), the old files stay where they are, and NATS is declared to give airways (`SOURCE_FACTS`, mirror of shared/aero_zones.js)',
       'K', static=True,
-      rule='Ergonomist and relay, 30 Nov 2026 (SOG-0740): « un tronçon est écrit une fois, et le build lit le fichier du cycle qu'il construit ; les anciens fichiers restent où ils sont, rien n'est purgé » — found on the machine of the user: zone gb, 1 217 / 2 434 / 3 651 segments for the cycles 2026-10-01 / 10-29 / 11-26 (the same 1 217 distinct), the obstacles doubled the same way (two OBS files); points and navaids are not doubled (merged by identifier and position), airways and obstacles are added without a check; red before: all the dated files of the folder are read (invented base: two files per set)')
+      rule="Ergonomist and relay, 30 Nov 2026 (SOG-0740): « un tronçon est écrit une fois, et le build lit le fichier du cycle qu'il construit ; les anciens fichiers restent où ils sont, rien n'est purgé » — found on the machine of the user: zone gb, 1 217 / 2 434 / 3 651 segments for the cycles 2026-10-01 / 10-29 / 11-26 (the same 1 217 distinct), the obstacles doubled the same way (two OBS files); points and navaids are not doubled (merged by identifier and position), airways and obstacles are added without a check; red before: all the dated files of the folder are read (invented base: two files per set)")
 def k726(c):
     import importlib
     import sys
