@@ -3,6 +3,8 @@
 *.sh text eol=lf
 # Bibliothèques tierces posées telles qu'elles ont été publiées : jamais de conversion de fins de ligne (leur empreinte est contrôlée, I68)
 shared/vendor/pdfjs/* -text
+shared/mission_core/vendor/js-yaml.min.js -text
+frame/lib/js-yaml.min.js -text
 # Binaires : toujours par Git LFS (contrôle : python tools/check_binaries.py, crochet pre-commit)
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text

@@ -10,7 +10,7 @@ How the frame mounts "My flights", what it reads and writes. Rules: [SPEC.md](SP
 | `modules/flightlog/module.js` | the module: `meta`, `mount(el, ctx)`, `unmount()`; tiles, filters, list, details, CSV, hand-over |
 | `modules/flightlog/model.js` | pure: rows of a report, a log entry, a network session; key, merge, filter, totals, CSV, family, report values |
 | `frame/lib/last_flight.js` | shared pure code (owner: report): IVAO / VATSIM flights of the last 7 days |
-| `frame/lib/js-yaml.min.js` | shared library (js-yaml 4.1.0, MIT; owner: flightlog): reads the V2 registry `cr/missions.yaml` |
+| `frame/lib/js-yaml.min.js` | shared library (js-yaml 4.3.2, MIT; owner: flightlog): reads the V2 registry `cr/missions.yaml` |
 | `modules/flightlog/test/pending.html` | bench of `pending` and `statusLines` (the status lines for the frame): two without a report, one with, one too old, the limits, texts ×4 in UTC, the site log unconverted |
 | `modules/flightlog/READING.md` | lot 1: what V2 "My flights" does |
 
