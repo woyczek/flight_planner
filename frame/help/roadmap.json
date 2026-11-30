@@ -1,12 +1,12 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-11-27",
+ "updated": "2026-11-30",
  "generated": {
   "tool": "tools/roadmap_build.py",
   "organisation": "1c86d56",
-  "fiches": 698,
-  "untranslated": 150,
+  "fiches": 747,
+  "untranslated": 199,
   "priorities": 481,
   "capabilities_untranslated": 0
  },
@@ -1418,6 +1418,16 @@
      "en": "Carburant : avec un passage imposé, « aucune route trouvée » au FL170 EDDF → LFMN, repli en directs, 11 s chez le lanceur ; message répété trois fois",
      "de": "Carburant : avec un passage imposé, « aucune route trouvée » au FL170 EDDF → LFMN, repli en directs, 11 s chez le lanceur ; message répété trois fois",
      "es": "Carburant : avec un passage imposé, « aucune route trouvée » au FL170 EDDF → LFMN, repli en directs, 11 s chez le lanceur ; message répété trois fois"
+    },
+    {
+     "id": "SOG-0721",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant : une valeur hors bornes est omise et la route est calculée EN SILENCE avec les valeurs par défaut du moteur",
+     "en": "Carburant : une valeur hors bornes est omise et la route est calculée EN SILENCE avec les valeurs par défaut du moteur",
+     "de": "Carburant : une valeur hors bornes est omise et la route est calculée EN SILENCE avec les valeurs par défaut du moteur",
+     "es": "Carburant : une valeur hors bornes est omise et la route est calculée EN SILENCE avec les valeurs par défaut du moteur",
+     "test": true
     }
    ]
   },
@@ -1530,6 +1540,27 @@
    ]
   },
   {
+   "id": "pilote-carburant-composant-commun",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; composant commun",
+    "en": "Carburant ; composant commun",
+    "de": "Carburant ; composant commun",
+    "es": "Carburant ; composant commun"
+   },
+   "items": [
+    {
+     "id": "SOG-0718",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Carburant : ses plis écrits à la main passent au composant commun frame/lib/fold.js",
+     "en": "Carburant : ses plis écrits à la main passent au composant commun frame/lib/fold.js",
+     "de": "Carburant : ses plis écrits à la main passent au composant commun frame/lib/fold.js",
+     "es": "Carburant : ses plis écrits à la main passent au composant commun frame/lib/fold.js"
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-controle-de-route",
    "app": "pilote",
    "label": {
@@ -1580,6 +1611,15 @@
      "de": "Carburant : les vitesses écrites dans la route (Mach, changement en route) ne sont pas appliquées — le dire",
      "es": "Carburant : les vitesses écrites dans la route (Mach, changement en route) ne sont pas appliquées — le dire",
      "test": true
+    },
+    {
+     "id": "SOG-0737",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
+     "en": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
+     "de": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
+     "es": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part"
     }
    ]
   },
@@ -1644,6 +1684,16 @@
      "de": "Carburant : après correction de la date ou de l'horaire du vol, la proposition de dégagements ne peut pas être relancée",
      "es": "Carburant : après correction de la date ou de l'horaire du vol, la proposition de dégagements ne peut pas être relancée",
      "test": true
+    },
+    {
+     "id": "SOG-0702",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant, dégagements : la ligne ✗ sans mot, « Proposé » collé au jugement, la Carte et la liste jugent un terrain de deux façons",
+     "en": "Carburant, dégagements : la ligne ✗ sans mot, « Proposé » collé au jugement, la Carte et la liste jugent un terrain de deux façons",
+     "de": "Carburant, dégagements : la ligne ✗ sans mot, « Proposé » collé au jugement, la Carte et la liste jugent un terrain de deux façons",
+     "es": "Carburant, dégagements : la ligne ✗ sans mot, « Proposé » collé au jugement, la Carte et la liste jugent un terrain de deux façons",
+     "test": true
     }
    ]
   },
@@ -1680,11 +1730,44 @@
     {
      "id": "SOG-0690",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots",
      "en": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots",
      "de": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots",
-     "es": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots"
+     "es": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots",
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-degagements-telephone",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; dégagements ; téléphone",
+    "en": "Carburant ; dégagements ; téléphone",
+    "de": "Carburant ; dégagements ; téléphone",
+    "es": "Carburant ; dégagements ; téléphone"
+   },
+   "items": [
+    {
+     "id": "SOG-0713",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant, dégagements : un pli ouvert se referme seul et le bloc clignote à chaque donnée qui arrive",
+     "en": "Carburant, dégagements : un pli ouvert se referme seul et le bloc clignote à chaque donnée qui arrive",
+     "de": "Carburant, dégagements : un pli ouvert se referme seul et le bloc clignote à chaque donnée qui arrive",
+     "es": "Carburant, dégagements : un pli ouvert se referme seul et le bloc clignote à chaque donnée qui arrive",
+     "test": true
+    },
+    {
+     "id": "SOG-0714",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant, téléphone : un aller-retour sur la Carte referme les dégagements proposés",
+     "en": "Carburant, téléphone : un aller-retour sur la Carte referme les dégagements proposés",
+     "de": "Carburant, téléphone : un aller-retour sur la Carte referme les dégagements proposés",
+     "es": "Carburant, téléphone : un aller-retour sur la Carte referme les dégagements proposés",
+     "test": true
     }
    ]
   },
@@ -1873,6 +1956,27 @@
    ]
   },
   {
+   "id": "pilote-carburant-performances",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; performances",
+    "en": "Carburant ; performances",
+    "de": "Carburant ; performances",
+    "es": "Carburant ; performances"
+   },
+   "items": [
+    {
+     "id": "SOG-0731",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant : le devis est recalculé deux à trois fois à l'ouverture sans que ses entrées changent",
+     "en": "Carburant : le devis est recalculé deux à trois fois à l'ouverture sans que ses entrées changent",
+     "de": "Carburant : le devis est recalculé deux à trois fois à l'ouverture sans que ses entrées changent",
+     "es": "Carburant : le devis est recalculé deux à trois fois à l'ouverture sans que ses entrées changent"
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-pistes-carte",
    "app": "pilote",
    "label": {
@@ -1991,6 +2095,28 @@
    ]
   },
   {
+   "id": "pilote-carburant-plan-de-vol-oaci",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; plan de vol OACI",
+    "en": "Carburant ; plan de vol OACI",
+    "de": "Carburant ; plan de vol OACI",
+    "es": "Carburant ; plan de vol OACI"
+   },
+   "items": [
+    {
+     "id": "SOG-0733",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant : un type absent de la liste OACI est refusé par Eurocontrol (EFPM228) ; il faut ZZZZ et TYP/",
+     "en": "Carburant : un type absent de la liste OACI est refusé par Eurocontrol (EFPM228) ; il faut ZZZZ et TYP/",
+     "de": "Carburant : un type absent de la liste OACI est refusé par Eurocontrol (EFPM228) ; il faut ZZZZ et TYP/",
+     "es": "Carburant : un type absent de la liste OACI est refusé par Eurocontrol (EFPM228) ; il faut ZZZZ et TYP/",
+     "test": true
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-procedures",
    "app": "pilote",
    "label": {
@@ -2031,6 +2157,16 @@
      "de": "Kraftstoff: lange Aktualisierung nach Wahl oder Wechsel einer SID oder STAR",
      "es": "Combustible: una larga actualización tras elegir o cambiar una SID o una STAR",
      "rank": 390
+    },
+    {
+     "id": "SOG-0703",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
+     "en": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
+     "de": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
+     "es": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant",
+     "test": true
     }
    ]
   },
@@ -2131,6 +2267,28 @@
    ]
   },
   {
+   "id": "pilote-carburant-procedures-texte",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; procédures ; texte",
+    "en": "Carburant ; procédures ; texte",
+    "de": "Carburant ; procédures ; texte",
+    "es": "Carburant ; procédures ; texte"
+   },
+   "items": [
+    {
+     "id": "SOG-0705",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Carburant : ⌛ en fin de libellé de procédure, alors que la Carte écrit « périmé »",
+     "en": "Carburant : ⌛ en fin de libellé de procédure, alors que la Carte écrit « périmé »",
+     "de": "Carburant : ⌛ en fin de libellé de procédure, alors que la Carte écrit « périmé »",
+     "es": "Carburant : ⌛ en fin de libellé de procédure, alors que la Carte écrit « périmé »",
+     "test": true
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-procedures-travaux",
    "app": "pilote",
    "label": {
@@ -2201,6 +2359,27 @@
      "de": "NAT-Route in Kraftstoff übernommen: Koordinatenpunkte verlieren ihr Ende und werden « unbekannte Punkte »",
      "es": "Ruta por los NAT tomada en Combustible: los puntos en coordenadas pierden su final y pasan a « puntos desconocidos »",
      "rank": 324
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-route-plan-de-vol",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; route ; plan de vol",
+    "en": "Carburant ; route ; plan de vol",
+    "de": "Carburant ; route ; plan de vol",
+    "es": "Carburant ; route ; plan de vol"
+   },
+   "items": [
+    {
+     "id": "SOG-0734",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
+     "en": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
+     "de": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
+     "es": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts"
     }
    ]
   },
@@ -2346,6 +2525,28 @@
      "de": "Kraftstoff: die gesamte Berechnung wird bei jedem Fortschrittseintrag eines gestarteten Flugs neu gerechnet (ein Ruckeln alle 5 s auf dem Telefon)",
      "es": "Combustible: todo el cálculo se rehace en cada escritura de progreso de un vuelo iniciado (un tirón cada 5 s en el teléfono)",
      "rank": 394
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-telephone-mise-en-page",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; téléphone ; mise en page",
+    "en": "Carburant ; téléphone ; mise en page",
+    "de": "Carburant ; téléphone ; mise en page",
+    "es": "Carburant ; téléphone ; mise en page"
+   },
+   "items": [
+    {
+     "id": "SOG-0716",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant, téléphone : la hauteur disponible ne décompte pas la barre d'état de l'iPhone",
+     "en": "Carburant, téléphone : la hauteur disponible ne décompte pas la barre d'état de l'iPhone",
+     "de": "Carburant, téléphone : la hauteur disponible ne décompte pas la barre d'état de l'iPhone",
+     "es": "Carburant, téléphone : la hauteur disponible ne décompte pas la barre d'état de l'iPhone",
+     "test": true
     }
    ]
   },
@@ -2899,6 +3100,16 @@
      "en": "Map: the airway direction arrow has a white edge the label does not — remove it",
      "de": "Karte: Der Richtungspfeil der Luftstraße hat einen weißen Rand, das Etikett nicht – entfernen",
      "es": "Mapa: la flecha de sentido de la aerovía tiene un borde blanco que la etiqueta no tiene — quitarlo"
+    },
+    {
+     "id": "SOG-0723",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
+     "en": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
+     "de": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
+     "es": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines",
+     "test": true
     }
    ]
   },
@@ -3262,11 +3473,12 @@
     {
      "id": "SOG-0694",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
      "en": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
      "de": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
-     "es": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft"
+     "es": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft",
+     "test": true
     }
    ]
   },
@@ -3288,6 +3500,28 @@
      "en": "Map and workshop: a cruise below terrain is not flagged on the vertical profile",
      "de": "Karte und Werkstatt: Ein Reiseflug unter dem Gelände wird im Vertikalprofil nicht gemeldet",
      "es": "Mapa y taller: un crucero por debajo del relieve no se señala en el perfil vertical"
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-profil-vertical-telephone",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; profil vertical ; téléphone",
+    "en": "Carte ; profil vertical ; téléphone",
+    "de": "Carte ; profil vertical ; téléphone",
+    "es": "Carte ; profil vertical ; téléphone"
+   },
+   "items": [
+    {
+     "id": "SOG-0722",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
+     "en": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
+     "de": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
+     "es": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC",
+     "test": true
     }
    ]
   },
@@ -3476,6 +3710,27 @@
    ]
   },
   {
+   "id": "pilote-carte-stockage",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; stockage",
+    "en": "Carte ; stockage",
+    "de": "Carte ; stockage",
+    "es": "Carte ; stockage"
+   },
+   "items": [
+    {
+     "id": "SOG-0707",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Carte : l'édition non gardée d'une route n'a pas d'état visible permanent",
+     "en": "Carte : l'édition non gardée d'une route n'a pas d'état visible permanent",
+     "de": "Carte : l'édition non gardée d'une route n'a pas d'état visible permanent",
+     "es": "Carte : l'édition non gardée d'une route n'a pas d'état visible permanent"
+    }
+   ]
+  },
+  {
    "id": "pilote-carte-suivi-de-la-position",
    "app": "pilote",
    "label": {
@@ -3580,6 +3835,33 @@
      "en": "Map, phone: an airfield's window slides under the column of tool buttons and hides the end of its lines",
      "de": "Karte, Telefon: das Fenster eines Platzes rutscht unter die Spalte der Werkzeugknöpfe und verdeckt das Ende seiner Zeilen",
      "es": "Mapa, teléfono: la ventana de un aeródromo pasa bajo la columna de botones de herramientas y oculta el final de sus líneas"
+    },
+    {
+     "id": "SOG-0706",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carte : à 390, « périmé » est plus grand que les pastilles des pistes",
+     "en": "Carte : à 390, « périmé » est plus grand que les pastilles des pistes",
+     "de": "Carte : à 390, « périmé » est plus grand que les pastilles des pistes",
+     "es": "Carte : à 390, « périmé » est plus grand que les pastilles des pistes"
+    },
+    {
+     "id": "SOG-0708",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carte : « Suivre » compte comme visible la zone couverte par la feuille du bas",
+     "en": "Carte : « Suivre » compte comme visible la zone couverte par la feuille du bas",
+     "de": "Carte : « Suivre » compte comme visible la zone couverte par la feuille du bas",
+     "es": "Carte : « Suivre » compte comme visible la zone couverte par la feuille du bas"
+    },
+    {
+     "id": "SOG-0725",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
+     "en": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
+     "de": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
+     "es": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte"
     }
    ]
   },
@@ -4026,6 +4308,27 @@
      "en": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas",
      "de": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas",
      "es": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas"
+    }
+   ]
+  },
+  {
+   "id": "pilote-essais-aerodb-constructions",
+   "app": "pilote",
+   "label": {
+    "fr": "Essais ; AeroDB ; constructions",
+    "en": "Essais ; AeroDB ; constructions",
+    "de": "Essais ; AeroDB ; constructions",
+    "es": "Essais ; AeroDB ; constructions"
+   },
+   "items": [
+    {
+     "id": "SOG-0700",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Cas K121 : le magasin de jobs voit 1 construction au lieu de 3 sur ce poste",
+     "en": "Cas K121 : le magasin de jobs voit 1 construction au lieu de 3 sur ce poste",
+     "de": "Cas K121 : le magasin de jobs voit 1 construction au lieu de 3 sur ce poste",
+     "es": "Cas K121 : le magasin de jobs voit 1 construction au lieu de 3 sur ce poste"
     }
    ]
   },
@@ -5417,6 +5720,134 @@
    ]
   },
   {
+   "id": "pilote-performances",
+   "app": "pilote",
+   "label": {
+    "fr": "performances",
+    "en": "performances",
+    "de": "performances",
+    "es": "performances"
+   },
+   "items": [
+    {
+     "id": "SOG-0727",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
+     "en": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
+     "de": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
+     "es": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données"
+    }
+   ]
+  },
+  {
+   "id": "pilote-performances-carte-carburant-refonte-10-33",
+   "app": "pilote",
+   "label": {
+    "fr": "performances ; Carte ; Carburant ; refonte § 10.33",
+    "en": "performances ; Carte ; Carburant ; refonte § 10.33",
+    "de": "performances ; Carte ; Carburant ; refonte § 10.33",
+    "es": "performances ; Carte ; Carburant ; refonte § 10.33"
+   },
+   "items": [
+    {
+     "id": "SOG-0728",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Performances P3 : la Carte charge le module de Carburant, Carburant charge celui de la Carte",
+     "en": "Performances P3 : la Carte charge le module de Carburant, Carburant charge celui de la Carte",
+     "de": "Performances P3 : la Carte charge le module de Carburant, Carburant charge celui de la Carte",
+     "es": "Performances P3 : la Carte charge le module de Carburant, Carburant charge celui de la Carte"
+    }
+   ]
+  },
+  {
+   "id": "pilote-performances-aide-hors-connexion",
+   "app": "pilote",
+   "label": {
+    "fr": "performances ; aide ; hors connexion",
+    "en": "performances ; aide ; hors connexion",
+    "de": "performances ; aide ; hors connexion",
+    "es": "performances ; aide ; hors connexion"
+   },
+   "items": [
+    {
+     "id": "SOG-0729",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
+     "en": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
+     "de": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
+     "es": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans"
+    }
+   ]
+  },
+  {
+   "id": "pilote-performances-cache-service-worker",
+   "app": "pilote",
+   "label": {
+    "fr": "performances ; cache ; service worker",
+    "en": "performances ; cache ; service worker",
+    "de": "performances ; cache ; service worker",
+    "es": "performances ; cache ; service worker"
+   },
+   "items": [
+    {
+     "id": "SOG-0726",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Performances P1 : aero_zones_geo.js (377 Ko) retéléchargé à chaque ouverture de Carburant et de Données",
+     "en": "Performances P1 : aero_zones_geo.js (377 Ko) retéléchargé à chaque ouverture de Carburant et de Données",
+     "de": "Performances P1 : aero_zones_geo.js (377 Ko) retéléchargé à chaque ouverture de Carburant et de Données",
+     "es": "Performances P1 : aero_zones_geo.js (377 Ko) retéléchargé à chaque ouverture de Carburant et de Données"
+    }
+   ]
+  },
+  {
+   "id": "pilote-route-homonymes-moteur",
+   "app": "pilote",
+   "label": {
+    "fr": "route ; homonymes ; moteur",
+    "en": "route ; homonymes ; moteur",
+    "de": "route ; homonymes ; moteur",
+    "es": "route ; homonymes ; moteur"
+   },
+   "items": [
+    {
+     "id": "SOG-0735",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »",
+     "en": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »",
+     "de": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »",
+     "es": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »",
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "pilote-routes-rad-raccords-plan-de-vol",
+   "app": "pilote",
+   "label": {
+    "fr": "routes ; RAD ; raccords ; plan de vol",
+    "en": "routes ; RAD ; raccords ; plan de vol",
+    "de": "routes ; RAD ; raccords ; plan de vol",
+    "es": "routes ; RAD ; raccords ; plan de vol"
+   },
+   "items": [
+    {
+     "id": "SOG-0736",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW",
+     "en": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW",
+     "de": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW",
+     "es": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW",
+     "test": true
+    }
+   ]
+  },
+  {
    "id": "pilote-tools",
    "app": "pilote",
    "label": {
@@ -5697,6 +6128,28 @@
      "de": "Missionskarten: Thema nach Verwendung (VFR-Topografie auf der „Ziel“-Karte einer SO-Mission) und eine Ansichtswahl",
      "es": "Mapas de misión: el tema según el uso (VFR topográfico en el mapa «objetivo» de una misión SO) y un selector de vista",
      "rank": 145
+    }
+   ]
+  },
+  {
+   "id": "compagnie-carte-missions-cadre",
+   "app": "compagnie",
+   "label": {
+    "fr": "Carte ; Missions ; cadre",
+    "en": "Carte ; Missions ; cadre",
+    "de": "Carte ; Missions ; cadre",
+    "es": "Carte ; Missions ; cadre"
+   },
+   "items": [
+    {
+     "id": "SOG-0704",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carte : le trait de la mission passe par les lieux dont la place est déduite (SOG-0684 contre SOG-0621)",
+     "en": "Carte : le trait de la mission passe par les lieux dont la place est déduite (SOG-0684 contre SOG-0621)",
+     "de": "Carte : le trait de la mission passe par les lieux dont la place est déduite (SOG-0684 contre SOG-0621)",
+     "es": "Carte : le trait de la mission passe par les lieux dont la place est déduite (SOG-0684 contre SOG-0621)",
+     "test": true
     }
    ]
   },
@@ -6285,6 +6738,27 @@
    ]
   },
   {
+   "id": "compagnie-missions-creation-essais",
+   "app": "compagnie",
+   "label": {
+    "fr": "Missions ; Création ; Essais",
+    "en": "Missions ; Création ; Essais",
+    "de": "Missions ; Création ; Essais",
+    "es": "Missions ; Création ; Essais"
+   },
+   "items": [
+    {
+     "id": "SOG-0701",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Cas N276 instable : le glisser-déposer au doigt ne remet pas l'ordre",
+     "en": "Cas N276 instable : le glisser-déposer au doigt ne remet pas l'ordre",
+     "de": "Cas N276 instable : le glisser-déposer au doigt ne remet pas l'ordre",
+     "es": "Cas N276 instable : le glisser-déposer au doigt ne remet pas l'ordre"
+    }
+   ]
+  },
+  {
    "id": "compagnie-missions-x-plane",
    "app": "compagnie",
    "label": {
@@ -6491,6 +6965,16 @@
      "en": "Missions : reprendre les paramètres utiles de la V2 (avec ou sans rendez-vous, choix de l'appareil, durée…)",
      "de": "Missions : reprendre les paramètres utiles de la V2 (avec ou sans rendez-vous, choix de l'appareil, durée…)",
      "es": "Missions : reprendre les paramètres utiles de la V2 (avec ou sans rendez-vous, choix de l'appareil, durée…)"
+    },
+    {
+     "id": "SOG-0712",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Missions : le déroulé range par heure seule et ne lit pas l'ordre de l'itinéraire",
+     "en": "Missions : le déroulé range par heure seule et ne lit pas l'ordre de l'itinéraire",
+     "de": "Missions : le déroulé range par heure seule et ne lit pas l'ordre de l'itinéraire",
+     "es": "Missions : le déroulé range par heure seule et ne lit pas l'ordre de l'itinéraire",
+     "test": true
     }
    ]
   },
@@ -8608,11 +9092,12 @@
     {
      "id": "SOG-0691",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Mes signalements : plus de commentaire possible (régression)",
      "en": "Mes signalements : plus de commentaire possible (régression)",
      "de": "Mes signalements : plus de commentaire possible (régression)",
-     "es": "Mes signalements : plus de commentaire possible (régression)"
+     "es": "Mes signalements : plus de commentaire possible (régression)",
+     "test": true
     }
    ]
   },
@@ -8897,11 +9382,12 @@
     {
      "id": "SOG-0695",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)",
      "en": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)",
      "de": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)",
-     "es": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)"
+     "es": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)",
+     "test": true
     }
    ]
   },
@@ -8984,11 +9470,12 @@
     {
      "id": "SOG-0688",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi",
      "en": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi",
      "de": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi",
-     "es": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi"
+     "es": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi",
+     "test": true
     }
    ]
   },
@@ -9103,6 +9590,28 @@
    ]
   },
   {
+   "id": "maintenance-carburant-etat-des-zones-de-la-base",
+   "app": "maintenance",
+   "label": {
+    "fr": "Carburant ; état des zones de la base",
+    "en": "Carburant ; état des zones de la base",
+    "de": "Carburant ; état des zones de la base",
+    "es": "Carburant ; état des zones de la base"
+   },
+   "items": [
+    {
+     "id": "SOG-0739",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carburant dit une zone « base installée, fichier du cycle absent — à reconstruire » quand Données la dit à jour",
+     "en": "Carburant dit une zone « base installée, fichier du cycle absent — à reconstruire » quand Données la dit à jour",
+     "de": "Carburant dit une zone « base installée, fichier du cycle absent — à reconstruire » quand Données la dit à jour",
+     "es": "Carburant dit une zone « base installée, fichier du cycle absent — à reconstruire » quand Données la dit à jour",
+     "test": true
+    }
+   ]
+  },
+  {
    "id": "maintenance-carte",
    "app": "maintenance",
    "label": {
@@ -9187,6 +9696,28 @@
      "de": "BLOCKIEREND am Telefon: die Karte endet ohne Daten nach dem Ankreuzen von « Um den Flug » — die Basis wird von gitlab.com nicht vollständig gelesen",
      "es": "BLOQUEANTE en el teléfono: el Mapa acaba sin datos tras marcar « Alrededor del vuelo » — la base no se lee entera desde gitlab.com",
      "rank": 355,
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "maintenance-carte-hors-connexion-signalements-cadre",
+   "app": "maintenance",
+   "label": {
+    "fr": "Carte ; hors connexion ; signalements ; cadre",
+    "en": "Carte ; hors connexion ; signalements ; cadre",
+    "de": "Carte ; hors connexion ; signalements ; cadre",
+    "es": "Carte ; hors connexion ; signalements ; cadre"
+   },
+   "items": [
+    {
+     "id": "SOG-0715",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11",
+     "en": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11",
+     "de": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11",
+     "es": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11",
      "test": true
     }
    ]
@@ -9751,6 +10282,27 @@
    ]
   },
   {
+   "id": "maintenance-donnees-cadre-poste-occupe",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; cadre ; poste occupé",
+    "en": "Données ; cadre ; poste occupé",
+    "de": "Données ; cadre ; poste occupé",
+    "es": "Données ; cadre ; poste occupé"
+   },
+   "items": [
+    {
+     "id": "SOG-0711",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Données : un geste refusé quand le poste est occupé est perdu",
+     "en": "Données : un geste refusé quand le poste est occupé est perdu",
+     "de": "Données : un geste refusé quand le poste est occupé est perdu",
+     "es": "Données : un geste refusé quand le poste est occupé est perdu"
+    }
+   ]
+  },
+  {
    "id": "maintenance-donnees-carte-des-pays",
    "app": "maintenance",
    "label": {
@@ -9790,6 +10342,28 @@
      "en": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main",
      "de": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main",
      "es": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-couleur",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; couleur",
+    "en": "Données ; couleur",
+    "de": "Données ; couleur",
+    "es": "Données ; couleur"
+   },
+   "items": [
+    {
+     "id": "SOG-0709",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Données : « Sources que la suite ne lit pas » est orange sans geste à faire",
+     "en": "Données : « Sources que la suite ne lit pas » est orange sans geste à faire",
+     "de": "Données : « Sources que la suite ne lit pas » est orange sans geste à faire",
+     "es": "Données : « Sources que la suite ne lit pas » est orange sans geste à faire",
+     "test": true
     }
    ]
   },
@@ -9925,11 +10499,12 @@
     {
      "id": "SOG-0696",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "« Une opération est en cours : voyez son avancement. » sans lien ni nom",
      "en": "« Une opération est en cours : voyez son avancement. » sans lien ni nom",
      "de": "« Une opération est en cours : voyez son avancement. » sans lien ni nom",
-     "es": "« Une opération est en cours : voyez son avancement. » sans lien ni nom"
+     "es": "« Une opération est en cours : voyez son avancement. » sans lien ni nom",
+     "test": true
     }
    ]
   },
@@ -10037,6 +10612,28 @@
      "en": "Données, Belgique : le lien vers le fichier à prendre n'est pas affiché ; pourquoi pas directement par l'EAD ?",
      "de": "Données, Belgique : le lien vers le fichier à prendre n'est pas affiché ; pourquoi pas directement par l'EAD ?",
      "es": "Données, Belgique : le lien vers le fichier à prendre n'est pas affiché ; pourquoi pas directement par l'EAD ?",
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-telephone",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; téléphone",
+    "en": "Données ; téléphone",
+    "de": "Données ; téléphone",
+    "es": "Données ; téléphone"
+   },
+   "items": [
+    {
+     "id": "SOG-0710",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Données, Belgique : deux liens collés à la fin de la phrase de dépôt",
+     "en": "Données, Belgique : deux liens collés à la fin de la phrase de dépôt",
+     "de": "Données, Belgique : deux liens collés à la fin de la phrase de dépôt",
+     "es": "Données, Belgique : deux liens collés à la fin de la phrase de dépôt",
      "test": true
     }
    ]
@@ -11297,6 +11894,120 @@
    ]
   },
   {
+   "id": "maintenance-bases-routes-moteur",
+   "app": "maintenance",
+   "label": {
+    "fr": "bases ; routes ; moteur",
+    "en": "bases ; routes ; moteur",
+    "de": "bases ; routes ; moteur",
+    "es": "bases ; routes ; moteur"
+   },
+   "items": [
+    {
+     "id": "SOG-0748",
+     "kind": "bug",
+     "state": "planned",
+     "fr": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
+     "en": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
+     "de": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
+     "es": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-bases-routes-sources",
+   "app": "maintenance",
+   "label": {
+    "fr": "bases ; routes ; sources",
+    "en": "bases ; routes ; sources",
+    "de": "bases ; routes ; sources",
+    "es": "bases ; routes ; sources"
+   },
+   "items": [
+    {
+     "id": "SOG-0738",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Routes : 17 États n'ont aucune source de voies et de points au build V3 ; leurs données vieillissent sans mise à jour",
+     "en": "Routes : 17 États n'ont aucune source de voies et de points au build V3 ; leurs données vieillissent sans mise à jour",
+     "de": "Routes : 17 États n'ont aucune source de voies et de points au build V3 ; leurs données vieillissent sans mise à jour",
+     "es": "Routes : 17 États n'ont aucune source de voies et de points au build V3 ; leurs données vieillissent sans mise à jour"
+    },
+    {
+     "id": "SOG-0740",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
+     "en": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
+     "de": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés",
+     "es": "Royaume-Uni : les voies NATS ne sont pas déclarées, et chaque tronçon est écrit autant de fois qu'il y a de fichiers gardés"
+    },
+    {
+     "id": "SOG-0741",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : un profil JSON par source et un lecteur par famille de mise en page ; ajouter un État = ajouter des fichiers (lot 0 de l'inclusion des lecteurs ENR)",
+     "en": "Routes : un profil JSON par source et un lecteur par famille de mise en page ; ajouter un État = ajouter des fichiers (lot 0 de l'inclusion des lecteurs ENR)",
+     "de": "Routes : un profil JSON par source et un lecteur par famille de mise en page ; ajouter un État = ajouter des fichiers (lot 0 de l'inclusion des lecteurs ENR)",
+     "es": "Routes : un profil JSON par source et un lecteur par famille de mise en page ; ajouter un État = ajouter des fichiers (lot 0 de l'inclusion des lecteurs ENR)"
+    },
+    {
+     "id": "SOG-0742",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : voies du Danemark, de l'Italie et de la Suisse, par dépôt d'un PDF (lot A)",
+     "en": "Routes : voies du Danemark, de l'Italie et de la Suisse, par dépôt d'un PDF (lot A)",
+     "de": "Routes : voies du Danemark, de l'Italie et de la Suisse, par dépôt d'un PDF (lot A)",
+     "es": "Routes : voies du Danemark, de l'Italie et de la Suisse, par dépôt d'un PDF (lot A)"
+    },
+    {
+     "id": "SOG-0743",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : voies des Pays-Bas, de l'Autriche et de l'Estonie, par dépôt d'un paquet complet (lot B)",
+     "en": "Routes : voies des Pays-Bas, de l'Autriche et de l'Estonie, par dépôt d'un paquet complet (lot B)",
+     "de": "Routes : voies des Pays-Bas, de l'Autriche et de l'Estonie, par dépôt d'un paquet complet (lot B)",
+     "es": "Routes : voies des Pays-Bas, de l'Autriche et de l'Estonie, par dépôt d'un paquet complet (lot B)"
+    },
+    {
+     "id": "SOG-0744",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : voies de la Norvège, de la Finlande et de la Lettonie, prises par le lanceur (lot C)",
+     "en": "Routes : voies de la Norvège, de la Finlande et de la Lettonie, prises par le lanceur (lot C)",
+     "de": "Routes : voies de la Norvège, de la Finlande et de la Lettonie, prises par le lanceur (lot C)",
+     "es": "Routes : voies de la Norvège, de la Finlande et de la Lettonie, prises par le lanceur (lot C)"
+    },
+    {
+     "id": "SOG-0745",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : points FRA de la Lituanie par EAD (lot D)",
+     "en": "Routes : points FRA de la Lituanie par EAD (lot D)",
+     "de": "Routes : points FRA de la Lituanie par EAD (lot D)",
+     "es": "Routes : points FRA de la Lituanie par EAD (lot D)"
+    },
+    {
+     "id": "SOG-0746",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Routes : outils du poste pour les paquets AIP (lot E)",
+     "en": "Routes : outils du poste pour les paquets AIP (lot E)",
+     "de": "Routes : outils du poste pour les paquets AIP (lot E)",
+     "es": "Routes : outils du poste pour les paquets AIP (lot E)"
+    },
+    {
+     "id": "SOG-0747",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur",
+     "en": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur",
+     "de": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur",
+     "es": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur"
+    }
+   ]
+  },
+  {
    "id": "maintenance-cadre-chargeur-de-modules",
    "app": "maintenance",
    "label": {
@@ -11314,6 +12025,71 @@
      "en": "Cadre : un module dont l'import échoue une fois affiche « impossible à charger » sans nouvel essai",
      "de": "Cadre : un module dont l'import échoue une fois affiche « impossible à charger » sans nouvel essai",
      "es": "Cadre : un module dont l'import échoue une fois affiche « impossible à charger » sans nouvel essai",
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "maintenance-cadre-composant-commun-cas",
+   "app": "maintenance",
+   "label": {
+    "fr": "cadre ; composant commun ; cas",
+    "en": "cadre ; composant commun ; cas",
+    "de": "cadre ; composant commun ; cas",
+    "es": "cadre ; composant commun ; cas"
+   },
+   "items": [
+    {
+     "id": "SOG-0719",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Cadre : un cas statique plafonne les « <details » écrits hors de fold.js",
+     "en": "Cadre : un cas statique plafonne les « <details » écrits hors de fold.js",
+     "de": "Cadre : un cas statique plafonne les « <details » écrits hors de fold.js",
+     "es": "Cadre : un cas statique plafonne les « <details » écrits hors de fold.js"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-cadre-designs-carburant",
+   "app": "maintenance",
+   "label": {
+    "fr": "cadre ; designs ; Carburant",
+    "en": "cadre ; designs ; Carburant",
+    "de": "cadre ; designs ; Carburant",
+    "es": "cadre ; designs ; Carburant"
+   },
+   "items": [
+    {
+     "id": "SOG-0724",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Cadre : un bouton simple marqué aria-disabled n'a pas l'air inactif",
+     "en": "Cadre : un bouton simple marqué aria-disabled n'a pas l'air inactif",
+     "de": "Cadre : un bouton simple marqué aria-disabled n'a pas l'air inactif",
+     "es": "Cadre : un bouton simple marqué aria-disabled n'a pas l'air inactif",
+     "test": true
+    }
+   ]
+  },
+  {
+   "id": "maintenance-cadre-ouverture-des-modules",
+   "app": "maintenance",
+   "label": {
+    "fr": "cadre ; ouverture des modules",
+    "en": "cadre ; ouverture des modules",
+    "de": "cadre ; ouverture des modules",
+    "es": "cadre ; ouverture des modules"
+   },
+   "items": [
+    {
+     "id": "SOG-0732",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Cadre : une ouverture de module vouée à l'échec offre encore « Réessayer »",
+     "en": "Cadre : une ouverture de module vouée à l'échec offre encore « Réessayer »",
+     "de": "Cadre : une ouverture de module vouée à l'échec offre encore « Réessayer »",
+     "es": "Cadre : une ouverture de module vouée à l'échec offre encore « Réessayer »",
      "test": true
     }
    ]
@@ -11355,6 +12131,28 @@
      "en": "Signaler : coller une image dans la fenêtre d'ajout",
      "de": "Signaler : coller une image dans la fenêtre d'ajout",
      "es": "Signaler : coller une image dans la fenêtre d'ajout"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-cadre-signalements-telephone",
+   "app": "maintenance",
+   "label": {
+    "fr": "cadre ; signalements ; téléphone",
+    "en": "cadre ; signalements ; téléphone",
+    "de": "cadre ; signalements ; téléphone",
+    "es": "cadre ; signalements ; téléphone"
+   },
+   "items": [
+    {
+     "id": "SOG-0717",
+     "kind": "bug",
+     "state": "done",
+     "fr": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs",
+     "en": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs",
+     "de": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs",
+     "es": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs",
+     "test": true
     }
    ]
   },
@@ -11426,6 +12224,27 @@
    ]
   },
   {
+   "id": "maintenance-cadre-theme-designs",
+   "app": "maintenance",
+   "label": {
+    "fr": "cadre ; thème ; designs",
+    "en": "cadre ; thème ; designs",
+    "de": "cadre ; thème ; designs",
+    "es": "cadre ; thème ; designs"
+   },
+   "items": [
+    {
+     "id": "SOG-0720",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Cadre : aucun lecteur du thème de la page ; la règle « sombre » est recopiée dans quatre fichiers",
+     "en": "Cadre : aucun lecteur du thème de la page ; la règle « sombre » est recopiée dans quatre fichiers",
+     "de": "Cadre : aucun lecteur du thème de la page ; la règle « sombre » est recopiée dans quatre fichiers",
+     "es": "Cadre : aucun lecteur du thème de la page ; la règle « sombre » est recopiée dans quatre fichiers"
+    }
+   ]
+  },
+  {
    "id": "maintenance-cadre-veilleur-de-module-meta-watch-poids-de-page",
    "app": "maintenance",
    "label": {
@@ -11466,6 +12285,27 @@
      "de": "« A → B berechnen »: 39,7 s im Launcher für EGLL → KJFK mit gelesenen NAT-Tracks des Tages",
      "es": "« Calcular A → B »: 39,7 s en el lanzador para EGLL → KJFK con las rutas NAT del día leídas",
      "rank": 374
+    }
+   ]
+  },
+  {
+   "id": "maintenance-performances-lanceur",
+   "app": "maintenance",
+   "label": {
+    "fr": "performances ; lanceur",
+    "en": "performances ; lanceur",
+    "de": "performances ; lanceur",
+    "es": "performances ; lanceur"
+   },
+   "items": [
+    {
+     "id": "SOG-0730",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Performances P5 : le lanceur compresse-t-il les .js et .json ?",
+     "en": "Performances P5 : le lanceur compresse-t-il les .js et .json ?",
+     "de": "Performances P5 : le lanceur compresse-t-il les .js et .json ?",
+     "es": "Performances P5 : le lanceur compresse-t-il les .js et .json ?"
     }
    ]
   },
@@ -12662,6 +13502,9 @@
   "SIG-02d3670a2b": {
    "fiche": "SOG-0409"
   },
+  "SIG-0498985194": {
+   "fiche": "SOG-0694"
+  },
   "SIG-091cf7d2c6": {
    "fiche": "SOG-0214"
   },
@@ -12710,11 +13553,32 @@
   "SIG-247671f519": {
    "fiche": "SOG-0343"
   },
+  "SIG-29ccba7848": {
+   "fiche": "SOG-0714"
+  },
+  "SIG-29db07ed1d": {
+   "fiche": "SOG-0715"
+  },
   "SIG-2f5a1fda7f": {
    "fiche": "SOG-0477"
   },
+  "SIG-3217fd2330": {
+   "fiche": "SOG-0735"
+  },
+  "SIG-35fdeae920": {
+   "fiche": "SOG-0716"
+  },
+  "SIG-36c3895af8": {
+   "fiche": "SOG-0362"
+  },
   "SIG-3aafd2c5d2": {
    "fiche": "SOG-0398"
+  },
+  "SIG-3b036506ce": {
+   "fiche": "SOG-0363"
+  },
+  "SIG-3b283ec9b4": {
+   "fiche": "SOG-0344"
   },
   "SIG-3c1a7157a9": {
    "fiche": "SOG-0698"
@@ -12725,14 +13589,23 @@
   "SIG-402c3bb654": {
    "fiche": "SOG-0363"
   },
+  "SIG-407e2a8cb6": {
+   "fiche": "SOG-0361"
+  },
   "SIG-434254a246": {
    "fiche": "SOG-0369"
   },
   "SIG-4789f2f9a6": {
    "fiche": "SOG-0515"
   },
+  "SIG-48a0177420": {
+   "fiche": "SOG-0361"
+  },
   "SIG-4a8b8c3e66": {
    "fiche": "SOG-0687"
+  },
+  "SIG-4d0e1f1cef": {
+   "fiche": "SOG-0692"
   },
   "SIG-505d36df8f": {
    "fiche": "SOG-0335"
@@ -12770,6 +13643,9 @@
   "SIG-612c92c861": {
    "fiche": "SOG-0695"
   },
+  "SIG-628f61d047": {
+   "fiche": "SOG-0335"
+  },
   "SIG-6afcbd61c3": {
    "fiche": "SOG-0519"
   },
@@ -12779,11 +13655,17 @@
   "SIG-714ae8d87b": {
    "fiche": "SOG-0393"
   },
+  "SIG-727eef3b82": {
+   "fiche": "SOG-0335"
+  },
   "SIG-75dd5d8449": {
    "fiche": "SOG-0361"
   },
   "SIG-76004c9aba": {
    "fiche": "SOG-0690"
+  },
+  "SIG-79e332920f": {
+   "fiche": "SOG-0361"
   },
   "SIG-7b206c7a34": {
    "fiche": "SOG-0503"
@@ -12845,8 +13727,17 @@
   "SIG-9ab775b5ac": {
    "fiche": "SOG-0410"
   },
+  "SIG-9bf3f3d7ed": {
+   "fiche": "SOG-0359"
+  },
   "SIG-9cdb5bd567": {
    "fiche": "SOG-0372"
+  },
+  "SIG-a0d5eaf8d9": {
+   "fiche": "SOG-0691"
+  },
+  "SIG-a489545a3d": {
+   "fiche": "SOG-0359"
   },
   "SIG-a8e8977878": {
    "fiche": "SOG-0528"
@@ -12860,8 +13751,17 @@
   "SIG-b0df6d5945": {
    "fiche": "SOG-0691"
   },
+  "SIG-b0fba4aa86": {
+   "fiche": "SOG-0687"
+  },
   "SIG-b3724ebe3e": {
    "fiche": "SOG-0662"
+  },
+  "SIG-b3f128ca73": {
+   "fiche": "SOG-0362"
+  },
+  "SIG-b537b6e484": {
+   "fiche": "SOG-0346"
   },
   "SIG-b576067218": {
    "fiche": "SOG-0510"
@@ -12878,17 +13778,29 @@
   "SIG-c23cba5ed4": {
    "fiche": "SOG-0663"
   },
+  "SIG-c39b8a065e": {
+   "fiche": "SOG-0690"
+  },
   "SIG-c3b88a2de5": {
    "fiche": "SOG-0382"
   },
   "SIG-c3d5390007": {
    "fiche": "SOG-0462"
   },
+  "SIG-c4e33d7b04": {
+   "fiche": "SOG-0360"
+  },
+  "SIG-c7c4337ccd": {
+   "fiche": "SOG-0364"
+  },
   "SIG-c89712c514": {
    "fiche": "SOG-0509"
   },
   "SIG-ce4fb8127b": {
    "fiche": "SOG-0335"
+  },
+  "SIG-cf1116e254": {
+   "fiche": "SOG-0360"
   },
   "SIG-cf81915b6a": {
    "fiche": "SOG-0634"
@@ -12905,17 +13817,38 @@
   "SIG-d58814f728": {
    "fiche": "SOG-0401"
   },
+  "SIG-d6b1cce84a": {
+   "fiche": "SOG-0343"
+  },
+  "SIG-d74b4a2a68": {
+   "fiche": "SOG-0345"
+  },
+  "SIG-de1beac5ca": {
+   "fiche": "SOG-0349"
+  },
   "SIG-e5eef07755": {
    "fiche": "SOG-0344"
   },
   "SIG-eb2f2f0a40": {
    "fiche": "SOG-0362"
   },
+  "SIG-eb3f322138": {
+   "fiche": "SOG-0335"
+  },
   "SIG-ed3861b599": {
    "fiche": "SOG-0212"
   },
+  "SIG-eda47ae7cb": {
+   "fiche": "SOG-0365"
+  },
+  "SIG-f27475ca7f": {
+   "fiche": "SOG-0362"
+  },
   "SIG-f53a8897b8": {
    "fiche": "SOG-0388"
+  },
+  "SIG-f556a97602": {
+   "fiche": "SOG-0713"
   },
   "SIG-f61406f59d": {
    "fiche": "SOG-0407"

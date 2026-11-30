@@ -2,8 +2,8 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-11-27",
-  "tests": 459,
+  "at": "2026-11-30",
+  "tests": 486,
   "verdicts": 305
  },
  "apps": [
@@ -6389,8 +6389,8 @@
    "title": {
     "fr": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)"
    },
-   "test": "Missions : ouvre une mission en vol ; « Prévu » range les événements par heure, dit « tenu à … » et le retard dans ou hors de la tolérance ; dans l'atelier, le déroulé suit l'heure prévue.",
-   "since": "2026-11-27",
+   "test": "MAQUETTE, avant tout code (missions inventées). Dans E:\\DEFA-v3-missions-creation-0620\\modules\\missions\\maquette\\ : ATELIER — sog0620_cle_3 (une clé de trois éléments, nommés), sog0620_cle_3_unou (case « L'un ou l'autre suffit »), sog0620_deroule_phrases (« S'ouvre quand tout est réuni : zone « Secteur nord », objet « Naufragé », … »), sog0620_aide_maximale (« Aide maximale permise »). PILOTE — sog0620_pilote_avant et sog0620_pilote_aide (« Aide en vol », avant le décollage et en vol), sog0620_suite_brief (« Brief et messages » : le message et son heure, rien d'autre), sog0620_suite_reperes puis sog0620_suite_reperes_prise (« Repères » : « Prendre la suite de route », puis « Suite de route p",
+   "since": "2026-11-29",
    "state": "todo",
    "delivered": "2026-11-27T14:31:52Z"
   },
@@ -6743,40 +6743,306 @@
    "since": "2026-11-27",
    "state": "todo",
    "delivered": "2026-11-27T14:31:52Z"
+  },
+  {
+   "id": "SOG-0688",
+   "app": "maintenance",
+   "title": {
+    "fr": "Carburant : la lecture des procédures d'un terrain échoue sans dire pourquoi"
+   },
+   "test": "Carburant : écris un code de départ que la base ne connaît pas ; aucune lecture des procédures n'est proposée, et la phrase dit qu'il n'est pas dans la base.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-27T23:51:09Z"
+  },
+  {
+   "id": "SOG-0690",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, dégagements : la météo n'est jamais lue à la demande, le « ! » n'est pas dit en mots"
+   },
+   "test": "Carburant : « Proposer un dégagement » sur un vol sans date, puis avec date ; aucun « ? » quand un TAF existe, et chaque ligne a sa pastille et sa météo dite une fois.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-28T12:44:15Z"
+  },
+  {
+   "id": "SOG-0691",
+   "app": "maintenance",
+   "title": {
+    "fr": "Mes signalements : plus de commentaire possible (régression)"
+   },
+   "test": "Mes signalements : ouvre un signalement et ajoute un commentaire ; il s'enregistre, ou le poste occupé est dit et la demande part ensuite.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-27T21:57:33Z"
+  },
+  {
+   "id": "SOG-0694",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte, profil vertical : l'échelle coupe le niveau de croisière, un point ne monte que de 2 000 ft"
+   },
+   "test": "Carte : un vol bas (FL100) avec un appareil à plafond haut ; le profil reste à l'échelle du vol et le bord haut dit « Plafond : FL… ↑ » ; monte un point au-dessus du plafond : le trait du plafond apparaît à sa hauteur.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-28T08:25:34Z"
+  },
+  {
+   "id": "SOG-0695",
+   "app": "maintenance",
+   "title": {
+    "fr": "Calcul de route : une base périmée refuse le calcul au lieu de le dire (régression)"
+   },
+   "test": "Carburant : calcule une route avec une base d'un cycle passé ; la route est calculée, et « Voir pourquoi » dit l'État, le cycle périmé et les voies concernées.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-27T21:57:33Z"
+  },
+  {
+   "id": "SOG-0696",
+   "app": "maintenance",
+   "title": {
+    "fr": "« Une opération est en cours : voyez son avancement. » sans lien ni nom"
+   },
+   "test": "Données : lance « Mettre à jour » ; sous le bouton gris, la phrase nomme l'opération, et « Voir son avancement » amène à la carte d'avancement.",
+   "since": "2026-11-27",
+   "state": "todo",
+   "delivered": "2026-11-27T21:57:33Z"
+  },
+  {
+   "id": "SOG-0702",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, dégagements : la ligne ✗ sans mot, « Proposé » collé au jugement, la Carte et la liste jugent un terrain de deux façons"
+   },
+   "test": "Carburant puis Carte : « Proposer un dégagement » ; un terrain marqué « ? » dans la liste est marqué « ? » sur la Carte, jamais « ! ».",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0703",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, procédures : un code de terrain tapé laisse la carte sur le terrain d'avant"
+   },
+   "test": "Carburant : tape un autre code d'arrivée ; la carte des procédures quitte aussitôt l'ancien terrain et dit qu'elle lit le nouveau.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T08:05:11Z"
+  },
+  {
+   "id": "SOG-0704",
+   "app": "compagnie",
+   "title": {
+    "fr": "Carte : le trait de la mission passe par les lieux dont la place est déduite (SOG-0684 contre SOG-0621)"
+   },
+   "test": "Carte d'une mission sans ordre écrit : le trait ne passe pas par le rendez-vous et la cible ; ils restent sur la carte.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0705",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : ⌛ en fin de libellé de procédure, alors que la Carte écrit « périmé »"
+   },
+   "test": "Carburant : un terrain dont les procédures sont d'un cycle passé ; le libellé finit par le mot « périmé », pas par ⌛.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0709",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : « Sources que la suite ne lit pas » est orange sans geste à faire"
+   },
+   "test": "Données : ouvre la fiche d'un pays qui a des sources que la suite ne lit pas ; la ligne est grise, pas orange.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T08:05:11Z"
+  },
+  {
+   "id": "SOG-0710",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données, Belgique : deux liens collés à la fin de la phrase de dépôt"
+   },
+   "test": "Données, Belgique, à 390 : les deux liens « Ouvrir l'ENR 3.2 … » et « Ouvrir l'eAIP … » sont sur deux lignes.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T08:05:11Z"
+  },
+  {
+   "id": "SOG-0712",
+   "app": "compagnie",
+   "title": {
+    "fr": "Missions : le déroulé range par heure seule et ne lit pas l'ordre de l'itinéraire"
+   },
+   "test": "Missions, atelier : deux événements sans heure suivent l'ordre de l'itinéraire dans le déroulé.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0713",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, dégagements : un pli ouvert se referme seul et le bloc clignote à chaque donnée qui arrive"
+   },
+   "test": "Carburant, au téléphone : « Proposer un dégagement », ouvre le « Détail » d'un terrain ; quand la météo des autres arrive, il reste ouvert et la liste ne clignote pas.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0714",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, téléphone : un aller-retour sur la Carte referme les dégagements proposés"
+   },
+   "test": "Carburant, au téléphone : propose un dégagement, ouvre un pli, va à la Carte puis reviens ; la liste et le pli sont comme tu les as laissés.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0715",
+   "app": "maintenance",
+   "title": {
+    "fr": "Carte, téléphone, hors connexion : la carte ne se déplace pas ; et un signalement du 20/11 n'arrive que le 28/11"
+   },
+   "test": "Carte, au téléphone, en mode avion : la carte se déplace au doigt et se zoome au pincement ; la route reste tracée.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0716",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant, téléphone : la hauteur disponible ne décompte pas la barre d'état de l'iPhone"
+   },
+   "test": "iPhone, appli installée : la barre d'état ne recouvre plus le haut de la page ; l'en-tête est juste dessous.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0717",
+   "app": "maintenance",
+   "title": {
+    "fr": "Signalements : un signalement non envoyé ne part qu'à l'ouverture de l'écran Signaler, et rien ne le dit ailleurs"
+   },
+   "test": "Téléphone : envoie un signalement sans réseau, puis rallume le réseau et reviens dans l'appli ; il part sans rouvrir Signaler.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0721",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : une valeur hors bornes est omise et la route est calculée EN SILENCE avec les valeurs par défaut du moteur"
+   },
+   "test": "Carburant : une fiche d'appareil très rapide (2 500 kt) ; sous « Calculer », la phrase dit la vitesse au niveau du vol et ce que le calcul compte ; écris un niveau 700 : « Niveau hors de FL010 à FL660. » et rien ne part.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T12:28:47Z"
+  },
+  {
+   "id": "SOG-0722",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte, profil vertical à 390 : le libellé du plafond passe sous l'étiquette du TOC"
+   },
+   "test": "Carte : un vol au FL100 avec un appareil à plafond FL110 ; en haut à droite du profil, « Plafond : FL110 » ; aucun texte « Plafond » dans le tracé, et « TOC » / « TOD » ne sont barrés par aucune ligne.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T13:28:04Z"
+  },
+  {
+   "id": "SOG-0723",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : les losanges du TOC et du TOD couvrent les étiquettes voisines"
+   },
+   "test": "Carte : une route dont le TOC tombe sur un point ; le nom du point est écrit, son cercle et le losange du TOC se voient tous les deux, « TOC » est écrit à côté.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T14:14:51Z"
+  },
+  {
+   "id": "SOG-0724",
+   "app": "maintenance",
+   "title": {
+    "fr": "Cadre : un bouton simple marqué aria-disabled n'a pas l'air inactif"
+   },
+   "test": "Carburant : écris un niveau 700 ; « Calculer A → B » et « Contrôler » sont grisés.",
+   "since": "2026-11-28",
+   "state": "todo",
+   "delivered": "2026-11-28T13:28:04Z"
+  },
+  {
+   "id": "SOG-0732",
+   "app": "maintenance",
+   "title": {
+    "fr": "Cadre : une ouverture de module vouée à l'échec offre encore « Réessayer »"
+   },
+   "test": "Rien à faire au quotidien : si un écran ne s'ouvre pas au démarrage, son message propose « Recharger la page ».",
+   "since": "2026-11-29",
+   "state": "todo",
+   "delivered": "2026-11-29T14:05:52Z"
+  },
+  {
+   "id": "SOG-0733",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : un type absent de la liste OACI est refusé par Eurocontrol (EFPM228) ; il faut ZZZZ et TYP/"
+   },
+   "test": "Carburant, un appareil dont le type n'est pas dans la liste OACI : « Copier pour Eurocontrol » écrit ZZZZ en case 9 et TYP/ suivi du type en case 18 ; Eurocontrol ne renvoie plus EFPM228.",
+   "since": "2026-11-29",
+   "state": "todo",
+   "delivered": "2026-11-29T15:34:25Z"
+  },
+  {
+   "id": "SOG-0735",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : une route calculée ESSA → GMMI part au Moyen-Orient (« MAK » pris à 2 229 NM) et porte une voie « H400-M372 »"
+   },
+   "test": "Carburant, une route avec un saut de plus de 1 000 NM d'un point au suivant : au-dessus de « Copier pour Eurocontrol », « Route à examiner : A → B, n NM d'un point au suivant. » (d) : une route calculée sur une voie à double nom s'écrit avec un seul nom par mot (jamais « H400-M372 »).",
+   "since": "2026-11-29",
+   "state": "todo",
+   "delivered": "2026-11-29T23:09:20Z"
+  },
+  {
+   "id": "SOG-0736",
+   "app": "pilote",
+   "title": {
+    "fr": "Routes : EGGW → KJFK, la route calculée enfreint une restriction RAD de l'annexe 2B (EG2382E) et la limite de raccord de SID d'EGGW"
+   },
+   "test": "Carburant, « Contrôler » une route au départ d'un terrain dont aucune SID n'est lue : ses règles RAD de départ sont dites « à interpréter », jamais « hors horaire ». Sur une route déjà contrôlée avant, moins de règles « à interpréter », et aucune erreur nouvelle.",
+   "since": "2026-11-30",
+   "state": "todo",
+   "delivered": "2026-11-29T17:24:36Z"
+  },
+  {
+   "id": "SOG-0739",
+   "app": "maintenance",
+   "title": {
+    "fr": "Carburant dit une zone « base installée, fichier du cycle absent — à reconstruire » quand Données la dit à jour"
+   },
+   "test": "Carburant, une route qui passe par l'Italie : aucune ligne « fichier du cycle absent — à reconstruire » tant que Maintenance › Données dit l'Italie à jour.",
+   "since": "2026-11-30",
+   "state": "todo",
+   "delivered": "2026-11-29T16:11:42Z"
   }
  ],
  "decisions": [
-  {
-   "id": "Q-0140",
-   "fiche": "",
-   "app": "",
-   "question": "Trois bibliothèques de la suite sont anciennes : faut-il chercher les avis officiels puis les mettre à jour ?",
-   "context": "Relevé de Sécurisation (lecture seule) : js-yaml 4.1.0 (deux copies) lit les fichiers de missions, qu'écrit n'importe quel pilote ; jsPDF 2.5.2 fait les PDF de brief et de compte rendu ; pdf.js 4.10.38 est chargé depuis cdn.jsdelivr.net, sans contrôle d'intégrité, pour la page de maintenance. Les failles corrigées par les versions récentes sont citées DE MÉMOIRE, NON VÉRIFIÉES : il faut une recherche sur les avis officiels (ton mot est nécessaire), puis le téléchargement de chaque fichier depuis sa source officielle (nom, source et taille te seront donnés avant). Trois lots séparés, chacun avec un cas de contre-épreuve : (A) js-yaml 4.1.1, (C) pdf.js copié dans le dépôt et jsdelivr retiré de la CSP, (B) jsPDF 3.x. PRÉCISIONS DE SÉCURISATION (23/11, sans réseau) : (A) frame/lib/js-yaml.min.js et sa copie shared/mission_core/vendor/js-yaml.min.js (39 432 octets chacune, identiques), remplacées par dist/js-yaml.min.js du paquet npm js-yaml@4.1.1 (dépôt nodeca/js-yaml, MIT) ; la contre-épreuve est DÉJÀ MESURÉE ROUGE sur 4.1.0 (une clé de fusion « << » d'un YAML de mission peut changer le prototype de l'objet lu). (C) pdfjs-dist@4.10.38 (dépôt mozilla/pdf.js, Apache-2.0), même version, copié dans le dépôt : pdf.min.mjs et pdf.worker.min.mjs, tailles non mesurées (centaines de Ko, environ 1 Mo) ; cdn.jsdelivr.net quitte la liste des scripts. (B) apps/cpco/jspdf.umd.min.js (366 128 octets, 2.5.2) par dist/jspdf.umd.min.js d'une version 3 de jsPDF (dépôt parallax/jsPDF, MIT), version exacte fixée d'après l'avis officiel. Chaque fichier est contrôlé à la réception par la somme SHA-512 publiée par le registre npm. Rien n'est téléchargé ni cherché avant ton clic. AJOUT (23/11, 16 h 31) : ce oui couvre aussi la lecture, sur cdnjs, du fichier acorn.min.js 8.11.3 que la page de contrôle tools/verify_format.html charge déjà, pour en calculer l'empreinte d'intégrité (aucun hôte nouveau). C'est un téléchargement, d'où sa place ici.",
-   "options": [
-    "Oui aux trois (recherche d'avis, puis js-yaml 4.1.1, pdf.js 4.10.38, jsPDF 3.x depuis leurs sources officielles)",
-    "Oui, mais (A) seulement pour commencer",
-    "Pas maintenant",
-    "Autre (dans le texte)"
-   ],
-   "since": "2026-11-23",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0141",
-   "fiche": "SOG-0573",
-   "app": "maintenance",
-   "question": "Rouvrir le projet du registre signé pour que la suite choisisse l'application (cpco, client) par le rôle du pilote ?",
-   "context": "Les applications pilot, company et maintenance sont livrées (SOG-0112, choisies par ?app=). « cpco » (aujourd'hui les pages V2) et « client » n'existent pas, et le choix par le rôle demande le registre signé de Sécurisation, projet clos le 21/10 (code dormant). Ce que ce oui autorise : rouvrir CE projet, dans le seul périmètre du rôle du pilote lu depuis le registre signé (aucun nouvel hôte, aucun secret nouveau) ; Sécurisation dresse d'abord l'état de ce qu'il faudrait, l'ergonome décide ensuite des lots. Rien n'est codé avant.",
-   "options": [
-    "Oui : rouvrir le registre signé, périmètre « rôle du pilote » seulement, état de Sécurisation d'abord",
-    "Pas maintenant : cpco reste en pages V2",
-    "Autre (dans le texte)"
-   ],
-   "since": "2026-11-23",
-   "state": "todo",
-   "recommended": 1
-  },
   {
    "id": "Q-0142",
    "fiche": "SOG-0113",
@@ -6789,36 +7055,6 @@
     "Autre (dans le texte)"
    ],
    "since": "2026-11-23",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0144",
-   "fiche": "SOG-0620",
-   "app": "compagnie",
-   "question": "Niveaux de guidage d'une mission : qui règle le niveau d'aide ?",
-   "context": "Vous voulez guider le pilote avec plusieurs niveaux, de la prise en charge totale à « tu as le brief, tu auras les messages, pour le reste débrouille-toi ». L'ergonome concevra les niveaux et en fera une maquette ; il faut d'abord savoir qui choisit le niveau.",
-   "options": [
-    "L'auteur de la mission fixe l'aide MAXIMALE permise ; le pilote peut choisir moins",
-    "Le pilote seul",
-    "L'auteur de la mission seul"
-   ],
-   "since": "2026-11-24",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0145",
-   "fiche": "SOG-0620",
-   "app": "compagnie",
-   "question": "Clé composite d'un tiroir (plusieurs objets ou conditions) : quand s'ouvre-t-elle par défaut ?",
-   "context": "Vous voulez qu'une clé puisse être un ensemble (plusieurs objets à trouver, ou plusieurs conditions). Aujourd'hui une clé est unique. L'ergonome la conçoit avec la route qui se déplie et les niveaux de guidage ; il faut savoir la règle par défaut.",
-   "options": [
-    "Quand TOUT est réuni ; l'auteur peut cocher « l'un ou l'autre »",
-    "Dès que l'un des éléments est réuni",
-    "L'auteur choisit toujours, sans défaut"
-   ],
-   "since": "2026-11-24",
    "state": "todo",
    "recommended": 0
   },
@@ -6850,6 +7086,109 @@
    ],
    "since": "2026-11-27",
    "state": "todo"
+  },
+  {
+   "id": "Q-0148",
+   "fiche": "",
+   "app": "",
+   "question": "js-yaml : ton oui de Q-0140 nomme 4.1.1, mais les avis officiels disent que 4.1.1 reste touchée. Quelle version prendre ?",
+   "context": "Recherche de Sécurisation (29/11, avis GitHub officiels et registre npm) : js-yaml 4.1.1 reste touchée par quatre avis, jusqu'à la version 4.3.2 (fusion de clés « << », « !!omap », surconsommation de processeur, haute gravité). Les fichiers de missions, écrits par n'importe quel pilote, sont lus par js-yaml : c'est le cas exposé. 4.3.2 est le correctif de la même lignée 4.x (même façon de l'appeler). Fichier : dist/js-yaml.min.js du paquet npm js-yaml@4.3.2, contrôlé par la somme SHA-512 publiée ; la taille exacte du fichier est donnée avant le téléchargement. Rien n'est téléchargé avant ton clic.",
+   "options": [
+    "4.3.2 (corrige les quatre avis)",
+    "4.1.1 comme écrit dans Q-0140, les avis connus laissés",
+    "Pas maintenant"
+   ],
+   "since": "2026-11-29",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0149",
+   "fiche": "",
+   "app": "",
+   "question": "jsPDF : ton oui de Q-0140 nomme une version 3, mais toute la 3.x reste touchée par des avis critiques. Quelle version prendre ?",
+   "context": "Recherche de Sécurisation (29/11, avis GitHub officiels et registre npm) : toute la lignée 3.x de jsPDF (jusqu'à 3.0.4) reste touchée (CVE-2025-68428, critique, corrigée en 4.0.0 ; d'autres, critiques ou hautes, corrigées en 4.2.0 et 4.2.1, dont une injection HTML dans les fonctions de sortie). jsPDF fait les PDF du brief et du compte rendu. 4.2.1 est un changement de version majeure : un cas de contre-épreuve et une vérification du PDF du brief l'accompagnent. Fichier : dist/jspdf.umd.min.js du paquet npm jspdf@4.2.1, contrôlé par la somme SHA-512 publiée ; la taille exacte est donnée avant le téléchargement. pdf.js 4.10.38 n'est pas touché et reste tel quel. Rien n'est téléchargé avant ton clic.",
+   "options": [
+    "4.2.1 (corrige les avis ; contre-épreuve et vérification du PDF du brief)",
+    "3.0.4 comme écrit dans Q-0140, les avis critiques laissés",
+    "Pas maintenant"
+   ],
+   "since": "2026-11-29",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0140",
+   "fiche": "",
+   "app": "",
+   "question": "Trois bibliothèques de la suite sont anciennes : faut-il chercher les avis officiels puis les mettre à jour ?",
+   "context": "Relevé de Sécurisation (lecture seule) : js-yaml 4.1.0 (deux copies) lit les fichiers de missions, qu'écrit n'importe quel pilote ; jsPDF 2.5.2 fait les PDF de brief et de compte rendu ; pdf.js 4.10.38 est chargé depuis cdn.jsdelivr.net, sans contrôle d'intégrité, pour la page de maintenance. Les failles corrigées par les versions récentes sont citées DE MÉMOIRE, NON VÉRIFIÉES : il faut une recherche sur les avis officiels (ton mot est nécessaire), puis le téléchargement de chaque fichier depuis sa source officielle (nom, source et taille te seront donnés avant). Trois lots séparés, chacun avec un cas de contre-épreuve : (A) js-yaml 4.1.1, (C) pdf.js copié dans le dépôt et jsdelivr retiré de la CSP, (B) jsPDF 3.x. PRÉCISIONS DE SÉCURISATION (23/11, sans réseau) : (A) frame/lib/js-yaml.min.js et sa copie shared/mission_core/vendor/js-yaml.min.js (39 432 octets chacune, identiques), remplacées par dist/js-yaml.min.js du paquet npm js-yaml@4.1.1 (dépôt nodeca/js-yaml, MIT) ; la contre-épreuve est DÉJÀ MESURÉE ROUGE sur 4.1.0 (une clé de fusion « << » d'un YAML de mission peut changer le prototype de l'objet lu). (C) pdfjs-dist@4.10.38 (dépôt mozilla/pdf.js, Apache-2.0), même version, copié dans le dépôt : pdf.min.mjs et pdf.worker.min.mjs, tailles non mesurées (centaines de Ko, environ 1 Mo) ; cdn.jsdelivr.net quitte la liste des scripts. (B) apps/cpco/jspdf.umd.min.js (366 128 octets, 2.5.2) par dist/jspdf.umd.min.js d'une version 3 de jsPDF (dépôt parallax/jsPDF, MIT), version exacte fixée d'après l'avis officiel. Chaque fichier est contrôlé à la réception par la somme SHA-512 publiée par le registre npm. Rien n'est téléchargé ni cherché avant ton clic. AJOUT (23/11, 16 h 31) : ce oui couvre aussi la lecture, sur cdnjs, du fichier acorn.min.js 8.11.3 que la page de contrôle tools/verify_format.html charge déjà, pour en calculer l'empreinte d'intégrité (aucun hôte nouveau). C'est un téléchargement, d'où sa place ici.",
+   "options": [
+    "Oui aux trois (recherche d'avis, puis js-yaml 4.1.1, pdf.js 4.10.38, jsPDF 3.x depuis leurs sources officielles)",
+    "Oui, mais (A) seulement pour commencer",
+    "Pas maintenant",
+    "Autre (dans le texte)"
+   ],
+   "since": "2026-11-23",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-11-29T17:37:07Z"
+  },
+  {
+   "id": "Q-0141",
+   "fiche": "SOG-0573",
+   "app": "maintenance",
+   "question": "Rouvrir le projet du registre signé pour que la suite choisisse l'application (cpco, client) par le rôle du pilote ?",
+   "context": "Les applications pilot, company et maintenance sont livrées (SOG-0112, choisies par ?app=). « cpco » (aujourd'hui les pages V2) et « client » n'existent pas, et le choix par le rôle demande le registre signé de Sécurisation, projet clos le 21/10 (code dormant). Ce que ce oui autorise : rouvrir CE projet, dans le seul périmètre du rôle du pilote lu depuis le registre signé (aucun nouvel hôte, aucun secret nouveau) ; Sécurisation dresse d'abord l'état de ce qu'il faudrait, l'ergonome décide ensuite des lots. Rien n'est codé avant.",
+   "options": [
+    "Oui : rouvrir le registre signé, périmètre « rôle du pilote » seulement, état de Sécurisation d'abord",
+    "Pas maintenant : cpco reste en pages V2",
+    "Autre (dans le texte)"
+   ],
+   "since": "2026-11-23",
+   "state": "answered",
+   "recommended": 1,
+   "choice": 0,
+   "text": "",
+   "at": "2026-11-29T17:37:45Z"
+  },
+  {
+   "id": "Q-0144",
+   "fiche": "SOG-0620",
+   "app": "compagnie",
+   "question": "Niveaux de guidage d'une mission : qui règle le niveau d'aide ?",
+   "context": "Vous voulez guider le pilote avec plusieurs niveaux, de la prise en charge totale à « tu as le brief, tu auras les messages, pour le reste débrouille-toi ». L'ergonome concevra les niveaux et en fera une maquette ; il faut d'abord savoir qui choisit le niveau.",
+   "options": [
+    "L'auteur de la mission fixe l'aide MAXIMALE permise ; le pilote peut choisir moins",
+    "Le pilote seul",
+    "L'auteur de la mission seul"
+   ],
+   "since": "2026-11-24",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-11-29T17:36:49Z"
+  },
+  {
+   "id": "Q-0145",
+   "fiche": "SOG-0620",
+   "app": "compagnie",
+   "question": "Clé composite d'un tiroir (plusieurs objets ou conditions) : quand s'ouvre-t-elle par défaut ?",
+   "context": "Vous voulez qu'une clé puisse être un ensemble (plusieurs objets à trouver, ou plusieurs conditions). Aujourd'hui une clé est unique. L'ergonome la conçoit avec la route qui se déplie et les niveaux de guidage ; il faut savoir la règle par défaut.",
+   "options": [
+    "Quand TOUT est réuni ; l'auteur peut cocher « l'un ou l'autre »",
+    "Dès que l'un des éléments est réuni",
+    "L'auteur choisit toujours, sans défaut"
+   ],
+   "since": "2026-11-24",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-11-29T17:36:57Z"
   }
  ],
  "paths": {
@@ -6862,6 +7201,11 @@
    "C6",
    "C8",
    "C2",
+   "C9",
+   "C10",
+   "C11",
+   "C12",
+   "C13",
    "C7"
   ],
   "paths": [
@@ -6945,6 +7289,16 @@
       "fiches": [
        "SOG-0402"
       ]
+     },
+     {
+      "gesture": "Carburant : calcule trois vols l'un après l'autre avec « Calculer A → B » : EGGW → LQSA au FL350, EGLL → BIKF au FL350, EDDF → LIMC (la route traverse la Suisse).",
+      "expect": "(1) EGGW → LQSA : plus de « calcul impossible », statut « CONTRÔLE PARTIEL », route jusqu'au dernier point connu puis direct vers LQSA, avec une ligne qui dit que la base n'a pas le réseau de cet État. (2) EGLL → BIKF : route en quelques secondes, environ 1 060 NM, revue qui nomme un direct d'environ 270 NM. (3) EDDF → LIMC : la Suisse est traversée en route libre, au niveau demandé, sans palier inséré. (4) Aucun texte de route ne contient deux fois de suite le même point.",
+      "fiches": [
+       "SOG-0474",
+       "SOG-0476",
+       "SOG-0610",
+       "SOG-0668"
+      ]
      }
     ]
    },
@@ -6973,6 +7327,43 @@
       "fiches": [
        "SOG-0502"
       ]
+     },
+     {
+      "gesture": "Carte, vol KJFK → EGLL sans position réelle : regarde la note ; allume le simulateur ; touche « Suivre » ; regarde les repères de distance et l'axe du profil.",
+      "expect": "(1) La note « GPS ou réseau non activés : pas de position réelle. » paraît une fois, puis disparaît dès que l'avion apparaît. (2) « Suivre » ne change pas le zoom ; si l'avion prévu est près du tien, la carte les garde tous deux à l'écran. (3) Une douzaine de repères de distance au plus, à pas rond ; l'axe du profil porte quelques repères lisibles.",
+      "fiches": [
+       "SOG-0600",
+       "SOG-0633",
+       "SOG-0177"
+      ]
+     },
+     {
+      "gesture": "Carte, vol au FL100 avec un appareil à plafond haut puis avec un appareil à plafond FL110 : regarde le profil vertical, puis monte un point au-dessus du plafond.",
+      "expect": "(1) Le profil reste à l'échelle du vol ; le bord haut dit « Plafond : FL… ↑ » ; un point monté au-dessus du plafond fait apparaître le trait du plafond à sa hauteur. (2) Avec FL110 : en haut à droite « Plafond : FL110 », aucun texte « Plafond » dans le tracé, « TOC » et « TOD » ne sont barrés par aucune ligne. (3) Quand le TOC tombe sur un point : son nom, son cercle et le losange du TOC se voient, « TOC » est écrit à côté.",
+      "fiches": [
+       "SOG-0694",
+       "SOG-0722",
+       "SOG-0723"
+      ]
+     },
+     {
+      "gesture": "Carburant, un vol qui rend plusieurs itinéraires (EGLL → KJFK) : ouvre le détail du deuxième sans le choisir, passe à la Carte, clique une ligne non choisie, puis zoome sur le sol d'EGLL jusqu'au niveau 14.",
+      "expect": "(1) La fenêtre « Itinéraires proposés » est là avec le deuxième ouvert ; liste et détail restent au retour dans Carburant et après rechargement ; « Fermer les propositions » ferme. (2) Un clic sur une ligne la prend (« prise ») et son tracé passe en avant ; au clavier, Tab puis Entrée la choisit. (3) Au sol d'EGLL, chaque point d'attente n'a qu'une étiquette ; au zoom 13, aucune attente dessinée.",
+      "fiches": [
+       "SOG-0224",
+       "SOG-0392",
+       "SOG-0518"
+      ]
+     },
+     {
+      "gesture": "Si tu peux : démarre un vol et change de lieu dans X-Plane puis coupe X-Plane ; ouvre une route qui cite un point inconnu de la base (repli X-Plane autorisé) ; modifie la route sur un appareil au stockage plein.",
+      "expect": "(1) La position suit le nouveau lieu ; après 2 minutes sans X-Plane, « Position perdue depuis 2 min. » paraît une fois, puis disparaît au retour. (2) Le point inconnu est placé d'après X-Plane sans trou ni note ; sans repli, le tronçon est en pointillé gris avec « Position de … inconnue sur cet appareil ». (3) Stockage plein : note « Route non enregistrée… », point rouge sur ⚙ ; après avoir libéré de la place, la route est enregistrée.",
+      "fiches": [
+       "SOG-0622",
+       "SOG-0420",
+       "SOG-0608"
+      ],
+      "optional": true
      }
     ]
    },
@@ -7053,6 +7444,16 @@
       "expect": "Aucun tiret fautif dans la route.",
       "fiches": [
        "SOG-0422"
+      ]
+     },
+     {
+      "gesture": "Carburant, « Calculer A → B » : EGLL → KJFK, puis LEMD → KJFK, puis EGLL → KSFO et EHAM → KSFO ; puis touche « Auto » sur un long vol transatlantique (KJFK → EGLL).",
+      "expect": "(1) EGLL → KJFK : route en quelques secondes avec un tronçon NAT ; départ dit « montée supposée libre » si aucune SID n'est lue à EGLL. (2) LEMD → KJFK : route libre par le sud, environ 3 170 NM, le pli dit que la route NAT allongeait de plus de 5 %. (3) Vols vers KSFO : 3 à 5 s, même route qu'avant. (4) « Auto » : réponse en une vingtaine de secondes au plus, sans « interrompu ».",
+      "fiches": [
+       "SOG-0161",
+       "SOG-0421",
+       "SOG-0450",
+       "SOG-0571"
       ]
      }
     ]
@@ -7239,6 +7640,34 @@
       "fiches": [
        "SOG-0365"
       ]
+     },
+     {
+      "gesture": "Au téléphone : Carburant, « Proposer un dégagement », ouvre le « Détail » d'un terrain, va à la Carte puis reviens ; puis Carte en mode avion.",
+      "expect": "(1) Le détail reste ouvert quand la météo des autres arrive ; la liste ne clignote pas. (2) Au retour de la Carte, liste et pli sont comme tu les as laissés. (3) En mode avion, la carte se déplace au doigt, se zoome au pincement, la route reste tracée.",
+      "fiches": [
+       "SOG-0713",
+       "SOG-0714",
+       "SOG-0715"
+      ]
+     },
+     {
+      "gesture": "Fenêtre de 390 px : Maintenance › Administration › Dossiers du poste ; Données › Belgique ; Missions › Atelier, provoque une note puis touche aussitôt « Fermer » ou « Enregistrer ».",
+      "expect": "(1) Un chemin long passe à la ligne, la page ne défile pas en largeur. (2) Les deux liens « Ouvrir l'ENR 3.2 … » et « Ouvrir l'eAIP … » sont sur deux lignes. (3) Le bouton répond ; la note ne prend pas le toucher et paraît au-dessus de la barre « Enregistrer / Fermer / À compléter ».",
+      "fiches": [
+       "SOG-0585",
+       "SOG-0710",
+       "SOG-0605"
+      ]
+     },
+     {
+      "gesture": "Si tu peux : envoie un signalement sans réseau puis rallume le réseau ; ouvre l'appli installée sur iPhone ; après dépôt du registre français sur l'ordinateur, tape une immatriculation française dans Aéronefs › Flotte.",
+      "expect": "(1) Le signalement part sans rouvrir Signaler. (2) La barre d'état ne recouvre plus le haut de la page. (3) La ligne dit le type, « registre français, données du … » et l'aérodrome d'attache, et propose « Créer à l'identique ».",
+      "fiches": [
+       "SOG-0717",
+       "SOG-0716",
+       "SOG-0341"
+      ],
+      "optional": true
      }
     ]
    },
@@ -7396,6 +7825,319 @@
       "fiches": [
        "SOG-0374"
       ]
+     },
+     {
+      "gesture": "Carburant, EGGW → LQSA : « Proposer un dégagement » sans date de vol ; mets la date et l'heure ; touche « Recalculer » ; change l'heure ; ouvre un terrain sans TAF ; ouvre ensuite la Carte.",
+      "expect": "(1) Sans TAF : pastille « ? », ligne « pas de TAF. METAR de … », jamais la couleur du METAR ; « Sans date de vol… » paraît une seule fois. (2) Après changement d'heure : « Périmé (calculé à …) » et « Recalculer » ; rien ne se recalcule seul. (3) Aucun « ? » quand un TAF existe ; chaque ligne a sa pastille et sa météo, dite une fois. (4) Chaque terrain a son TAF replié sous sa ligne. (5) Un terrain « ? » dans la liste est « ? » sur la Carte, jamais « ! ».",
+      "fiches": [
+       "SOG-0559",
+       "SOG-0566",
+       "SOG-0690",
+       "SOG-0660",
+       "SOG-0702"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "C9",
+    "title": "Route, niveau et plan de vol",
+    "where": "ordinateur",
+    "steps": [
+     {
+      "gesture": "Carburant, EGGW → LQSA au FL330, « Calculer A → B » : lis la ligne grise sous « Calculé à … », puis ouvre « Voir pourquoi » sur une route « non vérifiable ».",
+      "expect": "(1) Ligne « Contrôle de simulation : N conditions RAD vérifiées, M non vérifiées, K espaces inconnus — ce n'est pas une validation » ; chaque itinéraire dit « 0 écart contrôlé » ; le pli « Ce que le contrôle ne couvre pas » liste les espaces inconnus. (2) Les États sont bien nommés (Royaume-Uni, Pays-Bas, Tchéquie…), jamais « Sahara occidental », « Égypte » ni « Sri Lanka ».",
+      "fiches": [
+       "SOG-0401",
+       "SOG-0556"
+      ]
+     },
+     {
+      "gesture": "Contrôle trois routes : l'une qui passe en France ou en Allemagne ; LFPG → LIRF (par l'Italie, vue « à jour » dans Données) ; une au départ d'un terrain dont aucune SID n'est lue.",
+      "expect": "(1) La ligne « Sens des voies vérifié » nomme les États dont la base porte le sens ; « Inconnu : … » nomme les autres. (2) Aucune ligne « fichier du cycle absent — à reconstruire ». (3) Les règles RAD de départ sont dites « à interpréter », jamais « hors horaire ».",
+      "fiches": [
+       "SOG-0669",
+       "SOG-0739",
+       "SOG-0736"
+      ]
+     },
+     {
+      "gesture": "Vol EGGW → LQSA : « Copier pour Eurocontrol » ; change l'appareil ; essaie un appareil dont le type n'est pas dans la liste OACI ; passe aussi LFPG → LQSA dans la validation d'Eurocontrol.",
+      "expect": "(1) Les changements de niveau sont écrits de dix en dix (F200, jamais F205) ; le pli le dit ; la copie n'est pas bloquée. (2) Après le changement d'appareil : « le vol a changé », « Recalculer », la copie a disparu puis revient après le recalcul. (3) Case 9 : ZZZZ, et case 18 : TYP/ suivi du type. (4) LFPG → LQSA est accepté, ou l'arrivée à Sarajevo ne fait pas d'erreur.",
+      "fiches": [
+       "SOG-0431",
+       "SOG-0572",
+       "SOG-0733",
+       "SOG-0546"
+      ]
+     },
+     {
+      "gesture": "Si l'occasion se présente : route refusée par le contrôle ; base d'un cycle passé ; point d'un pays sans points ; saut de plus de 1 000 NM ; import du dernier plan SimBrief sans plan déposé.",
+      "expect": "(1) La route en tête est acceptée par le contrôle, la refusée reste plus bas. (2) La route est calculée ; « Voir pourquoi » dit l'État et le cycle périmé. (3) Une ligne dit ce qui manque et propose le geste vers Données. (4) « Route à examiner : A → B, n NM… », un seul nom par mot sur une voie à double nom. (5) L'écran dit la cause en français.",
+      "fiches": [
+       "SOG-0611",
+       "SOG-0695",
+       "SOG-0143",
+       "SOG-0735",
+       "SOG-0677"
+      ],
+      "optional": true
+     },
+     {
+      "gesture": "Carburant : vide le niveau et calcule ; choisis un BE9L et tape FL330 ; choisis un appareil à plafond élevé ; tape le niveau 700.",
+      "expect": "(1) Page 1 : niveau du calcul (fiche de l'avion, sinon FL180), notification, profil et devis à ce niveau. (2) « Au-dessus du plafond du BE9L (FL290). » sous le champ et sur la carte de la route ; « Auto » ne propose rien au-dessus du FL290. (3) Plafond affiché = celui de la fiche ; limite du modèle dite « limite de montée calculée ». (4) « Niveau hors de FL010 à FL660. » et rien ne part. (5) « Calculer A → B » et « Contrôler » sont grisés.",
+      "fiches": [
+       "SOG-0517",
+       "SOG-0562",
+       "SOG-0674",
+       "SOG-0721",
+       "SOG-0724"
+      ]
+     },
+     {
+      "gesture": "Dans le champ Route : écris une vitesse « N0450F370 » ; une montée « C/point/N0300F270F290 » ; deux points « 51/20 52/30 » avec DCT, puis pose un niveau sur un point dans la liste.",
+      "expect": "(1) La ligne grise dit que la vitesse n'est pas appliquée au devis. (2) Aucune ligne orange ; la ligne grise dit « la montée en croisière écrite dans la route ». (3) Les coordonnées restent dans le texte de la route.",
+      "fiches": [
+       "SOG-0675",
+       "SOG-0679",
+       "SOG-0661"
+      ]
+     },
+     {
+      "gesture": "Carburant : touche « Auto » ; touche-le une seconde fois ; puis « Calculer A → B » ; puis « Auto » sur LFLB → LIMC.",
+      "expect": "(1) L'avancement dit « niveau n sur 7 ». (2) Le second clic rend la liste aussitôt avec « Du cache, calculé à » et l'heure du premier calcul. (3) Sous la liste : « Calcul des n autres niveaux en cours… », la liste ne bouge pas, puis « Les n autres niveaux n'apportent rien de mieux. » ou « Un niveau plus économe a été trouvé : FL… » avec « Voir ». (4) Le niveau proposé passe au-dessus du relief, ou la phrase dit qu'aucun n'est possible.",
+      "fiches": [
+       "SOG-0563",
+       "SOG-0586",
+       "SOG-0653"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "C10",
+    "title": "Procédures d'un terrain",
+    "where": "ordinateur",
+    "steps": [
+     {
+      "gesture": "Carburant : départ de LFPO ; EGLL → LQSA puis un vol depuis EBBR ; une route vers un terrain sans SID ni STAR lues ; un code de départ inconnu de la base ; une route vers un terrain dont les procédures ne sont pas lues.",
+      "expect": "(1) La piste probable à LFPO n'est plus la 02. (2) La route quitte EGLL par le dernier point d'une SID, et EBBR par un point à 30 NM au plus. (3) La phrase près de « Calculer » dit le geste qui manque, avec son bouton. (4) Aucune lecture n'est proposée, la phrase dit que le code n'est pas dans la base. (5) « — aucune arrivée lue pour … » avec « Lire les procédures de … » ; après la lecture, « Périmé » et « Recalculer ».",
+      "fiches": [
+       "SOG-0301",
+       "SOG-0547",
+       "SOG-0638",
+       "SOG-0688",
+       "SOG-0548"
+      ]
+     },
+     {
+      "gesture": "Carburant, étape Route : déplie « Points » ; choisis trois SID de suite ; prends une arrivée dont la STAR ne rejoint pas l'approche ; tape un autre code d'arrivée.",
+      "expect": "(1) Les lignes SID, STAR et approche ont une bordure gauche grise. (2) Seule la sortie de la dernière SID reste dans la route. (3) « Aucune liaison publiée entre … et … (début de l'approche). » (4) La carte des procédures quitte l'ancien terrain et dit qu'elle lit le nouveau.",
+      "fiches": [
+       "SOG-0592",
+       "SOG-0655",
+       "SOG-0569",
+       "SOG-0703"
+      ]
+     },
+     {
+      "gesture": "Carte, vol vers un terrain (par exemple Marseille) : ouvre « Choisir » sur l'arrivée.",
+      "expect": "(1) Chaque STAR a son numéro et sa couleur ; une piste touchée ne laisse que les STAR qui la desservent ; « Aucune » retire la STAR choisie. (2) Les numéros de piste ne s'écrivent qu'une fois, en noir, sans pavé gris.",
+      "fiches": [
+       "SOG-0654",
+       "SOG-0626"
+      ]
+     },
+     {
+      "gesture": "Carburant, procédures : « Lire depuis Little Navmap » avec un second clic pendant la lecture ; EGGW « Lire les départs dans le paquet du Royaume-Uni » ; recharge la page pendant une lecture.",
+      "expect": "(1) « Cette page lit déjà XXXX dans Little Navmap depuis n s. » ; une lecture sans réponse est abandonnée après deux minutes. (2) Si rien n'est lu, la page dit pourquoi en français (par exemple « aucune page lue : mise en page non reconnue »). (3) La ligne reprend l'avancement, une notification dit que la lecture est retrouvée.",
+      "fiches": [
+       "SOG-0432",
+       "SOG-0433",
+       "SOG-0438"
+      ]
+     },
+     {
+      "gesture": "Si l'occasion se présente : un terrain dont une procédure vient d'un cycle passé (Carburant, puis « choisir » l'arrivée sur la Carte) ; un départ du Royaume-Uni dont les SID ne sont lues qu'en partie.",
+      "expect": "(1) Le libellé finit par « périmé », pas par ⌛ ; sur la Carte, la ligne et l'étiquette en haut à gauche disent « périmé », la légende de Couverture et la fiche du terrain aussi. (2) La phrase dit que la route part en direct, avec le bouton de lecture.",
+      "fiches": [
+       "SOG-0602",
+       "SOG-0705",
+       "SOG-0613"
+      ],
+      "optional": true
+     }
+    ]
+   },
+   {
+    "id": "C11",
+    "title": "Données : pays, paquets, sources",
+    "where": "ordinateur",
+    "steps": [
+     {
+      "gesture": "Maintenance › Données : lis la phrase d'état ; ouvre la fiche de la France sans paquet ouvert, puis le paquet Méditerranée et rouvre la fiche ; ouvre un paquet avec des pays à faire.",
+      "expect": "(1) Chiffres qui se tiennent, plus de « Tout est à jour » à côté de zones à faire, aucun « Raison non reconnue ». (2) « FR · groupe Europe de l'Ouest », puis « groupe Méditerranée ». (3) « Mettre à jour ce paquet (n) » avec n égal au nombre de pays à faire ; aucun bouton si tout est à jour. (4) France à jour mais relue par un ancien lecteur : vert strié, « Relire ce pays » sans téléchargement.",
+      "fiches": [
+       "SOG-0260",
+       "SOG-0588",
+       "SOG-0589",
+       "SOG-0568"
+      ]
+     },
+     {
+      "gesture": "Maintenance › Données : lis la ligne Procédures de la France ; ouvre la fiche d'un pays dont une source n'est pas lue ; ouvre Belgique ; ouvre Météo › Synoptique monde.",
+      "expect": "(1) « France : 14 terrains lus à la main, à jour… », jamais « LF » seul. (2) La ligne « La suite ne lit pas les fichiers de cette source » est grise, sans bouton, avec le nombre de fichiers déposés. (3) Les deux liens de la Belgique sont là et le PDF s'ouvre ; un zip est refusé avec sa cause. (4) « Construire » est offert ; « Prochaine lecture de la NOAA à hh:mm. » ou « À jour. ».",
+      "fiches": [
+       "SOG-0428",
+       "SOG-0615",
+       "SOG-0709",
+       "SOG-0656",
+       "SOG-0666"
+      ]
+     },
+     {
+      "gesture": "Données : touche « Mettre à jour », puis « Calculer A → B » dans Carburant ; lance deux constructions à la suite ; sers-toi du simulateur pendant une reconstruction.",
+      "expect": "(1) La phrase sous le bouton gris nomme l'opération ; « Voir son avancement » amène à la carte d'avancement. (2) Carburant dit quelle opération occupe le poste ; le calcul part seul à la fin. (3) La liste des derniers résultats garde les deux constructions. (4) La page ne gèle pas, le simulateur reste fluide.",
+      "fiches": [
+       "SOG-0696",
+       "SOG-0658",
+       "SOG-0683",
+       "SOG-0437"
+      ]
+     },
+     {
+      "gesture": "Si le défaut revient : touche « pourquoi ? » à côté d'un « À reconstruire » dans Données ; change plusieurs fois de route dans Carburant, Carte et Météo ouvertes, lanceur visible.",
+      "expect": "(1) La raison se déplie sur la ligne, la liste ne remonte pas, un second appui la replie. (2) Aucune rafale d'échecs vers open-meteo dans la fenêtre du lanceur ; au pire une ligne.",
+      "fiches": [
+       "SOG-0261",
+       "SOG-0266"
+      ],
+      "optional": true
+     }
+    ]
+   },
+   {
+    "id": "C12",
+    "title": "Missions : atelier, registre et vol",
+    "where": "ordinateur",
+    "steps": [
+     {
+      "gesture": "Missions › Registre, « Modifier » une mission, groupe Lieux : retire un lieu cité ; ajoute « + Objet à trouver » et un tiroir sur cet objet ; tape quelques mots dans le Récit puis clique un autre groupe.",
+      "expect": "(1) « Retirer quand même » et une notification dit qui cite le lieu ; renommer un lieu met à jour ses citations. (2) Identifiant OBJ-n donné, case « Trouvé seulement quand le pilote le déclare » cochée ; retirer l'objet dit que le tiroir ne s'ouvrira plus qu'à la main ou à son heure de repli. (3) Le groupe s'ouvre du premier clic.",
+      "fiches": [
+       "SOG-0439",
+       "SOG-0445",
+       "SOG-0449"
+      ]
+     },
+     {
+      "gesture": "Atelier, onglet Itinéraire : glisse une ligne par sa poignée ; ouvre une mission sans ordre écrit ; regarde le déroulé avec deux événements sans heure.",
+      "expect": "(1) La ligne devient pâle, un trait bleu montre où elle va, ↶ annule, l'ordre est gardé après Enregistrer. (2) « Ordre déduit des lieux : vérifiez-le. » et « Garder cet ordre » ; un profil vertical donne « Ordre lu dans le profil vertical. ». (3) Les deux événements suivent l'ordre de l'itinéraire.",
+      "fiches": [
+       "SOG-0482",
+       "SOG-0684",
+       "SOG-0712"
+      ]
+     },
+     {
+      "gesture": "Registre : « ⋯ » › « Inscrire au registre » sur une mission importée, puis importe un fichier YAML ; change le titre dans l'atelier puis touche ⚙.",
+      "expect": "(1) La mission devient une ligne du registre et s'ouvre dans l'Atelier ; l'import l'inscrit dès la fin. (2) Les Réglages restent affichés ; au retour l'atelier a ton titre ; un autre module s'ouvre sans renvoi au registre.",
+      "fiches": [
+       "SOG-0520",
+       "SOG-0609"
+      ]
+     },
+     {
+      "gesture": "Atelier : un tiroir à clé « se poser » ; « Essayer les clés » sur une mission dont le départ n'est qu'un code ; onglet Carte en ton sombre (nuit).",
+      "expect": "(1) « À compléter » ne dit plus « cité nulle part » de ce point. (2) L'avion part du terrain de départ ; avec un code inconnu : « Pas d'essai : … ». (3) Les étiquettes des points se lisent, clair sur pastille sombre.",
+      "fiches": [
+       "SOG-0624",
+       "SOG-0625",
+       "SOG-0577"
+      ]
+     },
+     {
+      "gesture": "Si tu peux remplir le stockage du navigateur : Missions › Atelier, change le titre ; va dans Réglages, reviens ; libère de la place.",
+      "expect": "« Brouillon non gardé : … » paraît une fois, ⚙ prend un point rouge, l'atelier garde ton titre ; après avoir libéré : « Brouillon gardé », point rouge parti.",
+      "fiches": [
+       "SOG-0607"
+      ],
+      "optional": true
+     },
+     {
+      "gesture": "Prends une mission à tiroirs comme la tienne : « Lire la mission » ; en vol, « Resceller » sur le premier de trois tiroirs ouverts ; ouvre une mission dont un point n'a qu'un nom.",
+      "expect": "(1) Enveloppe fermée, « Ouvrir l'enveloppe » ; liseuse en deux pages sur l'ordinateur. (2) « Resceller ce tiroir et les suivants ? » : les trois se referment, rouvrir le premier laisse les suivants fermés. (3) Départ et arrivée repris sans code ; le point est nommé sur la Carte et la coupe.",
+      "fiches": [
+       "SOG-0441",
+       "SOG-0627",
+       "SOG-0618"
+      ]
+     },
+     {
+      "gesture": "Démarre un vol avec une mission : Missions, puis la Carte, puis la fiche dans Carburant ; attends l'ouverture d'un tiroir ; déplie « Avant » puis un message.",
+      "expect": "(1) Mission en tête, « En vol » ; bloc d'état « Mission … en cours » ; puce « Mission … » à droite de « Couches ». (2) Note « Un message de la mission est arrivé. » avec « Ouvrir ». (3) Une enveloppe arrive, rien ne s'affiche avant « Ouvrir l'enveloppe » ; « Objet en vue » et « Demander la suite » sont là. (4) Le message déplié reste déplié.",
+      "fiches": [
+       "SOG-0617",
+       "SOG-0630",
+       "SOG-0619",
+       "SOG-0629"
+      ]
+     },
+     {
+      "gesture": "Carte, vue d'une mission sans départ ni arrivée ; puis vue d'une mission sans ordre écrit.",
+      "expect": "(1) Aucun trait ; avec départ et arrivée, le trait va du départ à l'arrivée et le dégagement est posé seul. (2) Le trait ne passe pas par le rendez-vous et la cible, qui restent sur la carte.",
+      "fiches": [
+       "SOG-0621",
+       "SOG-0704"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "C13",
+    "title": "Cadre, aide et signalements",
+    "where": "ordinateur",
+    "steps": [
+     {
+      "gesture": "Aide : tutoriel « Rejoindre la compagnie » (français, puis anglais) ; manuel du pilote, cherche « porte » ; ouvre un texte avec une image d'un autre site.",
+      "expect": "(1) Trois étapes sans compte ni invitation, images d'un assistant GitLab « Étape n sur 3 ». (2) Aucun « porte » ni « porter » au sens de contenir ou afficher. (3) L'image n'est pas chargée : texte de remplacement et adresse en texte ; les cartes s'affichent.",
+      "fiches": [
+       "SOG-0101",
+       "SOG-0580",
+       "SOG-0574"
+      ]
+     },
+     {
+      "gesture": "Réglages : « Rejoindre la compagnie » avec un jeton faux puis « Tester » ; lis l'État, l'infobulle « Trigramme ? » et le Diagnostic ; passe aux designs Swiss et Metro ; Maintenance › Fiches, touche un appareil.",
+      "expect": "(1) « Jeton refusé : mal copié ou expiré… », « Étape n sur 3 », aucun mot sur l'invitation. (2) « Touchez pour régler l'accès » ; « (Réglages › Identité) ». (3) L'avion du titre n'est plus rouge en Swiss et se voit en Metro. (4) La fiche s'ouvre en lecture, titre = modèle + immatriculation, « Modifier » en bas.",
+      "fiches": [
+       "SOG-0575",
+       "SOG-0578",
+       "SOG-0276",
+       "SOG-0635"
+      ]
+     },
+     {
+      "gesture": "Signaler : tape vite un titre et un long texte, recharge ; colle 3 000 à 5 000 signes ; touche une ligne de la liste après un début de texte ; « Mes signalements », ajoute un commentaire ; page de recette : colle 3 000 à 5 000 signes.",
+      "expect": "(1) La frappe suit, le brouillon est là après rechargement, l'envoi ne part qu'une fois. (2) Texte gardé en entier ; au-delà de 5 000, refus. (3) Le brouillon est là au retour. (4) Le commentaire s'enregistre. (5) Commentaire gardé en entier, compteur vers 4 500.",
+      "fiches": [
+       "SOG-0409",
+       "SOG-0647",
+       "SOG-0651",
+       "SOG-0691",
+       "SOG-0682"
+      ]
+     },
+     {
+      "gesture": "Si l'occasion se présente : lanceur éteint puis allumé ; liaison faible à l'ouverture d'un écran ; écran qui ne s'ouvre pas au démarrage ; page gelée puis diagnostic dans Signaler.",
+      "expect": "(1) La page trouve le lanceur ; un lanceur lent fait proposer « Recharger ». (2) L'écran s'ouvre ; après deux échecs, « Module … impossible à charger » avec « Réessayer ». (3) Le message propose « Recharger la page ». (4) Le diagnostic porte la liste des tâches longues.",
+      "fiches": [
+       "SOG-0603",
+       "SOG-0631",
+       "SOG-0732",
+       "SOG-0430"
+      ],
+      "optional": true
      }
     ]
    },
@@ -7440,11 +8182,129 @@
    }
   ],
   "majors_first": [
-   "SOG-0546",
-   "SOG-0430",
-   "SOG-0520"
+   "SOG-0620"
   ],
   "no_test": [
+   {
+    "id": "SOG-0094",
+    "title": {
+     "fr": "Contrôleurs VATSIM et IVAO actifs sur la Carte, une teinte par réseau",
+     "en": "Active VATSIM and IVAO controllers on the Map, one hue per network",
+     "de": "Aktive VATSIM- und IVAO-Lotsen auf der Karte, eine Farbe je Netz",
+     "es": "Controladores VATSIM e IVAO activos en el Mapa, un color por red"
+    },
+    "reason": "remplacée par SOG-0304"
+   },
+   {
+    "id": "SOG-0135",
+    "title": {
+     "fr": "Lire le sol (taxiways) avec les procédures du terrain, pas par un bouton de plus",
+     "en": "Read the ground (taxiways) with the airport's procedures, not through one more button",
+     "de": "Boden (Rollwege) zusammen mit den Verfahren des Flugplatzes lesen, nicht über einen weiteren Knopf",
+     "es": "Leer el suelo (calles de rodaje) con los procedimientos del aeródromo, no con un botón más"
+    },
+    "reason": "en cours, pas livrée"
+   },
+   {
+    "id": "SOG-0173",
+    "title": {
+     "fr": "Carte : en zoom arrière prononcé, déplacer la carte fait apparaître une foule de voies aériennes basses",
+     "en": "Map: at a wide zoom, dragging the map shows a crowd of low airways",
+     "de": "Karte: bei weitem Zoom zeigt das Verschieben eine Flut niedriger Luftstraßen",
+     "es": "Mapa: con zoom amplio, arrastrar el mapa muestra multitud de aerovías bajas"
+    },
+    "reason": "connu, en attente de l'utilisateur"
+   },
+   {
+    "id": "SOG-0184",
+    "title": {
+     "fr": "VFR topo : pas de courbes de niveau (la V2 en avait)",
+     "en": "VFR topo: no contour lines (V2 had them)",
+     "de": "VFR-Topo: keine Höhenlinien (V2 hatte sie)",
+     "es": "VFR topo: sin curvas de nivel (la V2 las tenía)"
+    },
+    "reason": "connu, en attente de l'utilisateur"
+   },
+   {
+    "id": "SOG-0235",
+    "title": {
+     "fr": "BLOQUANT : une compagnie disparaît de la liste de l'appareil (DEFA) — la couche de données garde un document plus ancien que l'arbre",
+     "en": "BLOCKING: an airline vanishes from the device's list (DEFA) — the data layer keeps a document older than its tree",
+     "de": "BLOCKIEREND: eine Gesellschaft verschwindet aus der Liste des Geräts (DEFA) — die Datenschicht behält ein Dokument, das älter ist als ihr Baum",
+     "es": "BLOQUEANTE: una compañía desaparece de la lista del dispositivo (DEFA) — la capa de datos guarda un documento más antiguo que su árbol"
+    },
+    "reason": "à revoir par le relais"
+   },
+   {
+    "id": "SOG-0239",
+    "title": {
+     "fr": "Challenge à rebours du 11/11 : risques de stabilité relevés par les sessions (trois corrigés, dix à décider ou à mesurer)",
+     "en": "Backward challenge of 11 Nov: stability risks found by the sessions (three fixed, ten to decide or measure)",
+     "de": "Rückblickende Prüfung vom 11.11.: von den Sitzungen gefundene Stabilitätsrisiken (drei behoben, zehn zu entscheiden oder zu messen)",
+     "es": "Revisión a posteriori del 11/11: riesgos de estabilidad hallados por las sesiones (tres corregidos, diez por decidir o medir)"
+    },
+    "reason": "en cours, pas livrée"
+   },
+   {
+    "id": "SOG-0252",
+    "title": {
+     "fr": "Taxiways : illisibles — fusionner les points identiques au même endroit, corriger le niveau de zoom (« à traiter pour ce cycle »)",
+     "en": "Taxiways: unreadable — merge identical names at the same place, fix the zoom level",
+     "de": "Taxiways: unreadable — merge identical names at the same place, fix the zoom level",
+     "es": "Taxiways: unreadable — merge identical names at the same place, fix the zoom level"
+    },
+    "reason": "remplacée par SOG-0297"
+   },
+   {
+    "id": "SOG-0253",
+    "title": {
+     "fr": "Vue VFR : donner les directions du tour de piste (carte VAC), voilure fixe en noir, tournante en vert",
+     "en": "VFR view: show the traffic pattern directions (VAC chart)",
+     "de": "VFR view: show the traffic pattern directions (VAC chart)",
+     "es": "VFR view: show the traffic pattern directions (VAC chart)"
+    },
+    "reason": "remplacée par SOG-0336"
+   },
+   {
+    "id": "SOG-0263",
+    "title": {
+     "fr": "Routes NAT du jour : « Ouvrir » affiche un JSON ; les prendre seul ; servent-elles au calcul d'une route transatlantique ?",
+     "en": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
+     "de": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
+     "es": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?"
+    },
+    "reason": "remplacée par SOG-0354"
+   },
+   {
+    "id": "SOG-0267",
+    "title": {
+     "fr": "« Module roadmap impossible à charger » : dire la cause (le lanceur ne répond plus) et ce qu'il faut faire",
+     "en": "“Module roadmap could not be loaded”: say the cause (the launcher no longer answers) and what to do",
+     "de": "“Module roadmap could not be loaded”: say the cause (the launcher no longer answers) and what to do",
+     "es": "“Module roadmap could not be loaded”: say the cause (the launcher no longer answers) and what to do"
+    },
+    "reason": "close"
+   },
+   {
+    "id": "SOG-0293",
+    "title": {
+     "fr": "Missions modifiées dans l'éditeur de la V2 et jamais rangées : les sortir du navigateur (YAML → fichiers → V3)",
+     "en": "Missions edited in the V2 editor and never filed: get them out of the browser (YAML to files, then V3)",
+     "de": "In V2 bearbeitete, nie abgelegte Missionen: aus dem Browser holen (YAML in Dateien, dann V3)",
+     "es": "Misiones editadas en la V2 y nunca guardadas: sacarlas del navegador (YAML a ficheros, luego V3)"
+    },
+    "reason": "page V2, hors recette V3"
+   },
+   {
+    "id": "SOG-0468",
+    "title": {
+     "fr": "Passe d'optimisation et de factorisation du code",
+     "en": "Code optimisation and factoring pass",
+     "de": "Durchgang zur Optimierung und Zusammenführung des Codes",
+     "es": "Pasada de optimización y factorización del código"
+    },
+    "reason": "invisible à l'écran"
+   },
    {
     "id": "SOG-0504",
     "title": {
@@ -7453,7 +8313,21 @@
      "de": "Routen: Scheitert der Versuch „über X“, gibt der Rechner auf, ohne „X gemieden“ zu probieren, und die Prüfung meldet fälschlich „X gemieden … +0 NM“",
      "es": "Rutas: si falla el reintento «pasar por X», el motor abandona sin probar «X evitado», y la revisión dice por error «X evitado … +0 NM»"
     },
-    "reason": "sans essai : rien de visible"
+    "reason": "invisible à l'écran"
+   },
+   {
+    "id": "SOG-0604",
+    "title": {
+     "fr": "Outils : format_sources.py coupe un littéral « <script>…</script> » placé dans une chaîne JS d'un fichier Python"
+    },
+    "reason": "invisible à l'écran"
+   },
+   {
+    "id": "SOG-0628",
+    "title": {
+     "fr": "Outil : format_sources coupe en deux une chaîne JS longue dans le script module d'un .html (SyntaxError silencieuse)"
+    },
+    "reason": "invisible à l'écran"
    }
   ]
  }
