@@ -37,7 +37,14 @@ export const TX = {
     'Airway direction unknown: {u}; an airway may be flown the wrong way there.',
     'Richtung der Luftstraßen unbekannt: {u}; eine Luftstraße kann dort in Gegenrichtung beflogen werden.',
     'Sentido de las aerovías desconocido: {u}; una aerovía puede tomarse allí en sentido contrario.'
-  ]
+  ],
+  // SOG-0748 (l'ergonome) : un État dont le sens vient du réseau X-Plane local n'est JAMAIS dit « vérifié » — « Sens des voies vérifié :
+  // {k}. Repris d’X-Plane : {x}. Inconnu : {u} ; une voie peut y être prise à contresens. », chaque partie seulement si sa liste n'est pas
+  // vide ; français seul (dette SOG-0680) : la phrase entière, les noms d'État compris, en français (une langue par phrase)
+  dirHead: ['Sens des voies'],
+  dirK: ['vérifié : {l}'],
+  dirX: ['repris d’X-Plane : {l}'],
+  dirU: ['inconnu : {l} ; une voie peut y être prise à contresens']
 };
 
 /** SOG-0669 : des États (préfixes OACI) relus — deux à quatre signes, chacun une fois, quarante au plus (la copie gardée sur l'appareil
@@ -50,10 +57,23 @@ const statesOf = list => [...new Set((Array.isArray(list) ? list : []).filter(x 
 function gapHtml(g, h) {
   if (g?.code === 'direction') {
     const k = statesOf(g.known),
+      x = statesOf(g.fallback),
       u = statesOf(g.unknown),
       names = typeof h.states === 'function' ? h.states() : null,
-      say = l => l.map(p => stateName(p, h.tt, names)).join(', ');
-    if (!k.length && !u.length) return '';
+      say = (l, t = h.tt) => l.map(p => stateName(p, t, names)).join(', ');
+    if (!k.length && !x.length && !u.length) return '';
+    if (x.length) { // SOG-0748 : un sens repris d'X-Plane — la phrase par parties, en français (ses noms d'État aussi)
+      const fr = (row, v) => h.tt([row[0]], v),
+        parts = [
+          [TX.dirK, k],
+          [TX.dirX, x],
+          [TX.dirU, u]
+        ].filter(([, l]) => l.length).map(([row, l]) => fr(row, {
+          l: say(l, fr)
+        }));
+      return `<p class="f-muted" data-gapdir>${h.esc(`${fr(TX.dirHead)} ${parts.map((p, i) => i ? p[0].toUpperCase() + p.slice(1) : p)
+        .join('. ')}.`)}</p>`;
+    }
     return `<p class="f-muted" data-gapdir>${h.esc(h.tt(!u.length ? TX.dirAll : k.length ? TX.dirBoth : TX.dirNone, {
       k: say(k),
       u: say(u)
