@@ -2,7 +2,7 @@
 
 A profile (`frame/aerodb/sources/<id>.json`) names its reader by an identifier (`reader`); the identifier must be a key of TABLE, and nothing else of a profile ever decides which code runs: never a path of a module, never the name of a function, never a pattern. To add a family of layout: ONE module in this folder, ONE line here, its cases; a State whose layout is already a family adds only its profile.
 
-The value of an entry is `(module, contract)`: `contract` is `v1` for a reader written to the contract of frame/aerodb/SPEC.md (§ 5 octies: `identify(texts, profile)` and `read(texts, profile)`, the dates, the name, the bounds, the GeoJSON and the refusals being common: `aip.common.convert`), or `legacy` for a reader written before it (the Belgian one: `identify` and `convert` of its own, kept as it is until its turn).
+The value of an entry is `(module, contract)`: `contract` is `v1` for a reader of PAGES written to the contract of frame/aerodb/SPEC.md (§ 5 octies: `identify(texts, profile)` and `read(texts, profile)`, the dates, the name, the bounds, the GeoJSON and the refusals being common: `aip.common.convert`), `v1-package` for a reader of a PACKAGE (the same two functions on `members`, the texts of the members by role: `aip.common.convert_package`, the archive read by `aip.package`), or `legacy` for a reader written before it (the Belgian one: `identify` and `convert` of its own, kept as it is until its turn).
 """
 import importlib
 
@@ -11,7 +11,8 @@ TABLE = {
     'naviair_enr': ('naviair_enr', 'legacy'),      # Naviair, Denmark, ENR 3.2 (SOG-0742 lot A)
     'enav_enr': ('enav_enr', 'legacy'),      # ENAV, Italy, ENR 3.2 (SOG-0742 lot A)
     'skyguide_enr': ('skyguide_enr', 'legacy'),      # Skyguide, Switzerland, ENR 3.2 (SOG-0742 lot A)
-    'model': ('aip.readers.model', 'v1'),      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
+    'model': ('aip.readers.model', 'v1'),
+    'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 
 

@@ -1,0 +1,152 @@
+"""Area K - the family PACKAGE of the ENR readers (SOG-0741 step 0b, contract `v1-package`, frame/aerodb/SPEC.md § 5 octies): the common part that reads a national AIP package (`tools/aip/package.py`: bounded, nothing extracted, only the members that the profile names) and the MODEL reader of the family (`tools/aip/readers/model_package.py`).
+
+This is the file of the cases of a FAMILY: the cases of a family go in their own file `tests/v3/cases/aip_<family>.py`, never in `aerodb.py` (the contract; the file is named in `CASE_FILES` of tests/v3/lib.py, the only line outside new files besides the one of the closed table of the readers). Invented packages only: no page, no name, no number of a user's file.
+
+Rules covered
+  * K742 the archive is read bounded and nothing is extracted: only the members of the profile are read, found under ONE root, an unlisted member (and a name that climbs) is never read nor written, a package that is not an archive, that holds a member twice, a member too large or a total too large is refused with a reason of the closed list.
+  * K743 the model reader of the family, through `common.convert_package`: the edition, the points and the legs from the tables, the State printed on the cover, the refusals, the roles that the profile does not name, the page readers bounded.
+"""
+import json
+import os
+import sys
+import tempfile
+import zipfile
+
+from lib import ROOT, case
+
+MEMBERS = {'cover': 'eAIP/XX-GEN 0.1-en-GB.html', 'points': 'eAIP/XX-ENR 4.4-en-GB.html', 'routes': ['eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html']}
+PROFILE = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': 'deposit-package',
+           'file': 'xxpkg_xx_enr_{effective}_{deposit}.geojson', 'reader': 'model_package', 'layout': {'bounds': [40, 50, 0, 20]}, 'members': MEMBERS, 'cases': ['K742', 'K743']}
+COVER = '<html><body><p>MODEL AIS AIP XLAND</p><p>AMDT 05/26 EFFECTIVE 12 NOV 26</p></body></html>'
+POINTS = '<table><tr><th>Name</th><th>Latitude</th><th>Longitude</th></tr><tr><td>ABCDE</td><td>450000N</td><td>0100000E</td></tr><tr><td>FGHIJ</td><td>450100N</td><td>0100000E</td></tr><tr><td>KLMNO</td><td>450200N</td><td>0100000E</td></tr></table>'
+ROUTES1 = '<table><tr><td>Z1</td><td>ABCDE</td><td>FGHIJ</td><td>1.0</td><td>FL100</td><td>FL200</td></tr></table>'
+ROUTES3 = '<table><tr><td>Z1</td><td>FGHIJ</td><td>KLMNO</td><td>1.0</td><td>FL100</td><td>FL200</td></tr><tr><td>Z2</td><td>ABCDE</td><td>KLMNO</td><td>9.0</td><td>FL100</td><td>FL200</td></tr></table>'
+
+
+def _zip(path, files, extra=()):
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+        for name, text in extra:
+            z.writestr(name, text)
+
+
+def _tools():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def _good(root=''):
+    return {root + 'eAIP/XX-GEN 0.1-en-GB.html': COVER, root + 'eAIP/XX-ENR 4.4-en-GB.html': POINTS, root + 'eAIP/XX-ENR 3.1-en-GB.html': ROUTES1, root + 'eAIP/XX-ENR 3.3-en-GB.html': ROUTES3}
+
+
+@case('K742', 'Source profiles, SOG-0741 step 0b, family PACKAGE (1): the archive is read bounded and NOTHING is extracted — only the members that the profile names are read (found under ONE root of the archive), an unlisted member and a name that climbs are never read nor written, and an archive that is not one, a member twice, a member too large or a total too large is refused with a reason of the closed list',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (the ergonomist, 30 Nov 2026, contract v1.1): « la partie commune lit l\'archive : bornée, aucun chemin extrait, aucun membre hors de `members` » — written once (tools/aip/package.py), with aip_package.py of the user\'s tool as the specification; the reader of the family is given TEXTS by role, never a file or a name of the archive')
+def k742(c):
+    _tools()
+    from aip import common, package
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def make(name, files, extra=()):
+            path = os.path.join(td, name)
+            _zip(path, files, extra)
+            return path
+
+        def reason(path, profile=PROFILE):
+            try:
+                package.read_members(path, profile)
+                return 'accepted'
+            except common.Refusal as e:
+                return e.reason
+        before = set(os.listdir(td))
+        good = make('good.zip', _good(), extra=[('eAIP/unlisted.html', 'x' * 100000), ('../evil.txt', 'no'), ('/abs.txt', 'no')])
+        asked = []
+        real = package.Package.text
+
+        def spy(self, name, limit=None):
+            asked.append(name)
+            return real(self, name, limit)
+        package.Package.text = spy
+        try:
+            got = package.read_members(good, PROFILE)
+        finally:
+            package.Package.text = real
+        c.eq((sorted(got), got['cover'] == COVER, got['points'] == POINTS, got['routes'] == [ROUTES1, ROUTES3], sorted(asked)),
+             (['cover', 'points', 'routes'], True, True, True, sorted(['eAIP/XX-GEN 0.1-en-GB.html', 'eAIP/XX-ENR 4.4-en-GB.html', 'eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html'])),
+             'the members of the profile are read, by role (a list for a role that names several), and ONLY them: the member that no role names, the name that climbs and the absolute name are never read', what='members')
+        c.eq(set(os.listdir(td)) - before, {'good.zip'}, 'nothing is extracted: the folder holds the archive and nothing else after the reading (no file, no folder, outside the archive neither)', what='nothing written')
+        c.eq(reason(make('rooted.zip', _good('release-2026-11/'))), 'accepted', 'the members may sit under one root folder of the archive (the folder of the edition): it is found, not named by the profile', what='one root')
+        two = {**_good('a/'), **_good('b/')}
+        c.eq((reason(make('two.zip', two)), reason(make('none.zip', {'eAIP/other.html': 'x'})), reason(make('partial.zip', {k: v for k, v in _good().items() if 'ENR 3.3' not in k}))), ('not-enr', 'not-enr', 'not-enr'),
+             'two roots that hold the members, none, or a member missing: refused (not-enr), the package is not the one of the profile', what='roots')
+        bad = os.path.join(td, 'bad.zip')
+        with open(bad, 'wb') as f:
+            f.write(b'not an archive at all')
+        dup = os.path.join(td, 'dup.zip')
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            with zipfile.ZipFile(dup, 'w') as z:
+                z.writestr('eAIP/XX-GEN 0.1-en-GB.html', COVER)
+                z.writestr('eAIP/XX-GEN 0.1-en-GB.html', COVER)
+        c.eq((reason(bad), reason(dup)), ('not-enr', 'not-enr'), 'a file that is not an archive, an archive with a member twice: refused (not-enr)', what='not an archive')
+        keep = (package.MAX_MEMBER, package.MAX_TOTAL)
+        try:
+            package.MAX_MEMBER = 1000
+            big = reason(make('big.zip', {**_good(), 'eAIP/XX-ENR 4.4-en-GB.html': POINTS + ' ' * 2000}))
+            package.MAX_MEMBER, package.MAX_TOTAL = keep[0], 300
+            total = reason(good)
+        finally:
+            package.MAX_MEMBER, package.MAX_TOTAL = keep
+        c.eq((big, total), ('too-many-pages', 'too-many-pages'), 'a member above the limit, and the members above the limit together: refused (too-many-pages), before the rest is read', what='limits')
+        notext = make('binary.zip', {**_good()})
+        with zipfile.ZipFile(notext, 'a') as z:
+            pass
+        raw = os.path.join(td, 'raw.zip')
+        with zipfile.ZipFile(raw, 'w') as z:
+            for k, v in _good().items():
+                z.writestr(k, v if 'ENR 3.1' not in k else bytes([255, 254, 0, 98, 97, 100]))
+        c.eq(reason(raw), 'bad-values', 'a member that is not UTF-8 text: refused (bad-values)', what='not text')
+        c.eq((reason(good, {**PROFILE, 'members': {}}), reason(good, {**PROFILE, 'members': {'cover': 'eAIP/absent.html'}})), ('not-enr', 'not-enr'), 'a profile that names no member, or a member that the package does not hold: refused', what='profile members')
+    c.ok(package.MAX_BYTES <= 1536 * 1024 * 1024 and package.MAX_MEMBERS <= 200000 and package.MAX_MEMBER <= 8 * 1024 * 1024 and package.MAX_TOTAL <= 64 * 1024 * 1024, str((package.MAX_BYTES, package.MAX_MEMBERS, package.MAX_MEMBER, package.MAX_TOTAL)), 'the bounds of the common part: 1.5 GB of archive, 200 000 members, 8 MB a member, 64 MB all together')
+
+
+@case('K743', 'Source profiles, SOG-0741 step 0b, family PACKAGE (2): the MODEL reader of the family through `common.convert_package` — the edition and the State from the cover, the points and the legs from the tables (a leg only with its two points and a printed distance that agrees), the refusals of the closed list, a role that the profile does not name, and page readers that never run a pattern on a page (a table of 100 000 rows, a page of 8 MB of tags, are read in bounded time)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (contract v1.1): the reader of the family package is given the texts of the members BY ROLE and exposes identify(members, profile) and read(members, profile) (FAMILY, MAX_MEMBER_CHARS); the common part gives the dates, the bounds, the GeoJSON, the refusals; this is the MODEL case of the family: invented package, one case for ownership, one for the legs, one for the bounds and the refusals')
+def k743(c):
+    import datetime
+    import time
+    _tools()
+    from aip import common, package, readers, schema, sets
+    sch = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_text(encoding='utf-8'))
+    c.eq(schema.errors(PROFILE, sch), [], 'the profile of the invented package is valid against the schema (a deposit-package, members by role, a layout with bounds)', what='profile')
+    r = readers.load('model_package')
+    rule = sets.Rule(PROFILE)
+    members = {'cover': COVER, 'points': POINTS, 'routes': [ROUTES1, ROUTES3]}
+    deposit = datetime.date(2026, 11, 20)
+    g, n_points, n_legs, info, (eff, dep) = common.convert_package(r, PROFILE, rule, members, deposit)
+    legs = [f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway']
+    c.eq((n_points, n_legs, sorted((x['route'], x['a'], x['b'], x['nm'], x['lower'], x['upper']) for x in legs), str(eff), str(dep), rule.file_name(effective=eff, deposit=dep), info['latest']),
+         (3, 2, [('Z1', 'ABCDE', 'FGHIJ', 1.0, 10000, 20000), ('Z1', 'FGHIJ', 'KLMNO', 1.0, 10000, 20000)], '2026-11-12', '2026-11-20', 'xxpkg_xx_enr_20261112_20261120.geojson', {'date': '2026-11-12', 'amdt': '05/2026'}),
+         'three points and two legs from the tables of three members; the leg of 9.0 NM that the geodesic distance (1.0 NM) disagrees with is dropped, never kept; the dates and the name come from the profile and the cover', what='convert')
+
+    def refused(m=members, profile=PROFILE, when=deposit):
+        try:
+            common.convert_package(r, profile, rule, m, when)
+            return 'accepted'
+        except common.Refusal as e:
+            return e.reason
+    c.eq({'other State': refused({**members, 'cover': COVER.replace('XLAND', 'YLAND')}), 'no date': refused({**members, 'cover': COVER.replace('AMDT 05/26 EFFECTIVE 12 NOV 26', 'AMDT')}), 'no cover': refused({k: v for k, v in members.items() if k != 'cover'}),
+          'a role of nobody': refused({**members, 'secret': 'x'}), 'no member': refused({}), 'no leg': refused({**members, 'routes': []}), 'outside the window': refused({**members, 'points': POINTS.replace('450', '350')}), 'future date': refused(members, when=datetime.date(2026, 8, 1))},
+         {'other State': 'not-enr', 'no date': 'no-amendment', 'no cover': 'not-enr', 'a role of nobody': 'not-enr', 'no member': 'not-enr', 'no leg': 'no-routes', 'outside the window': 'no-routes', 'future date': 'no-amendment'},
+         'the State printed on the cover, the date, the cover itself, a role that the profile does not name, no member, no leg, points outside the window of the layout, a date too far after the deposit: each refused with its reason of the closed list', what='refusals')
+    c.ok(refused({**members, 'points': 'x' * (r.MAX_MEMBER_CHARS * 20)}) == 'too-many-pages', 'sizes', 'members that are too large together are refused (too-many-pages) before anything is read')
+    rows = '<table>' + '<tr><td>Z1</td><td>ABCDE</td><td>FGHIJ</td><td>1.0</td><td>FL100</td><td>FL200</td></tr>' * 150000 + '</table>'
+    tags = '<p>' * 2000000 + 'x'
+    started = time.monotonic()
+    many, text = package.rows_of(rows), package.text_of(tags)
+    took = time.monotonic() - started
+    c.ok(len(many) <= package.MAX_ROWS and took < 10 and len(text) <= package.MAX_MEMBER * 2, f'{len(many)} rows, {took:.1f} s', 'a table of 150 000 rows is read for at most 100 000, a page of 2 000 000 tags in a few seconds: the page readers are the standard parser, bounded, no pattern runs on a page')
+    c.eq(package.rows_of('<table><tr><td>A<script>evil()</script></td><td><!-- hidden -->B</td></tr></table>'), [['A', 'B']], 'script, style and comments are never a cell', what='no script')

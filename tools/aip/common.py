@@ -64,13 +64,18 @@ def convert(reader, profile, rule, texts, deposit, *, native=None):
         raise Refusal('not-routes', f'ENR {info.get("part")}: this part does not give the routes (nothing is read, nothing is kept)')
     eff, dep = dated(info, deposit)
     got = reader.read(texts, profile, native=native) if native is not None else reader.read(texts, profile)
+    return _finish(profile, rule, info, got, eff, dep, len(texts))
+
+
+def _finish(profile, rule, info, got, eff, dep, pages):
+    """What every reading ends with, whatever the family: the bounds, the GeoJSON, the check that no number is infinite."""
     points, segments, stats = got['points'], got['segments'], dict(got.get('stats') or {})
     if not segments:
         raise Refusal('no-routes', 'no leg confirmed by its two points and its printed distance')
     if len(points) > core.MAX_POINTS or len(segments) > core.MAX_SEGMENTS:
         raise Refusal('too-many-objects', 'too many points or legs: these are not the expected pages')
     g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR 3.2", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
-    g['amendment'] = dict(info['latest'], pages=info.get('pages', len(texts)))
+    g['amendment'] = dict(info['latest'], pages=info.get('pages', pages))
     g['deposited'] = dep.isoformat()
     g['skipped'] = {k: v for k, v in stats.items() if isinstance(v, int) and not isinstance(v, bool)}
     g['routes'] = sorted({s['route'] for s in segments})
@@ -79,3 +84,14 @@ def convert(reader, profile, rule, texts, deposit, *, native=None):
     except ValueError:
         raise Refusal('bad-values', 'a value read is not a finite number: the set is not taken') from None
     return g, len(points), len(segments), info, (eff, dep)
+
+
+def convert_package(reader, profile, rule, members, deposit):
+    """The same as `convert`, for a reader of the family PACKAGE (contract `v1-package`): `members` is `{ role: text | [text, ...] }` as `aip.package.read_members` gives it (the roles of `profile['members']`, each the TEXT of a member of the archive); the reader identifies the edition (`identify(members, profile)` -> `{ latest: { date, amdt }, pages }`) and reads the points and the legs (`read(members, profile)`). There is no ENR part to check: the profile names the members it takes."""
+    if not isinstance(members, dict) or not members or set(members) - set(profile.get('members') or {}):
+        raise Refusal('not-enr', 'the package does not give the members that the profile names')
+    if sum(len(x) if isinstance(x, str) else sum(len(y) for y in x) for x in members.values()) > reader.MAX_MEMBER_CHARS * 16:
+        raise Refusal('too-many-pages', 'the members of the package are too large')
+    info = reader.identify(members, profile)
+    eff, dep = dated(info, deposit)
+    return _finish(profile, rule, info, reader.read(members, profile), eff, dep, sum(1 if isinstance(x, str) else len(x) for x in members.values()))
