@@ -13117,6 +13117,51 @@ def f363(c):
     c.ok(c.js(f"!document.querySelector('{sel}')"), 'none', 'a block within the usable fuel: nothing said')
 
 
+@case('F364', 'Route step, « Copier pour Eurocontrol » on a pasted route never checked: the copy is made, then the check runs at once; '
+      'its result is said under the route and by a notification « Route copiée. Le contrôle y trouve {n} erreur(s) : voir sous la route. »; '
+      'copied again unchanged: the result said again, no second check; nothing blocks', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=True, langs4=False,
+      rule='SOG-0736 (3), the ergonomist\'s words (train 24; AeroDB\'s fact of 29 Nov: « Contrôler » only ran on its tap, a pasted route '
+      'copied was never judged): the copy first (the clipboard written in the gesture: Safari on iPhone refuses it after a wait), then the '
+      'check, unless checked and unchanged; French only (SOG-0680); a fake launcher, an invented check with deviations')
+def f364(c):
+    st = _route_launcher(c, ['route/compute'])
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    open_proc(c)
+    c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')  # a route pasted, never checked
+    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=15000, what='« Copier pour Eurocontrol »')
+    c.settle()
+    checks = lambda: [p for p in st['posts'] if (p.get('args') or {}).get('action') == 'check']
+    c.eq(len(checks()), 0, 'never checked before the copy', what='before')
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    c.until(f"{said}.some(n => n.startsWith('Route copiée'))", timeout=15000,
+            what='the notification of the check (red before: the copy never checked the route)')
+    c.eq(len(checks()), 1, 'the copy started ONE check of the route', what='check')
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-faults]')", timeout=5000, what='the deviations under the route')
+    n = c.js(f"(document.querySelector('{FUEL} [data-routealts] [data-faults] > summary')?.textContent.match(/\\d+/) || [''])[0]")
+    notes = [x for x in (c.js(said) or []) if x.startswith('Route copiée')]
+    c.ok(n.isdigit() and int(n) > 0, n, 'the invented check has deviations, counted under the route')
+    errs = f'{n} erreur' + ('s' if n.isdigit() and int(n) > 1 else '')  # « (s) » agreed by the frame
+    c.eq(notes, [f'Route copiée. Le contrôle y trouve {errs} : voir sous la route.'], 'one notification, the count said under the route',
+         what='notification')
+    c.ok(any(x.startswith(('Plan de vol copié', 'Copie impossible ici')) for x in (c.js(said) or [])), c.js(said),
+         'the copy itself said first, as before (nothing blocked)')
+    c.js(f"document.querySelector('{FUEL} [data-routealts]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F364_{c.design}_390_{c.lang}_checked.png')
+    # copied again, the route unchanged: the result said again in the copy's notification, no second check
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until(f"{said}.length > 0", timeout=5000, what='the second copy said')
+    c.wait(800)
+    c.eq(len(checks()), 1, 'checked and unchanged: no second check', what='no relaunch')
+    again = c.js(said) or []
+    c.ok(len(again) == 1 and again[0].startswith(f'Route copiée. Le contrôle y trouve {errs} : voir sous la route.'), again,
+         'ONE notification, the result of the check said again')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
