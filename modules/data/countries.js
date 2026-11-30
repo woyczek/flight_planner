@@ -10,6 +10,10 @@ import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import {
+  staleCycleOf,
+  staleText
+} from './zone_stale.js'; // SOG-0735 (2) : la phrase des voies et points périmés, la même que sous la route de Carburant
+import {
   busyNow,
   catSource,
   count,
@@ -119,6 +123,7 @@ export const cwInit = () => ({
   grp: null,
   home: false, // « Recentrer sur ma couverture » touché : la carte montre la couverture même si un groupe est ouvert (rouvrir un groupe le cadre de nouveau)
   view: null, // le zoom et le déplacement de la carte : { box, key } (mapview.js), null : le cadre de départ
+  older: new Map(), // SOG-0735 (2) : zone → { phase: 'reading' | 'ready', stale } : les sortes de la zone lues à un cycle plus ancien (aerodb.staleOf), lues à l'ouverture de sa fiche
   thread: new Map(), // le fil de la dernière opération de chaque pays (zoneop.js) : identifiant → { state, steps, bilan, why }
   todoOpen: false, // le bloc « À faire ce mois-ci » : replié d'origine
   sheet: null,
@@ -1043,7 +1048,7 @@ function sheetHtml() {
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(T.sheetLabel, { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
     ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(T.notInCoverage, { c: name }))}</p>`}
-    ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}
+    ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
     ${S.cw.proc?.state === 'ready' && !off ? `<p class="f-muted" data-sheet-proc${procs ? '' : ` data-proc-reader="${esc(S.cw.proc.readers?.[id] || '')}"`}>${esc(procs ? tt(T.procYes, { s: procs.map(procName).join(', ') }) : tt(procReasonOf(S.cw.proc.readers?.[id])))}</p>` : ''}
     ${noReader.length && inCov ? `<p class="f-muted" data-sheet-noreader>${esc(tt(T.noReader, { s: noReader.join(', ') }))}</p>` : ''}
     ${inCov ? '' : addHtml(id, cy)}
@@ -1090,10 +1095,38 @@ export function openCountry(el) {
   S.cw.sheet = id;
   wantCycle(id);
   readNatFor(id);
+  readOlderFor(id);
   renderBuild();
   closeControl()?.focus({
     preventScroll: true
   });
+}
+/** SOG-0735 (2) : les sortes de la zone lues à un cycle plus ancien que le sien (aerodb.staleOf, le fait d'AeroDB : le moteur de route lit la même base), à l'ouverture de sa fiche ; la fiche se
+ *  redessine à la réponse. Sans l'accesseur (une base plus ancienne) ou sans réponse : rien n'est dit. Une zone n'est lue qu'une fois par ouverture de l'écran. */
+function readOlderFor(id) {
+  const ab = S.ctx?.aerodb,
+    me = S;
+  if (S.cw.older.has(id) || typeof ab?.staleOf !== 'function' || !S.d?.cov?.ids?.includes(id)) return;
+  S.cw.older.set(id, {
+    phase: 'reading',
+    stale: null
+  });
+  Promise.resolve().then(() => ab.staleOf(id)).catch(() => null).then(stale => {
+    if (S !== me) return;
+    S.cw.older.set(id, {
+      phase: 'ready',
+      stale: staleCycleOf(stale) ? stale : null
+    });
+    if (S.cw?.sheet === id) renderBuild();
+  });
+}
+/** La ligne des voies et points périmés d'une zone lue à un cycle ancien (SOG-0735 (2)) : la phrase est celle de zone_stale.js, la même que sous la route de Carburant, au singulier ici ; '' sinon. */
+function olderHtml(id) {
+  const cycle = staleCycleOf(S.cw.older.get(id)?.stale);
+  return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}">${esc(staleText([{
+    name: nameOf(id),
+    date: dateOf(cycle)
+  }], tt))}</p>` : '';
 }
 /** Une zone hors pays qui lit les routes NAT : la validité se lit à l'ouverture de sa fiche (rien demandé au réseau : aerodb.natState), puis la fiche se redessine (SOG-0370). */
 function readNatFor(id) {
@@ -1114,6 +1147,7 @@ export function openCountryById(id) {
   S.cw.sheet = id;
   wantCycle(id);
   readNatFor(id);
+  readOlderFor(id);
 }
 /** Ferme la fiche et rend le focus à ce qui l'avait ouverte. */
 export function closeSheet() {
@@ -1423,6 +1457,8 @@ export function forgetReads(all = true, status = false) {
   if (S.cw.cycle) S.cw.cycle.dirty = true;
   if (S.cw.todo) S.cw.todo.dirty = true;
   if (S.cw.last) S.cw.last.dirty = true;
+  S.cw.older.clear(); // SOG-0735 (2) : une opération a pu changer le cycle lu d'une zone ; celle de la fiche ouverte se relit tout de suite
+  if (S.cw.sheet) readOlderFor(S.cw.sheet);
   forgetSetStates();
   forgetPlan();
   if (all && S.cw.proc?.state !== 'loading') S.cw.proc = null;

@@ -282,6 +282,7 @@ def _stub(cfg):
       return window.__stub.memo ? (window.__stub.memoPub ||= JSON.parse(JSON.stringify(window.__stub.publication))) : window.__stub.publication };
     A.refresh = () => { const k = window.__stub.calls = window.__stub.calls || {}; k.refresh = (k.refresh || 0) + 1; window.__stub.memoPub = null };
     if (cfg.nat) { const cnt = n => { const k = window.__stub.calls = window.__stub.calls || {}; k[n] = (k[n] || 0) + 1 }; A.natState = async () => { cnt('natState'); return window.__stub.nat.state }; A.natEnsure = async () => { cnt('natEnsure'); const n = window.__stub.nat; if (n.busy) return { ...n.state, refreshed: false, busy: true, running: n.running }; if (n.ensure && n.ok !== false) n.state = n.ensure; return { ...n.state, refreshed: true, ok: n.ok !== false } } }   // the NAT tracks of aerodb (SOG-0263): natState() says the validity, natEnsure() takes them again
+    if (cfg.stale) A.staleOf = async id => { const k = window.__stub.calls = window.__stub.calls || {}; k.staleOf = (k.staleOf || 0) + 1; return cfg.stale[id] ?? null };   // SOG-0735 (2): the kinds of a zone read at an older cycle
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
@@ -12361,3 +12362,86 @@ console.log(JSON.stringify(out));
     c.eq(got.get('none'), [None] * 6, 'an unreadable, empty or undated file, no state: null, never a state', what='none')
     c.eq(got.get('consts'), ['cache/data/status-last.json', 120000], 'the path of the file and the freshness delay: unchanged', what='constants')
     c.eq(got.get('key'), 'string', 'the text of the zones is given (the same reading is not written again)', what='key')
+
+
+@case('L191', 'Données: the sheet of a zone read at an OLDER cycle says « Voies et points périmés : {État} (cycle du {date}) ; aucune source plus récente. » (the words of Carburant, in the singular, from modules/data/zone_stale.js) — the oldest cycle read, read once at the opening of the sheet, nothing for a zone with no stale kind', 'L',
+      designs=('standard',), screens=True, night=False,
+      rule='SOG-0735 (2), the ergonomist (30 Nov): a zone read at an older cycle (the airways and points of its cycle in force are empty, aerodb reads the latest older cycle that has them: zone_older.js) says it on its sheet, the same words as under the route of Carburant, with the name of the State (SOG-0556) and the date of the cycle read; the fact is aerodb.staleOf(zone), read when the sheet opens, once; the sentence is written by zone_stale.js alone (four languages, no import)')
+def l191(c):
+    lang = c.lang
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    pre = ['Voies et points périmés : ', 'Airways and points out of date: ', 'Luftstraßen und Punkte veraltet: ', 'Aerovías y puntos desactualizados: '][li]
+    post = ['aucune source plus récente.', 'no more recent source.', 'keine neuere Quelle.', 'ninguna fuente más reciente.'][li]
+    # Spain: airways read at the cycle of 1 Oct, points at the cycle of 29 Oct — the OLDEST is said; France: nothing stale
+    st, _x4 = _l89_open(c, {}, extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
+    calls = lambda: c.js('window.__stub.calls') or {}
+    _l89_sheet(c, 'es')
+    c.until("!!document.querySelector('[data-sheet=es] [data-sheet-older]')", timeout=8000, what='the line of the older cycle on the sheet of Spain')
+    t = norm(c.text('[data-sheet=es] [data-sheet-older]'))
+    name = _L88_NAMES['es'][li]
+    c.ok(t.startswith(norm(pre + name + ' (')) and t.endswith(norm(post)) and '2026' in t, t, f'the line says the State and the date of the cycle, in the words of Carburant ({lang})')
+    c.eq(c.js("document.querySelector('[data-sheet=es] [data-sheet-older]').dataset.older"), '2026-10-01', 'the OLDEST cycle read is the one said (the airways, not the points)', what='oldest')
+    c.eq(c.js("document.querySelector('[data-sheet=es] [data-sheet-older]').className"), 'f-warn', 'in a warning line (f-warn)', what='class')
+    # nothing for a zone with no stale kind, and each zone is read once per opening of the screen
+    _l89_sheet(c, 'fr')
+    c.wait(600)
+    c.eq(c.count('[data-sheet=fr] [data-sheet-older]'), 0, 'France: no stale kind, no line', what='none')
+    _l89_sheet(c, 'es')
+    c.eq(c.count('[data-sheet=es] [data-sheet-older]'), 1, 'Spain again: the line is still there', what='again')
+    c.eq(calls().get('staleOf', 0), 2, 'aerodb.staleOf is asked once per zone (Spain, France), not at each opening of a sheet', what='calls')
+    if lang == 'fr' and c.width in (390, 1280):
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.js("document.querySelector('[data-sheet=es] [data-sheet-older]').scrollIntoView({ block: 'center' })")
+        c.shot(f'L191_{c.width}_fr_older.png')
+    c.check_errors()
+
+
+@case('L192', 'SOG-0735 (2): the sentence « Voies et points périmés » is written by ONE pure file (modules/data/zone_stale.js, no import) that Données and Carburant both import: four languages, one State or several, the oldest cycle of the kinds, an untrusted answer reads as nothing', 'L',
+      static=True,
+      rule='SOG-0735 (2) (the ergonomist: the same words in Données and in Carburant, the State in the singular on the sheet of a zone; the relay: agree on the common fact, no file written by two): zone_stale.js imports nothing; staleCycleOf takes the oldest valid « AAAA-MM-JJ » among airways, points, navaids, vrp, nothing from anything else (aerodb.staleOf is an answer of another module: untrusted); staleText joins the items with a comma and says nothing without an item; the sheet of a zone (countries.js) reads aerodb.staleOf only if the function exists')
+def l192(c):
+    import json
+    import os
+    import re
+    import shutil
+    import subprocess
+    root = os.path.join(str(c.root), 'modules', 'data')
+    rd = lambda f: open(os.path.join(root, f), encoding='utf-8').read()
+    zs, countries, meta = rd('zone_stale.js'), rd('countries.js'), rd('meta.js')
+    c.eq(re.findall(r"from\s+'([^']+)'", zs), [], 'zone_stale.js imports nothing (a screen that is not Données imports it without loading modules/data)', what='imports')
+    c.ok("'zone_stale.js'" in meta, '', 'zone_stale.js is one of the files of the module (meta.files: offline from the first visit)')
+    c.ok(re.search(r"from\s*'\./zone_stale\.js'", countries) is not None and "typeof ab?.staleOf !== 'function'" in countries, '', 'the sheet of a zone reads the sentence from zone_stale.js and asks aerodb.staleOf only if it exists (an older base says nothing)')
+    c.ok('Voies et points périmés' not in countries, '', 'countries.js holds no copy of the sentence')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: zone_stale.js was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const src = fs.readFileSync('modules/data/zone_stale.js', 'utf8').replace(/^export /gm, '');
+const A = new Function(src + '\nreturn { KINDS, TX, staleCycleOf, itemText, staleText };')();
+const tt = lang => (row, v) => row[lang].replace(/\{(\w+)\}/g, (m, k) => v[k]);
+const out = {
+  cycle: [A.staleCycleOf({ airways: '2026-10-29', points: '2026-10-01' }), A.staleCycleOf({ points: '2026-11-26' }), A.staleCycleOf(null), A.staleCycleOf({}), A.staleCycleOf([]), A.staleCycleOf('2026-10-01'),
+    A.staleCycleOf({ airways: 'x', points: 12, navaids: '2026-13-45', vrp: '2026-9-1' }), A.staleCycleOf({ __proto__: { airways: '2026-10-01' } }), A.staleCycleOf({ other: '2026-10-01' })],
+  one: A.staleText([{ name: 'Maroc', date: '01/10/2026' }], tt(0)),
+  two: A.staleText([{ name: 'Maroc', date: '01/10/2026' }, { name: 'Italie', date: '29/10/2026' }], tt(0)),
+  none: [A.staleText([], tt(0)), A.staleText(null, tt(0)), A.staleText([{ name: '', date: 'x' }, { name: 'Maroc' }], tt(0))],
+  en: A.staleText([{ name: 'Morocco', date: '01/10/2026' }], tt(1)),
+  de: A.staleText([{ name: 'Marokko', date: '01/10/2026' }], tt(2)),
+  es: A.staleText([{ name: 'Marruecos', date: '01/10/2026' }], tt(3)),
+  langs: [A.TX.stale.length, A.TX.item.length]
+};
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in got, str(got.get('error', '')), 'zone_stale.js runs under Node (pure)')
+    if 'error' in got:
+        return
+    c.eq(got['cycle'], ['2026-10-01', '2026-11-26', None, None, None, None, None, None, None], 'the OLDEST valid cycle of the kinds; nothing for an empty, unreadable or foreign answer (a date of another form, an inherited key, another key)', what='cycle')
+    c.eq(got['one'], 'Voies et points périmés : Maroc (cycle du 01/10/2026) ; aucune source plus récente.', 'one State: the words of the ergonomist', what='one')
+    c.eq(got['two'], 'Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 29/10/2026) ; aucune source plus récente.', 'several States: joined by a comma, the same sentence', what='two')
+    c.eq(got['none'], ['', '', ''], 'no item with a name and a date: no sentence', what='none')
+    c.eq([got['en'], got['de'], got['es']], ['Airways and points out of date: Morocco (cycle of 01/10/2026); no more recent source.', 'Luftstraßen und Punkte veraltet: Marokko (Zyklus vom 01/10/2026); keine neuere Quelle.', 'Aerovías y puntos desactualizados: Marruecos (ciclo del 01/10/2026); ninguna fuente más reciente.'], 'the three other languages', what='languages')
+    c.eq(got['langs'], [4, 4], 'four languages for the sentence and for the item', what='four languages')

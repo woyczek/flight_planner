@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Données: the sheet of a zone read at an older cycle says it** (SOG-0735 (2); cases L191, L192 new; `modules/data/zone_stale.js`) — « Voies et points périmés : Maroc (cycle du 01/10/2026) ; aucune source plus récente. » on the sheet, the same words as under the route of Fuel; the sentence is written by one pure file that both screens import (four languages, the oldest cycle read); the fact is asked of aerodb (`staleOf`) when the sheet opens, once; manual ×4.
 - **Fuel: a leg beyond the aircraft's usable fuel is said** (SOG-0737; cases F362, F363) — « Carburant au bloc (…) au-dessus du carburant utilisable de la fiche (…) : étape hors d’autonomie. », both quantities in the same unit.
 - **Fuel: a jump of more than 1 000 NM is said once, under the route** (SOG-0735 (1); case F360) — no more second line above « Copier pour Eurocontrol »; the notification of the copy still says it.
 - **Map: the weather of the route read offline says the age of its run in words beyond 12 hours** (SOG-0715; case D346 new; `modules/maps/wx_run.js`) — « Route weather · AROME, run du 29/11 à 12 h UTC (il y a 28 h) » when the run kept on the device is more than 12 hours old, « AROME 12 h » below; the age is written by the formatter of the suite (`fmtDur`), the name when it is shown (the age follows the clock); four languages; manual ×4.
