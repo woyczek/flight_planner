@@ -241,8 +241,8 @@
       readable: true,
       label: L4('NATS — AIP Royaume-Uni (AIXM 5.1)', 'NATS — UK AIP (AIXM 5.1)', 'NATS — AIP Vereinigtes Königreich (AIXM 5.1)',
         'NATS — AIP Reino Unido (AIXM 5.1)'),
-      gives: L4('espaces, balises, points, aérodromes', 'airspace, navaids, points, aerodromes',
-        'Lufträume, Funkfeuer, Punkte, Flugplätze', 'espacios, radioayudas, puntos, aeródromos'),
+      gives: L4('espaces, balises, points, aérodromes, routes ATS', 'airspace, navaids, points, aerodromes, ATS routes',
+        'Lufträume, Funkfeuer, Punkte, Flugplätze, ATS-Strecken', 'espacios, radioayudas, puntos, aeródromos, rutas ATS'),
       src: 'natsData',
       link: 'https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/',
       downloads: 'EG_*_DS_*_XML.zip', // ZIP NATS (AIP, obstacles, zones drones) pris dans Téléchargements par « Déposer les fichiers… »
@@ -257,7 +257,7 @@
       hand: 'only',
       rank: 'primary',
       rhythm: 'airac',
-      content: ['airspace', 'aerodromes', 'navaids', 'points'],
+      content: ['airspace', 'aerodromes', 'navaids', 'points', 'airways'],
       age: 'file'
     },
     // ENR 5.2 de la MILAIP britannique (adresse fixe, texte) : téléchargé et lu par le lanceur (tools/aero_fetch.py

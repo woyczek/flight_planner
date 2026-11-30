@@ -117,6 +117,35 @@ def aimbe_filter(rels, today=None):
     return [r for r in rels if not _AIMBE.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') == keep]
 
 
+_NATS_SET = re.compile(r'^(zones/gb/EG_[A-Za-z0-9_]*?_)(\d{4})(\d{2})(\d{2})\.xml$')      # SOG-0740 : un jeu de données de NATS (AIP, obstacles, zones de drones) : son préfixe, puis la date de son cycle
+
+
+def nats_filter(rels):
+    """SOG-0740 : les chemins `rels` sans les fichiers de NATS (zones/gb/EG_…_AAAAMMJJ.xml) que la construction ne lit pas. Chaque jeu (AIP, obstacles, zones de drones : même préfixe, dates différentes) y a le fichier du cycle que la construction bâtit : celui de l'AIP le plus récent, comme le dit `report` ; dans chaque jeu, le plus récent dont le cycle n'est pas après celui-là (sans AIP : le plus récent). Chaque fichier est un jeu COMPLET : les lire tous écrivait chaque tronçon de voie
+    (3 651 tronçons pour 1 217 en trois fichiers) et chaque obstacle plusieurs fois. Les anciens fichiers restent où ils sont, ils ne sont pas lus ; l'ordre est gardé."""
+    rels = list(rels)
+    sets, aip = {}, []
+    for rel in rels:
+        rel = str(rel).replace(chr(92), '/')
+        m = _NATS_SET.match(rel)
+        if not m:
+            continue
+        try:
+            day = datetime.date(*map(int, m.groups()[1:]))
+        except ValueError:
+            continue
+        sets.setdefault(m.group(1), []).append((day, rel))
+        if _NATS.match(rel):
+            aip.append(airac_start(day))
+    limit = max(aip) if aip else None
+    keep = set()
+    for files in sets.values():
+        ok = [f for f in files if limit is None or airac_start(f[0]) <= limit]
+        if ok:
+            keep.add(max(ok)[1])
+    return [r for r in rels if not _NATS_SET.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') in keep]
+
+
 def report(rels, today=None, root=None):
     """{ source cyclée: { cycle (le plus récent de ses fichiers présents, None sans fichier), current, stale } } pour un ensemble de
     chemins relatifs de data/sia/ (root : ce dossier, pour lire le cycle des jeux ENAIRE) ; stale : un cycle connu plus ancien que le cycle en vigueur."""

@@ -24261,3 +24261,39 @@ def k676(c):
     said = {i['id']: next((w for w in ('INFRACTION', 'À interpréter') if i['assessment'].startswith(w)), i['assessment']) for i in out['rad']['items'] if i['id'] in ('LF9301', 'LF9302', 'LF9303')}
     c.eq(said, {'LF9301': 'INFRACTION', 'LF9302': 'À interpréter', 'LF9303': 'INFRACTION'},
          'LF9301 (« ONLY AVBL … DEP LFZZ & FLT-TYPE (M) », flight from LFPO): INFRACTION, the false term decides (red before: « À interpréter »); LF9302 (the known term is TRUE, FLT-TYPE unreadable): stays « À interpréter »; LF9303 (lower case sub-marks, ARR EIDW true): INFRACTION (red before: unreadable schedule)', what='verdicts')
+
+
+@case('K726', 'Raw sources, SOG-0740: the build reads ONE file of each NATS set — the one of the cycle it builds — so a segment of an airway is written once (three AIP files of three cycles in `zones/gb/` wrote every one of the 1 217 segments three times: 3 651), the old files stay where they are, and NATS is declared to give airways (`SOURCE_FACTS`, mirror of shared/aero_zones.js)',
+      'K', static=True,
+      rule='Ergonomist and relay, 30 Nov 2026 (SOG-0740): « un tronçon est écrit une fois, et le build lit le fichier du cycle qu'il construit ; les anciens fichiers restent où ils sont, rien n'est purgé » — found on the machine of the user: zone gb, 1 217 / 2 434 / 3 651 segments for the cycles 2026-10-01 / 10-29 / 11-26 (the same 1 217 distinct), the obstacles doubled the same way (two OBS files); points and navaids are not doubled (merged by identifier and position), airways and obstacles are added without a check; red before: all the dated files of the folder are read (invented base: two files per set)')
+def k726(c):
+    import importlib
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    B = importlib.import_module('regen.base')
+    BS = importlib.import_module('regen.base_sources')
+    aip = ['EG_AIP_DS_FULL_20261224.xml', 'EG_AIP_DS_FULL_20270121.xml']
+    obs = ['EG_OBS_DS_AREA1_FULL_20261224.xml', 'EG_OBS_DS_AREA1_FULL_20270121.xml']
+    uas = ['EG_UAS_FR_DS_AREA1_FULL_20261224.xml', 'EG_UAS_FR_DS_AREA1_FULL_20270121.xml', 'EG_UAS_FR_DS_AREA1_FULL_20270218.xml']
+    other = ['ukmil_aara-tracks.xml']
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        zone = Path(td) / 'sia' / 'zones' / 'gb'
+        zone.mkdir(parents=True)
+        for n in aip + obs + uas + other:
+            (zone / n).write_text('<x/>', encoding='utf-8')
+        reads = lambda: sorted(r[len('zones/gb/'):] for r in B.list_inputs(td) if r.startswith('zones/gb/'))
+        c.eq(reads(), sorted([aip[1], obs[1], uas[1]] + other),
+             'two AIP files, two OBS files, three UAS files: the build reads the AIP of the newest cycle, and in each other set the newest file that is not after that cycle (the UAS file of 2027-02-18 is a cycle LATER than the AIP: not read); the file of another source is untouched', what='one per set')
+        c.eq(sorted(p.name for p in zone.iterdir()), sorted(aip + obs + uas + other), 'and nothing is purged: every file is still where it was', what='nothing purged')
+        for n in (aip[1], obs[1]):
+            (zone / n).unlink()
+        c.eq(reads(), sorted([aip[0], obs[0], uas[0]] + other), 'the newest AIP file gone: the cycle built is the one of the AIP that is left (2026-12-24), the UAS files of later cycles sleep', what='older cycle')
+        (zone / aip[0]).unlink()
+        c.eq(reads(), sorted([obs[0], uas[2]] + other), 'no AIP file at all: no cycle to hold the sets to, the newest file of each set is read', what='no aip')
+    names = ['zones/gb/' + n for n in aip + obs + uas + other] + ['XML_SIA_2027-01-21.xml', 'zones/gb/EG_AIP_DS_FULL_20271301.xml']
+    c.eq(A.nats_filter(names), ['zones/gb/' + n for n in (aip[1], obs[1], uas[1])] + ['zones/gb/' + other[0], 'XML_SIA_2027-01-21.xml'], 'the filter keeps the order, leaves every other source alone, and a name with an impossible date is no set', what='filter')
+    c.eq(A.report(names)['nats']['cycle'], '2027-01-21', 'the cycle the zone is given is the one of the file the build reads (the newest AIP)', what='report')
+    c.ok('airways' in BS.SOURCE_FACTS['nats'][2], BS.SOURCE_FACTS['nats'], 'NATS is declared to give airways (the reader reads 220 routes and 1 217 segments of the UK AIP)')

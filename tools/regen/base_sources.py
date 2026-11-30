@@ -192,7 +192,7 @@ SOURCE_FACTS = {
     'lfv': ('primary', 'airac', ('points', 'airways')),
     'faa': ('primary', 'airac', ('airspace', 'mil_routes', 'points', 'navaids', 'airways')),
     'faaclass': ('primary', 'airac', ('airspace',)),
-    'nats': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points')),
+    'nats': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'airways')),
     'ukmil': ('primary', 'editions', ('airspace', 'aar_tracks')),
     'dfs': ('primary', 'airac', ('airspace', 'aerodromes', 'points', 'navaids', 'airways')),
     'enr51': ('primary', 'airac', ('airspace',)),
