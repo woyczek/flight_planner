@@ -42,7 +42,7 @@ def _read(folder):
             problems.append(f'name:{sid}')
         elif not readers.known(p['reader']):
             problems.append(f'reader:{sid}')
-        elif p['intake'] == 'fetch' and p.get('host') not in HOSTS:
+        elif 'fetch' in p['intake'] and p.get('host') not in HOSTS:
             problems.append(f'host:{sid}')
         else:
             try:

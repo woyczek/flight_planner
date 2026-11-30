@@ -24545,7 +24545,7 @@ def k731(c):
     c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'file', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
     c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'file', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout` and `members`', what='required')
-    c.eq(schema['properties']['intake']['enum'], ['deposit-pdf', 'deposit-package', 'fetch', 'ead'], 'intake is the closed list of the specification', what='intake')
+    c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
     files = sorted(p for p in sources.glob('*.json') if p.name not in ('schema.json', 'index.json'))
     c.ok(files, [p.name for p in files], 'there is at least one profile (the Belgian one)')
     bad = {p.name: _json_schema_errors(json.loads(p.read_text(encoding='utf-8')), schema) for p in files}
@@ -24564,35 +24564,42 @@ def k731(c):
     c.eq(broken(), [], 'the Belgian profile as it is: no error', what='base')
     refused = {
         'knows': broken(knows=['direction']),
-        'fetch without host': broken(intake='fetch'),
+        'fetch without host': broken(intake=['fetch']),
         'host without fetch': broken(host='example.org'),
         'unknown date': broken(file='aimbe_{today}.geojson'),
         'path in the name': broken(file='../aimbe_{amendment}.geojson'),
         'reader as a path': broken(reader='tools/aim_be_enr.py'),
         'content outside the list': broken(contents=['points', 'weather']),
-        'intake outside the list': broken(intake='download'),
+        'intake outside the list': broken(intake=['download']),
         'no cases': broken(cases=[]),
         'a regex in the layout': broken(layout={'parts': ['(a+)+$/../x']}),
         'text in 4 languages': broken(label={'fr': 'x', 'en': 'x'}),
         'missing cadence': broken(cadence=KeyError),
-        'a member that climbs': broken(intake='deposit-package', members={'points': 'a/../b'}),
-        'a member that begins with a dot': broken(intake='deposit-package', members={'points': '.hidden/x.html'}),
-        'a segment that begins with a dot': broken(intake='deposit-package', members={'points': 'eAIP/.x.html'}),
-        'five segments': broken(intake='deposit-package', members={'points': 'a/b/c/d/e.html'}),
-        'an absolute member': broken(intake='deposit-package', members={'points': '/eAIP/x.html'}),
-        'members as a list': broken(intake='deposit-package', members=['eAIP/x.html']),
-        'too many roles': broken(intake='deposit-package', members={f'r{i}': 'x.html' for i in range(17)}),
+        'a member that climbs': broken(intake=['deposit-package'], members={'points': 'a/../b'}),
+        'a member that begins with a dot': broken(intake=['deposit-package'], members={'points': '.hidden/x.html'}),
+        'a segment that begins with a dot': broken(intake=['deposit-package'], members={'points': 'eAIP/.x.html'}),
+        'five segments': broken(intake=['deposit-package'], members={'points': 'a/b/c/d/e.html'}),
+        'an absolute member': broken(intake=['deposit-package'], members={'points': '/eAIP/x.html'}),
+        'members as a list': broken(intake=['deposit-package'], members=['eAIP/x.html']),
+        'too many roles': broken(intake=['deposit-package'], members={f'r{i}': 'x.html' for i in range(17)}),
         'a mixed layout list': broken(layout={'bounds': [48, 'north', -2]}),
+        'intake as a string (the old form)': broken(intake='deposit-pdf'),
+        'intake empty': broken(intake=[]),
+        'intake of three': broken(intake=['fetch', 'deposit-pdf', 'deposit-package'], host='eaip.example.org'),
+        'intake with a repeat': broken(intake=['deposit-pdf', 'deposit-pdf']),
+        'a host with no fetch in the list': broken(intake=['deposit-pdf', 'deposit-package'], host='eaip.example.org'),
+        'a fetch of two with no host': broken(intake=['fetch', 'deposit-package']),
     }
     c.eq({k: bool(v) for k, v in refused.items()}, {k: True for k in refused}, 'what the schema forbids is refused by the validator (a `knows`, a fetch without a host, a host without a fetch, an unknown date, a path, a regular expression in the layout, a label…)', what='refused')
-    ok_fetch = broken(intake='fetch', host='eaip.example.org')
+    ok_fetch = broken(intake=['fetch'], host='eaip.example.org')
+    c.eq((broken(intake=['fetch', 'deposit-package'], host='eaip.example.org'), broken(intake=['deposit-package', 'fetch'], host='eaip.example.org'), broken(intake=['deposit-pdf']), broken(intake=['ead'])), ([], [], [], []), 'an ordered list of two (a fetch with the deposit of a package as a fallback, in either order) is accepted with its host; a deposit alone and the EAD alone need none', what='intake of two')
     c.eq(ok_fetch, [], 'a fetch with its host is accepted', what='fetch ok')
     # three INVENTED profiles, one for each real form, are accepted
     package = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Invented AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'editions', 'licence': '',
-               'intake': 'deposit-package', 'file': 'xxpkg_enr_{effective}.geojson', 'reader': 'xx_eaip', 'cases': ['K900'],
+               'intake': ['deposit-package'], 'file': 'xxpkg_enr_{effective}.geojson', 'reader': 'xx_eaip', 'cases': ['K900'],
                'members': {'cover': 'eAIP/XX-GEN 0.1-en-GB.html', 'points': 'eAIP/XX-ENR 4.4-en-GB.html', 'routes': ['eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html']},
                'layout': {'bounds': [48, 57, -2, 10], 'columns': 6, 'twoLines': True, 'dropFirst': False, 'suffix': '-en-GB'}}
-    fetch = {**package, 'id': 'xxfetch', 'intake': 'fetch', 'host': 'eaip.example.org', 'file': 'xxfetch_enr_{amendment}.geojson', 'layout': {'words': ['route', 'from', 'to'], 'unit': 'ft'},
+    fetch = {**package, 'id': 'xxfetch', 'intake': ['fetch'], 'host': 'eaip.example.org', 'file': 'xxfetch_enr_{amendment}.geojson', 'layout': {'words': ['route', 'from', 'to'], 'unit': 'ft'},
              'members': {'routes': 'AIP/ENR 3.3-en-GB.html'}}
     c.eq([_json_schema_errors(x, schema) for x in (package, fetch, be)], [[], [], []], 'three invented profiles are accepted, one for each real form: a package dropped (members by role with a sub-folder, a layout with bounds, a number of columns, two booleans and a suffix), a fetch (host, members by role, a layout with a list of words), a PDF dropped with no members (the Belgian one)', what='forms')
     # nothing changes: the profile agrees with the tables of today (rank, cadence, contents, licence, zone, hand)
@@ -24600,13 +24607,13 @@ def k731(c):
     BS = importlib.import_module('regen.base_sources')
     rank, cadence, contents = BS.SOURCE_FACTS['aimbe']
     c.eq((be['rank'], be['cadence'], tuple(be['contents']), be['licence'] == 'personal', be['id'] in BS.sources_of(be['zone']), BS.HANDS['aimbe'], be['intake']),
-         (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', 'deposit-pdf'),
+         (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', ['deposit-pdf']),
          'the Belgian profile says what the tables of today say of that source (rank, cadence, contents, licence, zone, intake by hand): nothing is changed, nothing reads it yet', what='tables')
 
 
 @case('K738', 'Source profiles, SOG-0741 step 0b (1): the loader of the profiles (`tools/aip/sources.py`), the dated-set rule DERIVED from a profile (`aip/sets.py`: name, recognition, dates, cycle, state, set in force) and the contract of a reader on the MODEL reader (`aip/readers/model.py`: identify + read, everything else common in `aip/common.convert`); the Belgian profile gives, rule for rule, what `aim_be_enr` and `aero_cycles` give today',
       'K', static=True, tags=('airways-readers',),
-      rule='SOG-0741 0b (the ergonomist, 30 Nov and 1 Dec 2026): adding a State = ADDING files; a profile is the only declaration of its dated file (a template with four NAMED dates), the meaning of the dates and the cycle are derived; a reader only identifies and reads (the contract of SPEC § 5 octies), the part check, the dates, the bounds, the GeoJSON and the closed list of the refusals are common; a profile that is not valid is never loaded (and said); the Belgian source, the one profile of v3, must give EXACTLY what its hand-written functions give (name, sets, selection, cycle, deposit, state)')
+      rule='SOG-0741 0b (the ergonomist, 30 Nov 2026): adding a State = ADDING files; a profile is the only declaration of its dated file (a template with four NAMED dates), the meaning of the dates and the cycle are derived; a reader only identifies and reads (the contract of SPEC § 5 octies), the part check, the dates, the bounds, the GeoJSON and the closed list of the refusals are common; a profile that is not valid is never loaded (and said); the Belgian source, the one profile of v3, must give EXACTLY what its hand-written functions give (name, sets, selection, cycle, deposit, state)')
 def k738(c):
     import copy
     import datetime
@@ -24638,7 +24645,7 @@ def k738(c):
             got = 'refused'
         c.eq(got, 'refused', f'a template that names a date {label}: refused', what='template ' + label)
     # ---- the contract, on the model reader and an invented profile
-    profile = {'id': 'modelx', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': 'deposit-pdf',
+    profile = {'id': 'modelx', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': ['deposit-pdf'],
                'file': 'modelx_xx_enr_{effective}_{deposit}.geojson', 'reader': 'model', 'layout': {'parts': ['3.2'], 'bounds': [40, 50, 0, 20]}, 'cases': ['K738']}
     c.eq(schema.errors(profile, sch), [], 'the invented profile is valid against the schema', what='profile')
     page = lambda n, body, state='XLAND': f'MODEL AIS AIP {state}\nENR 3.2 - {n}\nAMDT 05/26 12 NOV 26\n' + body
@@ -24689,7 +24696,7 @@ def k738(c):
         put('othername', {**profile, 'id': 'something'})
         put('noreader', {**profile, 'id': 'noreader', 'reader': 'no_such_reader'})
         put('path', {**profile, 'id': 'path', 'reader': 'tools/aim_be_enr.py'})
-        put('nohost', {**profile, 'id': 'nohost', 'intake': 'fetch', 'host': 'eaip.example.org'})
+        put('nohost', {**profile, 'id': 'nohost', 'intake': ['fetch'], 'host': 'eaip.example.org'})
         put('twodates', {**profile, 'id': 'twodates', 'file': 'x_{amendment}_{amendment}.geojson'})
         with open(os.path.join(td, 'broken.json'), 'w', encoding='utf-8') as f:
             f.write('{"id": "broken", "zone": ')
@@ -24738,7 +24745,7 @@ def k739(c):
                             found.append((name, node.lineno, 'compares with the id « ' + x.value + ' »'))
     c.eq(found, [], 'no reader reads the id, the zone or the reader of a profile or compares with the id of a source: a reader serves a FAMILY, what differs between two States is in the `layout` and the `country` of their profiles', what='no « if the source is X »')
     c.ok(modules and all((folder / (m + '.py')).stat().st_size < 64 * 1024 for m in modules), str(modules), 'there is at least one reader (the model) and none is larger than 64 KB')
-    hosts = [(i, p.get('host')) for i, p in profiles.items() if p.get('host') or p['intake'] == 'fetch']
+    hosts = [(i, p.get('host')) for i, p in profiles.items() if p.get('host') or 'fetch' in p['intake']]
     c.eq([i for i, h in hosts if h not in sources.HOSTS], [], 'every host of a profile is in the closed list of the hosts decided (a fetch names one, nothing else does)', what='hosts')
     c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sources.HOSTS), 'the hosts of the closed list are plain host names, no scheme, no path, no port')
     c.eq(sorted(i for i, p in profiles.items() if not readers.known(p['reader'])), [], 'every reader of a profile is a key of the closed table', what='readers known')
@@ -24756,7 +24763,7 @@ def k739(c):
         elif contract != 'legacy':
             broken.append((key, 'contract'))
     c.eq(broken, [], 'each entry of the table is of the contract (FAMILY = its key and its module, MAX_PAGES from 1 to 2000, identify and read) or marked legacy', what='contract')
-    # the fourth rule (Sécurisation, 1 Dec): no reader compiles a value of a profile, or of its layout, into a pattern (the schema lets ( ) + . through in the strings of a layout: « (a+)+ » would pass)
+    # the fourth rule (Sécurisation, 30 Nov): no reader compiles a value of a profile, or of its layout, into a pattern (the schema lets ( ) + . through in the strings of a layout: « (a+)+ » would pass)
     calls = {'compile', 'search', 'match', 'fullmatch', 'split', 'sub', 'subn', 'findall', 'finditer'}
     patterns = []
     for name in modules:
@@ -24782,7 +24789,7 @@ def k739(c):
 
 @case('K740', 'Source profiles, SOG-0741 step 0b (3): the written tables are FROZEN — the thirteen sources that they hold today (openAIP, X-Plane, MORA, NAT, FAA [with its class airspaces], SIA, NATS, ENAIRE, DFS, ENR 5.1, DirCam, UKMIL, NavCan) are listed in the case in clear, the five dated-file sources of v3 that are still written by hand are listed as MIGRATING (they only leave), and any other source in a written table makes the case red: a new source enters by a PROFILE only',
       'K', static=True, tags=('airways-readers',),
-      rule='SOG-0741 0b (the ergonomist, 1 Dec 2026): « les tables écrites sont GELÉES… toute source de plus dans une table écrite le rend rouge. Une source nouvelle n’entre que par un profil. » Without this guard the short way stays the written table and, in a year, two systems grow; the criterion: a profile for every source READ BY A PYTHON MODULE of tools/aip/readers/; the thirteen others (read by the reader of the page, shared/aero_sources.js, or by a launcher module that is not a file reader) stay in the written tables, which do not grow any more; they receive their profile one by one (step 0c)')
+      rule='SOG-0741 0b (the ergonomist, 30 Nov 2026): « les tables écrites sont GELÉES… toute source de plus dans une table écrite le rend rouge. Une source nouvelle n’entre que par un profil. » Without this guard the short way stays the written table and, in a year, two systems grow; the criterion: a profile for every source READ BY A PYTHON MODULE of tools/aip/readers/; the thirteen others (read by the reader of the page, shared/aero_sources.js, or by a launcher module that is not a file reader) stay in the written tables, which do not grow any more; they receive their profile one by one (step 0c)')
 def k740(c):
     import importlib
     import sys
