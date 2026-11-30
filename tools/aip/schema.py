@@ -13,6 +13,8 @@ def errors(value, schema, path='$'):
     errs = [f'{path}: keyword {k} not read by the validator' for k in schema if k not in known]
     kinds = {'string': str, 'object': dict, 'array': list, 'boolean': bool, 'integer': int}
     t = schema.get('type')
+    if t and t not in kinds:
+        return errs + [f'{path}: type {t} not read by the validator']      # a schema that names a type the validator does not read is an error, never an exception
     if t and (not isinstance(value, kinds[t]) or (t == 'integer' and isinstance(value, bool)) or (t != 'boolean' and t != 'integer' and isinstance(value, bool))):
         return errs + [f'{path}: not a {t}']
     if 'enum' in schema and value not in schema['enum']:

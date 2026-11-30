@@ -24675,6 +24675,8 @@ def k738(c):
     started = time.monotonic()
     got_long = refused([long_line])
     c.ok(time.monotonic() - started < 1.0 and got_long == 'accepted', f'{got_long} in {time.monotonic() - started:.2f} s', 'a page with lines of 100 000 spaces and of 100 000 letters is read in under a second (a printed line is reduced to single spaces and cut to 400 signs before any pattern runs)')
+    c.eq(refused([page(1, 'Z1\nABCDE 450000N 0100000E ' + 'x' * 500 + '\n' + leg + 'FGHIJ 450100N 0100000E\n')]), 'no-routes', 'a line of more than 400 signs is DISCARDED, not cut: the first 400 signs of a long line are not a point (the leg has no first point)', what='long line discarded')
+    c.eq((schema.errors({}, {'type': 'number'}), isinstance(schema.errors(1, {'type': 'frobnicate'}), list)), (['$: type number not read by the validator'], True), 'a schema that names a type the validator does not read is an ERROR in the list, never an exception', what='unknown type')
     # ---- the loader says what it refuses
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         def put(fid, doc):
@@ -24754,3 +24756,47 @@ def k739(c):
         elif contract != 'legacy':
             broken.append((key, 'contract'))
     c.eq(broken, [], 'each entry of the table is of the contract (FAMILY = its key and its module, MAX_PAGES from 1 to 2000, identify and read) or marked legacy', what='contract')
+    # the fourth rule (Sécurisation, 1 Dec): no reader compiles a value of a profile, or of its layout, into a pattern (the schema lets ( ) + . through in the strings of a layout: « (a+)+ » would pass)
+    calls = {'compile', 'search', 'match', 'fullmatch', 'split', 'sub', 'subn', 'findall', 'finditer'}
+    patterns = []
+    for name in modules:
+        tree = ast.parse((folder / (name + '.py')).read_text(encoding='utf-8'))
+        tainted = {'profile', 'layout', 'window'}
+        grew = True
+        while grew:
+            grew = False
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and getattr(node, 'value', None) is not None:
+                    if {n.id for n in ast.walk(node.value) if isinstance(n, ast.Name)} & tainted:
+                        for target in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                            for n in ast.walk(target):
+                                if isinstance(n, ast.Name) and n.id not in tainted:
+                                    tainted.add(n.id)
+                                    grew = True
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in calls and isinstance(node.func.value, ast.Name) and node.func.value.id == 're' and node.args:
+                if {n.id for n in ast.walk(node.args[0]) if isinstance(n, ast.Name)} & tainted:
+                    patterns.append((name, node.lineno))
+    c.eq(patterns, [], 'no reader compiles a value of a profile or of its layout into a pattern: a pattern is written in the reader, a profile gives numbers, words and lists, never a pattern', what='no pattern from a profile')
+
+
+@case('K740', 'Source profiles, SOG-0741 step 0b (3): the written tables are FROZEN — the thirteen sources that they hold today (openAIP, X-Plane, MORA, NAT, FAA [with its class airspaces], SIA, NATS, ENAIRE, DFS, ENR 5.1, DirCam, UKMIL, NavCan) are listed in the case in clear, the five dated-file sources of v3 that are still written by hand are listed as MIGRATING (they only leave), and any other source in a written table makes the case red: a new source enters by a PROFILE only',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0b (the ergonomist, 1 Dec 2026): « les tables écrites sont GELÉES… toute source de plus dans une table écrite le rend rouge. Une source nouvelle n’entre que par un profil. » Without this guard the short way stays the written table and, in a year, two systems grow; the criterion: a profile for every source READ BY A PYTHON MODULE of tools/aip/readers/; the thirteen others (read by the reader of the page, shared/aero_sources.js, or by a launcher module that is not a file reader) stay in the written tables, which do not grow any more; they receive their profile one by one (step 0c)')
+def k740(c):
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    BS = importlib.import_module('regen.base_sources')
+    AC = importlib.import_module('aero_cycles')
+    folder = ROOT / 'frame' / 'aerodb' / 'sources'
+    profiled = {p.stem for p in folder.glob('*.json')} - {'schema', 'index'}
+    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'nats', 'enaire', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
+    migrating = {'aimbe', 'airnav', 'avians', 'navpt', 'lfv'}      # dated-file sources of v3 still written by hand: they leave when their derivation is delivered, none enters
+    c.eq(sorted(frozen - set(BS.SOURCES)), [], 'the thirteen frozen sources are still in the written table (none was dropped without notice)', what='frozen present')
+    for label, table in (('SOURCES', BS.SOURCES), ('SOURCE_FACTS', BS.SOURCE_FACTS), ('HANDS', BS.HANDS)):
+        c.eq(sorted(set(table) - profiled - frozen - migrating), [], f'{label}: a source that is not frozen, not migrating and has no profile is in a written table: it must enter by a profile', what=label)
+    c.eq(sorted(set(AC.CYCLED) - profiled - frozen - migrating), [], 'CYCLED: the same rule for the dated sources of aero_cycles', what='CYCLED')
+    extra = {s for sources in BS.EXTRA.values() for s in sources}
+    c.eq(sorted(extra - profiled - frozen - migrating), [], 'EXTRA: the same rule for the sources of a zone', what='EXTRA')
+    c.ok(len(migrating) <= 5 and migrating <= set(BS.SOURCES), str(sorted(migrating)), 'the list of the sources migrating does not grow (five at most, each still written)')

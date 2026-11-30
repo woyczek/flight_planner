@@ -834,6 +834,10 @@ raw sources are no longer published: `tools/data_template/.gitignore` ignores `s
 
 **Goal** (the user: « there may be 350 readers in the end »): adding a State whose layout is known is ADDING files, never changing one. The tool that writes a reader for a State delivers files that conform to this section, and nothing else.
 
+### Which sources have a profile
+
+**A profile for every source read by a Python module of `tools/aip/readers/`; the thirteen others stay in the written tables, which do not grow any more.** The thirteen are openAIP, X-Plane, MORA, NAT, FAA (with its class airspaces), SIA, NATS, ENAIRE, DFS, ENR 5.1, DirCam, UKMIL and NavCan: each has a reader, but it is the one of the page (`shared/aero_sources.js`) or a module of the launcher that is not a reader of files in this folder. Nothing here means « the AIPs of the States »: it is the reader that decides. Case K740 holds the thirteen in clear; a source added to a written table makes it red; a new source enters by a PROFILE only. They receive their profile one by one afterwards (step 0c: `reader` may then name a reader of `shared/aero_sources.js`, in a second closed table, and the shape of the date in the name of the file is extended; the written tables then only shrink).
+
 ### What a State adds
 
 1. `frame/aerodb/sources/<id>.json` — the PROFILE, the only declaration of the source (`schema.json` is its schema; no translated text, no path, no free pattern: `reader` is an identifier, `file` a template with four named dates, `layout` a bounded object of short plain values).
@@ -854,7 +858,7 @@ The common part — `aip/common.convert(reader, profile, rule, texts, deposit)` 
 
 ### What a reader never does
 
-No file (it is given texts), no network, no process, no `eval` / `exec` / `import` of a name that comes from the text, no write. It never reads `profile['id']`, `['zone']` or `['reader']`, nor compares anything with the id of a source (case K739: a reader serves a FAMILY). Every pattern it runs is ANCHORED and LINEAR on a line: the line is first cut by `aip.common.lines_of` (white space reduced to single spaces, 400 signs at most), so a line of 100 000 spaces costs nothing; no nested quantifier, no `(.+?)\s+…\Z` on an unbounded line (that form is quadratic: it was measured at 0.27 s for 8 000 spaces, so minutes for a page, outside every time limit of the child). A number is read as a number (finite, in its bounds) before it is used. A page it does not understand is COUNTED or refused, never guessed.
+No file (it is given texts), no network, no process, no `eval` / `exec` / `import` of a name that comes from the text, no write. It never reads `profile['id']`, `['zone']` or `['reader']`, nor compares anything with the id of a source (case K739: a reader serves a FAMILY). No pattern is ever built from a value of the profile (the schema lets ( ) + . through in the strings of a layout: « (a+)+ » would pass): a profile gives numbers, words and lists, the patterns are written in the reader (case K739). Every pattern it runs is ANCHORED and LINEAR on a line: the line is first reduced by `aip.common.lines_of` (white space reduced to single spaces; a line of more than 400 signs is DISCARDED, never cut), so a line of 100 000 spaces costs nothing; no nested quantifier, no `(.+?)\s+…\Z` on an unbounded line (that form is quadratic: it was measured at 0.27 s for 8 000 spaces, so minutes for a page, outside every time limit of the child). A number is read as a number (finite, in its bounds) before it is used. A page it does not understand is COUNTED or refused, never guessed.
 
 ### The refusals (closed list)
 
