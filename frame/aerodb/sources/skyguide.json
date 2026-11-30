@@ -1,9 +1,5 @@
 {
-  "id": "skyguide",
-  "zone": "ch",
   "kind": "enr",
-  "publisher": "Skyguide",
-  "country": "Switzerland",
   "contents": [
     "points",
     "airways"
@@ -11,21 +7,55 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": ["deposit-pdf"],
+  "intake": [
+    "deposit-pdf"
+  ],
+  "id": "skyguide",
+  "zone": "ch",
+  "publisher": "Skyguide",
+  "country": "SWITZERLAND",
   "file": "skyguide_ch_enr_{effective}_{deposit}.geojson",
-  "reader": "skyguide_enr",
+  "reader": "spaced_rnav",
+  "cases": [
+    "K807",
+    "K808",
+    "K809"
+  ],
   "layout": {
     "parts": [
       "3.2"
     ],
-    "direction": "series-by-direction"
-  },
-  "cases": [
-    "K684",
-    "K685",
-    "K686",
-    "K687",
-    "K688",
-    "K717"
-  ]
+    "bounds": [
+      44,
+      49,
+      4,
+      12
+    ],
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      290,
+      329,
+      329,
+      368
+    ],
+    "directionHeader": "F",
+    "directionAnchor": [
+      31079,
+      80,
+      160
+    ],
+    "pointWindow": [
+      30,
+      200
+    ],
+    "routeWindow": [
+      30,
+      200
+    ],
+    "namedBandNotes": true
+  }
 }

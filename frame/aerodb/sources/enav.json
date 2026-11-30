@@ -1,9 +1,5 @@
 {
-  "id": "enav",
-  "zone": "it",
   "kind": "enr",
-  "publisher": "ENAV",
-  "country": "Italy",
   "contents": [
     "points",
     "airways"
@@ -11,21 +7,65 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": ["deposit-pdf"],
+  "intake": [
+    "deposit-pdf"
+  ],
+  "id": "enav",
+  "zone": "it",
+  "publisher": "ENAV",
+  "country": "ITALIA",
   "file": "enav_it_enr_{effective}_{deposit}.geojson",
-  "reader": "enav_enr",
+  "reader": "symbol_rnav",
+  "cases": [
+    "K804",
+    "K805",
+    "K806"
+  ],
   "layout": {
     "parts": [
       "3.2"
     ],
-    "direction": "minimum-by-direction"
-  },
-  "cases": [
-    "K717",
-    "K721",
-    "K722",
-    "K723",
-    "K724",
-    "K725"
-  ]
+    "bounds": [
+      34,
+      48,
+      4,
+      22
+    ],
+    "bodyHeader": "1 2 3 4 5 6",
+    "inheritLimits": true,
+    "directionMode": "minimum-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      295,
+      339,
+      339,
+      383
+    ],
+    "directionHeader": "MNM",
+    "directionAnchor": [
+      32171,
+      70,
+      150
+    ],
+    "pointWindow": [
+      40,
+      200
+    ],
+    "routeWindow": [
+      40,
+      200
+    ],
+    "leftmostHeader": true,
+    "minimumInheritance": true,
+    "crossPage": true,
+    "continuation": [
+      132,
+      30,
+      25
+    ],
+    "consistentAmendmentYear": true
+  }
 }
