@@ -14,7 +14,7 @@ import os
 import re
 
 REF = datetime.date(2024, 1, 25)  # AIRAC 2401
-CYCLED = {'sia': 'fr', 'nats': 'gb', 'enaire': 'es', 'airnav': 'ie', 'lfv': 'se', 'navpt': 'pt', 'avians': 'is', 'aimbe': 'be'}  # source cyclée → sa zone (modules : shared/aero_zones.js, catalogue.js)
+CYCLED = {'sia': 'fr', 'nats': 'gb', 'enaire': 'es', 'airnav': 'ie', 'lfv': 'se', 'navpt': 'pt', 'avians': 'is', 'aimbe': 'be', 'naviair': 'dk', 'enav': 'it', 'skyguide': 'ch'}  # source cyclée → sa zone (modules : shared/aero_zones.js, catalogue.js)
 ZONE_SOURCE = {z: s for s, z in CYCLED.items()}
 _SIA = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4})-(\d{2})-(\d{2})\.xml$', re.I)
 _NATS = re.compile(r'^zones/gb/EG_AIP_DS_[A-Za-z0-9_]*?(\d{4})(\d{2})(\d{2})\.xml$')     # l'AIP seul date le cycle (SOG-0077) : un jeu de zones de drones ou d'obstacles daté d'un cycle PLUS TARD (EG_UAS_…_20261126) ne dit rien de l'AIP
@@ -22,6 +22,9 @@ _AIRNAV = re.compile(r'^zones/ie/airnav_ie_enr_(\d{4})(\d{2})(\d{2})\.geojson$')
 _NAVPT = re.compile(r'^zones/pt/navpt_pt_enr_(\d{4})(\d{2})(\d{2})\.geojson$')       # la date de l'édition de l'eAIP du Portugal (tools/eaip_annexe15.py, profil pt)
 _AVIANS = re.compile(r'^zones/is/avians_is_enr_(\d{4})(\d{2})(\d{2})\.geojson$')       # la date de l'édition de l'eAIP d'Islande (tools/eaip_annexe15.py, profil is ; SOG-0240)
 _AIMBE = re.compile(r'^zones/be/aimbe_be_enr_(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})\.geojson$')       # l'ENR 3.2 de l'AIP de Belgique et du Luxembourg déposé en PDF (tools/aim_be_enr.py, SOG-0541) : la date de l'amendement PUIS le jour du dépôt ; son cycle est celui du PLUS TARDIF des deux
+_SKYGUIDE = re.compile(r'^zones/ch/skyguide_ch_enr_(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})\.geojson$')
+_ENAV = re.compile(r'^zones/it/enav_it_enr_(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})\.geojson$')
+_NAVIAIR = re.compile(r'^zones/dk/naviair_dk_enr_(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})\.geojson$')
 _LFV = re.compile(r'^zones/se/lfv_se_enr_(\d{4})(\d{2})(\d{2})\.geojson$')            # la date de l'édition de l'eAIP de Suède (tools/lfv_eaip.py)
 _ENAIRE = re.compile(r'^aixm5/LE_[A-Za-z0-9_]*_AIP_DS_FULL_(?:Airspace|EnRoute)\.xml$')
 _VALID = re.compile(rb'<gml:validTime>\s*<gml:TimePeriod[^>]*>\s*<gml:beginPosition>(\d{4})-(\d{2})-(\d{2})')
@@ -76,11 +79,12 @@ def cycled(rel, root=None, today=None):
         m = _AVIANS.match(rel)
         if m:
             return 'avians', airac_start(datetime.date(*map(int, m.groups())))
-        m = _AIMBE.match(rel)
+        source = 'skyguide' if _SKYGUIDE.match(rel) else 'aimbe' if _AIMBE.match(rel) else 'enav' if _ENAV.match(rel) else 'naviair'
+        m = {'aimbe': _AIMBE, 'naviair': _NAVIAIR, 'enav': _ENAV, 'skyguide': _SKYGUIDE}[source].match(rel)
         if m:
             if not all(2000 <= int(x) <= 2100 for x in (m.group(1), m.group(4))):      # le nom d'un dossier que tout pilote remplit : une année hors de 2000-2100 n'est pas un jeu
                 return None
-            return 'aimbe', airac_start(max(datetime.date(*map(int, m.groups()[:3])), datetime.date(*map(int, m.groups()[3:]))))
+            return source, airac_start(max(datetime.date(*map(int, m.groups()[:3])), datetime.date(*map(int, m.groups()[3:]))))
         m = _LFV.match(rel)
         if m:
             return 'lfv', airac_start(datetime.date(*map(int, m.groups())))
@@ -92,13 +96,14 @@ def cycled(rel, root=None, today=None):
     return None
 
 
-def aimbe_selected(rels, today=None):
-    """SOG-0541 : le SEUL fichier de l'ENR 3.2 de Belgique que la construction lit : le jeu EN VIGUEUR à `today` (le plus récent dont la date d'amendement n'est pas après aujourd'hui) ; un jeu publié à l'avance dort dans zones/be/ jusqu'à sa date, un jeu plus ancien n'est jamais mêlé (la construction lit tous les fichiers d'un dossier : deux jeux se fusionneraient). Rend le chemin relatif (avec « / ») ou None."""
+def pdf_enr_selected(rels, today=None, source='aimbe'):
+    """Select the single in-force national PDF source set; never mix editions."""
+    pattern = {'aimbe': _AIMBE, 'naviair': _NAVIAIR, 'enav': _ENAV, 'skyguide': _SKYGUIDE}[source]
     today = today or datetime.date.today()
     best = None
     for rel in rels:
         rel = str(rel).replace(chr(92), '/')
-        m = _AIMBE.match(rel)
+        m = pattern.match(rel)
         if not m or not all(2000 <= int(x) <= 2100 for x in (m.group(1), m.group(4))):
             continue
         try:
@@ -109,12 +114,18 @@ def aimbe_selected(rels, today=None):
             best = (key, rel)
     return best[1] if best else None
 
+def aimbe_selected(rels, today=None):
+    return pdf_enr_selected(rels, today, 'aimbe')
+
+
 
 def aimbe_filter(rels, today=None):
     """Les chemins `rels` sans les fichiers de l'ENR 3.2 de Belgique que la construction ne lit pas (voir aimbe_selected) ; l'ordre est gardé."""
     rels = list(rels)
-    keep = aimbe_selected(rels, today)
-    return [r for r in rels if not _AIMBE.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') == keep]
+    for source, pattern in (('aimbe', _AIMBE), ('naviair', _NAVIAIR), ('enav', _ENAV), ('skyguide', _SKYGUIDE)):
+        keep = pdf_enr_selected(rels, today, source)
+        rels = [r for r in rels if not pattern.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') == keep]
+    return rels
 
 
 _NATS_SET = re.compile(r'^(zones/gb/EG_[A-Za-z0-9_]*?_)(\d{4})(\d{2})(\d{2})\.xml$')      # SOG-0740 : un jeu de données de NATS (AIP, obstacles, zones de drones) : son préfixe, puis la date de son cycle
@@ -186,7 +197,11 @@ def report(rels, today=None, root=None):
 
 
 EDITION_SOURCES = ('navpt',)      # les sources publiées par ÉDITIONS, pas à chaque AIRAC (NAV Portugal : « valid from 01 OCT 2026 » reste en vigueur jusqu'à l'édition suivante) : l'édition détenue, déjà en vigueur, vaut le cycle en vigueur (SOG-0260)
-PERSONAL_CYCLED = ('nats', 'enaire', 'airnav', 'lfv', 'navpt', 'avians', 'aimbe')    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
+PERSONAL_CYCLED = ('nats', 'enaire', 'airnav', 'lfv', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide')    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
+
+
+# All registered licensed cycle sources plus X-Plane; the former fixed ten is now too small.
+MAX_PERSONAL = max(10,len(PERSONAL_CYCLED)+1)
 
 
 def used_sources(sources, personal=()):

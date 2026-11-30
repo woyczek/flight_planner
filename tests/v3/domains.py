@@ -17,6 +17,16 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tools/aero_cycles.py', ['K', 'I'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
+    ('tools/base_upload.py', ['K', 'I'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
+    ('tools/skyguide_enr.py', ['K684', 'K685', 'K686', 'K687', 'K688', 'K717', 'K736', 'I'], 'Swiss airway tables, complete section, direction columns, source lifecycle and personal gates'),
+    ('tools/enav_enr.py', ['K717', 'K721', 'K722', 'K723', 'K724', 'K725', 'K736', 'I'], 'ENAV Italy airway tables, complete PDF intake, direction columns and source lifecycle'),
+    ('tools/naviair_enr.py', ['K716', 'K717', 'K718', 'K719', 'K720', 'K721', 'K722', 'K723', 'K724', 'K725', 'K684', 'K685', 'K686', 'K687', 'K688', 'K736', 'I'], 'Naviair Denmark reader, direction columns and the geographic distance helper reused by ENAV and Skyguide'),
+    ('tools/aip_directions.py', ['K717', 'K736', 'K737', 'I'], 'Published direction columns, named level limits and the audit of a derivative'),
+    ('tools/aip_pdf_directions.py', ['K717', 'K718', 'K687', 'K724', 'K737', 'I'], 'Guarded native PDF direction columns, mirrored headers and exact continuation endpoints'),
+    ('tools/pdf_words_child.py', ['K717', 'K718', 'K687', 'K724', 'I'], 'Fixed bounded positioned-PDF decoder'),
+    ('tools/aip_capture.py', ['K718', 'K687', 'K724', 'I'], 'One owned bounded staging of a deposited PDF for the positioned readers'),
+    ('tools/route_engine/directions.py', ['K717', 'K718', 'K687', 'K724', 'I'], 'Validation of the direction metadata of a segment (the engine does not read it yet)'),
     ('docs/**', ['I'], 'documents only'),
     ('**/*.md', ['I'], 'documents only'),
     ('frame/help/**', HELP, 'manuals of the frame'),

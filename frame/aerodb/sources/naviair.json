@@ -1,0 +1,30 @@
+{
+  "id": "naviair",
+  "zone": "dk",
+  "kind": "enr",
+  "publisher": "Naviair",
+  "country": "Denmark",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": "deposit-pdf",
+  "file": "naviair_dk_enr_{effective}_{deposit}.geojson",
+  "reader": "naviair_enr",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "direction": "arrows-by-series"
+  },
+  "cases": [
+    "K716",
+    "K717",
+    "K718",
+    "K719",
+    "K720"
+  ]
+}

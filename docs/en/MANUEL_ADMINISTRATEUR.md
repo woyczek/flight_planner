@@ -612,3 +612,14 @@ A few optional readings need Python libraries that the launcher never imports: *
 - Do not version `defa_local_store.yaml`: it contains personal data.
 - Code update: Maintenance › Updates, or `python tools/update_suite.py update`. A code update does not touch the data.
 To go further: [Operations manual](../MANUEL_EXPLOITATION.md), § 2 and § 3; [Installation](../INSTALL.md).
+
+
+Denmark airways: in Maintenance > Data > Denmark, confirm personal use and drop the AIP ENR3.2 PDF with “Choose the file…”. Reading and building follow the existing flow. The PDF stays local for replay. Reading is partial: vertical limits and availability may remain unread. The direction of each airway is read from the published level columns; if a direction stays unreadable the edition is not installed (the previous one stays) and the document is kept locally to read again. The route calculation does not apply these directions yet. SID, STAR, approaches and taxiways follow later.
+
+Italy airways: Maintenance > Data > Italy, personal use, then “Choose the file…” with the complete ENR3.2 PDF. The ENAV reader follows continuation pages and retains the PDF locally. Verify its edition with the publisher; availability remains unread. The direction of each airway is read from the published level columns; if a direction stays unreadable the edition is not installed (the previous one stays) and the document is kept locally to read again. The route calculation does not apply these directions yet. Prefer an official complete national AIP download when offered, then national sections; EAD is the fallback.
+
+```powershell
+python -B -X utf8 tools/base_upload.py --file data/local/upload/LI_ENR_3_2_en.pdf --data data/local/enav-replay
+```
+
+Switzerland airways: Maintenance > Data > Switzerland, personal use, then “Choose the file…” with the complete ENR3.2 PDF. The Skyguide reader retains the PDF and reports conflicting positions. Verify the edition with the publisher; availability remains unread. The direction of each airway is read from the published level columns; if a direction stays unreadable the edition is not installed (the previous one stays) and the document is kept locally to read again. The route calculation does not apply these directions yet. The ENR3.3 helicopter network stays separate. Selecting all personal sources, including X-Plane, remains supported.

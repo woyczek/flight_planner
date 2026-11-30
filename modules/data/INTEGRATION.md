@@ -170,3 +170,30 @@ des données » button of the Administration card (Settings) go in the module's 
 functions, tested without a page), `runner.js` (the runner contract: `state()`, `can(set, verb)` → `{ ok, reason }`,
 `run(set, verb, args, { onProgress, signal })` → `{ ok, files, bytes, unchanged, warnings, errors }`; one runner on
 `ctx.launcher`, one without launcher on picked files and the publication service), `help/<lang>.md`.
+
+
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See frame/aerodb/AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+Italy ENR extension (29 November 2026): source enav / zone it participates in the
+same PDF_ENR_SOURCES outcome, personal-use map and direct-build follow-up as aimbe
+and naviair. The catalogue supplies the PDF chooser and multilingual source steps.
+No new upload transport or job contract. The source asks to check its publisher
+edition; direction and conditional availability are still unread.
+
+Swiss source, 29 November 2026: skyguide / ch joins the existing PDF source set,
+personal-source map, catalogue chooser, coverage model and direct build follow-up.
+No new module/transport contract. National whole packages remain preferred; EAD
+fallback CLI acquisition and the normal upload CLI are documented in aerodb's
+AIRWAYS_READERS.md. The source labels direction/availability unread and excludes
+restricted ENR3.3 LFN. Shared job validators accept all licensed sources plus X-Plane.

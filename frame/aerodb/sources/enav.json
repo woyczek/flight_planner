@@ -1,0 +1,31 @@
+{
+  "id": "enav",
+  "zone": "it",
+  "kind": "enr",
+  "publisher": "ENAV",
+  "country": "Italy",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": "deposit-pdf",
+  "file": "enav_it_enr_{effective}_{deposit}.geojson",
+  "reader": "enav_enr",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "direction": "minimum-by-direction"
+  },
+  "cases": [
+    "K717",
+    "K721",
+    "K722",
+    "K723",
+    "K724",
+    "K725"
+  ]
+}

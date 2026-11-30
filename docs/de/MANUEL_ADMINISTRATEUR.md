@@ -619,3 +619,14 @@ Einige optionale Lesevorgänge brauchen Python-Bibliotheken, die der Starter nie
 - Versionieren Sie `defa_local_store.yaml` nicht: Die Datei enthält personenbezogene Daten.
 - Code-Update: Wartung › Updates, oder `python tools/update_suite.py update`. Ein Code-Update berührt die Daten nicht.
 Weiterführend: [Betriebshandbuch](../MANUEL_EXPLOITATION.md), § 2 und § 3; [Installation](../INSTALL.md).
+
+
+Dänemark, Luftstraßen: Unter Wartung > Daten > Dänemark persönliche Nutzung bestätigen und das AIP-ENR-3.2-PDF mit „Datei wählen…“ ablegen. Lesen und Aufbau folgen dem bisherigen Ablauf. Das PDF bleibt lokal zur Wiederholung. Die Auswertung ist teilweise: Höhengrenzen und Verfügbarkeit können ungelesen bleiben. Die Richtung jeder Strecke wird aus den veröffentlichten Höhenspalten gelesen; bleibt eine Richtung unlesbar, wird die Ausgabe nicht installiert (die vorherige bleibt) und das Dokument bleibt lokal für einen neuen Leseversuch. Die Streckenberechnung wendet diese Richtungen noch nicht an. SID, STAR, Anflüge und Rollwege folgen später.
+
+Italien, Luftstraßen: Maintenance > Daten > Italien, persönliche Nutzung, dann „Datei wählen…“ mit dem vollständigen ENR-3.2-PDF. Der ENAV-Leser berücksichtigt Fortsetzungsseiten und bewahrt das PDF lokal auf. Ausgabe beim Herausgeber prüfen; die Verfügbarkeit bleibt ungelesen. Die Richtung jeder Strecke wird aus den veröffentlichten Höhenspalten gelesen; bleibt eine Richtung unlesbar, wird die Ausgabe nicht installiert (die vorherige bleibt) und das Dokument bleibt lokal für einen neuen Leseversuch. Die Streckenberechnung wendet diese Richtungen noch nicht an. Ein offizieller vollständiger nationaler AIP-Download hat Vorrang, danach nationale Abschnitte; EAD ist der Rückgriff.
+
+```powershell
+python -B -X utf8 tools/base_upload.py --file data/local/upload/LI_ENR_3_2_en.pdf --data data/local/enav-replay
+```
+
+Schweiz, Luftstraßen: Maintenance > Daten > Schweiz, persönliche Nutzung, dann „Datei wählen…“ mit dem vollständigen ENR-3.2-PDF. Der Skyguide-Leser bewahrt das PDF auf und meldet widersprüchliche Positionen. Ausgabe beim Herausgeber prüfen; die Verfügbarkeit bleibt ungelesen. Die Richtung jeder Strecke wird aus den veröffentlichten Höhenspalten gelesen; bleibt eine Richtung unlesbar, wird die Ausgabe nicht installiert (die vorherige bleibt) und das Dokument bleibt lokal für einen neuen Leseversuch. Die Streckenberechnung wendet diese Richtungen noch nicht an. Das ENR-3.3-Hubschraubernetz bleibt getrennt. Alle persönlichen Quellen einschließlich X-Plane können ausgewählt bleiben.

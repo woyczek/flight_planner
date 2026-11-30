@@ -28,6 +28,9 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import aero_cycles  # noqa: E402
 import aim_be_enr  # noqa: E402
+import naviair_enr  # noqa: E402
+import enav_enr  # noqa: E402
+import skyguide_enr  # noqa: E402
 import proc_readers  # noqa: E402
 import regen_jobs  # noqa: E402
 import types  # noqa: E402
@@ -47,7 +50,7 @@ EDITION_SOURCES = aero_cycles.EDITION_SOURCES      # publiés par éditions : l'
 # ce que le poste voit dans Téléchargements et que la suite ne lit pas encore : (id, motifs de nom, raison, note)
 UNREAD = (
     ('navcan_aip', ('enreng*-*-*.pdf', 'adeng*-*-*.pdf', 'complete-version-of-published-sups.pdf'), 'no-reader', 'AIP Canada (NAV CANADA), ENR / AD / SUP : pas encore lu par la suite'),
-    ('naviair', ('EK_ENR_*.pdf', 'BG_ENR_*.pdf', 'EK_AD_*.pdf', 'BG_AD_*.pdf'), 'no-reader', 'AIP Naviair : EK_ = le Danemark OU les Féroé (le contenu le dit), BG_ = le Groenland ; pas encore lu par la suite'),
+    ('naviair', ('EK_ENR_3_[13456]*.pdf', 'EK_ENR_4_*.pdf', 'BG_ENR_*.pdf', 'EK_AD_*.pdf', 'BG_AD_*.pdf'), 'no-reader', 'AIP Naviair : EK_ = le Danemark OU les Féroé (le contenu le dit), BG_ = le Groenland ; seul l’ENR 3.2 du Danemark est lu, par dépôt dans Données'),
     ('aip_fr_datasets', ('ObstaclesDataZone1MFRANCE_*.xlsx', 'AD.2.10_MIL*.zip', 'LF_Amdt_*_AIP_en.pdf'), 'no-reader', 'AIP de France, éditions du SIA : Dataset ENR 5.4 (obstacles), Dataset AD 2.10 MIL (obstacles des terrains militaires), AIP AMDT en PDF : pas encore lus par la suite (la base se construit sur l’export XML du SIA)'),
     ('openaip_xml', ('??_apt.xml', '??_asp.xml', '??_nav.xml', '??_rpp.xml', '??_hot.xml'), 'format', 'exports openAIP au format XML 1.1 : la suite lit le GeoJSON (le lanceur le prend seul)'),
 )
@@ -76,7 +79,7 @@ def check(a):
     if 'zone' in a and not (isinstance(a['zone'], str) and re.fullmatch(r'[a-z0-9_-]{2,12}', a['zone'])):
         return None
     p = a.get('personal', [])
-    if not isinstance(p, list) or len(p) > 20 or not all(isinstance(x, str) and re.fullmatch(r'[a-z0-9_]{2,20}', x) for x in p):
+    if not isinstance(p, list) or len(p) > aero_cycles.MAX_PERSONAL or not all(isinstance(x, str) and re.fullmatch(r'[a-z0-9_]{2,20}', x) for x in p):
         return None
     return {'personal': sorted(set(p)), **({'zone': a['zone']} if 'zone' in a else {})}
 
@@ -181,7 +184,7 @@ def run(job, args, ctx):
         ats = [t for (z, s), t in latest.items() if s == sid and (only is None or z == only)]
         at = max(ats) if ats else None
         held = (cycles.get(sid) or {}).get('cycle') if sid in aero_cycles.CYCLED else None
-        aim_set = aim_be_enr.sets_of(rels, today) if sid == 'aimbe' else None      # SOG-0541 : le jeu EN VIGUEUR dit le cycle et le « périmé » (jamais celui publié à l'avance), à défaut celui publié à l'avance
+        aim_set = (aim_be_enr.sets_of(rels, today) if sid == 'aimbe' else naviair_enr.sets_of(rels, today) if sid == 'naviair' else enav_enr.sets_of(rels, today) if sid == 'enav' else skyguide_enr.sets_of(rels,today) if sid == 'skyguide' else None)      # SOG-0541 : le jeu EN VIGUEUR dit le cycle et le « périmé » (jamais celui publié à l'avance), à défaut celui publié à l'avance
         if aim_set:
             held = (aim_set['inForce'] or aim_set['next'] or {}).get('cycle')
         rhythm = src.get('rhythm')      # SOG-0369 : le rythme que le catalogue dit (airac | editions | daily | none) ; « none » : jamais « en retard » (elle dit son âge)

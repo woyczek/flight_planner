@@ -131,6 +131,21 @@ SOURCES = {
             'AIM Belgium — AIP Belgium and Luxembourg (ENR 3.2, RNAV routes)',
             'AIM Belgien — AIP Belgien und Luxemburg (ENR 3.2, RNAV-Strecken)',
             'AIM Bélgica — AIP Bélgica y Luxemburgo (ENR 3.2, rutas RNAV)'), personal='licence'),
+    'skyguide': _src('manual', (
+            'Skyguide - AIP Suisse (ENR 3.2, routes RNAV)',
+            'Skyguide - Switzerland AIP (ENR 3.2, RNAV routes)',
+            'Skyguide - AIP Schweiz (ENR 3.2, RNAV-Strecken)',
+            'Skyguide - AIP Suiza (ENR 3.2, rutas RNAV)'), personal='licence'),
+    'enav': _src('manual', (
+            'ENAV - AIP Italie (ENR 3.2, routes RNAV)',
+            'ENAV - Italy AIP (ENR 3.2, RNAV routes)',
+            'ENAV - AIP Italien (ENR 3.2, RNAV-Strecken)',
+            'ENAV - AIP Italia (ENR 3.2, rutas RNAV)'), personal='licence'),
+    'naviair': _src('manual', (
+            'Naviair - AIP Danemark (ENR 3.2, routes RNAV)',
+            'Naviair - Denmark AIP (ENR 3.2, RNAV routes)',
+            'Naviair - AIP Dänemark (ENR 3.2, RNAV-Strecken)',
+            'Naviair - AIP Dinamarca (ENR 3.2, rutas RNAV)'), personal='licence'),
     'lfv': _src('manual', (
             'LFV — AIP Suède (eAIP hors ligne : points ENR 4.4, routes RNAV ENR 3.2)',
             'LFV — Sweden AIP (offline eAIP: ENR 4.4 points, ENR 3.2 RNAV routes)',
@@ -179,7 +194,7 @@ SOURCES = {
 CONTENTS = ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles', 'aar_tracks', 'mil_routes', 'nat_tracks', 'mora')
 RANKS = ('primary', 'secondary')
 RHYTHMS = ('airac', 'editions', 'daily', 'none')
-HANDS = {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
+HANDS = {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
 SOURCE_FACTS = {
     'sia': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')),
     'dircam': ('primary', 'none', ('aar_tracks',)),
@@ -188,6 +203,9 @@ SOURCE_FACTS = {
     'airnav': ('primary', 'airac', ('points', 'airways')),
     'avians': ('primary', 'airac', ('points', 'airways')),
     'aimbe': ('primary', 'airac', ('points', 'airways')),
+    'naviair': ('primary', 'airac', ('points', 'airways')),
+    'enav': ('primary', 'airac', ('points', 'airways')),
+    'skyguide': ('primary', 'airac', ('points', 'airways')),
     'navpt': ('primary', 'editions', ('points', 'airways')),
     'lfv': ('primary', 'airac', ('points', 'airways')),
     'faa': ('primary', 'airac', ('airspace', 'mil_routes', 'points', 'navaids', 'airways')),
@@ -207,7 +225,7 @@ assert set(HANDS) == set(SOURCES) and set(HANDS.values()) <= {'only', 'fallback'
 
 COMMON = ('openaip', 'mora', 'xplane')
 OWN = {'nat': ('nat', 'xplane')}  # zones hors pays : leurs seules sources
-EXTRA = {'fr': ('sia', 'dircam', 'enr51'), 'de': ('dfs',), 'gb': ('nats', 'ukmil'), 'es': ('enaire',), 'ie': ('airnav',), 'se': ('lfv',), 'pt': ('navpt',), 'is': ('avians',), 'be': ('aimbe',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
+EXTRA = {'fr': ('sia', 'dircam', 'enr51'), 'de': ('dfs',), 'gb': ('nats', 'ukmil'), 'es': ('enaire',), 'ie': ('airnav',), 'se': ('lfv',), 'pt': ('navpt',), 'is': ('avians',), 'be': ('aimbe',), 'dk': ('naviair',), 'it': ('enav',), 'ch': ('skyguide',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
 SIA_ROOT = re.compile(r'^(AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml\Z', re.I | re.A)
 
 
@@ -283,7 +301,7 @@ def check_fetch(a):
         return None
     zones = _zones_arg(a)
     personal = a.get('personal', [])
-    if zones is None or not isinstance(personal, list) or len(personal) > 10:
+    if zones is None or not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL:
         return None
     personal = [p.strip().lower() if isinstance(p, str) else p for p in personal]
     if any(not isinstance(p, str) or p not in SOURCES for p in personal):
@@ -881,7 +899,7 @@ def check_pickup(a):
     dry = a.get('dry', True)
     zips = a.get('zips', {})
     personal = a.get('personal')
-    if personal is not None and (not isinstance(personal, list) or len(personal) > 10 or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal)):
+    if personal is not None and (not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(r'[a-z0-9]{2,12}', p) for p in personal)):
         return None
     if zones is None or not isinstance(dry, bool) or not isinstance(zips, dict) or len(zips) > len(PICKUP) + 1:
         return None

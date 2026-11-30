@@ -1338,4 +1338,55 @@ Reading of the table: (1) where the 15 s go on the failing ocean flights: the se
 **The limit of a direct in a composed space of the RAD (SOG-0749 lot 2, 30 Nov 2026; case K735)**: `tools/route_engine/space_compose.py`, called by `space_dct.check(…, nav)` after the lines of London. Reads the lines of the annex 3B FRA LIM of the forms `X`, `X EXC Y`, `X except (Y, Z)` (bands above / abv, below / blw, between / btn, H24, a limit in NM), links `XXXXACC` to the FIR of code `XXXX` and each exception to the space of its `code` in the base (`spaces.read` now keeps `code`), samples every direct over its whole length and says a direct with more than 5 NM inside, outside the exceptions, in the band and longer than its limit: one line per direct, level REVUE, code `space_dct_limit` (values `from_point`, `to_point`, `nm`, `limit_nm`, `space`, plus `except`, `rule`, `inside_nm`). An exception without a code in the base: one line « non décidée ». A base without codes: nothing is said. The route search and the verdict do not use it.
 
 
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+## Italy intake and CLI replay, 29 November 2026
+
+POST base/upload recognises ENAV by printed country/part, independent of filename.
+The response uses the existing PDF-source fields with source:enav, zone:it, raw and
+sha256. enav_it_enr_<amendment8>_<deposit8>.geojson is the only source derivative;
+raw bytes stay under local/upload/enav-it-<sha256>.pdf. Shared atomic-write/finite
+JSON/name checks and two-set retention apply. Existing source/zone/cycle mirrors,
+Data outcome/current/future parsing, personal permission and direct build chain
+include enav; no new module API or launcher verb. tools/base_upload.py now offers
+--file and required --data to replay receive() in CLI; it deposits only, no build.
+Use data/local/enav-replay for isolation. An actual 484-page source returned
+690 points / 1,018 segments; the full PDF is read in bounded 201/200/83 slices,
+without changing pdf_guard caps. Changed totals or a short slice yield pdf-output.
+The source explicitly leaves direction/availability and current-edition verification
+unresolved. K721-K725 are registered for the deferred final non-regression phase.
+
+## Swiss standard source and EAD acquisition, 29 November 2026
+
+base/upload recognises printed AIP SWITZERLAND / SKYGUIDE, requiring the complete
+consecutive ENR3.2 section (<=200pages, existing bounded PDF child). Return the same
+PDF-source fields with source:skyguide, zone:ch; retain raw skyguide-ch-<sha256>.pdf
+under local/upload and write skyguide_ch_enr_<amendment8>_<deposit8>.geojson under
+sia/zones/ch. Shared atomic writer, finite JSON, two-set retention, attribution,
+personal gate, one in-force/future set and the direct build follow-up are reused.
+No module or launcher API changes. base_upload.py --file/--data replays the normal intake. Existing job
+validators share aero_cycles.MAX_PERSONAL so ten licensed sources plus X-Plane
+remain accepted. K684-K688 are registered; final non-regression remains deferred.
+See AIRWAYS_READERS.md for actual153points/235segments/88route names, OSKUP conflict,
+CLI/app steps, source edition uncertainty and restricted helicopter network.
+
+The source migration also removes the duplicate legacy Naviair candidate entry,
+keeping its original11-file acquisition inventory on the active Danish RNAV source.
+K141 now checks a single Naviair identity and the active state while retaining
+the original link, filename, four-language licence and acquisition-step checks.
+This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
+
+
+
 **Source profiles and the contract of a reader (SOG-0741 step 0b (1), 30 Nov 2026; cases K738, K739)**: `tools/aip/` — `sources.load()` (the valid profiles of `frame/aerodb/sources/`, `sources.problems()` names the others), `sets.Rule(profile)` (name, recognition, cycle, state, set in force, file read by the build, all derived from the template of the profile), `readers.TABLE` (the closed table identifier → module; `readers.load(id)` imports nothing else), `common.convert(reader, profile, rule, texts, deposit)` (the common part of a reading) and the model reader `readers/model.py`. Nothing reads these yet in the launcher: the existing tables are unchanged. The contract for the tool that writes the readers is SPEC.md § 5 octies.

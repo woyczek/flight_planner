@@ -810,3 +810,28 @@ in `docs/technique/V3_DONNEES_REGENERATION.md`; the dedicated phone application 
 - **Not done, on purpose**: no queue of our own; the other refusals (a state read of a country, a plan read, the NAT routes) are readings, not gestures. A slice of a run over 60 zones (`runChunks`) or a step of the chain replays its own start: the loop that started it is over (the refusal ended it, `S.lastOp` empty).
 - **Cases**: L193 (the refused build waits as « En attente : … », the card says it, the SAME build leaves alone when the station is free and the screen follows it), L194 (« Annuler » drops it: nothing leaves).
 
+
+
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See frame/aerodb/AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+29 November 2026 - ENAV Italy reuses the existing manual-source chooser and PDF
+set follow-up, with its own source identity and personal-use permission. Native PDF
+reading stays in the launcher child. CLI replay calls the same upload intake; no
+parallel Data workflow is introduced. Final non-regression remains pending.
+
+29 November 2026 - Switzerland reuses the manual PDF chooser and dated-set flow
+with source skyguide, own ch attribution and the personal permission. Do not infer
+country from filename or merge the restricted helicopter LFN into RNAV airways.
+The growing licence list crosses the launcher's former10-id argument bound; the
+bound now follows the registered sources. No new Data page flow is introduced.

@@ -347,3 +347,34 @@ What the two commands do (`tests/v3/run.py`):
    passed, so the routine `--failed <id>` then `--failed-scope` works as written. A normal run replaces them.
 4. `--list` works with both and shows the selection (the combinations of `--failed`, the areas, journeys and files of
    `--failed-scope`) without running.
+
+
+## 29 November 2026 - Denmark airways in the existing aerodb source flow
+
+The v3-aerodb-airways topic starts at official v3 197d4d04e. Naviair Denmark ENR3.2
+now uses the existing country source catalogue, bounded PDF upload, private GeoJSON,
+cycle/set selection and JS base reader. The same personal-use gate and amendment/
+deposit semantics as the Belgian PDF source apply; raw Danish PDFs stay local for
+replay. Adjacent source endpoints require their own printed leg and a consistent
+distance. Missing limits, traffic direction and availability are not inferred.
+See AIRWAYS_READERS.md for the measured 222 points / 248 segments, 84 of 90 route names,
+186 unknown-limit legs,17 refusal events, pending countries/older lots, V3 steps and
+independent expected bank facts. K716-K720 are registered; final non-regression is
+deferred by user direction. No country base was installed by this source build.
+
+The new selection tag is airways-readers. Detailed source expectations, counterexamples
+and final-phase test process are in frame/aerodb/AIRWAYS_READERS.md.
+
+### Italy ENR source lot, 29 November 2026
+
+K721-K725 extend the airways-readers tag and P1. Invented ENAV-layout expected facts cover ownership/NIL, continuation at the top of the next page, quoted wrapped beacons, exact one-NM geometry, omitted vertical cells, invalid point barriers, page gaps and complete bounded 484-page upload. Registry, personal use, single in-force set and actual atomic writer refusals use the standard flow. See frame/aerodb/AIRWAYS_READERS.md for replay evidence and final execution process. Cases are registered, not executed; non-regression remains deferred.
+
+### Swiss source, 29 November 2026
+
+K684-K688 extend airways-readers and P1. Independent invented fixtures cover Swiss ownership/page order/amendment,
+wrapped beacons/invalid-point barriers, exact one-NM geometry, vertical column
+separation and packed FL cells, printed NM precision, coordinate conflicts,
+complete normal upload and personal/future lifecycle. All registered licences
+plus X-Plane fit the ordinary verbs; excess input remains bounded (K43/K53 updated
+to the current cap plus one). See AIRWAYS_READERS.md for actual-source evidence,
+expected results and final execution process. Cases registered, not executed.

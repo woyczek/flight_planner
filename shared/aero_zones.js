@@ -172,6 +172,74 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    // National ENR 3.2 PDFs: source-owned tables and local raw replay.
+    skyguide: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Skyguide - AIP Suisse (ENR 3.2, routes RNAV)', 'Skyguide - Switzerland AIP (ENR 3.2, RNAV routes)',
+        'Skyguide - AIP Schweiz (ENR 3.2, RNAV-Strecken)', 'Skyguide - AIP Suiza (ENR 3.2, rutas RNAV)'),
+      gives: L4('points et tronçons RNAV ; sens et disponibilités non lus ; réseau hélicoptère ENR 3.3 exclu',
+        'RNAV points and segments; direction and availability unread; ENR 3.3 helicopter network excluded',
+        'RNAV-Punkte und -Segmente; Richtung und Verfügbarkeit ungelesen; ENR-3.3-Hubschraubernetz ausgeschlossen',
+        'puntos y tramos RNAV; sentido y disponibilidad sin leer; red de helicópteros ENR 3.3 excluida'),
+      howto: L4(
+        'Choisissez le PDF ENR 3.2 complet de l’AIP Suisse, puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Choose the complete Switzerland AIP ENR 3.2 PDF, then rebuild the base. Verify the edition with the publisher.',
+        'Wählen Sie das vollständige ENR-3.2-PDF des AIP Schweiz und bauen Sie die Basis neu. Ausgabe beim Herausgeber prüfen.',
+        'Elija el PDF ENR 3.2 completo del AIP Suiza y reconstruya la base. Compruebe la edición con el editor.'),
+      licence: 'Skyguide (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    enav: {
+      kind: 'manual',
+      readable: true,
+      label: L4('ENAV - AIP Italie (ENR 3.2, routes RNAV)', 'ENAV - Italy AIP (ENR 3.2, RNAV routes)',
+        'ENAV - AIP Italien (ENR 3.2, RNAV-Strecken)', 'ENAV - AIP Italia (ENR 3.2, rutas RNAV)'),
+      gives: L4('points et tronçons RNAV ; sens et disponibilités non lus',
+        'RNAV points and segments; direction and availability unread',
+        'RNAV-Punkte und -Segmente; Richtung und Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV; sentido y disponibilidad sin leer'),
+      howto: L4(
+        'Choisissez le PDF ENR 3.2 complet de l’AIP Italie, puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Choose the complete Italy AIP ENR 3.2 PDF, then rebuild the base. Check its edition with the publisher.',
+        'Wählen Sie das vollständige ENR-3.2-PDF des AIP Italien und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Elija el PDF ENR 3.2 completo del AIP Italia y reconstruya la base. Compruebe la edición con el editor.'),
+      licence: 'ENAV (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    // Denmark ENR 3.2 PDF: printed country/legs, personal-use gate and local raw replay.
+    naviair: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Naviair — AIP Danemark (ENR 3.2, routes RNAV)', 'Naviair — Denmark AIP (ENR 3.2, RNAV routes)',
+        'Naviair — AIP Dänemark (ENR 3.2, RNAV-Strecken)', 'Naviair — AIP Dinamarca (ENR 3.2, rutas RNAV)'),
+      gives: L4('points et tronçons RNAV confirmés ; limites partielles, disponibilité et sens non lus',
+        'confirmed RNAV points and segments; partial limits, availability and direction unread',
+        'bestätigte RNAV-Punkte und -Segmente; Grenzen teilweise, Verfügbarkeit und Richtung ungelesen',
+        'puntos y tramos RNAV confirmados; límites parciales, disponibilidad y sentido sin leer'),
+      howto: L4(
+        'Déposez le PDF ENR 3.2 de l’AIP du Danemark avec « Choisir le fichier… », puis reconstruisez la base. À refaire à chaque cycle AIRAC.',
+        'Drop the Denmark AIP ENR 3.2 PDF with “Choose the file…”, then rebuild the base. Repeat each AIRAC cycle.',
+        'Legen Sie das ENR-3.2-PDF des AIP Dänemark mit „Datei wählen…“ ab und bauen Sie die Basis neu. Bei jedem AIRAC-Zyklus wiederholen.',
+        'Deposite el PDF ENR 3.2 del AIP de Dinamarca con «Elegir el archivo…» y reconstruya la base. Repita en cada ciclo AIRAC.'),
+      licence: 'Naviair (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     // eAIP hors ligne de la Suède (LFV, « AIP_OFFLINE.zip » déposé dans Téléchargements) : « Mettre à jour » en lit l'ENR 4.4 (points) et l'ENR 3.2 (routes RNAV) sans déployer l'archive (tools/lfv_eaip.py) et écrit zones/se/lfv_se_enr_AAAAMMJJ.geojson.
     // Aucune condition de réutilisation dans l'archive (ES-GEN 0.1 : publié sous l'autorité de l'Agence suédoise des transports, produit par LFV) : usage personnel, en attendant la réponse de aip@lfv.se (SOG-0153 b)
     lfv: {
@@ -476,6 +544,9 @@
     pt: ['navpt'],
     is: ['avians'],
     be: ['aimbe'],
+    dk: ['naviair'],
+    it: ['enav'],
+    ch: ['skyguide'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };
