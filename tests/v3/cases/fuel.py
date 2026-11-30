@@ -13757,6 +13757,90 @@ def f376(c):
          'the whole FIR); without them, the sentence of before', what='space')
 
 
+_F375_STATE = """() => { const g = document.querySelector('[data-module=fuel] svg[data-chart=climb] g[data-climbnow]'),
+  svg = g?.closest('svg'), t = g?.querySelector('text'), c = g?.querySelector('circle');
+  const bb = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const path = svg?.querySelector('path.fu-line-f'), L = path ? path.getTotalLength() : 0, m = path?.getScreenCTM(), tb = t ? bb(t) : null;
+  let onCurve = false, overCurve = 0;
+  for (let s = 0; path && s <= L; s += 2) { const p = path.getPointAtLength(s), q = new DOMPoint(p.x, p.y).matrixTransform(m);
+    if (tb && q.x > tb[0] && q.x < tb[2] && q.y > tb[1] && q.y < tb[3]) overCurve++;
+    if (c && Math.hypot(p.x - +c.getAttribute('cx'), p.y - +c.getAttribute('cy')) < 2.5) onCurve = true; }
+  const line = g?.querySelector('line');
+  return { has: !!g, text: t ? t.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ') : '', circle: !!c, onCurve, overCurve,
+    overIas: tb ? [...svg.querySelectorAll('text.fu-time')].map(bb).filter(b => hit(tb, b)).length : 0,
+    inside: tb ? tb[0] >= bb(svg)[0] - 1 && tb[2] <= bb(svg)[2] + 1 : null,
+    flat: line ? line.getAttribute('y1') === line.getAttribute('y2') && Math.abs(+line.getAttribute('y1') - +c.getAttribute('cy')) < .2 : null,
+    hue: c ? getComputedStyle(c).fill : '', same: !!svg && svg === window.__f375svg }; }"""
+
+
+@case('F375', '« Consignes de montée » shows the CURRENT altitude of a flight under way: a point on the curve placed by the altitude of the fix, a '
+      'thin dotted line at that altitude, the label « FL085 · consigne 155 kt » (in feet under the transition altitude) that covers neither the '
+      'curve nor an IAS; it follows each fix alone (the chart is not drawn again); nothing without a position, in cruise, on the ground', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0761 (the user: « si on retourne dans fuel, on ne connait pas notre altitude. ajouter un point sur l\'altitude en cours pour '
+      'ajuster le badin »; the ergonomist\'s form: by altitude, the hue of the aircraft of the Map, only the point redrawn by ctx.live.watch, '
+      'never a write of the flight; the fix gives no IAS: no « actuelle »); a FAKE launcher answered by routes (never a launcher nor a '
+      'simulator: SOG-0757), an invented flight and fixes; French only (SOG-0680)')
+def f375(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    fix = {'now': None}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=204, body='') if fix['now'] is None else
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps(fix['now'])))
+    docs = flight_docs(started=True) + [['cache/fuel/ui.json', {'open': {'climb': True}, 'step': 3}, 'cache']]
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    c.until("!!document.querySelector('[data-module=fuel] svg[data-chart=climb] g')", timeout=30000, what='« Consignes de montée » drawn, its group of '
+            'the current altitude (red before: none)')
+    c.wait(6000)  # several rounds of the simulator: no position
+    st = c.js(_F375_STATE)
+    c.eq([st['text'], st['circle']], ['', False], 'no position: no point, no sentence', what='no position')
+
+    def at(alt, ground=False):
+        fix['now'] = {'lat': 46.9, 'lon': -1.4, 'altFt': alt, 'aglFt': max(0, alt - 90), 'onGround': ground, 'headingDeg': 120, 'trackDeg': 120,
+                      'gsKt': 200, 'source': 'xplane'}
+    at(8500)
+    c.until("() => /^FL085 /.test((document.querySelector('[data-module=fuel] g[data-climbnow] text')?.textContent || '').replace(/\\s+/g, ' '))",
+            timeout=20000, what='the point of the fix at 8 500 ft')
+    c.js("() => { window.__f375svg = document.querySelector('[data-module=fuel] svg[data-chart=climb]'); }")
+    st = c.js(_F375_STATE)
+    c.ok(re.fullmatch(r'FL085 · consigne \d{3} kt', st['text']) is not None, st['text'], 'the label: the level and the IAS to fly, '
+         'nothing « actuelle » (the fix gives no IAS)')
+    c.eq([st['onCurve'], st['flat'], st['overCurve'], st['overIas'], st['inside']], [True, True, 0, 0, True], 'the point on the curve, the line at '
+         'its altitude, the label over neither the curve nor an IAS, inside the chart', what='form 390')
+    c.eq(st['hue'], 'rgb(198, 40, 40)', 'the hue of the aircraft of the Map (maps/render.js, palette actual)', what='hue')
+    c.js("() => document.querySelector('[data-module=fuel] g[data-climbnow]').scrollIntoView({block: 'center'})")
+    c.shot(f'F375_{c.design}_390_{c.lang}.png')
+    # the next fix moves the point alone: the chart is the same element
+    at(9500)
+    c.until("() => /^FL095 /.test((document.querySelector('[data-module=fuel] g[data-climbnow] text')?.textContent || '').replace(/\\s+/g, ' '))",
+            timeout=20000, what='the point follows the fix (9 500 ft)')
+    st = c.js(_F375_STATE)
+    c.eq([st['same'], st['overIas'], st['overCurve']], [True, 0, 0], 'the point alone moved: the chart was not drawn again', what='point alone')
+    at(1500)
+    c.until("() => /^1 ?500 ft /.test((document.querySelector('[data-module=fuel] g[data-climbnow] text')?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' '))",
+            timeout=20000, what='under the transition altitude, in feet as the axis')
+    st = c.js(_F375_STATE)
+    c.eq([st['overIas'], st['overCurve'], st['inside']], [0, 0, True], 'low in the climb, the label still clear', what='low')
+    # in cruise, on the ground: nothing
+    at(27000)
+    c.until("() => !document.querySelector('[data-module=fuel] g[data-climbnow] circle')", timeout=20000, what='in cruise: nothing')
+    at(1500, ground=True)
+    c.wait(12000)
+    c.eq(c.js(_F375_STATE)['circle'], False, 'on the ground: nothing', what='ground')
+    # 1280: the same point beside the Map
+    at(8500)
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.until("() => /^FL085 /.test((document.querySelector('[data-module=fuel] g[data-climbnow] text')?.textContent || '').replace(/\\s+/g, ' '))",
+            timeout=20000, what='1280: the point')
+    st = c.js(_F375_STATE)
+    c.eq([st['onCurve'], st['overCurve'], st['overIas'], st['inside']], [True, 0, 0, True], '1280: the same form', what='form 1280')
+    c.js("() => document.querySelector('[data-module=fuel] g[data-climbnow]').scrollIntoView({block: 'center'})")
+    c.shot(f'F375_{c.design}_1280_{c.lang}.png')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
