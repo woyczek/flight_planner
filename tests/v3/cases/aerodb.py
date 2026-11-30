@@ -22355,28 +22355,76 @@ def k737(c):
     bad['words not a list'] = dict(good, words={'a': 1})
     c.eq({k: refused([v]) for k, v in bad.items()}, {k: True for k in bad}, 'a page with a NaN, a text that is a number or too long, a word without font, a page number as text, a boolean for a number, a rule without position, words that are not a list: refused', what='bad pages')
     c.eq((refused({'pages': []}), refused([good] * 3, 2), refused([[]]), refused('x')), (True, True, True, True), 'not a list, too many pages, a page that is not an object: refused', what='shapes')
+    import os
+    from unittest import mock
+    import pdf_guard
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         body = b'%PDF-1.4 invented'
         digest = hashlib.sha256(body).hexdigest()
-        cache = Path(td, 'local', 'directions', 'native', hashlib.sha256(Path(P.__file__).with_name('pdf_words_child.py').read_bytes()).hexdigest()[:16], digest + '.json')
-        cache.parent.mkdir(parents=True)
+        sig = hashlib.sha256(Path(P.__file__).with_name('pdf_words_child.py').read_bytes()).hexdigest()[:16]
+        folder = Path(td, 'local', 'directions', 'native', sig)
+        cache = folder / (digest + '.json')
+        folder.mkdir(parents=True)
+        child = {'pages': 1, 'texts': [json.dumps(good)]}
         got = {}
-        for label, value in (('list', []), ('poisoned page', {'sha256': digest, 'pages': [dict(good, words=[{'text': 1}])]}), ('good', {'sha256': digest, 'pages': [good]})):
-            cache.write_text(json.dumps(value), encoding='utf-8')
-            try:
-                got[label] = P.capture(body, td)
-            except ValueError:
-                got[label] = 'refused'
-            except Exception as e:  # noqa: BLE001
-                got[label] = type(e).__name__
-        c.eq(got, {'list': got['list'], 'poisoned page': 'refused', 'good': [good]}, 'a cache that holds a poisoned page is refused (ValueError), a good one is served without the child', what='cache')
-        c.ok(got['list'] != 'KeyError' and got['list'] != 'AttributeError', str(got['list']), 'a cache that is not an object never ends in an AttributeError (it falls back to the reading, whatever the child answers)')
+
+        def run(label):
+            with mock.patch.object(pdf_guard, 'require'), mock.patch.object(pdf_guard, 'read_text', return_value=child) as asked:
+                try:
+                    got[label] = (P.capture(body, td), asked.call_count)
+                except Exception as e:  # noqa: BLE001
+                    got[label] = type(e).__name__
+        for label, text in (('list', '[]'), ('poisoned page', json.dumps({'sha256': digest, 'pages': [dict(good, words=[{'text': 1}])]})), ('nested', '[' * 100000 + ']' * 100000), ('not json', '{'), ('pages not a list', json.dumps({'sha256': digest, 'pages': 5}))):
+            cache.write_text(text, encoding='utf-8')
+            run(label)
+        cache.unlink()
+        check = folder / digest
+        check.mkdir()
+        (check / '00000.json').write_text(json.dumps({'sha256': digest, 'first': 0, 'total': 1, 'pages': 5}), encoding='utf-8')      # a checkpoint whose pages is not a list
+        run('checkpoint pages=5')
+        cache.unlink()
+        check.mkdir()
+        (check / '00000.json').write_text('[' * 100000, encoding='utf-8')
+        run('checkpoint nested')
+        c.eq(got, {k: ([good], 1) for k in ('list', 'poisoned page', 'nested', 'not json', 'pages not a list', 'checkpoint pages=5', 'checkpoint nested')}, 'a cache or a checkpoint that is absent, nested to 100 000 levels, not JSON, not an object, with pages that are not a list or that are not sound is IGNORED: the child is asked again (once) and the answer is served, never an exception', what='ignored')
+        c.eq((cache.is_file(), check.exists()), (True, False), 'the cache is written and the folder of the checkpoints is removed once it is', what='checkpoints removed')
+        for n in range(12):
+            old = folder / (f'{n:064x}.json')
+            old.write_text('{}', encoding='utf-8')
+            os.utime(old, (1000 + n, 1000 + n))
+        cache.unlink()
+        with mock.patch.object(pdf_guard, 'require'), mock.patch.object(pdf_guard, 'read_text', return_value=child):
+            P.capture(body, td)
+        c.eq((len(list(folder.iterdir())) <= 8, cache.is_file()), (True, True), 'the folder of the caches keeps the eight newest entries (the new one among them): it does not grow for ever', what='pruned')
+        cache.write_text(json.dumps({'sha256': digest, 'pages': [good]}), encoding='utf-8')
+        with mock.patch.object(pdf_guard, 'require'), mock.patch.object(pdf_guard, 'read_text', side_effect=AssertionError('the child must not run')):
+            c.eq(P.capture(body, td), [good], 'a good cache is served without the child', what='good cache')
     notes = [{'route': 'Z1', 'a': {'id': 'AAAAA'}, 'b': {'id': 'BBBBB'}, 'page': 1}]
     layout = {'trigger': r'bound.*only available (?:below|above)', 'pattern': r'From (?P<origin>[A-Z]{2,5}) to (?P<target>[A-Z]{2,5}) [a-z-]+bound only available below FL(?P<level>\d{2,3})', 'limit': 'upper', 'exclusive': True}
     named_band_notes(notes, ['From AAAAA to BBBBB northbound only available below FL195' + ' ' * 500], layout)
     c.eq(('directionBands' in notes[0], 'directionUnread' in notes[0]), (False, False), 'a note line of more than 400 characters is never searched (bounded scan): nothing is bound and nothing is claimed', what='long line')
     named_band_notes(notes, ['From AAAAA to BBBBB northbound only available below FL195'], layout)
     c.eq(notes[0].get('directionBands'), {'F': {'upper': 19500, 'upperExclusive': True}}, 'the same note, short, binds the limit to the leg in the order of the printed points', what='short line')
+    import datetime
+    import skyguide_enr as CH
+    import time as _t
+    wide = ' ' * 200000
+    started = _t.monotonic()
+    nothing = CH._point(wide)
+    spread = CH._point('AAAAA' + wide + "46 00 00 N 008 00 00 E")
+    long_one = CH._point('AAAAA ' + 'x' * 450 + " 46 00 00 N 008 00 00 E")
+    broken_wide = CH._point('AAAAA' + wide + "46 00 00 N 008 00 00 E x")      # the form that makes the pattern quadratic: a long run of spaces and a line that does NOT end as the pattern wants
+    took = _t.monotonic() - started
+    c.eq((nothing, spread[0] and spread[0]['id'], long_one[0], broken_wide[0], took < 0.05), ((None, 0), 'AAAAA', None, None, True), 'Swiss position line: a line of 200 000 spaces, or one with 200 000 spaces inside, is read in under 50 ms (white space is reduced to single spaces and the line cut to 400 signs BEFORE the pattern, which is quadratic on a long run of spaces); a position line of more than 400 signs is not searched', what='swiss long line')
+    # the positioned reading is done only when the document is known to give routes (a 3.1 is refused before)
+    calls = []
+    import naviair_enr as DK
+    try:
+        DK.convert([_dk_enr_pages()[0].replace('ENR 3.2', 'ENR 3.1')], datetime.date(2026, 11, 29), native=lambda: calls.append(1))
+    except DK.Refusal as e:
+        refusal = e.reason
+    g = DK.convert(_dk_enr_pages(), datetime.date(2026, 11, 29), native=lambda: (calls.append(1), _enr_native('naviair'))[1])[0]
+    c.eq((refusal, len(calls), g['directionAudit']['complete']), ('not-routes', 1, True), 'the positioned reading is a function that the reader calls only once the part is the routes: an ENR 3.1 is refused without it, a 3.2 runs it once', what='lazy native')
 
 @case('K556', 'French final-fix labels: FAF altitude, reversed FAF/FAP and ILS/LOC variant are read without including VOR fixes', 'K', static=True,
       tags=('procedure-readers', 'fr-ils'), rule='User 25 Nov 2026: France ILS first; real LFZG DATA 01, LFZB DATA 02 and LFZE DATA 01 labels')

@@ -162,7 +162,7 @@ def _naviair(path, data, today, texts):
     import naviair_enr
     day = today or datetime.date.today()
     try:
-        g, n_points, n_segments, info, (eff, dep) = naviair_enr.convert(texts, day,native=_direction_native(path,data))
+        g, n_points, n_segments, info, (eff, dep) = naviair_enr.convert(texts, day,native=lambda:_direction_native(path,data))
     except naviair_enr.Refusal as r:
         raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
     return {'source': 'naviair', 'zone': 'dk', 'name': naviair_enr.file_name(eff, dep),
@@ -175,7 +175,7 @@ def _enav(path, data, today, texts):
     import enav_enr
     day = today or datetime.date.today()
     try:
-        g, np, ns, info, (eff,dep) = enav_enr.convert(texts, day,native=_direction_native(path,data))
+        g, np, ns, info, (eff,dep) = enav_enr.convert(texts, day,native=lambda:_direction_native(path,data))
     except enav_enr.Refusal as r:
         raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
     return {'source': 'enav', 'zone': 'it', 'name': enav_enr.file_name(eff,dep),
@@ -188,7 +188,7 @@ def _skyguide(path, data, today, texts):
     import skyguide_enr
     day = today or datetime.date.today()
     try:
-        g,np,ns,info,(eff,dep) = skyguide_enr.convert(texts,day,native=_direction_native(path,data))
+        g,np,ns,info,(eff,dep) = skyguide_enr.convert(texts,day,native=lambda:_direction_native(path,data))
     except skyguide_enr.Refusal as r:
         raise Refused('unrecognised',r.message,EXPECTED,code=r.reason) from None
     return {'source':'skyguide','zone':'ch','name':skyguide_enr.file_name(eff,dep),
