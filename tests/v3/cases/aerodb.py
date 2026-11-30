@@ -3352,7 +3352,7 @@ def k43(c):
     c.eq(check({'zones': ['fr', 'GB ']}), {'zones': ['fr', 'gb'], 'personal': []}, 'zones are trimmed and lower-cased, personal is a list of source ids (none by default)', what='normalised')
     c.eq(check({'zones': ['ie'], 'personal': ['xplane', 'enaire', 'xplane']}), {'zones': ['ie'], 'personal': ['enaire', 'xplane']}, 'personal-licence sources: sorted, no duplicate', what='personal')
     bad = [{'zones': ['zz']}, {'zones': []}, {'zones': ['fr', 'fr']}, {'zones': 'fr'}, {'zones': ['fr', 'gb'], 'x': 1}, {}, None, 'fr', {'zones': ['fr/../x']}, {'zones': ['fr,gb']},
-           {'zones': [7]}, {'zones': ['fr'], 'personal': 'x'}, {'zones': ['fr'], 'personal': ['../x']}, {'zones': ['fr'], 'personal': ['ab'] * 11}, {'zones': ids[:61]}, {'zones': ['*']},
+           {'zones': [7]}, {'zones': ['fr'], 'personal': 'x'}, {'zones': ['fr'], 'personal': ['../x']}, {'zones': ['fr'], 'personal': ['ab'] * (B.aero_cycles.MAX_PERSONAL + 1)}, {'zones': ids[:61]}, {'zones': ['*']},
            {'zones': ['fr'], 'parallel': True}, {'zones': ['fr'], 'parallel': False}, {'zone': 'fr'}]
     c.eq([a for a in bad if check(a) is not None], [], 'an unknown zone, a list, a path, a duplicate, an extra key (parallel included: not a mode of the API) or too many are refused', what='refused')
     c.eq(RJ.Jobs(RJ.REGISTRY).start('base', 'build', {'zones': ['zz']}).get('status'), 400, 'the launcher answers 400 to an unknown zone', what='start')
@@ -7635,6 +7635,7 @@ def k152(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         root = Path(td) / 'root'
         shutil.copytree(c.root / 'tools', root / 'tools', ignore=shutil.ignore_patterns('__pycache__', '_verify', 'demo', '.regen_last.json'))
+        shutil.copytree(c.root / 'frame' / 'aerodb' / 'sources', root / 'frame' / 'aerodb' / 'sources')      # the profiles of the sources: the tables of the launcher are DERIVED from them (SOG-0741), a launcher without them loads no verb of the base
         data = root / 'data'
         data.mkdir()
         (data / 'data_tree.js').write_text('window.DATA_TREE = {};\n', encoding='utf-8')

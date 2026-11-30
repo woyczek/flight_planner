@@ -5,6 +5,7 @@ permission follows from a bearing, a reciprocal course or a neighbouring route.
 """
 import hashlib,json,math,re,time
 from pathlib import Path
+import safe_json
 from aip_capture import staged_pdf
 from aip_directions import columns,apply
 from proc_replay import write
@@ -28,11 +29,8 @@ def _sound(pages,limit=2000):
 
 def _load(path,limit):
     """The JSON object of a cache or a checkpoint, or None on ANY failure (absent, over `limit` bytes, unreadable, deeply nested, not an object): such a file is ignored and the reading is redone, never a failure of the deposit."""
-    try:
-        if not path.is_file() or path.stat().st_size>limit:return None
-        value=json.loads(path.read_text(encoding='utf-8'))
-    except (OSError,ValueError,RecursionError,TypeError,MemoryError):return None
-    return value if type(value) is dict else None
+    value,why=safe_json.read(path,limit)      # the ONE bounded reader of the repository (K469: no guard of its own)
+    return value if not why and type(value) is dict else None
 
 
 def _prune(folder,keep=8):

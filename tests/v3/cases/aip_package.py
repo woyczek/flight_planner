@@ -15,7 +15,7 @@ import zipfile
 from lib import ROOT, case
 
 MEMBERS = {'cover': 'eAIP/XX-GEN 0.1-en-GB.html', 'points': 'eAIP/XX-ENR 4.4-en-GB.html', 'routes': ['eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html']}
-PROFILE = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': 'deposit-package',
+PROFILE = {'id': 'xxpkg', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Model AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': ['deposit-package'],
            'file': 'xxpkg_xx_enr_{effective}_{deposit}.geojson', 'reader': 'model_package', 'layout': {'bounds': [40, 50, 0, 20]}, 'members': MEMBERS, 'cases': ['K742', 'K743']}
 COVER = '<html><body><p>MODEL AIS AIP XLAND</p><p>AMDT 05/26 EFFECTIVE 12 NOV 26</p></body></html>'
 POINTS = '<table><tr><th>Name</th><th>Latitude</th><th>Longitude</th></tr><tr><td>ABCDE</td><td>450000N</td><td>0100000E</td></tr><tr><td>FGHIJ</td><td>450100N</td><td>0100000E</td></tr><tr><td>KLMNO</td><td>450200N</td><td>0100000E</td></tr></table>'
