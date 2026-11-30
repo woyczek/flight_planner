@@ -25,7 +25,8 @@ import {
   TX
 } from './texts.js';
 import {
-  runLabel
+  runLabel,
+  runOld
 } from './wx_run.js';
 import {
   WORLD_NM,
@@ -196,23 +197,35 @@ const pause = () => new Promise(r => setTimeout(r, 0));
 const WX_DEADLINE_MS = 20000;
 /** Constructeur du contenu « weather » pour openData : dessine dans la zone, ou rend une ligne (lecture, rien dans le cache,
  *  fichiers indisponibles). */
+/** Hauteur (px) de la ligne qui dit le modèle et le run, au-dessus de la coupe : prise sur la hauteur de la coupe, le bloc garde la sienne (l'axe reste dans le corps). */
+const WX_CAP = 18;
 const weatherBuild = key => (w, h, el) => {
   const wx = S.wx?.key === key ? S.wx : null;
   S.wxGeo = null;
   if (!wx) return S.wxRun?.key === key ? `<p class="f-muted mp-wxmsg" role="status">${esc(tt(TX.wxGetting))} <span class="mp-wxel">${esc(runText())}</span></p>` :
     `<p class="f-muted mp-wxmsg">${esc(tt(TX.wxReading))}</p>`;
   if (wx.state === 'ok') {
+    const cap = wxRunText();
     S.wxGeo = wx.draw(el, {
       ...wx.o,
       layers: WX_LAYERS,
       window: windowNm(),
       width: Math.max(80, w),
-      height: Math.max(40, Math.floor(h)),
+      height: Math.max(40, Math.floor(h) - (cap ? WX_CAP : 0)),
       minHeight: 0,
       cursorM: S.cursor,
       dark: !!S.theme?.dark
     });
     if (S.wxGeo) {
+      // SOG-0715 : le modèle et le run se LISENT à l'écran (le titre du bouton n'est qu'une infobulle, invisible au toucher) : « ARPEGE 12 h », et au-delà de 12 h « ARPEGE, run du 29/11 à 07 h UTC (il y a 28 h) » en alerte
+      if (cap) {
+        const p = document.createElement('p');
+        p.className = `mp-wxrun ${runOld(wx.run, Date.now()) ? 'f-warn' : 'f-muted'}`;
+        p.setAttribute('data-wxrun', '');
+        p.textContent = cap;
+        p.title = cap;
+        el.prepend(p);
+      }
       const svg = el.querySelector('svg'),
         g = S.wxGeo;
       // dit pour les essais et pour qui mesure : l'axe dans le corps, la fenêtre dessinée (NM), le haut de l'échelle, les bandes
@@ -439,8 +452,10 @@ export async function ensureWinds() {
   schedule();
 }
 /** Le nom de la coupe : « Météo de la route », puis « · AROME 12 h » une fois la prévision lue (titre de la poignée et du bouton). */
+/** Le nom du modèle et de son run tel qu'il se dit (« ARPEGE 12 h », ou son âge en mots au-delà de 12 h : modules/maps/wx_run.js) ; '' sans prévision lue. */
+export const wxRunText = () => S?.wx?.state === 'ok' ? runLabel(S.wx.modelName, S.wx.run, Date.now(), v => tt(TX.wxRunOld, v)) : '';
 export const wxName = () => {
-  const l = S?.wx?.state === 'ok' ? runLabel(S.wx.modelName, S.wx.run, Date.now(), v => tt(TX.wxRunOld, v)) : '';
+  const l = wxRunText();
   return l ? `${tt(TX.wxTitle)} · ${l}` : tt(TX.wxTitle);
 };
 /** Coupe redessinée (taille, curseur, design, fenêtre) sans relire la prévision. */
