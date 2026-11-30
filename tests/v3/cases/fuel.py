@@ -5115,9 +5115,9 @@ def f157(c):
         c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=15000, what='three routes')
         c.until(f"!!document.querySelector('{FUEL} [data-rtime]:not([hidden])')", timeout=5000, what=f'{w} px: the line of the duration')
         line = norm(c.text(f'{FUEL} [data-rtime]') or '')
-        head = norm(tx(F, 'rTimeLauncher', c.lang).split('{t}')[0])
+        head = norm(tx('modules/fuel/route_timing.js', 'rTimeLauncher', c.lang).split('{t}')[0])
         c.ok(line.startswith(head) and c.js(f"document.querySelector('{FUEL} [data-rtime]').dataset.part") == 'launcher'
-             and norm(tx(F, 'rTimeCopy', c.lang)) in line, line, 'said in words, the launcher\'s part first, « Copier le diagnostic »')
+             and norm(tx('modules/fuel/route_timing.js', 'rTimeCopy', c.lang)) in line, line, 'said in words, the launcher\'s part first, « Copier le diagnostic »')
         c.eq(len([p for p in st['posts'] if ((p.get('args') or {}).get('action') == 'calculate' or p.get('verb') == 'compute') and not (p.get('args') or {}).get('alternatives')]), 1,
              'one computation only (the second tap started nothing)', what='posts')
         d = c.until_doc('cache/fuel/route_timing.json', lambda d: bool(d and (d.get('ms') or {}).get('total')), 'the durations kept on the device')
