@@ -6,6 +6,7 @@
 //
 // API :
 //   RUN_OLD_S → 12 h, en secondes : au-delà, l'âge du run est dit ;
+//   runOld(runSec, nowMs) → vrai si le run a plus de 12 h (la ligne est alors en alerte, comme l'âge de la météo de Carburant) ;
 //   runLabel(name, runSec, nowMs, say) → le nom du run : '' sans nom de modèle ; le nom seul sans heure de run lisible ; « {nom} {h} h »
 //     (l'heure UTC du run) jusqu'à 12 h ; au-delà say({ m: nom, d: « jj/mm » (jour UTC du run), h: « 12 h » (heure UTC), a: l'âge (« 28 h »,
 //     « 30 h 15 ») }), le texte de la langue.
@@ -16,6 +17,8 @@ import {
 
 export const RUN_OLD_S = 12 * 3600;
 const two = n => String(n).padStart(2, '0');
+
+export const runOld = (runSec, nowMs) => +runSec > 0 && nowMs / 1000 - +runSec > RUN_OLD_S;
 
 export function runLabel(name, runSec, nowMs, say) {
   if (!name) return '';

@@ -3776,11 +3776,12 @@ def d122(c):
     forget(c.page, c.doc_paths('cache/weather/'), c.base)
     c.open('maps', flight=True)
     c.js(_STATE_JS)
+    run_at = now() - datetime.timedelta(hours=3)   # SOG-0715: the seeded forecast carries a dated run, 3 hours old
     c.page.add_style_tag(content='#fNotes{display:none!important}')
     c.js("""(r) => { const S = window.__mp.S, w = S.ctx.weather; window.__calls = []; window.__fail = false;
       S.ctx = { ...S.ctx, weather: { ...w, grid: async (places, dep, vars, o) => { window.__calls.push(o?.cacheOnly ? 'cache' : 'net'); if (o?.cacheOnly) return null;
         await new Promise(x => setTimeout(x, 300)); if (window.__fail) throw Object.assign(new Error('x'), { offline: true }); return r } } };
-      return true }""", got)
+      return true }""", {**got, 'run': int(run_at.timestamp())})   # SOG-0715: the seeded forecast carries a DATED run (3 h old): the name says its hour, as before
     want = row(c, 'wxTitle')
     c.eq(c.attr('.mp-chip[data-view="weather"]', 'title'), want, 'the chip is named by what the pilot wants: « Route weather »', what='chip title')
     c.tap('.mp-chip[data-view="weather"]')
@@ -3791,6 +3792,11 @@ def d122(c):
     c.eq(c.js("() => !!document.querySelector('[data-wxget]')"), False, 'no separate « show » button once the cut is there', what='extra button')
     name = c.attr('.mp-chip[data-view="weather"]', 'title')
     c.ok(name.startswith(want) and ' · ' in name and re.search(r'\d+ h$', name), name, 'the name then says the model and the run: « … · AROME 12 h »')
+    c.ok(name.endswith(f' {run_at.hour} h'), name, 'the hour said is the UTC hour of the run (3 h old: no age in words below 12 h)')
+    # SOG-0715: a run that is not known says the MODEL ALONE, never an invented hour (« ARPEGE 0 h »)
+    model = c.js("() => window.__mp.S.wx.modelName")
+    unk = c.js("async () => { window.__mp.S.wx.run = null; return (await import('/modules/maps/weather.js')).wxName() }")
+    c.ok(unk.endswith(f' · {model}') and not re.search(r'\d+ h', unk), unk, 'a run that is not known: the model alone, no hour')
     # a refused reading says why and offers to try again
     c.js("() => { window.__mp.S.wx = null; window.__fail = true; window.__calls = []; return true }")
     c.tap('.mp-chip[data-view="profile"]')   # back to the profile…
@@ -11702,9 +11708,10 @@ def d346(c):
     run, weather, texts, meta = rd('wx_run.js'), rd('weather.js'), rd('texts.js'), rd('meta.js')
     c.eq(re.findall(r"from\s+'([^']+)'", run), ['../../frame/lib/time.js'], 'wx_run.js imports only the time helpers of the suite (the one formatter of an age)', what='imports')
     c.ok('fmtDur' in run and 'fmtDur' not in weather, '', 'the age is written by fmtDur of frame/lib/time.js, in wx_run.js alone (no second formatter in weather.js)')
-    c.ok(re.search(r"import\s*\{\s*runLabel\s*\}\s*from\s*'\./wx_run\.js'", weather) is not None and 'runLabel(S.wx.modelName, S.wx.run, Date.now()' in weather, '', 'wxName computes the name when it is shown, from the model and the run kept in the state (not frozen when the forecast was read)')
+    c.ok(re.search(r"import\s*\{\s*runLabel,\s*runOld\s*\}\s*from\s*'\./wx_run\.js'", weather) is not None and 'runLabel(S.wx.modelName, S.wx.run, Date.now()' in weather, '', 'wxName computes the name when it is shown, from the model and the run kept in the state (not frozen when the forecast was read)')
     c.ok('label:' not in weather.split('async function windsOf')[0].split('modelName: name')[1][:400], '', 'the state of the forecast keeps the run (seconds), no frozen label')
     c.ok("'wx_run.js?v=0'" in meta, '', 'wx_run.js is one of the files of the module (meta.files: offline from the first visit)')
+    c.ok('data-wxrun' in weather and 'wxRunText' in weather and 'runOld(wx.run' in weather, '', 'the model and the run are written ON THE SCREEN, above the cut (a line [data-wxrun], in alert beyond 12 h), not only in the title of the button (D347 reads it)')
     m = re.search(r"wxRunOld:\s*\[(.*?)\n\s*\],", texts, re.S)
     c.ok(m is not None, '', 'texts.js carries the words of the old run (wxRunOld)')
     langs = re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1)) if m else []
@@ -11749,3 +11756,66 @@ console.log(JSON.stringify({
     c.eq(got['justOver'], 'AROME, run du 29/11 à 12 h UTC (il y a 12 h 01)', 'one minute beyond 12 hours: the age in words', what='just over')
     c.eq(got['old'], 'AROME, run du 29/11 à 12 h UTC (il y a 28 h)', 'a run of 28 hours: the day, the hour UTC and the age', what='old')
     c.eq(got['odd'], 'ARPEGE, run du 29/11 à 00 h UTC (il y a 30 h 15)', 'the hour has two digits in the words; hours and minutes as fmtDur writes them', what='odd')
+
+
+@case('D347', 'SOG-0715: the model and the run are READ on the screen above the weather cut (not only in the tooltip of the button): « ARPEGE 7 h » for a recent run, « ARPEGE, run du 29/11 à 07 h UTC (il y a 28 h) » in alert beyond 12 hours, the model alone for a run not known; the line is whole and the cut keeps its axis in view', 'D',
+      tags=('maps',), screens=True, designs=('standard',), langs4=True,
+      rule="SOG-0715 (the ergonomist, 30 Nov; Essais on the capture of D346: the name « Route weather · ARPEGE, run du … » was only the title of the button, never on the screen, so the pilot did not read it): the line [data-wxrun] is written above the cut, from wxRunText (modules/maps/weather.js); a run of more than 12 hours is in alert (f-warn) and says its age in words; below 12 hours the model and the UTC hour of the run; a run that is not known, the model alone; the cut is drawn 18 px lower so the block keeps its height and its axis stays in view; nothing wider than the screen")
+def d347(c):
+    # the real answer of the store (as D122), then the store is stubbed: the reply carries the run the case asks for
+    c.open('maps', flight=True, forecast=True)
+    c.js(_STATE_JS)
+    c.js("""() => { const S = window.__mp.S, w = S.ctx.weather, g = w.grid.bind(w); window.__got = null;
+      S.ctx = { ...S.ctx, weather: { ...w, grid: async (...a) => { const r = await g(...a); if (r?.locs?.length && !window.__got) window.__got = JSON.parse(JSON.stringify(r)); return r } } }; return true }""")
+    c.until("() => !!window.__mp.S.wxWinds", timeout=12000, what='the wind barbs have read the kept forecast')
+    c.js("() => { window.__mp.S.wx = null; return true }")
+    c.tap('.mp-chip[data-view="weather"]')
+    c.until("() => !!window.__got", timeout=10000, what='the kept forecast is read once')
+    got = c.js("() => window.__got")
+    forget(c.page, c.doc_paths('cache/weather/'), c.base)
+    c.open('maps', flight=True)
+    c.js(_STATE_JS)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.js("""(r) => { const S = window.__mp.S, w = S.ctx.weather; window.__run = null;
+      S.ctx = { ...S.ctx, weather: { ...w, grid: async (places, dep, vars, o) => { if (o?.cacheOnly) return null; await new Promise(x => setTimeout(x, 150)); return { ...r, run: window.__run } } } };
+      return true }""", got)
+
+    def read(run_dt):
+        """The line of the model and the run once the cut is drawn for a forecast whose run is `run_dt` (None: unknown)."""
+        c.js("(v) => { window.__run = v; window.__mp.S.wx = null; return true }", None if run_dt is None else int(run_dt.timestamp()))
+        c.tap('.mp-chip[data-view="profile"]')
+        c.wait(300)
+        c.tap('.mp-chip[data-view="weather"]')
+        c.until("() => { const s = document.querySelector('.mp-dbody svg'); return !!s && s.getBoundingClientRect().height > 0 && !!document.querySelector('.mp-dbody [data-wxrun]') }", timeout=10000, what='the cut and its line are drawn')
+        return c.js("""() => { const p = document.querySelector('.mp-dbody [data-wxrun]'), r = p.getBoundingClientRect(), body = document.querySelector('.mp-dbody'),
+            svg = body.querySelector('svg').getBoundingClientRect(), b = body.getBoundingClientRect();
+          const cs = getComputedStyle(p);
+          return { text: p.textContent, cls: p.className, whole: p.scrollWidth <= p.clientWidth + 1, inView: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5,
+            visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none', above: svg.top >= r.bottom - 1, axis: body.dataset.axis,
+            wide: document.documentElement.scrollWidth > innerWidth + 1, model: window.__mp.S.wx.modelName } }""")
+
+    tpl = row(c, 'wxRunOld')
+    # a run of 28 hours: alert, the age in words
+    old = now() - datetime.timedelta(hours=28)
+    r = read(old)
+    c.ok(r['visible'] and r['inView'], str(r), 'the line is on the screen, inside the window')
+    c.ok(r['whole'] and not r['wide'], str(r), 'the line is whole (not cut by an ellipsis) and nothing is wider than the screen')
+    c.ok(r['above'] and r['axis'] == '1', str(r), 'the line is above the cut and the distance axis of the cut stays in view')
+    day, hh = f'{old.day:02d}/{old.month:02d}', f'{old.hour:02d} h'
+    t = norm(r['text'])
+    c.ok(t.startswith(norm(r['model'])) and day in t and hh in t and 'UTC' in t and '28 h' in t, t, f'a run of 28 hours says the model, the day {day}, the hour {hh} UTC and the age in words (template: {tpl})')
+    c.ok('f-warn' in r['cls'], r['cls'], 'in alert (f-warn) beyond 12 hours')
+    if c.lang == 'fr':
+        c.shot(f'D347_{c.width}_old.png')
+    # a run of 3 hours: the model and the hour, as before, discreet
+    recent = now() - datetime.timedelta(hours=3)
+    r = read(recent)
+    c.eq(norm(r['text']), norm(f"{r['model']} {recent.hour} h"), 'a recent run: the model and the UTC hour of the run', what='recent')
+    c.ok('f-muted' in r['cls'] and 'f-warn' not in r['cls'], r['cls'], 'discreet (f-muted) below 12 hours')
+    c.ok(r['above'] and r['axis'] == '1' and r['visible'], str(r), 'the axis stays in view')
+    if c.lang == 'fr':
+        c.shot(f'D347_{c.width}_recent.png')
+    # a run that is not known: the model alone, never an invented hour
+    r = read(None)
+    c.eq(norm(r['text']), norm(r['model']), 'a run not known: the model alone', what='unknown')
+    c.check_errors()
