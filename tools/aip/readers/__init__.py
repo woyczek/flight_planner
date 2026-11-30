@@ -7,6 +7,8 @@ The value of an entry is `(module, contract)`: `contract` is `v1` for a reader o
 import importlib
 
 TABLE = {
+    'marked_rnav': ('aip.readers.marked_rnav', 'v1'),
+    'split_rnav': ('aip.readers.split_rnav', 'v1'),
     'compact_rnav': ('aip.readers.compact_rnav', 'v1'),
     'symbol_rnav': ('aip.readers.symbol_rnav', 'v1'),
     'spaced_rnav': ('aip.readers.spaced_rnav', 'v1'),

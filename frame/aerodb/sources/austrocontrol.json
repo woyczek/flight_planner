@@ -1,0 +1,79 @@
+{
+  "kind": "enr",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": [
+    "deposit-pdf"
+  ],
+  "id": "austrocontrol",
+  "zone": "at",
+  "publisher": "Austro Control GmbH",
+  "country": "AUSTRIA",
+  "reader": "marked_rnav",
+  "cases": [
+    "K810",
+    "K811",
+    "K812",
+    "K813",
+    "K814",
+    "K815",
+    "K816",
+    "K817",
+    "K818",
+    "K819"
+  ],
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      45,
+      50,
+      8,
+      18
+    ],
+    "pointMarkers": [
+      61552,
+      61554
+    ],
+    "trackPrefix": "(RNAV)",
+    "directionMode": "arrows-by-series",
+    "directionLabels": [
+      "odd",
+      "even"
+    ],
+    "directionColumns": [
+      368,
+      397,
+      397,
+      426
+    ],
+    "directionHeader": "Odd",
+    "directionAnchor": [
+      38261,
+      70,
+      150
+    ],
+    "pointWindow": [
+      70,
+      180
+    ],
+    "routeWindow": [
+      30,
+      180
+    ],
+    "directionFont": "Wingdings3",
+    "upGlyph": [
+      61587
+    ],
+    "downGlyph": [
+      61588
+    ]
+  },
+  "file": "austrocontrol_at_enr_{amendment}_{deposit}.geojson"
+}

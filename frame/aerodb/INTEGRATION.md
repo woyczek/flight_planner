@@ -1392,7 +1392,7 @@ This does not add a Faroese/Greenland reader or extend Denmark beyond ENR3.2.
 **One definition of the official network (SOG-0738, 30 Nov 2026; cases K744, K745, K746)**: `tools/route_engine/official.py` (`is_official`, `zones`, `declared`, `fresh_of`, `freeze`, `restore`), taken by `Nav._xplane_overlay` and by `regen/xplane.without_network`; `Nav.coverage` carries `fresh` (the legs of the last cycle by kinds) and, for a zone whose frozen set was replaced by the network of X-Plane, `frozen: true` (the set stays in `nav.frozen`). `base/scope`: the cause `xplane-frozen` and the gesture `give-xplane-folder` (closed lists extended: the last of each).
 
 
-## Profile PDF families: reader delivery (K800–K809)
+## Profile PDF families: reader deliveries (K800–K829)
 
 The readers accept text pages and optional positioned evidence supplied by the
 caller. They open no file, extract no PDF and use no network. Original PDFs and
@@ -1405,6 +1405,8 @@ claim that every published row was recovered.
 | Denmark | naviair | compact_rnav | 36 | 222 | 273 | 273 / 0 | 19 / 1 |
 | Italy | enav | symbol_rnav | 484 | 690 | 996 | 996 / 0 | 47 / 0 |
 | Switzerland | skyguide | spaced_rnav | 90 | 153 | 232 | 232 / 0 | 6 / 1 |
+| Austria | austrocontrol | marked_rnav | 26 | 54 | 60 | 60 / 0 | 5 / 0 |
+| Finland | fintraffic | split_rnav | 60 (28 PDFs) | 102 | 96 | 96 / 0 | 0 / 0 |
 
 Directions refer to the printed point order (`F`, `B`, `FB`). Cruising series,
 directional minimum levels and named exclusive level restrictions remain separate
@@ -1426,7 +1428,7 @@ permitted. These shared files are outside this lot.
 
 **Pilot gesture.** After that common connection is delivered, deposit the original
 ENR 3.2 PDF in Data through the launcher, with personal use enabled. This lot alone
-does not enable that action for the three new profiles. Do not rename or edit the
+does not enable that action for these profiles. Do not rename or edit the
 original to force recognition. No installed base was replaced by this replay.
 SID, STAR, approaches, VAC/VACH, taxiways, temporary activation/NOTAM conditions,
 and unjoined ENR geometry are not read by these families.
@@ -1440,13 +1442,58 @@ coordinates, wrapped tracks, MEA/MOCA, named restrictions and unresolved notes.
 Every fixture is invented and every expected value is written in the case.
 
 
-The required tagged pass currently reports **13 cases: 12 passed, 1 failed**.
-All K800–K809 pass. K738 still expects the real profile folder to contain exactly
+The required tagged pass currently reports **33 cases: 32 passed, 1 failed**.
+All K800–K829 pass. K738 still expects the real profile folder to contain exactly
 `['aimbe']`, even when valid profiles are added. Request to the common-case owner:
 derive that expected list from declared profile files (excluding schema/index),
 while retaining validation and refusal assertions. Do not append State names to
 the case. This delivery leaves that shared case unchanged and does not call the
 full tagged pass green.
+
+
+The marked-row family reads decimal spaced DMS, source beacon identities,
+prefixed track pairs and footer route/amendment identities. The split-row family
+reads separate compact coordinates, track and reverse-track cells, WEF dates,
+and exact continuations whose distance is printed below the repeated table
+header on the next page. The profile declares the ruled-cell continuation offset;
+the bearing never supplies the missing distance or permission. Unknown body pages
+interrupt the chain; explicitly empty backs and printed PERM/END terminators do
+not invent geometry. Counts above include every retained original in this replay;
+no cross-document conflicting identity was found in the Finnish collection.
+
+**Collection requirement for the common writer.** `layout.atomicCollection: true`
+is copied to integer `stats.requires_collection: 1` by the reader and to
+`skipped.requires_collection` by common conversion. These are document fragments,
+not independent whole-State replacements. The common intake must collect the
+selected original route PDFs, read each through `pdf_guard`, validate their
+edition/collection completeness, remove conflicting point identities and all
+incident legs across documents, and commit ONE State set atomically. An incomplete
+collection or an unhandled collection requirement must not install. The same
+source/date template can name several fragments: never install each fragment
+under that name in turn. This common behavior is requested, not implemented in
+this reader lot; the current writer still cannot dispatch these profiles.
+
+**Pilot gesture for these additions, once connected.** Austria: deposit the
+original ENR 3.2 PDF. Finland: select the complete collection of original route
+PDFs as one batch, with personal use enabled. Until that collection-aware intake
+exists, retain the originals for replay and do not install a single route as the
+Finnish network. No new host or acquisition path is introduced.
+
+K810-K819 cover the marked-row family: flows and series, declared font glyphs,
+unknown native evidence, beacon coordinates, numeric limits, conflicts, content
+ownership, amendments on every page, continuations, bounded refusals and profile
+reuse. K820-K829 cover the split-row family: own route tracks versus VOR bearings,
+missing/ambiguous evidence, unread markers, split distance fields with matching
+native evidence, invalid continuations, empty/unread pages, conflicts, dates,
+bounds, schema, common derivative and the collection requirement. All input is
+invented; no deposited page, point identity, position or local path is a fixture.
+
+The retained Norway and Latvia route PDF samples give geodesic distances and
+VOR reference bearings without a separately readable airway track. They are not
+new reader profiles in this delivery: interpreting a VOR reference as a route
+track would violate the contract. Their HTML table readers remain a separate
+family/contract task. SID/STAR/approaches, VAC/VACH, taxiways and operational
+activation/NOTAM restrictions remain outside these ENR readers.
 
 **Source profiles and the contract of a reader (SOG-0741 step 0b (1), 30 Nov 2026; cases K738, K739)**: `tools/aip/` — `sources.load()` (the valid profiles of `frame/aerodb/sources/`, `sources.problems()` names the others), `sets.Rule(profile)` (name, recognition, cycle, state, set in force, file read by the build, all derived from the template of the profile), `readers.TABLE` (the closed table identifier → module; `readers.load(id)` imports nothing else), `common.convert(reader, profile, rule, texts, deposit)` (the common part of a reading) and the model reader `readers/model.py`. Nothing reads these yet in the launcher: the existing tables are unchanged. The contract for the tool that writes the readers is SPEC.md § 5 octies.
 
