@@ -1506,3 +1506,5 @@ activation/NOTAM restrictions remain outside these ENR readers.
 **The index of the screen of the sources (SOG-0741, 30 Nov 2026; case I72)**: `python tools/build_sources_index.py [--check]` writes `frame/aerodb/sources/index.json` from the profiles; the screen of Données (BUGS) reads that one file instead of the lists of `catalogue.js`, `shared/aero_zones.js` and `modules/data/`; `aip.sources.hand_of(intake)` is the one function that derives the hand.
 
 **Step 0c, first lot (SOG-0741, 30 Nov 2026; case K758)**: `aip.readers.PAGE_READERS` (the second closed table) and the form `{effective:iso}` of a date (`aip.sets.Rule`, the pattern of `frame/aerodb/sources/schema.json`); no profile uses them yet. The order that follows: NATS, ENAIRE, the SIA last.
+
+**Step 0c, NATS (SOG-0741, 30 Nov 2026; case K759)**: `frame/aerodb/sources/nats.json` (`files`, `dating`, reader `aixm5`); `aip.sets.RoleRules`; `aip.sources.rule_of` (a rule for `file`, a rule of roles for `files`); the schema takes `file` or `files` + `dating`. Next: ENAIRE (the token `{label}`, the dater of the content), then the SIA.

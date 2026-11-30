@@ -25479,9 +25479,9 @@ def k731(c):
     import sys
     sources = ROOT / 'frame' / 'aerodb' / 'sources'
     schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
-    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'file', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
+    c.eq(sorted(schema['properties']), ['cadence', 'cases', 'contents', 'country', 'dating', 'file', 'files', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
-    c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'file', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout` and `members`', what='required')
+    c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout`, `members`, and `file` OR `files` with `dating` (a rule of the schema, K759)', what='required')
     c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
     files = sorted(p for p in sources.glob('*.json') if p.name not in ('schema.json', 'index.json'))
     c.ok(files, [p.name for p in files], 'there is at least one profile (the Belgian one)')
@@ -25740,7 +25740,7 @@ def k740(c):
     AC = importlib.import_module('aero_cycles')
     folder = ROOT / 'frame' / 'aerodb' / 'sources'
     profiled = {p.stem for p in folder.glob('*.json')} - {'schema', 'index'}
-    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'nats', 'enaire', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
+    frozen = {'openaip', 'xplane', 'mora', 'nat', 'faa', 'faaclass', 'sia', 'enaire', 'dfs', 'enr51', 'dircam', 'ukmil', 'navcan'}      # the thirteen sources, written in clear (FAA has two files: faa and faaclass)
     migrating = set()      # the dated-file sources of v3 that were written by hand (aimbe, airnav, avians, navpt, lfv) have all left: each is a profile now, none enters
     c.eq(sorted(frozen - set(BS.SOURCES)), [], 'the thirteen frozen sources are still in the written table (none was dropped without notice)', what='frozen present')
     for label, table in (('SOURCES', BS.SOURCES), ('SOURCE_FACTS', BS.SOURCE_FACTS), ('HANDS', BS.HANDS)):
@@ -26608,3 +26608,60 @@ def k758(c):
         loadable = False
     c.eq((readers.known('aixm5'), readers.known('nowhere'), readers.contract_of('aixm5'), readers.contract_of('model'), loadable, 'aixm5' in readers.TABLE), (True, False, 'page', 'v1', False, False),
          'a reader of the page is known and has the contract « page »; it has no module of the launcher (load refuses it) and is not in the first table', what='page readers')
+
+
+@case('K759', 'Source profiles, SOG-0741 step 0c (2): NATS is a profile — SEVERAL dated files as NAMED ROLES (`files`: aip, obstacles, drones, each a LITERAL template; `dating`: the AIP alone dates the cycle), the schema takes `file` OR `files` with `dating` and nothing else; the recogniser drawn from the profile gives the same couple (source, cycle) as the expression of today on invented names, accepted and refused, EXCEPT the declared tightening (an `EG_AIP_DS_<anything>_<date>.xml` that is not the literal name no longer dates the cycle); the tables of NATS (CYCLED, PERSONAL_CYCLED, SOURCE_FACTS, HANDS, EXTRA) are derived',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0c (the ergonomist, 30 Nov 2026): « plusieurs fichiers d\'une source = des rôles nommés, rôle → gabarit, dans la forme de members ; le profil dit quels rôles datent le cycle (NATS = aip seul) ; NATS prend ses noms littéraux : un resserrement DÉCLARÉ, il lui faut son cas ; porte de chaque lot : un cas d\'égalité sur des noms INVENTÉS, acceptés et refusés, au seul écart déclaré de NATS »')
+def k759(c):
+    import datetime
+    import importlib
+    import json
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles as A
+    from aip import sources
+    BS = importlib.import_module('regen.base_sources')
+    # the expression of TODAY (before this lot), written in clear: it dated the AIP of NATS and nothing else
+    today = re.compile(r'^zones/gb/EG_AIP_DS_[A-Za-z0-9_]*?(\d{4})(\d{2})(\d{2})\.xml$')
+
+    def old(name):
+        m = today.match(name)
+        if not m:
+            return None
+        try:
+            return 'nats', A.airac_start(datetime.date(*map(int, m.groups())))
+        except ValueError:
+            return None
+    names = ['zones/gb/EG_AIP_DS_FULL_20261029.xml', 'zones/gb/EG_AIP_DS_FULL_20261126.xml', 'zones/gb/EG_AIP_DS_FULL_20261001.xml', 'zones/gb/EG_AIP_DS_FULL_20270121.xml',
+             'zones/gb/EG_OBS_DS_AREA1_FULL_20261029.xml', 'zones/gb/EG_UAS_FR_DS_AREA1_FULL_20261029.xml', 'zones/gb/ukmil_aara-tracks.xml', 'zones/fr/EG_AIP_DS_FULL_20261029.xml',
+             'zones/gb/EG_AIP_DS_FULL_20271301.xml', 'zones/gb/EG_AIP_DS_FULL_20261029.json', 'zones/gb/EG_AIP_DS_FULL_2026-10-29.xml', 'EG_AIP_DS_FULL_20261029.xml', 'zones/gb/x/EG_AIP_DS_FULL_20261029.xml',
+             'zones/gb/EG_AIP_DS_20261029.xml', 'zones/gb/EG_AIP_DS_DIFF_DELTA_20261029.xml']
+    differ = [n for n in names if old(n) != A.cycled(n)]
+    c.eq((differ, [A.cycled(n) for n in names[:8]]),
+         (['zones/gb/EG_AIP_DS_20261029.xml', 'zones/gb/EG_AIP_DS_DIFF_DELTA_20261029.xml'], [('nats', '2026-10-29'), ('nats', '2026-11-26'), ('nats', '2026-10-01'), ('nats', '2027-01-21'), None, None, None, None]),
+         'EQUALITY on invented names: the literal AIP of NATS is dated as before (the obstacles, the drones, another source, another zone give nothing, as before); the impossible date, the other extension, the date with dashes, no folder and a deeper folder are refused as before; the ONLY differences are the two names that are not the literal one (the declared tightening)', what='equality')
+    p = sources.load()['nats']
+    c.eq((p['files'], p['dating'], p['reader'], p['intake'], 'file' in p), ({'aip': 'EG_AIP_DS_FULL_{effective}.xml', 'obstacles': 'EG_OBS_DS_AREA1_FULL_{effective}.xml', 'drones': 'EG_UAS_FR_DS_AREA1_FULL_{effective}.xml'}, ['aip'], 'aixm5', ['deposit-package'], False),
+         'the profile of NATS: three roles with literal names, the AIP alone dates the cycle, read by the reader of the page for AIXM 5.1, deposited as a package', what='profile')
+    c.eq((A.CYCLED['nats'], 'nats' in A.PERSONAL_CYCLED, BS.SOURCE_FACTS['nats'], BS.HANDS['nats'], BS.EXTRA['gb'], BS.sources_of('gb')),
+         ('gb', True, ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'airways')), 'only', ('nats', 'ukmil'), ('nats', 'ukmil', 'openaip', 'mora', 'xplane')),
+         'the tables of NATS are derived: its zone, the licence of personal use, its three facts, the hand (a package deposited), and its place before UK Mil among the sources of the zone', what='tables')
+    base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'nats.json').read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        one = {k: v for k, v in base.items() if k not in ('files', 'dating')}
+        variants = {'okfile': dict(one, file='EG_{effective}.xml'), 'okfiles': base,
+                    'both': dict(base, file='EG_{effective}.xml'), 'neither': one, 'nodating': {k: v for k, v in base.items() if k != 'dating'}, 'datingonly': dict(one, file='EG_{effective}.xml', dating=['aip']),
+                    'notarole': dict(base, dating=['aip', 'nowhere']), 'baddating': dict(base, dating=[]), 'list': dict(base, files=['EG_{effective}.xml']), 'wildcard': dict(base, files=dict(base['files'], aip='EG_*_{effective}.xml')),
+                    'baddate': dict(base, files=dict(base['files'], aip='EG_{effective:hex}.xml')), 'tworoles': dict(base, files=dict(base['files'], aip='EG_{effective}_{amendment}.xml'))}
+        for sid, v in variants.items():
+            (folder / (sid + '.json')).write_text(json.dumps(dict(v, id=sid, zone='xx', cases=['K759'])), encoding='utf-8')
+        found = sources.problems(str(folder))
+        loaded = sorted(sources.load(str(folder)))
+    c.eq((loaded, found), (['okfile', 'okfiles'], sorted(['file:notarole', 'file:tworoles', 'schema:baddate', 'schema:baddating', 'schema:both', 'schema:datingonly', 'schema:list', 'schema:neither', 'schema:nodating', 'schema:wildcard'])),
+         'the schema takes `file` OR `files` with `dating`: both, neither, `files` without `dating`, `dating` with `file`, an empty `dating`, a list in place of the roles, a wildcard, an unknown form of date are refused; a role of `dating` that is not a role, and a role that names two dates, are refused with the reason `file`', what='schema')

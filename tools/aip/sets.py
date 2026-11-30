@@ -73,7 +73,7 @@ class Rule:
         prefix = f'zones/{self.zone}/'
         for rel in rels:
             path = str(rel).replace(chr(92), '/')
-            d = self.dates_of(path.rsplit('/', 1)[-1]) if path.startswith(prefix) else None
+            d = self.dates_of(path[len(prefix):]) if path.startswith(prefix) else None      # directly in the folder of the zone: a file in a folder below is no set
             if d:
                 out.append((path, d, self.status(d, today)))
         return out
@@ -102,13 +102,13 @@ class Rule:
         rels = list(rels)
         keep = self.selected(rels, today)
         prefix = f'zones/{self.zone}/'
-        mine = lambda path: path.startswith(prefix) and bool(self.file.fullmatch(path.rsplit('/', 1)[-1]))      # by the NAME alone: a name of the rule with an impossible date is not a set, and is not read either
+        mine = lambda path: path.startswith(prefix) and bool(self.file.fullmatch(path[len(prefix):]))      # by the NAME alone: a name of the rule with an impossible date is not a set, and is not read either
         return [r for r in rels if not mine(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') == keep]
 
     def cycle_of(self, rel):
         """The AIRAC cycle (AAAA-MM-JJ) of a file of the source (path relative to data/sia/), None when it is not one."""
         path = str(rel).replace(chr(92), '/')
-        d = self.dates_of(path.rsplit('/', 1)[-1]) if path.startswith(f'zones/{self.zone}/') else None
+        d = self.dates_of(path[len(f'zones/{self.zone}/'):]) if path.startswith(f'zones/{self.zone}/') else None
         return _airac_start(max(d[self.start], d.get('deposit', d[self.start]))) if d else None
 
     def deposited_of(self, names, cycle):
@@ -122,3 +122,60 @@ class Rule:
             if st['cycle'] == cycle and (best is None or st['deposited'] > best):
                 best = st['deposited']
         return best
+
+
+class RoleRules:
+    """The rule of a source that has SEVERAL dated files, as named roles (`files`: role -> template; `dating`: the roles that date the cycle). It answers like `Rule`: the cycle of a file is the one of a file of a DATING role; the build reads, of each dating role, the file of the newest edition and, of each other role, the newest file that is not of a cycle LATER than the newest dating file (no dating file: the newest). A name that is of a role by its shape but has an impossible date is not a set and is not read; what is of no role is left alone."""
+
+    def __init__(self, profile):
+        files, dating = profile['files'], list(profile['dating'])
+        if not isinstance(files, dict) or not dating or any(r not in files for r in dating):
+            raise ValueError('the roles that date the cycle are not roles of the files')
+        self.zone = str(profile['zone'])
+        self.roles = {r: Rule({'zone': self.zone, 'file': t}) for r, t in files.items()}
+        self.dating = dating
+        self.name = self.roles[dating[0]].name
+        self.start = self.roles[dating[0]].start
+
+    def role_of(self, name):
+        """The role whose template the NAME has (by its shape alone), or None."""
+        return next((r for r, rule in self.roles.items() if rule.file.fullmatch(str(name))), None)
+
+    def dates_of(self, name):
+        for rule in self.roles.values():
+            d = rule.dates_of(name)
+            if d:
+                return d
+        return None
+
+    def cycle_of(self, rel):
+        """The AIRAC cycle of a file of a DATING role, None for any other file."""
+        return next((c for c in (self.roles[r].cycle_of(rel) for r in self.dating) if c), None)
+
+    def selected(self, rels, today=None):
+        return self.roles[self.dating[0]].selected(rels, today)
+
+    def sets_of(self, rels, today=None):
+        return self.roles[self.dating[0]].sets_of(rels, today)
+
+    def filter(self, rels, today=None):
+        """The paths `rels` without the files of this source that the build does not read; the order is kept."""
+        rels = list(rels)
+        prefix = f'zones/{self.zone}/'
+        keep, limit = set(), None
+        for r in self.dating:
+            rule = self.roles[r]
+            for _path, d, _st in rule._found(rels, today):
+                cycle = _airac_start(max(d[rule.start], d.get('deposit', d[rule.start])))
+                limit = cycle if limit is None or cycle > limit else limit
+            chosen = rule.selected(rels, today)
+            if chosen:
+                keep.add(chosen)
+        for r, rule in self.roles.items():
+            if r in self.dating:
+                continue
+            ok = [(d[rule.start], path) for path, d, _st in rule._found(rels, today) if limit is None or _airac_start(max(d[rule.start], d.get('deposit', d[rule.start]))) <= limit]
+            if ok:
+                keep.add(max(ok)[1])
+        mine = lambda path: path.startswith(prefix) and self.role_of(path[len(prefix):]) is not None
+        return [x for x in rels if not mine(str(x).replace(chr(92), '/')) or str(x).replace(chr(92), '/') in keep]
