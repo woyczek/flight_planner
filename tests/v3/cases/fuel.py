@@ -13186,7 +13186,8 @@ def f366(c):
     ok3 = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
     # A. a pasted route: the copy starts the check, which is incomplete and finds no deviation
     st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, ok3, sid=False), incomplete=True)
-    st['issues'] = []
+    # no issue at all (an empty st['issues'] is falsy: the fake launcher would answer its default error, « RAD LF9999 », one deviation)
+    st['extra_check'] = {'issues': []}
     c.page.set_viewport_size({'width': 390, 'height': 844})
     open_proc(c)
     c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')
