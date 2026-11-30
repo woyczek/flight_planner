@@ -10,7 +10,8 @@ import {
   tt,
   flownPts,
   nmTxt,
-  level
+  level,
+  flightPath
 } from './state.js';
 import {
   TX
@@ -21,7 +22,8 @@ import {
 } from '../../frame/lib/current_flight.js';
 import {
   progressState,
-  isArrived
+  isArrived,
+  sameRoute
 } from './flight_time.js';
 import {
   fmtZ
@@ -104,17 +106,56 @@ function fullHtml(s) {
   }))}</div>` : ''}</div>
   <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>`;
 }
+/** SOG-0756 : POURQUOI le suivi n'a rien à dire d'un vol démarré — la raison, jamais une disparition muette. Les conditions sont celles de followState ;
+ *  null quand aucun vol n'est démarré (rien à dire) ou quand le suivi parle. Valeurs fermées : 'mission' (une carte de mission est affichée), 'arrived' (le vol est
+ *  arrivé), 'short' (la route a moins de deux points), 'position' (ni position réelle ni position prévue). */
+export function followWhy() {
+  const f = S?.route?.flight;
+  if (!f || !isStarted(f) || followState()) return null;
+  return S.missionId ? 'mission' : isArrived(f) ? 'arrived' : flownPts().length < 2 ? 'short' : 'position';
+}
+/** SOG-0756 : le vol en cours du CADRE (le document du vol, relu) est démarré mais la Carte montre une autre route (un vol périmé, un autre trajet : sa signature n'est pas la
+ *  même) : { dep, arr, key } ; la ligne du suivi le dit à sa place, sans geste (« La Carte affiche une autre route »). Relu à l'ouverture et toutes les 15 s ; écrit seulement s'il change. */
+export async function followCheck() {
+  const me = S;
+  if (!me?.ctx?.data) return;
+  const stored = await me.ctx.data.get(flightPath()).catch(() => null);
+  if (S !== me) return;
+  const shown = S.route?.raw || S.route?.flight,
+    short = v => String(v || '?').slice(0, 8),
+    other = stored && isStarted(stored) && !S.missionId && shown && !sameRoute(stored, shown) ? {
+      dep: short(stored.route?.dep),
+      arr: short(stored.route?.arr)
+    } : null,
+    key = other ? `${other.dep}>${other.arr}` : '';
+  if ((S.followOther?.key || '') === key) return;
+  S.followOther = other ? {
+    ...other,
+    key
+  } : null;
+  followRender();
+}
 /** Dessine le suivi (écrit seulement s'il change) ; appelé à chaque progression lue et toutes les 15 s (le temps avant le point). */
 export function followRender() {
   const el = S?.followEl;
   if (!el) return;
   const s = followState(),
     open = (S.followOpen ??= !phone()) !== false,
-    folded = !!S.followFolded;
+    folded = !!S.followFolded,
+    other = S.followOther,
+    why = other || s ? '' : followWhy();
   let html = '';
-  if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
-  if (el.hidden === !!s) el.hidden = !s;
-  if (S.el.classList.contains('mp-has-follow') !== !!s) S.el.classList.toggle('mp-has-follow', !!s);
+  // SOG-0756 : la ligne dit pourquoi le suivi n'est pas là (à la place exacte de la ligne fermée, même hauteur, sans geste) ; un vol en cours que la Carte ne montre pas passe avant
+  if (other) html = `<p class="mp-fl-line mp-fl-why f-muted" data-why="other" role="status">${esc(tt(TX.followOther, {
+    a: other.dep,
+    b: other.arr
+  }))}</p>`;
+  else if (why) html = `<p class="mp-fl-line mp-fl-why f-muted" data-why="${why}" role="status">${esc(tt(TX.followWhy, {
+    r: tt(TX.followWhyOf[why])
+  }))}</p>`;
+  else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
+  if (el.hidden === !!html) el.hidden = !html;
+  if (S.el.classList.contains('mp-has-follow') !== !!html) S.el.classList.toggle('mp-has-follow', !!html);
   if (el.dataset.html !== html) {
     el.dataset.html = html;
     el.innerHTML = html;
@@ -122,7 +163,10 @@ export function followRender() {
 }
 /** Écoute du geste unique du suivi : replier / déplier ; rend l'arrêt. */
 export function followStart() {
-  const tick = setInterval(followRender, 15000),
+  const tick = setInterval(() => {
+      followRender();
+      followCheck();
+    }, 15000),
     click = e => {
       if (!e.target.closest('[data-follow-toggle]')) return;
       S.followOpen = !(S.followOpen ?? !phone());
@@ -146,6 +190,7 @@ export function followStart() {
   };
   S.followEl?.addEventListener('click', click);
   followRender();
+  followCheck();
   return () => {
     clearInterval(tick);
     S?.followEl?.removeEventListener('click', click);

@@ -983,6 +983,24 @@ export const TX = {
   followDescending: ['en descente', 'descending', 'im Sinkflug', 'en descenso'],
   followPlanned: ['Prévu au point', 'Planned at the point', 'Geplant am Punkt', 'Previsto en el punto'],
   followSafety: ['Sécurité', 'Safety', 'Sicherheit', 'Seguridad'],
+  // SOG-0756 : pourquoi le suivi d'un vol démarré n'a rien à dire (jamais une disparition muette) ; {r} : la raison
+  followWhy: ['Suivi du vol indisponible : {r}.', 'Flight follow-up unavailable: {r}.', 'Flugverfolgung nicht verfügbar: {r}.',
+    'Seguimiento del vuelo no disponible: {r}.'
+  ],
+  followWhyOf: {
+    mission: ['une carte de mission est affichée', 'a mission map is shown', 'eine Missionskarte wird angezeigt',
+      'se muestra un mapa de misión'
+    ],
+    arrived: ['le vol est arrivé', 'the flight has arrived', 'der Flug ist angekommen', 'el vuelo ha llegado'],
+    short: ['la route a moins de deux points', 'the route has fewer than two points', 'die Route hat weniger als zwei Punkte',
+      'la ruta tiene menos de dos puntos'
+    ],
+    position: ['position inconnue', 'position unknown', 'Position unbekannt', 'posición desconocida']
+  },
+  followOther: ['Vol en cours : {a} → {b}. La Carte affiche une autre route.',
+    'Flight in progress: {a} → {b}. The Map shows another route.',
+    'Flug läuft: {a} → {b}. Die Karte zeigt eine andere Route.', 'Vuelo en curso: {a} → {b}. El mapa muestra otra ruta.'
+  ],
   followPlan: ['D’après le plan — GPS ou réseau non activé', 'From the plan — GPS or network not enabled',
     'Nach dem Plan — GPS oder Netz nicht aktiviert', 'Según el plan — GPS o red no activados'
   ],

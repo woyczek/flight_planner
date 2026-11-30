@@ -11819,3 +11819,98 @@ def d347(c):
     r = read(None)
     c.eq(norm(r['text']), norm(r['model']), 'a run not known: the model alone', what='unknown')
     c.check_errors()
+
+
+_FOLLOW_JS = """() => { const e = document.querySelector('.mp-follow'), w = e && e.querySelector('[data-why]'), l = e && e.querySelector('.mp-fl-line'), r = e ? e.getBoundingClientRect() : null,
+  lr = l ? l.getBoundingClientRect() : null;
+  return { hidden: e ? e.hidden : null, why: w ? w.dataset.why : null, text: w ? w.textContent.trim() : (e ? e.textContent.trim().slice(0, 60) : null), toggle: !!(e && e.querySelector('[data-follow-toggle]')),
+    lineH: lr ? Math.round(lr.height) : null, inView: r ? (r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1) : null, wide: document.documentElement.scrollWidth > innerWidth + 1 } }"""
+
+
+def _started(**over):
+    """A flight that has started an hour ago with a real position on its route (what the follow-up needs), `over` merged on top."""
+    t = now()
+    return flight(started={'at': iso(t - datetime.timedelta(hours=1)), 'by': 'fuel'},
+                  progress={'phase': 'cruise', 'fuelRemainingKg': 2340, 'actual': {'lat': 46.1, 'lon': -0.7, 'at': iso(t), 'gsKt': 240, 'altFt': 36000, 'trackDeg': 125, 'source': 'xplane'}}, **over)
+
+
+@case('D348', 'SOG-0756: a started flight whose follow-up has nothing to say SAYS WHY, in the place of its closed line (same height, no gesture): « Suivi du vol indisponible : {reason}. » (a mission map is shown, the flight has arrived, the route has fewer than two points, position unknown), and the flight in progress of the frame that the Map does not show says « Vol en cours : A → B. La Carte affiche une autre route. »', 'D',
+      tags=('maps',), screens=True, designs=('standard',), langs4=True,
+      rule='SOG-0756 (the user: « perte des next step en vol — le vol est toujours noté démarré, mais la popup sur la carte n\'est plus réaffichable »; the ergonomist\'s words): followState() returned null and the follow-up was HIDDEN, button included, with no word on the screen or in the diagnostic; a flight that has started and has no follow-up now says why, on the line itself (data-why: mission, arrived, short, position, other), never a silent disappearance; the line keeps the height of the closed line (48 px) and is inside the window at 390 and 1280; no button in this lot')
+def d348(c):
+    why = lambda k: row(c, 'followWhy').replace('{r}', row(c, k, after='followWhyOf: {'))
+    other = lambda a, b: row(c, 'followOther').replace('{a}', a).replace('{b}', b)
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps', sheet=True), c.js(_STATE_JS))
+    read = lambda: c.js(_FOLLOW_JS)
+
+    def seen(name, want, text):
+        c.until("() => { const e = document.querySelector('.mp-follow'); return !!e && !e.hidden && !!e.textContent.trim() }", timeout=15000, what=f'{name}: the follow-up line')
+        r = read()
+        if c.lang == 'fr':
+            c.shot(f'D348_{c.width}_{name}.png')   # before the assertions: a failure keeps its capture
+        c.eq(r['why'], want, f'{name}: the reason is in the page (data-why)', what='why')
+        c.eq(norm(r['text']), norm(text), f'{name}: the words of the ergonomist', what='text')
+        c.ok(r['inView'] and not r['wide'] and not r['hidden'], str(r), f'{name}: the line is on the screen, inside the window, nothing wider than the screen')
+        return r
+    # 0. a flight that follows: the closed line and its button, no reason (the witness, and the height every line must keep)
+    open_(_started())
+    c.until("() => { const e = document.querySelector('.mp-follow'); return !!e && !e.hidden && !!e.querySelector('[data-follow-toggle]') }", timeout=15000, what='the follow-up of a flight with a position')
+    h0 = read()
+    c.ok(h0['why'] is None and h0['toggle'] and h0['lineH'] >= 40, str(h0), 'a flight with a position: the line of the follow-up, no reason')
+    # 1. position unknown: neither a real position nor a planned one (the flight is said started two hours AHEAD, no position written)
+    t = now()
+    f = _started()
+    f['started'] = {'at': iso(t + datetime.timedelta(hours=2)), 'by': 'fuel'}
+    f['progress'].pop('actual')
+    open_(f)
+    r = seen('position', 'position', why('position'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'the reason keeps the height of the closed line')
+    # 2. the flight has arrived
+    f = _started()
+    f['progress']['phase'] = 'arrived'
+    open_(f)
+    r = seen('arrived', 'arrived', why('arrived'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'same height')
+    # 3. a route of fewer than two points
+    f = _started()
+    f['route']['points'] = f['route']['points'][:1]
+    open_(f)
+    r = seen('short', 'short', why('short'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'same height')
+    # 4. a mission map is shown over the flight
+    open_(_started())
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up first')
+    c.js("async () => { window.__mp.S.missionId = 'ESSAI1'; (await import('/modules/maps/follow.js')).followRender(); return true }")
+    r = seen('mission', 'mission', why('mission'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'same height')
+    # 5. the flight in progress of the frame is another route than the one the Map shows (a flight that is out of date)
+    open_(_started())
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up first')
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), old = JSON.parse(JSON.stringify(S.route.flight));
+      old.route.arr = 'LFBO'; old.route.points = old.route.points.slice(0, 3); S.route = { ...S.route, flight: old, raw: old }; await F.followCheck(); return true }""")
+    r = seen('other', 'other', other('LFRS', 'LFML'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'same height; no button in this lot')
+    c.eq(c.count('.mp-follow button'), 0, 'no button on the line', what='buttons')
+    c.check_errors()
+
+
+@case('D349', 'SOG-0756: the follow-up of a started flight is shown again at EACH return to the Map after other screens (eight round trips Map ↔ Fuel ↔ Data), its closed line opens and closes each time, and no listener or timer of the Map stays behind', 'D',
+      tags=('maps',), screens=True, designs=('standard',), langs4=False,
+      rule='SOG-0756 (the user: « au bout d\'un moment, à force d\'allers-retours ? »): the case keeps what the diagnosis found true — the follow-up comes back at every mount and opens and closes (no listener, no timer accumulates: the sheet is stopped at the unmount) — so that a regression of the mount or of the unmount is seen; the position is the one written in the flight (no simulator, no launcher)')
+def d349(c):
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps', sheet=True), c.js(_STATE_JS))
+    open_(_started())
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up')
+    for i in range(8):
+        c.js("() => { location.hash = '#fuel' }")
+        c.until("() => !!document.querySelector('[data-module=\"fuel\"]')", timeout=20000, what=f'round trip {i + 1}: Fuel')
+        c.js("() => { location.hash = '#maps' }")
+        c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-follow [data-follow-toggle]')", timeout=20000, what=f'round trip {i + 1}: the follow-up is back')
+        was = c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')")
+        c.tap('.mp-follow [data-follow-toggle]')
+        c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') !== {str(not was).lower()}", timeout=4000, what=f'round trip {i + 1}: the line opens or closes')
+        c.tap('.mp-follow [data-follow-toggle]')
+        c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(was).lower()}", timeout=4000, what=f'round trip {i + 1}: and back')
+        c.eq(c.js(_FOLLOW_JS)['why'], None, f'round trip {i + 1}: no reason on a flight that follows', what='why')
+    c.eq(c.js("() => document.querySelectorAll('[data-module=\"maps\"]').length"), 1, 'one Map in the page after eight round trips', what='mounts')
+    c.check_errors()

@@ -17,6 +17,7 @@ export const STYLE = `
 [data-module="maps"] .mp-main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 [data-module="maps"] .mp-follow{flex:none;background:var(--sog-surface);border-top:1px solid var(--sog-border);display:flex;flex-direction:column;min-width:0}
 [data-module="maps"] .mp-follow[hidden]{display:none}
+[data-module="maps"] .mp-follow .mp-fl-why{font-weight:400;font-size:14px;line-height:1.25;padding-top:4px;padding-bottom:4px;margin:0;align-items:center}
 [data-module="maps"] .mp-fl-line{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:48px;padding:6px 14px;font:inherit;font-weight:600;color:var(--sog-fg);background:none;border:0;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
 [data-module="maps"] .mp-fl-a{flex:1 1 auto;min-width:0}
 [data-module="maps"] .mp-fl-gps{flex:none;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)}
