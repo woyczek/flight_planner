@@ -5433,7 +5433,8 @@ function fplDraw(C, textOnly = false) {
   const r = S.flight.route || {},
     n = F.m.notes,
     when = zTime(F.eobt.at.toISOString().slice(0, 16) + 'Z'),
-    notes = [...fplDirectNotes(F.m), tt(TX.fplNeutral, {
+    // SOG-0734 : les phrases du direct ne sont plus dans le pli ; elles sont dites avant le bouton (ci-dessous)
+    notes = [tt(TX.fplNeutral, {
       id: FPL.NEUTRAL_ID
     }), tt(TX.fplEquip, {
       e: FPL.EQUIPMENT,
@@ -5466,13 +5467,16 @@ function fplDraw(C, textOnly = false) {
     stale = routeStale(C), // SOG-0572 : une route prise périmée — la copie n'est pas offerte, l'état et « Recalculer » à sa place
     // SOG-0735 (1) (l'ergonome) : un saut de plus de JUMP_NM est dit UNE fois, sous la route ([data-rwarn]) ; plus de ligne ici — la
     // notification de la copie le redit (fplCopy)
-    vio = routeViolations(); // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
+    vio = routeViolations(), // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
+    // SOG-0734 (un plan copié en « DCT » de plus de 2 000 NM : l'avertissement n'était que dans le pli fermé) : une route qui n'est qu'un
+    // direct le dit avant le bouton, avec les mêmes phrases que la notification de la copie ; la copie reste possible
+    dl = fplDirectNotes(F.m).join(' ');
   if (stale) {
     // SOG-0572 (l'ergonome) : l'état est dit sous la route (staleDraw) ; ici une ligne courte, sans bouton
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
