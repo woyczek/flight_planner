@@ -11840,7 +11840,7 @@ def _started(**over):
 def d348(c):
     why = lambda k: row(c, 'followWhy').replace('{r}', row(c, k, after='followWhyOf: {'))
     other = lambda a, b: row(c, 'followOther').replace('{a}', a).replace('{b}', b)
-    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps', sheet=True), c.js(_STATE_JS))
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps'), c.js(_STATE_JS))
     read = lambda: c.js(_FOLLOW_JS)
 
     def seen(name, want, text):
@@ -11898,7 +11898,7 @@ def d348(c):
       tags=('maps',), screens=True, designs=('standard',), langs4=False,
       rule='SOG-0756 (the user: « au bout d\'un moment, à force d\'allers-retours ? »): the case keeps what the diagnosis found true — the follow-up comes back at every mount and opens and closes (no listener, no timer accumulates: the sheet is stopped at the unmount) — so that a regression of the mount or of the unmount is seen; the position is the one written in the flight (no simulator, no launcher)')
 def d349(c):
-    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps', sheet=True), c.js(_STATE_JS))
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps'), c.js(_STATE_JS))
     open_(_started())
     c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up')
     for i in range(8):
@@ -11908,7 +11908,7 @@ def d349(c):
         c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-follow [data-follow-toggle]')", timeout=20000, what=f'round trip {i + 1}: the follow-up is back')
         was = c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')")
         c.tap('.mp-follow [data-follow-toggle]')
-        c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') !== {str(not was).lower()}", timeout=4000, what=f'round trip {i + 1}: the line opens or closes')
+        c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(not was).lower()}", timeout=4000, what=f'round trip {i + 1}: the line opens or closes')
         c.tap('.mp-follow [data-follow-toggle]')
         c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(was).lower()}", timeout=4000, what=f'round trip {i + 1}: and back')
         c.eq(c.js(_FOLLOW_JS)['why'], None, f'round trip {i + 1}: no reason on a flight that follows', what='why')
