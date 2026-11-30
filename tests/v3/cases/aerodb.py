@@ -26500,11 +26500,11 @@ def k748(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     from aip import sources
     import avians_eaip
-    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else)', what='hosts')
+    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'aip.enaire.es': 'ENAIRE', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else; the host of the Spanish AIP joined with the profile of ENAIRE, SOG-0741 0c lot 3)', what='hosts')
     c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sorted(sources.HOSTS)), 'plain host names: no scheme, no path, no port')
     profiles = sources.load()
     fetched = {i: p for i, p in profiles.items() if 'fetch' in p['intake']}
-    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
+    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians'), 'enaire': ('aip.enaire.es', 'ENAIRE')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
     airnav, avians = profiles['airnav'], profiles['avians']
     c.eq((sources.may_follow(avians, 'eaip.avians.is'), sources.may_follow(avians, 'eaip.isavia.is'), sources.may_follow(airnav, 'www.airnav.ie')), (True, True, True), 'Avians: its entry host and its second host; AirNav: its own', what='same publisher')
     c.eq((sources.may_follow(avians, 'www.airnav.ie'), sources.may_follow(airnav, 'eaip.avians.is'), sources.may_follow(airnav, 'eaip.isavia.is')), (False, False, False), 'a host of the list but of ANOTHER publisher is refused, both ways', what='another publisher')
