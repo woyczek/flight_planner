@@ -14,12 +14,12 @@
 //   dropSaid(list) → la liste sans les raisons que la ligne dit.
 
 import {
-  staleText
-} from '../data/zone_stale.js';
+  staleText,
+  dayText
+} from '../data/zone_stale.js'; // la phrase ET la date du cycle, écrites pour les deux écrans (Données, Carburant)
 import {
   isStaleCycle,
   isDay,
-  dayOf,
   zoneName,
   stateName
 } from './route_reasons.js';
@@ -77,7 +77,8 @@ export function staleLine(plans, h) {
       }
   return staleText([...seen].map(([z, c]) => ({
     name: nameOf(z, h),
-    date: dayOf(c, h.lang())
+    date: dayText(c, h
+      .lang()) // « 01/10/2026 » dans toutes les langues de jour avant mois (jamais « 10/01 » de l'anglais américain)
   })), h.tt);
 }
 

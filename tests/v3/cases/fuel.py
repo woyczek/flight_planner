@@ -10424,7 +10424,7 @@ def f306(c):
     want = {'fr': ('Routes belges d’un cycle passé (déposées le 03/10/2026).',
                    'Voies et points périmés : Belgique (cycle du 01/10/2026) ; aucune source plus récente.'),
             'en': ('Belgian routes of a past cycle (deposited 10/03/2026).',
-                   'Airways and points out of date: Belgium (cycle of 10/01/2026); no more recent source.'),
+                   'Airways and points out of date: Belgium (cycle of 01/10/2026); no more recent source.'),  # Données' writing (en-GB)
             'de': ('Belgische Routen eines vergangenen Zyklus (hinterlegt am 03.10.2026).',
                    'Luftstraßen und Punkte veraltet: Belgien (Zyklus vom 01.10.2026); keine neuere Quelle.'),
             'es': ('Rutas belgas de un ciclo pasado (depositadas el 03/10/2026).',
@@ -10449,6 +10449,10 @@ def f306(c):
          'generic sentence)', what='deposited')
     c.eq([lines.get('Via XQ2'), lines.get('Via XQ3')], ['', ''], 'without that day, or a day that cannot be read: not in the route\'s '
          'group any more (SOG-0735 (2): never both)', what='generic')
+    title = {'fr': 'Ce que le contrôle ne couvre pas · données périmées', 'en': 'What the check does not cover · out-of-date data',
+             'de': 'Was die Prüfung nicht abdeckt · veraltete Daten', 'es': 'Lo que la comprobación no cubre · datos desactualizados'}[c.lang]
+    c.eq(norm(c.text(f'{FUEL} [data-rlimits] > summary') or ''), title, 'the closed fold says the fact in its title (SOG-0735 (2) (c))',
+         what='title')
     c.js(f"document.querySelector('{FUEL} [data-rlimits]').open = true")
     c.eq(norm(c.text(f'{FUEL} [data-rlimits] [data-gapstale]') or ''), norm(want[1]), 'said once, at the head of « Ce que le contrôle ne '
          'couvre pas », never the raw value', what='head of the fold')
@@ -13240,13 +13244,17 @@ def f365(c):
         h = { tt, lang: () => 'fr', states: () => ({ XA: ['Xaland', 'Xaland', 'Xaland', 'Xaland'] }),
           zones: () => [{ id: 'xa', prefixes: ['XA'], names: ['zone xa'] }, { id: 'xb', prefixes: ['QQ'], names: ['Bêland'] }] };
       return [SL.staleLine(plans, h), SL.dropSaid(plans[1].reasons.unverifiable).map(r => r.values.zone),
-        SL.dropSaid(plans[0].reasons.unverifiable).map(r => r.code), SL.staleLine([], h), SL.staleLine(null, h)];
+        SL.dropSaid(plans[0].reasons.unverifiable).map(r => r.code), SL.staleLine([], h), SL.staleLine(null, h),
+        SL.staleLine(plans, { ...h, lang: () => 'en', tt: (row, v = {}) => row[1].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? '') })];
     }""")
     c.eq(got[0], 'Voies et points périmés : Xaland (cycle du 03/09/2031), Bêland (cycle du 03/09/2031) ; aucune source plus récente.',
          'one line: each zone once at its oldest cycle, named by the table of SOG-0556 (its prefix), else by the published zone',
          what='line')
-    c.eq(got[1:], [['be', 'xc'], ['network_gap'], '', ''], 'the Belgian deposit line and an unreadable cycle stay in their group; the '
+    c.eq(got[1:5], [['be', 'xc'], ['network_gap'], '', ''], 'the Belgian deposit line and an unreadable cycle stay in their group; the '
          'other reasons stay; no stale zone: no line', what='kept')
+    c.eq(got[5], 'Airways and points out of date: Xaland (cycle of 03/09/2031), Bêland (cycle of 03/09/2031); no more recent source.',
+         'in English the day before the month, as Données writes it (zone_stale.js dayText; red before: « 09/03/2031 », the US order)',
+         what='English date')
     # B. the screen: « Contrôler » answers an invented route with two zones read at an old cycle and another point not verifiable
     st = _route_launcher(c, ['route/compute'])
     stale = lambda z: {'code': 'stale_cycle', 'values': {'zone': z, 'cycle': '2026-10-01', 'routes': ['UN10']},
@@ -13263,6 +13271,17 @@ def f365(c):
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]')", timeout=10000, what='« Contrôler »')
     c.tap(f'{FUEL} [data-do="rcheck"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rlimits]')", timeout=10000, what='the fold of what the check does not cover')
+    # the ergonomist's choice (c): the fold stays CLOSED, its title says the fact
+    S = f'{FUEL} [data-routealts] [data-rlimits] > summary'
+    c.eq([c.js(f"document.querySelector('{FUEL} [data-routealts] [data-rlimits]').open"), norm(c.text(S) or ''),
+          c.js(f"document.querySelector('{S}').classList.contains('f-warn')")],
+         [False, 'Ce que le contrôle ne couvre pas · données périmées', True],
+         'closed, its title says « données périmées », in the warning colour of fold (red before: the title alone)', what='title')
+    lines = c.js(f"(() => {{ const e = document.querySelector('{S}'), lh = parseFloat(getComputedStyle(e).lineHeight) || 20; "
+                 f"return Math.round(e.getBoundingClientRect().height / lh) }})()")
+    c.ok(lines <= 2, lines, 'at 390 the title holds on two lines at most')
+    c.js(f"document.querySelector('{S}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F365_{c.design}_390_{c.lang}_title.png')
     c.js(f"document.querySelector('{FUEL} [data-routealts] [data-rlimits]').open = true")
     c.until(f"!!document.querySelector('{FUEL} [data-rlimits] [data-gapstale]')", timeout=5000, what='the line (red before: absent)')
     first = c.js(f"""(() => {{ const f = document.querySelector('{FUEL} [data-rlimits]'),
