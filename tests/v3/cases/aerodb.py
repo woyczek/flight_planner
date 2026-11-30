@@ -25836,6 +25836,32 @@ def k751(c):
          'enav WITH the note: the same points, but ONE leg less — the leg that starts at the foot of page 1 and continues on page 2 (the legacy reader joined it; the family needs the printed proof of a split leg: same route on consecutive pages, the repeated table heading, its own distance): GIVES LESS, said', what='enav split leg')
 
 
+@case('K752', 'Source profiles, SOG-0741 (the review of Sécurisation on the delivery of the user): the symbol family looks for the printed general note ONCE per page (a first page of 20 000 short lines without the sentence is refused in well under two seconds, it was quadratic: the page was cut again at each line), and the work that the native evidence may cost counts the RULES of the page as well as its words (`_cell` walks them for each column of each leg)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 (Sécurisation, 30 Nov 2026): « pdf_tables.read_symbol : lines_of(t) à chaque ligne, jusqu\'à quatre fois : quadratique dans le processus du lanceur » ; « _validated compte les mots mais pas les traits : ajoute 2*len(rules) par tronçon au calcul de work » ; invented pages only')
+def k752(c):
+    import importlib
+    import sys
+    import time
+    sys.path.insert(0, str(ROOT / 'tools'))
+    _reader_modules()
+    from aip import common, readers, sources
+    N = importlib.import_module('aip.native_columns')
+    p = sources.load()['enav']
+    page = 'AIP Italia\nENR 3.2 Z901 - 1\nAIRAC effective date 26 NOV 2026\nENAV - Roma (A12/26)\n1 2 3 4 5 6\n' + '\n'.join(['a'] * 20000)
+    started = time.monotonic()
+    try:
+        readers.load(p['reader']).read([page], p)
+        got = 'read'
+    except common.Refusal as e:
+        got = e.reason
+    took = time.monotonic() - started
+    c.ok(got == 'not-enr' and took < 2, f'{got} in {took:.1f} s', 'a first page of 20 000 lines without the printed note is refused, in under two seconds')
+    segments = [{'page': 1}] * 200
+    pages = [{'page': 1, 'width': 600, 'height': 800, 'words': [{'text': 'a', 'font': 'f', 'x0': 1, 'x1': 2, 'top': 1, 'bottom': 2}] * 100, 'rules': [{'x0': 1, 'x1': 2, 'top': 1}] * 30000}]
+    c.eq((N._validated(pages, segments), len(N._validated(pages, segments[:20]))), ([], 1), 'the work counts the rules: 200 legs on a page of 30 000 rules is refused (12 000 000 steps), 20 legs are accepted', what='rules work')
+
+
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
       'K', static=True,
       rule='SOG-0738 (the ergonomist, 30 Nov 2026): « une zone a un réseau officiel si l’une de ses sources déclarées, de rang primaire, annonce des voies ET si sa base en a au moins 20 ; la déclaration vient des tables et des profils, sans aucune liste de zones à la main ; le moteur et xplane/build prennent cette même fonction » (tools/route_engine/official.py)')
