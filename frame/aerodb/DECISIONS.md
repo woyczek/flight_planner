@@ -4639,3 +4639,8 @@ families unchanged; every State-specific constant stays in its JSON profile.
 - **Declared tightening**: the label has 1 to 40 characters (`LE__AIP_DS_FULL_Airspace.xml` and a label of 41 characters no longer date a set). Equality on invented names and files: K761.
 - **Not touched**: `regen/base_sources.file_source` (the attribution of a file to a source, which reads `^LE_` in `aixm5/`): it is another recogniser, for the next lot.
 - **Host to confirm**: `aip.enaire.es` is a declaration of an access that exists (`ENAIRE = 'https://aip.enaire.es/AIP/'` in `tools/aero_fetch.py`), not a new one; it needs the OUI of the relay like the three others.
+
+## 30 November 2026 — SOG-0741: the host of ENAIRE, `aip.enaire.es`
+
+- **Decision** (the ergonomist, Q-0162): « aip.enaire.es, éditeur ENAIRE, source officielle de l'AIP d'Espagne, lu en lecture seule par le lanceur. L'accès est déjà présent (tools/aero_fetch.py : la page des données numériques, puis les jeux, sur le même hôte, avec le nom de client du lanceur). Aucun second hôte. »
+- **Conditions**: no behaviour changes; the content security policy and `PROVIDER_TABLE` are unchanged (the page does not call the host: the launcher does); the OUI of Sécurisation on the patch-id that is pushed. Registered in `aip.sources.HOSTS` for the publisher `ENAIRE`; the profile `enaire` names it as its entry host.
