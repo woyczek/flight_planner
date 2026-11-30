@@ -886,6 +886,14 @@ The reader module of the family exposes `FAMILY`, `MAX_MEMBER_CHARS` (at most 8 
 
 A source that the launcher itself downloads (`intake: fetch`) needs common NETWORK code (one host decided at a time, a resumable and bounded download, an integrity check of the whole archive) and a decision of the ergonomist for each host (`aip.sources.HOSTS`); it is described here only so that nobody writes it inside a reader. NO reader ever does network: it is given texts, as above, by the common code.
 
+### The ways in of a source, and its hosts
+
+`intake` is an ORDERED LIST of one or two ways, the preferred first, with no repeat: `deposit-pdf` (a PDF the user drops), `deposit-package` (a complete package the user drops), `deposit-pages` (the pages of an eAIP dropped one by one, recognised by their content), `fetch` (the launcher takes it, from `host`), `ead` (through the EAD). The hand of the source is DERIVED from the list, never written: only deposits give `only` (the launcher tries nothing), a fetch followed by a deposit gives `fallback` (it takes the file itself, the deposit is a way out after a failure), a fetch alone gives `none`.
+
+`deposit-pages` is open ONLY to the existing reader of Avians (Iceland) until a model reader of that shape exists: the schema refuses it in any other profile (the profile of Avians is the only one that may carry it), so that a new State never takes this way by default.
+
+`aip.sources.HOSTS` is a closed mapping « host → publisher », one decision per host in `DECISIONS.md`. The profile declares its ENTRY host in `host` (one host, no plural field) and the host must be registered for the publisher of the profile. A reader that follows a link to another host (the page of the editions of Avians links its editions on a second host of Avians) may do so only to a host of the list that is registered for the SAME publisher: `aip.sources.may_follow(profile, host)`; a host of the list that belongs to another publisher, and a host outside the list, are refused.
+
 ### The model
 
 `tools/aip/readers/model.py` is the MODEL reader (invented layout, about 100 lines: copy it, keep its structure, delete what the layout does not need); case K738 is the MODEL case (an invented profile, the reading, the refusals, the dates, the loader that names what it refuses). K739 holds the three static rules (no « if the source is X »; every host of a profile is in the closed list `aip.sources.HOSTS`, a host is ADDED there by decision; every reader of a profile is a key of `TABLE`, and every module of the folder is a key). A new family's cases (file `aip_<family>.py`) are written on the same model: invented pages in the layout, one case for ownership (the State, the heading, the amendment on every page), one for the legs (the printed distance, a point that cannot be read, a continuation), one for the bounds and the refusals, one for the deposit through `base/upload`.

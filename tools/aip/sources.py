@@ -13,7 +13,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'frame', 'aerodb', 'sources')
 MAX_FILES = 400      # « perhaps 350 readers »: a profile each
 MAX_BYTES = 64 * 1024
-HOSTS = ()      # the CLOSED list of the hosts that a profile may fetch from: a host is ADDED here by a decision (no profile fetches yet), never read from a profile alone
+HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from: a host is ADDED here by a decision (one entry of frame/aerodb/DECISIONS.md each), never read from a profile alone
+    'www.airnav.ie': 'AirNav Ireland',      # the publisher of the Irish AIP (read-only eAIP pages)
+    'eaip.avians.is': 'Avians',      # the publisher of the Icelandic AIP (read-only eAIP pages)
+    'eaip.isavia.is': 'Avians',      # the second host of the SAME publisher, same pages (the page of the editions of Avians links its editions there): never the host of a profile of another publisher
+}
 SKIP = ('schema.json', 'index.json')
 
 
@@ -42,7 +46,7 @@ def _read(folder):
             problems.append(f'name:{sid}')
         elif not readers.known(p['reader']):
             problems.append(f'reader:{sid}')
-        elif 'fetch' in p['intake'] and p.get('host') not in HOSTS:
+        elif 'fetch' in p['intake'] and HOSTS.get(p.get('host')) != p['publisher']:      # a host of the closed list AND registered for the publisher of the profile
             problems.append(f'host:{sid}')
         else:
             try:
@@ -66,6 +70,12 @@ def problems(folder=None):
 
 def rule_of(profile):
     return sets.Rule(profile)
+
+
+def may_follow(profile, host):
+    """May a reader of this profile follow a link to `host`? Only to a host of the closed list that is registered for the SAME publisher as the entry host of the profile (the page of the editions of Avians links its editions on a second host of Avians); a host of the list that belongs to another publisher, and a host outside the list, are refused. It judges the HOST only (Sécurisation): the day a reader calls it, that reader must also require https, no port and no credentials in the address, and a path of the form expected for the page."""
+    entry = HOSTS.get(profile.get('host'))
+    return entry is not None and HOSTS.get(host) == entry
 
 
 def hand_of(intake):

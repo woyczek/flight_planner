@@ -194,16 +194,12 @@ SOURCES = {
 CONTENTS = ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles', 'aar_tracks', 'mil_routes', 'nat_tracks', 'mora')
 RANKS = ('primary', 'secondary')
 RHYTHMS = ('airac', 'editions', 'daily', 'none')
-HANDS = {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
+HANDS = {'sia': 'only', 'nats': 'only', 'dircam': 'only', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback', 'faaclass': 'none', 'enaire': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'}      # SOG-0368 : « only » (le lanceur n'essaie rien : le fichier se prend à la main ; NAV Portugal aussi, SOG-0318), « fallback » (prise seule, le dépôt à la main n'est qu'un repli après un échec), « none » ; miroir de `hand` de shared/aero_zones.js (K52)
 SOURCE_FACTS = {
     'sia': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')),
     'dircam': ('primary', 'none', ('aar_tracks',)),
     'openaip': ('secondary', 'none', ('airspace', 'aerodromes', 'navaids', 'vfr_points')),
     'enaire': ('primary', 'airac', ('airspace', 'navaids', 'points', 'airways')),
-    'airnav': ('primary', 'airac', ('points', 'airways')),
-    'avians': ('primary', 'airac', ('points', 'airways')),
-    'navpt': ('primary', 'editions', ('points', 'airways')),
-    'lfv': ('primary', 'airac', ('points', 'airways')),
     'faa': ('primary', 'airac', ('airspace', 'mil_routes', 'points', 'navaids', 'airways')),
     'faaclass': ('primary', 'airac', ('airspace',)),
     'nats': ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'airways')),
@@ -215,9 +211,12 @@ SOURCE_FACTS = {
     'xplane': ('secondary', 'none', ('airspace', 'navaids', 'points', 'airways', 'mora')),
     'mora': ('secondary', 'none', ('mora',)),
 }
+hand_of = aero_cycles._profiles.hand_of      # SOG-0741: the hand from the ordered list of the ways in (aip/sources.py: one function, said once)
+
+
 for _sid, _p in aero_cycles.PROFILES.items():      # SOG-0741 (0b): what a PROFILE says (frame/aerodb/sources/<id>.json) is DERIVED, never written here: the three facts, the hand (a deposit is « only », a fetch « fallback »), and a source with no entry below gets a plain one (its label is the publisher and the State as the profile gives them: the four languages come with the index of the screen)
     SOURCE_FACTS[_sid] = (_p['rank'], _p['cadence'], tuple(_p['contents']))
-    HANDS[_sid] = aero_cycles._profiles.hand_of(_p['intake'])      # the hand from the ordered list of the ways in (aip/sources.py)
+    HANDS[_sid] = hand_of(_p['intake'])
     if _sid not in SOURCES:
         SOURCES[_sid] = _src('manual', (f"{_p['publisher']} - AIP {_p['country']}",) * 4, personal='licence' if _p['licence'] == 'personal' else '')
 for _sid, (_rank, _rhythm, _content) in SOURCE_FACTS.items():
@@ -226,7 +225,7 @@ assert set(HANDS) == set(SOURCES) and set(HANDS.values()) <= {'only', 'fallback'
 
 COMMON = ('openaip', 'mora', 'xplane')
 OWN = {'nat': ('nat', 'xplane')}  # zones hors pays : leurs seules sources
-EXTRA = {'fr': ('sia', 'dircam', 'enr51'), 'de': ('dfs',), 'gb': ('nats', 'ukmil'), 'es': ('enaire',), 'ie': ('airnav',), 'se': ('lfv',), 'pt': ('navpt',), 'is': ('avians',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
+EXTRA = {'fr': ('sia', 'dircam', 'enr51'), 'de': ('dfs',), 'gb': ('nats', 'ukmil'), 'es': ('enaire',), 'us': ('faa', 'faaclass'), 'ca': ('navcan',)}
 for _sid, _p in aero_cycles.PROFILES.items():
     EXTRA[_p['zone']] = (*EXTRA.get(_p['zone'], ()), _sid)      # SOG-0741: the sources of a zone that profiles declare
 SIA_ROOT = re.compile(r'^(AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml\Z', re.I | re.A)
