@@ -3928,9 +3928,15 @@ def i57(c):
 def i59(c):
     import sys
     sys.path.insert(0, str(c.root / 'tools'))
+    import os
     import sim_position as S
     names = list(S.DATAREFS.values())
     saved = S._get
+    # the case is isolated from the machine: ports() reads tools/.sim.json (the closed ports a test launcher is given, SOG-0757), and the fake X-Plane below answers on 8086 only:
+    # without the isolation the case passes or fails with the file of the machine, not with the code
+    saved_conf = S.CONF
+    S.CONF = os.path.join(str(c.root), 'tests', 'v3', '.absent-sim-i59', '.sim.json')
+    c.eq([os.path.exists(S.CONF), S.ports()['xplane']], [False, 8086], 'the case reads no .sim.json: the default ports (8086 for X-Plane)', what='isolated configuration')
 
     class Sim:
         """X-Plane's web API as far as the module uses it: ids by name, values by id; `gen` is the numbering of the ids, `old` what an id of an older numbering answers."""
@@ -4002,6 +4008,7 @@ def i59(c):
         c.eq(sim.resolves, 30, 'resolutions for 30 passes', what='one resolution per pass')
     finally:
         S._get = saved
+        S.CONF = saved_conf
         S._down.clear()
         S._last[0], S._last[1] = 0.0, None
 
