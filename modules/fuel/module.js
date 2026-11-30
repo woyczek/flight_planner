@@ -5050,7 +5050,7 @@ function natBefore(issued, from) {
 }
 /** SOG-0372 (b) : des routes NAT du jour `d` (« JJ/MM ») sont lues — un itinéraire affiché qui passe par des routes NAT d'un autre
  *  message (périmées, ou qui commencent avant le message lu) est retiré de la liste, de la réponse gardée et de la Carte ; la ligne le
- *  dit et propose de recalculer. Le choix et la ligne montrée suivent leur itinéraire. Rien si aucun n'est concerné.
+ *  dit, avec « Recalculer » ; le choix et la ligne montrée suivent. Rien si aucun n'est concerné ; vrai s'il retire (routeAltsDraw, F241).
  *  SOG-0389 : `issued` est le jour où commence la route NAT de l'itinéraire, pas celui du message — les routes vers l'est de la nuit
  *  commencent le lendemain (un vol de 21 h 35Z par la route V du 17/11, message du 16/11) : jamais comparé au jour du message (cela
  *  retirait les trois itinéraires d'un KABQ → EGLL et laissait le direct), seulement à son début `from`. */
@@ -5073,6 +5073,7 @@ function natDrop(d, from) {
   };
   routeAltsDraw();
   altsPublish('compute', R.list);
+  return true;
 }
 /** SOG-0352 : « Lire les routes NAT du jour » — le travail du lanceur (aerodb.natEnsure : base/update zones nat), puis la ligne relue ;
  *  un poste occupé ou un échec dits. */
@@ -6090,6 +6091,7 @@ function routeAltsDraw() {
   const box = S.body?.querySelector('[data-routealts]'),
     A = S.ralts;
   if (!box || !A) return;
+  if (S.natDay && natDrop(S.natDay, S.natFrom)) return; // SOG-0389 (F241) : à chaque réponse dessinée
   if (A.taken !== undefined && !A.list?.length) { // SOG-0224 : un itinéraire pris, les autres disparus ; une ligne le dit
     // SOG-0545 : « Revoir les propositions » rouvre la même liste, tant que le vol n'a pas changé
     const back = S.rkeep && S.rkeep.sig === tripKey() ? `<button type="button" class="fu-linkbtn" data-do="rreview">${esc(tt(TX.rReview))}</button>` : '';
@@ -6560,8 +6562,7 @@ async function altsFromDoc() {
     list: d.alternatives.slice(0, 3).map(mapAltOfDoc),
     hovered: null
   };
-  routeAltsDraw();
-  if (S.natDay) natDrop(S.natDay, S.natFrom); // SOG-0372 (b) : relue après la lecture des routes du jour
+  routeAltsDraw(); // SOG-0372 (b) : relue après la lecture des routes du jour, les routes NAT d'un autre message retirées (natDrop)
   proposalsAge(); // SOG-0224 : relu, l'objet peut être périmé (AIRAC, base, NAT : frame/lib/route_alts.js)
 }
 /** Audit 193 : une ligne du document (écrit par tout appareil, entrée non fiable) remise à la forme que altsPublish donne à la Carte —
@@ -8322,7 +8323,7 @@ function resolveRoute(normalize = true) {
     // SOG-0377 (a) : des procédures choisies pas encore lues, le vol est écrit avec le devis à leur lecture (ensureProcs), une seule fois
     if (procsPending()) S.writeAfterProcs = true;
     else saveFlight();
-    refresh();
+    S.batch?.done('route') || refresh(); // SOG-0750 (F369) : la première lecture de la route, regroupée à l'ouverture
   }, 500);
 }
 // ---------------------------------------------------------------- la zone d'un point inconnu (SOG-0142, SOG-0143)
@@ -9674,11 +9675,11 @@ export async function mount(el, ctx) {
     gone: () => gone(self)
   });
   S.stops.push(S.AD.stop);
-  // SOG-0750 (l'ergonome) : l'ouverture regroupe ses entrées tardives — le dégagement, la météo des terrains et les vents prévus
-  S.batch = OB.createBatch({
-    expect: () => (r => [r.arr && r.altn ? 'altn' : '', ctx.net?.online?.() !== false && (r.dep || r.arr) ? 'wx' : ''])(self.flight
-      ?.route || {}),
-    run: () => S === self && refresh(true)
+  S.batch = OB.createBatch({ // SOG-0750 (l'ergonome) : l'ouverture regroupe ses entrées tardives (dégagement, météo, route)
+    expect: () => (r => [r.arr && r.altn ? 'altn' : '', ctx.net?.online?.() !== false && (r.dep || r.arr) ? 'wx' : '', (r.text || r
+      .dep) && !r.manual ? 'route' : ''])(self.flight?.route || {}), // 'route' : la lecture du montage (resolveRoute, plus bas)
+    // F215 : la liste gardée, dessinée avec le corps AVANT le premier devis, reprend ses nombres (rapide, économe, durée, carburant)
+    run: () => S === self && (refresh(true), S.ralts && !S.routeBusy && routeAltsDraw())
   });
   S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(f => S === self && climbNow(f)) || (
     () => {})); // SOG-0752 : hors connexion, le bouton d'IVAO grisé ; SOG-0761 : le point de l'altitude courante, seul redessiné
@@ -9938,14 +9939,14 @@ export async function mount(el, ctx) {
     S.body?.querySelector('[data-reng]')?.toggleAttribute('hidden', !on);
     S.body?.querySelector('[data-rengnone]')?.toggleAttribute('hidden', on); // SOG-0322 : dit, sans le lanceur
   });
-  // dessins à la largeur de l'écran ; SOG-0750 : seulement quand la LARGEUR change (un contenu qui grandit ne redessine pas tout)
-  const ro = new ResizeObserver(es => {
-    const w = Math.round(es.at(-1)?.contentRect?.width || 0);
-    if (w === S.roW) return;
-    S.roW = w;
-    clearTimeout(S.roTimer);
-    S.roTimer = setTimeout(refresh, 150);
-  });
+  // dessins à la largeur de l'écran ; SOG-0750 : seulement quand la LARGEUR change (un contenu qui grandit ne redessine pas tout ; la
+  // première observation, celle de la largeur déjà dessinée, non plus : F369)
+  const wide = OB.widthGate(el),
+    ro = new ResizeObserver(es => {
+      if (!wide(es)) return;
+      clearTimeout(S.roTimer);
+      S.roTimer = setTimeout(refresh, 150);
+    });
   ro.observe(el);
   S.stops.push(() => ro.disconnect());
   // vol démarré et pas terminé : la ligne d'état et la progression prévue suivent l'heure, chaque minute
@@ -10687,8 +10688,7 @@ function altnGeo(r) {
       key,
       state: 'unknown'
     };
-    S.batch?.done('altn'); // SOG-0750 : le dégagement lu (ou introuvable : compté comme arrivé)
-    refresh();
+    S.batch?.done('altn') || refresh(); // SOG-0750 : le dégagement lu (ou introuvable : compté comme arrivé), regroupé à l'ouverture
   });
   return S.altnGeo;
 }
