@@ -900,7 +900,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         return True
 
     def _chart_review(self):      # the chart workbench of the user, the SAME handler as his standalone server (SOG-0741)
-        sys.path[:0] = [p for p in (os.path.join(ROOT, 'tools', 'report-vfr'),) if p not in sys.path]
+        folder = os.path.join(ROOT, 'tools', 'report-vfr'); folder in sys.path or sys.path.append(folder)      # at the END: nothing of this folder covers a module of the suite
         import vac_server; return vac_server.mounted(self, os.path.join(DATA, 'local', 'chart-review'), '/__setup/chart-review')
 
     def do_GET(self):

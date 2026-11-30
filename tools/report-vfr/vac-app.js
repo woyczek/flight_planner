@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id),
   num = x => typeof x === 'number' && Number.isFinite(x) ? x : '—',
+  numOrEmpty = x => typeof x === 'number' && Number.isFinite(x) ? x : '',
   esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -425,16 +426,16 @@ function renderDetails() {
   const rows = v.circuits.filter(c => visible(c.chartKind));
   $('details').innerHTML = `<div class="name">${esc(entry.name||a.ad)}</div><div class="elevation"><div class="metric"><b>${num(v.terrainElevationFt)} <small>ft</small></b>Altitude terrain</div>${v.fatoElevationFt!=null?`<div class="metric"><b>${num(v.fatoElevationFt)} <small>ft</small></b>Altitude FATO</div>`:''}</div>
  <div class="notice">${v.extractionMode==='automatic_candidates'?'Extraction automatique candidate. Pistes, mains, sens et restrictions restent à relire.':'Sélections relues sur les cartes locales ; portée partielle.'} Calage géographique à vérifier.</div>
- <div class="hint">${Object.entries(v.sources).flatMap(([kind,src])=>[`<a href="${esc(window.ChartWorkbench.url(`/source/${kind}/${a.ad}`))}" target="_blank" rel="noopener">Ouvrir ${kind}</a>`,...(src.supplements||[]).map((p,i)=>`<a href="${esc(window.ChartWorkbench.url(`/source/${kind}/${a.ad}/${i}`))}" target="_blank" rel="noopener">Complément ${esc(kind)} : ${esc(p.name)}</a>`)]).join(' · ')}</div>
+ <div class="hint">${Object.entries(v.sources).flatMap(([kind,src])=>[`<a href="${esc(window.ChartWorkbench.url(`/source/${encodeURIComponent(kind)}/${encodeURIComponent(a.ad)}`))}" target="_blank" rel="noopener">Ouvrir ${esc(kind)}</a>`,...(src.supplements||[]).map((p,i)=>`<a href="${esc(window.ChartWorkbench.url(`/source/${encodeURIComponent(kind)}/${encodeURIComponent(a.ad)}/${Number(i)}`))}" target="_blank" rel="noopener">Complément ${esc(kind)} : ${esc(p.name)}</a>`)]).join(' · ')}</div>
  ${(v.quality?.unresolvedMapPages||[]).length?`<p class="notice">${v.quality.unresolvedMapPages.length} page(s) avec calage non résolu : les tracés correspondants ne sont pas placés sur la carte.</p>`:''}
  <h3>Tracé à contrôler</h3><select id="featureSelect" aria-label="Tracé sélectionné"></select><div id="routeInfo" class="route-info"></div>
  <div id="pointBox" hidden class="point-box"></div>
- <h3>Tours de piste · ft</h3><table class="circuit-table"><thead><tr><th>Carte / piste</th><th>Main</th><th>ALT</th><th>HGT</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-circuit="${esc(r.id)}" data-kind="${r.chartKind}"><td>${esc(r.chartKind)} ${esc(r.runway)}<span class="variant">${esc(r.id.split(':').at(-1))} · p.${r.pdfPage}</span></td><td><select data-field="hand" aria-label="Main ${esc(r.runway)}"><option value="">?</option><option ${r.hand==='MG'?'selected':''}>MG</option><option ${r.hand==='MD'?'selected':''}>MD</option></select></td><td><input aria-label="Altitude ${esc(r.runway)}" data-field="altitudeFt" type="number" min="0" max="30000" value="${r.altitudeFt??''}"></td><td><input aria-label="Hauteur ${esc(r.runway)}" data-field="heightFt" type="number" min="0" max="30000" value="${r.heightFt??''}"></td></tr>${r.conditions?`<tr><td colspan="4" class="hint">${esc(r.conditions)}</td></tr>`:''}`).join('')||'<tr><td colspan="4">Pas de TDP identifié pour cette sélection.</td></tr>'}</tbody></table>
+ <h3>Tours de piste · ft</h3><table class="circuit-table"><thead><tr><th>Carte / piste</th><th>Main</th><th>ALT</th><th>HGT</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-circuit="${esc(r.id)}" data-kind="${esc(r.chartKind)}"><td>${esc(r.chartKind)} ${esc(r.runway)}<span class="variant">${esc(r.id.split(':').at(-1))} · p.${num(r.pdfPage)}</span></td><td><select data-field="hand" aria-label="Main ${esc(r.runway)}"><option value="">?</option><option ${r.hand==='MG'?'selected':''}>MG</option><option ${r.hand==='MD'?'selected':''}>MD</option></select></td><td><input aria-label="Altitude ${esc(r.runway)}" data-field="altitudeFt" type="number" min="0" max="30000" value="${numOrEmpty(r.altitudeFt)}"></td><td><input aria-label="Hauteur ${esc(r.runway)}" data-field="heightFt" type="number" min="0" max="30000" value="${numOrEmpty(r.heightFt)}"></td></tr>${r.conditions?`<tr><td colspan="4" class="hint">${esc(r.conditions)}</td></tr>`:''}`).join('')||'<tr><td colspan="4">Pas de TDP identifié pour cette sélection.</td></tr>'}</tbody></table>
  <p class="hint">MG = main gauche · MD = main droite. ALT et HGT sont les valeurs publiées, parfois arrondies. « ? » = non établi.</p>
- ${(v.circuitCandidates||[]).length?`<details><summary>Valeurs ALT / HGT candidates sans piste (${v.circuitCandidates.length})</summary>${v.circuitCandidates.map(c=>`<div class="sequence">${esc(c.chartKind)} · p.${c.pdfPage} · ${c.altitudeFt} (${c.heightFt}) ft<small>À identifier : TDP, route ou autre annotation ; piste et main non établies.</small></div>`).join('')}</details>`:''}
+ ${(v.circuitCandidates||[]).length?`<details><summary>Valeurs ALT / HGT candidates sans piste (${v.circuitCandidates.length})</summary>${v.circuitCandidates.map(c=>`<div class="sequence">${esc(c.chartKind)} · p.${num(c.pdfPage)} · ${num(c.altitudeFt)} (${num(c.heightFt)}) ft<small>À identifier : TDP, route ou autre annotation ; piste et main non établies.</small></div>`).join('')}</details>`:''}
  <details><summary>Points et repères publiés (${a.points.length})</summary><div id="reportList"></div></details>
  ${v.procedureSequences?.length?`<details><summary>Séquences par piste (${v.procedureSequences.length})</summary>${v.procedureSequences.map(s=>`<div class="sequence">${esc(s.chartKind)} · ${esc(s.runways.join('/'))} · ${esc(s.pointCodes.join(' ↔ '))}<small>${esc(JSON.stringify(s.conditions))}</small></div>`).join('')}</details>`:''}
- <details><summary>Lecture de la carte et limites</summary>${Object.entries(v.charts).map(([kind,c])=>`<h3>${kind}</h3>${(c.notes||[]).map(t=>`<p>${esc(t)}</p>`).join('')}<p class="hint">SHA-256 ${esc(c.source?.sha256)}</p>`).join('')}</details>
+ <details><summary>Lecture de la carte et limites</summary>${Object.entries(v.charts).map(([kind,c])=>`<h3>${esc(kind)}</h3>${(c.notes||[]).map(t=>`<p>${esc(t)}</p>`).join('')}<p class="hint">SHA-256 ${esc(c.source?.sha256)}</p>`).join('')}</details>
  <details><summary>Consignes sources · texte extrait</summary><select id="noteSelect" aria-label="Page des consignes"></select><pre id="noteText" class="notes"></pre></details>`;
   const fs = features().filter(o => visible(o.kind)),
     sel = $('featureSelect');
@@ -849,7 +850,7 @@ function drawSource() {
       [tip[0] - 4.5 * u[0], tip[1] - 4.5 * u[1]],
       [tip[0] - 6 * u[0] - 2.5 * n[0], tip[1] - 6 * u[1] - 2.5 * n[1]]
     ].map(q => q.join(',')).join(' '));
-    head.setAttribute('fill', f.displayColor || (kind === 'VACH' ? '#009c48' : '#181818'));
+    head.setAttribute('fill', /^#[0-9a-fA-F]{3,8}$/.test(f.displayColor) ? f.displayColor : (kind === 'VACH' ? '#009c48' : '#181818'));
     head.setAttribute('stroke', '#fff');
     head.setAttribute('stroke-width', '.6');
     head.style.pointerEvents = 'none';
