@@ -25790,6 +25790,15 @@ def k744(c):
     c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
          (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
     c.eq((X.official is O, X.MIN_OFFICIAL, O.MIN_OFFICIAL), (True, 20, 20), 'xplane/build takes the SAME function as the engine, with the same threshold', what='one function')
+    import types
+    old = [{'zone': 'zf', 'route': 'F1', 'src': None}, {'zone': 'zf', 'route': 'F2', 'src': None}, {'zone': 'zk', 'route': 'K1', 'src': None}]
+    nav = types.SimpleNamespace(edges=list(old), coverage=[{'zone': 'zf', 'fresh': 0}, {'zone': 'zk', 'fresh': 25}])
+    gone = {'zf': O.freeze(nav, 'zf'), 'zk': O.freeze(nav, 'zk')}
+    nav.edges.append({'zone': 'zf', 'route': 'N1', 'src': 'xplane'})      # the network had begun to replace the set when an error stopped it
+    kept = (len(nav.edges), nav.coverage[0].get('frozen'), sorted(nav.frozen))
+    O.rollback(nav, gone)
+    c.eq((kept, sorted(e['route'] for e in nav.edges), nav.coverage[0].get('frozen'), nav.frozen), ((2, True, ['zf']), ['F1', 'F2', 'K1'], None, {}),
+         'an error between the withdrawal of the frozen set and its return (Sécurisation): `rollback` puts the frozen set back, takes off the legs of the network already laid for the zone and the mark; a zone with legs of its last cycle (zk) was never withdrawn', what='rollback')
 
 
 @case('K745', 'SOG-0738, the engine and the X-Plane network (invented base, a FALSE X-Plane folder: nothing of the user’s is read): WITHOUT a built network no route changes (not one leg of the frozen set is taken out); WITH it, it REPLACES the frozen set of a zone that is not official, which is kept (never purged), marked and restored when the network is empty or has no valid leg; an official zone and a zone with legs of its last cycle keep theirs',
@@ -25895,6 +25904,41 @@ def k746(c):
          'WITHOUT the network of the workstation: the frozen set is the fallback (cause `xplane-frozen`); the gesture « give the X-Plane folder » only for Morocco and Turkey, which the fallback can serve; Viet Nam is out of its region: no gesture', what='frozen')
     c.eq({z: pick(after, z) for z in ('ma', 'tr', 'vn')}, {'ma': ('fallback', 'xplane-frozen', 'give-xplane-folder'), 'tr': ('fallback', 'xplane', 'none'), 'vn': ('fallback', 'xplane-frozen', 'none')},
          'once the network holds Turkey the cause is `xplane` (the current fallback) and there is nothing to ask; the others keep the frozen set', what='built')
+
+
+@case('K747', 'SOG-0738 (the review of Sécurisation): on the REAL list of the zones of the base, every zone that holds at least 20 legs by kinds at its last cycle DECLARES a primary source that announces airways — so the new definition of the official network (a declaration AND 20 legs) never takes the « official » away from a zone that had it by its legs alone; the case is skipped when the base is not on this machine',
+      'K', static=True,
+      rule='SOG-0738, condition of Sécurisation: « avant, ≥ 20 tronçons suffisaient : fais constater par K-cas, sur la vraie liste des zones, que toute zone qui a ≥ 20 tronçons au dernier cycle déclare une telle source (sinon elle passe de « officielle » à « le repli s\'y ajoute ») »')
+def k747(c):
+    import importlib
+    import json
+    import os
+    import re
+    import sys
+    from lib import Skip
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import official as O
+    importlib.import_module('regen.base_sources')
+    base = ROOT / 'data' / 'sia' / 'base'
+    if not base.is_dir():
+        raise Skip('the base of the workstation (data/sia/base) is not here')
+    undeclared, seen = [], 0
+    for zone in sorted(os.listdir(base)):
+        folder = base / zone
+        cycles = sorted(n for n in os.listdir(folder) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', n) and (folder / n).is_dir()) if folder.is_dir() else []
+        if not cycles:
+            continue
+        try:
+            doc = json.loads((folder / cycles[-1] / 'airways.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        n = len(doc.get('data') or []) if isinstance(doc, dict) else 0
+        if n >= O.MIN_OFFICIAL:
+            seen += 1
+            if not O.declared(zone):
+                undeclared.append((zone, n))
+    c.ok(seen > 0, str(seen), 'the base holds zones with 20 legs by kinds at their last cycle')
+    c.eq(undeclared, [], 'every zone with at least 20 legs by kinds at its last cycle declares a primary source that announces airways: none of them loses its official network by the new definition', what='declared')
 
 
 @case('K748', 'Source profiles, SOG-0741 (lot sources): the CLOSED list of the hosts is a mapping « host → publisher » (AirNav Ireland: www.airnav.ie; Avians: eaip.avians.is and its second host eaip.isavia.is), the host of a profile that is fetched is registered for ITS publisher, and a reader follows a link only to a host of the SAME publisher as the entry host of the profile — a link to a listed host of ANOTHER publisher, to a host outside the list, or to a look-alike is refused (`aip.sources.may_follow`); the legacy reader of Avians follows exactly the hosts of its publisher',
