@@ -6777,8 +6777,8 @@ function routeStale(C = S.C) {
   };
 }
 /** SOG-0556 : la table des préfixes OACI d'aerodb (EAD_STATES), et la liste des zones (SOG-0735 (2)) — lues une fois (stale_line.js) ;
- *  null tant qu'elles ne le sont pas (la liste est redessinée à la réponse ; en attendant, le code). */
-const pageTables = (s = S) => SL.tables(s, s?.ctx.aerodb, () => !gone(s) && s.ralts?.list?.length && routeAltsDraw()),
+ *  null tant qu'elles ne le sont pas (la liste est redessinée à la réponse ; en attendant, le code ; jamais pendant un calcul, F238). */
+const pageTables = (s = S) => SL.tables(s, s?.ctx.aerodb, () => !gone(s) && s.ralts?.list?.length && !s.routeBusy && routeAltsDraw()),
   eadStates = () => pageTables().states;
 /** SOG-0548 : ce que Carburant tient des procédures d'un terrain — { SID, STAR } (vrai : au moins une lue dans la base) ; null tant que
  *  la base n'a pas répondu (la liste est redessinée à la réponse). Gardé par terrain (S.procHave), relu après une lecture. */
