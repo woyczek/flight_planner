@@ -22311,7 +22311,7 @@ def k736(c):
         name = p['file'].format(effective=day.strftime('%Y%m%d'), deposit=deposit.strftime('%Y%m%d'))
         c.eq(_json_schema_errors(p, schema), [], f'{sid}: the profile is valid against the schema of step 0a', what=sid + ' valid')
         c.eq((p['rank'], p['cadence'], tuple(p['contents']), p['licence'] == 'personal', p['zone'] in [z for z in ('dk', 'it', 'ch') if sid in BS.sources_of(z)], BS.HANDS[sid], p['intake']),
-             (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', 'deposit-pdf'),
+             (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', ['deposit-pdf']),
              f'{sid}: the profile says what the tables of today say (rank, cadence, contents, licence, zone, intake by hand)', what=sid + ' tables')
         c.eq((p['reader'], name, bool(reader.FILE.fullmatch(name)), p['layout'].get('direction'), reader.DIRECTION_LAYOUT['mode']),
              (reader_name, reader.file_name(day, deposit), True, mode, mode),
