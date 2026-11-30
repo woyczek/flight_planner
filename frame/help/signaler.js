@@ -271,6 +271,9 @@
     },
     mine: ['Mes signalements', 'My reports', 'Meine Meldungen', 'Mis informes'],
     mineNone: ['Aucun signalement pour l’instant.', 'No report yet.', 'Noch keine Meldung.', 'Ningún informe por ahora.'],
+    // SOG-0717 (français seul, dette SOG-0680) : la ligne du bloc d'état ; l'accord est fait par le cadre (« 1 signalement non envoyé », « 3 signalements non envoyés »)
+    unsentLine: ['{n} signalement(s) non envoyé(s) depuis le {date}'],
+    unsentOpen: ['Ouvrir'],
     state: {
       written: ['écrit', 'written', 'geschrieben', 'escrito'],
       read: ['lu par l’ergonome', 'read by the ergonomist', 'von der Ergonomie gelesen', 'leído por la ergonomía'],
@@ -540,7 +543,22 @@
       }
     };
   };
+  /** SOG-0717 : la ligne du bloc d'état « 1 signalement non envoyé depuis le {date} » (« Ouvrir » mène à Signaler, où le motif du refus est gardé) : la date est celle du plus ancien ; rien n'est dit quand rien n'attend, et rien
+   *  pendant le premier essai d'un envoi (un signalement n'est « non envoyé » qu'après un envoi échoué). Le cadre la montre (ctx.unsentRow). */
+  const unsentLine = (c, unsent) => {
+    const old = unsent.map(u => Date.parse(u.at)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+    c.unsentRow?.(unsent.length ? {
+      k: 'unsent',
+      text: c.t(T.unsentLine, {
+        n: unsent.length,
+        date: old ? new Date(old).toLocaleDateString('fr-FR') : '?'
+      }),
+      sub: c.t(T.unsentOpen),
+      go: '#signaler'
+    } : null);
+  };
   const saveStore = async (c, st) => {
+    unsentLine(c, st.unsent);
     try {
       await c.own?.put(STORE, {
         poste: st.poste,
@@ -1898,13 +1916,14 @@
   /** SOG-0717 : un signalement « non envoyé » (par le dépôt des données, un pilote) repart SANS ouvrir Signaler : le cadre l'appelle au retour de l'appli au premier plan et après une synchronisation réussie
    *  (la note du geste dit qu'il part « avec le prochain envoi réussi » : cela devient vrai). Rend le nombre parti. Un envoi en cours, un écran qui n'a pas de trigramme : rien. Ceux du poste (lanceur) attendent
    *  l'ouverture de l'écran, comme avant. */
-  async function flushUnsent(c) {
+  async function flushUnsent(c, lineOnly = false) {
     const tri = c?.trigram?.() || '';
-    if (FLUSHING || SENDING || !TRI.test(tri) || !c.data) return 0;
+    if (lineOnly || FLUSHING || SENDING || !TRI.test(tri) || !c.data) return void unsentLine(c, (await readStore(c)).unsent) || 0;
     FLUSHING = true;
     try {
       const st = await readStore(c),
         left = [];
+      unsentLine(c, st.unsent);
       let sent = 0;
       for (const u of st.unsent) {
         if (u.via !== 'pilote') {

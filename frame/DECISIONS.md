@@ -3424,3 +3424,10 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Brief checked, produced and readable**: the real editor page (launcher, real header) made the brief of the test mission with 4.2.1 — 2 pages, `%PDF`, the text read back by the pdf.js of the suite — and with 2.5.2 for comparison: the same two pages, the same text lengths (308 and 126 signs).
 - **Loading**: unchanged. `mission_editor.html` (a V2 CPCO page, not mine) still loads the library by a script tag when it opens; loading it only when a brief is asked is a change to that page by its owner (four functions test `window.jspdf`).
 - **Case I70** (red before: the 2.5.2 file wrote `/JS (x) >> /INJECTED (1)` and let a colour close the string of a free text annotation; with 4.2.1 both stay inside their string).
+
+## 30 November 2026 — the Status block says that reports wait (SOG-0717, the line)
+
+- **Decision** (the ergonomist, via the relay): « 1 signalement non envoyé depuis le {date} » / « {n} signalements non envoyés depuis le {date} », the date of the oldest; only after a FAILED send, never during the first try; « Ouvrir » leads to Signaler (the reason of the refusal is already kept there); French only (SOG-0680).
+- **Done**: the list `st.unsent` of the device (`device/signaler.json`) is filled only by a failed send, so « after a failed send » is its own rule; `signaler.js` `unsentLine(c, unsent)` builds the row and gives it to the frame (`ctx.unsentRow`), at every `saveStore` and at the start of the page (`reportsBack(true)` → `flushUnsent(c, true)`: the line, no sending: the retry stays at the foreground and after a synchronisation, as in A407 / A408). `statusItems()` shows the row (`unsentRow`) after the lines of the modules. No dot on the ⚙ (not asked). `frame/app.js` at 6 810 lines (three orphan comments removed).
+- **Case A416** (a device with 0, 3, 1 reports kept; captures 390 / 1280).
+
