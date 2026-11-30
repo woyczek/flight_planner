@@ -26562,3 +26562,49 @@ def k749(c):
          'the ways in and the template of the file of each: one date, the day of effect of the edition (a template with one date is an edition)', what='profiles')
     legacy = importlib.import_module('aip.readers')
     c.eq({i: (p['reader'], legacy.contract_of(p['reader'])) for i, p in prof.items()}, {'airnav': ('airnav_eaip', 'legacy'), 'avians': ('avians_eaip', 'legacy'), 'navpt': ('eaip_annexe15', 'legacy'), 'lfv': ('lfv_eaip', 'legacy')}, 'their readers are the ones written before the contract, in the closed table as `legacy` (kept as they are until their turn)', what='readers')
+
+
+@case('K758', 'Source profiles, SOG-0741 step 0c (1): the schema grows by TWO things — a date of the name of a file may be written AAAA-MM-JJ (`{effective:iso}`, the form of the files of the SIA), and the `reader` of a profile may name a reader of the PAGE in a SECOND closed table (`aip.readers.PAGE_READERS`, the ids of `SOURCES` of shared/aero_sources.js: sia, dircam, aixm5, geojson, openaip, xplane), compared with the file of the page both ways; a reader of the page has no module of the launcher to load; nothing else changes for the profiles that exist',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0741 0c (the ergonomist, 30 Nov 2026, decision 1): « OUI à `reader` d\'une page dans la seconde table close `page_readers`, et à la forme de date `{effective:iso}` » ; invented profile, nothing of the user\'s')
+def k758(c):
+    import datetime
+    import json
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles
+    from aip import readers, sets, sources
+    d = datetime.date
+    rule = sets.Rule({'zone': 'fr', 'file': 'XML_SIA_{effective:iso}.xml'})
+    c.eq((rule.dates_of('XML_SIA_2026-11-26.xml'), rule.dates_of('XML_SIA_20261126.xml'), rule.dates_of('XML_SIA_2026-13-40.xml'), rule.dates_of('XML_SIA_1999-11-26.xml'), rule.file_name(effective='2026-11-26'), rule.cycle_of('zones/fr/XML_SIA_2026-11-26.xml'), rule.name),
+         ({'effective': d(2026, 11, 26)}, None, None, None, 'XML_SIA_2026-11-26.xml', '2026-11-26', 'XML_SIA'),
+         'a date written AAAA-MM-JJ: read, written back, dated by its AIRAC cycle; the eight digits of the other form, an impossible day and a year out of 2000-2100 are no set', what='iso')
+    mixed = sets.Rule({'zone': 'xx', 'file': 'a_{amendment:iso}_{deposit}.geojson'})
+    c.eq((mixed.dates_of('a_2026-11-12_20261130.geojson'), mixed.file_name(amendment='2026-11-12', deposit=d(2026, 11, 30)), mixed.dates_of('a_20261112_20261130.geojson')),
+         ({'amendment': d(2026, 11, 12), 'deposit': d(2026, 11, 30)}, 'a_2026-11-12_20261130.geojson', None), 'each date has its own form in one template', what='mixed')
+    old = sets.Rule({'zone': 'be', 'file': 'aimbe_be_enr_{amendment}_{deposit}.geojson'})
+    c.eq((old.dates_of('aimbe_be_enr_20261126_20261129.geojson') is not None, old.dates_of('aimbe_be_enr_2026-11-26_20261129.geojson')), (True, None), 'the files that exist keep their form: the eight digits', what='unchanged')
+    base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'aimbe.json').read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        for sid, change in (('xxpage', dict(file='XML_{effective:iso}.xml', reader='aixm5', intake=['deposit-package'])), ('xxbadform', dict(file='XML_{effective:hex}.xml')),
+                            ('xxnoform', dict(file='XML_{effective:}.xml')), ('xxnoreader', dict(file='XML_{effective:iso}.xml', reader='nowhere')), ('xxtwice', dict(file='XML_{effective:iso}_{effective}.xml'))):
+            (folder / (sid + '.json')).write_text(json.dumps(dict(base, id=sid, zone='xx', cases=['K758'], **change)), encoding='utf-8')
+        found = sources.problems(str(folder))
+        loaded = sorted(sources.load(str(folder)))
+    c.eq((loaded, found), (['xxpage'], ['file:xxtwice', 'reader:xxnoreader', 'schema:xxbadform', 'schema:xxnoform']),
+         'a profile with a date of the iso form and a reader of the page is loaded; an unknown form, an empty form, a reader outside both tables and a date named twice are refused, each said', what='schema')
+    page = re.search(r'const SOURCES = \[(.*?)\}\];', (ROOT / 'shared' / 'aero_sources.js').read_text(encoding='utf-8'), re.S)
+    ids = tuple(re.findall(r"\bid: '([a-z0-9_]+)'", page.group(1)))
+    c.eq((sorted(readers.PAGE_READERS), sorted(ids)), (sorted(ids), sorted(readers.PAGE_READERS)), 'the second closed table is the list of the ids of SOURCES of the page, both ways (a reader added to the page enters the table by a decision, not by a profile)', what='table both ways')
+    try:
+        readers.load('aixm5')
+        loadable = True
+    except ValueError:
+        loadable = False
+    c.eq((readers.known('aixm5'), readers.known('nowhere'), readers.contract_of('aixm5'), readers.contract_of('model'), loadable, 'aixm5' in readers.TABLE), (True, False, 'page', 'v1', False, False),
+         'a reader of the page is known and has the contract « page »; it has no module of the launcher (load refuses it) and is not in the first table', what='page readers')

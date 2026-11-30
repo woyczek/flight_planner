@@ -24,17 +24,20 @@ TABLE = {
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 
+PAGE_READERS = ('sia', 'dircam', 'aixm5', 'geojson', 'openaip', 'xplane')      # the SECOND closed table (SOG-0741, 0c): the readers of the PAGE, the ids of `SOURCES` of shared/aero_sources.js (the formats that the page reads: AIXM 4.5 of the SIA, AIXM 5.1 of NATS, ENAIRE, DFS and the FAA, GeoJSON, openAIP, X-Plane…); a profile names one when the page, not a module of the launcher, reads the source. Nothing here is a path, a function name or a pattern; a case compares the list with the file of the page, both ways.
+
 
 def known(identifier):
-    return isinstance(identifier, str) and identifier in TABLE
+    return isinstance(identifier, str) and (identifier in TABLE or identifier in PAGE_READERS)
 
 
 def contract_of(identifier):
-    return TABLE[identifier][1]
+    """`v1`, `v1-package` or `legacy` (the modules of the launcher), `page` (a reader of the page)."""
+    return 'page' if identifier in PAGE_READERS else TABLE[identifier][1]
 
 
 def load(identifier):
     """The module of a reader of the table; ValueError for an identifier that is not a key (never an import of a name that comes from a file)."""
-    if not known(identifier):
-        raise ValueError('reader outside the closed table')
+    if not known(identifier) or identifier in PAGE_READERS:      # a reader of the page is read by the page: there is no module of the launcher to load
+        raise ValueError('reader outside the closed table, or read by the page')
     return importlib.import_module(TABLE[identifier][0])

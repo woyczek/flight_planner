@@ -15,7 +15,8 @@ def _airac_start(day):
     return aero_cycles.airac_start(day)
 
 TOKENS = ('effective', 'amendment', 'deposit', 'until')
-_SPLIT = re.compile(r'\{(effective|amendment|deposit|until)\}')
+_TOKEN = re.compile(r'\{(effective|amendment|deposit|until)(?::(iso))?\}')      # a named date and, after a colon, the FORM of its eight digits: none = AAAAMMJJ, `iso` = AAAA-MM-JJ
+_FORMS = {None: (r'\d{8}', '%Y%m%d'), 'iso': (r'\d{4}-\d{2}-\d{2}', '%Y-%m-%d')}
 
 
 def _day(value):
@@ -27,18 +28,24 @@ class Rule:
 
     def __init__(self, profile):
         template = str(profile['file'])
-        parts = _SPLIT.split(template)
-        self.names = parts[1::2]
+        parts, self.names, self.forms, at = [], [], {}, 0
+        for m in _TOKEN.finditer(template):
+            parts.append(template[at:m.start()])
+            self.names.append(m.group(1))
+            self.forms[m.group(1)] = m.group(2)
+            at = m.end()
+        parts.append(template[at:])
         if len(set(self.names)) != len(self.names) or len({'effective', 'amendment'} & set(self.names)) != 1:
             raise ValueError('the template of the file names one date twice, or does not name exactly one of {effective} and {amendment}')
         self.zone, self.template = str(profile['zone']), template
         self.start = 'effective' if 'effective' in self.names else 'amendment'
-        self.file = re.compile(''.join(re.escape(p) if i % 2 == 0 else f'(?P<{p}>\\d{{8}})' for i, p in enumerate(parts)) + r'\Z', re.A)
+        self.parts = parts
+        self.file = re.compile(re.escape(parts[0]) + ''.join(f'(?P<{n}>{_FORMS[self.forms[n]][0]})' + re.escape(parts[i + 1]) for i, n in enumerate(self.names)) + r'\Z', re.A)
         self.name = parts[0].rstrip('_')      # the name of the collection: what comes before the first date, without the last « _ »
 
     def file_name(self, **dates):
         """The name of the file for these dates (datetime.date or AAAA-MM-JJ), one per named date of the template."""
-        return self.template.format(**{k: _day(dates[k]).strftime('%Y%m%d') for k in self.names})
+        return self.parts[0] + ''.join(_day(dates[n]).strftime(_FORMS[self.forms[n]][1]) + self.parts[i + 1] for i, n in enumerate(self.names))
 
     def dates_of(self, name):
         """{ date name: datetime.date } of a file NAME (the last segment of a path), None when it is not of the rule or has an impossible date. The name comes from a folder that any pilot of the repository can fill: a year outside 2000-2100 is not a set."""
@@ -46,7 +53,7 @@ class Rule:
         if not m:
             return None
         try:
-            out = {k: datetime.date(int(v[:4]), int(v[4:6]), int(v[6:])) for k, v in m.groupdict().items()}
+            out = {k: datetime.date.fromisoformat(v) if self.forms[k] == 'iso' else datetime.date(int(v[:4]), int(v[4:6]), int(v[6:])) for k, v in m.groupdict().items()}
         except ValueError:
             return None
         return out if all(2000 <= d.year <= 2100 for d in out.values()) else None

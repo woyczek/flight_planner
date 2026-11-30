@@ -72,10 +72,10 @@
       "pattern": "^[a-z0-9][a-z0-9.-]{2,120}[a-z0-9]$"
     },
     "file": {
-      "description": "The template of the name of the dated file the build reads; the dates are NAMED: {effective} (the day the data takes effect), {amendment} (the date of the amendment), {deposit} (the day it was dropped), {until} (the day it stops being valid). The expression that recognises a name and the meaning of its dates are derived from it.",
+      "description": "The template of the name of the dated file the build reads; the dates are NAMED: {effective} (the day the data takes effect), {amendment} (the date of the amendment), {deposit} (the day it was dropped), {until} (the day it stops being valid); a date has the form AAAAMMJJ, or AAAA-MM-JJ when it is written `{effective:iso}`. The expression that recognises a name and the meaning of its dates are derived from it.",
       "type": "string",
       "maxLength": 120,
-      "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)\\})+$"
+      "pattern": "^(?:[A-Za-z0-9_.-]|\\{(?:effective|amendment|deposit|until)(?::iso)?\\})+$"
     },
     "reader": {
       "description": "The identifier of the reader, in the closed table « identifier → module » of tools/aip/readers/ (a profile never carries a path or a function name).",
