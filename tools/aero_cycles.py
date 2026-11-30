@@ -15,7 +15,7 @@ import re
 
 REF = datetime.date(2024, 1, 25)  # AIRAC 2401
 SOURCE_ID = r'[a-z][a-z0-9_]{1,23}'      # the shape of the id of a source: the pattern of the schema of the profiles (frame/aerodb/sources/schema.json), ONE bound for the verbs of the launcher (austrocontrol has 13 letters: the old bound of 12 refused it)
-CYCLED = {'sia': 'fr', 'nats': 'gb', 'enaire': 'es'}  # source cyclée → sa zone, ÉCRITE (les trois sources sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
+CYCLED = {'sia': 'fr', 'enaire': 'es'}  # source cyclée → sa zone, ÉCRITE (les deux sources sans profil) ; les autres viennent de leur profil (modules : shared/aero_zones.js, catalogue.js)
 from aip import sources as _profiles  # noqa: E402
 
 PROFILES = _profiles.load()      # SOG-0741 (0b): the sources with a profile (frame/aerodb/sources/<id>.json) are DERIVED, not written here; a new State adds a profile and no line of this file
@@ -23,7 +23,6 @@ RULES = {_sid: _profiles.rule_of(_p) for _sid, _p in PROFILES.items()}      # th
 CYCLED.update({_sid: _p['zone'] for _sid, _p in PROFILES.items()})      # source cyclée → sa zone
 ZONE_SOURCE = {z: s for s, z in CYCLED.items()}
 _SIA = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)(\d{4})-(\d{2})-(\d{2})\.xml$', re.I)
-_NATS = re.compile(r'^zones/gb/EG_AIP_DS_[A-Za-z0-9_]*?(\d{4})(\d{2})(\d{2})\.xml$')     # l'AIP seul date le cycle (SOG-0077) : un jeu de zones de drones ou d'obstacles daté d'un cycle PLUS TARD (EG_UAS_…_20261126) ne dit rien de l'AIP
 _ENAIRE = re.compile(r'^aixm5/LE_[A-Za-z0-9_]*_AIP_DS_FULL_(?:Airspace|EnRoute)\.xml$')
 _VALID = re.compile(rb'<gml:validTime>\s*<gml:TimePeriod[^>]*>\s*<gml:beginPosition>(\d{4})-(\d{2})-(\d{2})')
 ENAIRE_MAX = 64 * 1024 * 1024  # un jeu ENAIRE fait une dizaine de Mo : au-delà, il n'est pas lu pour son cycle
@@ -65,9 +64,6 @@ def cycled(rel, root=None, today=None):
         m = _SIA.match(rel)
         if m:
             return 'sia', airac_start(datetime.date(*map(int, m.groups())))
-        m = _NATS.match(rel)
-        if m:
-            return 'nats', airac_start(datetime.date(*map(int, m.groups())))
         for sid, rule in RULES.items():      # the sources with a profile: the name, the dates and the cycle come from the template of the profile (aip/sets.py)
             cycle = rule.cycle_of(rel)
             if cycle:
@@ -107,33 +103,9 @@ def aimbe_filter(rels, today=None):
     return profile_filter(rels, today)
 
 
-_NATS_SET = re.compile(r'^(zones/gb/EG_[A-Za-z0-9_]*?_)(\d{4})(\d{2})(\d{2})\.xml$')      # SOG-0740 : un jeu de données de NATS (AIP, obstacles, zones de drones) : son préfixe, puis la date de son cycle
-
-
-def nats_filter(rels):
-    """SOG-0740 : les chemins `rels` sans les fichiers de NATS (zones/gb/EG_…_AAAAMMJJ.xml) que la construction ne lit pas. Chaque jeu (AIP, obstacles, zones de drones : même préfixe, dates différentes) y a le fichier du cycle que la construction bâtit : celui de l'AIP le plus récent, comme le dit `report` ; dans chaque jeu, le plus récent dont le cycle n'est pas après celui-là (sans AIP : le plus récent). Chaque fichier est un jeu COMPLET : les lire tous écrivait chaque tronçon de voie
-    (3 651 tronçons pour 1 217 en trois fichiers) et chaque obstacle plusieurs fois. Les anciens fichiers restent où ils sont, ils ne sont pas lus ; l'ordre est gardé."""
-    rels = list(rels)
-    sets, aip = {}, []
-    for rel in rels:
-        rel = str(rel).replace(chr(92), '/')
-        m = _NATS_SET.match(rel)
-        if not m:
-            continue
-        try:
-            day = datetime.date(*map(int, m.groups()[1:]))
-        except ValueError:
-            continue
-        sets.setdefault(m.group(1), []).append((day, rel))
-        if _NATS.match(rel):
-            aip.append(airac_start(day))
-    limit = max(aip) if aip else None
-    keep = set()
-    for files in sets.values():
-        ok = [f for f in files if limit is None or airac_start(f[0]) <= limit]
-        if ok:
-            keep.add(max(ok)[1])
-    return [r for r in rels if not _NATS_SET.match(str(r).replace(chr(92), '/')) or str(r).replace(chr(92), '/') in keep]
+def nats_filter(rels, today=None):
+    """SOG-0740, SOG-0741 : les chemins `rels` sans les fichiers de NATS (zones/gb/) que la construction ne lit pas : `profile_filter` de la seule source `nats`, gardé sous son nom pour ses cas. Chaque jeu (AIP, obstacles, zones de drones : les RÔLES du profil) y a le fichier du cycle que la construction bâtit : celui de l'AIP le plus récent, comme le dit `report` ; dans chaque autre rôle, le plus récent dont le cycle n'est pas après celui-là (sans AIP : le plus récent). Chaque fichier est un jeu COMPLET : les lire tous écrivait chaque tronçon plusieurs fois. Les anciens fichiers restent où ils sont ; l'ordre est gardé ; ce qui n'est d'aucun rôle (un nom qui n'est pas l'un des trois) est laissé tel quel."""
+    return RULES['nats'].filter(rels, today) if 'nats' in RULES else list(rels)
 
 
 def latest_filter(rels, today=None):
@@ -157,7 +129,7 @@ def report(rels, today=None, root=None):
 
 
 EDITION_SOURCES = ()      # les sources publiées par ÉDITIONS, pas à chaque AIRAC (NAV Portugal : « valid from 01 OCT 2026 » reste en vigueur jusqu'à l'édition suivante) : l'édition détenue, déjà en vigueur, vaut le cycle en vigueur (SOG-0260) ; ce que dit leur profil (cadence editions)
-PERSONAL_CYCLED = ('nats', 'enaire')    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
+PERSONAL_CYCLED = ('enaire',)    # les sources datées sous licence d'usage personnel : lues seulement si la case « personnel » les déclare (shared/aero_zones.js, personal: 'licence' ; base/build, argument personal)
 
 
 EDITION_SOURCES = (*EDITION_SOURCES, *(i for i, p in PROFILES.items() if p['cadence'] == 'editions'))      # SOG-0741 : ce que dit un profil

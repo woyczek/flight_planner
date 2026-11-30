@@ -1,0 +1,33 @@
+{
+  "id": "nats",
+  "zone": "gb",
+  "kind": "enr",
+  "publisher": "NATS",
+  "country": "United Kingdom",
+  "contents": [
+    "airspace",
+    "aerodromes",
+    "navaids",
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "files": {
+    "aip": "EG_AIP_DS_FULL_{effective}.xml",
+    "obstacles": "EG_OBS_DS_AREA1_FULL_{effective}.xml",
+    "drones": "EG_UAS_FR_DS_AREA1_FULL_{effective}.xml"
+  },
+  "dating": [
+    "aip"
+  ],
+  "reader": "aixm5",
+  "cases": [
+    "K726",
+    "K733"
+  ]
+}

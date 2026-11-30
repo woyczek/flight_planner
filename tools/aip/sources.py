@@ -50,7 +50,7 @@ def _read(folder):
             problems.append(f'host:{sid}')
         else:
             try:
-                sets.Rule(p)
+                rule_of(p)
             except (ValueError, KeyError):
                 problems.append(f'file:{sid}')
                 continue
@@ -69,7 +69,8 @@ def problems(folder=None):
 
 
 def rule_of(profile):
-    return sets.Rule(profile)
+    """The rule of the dated files of a profile: `sets.Rule` for ONE template (`file`), `sets.RoleRules` for several, as named roles (`files` and `dating`)."""
+    return sets.RoleRules(profile) if 'files' in profile else sets.Rule(profile)
 
 
 def may_follow(profile, host):
