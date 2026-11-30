@@ -12126,8 +12126,8 @@ def k288(c):
     while time.time() < deadline and jobs.running():
         time.sleep(0.02)
     c.eq(jobs.view(a['job']).get('state'), 'done', 'the writer finishes undisturbed', what='writer')
-    c.ok(('base', 'status') in RJ.PARALLEL and ('pdf', 'status') in RJ.PARALLEL and ('base', 'cycle') in RJ.PARALLEL and ('base', 'build') not in RJ.PARALLEL and ('base', 'update') not in RJ.PARALLEL and RJ.PARALLEL <= RJ.READ_ONLY | {('pdf', 'status')},
-         str(sorted(RJ.PARALLEL)), 'only pure reads run in parallel: status, cycle, coverage, last, registry, fra-points, ground state, pdf status; never a build, an update, a pickup or a fetch')
+    c.ok(('base', 'status') in RJ.PARALLEL and ('pdf', 'status') in RJ.PARALLEL and ('base', 'cycle') in RJ.PARALLEL and ('base', 'scope') in RJ.PARALLEL and ('base', 'scope') in RJ.READ_ONLY and ('base', 'build') not in RJ.PARALLEL and ('base', 'update') not in RJ.PARALLEL and RJ.PARALLEL <= RJ.READ_ONLY | {('pdf', 'status')},
+         str(sorted(RJ.PARALLEL)), 'only pure reads run in parallel: status, cycle, coverage, scope, last, registry, fra-points, ground state, pdf status; never a build, an update, a pickup or a fetch')
     # the case of the screen: two reads in a row with NO job that writes (before: the second was refused 409)
     gate2 = threading.Event()
     slow_read = lambda job, args, ctx: (gate2.wait(10), {'ok': True, 'read': 2})[1]
