@@ -13243,7 +13243,7 @@ def f365(c):
         plans = [{ reasons: { unverifiable: [st('xa', '2031-10-01'), st('xb', '2031-09-03'), { code: 'network_gap', values: {} }] } },
           { reasons: { unverifiable: [st('xa', '2031-09-03'), st('be', '2031-10-01', { deposited: '2031-10-15' }), st('xc', 'bad')] } }],
         h = { tt, lang: () => 'fr', states: () => ({ XA: ['Xaland', 'Xaland', 'Xaland', 'Xaland'] }),
-          zones: () => [{ id: 'xa', prefixes: ['XA'], names: ['zone xa'] }, { id: 'xb', prefixes: ['QQ'], names: ['Bêland'] }] };
+          zones: () => [{ id: 'xa', prefixes: ['XA'], names: ['zone xa'] }, { id: 'xb', prefixes: ['QQ'], names: ['Bêland', 'Beland', 'Beland', 'Belandia'] }] };
       return [SL.staleLine(plans, h), SL.dropSaid(plans[1].reasons.unverifiable).map(r => r.values.zone),
         SL.dropSaid(plans[0].reasons.unverifiable).map(r => r.code), SL.staleLine([], h), SL.staleLine(null, h),
         SL.staleLine(plans, { ...h, lang: () => 'en', tt: (row, v = {}) => row[1].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? '') })];
@@ -13253,9 +13253,10 @@ def f365(c):
          what='line')
     c.eq(got[1:5], [['be', 'xc'], ['network_gap'], '', ''], 'the Belgian deposit line and an unreadable cycle stay in their group; the '
          'other reasons stay; no stale zone: no line', what='kept')
-    c.eq(got[5], 'Airways and points out of date: Xaland (cycle of 03/09/2031), Bêland (cycle of 03/09/2031); no more recent source.',
-         'in English the day before the month, as Données writes it (zone_stale.js dayText; red before: « 09/03/2031 », the US order)',
-         what='English date')
+    # a published zone carries its four names [fr, en, de, es] (aerodb zones()): the English sentence says the English one
+    c.eq(got[5], 'Airways and points out of date: Xaland (cycle of 03/09/2031), Beland (cycle of 03/09/2031); no more recent source.',
+         'in English the day before the month, as Données writes it (zone_stale.js dayText; red before: « 09/03/2031 », the US order); '
+         'the published zone named in the language of the sentence', what='English date')
     # B. the screen: « Contrôler » answers an invented route with two zones read at an old cycle and another point not verifiable
     st = _route_launcher(c, ['route/compute'])
     stale = lambda z: {'code': 'stale_cycle', 'values': {'zone': z, 'cycle': '2026-10-01', 'routes': ['UN10']},
