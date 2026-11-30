@@ -1,0 +1,76 @@
+"""What every ENR reader shares (SOG-0741, 0b): the closed list of the refusals, the bounds, and `convert`, the one function that turns the reading of a document into a derivative set.
+
+A reader (`aip/readers/<family>.py`) only IDENTIFIES a document and READS its points and legs; everything else is common and written once: the part check, the dates of the set, the bounds, the GeoJSON, the check that no number is infinite. A reader never writes a file, never reads one (it is given the TEXTS of the pages), never calls the network, a process or `eval`, and never tests which source it serves (`profile['id']` is not read: a layout is a FAMILY; what differs between two States is in the `layout` and the `country` of their profiles).
+"""
+import datetime
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import eaip_annexe15 as core  # noqa: E402
+
+REASONS = ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values')      # the CLOSED list of the refusals of a reader (the screen says each in words; `unread-direction` belongs to the writer)
+MAX_PAGES_LIMIT = 2000
+MAX_AHEAD_DAYS = 56      # a set whose latest amendment date is more than two cycles after the day of the deposit is not taken (a misread date)
+KEEP_SETS = 2      # sets kept at most in a zone: the one in force and the one published in advance
+MAX_NM = 2000      # a published distance beyond (or zero, or infinite) is not a leg
+MAX_LINE = 400      # a printed line is short: a longer one is never searched (a bounded scan, no regular expression runs on it)
+
+
+class Refusal(ValueError):
+    """A document that the reader does not take: `reason` is one of REASONS, `message` is said to the user in clear."""
+
+    def __init__(self, reason, message):
+        super().__init__(message)
+        if reason not in REASONS:
+            raise ValueError('refusal outside the closed list')
+        self.reason, self.message = reason, message
+
+
+def day_of(value):
+    return value if isinstance(value, datetime.date) else datetime.date.fromisoformat(str(value))
+
+
+def lines_of(text):
+    """The non-empty lines of a page, stripped, each cut to MAX_LINE (a line of 100 000 spaces is a line of none)."""
+    return [' '.join(line.split())[:MAX_LINE] for line in str(text).splitlines() if line.strip()]
+
+
+def dated(info, deposit):
+    """(date of the latest amendment, day of the deposit) of a document read by `identify`; Refusal no-amendment when the date is more than MAX_AHEAD_DAYS after the deposit."""
+    try:
+        eff, dep = day_of(info['latest']['date']), day_of(deposit)
+    except (KeyError, TypeError, ValueError):
+        raise Refusal('no-amendment', 'the date of the amendment is unreadable') from None
+    if (eff - dep).days > MAX_AHEAD_DAYS:
+        raise Refusal('no-amendment', f'the latest amendment date ({eff.isoformat()}) is more than {MAX_AHEAD_DAYS} days after the day of the deposit: the set is not taken')
+    return eff, dep
+
+
+def convert(reader, profile, rule, texts, deposit, *, native=None):
+    """(GeoJSON, number of points, number of legs, identity, (effective date, deposit day)) of the document `texts` (the text of each page) deposited on `deposit`, read by the module `reader` of the family of `profile`; `rule` is the `aip.sets.Rule` of the profile. Refusal: not-enr, too-many-pages, no-amendment, not-routes, no-routes, too-many-objects, bad-values."""
+    if not isinstance(texts, (list, tuple)) or not texts or any(not isinstance(t, str) for t in texts):
+        raise Refusal('not-enr', 'the document has no readable page')
+    if len(texts) > min(reader.MAX_PAGES, MAX_PAGES_LIMIT):
+        raise Refusal('too-many-pages', 'the document is too large')
+    info = reader.identify(texts, profile)
+    if info.get('part') not in (profile.get('layout') or {}).get('parts', ['3.2']):
+        raise Refusal('not-routes', f'ENR {info.get("part")}: this part does not give the routes (nothing is read, nothing is kept)')
+    eff, dep = dated(info, deposit)
+    got = reader.read(texts, profile, native=native) if native is not None else reader.read(texts, profile)
+    points, segments, stats = got['points'], got['segments'], dict(got.get('stats') or {})
+    if not segments:
+        raise Refusal('no-routes', 'no leg confirmed by its two points and its printed distance')
+    if len(points) > core.MAX_POINTS or len(segments) > core.MAX_SEGMENTS:
+        raise Refusal('too-many-objects', 'too many points or legs: these are not the expected pages')
+    g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR 3.2", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
+    g['amendment'] = dict(info['latest'], pages=info.get('pages', len(texts)))
+    g['deposited'] = dep.isoformat()
+    g['skipped'] = {k: v for k, v in stats.items() if isinstance(v, int) and not isinstance(v, bool)}
+    g['routes'] = sorted({s['route'] for s in segments})
+    try:
+        json.dumps(g, allow_nan=False)
+    except ValueError:
+        raise Refusal('bad-values', 'a value read is not a finite number: the set is not taken') from None
+    return g, len(points), len(segments), info, (eff, dep)
