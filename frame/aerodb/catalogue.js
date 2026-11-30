@@ -1009,7 +1009,13 @@
     group: 'base',
     zones: ['at'],
     fetch: {
-      how: 'none'
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'ENR 3.2 (PDF)',
+      pick: {
+        glob: '*.pdf',
+        name: 'ENR 3.2 (PDF)'
+      }
     },
     build: {
       runtime: 'worker',
@@ -1032,14 +1038,39 @@
     localOnly: false,
     lic: ['Usage personnel ; conditions d’Austro Control applicables.', 'Personal use; Austro Control terms apply.',
       'Persönliche Nutzung; Bedingungen von Austro Control gelten.', 'Uso personal; condiciones de Austro Control.'
-    ]
+    ],
+    steps: {
+      page: {
+        url: 'https://www.austrocontrol.at/',
+        home: 'https://www.austrocontrol.at/'
+      },
+      files: [{
+        name: 'ENR 3.2 (PDF)',
+        verified: false, // the page of the file and its path are not known yet (the user's answer, Q-0161): the home page of the publisher, nothing guessed
+        what: ['ENR 3.2 Autriche (PDF)', 'Austria ENR 3.2 (PDF)', 'ENR 3.2 Österreich (PDF)', 'ENR 3.2 Austria (PDF)'],
+        where: ['site de l’éditeur › à vérifier', 'publisher’s site › to be checked', 'Website des Herausgebers › zu prüfen',
+          'sitio del editor › por comprobar'
+        ],
+        gives: ['Points et tronçons RNAV, avec leur sens ; vérifier l’édition auprès du fournisseur.',
+          'RNAV points and segments, with their direction; verify the edition with the publisher.',
+          'RNAV-Punkte und -Segmente mit Richtung; Ausgabe beim Herausgeber prüfen.',
+          'Puntos y tramos RNAV, con su sentido; comprobar la edición con el editor.'
+        ]
+      }]
+    }
   }, {
     id: 'fintraffic',
     rhythm: 'airac',
     group: 'base',
     zones: ['fi'],
     fetch: {
-      how: 'none'
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'ENR 3.2 (PDF)',
+      pick: {
+        glob: '*.pdf',
+        name: 'ENR 3.2 (PDF)'
+      }
     },
     build: {
       runtime: 'worker',
@@ -1061,7 +1092,28 @@
     localOnly: false,
     lic: ['Usage personnel ; conditions de Fintraffic applicables.', 'Personal use; Fintraffic terms apply.',
       'Persönliche Nutzung; Bedingungen von Fintraffic gelten.', 'Uso personal; condiciones de Fintraffic.'
-    ]
+    ],
+    steps: {
+      page: {
+        url: 'https://www.fintraffic.fi/',
+        home: 'https://www.fintraffic.fi/'
+      },
+      files: [{
+        name: 'ENR 3.2 (PDF)',
+        verified: false, // the page of the file and its path are not known yet (the user's answer, Q-0161): the home page of the publisher, nothing guessed
+        what: ['ENR 3.2 Finlande (un PDF par voie)', 'Finland ENR 3.2 (one PDF per route)',
+          'ENR 3.2 Finnland (ein PDF je Strecke)', 'ENR 3.2 Finlandia (un PDF por ruta)'
+        ],
+        where: ['site de l’éditeur › à vérifier', 'publisher’s site › to be checked', 'Website des Herausgebers › zu prüfen',
+          'sitio del editor › por comprobar'
+        ],
+        gives: ['Points et tronçons RNAV, avec leur sens ; vérifier l’édition auprès du fournisseur.',
+          'RNAV points and segments, with their direction; verify the edition with the publisher.',
+          'RNAV-Punkte und -Segmente mit Richtung; Ausgabe beim Herausgeber prüfen.',
+          'Puntos y tramos RNAV, con su sentido; comprobar la edición con el editor.'
+        ]
+      }]
+    }
   }, {
     id: 'skyguide',
     rhythm: 'airac',
