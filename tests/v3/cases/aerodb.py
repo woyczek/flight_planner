@@ -8589,8 +8589,8 @@ def k183(c):
             if f.get('where') and not all(' › ' in w or w.startswith('http') for w in f['where']):
                 bad.append(tag + ' where is not a path')
     c.ok(not bad and len(r['steps']) >= 10, str(bad) + ' ' + str(sorted(r['steps'])), 'every file taken by hand has what, where (a path) and file in four languages, and says if its path was followed')
-    c.eq(sorted(unverified), sorted(['enav:LI_ENR_3_2_en.pdf', 'ukmil:ENR-5-2.pdf', 'vac:AD-2.<OACI>.pdf']),
-         'the paths the sites did not let us follow (ENAV since lot A: the EAD path is verified, the ENAV download path is not; UK Mil, VAC) are marked « à vérifier »: nothing else, and nothing guessed (the FAA, DIRCAM and FRA paths were given by the user: SOG-0273)', what='unverified')
+    c.eq(sorted(unverified), sorted(['austrocontrol:ENR 3.2 (PDF)', 'enav:LI_ENR_3_2_en.pdf', 'fintraffic:ENR 3.2 (PDF)', 'ukmil:ENR-5-2.pdf', 'vac:AD-2.<OACI>.pdf']),
+         'the paths the sites did not let us follow (ENAV since lot A: the EAD path is verified, the ENAV download path is not; UK Mil, VAC) and the pages of the files of Austria and Finland (the user\'s answer is awaited, Q-0161: the home page of the publisher, nothing guessed) are marked « à vérifier »: nothing else, and nothing guessed (the FAA, DIRCAM and FRA paths were given by the user: SOG-0273)', what='unverified')
     nv = r['steps']['naviair']
     ek = [f for f in nv if f['file'] == 'EK_ENR_3_1_en.pdf']
     c.eq([('01. AIP Danmark' in f['where'][1], '03. AIP Færøerne' in f['where'][1]) for f in ek], [(True, False), (False, True)], 'the two « EK » of Naviair (Denmark and the Faroe Islands) bear the same name and are told apart by their path', what='EK')
