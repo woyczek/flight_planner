@@ -302,6 +302,16 @@ def record_sources(data, airports):
     return out
 
 
+def in_region(root):
+    """Les zones de la région de route que le repli X-Plane sert (les zones dont une boîte de frame/aerodb/zones.js coupe `regen.xplane.REGION`) ; l'ensemble vide si l'outil ne se laisse pas lire."""
+    try:
+        from regen import xplane
+        boxes = xplane._boxes(root)
+        return {z for z, b in boxes.items() if xplane._in_region(b)}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
 def build(data, root=None, readers=None):
     """La table de `_build`, avec SA liste de fichiers illisibles (locale à l'appel : un appel imbriqué ou parallèle ne touche pas à celle d'un autre)."""
     sink, before = [], getattr(LOCAL, 'sink', None)
@@ -339,6 +349,7 @@ def _build(data, root, readers, unreadable):
         if icao in owner:
             by_zone.setdefault(owner[icao], {})[icao] = v
     out = []
+    region = in_region(root)      # SOG-0738 : les zones de la RÉGION du repli X-Plane (tools/regen/xplane.py)
     for z in sorted(zones):
         e = zones[z]
         wired, _none = scope_rows.wired_readers(z, readers)
@@ -349,7 +360,7 @@ def _build(data, root, readers, unreadable):
         facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones},
                  'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': points_of(data, z),
                  'old_reader': old_reader(data, z, e.get('cycle'), parser),
-                 'legacy': {'held': legacy[0], 'cycle': legacy[1]},
+                 'legacy': {'held': legacy[0], 'cycle': legacy[1]}, 'region': z in region,
                  'airports': mine, 'readers': wired, 'record_sources': record_sources(data, [a for a, v in mine.items() if v['SID'] or v['STAR'] or v['APP']]),
                  'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
                  'ground': {'airports': [a for a in ground if owner.get(a) == z], 'sources': ['aip-ground']}}

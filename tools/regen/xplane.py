@@ -14,6 +14,7 @@ import re
 import personal_use
 import safe_json
 import xplane_net
+from route_engine import official
 
 MIN_OFFICIAL = 20          # un État dont la base a moins de tronçons de voie n'a pas de réseau officiel ; SOG-0748 : un État dont moins de MIN_OFFICIAL tronçons portent un SENS lu n'a pas non plus le sens (le repli le lui donne)
 REGION = (-32.0, 24.0, 62.0, 75.0)      # (ouest, sud, est, nord) : la région que le moteur de route sert (Europe, Méditerranée, Atlantique Nord) : le repli ne lit pas le monde
@@ -65,7 +66,7 @@ def without_network(data, boxes):
                 n = len(d) if isinstance(d, list) else 0
                 k = sum(1 for w in d if isinstance(w, dict) and w.get('dir') in ('F', 'B', 'FB')) if n else 0      # SOG-0748 : les tronçons dont le sens est lu
                 break
-        if n < MIN_OFFICIAL or k < MIN_OFFICIAL:
+        if not official.is_official(z, n) or k < MIN_OFFICIAL:      # SOG-0738 : la MÊME définition du réseau officiel que le moteur (une source primaire déclarée annonce des voies ET ≥ 20 tronçons par genres au dernier cycle)
             out.append(z)
     return out
 
