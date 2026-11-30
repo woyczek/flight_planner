@@ -450,7 +450,11 @@ def _reserve(data, source, create=False):
     folder = os.path.join(base, *COLLECTION_FOLDER, source)
     if create:
         os.makedirs(folder, exist_ok=True)
-    if os.path.lexists(folder) and (os.path.islink(folder) or os.path.commonpath([os.path.realpath(folder), base]) != base):
+    try:
+        outside = os.path.lexists(folder) and (os.path.islink(folder) or os.path.commonpath([os.path.realpath(folder), base]) != base)
+    except ValueError:      # another drive (a junction): outside
+        outside = True
+    if outside:
         raise OSError('réserve hors de data/ ou lien')
     return folder
 
@@ -560,7 +564,7 @@ def _known_routes(base, zone):
         return []
     if not cycles:
         return []
-    doc, why = safe_json.read(os.path.join(folder, cycles[-1], 'airways.json'), 256 * 1024 * 1024, encoding='utf-8')
+    doc, why = safe_json.read(os.path.join(folder, cycles[-1], 'airways.json'), 80 * 1024 * 1024, encoding='utf-8')
     rows = doc.get('data') if not why and isinstance(doc, dict) else None
     return sorted({r['route'] for r in rows if isinstance(r, dict) and isinstance(r.get('route'), str) and len(r['route']) <= 12}) if isinstance(rows, list) else []
 
@@ -580,83 +584,97 @@ def assemble(data, source, today=None, cancelled=None):
         snapshot = sorted(f[0] for f in _files(folder) if PIECE_NAME.match(f[0]))
     if not snapshot:
         raise Refused('unrecognised', 'aucune pièce en réserve', EXPECTED, code='empty-collection')
-    deadline = time.monotonic() + COLLECT_TIME
-    discarded, items = [], []
+    import shutil
+    from aip_pdf_directions import forget
+    try:
+        deadline = time.monotonic() + COLLECT_TIME
+        discarded, items = [], []
 
-    def stop():
-        if time.monotonic() > deadline:
-            raise Refused('unrecognised', 'délai de l’assemblage dépassé', EXPECTED, code='pdf-timeout')
-        return bool(cancelled and cancelled())
+        def stop():
+            if time.monotonic() > deadline:
+                raise Refused('unrecognised', 'délai de l’assemblage dépassé', EXPECTED, code='pdf-timeout')
+            return bool(cancelled and cancelled())
 
-    def pages_of(path):
-        texts, total = _pdf_first(path, base)
-        if not isinstance(total, int) or not 1 <= total <= reader.MAX_PAGES or len(texts) != total:
-            raise Refused('unrecognised', 'pages hors limite', EXPECTED, code='too-many-pages')
-        return texts, total
-    for name in snapshot:
-        if stop():
-            return {'ok': False, 'cancelled': True}
-        path, digest = os.path.join(folder, name), name[:-4]
-        try:
-            if _sha(path) != digest:
-                discarded.append({'sha256': digest, 'why': 'changed'})
-                continue
-            info = reader.identify(pages_of(path)[0], p)
-            if info.get('part') not in (p.get('layout') or {}).get('parts', ['3.2']):
-                discarded.append({'sha256': digest, 'why': 'not-routes'})
-                continue
-            items.append({'sha': digest, 'route': info['amendments'][0]['route'], 'date': common.day_of(info['latest']['date'])})
-        except Refused as r:
-            discarded.append({'sha256': digest, 'why': r.code or r.reason})
-        except common.Refusal as r:
-            discarded.append({'sha256': digest, 'why': r.reason})
-    plan = C.select(items, day)
-    converted, pages = {}, {}
-    for route, group in plan['chosen'].items():
-        for item in group:
+        def pages_of(path):
+            texts, total = _pdf_first(path, base)
+            if not isinstance(total, int) or not 1 <= total <= reader.MAX_PAGES or len(texts) != total:
+                raise Refused('unrecognised', 'pages hors limite', EXPECTED, code='too-many-pages')
+            return texts, total
+        for name in snapshot:
             if stop():
                 return {'ok': False, 'cancelled': True}
-            path = os.path.join(folder, item['sha'] + '.pdf')
+            path, digest = os.path.join(folder, name), name[:-4]
             try:
-                texts, total = pages_of(path)
-                native = _direction_native(path, base, keep=len(snapshot) + 2)      # the cache of the native evidence must hold every piece, or each one is read twice
-                converted[item['sha']] = common.convert(reader, p, rule, texts, day, native=native)[0]
-                pages[item['sha']] = total
+                if _sha(path) != digest:
+                    discarded.append({'sha256': digest, 'why': 'changed'})
+                    continue
+                info = reader.identify(pages_of(path)[0], p)
+                if info.get('part') not in (p.get('layout') or {}).get('parts', ['3.2']):
+                    discarded.append({'sha256': digest, 'why': 'not-routes'})
+                    continue
+                items.append({'sha': digest, 'route': info['amendments'][0]['route'], 'date': common.day_of(info['latest']['date'])})
             except Refused as r:
-                discarded.append({'sha256': item['sha'], 'route': route, 'why': r.code or r.reason})
+                discarded.append({'sha256': digest, 'why': r.code or r.reason})
             except common.Refusal as r:
-                discarded.append({'sha256': item['sha'], 'route': route, 'why': r.reason})
-    merged = C.merge(plan['chosen'], converted, day, pages)
-    g = merged['geojson']
-    if g is None:
-        raise Refused('unrecognised', 'aucune voie lue dans cette collection', EXPECTED, code='no-routes')
-    g.setdefault('editionVerified', False)
-    g['skipped'].setdefault('unjoined', 0)
-    points = sum(1 for f in g['features'] if f['properties'].get('sog') == 'point')
-    legs = sum(1 for f in g['features'] if f['properties'].get('sog') == 'airway')
-    dates = {rule.start: merged['amendment'], **({'deposit': day} if 'deposit' in rule.names else {})}
-    info = {'name': rule.file_name(**dates), source: {'geojson': g, 'points': points, 'segments': legs, 'effective': merged['amendment'], 'deposited': day, 'today': day}}
-    result = _write_pdf_enr(base, info, sum(os.path.getsize(os.path.join(folder, n)) for n in snapshot if os.path.isfile(os.path.join(folder, n))), g['collection']['sha256'], source)
-    kept = set(merged['pieces'])
-    waiting = {x['sha'] for x in plan['future']}
-    raw = os.path.join(base, *FOLDER)
-    os.makedirs(raw, exist_ok=True)
-    with COLLECT_LOCK:
-        for name in snapshot:
-            path = os.path.join(folder, name)
-            if name[:-4] in kept and os.path.isfile(path):
-                target = os.path.join(raw, f'{source}-{p["zone"]}-{name[:-4]}.pdf')
-                if os.path.lexists(target):
+                discarded.append({'sha256': digest, 'why': r.reason})
+            except OSError:
+                discarded.append({'sha256': digest, 'why': 'gone'})      # a concurrent upload cleaned the folder, or the piece is seven days old, or it was emptied
+        plan = C.select(items, day)
+        converted, pages = {}, {}
+        for route, group in plan['chosen'].items():
+            for item in group:
+                if stop():
+                    return {'ok': False, 'cancelled': True}
+                path = os.path.join(folder, item['sha'] + '.pdf')
+                try:
+                    texts, total = pages_of(path)
+                    if shutil.disk_usage(base).free < COLLECT_FREE:      # the native evidence of a piece is cached (up to 128 MB): the disk is looked at before each reading
+                        raise Refused('disk', 'pas assez de place sur le disque', EXPECTED, code='disk')
+                    native = _direction_native(path, base, keep=len(snapshot) + 2)      # the cache of the native evidence must hold every piece, or each one is read twice
+                    converted[item['sha']] = common.convert(reader, p, rule, texts, day, native=native)[0]
+                    pages[item['sha']] = total
+                except Refused as r:
+                    if r.code == 'disk':
+                        raise
+                    discarded.append({'sha256': item['sha'], 'route': route, 'why': r.code or r.reason})
+                except common.Refusal as r:
+                    discarded.append({'sha256': item['sha'], 'route': route, 'why': r.reason})
+                except OSError:
+                    discarded.append({'sha256': item['sha'], 'route': route, 'why': 'gone'})
+        merged = C.merge(plan['chosen'], converted, day, pages)
+        g = merged['geojson']
+        if g is None:
+            raise Refused('unrecognised', 'aucune voie lue dans cette collection', EXPECTED, code='no-routes')
+        g.setdefault('editionVerified', False)
+        g['skipped'].setdefault('unjoined', 0)
+        points = sum(1 for f in g['features'] if f['properties'].get('sog') == 'point')
+        legs = sum(1 for f in g['features'] if f['properties'].get('sog') == 'airway')
+        dates = {rule.start: merged['amendment'], **({'deposit': day} if 'deposit' in rule.names else {})}
+        info = {'name': rule.file_name(**dates), source: {'geojson': g, 'points': points, 'segments': legs, 'effective': merged['amendment'], 'deposited': day, 'today': day}}
+        result = _write_pdf_enr(base, info, sum(os.path.getsize(os.path.join(folder, n)) for n in snapshot if os.path.isfile(os.path.join(folder, n))), g['collection']['sha256'], source)
+        kept = set(merged['pieces'])
+        waiting = {x['sha'] for x in plan['future']}
+        raw = os.path.join(base, *FOLDER)
+        os.makedirs(raw, exist_ok=True)
+        with COLLECT_LOCK:
+            for name in snapshot:
+                path = os.path.join(folder, name)
+                if name[:-4] in kept and os.path.isfile(path):
+                    target = os.path.join(raw, f'{source}-{p["zone"]}-{name[:-4]}.pdf')
+                    if os.path.lexists(target):
+                        _drop(path)
+                    else:
+                        os.replace(path, target)      # the original stays for the replay, as for every deposit
+                elif name[:-4] not in waiting:
                     _drop(path)
-                else:
-                    os.replace(path, target)      # the original stays for the replay, as for every deposit
-            elif name[:-4] not in waiting:
-                _drop(path)
-            if name[:-4] not in waiting:
-                _drop(os.path.join(folder, name[:-4] + '.json'))
-    held = set(_known_routes(base, p['zone']))
-    return {**result, 'collection': True, 'pieces': len(kept), 'routes': merged['routes'], 'replaced': plan['replaced'], 'future': plan['future'], 'left_out': merged['left_out'], 'discarded': discarded,
-            'points_in_conflict': len(merged['points_in_conflict']), 'legs_removed': merged['legs_removed'], 'known_missing': sorted(held - set(merged['routes']))}
+                if name[:-4] not in waiting:
+                    _drop(os.path.join(folder, name[:-4] + '.json'))
+        held = set(_known_routes(base, p['zone']))
+        return {**result, 'collection': True, 'pieces': len(kept), 'routes': merged['routes'], 'replaced': plan['replaced'], 'future': plan['future'], 'left_out': merged['left_out'], 'discarded': discarded,
+                'points_in_conflict': len(merged['points_in_conflict']), 'legs_removed': merged['legs_removed'], 'known_missing': sorted(held - set(merged['routes']))}
+    finally:      # whatever the end (installed, refused, cancelled): the native caches of the pieces of THIS job are removed, so that the disk stays within the bounds of the reserve
+        for name in snapshot:
+            forget(name[:-4], base)
 
 
 def _sha(path):
