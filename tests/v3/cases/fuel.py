@@ -13302,6 +13302,56 @@ def f365(c):
         c.shot(f'F365_{c.design}_{w}_{c.lang}.png')
 
 
+@case('F367', 'Route: « Ce que le contrôle ne couvre pas » says the States whose airway direction comes from X-Plane — « Sens des voies '
+      'vérifié : {k}. Repris d’X-Plane : {x}. Inconnu : {u} ; une voie peut y être prise à contresens. », each part only when its list is '
+      'not empty; a State in fallback is never said « vérifié »', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True,
+      langs4=False,
+      rule='SOG-0748 lot 2 (AeroDB f7bb6bd9f: gaps { code: direction, known, fallback, unknown }, ICAO prefixes, sorted and disjoint, the '
+      'worst state of the zones of a State; without this lot a State in fallback was said in NO sentence); the ergonomist\'s words, French '
+      'only (SOG-0680); an invented fact, a fake launcher')
+def f367(c):
+    # A. the response keeps « fallback » (route_engine.js normalize) and the sentence says it (route_limits.js), on an invented table
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const RE = await import('/modules/fuel/route_engine.js'), RL = await import('/modules/fuel/route_limits.js'),
+        names = { XA: ['Xaland', 'Xaland', 'Xaland', 'Xaland'], XB: ['Xbland', 'Xbland', 'Xbland', 'Xbland'], XC: ['Xcland', 'Xcland', 'Xcland', 'Xcland'] },
+        tt = (row, v = {}) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? ''),
+        h = { tt, lang: () => 'fr', esc: s => s, TX: { rLimits: ['Ce que le contrôle ne couvre pas'] }, ROWS: {}, perfDefault: () => '',
+          states: () => names, zones: () => [] },
+        line = g => (RL.limitsHtml({ plans: [], gaps: [{ code: 'direction', ...g }], limitation: '', rad: null }, h)
+          .match(/data-gapdir>([^<]*)/) || [])[1] || '',
+        n = RE.normalize({ ok: true, alternatives: [], gaps: [{ code: 'direction', known: ['XA'], fallback: ['XB'], unknown: ['XC'] }] }, 'check', {});
+      return [n.gaps, line(n.gaps[0]), line({ known: ['XA'], fallback: ['XB'], unknown: [] }), line({ known: [], fallback: ['XB'], unknown: [] }),
+        line({ known: ['XA'], fallback: [], unknown: ['XC'] }), line({ known: ['XA'], fallback: [], unknown: [] })];
+    }""")
+    c.eq(got[0], [{'code': 'direction', 'known': ['XA'], 'fallback': ['XB'], 'unknown': ['XC']}],
+         'the answer keeps the States in fallback (red before: dropped)', what='normalize')
+    c.eq(got[1:], ['Sens des voies vérifié : Xaland. Repris d’X-Plane : Xbland. Inconnu : Xcland ; une voie peut y être prise à contresens.',
+                   'Sens des voies vérifié : Xaland. Repris d’X-Plane : Xbland.',
+                   'Sens des voies repris d’X-Plane : Xbland.',
+                   'Sens des voies vérifié : Xaland. Inconnu : Xcland ; une voie peut y être prise à contresens.',
+                   'Sens des voies vérifié sur toute la route.'],
+         'each part only when its list is not empty; the State in fallback never in « vérifié »; without fallback, as before', what='words')
+    # B. the screen at 390: the three lists of the invented fact
+    st = _route_launcher(c, ['route/compute'])
+    segs = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
+    st['alts'] = [dict(_alt(1, 'Direct', 'LFRS NTS1A NEPIX MEN1A LFML', 365, 270, segs), verdict='conform', violations=[], unverifiable=[])]
+    st['extra'] = {'gaps': [{'code': 'direction', 'known': ['ED'], 'fallback': ['LF'], 'unknown': ['LS']}]}
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=proc_docs() + proc_flight(), airfields=True)
+    wait_quote(c)
+    to_step(c, 1)
+    _compute_now(c, st)
+    L = f'{FUEL} [data-routealts] details[data-rlimits]'
+    c.until(f"!!document.querySelector('{L} [data-gapdir]')", timeout=10000, what='the direction line')
+    c.js(f"document.querySelector('{L}').open = true")
+    line = norm(c.text(f'{L} [data-gapdir]') or '')
+    c.eq(line, 'Sens des voies vérifié : Allemagne. Repris d’X-Plane : France. Inconnu : Suisse ; une voie peut y être prise à contresens.',
+         'France, in fallback, said « Repris d’X-Plane » and absent from « vérifié » (red before: France said nowhere)', what='screen')
+    c.js(f"document.querySelector('{L} [data-gapdir]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F367_{c.design}_390_{c.lang}.png')
+
+
 @case('F344', 'An aerodrome code the base does not know (« inconnu » under its field): no reading of procedures is offered for it — no '
       'button on its row of the Procedures card, no line « Aucune procédure de … » when the route is asked — the field already says « inconnu »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,

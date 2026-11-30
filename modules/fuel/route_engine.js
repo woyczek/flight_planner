@@ -871,15 +871,17 @@ export function normalize(res, action = 'compute', asked = null) {
     status: ['computed', 'proposal', 'none', 'faulty'].includes(res.status) ? res.status : !plans.length ? 'none' : plans[0].proposal ?
       'proposal' : plans[0].faulty ? 'faulty' : 'computed', // SOG-0532 (3) : 'faulty', la meilleure route rendue fautive
     cache: cacheOf(res.cache),
-    // SOG-0669 (AeroDB) : le sens des voies est une entrée sans phrase — { code: 'direction', known, unknown }, les États en
-    // préfixes OACI (quarante au plus, deux à quatre signes) ; écrite par l'écran dans sa langue (route_limits.js)
+    // SOG-0669 (AeroDB) : le sens des voies est une entrée sans phrase — { code: 'direction', known, fallback, unknown }, les États en
+    // préfixes OACI (quarante au plus, deux à quatre signes) ; écrite par l'écran dans sa langue (route_limits.js) ; SOG-0748 : fallback,
+    // les États dont le sens vient du réseau X-Plane local (le pire état de leurs zones : unknown, puis fallback, puis known)
     gaps: (Array.isArray(res.gaps) ? res.gaps : []).slice(0, 8).map(g => own(g, 'code') === 'direction' ? {
       code: 'direction',
       known: statesOf(own(g, 'known')),
+      fallback: statesOf(own(g, 'fallback')),
       unknown: statesOf(own(g, 'unknown'))
     } : {
       name: text(g?.name, 80),
       reason: text(g?.reason, 300)
-    }).filter(g => g.code === 'direction' ? g.known.length + g.unknown.length > 0 : g.name)
+    }).filter(g => g.code === 'direction' ? g.known.length + g.fallback.length + g.unknown.length > 0 : g.name)
   };
 }
