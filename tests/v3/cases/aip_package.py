@@ -76,6 +76,7 @@ def k742(c):
              (['cover', 'points', 'routes'], True, True, True, sorted(['eAIP/XX-GEN 0.1-en-GB.html', 'eAIP/XX-ENR 4.4-en-GB.html', 'eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html'])),
              'the members of the profile are read, by role (a list for a role that names several), and ONLY them: the member that no role names, the name that climbs and the absolute name are never read', what='members')
         c.eq(set(os.listdir(td)) - before, {'good.zip'}, 'nothing is extracted: the folder holds the archive and nothing else after the reading (no file, no folder, outside the archive neither)', what='nothing written')
+        c.eq(reason(make('glued.zip', {k.replace('eAIP/', 'evileAIP/'): v for k, v in _good().items()})), 'not-enr', 'a prefix that is not a folder (« evileAIP/ » glued to the names) is not a root', what='glued prefix')
         c.eq(reason(make('rooted.zip', _good('release-2026-11/'))), 'accepted', 'the members may sit under one root folder of the archive (the folder of the edition): it is found, not named by the profile', what='one root')
         two = {**_good('a/'), **_good('b/')}
         c.eq((reason(make('two.zip', two)), reason(make('none.zip', {'eAIP/other.html': 'x'})), reason(make('partial.zip', {k: v for k, v in _good().items() if 'ENR 3.3' not in k}))), ('not-enr', 'not-enr', 'not-enr'),

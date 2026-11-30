@@ -51,7 +51,7 @@ class Package:
     def roots(self, required):
         """The prefixes (folders of the archive, `''` for the top) under which EVERY name of `required` is a member; sorted."""
         anchor = required[0]
-        return sorted(n[:-len(anchor)] for n in self.names if n.endswith(anchor) and all(n[:-len(anchor)] + r in self.names for r in required))
+        return sorted(n[:-len(anchor)] for n in self.names if n.endswith(anchor) and (n[:-len(anchor)] == '' or n[:-len(anchor)].endswith('/')) and all(n[:-len(anchor)] + r in self.names for r in required))      # a root is the top of the archive or a FOLDER (« evilcover.html » is not under the root « evil »)
 
     def text(self, name, limit=None):
         member = self.zip.getinfo(name)
