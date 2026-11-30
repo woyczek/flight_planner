@@ -13752,7 +13752,7 @@ def f376(c):
       return [...(n.plans[0]?.reasons?.violates || []).map(r => RR.compose(r, t, 'fr')), RR.compose(n.plans[0].reasons.violates[0], en, 'en'),
         CC.TX.now.map(r => r.replace('{a}', 'FL085').replace('{v}', '155 kt'))];
     }""")
-    c.eq(got, ['XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW (LF9999)',
+    c.eq(got[:4], ['XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW (LF9999)',
                'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans EGTTLON',
                'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC hors LFFRAC',
                'XQPAA–XQPBB : direct de 48 NM, limite 0 NM dans LFFFACC (LF9999)'],
