@@ -88,6 +88,40 @@ FRA polygons, NPZ geometry, availability or all the RAD conditions that IFPS
 uses. Existing engine geometry checks remain in effect where their inputs
 exist; this tool does not invent the rest. `ifps_validated` is always `false`.
 
+## RAD stopping-stage diagnostics
+
+The workstation `check` and `compute` commands now add `rad_diagnostics` to their
+report. Capture is opt-in through `route_engine.rad_diagnostics.capture()`;
+ordinary solver calls retain their existing answer. The trace is recorded at
+the actual exits of `rad_flight.evaluate`, not by a second interpreter.
+
+Each undecided supported rule identifies its source sheet, row and rule id,
+the stopping stage (selection, target, parts, context, schedule, utilisation or
+condition), a stable code, the original source cells (one-based column numbers
+and headers) and the expression being evaluated. `investigate` gives possible
+next investigations, explicitly not proof that a datum is absent. A condition
+failure does not yet identify every failing atom inside a compound expression.
+
+`by_scope` separates the engine's flight-target list, unknown-space rules of
+crossed States and other candidates. `flight_target_by_stage` is the useful
+starting point for the next implementation lot; all candidates must not be
+counted as rules applicable to this flight. A source-reader change is needed
+only when the original data exists but is not extracted. Unsupported grammar
+belongs to the RAD interpreter; geometry, activation and aircraft context need
+their corresponding sourced inputs.
+
+Only the latest evaluation is retained, with a signature of the flight, level,
+time and legs. A trace for another evaluation is returned as unavailable rather
+than attached to the wrong route. The context is restored even on exceptions.
+At most 1,500 rule records are retained, cells and expressions at most 1,000
+characters each; clipping and omitted records are explicit. Rules outside the
+instrumented stages are counted in `undecided_without_trace`, never claimed as
+explained. The trace covers the bounded `checked.rad` list, not the entire RAD.
+
+The witnesses are the cases K1011-K1017 (`tests/v3/cases/rad_diagnostics.py`, invented rules): the trace has no effect on
+the evaluation, the two codes of a schedule and of a target, the duplicates, a trace never attached to another flight,
+the bounds, the restored context and the scope.
+
 ## Witnesses
 
 The offline witnesses are cases of the suite on INVENTED data (`tests/v3/cases/fra_routes.py`, K1003-K1009): cycle

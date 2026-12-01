@@ -5,6 +5,7 @@ reported as reviews; they never become permissions or silently pass as valid.
 import collections,functools,math,re
 from . import fra   # SOG-0081 : import relatif
 from . import geo
+from . import rad_diagnostics
 from . import rad_via      # SOG-0401 (forme B) : la SUITE d'un groupe VIA
 
 def active_during(clock,start,end):
@@ -547,39 +548,59 @@ def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None
     ctx['locate']=locate      # SOG-0561 lot 1 (voir not_verified)
     ctx['airway']=airway      # SOG-0401 : airway(alias,p,q) -> (tronçons de p à q dans le sens de la voie, tronçons en sens inverse) ou None si la voie ne relie pas p et q
     ctx['known']=known_ids;ctx['fl']=int(fl) if isinstance(fl,(int,float)) else None      # SOG-0401 : le niveau demandé (déposé), pour les conditions « RFL ABV FLnnn »
+    diagnostic=rad_diagnostics.begin(legs,dep,arr,when,fl)
     duplicates=collections.Counter((c['sheet'],c['id']) for c in candidates if c.get('change')!='DEL')
     for rule in candidates:
         if rule.get('change')=='DEL':continue
         v=rule['values'];sheet=rule['sheet']
         if sheet not in ['Annex 2B','Annex 3A DEP','Annex 3A ARR']:continue
-        if duplicates[(sheet,rule['id'])]>1:continue
+        if duplicates[(sheet,rule['id'])]>1:
+            rad_diagnostics.stalled(diagnostic,rule,'selection','duplicate-rule-id')
+            continue
         applicability,affected=target(rule,ctx,legs,rad)
-        if applicability is None:continue
+        if applicability is None:
+            rad_diagnostics.stalled(diagnostic,rule,'target','target-unresolved',(4,5,6,7))
+            continue
         plist=split_parts(v[8 if sheet=='Annex 2B' else 7],v[9 if sheet=='Annex 2B' else 8])      # SOG-0401 (forme A) : une partie par mode ; l'ancienne règle d'une partie en est le cas simple
-        if plist is None:continue
+        if plist is None:
+            rad_diagnostics.stalled(diagnostic,rule,'parts','parts-clock-mismatch',(8,9) if sheet=='Annex 2B' else (7,8),applicability=applicability)
+            continue
         # Check the entire passage interval, including midnight and activation
         # beginning during a segment, rather than only the departure clock.
         import datetime as dt
         timed=affected or ([i for i,l in enumerate(legs) if l['kind']=='SID'] if sheet.endswith('DEP') else [i for i,l in enumerate(legs) if l['kind'] in ['STAR','APPROACH_LINK']] if sheet.endswith('ARR') else list(range(len(legs))))
-        if not timed:continue      # SOG-0736 (b) : aucun tronçon à contrôler (un terrain sans SID ni STAR lue : la règle du départ ou de l'arrivée n'en vise aucun) : la règle n'est JAMAIS classée « hors horaire » (any([]) est faux) ni comptée décidée : elle reste « À interpréter »
+        if not timed:
+            rad_diagnostics.stalled(diagnostic,rule,'context','no-phase-legs',applicability=applicability)
+            continue      # SOG-0736 (b) : aucun tronçon à contrôler (un terrain sans SID ni STAR lue : la règle du départ ou de l'arrivée n'en vise aucun) : la règle n'est JAMAIS classée « hors horaire » (any([]) est faux) ni comptée décidée : elle reste « À interpréter »
         def run(applicability):
             outcomes=[]
             for util,clock in plist:
-                if not clock_ok(clock):return None
+                if not clock_ok(clock):
+                    rad_diagnostics.stalled(diagnostic,rule,'schedule','schedule-syntax',(9,) if sheet=='Annex 2B' else (8,),clock,applicability)
+                    return None
                 seen=[clock_active(clock,when+dt.timedelta(minutes=legs[i].get('time_start_min',0)),when+dt.timedelta(minutes=legs[i].get('time_end_min',legs[i].get('time_start_min',0)))) for i in timed]
-                if None in seen:return None      # « hiver (été) » qui ne dit pas la même chose : à examiner
+                if None in seen:
+                    rad_diagnostics.stalled(diagnostic,rule,'schedule','schedule-undecided',(9,) if sheet=='Annex 2B' else (8,),clock,applicability)
+                    return None      # « hiver (été) » qui ne dit pas la même chose : à examiner
                 if not any(seen):
                     outcomes.append((False,False,None,None));continue
                 m=re.fullmatch(r'(NOT AVBL FOR TFC|ONLY AVBL FOR TFC|COMPULSORY FOR TFC)(?:\s+(.*))?',util)
-                if not m:return None
+                if not m:
+                    rad_diagnostics.stalled(diagnostic,rule,'utilisation','utilisation-syntax',(8,) if sheet=='Annex 2B' else (7,),util,applicability)
+                    return None
                 test=condition(m[2] or '',ctx,rad)
-                if test is None:return None
+                if test is None:
+                    rad_diagnostics.stalled(diagnostic,rule,'condition','condition-undecided',(8,) if sheet=='Annex 2B' else (7,),m[2] or '',applicability)
+                    return None
                 mode=m[1];outcomes.append((True,(applicability and test) if mode=='NOT AVBL FOR TFC' else (applicability and not test) if mode=='ONLY AVBL FOR TFC' else (test and not applicability),mode,m[2]))
             return outcomes
         if applicability==UNSURE:
             # SOG-0401 : applicable ou non, on ne sait pas : décidée seulement si les deux hypothèses donnent la même réponse (alors, toujours « sans infraction » : sans objet = jamais d'infraction pour « NOT / ONLY », et la condition fausse = jamais pour « COMPULSORY ») ; sinon laissée à examiner
             first,second=run(True),run(False)
-            if first is None or second is None or [o[1] for o in first]!=[o[1] for o in second]:continue
+            if first is None or second is None:continue
+            if [o[1] for o in first]!=[o[1] for o in second]:
+                rad_diagnostics.stalled(diagnostic,rule,'target','airway-applicability-undecided',(4,5,6),applicability=UNSURE)
+                continue
             outcomes=first
         else:outcomes=run(applicability)
         if outcomes is None:continue
