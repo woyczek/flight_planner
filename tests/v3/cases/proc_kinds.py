@@ -3,7 +3,7 @@
 « La preuve est un CAS du dépôt, sorte par sorte, sur des données FABRIQUÉES. Jamais une mesure sur ses fichiers ou sur son poste. Une sorte sans cas n'est pas lue. » (the ergonomist, through the relay): the register `tools/proc_readers.py` says, for each reader with a reader, the kinds (`SID`, `STAR`, `IAC`: the approaches) that it reads — and this case READS the invented pages of the repository through each reader and compares: a kind that no page proves is not declared, a kind that a reader produces and the register does not say is red.
 
 Rules covered
-  * K797 the register and its proofs: the closed list of kinds, every entry says exactly the kinds that the invented pages of its reader give (the State pages of `tests/v3/fixtures/procedure_readers/`, and the public-domain subset of the CIFP of the FAA), the readers that no page proves (Austria, Belgium, Georgia, Armenia, Germany, the table ICAO) say none, `kinds_of(zone)` is the union for a State, and the register refuses a kind outside the list or claimed by an entry with no reader.
+  * K797 the register and its proofs: the closed list of kinds, every entry says exactly the kinds that the invented pages of its reader give (the State pages of `tests/v3/fixtures/procedure_readers/`, and the public-domain subset of the CIFP of the FAA), the readers that no page proves (Georgia, the table ICAO) say none, the charts of the French overseas aerodromes (FM, TF, NT, NW) are read by the SIA reader as France, `kinds_of(zone)` is the union for a State, and the register refuses a kind outside the list or claimed by an entry with no reader.
 """
 import sys
 from pathlib import Path
@@ -73,6 +73,11 @@ def k797(c):
          'the readers that no invented page proves say NONE (Georgia, the table ICAO, the ground names, and the States with no reader): to give them a kind, a page is invented and a case proves it', what='unproved')
     c.eq({z: R.kinds_of(z) for z in ('us', 'fr', 'gb', 'es', 'it', 'ie', 'at', 'be', 'de', 'am', 'ge', 'dk', 'se', 'xx')}, {'us': ('SID', 'STAR', 'IAC'), 'fr': ('SID', 'STAR', 'IAC'), 'gb': ('SID', 'STAR', 'IAC'), 'es': ('SID',), 'it': ('IAC',), 'ie': ('SID', 'STAR'), 'at': ('STAR',), 'be': ('IAC',), 'de': ('STAR',), 'am': ('STAR',), 'ge': (), 'dk': (), 'se': (), 'xx': ()},
          'the kinds of a State: the union of the kinds of the entries with a reader that name its zone; the table ICAO (no zone) and the local Swedish archive (no zone) prove nothing for a State; a State with no entry has none', what='by State')
+    import proc_fr_iac as F
+    overseas = {code: F.read_profile(_rows('fr/national/' + code + '-IAC.rows.txt'), code, f'AD_2_{code}_IAC_RWY{rw}_ILS_{v}_LOC_{v}.pdf', '2026-11-26') for code, rw, v in (('FMZK', '14', 'Z'), ('TFXC', '12', 'Y'), ('NTXA', '04', 'Y'), ('NWXB', '11', 'Y'))}
+    c.eq(({code: p is not None for code, p in overseas.items()}, R.kinds_of('fr'), [z for z in ('fm', 'tf', 'so', 'nl') if R.kinds_of(z)]),
+         ({'FMZK': True, 'TFXC': True, 'NTXA': True, 'NWXB': True}, ('SID', 'STAR', 'IAC'), []),
+         'the SIA reader reads the charts of the French overseas aerodromes (FM Réunion and Mayotte, TF Antilles and Guyane, NT French Polynesia, NW New Caledonia: invented pages) as approaches of FRANCE: the register attaches them to the zone `fr` and to no other — `fm` (Micronesia), `tf` (the TAAF), `so` (Somalia) and `nl` (the Netherlands) are other States, with no reader of the SIA', what='overseas')
     c.eq(R.register_problems(), [], 'the register has no problem', what='register')
     bad = [dict(R.READERS[0], kinds=('SID', 'XYZ')), dict(R.READERS[1], kinds=('SID', 'SID')), dict(R.READERS[2], kinds='SID'), dict(next(e for e in R.READERS if e['reader'] is None), kinds=('SID',))]
     c.eq(R.register_problems(bad), sorted(['kinds-not-closed:' + bad[0]['id'], 'kinds-not-closed:' + bad[1]['id'], 'kinds-not-closed:' + bad[2]['id'], 'kinds-without-reader:' + bad[3]['id']]), 'a kind outside the closed list, a kind said twice, kinds that are not a list, and kinds claimed by an entry with no reader are refused', what='refused')

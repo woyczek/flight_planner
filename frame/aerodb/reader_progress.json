@@ -144,25 +144,6 @@
     "state": "up-to-date",
     "unread": []
    },
-   "fm": {
-    "cause": "reader-to-write",
-    "documents": 12,
-    "done": 0,
-    "edition": null,
-    "family": null,
-    "n": 3,
-    "publisher": null,
-    "read": [],
-    "reads": null,
-    "referenced": true,
-    "source": null,
-    "state": "to-do",
-    "unread": [
-     "SID",
-     "STAR",
-     "IAC"
-    ]
-   },
    "fo": {
     "cause": "reader-to-write",
     "documents": 0,
@@ -180,7 +161,7 @@
    },
    "fr": {
     "cause": "all-read",
-    "documents": 1107,
+    "documents": 1138,
     "done": 3,
     "edition": null,
     "family": "proc_sia",
@@ -373,44 +354,6 @@
    "se": {
     "cause": "reader-to-write",
     "documents": 5,
-    "done": 0,
-    "edition": null,
-    "family": null,
-    "n": 3,
-    "publisher": null,
-    "read": [],
-    "reads": null,
-    "referenced": true,
-    "source": null,
-    "state": "to-do",
-    "unread": [
-     "SID",
-     "STAR",
-     "IAC"
-    ]
-   },
-   "so": {
-    "cause": "reader-to-write",
-    "documents": 4,
-    "done": 0,
-    "edition": null,
-    "family": null,
-    "n": 3,
-    "publisher": null,
-    "read": [],
-    "reads": null,
-    "referenced": true,
-    "source": null,
-    "state": "to-do",
-    "unread": [
-     "SID",
-     "STAR",
-     "IAC"
-    ]
-   },
-   "tf": {
-    "cause": "reader-to-write",
-    "documents": 15,
     "done": 0,
     "edition": null,
     "family": null,

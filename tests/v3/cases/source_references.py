@@ -64,6 +64,15 @@ def k787(c):
     c.eq(([(d['name'], d.get('address')) for d in xb['documents']], 'reference' in xb), ([('XB_ENR_3_2_en.pdf', None)], False), 'a name that is a local path or has a character that a name never has is not kept; an `http` address is not kept; a reference that is not a kept document is not said', what='refused names')
     c.eq((xa['procedures'], table['states']['xz'], 'xa' in table['states']), ({'SID': 2, 'IAC': 1}, {'documents': [], 'procedures': {'STAR': 1}}, True),
          'the charts of procedures (SID, STAR, IAC) are COUNTED by State, an original once whatever its copies, a State with charts only has a line with no document, a code of State that is not one is not counted', what='procedures')
+    sia = atlas()      # the atlas files an original by the prefix of its aerodrome: what the SIA publishes is France, whatever the prefix (FM, TF, SO, NT, NL...), and a look-alike host or an address with credentials is not the SIA
+    sia['originals'] += [{'id': 'p' * 64, 'name': 'XS_ENR_3_2_en.pdf', 'country': 'xs', 'section': 'ENR 3.2', 'publisherUrl': 'https://www.sia.aviation-civile.gouv.fr/dvd/eAIP_01_JAN_2026/FRANCE/XS_ENR_3_2_en.pdf'},
+                         {'id': 'q' * 64, 'name': 'XS_SID_ABCD_1.pdf', 'country': 'xs', 'section': 'SID', 'publisherUrl': 'https://www.sia.aviation-civile.gouv.fr/dvd/eAIP_01_JAN_2026/FRANCE/XS_SID_ABCD_1.pdf'},
+                         {'id': 'r' * 64, 'name': 'XT_ENR_3_2_en.pdf', 'country': 'xt', 'section': 'ENR 3.2', 'publisherUrl': 'https://www.sia.aviation-civile.gouv.fr.example.org/XT_ENR_3_2_en.pdf'},
+                         {'id': 's' * 64, 'name': 'XU_ENR_3_2_en.pdf', 'country': 'xu', 'section': 'ENR 3.2', 'publisherUrl': 'https://user:secret@www.sia.aviation-civile.gouv.fr/XU_ENR_3_2_en.pdf'}]
+    states = B.build(sia)['states']
+    c.eq(({z: [d['name'] for d in v['documents']] for z, v in states.items() if z in ('fr', 'xs', 'xt', 'xu')}, states['fr'].get('procedures'), 'xs' in states),
+         ({'fr': ['XS_ENR_3_2_en.pdf'], 'xt': ['XT_ENR_3_2_en.pdf'], 'xu': ['XU_ENR_3_2_en.pdf']}, {'SID': 1}, False),
+         'the documents and the charts of an original that the SIA publishes are those of France (`fr`), not of the State of the prefix of the aerodrome; a look-alike host, or an address that has credentials (so is no address), stays with its own State', what='SIA is France')
     text = B.text(table)
     leaks = [w for w in ('a' * 64, 'bytes', 'root', 'workstation', 'replay', 'installed', 'secret', 'token', 'C:', 'Users', '/original/', '20261129', '20261130', 'sha256', 'generatedAt') if w in text]
     c.eq(leaks, [], 'no hash, no path, no root, no size, no credential, no day of deposit, no date of generation anywhere in the table', what='private')
