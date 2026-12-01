@@ -13778,3 +13778,32 @@ def a419(c):
         c.eq(c.js(lst), [], 'the list is empty after the send', what='cleared')
         c.eq([c.js("async (u) => { try { await fetch(u); return 'alive' } catch { return 'freed' } }", u) for u in urls], ['freed'] * 3, 'the thumbnail addresses are freed at the send', what='freed at send')
     c.check_errors()
+
+
+@case('A420', "Help › Signaler, a pilot's photo (SOG-0693, Security's note): the header of a photo is read BEFORE it is decoded; one that announces more than 30 000 points a side or 256 million points is refused, named, and nothing is decoded; a 48-megapixel photo is still a photo", 'A',
+      tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule="SOG-0693 (Security, 1 Dec: « au-delà de 1,5 Mio… une image qui annonce des dizaines de milliers de points peut geler l'onglet »; the wide bound for the pilots' photos asked for after the workstation's one): signal_image.reduce() reads the announced dimensions (sniff, dims: the first 512 KB) before createImageBitmap; over 30 000 points a side or 256 million points it answers « too-large » and the screen names the photo (photoTooLarge, four languages) with the bounds; a photo that announces less (a 48-megapixel phone photo is 8 160 × 6 144) goes on to the decoding as before; a header that is not png, jpeg or webp (a HEIC) goes on too: the browser decides")
+def a420(c):
+    from cases.base_sources import _png
+    lang = c.lang
+    frag = {'fr': 'trop grande', 'en': 'too large', 'de': 'zu groß', 'es': 'demasiado grande'}[lang]
+    c.open('signaler', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
+    c.eq(c.js("document.querySelector('[data-shotsbox]').hidden"), False, 'a pilot may pick a photo', what='box')
+    c.js("(() => { const o = window.createImageBitmap.bind(window); window.__cib = 0; window.createImageBitmap = (...a) => { window.__cib++; return o(...a); }; })()")
+    note = "document.querySelector('[data-note]').textContent"
+    for name, w, h, what in (('wide.png', 40000, 10, 'one side over 30 000 points'), ('huge.png', 20000, 20000, '400 million points')):
+        c.page.set_input_files('[data-shots]', {'name': name, 'mimeType': 'image/png', 'buffer': _png(w, h)})
+        c.until(f"{note}.includes('{name}')", what=f'{name} is refused and named')
+        c.ok(frag in c.js(note) and '256' in c.js(note), c.js(note), f'{what}: the refusal says the photo is too large and the bounds')
+        c.eq([c.js('window.__cib'), c.js("document.querySelector('[data-shotslist]').textContent")], [0, ''], 'nothing was decoded, nothing is listed', what='no decode ' + name)
+    # a 48-megapixel photo (8 160 × 6 144) and a header that is not png, jpeg or webp go on to the decoding (this fake cannot be decoded: « illisible », not « trop grande »)
+    for name, buf in (('phone48.png', _png(8160, 6144)), ('IMG_1.heic', b'\x00\x00\x00\x18ftypheic' + b'\x00' * 64)):
+        c.page.set_input_files('[data-shots]', {'name': name, 'mimeType': 'image/png' if name.endswith('png') else 'image/heic', 'buffer': buf})
+        c.until(f"{note}.includes('{name}')", timeout=15000, what=f'{name} is read, then refused as unreadable by the browser')
+        c.ok(frag not in c.js(note), c.js(note), f'{name} is not said « too large »: its header is within the bound or unknown, the browser decides')
+    c.ok(c.js('window.__cib') >= 2, c.js('window.__cib'), 'both went on to createImageBitmap')
+    # a real photo goes through, as before
+    c.page.set_input_files('[data-shots]', {'name': 'IMG_0002.png', 'mimeType': 'image/png', 'buffer': _noise_png(200, 150)})
+    c.until("document.querySelector('[data-shotslist]').textContent.includes('IMG_0002.png')", timeout=30000, what='the photo is reduced and listed')
+    c.check_errors()

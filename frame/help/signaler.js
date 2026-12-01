@@ -183,6 +183,12 @@
       'Foto unlesbar: {name} — dieses Gerät kann sie nicht dekodieren ({why}).',
       'Foto ilegible: {name} — este dispositivo no puede decodificarla ({why}).'
     ],
+    photoTooLarge: [
+      'Photo refusée : {name} — trop grande : 30 000 points d’un côté et 256 millions de points au plus.',
+      'Photo refused: {name} — too large: 30,000 pixels a side and 256 million at most.',
+      'Foto abgelehnt: {name} — zu groß: höchstens 30.000 Pixel pro Seite und 256 Millionen.',
+      'Foto rechazada: {name} — demasiado grande: 30.000 píxeles por lado y 256 millones como máximo.'
+    ],
     photoHeavy: [
       'Photo trop lourde : {name} — {kb} Ko atteints au mieux après réduction, 400 Ko au plus.',
       'Photo too heavy: {name} — {kb} KB at best after reduction, 400 KB at most.',
@@ -1793,7 +1799,9 @@
           // LAQUELLE des deux causes, et avec quoi : illisible (l'erreur du navigateur) ou trop lourde (le poids atteint au mieux)
           ui.note = {
             kind: 'warn',
-            text: r.why === 'too-big' ? t(T.photoHeavy, {
+            text: r.why === 'too-large' ? t(T.photoTooLarge, {
+              name: text(f.name, 60)
+            }) : r.why === 'too-big' ? t(T.photoHeavy, {
               name: text(f.name, 60),
               kb: Math.round(r.bytes / 1024)
             }) : t(T.photoUnreadable, {

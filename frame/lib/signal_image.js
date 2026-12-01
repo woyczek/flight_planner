@@ -10,6 +10,8 @@ export const LIMITS = {
   b64: 546136, // la longueur du base64 de 409 600 octets (4 × ceil(409 600 / 3))
   side: 1600, // le plus grand côté, en pixels
   max: 3, // images par signalement
+  photoSide: 30000, // la borne LARGE d'une photo du pilote, lue sur l'en-tête AVANT tout décodage (une photo de téléphone, même de 200 mégapixels, y tient ; une image forgée qui annonce plus gèle l'onglet)
+  photoPixels: 256e6,
   doc: 560000 // taille du texte d'un document-image (le base64 et son enveloppe)
 };
 export const SCHEMA = 'sog-signalement-image/1';
@@ -285,13 +287,31 @@ async function decode(file, env) {
   };
 }
 
-/** Réduit UNE photo (un File choisi) : { bytes, type: 'jpeg', w, h } ou { why: 'unreadable', detail } ou { why: 'too-big', bytes: le plus petit poids atteint }. Ré-encodée par un canvas en JPEG (accepté
+/** Les dimensions ANNONCÉES par l'en-tête d'un fichier (les 512 premiers Ko : sniff, dims), sans rien décoder ; null si l'en-tête n'est pas celui d'un png, d'un jpeg ou d'un webp (un HEIC d'un téléphone, par exemple : le navigateur décide). */
+export async function announced(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 524288).arrayBuffer()),
+      kind = sniff(head);
+    return kind ? dims(head, kind) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Réduit UNE photo (un File choisi) : { bytes, type: 'jpeg', w, h } ou { why: 'unreadable', detail } ou { why: 'too-big', bytes: le plus petit poids atteint } ou { why: 'too-large', w, h } (l'en-tête annonce plus que `photoSide` ou `photoPixels` : rien n'est décodé). Ré-encodée par un canvas en JPEG (accepté
  *  partout : Safari d'iOS n'écrit pas le WebP, il rend alors du PNG), donc l'EXIF de la photo n'est pas recopié ; le plus grand côté à 1 600 px au plus, 400 Ko au plus : la qualité baisse par paliers, puis la
  *  taille ; on ne refuse qu'en tout dernier, en disant le poids atteint. Les métadonnées que l'encodeur écrit lui-même sont ôtées (stripJpegMeta). L'orientation de la photo est appliquée.
- *  limits : { bytes, sides, qualities } pour un essai ou pour une autre borne (les captures collées du poste, SOG-0693 : jusqu'à 2 560 px, 1,5 Mio). */
+ *  limits : { bytes, sides, qualities, maxSide, maxPixels } pour un essai ou pour une autre borne (les captures collées du poste, SOG-0693 : jusqu'à 2 560 px, 1,5 Mio). */
 export async function reduce(file, env = globalThis, limits = {}) {
   const max = limits.bytes || LIMITS.bytes,
-    d = await decode(file, env);
+    a = await announced(file);
+  if (a && a.w > 0 && a.h > 0 && (a.w > (limits.maxSide || LIMITS.photoSide) || a.h > (limits.maxSide || LIMITS.photoSide) || a.w * a.h >
+      (limits.maxPixels || LIMITS.photoPixels))) return {
+    why: 'too-large',
+    w: a.w,
+    h: a.h
+  };
+  const d = await decode(file, env);
   if (d.why) return d;
   const encode = (canvas, q) => new Promise(res => {
     try {
