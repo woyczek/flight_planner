@@ -536,3 +536,43 @@ def k779(c):
     index = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'index.json').read_text(encoding='utf-8'))
     row = [s for s in index['sources'] if s['id'] == 'anslt']
     c.eq((len(row), row[0]['zone'], row[0]['intake'], row[0]['personal'], row[0]['contents']), (1, 'lt', ['ead'], True, ['points']), 'the index of the screen of the sources names it, with its way in and its contents', what='index')
+
+
+@case('K782', 'Source profiles, SOG-0745 lot D (8): the list of the cycle (base/cycle) NAMES the sources that the launcher takes (the profiles with `fetch`: Latvia, Norway, Finland) with their presence and the date of the taking, and a set TAKEN THROUGH THE EAD (Lithuania) is a set like a deposit: present, dated by its own dates (the cycle, and the day the pages were taken in `set.inForce.deposited`), never « missing » when it is installed',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0742/0745 (the ergonomist, 1 Dec 2026, through the relay): « base/cycle nomme les sources prises par un profil fetch, avec leur présence et leur date ; la case TÉLÉCHARGÉ redeviendra « ✓ le {d} » » and « Pages prises par EAD le {dep}. Dernier amendement lu : {amd}. » — read from the set installed, never from the page')
+def k782(c):
+    import json
+    import os
+    import tempfile
+    _tools()
+    import regen_jobs
+    failed = regen_jobs.load_verbs()
+    c.ok(failed == [] and ('base', 'cycle') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verbs')
+    fn, check = regen_jobs.REGISTRY[('base', 'cycle')]
+
+    class Job:
+        data = {}
+
+        def step(self, *a):
+            pass
+
+        def log(self, *a):
+            pass
+
+        def cancelled(self):
+            return False
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        for zone, name in (('lv', 'lgs_lv_enr_20261126.geojson'), ('no', 'avinor_no_enr_20261126.geojson'), ('fi', 'fintraffic_fi_enr_20261126_20261130.geojson'), ('lt', 'anslt_lt_enr_20261126_20261130.geojson')):
+            os.makedirs(os.path.join(data, 'sia', 'zones', zone))
+            with open(os.path.join(data, 'sia', 'zones', zone, name), 'w', encoding='utf-8') as f:
+                json.dump({'type': 'FeatureCollection', 'features': []}, f)
+        res = fn(Job(), check({}), {'data': data, 'today': datetime.date(2026, 11, 30), 'secrets': os.path.join(td, 'secrets'), 'downloads': lambda: []})
+    items = {i['id']: i for i in res['items']}
+    for sid in ('lgs', 'avinor', 'fintraffic'):
+        step = items[sid]['steps']['download']
+        c.eq((items[sid]['regime'], step['state'], bool(step.get('at'))), ('auto', 'done', True), f'{sid}: a source that the launcher takes is named in the list with its presence and the date of the taking', what=sid)
+    lt = items['anslt']
+    c.eq((lt['regime'], lt['steps']['download']['state'], lt['steps']['download'].get('cycle'), (lt.get('set') or {}).get('inForce', {}).get('deposited'), (lt.get('set') or {}).get('inForce', {}).get('effective')), ('hand', 'done', '2026-11-26', '2026-11-30', '2026-11-26'),
+         'the set taken through the EAD is present, in the cycle of its amendment, and says the day the pages were taken and the amendment read', what='ead')

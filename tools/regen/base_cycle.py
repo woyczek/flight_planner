@@ -145,7 +145,7 @@ def sets_of(sid, rels, today=None):
 
 def source_set(sid, rels, today=None):
     """The set that a source gives to the list of the cycles (SOG-0541, SOG-0743): only the sources whose ENR 3.2 is a PDF DEPOSITED by the user (the way `deposit-pdf` of the profile: the editions are dated in the names of the files) have one; the other sources (SIA, NATS, ENAIRE, AIRNAV, Avians, LFV, NAVPT) keep the cycle that the launcher holds."""
-    if 'deposit-pdf' not in ((aero_cycles.PROFILES.get(sid) or {}).get('intake') or ()):
+    if not {'deposit-pdf', 'ead'} & set((aero_cycles.PROFILES.get(sid) or {}).get('intake') or ()):      # SOG-0745 : un jeu pris par l'EAD (la Lituanie) est un jeu daté par ses dates comme un dépôt
         return None
     return sets_of(sid, rels, today)
 
