@@ -17,6 +17,7 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tests/v3/cases/proc_kinds.py', ['K797'], 'Kinds of procedures proved on invented pages'),
     ('tools/aip/progress.py', ['K794', 'K795', 'K796'], 'Progress of the readers by State, one pure function'),
     ('tools/build_reader_progress.py', ['K794', 'K795', 'K796'], 'Generator of the committed table of the progress of the readers'),
     ('frame/aerodb/reader_progress.json', ['K794', 'K795', 'K796'], 'Committed table of the progress of the readers'),

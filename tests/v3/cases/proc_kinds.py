@@ -1,0 +1,71 @@
+"""Area K - the KINDS of procedures that each reader of the register is PROVED to read (SOG-0754, the layer « Procédures », lot G1, 1 Dec 2026).
+
+« La preuve est un CAS du dépôt, sorte par sorte, sur des données FABRIQUÉES. Jamais une mesure sur ses fichiers ou sur son poste. Une sorte sans cas n'est pas lue. » (the ergonomist, through the relay): the register `tools/proc_readers.py` says, for each reader with a reader, the kinds (`SID`, `STAR`, `IAC`: the approaches) that it reads — and this case READS the invented pages of the repository through each reader and compares: a kind that no page proves is not declared, a kind that a reader produces and the register does not say is red.
+
+Rules covered
+  * K797 the register and its proofs: the closed list of kinds, every entry says exactly the kinds that the invented pages of its reader give (the State pages of `tests/v3/fixtures/procedure_readers/`, and the public-domain subset of the CIFP of the FAA), the readers that no page proves (Austria, Belgium, Georgia, Armenia, Germany, the table ICAO) say none, `kinds_of(zone)` is the union for a State, and the register refuses a kind outside the list or claimed by an entry with no reader.
+"""
+import sys
+from pathlib import Path
+
+from lib import ROOT, case
+
+FIXTURES = ROOT / 'tests' / 'v3' / 'fixtures' / 'procedure_readers'
+KIND = {'SID': 'SID', 'STAR': 'STAR', 'APP': 'IAC'}      # what the readers call a kind -> the closed list of the register (the approaches are « APP » in the pages, IAC in the files)
+
+
+def _tools():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def _rows(name):
+    return (FIXTURES / name).read_text(encoding='utf-8').split('\n')
+
+
+def _layout(layout, files, **kw):
+    """The kinds that a layout of `proc_layouts` reads on invented pages (a kind outside the three — « MIXED » — is not one)."""
+    import proc_layouts as L
+    found = set()
+    for f in files:
+        r = L.read_page(layout, _rows(f), **kw)
+        found |= {KIND[t['kind']] for t in r.get('tables', []) if t.get('kind') in KIND}
+    return found
+
+
+def proofs():
+    """{ id of an entry of the register: the kinds that the invented pages of its reader prove }; an entry that is not here has no page that proves anything."""
+    _tools()
+    import proc_cifp as C
+    import proc_sia as S
+    docs, _ = C.parse(l.rstrip('\r\n') for l in open(ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'cifp' / 'KSEA_subset.arinc', encoding='latin-1'))
+    ie = sorted(str(p.relative_to(FIXTURES)).replace('\\', '/') for p in (FIXTURES / 'ie').rglob('*.rows.txt'))
+    return {
+        'sia-eaip': {KIND[S.parse_code_table(_rows(f))['kind']] for f in ('fr/AD_2_LFZA_DATA_RWY27_ILS_Z_CODE.pdf.rows.txt', 'fr/AD_2_LFZE_DATA_RWY26_INA_RNAV_ILS_Z_CODE.pdf.rows.txt')},
+        'faa-cifp': {KIND[p['id'].split('.')[1]] for p in docs['KSEA']['procedures']},
+        'ead-es': _layout('es-prose', ['es/es_gcza.rows.txt']),
+        'ead-it': _layout('it-app', ['it/it_liza.rows.txt', 'it/it_lizb.rows.txt']),
+        'ead-uk': _layout('uk-coding', ['uk/uk_sid.rows.txt']),
+        'ead-ie': _layout('ei-coding', ie),
+        'lfv-local': _layout('se-coding', ['se/ESZY-GAFOV-3M.rows.txt', 'se/ESZY-XUTIV-5L.rows.txt'], kind_hint=None),
+    }
+
+
+@case('K797', 'Procedure readers, SOG-0754 lot G1: the register `tools/proc_readers.py` says for each reader the KINDS of procedures (SID, STAR, IAC: the approaches) that it reads, and each is PROVED by a case on invented pages — the entries that no page proves say none, `kinds_of(zone)` is the union for a State, and the register refuses a kind outside the closed list or claimed by an entry with no reader',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, 1 Dec 2026): « la preuve est un CAS du dépôt, sorte par sorte, sur des données FABRIQUÉES ; une sorte sans cas n\'est pas lue ; icao-tab ne vaut pour un État que si le registre l\'y rattache » — the invented pages of tests/v3/fixtures/procedure_readers/ and the public-domain subset of the FAA CIFP')
+def k797(c):
+    _tools()
+    import proc_readers as R
+    c.eq(R.KINDS, ('SID', 'STAR', 'IAC'), 'the closed list of kinds', what='closed list')
+    proven = proofs()
+    declared = {e['id']: set(e.get('kinds', ())) for e in R.READERS}
+    c.eq({i: sorted(k) for i, k in declared.items() if k}, {i: sorted(k) for i, k in proven.items() if k}, 'every kind that the register says a reader reads is the kind that the invented pages of that reader give — and every kind that they give is said (a kind with no case is not read, a kind that a case proves and the register does not say is red)', what='proved')
+    c.eq(sorted(i for i, k in declared.items() if not k), sorted(['ead-at', 'ead-be', 'ead-ge', 'ead-am', 'ead-de', 'ead-icao-tab', 'aip-ground', 'none-naviair', 'none-navcan', 'none-lfv']),
+         'the readers that no invented page proves say NONE (Austria, Belgium, Georgia, Armenia, Germany, the table ICAO, the ground names, and the States with no reader): to give them a kind, a page is invented and a case proves it', what='unproved')
+    c.eq({z: R.kinds_of(z) for z in ('us', 'fr', 'gb', 'es', 'it', 'ie', 'at', 'be', 'de', 'dk', 'se', 'xx')}, {'us': ('SID', 'STAR', 'IAC'), 'fr': ('IAC',), 'gb': ('SID',), 'es': ('SID',), 'it': ('IAC',), 'ie': ('SID', 'STAR', 'IAC'), 'at': (), 'be': (), 'de': (), 'dk': (), 'se': (), 'xx': ()},
+         'the kinds of a State: the union of the kinds of the entries with a reader that name its zone; the table ICAO (no zone) and the local Swedish archive (no zone) prove nothing for a State; a State with no entry has none', what='by State')
+    c.eq(R.register_problems(), [], 'the register has no problem', what='register')
+    bad = [dict(R.READERS[0], kinds=('SID', 'XYZ')), dict(R.READERS[1], kinds=('SID', 'SID')), dict(R.READERS[2], kinds='SID'), dict(next(e for e in R.READERS if e['reader'] is None), kinds=('SID',))]
+    c.eq(R.register_problems(bad), sorted(['kinds-not-closed:' + bad[0]['id'], 'kinds-not-closed:' + bad[1]['id'], 'kinds-not-closed:' + bad[2]['id'], 'kinds-without-reader:' + bad[3]['id']]), 'a kind outside the closed list, a kind said twice, kinds that are not a list, and kinds claimed by an entry with no reader are refused', what='refused')

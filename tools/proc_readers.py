@@ -34,36 +34,37 @@ import re
 
 SOURCES_MD = 'frame/aerodb/test/fixtures/SOURCES.md'
 EAD_MD = 'frame/aerodb/EAD_BASIC.md'
+KINDS = ('SID', 'STAR', 'IAC')      # the kinds of procedures (SOG-0754, layer « Procédures »): SID, STAR and approaches (IAC in the files, « APP » on the screen)
 STATE_COPYRIGHT = {'name': "copyright of the State's AIP (nothing written that allows redistribution)", 'redistribution': None, 'written_in': EAD_MD}
 EAD = {'name': "AIP of the State, a copy read through EAD Basic (EUROCONTROL)", 'id': 'ead-basic'}
 
 
-def _ead(id, layouts, zones, prefixes, state, fixtures=()):
-    return {'id': id, 'reader': 'proc_layouts', 'layouts': layouts, 'zones': zones, 'prefixes': prefixes, 'state': state,
+def _ead(id, layouts, zones, prefixes, state, fixtures=(), kinds=()):
+    return {'id': id, 'reader': 'proc_layouts', 'layouts': layouts, 'kinds': kinds, 'zones': zones, 'prefixes': prefixes, 'state': state,
             'source': EAD, 'licence': STATE_COPYRIGHT, 'fixtures': fixtures}
 
 
 READERS = (
-    {'id': 'sia-eaip', 'reader': 'proc_sia', 'layouts': ('sia-code',), 'zones': ('fr',), 'prefixes': ('LF', 'FM', 'NT', 'NW', 'TF'), 'state': 'France',
+    {'id': 'sia-eaip', 'reader': 'proc_sia', 'layouts': ('sia-code',), 'kinds': ('IAC',), 'zones': ('fr',), 'prefixes': ('LF', 'FM', 'NT', 'NW', 'TF'), 'state': 'France',
      'source': {'name': 'eAIP of the SIA (Service de l\'Information Aéronautique)', 'url': 'https://www.sia.aviation-civile.gouv.fr', 'id': 'sia-eaip'},
      'licence': {'name': 'Licence ouverte', 'redistribution': True, 'written_in': SOURCES_MD},
      'fixtures': ('fr', 'fr_invented'),
      'page': 'AD 2 pages DATA, coding tables (CODE) and IAC ILS / LOC (`proc_fr_iac`)'},
-    {'id': 'faa-cifp', 'reader': 'proc_cifp', 'layouts': (), 'zones': ('us',), 'prefixes': ('K',), 'state': 'United States',
+    {'id': 'faa-cifp', 'reader': 'proc_cifp', 'layouts': (), 'kinds': ('SID', 'STAR', 'IAC'), 'zones': ('us',), 'prefixes': ('K',), 'state': 'United States',
      'source': {'name': 'FAA CIFP (Coded Instrument Flight Procedures)', 'id': 'faa-cifp'},
      'licence': {'name': 'public domain', 'redistribution': True, 'written_in': SOURCES_MD},
      'fixtures': (), 'page': 'ARINC 424 file'},
-    _ead('ead-uk', ('uk-coding', 'uk-app'), ('gb',), ('EG',), 'United Kingdom', ('uk',)),
+    _ead('ead-uk', ('uk-coding', 'uk-app'), ('gb',), ('EG',), 'United Kingdom', ('uk',), ('SID',)),
     _ead('ead-at', ('at-coding',), ('at',), ('LO',), 'Austria'),
     _ead('ead-be', ('be-coding',), ('be',), ('EB',), 'Belgium'),
     _ead('ead-ge', ('ge-coding',), ('ge',), ('UG',), 'Georgia'),
     _ead('ead-am', ('am-coding',), ('am',), ('UD',), 'Armenia'),
-    _ead('ead-ie', ('ei-coding',), ('ie',), ('EI',), 'Ireland', ('ie',)),
-    _ead('ead-it', ('it-app',), ('it',), ('LI',), 'Italy', ('it',)),
-    _ead('ead-es', ('es-prose',), ('es',), ('LE', 'GC', 'GE'), 'Spain', ('es',)),
+    _ead('ead-ie', ('ei-coding',), ('ie',), ('EI',), 'Ireland', ('ie',), ('SID', 'STAR', 'IAC')),
+    _ead('ead-it', ('it-app',), ('it',), ('LI',), 'Italy', ('it',), ('IAC',)),
+    _ead('ead-es', ('es-prose',), ('es',), ('LE', 'GC', 'GE'), 'Spain', ('es',), ('SID',)),
     _ead('ead-de', ('de-route',), ('de',), ('ED',), 'Germany'),
     _ead('ead-icao-tab', ('icao-tab',), (), (), 'several States (an ICAO table printed without coordinates: the layout is not tied to one State)'),
-    {'id': 'lfv-local', 'reader': 'proc_se', 'layouts': ('se-coding',), 'zones': (), 'prefixes': ('ES',), 'state': 'Sweden (the coding tables of a local archive of the LFV package: read on the workstation, not wired in the launcher: `none-lfv` below stays)',
+    {'id': 'lfv-local', 'reader': 'proc_se', 'layouts': ('se-coding',), 'kinds': ('SID', 'STAR'), 'zones': (), 'prefixes': ('ES',), 'state': 'Sweden (the coding tables of a local archive of the LFV package: read on the workstation, not wired in the launcher: `none-lfv` below stays)',
      'source': {'name': 'LFV AIP package, a local archive read on the workstation (proc_local_corpus)', 'id': 'lfv-local'}, 'licence': {'name': None, 'redistribution': None, 'written_in': None},
      'fixtures': ('se',)},
     {'id': 'aip-ground', 'reader': 'aip_ground_names', 'layouts': (), 'zones': (), 'prefixes': (), 'state': 'UK, Ireland, France (the named ground facts of the AD 2.8 of the stored eAIP pages: a tool of the workstation, not wired in the launcher)',
@@ -98,9 +99,15 @@ def status(zone, held, readers=None):
     return 'readable' if held > 0 else 'none' if zone in no_reader_zones(readers) else 'unchecked'
 
 
+def kinds_of(zone, readers=None):
+    """The kinds of procedures (closed list `KINDS`) that the register PROVES for a State: the union of the `kinds` of the entries with a reader that name the zone. A kind is declared only where a case of the repository reads invented pages of that kind through the reader (K797): a kind without a case is not read."""
+    return tuple(k for k in KINDS if any(k in e.get('kinds', ()) for e in (READERS if readers is None else readers) if e.get('reader') is not None and zone in e.get('zones', ())))
+
+
 def register_problems(readers=None):
-    """The problems of the register itself, as `code:id` strings, sorted: an entry with no source or no licence field, and a `fixtures`
-    that is not a tuple of directory names (the old `real` / `invented` split is gone: every test page is invented)."""
+    """The problems of the register itself, as `code:id` strings, sorted: an entry with no source or no licence field, a `fixtures`
+    that is not a tuple of directory names (the old `real` / `invented` split is gone: every test page is invented), and `kinds` that are
+    not of the closed list (or that an entry with no reader claims)."""
     out = []
     for e in (READERS if readers is None else readers):
         if not (e.get('source') or {}).get('name') or 'redistribution' not in (e.get('licence') or {}):
@@ -108,6 +115,11 @@ def register_problems(readers=None):
         f = e.get('fixtures')
         if not isinstance(f, (tuple, list)) or not all(isinstance(d, str) for d in f):
             out.append('fixtures-not-a-list-of-directories:' + str(e.get('id')))
+        k = e.get('kinds', ())
+        if not isinstance(k, (tuple, list)) or not all(isinstance(x, str) and x in KINDS for x in k) or len(set(k)) != len(k):
+            out.append('kinds-not-closed:' + str(e.get('id')))
+        elif k and e.get('reader') is None:
+            out.append('kinds-without-reader:' + str(e.get('id')))
     return sorted(out)
 
 
