@@ -1005,7 +1005,7 @@
     ]
   }, {
     id: 'austrocontrol',
-    rhythm: 'airac',
+    rhythm: 'editions',
     group: 'base',
     zones: ['at'],
     fetch: {
@@ -1060,7 +1060,7 @@
     }
   }, {
     id: 'fintraffic',
-    rhythm: 'airac',
+    rhythm: 'editions',
     group: 'base',
     zones: ['fi'],
     fetch: {

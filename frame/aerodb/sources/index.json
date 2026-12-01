@@ -50,6 +50,30 @@
    "hand": "none"
   },
   {
+   "id": "austrocontrol",
+   "zone": "at",
+   "kind": "enr",
+   "publisher": "Austro Control GmbH",
+   "country": "AUSTRIA",
+   "state": [
+    "Autriche",
+    "Austria",
+    "Österreich",
+    "Austria"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "avians",
    "zone": "is",
    "kind": "enr",
@@ -105,7 +129,7 @@
    "zone": "it",
    "kind": "enr",
    "publisher": "ENAV",
-   "country": "Italy",
+   "country": "ITALIA",
    "state": [
     "Italie",
     "Italy",
@@ -118,6 +142,30 @@
    ],
    "rank": "primary",
    "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "fintraffic",
+   "zone": "fi",
+   "kind": "enr",
+   "publisher": "FINTRAFFIC ANS",
+   "country": "FINLAND",
+   "state": [
+    "Finlande",
+    "Finland",
+    "Finnland",
+    "Finlandia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
    "personal": true,
    "intake": [
     "deposit-pdf"
@@ -180,7 +228,7 @@
    "zone": "dk",
    "kind": "enr",
    "publisher": "Naviair",
-   "country": "Denmark",
+   "country": "DENMARK",
    "state": [
     "Danemark",
     "Denmark",
@@ -257,7 +305,7 @@
    "zone": "ch",
    "kind": "enr",
    "publisher": "Skyguide",
-   "country": "Switzerland",
+   "country": "SWITZERLAND",
    "state": [
     "Suisse",
     "Switzerland",
