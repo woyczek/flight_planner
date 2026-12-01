@@ -86,7 +86,7 @@ def _finish(profile, rule, info, got, eff, dep, pages):
             raise Refusal('bad-values', 'a profile without airways gives no leg')
     if len(points) > core.MAX_POINTS or len(segments) > core.MAX_SEGMENTS:
         raise Refusal('too-many-objects', 'too many points or legs: these are not the expected pages')
-    g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR {((profile.get('layout') or {}).get('parts') or ['3.2'])[0] if 'airways' in (profile.get('contents') or ()) else '4.4'}", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
+    g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR {((profile.get('layout') or {}).get('parts') or ['3.2'])[0] if 'airways' in (profile.get('contents') or ()) else info.get('part', '4.4')}", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
     g['amendment'] = dict(info['latest'], pages=info.get('pages', pages))
     g['deposited'] = dep.isoformat()
     g['skipped'] = {k: v for k, v in stats.items() if isinstance(v, int) and not isinstance(v, bool)}
