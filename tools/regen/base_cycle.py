@@ -30,6 +30,7 @@ import aero_cycles  # noqa: E402
 import proc_readers  # noqa: E402
 import regen_jobs  # noqa: E402
 from route_engine import official  # noqa: E402
+import refusals  # noqa: E402
 import types  # noqa: E402
 
 
@@ -235,6 +236,9 @@ def run(job, args, ctx):
                 proof = official.route_sections(data, aim_set['inForce'].get('name'))
                 if proof:
                     item['set']['inForce'] = {**aim_set['inForce'], 'routeSections': proof}
+        last = refusals.read(data, sid) if sid in aero_cycles.PROFILES else None      # SOG-0766 : le dernier refus de lecture d'un dépôt de cette source (data/local/refusals/, lu comme NON FIABLE, la famille vient de la table du code)
+        if last:
+            item['lastRefusal'] = last
         if why:
             item['why'] = why
         if sid in UNAVAILABLE:

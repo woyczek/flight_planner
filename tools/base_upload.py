@@ -25,6 +25,8 @@ import time
 import urllib.parse
 import zipfile
 
+import refusals
+
 MAX_BYTES = 1536 * 1024 * 1024          # 1,5 Go : l'eAIP suédois hors ligne fait environ 1 Go
 CHUNK = 1024 * 1024
 AIP_BE_TIMEOUT = 40                     # la lecture bornée d'un PDF de l'ENR 3 (secondes) : 34 pages en 2 s
@@ -52,9 +54,9 @@ OPENAIP_NAME = re.compile(r'^(?P<cc>[a-z]{2})_(?P<layer>asp|apt|nav|rpp)(?: \(\d
 class Refused(Exception):
     """Un refus de la liste fermée : reason, message, expected (facultatif)."""
 
-    def __init__(self, reason, message='', expected=None, code=None):
+    def __init__(self, reason, message='', expected=None, code=None, source=None):
         super().__init__(reason)
-        self.reason, self.message, self.expected, self.code = reason, message, expected, code      # `code` : le détail EN CODE d'un refus `unrecognised` que l'écran dit en toutes lettres (SOG-0541 : not-routes, no-amendment, pdf-…) ; liste fermée de tools/aim_be_enr.py REASONS + pdf-<raison de pdf_guard>
+        self.reason, self.message, self.expected, self.code, self.source = reason, message, expected, code, source      # `code` : le détail EN CODE d'un refus `unrecognised` que l'écran dit en toutes lettres (SOG-0541 : not-routes, no-amendment, pdf-…) ; liste fermée de tools/aim_be_enr.py REASONS + pdf-<raison de pdf_guard>
 
 
 def clean_hint(raw):
@@ -242,7 +244,7 @@ def _profiled_package(path, today, names=None):
         members = package.read_members(path, p)
         g, n_points, n_segments, info, (eff, dep) = common.convert_package(reader, p, rule, members, day)
     except common.Refusal as r:
-        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
+        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason, source=sid) from None      # SOG-0766: the profile that owns the package is named: its refusal is noted
     g['packageEditionVerified'] = True      # the edition is the one PRINTED on the cover of the package
     g.setdefault('editionVerified', False)      # the lifecycle never says that the package is the edition in force at the publisher
     dates = {rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})}
@@ -405,6 +407,20 @@ def _write_aimbe(base, info, size, digest):
 
 
 def _write_pdf_enr(base, info, size, digest, source):
+    """SOG-0766 : l'écrivain commun, avec le dernier refus de la source noté quand il refuse (un code de la table close `aip.common.REFUSAL_FAMILY`) et effacé, avec le jeu candidat, quand le dépôt aboutit."""
+    from aip.common import REFUSAL_FAMILY
+    try:
+        result = _write_pdf_enr_set(base, info, size, digest, source)
+    except Refused as r:
+        edition = ((info.get(source) or {}).get('effective') if isinstance(info.get(source), dict) else None)
+        if r.code in REFUSAL_FAMILY:
+            refusals.note(base, source, r.code, edition if isinstance(edition, str) else None)
+        raise
+    refusals.clear(base, source)
+    return result
+
+
+def _write_pdf_enr_set(base, info, size, digest, source):
     """Atomic private-source writer and existing two-set retention for ENR PDFs. A profile (contract v1) says the name of the file, the dates and the state of its sets (aip/sets.py); the Belgian reader, of the old contract, says them itself. A profile that declares a direction layout is NEVER installed with a leg whose direction is unread (`unread-direction`: the candidate stays under data/local/directions/), whether or not the reading attached an audit."""
     import aim_be_enr
     from aip import common, readers, sets, sources
@@ -783,6 +799,11 @@ def _drop(path):
         pass
 
 
+def _refusal_codes():
+    from aip.common import REFUSAL_FAMILY
+    return REFUSAL_FAMILY
+
+
 def receive(rfile, length, hint, data, busy=None, merge_pending=None):
     """Reçoit `length` octets de rfile, les reconnaît, les pose sous data/local/upload/. Rend (statut HTTP, corps JSON) ; `close` dans le corps (clé « _close ») : le lanceur coupe la connexion (un refus avant lecture du corps).
     busy() : un travail du lanceur tourne ; merge_pending() : une fusion interrompue attend dans data/."""
@@ -834,6 +855,8 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
             info = recognise(tmp, clean_hint(hint), data=data)
         except Refused as r:
             _drop(tmp)
+            if r.source and r.code in _refusal_codes():      # SOG-0766 : un paquet qu'un profil a reconnu et que son lecteur refuse : le dernier refus de la source est noté
+                refusals.note(base, r.source, r.code)
             return no(r.reason, r.message, r.expected, close=False, code=r.code)
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             _drop(tmp)
