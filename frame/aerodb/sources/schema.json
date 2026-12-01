@@ -144,6 +144,22 @@
         ]
       }
     },
+    "gaps": {
+      "description": "The gaps that the profile DECLARES (SOG-0765): codes of the closed list of the refusals, each with the date of the edition of the PUBLISHER where it was found (a public date: the cover or the package of the publisher, never a file of the user). No free text, no count: the sentence comes from the texts of the page. A gap is withdrawn only when a case of the repository proves that the corrected reader reads what it refused.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "edition"],
+        "properties": {
+          "code": {"type": "string", "enum": ["unread-direction"]},
+          "edition": {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"}
+        }
+      }
+    },
     "cases": {
       "description": "The cases of the suite that cover the source (identifiers K505…).",
       "type": "array",

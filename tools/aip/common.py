@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import eaip_annexe15 as core  # noqa: E402
 
 REASONS = ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'no-points', 'too-many-objects', 'bad-values')      # the CLOSED list of the refusals of a reader (the screen says each in words; `unread-direction` belongs to the writer)
+# The TWO FAMILIES of a refusal of reading, in ONE closed table (SOG-0765, SOG-0766; the ergonomist, 1 Dec 2026): `package` — « the package is not the right one » (the pilot has a gesture: choose another) — and `reader` — « the reader does not know how to read it yet » (no gesture today). A profile may DECLARE a gap only of the second family; the line of the last refusal (SOG-0766) says each family in its own words. A code is in the table once; a case compares the table with `REASONS` and `unread-direction` (which the common writer says).
+REFUSAL_FAMILY = {'not-enr': 'package', 'not-routes': 'package', 'no-amendment': 'package', 'too-many-pages': 'package', 'no-routes': 'package', 'no-points': 'package', 'too-many-objects': 'package', 'bad-values': 'package', 'unread-direction': 'reader'}
+REFUSAL_CODES = tuple(REFUSAL_FAMILY)
+GAP_CODES = tuple(code for code, family in REFUSAL_FAMILY.items() if family == 'reader')      # the CLOSED list of the codes that a profile may declare as a GAP: the family « the reader does not know yet » ONLY; the schema of the profiles repeats it (a case compares)
 MAX_PAGES_LIMIT = 2000
 MAX_AHEAD_DAYS = 56      # a set whose latest amendment date is more than two cycles after the day of the deposit is not taken (a misread date)
 KEEP_SETS = 2      # sets kept at most in a zone: the one in force and the one published in advance
