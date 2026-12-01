@@ -189,3 +189,32 @@ def cover_edition(members, profile):
     if 'ENR 4.4' not in ' '.join(lines_of(text_of(points))[:40]) or any(f'ENR {part}' not in ' '.join(lines_of(text_of(r))[:40]) for r in pages):
         raise Refusal('not-enr', 'the parts of the package are not the ENR 4.4 and the ENR ' + part)
     return {'latest': {'date': issue, 'amdt': amdt[1]}, 'pages': 1 + len(pages)}
+
+
+def grid(rows, reset=None):
+    """The rows of a table with their cells laid out by COLUMN: `(row, [cell or None per column])`. Only the spans that the page EXPLICITLY bounds (`rowspan` up to 10000, `colspan` up to 32, 64 columns) are expanded; a blank cell is never filled forward. `reset(row)` true: the spans pending stop (a new route). ValueError: a span that is not a number, outside the bounds, or two spans on the same column."""
+    pending = {}
+    for row in rows:
+        if reset and reset(row):
+            pending = {}
+        current = {col: value[0] for col, value in pending.items()}
+        pending = {col: (cell, left - 1) for col, (cell, left) in pending.items() if left > 1}
+        col = 0
+        for cell in row['cells']:
+            while col in current:
+                col += 1
+            try:
+                across, down = int(cell['attrs'].get('colspan') or '1'), int(cell['attrs'].get('rowspan') or '1')
+            except ValueError:
+                raise ValueError('unread table span') from None
+            if not 1 <= across <= 32 or not 1 <= down <= 10000 or col + across > 64:
+                raise ValueError('table span outside bounds')
+            for i in range(col, col + across):
+                if i in current:
+                    raise ValueError('overlapping table spans')
+                current[i] = cell
+                if down > 1:
+                    pending[i] = (cell, down - 1)
+            col += across
+        yield row, [current.get(i) for i in range(max(current, default=-1) + 1)]
+
