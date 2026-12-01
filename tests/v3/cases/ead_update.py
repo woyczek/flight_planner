@@ -243,7 +243,7 @@ def k1047(c):
             if kind == 'search' and name.startswith('AB'):
                 raise SystemExit('address outside the EAD refused')
         data, out = go(td, library(docs, behave=leave))
-        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped'], ead_run.read_block(data, NOW)), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'failed', 0), 'a SystemExit of the library stops the whole sub-phase (the rest not tried); it is no refusal of the host: no 24 h', what='SystemExit')
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped'], ead_run.read_block(data, NOW)), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'outside-ead', 24 * 3600), 'a SystemExit of the library stops the whole sub-phase (the rest not tried) and, as a refusal of the host, forbids a new connection for 24 h (Sécurisation, 1 Dec 2026)', what='SystemExit')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, out = go(td, library(docs), budget=6 + 1 + 2 + 1)
         c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'budget'), 'the bound of requests, counted by the code, stops the sub-phase: the rest is not tried, never silent', what='bound')
@@ -397,3 +397,64 @@ def k1050(c):
                 c.eq((by, res['ead']['stopped'], len(Lib.made)), ({'anscr': ('read', None), 'lps': ('failed', 'missing-or-ambiguous-documents')}, '', 1), 'the update says, country by country, what the EAD gave; the Slovak document is absent and stops nobody; ONE library', what='with the downloads')
             else:
                 c.eq(('ead' in res, len(Lib.made)), (False, 1), 'without the downloads the sub-phase does not run (no new library)', what='without the downloads')
+
+
+@case('K1052', 'EAD update (8): whatever the attempt of a source does — even an exception that is no refusal (the disk) — the attempt of the cycle is consumed (the stamp is written in a `finally`): the source is not tried again by the next update; the sub-phase stops and the rest is not tried',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation, remark (a), 1 Dec 2026): « dans ead_run.run, seule Refused est estampillée par source : une autre exception de install arrête la sous-phase SANS estampille, et la source serait retentée à la mise à jour suivante ; l\'estampille dans un finally »')
+def k1052(c):
+    _tools()
+    from aip import ead_run
+    names = {'p0': 'AA_ENR_3_2_en.pdf', 'p1': 'AB_ENR_3_2_en.pdf', 'p2': 'AC_ENR_3_2_en.pdf'}
+    profiles = {k: profile(k, 'z' + k[1], 1, prefix=v[:2]) for k, v in names.items()}
+    docs = {n: b'%PDF-1.4 invented ' + n.encode() for n in names.values()}
+    good = fake_install(names)
+
+    def disk(data, source, secrets, today=None, session=None):
+        if source == 'p1':
+            raise OSError('disk full ' + SECRET[1])
+        return good(data, source, secrets, today=today, session=session)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        Lib = library(docs)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            out = ead_run.run(data, {'z0', 'z1', 'z2'}, secrets, TODAY, NOW, Lib, install=disk, profiles=profiles)
+        by = {r['source']: (r['state'], r.get('code')) for r in out['results']}
+        c.eq((by, out['stopped'], sorted(s for s in names if ead_run.read_stamp(data, s))), ({'p0': ('read', None), 'p1': ('failed', 'failed'), 'p2': ('not-tried', 'failed')}, 'failed', ['p0', 'p1']),
+             'the source that met the exception is failed AND stamped; the sub-phase stops; the source not tried has no stamp', what='exception')
+        c.eq(SECRET[1] in json.dumps(out), False, 'the secret is nowhere in the answer (the exception is named by its type only)', what='no secret')
+        Lib2 = library(docs)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            again = ead_run.run(data, {'z0', 'z1', 'z2'}, secrets, TODAY, NOW + 60, Lib2, install=good, profiles=profiles)
+        c.eq(({r['source']: r['state'] for r in again['results']}, [x for x in Lib2.calls if isinstance(x, tuple) and x[0] == 'fetch']), ({'p0': 'already', 'p1': 'already', 'p2': 'read'}, [('fetch', 'AC_ENR_3_2_en.pdf')]),
+             'the next update does not try the failed source again; it takes the one that was not tried', what='next update')
+
+
+@case('K1053', 'EAD update (9): a SystemExit of the library (an address or a redirect outside the EAD), at the opening or in the middle, is stamped `outside-ead` and forbids a new connection for 24 h like a refusal of the host: the next update opens NO session',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation, remark (b), 1 Dec 2026): « un arrêt par SystemExit (hors refus de l\'hôte) n\'écrit pas connection.json, et la mise à jour suivante rouvrirait une session tout de suite ; le même blocage de 24 h »')
+def k1053(c):
+    _tools()
+    from aip import ead_run
+    names = {'p0': 'AA_ENR_3_2_en.pdf', 'p1': 'AB_ENR_3_2_en.pdf'}
+    profiles = {k: profile(k, 'z' + k[1], 1, prefix=v[:2]) for k, v in names.items()}
+    docs = {n: b'%PDF-1.4 invented ' + n.encode() for n in names.values()}
+
+    def at_open(lib, kind, name):
+        raise SystemExit('redirect outside the EAD')
+
+    class Opening(library(docs)):
+        def open(self):
+            raise SystemExit('address outside the EAD')
+    for label, Lib in (('at the opening', Opening), ('in the middle', library(docs, behave=lambda lib, kind, name: at_open(lib, kind, name) if kind == 'search' and name.startswith('AB') else None))):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+                out = ead_run.run(data, {'z0', 'z1'}, secrets, TODAY, NOW, Lib, install=fake_install(names), profiles=profiles)
+            c.eq((out['stopped'], ead_run.read_block(data, NOW)), ('outside-ead', 24 * 3600), f'{label}: stopped `outside-ead`, no new connection for 24 h', what='block ' + label)
+            Next = library(docs)
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+                soon = ead_run.run(data, {'z0', 'z1'}, secrets, TODAY, NOW + 3600, Next, install=fake_install(names), profiles=profiles)
+            plan = soon['plan']
+            states = {r['state'] for r in plan['sources']}
+            c.eq((len(Next.made), plan['blockedSeconds'] > 0, states <= {'blocked', 'already'}, states == {'blocked'} if label == 'at the opening' else True), (0, True, True, True), f'{label}: an hour later the next update opens NO session, the plan says `blocked` (a source already stamped stays `already`)', what='next ' + label)

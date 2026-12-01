@@ -80,7 +80,10 @@ class EadSession:
         except ead.RequestBudget:
             self._close()
             raise EadError('budget', 'the bound of requests is reached', stop=True) from None
-        except (Exception, SystemExit) as e:
+        except SystemExit as e:      # an address or a redirect outside the EAD: the connection is refused for 24 hours as a refusal of the host is (ead_run.BLOCK_CODES)
+            self._close()
+            raise EadError('outside-ead', self.clean(e), stop=True) from None
+        except Exception as e:
             self._close()
             raise EadError('failed', self.clean(e), stop=True) from None
         return self
@@ -142,8 +145,8 @@ class EadSession:
             raise
         except ead.RequestBudget:
             raise EadError('budget', 'the bound of requests is reached', stop=True) from None
-        except SystemExit as e:      # `proc_ead` stops with SystemExit on an address or a redirect outside the EAD: the WHOLE sub-phase stops
-            raise EadError('failed', self.clean(e), stop=True) from None
+        except SystemExit as e:      # `proc_ead` stops with SystemExit on an address or a redirect outside the EAD: the WHOLE sub-phase stops and no new connection for 24 hours (`outside-ead`)
+            raise EadError('outside-ead', self.clean(e), stop=True) from None
         except Exception as e:
             if self._blocked():
                 raise EadError('host-refused', f'the EAD refused the request ({self._blocked()})', stop=True) from None
