@@ -60,6 +60,7 @@ import {
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », un lien vers la page de dépôt d'IVAO
+import * as VS from './fpl_vatsim.js'; // SOG-0752 lot 2 : « Copier et ouvrir VATSIM ↗ » (copie, puis sa page de dépôt)
 import * as CC from './climb_chart.js'; // « Consignes de montée » et SOG-0761 : le point de l'altitude courante
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
@@ -3567,8 +3568,8 @@ function onPlanClick(e) {
   if (e.target.closest('[data-do="rgolevel"]')) return goLevel(); // SOG-0389 (b) : « Donner le niveau »
   const limits = e.target.closest('details[data-rlimits] > summary');
   if (limits) radListFill(limits.parentElement); // SOG-0401 : le détail du RAD, écrit à l'ouverture du pli
-  if (e.target.closest('[data-do="fplcopy"]')) return fplCopy(); // SOG-0402 : « Copier pour Eurocontrol »
-  if (e.target.closest('[data-do="fplivao"]')) return fplCopy(true); // SOG-0752 : « Déposer sur IVAO ↗ »
+  const fc = e.target.closest('[data-do="fplcopy"],[data-do="fplivao"],[data-do="fplvatsim"]'); // SOG-0402 ; SOG-0752 : IVAO, VATSIM
+  if (fc) return fplCopy(fc.dataset.do.slice(3).replace('copy', '')); // « Copier pour Eurocontrol » : '' ; 'ivao' ; 'vatsim'
   const gf = e.target.closest('[data-do="rgofl"]');
   if (gf) return recomputeAt(+gf.dataset.fl); // SOG-0391 (b bis) : « Recalculer à FLxxx »
   const rb = e.target.closest('[data-do="rcompute"],[data-do="rcheck"],[data-do="rtake"]');
@@ -5416,15 +5417,8 @@ function fplDraw(C, textOnly = false) {
     // SOG-0734 (un plan copié en « DCT » de plus de 2 000 NM : l'avertissement n'était que dans le pli fermé) : une route qui n'est qu'un
     // direct le dit avant le bouton, avec les mêmes phrases que la notification de la copie ; la copie reste possible
     dl = fplDirectNotes(F.m).join(' '),
-    // SOG-0752 : « Déposer sur IVAO ↗ » à côté de la copie, seulement avec un identifiant IVAO dans Mon profil (fpl_ivao.js)
-    iv = IV.rowParts({
-      show: !!String(S.ctx.identity?.ivao || '').trim(),
-      online: S.ctx.net?.online?.() !== false,
-      url: bad ? '' : IV.urlOf(F.m.fields)
-    }, {
-      tt,
-      esc
-    });
+    // SOG-0752 : IVAO et VATSIM à côté de la copie, chacun avec son identifiant dans Mon profil (fpl_vatsim.js netRow)
+    iv = VS.netRow(S.ctx, bad ? '' : IV.urlOf(F.m.fields), tt, esc);
   if (stale) {
     // SOG-0572 (l'ergonome) : l'état est dit sous la route (staleDraw) ; ici une ligne courte, sans bouton
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
@@ -5458,9 +5452,10 @@ function fplErrs(m) {
     t: (m.notes?.bad || []).slice(0, 3).join(' ')
   })).join(', ');
 }
-/** SOG-0402 : copie le message, seulement quand ses règles de forme passent ; sinon le pli s'ouvre sur ce qui échoue. SOG-0752 : `ivao`
- *  — le même plan ouvert sur la page de dépôt d'IVAO (nouvel onglet, dans le geste), puis le même contrôle, dit avec ses mots. */
-async function fplCopy(ivao = false) {
+/** SOG-0402 : copie le message, seulement quand ses règles de forme passent ; sinon le pli s'ouvre sur ce qui échoue. SOG-0752 : net
+ *  'ivao' — le même plan ouvert sur la page de dépôt d'IVAO (nouvel onglet, dans le geste), puis le même contrôle, dit avec ses mots ;
+ *  'vatsim' — le texte copié, puis la page de VATSIM ouverte dans le même geste, le contrôle dit avec ses mots. */
+async function fplCopy(net = '') {
   const F = fplOf(S.C),
     fold = S.body?.querySelector('details[data-fplfold]');
   if (!F || routeStale(S.C)) return; // SOG-0572 : jamais la copie d'une route prise périmée
@@ -5470,9 +5465,10 @@ async function fplCopy(ivao = false) {
       l: fplErrs(F.m)
     }), 'warn');
   }
-  const url = ivao ? IV.urlOf(F.m.fields) : '';
-  if (ivao && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
-  const how = ivao ? IV.open(url) : await copyText(F.m.text), // SOG-0752 : l'onglet s'ouvre dans le geste, avant toute attente
+  const ivao = net === 'ivao',
+    url = ivao ? IV.urlOf(F.m.fields) : net && VS.HOST;
+  if (net && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
+  const how = ivao ? IV.open(url) : await VS.copyOpen(copyText(F.m.text), url), // SOG-0752 : l'onglet dans le geste, la copie partie
     shown = how === 'shown', // SOG-0468 (1) : le texte seulement montré — jamais « copié »
     hf = !!F.m.notes.hf;
   if (fold) fold.open = true;
@@ -5489,9 +5485,9 @@ async function fplCopy(ivao = false) {
   // du calcul : jugée par le moteur, routeViolations) redit son résultat dans CETTE notification, sans relancer le contrôle
   const kept = CS.keptOf(S.flight.route, S.rcheck, routeViolations()),
     more = `${hf ? ` ${tt(TX.fplNoHf)}` : ''}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`;
-  // SOG-0752 : sur IVAO, les quatre phrases de la copie avec « Plan de vol ouvert sur IVAO » ; une seule notification
-  if (ivao) return kept ? S.ctx.notify(`${copySaid(kept, IV.TX.said)}${more}`, more || !CS.good(kept) ? 'warn' : 'ok') : copyCheck(true,
-    IV.TX.said, more);
+  // SOG-0752 : IVAO, VATSIM : les quatre phrases de la copie avec leurs mots (un texte seulement montré : celles de la copie) ; une note
+  const rows = ivao ? IV.TX.said : net && !shown ? VS.TX.said : null;
+  if (rows) return kept ? S.ctx.notify(`${copySaid(kept, rows)}${more}`, more || !CS.good(kept) ? 'warn' : 'ok') : copyCheck(true, rows, more);
   const head = shown ? `${tt(TX.copyManual)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` : kept ? `${copySaid(kept)}${hf ? ` ${tt(TX.fplNoHf)}` : ''}` :
     tt(hf ? TX.fplCopiedHf : TX.fplCopied);
   S.ctx.notify(`${head}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`, shown || hf || direct || stale || kept && !CS.good(kept) ?
@@ -9682,7 +9678,7 @@ export async function mount(el, ctx) {
     run: () => S === self && (refresh(true), S.ralts && !S.routeBusy && routeAltsDraw())
   });
   S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(f => S === self && climbNow(f)) || (
-    () => {})); // SOG-0752 : hors connexion, le bouton d'IVAO grisé ; SOG-0761 : le point de l'altitude courante, seul redessiné
+    () => {})); // SOG-0752 : hors connexion, IVAO et VATSIM grisés ; SOG-0761 : le point de l'altitude courante, seul redessiné
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
   S.RC = createRouteComplete({
     ctx,
