@@ -23,14 +23,71 @@ def declared(zone):
     return [s for s in sources_of(zone) if table.get(s, ('', '', ()))[0] == 'primary' and 'airways' in table[s][2]]
 
 
-def is_official(zone, fresh, minimum=None):
-    """La zone a un réseau officiel : une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL."""
-    return isinstance(fresh, int) and not isinstance(fresh, bool) and fresh >= (MIN_OFFICIAL if minimum is None else minimum) and bool(declared(zone))
+NIL_PARTS = ('3.1', '3.2', '3.3')
+MAX_SET = 32 * 1024 * 1024
 
 
-def zones(coverage, minimum=None):
-    """L'ensemble des zones officielles d'une couverture (`Nav.coverage`) ; `minimum` : le seuil (20 par défaut ; les cas d'une base inventée le baissent)."""
-    return {c['zone'] for c in coverage if is_official(c['zone'], c.get('fresh'), minimum)}
+def _nil_sets(data):
+    """[(profil, chemin du jeu le plus récent)] des profils primaires qui ne donnent pas de voies et dont la zone a un jeu : les seuls fichiers dont la preuve du NIL dépend."""
+    if not data:
+        return []
+    try:
+        from aip import sets, sources
+        profiles = sources.load().values()
+    except (ImportError, OSError, ValueError):
+        return []
+    out = []
+    for p in profiles:
+        if p.get('rank') != 'primary' or 'airways' in (p.get('contents') or ()):
+            continue
+        folder = os.path.join(str(data), 'sia', 'zones', p['zone'])
+        rule = sets.Rule(p)
+        try:
+            names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
+        except OSError:
+            continue
+        if names:
+            out.append((p, os.path.join(folder, max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n)))))
+    return out
+
+
+def nil_files(data):
+    """L'empreinte des jeux dont dépend la preuve du NIL (chemin, date, taille) : le moteur la met dans celle de son contexte, qui est refait quand un jeu change."""
+    out = []
+    for _, path in _nil_sets(data):
+        try:
+            st = os.stat(path)
+            out.append((path, st.st_mtime_ns, st.st_size))
+        except OSError:
+            continue
+    return out
+
+
+def nil_zones(data):
+    """SOG-0745 : les zones dont la source PRIMAIRE PROUVE que ses sections de routes sont publiées NIL — le jeu le plus récent d'un profil primaire qui ne donne pas de voies (`contents` sans `airways`) dit, dans `routeSections`, lues sur les pages mêmes, que les trois sections 3.1, 3.2 et 3.3 sont `published-NIL`. Leur réseau officiel est VIDE et le repli se tait : ni X-Plane ni un jeu figé. Un jeu qui ne prouve pas les trois (sections non lues) : la zone n'y est pas, le repli joue comme avant. Ensemble vide sans `data` ou sans jeu lisible (fichier borné, jamais un lien)."""
+    out = set()
+    try:
+        import safe_json
+    except ImportError:
+        return out
+    for p, path in _nil_sets(data):
+        if os.path.islink(path):
+            continue
+        g, why = safe_json.read(path, MAX_SET)
+        sections = g.get('routeSections') if isinstance(g, dict) and not why else None
+        if isinstance(sections, list) and sorted(x.get('part') for x in sections if isinstance(x, dict) and x.get('state') == 'published-NIL' and x.get('publishedNil') is True) == list(NIL_PARTS):
+            out.add(p['zone'])
+    return out
+
+
+def is_official(zone, fresh, minimum=None, data=None):
+    """La zone a un réseau officiel : une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL ; ou (SOG-0745, avec `data`) sa source primaire PROUVE ses sections de routes NIL : un réseau officiel VIDE."""
+    return (isinstance(fresh, int) and not isinstance(fresh, bool) and fresh >= (MIN_OFFICIAL if minimum is None else minimum) and bool(declared(zone))) or (data is not None and zone in nil_zones(data))
+
+
+def zones(coverage, minimum=None, data=None):
+    """L'ensemble des zones officielles d'une couverture (`Nav.coverage`) ; `minimum` : le seuil (20 par défaut ; les cas d'une base inventée le baissent) ; avec `data`, les zones à réseau officiel VIDE prouvé NIL en plus (SOG-0745), même sans entrée dans la couverture."""
+    return {c['zone'] for c in coverage if is_official(c['zone'], c.get('fresh'), minimum)} | (nil_zones(data) if data else set())
 
 
 def fresh_of(count, cycle, latest, sources):

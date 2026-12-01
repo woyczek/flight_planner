@@ -15,7 +15,7 @@ from lib import ROOT, case
 
 PROFILE = {'id': 'anslt', 'zone': 'lt', 'kind': 'enr', 'publisher': 'Oro navigacija', 'country': 'Lithuania', 'contents': ['points'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': ['ead'],
            'members': {'enr31': 'EY_ENR_3_1_en.pdf', 'enr32': 'EY_ENR_3_2_en.pdf', 'enr33': 'EY_ENR_3_3_en.pdf', 'enr44': 'EY_ENR_4_4_en.pdf'},
-           'file': 'anslt_lt_enr_{amendment}_{deposit}.geojson', 'reader': 'fra_points', 'layout': {'bounds': [53, 57, 18, 28]}, 'cases': ['K771', 'K772', 'K773', 'K774', 'K775']}
+           'file': 'anslt_lt_enr_{amendment}_{deposit}.geojson', 'reader': 'fra_points', 'layout': {'bounds': [53, 57, 18, 28]}, 'cases': ['K771', 'K772', 'K773', 'K774', 'K775', 'K776']}
 
 
 def _tools():
@@ -292,3 +292,89 @@ def k775(c):
     c.eq(bad, {k: 'failed' for k in ('two authorities', 'a name that is not a PDF', 'no document', 'too many')}, 'a profile whose documents are not those of one authority, are not PDFs, are none or too many is refused before anything', what='profile')
     out = _ead(c)[0]
     c.ok(isinstance(out, tuple) and len(out) == 6, str(out)[:80], 'the made-up library with its documents gives a result: the failures above are not an accident of the fixture')
+
+
+@case('K776', 'Source profiles, SOG-0745 lot D (6): a route sections published NIL, PROVED by the source, make the official network of the zone EMPTY and the X-Plane fallback is silent — measured on an INVENTED flight that crosses the zone, with a FALSE X-Plane network: before the set of the source the route follows the fallback airway, after it the fallback adds nothing; a set that does not prove the three sections leaves the fallback as today; the definition is the single one of SOG-0738 (the engine and `xplane/build` read it)',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist, 1 Dec 2026, condition 3): « NIL prouvé = réseau officiel VIDE, et le repli se tait ; si le NIL n\'est pas prouvé (sections non lues), la zone reste sans réseau officiel et le repli joue comme aujourd\'hui ; mesure avant et après sur un vol de référence qui traverse la zone, avec un vol INVENTÉ et un faux X-Plane » — the definition of `route_engine/official.py`')
+def k776(c):
+    import gzip
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    import route_fixture as RF
+    import aero_cycles      # BEFORE the patch of the folder of the profiles
+    import xplane_net as X
+    from aip import sources
+    from route_engine import import_books as I, plan as PL, view, results_cache
+    from route_engine import official as O
+    pt = lambda i, lat, lon: {'id': i, 'type': 'ICAO', 'lat': lat, 'lon': lon}
+    pos = {'PTAAA': (51.7, -1.0), 'PTBBB': (50.5, 4.0), 'PTCCC': (48.5, 9.0), 'PTDDD': (47.0, 13.0), 'PTEEE': (47.4, 14.0)}
+    air = lambda route, ids: [{'route': route, 'a': pt(a, *pos[a]), 'b': pt(b, *pos[b]), 'lower': 0, 'upper': 66000} for a, b in zip(ids, ids[1:])]
+    seg = lambda route, a, b: {'route': route, 'a': {'id': a[0], 'lat': a[1], 'lon': a[2]}, 'b': {'id': b[0], 'lat': b[1], 'lon': b[2]}, 'lower': 0, 'upper': 66000, 'dir': 'FB'}
+    net = {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {
+        'yy': {'points': [], 'airways': [seg('UN700', ('PTEEE', *pos['PTEEE']), ('YYAAA', 46.0, 15.0)), seg('UN700', ('YYAAA', 46.0, 15.0), ('YYBBB', 44.2, 17.8))]}}}
+    prof = dict(PROFILE, id='nilland', zone='yy', members={k: v for k, v in PROFILE['members'].items()}, file='nilland_yy_enr_{amendment}_{deposit}.geojson', cases=['K776'])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        d = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+        rows = [['EGLL', 'LONDON HEATHROW', 51.47, -0.45, 83, 0, 0], ['LQXX', 'FAR AIRFIELD', 43.8, 18.3, 1700, 0, 0]]
+        for k, v in {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': rows}, 'points': [pt(k, *v) for k, v in pos.items()], 'navaids': [], 'airways': air('L601', list(pos))}.items():
+            with open(os.path.join(d, k + '.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets())
+        radz = os.path.join(data, 'route', 'rad.json.gz')
+        I.write(radz, I.merge([], [I.read_book(rad)[1]]))
+        fra = os.path.join(data, 'route', 'fra.json.gz')
+        with gzip.open(fra, 'wt', encoding='utf-8') as f:
+            json.dump([], f)
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        (folder / 'nilland.json').write_text(json.dumps(prof), encoding='utf-8')
+        results_cache.ENABLED = False
+        from route_engine import engine
+        floor = engine.Nav.XPLANE_MIN_OFFICIAL
+        engine.Nav.XPLANE_MIN_OFFICIAL = 3
+        O.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',) if z == 'xx' else ())
+        X.save(data, net)
+
+        def run():
+            res = PL.compute(view.to_request({'action': 'compute', 'adep': 'EGLL', 'adest': 'LQXX', 'date': '2026-11-10T10:30', 'alternatives': False, 'proposals': False, 'fl': 350}), data, radz, fra)
+            p = res['primary']
+            return p.get('route'), [l.get('src') for l in p.get('legs', [])]
+
+        def write_set(drop=None):
+            g = json.loads(json.dumps(_convert(members())[0]))
+            g['routeSections'] = [x for x in g['routeSections'] if x['part'] != drop]
+            zone = Path(data) / 'sia' / 'zones' / 'yy'
+            zone.mkdir(parents=True, exist_ok=True)
+            for old in zone.glob('*.geojson'):
+                old.unlink()
+            (zone / 'nilland_yy_enr_20261126_20261130.geojson').write_text(json.dumps(g), encoding='utf-8')
+        try:
+            with patch.object(sources, 'FOLDER', str(folder)):
+                before = run()
+                flags_before = (O.is_official('yy', 0, data=data), sorted(O.nil_zones(data)))
+                write_set()
+                after = run()
+                flags_after = (O.is_official('yy', 0, data=data), sorted(O.nil_zones(data)), O.zones([], data=data))
+                write_set(drop='3.3')
+                not_proved = run()
+                flags_partial = (O.is_official('yy', 0, data=data), sorted(O.nil_zones(data)))
+        finally:
+            results_cache.ENABLED = True
+            engine.Nav.XPLANE_MIN_OFFICIAL = floor
+            O.FACTS = None
+    c.ok(before[0] and 'UN700' in before[0] and 'xplane' in before[1], str(before), 'BEFORE the set of the source: the invented flight follows the fallback airway of the zone (PTEEE UN700 YYBBB), as today')
+    c.eq((flags_before, flags_after, flags_partial), ((False, []), (True, ['yy'], {'yy'}), (False, [])), 'the zone is NIL-proved once its set lists the three sections read as NIL, and only then: with two of the three it is not', what='definition')
+    c.ok('UN700' not in (after[0] or '') and 'xplane' not in after[1], str(after), 'AFTER the set that proves the three sections NIL: the official network of the zone is empty and the fallback adds NOTHING (no UN700, no leg from X-Plane)')
+    c.ok(not_proved[0] and 'UN700' in not_proved[0], str(not_proved), 'a set that does not prove the three sections (the 3.3 not read) leaves the fallback as today')
+    import regen.xplane as XP
+    c.ok(hasattr(XP.official, 'nil_zones'), 'the verb xplane/build reads the same definition', 'xplane/build takes the single definition of the official network (`official.nil_zones`)')

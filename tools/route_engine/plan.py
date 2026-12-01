@@ -16,7 +16,7 @@ import time
 import json
 import threading
 
-from . import dct_limits, engine, fra, fra_floor, layered, nat_layer, planning, recovery, view
+from . import dct_limits, engine, fra, fra_floor, layered, nat_layer, official, planning, recovery, view
 
 FIELDS = {
     'proposals': bool, 'sections': bool, 'fl_basis': str, 'dep': str, 'arr': str, 'route': str, 'via': (list, str), 'fl': int, 'date': str, 'mode': str, 'radius': (int, float), 'dep_runway': str, 'arr_runway': str,
@@ -137,6 +137,7 @@ def fingerprint():
     if data:
         for sub, skip in ((('sia', 'base'), ()), (('proc',), ('ground',)), (('sia', 'zones', 'nat'), ()), (('local', 'xplane'), ())):      # SOG-0474 suite : le réseau de repli X-Plane (data/local/xplane/) fait refaire le contexte quand il change
             _walk(os.path.join(str(data), *sub), items, skip)
+        items += official.nil_files(data)      # SOG-0745 : les jeux dont dépend la preuve d'un NIL (le réseau officiel vide d'une zone)
     for f in (engine.RAD_FILE, fra.FRA_FILE):
         try:
             if f:
