@@ -52,7 +52,7 @@
     TOKEN = /^[A-Za-z0-9_-]{20,100}$/,
     CYCLE = /^\d{4}-\d{2}-\d{2}$/,
     ZONE = /^[a-z0-9_-]{1,32}$/,
-    SOURCE = /^[a-z0-9]{2,12}$/,
+    SOURCE = /^[a-z][a-z0-9_]{1,23}$/,
     SIA_RAW =
     /^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml$/i, // la casse est ignorée comme par le lanceur (tools/aero_cycles.py sia_name, le profil sia : `caseless`) et par la règle de la page (shared/aero_zones.js SIA_ROOT)
     PART = /^[\p{L}\p{N}_ .()+-]{1,150}$/u; // un composant de chemin : la règle SAFE_NAME de tools/regen/base.py

@@ -239,3 +239,35 @@ console.log(checks + ' directional reason checks passed (four languages)');
         js.write_text(script, encoding='utf-8')
         out = subprocess.run([node, str(js), reasons], capture_output=True, encoding='utf-8', timeout=60)
     c.eq((out.returncode, out.stdout.strip(), out.stderr[-300:]), (0, '16 directional reason checks passed (four languages)', ''), 'the four rows of each reason, the names of the airway and of the points, no brace, no raw French text, the raw text kept for a series that is not odd or even', what='node')
+
+
+@case('K1051', 'Airway permissions (11): the gain of reader version 32 is the one of the sources that PUBLISH the levels by direction — the sources come from the profiles (the readers that read these columns), never from « everything built before 32 »; a country outside has NO gain and stays plainly up to date; the gesture is the re-reading; the words are a fragment in the four languages, with no key of consequence',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0770 (the ergonomist, 1 Dec 2026): « seules les zones dont la source PUBLIE ces niveaux par sens passent au vert strié ; une zone dont le lecteur ne les lit pas reste verte ; le geste est Relire ce pays, jamais Mettre à jour ; les quatre langues et un cas qui dit la portée »')
+def k1051(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import base_gains as G
+    from aip import sources
+    gain = [g for g in G.GAINS if g['id'] == 'v32-airway-level-series']
+    c.eq(len(gain), 1, 'the table has the line of version 32', what='line')
+    g = gain[0]
+    readers = {'interleaved_rnav', 'marked_rnav', 'split_rnav'}      # the readers of the tables of airways that keep the series, the floors and the bands
+    profiles = sources.load()
+    wanted = sorted(i for i, p in profiles.items() if p.get('reader') in readers and 'airways' in (p.get('contents') or ()))
+    c.eq((sorted(g['sources']), 'zones' not in g, g['since'], g['kind']), (wanted, True, 32, 'absent'), 'the scope is the list of the sources whose reader reads these columns, taken from the profiles: Czech Republic, Slovakia, Austria, Finland — no « all that was built before 32 »', what='scope')
+    zone = {i: p['zone'] for i, p in profiles.items()}
+    for source in wanted:
+        got = G.pending(zone[source], 31, [source], lambda x: True)
+        c.eq(([x['id'] for x in got['redo']], got['update']), (['v32-airway-level-series'], []), f'{zone[source]}: built by the reader 31 and holding a file of {source}: a re-reading is offered (the sources are on the workstation: no download), never an update', what='redo ' + source)
+    outside = sorted({(zone[i], i) for i in profiles if i not in wanted and profiles[i].get('contents')})
+    leaks = [(z, i) for z, i in outside if any(x['id'] == 'v32-airway-level-series' for x in G.pending(z, 31, [i], lambda x: True)['redo'] + G.pending(z, 31, [i], lambda x: True)['update'])]
+    c.eq(leaks, [], 'a country whose source does not read these columns (all the other profiles) has NO gain of version 32: it stays plainly up to date', what='outside')
+    c.eq([x['id'] for x in G.pending('cz', 32, ['anscr'], lambda x: True)['redo']], [], 'a country already read by version 32 has nothing to re-read', what='current')
+    c.eq([x['id'] for x in G.pending('cz', 31, [], lambda x: True)['redo']], [], 'a country with no file of the sources on the workstation is not offered the gain', what='no file')
+    pub = G.public(g)
+    fragment = lambda v: isinstance(v, list) and len(v) == 4 and all(isinstance(x, str) and x.strip() and x[0] != ' ' and not x.endswith('.') and x.endswith(')') for x in v)
+    c.eq((fragment(pub['label']), sorted(pub), 'consequence' in g, pub['kind']), (True, ['id', 'kind', 'label'], False, 'absent'), 'the words are a FRAGMENT in each of the four languages [fr, en, de, es], in the form of the lines of versions 29 to 31, and the table carries no key of consequence', what='words')
+    c.eq(pub['label'][0], 'niveaux des voies publiés par sens (absents aujourd’hui)', 'the fragment of the ergonomist, in French', what='fr')
+    c.eq(sorted(z for z, i in {(zone[s], s) for s in wanted} if G.pending(z, 31, [i], lambda x: True)['redo']), ['at', 'cz', 'fi', 'sk'], 'the zones touched, in clear: Austria, Czech Republic, Finland, Slovakia', what='zones')

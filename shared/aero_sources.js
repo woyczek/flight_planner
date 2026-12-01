@@ -937,6 +937,48 @@
     return out.slice(0, 12);
   }
 
+  /** Closed, finite published permissions; never widen an invalid restriction. */
+  function airwayPermissions(p) {
+    const out = {},
+      dirs = ['F', 'B', 'FB'];
+    const number = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+    if (p.dir != null) {
+      if (!dirs.includes(p.dir)) throw new TypeError('airway-direction');
+      out.dir = p.dir;
+    }
+    for (const field of ['levelDirections', 'directionFloors', 'directionBands']) {
+      const value = p[field];
+      if (value == null) continue;
+      if (!out.dir || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length)
+        throw new TypeError('airway-direction');
+      out[field] = {};
+      for (const [direction, item] of Object.entries(value)) {
+        if (!['F', 'B'].includes(direction) || !out.dir.includes(direction)) throw new TypeError('airway-direction');
+        if (field === 'levelDirections') {
+          if (!Array.isArray(item) || !item.length || item.length > 2 || !item.every(v => ['odd', 'even'].includes(v)))
+            throw new TypeError('airway-direction');
+          out[field][direction] = [...item];
+        } else if (field === 'directionFloors') {
+          if (!number(item)) throw new TypeError('airway-direction');
+          out[field][direction] = item;
+        } else {
+          if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            !['lower', 'upper'].some(k => Object.hasOwn(item, k)) ||
+            Object.keys(item).some(k => !['lower', 'upper', 'lowerExclusive', 'upperExclusive'].includes(k)) || ['lower', 'upper'].some(
+              k => Object.hasOwn(item, k) && !number(item[k])) || ['lowerExclusive', 'upperExclusive'].some(k => Object.hasOwn(item, k) &&
+              typeof item[k] !== 'boolean') ||
+            (item.lower ?? 0) > (item.upper ?? 100000)) throw new TypeError('airway-direction');
+          out[field][direction] = {
+            ...item
+          };
+        }
+      }
+      if (field === 'levelDirections' && [...out.dir].some(d => !Object.hasOwn(value, d)))
+        throw new TypeError('airway-direction');
+    }
+    return out;
+  }
+
   /** Lit un GeoJSON (FeatureCollection ou Feature) : export openAIP (espaces, aérodromes, balises, points VFR), MTR et zones
    *  FAA ADDS, sinon polygones à propriétés courantes ; name (nom du fichier) distingue la source openaip / geojson. */
   function geojson(obj, name = '') {
@@ -992,6 +1034,7 @@
           },
           lower: lim(p.lower),
           upper: lim(p.upper),
+          ...airwayPermissions(p),
           nm: Number.isFinite(+p.nm) ? +p.nm : +(distM([y1, x1], [y2, x2]) / NM).toFixed(1)
         });
         continue;
@@ -1394,9 +1437,7 @@
         },
         lower: w.lower,
         upper: w.upper,
-        ...(w.dir ? {
-          dir: w.dir
-        } : {}),
+        ...airwayPermissions(w),
         nm: +(best.d / NM).toFixed(1)
       });
     }

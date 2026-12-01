@@ -44,6 +44,11 @@ GAINS = (
                'London UIR and free-route areas (not there today)',
                'UIR London und Gebiete mit freier Streckenführung (heute nicht vorhanden)',
                'UIR de Londres y zonas de ruta libre (hoy ausentes)']},
+    {'id': 'v32-airway-level-series', 'since': 32, 'kind': 'absent', 'sources': ('anscr', 'lps', 'austrocontrol', 'fintraffic'),
+     'label': ['niveaux des voies publiés par sens (absents aujourd’hui)',
+               'airway levels published by direction (not there today)',
+               'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)',
+               'niveles de las aerovías publicados por sentido (hoy ausentes)']},
     # hors version : une pièce que le code attend (SOG-0530 : la table des niveaux de croisière de l'ENR 1.7, lue pour la règle semi-circulaire)
     {'id': 'fr-levels-table', 'piece': ('route', 'levels_fr.json'), 'source': 'enr51', 'kind': 'absent', 'zones': ('fr',),
      'label': ['règle semi-circulaire (absente aujourd’hui)',
