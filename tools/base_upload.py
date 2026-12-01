@@ -725,6 +725,49 @@ def assemble(data, source, today=None, cancelled=None, evidence=None):
             forget(name[:-4], base)
 
 
+def ead_plan(source):
+    """SOG-0745 (D): what the gesture « read through my EAD access » will do, KNOWN before it and without asking the EAD anything: { source, zone, n, documents } ; Refused (`not-ead`) for a source whose profile does not take the EAD."""
+    from aip import ead_take, sources
+    p = sources.load().get(source if isinstance(source, str) else '')
+    if not p or 'ead' not in p['intake']:
+        raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
+    try:
+        return {'source': source, 'zone': p['zone'], **ead_take.plan(p)}
+    except ead_take.EadError as e:
+        raise Refused('unrecognised', e.message, [], code=e.state) from None
+
+
+def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None):
+    """SOG-0745 (D): the capture of a profile through the EAD (`aip.ead_take`), installed by the ordinary writer (`_write_pdf_enr`: the atomic write, the two sets kept). A WRITE: the caller (the launcher verb `base/ead`) has tested that no merge waits in data/. The secret is read by ONE function (`regen_jobs._ead_credentials`, called by `ead_take`) and goes into nothing that is returned or written; every message is already cleaned. The originals kept under local/upload are the ones of THIS capture only: those of an older capture of the same source are removed once the set is installed. Returns the result of the writer with `via: 'ead'` and `documents`; Refused (`code`: the refusal of the reader, or the state of the capture: no-credentials, library-unavailable, missing-or-ambiguous-documents…)."""
+    from aip import common, ead_take, sets, sources
+    base = os.path.realpath(data)
+    p = sources.load().get(source if isinstance(source, str) else '')
+    if not p or 'ead' not in p['intake']:
+        raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
+    day = today or datetime.date.today()
+    try:
+        g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say)
+    except ead_take.EadError as e:
+        raise Refused('unrecognised', e.message, [], code=e.state) from None
+    except common.Refusal as r:
+        raise Refused('unrecognised', r.message, [], code=r.reason) from None
+    rule = sets.Rule(p)
+    dates = {rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})}
+    size = sum(f['bytes'] for f in proof['files'])
+    result = _write_pdf_enr(base, {'name': rule.file_name(**dates), source: {'geojson': g, 'points': n_points, 'segments': n_legs, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}, size, proof['signature'], source)
+    keep = {f['sha256'] for f in proof['files']}
+    folder = os.path.join(base, *FOLDER)
+    mine = re.compile(re.escape(f'{source}-{p["zone"]}-') + r'([0-9a-f]{64})\.pdf\Z')
+    try:
+        for name in os.listdir(folder):
+            m = mine.match(name)
+            if m and m.group(1) not in keep and os.path.isfile(os.path.join(folder, name)) and not os.path.islink(os.path.join(folder, name)):
+                _drop(os.path.join(folder, name))
+    except OSError:
+        pass
+    return {**result, 'via': 'ead', 'documents': len(proof['files'])}
+
+
 def _sha(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:

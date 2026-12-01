@@ -388,3 +388,151 @@ def k776(c):
     c.eq(corrupt, [([], set(), True)] * 5, 'a set whose `part` are not texts (a number, nothing, a list, a table) proves nothing and raises NOTHING: the zone is not proved, the route engine and the fallback of the other zones go on', what='corrupt set')
     import regen.xplane as XP
     c.ok(hasattr(XP.official, 'nil_zones'), 'the verb xplane/build reads the same definition', 'xplane/build takes the single definition of the official network (`official.nil_zones`)')
+
+
+def _ead_run(c, change=None, call=None):
+    """Runs `call(data, secrets)` on a made-up data folder and a made-up library (the same documents as `_ead`): returns (result or ('refused', code, message), files of the folder, calls of the library)."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    import base_upload as BU
+    FakeLibrary.calls, FakeLibrary.password_in_errors = [], False
+    TEXTS.clear()
+    TEXTS.update({b'%PDF-1.4 invented 3_1': [nil('3.1', 'CONVENTIONAL NAVIGATION ROUTES')], b'%PDF-1.4 invented 3_2': [nil('3.2', 'AREA NAVIGATION ROUTES')], b'%PDF-1.4 invented 3_3': [nil('3.3', 'OTHER ROUTES')], b'%PDF-1.4 invented 4_4': [points_page()]})
+    change = change or {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = Path(td) / 'data', Path(td) / 'secrets'
+        data.mkdir()
+        secrets.mkdir()
+        for name, body in (change.get('prefill') or {}).items():
+            (data / 'local' / 'upload').mkdir(parents=True, exist_ok=True)
+            (data / 'local' / 'upload' / name).write_bytes(body)
+        if not change.get('no_secret'):
+            (secrets / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
+        read = lambda d, path, first=0, count=40, timeout=40: {'pages': len(TEXTS[Path(path).read_bytes()]), 'texts': TEXTS[Path(path).read_bytes()], 'fonts': 0}
+        try:
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('pdf_guard.read_text', side_effect=read), patch('proc_ead.EadLibrary', change.get('factory', FakeLibrary)):
+                out = (call or (lambda d, s: BU.ead_install(d, 'anslt', s, datetime.date(2026, 11, 30))))(str(data), str(secrets))
+        except BU.Refused as e:
+            out = ('refused', e.code, e.message)
+        files = {p.relative_to(data).as_posix(): p.read_bytes() for p in data.rglob('*') if p.is_file()}
+        return out, files, list(FakeLibrary.calls)
+
+
+@case('K777', 'Source profiles, SOG-0745 lot D (5): the capture through the EAD is INSTALLED by the ordinary writer — the set of the profile is written atomically under data/sia/zones/lt/ (name from the profile, dates read from the pages), the originals kept are those of THIS capture only (an older capture of the same source goes, the files of another source and the names that are not an original stay), the secret reaches nothing that is returned or written, a refusal writes nothing',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist and Sécurisation, 1 Dec 2026): « le jeu est écrit comme tout jeu d\'un profil ; les originaux gardés sont ceux de la prise ; le secret ne passe dans aucun résultat » — made-up library, invented pages, a made-up data folder')
+def k777(c):
+    import hashlib
+    import json
+    _tools()
+    import base_upload as BU
+    out, files, calls = _ead_run(c)
+    name = 'sia/zones/lt/anslt_lt_enr_20261126_20261130.geojson'
+    g = json.loads(files[name]) if name in files else {}
+    c.eq((out.get('ok'), out.get('source'), out.get('zone'), out.get('name'), out.get('via'), out.get('documents'), out.get('points'), out.get('segments')), (True, 'anslt', 'lt', 'anslt_lt_enr_20261126_20261130.geojson', 'ead', 4, 3, 0), 'the writer answers with the name from the profile, the points, no leg, the way (« ead ») and the number of documents', what='result')
+    c.eq(([x['part'] for x in g.get('routeSections', [])], g.get('provenance', {}).get('via')), (['3.1', '3.2', '3.3'], 'EAD Basic AIP Library'), 'the set installed lists the three sections read NIL and says how it was taken', what='set')
+    originals = sorted(n for n in files if n.startswith('local/upload/'))
+    c.eq((len(originals), sorted(f.split('-')[-1][:-4] for f in originals) == sorted(hashlib.sha256(b).hexdigest() for b in (b'%PDF-1.4 invented 3_1', b'%PDF-1.4 invented 3_2', b'%PDF-1.4 invented 3_3', b'%PDF-1.4 invented 4_4'))), (4, True), 'the four originals of the capture are kept', what='originals')
+    leaked = [n for n, b in files.items() if SECRET[1].encode() in b or SECRET[0].encode() in b]
+    c.eq((leaked, SECRET[1] in str(out) or SECRET[0] in str(out)), ([], False), 'the secret is in no file written and not in the result', what='no secret')
+    old = 'anslt-lt-' + 'a' * 64 + '.pdf'
+    other = 'lvnl-nl-' + 'b' * 64 + '.pdf'
+    note = 'anslt-lt-notes.txt'
+    out2, files2, _ = _ead_run(c, {'prefill': {old: b'%PDF-1.4 an older capture', other: b'%PDF-1.4 another source', note: b'a note'}})
+    c.eq((('local/upload/' + old) in files2, ('local/upload/' + other) in files2, ('local/upload/' + note) in files2, sum(1 for n in files2 if n.startswith('local/upload/anslt-lt-') and n.endswith('.pdf'))), (False, True, True, 4), 'the original of an older capture of THIS source is removed once the set is installed; the file of another source and a name that is not an original stay', what='retention')
+    gone = _ead_run(c, {'no_secret': True, 'prefill': {old: b'%PDF-1.4 an older capture'}})
+    c.eq((gone[0], [n for n in gone[1] if n.startswith('sia/')], ('open',) in gone[2], ('local/upload/' + old) in gone[1]), (('refused', 'no-credentials', 'no access to the EAD is declared'), [], False, True), 'with no access declared nothing is written, the library is not even opened and the older original stays', what='no credentials')
+    plan = BU.ead_plan('anslt')
+    c.eq((plan['n'], plan['zone'], len(plan['documents'])), (4, 'lt', 4), 'the plan says the four documents before the gesture', what='plan')
+    for bad in ('sia', 'nope', 7):
+        try:
+            BU.ead_plan(bad)
+            why = 'accepted'
+        except BU.Refused as e:
+            why = e.code
+        c.eq(why, 'not-ead', 'a source whose profile does not take the EAD (or that does not exist) is refused by the plan: ' + repr(bad), what='plan refuses ' + repr(bad))
+    try:
+        BU.ead_install('x', 'sia', 'y')
+        why = 'accepted'
+    except BU.Refused as e:
+        why = e.code
+    c.eq(why, 'not-ead', 'the installation refuses a source that does not take the EAD, before anything is asked', what='install refuses')
+
+
+@case('K778', 'Source profiles, SOG-0745 lot D (6): the launcher verb base/ead { source, action } and nothing else — « status » is the plan (the number of documents, nothing asked of the EAD), « take » is the gesture; a WRITER job (neither read-only nor parallel), it refuses while a merge waits in data/, it refuses with no access declared, and nothing it answers holds the secret',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist, 1 Dec 2026): « par son geste seulement ; le nombre de documents est dit AVANT le geste » — the verb takes no path from the page; made-up library')
+def k778(c):
+    import importlib
+    import json
+    _tools()
+    import regen_jobs
+    V = importlib.import_module('regen.base_ead')
+    key = ('base', 'ead')
+    c.ok(key in V.VERBS and V.VERBS[key][1] is V.check, '', 'the verb is base/ead')
+    c.ok(key not in regen_jobs.READ_ONLY and key not in regen_jobs.PARALLEL, '', 'a writer job: neither read-only nor parallel')
+    failed = regen_jobs.load_verbs()
+    c.ok(failed == [] and key in regen_jobs.REGISTRY, str(failed), 'the launcher loads it with the other verbs, no file refused')
+    good = {'source': 'anslt', 'action': 'status'}
+    c.eq([V.check(x) for x in (good, {'source': 'anslt', 'action': 'take'})], [good, {'source': 'anslt', 'action': 'take'}], 'the two actions are taken', what='check ok')
+    bad = [None, 'x', [], {}, {'source': 'anslt'}, {'action': 'take'}, {**good, 'path': 'x'}, {**good, 'action': 'drop'}, {**good, 'source': '../x'}, {**good, 'source': 3}, {**good, 'source': ''}, {**good, 'source': 'A' * 40}]
+    c.eq([V.check(x) for x in bad], [None] * len(bad), 'nothing else is taken: no path, no other action, no malformed source', what='check refuses')
+
+    class Job:
+        def __init__(self):
+            self.steps = []
+            self.cancelled = lambda: False
+
+        def step(self, *a):
+            self.steps.append(a)
+    ctx = lambda secrets, data: {'data': data, 'secrets': secrets, 'today': datetime.date(2026, 11, 30)}
+    st = _ead_run(c, call=lambda d, s: V.run(Job(), good, ctx(s, d)))
+    c.eq((st[0]['ok'], st[0]['n'], st[0]['zone'], len(st[0]['documents']), st[2], [n for n in st[1] if n.startswith('sia/') or n.startswith('local/')]), (True, 4, 'lt', 4, [], []), '« status »: four documents, nothing asked of the EAD (no library built), nothing written', what='status')
+    other = _ead_run(c, call=lambda d, s: V.run(Job(), {'source': 'sia', 'action': 'status'}, ctx(s, d)))
+    c.eq((other[0]['ok'], other[0].get('code')), (False, 'not-ead'), 'a source that does not take the EAD is refused', what='status other')
+    jobs = []
+
+    def go(d, s):
+        j = Job()
+        jobs.append(j)
+        return V.run(j, {'source': 'anslt', 'action': 'take'}, ctx(s, d))
+    take = _ead_run(c, call=go)
+    c.eq((take[0].get('ok'), take[0].get('via'), take[0].get('documents'), 'sia/zones/lt/anslt_lt_enr_20261126_20261130.geojson' in take[1], SECRET[1] in json.dumps(take[0], default=str) or SECRET[0] in json.dumps(take[0], default=str), len(jobs[0].steps) >= 1), (True, 'ead', 4, True, False, True), '« take »: the set is installed, the way is said, the job says its step and the secret is in nothing it answers', what='take')
+    from unittest.mock import patch
+    with patch('regen_jobs.merge_pending', return_value='waiting'):
+        wait = _ead_run(c, call=lambda d, s: V.run(Job(), {'source': 'anslt', 'action': 'take'}, ctx(s, d)))
+    c.eq((wait[0].get('ok'), wait[0].get('reason'), wait[2], [n for n in wait[1] if n.startswith('sia/') or n.startswith('local/')]), (False, 'merge-pending', [], []), 'while a merge waits in data/ the gesture refuses: no library built, nothing written', what='merge pending')
+    nosecret = _ead_run(c, {'no_secret': True}, call=lambda d, s: V.run(Job(), {'source': 'anslt', 'action': 'take'}, ctx(s, d)))
+    c.eq((nosecret[0].get('ok'), nosecret[0].get('code'), nosecret[2]), (False, 'no-credentials', []), 'with no access declared the answer says so and no library is built', what='no credentials')
+    nofolder = _ead_run(c, call=lambda d, s: V.run(Job(), {'source': 'anslt', 'action': 'take'}, ctx('', d)))
+    c.eq((nofolder[0].get('ok'), nofolder[0].get('code'), nofolder[2]), (False, 'no-credentials', []), 'with no folder of secrets the verb never reads one relative to its own working folder', what='no folder')
+    FakeLibrary.password_in_errors = False
+
+    class Leaky(FakeLibrary):
+        def fetch(self, row):
+            raise OSError('connection failed for ' + self.user + ' with ' + self.password)
+    leak = _ead_run(c, {'factory': Leaky}, call=lambda d, s: V.run(Job(), {'source': 'anslt', 'action': 'take'}, ctx(s, d)))
+    c.eq((leak[0].get('ok'), leak[0].get('code'), SECRET[1] in json.dumps(leak[0], default=str) or SECRET[0] in json.dumps(leak[0], default=str), [n for n in leak[1] if n.startswith('sia/')]), (False, 'failed', False, []), 'a library that fails with the secret in its words: the answer is a refusal with the text cleaned and nothing installed', what='leaky')
+
+
+@case('K779', 'Source profiles, SOG-0745 lot D (7): the profile of Lithuania is in the folder of the profiles — `anslt`, zone lt, taken through the EAD (`intake: [ead]`, no host), personal licence, the reader of the family, and the same declaration as the one the cases of the family use; the index of the screen of the sources names it',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist, 1 Dec 2026): « licence: personal, local, jamais publié ; aucun hôte neuf » — the profile is the only declaration of the source')
+def k779(c):
+    import json
+    _tools()
+    from aip import sources
+    prof = sources.load().get('anslt')
+    c.ok(prof is not None, 'anslt', 'the profile is in the folder and valid (`sources.load`)')
+    shown = {k: v for k, v in (prof or {}).items() if k != 'cases'}
+    mine = {k: v for k, v in PROFILE.items() if k != 'cases'}
+    c.eq(shown, mine, 'the profile of the folder is the one the cases of the family read (nothing is declared twice with a different content)', what='same profile')
+    c.eq((prof.get('intake'), prof.get('licence'), 'host' in prof, sources.hand_of(prof['intake'])), (['ead'], 'personal', False, 'only'), 'taken through the EAD, personal, no host', what='way')
+    c.eq(sources.problems(), [], 'no profile has a problem', what='problems')
+    index = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'index.json').read_text(encoding='utf-8'))
+    row = [s for s in index['sources'] if s['id'] == 'anslt']
+    c.eq((len(row), row[0]['zone'], row[0]['intake'], row[0]['personal'], row[0]['contents']), (1, 'lt', ['ead'], True, ['points']), 'the index of the screen of the sources names it, with its way in and its contents', what='index')
