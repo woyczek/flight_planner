@@ -187,7 +187,8 @@ const dateOf = v => !v ? '' : typeof v === 'number' ? String(v) : M.dateText(v, 
 const sourceName = id => (catSource(id)?.n?.[li()] || beName(id) || String(id || '').toUpperCase()).replace(/\s*\(.*\)\s*$/, '');
 /** La phrase d'une raison, dans la langue de l'appli (TX.zr) ; un code que la page ne connaît pas est dit avec son code (« Raison du lanceur : … »), jamais « non reconnue ». */
 export function reasonText(r) {
-  const row = (r.code === 'source-missing' && M.isEadSource(r.source) ? TX.zr['source-missing-ead'] : r.code === 'source-missing' && M
+  const row = (r.code === 'source-unbuilt' && M.isEadSource(r.source) ? TX.zr['source-unbuilt-ead'] : r.code === 'source-missing' && M
+      .isEadSource(r.source) ? TX.zr['source-missing-ead'] : r.code === 'source-missing' && M
       .isPackageSource(r.source) ? TX.zr['source-missing-pkg'] : M.own(TX.zr, r.code)) || TX.zr
     .unknown; // SOG-0745 : une source EAD « reste à lire », elle ne « manque » pas
   return tt(row, {

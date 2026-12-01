@@ -321,10 +321,32 @@ export const TX = {
     ],
     read: ['Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD'],
     running: ['Lecture avec l’EAD en cours…', 'Reading with the EAD…', 'Lesen mit dem EAD läuft…', 'Leyendo con el EAD…'],
-    state: ['Pages prises par EAD le {dep}. Dernier amendement lu : {amd}.',
-      'Pages taken by the EAD on {dep}. Last amendment read: {amd}.',
-      'Seiten am {dep} vom EAD geholt. Zuletzt gelesene Änderung: {amd}.',
-      'Páginas tomadas por el EAD el {dep}. Última enmienda leída: {amd}.'
+    // SOG-0764 : un seul mot pour ce qui est pris — « documents » (jamais « fichier » ni « pages ») ; après une lecture le geste devient « Relire avec l'EAD »
+    state: ['Documents lus avec l’EAD le {dep}. Dernier amendement lu : {amd}.',
+      'Documents read with the EAD on {dep}. Last amendment read: {amd}.',
+      'Dokumente am {dep} mit dem EAD gelesen. Zuletzt gelesene Änderung: {amd}.',
+      'Documentos leídos con el EAD el {dep}. Última enmienda leída: {amd}.'
+    ],
+    reread: ['Relire avec l’EAD', 'Read again with the EAD', 'Erneut mit dem EAD lesen', 'Releer con el EAD'],
+    again: ['Une nouvelle lecture reprendra les {n} documents.', 'A new reading will read the {n} documents again.',
+      'Eine neue Lesung liest die {n} Dokumente erneut.', 'Una nueva lectura volverá a leer los {n} documentos.'
+    ],
+    againOne: ['Une nouvelle lecture reprendra le document.', 'A new reading will read the document again.',
+      'Eine neue Lesung liest das Dokument erneut.', 'Una nueva lectura volverá a leer el documento.'
+    ],
+    // la ligne des voies d'un jeu pris par l'EAD (base/cycle : `set.inForce.routeSections { nil, unread }`) : les sections ENR prouvées vides (NIL) et les non lues
+    routesNil: ['Aucune voie publiée par l’éditeur : les sections ENR 3.1, 3.2 et 3.3 sont déclarées vides (NIL).',
+      'No airway published by the publisher: sections ENR 3.1, 3.2 and 3.3 are declared empty (NIL).',
+      'Keine Strecke vom Herausgeber veröffentlicht: die Abschnitte ENR 3.1, 3.2 und 3.3 sind als leer (NIL) erklärt.',
+      'Ninguna aerovía publicada por el editor: las secciones ENR 3.1, 3.2 y 3.3 están declaradas vacías (NIL).'
+    ],
+    routesSome: ['Voies : sections ENR prouvées vides (NIL) : {nil}. Sections non lues : {unread}.',
+      'Airways: ENR sections proven empty (NIL): {nil}. Sections not read: {unread}.',
+      'Strecken: als leer (NIL) belegte ENR-Abschnitte: {nil}. Nicht gelesene Abschnitte: {unread}.',
+      'Aerovías: secciones ENR probadas vacías (NIL): {nil}. Secciones sin leer: {unread}.'
+    ],
+    routesNone: ['Voies : sections ENR non lues : {unread}.', 'Airways: ENR sections not read: {unread}.',
+      'Strecken: nicht gelesene ENR-Abschnitte: {unread}.', 'Aerovías: secciones ENR sin leer: {unread}.'
     ],
     points: ['{n} points lus.', '{n} points read.', '{n} Punkte gelesen.', '{n} puntos leídos.'],
     // le refus : l'identifiant manquant est dit ET mène au panneau existant ; la page ne montre ni ne demande jamais un identifiant
@@ -1035,6 +1057,11 @@ export const TX = {
       'Built without points or airways: the package of {source} is still to be taken',
       'Ohne Punkte und Strecken erstellt: das Paket von {source} ist noch zu holen',
       'Construida sin puntos ni aerovías: el paquete de {source} queda por tomar'
+    ],
+    'source-unbuilt-ead': ['Construite sans points ni voies, les documents de {source} sont là : reconstruire',
+      'Built without points or airways, the {source} documents are there: rebuild',
+      'Ohne Punkte und Strecken erstellt, die Dokumente von {source} sind da: neu erstellen',
+      'Construida sin puntos ni aerovías, los documentos de {source} están: reconstruir'
     ],
     'source-missing-ead': ['Construite sans points ni voies : {source} reste à lire avec l’EAD',
       'Built without points or airways: {source} is still to be read with the EAD',
