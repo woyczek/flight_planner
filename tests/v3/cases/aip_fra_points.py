@@ -5,6 +5,7 @@ The cases of a family are in their own file. The pages of these cases are INVENT
 Rules covered
   * K771 the contract « points only » of the ergonomist (1 Dec 2026): a profile that gives `airways` still needs a leg (`no-routes`), a profile that gives points ALONE needs at least one point (`no-points`, a new reason of the closed list) and never a leg.
   * K772 what the reader READS and does not declare: the three route sections are listed in the set (`routeSections`) only because their page itself says NIL; a section that is not NIL, a missing one, another State, a page out of sequence are refused with their reason.
+  * K774 and K775 the capture through the EAD, by the gesture (a made-up library): the number of documents known before, one function that reads the secret and no secret anywhere, one session, each document by its exact name, the originals kept, every failure stopped with its state.
   * K773 the points as printed: the FRA letters of a point are kept as printed (`fraRelevance`), a point that does not print them is refused, a position that is not a point of its own, a point outside the box, two positions of one point in conflict.
 """
 import datetime
@@ -14,7 +15,7 @@ from lib import ROOT, case
 
 PROFILE = {'id': 'anslt', 'zone': 'lt', 'kind': 'enr', 'publisher': 'Oro navigacija', 'country': 'Lithuania', 'contents': ['points'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': ['ead'],
            'members': {'enr31': 'EY_ENR_3_1_en.pdf', 'enr32': 'EY_ENR_3_2_en.pdf', 'enr33': 'EY_ENR_3_3_en.pdf', 'enr44': 'EY_ENR_4_4_en.pdf'},
-           'file': 'anslt_lt_enr_{amendment}_{deposit}.geojson', 'reader': 'fra_points', 'layout': {'bounds': [53, 57, 18, 28]}, 'cases': ['K771', 'K772', 'K773']}
+           'file': 'anslt_lt_enr_{amendment}_{deposit}.geojson', 'reader': 'fra_points', 'layout': {'bounds': [53, 57, 18, 28]}, 'cases': ['K771', 'K772', 'K773', 'K774', 'K775']}
 
 
 def _tools():
@@ -144,3 +145,150 @@ def k773(c):
     }
     c.eq(bad, {k: 'bad-values' for k in ('no FRA letter', 'a point outside the box', 'a position with no row of its own', 'two positions of one point', 'a longitude that is not one')}, 'a point that cannot be read as printed makes the whole page refused: nothing is guessed, no role is invented', what='refused')
     c.eq(sum(1 for f in g['features'] if f['properties']['sog'] == 'airway'), 0, 'a FRA relevance never makes a leg', what='no leg')
+
+
+class FakeLibrary:
+    """A made-up EAD library: the same four calls as `proc_ead.EadLibrary` (open, authority, choose, search, fetch), the documents of the case, the requests noted; it can be told to fail."""
+    calls = []
+    password_in_errors = False
+
+    def __init__(self, user, password, say=print, **kw):
+        self.user, self.password, self.say = user, password, say
+        FakeLibrary.calls.append(('new',))
+        self.documents = {f'EY_ENR_{p}_en.pdf': f'%PDF-1.4 invented {p}'.encode() for p in ('3_1', '3_2', '3_3', '4_4')}
+        self.rows_for = {name: [{'cells': [name, 'Invented title'], 'links': [(name, '/doc/' + name)], 'buttons': []}] for name in self.documents}
+
+    def open(self):
+        self.say('open', self.user, self.password)      # a library that says its secret: the module must clean it
+        FakeLibrary.calls.append(('open',))
+        return True
+
+    def authority(self, prefix):
+        FakeLibrary.calls.append(('authority', prefix))
+        return prefix == 'EY'
+
+    def choose(self, kind, value):
+        FakeLibrary.calls.append(('choose', kind, value))
+        return value
+
+    def search(self, name=None, all_pages=False):
+        FakeLibrary.calls.append(('search', name))
+        rows = [r for n, rs in self.rows_for.items() if n.lower().startswith(name.lower()) for r in rs]
+        return {'rows': rows, 'count': len(rows)}
+
+    def fetch(self, row):
+        FakeLibrary.calls.append(('fetch', row['links'][0][0]))
+        if FakeLibrary.password_in_errors:
+            raise OSError('connection to the library failed for ' + self.user + ' with ' + self.password)
+        return self.documents[row['links'][0][0]]
+
+
+SECRET = ('invented-user', 'S3cretWord-invented')
+TEXTS = {}
+
+
+def _ead(c, change=None):
+    """Runs `take` on the made-up library; returns (result or ('ead', state, message), data folder content, said, calls)."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    from aip import ead_take
+    import pdf_guard
+    FakeLibrary.calls, FakeLibrary.password_in_errors = [], False
+    said = []
+    TEXTS.clear()
+    TEXTS.update({b'%PDF-1.4 invented 3_1': [nil('3.1', 'CONVENTIONAL NAVIGATION ROUTES')], b'%PDF-1.4 invented 3_2': [nil('3.2', 'AREA NAVIGATION ROUTES')], b'%PDF-1.4 invented 3_3': [nil('3.3', 'OTHER ROUTES')], b'%PDF-1.4 invented 4_4': [points_page()]})
+    factory = FakeLibrary
+    if change:
+        factory = change.get('factory', FakeLibrary)
+    with tempfile.TemporaryDirectory() as td:
+        data, secrets = Path(td) / 'data', Path(td) / 'secrets'
+        data.mkdir()
+        secrets.mkdir()
+        for name, body in ((change or {}).get('prefill') or {}).items():
+            (data / 'local' / 'upload').mkdir(parents=True, exist_ok=True)
+            (data / 'local' / 'upload' / name).write_bytes(body)
+        if not (change or {}).get('no_secret'):
+            (secrets / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
+        read = lambda d, path, first=0, count=40, timeout=40: {'pages': len(TEXTS[Path(path).read_bytes()]), 'texts': TEXTS[Path(path).read_bytes()], 'fonts': 0}
+        try:
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('pdf_guard.read_text', side_effect=read):
+                out = ead_take.take(PROFILE, str(data), str(secrets), factory, datetime.date(2026, 11, 30), said.append)
+        except ead_take.EadError as e:
+            out = ('ead', e.state, e.message)
+        files = {p.relative_to(data).as_posix(): p.read_bytes() for p in data.rglob('*') if p.is_file()}
+        return out, files, said, list(FakeLibrary.calls), pdf_guard
+
+
+@case('K774', 'Source profiles, SOG-0745 lot D (4): the capture through the EAD, by the gesture — the number of documents is KNOWN before it (nothing is asked of the EAD), ONE function reads the secret (the one of today), the library is asked once for each document by its exact name, the originals are kept content-addressed under `local/upload/`, the pages are read by the bounded child, the four documents go to the reader of the family; the secret reaches no file, no message said and no error',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist, 1 Dec 2026): « UNE fonction lit le secret, celle d\'aujourd\'hui ; aucun nouveau lecteur du dossier des secrets, aucun champ nouveau ; le secret ne passe dans aucun journal, argument, adresse ou message d\'erreur ; le nombre de documents est borné et dit AVANT le geste ; EAD fabriqué dans les cas »')
+def k774(c):
+    _tools()
+    from aip import ead_take
+    c.eq(ead_take.plan(PROFILE), {'n': 4, 'documents': ['EY_ENR_3_1_en.pdf', 'EY_ENR_3_2_en.pdf', 'EY_ENR_3_3_en.pdf', 'EY_ENR_4_4_en.pdf']}, 'the gesture announces 4 documents before anything is asked of the EAD: « 4 documents seront lus avec votre accès EAD » (the three sections of routes count, as the ergonomist asked)', what='plan')
+    FakeLibrary.calls = []
+    ead_take.plan(PROFILE)
+    c.eq(FakeLibrary.calls, [], 'the plan opens no library and reads no secret', what='plan asks nothing')
+    out, files, said, calls, _ = _ead(c)
+    g, n_points, n_legs, info, (eff, dep), proof = out
+    c.eq((n_points, n_legs, [x['part'] for x in g['routeSections']], str(eff), str(dep), g['provenance']['via'], g['provenance']['fullAip'], g['editionVerified']), (3, 0, ['3.1', '3.2', '3.3'], '2026-11-26', '2026-11-30', 'EAD Basic AIP Library', False, False), 'the four documents give the set of the case, and its provenance says the library and that it is not a full AIP', what='result')
+    c.eq(calls, [('new',), ('open',), ('authority', 'EY'), ('choose', 'type', 'AIP'), ('choose', 'part', 'ENR'), ('search', 'EY_ENR_3_1_en'), ('search', 'EY_ENR_3_2_en'), ('search', 'EY_ENR_3_3_en'), ('search', 'EY_ENR_4_4_en'),
+                      ('fetch', 'EY_ENR_3_1_en.pdf'), ('fetch', 'EY_ENR_3_2_en.pdf'), ('fetch', 'EY_ENR_3_3_en.pdf'), ('fetch', 'EY_ENR_4_4_en.pdf')],
+         'one session, the authority of the documents, one search and one fetch for each document, in the order of the profile', what='calls')
+    names = sorted(files)
+    c.eq((len(names), all(n.startswith('local/upload/anslt-lt-') and n.endswith('.pdf') for n in names), all(n.split('-')[-1][:-4] == __import__('hashlib').sha256(files[n]).hexdigest() for n in names)),
+         (4, True, True), 'the four originals are kept under local/upload, the name carries the hash of the content, and nothing else is written', what='retained')
+    leaked = [n for n, b in files.items() if SECRET[1].encode() in b or SECRET[0].encode() in b]
+    c.eq((leaked, any(SECRET[1] in x or SECRET[0] in x for x in said), SECRET[1] in str(g) or SECRET[0] in str(g)), ([], False, False), 'the secret reaches no file, no line that the library says (the case gives one that says it), and not the set', what='no secret')
+    gone = _ead(c, {'no_secret': True})
+    c.eq((gone[0], ('open',) in gone[3], ('new',) in gone[3]), (('ead', 'no-credentials', 'no access to the EAD is declared'), False, False), 'with no access declared the library is not even built', what='no credentials')
+    # a library that fails with the secret in its words
+    class Leaky(FakeLibrary):
+        def fetch(self, row):
+            raise OSError('connection failed for ' + self.user + ' with ' + self.password)
+    class Stops(FakeLibrary):
+        def fetch(self, row):
+            raise SystemExit('adresse hors de www.ead.eurocontrol.int refusée: ' + self.password)
+    stop = _ead(c, {'factory': Stops})
+    c.eq((stop[0][:2], SECRET[1] in stop[0][2]), (('ead', 'failed'), False), 'the SystemExit that the library raises for an address or a redirect outside the EAD is a refusal with its text cleaned of the secret, never an exit of the job', what='SystemExit')
+    import hashlib
+    real = b'%PDF-1.4 invented 3_1'
+    name = 'anslt-lt-' + hashlib.sha256(real).hexdigest() + '.pdf'
+    other = _ead(c, {'prefill': {name: b'%PDF-1.4 somebody else put this here'}})
+    c.eq((len(other[0]), other[1]['local/upload/' + name]), (6, real), 'a file already under the name of the hash that does NOT hold the document received is replaced by it: the pages read are those of the document taken, never those of another file', what='existing file')
+    leak = _ead(c, {'factory': Leaky})
+    c.eq((leak[0][:2], SECRET[1] in leak[0][2] or SECRET[0] in leak[0][2]), (('ead', 'failed'), False), 'an error of the library that says the secret is cleaned of it before it leaves', what='error cleaned')
+
+
+@case('K775', 'Source profiles, SOG-0745 lot D (5): the capture through the EAD stops, saying why — a library that does not open, an authority that is not offered, a document that is missing or twice in the list, a list that is not complete, a document that is not a PDF or is too large, a document with more pages than the bound; nothing is guessed and nothing is read of another document',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0745 (the ergonomist, 1 Dec 2026): « EAD fabriqué dans les cas » — the made-up library of K774, each failure told to the user by its state')
+def k775(c):
+    _tools()
+    from aip import ead_take
+
+    def state(**methods):
+        out = _ead(c, {'factory': type('L', (FakeLibrary,), methods)})[0]
+        return out[1] if isinstance(out, tuple) and out[0] == 'ead' else 'accepted'
+    two = lambda self, name=None, all_pages=False: {'rows': self.rows_for['EY_ENR_3_1_en.pdf'] * 2, 'count': 2} if name == 'EY_ENR_3_1_en' else FakeLibrary.search(self, name, all_pages)
+    none = lambda self, name=None, all_pages=False: {'rows': [], 'count': 0} if name == 'EY_ENR_3_2_en' else FakeLibrary.search(self, name, all_pages)
+    partial = lambda self, name=None, all_pages=False: {'rows': self.rows_for['EY_ENR_3_1_en.pdf'], 'count': 5} if name == 'EY_ENR_3_1_en' else FakeLibrary.search(self, name, all_pages)
+    c.eq({'library does not open': state(open=lambda self: False), 'authority not offered': state(authority=lambda self, prefix: False), 'a document twice': state(search=two), 'a document missing': state(search=none), 'an incomplete list': state(search=partial),
+          'not a PDF': state(fetch=lambda self, row: b'<html>login</html>'), 'too large': state(fetch=lambda self, row: b'%PDF-1.4 ' + b'x' * (ead_take.MAX_BYTES + 1)), 'a result that is not bytes': state(fetch=lambda self, row: None)},
+         {'library does not open': 'library-unavailable', 'authority not offered': 'country-or-section-unavailable', 'a document twice': 'missing-or-ambiguous-documents', 'a document missing': 'missing-or-ambiguous-documents', 'an incomplete list': 'missing-or-ambiguous-documents',
+          'not a PDF': 'document-unavailable-or-invalid', 'too large': 'document-unavailable-or-invalid', 'a result that is not bytes': 'document-unavailable-or-invalid'}, 'each failure stops the capture with its state', what='states')
+    bad = {}
+    for name, profile in {'two authorities': {**PROFILE, 'members': {**PROFILE['members'], 'enr44': 'LT_ENR_4_4_en.pdf'}}, 'a name that is not a PDF': {**PROFILE, 'members': {**PROFILE['members'], 'enr44': 'EY_ENR_4_4_en.txt'}},
+                          'no document': {**PROFILE, 'members': {}}, 'too many': {**PROFILE, 'members': {f'r{i}': f'EY_ENR_{i}_en.pdf' for i in range(13)}}}.items():
+        try:
+            ead_take.plan(profile)
+            bad[name] = 'accepted'
+        except ead_take.EadError as e:
+            bad[name] = e.state
+    c.eq(bad, {k: 'failed' for k in ('two authorities', 'a name that is not a PDF', 'no document', 'too many')}, 'a profile whose documents are not those of one authority, are not PDFs, are none or too many is refused before anything', what='profile')
+    out = _ead(c)[0]
+    c.ok(isinstance(out, tuple) and len(out) == 6, str(out)[:80], 'the made-up library with its documents gives a result: the failures above are not an accident of the fixture')
