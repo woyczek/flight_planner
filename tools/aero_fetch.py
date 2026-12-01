@@ -120,21 +120,30 @@ def _open(req, timeout, quiet):
     return op.open(req, timeout=timeout)
 
 
-def _body(r, limit=None):
-    """Le corps d'une réponse, lu par morceaux et arrêté au plafond (un serveur qui ne dit pas la taille, ou ment) : TooLarge. `limit` : un plafond plus bas (une page d'un eAIP : quelques Mo), jamais plus haut que MAX_BYTES."""
+class TooSlow(OSError):
+    """Un corps qui n'arrive pas dans le délai MURAL demandé (un serveur qui le goutte à goutte tient la socket sans jamais dépasser TIMEOUT) : lecture arrêtée, rien n'est gardé."""
+
+
+def _body(r, limit=None, wall=None):
+    """Le corps d'une réponse, lu par morceaux et arrêté au plafond (un serveur qui ne dit pas la taille, ou ment) : TooLarge. `limit` : un plafond plus bas (une page d'un eAIP : quelques Mo), jamais plus haut que MAX_BYTES. `wall` : un délai MURAL en secondes (SOG-0746, bloc d'un paquet) : le corps est alors lu par `read1` (une lecture de socket à la fois) par petits morceaux et l'échéance est contrôlée à chacun : TooSlow."""
     cap = min(limit or MAX_BYTES, MAX_BYTES)
     size = r.headers.get('Content-Length')
     if size and size.isdigit() and int(size) > cap:
         raise TooLarge(f'réponse de {int(size) // 1048576} Mo, plus de {max(cap // 1048576, 1)} Mo : téléchargement arrêté')
     parts, n = [], 0
+    start = time.monotonic()
+    read = (getattr(r, 'read1', None) or r.read) if wall else r.read
+    step = 65536 if wall else CHUNK
     while True:
-        part = r.read(CHUNK)
+        part = read(step)
         if not part:
             return b''.join(parts)
         n += len(part)
         if n > cap:
             raise TooLarge(f'réponse de plus de {max(cap // 1048576, 1)} Mo : téléchargement arrêté')
         parts.append(part)
+        if wall and time.monotonic() - start > wall:
+            raise TooSlow('le corps de la réponse met trop de temps à arriver : téléchargement arrêté')
 
 
 def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None):
@@ -574,6 +583,9 @@ def _site_get(url, limit):
         raise site_fetch.SiteError('too-large', 'une page du site dépasse la borne') from None
 
 
+BLOCK_WALL = 180      # secondes : le délai MURAL d'UN bloc d'un paquet (8 Mio : 45 Ko/s au moins) ; TIMEOUT ne borne que chaque lecture de la socket
+
+
 def _range_get(url, first, last):
     """`(statut, Content-Range, corps)` d'UNE requête `Range: bytes=first-last` (SOG-0746, lot E ; `aip.package_fetch`) par le même ouvreur que `_site_get` : `outbound.UA` et le seul en-tête `Range`, ni cookie ni Referer, une redirection n'est suivie que sur le MÊME hôte. Seul un 206 a son corps lu (par morceaux, arrêté à la taille demandée : TooLarge → SiteError « too-large ») ; un 200 ou tout autre statut est fermé SANS que son corps soit lu. Appelé par les seuls travaux d'ÉCRITURE du lanceur (base/package), jamais par une route de lecture de la page."""
     from aip import site_fetch
@@ -582,7 +594,7 @@ def _range_get(url, first, last):
             status = getattr(r, 'status', None) or r.getcode()
             if status != 206:
                 return status, None, b''
-            return status, r.headers.get('Content-Range'), _body(r, last - first + 1)
+            return status, r.headers.get('Content-Range'), _body(r, last - first + 1, BLOCK_WALL)
     except TooLarge:
         raise site_fetch.SiteError('too-large', 'le site envoie plus que ce qui a été demandé') from None
 

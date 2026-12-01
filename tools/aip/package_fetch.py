@@ -49,12 +49,12 @@ def _links(profile, site, page, here):
         match = _HREF.search(attrs)
         if not match:
             continue
-        target = urllib.parse.urljoin(here, html.unescape(match[1]).strip().replace('\\', '/'))
-        u = urllib.parse.urlsplit(target)
-        m = pattern.fullmatch(urllib.parse.unquote(u.path))
-        if u.scheme != 'https' or u.hostname != site['file_host'] or not sources.may_follow(profile, u.hostname) or u.port not in (None, 443) or u.username or u.password or u.query or u.fragment or not m:
-            continue
-        try:
+        try:      # an address that the page writes badly (a port that is not a number, a bracket) is not a package: it never makes `find` fail
+            target = urllib.parse.urljoin(here, html.unescape(match[1]).strip().replace('\\', '/'))
+            u = urllib.parse.urlsplit(target)
+            m = pattern.fullmatch(urllib.parse.unquote(u.path))
+            if u.scheme != 'https' or u.hostname != site['file_host'] or not sources.may_follow(profile, u.hostname) or u.port not in (None, 443) or u.username or u.password or u.query or u.fragment or not m:
+                continue
             day = datetime.date(int(m['y']), int(m['m']), int(m['d']))
         except ValueError:
             continue
