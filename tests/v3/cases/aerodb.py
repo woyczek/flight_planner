@@ -8589,6 +8589,10 @@ def k183(c):
             if f.get('where') and not all(' › ' in w or w.startswith('http') for w in f['where']):
                 bad.append(tag + ' where is not a path')
     c.ok(not bad and len(r['steps']) >= 10, str(bad) + ' ' + str(sorted(r['steps'])), 'every file taken by hand has what, where (a path) and file in four languages, and says if its path was followed')
+    # the list follows the wanted changes of the catalogue, never relaxed (the comparison stays exact):
+    #   e1a1c1a4b  Italy verified   -> 'enav:LI_ENR_3_2_en.pdf' leaves the list
+    #   cd67d71fd  Finland verified -> 'fintraffic:ENR 3.2 (PDF)' leaves the list
+    #   a0218b525  Czech Republic and Slovakia (the EAD library, the atlas gives no address of the page) -> 'anscr:LK_ENR_3_2_en.pdf' and 'lps:LZ_ENR_3_2_en.pdf' enter the list
     c.eq(sorted(unverified), sorted(['anscr:LK_ENR_3_2_en.pdf', 'austrocontrol:ENR 3.2 (PDF)', 'lps:LZ_ENR_3_2_en.pdf', 'ukmil:ENR-5-2.pdf', 'vac:AD-2.<OACI>.pdf']),
          'the paths the sites did not let us follow (UK Mil, VAC), the page of the file of Austria (the user\'s answer is awaited, Q-0161: the home page of the publisher, nothing guessed) and the pages of the files of the Czech Republic and Slovakia (the EAD library, no address known for these two States: nothing guessed) are marked « à vérifier »: nothing else, and nothing guessed (the FAA, DIRCAM and FRA paths were given by the user: SOG-0273)', what='unverified')
     nv = r['steps']['naviair']
