@@ -1,0 +1,55 @@
+{
+  "id": "eans",
+  "zone": "ee",
+  "kind": "enr",
+  "publisher": "EANS",
+  "country": "Estonia",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "members": {
+    "cover": "html/EE-cover-en-GB.html",
+    "gen": "html/eAIP/EE-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/EE-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/EE-ENR-3.3-en-GB.html"
+    ]
+  },
+  "file": "eans_ee_enr_{amendment}_{deposit}.geojson",
+  "reader": "annex_package",
+  "layout": {
+    "parts": [
+      "3.3"
+    ],
+    "bounds": [
+      54,
+      62,
+      18,
+      33
+    ],
+    "headingRow": 1,
+    "inline": false,
+    "trueTracks": true,
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ]
+  },
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ]
+}

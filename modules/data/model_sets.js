@@ -64,6 +64,14 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['be']
   },
+  lvnl: {
+    kind: 'licence',
+    zones: ['nl']
+  },
+  eans: {
+    kind: 'licence',
+    zones: ['ee']
+  },
   xplane: {
     kind: 'xplane',
     zones: '*'

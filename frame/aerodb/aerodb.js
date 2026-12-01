@@ -257,6 +257,8 @@
       it: 'enav',
       ch: 'skyguide',
       at: 'austrocontrol',
+      nl: 'lvnl',
+      ee: 'eans',
       fi: 'fintraffic'
     },
     // les noms d'un pays que ses habitants ou l'usage courant donnent (SOG-0158) : l'endonyme (« Sverige »), les sigles et les noms d'usage (« usa », « uk », « holland ») ; les quatre noms de la zone (fr, en, de, es) sont dans `names`

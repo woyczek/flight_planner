@@ -1,0 +1,57 @@
+{
+  "id": "lvnl",
+  "zone": "nl",
+  "kind": "enr",
+  "publisher": "LVNL",
+  "country": "Netherlands",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "members": {
+    "cover": "EH-Cover Page-en-GB.html",
+    "gen": "eAIP/EH-GEN 0.1-en-GB.html",
+    "points": "eAIP/EH-ENR 4.4-en-GB.html",
+    "routes": "eAIP/EH-Merged_ENR 3.2-en-GB.html"
+  },
+  "file": "lvnl_nl_enr_{amendment}_{deposit}.geojson",
+  "reader": "indsub_package",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      48,
+      57,
+      -2,
+      10
+    ],
+    "legSuffix": "_1_colored",
+    "columns": 8,
+    "trackColumn": 2,
+    "bandColumn": 3,
+    "navColumn": 0,
+    "remarksColumn": 7,
+    "directionMode": "arrows-by-series",
+    "directionLabels": [
+      "odd",
+      "even"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ]
+  },
+  "cases": [
+    "K691",
+    "K692",
+    "K693",
+    "K694"
+  ]
+}

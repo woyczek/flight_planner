@@ -289,6 +289,51 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    // The Netherlands and Estonia (the complete eAIP package, a zip, dropped by hand, SOG-0743 lot B): the label is the one the launcher derives from the profile (publisher and State, the same in the four languages).
+    lvnl: {
+      kind: 'manual',
+      readable: true,
+      label: L4('LVNL - AIP Netherlands', 'LVNL - AIP Netherlands', 'LVNL - AIP Netherlands', 'LVNL - AIP Netherlands'),
+      gives: L4('points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.2, with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.2 mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.2, con su sentido; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le paquet complet de l’eAIP des Pays-Bas avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the complete eAIP package of the Netherlands with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das vollständige eAIP-Paket der Niederlande mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el paquete completo del eAIP de los Países Bajos con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'LVNL (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    eans: {
+      kind: 'manual',
+      readable: true,
+      label: L4('EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estonia'),
+      gives: L4('points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.3, with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.3 mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.3, con su sentido; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le paquet complet de l’eAIP de l’Estonie avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the complete eAIP package of Estonia with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das vollständige eAIP-Paket Estlands mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el paquete completo del eAIP de Estonia con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'EANS (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     // eAIP hors ligne de la Suède (LFV, « AIP_OFFLINE.zip » déposé dans Téléchargements) : « Mettre à jour » en lit l'ENR 4.4 (points) et l'ENR 3.2 (routes RNAV) sans déployer l'archive (tools/lfv_eaip.py) et écrit zones/se/lfv_se_enr_AAAAMMJJ.geojson.
     // Aucune condition de réutilisation dans l'archive (ES-GEN 0.1 : publié sous l'autorité de l'Agence suédoise des transports, produit par LFV) : usage personnel, en attendant la réponse de aip@lfv.se (SOG-0153 b)
     lfv: {
@@ -598,6 +643,8 @@
     ch: ['skyguide'],
     at: ['austrocontrol'],
     fi: ['fintraffic'],
+    nl: ['lvnl'],
+    ee: ['eans'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };

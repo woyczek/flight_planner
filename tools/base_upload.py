@@ -32,7 +32,7 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (ZipFile le charge entier en mémoire avant tout autre contrôle)
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
-EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic']       # les sources que base/pickup prend (dites avec `unrecognised`)
+EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
 NATS_MEMBER = re.compile(r'^EG_(AIP|OBS|UAS)_.*?(\d{8})\.xml\Z', re.I | re.A)
@@ -211,6 +211,46 @@ def _profiled_pdf(path, data, today, texts, total):
             sid: {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
 
 
+def _profiled_package(path, today, names=None):
+    """SOG-0743: a PACKAGE of an eAIP (a zip) read by the PROFILE that owns it — no « if the source is X » here: every profile that takes a deposit of a package (`intake` holds deposit-package, `members` names its pages) whose reader is of the contract v1-package owns the zip when EVERY member that it names is in the archive, under one folder. The members are read once, bounded, without extracting anything (`aip.package.read_members`); the reader says the edition and the legs; the common part checks and writes them (`aip.common.convert_package`). Two profiles that own the same zip: refused, saying which."""
+    from aip import common, package, readers, sets, sources
+    profiles = sources.load()
+    candidates = {}
+    for sid in sorted(profiles):
+        p = profiles[sid]
+        if 'deposit-package' not in p['intake'] or not p.get('members') or readers.contract_of(p['reader']) != 'v1-package' or 'until' in sets.Rule(p).names:
+            continue
+        flat = [n for v in p['members'].values() for n in ([v] if isinstance(v, str) else v)]
+        if names is not None and not all(any(n.endswith(m) for n in names) for m in flat):      # the names of the archive are already read by the caller: a profile whose member is nowhere in them cannot own it (a NECESSARY test; the root test below stays the judge)
+            continue
+        candidates[sid] = flat
+    owned = []
+    if candidates:
+        try:
+            with package.Package(path) as pkg:      # the archive is opened ONCE for every candidate profile (K168: the directory of a zip is not built again for each profile)
+                owned = [sid for sid, flat in candidates.items() if len(pkg.roots(flat)) >= 1]
+        except common.Refusal:
+            return None      # an archive that the package reader does not take: not a package of an eAIP
+    if not owned:
+        return None
+    if len(owned) > 1:
+        raise Refused('unrecognised', 'ce paquet ressemble à plusieurs sources (' + ', '.join(owned) + ')', EXPECTED, code='ambiguous')
+    sid = owned[0]
+    p = profiles[sid]
+    rule, reader, day = sets.Rule(p), readers.load(p['reader']), today or datetime.date.today()
+    try:
+        members = package.read_members(path, p)
+        g, n_points, n_segments, info, (eff, dep) = common.convert_package(reader, p, rule, members, day)
+    except common.Refusal as r:
+        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
+    g['packageEditionVerified'] = True      # the edition is the one PRINTED on the cover of the package
+    g.setdefault('editionVerified', False)      # the lifecycle never says that the package is the edition in force at the publisher
+    dates = {rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})}
+    status = rule.status(dates, day)
+    return {'source': sid, 'zone': p['zone'], 'name': rule.file_name(**dates), 'cycle': status['cycle'], 'pdf_enr': sid, 'raw_ext': 'zip',
+            sid: {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
+
+
 def _aim_be(path, data, today, texts=None):
     """SOG-0541 : un PDF de l'ENR 3 de l'AIP de Belgique et du Luxembourg, reconnu par le TITRE écrit dedans (jamais par son nom), lu par le sous-processus borné de pdf_guard (jamais ici). Rend { source: 'aimbe', zone: 'be', name, cycle, aimbe: { geojson, … } } ; None si le titre n'est pas celui d'une partie de l'ENR 3 ; Refused (`code`) pour une partie qui ne sert pas aux routes (ENR 3.1, 3.3, 3.4 : rien n'est lu ni gardé), un PDF sans date d'amendement lisible ou plus de deux cycles à l'avance, un PDF que la lecture n'a pas pu ouvrir."""
     import aim_be_enr
@@ -258,6 +298,9 @@ def recognise(path, hint='', today=None, data=None):
                     return {'source': 'lfv', 'zone': 'se', 'name': 'AIP_OFFLINE.zip', 'cycle': None}
             except ImportError:
                 pass
+            rec = _profiled_package(path, today, names)      # SOG-0743 : le paquet complet d'un eAIP que le PROFIL d'un État reconnaît à ses membres
+            if rec:
+                return rec
             sub = SUB_NAME.fullmatch(hint or '')                  # SOG-0273 : l'abonnement NASR COMPLET (un seul fichier, ses jeux CSV dans CSV_Data/) : le nom dit le cycle, le contenu dit que c'en est un
             if sub and any(INNER_MEMBER.fullmatch(n) for n in names) and 'FIX.txt' in names:
                 iso = _date_ok(sub.group(1))
@@ -367,7 +410,7 @@ def _write_pdf_enr(base, info, size, digest, source):
     from aip import common, readers, sets, sources
     profile = sources.load().get(source)
     rule = None
-    if profile is not None and readers.contract_of(profile['reader']) == 'v1':
+    if profile is not None and readers.contract_of(profile['reader']) in ('v1', 'v1-package'):
         rule, zone = sets.Rule(profile), profile['zone']
         if rule.dates_of(info.get('name', '')) is None:
             raise Refused('unrecognised', 'nom de dérivé ENR refusé', EXPECTED, code='bad-values')
@@ -781,14 +824,14 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
         if info.get('pdf_enr'):
             source, zone = info['source'], info['zone']
             try:
-                # Retain the raw PDF locally for replay; it never enters data/sia.
-                raw = os.path.join(folder, f'{source}-{zone}-{h.hexdigest()}.pdf')
+                # Retain the raw PDF (or the package: `raw_ext`) locally for replay; it never enters data/sia.
+                raw = os.path.join(folder, f'{source}-{zone}-{h.hexdigest()}.{info.get("raw_ext", "pdf")}')
                 if os.path.lexists(raw):
                     if os.path.islink(raw) or _sha(raw) != h.hexdigest():
                         raise OSError('copie locale ENR existante différente ou lien')
                 else:
                     os.replace(tmp, raw)
-                info[source]['geojson']['pdfSha256'] = h.hexdigest()
+                info[source]['geojson']['packageSha256' if info.get('raw_ext') == 'zip' else 'pdfSha256'] = h.hexdigest()
                 result = _write_pdf_enr(base, info, got, h.hexdigest(), source)
                 result['raw'] = os.path.basename(raw)
                 return 200, result

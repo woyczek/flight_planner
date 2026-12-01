@@ -99,6 +99,30 @@
    "hand": "fallback"
   },
   {
+   "id": "eans",
+   "zone": "ee",
+   "kind": "enr",
+   "publisher": "EANS",
+   "country": "Estonia",
+   "state": [
+    "Estonie",
+    "Estonia",
+    "Estland",
+    "Estonia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "enaire",
    "zone": "es",
    "kind": "enr",
@@ -183,6 +207,30 @@
     "Sweden",
     "Schweden",
     "Suecia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
+   "id": "lvnl",
+   "zone": "nl",
+   "kind": "enr",
+   "publisher": "LVNL",
+   "country": "Netherlands",
+   "state": [
+    "Pays-Bas",
+    "Netherlands",
+    "Niederlande",
+    "Países Bajos"
    ],
    "contents": [
     "points",

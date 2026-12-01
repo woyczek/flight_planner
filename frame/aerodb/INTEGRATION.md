@@ -1512,3 +1512,14 @@ activation/NOTAM restrictions remain outside these ENR readers.
 **Step 0c, ENAIRE (SOG-0741, 30 Nov 2026; case K761)**: `frame/aerodb/sources/enaire.json` (`folder`, `dater`, `{label}`); `aip.sets` (`LABEL`, `FOLDERS`, the rule of an undated template: nothing left out by the filter, the date read by the dater), `aip.sources` (`FOLDER_WORDS`, `LABEL_SOURCES`, the host `aip.enaire.es`), `aip.readers.DATERS`, `aero_cycles.DATERS`. Next: the SIA, last.
 
 **Step 0c, the SIA (SOG-0741, 30 Nov 2026; case K762)**: `frame/aerodb/sources/sia.json` (`files`, `dating`, `folder: root`, `caseless`); `aero_cycles.sia_name`, `sia_date` (the shape of a name of the SIA, for the build); `regen/base.py` no longer has its own pattern; `aip.sources.CASELESS_SOURCES`.
+
+## Profile PACKAGE families: the eAIP archives deposited whole (SOG-0743, lot B; K691–K694, K709, K710, K713)
+
+A State whose AIP is published as an eAIP archive (a zip of HTML pages) is a profile with `intake: ["deposit-package"]`, the `members` that it reads by role (`cover`, `gen`, `points`, `routes`) and a reader of the contract `v1-package`. The writer recognises the archive by the members that the profiles name (`base_upload._profiled_package`: every member of the profile under ONE folder of the archive; two profiles that own the same archive: refused as `ambiguous`), reads them bounded and extracts nothing (`aip.package.read_members`), and writes the set like any other (the original archive kept in `local/upload` for the replay, the hash of the package in the set, the edition printed on the cover said `packageEditionVerified`, never `editionVerified`).
+
+| State | Profile | Family | Layout of the tables | Direction |
+| --- | --- | --- | --- | --- |
+| Netherlands | lvnl | indsub_package | one table per route (`ENR_3_2_<route>_IndSubTable`), a nested table is a cell | arrows, series in two columns |
+| Estonia | eans | annex_package | `ENR-table`, rows `Table-row-type-N`, true tracks | the word Odd / Even in the column of its direction |
+
+No real package is measured here (nothing of the AIPs is in the repository): the counts will be the ones of the first deposits, in this table. The cases read invented packages. A State of these families is a profile and its cases; a new layout is a new family module under `tools/aip/readers/`.

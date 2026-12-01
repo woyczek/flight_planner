@@ -1,0 +1,124 @@
+"""The family of the eAIP packages in the layout « Table-row-type » of the ENR 3.x: Estonia (SOG-0743, lot B).
+
+Contract `v1-package` (frame/aerodb/SPEC.md § 5 octies): the reader is given the TEXT of the members that the profile names, by role (`cover`, `gen`, `points`, `routes`), and says what the package holds: `identify(members, profile)` the edition, `read(members, profile)` the points and the legs. The archive, its bounds, the names and the writing of the set are the common part.
+
+The layout of an ENR 3.x page of this family: the tables have the class `ENR-table`; their rows have the class `Table-row-type-N`. A row of the type chosen by the profile (`headingRow`) and written « ROUTE (RNAV …) » opens a route; a row of type 2 is a point of the route (name and position in the same cell when `inline` is true, in the next cell otherwise); a row of type 3 between two points is the leg: the distance, the vertical limits, the true tracks printed as `123°` (when `trueTracks` is true) and the direction columns of the profile. The points of the ENR 4.4 are the rows whose first cell is an identifier. What the amendments deleted is not read; a distance that does not agree with the two positions is not a leg; a leg with no distance is a published gap, never inferred.
+
+Everything the layout needs is in the profile (`layout.bounds`, `headingRow`, `inline`, `trueTracks`, `directionMode`, `directionLabels`, `directionColumns`). No State is named here.
+"""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import aip_directions as directions  # noqa: E402
+import eaip_annexe15 as core  # noqa: E402
+from aip.common import MAX_NM, Refusal  # noqa: E402
+from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
+
+FAMILY = 'annex_package'
+MAX_MEMBER_CHARS = 8000000
+_HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
+_ROW = re.compile(r'\bTable-row-type-(\d)\b', re.A)
+_DISTANCE = re.compile(r'(\d{1,4}(?:\.\d{1,2})?)(?:\s*NM)?\Z', re.A)
+_BAND = re.compile(r'^\s*(FL\s*\d{2,3}|\d{3,5}\s*FT(?:\s*AMSL)?|UNL)\s+(FL\s*\d{2,3}|\d{3,5}\s*FT(?:\s*AMSL)?|SFC|GND)', re.A | re.I)
+_TRACK = re.compile(r'(\d{3})°', re.A)
+EXTRA = ('nm', 'trueTracks', 'incomplete', 'remarks')
+
+
+def _layout(profile):
+    """The layout of the profile, checked: a profile that does not say it is not read."""
+    box = profile.get('layout') or {}
+    if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
+        raise Refusal('not-enr', 'the profile does not say the layout of the tables')
+    return box
+
+
+def _direction(box):
+    """The layout of the direction columns for `aip_directions`, or None when the profile says none."""
+    if not box.get('directionMode'):
+        return None
+    labels, columns = box.get('directionLabels') or [], box.get('directionColumns') or []
+    if len(labels) != len(columns) or not labels:
+        raise Refusal('not-enr', 'the profile gives the direction columns wrongly')
+    return {'mode': box['directionMode'], 'columns': dict(zip(labels, columns))}
+
+
+def identify(members, profile):
+    """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR of the profile, no-amendment when the date or the amendment is unreadable or of another year."""
+    return cover_edition(members, profile)
+
+
+def read(members, profile):
+    """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
+    box = _layout(profile)
+    bounds, direction = box['bounds'], _direction(box)
+    routes = members['routes'] if isinstance(members['routes'], list) else [members['routes']]
+    registry, segments, unread, names = PointRegistry(), [], [], set()
+    for table in Tables(members['points'], classes=('ENR-table',)).tables:
+        for row in table['rows']:
+            v = cells(row)
+            if row['deleted'] or len(v) < 2 or not is_id(v[0]):
+                continue
+            pt = point_of(v[0] + ' ' + v[1], bounds)
+            if pt:
+                pt['remarks'] = '; '.join(x for x in v[3:] if x)
+                registry.remember(pt)
+            else:
+                unread.append({'point': v[0], 'reason': 'invalid-enr44-point'})
+    for page in routes:
+        for table in Tables(page, classes=('ENR-table',)).tables:
+            _route(table, box, direction, registry, segments, unread, names)
+    points, kept = registry.settle(segments)
+    return {'points': points, 'segments': kept, 'extra': EXTRA + (('dir', 'levelDirections', 'directionEvidence') if direction else ()),
+            'stats': {'routes': len(names), 'unread': len(unread), 'conflicting_points': len(registry.conflicts), 'precision_reconciled': len(registry.reconciled), 'unjoined': len(unread) + len(segments) - len(kept)}}
+
+
+def _route(table, box, direction, registry, segments, unread, names):
+    """The legs of ONE table, appended to `segments`; what is not read is said in `unread`."""
+    route = prev = pending = None
+    for row in table['rows']:
+        if row['deleted']:
+            continue
+        v = cells(row)
+        kind = _ROW.search(row['attrs'].get('class') or '')
+        kind = int(kind[1]) if kind else None
+        heading = _HEADING.fullmatch(v[0]) if v else None
+        if kind == box['headingRow'] and heading:
+            route, prev, pending = heading[1], None, None
+            names.add(route)
+        elif kind == 2 and route:
+            text = v[1] if len(v) > 1 else ''
+            if not box.get('inline') and len(v) > 2:
+                text += ' ' + v[2]
+            pt = point_of(text, box['bounds'])
+            if pt and 'FIR BDRY' in text:
+                pt['remarks'] = 'FIR BDRY'
+            registry.remember(pt)
+            if prev and pt and pending and not pending.get('unread'):
+                if prev['id'] != pt['id'] and abs(nm(prev, pt) - pending['nm']) <= max(.25, pending['nm'] * .02):
+                    segments.append(dict(pending, route=route, a=prev, b=pt))
+                else:
+                    unread.append({'route': route, 'a': prev['id'], 'b': pt['id'], 'reason': 'unmatched-distance'})
+            elif prev is not None or pt is None:
+                unread.append({'route': route, 'reason': pending.get('unread', 'invalid-point-or-leg') if pending else 'invalid-point-or-leg'})
+            prev, pending = pt, None
+        elif kind == 3 and route and prev:
+            pending = _leg(v, box, direction)
+
+
+def _leg(v, box, direction):
+    """The facts of a leg row, or `{'unread': reason}` when its distance is not one."""
+    distance = _DISTANCE.fullmatch(v[2]) if len(v) > 3 else None
+    if not distance or not 0 < float(distance[1]) <= MAX_NM:
+        return {'unread': 'unread-distance'}
+    band = _BAND.match(v[3])
+    lo, up = (core.level_ft(band[2].upper()), core.level_ft(band[1].upper())) if band else (None, None)
+    if lo is None or up is None or lo > up:
+        lo, up = None, None
+    tracks = [int(x) for x in _TRACK.findall(v[1])] if box.get('trueTracks') else []
+    leg = {'nm': float(distance[1]), 'lower': lo, 'upper': up, 'trueTracks': [t for t in tracks if t <= 360], 'remarks': ' '.join(v[6:]),
+           'incomplete': ['direction', 'availability', 'aircraft-eligibility'] + ([] if tracks else ['track']) + (['vertical-limits'] if lo is None else [])}
+    if direction:
+        directions.apply(leg, directions.columns(v, direction))
+    return leg
