@@ -12,7 +12,7 @@
 3. Navigateur ouvert sur l'appli Pilote (frame/, V3) ; --page apps/settings/premier_lancement.html pour l'assistant V2,
    --page apps/… pour une page V2.
 
-Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data]
+Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data] [--no-sim]
 Arrêt : fermer la fenêtre, ou Ctrl+C.
 """
 import atexit, argparse, base64, datetime, fnmatch, glob, hashlib, http.server, io, json, math, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
@@ -1420,8 +1420,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
 
     @route('GET', '/__setup/sim/position', public='lan')
     def _get_sim_position(self, path):
-        # V3 frame, position réelle : simulateur de ce poste (X-Plane 12 puis Little Navmap, boucle locale seulement,
-        # un passage par seconde au plus) ; 204 sans simulateur
+        # V3 frame, position réelle : simulateur de ce poste (X-Plane 12, Little Navmap ; boucle locale, un passage par seconde) ; 204 sans simulateur ou avec --no-sim
         if not self._allowed():
             return self._json({'error': 'refusé'}, 403)
         fix = sim_position.position()
@@ -4719,15 +4718,16 @@ def main():
     ap.add_argument('--page', default=PAGE)
     ap.add_argument('--no-browser', action='store_true')
     ap.add_argument('--no-data', action='store_true')
+    ap.add_argument('--no-sim', action='store_true', help='jamais d’interrogation du simulateur : /__setup/sim/position répond 204 (SOG-0757)')
     ap.add_argument('--data', help='autre dossier de données servi sous /data/ (essais sur une copie, ex. synchronisation)')
     ap.add_argument('--relay', metavar='HÔTE', default='',
-                    help='relais de la compagnie (R1a) derrière un proxy inverse https sur ce poste : nom public transmis par le '
-                         'proxy (en-tête Host) ; jamais exposé sans le proxy, jamais sans revue de sécurité')
-    ap.add_argument('--relay-port', type=int, default=0, metavar='PORT',
-                    help='port du relais sur 127.0.0.1, que vise le proxy (défaut : celui de l’interface + 1)')
+                    help='relais de la compagnie (R1a) derrière un proxy inverse https sur ce poste : nom public transmis par le proxy (en-tête Host) ; '
+                         'jamais exposé sans le proxy, jamais sans revue de sécurité')
+    ap.add_argument('--relay-port', type=int, default=0, metavar='PORT', help='port du relais sur 127.0.0.1, que vise le proxy (défaut : celui de l’interface + 1)')
     ap.add_argument('--lan', action='store_true',
                     help='ouvrir aussi aux appareils du réseau local (adresses privées, code d’appairage ; jusqu’à la fermeture)')
     a = ap.parse_args()
+    sim_position.OFF = a.no_sim
     if a.relay and a.lan:
         ap.error('--lan et --relay ne vont pas ensemble : le relais n’écoute que sur 127.0.0.1')
     global DATA

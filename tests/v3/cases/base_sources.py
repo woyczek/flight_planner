@@ -3597,7 +3597,7 @@ def k264(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin'}

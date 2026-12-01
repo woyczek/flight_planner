@@ -3573,7 +3573,7 @@ def i50(c):
     s.bind(('127.0.0.1', 0))
     port = s.getsockname()[1]
     s.close()
-    lp = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', td], cwd=str(c.root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    lp = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', td], cwd=str(c.root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f'http://127.0.0.1:{port}'
     got = {}
 
@@ -4733,3 +4733,119 @@ def i72(c):
         c.eq((code_check, kept, code_write, written == real, code_again), (1, '{"stale": true}\n', 0, True, 0), 'a stale index: --check says so and writes nothing; the tool then writes the text that the profiles give, and the check passes', what='check and write')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I74', 'A launcher started by the bench never asks the simulator (SOG-0757 b): every launcher the tests start carries --no-sim', 'I', static=True,
+      rule="SOG-0757 (the bench, 30 Nov 2026): 24 round trips of the fuel page were written « by fuel » while a test launcher, started by the bench, polled the X-Plane of the machine through /__setup/sim/position; the position of the simulator is cut at the launcher (--no-sim), and this case refuses a launcher start of the bench that lacks it")
+def i74(c):
+    import re
+    starts, bad = 0, []
+    for f in sorted((c.root / 'tests' / 'v3').rglob('*.py')):
+        src = f.read_text(encoding='utf-8')
+        for m in re.finditer(r"(?:Popen|[.]run)[(]\s*\[", src):
+            i = m.end()
+            depth, j = 1, i
+            while j < len(src) and depth:
+                depth += (src[j] == '[') - (src[j] == ']')
+                j += 1
+            args = src[i:j]
+            if "'launch.py'" not in args:
+                continue
+            starts += 1
+            if "'--no-sim'" not in args:
+                bad.append(f'{f.relative_to(c.root).as_posix()}:{src.count(chr(10), 0, m.start()) + 1}')
+    c.ok(starts >= 13, starts, 'the launcher starts of the bench are found (aerodb, base_sources, repo I50, relay_trial)')
+    c.eq(bad, [], 'every launcher start of the bench carries --no-sim', what='launcher without --no-sim')
+
+
+@case('I75', 'The launcher started with --no-sim makes NO connection to a simulator: a fake X-Plane counts its connections, with a flight under way the count stays at 0 (SOG-0757 c)', 'I', static=True,
+      rule="SOG-0757 (the bench, 30 Nov 2026): the proof of the guard; a control first (without OFF the fake X-Plane IS reached: the count works), then the same passes with sim_position.OFF: no connection at all and « no position »; then a real launcher with --no-sim answers 204 to /__setup/sim/position")
+def i75(c):
+    import json
+    import os
+    import shutil
+    import socket
+    import subprocess
+    import sys
+    import tempfile
+    import threading
+    import time
+    import urllib.request
+    sys.path.insert(0, str(c.root / 'tools'))
+    import sim_position as S
+    td = tempfile.mkdtemp(prefix='sog0757-')
+    srv = socket.socket()
+    srv.bind(('127.0.0.1', 0))
+    srv.listen(8)
+    srv.settimeout(0.2)
+    port = srv.getsockname()[1]
+    seen = []
+    stop = threading.Event()
+
+    def accept():
+        while not stop.is_set():
+            try:
+                k, _ = srv.accept()
+                seen.append(1)
+                k.close()
+            except OSError:
+                pass
+    th = threading.Thread(target=accept, daemon=True)
+    th.start()
+    saved = (S.CONF, S.OFF, dict(S._down), list(S._last))
+    conf = os.path.join(td, '.sim.json')
+    json.dump({'xplane': port, 'lnm': port}, open(conf, 'w'))
+    S.CONF = conf
+    try:
+        c.eq(S.ports()['xplane'], port, 'the fake X-Plane is the one the module is given', what='ports')
+        # control: without the guard the fake is reached (a flight under way polls once a second: one pass is enough to count)
+        S.OFF = False
+        S._down.clear()
+        S._last[0], S._last[1] = -1e9, None
+        S.position()
+        time.sleep(0.4)
+        reached = len(seen)
+        c.ok(reached >= 1, reached, 'control: without --no-sim a pass reaches the fake X-Plane (the count works)')
+        # the guard: six passes in the module's own cadence (one a second), none reaches it
+        S.OFF = True
+        got = []
+        for _ in range(6):
+            S._down.clear()
+            S._last[0], S._last[1] = -1e9, None
+            got.append(S.position())
+        time.sleep(0.4)
+        c.eq([got, len(seen) - reached], [[None] * 6, 0], 'with OFF: six passes give « no position » and make NO connection', what='passes with OFF')
+    finally:
+        S.CONF, S.OFF = saved[0], saved[1]
+        S._down.clear()
+        S._down.update(saved[2])
+        S._last[:] = saved[3]
+        stop.set()
+        th.join(2)
+        srv.close()
+    # a real launcher with --no-sim: the route answers 204, whatever runs on the machine
+    with open(os.path.join(td, 'data_tree.js'), 'w') as fh:
+        fh.write('window.DATA_TREE = {}' + chr(10))
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    lport = s.getsockname()[1]
+    s.close()
+    lp = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(lport), '--no-browser', '--no-sim', '--data', td], cwd=str(c.root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def get(path):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{lport}' + path, headers={'X-SOG-Setup': '1'}), timeout=8) as r:
+                return r.status
+        except Exception as e:
+            return f'ERR {getattr(e, "code", e)}'
+    try:
+        for _ in range(100):
+            if not str(get('/__setup/status')).startswith('ERR'):
+                break
+            time.sleep(0.3)
+        answers = [get('/__setup/sim/position') for _ in range(3)]
+    finally:
+        lp.terminate()
+        time.sleep(0.5)
+        shutil.rmtree(td, ignore_errors=True)
+    c.eq(answers, [204, 204, 204], 'a launcher started with --no-sim answers 204 to /__setup/sim/position, three times', what='launcher answers')

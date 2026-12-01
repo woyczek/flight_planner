@@ -3882,7 +3882,7 @@ def k50(c):
         import os
         tmp = Path(td) / 'tmp'                     # the temporary folder of THIS launcher: the profile of its browser lands here (SOG-0038: nothing may stay after the case)
         tmp.mkdir()
-        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             def call(method, path, body=None, **headers):
@@ -4025,7 +4025,7 @@ def k77(c):
         port = s.getsockname()[1]
         s.close()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             def call(method, path, body=None, **headers):
@@ -5850,7 +5850,7 @@ def k117(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=td,
+        p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=td,
                              env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             def call(method, path, body=None, **headers):
@@ -7047,7 +7047,7 @@ def k143(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
@@ -7143,7 +7143,7 @@ def k144(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
@@ -7254,7 +7254,7 @@ def k146(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin'}
@@ -7384,7 +7384,7 @@ def k147(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp), 'APPDATA': str(appdata), 'HOME': str(appdata), 'USERPROFILE': str(appdata)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json'}
@@ -7646,7 +7646,7 @@ def k152(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin'}
