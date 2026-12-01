@@ -21,6 +21,8 @@ TABLE = {
     'eaip_annexe15': ('eaip_annexe15', 'legacy'),      # the eAIP in the layout of the annex 15 (NAV Portugal)
     'lfv_eaip': ('lfv_eaip', 'legacy'),      # LFV, Sweden, the offline eAIP
     'model': ('aip.readers.model', 'v1'),
+    'indsub_package': ('aip.readers.indsub_package', 'v1-package'),      # the eAIP packages with one table per route (the Netherlands, SOG-0743 lot B)
+    'annex_package': ('aip.readers.annex_package', 'v1-package'),      # the eAIP packages in the layout « Table-row-type » (Estonia, SOG-0743 lot B)
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 

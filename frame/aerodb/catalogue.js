@@ -1004,6 +1004,62 @@
       'Persönliche Nutzung; Bedingungen von AIM Belgium gelten.', 'Uso personal; condiciones de AIM Belgium.'
     ]
   }, {
+    id: 'lvnl',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['LVNL (AIP Pays-Bas)', 'LVNL (Netherlands AIP)', 'LVNL (AIP Niederlande)', 'LVNL (AIP Países Bajos)'],
+    url: 'https://www.lvnl.nl/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue. Déposez le paquet complet de l’eAIP.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread. Drop the complete eAIP package.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen. Das vollständige eAIP-Paket ablegen.',
+      'Puntos y tramos RNAV de ENR 3.2, con su sentido; disponibilidad sin leer. Deposite el paquete completo del eAIP.'
+    ],
+    pub: 'LVNL',
+    credit: ['Source : LVNL eAIP', 'Source: LVNL eAIP', 'Quelle: LVNL eAIP', 'Fuente: LVNL eAIP'],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de LVNL applicables.', 'Personal use; LVNL terms apply.',
+      'Persönliche Nutzung; Bedingungen von LVNL gelten.', 'Uso personal; condiciones de LVNL.'
+    ]
+  }, {
+    id: 'eans',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['EANS (AIP Estonie)', 'EANS (Estonia AIP)', 'EANS (AIP Estland)', 'EANS (AIP Estonia)'],
+    url: 'https://www.eans.ee/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue. Déposez le paquet complet de l’eAIP.',
+      'ENR 3.3 RNAV points and segments, with their direction; availability unread. Drop the complete eAIP package.',
+      'RNAV-Punkte und -Segmente aus ENR 3.3 mit Richtung; Verfügbarkeit ungelesen. Das vollständige eAIP-Paket ablegen.',
+      'Puntos y tramos RNAV de ENR 3.3, con su sentido; disponibilidad sin leer. Deposite el paquete completo del eAIP.'
+    ],
+    pub: 'EANS',
+    credit: ['Source : EANS eAIP', 'Source: EANS eAIP', 'Quelle: EANS eAIP', 'Fuente: EANS eAIP'],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions d’EANS applicables.', 'Personal use; EANS terms apply.',
+      'Persönliche Nutzung; Bedingungen von EANS gelten.', 'Uso personal; condiciones de EANS.'
+    ]
+  }, {
     id: 'austrocontrol',
     rhythm: 'editions',
     group: 'base',

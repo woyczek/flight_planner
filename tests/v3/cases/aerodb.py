@@ -4932,7 +4932,7 @@ def k63(c):
         stale_fr = '2026-10-01' < cur
         c.eq((res['stale'], res['blocking']), (stale_fr, [{'zone': 'fr', 'source': 'sia', 'cycle': '2026-10-01'}] if stale_fr else []),
              'only fr blocks (its SIA files of 2610): gb holds its NATS cycle, de has no AIRAC', what='blocking')
-        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
+        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
         c.ok(not stale_fr or any(x.startswith('fr: sources sia du cycle 2026-10-01') for x in view['log']), str(view['log'][-4:]), 'the blocking zone is said in the journal')
         idx = json.loads((data / 'sia' / 'base' / 'index.json').read_text(encoding='utf-8'))
         c.eq({z: idx['zones'][z]['cycle'] for z in ('fr', 'gb', 'de')}, res['folders'], 'the manifest carries each zone\'s cycle', what='manifest')
@@ -7312,7 +7312,7 @@ def k146(c):
             st, r = up(b'%PDF-1.4 fake', 'ENR-5-2 (1).pdf')
             c.eq((st, r.get('source'), r.get('name'), r.get('zone')), (200, 'ukmil', 'ENR-5-2.pdf', 'gb'), 'the UK military AIP ENR 5.2 (the server cuts the launcher TLS connection): a PDF with its own name', what='ukmil')
             st, r = up(zipped({'readme.txt': 'hello'}), 'a.zip')
-            c.eq((st, r.get('ok'), r.get('reason'), r.get('expected')), (422, False, 'unrecognised', ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic']), 'a zip that is no source: unrecognised, with the closed list of the sources expected', what='unrecognised')
+            c.eq((st, r.get('ok'), r.get('reason'), r.get('expected')), (422, False, 'unrecognised', ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans']), 'a zip that is no source: unrecognised, with the closed list of the sources expected', what='unrecognised')
             st, r = up(bytes([0, 1, 2]) + b'garbage', 'a.bin')
             c.eq((st, r.get('reason')), (415, 'type'), 'bytes that are no zip, JSON, PDF or XML: type', what='type')
             st, r = up(b'', 'a.zip', {'Content-Length': '0'})
@@ -26352,9 +26352,9 @@ def k744(c):
         c.eq(sorted(O.zones([{'zone': 'za', 'fresh': 20}, {'zone': 'zb', 'fresh': 5}, {'zone': 'zd', 'fresh': 900}])), ['za'], 'zones() takes the coverage of the engine', what='zones')
     finally:
         O.FACTS = kept
-    c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('nl', 108), O.declared('it'), O.declared('fr')),
-         (False, True, False, True, True, False, False, ['enav'], ['sia']),
-         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and the Netherlands have NO source declared that announces airways: « repli », whatever the old set holds', what='real tables')
+    c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('lv', 108), O.is_official('nl', 19), O.is_official('nl', 20), O.declared('it'), O.declared('nl'), O.declared('fr')),
+         (False, True, False, True, True, False, False, False, True, ['enav'], ['lvnl'], ['sia']),
+         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and Latvia have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from 20 legs read by kinds, like the others', what='real tables')
     c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
          (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
     c.eq((X.official is O, X.MIN_OFFICIAL, O.MIN_OFFICIAL), (True, 20, 20), 'xplane/build takes the SAME function as the engine, with the same threshold', what='one function')
