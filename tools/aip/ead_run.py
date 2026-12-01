@@ -2,7 +2,7 @@
 
 What the update of the launcher does with the sources whose profile takes the EAD FIRST (`intake` begins with `ead`), when the access to the EAD is configured: ONE session of the library for all the countries of the update (36 requests expected for the eight countries, a HARD bound of 60 counted by the code), each source in its own `try`, one attempt at most by source and by AIRAC cycle, nothing at all when there is nothing to take.
 
-  · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its stamp is of the cycle in force, or its set in force is), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
+  · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `undeclared` (its profile has the personal licence and the box « personal use » of the launcher is not ticked: NOTHING is asked of the EAD for it, the cause is `personal-undeclared`), `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its stamp is of the cycle in force, or its set in force is), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
   · `run(...)` takes the sources `to-read`, ONE session created and CLOSED here (never global): a document that the library does not have, or that the writer refuses, stops nobody (`failed`, the last refusal is noted by the writer); a refusal of the HOST (403, 429, a page of protection), a refusal of the connection, a SystemExit of `proc_ead` (`outside-ead`) or the bound of requests stops the WHOLE sub-phase (the rest is `not-tried`, never retried) and a refusal of the connection or of the host, or a SystemExit, forbids a new connection by an update for 24 h; the stamp of a source is written in a `finally` (any exception of the attempt consumes the attempt of the cycle); the deadline (5 minutes) and the cancellation are looked at BETWEEN documents.
   · The stamps: `data/local/ead/<source>.json` `{ source, cycle, day }` (three closed keys, read as UNTRUSTED), written for each source attempted (a success, an « unchanged », a failure consume the attempt of the cycle); `data/local/ead/connection.json` `{ code, at }` (the refusal that forbids a connection for 24 h). `Relire avec l'EAD` (the gesture of the card, `base/ead take`) is the only replay and writes the stamp too.
 Nothing here reads the secret: `ead_take.EadSession` does, by THE function (`regen_jobs._ead_credentials`); `configured` is a boolean given by the caller."""
@@ -25,6 +25,19 @@ BLOCK_SECONDS = 24 * 3600      # a refusal of the connection or of the host: no 
 OPEN_REQUESTS = 6      # the requests that open the library (login page, login, home, the AIP library, the advanced search: 1 or 2 events)
 MIN_DELAY = 1.0      # the seconds between two requests (`proc_ead.MIN_DELAY`)
 BLOCK_CODES = ('library-unavailable', 'host-refused', 'outside-ead')      # the stops that forbid a new connection for 24 hours (the SystemExit of `proc_ead` is `outside-ead`: an address or a redirect outside the EAD)
+
+
+def _certified(data):
+    """The box « personal use » of the LAUNCHER (`data/local/personal_use.json`, SOG-0238), read here and nowhere else of this module: false without the file, with an unreadable one or on any error (a source under a personal licence is neither read nor asked of the EAD without it)."""
+    try:
+        import personal_use
+        return personal_use.certified(data)
+    except Exception:
+        return False
+
+
+def _personal(profile):
+    return profile.get('licence') == 'personal'
 
 
 def _folder(data):
@@ -136,11 +149,12 @@ def in_force_cycle(data, profile, today):
         return None
 
 
-def plan(data, zones, configured, today, now, profiles=None):
-    """What an update would do with the EAD, decided WITHOUT any request (see the header)."""
+def plan(data, zones, configured, today, now, profiles=None, certified=None):
+    """What an update would do with the EAD, decided WITHOUT any request (see the header). `certified`: the box « personal use » of the launcher (None: read here, from `data/local/personal_use.json`); a source whose profile has the personal licence is `undeclared` without it, whatever its other state: nothing is asked of the EAD for it."""
     import aero_cycles
     from aip import sources
     profiles = profiles if profiles is not None else sources.load()
+    certified = _certified(data) if certified is None else bool(certified)
     current = aero_cycles.airac_start(today)
     blocked = read_block(data, now)
     rows, taken = [], 0
@@ -148,7 +162,9 @@ def plan(data, zones, configured, today, now, profiles=None):
         docs = _documents(p)
         row = {'source': p['id'], 'zone': p['zone'], 'documents': docs}
         stamp = read_stamp(data, p['id'])
-        if not configured:
+        if _personal(p) and not certified:
+            row['state'] = 'undeclared'
+        elif not configured:
             row['state'] = 'no-account'
         elif (stamp and stamp['cycle'] == current) or in_force_cycle(data, p, today) == current:
             row['state'] = 'already'
@@ -163,12 +179,12 @@ def plan(data, zones, configured, today, now, profiles=None):
     todo = [r for r in rows if r['state'] == 'to-read']
     countries = {n[:2] for r in todo for n in r['documents']}
     requests = (OPEN_REQUESTS + len(countries) + 2 * sum(len(r['documents']) for r in todo)) if todo else 0
-    return {'configured': bool(configured), 'blockedSeconds': blocked, 'current': current, 'sources': rows,
+    return {'configured': bool(configured), 'certified': certified, 'blockedSeconds': blocked, 'current': current, 'sources': rows,
             'documents': sum(len(r['documents']) for r in todo), 'zones': len({r['zone'] for r in todo}), 'requests': requests, 'seconds': int(requests * MIN_DELAY),
             'over': sum(len(r['documents']) for r in rows if r['state'] == 'over'), 'overSources': [r['source'] for r in rows if r['state'] == 'over']}
 
 
-def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=None, cancelled=None, install=None, profiles=None, configured=None, clock=time.monotonic, budget=None):
+def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=None, cancelled=None, install=None, profiles=None, configured=None, clock=time.monotonic, budget=None, certified=None):
     """The sub-phase of an update (see the header): `{ plan, results: [{ source, zone, state, code?, message? }], requests, stopped }`; `install(data, source, secrets_folder, today=…, session=…)` is `base_upload.ead_install`; never raises."""
     import base_upload
     from aip import ead_take, sources
@@ -177,8 +193,8 @@ def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=
     if configured is None:
         import regen_jobs
         configured = regen_jobs.ead_configured(secrets_folder) if secrets_folder else False
-    p = plan(data, zones, configured, today, now, profiles)
-    names = {'no-account': 'no-credentials', 'blocked': 'connection-refused-recently', 'over': 'over-bound'}
+    p = plan(data, zones, configured, today, now, profiles, certified)
+    names = {'no-account': 'no-credentials', 'blocked': 'connection-refused-recently', 'over': 'over-bound', 'undeclared': 'personal-undeclared'}
     results = [{'source': r['source'], 'zone': r['zone'], 'state': 'already' if r['state'] == 'already' else 'not-tried', **({'code': names[r['state']]} if r['state'] in names else {})}
                for r in p['sources'] if r['state'] != 'to-read']
     pending = [r for r in p['sources'] if r['state'] == 'to-read']

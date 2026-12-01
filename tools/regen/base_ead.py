@@ -68,7 +68,7 @@ def run(job, args, ctx):
     source, action = args['source'], args['action']
     if action == 'status':
         try:
-            return {'ok': True, **base_upload.ead_plan(source)}
+            return {'ok': True, **base_upload.ead_plan(source, ctx['data'])}
         except base_upload.Refused as r:
             return refusal(r)
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
