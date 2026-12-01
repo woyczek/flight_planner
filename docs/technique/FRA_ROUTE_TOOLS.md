@@ -1,0 +1,98 @@
+# FRA workstation tools
+
+This lot gives the workstation the **scan, check and calculation tools for FRA routes**. No eAIP
+reader or profile is added by it. The existing route engine remains the judge.
+
+## Commands
+
+Run from the repository root with Python 3 (standard library only). Reports are
+local files; the tool neither downloads nor installs data, changes a navigation
+base, nor pushes anything. Choose a new output name for each run: an existing
+file is never replaced.
+
+```powershell
+python tools/fra_routes.py scan --date 2026-12-01T10:00:00Z --out data/local/fra-scan.json
+python tools/fra_routes.py compute --request data/local/fra-request.json --out data/local/fra-computed.json
+python tools/fra_routes.py check --request data/local/fra-check.json --out data/local/fra-checked.json
+```
+
+`--data <folder>` selects a data repository; by default it is this checkout's
+`data/`. The source files are `route/fra.json.gz` and `route/rad.json.gz`, with
+the navigation bases and procedures already read by `route_engine.plan`.
+
+Example calculation request (engine fields, no new engine contract):
+
+```json
+{
+  "dep": "LFPO",
+  "arr": "EIDW",
+  "fl": 350,
+  "date": "2026-12-01T10:00:00Z",
+  "use_procedures": true
+}
+```
+
+For `check`, add `"route"` containing the exact written route. `compute` takes
+optional `via` points instead. Date, departure, destination and level are
+mandatory. An offset date is interpreted in UTC. The tool enables and requires
+FRA, disables alternatives and unverified fallback proposals, and rejects an
+RNAV inability or a request that disables FRA. It calls the existing solver;
+there is no parallel implementation of its search or RAD rules.
+
+## Scan evidence
+
+The scan selects exactly one FRA book in its 28-day period. A missing or
+overlapping cycle is explicit. `ready` means **one current book**, not that all
+its contents are interpreted or that any particular route is valid.
+
+It inventories each area and reports source row numbers for invalid coordinate
+components, unreadable/reversed vertical bands, unsupported roles, FLOS,
+unreadable UTC windows, remarks not interpreted by the engine, deleted rows and
+duplicate row numbers. Multiple positions for a point name are counted as
+ambiguities, not silently merged. A readable row is not a valid connection:
+entry/exit roles, actual flight level, hours, terminal applicability and path
+geometry still need the route control.
+
+The compressed input is bounded to 8 MiB, expanded JSON to 64 MiB, the collection
+to 24 books and 200,000 rows. Requests are bounded to 64 KiB and use `safe_json`.
+The report records the SHA-256 of the compressed FRA file and the publisher
+file/cycle/digest of the selected book. Finding counts cover the complete scan;
+only the first 200 detailed findings are displayed, with explicit truncation.
+Every row actually used by a checked FRA leg is checked separately, including
+rows beyond that display limit. Missing row provenance cannot yield conformance.
+The FRA file digest is checked again after calculation; a source changed during
+the run requires a new run instead of a report with mixed evidence.
+
+## Calculation and verification
+
+`compute` first calculates a candidate, then submits **its exact written route**
+as `mode: validate`, with the same date, flight level and performance assumptions.
+The second call does not receive the calculated path. The worse verdict wins;
+a computed route cannot conceal a rejection by the text-route check. Both full
+bounded engine results are kept as `computed` and `checked`.
+
+`ok` from the engine means execution succeeded; it is never used as a validity
+certificate. The tool distinguishes `violates`, `no-route`, `unverifiable`,
+`no-fra-route` and `locally-conform`. Known errors, missing data, undecided engine
+verdicts and truncated control output cannot become `locally-conform`. A route
+without an actual FRA leg cannot count as a successful FRA calculation.
+
+Exit codes: **0** for a scan with one current book or a locally conforming FRA
+route; **2** for a completed scan without a unique current book or a route whose
+conformance was not established; **1** for an invalid request, unreadable input
+or execution error. Read `verdict`, `used_source_findings`, `checked.violations`,
+`checked.unverifiable`, `checked.not_verified` and `checked.limitation` together.
+
+These are local prechecks. The significant-point workbook does not supply all
+FRA polygons, NPZ geometry, availability or all the RAD conditions that IFPS
+uses. Existing engine geometry checks remain in effect where their inputs
+exist; this tool does not invent the rest. `ifps_validated` is always `false`.
+
+## Witnesses
+
+The offline witnesses are cases of the suite on INVENTED data (`tests/v3/cases/fra_routes.py`, K1003-K1009): cycle
+expiry and overlap, malformed coordinates and bands, unread cells, successful execution versus conformance,
+calculation followed by a worse check verdict, missing FRA or provenance, bounded input and preservation of an
+existing report. K1010 proves that the tool is only ever run by hand: no module of the launcher, of its verbs or of the
+page names it. The workbook and the reports of a workstation are never part of the repository; they stay under the
+ignored `data/local/` tree.
