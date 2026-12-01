@@ -523,12 +523,12 @@ export const TX = {
     ]
   },
   up: {
-    // SOG-0766 (décision de l'ergonome, 1er déc. 2026) : une cause = une phrase, la même dans la notification et sur la ligne du dernier dépôt refusé ; aucune promesse de geste (rien ne relit le paquet gardé par le lanceur)
+    // SOG-0766 (décision de l'ergonome, 1er déc. 2026) : une cause = une phrase, la même dans la notification et sur la ligne du dernier dépôt refusé ; rien ne relit le paquet : « à redéposer après une mise à jour de la suite »
     directionUnread: [
-      'Certains sens des voies restent illisibles. La source n’est pas installée. Gardez ce paquet : vous le redéposerez quand une version de la suite saura lire ces sens.',
-      'Some airway directions remain unreadable. The source is not installed. Keep this package: you will deposit it again when a version of the suite can read these directions.',
-      'Einige Streckenrichtungen bleiben unlesbar. Die Quelle ist nicht installiert. Behalten Sie dieses Paket: Sie legen es erneut ab, sobald eine Version der Suite diese Richtungen lesen kann.',
-      'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no está instalada. Conserve este paquete: lo volverá a depositar cuando una versión de la suite sepa leer estos sentidos.'
+      'Certains sens des voies restent illisibles. Rien n’est installé. Gardez ce fichier : à redéposer après une mise à jour de la suite.',
+      'Some airway directions remain unreadable. Nothing is installed. Keep this file: to be deposited again after an update of the suite.',
+      'Einige Streckenrichtungen bleiben unlesbar. Nichts ist installiert. Behalten Sie diese Datei: nach einer Aktualisierung der Suite erneut ablegen.',
+      'Algunos sentidos de las rutas siguen sin poder leerse. No se ha instalado nada. Conserve este archivo: para depositarlo de nuevo tras una actualización de la suite.'
     ],
     // la collection de PDF (la Finlande) : les PDF restent en réserve sur ce poste (7 jours au plus), ce qui est vrai pour elle
     directionUnreadCol: [
@@ -537,14 +537,68 @@ export const TX = {
       'Einige Streckenrichtungen bleiben unlesbar. Die Quelle ist nicht installiert; die PDF bleiben in Reserve.',
       'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no está instalada; los PDF siguen en reserva.'
     ],
-    // la ligne du dernier dépôt refusé de la SÉANCE, sous « Choisir le fichier… » : « Dernier dépôt refusé : {cause}. Rien n'est installé. » ; la cause est la même phrase que celle de la notification
-    lastRefused: ['Dernier dépôt refusé : {cause}. Rien n’est installé.', 'Last deposit refused: {cause}. Nothing is installed.',
-      'Letzte Ablage abgelehnt: {cause}. Nichts ist installiert.', 'Último depósito rechazado: {cause}. No se ha instalado nada.'
+    // la ligne du dernier dépôt refusé (SOG-0766), sous « Choisir le fichier… », lue de `item.lastRefusal` de base/cycle : la même pendant la séance et après un rechargement ; l'édition de l'éditeur quand le lecteur l'a lue, sinon le jour du refus (jamais l'heure, jamais les deux dates)
+    lastRefusedEd: ['Dernier dépôt refusé — édition du {d} : {cause}. Rien n’est installé. {next}',
+      'Last deposit refused — edition of {d}: {cause}. Nothing is installed. {next}',
+      'Letzte Ablage abgelehnt — Ausgabe vom {d}: {cause}. Nichts ist installiert. {next}',
+      'Último depósito rechazado — edición del {d}: {cause}. No se ha instalado nada. {next}'
     ],
-    refusedCause: {
-      'unread-direction': ['certains sens des voies restent illisibles', 'some airway directions remain unreadable',
-        'einige Streckenrichtungen bleiben unlesbar', 'algunos sentidos de las rutas siguen sin poder leerse'
-      ]
+    lastRefusedAt: ['Dernier dépôt refusé le {d} : {cause}. Rien n’est installé. {next}',
+      'Last deposit refused on {d}: {cause}. Nothing is installed. {next}',
+      'Letzte Ablage am {d} abgelehnt: {cause}. Nichts ist installiert. {next}',
+      'Último depósito rechazado el {d}: {cause}. No se ha instalado nada. {next}'
+    ],
+    // les mots par code de la table fermée (REFUSAL_FAMILY de model_countries.js) : la cause, puis la suite de la famille — « package » : le pilote a un geste ; « reader » : aucun geste aujourd'hui
+    refusal: {
+      cause: {
+        'unread-direction': ['certains sens des voies restent illisibles', 'some airway directions remain unreadable',
+          'einige Streckenrichtungen bleiben unlesbar',
+          'algunos sentidos de las rutas siguen sin poder leerse'
+        ],
+        'not-enr': ['ce fichier n’est pas la partie ENR attendue', 'this file is not the expected ENR part',
+          'diese Datei ist nicht der erwartete ENR-Teil',
+          'este archivo no es la parte ENR esperada'
+        ],
+        'not-routes': ['ce fichier ne décrit pas de voies', 'this file does not describe airways',
+          'diese Datei beschreibt keine Strecken',
+          'este archivo no describe rutas'
+        ],
+        'no-amendment': ['aucune date d’amendement n’est lisible', 'no amendment date can be read', 'kein Änderungsdatum ist lesbar',
+          'no se puede leer ninguna fecha de enmienda'
+        ],
+        'too-many-pages': ['le fichier dépasse le nombre de pages que le lecteur accepte',
+          'the file is over the number of pages that the reader accepts',
+          'die Datei überschreitet die vom Leser akzeptierte Seitenzahl', 'el archivo supera el número de páginas que acepta el lector'
+        ],
+        'no-routes': ['aucune voie n’a pu être lue', 'no airway could be read', 'keine Strecke konnte gelesen werden',
+          'no se pudo leer ninguna ruta'
+        ],
+        'no-points': ['aucun point n’a pu être lu', 'no point could be read', 'kein Punkt konnte gelesen werden',
+          'no se pudo leer ningún punto'
+        ],
+        'too-many-objects': ['le fichier contient plus d’objets que le lecteur n’en accepte',
+          'the file holds more objects than the reader accepts',
+          'die Datei enthält mehr Objekte, als der Leser akzeptiert', 'el archivo contiene más objetos de los que acepta el lector'
+        ],
+        'bad-values': ['des valeurs lues sont incohérentes', 'some values read are inconsistent',
+          'einige gelesene Werte sind widersprüchlich',
+          'algunos valores leídos son incoherentes'
+        ]
+      },
+      // la suite se choisit PAR CODE (model_countries.REFUSAL_NEXT) : `reader` — aucun geste aujourd'hui ; `other` — le fichier n'est pas le bon ; `publisher` — le fichier peut être le bon, le lecteur ne sait pas encore le lire
+      next: {
+        reader: ['Gardez ce fichier : à redéposer après une mise à jour de la suite.',
+          'Keep this file: to be deposited again after an update of the suite.',
+          'Behalten Sie diese Datei: nach einer Aktualisierung der Suite erneut ablegen.',
+          'Conserve este archivo: para depositarlo de nuevo tras una actualización de la suite.'
+        ],
+        other: ['Choisissez un autre fichier.', 'Choose another file.', 'Wählen Sie eine andere Datei.', 'Elija otro archivo.'],
+        publisher: ['Si c’est bien le fichier de l’éditeur, gardez-le : à redéposer après une mise à jour de la suite.',
+          'If this is the publisher’s file, keep it: to be deposited again after an update of the suite.',
+          'Wenn es die Datei des Herausgebers ist, behalten Sie sie: nach einer Aktualisierung der Suite erneut ablegen.',
+          'Si es el archivo del editor, consérvelo: para depositarlo de nuevo tras una actualización de la suite.'
+        ]
+      }
     },
     choose: ['Choisir le fichier…', 'Choose the file…', 'Datei wählen…', 'Elegir el archivo…'],
     // le fichier vu dans Téléchargements est le geste principal ; ce lien-ci ouvre le sélecteur pour un autre (SOG-0244)
@@ -3552,35 +3606,41 @@ export const TX = {
   },
   // SOG-0318 : la phrase de tête de la fiche d'un pays : ce qu'il faut faire MAINTENANT (une seule), que rien dessous ne contredit
   now: {
-    handFiles: ['{s} : {n} fichiers du cycle en vigueur à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: {n} files of the cycle in force to take by hand, then “Take the downloaded file”.',
-      '{s}: {n} Dateien des gültigen Zyklus von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: {n} archivos del ciclo vigente por tomar a mano, luego «Tomar el archivo descargado».'
+    handFiles: [
+      '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: {n} Dateien des gültigen Zyklus auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: {n} archivos del ciclo vigente por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFile: ['{s} : le fichier du cycle en vigueur est à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: the file of the cycle in force is to take by hand, then “Take the downloaded file”.',
-      '{s}: die Datei des gültigen Zyklus ist von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: el archivo del ciclo vigente se toma a mano, luego «Tomar el archivo descargado».'
+    handFile: [
+      '{s} : le fichier du cycle en vigueur est à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: the file of the cycle in force is to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFiles: ['{s} : {n} fichiers du cycle en vigueur à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: {n} files of the cycle in force to take by hand, then “Take the downloaded file”.',
-      '{s}: {n} Dateien des gültigen Zyklus von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: {n} archivos del ciclo vigente por tomar a mano, luego «Tomar el archivo descargado».'
+    handFiles: [
+      '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: {n} Dateien des gültigen Zyklus auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: {n} archivos del ciclo vigente por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFile: ['{s} : le fichier du cycle en vigueur est à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: the file of the cycle in force is to take by hand, then “Take the downloaded file”.',
-      '{s}: die Datei des gültigen Zyklus ist von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: el archivo del ciclo vigente se toma a mano, luego «Tomar el archivo descargado».'
+    handFile: [
+      '{s} : le fichier du cycle en vigueur est à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: the file of the cycle in force is to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFiles: ['{s} : {n} fichiers du cycle en vigueur à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: {n} files of the cycle in force to take by hand, then “Take the downloaded file”.',
-      '{s}: {n} Dateien des gültigen Zyklus von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: {n} archivos del ciclo vigente por tomar a mano, luego «Tomar el archivo descargado».'
+    handFiles: [
+      '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: {n} Dateien des gültigen Zyklus auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: {n} archivos del ciclo vigente por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFile: ['{s} : le fichier du cycle en vigueur est à prendre à la main, puis « Prendre le fichier téléchargé ».',
-      '{s}: the file of the cycle in force is to take by hand, then “Take the downloaded file”.',
-      '{s}: die Datei des gültigen Zyklus ist von Hand zu holen, dann „Heruntergeladene Datei übernehmen“.',
-      '{s}: el archivo del ciclo vigente se toma a mano, luego «Tomar el archivo descargado».'
+    handFile: [
+      '{s} : le fichier du cycle en vigueur est à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: the file of the cycle in force is to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
     fetchFailed: ['{s} : la prise sur le site a échoué. Réessayez, ou déposez {w} à la main.',
       '{s}: the taking from the site failed. Try again, or deposit {w} by hand.',
