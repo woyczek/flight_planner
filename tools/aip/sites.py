@@ -2,7 +2,7 @@
 
 The decision of the ergonomist (1 Dec 2026), host by host: read only, the host is in the closed list, a link is followed only on the SAME host, one request at a time, a refusal (403, 429, a page of protection) stops the capture and is said, never worked around. The patterns are CODE here, not a field of the profile: a profile carries no free pattern (the schema forbids it), the address of a site is decided once, here, and read by the one function that follows it (`aip.site_fetch`).
 
-`SITES[host]`: `home` (the page of the editions, https, on the host), `current` (the text that opens the list of the current issue on that page) and `after` (what closes it: the next or the expired issues), `base` (the path of the base of an edition, with the three groups year, month, day: the DAY the edition is named by), `cut` (the tail of the path of the link that is NOT the base: the index file; the base of the edition is the address without it); optional: `history` (the path of the page of the editions once the site has sent us to it) and `label` (true: the text of the link is a date that must be the one of the path).
+`SITES[host]`: `home` (the page of the editions, https, on the host), `current` (the text that opens the list of the current issue on that page) and `after` (what closes it: the next or the expired issues), `base` (the path of the base of an edition, with the three groups year, month, day: the DAY the edition is named by), `cut` (the tail of the path of the link that is NOT the base: the index file; the base of the edition is the address without it); for a COLLECTION of PDFs (one document a route, `aip.site_collection`): `menu` (the page of the base that lists the routes), `routes` (the pattern of a route in it), `piece` (the path of the PDF of a route, `{route}`), `checks` (pages of the base that must still say where the PDFs are: a change there stops the capture); optional: `history` (the path of the page of the editions once the site has sent us to it) and `label` (true: the text of the link is a date that must be the one of the path).
 """
 import re
 
@@ -13,6 +13,17 @@ SITES = {
         'after': r'Next Issues|NEXT ISSUES:|Expired Issues',
         'base': r'/eAIPfiles/20\d{2}_\d{3}_\d{2}-[A-Z]{3}-20\d{2}(?:-Non-AIRAC)?/data/(20\d{2})-(\d{2})-(\d{2})/html/',
         'cut': 'index.html',
+    },
+    'www.ais.fi': {
+        'home': 'https://www.ais.fi/eaip/default.html',
+        'current': r'Currently Effective Issue',
+        'after': r'Next Issues|NEXT ISSUES:|Expired Issues',
+        'base': r'/eaip/\d{3}-20\d{2}_(20\d{2})_(\d{2})_(\d{2})/',
+        'cut': 'index.html',
+        'menu': 'eAIP/menu.html',
+        'routes': r'EF-ENR 3\.2 ([A-Z]{1,2}\d{1,4}[A-Z]?)-en-GB\.html',
+        'piece': 'documents/PDF/EF-ENR 3.2 {route}.pdf',
+        'checks': (('commands.js', b'readFileAsPdf'), ('navigationCommand.js', b'/documents/PDF')),
     },
     'aim-prod.avinor.no': {
         'home': 'https://aim-prod.avinor.no/no/AIP/',

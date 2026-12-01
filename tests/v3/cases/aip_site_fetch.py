@@ -10,6 +10,7 @@ Rules covered
 import datetime
 import sys
 import urllib.error
+import urllib.parse
 
 from lib import ROOT, case
 
@@ -300,3 +301,101 @@ def k769(c):
     source = (ROOT / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
     launch = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.eq((len(re.findall(r'_site_get', source)) >= 2, '_site_get' in launch, 'aip_site' in launch), (True, False, False), 'the opener is used by the provider of the launcher only: no route of the launcher (and so no read of the page) calls it', what='callers')
+
+
+@case('K770', 'Source profiles, SOG-0744 lot C, Finland (1): the capture of a COLLECTION of PDFs from the site — the page of the editions, the menu (the INDEX of the publisher), the two pages that say where the PDFs are, then ONE PDF a route, each handed to the ordinary writer as a deposit would be (the same reserve) and the ordinary assembly, told what the index announced: the set says « verified against the index »; the edition already installed and verified is not taken again; a refusal of the site stops it with the pieces already in reserve; a menu outside the bounds, a page that no longer says where the PDFs are, a piece that is not a PDF are refused',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026, Finland by the launcher): « UN lecteur et UN assemblage : la prise lit la page d\'index de l\'éditeur et les pièces, les met dans la MÊME réserve, et l\'assemblage est celui du dépôt ; mêmes bornes » — made-up site, invented pieces of a fictional State (the split family), the real reserve and the real assembly')
+def k770(c):
+    import hashlib
+    import json
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    from cases import aip_marked_fixtures as f
+    import aero_cycles      # BEFORE the patch of the folder of the profiles
+    import base_upload as U
+    from aip import site_collection, site_fetch, sources
+    today = datetime.date(2026, 11, 30)
+    root = 'https://www.ais.fi/eaip/001-2026_2026_11_12/'
+    home_url = 'https://www.ais.fi/eaip/default.html'
+    prof = f.profile('split_rnav')
+    prof.update(id='modelais', file='modelais_xx_enr_{amendment}_{deposit}.geojson', intake=['fetch', 'deposit-pdf'], host='www.ais.fi')
+    PAGES, NATIVE = {}, {}
+
+    def piece(route, day='12 NOV 2026'):
+        raw = f'%PDF-1.4 invented {route} {day}'.encode()
+        PAGES[raw] = [f.split(route=route, day=day)]
+        value = f.native('FB')
+        value[0]['words'][1]['text'] = route
+        NATIVE[raw] = value
+        return raw
+    routes = ['Z810', 'Z811']
+
+    class Site:
+        def __init__(self, routes=routes):
+            menu = ''.join('<a href="EF-ENR 3.2 ' + r + '-en-GB.html">' + r + '</a>' for r in routes)
+            self.table = {home_url: '<div>Currently Effective Issue</div><a href="/eaip/001-2026_2026_11_12/index.html">12 NOV 2026</a><div>Next Issues</div>', root + 'eAIP/menu.html': menu,
+                          root + 'commands.js': 'function readFileAsPdf(){}', root + 'navigationCommand.js': 'var d = "/documents/PDF/";'}
+            self.table.update({root + 'documents/PDF/EF-ENR 3.2 ' + r + '.pdf': piece(r) for r in routes})
+            self.calls, self.fail = [], {}
+
+        def get(self, raw, limit):
+            url = urllib.parse.unquote(raw)
+            self.calls.append(url)
+            if url in self.fail:
+                raise urllib.error.HTTPError(url, self.fail[url], 'refused', {}, None)
+            body = self.table[url]
+            return (body if isinstance(body, bytes) else body.encode('utf-8')), raw
+    with tempfile.TemporaryDirectory() as td, patch.dict(sources.HOSTS, {'www.ais.fi': 'Model AIS'}):
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        (folder / 'modelais.json').write_text(json.dumps(prof), encoding='utf-8')
+        data = str(Path(td) / 'data')
+        read = lambda d, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': PAGES[Path(path).read_bytes()][first:first + count], 'fonts': 0}
+        native = lambda path, d, keep=8: NATIVE[Path(path).read_bytes()]
+
+        def run(site):
+            with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', side_effect=native):
+                profile = sources.load()['modelais']
+                try:
+                    return site_collection.take(profile, data, site.get, today)
+                except site_fetch.SiteError as e:
+                    return 'site:' + e.reason + ':' + e.message
+        site = Site()
+        got = run(site)
+        result = got['result']
+        c.eq((got['ok'], got['edition'], got['pieces'], result['routes'], result['name']), (True, '2026-11-12', 2, ['Z810', 'Z811'], 'modelais_xx_enr_20261112_20261130.geojson'), 'the two routes of the index are taken and assembled in ONE set, named like the set of a deposit', what='taken')
+        c.eq(site.calls, [home_url, root + 'eAIP/menu.html', root + 'commands.js', root + 'navigationCommand.js', root + 'documents/PDF/EF-ENR 3.2 Z810.pdf', root + 'documents/PDF/EF-ENR 3.2 Z811.pdf'],
+             'the page of the editions, the menu, the two pages that say where the PDFs are, then the pieces in the order of the routes: one request at a time', what='order')
+        g = json.loads((Path(data) / 'sia' / 'zones' / 'xx' / result['name']).read_text(encoding='utf-8'))
+        c.eq((g['collection']['index'], g['collection']['edition'], g['collection']['pieces'], g['editionVerified']), ({'announced': 2, 'read': 2, 'missing': [], 'unknown': [], 'verified': True}, '2026-11-12', 2, False),
+             'the set says that its collection is verified against the index of the publisher and for which edition (never that the edition is the one in force)', what='verified')
+        c.eq((sorted(p.name for p in (Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf')), len(list((Path(data) / 'local' / 'upload').glob('modelais-xx-*.pdf')))), ([], 2), 'after the assembly the reserve is empty and the originals stay for the replay, as for a deposit', what='after')
+        again = Site()
+        held = run(again)
+        c.eq((held['unchanged'], held['pieces'], again.calls), (True, 0, [home_url]), 'the edition installed and verified is not taken again: only the page of the editions is asked', what='held')
+        refused = Site(['Z810', 'Z811', 'Z812'])
+        for p in (Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'):
+            p.unlink()
+        refused.fail[root + 'documents/PDF/EF-ENR 3.2 Z811.pdf'] = 403
+        r = run(refused)
+        c.eq((r.split(':')[:2], refused.calls.count(root + 'documents/PDF/EF-ENR 3.2 Z811.pdf'), root + 'documents/PDF/EF-ENR 3.2 Z812.pdf' in refused.calls, len(list((Path(data) / 'local' / 'collections' / 'modelais').glob('*.pdf'))), list((Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'))),
+             (['site', 'refused'], 1, False, 1, []), 'a 403 on a piece stops the capture: asked once, the next never asked, the piece already taken stays in reserve (it was read and bounded), nothing is installed', what='refused')
+        many = Site()
+        many.table[root + 'eAIP/menu.html'] = ''.join('<a href="EF-ENR 3.2 A' + str(i) + '-en-GB.html"></a>' for i in range(121))
+        none = Site()
+        none.table[root + 'eAIP/menu.html'] = '<p>no route here</p>'
+        moved = Site()
+        moved.table[root + 'navigationCommand.js'] = 'var d = "/elsewhere/";'
+        notpdf = Site()
+        notpdf.table[root + 'documents/PDF/EF-ENR 3.2 Z810.pdf'] = b'<html>Just a page</html>'
+        c.eq([x.split(':')[:2] for x in (run(many), run(none), run(moved), run(notpdf))], [['site', 'changed']] * 4, 'a menu of more than 120 routes, a menu with no route, a page that no longer says where the PDFs are, a piece that is not a PDF: refused, with nothing asked after', what='changed')
+        refused_piece = Site()
+        refused_piece.table[root + 'documents/PDF/EF-ENR 3.2 Z810.pdf'] = piece('Z810', '12 NOV 2026').replace(b'invented', b'ELSEWHERE')
+        PAGES[refused_piece.table[root + 'documents/PDF/EF-ENR 3.2 Z810.pdf']] = [f.split(route='Z810').replace('XLAND', 'ELSEWHERE')]
+        NATIVE[refused_piece.table[root + 'documents/PDF/EF-ENR 3.2 Z810.pdf']] = f.native('FB')
+        rp = run(refused_piece)
+        c.eq((rp.split(':')[:2], 'not-enr' in rp), (['site', 'piece'], True), 'a PDF of the publisher that the family does not read (another State printed on it) is a refusal that stops the capture, said with its code', what='piece')

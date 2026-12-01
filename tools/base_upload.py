@@ -612,7 +612,7 @@ def _known_routes(base, zone):
     return sorted({r['route'] for r in rows if isinstance(r, dict) and isinstance(r.get('route'), str) and len(r['route']) <= 12}) if isinstance(rows, list) else []
 
 
-def assemble(data, source, today=None, cancelled=None):
+def assemble(data, source, today=None, cancelled=None, evidence=None):
     """The ASSEMBLY of a collection (a job of the launcher: `base/collect`): reads each piece of the reserve (its hash recomputed: a piece that changed is left out), chooses the pieces by route (`aip.collection.select`), reads them through the bounded child with their native evidence, merges them (`aip.collection.merge`) and installs ONE set by the ordinary writer (`unread-direction` and the atomic write included); the reserve is emptied AFTER, of the pieces of the snapshot taken at the start only (a piece dated after the day stays). Returns the result of the writer with the notes of the assembly: the pieces replaced, the pieces not installed (future), the routes left out, the points in conflict, the pieces left out and why, and the routes known to the workstation that the collection lacks (a warning, never a refusal)."""
     from aip import collection as C, common, readers, sets, sources
     p = sources.load().get(source)
@@ -690,6 +690,11 @@ def assemble(data, source, today=None, cancelled=None):
             raise Refused('unrecognised', 'aucune voie lue dans cette collection', EXPECTED, code='no-routes')
         g.setdefault('editionVerified', False)
         g['skipped'].setdefault('unjoined', 0)
+        if evidence:      # what the PUBLISHER announced (the capture from its site): the routes of its index and the edition of the link; the set says whether the collection is complete against it (a deposit declares it complete, nothing proves it)
+            announced = sorted({r for r in evidence.get('routes') or [] if isinstance(r, str) and re.fullmatch(r'[A-Z]{1,2}[0-9]{1,4}[A-Z]?', r)})[:COLLECT_PIECES]
+            got = set(merged['routes'])
+            g['collection']['edition'] = evidence.get('edition') if isinstance(evidence.get('edition'), str) else None
+            g['collection']['index'] = {'announced': len(announced), 'read': len(got & set(announced)), 'missing': sorted(set(announced) - got), 'unknown': sorted(got - set(announced)), 'verified': bool(announced) and set(announced) == got}
         points = sum(1 for f in g['features'] if f['properties'].get('sog') == 'point')
         legs = sum(1 for f in g['features'] if f['properties'].get('sog') == 'airway')
         dates = {rule.start: merged['amendment'], **({'deposit': day} if 'deposit' in rule.names else {})}
