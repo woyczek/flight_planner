@@ -1,0 +1,27 @@
+"""The CLOSED table of the sites that the launcher reads for an eAIP (SOG-0744, lot C): for each host of `aip.sources.HOSTS` that a profile `fetch`es, WHERE the page of the editions is, how the CURRENT issue is marked on it, and what the path of the base of an edition looks like.
+
+The decision of the ergonomist (1 Dec 2026), host by host: read only, the host is in the closed list, a link is followed only on the SAME host, one request at a time, a refusal (403, 429, a page of protection) stops the capture and is said, never worked around. The patterns are CODE here, not a field of the profile: a profile carries no free pattern (the schema forbids it), the address of a site is decided once, here, and read by the one function that follows it (`aip.site_fetch`).
+
+`SITES[host]`: `home` (the page of the editions, https, on the host), `current` (the text that opens the list of the current issue on that page) and `after` (what closes it: the next or the expired issues), `base` (the path of the base of an edition, with the three groups year, month, day: the DAY the edition is named by), `index` (the file of the base that the link names).
+"""
+import re
+
+SITES = {
+    'ais.lgs.lv': {
+        'home': 'https://ais.lgs.lv/aiseaip',
+        'current': r'CURRENT ISSUE:',
+        'after': r'Next Issues|NEXT ISSUES:|Expired Issues',
+        'base': r'/eAIPfiles/20\d{2}_\d{3}_\d{2}-[A-Z]{3}-20\d{2}(?:-Non-AIRAC)?/data/(20\d{2})-(\d{2})-(\d{2})/html/',
+        'index': 'index.html',
+    },
+}
+
+
+def site_of(host):
+    """The row of the table for a host, or None: a host that is not here is read by nobody."""
+    return SITES.get(host) if isinstance(host, str) else None
+
+
+def compiled(site):
+    """The two patterns of a row, compiled: `(current .*? after)` and the whole path of the index page of a base."""
+    return (re.compile(site['current'] + r'(.*?)(?:' + site['after'] + r'|\Z)', re.S | re.I), re.compile(site['base'] + re.escape(site['index']), re.A))

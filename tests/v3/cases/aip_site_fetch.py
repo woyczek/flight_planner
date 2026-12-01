@@ -1,0 +1,195 @@
+"""Area K - the capture of an eAIP from the site of its publisher, through a profile (SOG-0744, lot C, decision of the ergonomist of 1 Dec 2026: read only, closed list of hosts, ONE request at a time, a refusal stops and is said).
+
+No session reads these hosts for real: every case gives `aip.site_fetch.acquire` a MADE-UP site (a function `get(url, limit) -> (body, final_url)` that answers from a table of invented pages and notes the order of the requests). The first real capture is the gesture of the user in Données.
+
+Rules covered
+  * K765 the current issue is read on the page of the editions: only a link of the list of the CURRENT issue, on the host of the profile, in https, without credentials or query, whose path is the one of a base of this site, not after the day; the next and the expired issues are never taken.
+  * K766 the capture end to end: the page of the editions, then each member of the profile, ONE request at a time and in the order of the profile; the edition printed on the cover is the one of the link; a 403, a 429 or a page of protection STOPS the capture at that request (never asked again), a redirect elsewhere, a page too large, a page that is not text are refused with their reason.
+  * K767 the closed tables: the three hosts of the lot C are in the list with their publisher, a link is followed only on the host of the profile, the table of the sites holds only hosts of the list, a profile that is not read from a site is refused.
+"""
+import datetime
+import sys
+import urllib.error
+
+from lib import ROOT, case
+
+BASE = 'https://ais.lgs.lv/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/'
+HOME = 'https://ais.lgs.lv/aiseaip'
+
+
+def _tools():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def home_page(current=None, extra=''):
+    """The page of the editions as the site draws it: the current issue, the next ones, the expired ones (invented paths)."""
+    current = current or '/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/index.html'
+    return ('<h1>eAIP Latvia</h1><div>CURRENT ISSUE:</div><ul><li><a href="' + current + '">26 NOV 2026</a></li></ul>' + extra
+            + '<div>NEXT ISSUES:</div><ul><li><a href="/eAIPfiles/2026_013_24-DEC-2026/data/2026-12-24/html/index.html">24 DEC 2026</a></li></ul>'
+            + '<div>Expired Issues</div><ul><li><a href="/eAIPfiles/2026_011_29-OCT-2026/data/2026-10-29/html/index.html">29 OCT 2026</a></li></ul>')
+
+
+def pages():
+    """The invented members of the profile `lgs`: cover, GEN, ENR 4.4 and ENR 3.2 (one route, two legs of one nautical mile at 58 N)."""
+    rows = [('AXOPA', '580000N 0250000E'), ('AXOPB', '580100N 0250000E'), ('AXOPC', '580200N 0250000E')]
+    cover = '<h1>eAIP Latvia</h1><p>Latvijas Gaisa Satiksme</p><p>Effective date : 26 NOV 2026</p><p>AIP AMDT 012/2026</p>'
+    points = '<h2>ENR 4.4</h2><table class="ENR-table">' + ''.join('<tr><td>' + n + '</td><td>' + p + '</td><td>Z901</td><td></td></tr>' for n, p in rows) + '</table>'
+    routes = '<h2>ENR 3.2</h2><table class="ENR-table"><tr class="Table-row-type-4"><td>Z901(RNAV 5)</td></tr>'
+    for i, (name, pos) in enumerate(rows):
+        routes += '<tr class="Table-row-type-2"><td>▲</td><td>FIR BDRY(' + name + ') ' + pos + '</td><td>LEP 247º 62.1 NM 100 FT</td></tr>'
+        if i < 2:
+            routes += '<tr class="Table-row-type-3"><td></td><td></td><td>1.0 NM</td><td>FL195 3500 FT AMSL</td><td>↓</td><td>↑</td><td>invented</td></tr>'
+    routes += '</table>'
+    return {'eAIP/EV-cover-en-GB.html': cover, 'eAIP/EV-GEN-0.1-en-GB.html': '<p>Latvijas Gaisa Satiksme national publisher.</p>', 'eAIP/EV-ENR-4.4-en-GB.html': points, 'eAIP/EV-ENR-3.2-en-GB.html': routes + '</body>'}
+
+
+class Site:
+    """A made-up site: `get` answers from a table, notes each request in order, and can be told to fail on an address."""
+
+    def __init__(self, **change):
+        self.table = {HOME: home_page(), **{BASE + name: text for name, text in pages().items()}}
+        self.table.update(change)
+        self.calls, self.fail, self.redirect = [], {}, {}
+
+    def get(self, url, limit):
+        self.calls.append(url)
+        if url in self.fail:
+            raise urllib.error.HTTPError(url, self.fail[url], 'refused', {}, None)
+        if url not in self.table:
+            raise urllib.error.HTTPError(url, 404, 'not found', {}, None)
+        body = self.table[url]
+        body = body if isinstance(body, bytes) else body.encode('utf-8')
+        return body, self.redirect.get(url, url)
+
+
+PROFILE = {'id': 'lgs', 'zone': 'lv', 'kind': 'enr', 'publisher': 'Latvijas Gaisa Satiksme', 'country': 'Latvia', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal', 'intake': ['fetch'], 'host': 'ais.lgs.lv',
+           'members': {'cover': 'eAIP/EV-cover-en-GB.html', 'gen': 'eAIP/EV-GEN-0.1-en-GB.html', 'points': 'eAIP/EV-ENR-4.4-en-GB.html', 'routes': ['eAIP/EV-ENR-3.2-en-GB.html']},
+           'file': 'lgs_lv_enr_{effective}.geojson', 'reader': 'annex_package',
+           'layout': {'parts': ['3.2'], 'bounds': [53, 60, 18, 31], 'headingRow': 4, 'inline': True, 'trueTracks': False, 'directionMode': 'arrows-by-series', 'directionLabels': ['odd', 'even'], 'directionColumns': [4, 5]},
+           'cases': ['K765', 'K766', 'K767']}      # the profile of Latvia, as it will be written when the capture is wired to the verb of the launcher (the next commit of the lot): here a profile of the case, valid against the schema
+
+
+def _profile():
+    return PROFILE
+
+
+def _stop(site, today=datetime.date(2026, 11, 29)):
+    _tools()
+    from aip import common, site_fetch
+    try:
+        site_fetch.acquire(_profile(), site.get, today)
+        return 'accepted'
+    except site_fetch.SiteError as e:
+        return 'site:' + e.reason
+    except common.Refusal as e:
+        return 'reader:' + e.reason
+
+
+@case('K765', 'Source profiles, SOG-0744 lot C, Latvia (1): the CURRENT issue is read on the page of the editions — only a link of the list of the current issue, on the host of the profile, in https, without credentials or query, whose path is the one of a base of this site, not after the day; the next and the expired issues are never taken, a link of another host or another path is passed over',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026, host by host): read only, a link followed only on the SAME host; the patterns of the sites are code in `aip/sites.py`, never a field of a profile; invented page, nothing read for real')
+def k765(c):
+    _tools()
+    from aip import site_fetch
+    p = _profile()
+    day = datetime.date(2026, 11, 29)
+
+    def found(page, today=day):
+        try:
+            return site_fetch.discover(p, page, today)
+        except site_fetch.SiteError as e:
+            return 'site:' + e.reason
+    c.eq(found(home_page()), ('2026-11-26', BASE), 'the issue in force is the first link of the list « CURRENT ISSUE » that fits the base of the site: the next one (24 Dec) and the expired one (29 Oct) are not taken', what='current')
+    hostile = {
+        'another host': home_page('https://evil.example.org/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/index.html'),
+        'http': home_page('http://ais.lgs.lv/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/index.html'),
+        'credentials': home_page('https://user:pass@ais.lgs.lv/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/index.html'),
+        'a query': home_page('/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/index.html?go=1'),
+        'another path': home_page('/elsewhere/2026-11-26/html/index.html'),
+        'another file': home_page('/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/other.html'),
+        'a climbing path': home_page('/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/../../x/index.html'),
+        'an impossible day': home_page('/eAIPfiles/2026_012_26-NOV-2026/data/2026-02-31/html/index.html'),
+    }
+    c.eq({k: found(v) for k, v in hostile.items()}, {k: 'site:changed' for k in hostile}, 'a link of another host, a clear http, credentials, a query, another path or another file, a path that climbs, an impossible day: the current issue is not found', what='hostile')
+    c.eq((found(home_page(), datetime.date(2026, 11, 20)), found('<h1>no list here</h1>')), ('site:changed', 'site:changed'), 'an issue that is not yet in force at the day (a link dated after it) and a page with no list of the current issue are refused', what='not current')
+    c.eq(found(home_page('\\eAIPfiles\\2026_012_26-NOV-2026\\data\\2026-11-26\\html\\index.html')), ('2026-11-26', BASE), 'a path written with backslashes (the site\'s own habit) is read as slashes, nothing more', what='backslash')
+
+
+@case('K766', 'Source profiles, SOG-0744 lot C, Latvia (2): the capture end to end — the page of the editions, then each member of the profile ONE AT A TIME in the order of the profile; the edition of the cover is the one of the link; a 403, a 429 or a page of protection STOPS the capture at that request, never asked again; a redirect elsewhere, a page too large, a page that is not text are refused with their reason',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026): « une requête à la fois, jamais en parallèle ; un refus arrête la prise et il est dit ; jamais contourné, jamais retenté sous un autre nom de client » — made-up site, the order of the requests is noted')
+def k766(c):
+    _tools()
+    from aip import site_fetch
+    site = Site()
+    g, n_points, n_legs, info, (eff, dep), proof = site_fetch.acquire(_profile(), site.get, datetime.date(2026, 11, 29))
+    c.eq((n_points, n_legs, str(eff), str(dep), info['latest'], proof['edition'], proof['base']), (3, 2, '2026-11-26', '2026-11-29', {'date': '2026-11-26', 'amdt': '012/2026'}, '2026-11-26', BASE), 'three points, two legs, the edition of the link and of the cover', what='result')
+    c.eq(site.calls, [HOME] + [BASE + n for n in ('eAIP/EV-cover-en-GB.html', 'eAIP/EV-GEN-0.1-en-GB.html', 'eAIP/EV-ENR-4.4-en-GB.html', 'eAIP/EV-ENR-3.2-en-GB.html')], 'the page of the editions first, then the members in the order of the profile, each ONCE, one after the other', what='order')
+    c.eq(([f['key'] for f in proof['files']], g['packageEditionVerified'], g['editionVerified'], len(g['captureSha256'])), (['history', 'cover', 'gen', 'points', 'routes_0'], True, False, 64), 'the proof lists what was read (the page of the editions is not part of the fingerprint: it carries tokens of session), the edition is the printed one, never the one « in force at the publisher »', what='proof')
+    legs = [f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway']
+    c.eq(([x['nm'] for x in legs], [x['dir'] for x in legs], [x['trueTracks'] for x in legs]), ([1.0, 1.0], ['FB', 'FB'], [[], []]), 'the reader of the family: the legs, the direction from the two series columns, no true track for this State', what='legs')
+    refused = {}
+    for code in (403, 429):
+        s = Site()
+        s.fail[BASE + 'eAIP/EV-ENR-4.4-en-GB.html'] = code
+        refused[code] = (_stop(s), s.calls.count(BASE + 'eAIP/EV-ENR-4.4-en-GB.html'), len(s.calls))
+    c.eq(refused, {403: ('site:refused', 1, 4), 429: ('site:refused', 1, 4)}, 'a 403 or a 429 on the third page: the capture stops there, the page is asked ONCE, the fourth is never asked', what='refused')
+    s = Site()
+    s.table[BASE + 'eAIP/EV-GEN-0.1-en-GB.html'] = '<html><title>Just a moment...</title>Enable JavaScript and cookies to continue</html>'
+    c.eq((_stop(s), len(s.calls)), ('site:refused', 3), 'a page of protection in place of a page of the AIP stops the capture: nothing is asked after it', what='protection')
+    s = Site()
+    s.fail[HOME] = 403
+    c.eq((_stop(s), s.calls), ('site:refused', [HOME]), 'the site that refuses the page of the editions: one request, said', what='home refused')
+    other = {}
+    s = Site()
+    s.redirect[BASE + 'eAIP/EV-ENR-4.4-en-GB.html'] = BASE + 'eAIP/elsewhere.html'
+    other['redirected away'] = _stop(s)
+    s = Site()
+    s.redirect[BASE + 'eAIP/EV-cover-en-GB.html'] = 'https://evil.example.org/eAIPfiles/2026_012_26-NOV-2026/data/2026-11-26/html/eAIP/EV-cover-en-GB.html'
+    other['another host'] = _stop(s)
+    s = Site()
+    s.table[BASE + 'eAIP/EV-ENR-3.2-en-GB.html'] = b'\xff\xfe not utf-8'
+    other['not text'] = _stop(s)
+    s = Site()
+    s.table[BASE + 'eAIP/EV-cover-en-GB.html'] = pages()['eAIP/EV-cover-en-GB.html'].replace('26 NOV 2026', '24 DEC 2026').replace('012/2026', '013/2026')
+    other['cover of another edition'] = _stop(s)
+    s = Site()
+    s.table[BASE + 'eAIP/EV-cover-en-GB.html'] = pages()['eAIP/EV-cover-en-GB.html'].replace('Latvia', 'Elsewhere')
+    other['cover of another State'] = _stop(s)
+    s = Site()
+    s.fail[BASE + 'eAIP/EV-ENR-3.2-en-GB.html'] = 500
+    other['server error'] = _stop(s)
+    c.eq(other, {'redirected away': 'site:changed', 'another host': 'site:changed', 'not text': 'site:changed', 'cover of another edition': 'site:changed', 'cover of another State': 'reader:not-enr', 'server error': 'site:network'},
+         'a redirect to another path or another host, a page that is not text, a cover of another edition than the link are « changed »; a cover of another State is the refusal of the reader; a server error is « network »: each with its reason', what='others')
+    small = site_fetch.MAX_PAGE
+    site_fetch.MAX_PAGE = 100
+    try:
+        c.eq(_stop(Site()), 'site:too-large', 'a page larger than the bound is refused', what='too large')
+    finally:
+        site_fetch.MAX_PAGE = small
+
+
+@case('K767', 'Source profiles, SOG-0744 lot C (3): the closed tables — the three hosts of the lot (Avinor, Fintraffic, Latvijas Gaisa Satiksme) are in the list of the hosts with their publisher, a link is followed only on the host of the profile, the table of the sites holds only hosts of the list, a profile that is not read from a site (a deposit, another host, a reader of another contract) is refused by the capture',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026, host by host): « HOSTS fermé, `may_follow` sur le même hôte seulement » — the table of the sites is code, a host that is not in both tables is read by nobody')
+def k767(c):
+    _tools()
+    import json
+    from aip import schema, site_fetch, sites, sources
+    sch = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_text(encoding='utf-8'))
+    c.eq(schema.errors(PROFILE, sch), [], 'the profile of Latvia (a fetch, its host, its members, its layout) is valid against the schema', what='profile')
+    c.eq({h: sources.HOSTS[h] for h in ('aim-prod.avinor.no', 'www.ais.fi', 'ais.lgs.lv')}, {'aim-prod.avinor.no': 'Avinor', 'www.ais.fi': 'FINTRAFFIC ANS', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme'}, 'each host of the lot is in the closed list, for its publisher', what='hosts')
+    p = _profile()
+    c.eq((sources.may_follow(p, 'ais.lgs.lv'), sources.may_follow(p, 'www.ais.fi'), sources.may_follow(p, 'aim-prod.avinor.no'), sources.may_follow(p, 'ais.lgs.lv.evil.org'), sources.may_follow(p, 'AIS.LGS.LV'), sources.may_follow(p, None)), (True, False, False, False, False, False),
+         'a link is followed on the host of the profile and nowhere else (not the other hosts of the list, not a look-alike, not another case)', what='follow')
+    c.eq((sorted(set(sites.SITES) - set(sources.HOSTS)), all(s['home'].startswith('https://' + h) for h, s in sites.SITES.items()), sites.site_of('example.org'), sites.site_of(None)), ([], True, None, None), 'the table of the sites holds only hosts of the list, with their home page in https on that host; an unknown host has no site', what='sites')
+    refused = {}
+    for name, profile in {'a deposit': {**p, 'intake': ['deposit-package']}, 'another host': {**p, 'host': 'www.airnav.ie'}, 'a reader of pages': {**p, 'reader': 'marked_rnav'}}.items():
+        try:
+            site_fetch.acquire(profile, Site().get, datetime.date(2026, 11, 29))
+            refused[name] = 'accepted'
+        except site_fetch.SiteError as e:
+            refused[name] = e.reason
+    c.eq(refused, {'a deposit': 'changed', 'another host': 'changed', 'a reader of pages': 'changed'}, 'a profile that is not read from a site (a deposit, a host without a site, a reader of another contract) is refused before any request', what='refused')
