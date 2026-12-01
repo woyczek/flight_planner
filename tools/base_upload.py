@@ -739,14 +739,18 @@ def assemble(data, source, today=None, cancelled=None, evidence=None):
             forget(name[:-4], base)
 
 
-def ead_plan(source):
-    """SOG-0745 (D): what the gesture « read through my EAD access » will do, KNOWN before it and without asking the EAD anything: { source, zone, n, documents } ; Refused (`not-ead`) for a source whose profile does not take the EAD."""
+def ead_plan(source, data=None):
+    """SOG-0745 (D): what the gesture « read through my EAD access » will do, KNOWN before it and without asking the EAD anything: { source, zone, n, documents } ; Refused (`not-ead`) for a source whose profile does not take the EAD. With `data` (the verb gives it): `personal` (the profile has the personal licence) and `undeclared` (and the box « personal use » of the launcher is not ticked: the gesture would be refused with `personal-undeclared`, nothing asked of the EAD)."""
     from aip import ead_take, sources
     p = sources.load().get(source if isinstance(source, str) else '')
     if not p or 'ead' not in p['intake']:
         raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
+    extra = {}
+    if data is not None:
+        import personal_use
+        extra = {'personal': p.get('licence') == 'personal', 'undeclared': p.get('licence') == 'personal' and not personal_use.certified(data)}
     try:
-        return {'source': source, 'zone': p['zone'], **ead_take.plan(p)}
+        return {'source': source, 'zone': p['zone'], **ead_take.plan(p), **extra}
     except ead_take.EadError as e:
         raise Refused('unrecognised', e.message, [], code=e.state) from None
 
@@ -758,6 +762,9 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
     p = sources.load().get(source if isinstance(source, str) else '')
     if not p or 'ead' not in p['intake']:
         raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
+    import personal_use
+    if p.get('licence') == 'personal' and not personal_use.certified(base):      # the rule of the box « personal use » (1 Dec 2026): a source under the personal licence is neither read nor ASKED of the EAD without the declaration of the launcher; refused BEFORE any session, any secret, any request
+        raise Refused('unrecognised', 'la licence d’usage personnel n’est pas déclarée : rien n’est demandé à l’EAD', [], code='personal-undeclared')
     from aip import readers
     if readers.contract_of(p['reader']) in ('v1', 'legacy'):      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1, et le lecteur belge, ancien contrat, que `recognise` reconnaît par son titre) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
         return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session)

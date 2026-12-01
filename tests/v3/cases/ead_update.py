@@ -104,10 +104,14 @@ def fake_install(log=None, fail=None):
     return install
 
 
-def env(td, secrets=True):
+def env(td, secrets=True, certified=True):
+    """The folders of a trial; `certified`: the box « personal use » of the launcher is ticked (`data/local/personal_use.json`, as the route of the launcher writes it)."""
     data, folder = Path(td) / 'data', Path(td) / 'secrets'
     data.mkdir()
     folder.mkdir()
+    if certified:
+        (data / 'local').mkdir()
+        (data / 'local' / 'personal_use.json').write_text('{"certified": true, "at": "2026-12-01T00:00:00Z"}\n', encoding='utf-8')
     if secrets:
         (folder / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
     return str(data), str(folder)
@@ -153,6 +157,8 @@ def k1045(c):
     real = sources.load()
     zones = {p['zone'] for p in ead_run.candidates(real, {p['zone'] for p in real.values()})}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        os.makedirs(os.path.join(data, 'local'))
+        Path(data, 'local', 'personal_use.json').write_text('{"certified": true, "at": "2026-12-01T00:00:00Z"}\n', encoding='utf-8')      # the box « personal use » is ticked: the states below are those of the plan WITHOUT the licence rule (K1055)
         p = ead_run.plan(data, zones, True, TODAY, NOW, real)
         c.eq((sorted(zones), p['documents'], p['zones'], p['requests'], p['seconds'], p['over'], {r['state'] for r in p['sources']}, p['configured'], p['current']),
              (['at', 'be', 'ch', 'cz', 'dk', 'it', 'lt', 'sk'], 11, 8, 36, 36, 0, {'to-read'}, True, CYCLE), 'the eight countries: 11 documents (7 ENR 3.2 and the 4 of Lithuania), 36 requests (6 + 8 authorities + 2 by document), at least 36 seconds', what='the real profiles')
@@ -518,3 +524,104 @@ def k1054(c):
             callers[str(path.relative_to(ROOT)).replace(chr(92), '/')] = n
     c.eq((callers, 'ead-update' in launcher, 'update_run' in state), ({'tools/regen/base_ead.py': 1, 'tools/regen/base_state.py': 1}, False, False),
          'the sub-phase is called twice in all the tools: by `base/update` and by `base/ead-update`; the launcher does not name the verb (the table loads it) and no verb of reading calls it', what='who calls')
+
+
+@case('K1055', 'EAD update (11): a source under the PERSONAL licence (the eight sources that take the EAD, Lithuania included) is neither read nor ASKED of the EAD while the box « personal use » of the launcher is not ticked — whatever the way: the plan says `undeclared` (no request), the sub-phase of « Mettre à jour » and `base/ead-update` open no library and write no stamp (cause `personal-undeclared`), the gesture `base/ead` take is refused before any session, `base/ead` status says it; ticked, all runs as before',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (the ergonomist and Sécurisation, 1 Dec 2026): « l\'EAD ne change RIEN à la coche : une source personal n\'est ni LUE ni DEMANDÉE à l\'EAD sans la déclaration » — the box is the launcher\'s (`personal_use.certified`), never what the page says')
+def k1055(c):
+    _tools()
+    import importlib
+    import regen_jobs
+    import base_upload
+    from aip import ead_run, sources
+    failed = [] if ('base', 'update') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [], str(failed), 'the launcher loads the verbs')
+    real = sources.load()
+    ead = sorted(p['id'] for p in real.values() if p['intake'][0] == 'ead')
+    c.eq((ead, all(real[i]['licence'] == 'personal' for i in ead)), (['aimbe', 'anscr', 'anslt', 'austrocontrol', 'enav', 'lps', 'naviair', 'skyguide'], True), 'the sources that take the EAD first are the eight of the catalogue, ALL under the personal licence (Lithuania included)', what='sources')
+    zones = {real[i]['zone'] for i in ead}
+    names = {'anscr': 'LK_ENR_3_2_en.pdf', 'lps': 'LZ_ENR_3_2_en.pdf'}
+    docs = {'LK_ENR_3_2_en.pdf': b'%PDF-1.4 invented LK', 'LZ_ENR_3_2_en.pdf': b'%PDF-1.4 invented LZ'}
+    # (1) the plan: `undeclared` for the eight, nothing to read, no request, the box said
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td, certified=False)
+        p = ead_run.plan(data, zones, True, TODAY, NOW, real)
+        c.eq(({r['source']: r['state'] for r in p['sources']}, p['certified'], p['documents'], p['requests'], p['zones']), ({i: 'undeclared' for i in ead}, False, 0, 0, 0),
+             'box not ticked: every personal source is `undeclared` (an account does not change it), nothing to read, no request counted', what='plan')
+        q = ead_run.plan(data, zones, False, TODAY, NOW, real)
+        c.eq({r['state'] for r in q['sources']}, {'undeclared'}, 'the licence comes before the account: the page counts them apart whatever the account', what='plan no account')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td, certified=True)
+        p = ead_run.plan(data, {'cz', 'sk'}, True, TODAY, NOW, real)
+        c.eq(({r['source']: r['state'] for r in p['sources']}, p['certified']), ({'anscr': 'to-read', 'lps': 'to-read'}, True), 'box ticked: the plan is the one of before', what='plan ticked')
+    # (2) the sub-phase: no library, no stamp, the cause by source; a source of another licence is read all the same
+    mixed = {'p1': dict(profile('p1', 'z1', 1, 'LK'), licence='personal'), 'p2': dict(profile('p2', 'z2', 1, 'LZ'), licence='')}
+    for label, certified in (('uncertified', False), ('ticked', True)):
+        Lib = library({'LK_ENR_3_2_en.pdf': b'%PDF-1.4 a', 'LZ_ENR_3_2_en.pdf': b'%PDF-1.4 b'})
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td, certified=certified)
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+                out = ead_run.run(data, {'z1', 'z2'}, secrets, TODAY, NOW, Lib, install=fake_install({'p1': 'LK_ENR_3_2_en.pdf', 'p2': 'LZ_ENR_3_2_en.pdf'}), profiles=mixed)
+            stamps = sorted(os.listdir(Path(data) / 'local' / 'ead')) if (Path(data) / 'local' / 'ead').is_dir() else []
+            got = {r['source']: (r['state'], r.get('code')) for r in out['results']}
+            if certified:
+                c.eq((got, stamps, len(Lib.made)), ({'p1': ('read', None), 'p2': ('read', None)}, ['p1.json', 'p2.json'], 1), 'ticked: both are read, ONE library', what='run ' + label)
+            else:
+                c.eq((got, stamps, len(Lib.made)), ({'p1': ('not-tried', 'personal-undeclared'), 'p2': ('read', None)}, ['p2.json'], 1),
+                     'not ticked: the personal source is `not-tried` (`personal-undeclared`), no stamp for it, the other source is read', what='run ' + label)
+    Lib = library(docs)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td, certified=False)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('base_upload.ead_install', new=fake_install(names)):
+            out = ead_run.run(data, zones, secrets, TODAY, NOW, Lib)
+        c.eq((len(Lib.made), out['requests'], {r['code'] for r in out['results']}, {r['state'] for r in out['results']}, len(out['results']), os.path.exists(Path(data) / 'local' / 'ead')), (0, 0, {'personal-undeclared'}, {'not-tried'}, 8, False),
+             'the eight real sources, box not ticked: no library built, no request, the cause is the same for each, no stamp and no folder', what='run all')
+    # (3) the writer refuses BEFORE any session, any secret, any request (a second guard, for every caller)
+    for sid in ('anscr', 'anslt', 'enav'):
+        Lib = library(docs)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td, certified=False)
+            try:
+                base_upload.ead_install(data, sid, secrets, library_factory=Lib)
+                why = 'accepted'
+            except base_upload.Refused as r:
+                why = r.code
+            c.eq((why, len(Lib.made), [n for n in os.listdir(data) if n != 'local']), ('personal-undeclared', 0, []), f'{sid}: `ead_install` refuses while the box is not ticked: no library built, nothing written', what='install ' + sid)
+    # (4) the verbs
+    V = importlib.import_module('regen.base_ead')
+
+    class Job:
+        data = {}
+
+        def __init__(self):
+            self.steps = []
+
+        def log(self, *a):
+            pass
+
+        def cancelled(self):
+            return False
+
+        def step(self, *a):
+            self.steps.append(a)
+    for certified in (False, True):
+        word = 'ticked' if certified else 'not ticked'
+        Lib = library(docs)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td, certified=certified)
+            ctx = {'data': data, 'today': TODAY, 'secrets': secrets, 'ead_library': Lib}
+            st = V.run(Job(), {'source': 'anslt', 'action': 'status'}, ctx)
+            c.eq((st['ok'], st['personal'], st['undeclared'], st['n'], len(Lib.made)), (True, True, not certified, 4, 0), f'`base/ead` status (box {word}): says `personal` and `undeclared` before the gesture, asks nothing', what='status ' + word)
+            pl = V.plan_run(Job(), {'zones': ['cz', 'sk', 'lt']}, ctx)
+            c.eq(({r['source']: r['state'] for r in pl['sources']}, pl['certified'], len(Lib.made)),
+                 ({'anscr': 'to-read', 'anslt': 'to-read', 'lps': 'to-read'} if certified else {'anscr': 'undeclared', 'anslt': 'undeclared', 'lps': 'undeclared'}, certified, 0),
+                 f'`base/ead-plan` (box {word}): the state of each source, no request', what='ead-plan ' + word)
+            if not certified:
+                tk = V.run(Job(), {'source': 'anslt', 'action': 'take'}, ctx)
+                c.eq((tk['ok'], tk.get('code'), len(Lib.made), os.path.exists(Path(data) / 'local' / 'ead')), (False, 'personal-undeclared', 0, False), '`base/ead` take of Lithuania, box not ticked: refused, no library, no stamp', what='take')
+                up = V.update_run(Job(), {'zones': ['cz', 'sk', 'lt']}, ctx)
+                c.eq((up['ok'], up['stopped'], {r['code'] for r in up['results']}, up['requests'], len(Lib.made)), (True, '', {'personal-undeclared'}, 0, 0), '`base/ead-update`, box not ticked: answers (the plan was decided), every source `personal-undeclared`, no request', what='ead-update')
+    # (5) the decision is the launcher's: nothing in the verbs reads a `personal` that the page would send
+    text = (ROOT / 'tools' / 'regen' / 'base_ead.py').read_text(encoding='utf-8') + (ROOT / 'tools' / 'aip' / 'ead_run.py').read_text(encoding='utf-8')
+    c.eq(("args.get('personal')" in text, "args['personal']" in text), (False, False), "the arguments of the EAD verbs have no `personal`: the box is the launcher's, not the page's", what='no page word')

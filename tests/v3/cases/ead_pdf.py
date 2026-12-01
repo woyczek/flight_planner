@@ -85,7 +85,7 @@ def _run(source, documents, info=None, fail=None):
         secrets.mkdir()
         (secrets / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
         try:
-            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('base_upload.recognise', return_value=info if info is not None else _info(source, zone)):
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('personal_use.certified', return_value=True), patch('base_upload.recognise', return_value=info if info is not None else _info(source, zone)):
                 out = base_upload.ead_install(str(data), source, str(secrets), library_factory=lib, say=said.append)
         except base_upload.Refused as r:
             out = ('refused', r.code, r.message)
@@ -175,7 +175,7 @@ def k1040(c):
         import base_upload
         lib = library('LI', {'LI_ENR_3_2_en.pdf': body})
         try:
-            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('base_upload.recognise', return_value=_info('enav', 'it', unknown=True)):
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('personal_use.certified', return_value=True), patch('base_upload.recognise', return_value=_info('enav', 'it', unknown=True)):
                 out = base_upload.ead_install(str(data), 'enav', str(secrets), library_factory=lib)
         except base_upload.Refused as r:
             out = ('refused', r.code)

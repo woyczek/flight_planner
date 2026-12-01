@@ -414,7 +414,7 @@ def _ead_run(c, change=None, call=None):
             (secrets / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
         read = lambda d, path, first=0, count=40, timeout=40: {'pages': len(TEXTS[Path(path).read_bytes()]), 'texts': TEXTS[Path(path).read_bytes()], 'fonts': 0}
         try:
-            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('pdf_guard.read_text', side_effect=read), patch('proc_ead.EadLibrary', change.get('factory', FakeLibrary)):
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('personal_use.certified', return_value=change.get('certified', True)), patch('pdf_guard.read_text', side_effect=read), patch('proc_ead.EadLibrary', change.get('factory', FakeLibrary)):
                 out = (call or (lambda d, s: BU.ead_install(d, 'anslt', s, datetime.date(2026, 11, 30))))(str(data), str(secrets))
         except BU.Refused as e:
             out = ('refused', e.code, e.message)
