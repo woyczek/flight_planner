@@ -63,7 +63,7 @@ def installed_of(data, source, today=None):
     path = os.path.join(folder, os.path.basename(cur['name']))
     doc, why = safe_json.read(path, 80 * 1024 * 1024, encoding='utf-8') if os.path.isfile(path) and not os.path.islink(path) else (None, 'missing')
     feats = doc.get('features') if not why and isinstance(doc, dict) else None
-    routes = len({f['properties'].get('route') for f in feats if isinstance(f, dict) and isinstance(f.get('properties'), dict) and f['properties'].get('sog') == 'airway'}) if isinstance(feats, list) else None
+    routes = len({f['properties'].get('route') for f in feats if isinstance(f, dict) and isinstance(f.get('properties'), dict) and f['properties'].get('sog') == 'airway' and isinstance(f['properties'].get('route'), str)}) if isinstance(feats, list) else None
     index = ((doc.get('collection') or {}).get('index') if isinstance(doc, dict) and isinstance(doc.get('collection'), dict) else None) or {}      # what the capture of the publisher's site wrote (AeroDB, lot C): a deposit has none
     return {'deposited': cur['deposited'], 'amendment': cur['effective'], 'routes': routes, 'verified': isinstance(index, dict) and index.get('verified') is True}
 
