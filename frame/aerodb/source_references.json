@@ -208,6 +208,11 @@
     {
      "name": "EE-ENR-3.3.pdf",
      "section": "ENR 3.3"
+    },
+    {
+     "address": "https://aim.eans.ee/sites/default/files/forms/aim_published_aip/eAIP%202026-11-26.zip",
+     "name": "EE-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
     }
    ],
    "names": [
@@ -874,6 +879,11 @@
      "section": "ENR 3.1"
     },
     {
+     "address": "https://eaip.lvnl.nl/download/AIRAC%20AMDT%2012-2026_2026_11_26.zip",
+     "name": "EH-Merged_ENR 3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
      "name": "EH-ENR 3.3-en-GB.html",
      "section": "ENR 3.3"
     },
@@ -889,8 +899,8 @@
     "Países Bajos"
    ],
    "reference": {
-    "name": "EH-ENR 3.1-en-GB.html",
-    "section": "ENR 3.1"
+    "name": "EH-Merged_ENR 3.2-en-GB.html",
+    "section": "ENR 3.2"
    }
   },
   "no": {
@@ -2030,6 +2040,30 @@
    },
    "reference": {
     "name": "ES-ENR 3.2 L199-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "si": {
+   "documents": [
+    {
+     "address": "https://aim.sloveniacontrol.si/aim/upload/eAIPCDcontent/2026-11-04_9D7CD138.zip",
+     "name": "LJ-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://aim.sloveniacontrol.si/aim/upload/eAIPCDcontent/2026-11-04_9D7CD138.zip",
+     "name": "LJ-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Slovénie",
+    "Slovenia",
+    "Slowenien",
+    "Eslovenia"
+   ],
+   "reference": {
+    "name": "LJ-ENR-3.2-en-GB.html",
     "section": "ENR 3.2"
    }
   },

@@ -167,7 +167,7 @@ def _section(name):
 
 
 # the documents that the profiles read and that the atlas of the user has NOT retained (the State has no document of that section in the table): named here, so that a new one is RED until the atlas has it
-UNRETAINED = [('eans', 'ENR 4.4'), ('lvnl', 'ENR 3.2')]
+UNRETAINED = []
 
 
 @case('K789', 'Source references, SOG-0746 lot F (3): the atlas is the reference — the name of a document of a card (`steps.files`) and of a member of a profile that is a document of the ENR 3.1, 3.2, 3.3 or 4.4 of a State of the table must be a document of that State in the table, otherwise RED; the documents that the atlas has not retained (a State with no document of that section) are named in the case, so that a new one is red until the atlas has it; the address of a card of Finland, Latvia or Norway is on a host of the atlas',
@@ -181,6 +181,11 @@ def k789(c):
     states = json.loads((ROOT / 'frame' / 'aerodb' / 'source_references.json').read_text(encoding='utf-8'))['states']
     documents = lambda z, section=None: {d['name'] for d in states.get(z, {}).get('documents', []) if section in (None, d['section'])}
     profiles = sources.load()
+    retained = {'ee': {'EE-ENR-4.4-en-GB.html'},
+                'nl': {'EH-Merged_ENR 3.2-en-GB.html'},
+                'si': {'LJ-ENR-3.2-en-GB.html', 'LJ-ENR-4.4-en-GB.html'}}
+    c.eq({z: sorted(names - documents(z)) for z, names in retained.items()},
+         {z: [] for z in retained}, what='retained package members remain in the public reference')
     red, unretained = [], []
     for sid, p in sorted(profiles.items()):
         z = p['zone']
@@ -196,7 +201,7 @@ def k789(c):
                     unretained.append((sid, section))
                 elif base not in documents(z, section):
                     red.append((sid, role, base))
-    c.eq((red, sorted(set(unretained))), ([], sorted(UNRETAINED)), 'every document that a profile reads is a document of its State in the atlas; the two that the atlas has not retained are named (a State with no document of that section)', what='profiles')
+    c.eq((red, sorted(set(unretained))), ([], sorted(UNRETAINED)), 'every document that a profile reads is a document of its State in the atlas; no reader document is missing from its retained atlas sections', what='profiles')
     code, err, cards = _cards()
     c.ok(code == 0, err, 'the catalogue loads in node')
     red = []
