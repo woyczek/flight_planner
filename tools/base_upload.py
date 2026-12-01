@@ -441,9 +441,7 @@ def _write_pdf_enr_set(base, info, size, digest, source):
         airways=[f['properties'] for f in a['geojson'].get('features',[]) if f.get('properties',{}).get('sog')=='airway']
         unknown=sum(p.get('dir') not in ('F','B','FB') or not valid_metadata(p) for p in airways)
         if unknown:
-            from proc_replay import write
-            write(os.path.join(base,'local','directions',source,info['name']+'.candidate.json'),a['geojson'])
-            raise Refused('unrecognised',f'ENR direction incomplete: {unknown}/{len(airways)} segment(s) unread; candidate retained locally, source not installed',EXPECTED,code='unread-direction')
+            raise Refused('unrecognised',f'ENR direction incomplete: {unknown}/{len(airways)} segment(s) unread; source not installed',EXPECTED,code='unread-direction')
     folder = os.path.join(base, 'sia', 'zones', zone)
     os.makedirs(folder, exist_ok=True)
     if os.path.commonpath([os.path.realpath(folder), base]) != base:
@@ -894,6 +892,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                 _drop(tmp)
         if info.get('pdf_enr'):
             source, zone = info['source'], info['zone']
+            raw, fresh = None, False      # SOG-0766 : ce que rien ne relit n'est pas gardé : la copie que CE dépôt vient de poser et que l'écrivain refuse est effacée (une copie qui existait déjà — un dépôt accepté avant — n'est jamais touchée)
             try:
                 # Retain the raw PDF (or the package: `raw_ext`) locally for replay; it never enters data/sia.
                 raw = os.path.join(folder, f'{source}-{zone}-{h.hexdigest()}.{info.get("raw_ext", "pdf")}')
@@ -902,6 +901,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                         raise OSError('copie locale ENR existante différente ou lien')
                 else:
                     os.replace(tmp, raw)
+                    fresh = True
                 info[source]['geojson']['packageSha256' if info.get('raw_ext') == 'zip' else 'pdfSha256'] = h.hexdigest()
                 result = _write_pdf_enr(base, info, got, h.hexdigest(), source)
                 result['raw'] = os.path.basename(raw)
@@ -912,6 +912,8 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                             _drop(os.path.join(folder, name))
                 return 200, result
             except Refused as r:
+                if fresh and raw:
+                    _drop(raw)
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
                 return no('disk', str(e)[:120])
