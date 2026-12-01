@@ -2604,7 +2604,7 @@ def k283(c):
     from pathlib import Path
     RJ, BS, AF, DS = _mods()
     c.eq({k: v['hand'] for k, v in BS.SOURCES.items()},
-         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'only', 'lvnl': 'only', 'eans': 'only', 'anslt': 'only', 'lgs': 'none', 'avinor': 'none', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
+         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'fallback', 'lvnl': 'only', 'eans': 'only', 'anslt': 'only', 'lgs': 'none', 'avinor': 'none', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
           'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'},
          'the catalogue says how the hand enters each source: `only` (the launcher tries nothing: SIA, NATS, LFV, DIRCAM and NAV Portugal, SOG-0318), `fallback` (taken alone, the deposit is only a fallback: Iceland, UK Mil, openAIP, FAA), `none` (the others)', what='hand')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')

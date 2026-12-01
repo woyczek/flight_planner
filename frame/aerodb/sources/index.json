@@ -239,9 +239,10 @@
    "cadence": "editions",
    "personal": true,
    "intake": [
+    "fetch",
     "deposit-pdf"
    ],
-   "hand": "only"
+   "hand": "fallback"
   },
   {
    "id": "lfv",

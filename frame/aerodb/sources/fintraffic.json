@@ -8,12 +8,14 @@
   "cadence": "editions",
   "licence": "personal",
   "intake": [
+    "fetch",
     "deposit-pdf"
   ],
   "id": "fintraffic",
   "zone": "fi",
   "publisher": "FINTRAFFIC ANS",
   "country": "FINLAND",
+  "host": "www.ais.fi",
   "reader": "split_rnav",
   "cases": [
     "K820",
@@ -25,7 +27,8 @@
     "K826",
     "K827",
     "K828",
-    "K829"
+    "K829",
+    "K781"
   ],
   "layout": {
     "parts": [
