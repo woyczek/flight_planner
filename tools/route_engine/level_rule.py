@@ -16,7 +16,7 @@ import math
 import os
 import re
 
-from . import geo
+from . import geo, airway_permissions
 
 MAX_FILE = 65536
 MAX_LEVELS = 60
@@ -103,7 +103,7 @@ def _zones(legs):
 
 def _cruise_level(leg):
     a, b = leg.get('altitude_start_ft'), leg.get('altitude_end_ft')
-    if leg.get('kind') in CRUISE_SKIP or leg.get('data_gap') or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in (a, b)) or abs(a - b) >= 1:
+    if leg.get('published_series') or leg.get('kind') in CRUISE_SKIP or leg.get('data_gap') or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in (a, b)) or abs(a - b) >= 1:
         return None
     level = round(a / 100)
     return level if abs(a - level * 100) < 1 and 10 <= level <= 660 else None
@@ -126,11 +126,16 @@ def _track(leg, ads, cells):
 def caps(legs, ads, table, cruise_ft):
     """SOG-0530 lot C : pour chaque tronçon, l'altitude (ft) à laquelle le palier au PLAFOND de sa voie doit se faire pour suivre la règle semi-circulaire, ou None (rien à changer). Le profil adapté ramène en silence au plafond d'une voie un tronçon dont le plafond est sous le niveau déposé : si ce plafond (FL245) n'est pas un niveau du tableau de la France pour la route du tronçon, le palier prend le PLUS HAUT niveau du tableau qui est au plus au plafond (FL230). Seulement : un tronçon de France (tableau lu), de croisière possible (ni SID ni STAR), dont le plafond est SOUS le niveau déposé (le niveau déposé lui-même n'est jamais changé : c'est le choix de l'utilisateur, l'avertissement le dit) ; une route trop près d'une coupure (marge) ou sans variation : None ; le niveau retenu doit rester dans la bande de la voie (au moins son plancher) et dans la même table que le plafond (au-dessous / au-dessus du FL195)."""
     out = [None] * len(legs)
-    if table is None:
+    if table is None and not any(l.get('published_series') for l in legs):
         return out
     zones = _zones(legs)
     cells = {}
     for i, leg in enumerate(legs):
+        if leg.get('published_series'):
+            out[i] = airway_permissions.cap(leg, cruise_ft)
+            continue
+        if table is None:
+            continue
         high, low = leg.get('upper'), leg.get('lower')
         if (zones[i] != 'fr' or leg.get('kind') in CRUISE_SKIP or leg.get('data_gap') or leg.get('node_constraints') or not isinstance(leg.get('start'), dict) or not isinstance(leg.get('end'), dict)
                 or not all(_number(leg[k].get(c), 180) for k in ('start', 'end') for c in ('lat', 'lon')) or not _number(high, 1000000) or not _number(low if low is not None else 0, 1000000) or high >= cruise_ft):
@@ -165,6 +170,8 @@ def fitter(legs, ads, table):
 
     def fit(i, level):
         leg = legs[i]
+        if leg.get('published_series'):
+            return airway_permissions.series_ok(leg, level * 100) is not False
         if (table is None or zones[i] != 'fr' or leg.get('kind') in CRUISE_SKIP or leg.get('data_gap') or level == 195 or not 10 <= level <= 660 or not isinstance(leg.get('start'), dict) or not isinstance(leg.get('end'), dict)
                 or not all(_number(leg[k].get(c), 180) for k in ('start', 'end') for c in ('lat', 'lon'))):
             return True

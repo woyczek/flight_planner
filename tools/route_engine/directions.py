@@ -1,5 +1,5 @@
 """Published route permissions: the validation of the direction metadata of a segment (`dir`, `levelDirections`, `directionFloors`, `directionBands`), used by the deposit (`base_upload`) and the ENR readers.
-The control of the cruising-level series, floors and bands by the route ENGINE is NOT here yet: a lot of its own (measured on the reference flights, in a module apart from engine.py); the fields are kept in the data, the engine does not read them."""
+The control of the cruising-level series, floors and bands by the route ENGINE is `airway_permissions.py` (SOG-0770: it orients each record by its source order, applies the floors and bands, checks the series on the plateaus of the profile); this module only validates the fields."""
 import math
 def valid_metadata(edge):
     """Reject malformed restrictions instead of dropping them and opening a leg."""

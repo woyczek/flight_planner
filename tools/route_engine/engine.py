@@ -9,7 +9,7 @@ from . import planning
 from . import rad_flight
 from . import nav_data
 from . import nat_layer     # SOG-0263
-from . import geo     # SOG-0468 (3) : la formule du grand cercle, une fois
+from . import geo, airway_permissions     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
 from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
@@ -207,11 +207,10 @@ class Nav:
             for w in ways:
                 if not self.valid(w.get('a',{})) or not self.valid(w.get('b',{})):continue
                 a,b=self.add(w['a']),self.add(w['b'])
-                signature=(a,b,w['route'],w.get('lower'),w.get('upper'))
+                signature=(a,b,w['route'],w.get('lower'),w.get('upper'),airway_permissions.signature(w))
                 if signature in seen_edges:continue
                 seen_edges.add(signature);count+=1
-                self.edges.append(dict(a=a,b=b,route=w['route'],lower=w.get('lower'),upper=w.get('upper'),dir=w.get('dir'),   # SOG-0078 : dir ('F' a→b, 'B' b→a, 'FB' les deux ; absent : inconnu)
-                    nm=nm(self.nodes[a],self.nodes[b]),zone=zone.name,source_cycle=datasets.cycles['airways']))
+                self.edges.append(airway_permissions.record(w,a,b,nm(self.nodes[a],self.nodes[b]),zone.name,datasets.cycles['airways']))      # SOG-0078 : `dir` ('F' a→b, 'B' b→a, 'FB' les deux ; absent : inconnu), et les permissions publiées par sens (SOG-0770)
             self.coverage.append(dict(zone=zone.name,cycle=datasets.cycles['airways'] or self.cycles[zone.name],segments=count,fresh=official_net.fresh_of(count,datasets.cycles['airways'],self.cycles[zone.name],datasets.sources['airways']),      # SOG-0738 : les tronçons du DERNIER cycle par genres (jamais le jeu figé)
                 dataset_cycles=datasets.cycles,sources=datasets.sources['airways']))
         self._xplane_overlay()      # SOG-0474 suite (Q-0108) : le réseau de repli X-Plane, personnel et local, pour les États SANS réseau officiel
@@ -421,19 +420,17 @@ class Nav:
         cache[key]=result
         return result
 
-    def graph(self,fl=None,airway=None,directed=True):
+    def graph(self,fl=None,airway=None,directed=True,preferred_fl=None):
         g=collections.defaultdict(list)
         for e in self.edges:
             if airway and e['route']!=airway: continue
-            if fl is not None and not self.level(e,fl): continue
             # SOG-0078 : un segment à sens unique (dir 'F' ou 'B', lu dans la source) ne se parcourt que dans son sens ; sans `dir` (source muette), les deux sens restent une hypothèse de simulation.
-            if not directed or e.get('dir')!='B': g[e['a']].append((e['b'],e))
-            if not directed or e.get('dir')!='F': g[e['b']].append((e['a'],e))
-        return g
+            for u,v,x in airway_permissions.directed(e,directed,lambda x:fl is None or self.level(x,fl)):g[u].append((v,x))
+        return airway_permissions.prefer(g,preferred_fl)
 
     @staticmethod
     def level(e,fl):
-        if not (isinstance(e.get('lower'),(int,float)) and isinstance(e.get('upper'),(int,float)) and e['lower']<=fl*100<=e['upper']):return False
+        if e.get('permission_error') or airway_permissions.series_ok(e,fl*100) is False or not (isinstance(e.get('lower'),(int,float)) and isinstance(e.get('upper'),(int,float)) and e['lower']<=fl*100<=e['upper']):return False
         m=e.get('nat')      # SOG-0354 L5 (1) : une track n'est prise qu'à un niveau de SA LISTE (min et max ne disent pas les niveaux entre les deux : FL350 et FL390 sans FL370)
         return not (m and m.get('levels') and fl not in m['levels'])
 
@@ -516,16 +513,18 @@ class Nav:
         def low_factor(u,v,e):
             """SOG-0161 (LFOE → KTPA : de JFK à Tampa, 700 NM en V et T à 17 500 ft pour un vol au FL370) : une voie BASSE (plafond sous le niveau demandé) ne se prend pas hors de la montée du départ et de la descente vers l'arrivée : son coût est multiplié (jamais interdite : un maillon bas peut être la seule liaison)."""
             if not flight or e.get('connector'):return 1
+            if e.get('permission_error'):return None
             if e.get('kind')=='FRA':      # SOG-0535 : un direct de route libre a une BANDE (le classeur FRA) comme une voie : au niveau CONSTANT il est exclu quand la bande n'atteint pas le niveau (jamais un palier que l'utilisateur n'a pas demandé : FL315 sous un vol au FL330) ; hors du niveau constant (paliers demandés) il garde son coût d'avant
                 if not strict:return 1
             elif e.get('kind') not in (None,'AIRWAY') or e.get('route')=='DCT':return 1
             top=max(self.edge_band(e,'start')[1],self.edge_band(e,'end')[1])
+            if airway_permissions.series_ok(e,cruise) is False:top=min(top,cruise-self.LOW_MARGIN_FT-1)
             if top>=cruise-self.LOW_MARGIN_FT:return 1
             ds=from_start.get(u)
             if ds is None:ds=from_start[u]=nm(first,self.nodes[u])
             de=to_end.get(v)
             if de is None:de=to_end[v]=nm(self.nodes[v],last)
-            if strict:return 1 if lane_fits(u,v,e,top,ds,de) else None      # SOG-0532 (1)(5) : le niveau est CONSTANT : une voie dont l'étendue ne contient pas le niveau de croisière est EXCLUE (None), sauf dans la montée et la descente naturelles, et là seulement si le profil reste dans sa bande, avec une marge, sur tout le tronçon
+            if strict or airway_permissions.series_ok(e,cruise) is False:return 1 if lane_fits(u,v,e,top,ds,de) else None      # SOG-0532 (1)(5) : le niveau est CONSTANT : une voie dont l'étendue ne contient pas le niveau de croisière est EXCLUE (None), sauf dans la montée et la descente naturelles, et là seulement si le profil reste dans sa bande, avec une marge, sur tout le tronçon
             return 1 if ds<=climb_nm or de<=descent_nm else self.LOW_PENALTY
         q=[(heuristic(start,0),0,origin)];costs={origin:0};prev={};labels=collections.defaultdict(list)
         labels[origin[:3]].append((0,low,high,origin))
@@ -1195,9 +1194,9 @@ def assess(request,_nav=None,_rad=None,_path=None):
             parsed.append((current,target,e))
         else:
             active_fra=set()
-            p=nav.path(nav.graph(None,via),current,target)
+            p=nav.path(nav.graph(None,via,preferred_fl=next((marks[k] for k in sorted(marks,reverse=True) if k<i-1),fl)),current,target)
             if p is None:      # SOG-0576 lot D : le même point placé à deux endroits voisins : la voie s'attache à l'une des deux clés
-                alt=next(((c,t,q) for c in nav.same_place(current) for t in nav.same_place(target) if (c,t)!=(current,target) for q in [nav.path(nav.graph(None,via),c,t)] if q is not None),None)
+                alt=next(((c,t,q) for c in nav.same_place(current) for t in nav.same_place(target) if (c,t)!=(current,target) for q in [nav.path(nav.graph(None,via,preferred_fl=next((marks[k] for k in sorted(marks,reverse=True) if k<i-1),fl)),c,t)] if q is not None),None)
                 if alt:current,target,p=alt
             if p is None and nav.path(nav.graph(None,via,directed=False),current,target) is not None:   # SOG-0078 : le chemin existe à contre-sens d'un segment à sens unique
                 issue('ERREUR',f'Sens interdit : {via} est à sens unique et {nav.nodes[current]["id"]} → {word} le parcourt à contre-sens.')
@@ -1223,7 +1222,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             lower=e.get('lower'),upper=e.get('upper'),node_constraints=e.get('node_constraints'),planned_speed_kt=e.get('planned_speed_kt'),speed_limit_ias=e.get('speed_limit_ias'),
             fra_floor_cap=e.get('fra_floor_cap'),procedure_id=e.get('procedure_id'),procedure_name=e.get('procedure_name'),procedure_partial=bool(e.get('partial')),procedure_airport=e.get('airport'),runways=e.get('runways'),source_zone=e.get('zone'),source_cycle=e.get('source_cycle') or nav.cycles.get(e.get('zone')),
             direction=({'F':'sens unique','B':'sens unique','FB':'double sens'}.get(e.get('dir'),'inconnue') if e['route']!='DCT' else 'non vérifiée'),
-            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
+            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src','published_series','source_flow','permission_error') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
     dep_elev=nav.ads.get(dep,{}).get('elev'); arr_elev=nav.ads.get(arr,{}).get('elev')
     flight_profile.elevation(dep,dep_elev); flight_profile.elevation(arr,arr_elev)      # SOG-0354 L5 (4) : une élévation hors de -1 500 à 30 000 ft est refusée, dite
     if dep_elev is None or arr_elev is None: issue('REVUE','Élévation AD absente : 0 ft utilisé pour le modèle vertical de simulation.')
@@ -1265,6 +1264,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     fra_causes=[]      # SOG-0610 : la cause d'une aire non prise par la recherche (lue au graphe déjà fait, sans seconde recherche)
     if generated and getattr(nav,'fra',None) and nav.fra.book:
         nav.fra.discards=getattr(nav,'last_fra_discards',[]);fra_causes=nav.fra.causes({l.get('fra_area') for l in legs if l.get('kind')=='FRA'})
+    for f in airway_permissions.findings(legs,profile):issue(f['level'],f['text'],f['code'],f['unverifiable'],**f['values'])
     band_runs=flight_profile.band_findings(legs,fl,profile.get('cruise_nm'),leg_levels(legs,words,marks))
     if band_runs and (generated or _path is not None):
         count=sum(len(r['legs']) for r in band_runs)
@@ -1425,7 +1425,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             if x not in refused:refused.append(x)
     for l in legs:
         x=dict(via=l['via'],start=l['start']['id'],end=l['end']['id'])
-        if l.get('vertical_errors') and x not in refused:refused.append(x)
+        if (l.get('vertical_errors') or l.get('permission_errors')) and x not in refused:refused.append(x)
     errors=[x for x in issues if x['level']=='ERREUR']
     violations=[dict(code=x.get('code') or 'other',values=x.get('values') or {},text=x['text'][:300]) for x in errors[:MAX_VERDICT_ITEMS]]      # SOG-0532 (3) : les règles CONNUES enfreintes (jamais confondues avec ce qui n'a pas pu être vérifié)
     unverifiable=[dict(code=x['code'],values=x.get('values') or {},text=x['text'][:300]) for x in issues if x['level']=='REVUE' and x.get('unverifiable')][:MAX_VERDICT_ITEMS]      # ce que le contrôle n'a pas pu vérifier, nommé
