@@ -26880,3 +26880,40 @@ const C=ctx.AeroCatalogue;const e=C.SOURCES.find(s=>s.id==='enav');console.log(J
     ok = len(where) == 4 and len(set(where)) == 1 and all(t in where[0] for t in ('AIP Library', 'Italy (LI)', 'AIP Type : AIP', 'AIP Part : ENR', 'Search', 'LI_ENR_3_2_en.pdf')) and not any(t in where[0] for t in ('› ENR_3', 'Civil', 'ENAV eAIP'))
     c.ok(ok, where[0] if where else '', 'the path is the one of the official page (four times the same words of the library, no « ENR_3 » folder, no « Civil » level)')
     c.eq(files[0]['verified'], True, 'the file is marked verified: it is the eye of the user, connected, on the official page', what='verified')
+
+
+@case('K783', 'The cards of Finland, Latvia and Norway give the address of the publisher as the user\'s own page of the sources shows it (Q-0161, 1 Dec 2026) and are VERIFIED: the page of each card is on the host of its profile (the host that the launcher reads), the file entry says where to take it in four languages, and nothing is on another host',
+      'K', static=True,
+      rule='SOG-0744 (the ergonomist, through the relay, 1 Dec 2026): « les fiches Finlande, Lettonie et Norvège passent vérifiées sur sa page 8779, qui confirme les adresses » — the addresses are the official ones, the same as the closed table of the sites')
+def k783(c):
+    import json
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    import urllib.parse
+    from pathlib import Path
+    from lib import Skip
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import sources
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    script = """const fs=require('fs'),vm=require('vm');const dir=process.argv[2];
+const ctx={document:{currentScript:{src:'http://x/frame/aerodb/catalogue.js'}},location:{href:'http://x/'},navigator:{}};ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['airac.js','catalogue.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),ctx,{filename:f});
+const C=ctx.AeroCatalogue;console.log(JSON.stringify(C.SOURCES.filter(s=>['fintraffic','lgs','avinor'].includes(s.id)).map(s=>({id:s.id,steps:s.steps}))));"""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        js = Path(td) / 'dump.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'aerodb')], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-300:], 'the catalogue loads in node')
+    cards = {e['id']: e['steps'] for e in json.loads(out.stdout)}
+    profiles = sources.load()
+    for sid in ('fintraffic', 'lgs', 'avinor'):
+        steps = cards[sid]
+        host = urllib.parse.urlparse(steps['page']['url']).netloc
+        files = steps['files']
+        four = lambda t: isinstance(t, list) and len(t) == 4 and all(isinstance(x, str) and len(x) > 20 for x in t)
+        c.eq((host == profiles[sid]['host'], urllib.parse.urlparse(steps['page']['home']).netloc == host, len(files), files[0]['verified'], four(files[0]['what']), four(files[0]['where']), four(files[0]['gives']), all(w.startswith(host) for w in files[0]['where'])),
+             (True, True, 1, True, True, True, True, True), f'{sid}: the page of the card is on the host of its profile, the entry is verified and says where to take it in four languages, starting with that host', what=sid)
