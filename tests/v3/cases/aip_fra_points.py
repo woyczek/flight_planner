@@ -576,3 +576,30 @@ def k782(c):
     lt = items['anslt']
     c.eq((lt['regime'], lt['steps']['download']['state'], lt['steps']['download'].get('cycle'), (lt.get('set') or {}).get('inForce', {}).get('deposited'), (lt.get('set') or {}).get('inForce', {}).get('effective')), ('hand', 'done', '2026-11-26', '2026-11-30', '2026-11-26'),
          'the set taken through the EAD is present, in the cycle of its amendment, and says the day the pages were taken and the amendment read', what='ead')
+    # SOG-0764: the set in force of a points-only source taken by the EAD says its route sections — proved NIL, or not read — for the card (the page guesses nothing)
+    from route_engine import official
+
+    def sections(*parts, state='published-NIL', published=True):
+        return [{'part': x, 'state': state, 'publishedNil': published, 'page': 'ENR ' + x} for x in parts]
+
+    def lt_item(payload, zone_file='anslt_lt_enr_20261126_20261130.geojson', raw=None):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = os.path.join(td, 'data')
+            for zone, name in (('lt', zone_file), ('lv', 'lgs_lv_enr_20261126.geojson')):
+                os.makedirs(os.path.join(data, 'sia', 'zones', zone))
+                with open(os.path.join(data, 'sia', 'zones', zone, name), 'w', encoding='utf-8') as f:
+                    f.write(raw) if raw is not None and zone == 'lt' else json.dump(dict({'type': 'FeatureCollection', 'features': []}, **payload), f)
+            out = fn(Job(), check({}), {'data': data, 'today': datetime.date(2026, 11, 30), 'secrets': os.path.join(td, 'secrets'), 'downloads': lambda: []})
+            nil = 'lt' in official.nil_zones(data)
+        its = {i['id']: i for i in out['items']}
+        return (its['anslt'].get('set') or {}).get('inForce', {}).get('routeSections', 'absent'), (its['lgs'].get('set') or {}).get('inForce', {}).get('routeSections', 'absent'), nil
+    two = lt_item({'routeSections': sections('3.1', '3.2')})
+    three = lt_item({'routeSections': sections('3.1', '3.2', '3.3')})
+    c.eq((two[0], three[0]), ({'nil': ['3.1', '3.2'], 'unread': ['3.3']}, {'nil': ['3.1', '3.2', '3.3'], 'unread': []}),
+         'the card of a points-only set taken by the EAD gets the sections proved NIL and the sections not read, from the pages read (`routeSections` of the set in force)', what='sections')
+    c.eq((two[2], three[2]), (False, True), 'the same proof as the official network: the State is official-and-empty (nil_zones) exactly when no section is left unread', what='same proof')
+    odd = [lt_item({}), lt_item({'routeSections': 'x'}), lt_item({}, raw='{broken'), lt_item({'routeSections': sections('3.1', '9.9') + sections('3.2', state='published', published=False) + ['x', None, {'part': 7}]})]
+    c.eq([o_[0] for o_ in odd], ['absent', 'absent', 'absent', {'nil': ['3.1'], 'unread': ['3.2', '3.3']}],
+         'no list, a list that is not one, a file that is not readable: nothing is said (never an exception, never a guess); a section that is not proved NIL, a part outside 3.1-3.3 and a thing that is not a section are not NIL', what='odd sets')
+    c.eq(three[1], 'absent', 'a source that is not a points-only source taken by the EAD (Latvia) carries no `routeSections`', what='other sources')
+    c.eq((official.route_sections(None, 'zones/lt/x.geojson'), official.route_sections('/nowhere', '../escape.geojson'), official.route_sections('/nowhere', None)), (None, None, None), 'without data, outside data/sia or with no name: None', what='no data')
