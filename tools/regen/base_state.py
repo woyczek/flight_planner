@@ -421,6 +421,11 @@ def update(job, args, ctx):
             res['fetched'] = {'ok': f.get('ok'), 'fetched': f.get('fetched', []), 'unchanged': f.get('unchanged', []), 'failed': f.get('failed', []), 'manual': f.get('manual', [])}
             if 'procedures' in f:      # DFS lot 3 : le travail des procédures de la zone de (base/fetch) : dit aussi dans le résultat de la mise à jour
                 res['fetched']['procedures'] = f['procedures']
+    if args['fetch'] and not job.cancelled():      # SOG-0772 : l'EAD dans « Mettre à jour » (le plan, les gardes et le résultat par pays : tools/aip/ead_run.py ; la sous-phase vit dans tools/regen/base_ead.py)
+        E = _ns(('base', 'ead'))
+        if E is not None and hasattr(E, 'phase'):
+            job.data['phase'] = 'ead'
+            res['ead'] = E.phase(job, args, ctx)
     if job.cancelled():
         return {**res, 'ok': False, 'reason': 'cancelled'}
     job.data['phase'] = 'status'
