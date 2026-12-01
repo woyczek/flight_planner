@@ -1,0 +1,54 @@
+{
+  "id": "sloveniacontrol",
+  "zone": "si",
+  "kind": "enr",
+  "publisher": "Slovenia Control",
+  "country": "Slovenia",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "sloveniacontrol_si_enr_{effective}.geojson",
+  "reader": "detached_package",
+  "members": {
+    "cover": "html/LJ-cover-en-GB.html",
+    "gen": "html/eAIP/LJ-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/LJ-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/LJ-ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      44,
+      48,
+      12,
+      18
+    ],
+    "distanceColumn": 1,
+    "bandColumn": 3,
+    "directionColumns": [
+      5,
+      6
+    ],
+    "directionMode": "series-by-direction"
+  },
+  "cases": [
+    "K889",
+    "K890",
+    "K891",
+    "K892",
+    "K893",
+    "K894",
+    "K895"
+  ]
+}

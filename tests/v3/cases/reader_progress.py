@@ -116,7 +116,7 @@ def k796(c):
     table = json.loads(text)
     states = table['states']
     c.eq({z: v['cause'] for z, v in states.items() if v['cause'] == 'reader-undescribed'}, {}, 'every profile of the layer says what its reader reads (`members` or `layout.parts`): no State is « undescribed »', what='described')
-    c.eq(({z: v['state'] for z, v in states.items() if not v['referenced']}, {z: v['state'] for z, v in states.items() if v['cause'] == 'reader-to-write'}), ({'es': 'up-to-date'}, {'hu': 'to-do'}), 'the two States that the reference does not tell are named: Spain has a reader (a dataset: up to date) and no line of the reference (a debt of the reference), Hungary is in the reference and has no reader (to do)', what='named')
+    c.eq(({z: v['state'] for z, v in states.items() if not v['referenced']}, {z: v['state'] for z, v in states.items() if v['cause'] == 'reader-to-write'}), ({'es': 'up-to-date', 'si': 'up-to-date'}, {'hu': 'to-do'}), 'the States that the reference does not tell are named: Spain and Slovenia have a reader (Spain a dataset, Slovenia a package: up to date) and no line of the reference (a debt of the reference), Hungary is in the reference and has no reader (to do)', what='named')
     private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'C:\\\\', 'password', 'token', 'deposit', 'address', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
     c.eq(private, [], 'nothing private in the table: codes, sections, counts, families, publishers, days of the publisher', what='public')
     datasets = {sid: (sources.load()[sid]['reader'], states[sources.load()[sid]['zone']]['reads'], states[sources.load()[sid]['zone']]['done']) for sid in ('sia', 'nats', 'enaire')}

@@ -398,6 +398,28 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    sloveniacontrol: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Slovenia Control - AIP Slovenia', 'Slovenia Control - AIP Slovenia', 'Slovenia Control - AIP Slovenia', 'Slovenia Control - AIP Slovenia'),
+      gives: L4('points désignés (ENR 4.4) et tronçons RNAV de l’ENR 3.2 ; sens non lus : dits, dépôt refusé tant qu’il en reste ; disponibilité non lue',
+        'designated points (ENR 4.4) and RNAV segments of ENR 3.2; unread directions are said and the deposit is refused while any remain; availability unread',
+        'benannte Punkte (ENR 4.4) und RNAV-Segmente der ENR 3.2; ungelesene Richtungen werden genannt, die Ablage wird abgelehnt, solange es welche gibt; Verfügbarkeit ungelesen',
+        'puntos designados (ENR 4.4) y tramos RNAV de la ENR 3.2; los sentidos sin leer se dicen y el depósito se rechaza mientras los haya; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le paquet complet de l’eAIP de la Slovénie avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the complete eAIP package of Slovenia with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das vollständige eAIP-Paket Sloweniens mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el paquete completo del eAIP de Eslovenia con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'Slovenia Control (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'editions',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     lps: {
       kind: 'manual',
       readable: true,
@@ -761,6 +783,7 @@
     lt: ['anslt'],
     cz: ['anscr'],
     sk: ['lps'],
+    si: ['sloveniacontrol'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };
