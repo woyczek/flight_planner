@@ -146,11 +146,11 @@ SOURCES = {
             'Austro Control GmbH - AIP AUSTRIA',
             'Austro Control GmbH - AIP AUSTRIA',
             'Austro Control GmbH - AIP AUSTRIA'), personal='licence'),
-    'fintraffic': _src('manual', (      # SOG-0743 : un État qui n'est qu'un profil (frame/aerodb/sources/fintraffic.json) ; les mots de shared/aero_zones.js (K52)
+    'fintraffic': _src('download', (      # SOG-0743 : un État qui n'est qu'un profil (frame/aerodb/sources/fintraffic.json) ; les mots de shared/aero_zones.js (K52)
             'FINTRAFFIC ANS - AIP FINLAND',
             'FINTRAFFIC ANS - AIP FINLAND',
             'FINTRAFFIC ANS - AIP FINLAND',
-            'FINTRAFFIC ANS - AIP FINLAND'), personal='licence'),
+            'FINTRAFFIC ANS - AIP FINLAND'), personal='licence', provider='fintraffic'),
     'skyguide': _src('manual', (
             'Skyguide - AIP Suisse (ENR 3.2, routes RNAV)',
             'Skyguide - Switzerland AIP (ENR 3.2, RNAV routes)',
@@ -399,7 +399,7 @@ def _step(job, done, total):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/fetch
 # où aero_fetch écrit, par fournisseur (data/sia/…) : la même arborescence que file_source lit (le banc K52 le vérifie)
-FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'lgs': 'sia/zones/lv', 'avinor': 'sia/zones/no', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
+FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'lgs': 'sia/zones/lv', 'avinor': 'sia/zones/no', 'fintraffic': 'sia/zones/fi', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
 # les messages de tools/aero_fetch.py (des textes, pas des codes) rangés en codes ; HTTP d'abord, puis ce qui est une forme de réponse inattendue
 HTTP_RE = re.compile(r'\bHTTP(?: Error)? (\d{3})\b')
 PARSE_RE = re.compile(r'illisible|aucun|introuvable|chang[ée]|invalide|inconnu|service FAA|Expecting|JSON|decod|Extra data|Unterminated', re.I)

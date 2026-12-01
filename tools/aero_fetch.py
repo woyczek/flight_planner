@@ -622,6 +622,33 @@ def avinor(data, today=None, get=None):
     return aip_site(data, 'avinor', today, get)
 
 
+def fintraffic(data, today=None, get=None):
+    """Finlande (Fintraffic ANS, www.ais.fi) : la COLLECTION des PDF de l'ENR 3.2 prise sur le site de l'éditeur, dans la MÊME réserve que le dépôt, puis assemblée comme un dépôt (SOG-0744 lot C ; aip/site_collection.py) : l'index de l'éditeur (le menu) dit les voies, les PDF sont pris UNE requête à la fois, le jeu dit « vérifiée contre l'index » quand les voies lues sont celles de l'index. Les conditions de Sécurisation : ce fournisseur n'est appelé que par un travail d'ÉCRITURE du lanceur (base/fetch), jamais par une route de lecture ; il refuse tant qu'une fusion interrompue attend dans data/ (une réserve et un jeu y sont écrits) ; l'ouvreur est celui des autres sites (`_site_get`) ; un refus du site arrête la prise et est dit."""
+    from aip import site_collection, site_fetch, sets, sources
+    import base_upload
+    import data_sync
+    profile = sources.load().get('fintraffic')
+    label = (profile or {}).get('publisher', 'fintraffic')
+    if profile is None or 'fetch' not in profile.get('intake', ()) or not (profile.get('layout') or {}).get('atomicCollection'):
+        return [], [f'{label} : ce profil n\'est pas une collection prise sur un site']
+    if data_sync.merge_pending(data):
+        return [], [f'{label} : une fusion interrompue attend dans data/ : rien n\'est pris']
+    try:
+        got = site_collection.take(profile, data, get or _site_get, today)
+    except site_fetch.SiteError as e:
+        return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]
+    except base_upload.Refused as r:
+        return [], [f'{label} : {r.message or r.reason} ({r.code or r.reason})']
+    folder = os.path.join(data, 'sia', 'zones', profile['zone'])
+    if got['unchanged']:      # l'édition en vigueur est déjà posée et vérifiée contre l'index : rien n'a été relu
+        rule = sets.Rule(profile)
+        names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
+        name = max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n))
+        return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': got['edition'], 'unchanged': True}], []
+    result = got['result']
+    return [{'name': result['name'], 'bytes': os.path.getsize(os.path.join(folder, result['name'])), 'features': result['points'] + result['segments'], 'edition': got['edition'], 'pieces': got['pieces'], 'unchanged': False}], []
+
+
 def eaip_candidates(prof, downloads):
     """Les eAIP pris à la main qui SE PRÉSENTENT dans les dossiers du lanceur, sans rien lire de leur contenu : [(chemin, nom, date du fichier)] — un zip qui porte une ISO ou le dossier de l'eAIP, une image .iso, un dossier avec `eAIP/html/eAIP/` ; au plus 40.
     C'est ce que base/status regarde pour dire « un fichier attend dans Téléchargements » (pickup-waiting) ; eaip_manual les lit."""
@@ -1079,7 +1106,7 @@ def fetch(data, provider, args=()):
         files, errors = airnav(data)
     elif provider == 'avians':
         files, errors = avians(data)
-    elif provider in ('lgs', 'avinor'):      # SOG-0744 lot C : un eAIP pris sur le site de son éditeur par son profil, UNE requête à la fois
+    elif provider in ('lgs', 'avinor', 'fintraffic'):      # SOG-0744 lot C : un eAIP (ou une collection de PDF : la Finlande) pris sur le site de son éditeur par son profil, UNE requête à la fois
         files, errors = globals()[provider](data)
     elif provider == 'dfs':
         files, errors = dfs(data)

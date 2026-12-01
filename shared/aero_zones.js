@@ -265,8 +265,9 @@
       age: 'file'
     },
     fintraffic: {
-      kind: 'manual',
+      kind: 'download',
       readable: true,
+      provider: 'fintraffic',
       label: L4('FINTRAFFIC ANS - AIP FINLAND', 'FINTRAFFIC ANS - AIP FINLAND', 'FINTRAFFIC ANS - AIP FINLAND',
         'FINTRAFFIC ANS - AIP FINLAND'),
       gives: L4(
@@ -276,14 +277,14 @@
         'puntos y tramos RNAV de la ENR 3.2 (varios PDF, guardados en reserva y luego ensamblados), con su sentido; disponibilidad sin leer'
       ),
       howto: L4(
-        'Déposez les PDF de l’ENR de l’AIP Finlande avec « Choisir le fichier… », un par un, puis reconstruisez la base. Vérifiez leur édition auprès du fournisseur.',
-        'Drop the Finland AIP ENR PDFs with “Choose the file…”, one by one, then rebuild the base. Check their edition with the publisher.',
-        'Legen Sie die ENR-PDF des AIP Finnland mit „Datei wählen…“ einzeln ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
-        'Deposite los PDF de la ENR del AIP de Finlandia con «Elegir el archivo…», uno por uno, y reconstruya la base. Compruebe la edición con el editor.'
+        '« Mettre à jour » lit le site de l’éditeur (une requête à la fois) ; à défaut, déposez les PDF de l’ENR de l’AIP Finlande avec « Choisir le fichier… », un par un. Vérifiez leur édition auprès du fournisseur.',
+        '“Update” reads the site of the publisher (one request at a time); failing that, drop the Finland AIP ENR PDFs with “Choose the file…”, one by one. Check their edition with the publisher.',
+        '„Aktualisieren“ liest die Webseite des Herausgebers (eine Anfrage nach der anderen); sonst legen Sie die ENR-PDF des AIP Finnland mit „Datei wählen…“ einzeln ab. Prüfen Sie die Ausgabe beim Herausgeber.',
+        '«Actualizar» lee el sitio del editor (una petición cada vez); en su defecto, deposite los PDF de la ENR del AIP de Finlandia con «Elegir el archivo…», uno por uno. Compruebe la edición con el editor.'
       ),
       licence: 'Fintraffic ANS (usage personnel)',
       personal: 'licence',
-      hand: 'only',
+      hand: 'fallback',
       rank: 'primary',
       rhythm: 'editions',
       content: ['points', 'airways'],

@@ -399,3 +399,91 @@ def k770(c):
         NATIVE[refused_piece.table[root + 'documents/PDF/EF-ENR 3.2 Z810.pdf']] = f.native('FB')
         rp = run(refused_piece)
         c.eq((rp.split(':')[:2], 'not-enr' in rp), (['site', 'piece'], True), 'a PDF of the publisher that the family does not read (another State printed on it) is a refusal that stops the capture, said with its code', what='piece')
+
+
+@case('K781', 'Source profiles, SOG-0744 lot C, Finland (2): the provider `fintraffic` of the launcher — « Mettre à jour » takes the collection of PDFs from the site of the publisher by the profile, ONE request at a time, and installs ONE set verified against the index; the edition already installed and verified is not taken again; a refusal of the site stops the capture and is said; nothing is asked of the site while a merge waits in data/; the profile of the folder is the one that takes the site first and the deposit as a fallback',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026, Finland by the launcher: `intake: [fetch, deposit-pdf]`) and the conditions of Sécurisation: the provider is called by a WRITE job of the launcher only, refuses while a merge waits in data/, uses the opener of the other sites (`_site_get`), and never works around a refusal')
+def k781(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    from cases import aip_marked_fixtures as f
+    import aero_cycles      # BEFORE the patch of the folder of the profiles
+    import aero_fetch as AF
+    import data_sync
+    from aip import sources
+    today = datetime.date(2026, 11, 30)
+    root = 'https://www.ais.fi/eaip/001-2026_2026_11_12/'
+    home_url = 'https://www.ais.fi/eaip/default.html'
+    real = sources.load()['fintraffic']
+    c.eq((real['intake'], real['host'], sources.hand_of(real['intake']), 'fintraffic' in __import__('inspect').getsource(AF.fetch)), (['fetch', 'deposit-pdf'], 'www.ais.fi', 'fallback', True), 'the profile of Finland takes the site first and the deposit of PDFs as a fallback (the hand is `fallback`)', what='profile')
+    prof = f.profile('split_rnav')
+    prof.update(id='fintraffic', file='fintraffic_xx_enr_{amendment}_{deposit}.geojson', intake=['fetch', 'deposit-pdf'], host='www.ais.fi')
+    PAGES, NATIVE = {}, {}
+
+    def piece(route, day='12 NOV 2026'):
+        raw = f'%PDF-1.4 invented {route} {day}'.encode()
+        PAGES[raw] = [f.split(route=route, day=day)]
+        value = f.native('FB')
+        value[0]['words'][1]['text'] = route
+        NATIVE[raw] = value
+        return raw
+    routes = ['Z810', 'Z811']
+
+    class Site:
+        def __init__(self, routes=routes):
+            menu = ''.join('<a href="EF-ENR 3.2 ' + r + '-en-GB.html">' + r + '</a>' for r in routes)
+            self.table = {home_url: '<div>Currently Effective Issue</div><a href="/eaip/001-2026_2026_11_12/index.html">12 NOV 2026</a><div>Next Issues</div>', root + 'eAIP/menu.html': menu,
+                          root + 'commands.js': 'function readFileAsPdf(){}', root + 'navigationCommand.js': 'var d = "/documents/PDF/";'}
+            self.table.update({root + 'documents/PDF/EF-ENR 3.2 ' + r + '.pdf': piece(r) for r in routes})
+            self.calls, self.fail = [], {}
+
+        def get(self, raw, limit):
+            url = urllib.parse.unquote(raw)
+            self.calls.append(url)
+            if url in self.fail:
+                raise urllib.error.HTTPError(url, self.fail[url], 'refused', {}, None)
+            body = self.table[url]
+            return (body if isinstance(body, bytes) else body.encode('utf-8')), raw
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, patch.dict(sources.HOSTS, {'www.ais.fi': 'Model AIS'}):
+        folder = Path(td) / 'sources'
+        folder.mkdir()
+        (folder / 'schema.json').write_bytes((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_bytes())
+        (folder / 'fintraffic.json').write_text(json.dumps(prof), encoding='utf-8')
+        data = str(Path(td) / 'data')
+        read = lambda d, path, first=0, count=201, timeout=40: {'pages': 1, 'texts': PAGES[Path(path).read_bytes()][first:first + count], 'fonts': 0}
+        native = lambda path, d, keep=8: NATIVE[Path(path).read_bytes()]
+        import base_upload as U
+
+        def run(site):
+            with patch.object(sources, 'FOLDER', str(folder)), patch('pdf_guard.read_text', side_effect=read), patch.object(U, '_direction_native', side_effect=native):
+                return AF.fintraffic(data, today, site.get)
+        site = Site()
+        files, errors = run(site)
+        c.eq((errors, len(files), files[0]['name'], files[0]['edition'], files[0]['pieces'], files[0]['unchanged'], files[0]['features'] > 0), ([], 1, 'fintraffic_xx_enr_20261112_20261130.geojson', '2026-11-12', 2, False, True), 'the collection of the site is taken and installed: one set, the edition read on the page of the editions, the two pieces of the index', what='taken')
+        c.eq(site.calls, [home_url, root + 'eAIP/menu.html', root + 'commands.js', root + 'navigationCommand.js', root + 'documents/PDF/EF-ENR 3.2 Z810.pdf', root + 'documents/PDF/EF-ENR 3.2 Z811.pdf'], 'one request at a time, in the order of the index', what='order')
+        again = Site()
+        files2, errors2 = run(again)
+        c.eq((errors2, files2[0]['unchanged'], files2[0]['name'], again.calls), ([], True, 'fintraffic_xx_enr_20261112_20261130.geojson', [home_url]), 'the edition installed and verified is not taken again: only the page of the editions is asked, the file is named', what='held')
+        for p in (Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'):
+            p.unlink()
+        refused = Site(['Z810', 'Z811', 'Z812'])
+        refused.fail[root + 'documents/PDF/EF-ENR 3.2 Z811.pdf'] = 403
+        files3, errors3 = run(refused)
+        c.eq((files3, len(errors3), 'refuse' in str(errors3[0]), root + 'documents/PDF/EF-ENR 3.2 Z812.pdf' in refused.calls, list((Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'))), ([], 1, True, False, []), 'a 403 stops the capture and is said (never worked around): the next piece is never asked, nothing is installed', what='refused')
+        for p in (Path(data) / 'local' / 'collections' / 'fintraffic').glob('*'):
+            p.unlink()
+        waiting = Site()
+        with patch.object(data_sync, 'merge_pending', return_value='waiting'):
+            files4, errors4 = run(waiting)
+        c.eq((files4, len(errors4), waiting.calls), ([], 1, []), 'while a merge waits in data/ nothing is asked of the site and nothing is written', what='merge pending')
+        other = dict(prof, id='fintraffic', intake=['deposit-pdf'])
+        other.pop('host', None)
+        (folder / 'fintraffic.json').write_text(json.dumps(other), encoding='utf-8')
+        nosite = Site()
+        files5, errors5 = run(nosite)
+        c.eq((files5, len(errors5), nosite.calls), ([], 1, []), 'a profile that does not take the site (deposit only) is refused before any request', what='not a site')
+    c.eq(AF.fetch(str(Path(tempfile.gettempdir()) / 'sog-no-such-data'), 'nope')['errors'][0].startswith('fournisseur inconnu'), True, 'an unknown provider is still refused', what='unknown')

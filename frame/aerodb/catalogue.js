@@ -1217,9 +1217,8 @@
     group: 'base',
     zones: ['fi'],
     fetch: {
-      how: 'pick',
-      glob: '*.pdf',
-      name: 'ENR 3.2 (PDF)',
+      how: 'launcher',
+      provider: 'fintraffic',
       pick: {
         glob: '*.pdf',
         name: 'ENR 3.2 (PDF)'
