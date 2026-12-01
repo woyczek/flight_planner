@@ -36,6 +36,11 @@ import {
 import {
   refuseBusy
 } from './busy.js';
+import {
+  eadReadable,
+  eadUpdate,
+  wantEadPlan
+} from './ead.js';
 
 /** Ce que « Mettre à jour » prend : { ids, partial, known, counts, plan, todo, n } — toute la couverture (`partial` reste faux : plus de sélection partielle).
  *  `counts` : le bilan des zones prises (M.balanceOf) et `plan` ce que le bouton va faire (M.downloadPlan), tous deux null sans état du lanceur ; `todo` : les zones que le bouton traite (à télécharger ou à reconstruire : celles à reconstruire, en échec ou sans état ; une zone qui attend un fichier déposé à la main n'en est pas) ; `n` : leur nombre, null sans état du lanceur. */
@@ -46,7 +51,8 @@ export function updateScope() {
     known = !!S.status && statusKnown(),
     counts = known ? M.balanceOf(S.status, scope) : null,
     plan = known ? M.downloadPlan(S.status, scope) : null,
-    todo = plan ? [...new Set([...plan.fetch, ...plan.build])] : [];
+    todo = plan ? [...new Set([...plan.fetch, ...plan.build, ...(eadReadable() ? plan.ead : [])])] :
+  []; // SOG-0772 : les pays lus avec l'EAD font partie de la mise à jour quand l'accès est configuré
   return {
     ids: scope,
     partial,
@@ -103,7 +109,9 @@ export function planText(dp) {
     [dp.build, TX.upd.planBuild],
     [dp.upToDate, TX.upd.planOk],
     [dp.waiting, TX.upd.planWait],
-    [dp.ead || [], TX.upd.planEad],
+    [eadReadable() ? [] : dp.ead || [], TX.upd
+      .planEad
+    ], // sans compte ou pendant le blocage : « à lire avec l'EAD » (le plan de l'EAD dit pourquoi)
     [dp.pkg || [], TX.upd.planPkg],
     [dp.personal, TX.upd.planTick]
   ].filter(([l]) => l.length).map(([l, t]) => tt(t, {
@@ -122,6 +130,8 @@ export async function startUpdate(zones = null) {
   S.updating = true;
   renderBuild();
   S.lastOp = null;
+  await wantEadPlan(true); // SOG-0772 : le plan de l'EAD est relu AVANT le départ (une lecture : aucune requête vers l'EAD)
+  if (S !== me) return;
   // 1) l'état d'abord (SOG-0180) : « Mettre à jour » ne refait que ce qui n'est pas à jour — une zone à jour est sautée, une zone dont les sources du cycle sont là n'est pas téléchargée de nouveau
   const st0 = await fetchStatus(sel.ids);
   if (S !== me) return;
@@ -149,6 +159,12 @@ export async function startUpdate(zones = null) {
   if (verdict === 'stop') {
     S.updating = false;
     return renderBuild();
+  }
+  // 2 bis) l'EAD (SOG-0772) : UNE session pour tous les pays de la mise à jour, jamais sans elle ; un refus de l'hôte l'arrête, le reste continue
+  if (eadReadable()) {
+    const er = await eadUpdate(me, sel.ids);
+    if (S !== me) return;
+    if (er?.lines.length) S.ctx.notify(er.lines.join(' '), er.level);
   }
   const st = await fetchStatus(sel.ids);
   if (S !== me) return;

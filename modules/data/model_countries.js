@@ -159,6 +159,12 @@ export const setEadSources = ids => {
   EADSRC = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
 };
 export const isEadSource = id => EADSRC.includes(id);
+/** Les sources EAD dont le dépôt à la main reste possible (`[ead, dépôt]`) : la fiche garde alors son bloc de dépôt. Posée par sources_index.js. */
+let EADDEP = [];
+export const setEadDeposits = ids => {
+  EADDEP = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
+};
+export const isEadDeposit = id => EADDEP.includes(id);
 /** Les sources dont le PAQUET complet se prend sur le site de l'éditeur AU GESTE de l'utilisateur (profil à `intake: [fetch, deposit-package]` : les Pays-Bas, l'Estonie ; SOG-0746, lot E) : leur régime est `package`, ni « prise seule » (`auto`) ni « à la main » seul. Posée par sources_index.js. */
 let PKGSRC = [];
 export const setPackageSources = ids => {

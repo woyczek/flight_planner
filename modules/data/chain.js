@@ -1,6 +1,9 @@
 // V3 data — « Tout mettre à jour » (SPEC § 5.3, § 11) : le plan et sa question, la chaîne des jeux, sa fin. Lance ses opérations par follow.js et ne dessine que sa carte.
 import * as M from './model.js';
 import {
+  eadSummary
+} from './ead.js';
+import {
   TX
 } from './texts.js';
 import {
@@ -179,10 +182,14 @@ function doesText(plan) {
   const sc = updateScope(),
     others = plan.runs.filter(r => r.set !== 'base').map(r => chainName(r.set)),
     dl = sc.plan?.fetch.length || 0,
-    bd = sc.plan?.build.length || 0,
+    ead = eadSummary(), // SOG-0772 : ce que l'EAD lira (le compte est configuré, aucun blocage) ; les pays lus sont aussi construits
+    bd = (sc.plan?.build.length || 0) + (ead ? (sc.plan?.ead || []).length : 0),
     z = n => count('zone', n),
     parts = [dl ? tt(TX.upd.doDl, {
       z: z(dl)
+    }) : '', ead ? tt(ead.docs === 1 ? TX.ead.doReadOne : TX.ead.doRead, {
+      n: ead.docs,
+      z: z(ead.zones)
     }) : '', bd ? tt(TX.upd.doBuild, {
       z: z(bd)
     }) : '', others.length ? tt(TX.d4.doSets, {

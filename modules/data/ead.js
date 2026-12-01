@@ -7,12 +7,18 @@
 // API : isEad(id) (le régime), eadHtml(id, zone, item) (le bloc de la fiche), wantEad(zone) (lit le compte des documents des sources EAD de la zone ouverte), eadGesture(btn) (« Lire avec l'EAD », « Arrêter »).
 import * as M from './model.js';
 import {
+  fold
+} from '../../frame/lib/fold.js';
+import {
   TX
 } from './texts.js';
 import {
   busyNow,
+  catSource,
+  count,
   esc,
   lang,
+  li,
   S,
   serial,
   tt
@@ -65,13 +71,17 @@ export function eadHtml(id, zone, item) {
     msg = e.msg.get(id),
     inst = installedOf(item),
     pts = e.points.get(id),
+    noAccess = S.ead?.upd?.configured ===
+    false, // SOG-0772 : le lanceur dit qu'aucun accès EAD n'est configuré (base/ead-plan : une lecture, aucune requête vers l'EAD)
     idle = !busyNow() && !!S.ctx.launcher;
   return `<div class="d-hand d-ead" data-ead="${esc(id)}" data-ead-state="${job ? 'running' : msg?.level === 'err' ? 'refused' : inst ? 'done' : 'idle'}">${inst ? `
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${n ? `
     <p class="f-muted" data-ead-count>${esc(tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
-    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(TX.ead.read))}</button></p>`}${msg ? `
+${noAccess ? `
+    <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : eadBlocked() ? '' : `
+    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(TX.ead.read))}</button></p>`}`}${msg ? `
     <div class="f-muted d-zmsg" data-ead-msg data-level="${esc(msg.level)}">${msg.lines.map(l => `<p data-line>${l}</p>`).join('')}</div>` : ''}</div>`;
 }
 /** Une phrase du dernier geste (déjà échappée : une ligne peut porter le lien du panneau des clés). */
@@ -114,7 +124,7 @@ async function readPlan(id) {
 export function wantEad(zone) {
   if (!S?.cw || !S.ctx.launcher) return;
   for (const s of sourcesIndex()) {
-    if (s.zone === zone && s.intake.length === 1 && s.intake[0] === 'ead' && !E().asked.has(s.id)) readPlan(s.id);
+    if (s.zone === zone && s.intake[0] === 'ead' && !E().asked.has(s.id)) readPlan(s.id);
   }
 }
 /** Ce que la lecture a rendu : { kind: 'ok', points } | { kind: 'cancelled' } | { kind: 'refused', code } ; null quand rien n'est lisible. */
@@ -191,6 +201,242 @@ async function take(id, zone) {
   renderBuild();
   // le jeu est posé : la construction du pays suit si l'usage personnel est coché pour cette source (comme le PDF de la Belgique et la collection de la Finlande) ; sinon l'état du haut le dit et « Mettre à jour » se rallume
   if (out?.kind === 'ok' && selectionOf([zone]).personal.includes(id)) return buildOwn(zone);
+}
+/** Le nom d'une source pour une phrase : celui du catalogue (le même que le titre de sa fiche), à défaut l'éditeur de l'index généré, à défaut son identifiant. */
+export const nameOf = id => String(catSource(id)?.n?.[li()] || sourcesIndex().find(x => x.id === id)?.publisher || id).replace(
+  /\s*\(.*\)\s*$/, '').slice(0, 60);
+/** Le plan de l'EAD pour les zones d'une mise à jour : `base/ead-plan { zones }` — UNE LECTURE du lanceur (aucune requête vers l'EAD ; `configured` n'est qu'un booléen, jamais un identifiant). Rend { configured, blockedSeconds, rows, documents, zones, requests, seconds, over, overSources } ou null. */
+function planOf(r) {
+  if (!r || typeof r !== 'object' || r.ok !== true || !Array.isArray(r.sources)) return null;
+  const rows = r.sources.slice(0, 40).filter(x => x && SOURCE.test(String(x.source)) && /^[a-z0-9_-]{2,12}$/.test(String(x.zone)) && [
+    'to-read', 'already', 'no-account', 'blocked', 'over'
+  ].includes(x.state)).map(x => ({
+    source: x.source,
+    zone: x.zone,
+    state: x.state,
+    documents: Array.isArray(x.documents) ? x.documents.length : int(x.documents) ?? 0
+  }));
+  return {
+    configured: r.configured === true,
+    blockedSeconds: int(r.blockedSeconds) ?? 0,
+    rows,
+    documents: int(r.documents) ?? 0,
+    zones: int(r.zones) ?? 0,
+    requests: int(r.requests) ?? 0,
+    seconds: int(r.seconds) ?? 0,
+    over: int(r.over) ?? 0,
+    at: Date.now() // l'instant de la lecture : le blocage (`blockedSeconds`) se dit en jour et heure
+  };
+}
+/** Les zones de la couverture dont une source se lit avec l'EAD (l'index généré le dit). */
+const eadZones = () => [...new Set(sourcesIndex().filter(x => x.intake[0] === 'ead' && (S.d?.cov?.ids || []).includes(x.zone)).map(x => x
+  .zone))].slice(0, 60);
+/** Lit le plan de l'EAD une fois par montage (et après une lecture) : le compte est-il configuré, que lirait « Mettre à jour » ; rien n'est demandé sans lanceur, sans zone EAD ou quand le poste est occupé. */
+export async function wantEadPlan(force = false) {
+  const me = S,
+    zones = eadZones(),
+    e = E();
+  if (!S.ctx.launcher || !zones.length || busyNow() || (e.updAsked && !force)) return;
+  e.updAsked = true;
+  let final = null;
+  try {
+    final = await serial(() => me.ctx.launcher.job(ROUTE, {
+      set: 'base',
+      verb: 'ead-plan',
+      args: {
+        zones
+      }
+    }, {
+      onProgress: () => {},
+      signal: new AbortController().signal
+    }));
+  } catch {
+    final = null;
+  }
+  if (S !== me) return;
+  const pl = final?.state === 'done' ? planOf(final.result) : null;
+  if (!pl) return void(e.updAsked = false); // rien de lisible (poste occupé, verbe absent) : on redemandera
+  S.ead.upd = pl;
+  renderBuild();
+}
+/** Le compte EAD est-il configuré ? true / false ; null tant que le plan n'est pas lu. */
+export const eadConfigured = () => (S.ead?.upd ? S.ead.upd.configured : null);
+/** Le plan dit-il que l'EAD est SUSPENDU (le lanceur tient 24 h sans nouvelle connexion après un refus de l'hôte : `blockedSeconds`) ? Le plan lu, ou null. */
+export const eadBlocked = () => (S.ead?.upd?.configured && S.ead.upd.blockedSeconds > 0 ? S.ead.upd : null);
+/** L'EAD se lirait-il maintenant : le compte est configuré ET aucun blocage en cours (« Mettre à jour » n'y envoie alors pas les pays). */
+export const eadReadable = () => eadConfigured() === true && !eadBlocked();
+/** Le nom d'un pays (l'écran général dit le PAYS, jamais l'éditeur). */
+const zoneLabel = z => M.zoneName(S.d?.zones, z, li()) || String(z);
+/** Des pays dits en une liste, sans doublon. */
+const zonesText = zs => [...new Set(zs)].map(zoneLabel).join(', ');
+/** Le jour et l'heure de la fin du blocage, à l'heure du poste : { d, h }. */
+function untilOf(u) {
+  const t = new Date(u.at + u.blockedSeconds * 1000),
+    two = n => String(n).padStart(2, '0');
+  return {
+    d: M.dateText(`${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`, lang()),
+    h: `${two(t.getHours())}:${two(t.getMinutes())}`
+  };
+}
+/** Ce que la mise à jour lira avec l'EAD, pour la phrase du bouton général : { docs, zones } ; null quand rien ne sera lu (pas de compte, blocage, rien à lire). */
+export function eadSummary() {
+  const u = S.ead?.upd;
+  return u && eadReadable() && u.documents > 0 ? {
+    docs: u.documents,
+    zones: u.zones
+  } : null;
+}
+/** La phrase d'un blocage en cours pour la fiche d'une source : « {source} : accès EAD suspendu jusqu'au {jour} à {heure} après un refus, non lu. » ('' sans blocage). */
+export function eadSuspendedLine(id) {
+  const u = eadBlocked();
+  return u ? tt(TX.ead.suspendedSrc, {
+    s: nameOf(id),
+    ...untilOf(u)
+  }) : '';
+}
+/** Les lignes du plan d'UN pays : { rows, docs (les documents à lire), over }. */
+export function eadZonePlan(zone) {
+  const rows = (S.ead?.upd?.rows || []).filter(r => r.zone === zone);
+  return {
+    rows,
+    docs: rows.filter(r => r.state === 'to-read').reduce((a, r) => a + r.documents, 0),
+    already: rows.filter(r => r.state === 'already'),
+    over: rows.filter(r => r.state === 'over')
+  };
+}
+/** Une durée dite : « 40 s », « 2 min ». */
+const duration = s => s < 90 ? `${Math.max(1, s)} s` : `${Math.ceil(s / 60)} min`;
+/** La phrase du RÉGIME d'une source lue avec l'EAD, CALCULÉE (SOG-0772 : la voie d'entrée de l'index et la présence du compte) : [ead] ou [ead, dépôt], avec ou sans compte (inconnu : comme avec). */
+export function eadRegimeLine(id) {
+  const dep = M.isEadDeposit(id),
+    none = eadConfigured() === false;
+  return tt(none ? dep ? TX.ead.regimeDepNone : TX.ead.regimeNone : dep ? TX.ead.regimeDep : TX.cw.regime.ead);
+}
+/** Le plan de la mise à jour générale, AVANT le lancement (le PAYS, jamais l'éditeur ; l'état d'abord, des formes invariables) : « Une seule connexion à l'EAD, au moins 21 s. Déjà lu pour l'édition en vigueur : Italie. » avec « pourquoi ? » (le nombre de requêtes) ;
+ *  sans compte « Accès EAD non configuré. Non lu : … » ; pendant un blocage « Accès EAD suspendu jusqu'au … après un refus. Non lu : … ». `toRead` : les pays que l'état du lanceur dit « à lire avec l'EAD » (ceux du lien du résumé : le même nombre). '' sans plan lu ni rien à dire. */
+export function eadPlanHtml(toRead = []) {
+  const u = S.ead?.upd;
+  if (!u) return '';
+  const lines = [],
+    unread = tt(TX.ead.rowFailed, {
+      z: zonesText(toRead)
+    });
+  if (!u.configured) {
+    if (toRead.length) lines.push(tt(TX.ead.planNone, {
+      z: zonesText(toRead)
+    }));
+  } else if (eadBlocked()) {
+    lines.push(tt(TX.ead.suspended, untilOf(u)));
+    if (toRead.length) lines.push(unread);
+  } else {
+    if (u.documents) lines.push(tt(TX.ead.planConn, {
+      d: duration(u.seconds)
+    }));
+    if (u.over) lines.push(tt(u.over === 1 ? TX.ead.planOverOne : TX.ead.planOver, {
+      m: u.over
+    }));
+    const already = u.rows.filter(r => r.state === 'already').map(r => r.zone);
+    if (already.length) lines.push(tt(TX.ead.alreadyList, {
+      z: zonesText(already)
+    }));
+  }
+  if (!lines.length) return '';
+  return `<p class="f-muted" data-ead-plan>${lines.map(esc).join(' ')}${u.configured && !eadBlocked() && u.documents ? ` ${fold({ cls: 'd-why', attrs: { 'data-ead-why': true }, key: 'ead-why', title: tt(TX.ead.whyLabel), body: esc(tt(TX.ead.whyText, { r: u.requests })) })}` : ''}</p>`;
+}
+/** La phrase d'UNE source après la sous-phase (la fiche : le nom de la source, jamais celui du pays) ; '' si l'état est inconnu. */
+function eadSourceLine(x) {
+  const why = code => tt(TX.ead.why[WHY.includes(code) ? code : 'failed']);
+  return x.state === 'read' ? tt(TX.ead.resRead, {
+      s: nameOf(x.source)
+    }) : x.state === 'unchanged' ? tt(TX.ead.resUnchanged, {
+      s: nameOf(x.source)
+    }) : x.state === 'already' ? tt(TX.ead.already, {
+      s: nameOf(x.source)
+    }) :
+    x.state === 'failed' ? tt(TX.ead.resFailed, {
+      s: nameOf(x.source),
+      r: why(x.code)
+    }) : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
+      s: nameOf(x.source)
+    }) : '';
+}
+/** Le résultat d'une sous-phase EAD de « Mettre à jour » (`base/ead-update` : { ok, plan, results, requests, stopped }), dit sur l'écran GÉNÉRAL — les pays, l'état d'abord : « {cause} : la lecture EAD de cette mise à jour est arrêtée, le reste continue. Lu : … Non lu : {pays} — {cause}. Non tenté : … Aucune nouvelle connexion à l'EAD avant 24 h. » ; { lines: [phrases], level, stopped }. */
+export function eadResultOf(r) {
+  if (!r || typeof r !== 'object' || !Array.isArray(r.results)) return null;
+  const STATES = ['read', 'unchanged', 'failed', 'already', 'not-tried'];
+  const rows = r.results.slice(0, 40).filter(x => x && SOURCE.test(String(x.source)) && STATES.includes(x.state)).map(x => ({
+    source: x.source,
+    zone: /^[a-z0-9_-]{2,12}$/.test(String(x.zone)) ? x.zone : sourcesIndex().find(i => i.id === x.source)?.zone || '',
+    state: x.state,
+    code: String(x.code || '').slice(0, 60)
+  }));
+  const stopped = ['host-refused', 'library-unavailable', 'outside-ead', 'connection-refused-recently'].includes(r.stopped) ? r.stopped :
+    '',
+    limit = ['deadline', 'budget'].includes(r
+      .stopped), // la limite de la sous-phase (16 documents, 5 min, 60 requêtes) : le reste attend la mise à jour suivante
+    broke = ['failed', 'merge-pending'].includes(r.stopped),
+    by = st => rows.filter(x => x.state === st),
+    why = code => tt(TX.ead.why[WHY.includes(code) ? code : 'failed']),
+    said = (key, list) => list.length ? tt(TX.ead[key], {
+      z: zonesText(list.map(x => x.zone))
+    }) : '';
+  const lines = [
+    stopped ? tt(TX.ead.resStoppedLine, {
+      c: tt(TX.ead.resCause[stopped])
+    }) : '',
+    limit ? tt(TX.ead.resLimit) : '',
+    said('rowRead', by('read')),
+    said('rowUnchanged', by('unchanged')),
+    by('failed').length ? tt(TX.ead.rowFailed, {
+      z: by('failed').map(x => `${zoneLabel(x.zone)} — ${why(x.code)}`).join(' ; ')
+    }) : '',
+    said('rowNotTried', by('not-tried')),
+    stopped ? tt(TX.ead.resNoNew, {
+      h: 24
+    }) : ''
+  ].filter(Boolean);
+  return {
+    lines,
+    level: stopped || limit || broke || by('failed').length ? 'warn' : 'ok',
+    stopped
+  };
+}
+/** La sous-phase EAD de « Mettre à jour » : `base/ead-update { zones }` (seulement si le plan dit qu'il y a des documents à lire et que le compte est configuré) ; rend le résultat lu, ou null. Jamais sans la mise à jour du pilote. */
+export async function eadUpdate(me, zones) {
+  const e = E();
+  if (!S.ctx.launcher || e.job || !eadReadable() || !(S.ead.upd?.documents > 0)) return null;
+  const ctrl = new AbortController();
+  e.job = {
+    source: '*',
+    ctrl
+  };
+  renderBuild();
+  let final = null;
+  try {
+    final = await serial(() => me.ctx.launcher.job(ROUTE, {
+      set: 'base',
+      verb: 'ead-update',
+      args: {
+        zones: zones.filter(z => eadZones().includes(z))
+      }
+    }, {
+      onProgress: () => {},
+      signal: ctrl.signal
+    }));
+  } catch {
+    final = null;
+  }
+  if (S !== me) return null;
+  e.job = null;
+  const res = final?.state === 'done' ? eadResultOf(final.result) : null;
+  if (res) {
+    for (const x of final.result.results.slice(0, 40))
+      if (SOURCE.test(String(x?.source))) say(x.source, x.state === 'failed' || x.state === 'not-tried' ? 'warn' : 'ok', [esc(
+        eadSourceLine(x))]);
+    e.last = res;
+  }
+  e.updAsked = false; // le plan se relit (déjà lu pour l'édition en vigueur)
+  return res;
 }
 /** Un geste du bloc : « Lire avec l'EAD », « Arrêter » ; rien ne part si le poste est occupé. */
 export function eadGesture(btn) {

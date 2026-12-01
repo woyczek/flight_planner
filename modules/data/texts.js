@@ -203,6 +203,114 @@ export const TX = {
   },
   // SOG-0745 : la fiche d'une source prise PAR GESTE avec l'accès EAD de l'utilisateur (base/ead : la Lituanie) — aucun dépôt, le compte AVANT le geste, le bouton, ce que le geste a dit
   ead: {
+    // SOG-0772 : l'EAD dans « Mettre à jour » (l'ergonome, 1er déc. 2026, Q-0173) — la phrase du régime est CALCULÉE par la page (la voie d'entrée et la présence du compte), le plan avant le lancement, le résultat par pays
+    regimeNone: ['Se lit avec un accès EAD Basic : aucun n’est configuré.', 'Read with an EAD Basic access: none is configured.',
+      'Wird mit einem EAD-Basic-Zugang gelesen: keiner ist eingerichtet.',
+      'Se lee con un acceso EAD Basic: no hay ninguno configurado.'
+    ],
+    regimeDep: ['Prise par le lanceur avec votre accès EAD Basic — dépôt à la main possible.',
+      'Taken by the launcher with your EAD Basic access — dropping it by hand is possible.',
+      'Vom Starter mit Ihrem EAD-Basic-Zugang geholt — Ablegen von Hand möglich.',
+      'La toma el lanzador con su acceso EAD Basic — el depósito a mano es posible.'
+    ],
+    regimeDepNone: ['À prendre à la main sur le site de la source. Avec un accès EAD Basic, le lanceur la prendrait.',
+      'To take by hand on the site of the source. With an EAD Basic access, the launcher would take it.',
+      'Von Hand auf der Seite der Quelle zu holen. Mit einem EAD-Basic-Zugang würde der Starter sie holen.',
+      'Para tomar a mano en el sitio de la fuente. Con un acceso EAD Basic, el lanzador la tomaría.'
+    ],
+    noAccess: ['{s} : accès EAD non configuré, non lu.', '{s}: EAD access not configured, not read.',
+      '{s}: EAD-Zugang nicht eingerichtet, nicht gelesen.', '{s}: acceso EAD no configurado, sin leer.'
+    ],
+    doEad: ['Ce que fait ce bouton : lire {n} documents avec votre accès EAD, reconstruire ce pays.',
+      'What this button does: read {n} documents with your EAD access, rebuild this country.',
+      'Was diese Schaltfläche tut: {n} Dokumente mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.',
+      'Lo que hace este botón: leer {n} documentos con su acceso EAD, reconstruir este país.'
+    ],
+    doEadOne: ['Ce que fait ce bouton : lire 1 document avec votre accès EAD, reconstruire ce pays.',
+      'What this button does: read 1 document with your EAD access, rebuild this country.',
+      'Was diese Schaltfläche tut: 1 Dokument mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.',
+      'Lo que hace este botón: leer 1 documento con su acceso EAD, reconstruir este país.'
+    ],
+    already: ['{s} : déjà lu pour l’édition en vigueur.', '{s}: already read for the edition in force.',
+      '{s}: für die gültige Ausgabe bereits gelesen.', '{s}: ya leída para la edición en vigor.'
+    ],
+    alreadyList: ['Déjà lu pour l’édition en vigueur : {z}.', 'Already read for the edition in force: {z}.',
+      'Für die gültige Ausgabe bereits gelesen: {z}.', 'Ya leído para la edición en vigor: {z}.'
+    ],
+    // la phrase du bouton général : « … lire {n} documents de {z} avec votre accès EAD … » (le pays, jamais l'éditeur : l'écran général)
+    doRead: ['lire {n} documents de {z} avec votre accès EAD', 'read {n} documents of {z} with your EAD access',
+      '{n} Dokumente von {z} mit Ihrem EAD-Zugang lesen', 'leer {n} documentos de {z} con su acceso EAD'
+    ],
+    doReadOne: ['lire 1 document de {z} avec votre accès EAD', 'read 1 document of {z} with your EAD access',
+      '1 Dokument von {z} mit Ihrem EAD-Zugang lesen', 'leer 1 documento de {z} con su acceso EAD'
+    ],
+    // le plan de la mise à jour générale, AVANT le lancement : l'état d'abord, des formes invariables, des pays
+    planConn: ['Une seule connexion à l’EAD, au moins {d}.', 'A single connection to the EAD, at least {d}.',
+      'Eine einzige Verbindung zum EAD, mindestens {d}.', 'Una sola conexión al EAD, al menos {d}.'
+    ],
+    planNone: ['Accès EAD non configuré. Non lu : {z}.', 'EAD access not configured. Not read: {z}.',
+      'EAD-Zugang nicht eingerichtet. Nicht gelesen: {z}.', 'Acceso EAD no configurado. Sin leer: {z}.'
+    ],
+    planOver: ['{m} autres documents attendront la mise à jour suivante.', '{m} other documents will wait for the next update.',
+      '{m} weitere Dokumente warten auf die nächste Aktualisierung.',
+      '{m} documentos más esperarán a la próxima actualización.'
+    ],
+    planOverOne: ['1 autre document attendra la mise à jour suivante.', '1 other document will wait for the next update.',
+      '1 weiteres Dokument wartet auf die nächste Aktualisierung.',
+      '1 documento más esperará a la próxima actualización.'
+    ],
+    // le blocage après un refus de l'hôte (le lanceur le tient : `blockedSeconds`)
+    suspended: ['Accès EAD suspendu jusqu’au {d} à {h} après un refus.', 'EAD access suspended until {d} at {h} after a refusal.',
+      'EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung.', 'Acceso EAD suspendido hasta el {d} a las {h} tras un rechazo.'
+    ],
+    suspendedSrc: ['{s} : accès EAD suspendu jusqu’au {d} à {h} après un refus, non lu.',
+      '{s}: EAD access suspended until {d} at {h} after a refusal, not read.',
+      '{s}: EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung, nicht gelesen.',
+      '{s}: acceso EAD suspendido hasta el {d} a las {h} tras un rechazo, sin leer.'
+    ],
+    whyLabel: ['pourquoi ?', 'why?', 'warum?', '¿por qué?'],
+    whyText: ['{r} requêtes à l’EAD, en une seule connexion, une à la fois : l’ouverture de la bibliothèque, puis deux par document.',
+      '{r} requests to the EAD, in a single connection, one at a time: opening the library, then two per document.',
+      '{r} Anfragen an das EAD, in einer einzigen Verbindung, nacheinander: Öffnen der Bibliothek, dann zwei je Dokument.',
+      '{r} solicitudes al EAD, en una sola conexión, una a la vez: la apertura de la biblioteca y luego dos por documento.'
+    ],
+    // le résultat par pays
+    resRead: ['{s} : lu.', '{s}: read.', '{s}: gelesen.', '{s}: leída.'],
+    resUnchanged: ['{s} : rien n’a changé.', '{s}: nothing changed.', '{s}: nichts hat sich geändert.', '{s}: nada ha cambiado.'],
+    resFailed: ['{s} : non lu — {r}.', '{s}: not read — {r}.', '{s}: nicht gelesen — {r}.', '{s}: sin leer — {r}.'],
+    resNotTried: ['{s} : non tenté.', '{s}: not tried.', '{s}: nicht versucht.', '{s}: no intentada.'],
+    resLimit: ['La lecture EAD de cette mise à jour a atteint sa limite : le reste attendra la mise à jour suivante.',
+      'The EAD reading of this update has reached its limit: the rest will wait for the next update.',
+      'Das EAD-Lesen dieser Aktualisierung hat seine Grenze erreicht: der Rest wartet auf die nächste Aktualisierung.',
+      'La lectura del EAD de esta actualización ha alcanzado su límite: el resto esperará a la próxima actualización.'
+    ],
+    // le résultat de l'écran général : « {cause} : la lecture EAD … est arrêtée, le reste continue. Lu : … Non lu : … Non tenté : … Aucune nouvelle connexion … » (les pays)
+    resStoppedLine: ['{c} : la lecture EAD de cette mise à jour est arrêtée, le reste continue.',
+      '{c}: the EAD reading of this update is stopped, the rest goes on.',
+      '{c}: das EAD-Lesen dieser Aktualisierung ist beendet, der Rest läuft weiter.',
+      '{c}: la lectura del EAD de esta actualización se detiene, el resto continúa.'
+    ],
+    resNoNew: ['Aucune nouvelle connexion à l’EAD avant {h} h.', 'No new connection to the EAD before {h} h.',
+      'Keine neue Verbindung zum EAD vor {h} h.', 'Ninguna nueva conexión al EAD antes de {h} h.'
+    ],
+    resCause: {
+      'host-refused': ['L’EAD a refusé la connexion', 'The EAD refused the connection', 'Das EAD hat die Verbindung abgelehnt',
+        'El EAD rechazó la conexión'
+      ],
+      'connection-refused-recently': ['L’EAD a refusé la connexion récemment', 'The EAD refused the connection recently',
+        'Das EAD hat die Verbindung kürzlich abgelehnt', 'El EAD rechazó la conexión hace poco'
+      ],
+      'library-unavailable': ['La bibliothèque de l’EAD est indisponible', 'The EAD library is unavailable',
+        'Die Bibliothek des EAD ist nicht verfügbar', 'La biblioteca del EAD no está disponible'
+      ],
+      'outside-ead': ['Une adresse hors de l’EAD a été refusée', 'An address outside the EAD was refused',
+        'Eine Adresse außerhalb des EAD wurde abgelehnt', 'Se rechazó una dirección fuera del EAD'
+      ]
+    },
+    rowRead: ['Lu : {z}.', 'Read: {z}.', 'Gelesen: {z}.', 'Leído: {z}.'],
+    rowUnchanged: ['Inchangé : {z}.', 'Unchanged: {z}.', 'Unverändert: {z}.', 'Sin cambios: {z}.'],
+    rowFailed: ['Non lu : {z}.', 'Not read: {z}.', 'Nicht gelesen: {z}.', 'Sin leer: {z}.'],
+    rowNotTried: ['Non tenté : {z}.', 'Not tried: {z}.', 'Nicht versucht: {z}.', 'No intentado: {z}.'],
     count: ['{n} documents seront lus avec votre accès EAD.', '{n} documents will be read with your EAD access.',
       '{n} Dokumente werden mit Ihrem EAD-Zugang gelesen.',
       '{n} documentos se leerán con su acceso EAD.'
@@ -223,7 +331,9 @@ export const TX = {
     noCredentials: ['Identifiants EAD Basic absents :', 'EAD Basic credentials missing:', 'EAD-Basic-Zugangsdaten fehlen:',
       'Faltan las credenciales de EAD Basic:'
     ],
-    keys: ['Clés d’API de la compagnie', 'Airline API keys', 'API-Schlüssel der Fluggesellschaft', 'Claves API de la aerolínea'],
+    keys: ['Clés d’API de la compagnie (IVAO, EAD Basic)', 'Airline API keys (IVAO, EAD Basic)',
+      'API-Schlüssel der Fluggesellschaft (IVAO, EAD Basic)', 'Claves API de la aerolínea (IVAO, EAD Basic)'
+    ], // le titre EXACT de la carte (frame/settings/admin_links.js)
     done: ['Lecture avec l’EAD terminée.', 'Reading with the EAD done.', 'Lesen mit dem EAD beendet.', 'Lectura con el EAD terminada.'],
     cancelled: ['Lecture avec l’EAD arrêtée.', 'Reading with the EAD stopped.', 'Lesen mit dem EAD angehalten.',
       'Lectura con el EAD detenida.'
@@ -1137,10 +1247,10 @@ export const TX = {
         'Vom Starter auf Ihre Anforderung geholt — Ablegen von Hand möglich.',
         'La toma el lanzador a petición suya — el depósito a mano es posible.'
       ],
-      ead: ['Prise par le lanceur avec votre accès EAD Basic, à votre demande : rien à déposer.',
-        'Taken by the launcher with your EAD Basic access, at your request: nothing to drop.',
-        'Vom Starter mit Ihrem EAD-Basic-Zugang auf Ihre Anforderung geholt: nichts abzulegen.',
-        'La toma el lanzador con su acceso EAD Basic, a petición suya: nada que depositar.'
+      ead: ['Prise par le lanceur avec votre accès EAD Basic : rien à déposer.',
+        'Taken by the launcher with your EAD Basic access: nothing to drop.',
+        'Vom Starter mit Ihrem EAD-Basic-Zugang geholt: nichts abzulegen.',
+        'La toma el lanzador con su acceso EAD Basic: nada que depositar.'
       ]
     },
     tick: {
@@ -1256,6 +1366,7 @@ export const TX = {
       'nada que publicar: nunca construido'
     ],
     inventory: ['Fichiers à prendre', 'Files to take', 'Zu holende Dateien', 'Archivos por tomar'],
+    handDeposit: ['Dépôt à la main', 'Deposit by hand', 'Ablage von Hand', 'Depósito a mano'],
     // une ligne « Où » : le chemin rubrique par rubrique, puis UN lien dont le mot dit ce qu'il ouvre (une page, ou le fichier lui-même)
     wherePath: ['Où : {p}', 'Where: {p}', 'Wo: {p}', 'Dónde: {p}'],
     pageLink: ['ouvrir la page', 'open the page', 'Seite öffnen', 'abrir la página'],
@@ -3561,6 +3672,7 @@ export const TX = {
     rebuild: ['À reconstruire', 'To rebuild', 'Neu aufzubauen', 'Por reconstruir'],
     failed: ['En échec', 'Failed', 'Fehlgeschlagen', 'Fallidos'],
     waiting: ['Attendent un fichier', 'Waiting for a file', 'Warten auf eine Datei', 'Esperan un archivo'],
+    ead: ['À lire avec l’EAD', 'To read with the EAD', 'Mit dem EAD zu lesen', 'Por leer con el EAD'],
     personal: ['Attendent la coche d’usage personnel', 'Waiting for the personal-use tick',
       'Warten auf das Häkchen für den persönlichen Gebrauch', 'Esperan la casilla de uso personal'
     ],

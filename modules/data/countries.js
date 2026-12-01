@@ -83,8 +83,15 @@ import {
   wantCollect
 } from './collect.js'; // SOG-0741 : la collecte d'une source à plusieurs PDF (la Finlande)
 import {
+  eadBlocked,
+  eadConfigured,
+  eadSuspendedLine,
   eadHtml,
-  wantEad
+  eadRegimeLine,
+  eadZonePlan,
+  nameOf as eadName,
+  wantEad,
+  wantEadPlan
 } from './ead.js'; // SOG-0745 : la source prise par le geste EAD (la Lituanie)
 import {
   packageHtml
@@ -638,7 +645,9 @@ function cycleOf(id) {
 function whereHtml(f, steps, hand) {
   const T = TX.cw,
     path = Array.isArray(f.where) ? String(f.where[li()] ?? f.where[0] ?? '').slice(0, 400) : '',
-    check = path && f.verified === false ? (S.d?.cat?.PATH_TO_CHECK?.[li()] || tt(T.pathCheck)) : '',
+    word = S.d?.cat?.PATH_TO_CHECK?.[li()] || tt(T.pathCheck),
+    check = path && f.verified === false && !/v[ée]rifi|check|pr[üu]f|verific|comprob/i.test(path) ? word :
+    '', // le catalogue peut déjà dire « chemin à vérifier » / « path to be checked » dans le chemin : jamais deux fois (SOG-0772)
     href = [f.link, f.url, steps?.page?.url, hand?.link, steps?.page?.home].find(M.isHttps),
     a = href ? link(href, tt(href === f.url && href !== f.link ? T.fileLink : T.pageLink)) : '';
   if (!path && !a) return '';
@@ -659,7 +668,7 @@ function filesOf(id, item) {
   };
 }
 /** L'inventaire des fichiers d'une source prise à la main, UNE fiche de trois lignes par fichier : ce que c'est en mots de pilote (le titre), « Où : … — <lien> (chemin à vérifier) », « Fichier : <nom> — vu dans Téléchargements / manquant » (le lanceur dit ce qu'il y voit). */
-function inventoryHtml(id, item, cy, zone = '', names = []) {
+function inventoryHtml(id, item, cy, zone = '', names = [], deposit = false) {
   const coll = isCollection(
       id
     ), // une collection : ni « vu / manque », ni « Fichier : … manquant » (l'état est celui de la réserve et du jeu installé, collect.js)
@@ -679,14 +688,14 @@ function inventoryHtml(id, item, cy, zone = '', names = []) {
         f.name), hand
       .inDownloads))),
     nSeen = files.filter(isSeen).length;
-  return `<div data-inventory="${esc(id)}">${coll ? '' : `<p class="d-invh d-sh d-sh2"><b>${esc(tt(T.inventory))}</b>${!coll && (ready || nSeen) ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>`}${!ready && !coll ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}">${esc(tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
+  return `<div data-inventory="${esc(id)}">${coll ? '' : `<p class="d-invh d-sh d-sh2"><b>${esc(tt(deposit ? T.handDeposit : T.inventory))}</b>${!coll && !deposit && (ready || nSeen) ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>`}${!ready && !coll ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}">${esc(tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
     const shown = String(f.file || f.name),
       recv = isGot(f),
       seen = recv ? true : byContent ? names.length > 0 || (ready ? false : null) : ready ? M.fileSeen(f.name, hand.inDownloads) || M.fileSeen(shown, hand.inDownloads) : null,
       what = Array.isArray(f.what) ? f.what : f.gives;
     return `<li data-file="${esc(f.name)}"${seen === null ? '' : ` data-seen="${seen}"`}>${Array.isArray(what) ? `<b data-file-what>${esc(String(what[li()] ?? what[0] ?? ''))}</b>` : ''}
       ${whereHtml(f, steps, hand)}
-      ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
+      ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null || (deposit && !seen) ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
   }).join('')}</ul></div>`;
 }
 /** Le régime d'une source : celui de la liste du cycle, à défaut celui que le catalogue dit (un fichier pris à la main, lu sur ce poste, pris par le lanceur) ; '' sans. */
@@ -839,14 +848,16 @@ function sourceHtml(id, zone, z, inCov, msg) {
     name = (catSource(id)?.n?.[li()] || item?.label?.[li()] || loc?.label?.[li()] || id).replace(/\s*\(.*\)\s*$/, '');
   const ds = item?.download?.state,
     fb = item?.handMode === 'fallback', // prise par le lanceur, dépôt à la main en repli
-    handUi = reg === 'hand' || reg === 'package' || (fb && (!!failOf(zone, id) || ds !==
+    eadFirst = reg === 'ead' && M.isEadDeposit(id) && eadConfigured() ===
+    true, // SOG-0772 R3 : avec un compte configuré, l'EAD d'abord, le dépôt à la main ensuite
+    handUi = reg === 'hand' || reg === 'package' || (reg === 'ead' && M.isEadDeposit(id)) || (fb && (!!failOf(zone, id) || ds !==
       'done')), // un repli ne s'ouvre qu'après un échec, ou tant qu'aucune prise n'a réussi
     tone = item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds === 'done' ? item?.download?.datedBy ===
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}</div>
-    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${reg === 'package' ? packageHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy)) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' ? eadHtml(id, zone, item) : ''}</section>`;
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}</div>
+    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${reg === 'package' ? packageHtml(id, zone, item) : ''}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
  *  tous deux : ils ne peuvent pas se contredire (SOG-0318). `seenAny` : un fichier est vu dans Téléchargements pour une source à la main du pays. */
@@ -927,9 +938,21 @@ function updateBlockHtml(id, seenAny = false, step = null) {
         l: [tt(TX.zx.doPick), tt(T.doBuild)].join(', ')
       });
     else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
-    else if (plan.ead.includes(id))[off, why] = [true, ['waits-ead', tt(T
-      .waitsEad)]]; // SOG-0745 : la lecture EAD est le geste de la fiche, jamais celui de « Mettre à jour »
-    else if (plan.pkg.includes(id))[off, why] = [true, ['waits-pkg', tt(T
+    else if (plan.ead.includes(
+        id
+      )) { // SOG-0772 (Q-0173 : « Mettre à jour la lance, la fiche aussi ») : « Mettre à jour ce pays » lit les documents avec l'accès EAD quand il est configuré ; sinon il dit que rien n'est lu
+      const acc = eadConfigured(),
+        ez = eadZonePlan(id);
+      if (acc === true && eadBlocked())[off, why] = [true, ['waits-ead', eadSuspendedLine(ez.rows[0]?.source)]];
+      else if (acc === true) line = ez.docs ? tt(ez.docs === 1 ? TX.ead.doEadOne : TX.ead.doEad, {
+        n: ez.docs
+      }) : tt(T.doLine, {
+        l: tt(T.doBuild)
+      });
+      else [off, why] = [true, ['waits-ead', acc === false ? tt(TX.ead.noAccess, {
+        s: ez.rows.map(r => eadName(r.source))[0] || ''
+      }) : '']];
+    } else if (plan.pkg.includes(id))[off, why] = [true, ['waits-pkg', tt(T
       .waitsPkg)]]; // SOG-0746 : la prise du paquet est le geste de la fiche, jamais celui de « Mettre à jour »
     else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
     else line = tt(T.doLine, {
@@ -1504,6 +1527,7 @@ export function afterDraw() {
   if (S.cw.sheet) wantCycle(S.cw.sheet);
   if (S.cw.sheet) wantCollect(S.cw.sheet); // la réserve des sources à PDF de ce pays (base/collect, état)
   if (S.cw.sheet) wantEad(S.cw.sheet); // le compte des documents d'une source EAD (base/ead, état)
+  wantEadPlan(); // SOG-0772 : le plan de l'EAD (base/ead-plan : une lecture, aucune requête vers l'EAD), une fois par montage
 }
 /** Les lectures à refaire (une opération vient de finir, un fichier a été envoyé : les fichiers ont bougé). La liste du cycle et la vue du pays ouvert sont marquées « à relire » (elles restent affichées jusqu'à la réponse) ; `all` : les procédures aussi (après un rechargement des données). */
 export function forgetReads(all = true, status = false) {
