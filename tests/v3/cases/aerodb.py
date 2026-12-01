@@ -26526,7 +26526,7 @@ def k748(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     from aip import sources
     import avians_eaip
-    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'aip.enaire.es': 'ENAIRE', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else; the host of the Spanish AIP joined with the profile of ENAIRE, SOG-0741 0c lot 3)', what='hosts')
+    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'aip.enaire.es': 'ENAIRE', 'aim-prod.avinor.no': 'Avinor', 'www.ais.fi': 'FINTRAFFIC ANS', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else; the host of the Spanish AIP joined with the profile of ENAIRE, SOG-0741 0c lot 3)', what='hosts')
     c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sorted(sources.HOSTS)), 'plain host names: no scheme, no path, no port')
     profiles = sources.load()
     fetched = {i: p for i, p in profiles.items() if 'fetch' in p['intake']}

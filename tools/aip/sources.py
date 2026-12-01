@@ -18,6 +18,9 @@ HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a 
     'www.airnav.ie': 'AirNav Ireland',      # the publisher of the Irish AIP (read-only eAIP pages)
     'eaip.avians.is': 'Avians',      # the publisher of the Icelandic AIP (read-only eAIP pages)
     'aip.enaire.es': 'ENAIRE',      # the publisher of the Spanish AIP: its AIXM 5.1 sets, read-only, already taken by tools/aero_fetch.py
+    'aim-prod.avinor.no': 'Avinor',      # the publisher of the Norwegian AIP (read-only eAIP pages; decision of 1 Dec 2026, lot C)
+    'www.ais.fi': 'FINTRAFFIC ANS',      # the publisher of the Finnish AIP (read-only eAIP pages and PDFs; decision of 1 Dec 2026, lot C)
+    'ais.lgs.lv': 'Latvijas Gaisa Satiksme',      # the publisher of the Latvian AIP (read-only eAIP pages; decision of 1 Dec 2026, lot C)
     'eaip.isavia.is': 'Avians',      # the second host of the SAME publisher, same pages (the page of the editions of Avians links its editions there): never the host of a profile of another publisher
 }
 SKIP = ('schema.json', 'index.json')
