@@ -99,6 +99,30 @@
    "hand": "fallback"
   },
   {
+   "id": "avinor",
+   "zone": "no",
+   "kind": "enr",
+   "publisher": "Avinor",
+   "country": "Norway",
+   "state": [
+    "Norvège",
+    "Norway",
+    "Norwegen",
+    "Noruega"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "fetch"
+   ],
+   "hand": "none"
+  },
+  {
    "id": "eans",
    "zone": "ee",
    "kind": "enr",
@@ -219,6 +243,30 @@
     "deposit-package"
    ],
    "hand": "only"
+  },
+  {
+   "id": "lgs",
+   "zone": "lv",
+   "kind": "enr",
+   "publisher": "Latvijas Gaisa Satiksme",
+   "country": "Latvia",
+   "state": [
+    "Lettonie",
+    "Latvia",
+    "Lettland",
+    "Letonia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "fetch"
+   ],
+   "hand": "none"
   },
   {
    "id": "lvnl",

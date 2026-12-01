@@ -101,6 +101,16 @@ SOURCES = {
             'AirNav Ireland — Irish eAIP (points and RNAV routes)',
             'AirNav Ireland — eAIP Irland (Punkte und RNAV-Strecken)',
             'AirNav Ireland — eAIP Irlanda (puntos y rutas RNAV)'), personal='licence', provider='airnav'),
+    'lgs': _src('download', (
+            'Latvijas Gaisa Satiksme — eAIP Lettonie (points et routes RNAV)',
+            'Latvijas Gaisa Satiksme — Latvian eAIP (points and RNAV routes)',
+            'Latvijas Gaisa Satiksme — eAIP Lettland (Punkte und RNAV-Strecken)',
+            'Latvijas Gaisa Satiksme — eAIP Letonia (puntos y rutas RNAV)'), personal='licence', provider='lgs'),
+    'avinor': _src('download', (
+            'Avinor — eAIP Norvège (points et routes RNAV)',
+            'Avinor — Norwegian eAIP (points and RNAV routes)',
+            'Avinor — eAIP Norwegen (Punkte und RNAV-Strecken)',
+            'Avinor — eAIP Noruega (puntos y rutas RNAV)'), personal='licence', provider='avinor'),
     'faa': _src('download', (
             'FAA — zones à usage spécial, routes militaires, points et voies (NASR)',
             'FAA — special use airspace, military routes, fixes and airways (NASR)',
@@ -389,7 +399,7 @@ def _step(job, done, total):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/fetch
 # où aero_fetch écrit, par fournisseur (data/sia/…) : la même arborescence que file_source lit (le banc K52 le vérifie)
-FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
+FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'lgs': 'sia/zones/lv', 'avinor': 'sia/zones/no', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
 # les messages de tools/aero_fetch.py (des textes, pas des codes) rangés en codes ; HTTP d'abord, puis ce qui est une forme de réponse inattendue
 HTTP_RE = re.compile(r'\bHTTP(?: Error)? (\d{3})\b')
 PARSE_RE = re.compile(r'illisible|aucun|introuvable|chang[ée]|invalide|inconnu|service FAA|Expecting|JSON|decod|Extra data|Unterminated', re.I)

@@ -103,8 +103,8 @@ def _names(profile):
     return out
 
 
-def acquire(profile, get, today=None):
-    """`(GeoJSON, points, legs, identity, (effective day, deposit day), provenance)` of the current edition of the site of `profile`: the page of the editions, then each member of the profile, one request at a time, then the reading of the family (`common.convert_package`). Raises SiteError (the capture stops, nothing is written) or Refusal (the pages are not what the reader takes). The edition of the cover must be the one of the link."""
+def acquire(profile, get, today=None, held=None):
+    """`(GeoJSON, points, legs, identity, (effective day, deposit day), provenance)` of the current edition of the site of `profile`: the page of the editions, then each member of the profile, one request at a time, then the reading of the family (`common.convert_package`). Raises SiteError (the capture stops, nothing is written) or Refusal (the pages are not what the reader takes). The edition of the cover must be the one of the link. `held(edition)` true (the set of that edition is already here): None, nothing more is asked of the site."""
     day = today or datetime.date.today()
     site = sites.site_of(profile.get('host'))
     if site is None or 'fetch' not in profile.get('intake', ()) or readers.contract_of(profile['reader']) != 'v1-package':
@@ -113,6 +113,8 @@ def acquire(profile, get, today=None):
     if site.get('history') and not re.fullmatch(site['history'], urllib.parse.urlsplit(here).path):
         raise SiteError('changed', 'the site did not send us to the page of the editions')
     edition, base = discover(profile, home.decode('utf-8', 'replace'), day, here)
+    if held is not None and held(edition):
+        return None
     members, files, total = {}, [{'key': 'history', 'url': site['home'], 'sha256': hashlib.sha256(home).hexdigest(), 'bytes': len(home)}], 0
     for role, i, name in _names(profile):
         url = base + urllib.parse.quote(name, safe='/')

@@ -289,6 +289,41 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    // Latvia and Norway (the eAIP read on the site of the publisher by its profile, one request at a time, SOG-0744 lot C): « Mettre à jour » takes the current edition, a refusal of the site stops the capture and is said.
+    lgs: {
+      kind: 'download',
+      readable: true,
+      provider: 'lgs',
+      label: L4('Latvijas Gaisa Satiksme — eAIP Lettonie (points et routes RNAV)',
+        'Latvijas Gaisa Satiksme — Latvian eAIP (points and RNAV routes)',
+        'Latvijas Gaisa Satiksme — eAIP Lettland (Punkte und RNAV-Strecken)',
+        'Latvijas Gaisa Satiksme — eAIP Letonia (puntos y rutas RNAV)'),
+      gives: L4('points désignés (ENR 4.4), routes RNAV (ENR 3.2)', 'designated points (ENR 4.4), RNAV routes (ENR 3.2)',
+        'benannte Punkte (ENR 4.4), RNAV-Strecken (ENR 3.2)', 'puntos designados (ENR 4.4), rutas RNAV (ENR 3.2)'),
+      licence: 'Latvijas Gaisa Satiksme (usage personnel)',
+      personal: 'licence', // no reuse licence read: the set stays local, never published
+      hand: 'none',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    avinor: {
+      kind: 'download',
+      readable: true,
+      provider: 'avinor',
+      label: L4('Avinor — eAIP Norvège (points et routes RNAV)', 'Avinor — Norwegian eAIP (points and RNAV routes)',
+        'Avinor — eAIP Norwegen (Punkte und RNAV-Strecken)', 'Avinor — eAIP Noruega (puntos y rutas RNAV)'),
+      gives: L4('points désignés (ENR 4.4), routes RNAV (ENR 3.2)', 'designated points (ENR 4.4), RNAV routes (ENR 3.2)',
+        'benannte Punkte (ENR 4.4), RNAV-Strecken (ENR 3.2)', 'puntos designados (ENR 4.4), rutas RNAV (ENR 3.2)'),
+      licence: 'Avinor (usage personnel)',
+      personal: 'licence', // no reuse licence read: the set stays local, never published
+      hand: 'none',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     // The Netherlands and Estonia (the complete eAIP package, a zip, dropped by hand, SOG-0743 lot B): the label is the one the launcher derives from the profile (publisher and State, the same in the four languages).
     lvnl: {
       kind: 'manual',
@@ -643,6 +678,8 @@
     ch: ['skyguide'],
     at: ['austrocontrol'],
     fi: ['fintraffic'],
+    lv: ['lgs'],
+    no: ['avinor'],
     nl: ['lvnl'],
     ee: ['eans'],
     us: ['faa', 'faaclass'],

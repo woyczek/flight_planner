@@ -1,0 +1,58 @@
+{
+  "id": "avinor",
+  "zone": "no",
+  "kind": "enr",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "fetch"
+  ],
+  "publisher": "Avinor",
+  "country": "Norway",
+  "host": "aim-prod.avinor.no",
+  "members": {
+    "cover": "html/EN-cover-en-GB.html",
+    "gen": "html/eAIP/EN-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/EN-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/EN-ENR-3.2-en-GB.html"
+    ]
+  },
+  "file": "avinor_no_enr_{effective}.geojson",
+  "reader": "rowtype_package",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      45,
+      90,
+      -50,
+      65
+    ],
+    "directionMode": "arrows-by-series",
+    "directionLabels": [
+      "odd",
+      "even"
+    ],
+    "directionColumns": [
+      6,
+      7
+    ],
+    "continueUnbordered": true
+  },
+  "cases": [
+    "K701",
+    "K702",
+    "K703",
+    "K704",
+    "K705",
+    "K768",
+    "K769"
+  ]
+}

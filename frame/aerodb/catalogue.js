@@ -1060,6 +1060,68 @@
       'Persönliche Nutzung; Bedingungen von EANS gelten.', 'Uso personal; condiciones de EANS.'
     ]
   }, {
+    id: 'lgs',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['lv'],
+    fetch: {
+      how: 'launcher',
+      provider: 'lgs'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Latvijas Gaisa Satiksme (eAIP de Lettonie)', 'Latvijas Gaisa Satiksme (Latvian eAIP)',
+      'Latvijas Gaisa Satiksme (eAIP Lettland)', 'Latvijas Gaisa Satiksme (eAIP de Letonia)'
+    ],
+    url: 'https://ais.lgs.lv/aiseaip',
+    gives: ['Les points désignés et les routes RNAV de la Lettonie (zone lv), lus sur le site de l’éditeur.',
+      'The designated points and RNAV routes of Latvia (zone lv), read on the publisher’s site.',
+      'Die benannten Punkte und RNAV-Strecken Lettlands (Zone lv), vom Server des Herausgebers gelesen.',
+      'Los puntos designados y las rutas RNAV de Letonia (zona lv), leídos en el sitio del editor.'
+    ],
+    pub: 'Latvijas Gaisa Satiksme',
+    credit: ['Source : Latvijas Gaisa Satiksme (eAIP)', 'Source: Latvijas Gaisa Satiksme (eAIP)',
+      'Quelle: Latvijas Gaisa Satiksme (eAIP)', 'Fuente: Latvijas Gaisa Satiksme (eAIP)'
+    ],
+    localOnly: false,
+    lic: ['Aucune licence de réutilisation lue : usage personnel', 'No reuse licence read: personal use',
+      'Keine Weiterverwendungslizenz gelesen: persönliche Nutzung', 'Sin licencia de reutilización leída: uso personal'
+    ]
+  }, {
+    id: 'avinor',
+    rhythm: 'airac',
+    group: 'base',
+    zones: ['no'],
+    fetch: {
+      how: 'launcher',
+      provider: 'avinor'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Avinor (eAIP de Norvège)', 'Avinor (Norwegian eAIP)', 'Avinor (eAIP Norwegen)', 'Avinor (eAIP de Noruega)'],
+    url: 'https://aim-prod.avinor.no/no/AIP/',
+    gives: ['Les points désignés et les routes RNAV de la Norvège (zone no), lus sur le site de l’éditeur.',
+      'The designated points and RNAV routes of Norway (zone no), read on the publisher’s site.',
+      'Die benannten Punkte und RNAV-Strecken Norwegens (Zone no), vom Server des Herausgebers gelesen.',
+      'Los puntos designados y las rutas RNAV de Noruega (zona no), leídos en el sitio del editor.'
+    ],
+    pub: 'Avinor',
+    credit: ['Source : Avinor (eAIP)', 'Source: Avinor (eAIP)', 'Quelle: Avinor (eAIP)', 'Fuente: Avinor (eAIP)'],
+    localOnly: false,
+    lic: ['Aucune licence de réutilisation lue : usage personnel', 'No reuse licence read: personal use',
+      'Keine Weiterverwendungslizenz gelesen: persönliche Nutzung', 'Sin licencia de reutilización leída: uso personal'
+    ]
+  }, {
     id: 'austrocontrol',
     rhythm: 'editions',
     group: 'base',
