@@ -76,7 +76,8 @@ const sentence = (key, vars = {}) => tt(TX.col[key], Object.fromEntries(Object.e
   'nouveau'
 ].includes(k) ? dayText(v) : v])));
 /** La phrase d'un refus de l'assemblage (la liste fermée de M.whyOf). */
-const whyText = why => tt(why === 'directionUnread' ? TX.up.directionUnread : why === 'mergePending' ? TX.up.why['merge-pending'] : why ===
+const whyText = why => tt(why === 'directionUnread' ? TX.up.directionUnreadCol : why === 'mergePending' ? TX.up.why['merge-pending'] :
+  why ===
   'disk' ? TX.up.why.disk : TX.col[why] || TX.col.failed);
 
 /** Le bloc d'une source qui est une collection, à la place des gestes d'une source à la main : l'état installé (lu du lanceur, il survit au rechargement), le geste d'ajout et ses refus, la réserve (le nombre et les noms des voies lues),
