@@ -240,6 +240,55 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    // Austria and Finland (ENR 3.2 PDFs dropped by hand, the families of the profiles): the label is the one the launcher derives from the profile (publisher and State, the same in the four languages).
+    austrocontrol: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Austro Control GmbH - AIP AUSTRIA', 'Austro Control GmbH - AIP AUSTRIA', 'Austro Control GmbH - AIP AUSTRIA',
+        'Austro Control GmbH - AIP AUSTRIA'),
+      gives: L4('points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.2, with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.2 mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.2, con su sentido; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le PDF ENR 3.2 de l’AIP Autriche avec « Choisir le fichier… », puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the Austria AIP ENR 3.2 PDF with “Choose the file…”, then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das ENR-3.2-PDF des AIP Österreich mit „Datei wählen…“ ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el PDF ENR 3.2 del AIP de Austria con «Elegir el archivo…» y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'Austro Control (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'editions',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    fintraffic: {
+      kind: 'manual',
+      readable: true,
+      label: L4('FINTRAFFIC ANS - AIP FINLAND', 'FINTRAFFIC ANS - AIP FINLAND', 'FINTRAFFIC ANS - AIP FINLAND',
+        'FINTRAFFIC ANS - AIP FINLAND'),
+      gives: L4(
+        'points et tronçons RNAV de l’ENR 3.2 (plusieurs PDF, mis en réserve puis assemblés), avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.2 (several PDFs, kept in reserve then assembled), with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.2 (mehrere PDF, in Reserve gehalten und dann zusammengefügt) mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.2 (varios PDF, guardados en reserva y luego ensamblados), con su sentido; disponibilidad sin leer'
+      ),
+      howto: L4(
+        'Déposez les PDF de l’ENR de l’AIP Finlande avec « Choisir le fichier… », un par un, puis reconstruisez la base. Vérifiez leur édition auprès du fournisseur.',
+        'Drop the Finland AIP ENR PDFs with “Choose the file…”, one by one, then rebuild the base. Check their edition with the publisher.',
+        'Legen Sie die ENR-PDF des AIP Finnland mit „Datei wählen…“ einzeln ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite los PDF de la ENR del AIP de Finlandia con «Elegir el archivo…», uno por uno, y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'Fintraffic ANS (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'editions',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     // eAIP hors ligne de la Suède (LFV, « AIP_OFFLINE.zip » déposé dans Téléchargements) : « Mettre à jour » en lit l'ENR 4.4 (points) et l'ENR 3.2 (routes RNAV) sans déployer l'archive (tools/lfv_eaip.py) et écrit zones/se/lfv_se_enr_AAAAMMJJ.geojson.
     // Aucune condition de réutilisation dans l'archive (ES-GEN 0.1 : publié sous l'autorité de l'Agence suédoise des transports, produit par LFV) : usage personnel, en attendant la réponse de aip@lfv.se (SOG-0153 b)
     lfv: {
@@ -547,6 +596,8 @@
     dk: ['naviair'],
     it: ['enav'],
     ch: ['skyguide'],
+    at: ['austrocontrol'],
+    fi: ['fintraffic'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };
