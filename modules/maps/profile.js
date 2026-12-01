@@ -141,6 +141,13 @@
           lvl: {
             ft: levelFt
           }
+        } : {}),
+        // SOG-0760 (d) : un point de la SID ou de la STAR du vol (proc), son rôle (jonction, autre bout, milieu) et s'il porte une contrainte dessinée : l'ordre de
+        // ses noms sous la coupe quand la place manque (vertical_profile.js)
+        ...(p.proc && p.role ? {
+          proc: p.proc,
+          role: p.role,
+          cons: !!p.cons
         } : {})
       }));
     let terrainOk = !!elevation;
@@ -174,6 +181,16 @@
       .tocNm, +profile.todNm);
     if (data.plan) data.plan.steps = planSteps(data.samples, data.plan);
     const allMarks = data.marks; // un repère par point, avant le retrait de ceux des procédures : les tronçons de voie s'y lisent
+    // SOG-0760 (d) : le tronçon de la SID et celui de la STAR du vol (du premier au dernier de leurs points) et leur nom : la coupe l'écrit comme celui d'une voie
+    data.procBands = ['sid', 'star'].map(o => {
+      const idx = points.map((p, i) => p.proc === o ? i : -1).filter(i => i >= 0);
+      return idx.length > 1 && points[idx[0]].procName && allMarks[idx[0]] && allMarks[idx.at(-1)] ? {
+        origin: o,
+        name: points[idx[0]].procName,
+        s0: allMarks[idx[0]].s,
+        s1: allMarks[idx.at(-1)].s
+      } : null;
+    }).filter(Boolean);
     // d'où vient la trajectoire verticale : 'path' (la trajectoire de Carburant sous les contraintes), 'fuel' (son plan à un niveau, TOC et
     // TOD de Carburant), 'rates' (les taux de montée et de descente de la fiche de l'appareil), 'default' (des taux fixes : 1 000 ft/min
     // à 140 kt, 800 ft/min à 160 kt) ; la Carte le dit (SPEC § 8.2) ; null sans trajectoire

@@ -59,7 +59,8 @@ import {
 } from './sheet_view.js';
 import {
   wantRunways,
-  procGap
+  procGap,
+  flightProcName
 } from './procs.js';
 import {
   followMission,
@@ -471,29 +472,56 @@ export function directTrails(route) {
   return out;
 }
 /** Points du profil d'après les points volés : longitudes continues, niveaux tenus (alt_ft des points de la route, jamais le
- *  premier ni le dernier ; le premier prend level.ft dès qu'un palier existe) ; noMark pour les points de procédure, qui ne
- *  portent pas de nom sous la coupe. */
+ *  premier ni le dernier ; le premier prend level.ft dès qu'un palier existe) ; noMark pour les points de l'approche (et sans nom), qui ne
+ *  portent pas de nom sous la coupe ; ceux de la SID et de la STAR le portent (SOG-0760 d : proc, role, cons). */
 export function flownProfilePoints(flown, f) {
   const routeIdx = flown.map((p, i) => p.origin === 'route' ? i : -1).filter(i => i >= 0),
     ends = new Set([routeIdx[0], routeIdx.at(-1)]),
-    pts = flown.map((p, i) => ({
-      id: p.id || '',
-      lat: +p.lat,
-      lon: +p.lon,
-      nm: p.nm,
-      // SOG-0621 : le nom du lieu d'un point de la route (gardé plus haut, `place`) suit jusqu'à la coupe, qui nomme ainsi un point-coordonnée comme la carte
-      ...(p.origin === 'route' && p.place ? {
-        place: p.place
-      } : {}),
-      ...(p.origin === 'route' && !ends.has(i) && p.alt_ft != null && +p.alt_ft > 0 ? {
-        lvl: {
-          ft: +p.alt_ft
-        }
-      } : {}),
-      ...(p.origin !== 'route' ? {
-        noMark: true
+    routeIds = new Set(routeIdx.map(i => String(flown[i].id || '').toUpperCase()).filter(Boolean)),
+    names = {
+      sid: flightProcName('sid'),
+      star: flightProcName('star')
+    },
+    // SOG-0760 (d) : la SID et la STAR du vol sont nommées sous la coupe comme les points de la route (l'approche, jamais) ; le nom d'un point est écrit
+    // sauf celui d'un seuil de piste ou d'un point sans nom, ou que la route écrit déjà (même identifiant) ; son rôle fixe l'ordre quand la place manque
+    named = p => (p.origin === 'sid' || p.origin === 'star') && p.id && !p.rwy && !/^RW\d{2}[LRC]?$/.test(p.id) && !routeIds.has(String(p
+      .id).toUpperCase()),
+    role = {};
+  for (const o of ['sid', 'star']) {
+    const run = flown.map((p, i) => p.origin === o && named(p) ? i : -1).filter(i => i >= 0);
+    run.forEach((i, k) => {
+      const join = o === 'sid' ? k === run.length - 1 : k === 0,
+        far = o === 'sid' ? k === 0 : k === run.length - 1;
+      role[i] = join ? 'join' : far ? 'far' : 'mid';
+    });
+  }
+  const pts = flown.map((p, i) => ({
+    id: p.id || '',
+    lat: +p.lat,
+    lon: +p.lon,
+    nm: p.nm,
+    // SOG-0621 : le nom du lieu d'un point de la route (gardé plus haut, `place`) suit jusqu'à la coupe, qui nomme ainsi un point-coordonnée comme la carte
+    ...(p.origin === 'route' && p.place ? {
+      place: p.place
+    } : {}),
+    ...(p.origin === 'route' && !ends.has(i) && p.alt_ft != null && +p.alt_ft > 0 ? {
+      lvl: {
+        ft: +p.alt_ft
+      }
+    } : {}),
+    // un point de la SID ou de la STAR : son appartenance (proc : la bande du nom de la procédure), son rôle, sa contrainte dessinée (cons) ; sans nom sous la coupe : noMark
+    ...(p.origin === 'sid' || p.origin === 'star' ? {
+      proc: p.origin,
+      procName: names[p.origin],
+      ...(role[i] ? {
+        role: role[i],
+        cons: !!(p.alt && Number.isFinite(+p.alt.ft))
       } : {})
-    }));
+    } : {}),
+    ...(p.origin !== 'route' && !role[i] ? {
+      noMark: true
+    } : {})
+  }));
   if (pts.some(p => p.lvl) && +f?.level?.ft > 0) pts[0].lvl = {
     ft: +f.level.ft
   };

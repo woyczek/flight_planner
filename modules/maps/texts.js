@@ -564,6 +564,13 @@ export const TX = {
   adProcSourceTip: ['La page publiée de la procédure (nouvel onglet)', 'The published page of the procedure (new tab)',
     'Die veröffentlichte Seite des Verfahrens (neuer Tab)', 'La página publicada del procedimiento (nueva pestaña)'
   ],
+  // SOG-0760 : le lien de la carte de la SID dans la fiche du terrain ; le mot est celui de Carburant (procChartOne)
+  adProcChart: ['Carte', 'Chart', 'Karte', 'Carta'],
+  adProcChartTip: ['La carte publiée de la procédure, pour vérifier le tracé (PDF, nouvel onglet)',
+    'The published chart of the procedure, to check the track (PDF, new tab)',
+    'Die veröffentlichte Karte des Verfahrens, zur Prüfung der Bahn (PDF, neuer Tab)',
+    'La carta publicada del procedimiento, para comprobar la traza (PDF, nueva pestaña)'
+  ],
   adProcChoose: ['Choisir sur la carte', 'Choose on the map', 'Auf der Karte wählen', 'Elegir en el mapa'],
   adProcChooseTip: ['Les procédures de ce côté tracées sur la carte : un toucher choisit, Carburant l’écrit',
     'The procedures of this side drawn on the map: one tap chooses, Fuel writes it',
