@@ -13739,6 +13739,76 @@ def f374(c):
     c.shot(f'F374_{c.design}_1280_{c.lang}.png')
 
 
+@case('F378', '« Copier et ouvrir VATSIM ↗ » beside « Copier pour Eurocontrol »: shown only with a VATSIM identifier in the profile, '
+      'its line below (« VATSIM n’a pas de préremplissage officiel … »); the click copies the plan (the text of the copy) THEN opens '
+      'VATSIM\'s filing page, a FIXED address without any field of the plan, in a new tab IN the gesture (noopener, noreferrer); the check '
+      'is said « Plan de vol copié, page de VATSIM ouverte … »; offline the button is greyed with its reason and nothing leaves',
+      'F', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0752 lot 2 (the ergonomist\'s decision of 30 Nov; the user\'s word on Q-0156, 1 Dec: « c\'est bien la bonne page »): '
+      'my.vatsim.net/pilots/flightplan, no official prefill so no parameter, no request of the suite to that host, no token; French only '
+      '(SOG-0680); invented identifiers')
+def f378(c):
+    # the gesture recorded in order: the copy (clipboard) and the tab (window.open), both stubbed, nothing leaves the page
+    c.page.add_init_script(script="""window.__acts = [];
+      window.open = (u, t, f) => { window.__acts.push(['open', String(u), t, f]); return null; };
+      if (navigator.clipboard) Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true,
+        value: t => { window.__acts.push(['copy', String(t)]); return Promise.resolve(); } });""")
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    # the flight WITHOUT its own identity document (flight_docs writes device/identity.json with the trigram alone, F374)
+    docs = [d for d in flight_docs() if d[0] != 'device/identity.json']
+    c.open('fuel', docs=docs, identity={'ivao': '123456'})
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]')", timeout=15000, what='the IVAO button')
+    c.eq(c.count(f'{FUEL} [data-do=fplvatsim]'), 0, 'no VATSIM identifier in the profile: no VATSIM button', what='hidden')
+    c.open('fuel', docs=docs, identity={'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]')", timeout=15000,
+            what='« Copier et ouvrir VATSIM ↗ » (red before: absent)')
+    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
+    c.eq(row, ['fplcopy', 'fplvatsim'], 'beside « Copier pour Eurocontrol », in its row; no IVAO button without its identifier', what='place')
+    c.eq([norm(c.text(f'{FUEL} [data-fpl] [data-do=fplvatsim]') or ''), norm(c.text(f'{FUEL} [data-fpl] [data-vatsimline]') or '')],
+         ['Copier et ouvrir VATSIM ↗', 'VATSIM n’a pas de préremplissage officiel : le plan est copié, à saisir sur sa page.'],
+         'the words of the button and of its line', what='words')
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F378_{c.design}_390_{c.lang}.png')
+    c.js("window.__n0 = (window.__notes || []).length")
+    acts = c.js(f"(() => {{ document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').click(); return window.__acts.slice(); }})()")
+    text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.eq([a[0] for a in acts], ['copy', 'open'], 'the copy started, then the tab, both within the click itself', what='in the gesture')
+    c.eq(acts[0][1], text, 'the copied text is the plan of the copy for Eurocontrol', what='same text')
+    c.eq(acts[1][1:], ['https://my.vatsim.net/pilots/flightplan', '_blank', 'noopener,noreferrer'],
+         'VATSIM\'s filing page, a fixed address (no field of the plan in it), a new tab that does not see the suite', what='page')
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    c.until(f"{said}.some(n => n.startsWith('Plan de vol copié, page de VATSIM ouverte'))", timeout=15000, what='the notification of the check')
+    notes = c.js(said)
+    c.ok(all(not n.startswith('Route copiée') and not n.startswith('Plan de vol copié :') for n in notes), notes,
+         'one notification, with VATSIM\'s words, never the copy\'s')
+    # offline: greyed, its reason beside it, nothing is copied nor opened
+    c.context.set_offline(True)
+    try:
+        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-vatsimoff]')", timeout=8000, what='offline: the reason beside the button')
+        c.eq([c.js(f"document.querySelector('{FUEL} [data-do=fplvatsim]').getAttribute('aria-disabled')"),
+              norm(c.text(f'{FUEL} [data-fpl] [data-vatsimoff]') or '')],
+             ['true', 'Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'], 'greyed, with its reason', what='offline')
+        n = c.js(f"(() => {{ document.querySelector('{FUEL} [data-do=fplvatsim]').click(); return window.__acts.length; }})()")
+        c.eq(n, 2, 'offline, the click copies and opens nothing', what='offline click')
+    finally:
+        c.context.set_offline(False)
+    # both identifiers: the two networks beside the copy, IVAO first
+    c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]')", timeout=15000, what='the VATSIM button')
+    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
+    c.eq(row, ['fplcopy', 'fplivao', 'fplvatsim'], 'both identifiers: the two networks in the row of the copy', what='both')
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.settle()
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F378_{c.design}_1280_{c.lang}.png')
+
+
 @case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
