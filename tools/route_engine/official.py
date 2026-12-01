@@ -38,16 +38,16 @@ def _nil_sets(data):
         return []
     out = []
     for p in profiles:
-        if p.get('rank') != 'primary' or 'airways' in (p.get('contents') or ()):
-            continue
-        folder = os.path.join(str(data), 'sia', 'zones', p['zone'])
-        rule = sets.Rule(p)
-        try:
+        try:      # un profil ou un dossier que l'on ne peut pas lire ne prouve rien
+            if p.get('rank') != 'primary' or 'airways' in (p.get('contents') or ()):
+                continue
+            folder = os.path.join(str(data), 'sia', 'zones', p['zone'])
+            rule = sets.Rule(p)
             names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
-        except OSError:
+            if names:
+                out.append((p, os.path.join(folder, max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n)))))
+        except Exception:
             continue
-        if names:
-            out.append((p, os.path.join(folder, max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n)))))
     return out
 
 
@@ -71,12 +71,16 @@ def nil_zones(data):
     except ImportError:
         return out
     for p, path in _nil_sets(data):
-        if os.path.islink(path):
+        try:      # le jeu est écrit sous data/ (non fiable) : une preuve que l'on ne peut pas lire ne prouve rien, et ne fait échouer ni le moteur ni le repli des autres zones
+            if os.path.islink(path):
+                continue
+            g, why = safe_json.read(path, MAX_SET)
+            sections = g.get('routeSections') if isinstance(g, dict) and not why else None
+            parts = [x['part'] for x in sections if isinstance(x, dict) and isinstance(x.get('part'), str) and x.get('state') == 'published-NIL' and x.get('publishedNil') is True] if isinstance(sections, list) else []
+            if sorted(parts) == list(NIL_PARTS):
+                out.add(p['zone'])
+        except Exception:
             continue
-        g, why = safe_json.read(path, MAX_SET)
-        sections = g.get('routeSections') if isinstance(g, dict) and not why else None
-        if isinstance(sections, list) and sorted(x.get('part') for x in sections if isinstance(x, dict) and x.get('state') == 'published-NIL' and x.get('publishedNil') is True) == list(NIL_PARTS):
-            out.add(p['zone'])
     return out
 
 

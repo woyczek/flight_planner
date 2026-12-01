@@ -350,9 +350,11 @@ def k776(c):
             p = res['primary']
             return p.get('route'), [l.get('src') for l in p.get('legs', [])]
 
-        def write_set(drop=None):
+        def write_set(drop=None, mixed=None):
             g = json.loads(json.dumps(_convert(members())[0]))
             g['routeSections'] = [x for x in g['routeSections'] if x['part'] != drop]
+            if mixed is not None:      # a set written under data/ is NOT trusted: `part` of mixed types
+                g['routeSections'] = [dict(x, part=mixed[i % len(mixed)] if i == 0 else x['part']) for i, x in enumerate(g['routeSections'])]
             zone = Path(data) / 'sia' / 'zones' / 'yy'
             zone.mkdir(parents=True, exist_ok=True)
             for old in zone.glob('*.geojson'):
@@ -368,6 +370,13 @@ def k776(c):
                 write_set(drop='3.3')
                 not_proved = run()
                 flags_partial = (O.is_official('yy', 0, data=data), sorted(O.nil_zones(data)))
+                corrupt = []
+                for bad in (1, None, ['3.1'], {'a': 1}, 3.1):
+                    write_set(mixed=[bad])
+                    try:
+                        corrupt.append((sorted(O.nil_zones(data)), O.zones([], data=data), run()[0] is not None))
+                    except Exception as e:
+                        corrupt.append(('raised', type(e).__name__))
         finally:
             results_cache.ENABLED = True
             engine.Nav.XPLANE_MIN_OFFICIAL = floor
@@ -376,5 +385,6 @@ def k776(c):
     c.eq((flags_before, flags_after, flags_partial), ((False, []), (True, ['yy'], {'yy'}), (False, [])), 'the zone is NIL-proved once its set lists the three sections read as NIL, and only then: with two of the three it is not', what='definition')
     c.ok('UN700' not in (after[0] or '') and 'xplane' not in after[1], str(after), 'AFTER the set that proves the three sections NIL: the official network of the zone is empty and the fallback adds NOTHING (no UN700, no leg from X-Plane)')
     c.ok(not_proved[0] and 'UN700' in not_proved[0], str(not_proved), 'a set that does not prove the three sections (the 3.3 not read) leaves the fallback as today')
+    c.eq(corrupt, [([], set(), True)] * 5, 'a set whose `part` are not texts (a number, nothing, a list, a table) proves nothing and raises NOTHING: the zone is not proved, the route engine and the fallback of the other zones go on', what='corrupt set')
     import regen.xplane as XP
     c.ok(hasattr(XP.official, 'nil_zones'), 'the verb xplane/build reads the same definition', 'xplane/build takes the single definition of the official network (`official.nil_zones`)')
