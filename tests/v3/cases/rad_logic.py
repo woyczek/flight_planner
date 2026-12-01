@@ -131,3 +131,103 @@ def k1025(c):
         got[mode] = (answer['rad'] or {}).get('reading')
     c.eq(got, {'calculate': reading, 'validate': reading}, 'the answer of the calculation and the answer of the check say the reading of the rules, an integer equal to the constant', what='rad.reading')
     c.eq((view.to_view({'primary': {'ok': False, 'error': 'invented'}}, {'fl': 350, 'mode': 'validate'})['rad'], type(got['validate']) is int), (None, True), 'without a RAD book `rad` stays null (no reading is said), and the reading is an integer', what='no RAD book')
+
+
+def hscene():
+    """The scene of the shared-prefix cases: invented airports and points, a level for each point; `check(text)` reads one condition on a copy of the scene."""
+    R, rd, ctx = scene()
+    ctx['alt'] = {'ABCDE': 35000, 'FGHIJ': 35000}
+
+    def check(text, **change):
+        value = copy.deepcopy(ctx)
+        value.update(change)
+        return R.condition(text, value, rd)
+    return R, rd, ctx, check
+
+
+HLEG = {'start': {'id': 'ABCDE'}, 'end': {'id': 'FGHIJ'}, 'via': 'A1', 'kind': 'AIRWAY', 'altitude_start_ft': 35000, 'altitude_end_ft': 35000, 'alerts': []}
+
+
+@case('K1057', 'RAD hierarchy (1): one explicit ARR / DEP prefix is shared by the sequential A. / B. alternatives that follow it — the airport decides when it is false, the alternatives decide when it is true',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd, 1 Dec 2026): `test_shared_prefix_and_alternative_leaves`, invented data')
+def k1057(c):
+    R, rd, ctx, check = hscene()
+    got = [check('1. ARR ZZBB A. VIA ABCDE B. VIA OTHER'), check('1. ARR ZZCC A. VIA ABCDE B. VIA OTHER'), check('DEP ZZAA A. VIA OTHER B. VIA THIRD'),
+           check('ARR/DEP ZZAA A. VIA OTHER B. VIA ABCDE'), check('DEP/ARR EXAMPLE_GROUP A. VIA ABCDE B. VIA OTHER')]
+    c.eq(got, [True, False, False, True, False], 'the true prefix keeps the true alternative; a false prefix is false whatever the leaves; the prefix is read as an airport, a pair or a group', what='shared prefix')
+
+
+@case('K1058', 'RAD hierarchy (2): an unknown leaf stays unknown, a false prefix still decides, a true leaf still decides (the three-valued logic is kept above the alternatives)',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_unknown_leaf_and_false_prefix_keep_three_valued_logic`, invented data')
+def k1058(c):
+    R, rd, ctx, check = hscene()
+    got = [check('ARR ZZBB A. PBN UNKNOWN B. VIA OTHER'), check('ARR ZZCC A. PBN UNKNOWN B. VIA OTHER'), check('ARR ZZBB A. PBN UNKNOWN B. VIA ABCDE'), check('ARR ZZBB A. PBN UNKNOWN B. FLT-TYPE (M)')]
+    c.eq(got, [None, False, True, None], 'unknown with a false other leaf; false by the prefix; true by the other leaf; unknown with two unread leaves', what='three-valued')
+
+
+@case('K1059', 'RAD hierarchy (3): the profile-level lists and the exact boundary — below FL245 on one list, above on the other; a level exactly on the boundary or no level is unknown',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_profile_level_lists_and_exact_boundary`, invented data')
+def k1059(c):
+    R, rd, ctx, check = hscene()
+    text = '1. ARR ZZBB A. VIA (ABCDE, FGHIJ) & BLW FL245 AT (ABCDE, FGHIJ) B. VIA (OTHER, THIRD) & ABV FL245 AT (OTHER, THIRD)'
+    got = [check(text)]
+    for alt in ({'ABCDE': 24000, 'FGHIJ': 35000}, {'ABCDE': 24500, 'FGHIJ': 35000}, {}):
+        got.append(check(text, alt=alt))
+    c.eq(got, [False, True, None, None], 'all above: false; one point below: true; one point exactly on FL245: unknown; no level at all: unknown', what='levels')
+
+
+@case('K1060', 'RAD hierarchy (4): numbered parents keep their own prefixes — each « 1. » / « 2. » shares its own airport with its own children',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_numbered_parents_keep_their_own_prefixes`, invented data')
+def k1060(c):
+    R, rd, ctx, check = hscene()
+    text = '1. ARR ZZCC A. VIA ABCDE B. VIA OTHER 2. DEP ZZAA A. VIA THIRD B. VIA FGHIJ'
+    c.eq((check(text), check(text, dep='ZZDD')), (True, False), 'true by the second parent (departure ZZAA, the point FGHIJ); false when the departure is another', what='parents')
+
+
+@case('K1061', 'RAD hierarchy (5): a malformed or unsupported scope stays unread — a gap or a repeat in the labels, an empty child, I) / II), EXC, OR, AND-THEN, a leading level, no prefix, an unbalanced parenthesis',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_malformed_and_unsupported_scopes_stay_unread`, invented data')
+def k1061(c):
+    R, rd, ctx, check = hscene()
+    texts = ['ARR ZZCC A. VIA ABCDE C. VIA OTHER', 'ARR ZZCC B. VIA ABCDE C. VIA OTHER', 'ARR ZZCC A. VIA ABCDE B.', 'ARR ZZCC A. VIA ABCDE B. VIA OTHER A. VIA THIRD',
+             'ARR ZZCC A. VIA ABCDE B. VIA OTHER I) VIA THIRD II) VIA LAST', 'ARR ZZCC A. VIA ABCDE B. VIA OTHER EXC DEP ZZAA', 'ARR ZZCC A. VIA ABCDE B. VIA OTHER OR DEP ZZAA',
+             'ABV FL075 A. DEP ZZCC & VIA ABCDE B. ARR ZZDD', 'VIA ABCDE AND-THEN A. VIA FGHIJ B. VIA OTHER', 'A. VIA ABCDE B. VIA FGHIJ', 'ARR ZZCC) A. VIA ABCDE B. VIA OTHER']
+    c.eq({t: check(t) for t in texts}, {t: None for t in texts}, f'{len(texts)} structures that the form does not cover are all unknown: nothing is read into them', what='unread')
+
+
+@case('K1062', 'RAD hierarchy (6): the check of a flight and the static blocks agree on a shared prefix (a NOT rule gives one violation, an ONLY rule none)',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_known_not_only_violations_and_static_blocks_agree`, invented data')
+def k1062(c):
+    R, rd, ctx, check = hscene()
+    got = {}
+    for mode, expected in (('NOT', 1), ('ONLY', 0)):
+        rule = candidate(mode, '1. DEP ZZAA A. ARR ZZBB B. ARR ZZDD')
+        summary = R.evaluate(rd, [copy.deepcopy(HLEG)], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], {'ABCDE', 'FGHIJ'}, 350)
+        rd.book['sheets']['Annex 2B'] = [{'row': 2, 'v': rule['values']}]
+        got[mode] = (len(summary['findings']), len(R.static_blocks(rd, 'ZZAA', 'ZZBB')), expected)
+    c.eq(got, {'NOT': (1, 1, 1), 'ONLY': (0, 0, 0)}, 'the findings of the flight and the static blocks give the same number of violations', what='agreement')
+
+
+@case('K1063', 'RAD hierarchy (7): the size bound and the deeper scopes stay unread — a child longer than the bound, an unopened or unclosed parenthesis, a second numbered level after the children',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_size_bound_and_unsupported_deeper_scopes`, invented data')
+def k1063(c):
+    R, rd, ctx, check = hscene()
+    texts = ['ARR ZZCC A. VIA ABCDE B. ' + 'X' * R.MAX_CONDITION, 'ARR ZZCC A. VIA (ABCDE B. VIA OTHER', 'ARR ZZCC A. VIA ABCDE B. VIA OTHER)', 'ARR ZZCC A. VIA ABCDE B. VIA OTHER 1. DEP ZZAA 2. ARR ZZBB']
+    c.eq([check(t) for t in texts], [None] * 4, 'each one is unknown, the long one without being read', what='bounds')
+
+
+@case('K1064', 'RAD hierarchy (8): a COMPULSORY rule whose condition shares an airport prefix is decided for the whole flight — one condition evaluated, no finding, no « À interpréter » left',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 / the FRA branch (1b9efeefd): `test_whole_flight_compulsory_condition_is_decided`, invented data')
+def k1064(c):
+    R, rd, ctx, check = hscene()
+    rule = candidate()
+    rule['values'][8] = 'COMPULSORY FOR TFC\n1. ARR ZZCC A. VIA ABCDE & BLW FL245 AT ABCDE B. VIA FGHIJ & ABV FL245 AT FGHIJ'
+    summary = R.evaluate(rd, [copy.deepcopy(HLEG)], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], {'ABCDE', 'FGHIJ'}, 350)
+    c.eq((summary['evaluated_conditions'], summary['findings'], 'interpréter' in rule['assessment']), (1, [], False), 'the condition is evaluated (true by the second child), nothing is found, the rule is no longer « to interpret »', what='compulsory')
