@@ -49,6 +49,10 @@ import {
 import {
   forgetReads
 } from './countries.js';
+import {
+  isCollection,
+  stagedPiece
+} from './collect.js'; // SOG-0741 : une pièce de collection est mise en réserve, rien n'est installé
 
 const ROUTE_UPLOAD = 'base/upload';
 const MAX_BYTES = 1.5 * 1024 ** 3; // le plafond du lanceur : au-delà, rien n'est envoyé
@@ -74,7 +78,9 @@ export function chooseFile(zone, source = '') {
   S.uploadZone = zone;
   S.uploadSource = /^[a-z0-9_]{2,24}$/.test(source || '') ? source : '';
   if (S.uploadSource) S.cw?.hand.set(zone, S.uploadSource);
-  S.body?.querySelector('[data-upload-input]')?.click();
+  const input = S.body?.querySelector('[data-upload-input]');
+  if (input) input.multiple = isCollection(S.uploadSource); // une collection : plusieurs PDF à la fois
+  input?.click();
 }
 /** La ligne d'un envoi en cours sur la ligne de sa zone : le nom, le pourcentage, une barre et « Annuler » ; '' pour une autre zone. */
 export function uploadHtml(zone) {
@@ -276,6 +282,15 @@ async function aimTaken(zone, aim, note, source = BE_SOURCE) {
   renderBuild();
   await buildOwn(zone);
 }
+/** Un refus avant tout envoi : sur la ligne et en notification, ou, dans le choix de plusieurs PDF d'une collection, nommé sous le bouton à la fin du choix. */
+function refuse(zone, name, text) {
+  if (S.collect?.batch) return void S.collect.batch.refused.push({
+    name,
+    text
+  });
+  sayOnLine(zone, name, text);
+  S.ctx.notify(text, 'err');
+}
 /** Envoie le fichier choisi : un seul à la fois, l'avancement sur la ligne de sa zone, la fin en une notification ; un envoi réussi enchaîne la construction de la zone reconnue (celle de la ligne à défaut). `source` : la ligne qui a demandé le fichier — « dircam » : le PDF de l'ENR 5.7 est lu dans
  *  l'archive du SIA et seul ce PDF est envoyé, sous le nom que le lanceur reconnaît (il le garde dans data/local/upload/ : source dircam, zone fr) ; sa réponse est dite sur la ligne. */
 export async function startUpload(zone, file, source = '') {
@@ -346,12 +361,10 @@ async function sendFile(zone, file, source, note) {
   // le plafond du lanceur vaut aussi pour le PDF de la ligne DIRCAM (un PDF choisi tel quel) : au-delà, rien n'est envoyé
   const tooBig = file.size > MAX_BYTES;
   if (tooBig) {
-    sayOnLine(zone, name, tt(TX.up.why['too-large']));
-    return S.ctx.notify(tt(TX.up.why['too-large']), 'err');
+    return refuse(zone, name, tt(TX.up.why['too-large']));
   }
   if (file.size === 0) {
-    sayOnLine(zone, name, tt(TX.up.why.empty));
-    return S.ctx.notify(tt(TX.up.why.empty), 'err');
+    return refuse(zone, name, tt(TX.up.why.empty));
   }
   S.zoneMsg.delete(zone); // une nouvelle tentative remplace ce que la ligne disait
   const ctrl = new AbortController();
@@ -375,6 +388,8 @@ async function sendFile(zone, file, source, note) {
   });
   if (S !== me) return;
   S.upload = null;
+  if (r?.ok && stagedPiece(r.body))
+    return renderBuild(); // un PDF d'une collection : en réserve, rien n'est installé ni construit ; la notification vient à la fin du choix (collect.js)
   const out = outcome(r);
   if (dircam && out.kind === 'fail' && (r?.reason || r?.body?.reason) === 'unrecognised') out.text = tt(TX.cwb.zip.refused, {
     p: DIRCAM_MEMBER.split('/').pop()
@@ -436,6 +451,12 @@ async function sendFile(zone, file, source, note) {
         lines // « {fichier} : ces pages sont plus anciennes… » dit déjà le fichier : pas de seconde ligne qui le répète
     });
   }
+  if (out.kind === 'fail' && S.collect?.batch) return void S.collect.batch.refused
+    .push({ // le choix de plusieurs PDF d'une collection : le refus est nommé sous le bouton, à la fin du choix, pas en notification
+      name: origin,
+      // un PDF que le lanceur ne reconnaît pas : « ce PDF n'est pas une voie de cette source », jamais les mots du lanceur
+      text: (r?.reason || r?.body?.reason) === 'unrecognised' ? tt(TX.col.notRoute) : out.text
+    });
   if (out.kind === 'fail') sayOnLine(zone, origin, out.text, out.detail, whole);
   else renderBuild();
   if (out.running) showBusy(out.running,
