@@ -90,15 +90,18 @@ export function eadHtml(id, zone, item) {
     pts = e.points.get(id),
     noAccess = S.ead?.upd?.configured ===
     false, // SOG-0772 : le lanceur dit qu'aucun accès EAD n'est configuré (base/ead-plan : une lecture, aucune requête vers l'EAD)
-    idle = !busyNow() && !!S.ctx.launcher;
+    idle = !busyNow() && !!S.ctx.launcher,
+    tick = needsTick(id); // la coche avant l'EAD : le geste est éteint, puis le compte (s'il manque) est dit
   return `<div class="d-hand d-ead" data-ead="${esc(id)}" data-ead-state="${job ? 'running' : msg?.level === 'err' ? 'refused' : inst ? 'done' : 'idle'}">${inst ? `
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
     <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
     <p class="f-muted" data-ead-count>${esc(inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
-${noAccess ? `
-    <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : eadBlocked() ? '' : `
+${tick ? `
+    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}" disabled>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>
+    <p class="f-muted" data-ead-notpersonal>${esc(tt(TX.xp.reason.notPersonal))}</p>` : ''}${noAccess ? `
+    <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : eadBlocked() || tick ? '' : `
     <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>`}`}${msg ? `
     <div class="f-muted d-zmsg" data-ead-msg data-level="${esc(msg.level)}">${msg.lines.map(l => `<p data-line>${l}</p>`).join('')}</div>` : ''}</div>`;
 }
@@ -171,7 +174,8 @@ async function take(id, zone) {
   const me = S,
     e = E(),
     ctrl = new AbortController();
-  if (e.job || busyNow() || !S.ctx.launcher || !SOURCE.test(id)) return;
+  if (e.job || busyNow() || !S.ctx.launcher || !SOURCE.test(id) || needsTick(id))
+    return; // la coche avant l'EAD (SOG-0772) : sans elle, aucun geste
   e.job = {
     source: id,
     ctrl
@@ -223,11 +227,13 @@ async function take(id, zone) {
 /** Le nom d'une source pour une phrase : celui du catalogue (le même que le titre de sa fiche), à défaut l'éditeur de l'index généré, à défaut son identifiant. */
 export const nameOf = id => String(catSource(id)?.n?.[li()] || sourcesIndex().find(x => x.id === id)?.publisher || id).replace(
   /\s*\(.*\)\s*$/, '').slice(0, 60);
+/** La source demande-t-elle la coche d'usage personnel qui n'est pas cochée ? (la coche AVANT l'EAD, SOG-0772 : le geste est éteint, la fiche dit « Cochez d'abord l'usage personnel »). */
+const needsTick = id => sourcesIndex().find(x => x.id === id)?.personal === true && S.certified !== true;
 /** Le plan de l'EAD pour les zones d'une mise à jour : `base/ead-plan { zones }` — UNE LECTURE du lanceur (aucune requête vers l'EAD ; `configured` n'est qu'un booléen, jamais un identifiant). Rend { configured, blockedSeconds, rows, documents, zones, requests, seconds, over, overSources } ou null. */
 function planOf(r) {
   if (!r || typeof r !== 'object' || r.ok !== true || !Array.isArray(r.sources)) return null;
   const rows = r.sources.slice(0, 40).filter(x => x && SOURCE.test(String(x.source)) && /^[a-z0-9_-]{2,12}$/.test(String(x.zone)) && [
-    'to-read', 'already', 'no-account', 'blocked', 'over'
+    'to-read', 'already', 'no-account', 'blocked', 'over', 'undeclared'
   ].includes(x.state)).map(x => ({
     source: x.source,
     zone: x.zone,
@@ -282,7 +288,7 @@ export const eadConfigured = () => (S.ead?.upd ? S.ead.upd.configured : null);
 /** Le plan dit-il que l'EAD est SUSPENDU (le lanceur tient 24 h sans nouvelle connexion après un refus de l'hôte : `blockedSeconds`) ? Le plan lu, ou null. */
 export const eadBlocked = () => (S.ead?.upd?.configured && S.ead.upd.blockedSeconds > 0 ? S.ead.upd : null);
 /** L'EAD se lirait-il maintenant : le compte est configuré ET aucun blocage en cours (« Mettre à jour » n'y envoie alors pas les pays). */
-export const eadReadable = () => eadConfigured() === true && !eadBlocked();
+export const eadReadable = () => eadConfigured() === true && !eadBlocked() && S.certified === true;
 /** Le nom d'un pays (l'écran général dit le PAYS, jamais l'éditeur). */
 const zoneLabel = z => M.zoneName(S.d?.zones, z, li()) || String(z);
 /** Des pays dits en une liste, sans doublon. */
@@ -374,7 +380,7 @@ function eadSourceLine(x) {
     x.state === 'failed' ? tt(TX.ead.resFailed, {
       s: nameOf(x.source),
       r: why(x.code)
-    }) : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
+    }) : x.state === 'not-tried' && x.code === 'personal-undeclared' ? `${nameOf(x.source)} : ${tt(TX.sourceState.skippedPersonal)}.` : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
       s: nameOf(x.source)
     }) : '';
 }
@@ -408,7 +414,10 @@ export function eadResultOf(r) {
     by('failed').length ? tt(TX.ead.rowFailed, {
       z: by('failed').map(x => `${zoneLabel(x.zone)} — ${why(x.code)}`).join(' ; ')
     }) : '',
-    said('rowNotTried', by('not-tried')),
+    said('rowNotTried', by('not-tried').filter(x => x.code !== 'personal-undeclared')),
+    by('not-tried').some(x => x.code === 'personal-undeclared') ? tt(TX.ead.rowSkippedPersonal, {
+      z: zonesText(by('not-tried').filter(x => x.code === 'personal-undeclared').map(x => x.zone))
+    }) : '', // la garde du lanceur a écarté la source : la licence n'est pas déclarée
     stopped ? tt(TX.ead.resNoNew, {
       h: 24
     }) : ''

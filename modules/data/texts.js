@@ -310,6 +310,9 @@ export const TX = {
     rowRead: ['Lu : {z}.', 'Read: {z}.', 'Gelesen: {z}.', 'Leído: {z}.'],
     rowUnchanged: ['Inchangé : {z}.', 'Unchanged: {z}.', 'Unverändert: {z}.', 'Sin cambios: {z}.'],
     rowFailed: ['Non lu : {z}.', 'Not read: {z}.', 'Nicht gelesen: {z}.', 'Sin leer: {z}.'],
+    rowSkippedPersonal: ['{z} — ignorée : licence non déclarée.', '{z} — skipped: licence not declared.',
+      '{z} — übersprungen: Lizenz nicht erklärt.', '{z} — omitida: licencia no declarada.'
+    ],
     rowNotTried: ['Non tenté : {z}.', 'Not tried: {z}.', 'Nicht versucht: {z}.', 'No intentado: {z}.'],
     count: ['{n} documents seront lus avec votre accès EAD.', '{n} documents will be read with your EAD access.',
       '{n} Dokumente werden mit Ihrem EAD-Zugang gelesen.',

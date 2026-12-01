@@ -14,6 +14,12 @@ export const setEadZones = ids => {
   EAD = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
 };
 export const isEadZone = id => EAD.includes(id);
+/** La coche d'usage personnel est-elle cochée ? Une SONDE posée par state.js (ce fichier n'importe rien) : sans elle, oui (le comportement d'avant). SOG-0772 : une zone lue avec l'EAD attend d'abord la coche — « la coche avant l'EAD », un seul état par zone (la source de l'EAD est sous licence personnelle). */
+let TICK = () => true;
+export const setTickProbe = fn => {
+  TICK = typeof fn === 'function' ? fn : () => true;
+};
+const ticked = () => TICK() !== false;
 
 /** Les zones dont une source prend son PAQUET sur le site de l'éditeur au geste de l'utilisateur (`intake: [fetch, deposit-package]` : les Pays-Bas, l'Estonie ; SOG-0746) : « Mettre à jour » et « Tout mettre à jour » n'y prennent jamais rien ;
  *  tant que la zone n'est pas constructible, elle attend ce geste (`pkg` des bilans). Posée par sources_index.js. */
@@ -256,7 +262,8 @@ export function updatePlan(status, ids) {
     const z = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone] : null;
     if (!z) unknown++;
     else if (z.state === 'up-to-date') upToDate++;
-    else(z.buildable ? build : EAD.includes(zone) ? ead : PKG.includes(zone) ? pkg : waitKind(z) === 'personal' ? personal : waiting).push({
+    else(z.buildable ? build : EAD.includes(zone) ? ticked() ? ead : personal : PKG.includes(zone) ? pkg : waitKind(z) === 'personal' ?
+      personal : waiting).push({
       zone,
       reasons: z.reasons
     });
@@ -290,8 +297,9 @@ export function downloadPlan(status, ids) {
       out.unknown.push(id);
       out.fetch.push(id);
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
-    else if (EAD.includes(id) && !z.buildable) out.ead.push(
-      id); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier »
+    else if (EAD.includes(id) && !z.buildable) out[ticked() ? 'ead' : 'personal'].push(
+      id
+    ); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier » ; sans la coche d'usage personnel, la zone attend la coche (SOG-0772)
     else if (PKG.includes(id) && !z.buildable) out.pkg.push(
       id); // le geste « Chercher le paquet… » (SOG-0746) : ni téléchargée, ni construite, ni « en attente d'un fichier »
     else if (z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z
@@ -349,8 +357,9 @@ export function balanceOf(status, ids) {
     else if (z.state === 'up-to-date') out.upToDate.push(id);
     else if (z.state === 'failed') out.failed.push(id);
     else if (z.buildable) out.rebuild.push(id);
-    else if (EAD.includes(id)) out.ead.push(
-      id); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état
+    else if (EAD.includes(id)) out[ticked() ? 'ead' : 'personal'].push(
+      id
+    ); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état ; sans la coche, elle attend la coche (SOG-0772)
     else if (PKG.includes(id)) out.pkg.push(
       id); // paquet à prendre à la demande de l'utilisateur (SOG-0746) : ni un fichier à donner, ni une zone sans état
     else {

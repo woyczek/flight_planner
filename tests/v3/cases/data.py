@@ -8186,7 +8186,7 @@ def _l102_cycle(world, labels):
     return answer
 
 
-def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None):
+def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None):
     """The Données screen of the capture: real outlines, real names, real packs, real catalogue; invented states."""
     labels = _l102_labels()
     geo, packs, cover = _l102_world()
@@ -8203,7 +8203,7 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
         world['zs'][z] = {**_zst('stale', {**_NEWER, 'source': {'fr': 'sia', 'gb': 'nats', 'de': 'dfs'}[z]}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}}   # each country's OWN source is the newer one (SOG-0368: the sheet of the United Kingdom said « Source SIA France … »)
     world['zs']['it'] = {**_zst('failed', {'code': 'failed', 'error': 'x'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
     procs = {z: {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']} for z in ('fr', 'es', 'gb', 'ie', 'nl', 'de', 'ch', 'it')}
-    st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': procs})], verbs=_VERBS + ['base/pickup', 'base/cycle', 'base/coverage'] + list(extra_verbs), cycle=(wrap or (lambda a: a))(_l102_cycle(world, labels)), last_results=last_results)
+    st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': procs})], verbs=_VERBS + ['base/pickup', 'base/cycle', 'base/coverage'] + list(extra_verbs), cycle=(wrap or (lambda a: a))(_l102_cycle(world, labels)), last_results=last_results, personal=personal)
     if world_tweak:
         world_tweak(world)   # SOG-0318: what the launcher says of one country
     st['status'] = lambda args: _status(world['zs'])
@@ -13018,7 +13018,7 @@ def l201(c):
         held['world'] = world
         world['zs']['lt'] = _zst('never-built', {'code': 'source-missing', 'source': 'anslt'}, buildable=False)
 
-    st = _l102_open(c, wrap=wrap, extra_verbs=['base/ead'], world_tweak=world_tweak, cover_more=('lt',))
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/ead'], world_tweak=world_tweak, cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
     st['ead'] = ead
     box = '[data-sheet] [data-ead=anslt]'
     src = '[data-sheet] [data-sheet-source=anslt]'
@@ -13450,7 +13450,7 @@ def l208(c):
             return res
         return f
 
-    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',))
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})   # the tick BEFORE the EAD (SOG-0772): this case is the EAD flow, the tick is on (L210 is the tick off)
     st['ead_plan'] = ead_plan
     st['ead_update'] = ead_update
     st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']}
@@ -13618,7 +13618,7 @@ def l209(c):
             return res
         return f
 
-    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead'], cover_more=('lt',))
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
     st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']}
 
     def open_sheet(zone):
@@ -13666,4 +13666,85 @@ def l209(c):
     back()
     open_sheet('it')
     c.eq(c.count('[data-sheet] [data-ead=enav] [data-ead-routes]'), 0, 'without `routeSections` the launcher says nothing, the card says nothing', what='it nothing')
+    c.check_errors()
+
+
+@case('L210', 'Données: the TICK comes BEFORE the EAD (SOG-0772, the decision of the ergonomist, 2 Dec 2026): under every EAD regime the block of the source says « Licence d\'usage personnel. »; without the tick « Mettre à jour ce pays » is off with « Ce pays attend la coche d\'usage personnel » and « Lire avec l\'EAD » is off with « Cochez d\'abord l\'usage personnel »; on the general screen the zone counts in « attendent la coche », NOT in « à lire avec l\'EAD », nor in the number of the button, nor in the documents to read; with no tick AND no account the tick is said first, then the account; a source skipped by the guard of the launcher is « ignorée : licence non déclarée »; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0772 (the ergonomist, 2 Dec 2026, through the relay): the sources of the EAD are `personal: true`; the launcher does not ask the declaration to build (base/build trusts the list `personal` of the page), so the page does not offer the EAD before the tick: ONE state per zone, the tick before the EAD (model_status: a probe of the tick put by state.js); no new word, the vocabulary exists")
+def l210(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    plan = {'cfg': True}
+    rows = lambda: [{'source': 'anslt', 'zone': 'lt', 'documents': ['a', 'b', 'c', 'd'], 'state': 'undeclared'}, {'source': 'anscr', 'zone': 'cz', 'documents': ['LK_ENR_3_2'], 'state': 'undeclared'}]
+
+    def ead_plan(args):
+        return {'ok': True, 'configured': plan['cfg'], 'certified': False, 'blockedSeconds': 0, 'current': '2026-11-26', 'sources': rows(), 'documents': 0, 'zones': 0, 'requests': 0, 'seconds': 0, 'over': 0, 'overSources': []}
+
+    def tweak(world):
+        for z in ('lt', 'cz'):
+            world['zs'][z] = _zst('never-built', {'code': 'source-missing', 'source': {'lt': 'anslt', 'cz': 'anscr'}[z]}, buildable=False)
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(src, 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), [z], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for src, z, nm in (('anslt', 'lt', 'Oro navigacija (ANS Lituanie)'), ('anscr', 'cz', 'ANS CR (AIP Tchéquie)'))]
+            res['items'] = list(res['items']) + its
+            z = args.get('zone')
+            if z in ('lt', 'cz'):
+                it = [i for i in its if i['zones'] == [z]][0]
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',))   # NO tick: the launcher holds none
+    st['ead_plan'] = ead_plan
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']}
+    plan_now = lambda: c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+    c.wait(1500)
+    plan_now()
+    c.wait(1500)
+
+    def open_sheet(zone):
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until("!!document.querySelector('[data-sheet] [data-sheet-source]') && !!document.querySelector('[data-sheet] [data-sheet-update]')", timeout=20000, what=f'the sheet of {zone}')
+        c.wait(900)
+
+    def back():
+        c.js("() => { const q = document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]'); q && q.click() }")
+    txt = lambda sel: norm(c.text(sel))
+    licence = W('Licence d’usage personnel.', 'Personal-use licence.', 'Lizenz zur persönlichen Nutzung.', 'Licencia de uso personal.')
+    waits_tick = W('Ce pays attend la coche d’usage personnel : cochez-la d’abord.', 'This country waits for the personal-use tick: tick it first.', 'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'Este país espera la casilla de uso personal: márquela primero.')
+    not_personal = W('Cochez d’abord l’usage personnel', 'Tick personal use first', 'Kreuzen Sie zuerst die persönliche Nutzung an', 'Marque primero el uso personal')
+    skipped = W('Tchéquie — ignorée : licence non déclarée.', 'Czech Republic — skipped: licence not declared.', 'Tschechien — übersprungen: Lizenz nicht erklärt.', 'República Checa — omitida: licencia no declarada.')
+    # ---- the general screen: the zones wait for the TICK, they are not « à lire avec l'EAD »
+    got = c.js("() => Object.fromEntries([...document.querySelectorAll('[data-state-sentence] [data-filter]')].map(b => [b.dataset.filter, b.textContent.trim()]))")
+    c.ok('ead' not in got and 'personal' in got, str(got), 'the state sentence counts the two zones as « attend la coche d\'usage personnel » and never as « à lire avec l\'EAD »')
+    c.eq(c.count('[data-state-names] [data-state-names=ead], [data-state-names=ead]'), 0, 'the line of the names has no « À lire avec l\'EAD »', what='no ead names')
+    c.eq(c.count('[data-ead-plan]'), 0, 'no plan of documents to read: the zones are not read before the tick', what='no plan')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-update-all]')?.scrollIntoView({ block: 'center' })")
+        c.shot(f'L210_plan_no_tick_{c.width}_{lang}.png')
+    # ---- the sheet without the tick, with an account: the licence line, « Mettre à jour ce pays » off with the tick, « Lire avec l'EAD » off
+    open_sheet('cz')
+    src = '[data-sheet] [data-sheet-source=anscr]'
+    c.eq(txt(f'{src} [data-personal-line]'), norm(licence), 'under the regime of the EAD the block of the source says « Licence d\'usage personnel. »', what='licence line')
+    c.eq([c.count('[data-sheet] [data-act=sheet-update]:not([disabled])'), txt('[data-sheet] [data-sheet-update-reason=waits-tick]')], [0, norm(waits_tick) + ' ' + norm(c.text('[data-sheet] [data-act=zone-certify]'))], '« Mettre à jour ce pays » is off, with « Ce pays attend la coche… » and its link to the tick', what='sheet update')
+    c.eq([c.count(f'{src} [data-act=ead-take]:not([disabled])'), c.count(f'{src} [data-act=ead-take][disabled]'), txt(f'{src} [data-ead-notpersonal]')], [0, 1, norm(not_personal)], '« Lire avec l\'EAD » is off, with « Cochez d\'abord l\'usage personnel »', what='read off')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet-update]')?.scrollIntoView({ block: 'start' })")
+        c.shot(f'L210_sheet_no_tick_{c.width}_{lang}.png')
+    # ---- no tick AND no account: the tick first, then the account
+    plan['cfg'] = False
+    back()
+    plan_now()
+    c.wait(1500)
+    open_sheet('lt')
+    order = c.js("() => { const s = document.querySelector('[data-sheet]'), all = [...s.querySelectorAll('*')], a = s.querySelector('[data-sheet-update-reason=waits-tick]'), b = s.querySelector('[data-ead-noaccess]'); return [a ? all.indexOf(a) : -1, b ? all.indexOf(b) : -1] }")
+    c.ok(order[0] >= 0 and order[1] > order[0], order, 'with no tick AND no account the tick is said first, then the account (the link to the keys)')
+    # ---- the guard of the launcher skipped a source: « ignorée : licence non déclarée »
+    out = c.js("() => import('/modules/data/ead.js').then(m => m.eadResultOf({ results: [{ source: 'anscr', zone: 'cz', state: 'not-tried', code: 'personal-undeclared' }], stopped: '' }))")
+    c.eq([[norm(x) for x in out['lines']], out['level']], [[norm(skipped)], 'ok'], 'the result says the zone skipped by the guard of the launcher: « ignorée : licence non déclarée »', what='skipped')
     c.check_errors()
