@@ -13620,7 +13620,8 @@ def l209(c):
         return f
 
     st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
-    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']}
+    docs_of = {'anslt': 4, 'anscr': 1, 'enav': 2}   # the documents a new reading takes again, per source (base/ead status)
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': docs_of[a['source']], 'documents': [f'{k}.pdf' for k in range(docs_of[a['source']])]}
 
     def open_sheet(zone):
         c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
@@ -13636,6 +13637,7 @@ def l209(c):
     state_line = W(f'Documents lus avec l’EAD le {day_dep}. Dernier amendement lu : {day_amd}.', f'Documents read with the EAD on {day_dep}. Last amendment read: {day_amd}.',
                    f'Dokumente am {day_dep} mit dem EAD gelesen. Zuletzt gelesene Änderung: {day_amd}.', f'Documentos leídos con el EAD el {day_dep}. Última enmienda leída: {day_amd}.')
     again = W('Une nouvelle lecture reprendra les 4 documents.', 'A new reading will read the 4 documents again.', 'Eine neue Lesung liest die 4 Dokumente erneut.', 'Una nueva lectura volverá a leer los 4 documentos.')
+    again_one = W('Une nouvelle lecture reprendra le document.', 'A new reading will read the document again.', 'Eine neue Lesung liest das Dokument erneut.', 'Una nueva lectura volverá a leer el documento.')
     reread = W('Relire avec l’EAD', 'Read again with the EAD', 'Erneut mit dem EAD lesen', 'Releer con el EAD')
     routes = {
         'nil': W('Aucune voie publiée par l’éditeur : les sections ENR 3.1, 3.2 et 3.3 sont déclarées vides (NIL).', 'No airway published by the publisher: sections ENR 3.1, 3.2 and 3.3 are declared empty (NIL).',
@@ -13666,6 +13668,8 @@ def l209(c):
         c.page.reload(wait_until='load')
         c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the screen after the reload')
         open_sheet('lt')
+        c.until(f"!!document.querySelector('{box} [data-ead-count]')", timeout=20000, what='the count of the documents of a new reading')
+        c.eq([txt(f'{box} [data-ead-count]'), txt(f'{box} [data-act=ead-take]'), c.js("(q) => { const s = document.querySelector(q), a = s.querySelector('[data-ead-count]'), b = s.querySelector('[data-act=ead-take]'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) }", box)], [norm(again), norm(reread), True], f'an older reader ({key}): « Une nouvelle lecture reprendra les 4 documents. » is above « Relire avec l’EAD », as in the state of the three NIL', what=f'lt {key} count')
         c.eq(txt(f'{box} [data-ead-routes]'), norm(routes[key]), f'an older reader ({key}): the line says what the documents read do not say, the state first, and « Relisez avec l\'EAD »', what=f'lt {key}')
         if c.width in (390, 1280):
             c.js("() => document.querySelector('[data-sheet] [data-ead=anslt]')?.scrollIntoView({ block: 'center' })")
@@ -13673,6 +13677,8 @@ def l209(c):
     # Czechia, a document taken: the block is « regime, box DOWNLOADED (the DAY, no cycle), documents read, the gesture, THEN the deposit by hand » — no « 0 vu · 1 manque », no « manquant »
     back()
     open_sheet('cz')
+    c.until("!!document.querySelector('[data-sheet] [data-ead=anscr] [data-ead-count]')", timeout=20000, what='the count of the documents of Czechia')
+    c.eq([txt('[data-sheet] [data-ead=anscr] [data-ead-count]'), c.js("() => { const s = document.querySelector('[data-sheet] [data-ead=anscr]'), a = s.querySelector('[data-ead-count]'), b = s.querySelector('[data-act=ead-take]'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) }")], [norm(again_one), True], 'Czechia has ONE document: the line is in the singular, above « Relire avec l’EAD »', what='cz count')
     pos = c.js("() => { const s = document.querySelector('[data-sheet] [data-sheet-source=anscr]'), all = [...s.querySelectorAll('*')]; return ['[data-regime-line]', '[data-tick=download]', '[data-ead-installed]', '[data-act=ead-take]', '[data-inventory]', '[data-hand]'].map(q => { const e = s.querySelector(q); return e ? all.indexOf(e) : -1 }) }")
     c.ok(-1 not in pos and pos == sorted(pos), pos, 'Czechia after a reading: regime, box DOWNLOADED, documents read, « Relire avec l\'EAD », then the deposit by hand, « Choisir le fichier… »')
     cz = '[data-sheet] [data-sheet-source=anscr]'
@@ -13688,7 +13694,7 @@ def l209(c):
     c.check_errors()
 
 
-@case('L210', 'Données: the TICK comes BEFORE the EAD (SOG-0772, the decision of the ergonomist, 2 Dec 2026): under every EAD regime the block of the source says « Licence d\'usage personnel. »; without the tick « Mettre à jour ce pays » is off with « Ce pays attend la coche d\'usage personnel » and « Lire avec l\'EAD » is off with « Cochez d\'abord l\'usage personnel »; on the general screen the zone counts in « attendent la coche », NOT in « à lire avec l\'EAD », nor in the number of the button, nor in the documents to read; with no tick AND no account the tick is said first, then the account; a source skipped by the guard of the launcher is « ignorée : licence non déclarée »; the sentences are written IN CLEAR',
+@case('L210', 'Données: the TICK comes BEFORE the EAD (SOG-0772, the decision of the ergonomist, 2 Dec 2026): under every EAD regime the block of the source says « Licence d\'usage personnel. »; without the tick « Mettre à jour ce pays » is off with « Ce pays attend la coche d\'usage personnel » and « Lire avec l\'EAD » is off with « Cochez d\'abord l\'usage personnel »; on the general screen the zone counts in « attendent la coche », NOT in « à lire avec l\'EAD », nor in the number of the button, nor in the documents to read; with no tick AND no account the tick is said first, then the account; a source skipped by the guard of the launcher is « Licence non déclarée : {pays}. »; the sentences are written IN CLEAR',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule="SOG-0772 (the ergonomist, 2 Dec 2026, through the relay): the sources of the EAD are `personal: true`; the launcher does not ask the declaration to build (base/build trusts the list `personal` of the page), so the page does not offer the EAD before the tick: ONE state per zone, the tick before the EAD (model_status: a probe of the tick put by state.js); no new word, the vocabulary exists")
 def l210(c):
@@ -13702,8 +13708,8 @@ def l210(c):
         return {'ok': True, 'configured': plan['cfg'], 'certified': False, 'blockedSeconds': 0, 'current': '2026-11-26', 'sources': rows(), 'documents': 0, 'zones': 0, 'requests': 0, 'seconds': 0, 'over': 0, 'overSources': []}
 
     def tweak(world):
-        for z in ('lt', 'cz'):
-            world['zs'][z] = _zst('never-built', {'code': 'source-missing', 'source': {'lt': 'anslt', 'cz': 'anscr'}[z]}, buildable=False)
+        for z in ('lt', 'cz'):   # a zone BUILT without points nor airways (the real state; « jamais construite » never comes with « construite sans points ni voies »)
+            world['zs'][z] = {**_zst('stale', {'code': 'source-missing', 'source': {'lt': 'anslt', 'cz': 'anscr'}[z]}, buildable=False), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
 
     def wrap(answer):
         def f(args):
@@ -13737,7 +13743,7 @@ def l210(c):
     licence = W('Licence d’usage personnel.', 'Personal-use licence.', 'Lizenz zur persönlichen Nutzung.', 'Licencia de uso personal.')
     waits_tick = W('Ce pays attend la coche d’usage personnel : cochez-la d’abord.', 'This country waits for the personal-use tick: tick it first.', 'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'Este país espera la casilla de uso personal: márquela primero.')
     not_personal = W('Cochez d’abord l’usage personnel', 'Tick personal use first', 'Kreuzen Sie zuerst die persönliche Nutzung an', 'Marque primero el uso personal')
-    skipped = W('Tchéquie — ignorée : licence non déclarée.', 'Czech Republic — skipped: licence not declared.', 'Tschechien — übersprungen: Lizenz nicht erklärt.', 'República Checa — omitida: licencia no declarada.')
+    skipped = W('Licence non déclarée : Tchéquie.', 'Licence not declared: Czech Republic.', 'Lizenz nicht erklärt: Tschechien.', 'Licencia no declarada: República Checa.')
     # ---- the general screen: the zones wait for the TICK, they are not « à lire avec l'EAD »
     got = c.js("() => Object.fromEntries([...document.querySelectorAll('[data-state-sentence] [data-filter]')].map(b => [b.dataset.filter, b.textContent.trim()]))")
     c.ok('ead' not in got and 'personal' in got, str(got), 'the state sentence counts the two zones as « attend la coche d\'usage personnel » and never as « à lire avec l\'EAD »')
@@ -13765,5 +13771,5 @@ def l210(c):
     c.ok(order[0] >= 0 and order[1] > order[0], order, 'with no tick AND no account the tick is said first, then the account (the link to the keys)')
     # ---- the guard of the launcher skipped a source: « ignorée : licence non déclarée »
     out = c.js("() => import('/modules/data/ead.js').then(m => m.eadResultOf({ results: [{ source: 'anscr', zone: 'cz', state: 'not-tried', code: 'personal-undeclared' }], stopped: '' }))")
-    c.eq([[norm(x) for x in out['lines']], out['level']], [[norm(skipped)], 'ok'], 'the result says the zone skipped by the guard of the launcher: « ignorée : licence non déclarée »', what='skipped')
+    c.eq([[norm(x) for x in out['lines']], out['level']], [[norm(skipped)], 'ok'], 'the result says the zone skipped by the guard of the launcher: « Licence non déclarée : {pays}. »', what='skipped')
     c.check_errors()
