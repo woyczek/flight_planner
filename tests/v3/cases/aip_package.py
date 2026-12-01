@@ -4,6 +4,7 @@ This is the file of the cases of a FAMILY: the cases of a family go in their own
 
 Rules covered
   * K742 the archive is read bounded and nothing is extracted: only the members of the profile are read, found under ONE root, an unlisted member (and a name that climbs) is never read nor written, a package that is not an archive, that holds a member twice, a member too large or a total too large is refused with a reason of the closed list.
+  * K764 the local inventory of the loose chart PDFs (SOG-0746, lot E): no network, nothing interpreted, the manifest says what it does not establish, the bounds, the link.
   * K743 the model reader of the family, through `common.convert_package`: the edition, the points and the legs from the tables, the State printed on the cover, the refusals, the roles that the profile does not name, the page readers bounded.
 """
 import json
@@ -151,3 +152,65 @@ def k743(c):
     took = time.monotonic() - started
     c.ok(len(many) <= package.MAX_ROWS and took < 10 and len(text) <= package.MAX_MEMBER * 2, f'{len(many)} rows, {took:.1f} s', 'a table of 150 000 rows is read for at most 100 000, a page of 2 000 000 tags in a few seconds: the page readers are the standard parser, bounded, no pattern runs on a page')
     c.eq(package.rows_of('<table><tr><td>A<script>evil()</script></td><td><!-- hidden -->B</td></tr></table>'), [['A', 'B']], 'script, style and comments are never a cell', what='no script')
+
+
+@case('K764', 'SOG-0746 lot E (the tools of the workstation, 1): `tools/aip_local_inventory.py` lists and hashes the loose chart PDFs kept under `data/local` — by the aerodrome code that their NAME carries, for the authorities asked — WITHOUT network, without interpreting anything (`read: false`, `fullAip: false`, `sourceOwnershipVerified: false`), skipping and saying what is a link, too large, outside `local/` or not a PDF, and refusing an authority or a list outside the bounds',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0746 (the backlog, lot E; K714 of the user\'s tool): « inventaire local des cartes retenues, sans réseau » — invented tree of invented files (a PDF header and a few bytes); the manifest is written whole or not at all, a link is never written through')
+def k764(c):
+    import io
+    import contextlib
+    import socket
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    import aip_local_inventory as INV
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td)
+        local = data / 'local'
+        for rel, body in (('upload/EGLL_chart_1.pdf', b'%PDF-1.4 invented one'), ('other/copy of EGLL.pdf', b'%PDF-1.4 invented one'), ('upload/EGKK-chart.pdf', b'%PDF-1.4 invented two'), ('upload/EIDW_sid.pdf', b'not a pdf at all'),
+                          ('upload/LFPG_chart.pdf', b'%PDF-1.4 other authority'), ('upload/notes.txt', b'EGLL'), ('upload/XEGLLX.pdf', b'%PDF-1.4 letters around the code')):
+            (local / rel).parent.mkdir(parents=True, exist_ok=True)
+            (local / rel).write_bytes(body)
+        (data / 'outside.pdf').write_bytes(b'%PDF-1.4 EGLL outside')
+        with patch.object(socket, 'socket', side_effect=AssertionError('no network')):
+            report = INV.scan(data, ('EG', 'EI'), ('EGLL', 'EGSS'))
+        c.eq(({k: v for k, v in report['airports'].items()}, report['missingRequired'], [(x['file'], x['airportClaim']) for x in report['files']], report['skipped']),
+             ({'EGKK': {'copies': 1, 'distinctOriginals': 1}, 'EGLL': {'copies': 2, 'distinctOriginals': 1}}, ['EGSS'],
+              [('local/other/copy of EGLL.pdf', 'EGLL'), ('local/upload/EGKK-chart.pdf', 'EGKK'), ('local/upload/EGLL_chart_1.pdf', 'EGLL')], [{'file': 'local/upload/EIDW_sid.pdf', 'reason': 'not-pdf'}]),
+             'the aerodrome of each file comes from its name alone; two copies of the same bytes are two copies of ONE original; letters around the code, another authority, a file outside `local/` and a file that is not a PDF are not claims; what is not a PDF is said', what='scan')
+        c.eq((report['read'], report['fullAip'], report['sourceOwnershipVerified'], len(report['files'][0]['sha256'])), (False, False, False, 64), 'the manifest says what it does NOT establish: nothing was read as a PDF, it is not a full AIP, the owner is not verified', what='says')
+        with patch.object(INV, 'MAX_PDF_BYTES', 10):
+            small = INV.scan(data, ('EG',))
+        c.eq((len(small['files']), sorted(x['reason'] for x in small['skipped'])), (0, ['path-or-size'] * 3), 'a file over the bound is skipped and said, never hashed', what='size')
+        bad = []
+        for authorities, required in ((('E',), ()), (('EG', 'eg'), ()), (tuple('A%s' % chr(65 + i) for i in range(13)), ()), (('EG',), ('LFPG',)), (('EG',), tuple('EG%s%s' % (chr(65 + i // 26), chr(65 + i % 26)) for i in range(41)))):
+            try:
+                INV.scan(data, authorities, required)
+                bad.append((authorities, required))
+            except ValueError:
+                pass
+        c.eq(bad, [], 'an authority that is not two capitals, more than twelve, an airport of another authority, more than forty airports: refused', what='bounds')
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(socket, 'socket', side_effect=AssertionError('no network')):
+            code = INV.main(['--data', str(data), '--authorities', 'EG', 'EI', '--required', 'EGLL'])
+        manifest = data / 'local' / 'aip_inventory' / 'EG-EI.json'
+        said = json.loads(out.getvalue())
+        c.eq((code, said['ok'], said['read'], said['fullAip'], json.loads(manifest.read_text(encoding='utf-8'))['airports'], [p.name for p in manifest.parent.iterdir()]), (0, True, False, False, {'EGKK': {'copies': 1, 'distinctOriginals': 1}, 'EGLL': {'copies': 2, 'distinctOriginals': 1}}, ['EG-EI.json']),
+             'the command line writes the manifest, whole, and leaves nothing else in the folder', what='main')
+        with contextlib.redirect_stdout(io.StringIO()) as nothing:
+            none = INV.main(['--data', str(data / 'absent')])
+        c.eq(none, 1, 'a data folder with no retained `local/` is an error said in one line, not a trace', what='no folder')
+        try:
+            target = data / 'local' / 'aip_inventory' / 'link.json'
+            target.symlink_to(data / 'outside.pdf')
+            linked = True
+        except (OSError, NotImplementedError):
+            linked = False      # this workstation cannot make a link: the case of the link is not played here
+        if linked:
+            try:
+                INV.write(target, {'x': 1})
+                wrote = True
+            except ValueError:
+                wrote = False
+            c.eq((wrote, (data / 'outside.pdf').read_bytes()), (False, b'%PDF-1.4 EGLL outside'), 'a manifest is never written through a link', what='link')
