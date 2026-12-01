@@ -11953,9 +11953,11 @@ _L181_GAINS = {
 }
 
 
-@case('L181', 'Données: the three states of a country (SOG-0568) — up to date (plain green), up to date with a reread possible (the same green STRIPED, a ring, « à jour · relecture possible »), to do (brown, unchanged); the sheet says what a reread (« Relire ce pays », no download) or an update (« Mettre à jour ce pays », one page) brings, in the words of the gains table; never a grey button; ONE « Relire tous les pays (n) » above the lists (two countries at least), never started by itself; a reread builds without any download', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+@case('L181', 'Données: the three states of a country (SOG-0568) — up to date (plain green), up to date with a reread possible (the same green STRIPED, a ring, « à jour · relecture possible »), to do (brown, unchanged); the sheet says what a reread (« Relire ce pays », no download) or an update (« Mettre à jour ce pays », one page) brings, in the words of the gains table; no gesture drawn when it has nothing to do (SOG-0568; the grey button of a block of source, waiting for a tick or an account, is held by L210); ONE « Relire tous les pays (n) » above the lists (two countries at least), never started by itself; a reread builds without any download', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule='SOG-0568 (the user: « tous les pays sont à mettre à jour. le souci, on ne va pas le faire, simplement pour une évolution mineure du parser… »; the ergonomist\'s three states and the mockup modules/data/maquette/trois_etats.html): base/status gives each up-to-date country its `gains` { redo, update } (tools/base_gains.py); the screen shows the state 2 as the green STRIPED (map, list card bar) with a ring, never the brown of the out of date, says « Une relecture apporte : … Sans téléchargement. » with « Relire ce pays » and « Une mise à jour apporte : … Avec téléchargement d\'une page. » with « Mettre à jour ce pays » (a country can have both), no « Mettre à jour » for a country with nothing to receive, one « Relire tous les pays (n) » above every list (offered from two countries), and the reread runs base/build alone: no base/fetch')
 def l181(c):
+    # the gestures of the STATE of the country: the ones outside the blocks of its sources (SOG-0568: a gesture that has NOTHING to do is not drawn; one that waits for a tick or an account stays drawn, off, inside its block of source: L210)
+    grey = lambda sh: c.js("(q) => [...document.querySelectorAll(q + ' button[disabled][data-act]')].filter(b => !b.closest('[data-sheet-source]')).length", sh)
     lang = c.lang
     W = _L181[lang]
     li = ['fr', 'en', 'de', 'es'].index(lang)
@@ -12026,7 +12028,7 @@ def l181(c):
     btns = c.js(f"[...document.querySelectorAll('{sh} .d-gains button')].map(b => [b.dataset.act, b.disabled, b.classList.contains('primary'), b.textContent.replace(/\\s+/g, ' ').trim()])")
     c.eq([[b[0], b[1], b[2], norm(b[3])] for b in btns], [['sheet-reread', False, True, norm(W['btnRedo'])], ['sheet-update', False, False, norm(W['btnUpd'])]],
          'two gestures, two verbs: « Relire ce pays » (primary) and « Mettre à jour ce pays »; none grey', what='buttons')
-    c.eq([c.count(f'{sh} [data-sheet-now]'), c.count(f'{sh} button[disabled][data-act]')], [0, 0], 'no « Rien à faire » next to something to receive, no grey button', what='no fresh head')
+    c.eq([c.count(f'{sh} [data-sheet-now]'), grey(sh)], [0, 0], 'no « Rien à faire » next to something to receive, and no gesture of the STATE drawn grey (a block of source is not counted)', what='no fresh head')
     c.ok('Mettre à jour' not in c.text(f'{sh} [data-gain=redo]') and 'Update' not in c.text(f'{sh} [data-gain=redo]'), c.text(f'{sh} [data-gain=redo]'), 'the word « mise à jour » is never used for a reread')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{sh} [data-gains]').scrollIntoView({{ block: 'center' }})")
@@ -12041,8 +12043,8 @@ def l181(c):
     # ---- 6. the sheet of Spain (nothing to receive): the sentence, no button at all
     open_sheet('at')
     c.until("!!document.querySelector('[data-sheet=at] [data-sheet-now]')", timeout=15000, what='the head of the sheet of Austria (the state is read, the list of the cycle too)')
-    c.eq([norm(c.text('[data-sheet=at] [data-sheet-now]')), c.count('[data-sheet=at] [data-act=sheet-update]'), c.count('[data-sheet=at] [data-act=sheet-reread]'), c.count('[data-sheet=at] button[disabled][data-act]')], [norm(W['fresh']), 0, 0, 0],
-         'a country with nothing to receive: « Rien à faire : cycle en cours, lu par la version actuelle. », no « Mettre à jour », no « Relire », no grey button', what='fresh sheet')
+    c.eq([norm(c.text('[data-sheet=at] [data-sheet-now]')), c.count('[data-sheet=at] [data-act=sheet-update]'), c.count('[data-sheet=at] [data-act=sheet-reread]'), grey('[data-sheet=at]')], [norm(W['fresh']), 0, 0, 0],
+         'a country with nothing to receive: « Rien à faire : cycle en cours, lu par la version actuelle. », no « Mettre à jour », no « Relire », no gesture drawn that has nothing to do (a block of source is not counted)', what='fresh sheet')
     if c.width in (390, 1280):
         c.shot(f'L181_{c.width}_{lang}_sheet_fresh.png')
     close_sheet()
