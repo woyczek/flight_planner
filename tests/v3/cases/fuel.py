@@ -13809,6 +13809,137 @@ def f378(c):
     c.shot(f'F378_{c.design}_1280_{c.lang}.png')
 
 
+@case('F379', 'A verdict kept with a route taken from the computation is a DATED fact: same rules (rad.start) and same reading '
+      '(rad.reading) as an answer of the session, or the rules in force not learnt yet: « Contrôle du {date}, règles en vigueur à partir du '
+      '{rad.start} : '
+      'aucun écart détecté. » (or its count, or « non vérifiable »), and « Copier pour Eurocontrol » says the same after « Route copiée. », '
+      'no second check; once a computation or a check of the session learns other rules or another reading: « Contrôle du {date} à '
+      'refaire : les règles ou leur lecture ont changé depuis. » with « Contrôler », the copy copies AT ONCE, never says the old verdict, '
+      'runs no check (no call to the launcher) and says « Route copiée. Le contrôle de la suite est à refaire (dernier : {date}). », the '
+      'copied text the ICAO message alone; a route without the three values: « Contrôle à refaire : il date d’une version précédente. »; never a silent check at the '
+      'opening', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0771 (the ergonomist, 1 Dec: « un verdict gardé avec une route est un fait DATÉ, jamais une phrase au présent » ; the '
+      'relay: rad.reading, the integer RULES_READING of AeroDB, in the answer of the computation and of the check; the ergonomist\'s choice A: '
+      'the rules in force unknown keep the dated verdict, which names its rules); the words in four '
+      'languages (copy_said.js KEPT); a fake launcher, invented routes, days and cycles (never a route of the user)')
+def f379(c):
+    # A. the three states on FABRICATED routes (copy_said.js, a pure module): a verdict of another cycle is never said again
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const CS = await import('/modules/fuel/copy_said.js'),
+        tt = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+        R = (o = {}) => ({ text: 'XQAA1 XQPNT XQAA2', from: 'engine', checkN: 0, incomplete: false, violations: 0,
+          checked: { on: '2031-03-04', rad: '2031-02-20', reading: 1 }, ...o }),
+        now = (rad, reading) => ({ rad, reading }),
+        st = (r, n, taken = '') => { const k = CS.keptState(r, null, n, taken, 'fr');
+          return [k?.state ?? null, CS.keptLine(k, tt), k?.out ? CS.copySaid(k.out, tt) : null]; },
+        vio = (r, n) => CS.violationsOf(r, null, CS.keptState(r, null, n, '', 'fr'));
+      return { same: st(R(), now('2031-02-20', 1)), two: st(R({ checkN: 2, violations: 2 }), now('2031-02-20', 1)),
+        inc: st(R({ incomplete: true }), now('2031-02-20', 1)), cycle: st(R(), now('2031-03-20', 1)), reading: st(R(), now('2031-02-20', 2)),
+        unread: st(R(), null), old: st(R({ checked: undefined }), now('2031-02-20', 1)),
+        junk: st(R({ checked: { on: '2031-13-45', rad: 'x', reading: -1 } }), now('2031-02-20', 1)),
+        later: st(R({ checked: { on: '2031-03-24', rad: '2031-04-15', reading: 1 } }), now('2031-04-15', 1)),
+        taken: st(R(), null, 'XQAA1 XQPNT XQAA2'), typed: st(R({ from: 'typed' }), now('2031-02-20', 1)),
+        vio: [vio(R({ violations: 2 }), now('2031-03-20', 1)), CS.violationsOf(R({ violations: 2 }), null, { state: 1 })],
+        stamp: CS.stampOf({ start: '2031-02-20', reading: 1 }, '2031-03-04T22:10:00Z'), bad: CS.stampOf({ start: '20/02/2031', reading: 1.5 }, 'x'),
+        redo: [R(), R({ checked: undefined })].map(r => CS.copySaid(CS.copyOut(CS.keptState(r, null, now('2031-03-20', 1), '', 'fr')), tt)),
+        can: [CS.canCheck(true, null), CS.canCheck(true, now('2031-03-20', 1)), CS.canCheck(true, now('', null)), CS.canCheck(false, null)] };
+    }""")
+    D0 = 'Contrôle du 04/03/2031, règles en vigueur à partir du 20/02/2031 : aucun écart détecté.'
+    Dn = 'Contrôle du 04/03/2031, règles en vigueur à partir du 20/02/2031 : 2 écart(s).'
+    REDO = 'Contrôle du 04/03/2031 à refaire : les règles ou leur lecture ont changé depuis.'
+    c.eq(got['same'], [2, D0, 'Route copiée. ' + D0], 'same rules, same reading: the verdict said DATED, the copy says the same',
+         what='state 2')
+    c.eq([got['two'], got['inc'][:2]], [[2, Dn, 'Route copiée. ' + Dn], [2, 'Contrôle du 04/03/2031, règles en vigueur à partir du 20/02/2031 : non vérifiable.']],
+         'state 2: its count, or « non vérifiable »', what='state 2 count')
+    c.eq([got['cycle'], got['reading']], [[3, REDO, None]] * 2, 'a verdict of another cycle, or of another reading of the rules: NOT said '
+         'again (red before: no state at all, « aucun écart » said by the copy)', what='state 3')
+    c.eq(got['unread'], [2, D0, 'Route copiée. ' + D0], 'the rules in force not learnt in the session (no silent check at the opening): '
+         'the dated verdict, naming its rules, stays (the ergonomist\'s choice A)', what='unread')
+    OLD = [3, 'Contrôle à refaire : il date d’une version précédente.', None]
+    c.eq([got['old'], got['junk']], [OLD, OLD], 'a route without the three values (or with values that are not ones, data/ is untrusted): '
+         'not said again', what='old')
+    LATER = 'Contrôle du 24/03/2031, règles en vigueur à partir du 15/04/2031 : aucun écart détecté.'
+    c.eq(got['later'], [2, LATER, 'Route copiée. ' + LATER], 'rules LATER than the check are right (the engine reads the rules in '
+         'force at the DATE OF THE FLIGHT, a flight planned before the next cycle): state 2, « à partir du » says they are the rules to '
+         'come — never « corrected »', what='later rules')
+    c.eq(got['taken'], [1, '', 'Route copiée. Contrôle : aucun écart détecté.'], 'taken from an answer of the session: a check of the '
+         'session, said in the present as before', what='state 1')
+    c.eq(got['typed'], [None, '', None], 'a typed route keeps nothing', what='typed')
+    c.eq(got['vio'], [0, 2], 'the known rules a route breaks are said in the present only for a check of the session', what='violations')
+    c.eq([got['stamp'], got['bad']], [{'on': '2031-03-04', 'rad': '2031-02-20', 'reading': 1}, {'on': '', 'rad': '', 'reading': None}],
+         'the three values kept at the taking, closed values', what='stamp')
+    REDO_COPY = 'Route copiée. Le contrôle de la suite est à refaire (dernier : 04/03/2031).'
+    c.eq(got['redo'], [REDO_COPY, 'Route copiée. Le contrôle de la suite est à refaire.'], 'state 3: the copy never says the old '
+         'verdict; the day of the last check, without the parenthesis when it was not kept', what='state 3 copy')
+    c.eq(got['can'], [True, True, False, False], '« Contrôler » impossible without a launcher, or after an answer without RAD workbook',
+         what='can check')
+    # B. the screen at 390: a route taken earlier, its check of 4 March under the rules of 20 February; the launcher answers under the
+    # rules of 20 March (rad.start), reading 1
+    st = _route_launcher(c, ['route/compute'])
+    st['extra'] = {'rad': {'title': 'RAD test', 'start': '2031-03-20', 'reading': 1}}
+    st['extra_check'] = {'rad': {'title': 'RAD test', 'start': '2031-03-20', 'reading': 1}}
+    TEXT = 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML'
+    K = f'{FUEL} [data-rkept]'
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    checks = lambda: [x for x in st['posts'] if (x.get('args') or {}).get('action') == 'check']
+
+    def seeded(rad, on='2031-03-04'):
+        docs = proc_flight()
+        for d in docs:
+            if d[0].endswith('current_flight.json'):
+                d[1]['route'].update(text=TEXT, **{'from': 'engine'}, typed=[], checkN=0, incomplete=False, violations=0,
+                                     checked={'on': on, 'rad': rad, 'reading': 1})
+        c.open('fuel', docs=proc_docs() + docs, airfields=True)
+        wait_quote(c)
+        to_step(c, 1)
+
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    seeded('2031-02-20')
+    c.until(f"!!document.querySelector('{K}:not([hidden])')", timeout=10000, what='the kept verdict said (red before: no line)')
+    c.eq([norm(c.text(f'{K} [data-rkepttext]') or ''), c.shown(f'{K} [data-rkeptgo]')], [D0, False],
+         'at the opening, nothing checked in silence: the rules in force are not learnt yet, the dated verdict names its rules', what='opening')
+    c.js(f"document.querySelector('{K}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F379_{c.design}_390_{c.lang}_state2_opening.png')
+    c.eq(len(checks()), 0, 'no silent check at the opening', what='no silent check')
+    _compute_now(c, st)
+    c.until(f"(document.querySelector('{K} [data-rkepttext]')?.textContent || '').includes('ont changé')", timeout=10000,
+            what='the rules of the answer differ from those of the route')
+    c.eq(norm(c.text(f'{K} [data-rkepttext]') or ''), REDO, 'state 3: the verdict is not said again', what='state 3 screen')
+    c.ok(c.shown(f'{K} [data-rkeptgo]'), 'hidden', '« Contrôler » beside')
+    c.js(f"document.querySelector('{K}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F379_{c.design}_390_{c.lang}_state3.png')
+    # the copy in state 3 (the ergonomist): copied AT ONCE, never the old verdict, no check, no call to the launcher
+    n0 = len(st['posts'])
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until(f"{said}.some(n => n.startsWith('Route copiée'))", timeout=15000, what='the copy said')
+    c.wait(800)
+    c.eq([c.js(said), len(st['posts']) - n0], [[REDO_COPY], 0],
+         'state 3: ONE notification, the check to redo, no check, no call to the launcher (red before: the copy ran a check)', what='state 3 copy')
+    c.ok(c.shown(f'{K} [data-rkeptgo]'), 'hidden', '« Contrôler » stays beside the line of state 3')
+    c.js(f"document.querySelector('{FUEL} [data-fplfold]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F379_{c.design}_390_{c.lang}_state3_copied.png')
+    # state 2: the same route, checked under the rules of the answer
+    seeded('2031-03-20', '2031-03-24')  # a check of 24 March under the rules of 20 March (never rules later than the check)
+    _compute_now(c, st)
+    D2 = 'Contrôle du 24/03/2031, règles en vigueur à partir du 20/03/2031 : aucun écart détecté.'
+    c.until(f"(document.querySelector('{K} [data-rkepttext]')?.textContent || '').includes('aucun écart')", timeout=10000, what='state 2')
+    c.eq([norm(c.text(f'{K} [data-rkepttext]') or ''), c.shown(f'{K} [data-rkeptgo]')], [D2, False],
+         'state 2: the verdict said dated, no « Contrôler »', what='state 2 screen')
+    c.js(f"document.querySelector('{K}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F379_{c.design}_390_{c.lang}_state2.png')
+    n0 = len(checks())
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until(f"{said}.length > 0", timeout=5000, what='the copy said')
+    c.wait(800)
+    c.eq([c.js(said), len(checks()) - n0], [['Route copiée. ' + D2], 0], 'the copy says exactly what the screen says, ONE notification, '
+         'no second check', what='state 2 copy')
+    c.shot(f'F379_{c.design}_390_{c.lang}_state2_copied.png')
+
+
 @case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,

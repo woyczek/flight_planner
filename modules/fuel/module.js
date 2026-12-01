@@ -2986,7 +2986,7 @@ function renderPlanBody() {
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
       <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
       <p class="fu-natline" data-natline hidden></p><div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><div class="fu-rbound" data-rbound hidden></div><p class="f-muted" data-rvia hidden></p><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rnoproc" data-rnoproc hidden></div>
-      <div data-routealts></div><p class="f-row f-warn fu-rage" data-rstale hidden><span data-rstaletext></span><button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button></p><p class="f-muted" data-rtime hidden aria-live="polite"></p>
+      <div data-routealts></div><p class="f-row f-muted fu-rage" data-rkept hidden><span data-rkepttext></span><button type="button" class="fu-linkbtn" data-do="rcheck" data-rkeptgo>${esc(tt(TX.rCheck))}</button></p><p class="f-row f-warn fu-rage" data-rstale hidden><span data-rstaletext></span><button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button></p><p class="f-muted" data-rtime hidden aria-live="polite"></p>
       <p class="f-warn" data-unres></p>
       <p class="f-warn" data-rwarn></p>
       <p class="f-muted" data-natwarn hidden></p><p class="f-muted" data-awywarn hidden></p><div class="fu-rread" data-rread hidden></div>
@@ -4600,6 +4600,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
       RF.TX.waitCompute : RF.TX.waitCheck), () => routeAsk(act)) : ''); // SOG-0658 : le poste occupé, la demande attend et part seule
     return noCheck(n.message || (RF.TX.rWhy[n.reason] ? tt(RF.TX.rWhy[n.reason]) : tt(TX.rFail)));
   }
+  S.radNow = CS.nowOf(n), staleDraw(S.C); // SOG-0771 : les règles en vigueur d'après cette réponse ; le verdict gardé redit
   if (act === 'check') {
     const a = n.plans[0];
     S.rcheck = {
@@ -4618,6 +4619,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
       n: lines.length,
       incomplete: a?.incomplete === true
     });
+    if (r.from === 'engine' && S.flight.route === r) Object.assign(r, CS.restamp(S.rcheck, n)), saveFlight(); // SOG-0771
     renderPts();
     refresh();
     routeDrawn(s);
@@ -5483,7 +5485,7 @@ async function fplCopy(net = '') {
     }) : '', ...RLN.jumpLines(S.rjumps, S.flight.route?.text, RLH)].filter(Boolean).join(' '); // SOG-0735 (c) : les sauts, repris
   // SOG-0736 (3) : copié dans le geste (Safari sur iPhone refuse après une attente) ; une route contrôlée inchangée (S.rcheck, ou prise
   // du calcul : jugée par le moteur, routeViolations) redit son résultat dans CETTE notification, sans relancer le contrôle
-  const kept = CS.keptOf(S.flight.route, S.rcheck, routeViolations()),
+  const kept = CS.copyOut(keptNow()), // SOG-0771 : état 3, « contrôle à refaire », aucun contrôle lancé
     more = `${hf ? ` ${tt(TX.fplNoHf)}` : ''}${direct ? ` ${direct}` : ''}${stale ? ` ${stale}` : ''}`;
   // SOG-0752 : IVAO, VATSIM : les quatre phrases de la copie avec leurs mots (un texte seulement montré : celles de la copie) ; une note
   const rows = ivao ? IV.TX.said : net && !shown ? VS.TX.said : null;
@@ -6618,8 +6620,10 @@ function routeTake(i) {
     calcFl: [a.fl, S.ralts?.fl, S.ralts?.n?.level?.fl].find(flOk) ?? null,
     violations: a.faulty ? a.violations : 0, // SOG-0532 (4) : dit avant « Copier pour Eurocontrol »
     checkN: faultsOf(a).length, // SOG-0736 (3) : redits par la copie, comptés comme « Contrôler » les compte
-    incomplete: a.incomplete === true
+    incomplete: a.incomplete === true,
+    checked: CS.stampOf(R0?.n?.rad, R0?.computed_at) // SOG-0771 : le jour, l'édition des règles et leur lecture
   });
+  S.rtaken = R0?.n && R0.n === S.radNow?.n ? a.route : ''; // SOG-0771 : pris d'une réponse de la séance = contrôle de la séance
   ta.dispatchEvent(new Event('change', {
     bubbles: true
   }));
@@ -6923,18 +6927,14 @@ function verdictsHtml(a, open = false) {
   return group(R.violates, 'violates', tt(RR.ROWS.groupViolates), 'f-warn') + group(R.unverifiable, 'unverifiable', open ? unverifTitle(R
     .unverifiable) : tt(TX.rSeeWhy), 'f-warn') + level + levelNote + note;
 }
-/** SOG-0532 (4) : le nombre des règles connues que la route du vol enfreint — celle prise d'un calcul (route.violations, une entrée de
- *  data/ : entier borné), sinon le jugement de « Contrôler » sur CE texte ; 0 sinon. */
-function routeViolations() {
-  const r = S.flight?.route || {},
-    n = v => Number.isInteger(v) && v > 0 && v <= 300 ? v : 0;
-  if (r.from === 'engine') return n(r.violations);
-  return S.rcheck && S.rcheck.text === String(r.text || '') ? n(S.rcheck.violations) : 0;
-}
+/** SOG-0532 (4) : le nombre des règles connues que la route du vol enfreint (copy_said.js violationsOf ; SOG-0771 : au présent seulement). */
+const routeViolations = () => CS.violationsOf(S.flight?.route, S.rcheck, keptNow());
+const keptNow = () => S.flight && CS.keptState(S.flight.route, S.rcheck, S.radNow, S.rtaken, S.ctx.lang()); // SOG-0771 (copy_said.js)
 /** SOG-0572 (après SOG-0533) : l'état d'une route prise périmée, avec « Recalculer », sous la liste des itinéraires ; cachée sinon. */
 function staleDraw(C) {
   const p = S.body?.querySelector('[data-rstale]'),
     x = routeStale(C);
+  CS.keptPaint(S.body?.querySelector('[data-rkept]'), x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow)); // SOG-0771
   if (!p) return;
   // SOG-0572 (l'ergonome) : l'état de la ROUTE, dit sous la liste avec le seul « Recalculer » de l'étape, ou le niveau seul
   p.hidden = !x;
