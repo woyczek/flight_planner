@@ -23,6 +23,7 @@ export const TX = {
   offline: ['Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol copié, page de VATSIM ouverte » à la place de « Route copiée »
   said: {
+    copied: ['Plan de vol copié, page de VATSIM ouverte.'], // SOG-0771 : la tête d'un verdict gardé redit daté
     copyChecked: ['Plan de vol copié, page de VATSIM ouverte. Le contrôle y trouve {n} écart(s) : voir sous la route.'],
     copyCheckOk: ['Plan de vol copié, page de VATSIM ouverte. Contrôle : aucun écart détecté.'],
     copyIncomplete: ['Plan de vol copié, page de VATSIM ouverte. Contrôle incomplet faute de données : à vérifier sous la route.'],

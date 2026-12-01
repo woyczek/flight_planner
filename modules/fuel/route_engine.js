@@ -801,6 +801,10 @@ export function radOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const arr = (x, n) => Array.isArray(x) ? x.slice(0, n) : [];
   return {
+    // SOG-0771 : l'édition des règles (« Valid From », une date AAAA-MM-JJ réelle, sinon '') et leur lecture par le moteur (l'entier
+    // RULES_READING d'AeroDB, sinon null) : gardées avec une route prise, comparées à celles de la séance (copy_said.js keptState)
+    start: (d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) ? d : '')(text(own(v, 'start'), 10)),
+    reading: Number.isInteger(own(v, 'reading')) && own(v, 'reading') >= 0 && own(v, 'reading') <= 1e6 ? own(v, 'reading') : null,
     decided: int(own(v, 'decided')),
     review: int(own(v, 'review')),
     findings: int(own(v, 'findings')),

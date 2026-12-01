@@ -32,6 +32,7 @@ export const TX = {
   offline: ['Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol ouvert sur IVAO » à la place de « Route copiée »
   said: {
+    copied: ['Plan de vol ouvert sur IVAO.'], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
     copyChecked: ['Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir sous la route.'],
     copyCheckOk: ['Plan de vol ouvert sur IVAO. Contrôle : aucun écart détecté.'],
     copyIncomplete: ['Plan de vol ouvert sur IVAO. Contrôle incomplet faute de données : à vérifier sous la route.'],
