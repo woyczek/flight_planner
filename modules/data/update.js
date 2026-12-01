@@ -104,6 +104,7 @@ export function planText(dp) {
     [dp.upToDate, TX.upd.planOk],
     [dp.waiting, TX.upd.planWait],
     [dp.ead || [], TX.upd.planEad],
+    [dp.pkg || [], TX.upd.planPkg],
     [dp.personal, TX.upd.planTick]
   ].filter(([l]) => l.length).map(([l, t]) => tt(t, {
     z: z(l.length)

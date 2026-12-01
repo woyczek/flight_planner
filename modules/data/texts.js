@@ -254,6 +254,121 @@ export const TX = {
       failed: ['la lecture a échoué', 'the reading failed', 'das Lesen ist fehlgeschlagen', 'la lectura ha fallado']
     }
   },
+  // SOG-0746 (lot E réseau, 1er déc. 2026) : la fiche d'une source dont le PAQUET complet se prend sur le site de l'éditeur au GESTE de l'utilisateur (base/package : les Pays-Bas, l'Estonie) — les mots de l'ergonome et ses neuf retouches ;
+  // « Édition » nomme l'édition en vigueur (sa date), « {h} » l'hôte que le lanceur dit (à défaut l'éditeur) ; en anglais UN seul mot pour le geste : « take »
+  pkg: {
+    find: ['Chercher le paquet sur {h}', 'Look for the package on {h}', 'Paket auf {h} suchen', 'Buscar el paquete en {h}'],
+    finding: ['Recherche du paquet sur {h}…', 'Looking for the package on {h}…', 'Paket wird auf {h} gesucht…',
+      'Buscando el paquete en {h}…'
+    ],
+    found: ['Édition du {d} : {size} seront pris sur {h}.', 'Edition of {d}: {size} will be taken from {h}.',
+      'Ausgabe vom {d}: {size} werden von {h} geholt.',
+      'Edición del {d}: se tomarán {size} de {h}.'
+    ],
+    take: ['Prendre ce paquet', 'Take this package', 'Dieses Paket holen', 'Tomar este paquete'],
+    free: ['Place libre sur ce poste : {free}.', 'Free room on this workstation: {free}.', 'Freier Platz auf diesem Rechner: {free}.',
+      'Espacio libre en este equipo: {free}.'
+    ],
+    next: ['Édition suivante : en vigueur le {d}.', 'Next edition: in force on {d}.', 'Nächste Ausgabe: gültig ab {d}.',
+      'Edición siguiente: en vigor el {d}.'
+    ],
+    installed: ['Édition du {d} : déjà installée. Rien à prendre.', 'Edition of {d}: already installed. Nothing to take.',
+      'Ausgabe vom {d}: bereits installiert. Nichts zu holen.', 'Edición del {d}: ya instalada. Nada que tomar.'
+    ],
+    installedOn: ['Édition du {d} : déjà installée le {dep}. Rien à prendre.',
+      'Edition of {d}: already installed on {dep}. Nothing to take.',
+      'Ausgabe vom {d}: bereits am {dep} installiert. Nichts zu holen.', 'Edición del {d}: ya instalada el {dep}. Nada que tomar.'
+    ],
+    noSize: ['Édition du {d} : l’éditeur n’annonce pas la taille du paquet. Déposez-le à la main.',
+      'Edition of {d}: the publisher does not announce the size of the package. Drop it by hand.',
+      'Ausgabe vom {d}: Der Herausgeber gibt die Größe des Pakets nicht an. Legen Sie es von Hand ab.',
+      'Edición del {d}: el editor no anuncia el tamaño del paquete. Deposítelo a mano.'
+    ],
+    // R2 : le plafond est celui du lanceur, dit tel quel ; pas de « place libre » dans ce cas
+    over: ['Édition du {d} : {size}. Le lanceur ne prend pas plus de {max} : déposez le paquet à la main.',
+      'Edition of {d}: {size}. The launcher does not take more than {max}: drop the package by hand.',
+      'Ausgabe vom {d}: {size}. Der Starter holt nicht mehr als {max}: Legen Sie das Paket von Hand ab.',
+      'Edición del {d}: {size}. El lanzador no toma más de {max}: deposite el paquete a mano.'
+    ],
+    // R1 : `find` ne rend pas le BESOIN (la marge est une constante du lanceur) ; la phrase dit la place libre et ce qu'on peut faire ; « Chercher » reste ; le dépôt à la main ne demande pas moins de place
+    noRoom: [
+      'Édition du {d} : {size}. La place libre de ce poste ({free}) ne suffit pas pour le prendre et le lire. Libérez de la place, puis cherchez de nouveau.',
+      'Edition of {d}: {size}. The free room of this workstation ({free}) is not enough to take it and read it. Free some room, then look again.',
+      'Ausgabe vom {d}: {size}. Der freie Platz dieses Rechners ({free}) reicht nicht, um es zu holen und zu lesen. Schaffen Sie Platz und suchen Sie dann erneut.',
+      'Edición del {d}: {size}. El espacio libre de este equipo ({free}) no basta para tomarlo y leerlo. Libere espacio y busque de nuevo.'
+    ],
+    // R3 : sans code, pas de parenthèse
+    refused: ['{h} a refusé la demande ({code}). Déposez le paquet à la main.',
+      '{h} refused the request ({code}). Drop the package by hand.',
+      '{h} hat die Anfrage abgelehnt ({code}). Legen Sie das Paket von Hand ab.',
+      '{h} rechazó la solicitud ({code}). Deposite el paquete a mano.'
+    ],
+    refusedNoCode: ['{h} a refusé la demande. Déposez le paquet à la main.', '{h} refused the request. Drop the package by hand.',
+      '{h} hat die Anfrage abgelehnt. Legen Sie das Paket von Hand ab.', '{h} rechazó la solicitud. Deposite el paquete a mano.'
+    ],
+    why: {
+      // R8 : « changed » dit que le site ne répond plus comme attendu ; « failed » : réessayer ou déposer, « Chercher » est gardé ; « merge-pending » : la phrase du dépôt à la main (TX.up.why)
+      changed: ['Le site de l’éditeur ne répond plus comme attendu : rien n’est installé. Déposez le paquet à la main.',
+        'The publisher’s site no longer answers as expected: nothing is installed. Drop the package by hand.',
+        'Die Seite des Herausgebers antwortet nicht mehr wie erwartet: nichts ist installiert. Legen Sie das Paket von Hand ab.',
+        'El sitio del editor ya no responde como se esperaba: no se ha instalado nada. Deposite el paquete a mano.'
+      ],
+      network: ['{h} ne répond pas : rien n’est installé. Réessayez plus tard, ou déposez le paquet à la main.',
+        '{h} does not answer: nothing is installed. Try again later, or drop the package by hand.',
+        '{h} antwortet nicht: nichts ist installiert. Versuchen Sie es später erneut oder legen Sie das Paket von Hand ab.',
+        '{h} no responde: no se ha instalado nada. Inténtelo más tarde, o deposite el paquete a mano.'
+      ],
+      deadline: ['La prise a dépassé le temps alloué (30 minutes) : rien n’est installé. Déposez le paquet à la main.',
+        'The take went over the time allowed (30 minutes): nothing is installed. Drop the package by hand.',
+        'Das Holen hat die erlaubte Zeit überschritten (30 Minuten): nichts ist installiert. Legen Sie das Paket von Hand ab.',
+        'La toma superó el tiempo permitido (30 minutos): no se ha instalado nada. Deposite el paquete a mano.'
+      ],
+      space: [
+        'La place libre de ce poste ne suffit pas pour prendre et lire ce paquet : rien n’est installé. Libérez de la place, puis cherchez de nouveau.',
+        'The free room of this workstation is not enough to take and read this package: nothing is installed. Free some room, then look again.',
+        'Der freie Platz dieses Rechners reicht nicht, um dieses Paket zu holen und zu lesen: nichts ist installiert. Schaffen Sie Platz und suchen Sie dann erneut.',
+        'El espacio libre de este equipo no basta para tomar y leer este paquete: no se ha instalado nada. Libere espacio y busque de nuevo.'
+      ],
+      'too-large': ['Le lanceur ne prend pas plus de {max} : déposez le paquet à la main.',
+        'The launcher does not take more than {max}: drop the package by hand.',
+        'Der Starter holt nicht mehr als {max}: Legen Sie das Paket von Hand ab.',
+        'El lanzador no toma más de {max}: deposite el paquete a mano.'
+      ],
+      'not-a-package': ['Ce que l’éditeur a envoyé n’est pas un paquet reconnu : rien n’est installé. Déposez le paquet à la main.',
+        'What the publisher sent is not a recognised package: nothing is installed. Drop the package by hand.',
+        'Was der Herausgeber gesendet hat, ist kein erkanntes Paket: nichts ist installiert. Legen Sie das Paket von Hand ab.',
+        'Lo que envió el editor no es un paquete reconocido: no se ha instalado nada. Deposite el paquete a mano.'
+      ],
+      // la cause DEVANT « Réessayez » (contrôle de l'ergonome) : la prise a échoué, rien n'est installé ; la recherche a échoué
+      failed: ['La prise du paquet a échoué : rien n’est installé. Réessayez, ou déposez le paquet à la main.',
+        'Taking the package failed: nothing is installed. Try again, or drop the package by hand.',
+        'Das Holen des Pakets ist fehlgeschlagen: nichts ist installiert. Versuchen Sie es erneut oder legen Sie das Paket von Hand ab.',
+        'La toma del paquete ha fallado: no se ha instalado nada. Inténtelo de nuevo, o deposite el paquete a mano.'
+      ],
+      findFailed: ['La recherche du paquet a échoué. Réessayez, ou déposez le paquet à la main.',
+        'Looking for the package failed. Try again, or drop the package by hand.',
+        'Die Suche nach dem Paket ist fehlgeschlagen. Versuchen Sie es erneut oder legen Sie das Paket von Hand ab.',
+        'La búsqueda del paquete ha fallado. Inténtelo de nuevo, o deposite el paquete a mano.'
+      ]
+    },
+    starting: ['Prise en cours…', 'Taking the package…', 'Das Paket wird geholt…', 'Tomando el paquete…'],
+    progress: ['{done} sur {total} {unit}', '{done} of {total} {unit}', '{done} von {total} {unit}', '{done} de {total} {unit}'],
+    unit: ['Mo', 'MB', 'MB', 'MB'],
+    cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
+    // R4 : sous « Annuler », le dépôt ET les autres mises à jour ; sous « Mettre à jour ce pays », la prise en cours ; rien sous « Choisir le fichier… »
+    waits: ['Le dépôt et les autres mises à jour attendent la fin de la prise.',
+      'The deposit and the other updates wait for the end of the take.',
+      'Die Ablage und die anderen Aktualisierungen warten auf das Ende des Holens.',
+      'El depósito y las demás actualizaciones esperan el final de la toma.'
+    ],
+    takingNote: ['Prise du paquet en cours.', 'Taking the package.', 'Das Paket wird geholt.', 'Tomando el paquete.'],
+    cancelled: ['Prise annulée : rien n’est installé.', 'Take cancelled: nothing is installed.',
+      'Holen abgebrochen: nichts ist installiert.',
+      'Toma cancelada: no se ha instalado nada.'
+    ],
+    // la notification d'une prise réussie : l'origine est dite ICI, une fois (la case montre la ligne ordinaire du dépôt)
+    done: ['Paquet pris sur {h}.', 'Package taken from {h}.', 'Paket von {h} geholt.', 'Paquete tomado de {h}.']
+  },
   // « Choisir le fichier… » (SOG-0199) : l'envoi d'un fichier choisi au lanceur, qui le reconnaît par son contenu
   // SOG-0741 (1er déc. 2026) : la collection d'une source dont l'ENR 3.2 tient en plusieurs PDF (la Finlande) — les mots de l'ergonome : UN seul mot, « PDF » (ni « pièce » ni « fichier ») ; les phrases de l'assemblage (replaced, future, conflict) sont celles de aip.collection.PHRASES
   col: {
@@ -632,6 +747,15 @@ export const TX = {
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD'],
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD']
     ],
+    // SOG-0746 : les zones dont le paquet se prend au geste « Chercher le paquet sur … » de la fiche (les Pays-Bas, l'Estonie) : jamais « attend un fichier »
+    pkg: [
+      ['{n} paquet à prendre à votre demande', '{n} package to take at your request', '{n} Paket auf Anforderung zu holen',
+        '{n} paquete por tomar a petición suya'
+      ],
+      ['{n} paquets à prendre à votre demande', '{n} packages to take at your request', '{n} Pakete auf Anforderung zu holen',
+        '{n} paquetes por tomar a petición suya'
+      ]
+    ],
     // les zones dont la source personnelle n'est pas lue faute de la coche « usage personnel » : aucun fichier à donner
     personal: [
       ['{n} attend la coche d’usage personnel', '{n} waits for the personal-use tick',
@@ -725,6 +849,12 @@ export const TX = {
       'Construida sin puntos ni aerovías: falta el archivo {source}'
     ],
     // SOG-0745 : la source d'une zone se lit par le geste « Lire avec l'EAD » : le fichier ne « manque » pas, il reste à lire
+    // SOG-0746 : le paquet d'une zone se prend au geste de la fiche : le fichier ne « manque » pas, le paquet reste à prendre
+    'source-missing-pkg': ['Construite sans points ni voies : le paquet de {source} reste à prendre',
+      'Built without points or airways: the package of {source} is still to be taken',
+      'Ohne Punkte und Strecken erstellt: das Paket von {source} ist noch zu holen',
+      'Construida sin puntos ni aerovías: el paquete de {source} queda por tomar'
+    ],
     'source-missing-ead': ['Construite sans points ni voies : {source} reste à lire avec l’EAD',
       'Built without points or airways: {source} is still to be read with the EAD',
       'Ohne Punkte und Strecken erstellt: {source} ist noch mit dem EAD zu lesen',
@@ -772,6 +902,9 @@ export const TX = {
     planOk: ['{z} déjà à jour', '{z} already up to date', '{z} bereits aktuell', '{z} ya al día'],
     planWait: ['{z} en attente d’un fichier', '{z} waiting for a file', '{z} mit ausstehender Datei', '{z} a la espera de un archivo'],
     planEad: ['{z} à lire avec l’EAD', '{z} to read with the EAD', '{z} mit dem EAD zu lesen', '{z} por leer con el EAD'],
+    planPkg: ['{z} : paquet à prendre à votre demande', '{z}: package to take at your request', '{z}: Paket auf Anforderung zu holen',
+      '{z}: paquete por tomar a petición suya'
+    ],
     planTick: ['{z} en attente de la coche d’usage personnel', '{z} waiting for the personal-use tick',
       '{z} mit ausstehendem Häkchen für den persönlichen Gebrauch',
       '{z} a la espera de la casilla de uso personal'
@@ -927,6 +1060,12 @@ export const TX = {
         'Auf diesem Rechner berechnet oder gelesen: nichts abzulegen.', 'Calculada o leída en este equipo: nada que depositar.'
       ],
       // SOG-0745 : une source prise PAR GESTE avec l'accès EAD de l'utilisateur (la Lituanie : le site refuse, les documents viennent de l'EAD)
+      // SOG-0746 : le paquet complet se prend au GESTE de l'utilisateur sur le site de l'éditeur ; le dépôt à la main reste la sortie de tous les refus
+      package: ['Prise par le lanceur à votre demande — dépôt à la main possible.',
+        'Taken by the launcher at your request — dropping it by hand is possible.',
+        'Vom Starter auf Ihre Anforderung geholt — Ablegen von Hand möglich.',
+        'La toma el lanzador a petición suya — el depósito a mano es posible.'
+      ],
       ead: ['Prise par le lanceur avec votre accès EAD Basic, à votre demande : rien à déposer.',
         'Taken by the launcher with your EAD Basic access, at your request: nothing to drop.',
         'Vom Starter mit Ihrem EAD-Basic-Zugang auf Ihre Anforderung geholt: nichts abzulegen.',
@@ -2676,6 +2815,12 @@ export const TX = {
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
     // SOG-0745 : un pays dont la source se lit par le geste EAD : la mise à jour ne la lit jamais ; le geste est plus bas, sur la fiche
+    // SOG-0746 : un pays dont le paquet se prend au geste de la fiche : la mise à jour n'y prend jamais rien ; le geste est plus bas, sur la fiche
+    waitsPkg: ['La prise du paquet est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
+      'Taking the package is a gesture of the sheet, below: it is not part of the update.',
+      'Das Holen des Pakets ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
+      'La toma del paquete es un gesto de la ficha, más abajo: no forma parte de la actualización.'
+    ],
     waitsEad: ['La lecture avec l’EAD est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
       'Reading with the EAD is a gesture of the sheet, below: it is not part of the update.',
       'Das Lesen mit dem EAD ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
@@ -2722,6 +2867,7 @@ export const TX = {
     kind: {
       hand: ['attend votre main', 'waits for your hand', 'wartet auf Ihre Hand', 'espera su mano'],
       ead: ['à lire avec l’EAD', 'to read with the EAD', 'mit dem EAD zu lesen', 'por leer con el EAD'],
+      pkg: ['paquet à prendre', 'package to take', 'Paket zu holen', 'paquete por tomar'],
       late: ['en retard', 'late', 'verspätet', 'atrasado'],
       build: ['à construire', 'to build', 'zu erstellen', 'por construir'],
       publish: ['à publier', 'to publish', 'zu veröffentlichen', 'por publicar'],
@@ -2731,7 +2877,8 @@ export const TX = {
       auto: ['pris par le lanceur', 'taken by the launcher', 'vom Starter geholt', 'tomado por el lanzador'],
       hand: ['à la main', 'by hand', 'von Hand', 'a mano'],
       local: ['sur ce poste', 'on this workstation', 'auf diesem Rechner', 'en este equipo'],
-      ead: ['avec l’EAD', 'with the EAD', 'mit dem EAD', 'con el EAD']
+      ead: ['avec l’EAD', 'with the EAD', 'mit dem EAD', 'con el EAD'],
+      package: ['à votre demande', 'at your request', 'auf Anforderung', 'a petición suya']
     },
     dlLateDates: ['en retard : fichier du {f}, le cycle est du {c}', 'late: file of {f}, the cycle is of {c}',
       'verspätet: Datei vom {f}, der Zyklus ist vom {c}', 'atrasado: archivo del {f}, el ciclo es del {c}'

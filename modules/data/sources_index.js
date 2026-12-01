@@ -11,10 +11,12 @@
 
 import {
   setEadZones,
-  setHandSources
+  setHandSources,
+  setPackageZones
 } from './model_status.js';
 import {
-  setEadSources
+  setEadSources,
+  setPackageSources
 } from './model_countries.js';
 
 /** L'adresse de l'index, relative à ce fichier (déclaré dans meta.files : gardé hors ligne). */
@@ -26,6 +28,8 @@ const ZONE = /^[a-z0-9_-]{2,12}$/;
 export const INTAKE_WAYS = Object.freeze(['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead']);
 export const HANDS = Object.freeze(['only', 'fallback', 'none']);
 const MAX_SOURCES = 64;
+/** Le nom d'un hôte, s'il est dans l'index généré (SOG-0746 : le bouton « Chercher le paquet sur {hôte} ») ; '' sinon. */
+const HOSTNAME = /^[a-z0-9][a-z0-9.-]{2,79}$/i;
 /** Un texte du dépôt : une chaîne sans caractère de contrôle, bornée ; '' sinon. */
 const text = (v, max = 80) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, max) : '';
 
@@ -47,7 +51,8 @@ export function parseSourcesIndex(doc) {
       country: text(s.country),
       intake: [...s.intake],
       hand: s.hand,
-      personal: s.personal === true
+      personal: s.personal === true,
+      host: typeof s.host === 'string' && HOSTNAME.test(s.host) ? s.host : ''
     });
   }
   return out;
@@ -61,6 +66,8 @@ export function setSourcesIndex(doc) {
     kept)); // le calcul pur de l'état (model_status.js) n'importe rien : c'est ici qu'on lui dit quelles sources attendent un fichier
   setEadZones(eadIds(kept).map(id => kept.find(s => s.id === id).zone)); // et quelles zones se lisent par le geste EAD
   setEadSources(eadIds(kept)); // et quelles sources (leur régime est `ead`)
+  setPackageZones(packageIds(kept).map(id => kept.find(s => s.id === id).zone)); // les zones dont le paquet se prend au geste (SOG-0746)
+  setPackageSources(packageIds(kept)); // et quelles sources (leur régime est `package`)
   return kept;
 }
 export const sourcesIndex = () => kept;
@@ -69,6 +76,9 @@ export const pdfEnrIds = (idx = kept) => idx.filter(s => s.intake.includes('depo
 /** Les sources qui ATTENDENT un fichier : la main est à l'utilisateur seul ET l'ENR 3.2 se dépose en PDF (celles dont le paquet se dépose, SIA, NATS…, se traitent autrement). */
 /** Les sources prises PAR GESTE avec l'accès EAD de l'utilisateur : la voie d'entrée `ead` SEULE (tout autre mélange avec `ead` reste à son régime : SOG-0745). */
 export const eadIds = (idx = kept) => idx.filter(s => s.intake.length === 1 && s.intake[0] === 'ead').map(s => s.id);
+/** Les sources dont le PAQUET complet se prend sur le site de l'éditeur au geste de l'utilisateur : EXACTEMENT les voies `fetch` et `deposit-package` (SOG-0746, lot E ; le dépôt à la main reste la sortie des refus). */
+export const packageIds = (idx = kept) => idx.filter(s => s.intake.length === 2 && s.intake.includes('fetch') && s.intake.includes(
+  'deposit-package')).map(s => s.id);
 export const handIds = (idx = kept) => idx.filter(s => s.hand === 'only' && s.intake.includes('deposit-pdf')).map(s => s.id);
 
 /** Lit l'index une fois (un montage) ; le fichier est du dépôt : une réponse de plus de 256 Ko n'est pas lue. Rend la liste gardée, vide si rien n'a pu être lu. */
