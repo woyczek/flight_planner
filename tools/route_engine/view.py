@@ -12,6 +12,8 @@ Réponse : { ok, alternatives: [alt], segments: [seg], issues: [{ level: 'error'
 import math
 import re
 
+from .rules_reading import RULES_READING      # SOG-0771 : le numéro de lecture des règles RAD/FRA, dit dans `rad.reading`
+
 ACTIONS = ('compute', 'check')
 EXTRA = ('proposals', 'sections', 'radius', 'speed_kt', 'terminal_speed_kt', 'climb_fpm', 'descent_fpm', 'allow_levels', 'use_procedures', 'enable_fra', 'level_strategy', 'alternative_levels', 'alternatives', 'alternatives_budget', 'objective', 'traffic', 'require_fra', 'unable_rnav', 'fra_preference', 'aircraft', 'fuel_climb', 'fuel_cruise', 'fuel_descent')
 MAX_PROFILE = 200
@@ -182,7 +184,7 @@ def rad_view(p):
     summary = p.get('rad_summary') or {}
     items = [{k: m.get(k) for k in ('sheet', 'row', 'id', 'reason', 'assessment', 'validity')} for m in p.get('rad') or []]      # sans `values` (578 Ko → la liste entière reste légère : le texte de la règle se lit au classeur, par sa feuille et sa ligne)
     total = p.get('rad_count') or len(items)
-    return {'title': p['rad_source'].get('title'), 'start': p['rad_source'].get('start'), 'decided': summary.get('evaluated_conditions'), 'review': summary.get('review_conditions'), 'findings': len(summary.get('findings') or []),
+    return {'reading': RULES_READING, 'title': p['rad_source'].get('title'), 'start': p['rad_source'].get('start'), 'decided': summary.get('evaluated_conditions'), 'review': summary.get('review_conditions'), 'findings': len(summary.get('findings') or []),
             'total': total, 'listed': len(items), 'cut': total > len(items), 'unknown_spaces': [dict(u, rules=(u.get('rules') or [])[:MAX_UNKNOWN_RULES]) for u in (summary.get('unknown_spaces') or [])[:MAX_UNKNOWN_SPACES] if isinstance(u, dict)], 'terrain_rules': terrain_rules_of(summary), 'items': items}
 
 

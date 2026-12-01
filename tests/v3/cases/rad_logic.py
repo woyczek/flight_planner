@@ -114,3 +114,20 @@ def k924(c):
         rd.book['sheets']['Annex 2B'] = [{'row': 2, 'v': rule['values']}]
         got[mode] = (summary['evaluated_conditions'], len(summary['findings']), len(R.static_blocks(rd, 'ZZAA', 'ZZBB')), violations)
     c.eq(got, {'NOT': (1, 0, 0, 0), 'ONLY': (1, 1, 1, 1)}, 'one condition evaluated, the findings of the flight and the static blocks give the expected number of violations', what='agreement')
+
+
+@case('K1025', 'RAD/FRA rules reading, SOG-0771: the answer of the calculation and of the check carries `rad.reading`, an integer equal to the constant `RULES_READING` of the engine (a positive integer, incremented at each change of the reading of the RAD/FRA rules that can change a verdict; SOG-0770 is 1) — and nothing without a RAD book',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0771 (the ergonomist, 1 Dec 2026, on the finding of Features): « aucun numéro existant ne change avec le moteur : une constante RULES_READING, renvoyée dans rad.reading, un entier ; l\'ergonome l\'accepte s\'il n\'y en a aucune autre »')
+def k1025(c):
+    _tools()
+    from route_engine import rules_reading, view
+    reading = rules_reading.RULES_READING
+    c.eq((type(reading) is int, reading >= 1), (True, True), 'the constant is a positive integer (not a boolean)', what='constant')
+    plan = lambda **extra: {'primary': dict({'ok': False, 'error': 'invented', 'rad_source': {'title': 'Invented RAD', 'start': '2026-11-26'}, 'rad_summary': {}, 'rad': []}, **extra)}
+    got = {}
+    for mode in ('calculate', 'validate'):
+        answer = view.to_view(plan(), {'fl': 350, 'mode': mode})
+        got[mode] = (answer['rad'] or {}).get('reading')
+    c.eq(got, {'calculate': reading, 'validate': reading}, 'the answer of the calculation and the answer of the check say the reading of the rules, an integer equal to the constant', what='rad.reading')
+    c.eq((view.to_view({'primary': {'ok': False, 'error': 'invented'}}, {'fl': 350, 'mode': 'validate'})['rad'], type(got['validate']) is int), (None, True), 'without a RAD book `rad` stays null (no reading is said), and the reading is an integer', what='no RAD book')
