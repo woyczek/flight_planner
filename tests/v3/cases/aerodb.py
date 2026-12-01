@@ -25514,7 +25514,7 @@ def k731(c):
     import sys
     sources = ROOT / 'frame' / 'aerodb' / 'sources'
     schema = json.loads((sources / 'schema.json').read_text(encoding='utf-8'))
-    c.eq(sorted(schema['properties']), ['cadence', 'caseless', 'cases', 'contents', 'country', 'dater', 'dating', 'file', 'files', 'folder', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],
+    c.eq(sorted(schema['properties']), ['cadence', 'caseless', 'cases', 'contents', 'country', 'dater', 'dating', 'file', 'files', 'folder', 'gaps', 'host', 'id', 'intake', 'kind', 'layout', 'licence', 'members', 'publisher', 'rank', 'reader', 'zone'],      # SOG-0765 : `gaps` (the declared gap of a profile)
          'the schema has the fields of the specification and not one more (no `knows`)', what='fields')
     c.eq(sorted(schema['required']), ['cadence', 'cases', 'contents', 'country', 'id', 'intake', 'kind', 'licence', 'publisher', 'rank', 'reader', 'zone'], 'required: all but `host` (only for a fetch), `layout`, `members`, and `file` OR `files` with `dating` (a rule of the schema, K759)', what='required')
     c.eq(schema['properties']['intake']['items']['enum'], ['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead'], 'intake is an ordered list of values of the closed list of the specification', what='intake')
