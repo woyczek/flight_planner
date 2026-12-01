@@ -4,6 +4,9 @@
 // ce mois-ci » (todo.js) se lit sous la carte. Rien ici n'écrit dans data/ ; les lectures du lanceur (base/cycle, base/coverage) sont des travaux en lecture seule, passés l'un après l'autre (state.js : serial), à l'ouverture et après chaque opération.
 import * as M from './model.js';
 import {
+  sourcesIndex
+} from './sources_index.js';
+import {
   TX
 } from './texts.js';
 import {
@@ -856,7 +859,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}</div>
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}${reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : ''}</div>
     ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${reg === 'package' ? packageHtml(id, zone, item) : ''}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
