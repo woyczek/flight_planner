@@ -523,12 +523,29 @@ export const TX = {
     ]
   },
   up: {
+    // SOG-0766 (décision de l'ergonome, 1er déc. 2026) : une cause = une phrase, la même dans la notification et sur la ligne du dernier dépôt refusé ; aucune promesse de geste (rien ne relit le paquet gardé par le lanceur)
     directionUnread: [
-      'Certains sens des voies restent illisibles. La source n’est pas installée ; les documents sont conservés pour reprendre la lecture.',
-      'Some airway directions remain unreadable. The source is not installed; the documents are retained for another reading.',
-      'Einige Streckenrichtungen bleiben unlesbar. Die Quelle wird nicht installiert; die Dokumente bleiben für einen erneuten Leseversuch erhalten.',
-      'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no se instala; los documentos se conservan para volver a leerlos.'
+      'Certains sens des voies restent illisibles. La source n’est pas installée. Gardez ce paquet : vous le redéposerez quand une version de la suite saura lire ces sens.',
+      'Some airway directions remain unreadable. The source is not installed. Keep this package: you will deposit it again when a version of the suite can read these directions.',
+      'Einige Streckenrichtungen bleiben unlesbar. Die Quelle ist nicht installiert. Behalten Sie dieses Paket: Sie legen es erneut ab, sobald eine Version der Suite diese Richtungen lesen kann.',
+      'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no está instalada. Conserve este paquete: lo volverá a depositar cuando una versión de la suite sepa leer estos sentidos.'
     ],
+    // la collection de PDF (la Finlande) : les PDF restent en réserve sur ce poste (7 jours au plus), ce qui est vrai pour elle
+    directionUnreadCol: [
+      'Certains sens des voies restent illisibles. La source n’est pas installée ; les PDF restent en réserve.',
+      'Some airway directions remain unreadable. The source is not installed; the PDFs stay in reserve.',
+      'Einige Streckenrichtungen bleiben unlesbar. Die Quelle ist nicht installiert; die PDF bleiben in Reserve.',
+      'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no está instalada; los PDF siguen en reserva.'
+    ],
+    // la ligne du dernier dépôt refusé de la SÉANCE, sous « Choisir le fichier… » : « Dernier dépôt refusé : {cause}. Rien n'est installé. » ; la cause est la même phrase que celle de la notification
+    lastRefused: ['Dernier dépôt refusé : {cause}. Rien n’est installé.', 'Last deposit refused: {cause}. Nothing is installed.',
+      'Letzte Ablage abgelehnt: {cause}. Nichts ist installiert.', 'Último depósito rechazado: {cause}. No se ha instalado nada.'
+    ],
+    refusedCause: {
+      'unread-direction': ['certains sens des voies restent illisibles', 'some airway directions remain unreadable',
+        'einige Streckenrichtungen bleiben unlesbar', 'algunos sentidos de las rutas siguen sin poder leerse'
+      ]
+    },
     choose: ['Choisir le fichier…', 'Choose the file…', 'Datei wählen…', 'Elegir el archivo…'],
     // le fichier vu dans Téléchargements est le geste principal ; ce lien-ci ouvre le sélecteur pour un autre (SOG-0244)
     chooseOther: ['Choisir un autre fichier…', 'Choose another file…', 'Andere Datei wählen…', 'Elegir otro archivo…'],
@@ -1007,7 +1024,7 @@ export const TX = {
     builtNever: ['Jamais construit sur ce poste', 'Never built on this workstation', 'Auf diesem Rechner nie erstellt',
       'Nunca construido en este equipo'
     ],
-    notInCoverage: ['{c} n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
+    notInCoverage: ['Ce pays n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
       '{c} is not in your defined countries: nothing is downloaded or built for it on this workstation.',
       '{c} ist nicht in Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
       '{c} no está en sus países definidos: no se descarga ni se construye nada para él en este equipo.'

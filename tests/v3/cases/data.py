@@ -12923,7 +12923,7 @@ def l198(c):
     result['assemble'] = {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'texte du lanceur à ne pas montrer'}
     c.tap(f'{box} [data-act=collect-install]')
     c.until(f"document.querySelector('{box} [data-collect-msg] [data-line]') && document.querySelector('{box} [data-collect-msg] [data-line]').textContent.length > 20 && !document.querySelector('{box} [data-collect-running]')", timeout=20000, what='the refusal is said')
-    c.eq([lines(), c.js(f"document.querySelector('{box}').dataset.collectState")], [[norm(_trow('directionUnread', lang, after='  up: {'))], 'staged'], 'the refusal is the sentence of the closed list (never the text of the launcher) and the PDF stays in reserve', what='refused')
+    c.eq([lines(), c.js(f"document.querySelector('{box}').dataset.collectState")], [[norm(_trow('directionUnreadCol', lang, after='  up: {'))], 'staged'], 'the refusal is the sentence of the closed list (never the text of the launcher) and the PDF stays in reserve', what='refused')
     if shot:
         c.shot(f'L198_{c.width}_refused.png')
     # ---- empty the reserve
@@ -13261,4 +13261,63 @@ def l205(c):
     c.eq([c.count(f'{box} [data-act=pkg-take]'), c.count(f'{box} [data-act=pkg-find]')], [0, 1], 'no « Prendre ce paquet », and « Chercher » stays', what='buttons')
     if c.width in (390, 1280):
         c.shot(f'L205_installed_{c.width}_{lang}.png')
+    c.check_errors()
+
+
+
+@case('L204', 'Données: a deposit refused with « unread-direction » (Slovenia): the notification says the TRUE sentence (« La source n\'est pas installée. Gardez ce paquet : vous le redéposerez quand une version de la suite saura lire ces sens. »: no promise of a gesture that rereads), and the card keeps, under « Choisir le fichier… », the line « Dernier dépôt refusé : {cause}. Rien n\'est installé. » for the SESSION; the line falls when the next deposit is refused for another reason (and when one succeeds)',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0766 (the ergonomist, 1 Dec 2026, through the relay, after AeroDB's facts): after « unread-direction » the launcher keeps the package and a candidate on the workstation and installs nothing, NO gesture rereads them and base/status does not know the last refusal; so the old sentence « les documents sont conservés pour reprendre la lecture » promised too much; the new one promises no gesture; the line of the last refusal is the one of the session (the persistent version comes later, with the same words); the sentence of a cause is the same in the notification and on the line; the collection of PDFs (Finland) keeps its own true sentence (the PDFs stay in reserve)")
+def l204(c):
+    lang = c.lang
+    UP = lambda key: _trow(key, lang, after='  up: {')
+    box = '[data-sheet] [data-sheet-source=sloveniacontrol]'
+    sent = []
+    answer = {'body': {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'candidate retained locally, source not installed'}}
+
+    def wrap(answer_):
+        def f(args):
+            res = answer_(args)
+            it = _l89_item('sloveniacontrol', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['si'], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['Slovenia Control (AIP Slovénie)'] * 4)
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'si':
+                res['zoneView'] = {'zone': 'si', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    def upload(route):
+        sent.append(urllib.parse.unquote(route.request.headers.get('x-sog-name', '')))
+        route.fulfill(status=422, content_type='application/json', body=json.dumps(answer['body']))
+    st = _l102_open(c, wrap=wrap)
+    c.context.route(re.compile(r'/__setup/base/upload'), upload)   # after the fake launcher: the last route registered answers first
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box} [data-act=zone-upload]')", timeout=20000, what='the deposit of Slovenia on its sheet')
+    txt = lambda sel: norm(c.text(sel))
+
+    def choose(name):
+        with c.page.expect_file_chooser() as fc:
+            c.js(f"document.querySelector('{box} [data-act=zone-upload]').click()")
+        fc.value.set_files({'name': name, 'mimeType': 'application/zip', 'buffer': b'PK\x03\x04' + b'x' * 2000})
+    c.eq(c.count(f'{box} [data-last-refused]'), 0, 'no « last refused » line before any deposit', what='no line yet')
+    before = len(c.note_log())
+    choose('si-eaip.zip')
+    c.until(f"!!document.querySelector('{box} [data-last-refused]')", timeout=20000, what='the line of the last refused deposit')
+    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusedCause['unread-direction'][i])", ['fr', 'en', 'de', 'es'].index(lang))
+    c.eq(txt(f'{box} [data-last-refused]'), norm(UP('lastRefused').replace('{cause}', cause)), 'the line says « Dernier dépôt refusé : {cause}. Rien n\'est installé. » under the button', what='last refused line')
+    c.until(f'window.__notes.length > {before}', timeout=8000, what='the notification of the refusal')
+    said = [norm(t) for t in c.note_log()[before:]]
+    c.ok(norm(UP('directionUnread')) in said, said, 'the notification says the sentence of the closed list: the source is not installed, keep this package, deposit it again when a version of the suite reads these directions')
+    c.ok(not any(w in norm(UP('directionUnread')) for w in ('reprendre la lecture', 'another reading', 'erneuten Leseversuch', 'volver a leerlos')), UP('directionUnread'), 'no word promises that anything rereads the package')
+    c.ok(norm(cause) in norm(UP('directionUnread')).lower(), UP('directionUnread'), 'the cause of the line is the same phrase as the one of the notification')
+    # the line sits under « Choisir le fichier… », in the block of the source
+    c.ok(c.js(f"() => {{ const b = document.querySelector('{box} [data-act=zone-upload]'), l = document.querySelector('{box} [data-last-refused]'); return !!(b && l && (b.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)) }}"), '', 'the line follows the button « Choisir le fichier… »')
+    if c.width in (390, 1280):
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'L204_after_refusal_{c.width}_{lang}.png')
+    # another refusal, for another reason: the line of the first one falls (it says the LAST deposit refused)
+    answer['body'] = {'ok': False, 'reason': 'unrecognised', 'message': 'not a package'}
+    choose('autre.zip')
+    c.until(f"!document.querySelector('{box} [data-last-refused]')", timeout=20000, what='the line falls with the next refusal for another reason')
+    c.eq(sent, ['si-eaip.zip', 'autre.zip'], 'two deposits were sent', what='deposits sent')
     c.check_errors()
