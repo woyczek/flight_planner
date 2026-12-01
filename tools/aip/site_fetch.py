@@ -14,6 +14,7 @@ import urllib.error
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import eaip_annexe15 as core  # noqa: E402
 from aip import common, readers, sets, sites  # noqa: E402
 from aip.common import Refusal  # noqa: E402
 
@@ -22,7 +23,10 @@ MAX_PAGE = 8 * 1024 * 1024
 MAX_ALL = 64 * 1024 * 1024
 MAX_MEMBERS = 64
 _PROTECTION = re.compile(r'just a moment|attention required|captcha|access denied|enable javascript and cookies|request blocked|too many requests', re.I)
+_LINK = re.compile(r'<a\b([^<>]*)>([^<]*)</a>', re.I)      # linear: `[^<>]` stops at the next tag (a `<a ` with no `>` never makes the scan start again from each tag)
 _HREF = re.compile(r'''href\s*=\s*['"]([^'"]+)['"]''', re.I)
+MAX_LIST = 200000      # the part of the page that is searched for the links of the current issue
+_LABEL = re.compile(r'(\d{1,2}) ([A-Z]{3}) (20\d{2})\Z', re.A)
 
 
 class SiteError(Exception):
@@ -33,7 +37,7 @@ class SiteError(Exception):
         self.reason, self.message = reason, message
 
 
-def _get(get, url, limit, exact=True):
+def _get(get, url, limit, exact=True, full=False):
     """The body of ONE page, or SiteError: a 403 or a 429 or a page of protection is `refused`; a redirect to another path (any, for a page that was not asked by its exact path) or another host is `changed`; more than `limit` signs is `too-large`."""
     try:
         body, final = get(url, limit)
@@ -44,23 +48,28 @@ def _get(get, url, limit, exact=True):
     if not isinstance(body, (bytes, bytearray)) or len(body) > limit:
         raise SiteError('too-large', 'a page of the site is larger than the bound')
     asked, got = urllib.parse.urlsplit(url), urllib.parse.urlsplit(str(final))
-    if got.scheme != 'https' or got.hostname != asked.hostname or got.username or got.password or (exact and got.path != asked.path):
+    if got.scheme != 'https' or got.hostname != asked.hostname or got.port != asked.port or got.username or got.password or (exact and got.path != asked.path):
         raise SiteError('changed', 'the site sent the page from another address than the one asked')
     text = bytes(body[:8192]).decode('utf-8', 'ignore')
     if _PROTECTION.search(text):
         raise SiteError('refused', 'the site answers with a page of protection: nothing more is asked of it')
-    return bytes(body)
+    return (bytes(body), str(final)) if full else bytes(body)
 
 
-def discover(profile, page, today=None):
+def discover(profile, page, today=None, url=None):
     """`(day, base)` of the CURRENT issue, read on the page of the editions: only a link of the list of the current issue, on the host of the profile, in https, with no credentials and no query, whose path is the one of a base of this site; a day after `today` is not current. SiteError `changed` otherwise."""
     site = sites.site_of(profile.get('host'))
     if site is None:
         raise SiteError('changed', 'the host of the profile has no site in the table')
     current, index = sites.compiled(site)
     found = current.search(page)
-    for href in _HREF.findall(found[1]) if found else []:
-        target = urllib.parse.urljoin(site['home'] + '/', html.unescape(href).strip().replace('\\', '/'))
+    here = url or site['home'] + '/'
+    for attrs, label in _LINK.findall(found[1][:MAX_LIST]) if found else []:
+        match = _HREF.search(attrs)
+        if not match:
+            continue
+        href = match[1]
+        target = urllib.parse.urljoin(here, html.unescape(href).strip().replace('\\', '/'))
         u = urllib.parse.urlsplit(target)
         m = index.fullmatch(u.path)
         if u.scheme != 'https' or u.hostname != profile['host'] or u.username or u.password or u.query or u.fragment or not m:
@@ -71,8 +80,16 @@ def discover(profile, page, today=None):
             continue
         if day > (today or datetime.date.today()):
             continue
-        return day.isoformat(), target.rsplit('/', 1)[0] + '/'
+        if site.get('label') and core_date(label) != day.isoformat():
+            continue      # the text of the link names another day than its path
+        return day.isoformat(), target[:len(target) - len(site['cut'])]
     raise SiteError('changed', 'the current issue is not on the page of the editions, or its link is not the one of this site')
+
+
+def core_date(label):
+    """The ISO day written « 26 NOV 2026 » in the text of a link, or None."""
+    m = _LABEL.fullmatch(label.strip())
+    return core.date_of(*m.groups()) if m else None
 
 
 def _names(profile):
@@ -92,8 +109,10 @@ def acquire(profile, get, today=None):
     site = sites.site_of(profile.get('host'))
     if site is None or 'fetch' not in profile.get('intake', ()) or readers.contract_of(profile['reader']) != 'v1-package':
         raise SiteError('changed', 'this profile is not read from a site')
-    home = _get(get, site['home'], MAX_HOME, exact=False)
-    edition, base = discover(profile, home.decode('utf-8', 'replace'), day)
+    home, here = _get(get, site['home'], MAX_HOME, exact=False, full=True)
+    if site.get('history') and not re.fullmatch(site['history'], urllib.parse.urlsplit(here).path):
+        raise SiteError('changed', 'the site did not send us to the page of the editions')
+    edition, base = discover(profile, home.decode('utf-8', 'replace'), day, here)
     members, files, total = {}, [{'key': 'history', 'url': site['home'], 'sha256': hashlib.sha256(home).hexdigest(), 'bytes': len(home)}], 0
     for role, i, name in _names(profile):
         url = base + urllib.parse.quote(name, safe='/')

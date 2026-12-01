@@ -113,6 +113,10 @@ def k765(c):
         'an impossible day': home_page('/eAIPfiles/2026_012_26-NOV-2026/data/2026-02-31/html/index.html'),
     }
     c.eq({k: found(v) for k, v in hostile.items()}, {k: 'site:changed' for k in hostile}, 'a link of another host, a clear http, credentials, a query, another path or another file, a path that climbs, an impossible day: the current issue is not found', what='hostile')
+    import time
+    t0 = time.monotonic()
+    slow = (found('<div>CURRENT ISSUE:</div>' + '<a ' * 300000), found(home_page(extra='<a ' * 300000)))
+    c.eq((slow, time.monotonic() - t0 < 5), (('site:changed', ('2026-11-26', BASE)), True), 'a page of 2 MB made of `<a ` that never close is read in linear time (the list of the links is bounded, the scan never starts again at each tag): refused when it holds no link, and the link of the current issue is still found when the junk follows it; quickly', what='linear')
     c.eq((found(home_page(), datetime.date(2026, 11, 20)), found('<h1>no list here</h1>')), ('site:changed', 'site:changed'), 'an issue that is not yet in force at the day (a link dated after it) and a page with no list of the current issue are refused', what='not current')
     c.eq(found(home_page('\\eAIPfiles\\2026_012_26-NOV-2026\\data\\2026-11-26\\html\\index.html')), ('2026-11-26', BASE), 'a path written with backslashes (the site\'s own habit) is read as slashes, nothing more', what='backslash')
 

@@ -32,6 +32,47 @@ def columns(values,layout):
             'directionEvidence':{'method':mode,'columns':evidence,'reference':'printed-route-point-order'}}
 
 
+def html_cells(expanded,layout,previous=None):
+    """The direction of ONE leg of an HTML table, from its cells laid out by column (`aip.html_tables.grid`): the published columns, or — when `continue_unbordered` — the direction of the leg before when the cells of the direction have no text and no top border (the page draws ONE arrow for several legs)."""
+    from aip.html_tables import cell_text
+    values=[cell_text(c) for c in expanded]
+    facts=columns(values,layout)
+    indices=list(layout.get('columns',{}).values())
+    if (layout.get('continue_unbordered') and not facts.get('dir') and previous and previous.get('dir')
+            and all(i<len(expanded) and expanded[i] is not None and not cell_text(expanded[i])
+                    and re.search(r'border-top\s*:\s*0(?:px)?(?:\s+solid)?\s*;',(expanded[i]['attrs'].get('style') or '')[:400],re.I) for i in indices)):
+        return {'dir':previous['dir'],'levelDirections':previous['levelDirections'],
+                'directionEvidence':{'method':'explicit-unbroken-direction-column','reference':'printed-route-point-order',
+                    'columns':previous['directionEvidence']['columns']}}
+    return facts
+
+
+def html_groups(rows,layout):
+    """The direction of the legs that the page ITSELF groups: the visible arrows of the cells that carry the same published group (an attribute and a pattern of the layout), per route, read as one direction."""
+    from aip.html_tables import cells,cell_text
+    grouped={};scope=None
+    for row,expanded in rows:
+        if row['deleted']:continue
+        if row['attrs'].get(layout['scope_attribute'])==layout['scope_value']:
+            values=cells(row);match=re.fullmatch(layout['scope_pattern'],values[0]) if values else None
+            scope=match[1] if match else None
+        if scope is None:continue
+        for label,index in layout['columns'].items():
+            if index>=len(expanded) or expanded[index] is None:continue
+            cell=expanded[index];group=cell['attrs'].get(layout['group_attribute']) or ''
+            if not re.fullmatch(layout['group_pattern'],group):continue
+            grouped.setdefault((scope,group),{}).setdefault(label,set()).add(cell_text(cell))
+    facts={}
+    for key,columns_text in grouped.items():
+        values=['']*(max(layout['columns'].values())+1)
+        for label,index in layout['columns'].items():values[index]=' '.join(sorted(columns_text.get(label,set())))
+        value=columns(values,layout)
+        if value.get('dir'):
+            value['directionEvidence'].update(method='explicit-published-direction-group',group=key[1])
+        facts[key]=value
+    return facts
+
+
 def apply(segment,facts):
     segment.update(facts)
     if facts.get('dir') in ('F','B','FB'):

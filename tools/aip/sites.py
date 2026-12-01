@@ -2,7 +2,7 @@
 
 The decision of the ergonomist (1 Dec 2026), host by host: read only, the host is in the closed list, a link is followed only on the SAME host, one request at a time, a refusal (403, 429, a page of protection) stops the capture and is said, never worked around. The patterns are CODE here, not a field of the profile: a profile carries no free pattern (the schema forbids it), the address of a site is decided once, here, and read by the one function that follows it (`aip.site_fetch`).
 
-`SITES[host]`: `home` (the page of the editions, https, on the host), `current` (the text that opens the list of the current issue on that page) and `after` (what closes it: the next or the expired issues), `base` (the path of the base of an edition, with the three groups year, month, day: the DAY the edition is named by), `index` (the file of the base that the link names).
+`SITES[host]`: `home` (the page of the editions, https, on the host), `current` (the text that opens the list of the current issue on that page) and `after` (what closes it: the next or the expired issues), `base` (the path of the base of an edition, with the three groups year, month, day: the DAY the edition is named by), `cut` (the tail of the path of the link that is NOT the base: the index file; the base of the edition is the address without it); optional: `history` (the path of the page of the editions once the site has sent us to it) and `label` (true: the text of the link is a date that must be the one of the path).
 """
 import re
 
@@ -12,7 +12,16 @@ SITES = {
         'current': r'CURRENT ISSUE:',
         'after': r'Next Issues|NEXT ISSUES:|Expired Issues',
         'base': r'/eAIPfiles/20\d{2}_\d{3}_\d{2}-[A-Z]{3}-20\d{2}(?:-Non-AIRAC)?/data/(20\d{2})-(\d{2})-(\d{2})/html/',
-        'index': 'index.html',
+        'cut': 'index.html',
+    },
+    'aim-prod.avinor.no': {
+        'home': 'https://aim-prod.avinor.no/no/AIP/',
+        'current': r'<h2[^<>]*>\s*(?:Gjeldende utgave|Current issue)\s*</h2>',
+        'after': r'<h2',
+        'base': r'/no/AIP/View/Index/\d+/(20\d{2})-(\d{2})-(\d{2})-AIRAC/',
+        'cut': 'html/index-no-NO.html',
+        'history': r'/no/AIP/View/Index/\d+/history-(?:no-NO|en-GB)\.html',
+        'label': True,
     },
 }
 
@@ -24,4 +33,4 @@ def site_of(host):
 
 def compiled(site):
     """The two patterns of a row, compiled: `(current .*? after)` and the whole path of the index page of a base."""
-    return (re.compile(site['current'] + r'(.*?)(?:' + site['after'] + r'|\Z)', re.S | re.I), re.compile(site['base'] + re.escape(site['index']), re.A))
+    return (re.compile(site['current'] + r'(.*?)(?:' + site['after'] + r'|\Z)', re.S | re.I), re.compile(site['base'] + re.escape(site['cut']), re.A))
