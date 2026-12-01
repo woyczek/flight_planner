@@ -35,6 +35,12 @@ def atlas():
                 {'id': 'c' * 64, 'name': 'XA_ENR_3_1_en.pdf', 'country': 'xa', 'section': 'ENR 3.1', 'sha256': 'c' * 64, 'bytes': 10, 'publisherUrl': 'https://user:secret@aip.example.org/xa/ENR_3_1.pdf', 'root': 'replay', 'url': '/original/' + 'c' * 64},
                 {'id': 'd' * 64, 'name': 'XA_ENR_4_4_en.pdf', 'country': 'xa', 'section': 'ENR 4.4', 'sha256': 'd' * 64, 'bytes': 10, 'publisherUrl': 'https://aip.example.org/xa/ENR_4_4.pdf?token=private', 'root': 'replay', 'url': '/original/' + 'd' * 64},
                 {'id': '9' * 64, 'name': '9' * 64 + '.pdf', 'country': 'xa', 'section': 'ENR 3.2', 'sha256': '9' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay', 'url': '/original/' + '9' * 64},      # the atlas names a review original by its hash when it has no name: a hash never enters the table
+                {'id': '1' * 64, 'name': 'XA_SID_ABCD_1.pdf', 'country': 'xa', 'section': 'SID', 'sha256': '1' * 64, 'bytes': 10, 'publisherUrl': 'https://aip.example.org/xa/SID1.pdf', 'root': 'replay'},
+                {'id': '2' * 64, 'name': 'XA_SID_ABCD_2.pdf', 'country': 'xa', 'section': 'SID', 'sha256': '2' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay'},
+                {'id': '2' * 64, 'name': 'XA_SID_ABCD_2 (copy).pdf', 'country': 'xa', 'section': 'SID', 'sha256': '2' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay'},
+                {'id': '3' * 64, 'name': 'XA_IAC_ABCD.pdf', 'country': 'xa', 'section': 'IAC', 'sha256': '3' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay'},
+                {'id': '4' * 64, 'name': 'XZ_STAR_EFGH.pdf', 'country': 'xz', 'section': 'STAR', 'sha256': '4' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay'},
+                {'id': '5' * 64, 'name': 'bad.pdf', 'country': 'x!', 'section': 'SID', 'sha256': '5' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay'},
                 {'id': 'e' * 64, 'name': 'XA_AD_2_XAAA.pdf', 'country': 'xa', 'section': 'AD', 'sha256': 'e' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'replay', 'url': '/original/' + 'e' * 64},
                 {'id': 'b' * 64, 'name': 'C:\\Users\\someone\\XB_ENR_3_2_en.pdf', 'country': 'xb', 'section': 'ENR 3.2', 'sha256': 'b' * 64, 'bytes': 10, 'publisherUrl': 'http://aip.example.org/xb.pdf', 'root': 'installed', 'url': '/original/' + 'b' * 64},
                 {'id': 'f' * 64, 'name': 'XB_ENR_3_2_en.pdf', 'country': 'xb', 'section': 'ENR 3.2', 'sha256': 'f' * 64, 'bytes': 10, 'publisherUrl': None, 'root': 'installed', 'url': '/original/' + 'f' * 64}],
@@ -56,6 +62,8 @@ def k787(c):
          ([('XA_ENR_3_1_en.pdf', 'ENR 3.1', None), ('XA_ENR_3_2_en.pdf', 'ENR 3.2', 'https://aip.example.org/xa/ENR_3_2.pdf'), ('XA_ENR_4_4_en.pdf', 'ENR 4.4', None)], ['Pays A', 'Country A', 'Land A', 'País A'], {'name': 'XA_ENR_3_2_en.pdf', 'section': 'ENR 3.2'}),
          'the documents of the four sections with the name and the section (a name that is a hash of 32 characters or more is not kept), the address only when it is official and public (credentials, query: dropped; a document of another section: not kept), the names of the State and the document of reference', what='kept')
     c.eq(([(d['name'], d.get('address')) for d in xb['documents']], 'reference' in xb), ([('XB_ENR_3_2_en.pdf', None)], False), 'a name that is a local path or has a character that a name never has is not kept; an `http` address is not kept; a reference that is not a kept document is not said', what='refused names')
+    c.eq((xa['procedures'], table['states']['xz'], 'xa' in table['states']), ({'SID': 2, 'IAC': 1}, {'documents': [], 'procedures': {'STAR': 1}}, True),
+         'the charts of procedures (SID, STAR, IAC) are COUNTED by State, an original once whatever its copies, a State with charts only has a line with no document, a code of State that is not one is not counted', what='procedures')
     text = B.text(table)
     leaks = [w for w in ('a' * 64, 'bytes', 'root', 'workstation', 'replay', 'installed', 'secret', 'token', 'C:', 'Users', '/original/', '20261129', '20261130', 'sha256', 'generatedAt') if w in text]
     c.eq(leaks, [], 'no hash, no path, no root, no size, no credential, no day of deposit, no date of generation anywhere in the table', what='private')
@@ -103,8 +111,13 @@ def k788(c):
     c.eq((table['schema'], list(states) == sorted(states), len(states) >= 10, text == B.text(table)), (1, True, True, True), 'the table is read, sorted, the same bytes as the builder writes (nothing hand-edited)', what='shape')
     bad = []
     for z, entry in states.items():
-        if set(entry) - {'documents', 'names', 'reference', 'editions'} or not re.fullmatch(r'[a-z]{2,3}', z):
+        if set(entry) - {'documents', 'names', 'reference', 'editions', 'procedures'} or not re.fullmatch(r'[a-z]{2,3}', z):
             bad.append((z, 'keys'))
+        counts = entry.get('procedures', {})
+        if not isinstance(counts, dict) or set(counts) - set(B.PROC_SECTIONS) or not all(type(n) is int and n >= 1 for n in counts.values()):
+            bad.append((z, 'procedures'))
+        if not entry['documents'] and not counts:
+            bad.append((z, 'empty'))
         for d in entry['documents']:
             if set(d) - {'name', 'section', 'address'} or d['section'] not in B.SECTIONS or not B.NAME.match(d['name']) or ('address' in d and B._clean_url(d['address']) != d['address']):
                 bad.append((z, d['name']))
@@ -112,7 +125,7 @@ def k788(c):
             bad.append((z, 'editions'))
         if 'reference' in entry and not any(entry['reference'] == {'name': d['name'], 'section': d['section']} for d in entry['documents']):
             bad.append((z, 'reference'))
-    c.eq(bad, [], 'every State has only the documents of the four sections, public addresses, editions as days, and a reference that is one of its documents', what='public')
+    c.eq(bad, [], 'every State has only the documents of the four sections, public addresses, editions as days, counts (never names) of the charts of procedures SID, STAR and IAC, and a reference that is one of its documents', what='public')
     leaks = [w for w in ('sha256', 'bytes', 'root', 'workstation', 'replay', '/original/', 'C:\\\\', 'password', 'token', 'deposit', 'generatedAt') if w in text] + re.findall(r'[0-9a-f]{40,}', text)
     c.eq(leaks, [], 'no hash, no path, no root, no size, no credential, no deposit', what='private')
     c.ok({'fi', 'lv', 'no', 'lt', 'it', 'dk', 'ch', 'cz', 'sk'} <= set(states), str(sorted(states)), 'the States whose profiles and cards the table must keep in line are in it')

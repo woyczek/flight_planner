@@ -61,7 +61,7 @@ def derive(profiles, references):
         ref_secs, documents = reference_sections(ref)
         raw = (ref or {}).get('editions')
         editions = sorted(e for e in raw if isinstance(e, str)) if isinstance(raw, list) else []
-        row = {'source': None, 'family': None, 'publisher': None, 'edition': editions[-1] if editions else None, 'documents': documents, 'referenced': ref is not None, 'reads': None}
+        row = {'source': None, 'family': None, 'publisher': None, 'edition': editions[-1] if editions else None, 'documents': documents, 'referenced': bool(ref_secs), 'reads': None}
         mine = by_zone.get(zone, [])
         if not mine and not ref_secs:      # nothing to read and no reader: no line
             continue

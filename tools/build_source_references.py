@@ -25,6 +25,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, 'frame', 'aerodb', 'source_references.json')
 MAX_ATLAS = 64 * 1024 * 1024
 SECTIONS = ('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4')      # the documents that the readers read
+PROC_SECTIONS = ('SID', 'STAR', 'IAC')      # the layer « Procédures » (SOG-0754): the sections of the atlas that are charts of procedures; only their COUNTS leave this tool (thousands of charts of aerodromes: never a name, never an address)
 MAX_ORIGINALS = 50000
 MAX_DOCUMENTS = 300      # per State
 MAX_EDITIONS = 6
@@ -76,7 +77,13 @@ def build(atlas):
         raise ValueError('too many originals')
     originals = {}
     by_id = {}
+    procs = {}
     for o in atlas['originals']:
+        if isinstance(o, dict) and o.get('section') in PROC_SECTIONS:
+            place = o.get('country').lower() if isinstance(o.get('country'), str) else ''
+            if STATE.match(place) and isinstance(o.get('id'), str):
+                procs.setdefault(place, {}).setdefault(o['section'], set()).add(o['id'])      # an original once, whatever its copies
+            continue
         if not isinstance(o, dict) or o.get('section') not in SECTIONS:
             continue
         state, name = o.get('country'), o.get('name')
@@ -96,8 +103,8 @@ def build(atlas):
             names[c['id'].lower()] = (c['names'][:4] if all(isinstance(n, str) and LABEL.match(n) for n in c['names'][:4]) and len(c['names']) >= 4 else None, c.get('reference'))
     dates = _publisher_dates(d.get('name') for d in atlas['data'] if isinstance(d, dict))
     table = {}
-    for state in sorted(originals):
-        docs = sorted(originals[state].values(), key=lambda d: (d['section'], d['name'], d.get('address', '')))[:MAX_DOCUMENTS]
+    for state in sorted(set(originals) | set(procs)):
+        docs = sorted(originals.get(state, {}).values(), key=lambda d: (d['section'], d['name'], d.get('address', '')))[:MAX_DOCUMENTS]
         label, ref = names.get(state, (None, None))
         entry = {'documents': docs}
         if label:
@@ -107,6 +114,8 @@ def build(atlas):
             entry['reference'] = {'name': hit[1]['name'], 'section': hit[1]['section']}
         if state in dates:
             entry['editions'] = dates[state]
+        if state in procs:
+            entry['procedures'] = {k: len(procs[state][k]) for k in PROC_SECTIONS if k in procs[state]}
         table[state] = entry
     return {'schema': 1, 'states': table}
 
