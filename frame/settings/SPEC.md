@@ -208,8 +208,8 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    "Test" (`/__setup/secrets/test?service=ivao`), "Erase" (asks). The key goes to the launcher's `secrets/` folder,
    never to the browser nor to the data.
    Below it, a second block `[data-card="ead"]`, **EAD Basic (EUROCONTROL)**: the notice "demonstration tool,
-   non-operational data, for simulation use" (×4, always visible), a sentence saying the credentials are given once, never
-   shown again and used by "Read an aerodrome from EAD", the state ("saved on <date>" or "missing", from
+   non-operational data, for simulation use" (×4, always visible), a text saying the credentials are those of a PERSONAL account (to be created by the user on the EUROCONTROL site, not a company key), given once, never
+   shown again, and what they serve (the names of the gestures are those of the TX tables of the modules, resolved by `eadNames()`: "Read the procedures of …", and in Data "Update" and "Read with the EAD"; case A421), the state ("saved on <date>" or "missing", from
    `GET /__setup/secrets` `app.ead.{user,password}` = `{ set, at }`, never a character of the values), a user name field
    and a password field (`type=password`), "Save" (both required; the fields are emptied before the call) and "Erase"
    (asks). `POST /__setup/secrets { scope: 'app', service: 'ead', values: { user, password } }` writes

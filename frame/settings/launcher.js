@@ -264,11 +264,19 @@
       'EAD Basic (EUROCONTROL): Demonstrationswerkzeug, keine operativen Daten, nur für die Simulation.',
       'EAD Basic (EUROCONTROL): herramienta de demostración, datos no operativos, uso en simulación.'
     ],
+    // SOG-0754 : ce que sont ces identifiants (un compte PERSONNEL, pas une clé de la compagnie) et où ils sont gardés ; la phrase de leurs usages suit (eadUse)
     eadHint: [
-      'Donnés une seule fois au lanceur de cet ordinateur (dossier secrets/), jamais réaffichés, jamais dans les données. Ils servent à « Lire un terrain depuis EAD » (un terrain par geste).',
-      'Given once to this computer’s launcher (secrets/ folder), never shown again, never in the data. Used by “Read an aerodrome from EAD” (one aerodrome per gesture).',
-      'Einmalig dem Starter dieses Rechners übergeben (Ordner secrets/), nie wieder angezeigt, nie in den Daten. Sie dienen zum „Flugplatz aus EAD lesen“ (ein Flugplatz pro Geste).',
-      'Se entregan una sola vez al lanzador de este equipo (carpeta secrets/), no se vuelven a mostrar, nunca están en los datos. Sirven para «Leer un aeródromo desde EAD» (un aeródromo por gesto).'
+      'Ce sont les identifiants de votre compte EAD Basic : un compte personnel, à créer par vous sur le site d’EUROCONTROL, pas une clé de la compagnie. Donnés une seule fois au lanceur de cet ordinateur (dossier secrets/), jamais réaffichés, jamais dans les données.',
+      'These are the credentials of your EAD Basic account: a personal account, to be created by you on the EUROCONTROL website, not a company key. Given once to this computer’s launcher (secrets/ folder), never shown again, never in the data.',
+      'Das sind die Zugangsdaten Ihres EAD-Basic-Kontos: ein persönliches Konto, das Sie selbst auf der Website von EUROCONTROL anlegen, kein Schlüssel der Fluggesellschaft. Einmalig dem Starter dieses Rechners übergeben (Ordner secrets/), nie wieder angezeigt, nie in den Daten.',
+      'Son las credenciales de su cuenta EAD Basic: una cuenta personal, que usted crea en el sitio de EUROCONTROL, no una clave de la aerolínea. Se entregan una sola vez al lanzador de este equipo (carpeta secrets/), no se vuelven a mostrar, nunca están en los datos.'
+    ],
+    // leurs usages : les noms des gestes sont ceux des tables des modules qui les portent (jamais retraduits ici), posés par eadNames() ; {proc} « Lire les procédures de … » (Carburant, Carte), {data} le nom du module, {upd} « Mettre à jour », {read} « Lire avec l’EAD »
+    eadUse: [
+      'Ils servent à « {proc} » (un terrain par geste) et, dans {data}, à « {upd} » et à « {read} ».',
+      'They are used by “{proc}” (one aerodrome per gesture) and, in {data}, by “{upd}” and “{read}”.',
+      'Sie dienen zu „{proc}“ (ein Flugplatz pro Geste) und, in {data}, zu „{upd}“ und „{read}“.',
+      'Sirven para «{proc}» (un aeródromo por gesto) y, en {data}, para «{upd}» y «{read}».'
     ],
     eadUser: ['Identifiant EAD Basic', 'EAD Basic user name', 'EAD-Basic-Benutzername', 'Usuario de EAD Basic'],
     eadPassword: ['Mot de passe EAD Basic', 'EAD Basic password', 'EAD-Basic-Passwort', 'Contraseña de EAD Basic'],
@@ -648,7 +656,7 @@
     } = env;
     return `<div data-card="keys"><p>${esc(t(T.pair, { k: t(T.ivaoKey) }))} <b data-key>…</b></p>${fld('ivaoKey', T.keyNew, '', { type: 'password' })}<p class="f-msg" data-msg></p>
       <div class="f-row"><button type="button" class="primary" data-act="keySave">${esc(t(T.save))}</button><button type="button" data-act="keyTest">${esc(t(T.test))}</button><button type="button" data-act="keyErase">${esc(t(T.erase))}</button></div>
-      <div data-card="ead"><h3>${esc(t(T.eadTitle))}</h3><p class="f-msg" data-kind="warn">${esc(t(T.eadNotice))}</p><p class="f-muted">${esc(t(T.eadHint))}</p>
+      <div data-card="ead"><h3>${esc(t(T.eadTitle))}</h3><p class="f-msg" data-kind="warn">${esc(t(T.eadNotice))}</p><p class="f-muted" data-eadhint>${esc(t(T.eadHint))}</p>
         <p><b data-ead>…</b></p>${fld('eadUser', T.eadUser, '')}${fld('eadPassword', T.eadPassword, '', { type: 'password' })}<p class="f-msg" data-msg></p>
         <div class="f-row"><button type="button" class="primary" data-act="eadSave">${esc(t(T.save))}</button><button type="button" data-act="eadErase">${esc(t(T.erase))}</button></div></div>
       <p><a href="#settings?card=ivaoapp" data-ivaoapp-link>${esc(t(T.ivaoAppSteps))}</a></p></div>`;
@@ -744,6 +752,35 @@
     c.notify(t(o.erase ? o.erased : o.saved), 'ok');
     return o.paint ? o.paint(r) : paintSecretState(env, o.service, r.app?.[o.service]);
   }
+  /** Les noms des gestes que servent les identifiants EAD Basic, tels que les écrivent les modules qui les portent (tables TX, quatre langues : jamais une retraduction de la carte) ; null si un module ne se charge pas (hors ligne) :
+   *  la phrase des usages est alors omise, la première reste entière. Des fichiers de TEXTES seulement (tables TX, sans code de module, sans état ni écouteur), chargés une fois, à l'ouverture du volet des clés (jamais au chargement des Réglages). */
+  let eadNamesP = null;
+  const eadNames = () => eadNamesP ||= Promise.all([import(new URL('modules/data/texts.js', ROOT).href), import(new URL(
+    'modules/fuel/procedures_texts.js', ROOT).href)]).then(([d, f]) => ({
+    proc: f.TX.procRead,
+    data: d.TX.title,
+    upd: d.TX.upd.update,
+    read: d.TX.ead.read
+  })).catch(() => null);
+  /** La phrase des usages sous le texte de la carte EAD : écrite avec les noms résolus, seulement si elle change. */
+  async function paintEadUse(env) {
+    const {
+      view,
+      t
+    } = env;
+    const n = await eadNames(),
+      p = view.querySelector('[data-eadhint]');
+    if (!n || !p?.isConnected) return;
+    const s = `${t(T.eadHint)} ${t(T.eadUse, {
+      proc: t(n.proc, {
+        icao: '…'
+      }),
+      data: t(n.data),
+      upd: t(n.upd),
+      read: t(n.read)
+    })}`;
+    if (p.textContent !== s) p.textContent = s;
+  }
   /** Clés du lanceur (niveau Complet) : l'état de la clé IVAO ([data-key]), celui des identifiants EAD Basic ([data-ead]) et
    *  la carte de l'application IVAO (adresses de retour, état), d'une seule lecture de GET /__setup/secrets. */
   async function paintKeys(env) {
@@ -751,6 +788,8 @@
       view,
       t
     } = env;
+    if (view.querySelector('[data-adminpanel="keys"]:not([hidden])')) paintEadUse(
+      env); // volet déjà ouvert à ce dessin ; sinon au clic qui l'ouvre (onClick)
     const s = await setup('secrets'),
       k = s?.app?.ivao?.apiKey || null,
       b = view.querySelector('[data-key]');
@@ -877,6 +916,8 @@
       c,
       t
     } = env;
+    if (e.target.closest('[data-act="adminPanel"][data-panel="keys"]')) paintEadUse(
+      env); // l'ouverture du volet des clés : les tables des modules ne sont lues qu'ici, jamais au chargement des Réglages
     const fg = e.target.closest('[data-forget]');
     if (fg && c.lan?.()) {
       // un appareil appairé oublié : il devra saisir un nouveau code
