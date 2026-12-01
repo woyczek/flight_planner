@@ -28,6 +28,9 @@
     ROWS_MAX = 12,
     MAX_SHOTS = 3,
     SHOT_MAX = 1572864, // 1,5 Mio : le lanceur contrôle les octets, la page ne fait que refuser avant d'envoyer
+    SHOT_SIDE =
+    8000, // les bornes de dimensions du lanceur (tools/regen/signalement.py SIDE_MAX, PIXELS_MAX) : une capture collée est mesurée sur son en-tête AVANT d'être décodée
+    SHOT_PIXELS = 40e6,
     MINE_MAX = 10,
     UNSENT_MAX = 10,
     PILOT_MAX = 60,
@@ -113,6 +116,25 @@
       'A screenshot may show your real data: it stays in organisation/images/ on this workstation, nothing is published.',
       'Ein Screenshot kann Ihre echten Daten zeigen: Er bleibt in organisation/images/ auf diesem Rechner, nichts wird veröffentlicht.',
       'Una captura puede mostrar sus datos reales: se queda en organisation/images/ en este puesto, no se publica nada.'
+    ],
+    // SOG-0693 : un collage (Ctrl+V, Maj+Inser) d'une image seule ajoute une capture, à la même liste que le fichier choisi
+    shotsPaste: ['Vous pouvez aussi coller une capture dans cette fenêtre (Ctrl+V).',
+      'You can also paste a screenshot into this window (Ctrl+V).',
+      'Sie können einen Screenshot auch in dieses Fenster einfügen (Strg+V).',
+      'También puede pegar una captura en esta ventana (Ctrl+V).'
+    ],
+    shotPick: ['Choisir des fichiers…', 'Choose files…', 'Dateien auswählen…', 'Elegir archivos…'],
+    shotTooLarge: ['Capture refusée : {name} (trop grande : 8 000 × 8 000 points et 40 millions de points au plus).',
+      'Screenshot refused: {name} (too large: 8,000 × 8,000 pixels and 40 million at most).',
+      'Screenshot abgelehnt: {name} (zu groß: höchstens 8.000 × 8.000 Pixel und 40 Millionen).',
+      'Captura rechazada: {name} (demasiado grande: 8.000 × 8.000 píxeles y 40 millones como máximo).'
+    ],
+    shotPasted: ['capture collée {n}', 'pasted screenshot {n}', 'eingefügter Screenshot {n}', 'captura pegada {n}'],
+    shotRemove: ['Retirer {name}', 'Remove {name}', '{name} entfernen', 'Quitar {name}'],
+    shotShrunk: ['La capture collée pesait {from} Mo : elle part réduite à {to} Ko (jpeg), pour tenir dans 1,5 Mo.',
+      'The pasted screenshot weighed {from} MB: it goes reduced to {to} KB (jpeg), to fit in 1.5 MB.',
+      'Der eingefügte Screenshot wog {from} MB: Er wird auf {to} KB (jpeg) verkleinert gesendet, um in 1,5 MB zu passen.',
+      'La captura pegada pesaba {from} MB: se envía reducida a {to} KB (jpeg), para caber en 1,5 MB.'
     ],
     shotsBad: ['Capture refusée : {name} (png, jpeg ou webp, 1,5 Mo au plus, trois captures au plus).',
       'Screenshot refused: {name} (png, jpeg or webp, 1.5 MB at most, three at most).',
@@ -910,7 +932,7 @@
         <label class="f-field">${esc(t(T.fText))}<textarea data-text rows="${ROWS_MIN}" maxlength="${MAX_TEXT}" placeholder="${esc(t(T.fTextHint))}">${esc(st.draft.text)}</textarea><small class="f-muted f-rc-count" data-xcount hidden></small></label>
         <div class="f-sg-where" data-where><b class="f-sg-wt">${esc(t(T.noted))}</b><span data-wtext></span>
           <label class="f-check"><input type="checkbox" data-wc checked> ${esc(t(T.notedJoin))}</label></div>
-        <div class="f-sg-shots" data-shotsbox hidden><label class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><input type="file" data-shots accept="image/png,image/jpeg,image/webp" multiple></label><p class="f-muted" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
+        <div class="f-sg-shots" data-shotsbox hidden><div class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><div class="f-row"><button type="button" data-shotspick>${esc(t(T.shotPick))}</button><input type="file" data-shots hidden accept="image/png,image/jpeg,image/webp" multiple></div></div><p class="f-muted" data-shotspaste>${esc(t(T.shotsPaste))}</p><p class="f-muted f-sg-shotlist" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
         <p class="f-muted" data-shotsinfo hidden></p>
         <div class="f-row"><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
       </form>
@@ -967,6 +989,31 @@
       id: SG_ID.test(st.draft?.id) ? st.draft.id : d.title.trim() || d.text.trim() ? rid() : ''
     });
     /** Ce que la frappe fait de l'écran (SOG-0409) : les deux compteurs et l'état du bouton Envoyer, écrits seulement s'ils changent ; rien d'autre n'est redessiné à la frappe. */
+    // SOG-0693 : les captures du poste. Une collée est numérotée par sa PLACE parmi les collées (1, 2, 3 dans l'ordre de la liste), un fichier choisi garde son nom ; chaque étiquette montre une vignette
+    // (une adresse blob : img-src l'admet déjà), libérée au retrait, à l'envoi et à la sortie de l'écran
+    const pastedFiles = new WeakSet(),
+      shotIds = new WeakMap(),
+      thumbs = new Map();
+    let shotSeq = 0;
+    const shotId = f => shotIds.get(f) || (shotIds.set(f, ++shotSeq), shotSeq);
+    const extOf = f => f.type === 'image/jpeg' ? '.jpg' : f.type === 'image/webp' ? '.webp' : '.png';
+    const shotNames = list => {
+      let n = 0;
+      return list.map(f => pastedFiles.has(f) ? t(T.shotPasted, {
+        n: ++n
+      }) + extOf(f) : text(f.name, 60));
+    };
+    const thumbOf = f => {
+      if (!thumbs.has(f)) thumbs.set(f, URL.createObjectURL(f));
+      return thumbs.get(f);
+    };
+    const sweepThumbs = (all = false) => {
+      for (const [f, u] of thumbs)
+        if (all || !ui.shots.includes(f)) {
+          URL.revokeObjectURL(u);
+          thumbs.delete(f);
+        }
+    };
     const paintTyping = () => {
       if (mount.signal.aborted) return;
       const chk = ui.ch === null,
@@ -1010,8 +1057,40 @@
         nsText = ui.ch === 'pilote' ? t(ui.reducing ? T.photoReducing : T.photoInfo) : '';
       if (ns.hidden !== !nsText) ns.hidden = !nsText;
       if (ns.textContent !== nsText) ns.textContent = nsText;
+      const sp = $('[data-shotspaste]');
+      if (sp.hidden !== (ui.ch !== 'poste')) sp.hidden = ui.ch !==
+        'poste'; // le collage n'existe que là où le champ des captures écrit par le lanceur : le poste
       const sl = $('[data-shotslist]');
-      sl.textContent = ui.ch === 'pilote' ? ui.pshots.map(f => `${f.name} (${f.w}×${f.h}, ${Math.max(1, Math.round(f.bytes.length / 1024))} Ko)`).join(' · ') : ui.shots.map(f => f.name).join(' · ');
+      if (ui.ch === 'pilote') {
+        const pt = ui.pshots.map(f => `${f.name} (${f.w}×${f.h}, ${Math.max(1, Math.round(f.bytes.length / 1024))} Ko)`).join(' · ');
+        if (sl.textContent !== pt) sl.textContent = pt;
+      } else {
+        // la liste du poste : une vignette, un nom et un bouton « retirer » chacune ; réécrite seulement si la liste change (SOG-0693)
+        const names = shotNames(ui.shots),
+          key = ui.shots.map((f, i) => `${shotId(f)}\u0001${names[i]}`).join('\u0002');
+        if (sl.dataset.key !== key) {
+          sl.dataset.key = key;
+          sl.replaceChildren(...ui.shots.map((f, i) => {
+            const chip = document.createElement('span'),
+              img = document.createElement('img'),
+              rm = document.createElement('button');
+            chip.className = 'f-sg-shot';
+            img.src = thumbOf(f);
+            img.alt = '';
+            chip.append(img, `${names[i]} `);
+            rm.type = 'button';
+            rm.className = 'f-sg-shotrm';
+            rm.dataset.shotRm = String(i);
+            rm.setAttribute('aria-label', t(T.shotRemove, {
+              name: names[i]
+            }));
+            rm.textContent = '×';
+            chip.append(rm);
+            return chip;
+          }));
+        }
+        sweepThumbs();
+      }
       paintTyping();
       const sendTxt = t(ui.sending || ui.reducing ? T.sendingLbl : T
         .send); // le bouton est « occupé » pendant l'envoi : un second appui n'a rien à faire
@@ -1593,6 +1672,97 @@
       }
       paint();
     };
+    /** La règle d'UNE capture du poste, celle du fichier choisi ET de l'image collée : png, jpeg ou webp, de 1 octet à 1,5 Mio ; le lanceur la contrôle encore sur les octets. */
+    const shotOk = f => /^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= SHOT_MAX && f.size >= 1;
+    let pasteChain = Promise.resolve();
+    /** SOG-0693 (Sécurisation) : l'en-tête de TOUTE capture du poste, collée ou choisie, de 1,5 Mio ou moins comprise, est lu (sniff, dimensions) AVANT la vignette (un <img> décode) et avant l'envoi : une petite image
+     *  peut annoncer des centaines de millions de points et geler l'onglet. 'ok', 'large' (plus de 8 000 points d'un côté ou 40 millions : les bornes du lanceur) ou 'unreadable' (un en-tête qu'on ne sait pas lire). */
+    const measureShot = async f => {
+      const SI = await import(new URL('frame/lib/signal_image.js', c.root).href),
+        head = new Uint8Array(await f.slice(0, 524288).arrayBuffer()),
+        kind = SI.sniff(head),
+        dim = kind && SI.dims(head, kind);
+      if (!dim || !(dim.w > 0 && dim.h > 0)) return 'unreadable';
+      return dim.w > SHOT_SIDE || dim.h > SHOT_SIDE || dim.w * dim.h > SHOT_PIXELS ? 'large' : 'ok';
+    };
+    const refuseLarge = name => {
+      ui.note = {
+        kind: 'warn',
+        text: t(T.shotTooLarge, {
+          name
+        })
+      };
+      paint();
+    };
+    const nextPasted = () => t(T.shotPasted, {
+      n: ui.shots.filter(f => pastedFiles.has(f)).length + 1
+    });
+    const refuseShot = name => {
+      ui.note = {
+        kind: 'warn',
+        text: t(T.shotsBad, {
+          name
+        })
+      };
+      paint();
+    };
+    /** SOG-0693 : une capture COLLÉE (Ctrl+V ou Maj+Inser : le même événement) rejoint ui.shots, MÊME liste et mêmes bornes que le fichier choisi (trois au plus, mêmes refus, même verbe à l'envoi). Plus
+     *  lourde que 1,5 Mio (une capture de bureau entier, de 4K), elle est ré-encodée en JPEG (côté 2 560 px au plus) au lieu d'être refusée ; l'écran le dit. Celle qui tient reste telle quelle. */
+    const addPasted = async blob => {
+      let f = blob;
+      const ext = (/^image\/(png|jpeg|webp)$/.exec(blob.type) || [])[1];
+      if (ui.shots.length >= MAX_SHOTS) return void refuseShot(nextPasted() + extOf(blob));
+      // la borne de dimensions AVANT tout décodage (vignette comprise) : lue sur l'en-tête, pour toute capture collée, lourde ou non
+      const size = await measureShot(blob);
+      if (size === 'unreadable') return void refuseShot(nextPasted() + extOf(blob));
+      if (size === 'large') return void refuseLarge(nextPasted() + extOf(blob));
+      if (ext && blob.size > SHOT_MAX && blob.size <= 30e6) {
+        const SI = await import(new URL('frame/lib/signal_image.js', c.root).href);
+        ui.reducing = true;
+        paint();
+        const r = await SI.reduce(blob, globalThis, {
+          bytes: SHOT_MAX,
+          sides: [2560, 1920, 1600, 1280],
+          qualities: [0.9, 0.8, 0.65, 0.5]
+        }).catch(() => ({
+          why: 'unreadable'
+        }));
+        ui.reducing = false;
+        if (r.why) return void refuseShot(nextPasted() + extOf(blob));
+        f = new File([r.bytes], 'x.jpg', {
+          type: 'image/jpeg'
+        });
+        ui.note = {
+          kind: 'ok',
+          text: t(T.shotShrunk, {
+            from: (blob.size / 1048576).toFixed(1),
+            to: Math.round(r.bytes.length / 1024)
+          })
+        };
+      } else ui.note = '';
+      if (!ext || !shotOk(f)) return void refuseShot(nextPasted() + extOf(f));
+      const kept = new File([f], `pasted${extOf(f)}`, {
+        type: f.type
+      });
+      pastedFiles.add(kept);
+      ui.shots = ui.shots.concat(kept);
+      paint();
+    };
+    /** Un collage dans la fenêtre : seule une IMAGE SEULE au presse-papiers compte (un collage qui porte aussi du texte est un collage de texte, laissé au champ) ; rien chez un pilote. */
+    const onPaste = e => {
+      if (ui.ch !== 'poste') return;
+      const items = [...(e.clipboardData?.items || [])];
+      if (!items.length || items.some(i => i.kind === 'string')) return;
+      const imgs = items.filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
+      if (!imgs.length) return;
+      e.preventDefault();
+      pasteChain = pasteChain.then(async () => {
+        if (imgs.length + ui.shots.length > MAX_SHOTS) return void refuseShot(nextPasted() + extOf(imgs[0]));
+        for (const b of imgs) await addPasted(b);
+      }).catch(() => {
+        ui.reducing = false;
+      });
+    };
     /** Les photos d'un appareil sans lanceur : chacune est RÉDUITE ici (canvas : l'EXIF part avec) avant tout ; une photo illisible ou trop lourde même réduite est dite. */
     const pickPhotos = async (files, input) => {
       ui.pshots = [];
@@ -1670,21 +1840,31 @@
           pickPhotos(files, e.target);
           return;
         }
-        const bad = files.find(f => !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > SHOT_MAX || f.size < 1);
-        if (bad || files.length > MAX_SHOTS) {
-          ui.note = {
+        // SOG-0693 : le choix AJOUTE à la liste (une capture collée n'est jamais perdue en silence), trois au plus ; le premier refusé ou en trop est nommé ; l'en-tête de chaque fichier est mesuré avant la vignette
+        e.target.value = '';
+        pasteChain = pasteChain.then(async () => {
+          const room = MAX_SHOTS - ui.shots.length,
+            take = [];
+          let refused = null;
+          for (const f of files) {
+            const why = !shotOk(f) || take.length >= room ? 'bad' : await measureShot(f);
+            if (why === 'ok') take.push(f);
+            else refused ??= {
+              why,
+              name: text(f.name, 60)
+            };
+          }
+          ui.shots = ui.shots.concat(take);
+          if (refused === null) ui.note = '';
+          else if (refused.why === 'large') return void refuseLarge(refused.name);
+          else ui.note = {
             kind: 'warn',
             text: t(T.shotsBad, {
-              name: bad ? text(bad.name, 60) : `> ${MAX_SHOTS}`
+              name: refused.name
             })
           };
-          e.target.value = '';
-          ui.shots = [];
-        } else {
-          ui.shots = files;
-          ui.note = '';
-        }
-        paint();
+          paint();
+        }).catch(() => {});
       } else if (e.target.matches('[data-wc]')) $('[data-wtext]').style.opacity = e.target.checked ? '' : '.4';
     });
     on('submit', e => {
@@ -1692,6 +1872,17 @@
       submit();
     });
     on('click', e => {
+      if (e.target.closest('[data-shotspick]')) $('[data-shots]').click();
+      const rmShot = e.target.closest('[data-shot-rm]');
+      if (rmShot && ui.ch ===
+        'poste'
+      ) { // SOG-0693 : une capture jointe se retire avant l'envoi ; le sélecteur de fichiers repart vide (il en garderait la liste)
+        ui.shots = ui.shots.filter((_, i) => i !== Number(rmShot.dataset.shotRm));
+        $('[data-shots]').value = '';
+        ui.note = '';
+        paint();
+        return;
+      }
       const b = e.target.closest('[data-take]');
       if (b) take(b.dataset.take);
       const more = e.target.closest('[data-more]');
@@ -1706,8 +1897,14 @@
       if (e.target.closest('a[data-sig]')) FROM_LIST =
         true; // la fiche s'ouvre par son adresse (#signaler?sig=…) : « ← Mes signalements » reviendra en arrière
     });
-    mount.signal.addEventListener('abort', () => clearTimeout(qTimer));
+    mount.signal.addEventListener('abort', () => {
+      clearTimeout(qTimer);
+      sweepThumbs(true);
+    });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushDraft(), {
+      signal: mount.signal
+    });
+    document.addEventListener('paste', onPaste, {
       signal: mount.signal
     });
     addEventListener('pagehide', () => void flushDraft(), {

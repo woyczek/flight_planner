@@ -8829,6 +8829,28 @@ def a178(c):
     c.check_errors()
 
 
+def _paste(c, files=(), text=None):
+    """A paste event with what the clipboard holds (files: [(bytes, mime, name)], text: a string or None), sent to the focused element like Ctrl+V or Shift+Insert do (the same event). Returns whether the page took it over (defaultPrevented)."""
+    import base64
+    return c.js("""(args) => { const dt = new DataTransfer();
+        for (const [b64, type, name] of args.files) dt.items.add(new File([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], name, { type }));
+        if (args.text !== null) dt.setData('text/plain', args.text);
+        const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+        (document.activeElement || document.body).dispatchEvent(ev);
+        return ev.defaultPrevented; }""", {'files': [[base64.b64encode(b).decode(), m, n] for b, m, n in files], 'text': text})
+
+
+def _noise_png(w, h):
+    """A REAL png (the browser decodes it) that does not compress: random pixels, so its weight is about 3 bytes a pixel (a whole desktop screenshot is as heavy)."""
+    import random
+    import struct
+    import zlib
+    raw = random.Random(7).randbytes(w * h * 3)
+    rows = b''.join(b'\0' + raw[y * w * 3:(y + 1) * w * 3] for y in range(h))
+    chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows, 1)) + chunk(b'IEND', b'')
+
+
 def _sg_launcher(c, root, data=True):
     """A FAKE launcher for the reports: /__setup/status says there is one, and regen/job runs the REAL verbs signalement/lire and signalement/ajouter (tools/regen/signalement.py) on `root`. `st`: `posts`, `up` (False: every job fails), `detect`."""
     import importlib
@@ -8902,6 +8924,7 @@ def a179(c):
         c.ok(rows <= (2 if c.width <= 390 else 1), rows, 'the five pills fit on two rows at 390 and one wide')
         c.page.click('.f-sg-kinds label:has(input[value=regression])')
         c.page.set_input_files('[data-shots]', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': _png(300, 200)}, {'name': 'b.png', 'mimeType': 'image/png', 'buffer': _png(120, 80)}])
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 2", what='the chosen captures are measured on their header, then listed')   # SOG-0693: the header of each file is read first, the list follows
         c.eq(c.js("document.querySelector('[data-shotslist]').textContent.includes('a.png')"), True, 'the chosen captures are listed', what='shots list')
         c.shot(f'A179_form_{c.width}_{c.lang}_delivered.png')
         c.tap('[data-send]')
@@ -8936,6 +8959,8 @@ def a181(c):
     c.open('signaler', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
     c.eq([c.js("document.querySelector('[data-shotsbox]').hidden"), c.shown('[data-shotsinfo]')], [False, True], "a pilot may pick a photo (SOG-0335): the screen says where it goes (reduced here, the company's data repository, readable by its pilots)", what='shots')
+    from cases.base_sources import _png
+    c.eq([c.js("document.querySelector('[data-shotspaste]').hidden"), _paste(c, [(_png(300, 200), 'image/png', 'image.png')]), c.js("document.querySelector('[data-shotslist]').textContent")], [True, False, ''], 'a pilot: no sentence about pasting, a pasted image is not taken over (SOG-0693: only the workstation of the ergonomist)', what='paste')
     c.page.fill('[data-title]', 'La liste se replie')
     c.page.fill('[data-text]', 'Quand je tourne le téléphone.')
     c.tap('[data-send]')
@@ -13647,4 +13672,109 @@ def a418(c):
     lats, lons = [p[0] for p in tr], [p[1] for p in tr]
     c.ok(all(p[5] == 1 for p in tr[1:]) and lats == sorted(lats) and lons == sorted(lons) and lats[-1] > lats[0] and lons[-1] > lons[0], str(tr[:4]), 'it goes north then east: both the leg and the corner are in it')
     c.ok(any(abs(p[0] * 1e3 - round(p[0] * 1e3)) > 1e-6 for p in tr), str(tr[:3]), 'to 4 decimals on the ground')
+    c.check_errors()
+
+
+@case('A419', "Help › Signaler, the ergonomist's workstation: ONE list of the captures — a screenshot PASTED (Ctrl+V or Shift+Insert: one event) and the files chosen join it with the same bounds (SOG-0693): a thumbnail and a name each, removable before the send, three at most, the chosen files ADD (the excess is named), the pasted ones are numbered by their place, the native file field is hidden behind a button of the suite, a text paste changes nothing, one heavier than 1.5 MB is re-encoded instead of refused, one that announces too many pixels — heavy or not, pasted or chosen — is refused before it is decoded, thumbnail included", 'A',
+      tags=('launcher', 'signaler'), designs=('standard',), screens=True, night=False, langs4=True,
+      rule="SOG-0693 (the user, 1 Dec: « toujours pas de possibilité de ctrl+ins dans les bug reports pour coller le screenshot »; the criteria of the ergonomist, then his retouch: one list, the chosen files add, the pasted ones numbered by place, a thumbnail, a « × » of 24 px (44 px on a finger), a bound of dimensions before the decoding): a paste with ONLY an image on the clipboard adds a capture to ui.shots (the list of the chosen files), same refusals (png, jpeg or webp, three at most), same verb at the send; a paste that carries text is a text paste; the capture shows as joined (a thumbnail of 40 px, a name, a button to remove it) before the send; only where the field of the captures exists (the workstation of the ergonomist); a capture over 1.5 MB (a 4K screen, a whole desktop) is re-encoded in jpeg (2 560 px at most) before the send: the launcher's bounds do not move; the header of EVERY capture, pasted or chosen, of 1.5 MB or less too, is measured first (Security): over 8 000 px or 40 million pixels it is refused, named, with no thumbnail and no createImageBitmap; the blob addresses of the thumbnails are freed at the removal and at the send")
+def a419(c):
+    import tempfile
+    from pathlib import Path
+    from cases.base_sources import _png
+    lang = c.lang
+    sentence = {'fr': 'Vous pouvez aussi coller une capture dans cette fenêtre (Ctrl+V).', 'en': 'You can also paste a screenshot into this window (Ctrl+V).',
+                'de': 'Sie können einen Screenshot auch in dieses Fenster einfügen (Strg+V).', 'es': 'También puede pegar una captura en esta ventana (Ctrl+V).'}[lang]
+    pasted = {'fr': 'capture collée', 'en': 'pasted screenshot', 'de': 'eingefügter Screenshot', 'es': 'captura pegada'}[lang]
+    pick = {'fr': 'Choisir des fichiers…', 'en': 'Choose files…', 'de': 'Dateien auswählen…', 'es': 'Elegir archivos…'}[lang]
+    small = lambda: _noise_png(80, 60)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)   # the temporary folder of the case, never the organisation folder of the repository
+        (root / 'organisation' / 'images').mkdir(parents=True)
+        st = _sg_launcher(c, root)
+        c.open('signaler', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotsbox]').hidden", timeout=20000, what="the form, with the captures box (the launcher answered: this is the ergonomist's workstation)")
+        lst = "[...document.querySelectorAll('[data-shotslist] .f-sg-shot')].map(s => s.textContent.replace(/[×\\s]+$/, '').trim())"
+        c.eq(c.text('[data-shotspaste]').strip(), sentence, 'the sentence under the field says a screenshot can be pasted', what='sentence')
+        c.eq([c.js("document.querySelector('[data-shots]').hidden"), c.text('[data-shotspick]').strip()], [True, pick], 'the native file field is hidden behind a button of the suite, in the language of the screen (no « No file chosen »)', what='button')
+        c.js("(() => { const o = window.createImageBitmap.bind(window), u = URL.createObjectURL.bind(URL); window.__cib = 0; window.__cou = 0; window.createImageBitmap = (...a) => { window.__cib++; return o(...a); }; URL.createObjectURL = (...a) => { window.__cou++; return u(...a); }; })()")
+        # a paste of TEXT changes nothing: the page does not take it over, no capture
+        c.page.click('[data-text]')
+        c.eq([_paste(c, text='un texte copié'), c.js(lst)], [False, []], 'a paste of text is the field\'s: the page does not take it over, no capture', what='text paste')
+        # a paste of an image AND text (copied from a page or a word processor) is a text paste too
+        c.eq([_paste(c, [(small(), 'image/png', 'image.png')], text='<img src=x>'), c.js(lst)], [False, []], 'an image with text on the clipboard stays a text paste', what='mixed paste')
+        # a file that is not an image is not a capture
+        c.eq([_paste(c, [(b'%PDF-1.4 x', 'application/pdf', 'a.pdf')]), c.js(lst)], [False, []], 'a file that is not an image is not a capture', what='pdf paste')
+        # an image alone: it joins, with its thumbnail, its own name and a button to remove it
+        c.eq(_paste(c, [(small(), 'image/png', 'image.png')]), True, 'an image alone on the clipboard is taken over', what='image paste')
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", what='the pasted capture is listed')
+        c.eq(c.js(lst), [f'{pasted} 1.png'], 'the pasted capture is shown as joined, with its own name (not the browser\'s « image.png »)', what='name')
+        c.ok(c.js("(() => { const b = document.querySelector('[data-shotslist] .f-sg-shotrm'); return !!b && b.getAttribute('aria-label').includes('1.png') && b.getBoundingClientRect().width >= 24 && b.getBoundingClientRect().height >= 24 })()"), '', 'a button removes it, named, a target of 24 px at least with a mouse (44 px on a finger: @media (pointer: coarse))')
+        # then a file CHOSEN: it adds (the pasted one is not lost), keeps its own name
+        c.page.set_input_files('[data-shots]', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': small()}])
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 2", what='the chosen file joins the list')
+        c.eq(c.js(lst), [f'{pasted} 1.png', 'a.png'], 'the chosen file ADDS to the list: the pasted capture stays, the file keeps its name', what='add')
+        # then another paste: numbered by its place among the pasted ones
+        _paste(c, [(small(), 'image/png', 'image.png')])
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 3", what='three captures')
+        c.eq(c.js(lst), [f'{pasted} 1.png', 'a.png', f'{pasted} 2.png'], 'a pasted, a chosen, a pasted: the pasted ones are numbered 1, 2 by their place', what='order')
+        c.eq(c.js("[...document.querySelectorAll('[data-shotslist] .f-sg-shot img')].map(i => [i.naturalHeight > 0, Math.round(i.getBoundingClientRect().height), i.src.startsWith('blob:')])"), [[True, 40, True]] * 3, 'each label shows a thumbnail of 40 px, chosen or pasted', what='thumbnails')
+        c.eq(c.count('[data-shotslist] .f-sg-shot'), 3, 'one list only', what='one list')
+        c.shot(f'A419_form_{c.width}_{lang}_pasted.png')
+        # a fourth: the chosen files that do not fit are refused, the first one in excess is named
+        c.page.set_input_files('[data-shots]', files=[{'name': 'b.png', 'mimeType': 'image/png', 'buffer': small()}, {'name': 'c.png', 'mimeType': 'image/png', 'buffer': small()}])
+        c.until("/b\\.png/.test(document.querySelector('[data-note]').textContent)", what='the file in excess is named')
+        c.eq([len(c.js(lst)), c.js("document.querySelector('[data-shots]').value")], [3, ''], 'three at most: the list stays at three, the field is empty again', what='three')
+        # the removal: the pasted ones are renumbered, the thumbnail address is freed
+        url = c.js("document.querySelector('[data-shotslist] .f-sg-shot img').src")
+        c.eq(c.js("async (u) => { try { await fetch(u); return 'alive' } catch { return 'freed' } }", url), 'alive', 'the thumbnail address works while the capture is listed', what='alive')
+        c.tap('[data-shotslist] .f-sg-shot:nth-child(1) .f-sg-shotrm')
+        c.eq(c.js(lst), ['a.png', f'{pasted} 1.png'], 'the first one is removed: the pasted one left is numbered 1 again', what='renumbered')
+        c.eq(c.js("async (u) => { try { await fetch(u); return 'alive' } catch { return 'freed' } }", url), 'freed', 'the address of the removed thumbnail is freed', what='freed')
+        c.tap('[data-shotslist] .f-sg-shot:nth-child(1) .f-sg-shotrm')
+        c.eq(c.js(lst), [f'{pasted} 1.png'], 'a chosen one is removed alone', what='one left')
+        # the pasted ones beyond three: refused, the one in excess is named
+        for _ in range(2):
+            _paste(c, [(small(), 'image/png', 'image.png')])
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 3", what='three pasted captures')
+        _paste(c, [(small(), 'image/png', 'image.png')])
+        c.until(f"document.querySelector('[data-note]').textContent.includes('{pasted} 4')", what='the fourth is refused, named, like a chosen file')
+        c.eq(len(c.js(lst)), 3, 'three at most: the list stays at three', what='three pasted')
+        c.tap('[data-shotslist] .f-sg-shot:nth-child(3) .f-sg-shotrm')
+        # a SMALL capture (a few bytes) that announces 50 000 × 50 000 points: pasted or chosen it is refused and named, with no thumbnail and no decoding (Security: the header of EVERY capture is read first)
+        small_giant = _png(50000, 50000)
+        c.ok(len(small_giant) < 1572864, len(small_giant), 'the fabricated capture is small')
+        cou = c.js('window.__cou')
+        _paste(c, [(small_giant, 'image/png', 'image.png')])
+        c.until(f"document.querySelector('[data-note]').textContent.includes('{pasted} 3')", what='the small giant pasted capture is refused and named')
+        c.page.set_input_files('[data-shots]', files=[{'name': 'giant.png', 'mimeType': 'image/png', 'buffer': small_giant}])
+        c.until("document.querySelector('[data-note]').textContent.includes('giant.png')", what='the small giant chosen file is refused and named')
+        c.eq([len(c.js(lst)), c.js('window.__cou'), c.js('window.__cib')], [2, cou, 0], 'refused on the header: the list is unchanged, no thumbnail address was made, nothing was decoded', what='no thumbnail')
+        # a capture that announces too many pixels (and weighs over 1.5 MB): refused, named, before any decoding
+        giant = _png(50000, 50000, size=1700000)
+        c.eq(_paste(c, [(giant, 'image/png', 'image.png')]), True, 'the giant capture is taken over by the page (to be refused)', what='giant')
+        c.until(f"document.querySelector('[data-note]').textContent.includes('{pasted} 3')", what='the giant capture is refused and named')
+        c.eq([len(c.js(lst)), c.js('window.__cib')], [2, 0], 'refused on its header: the list is unchanged and createImageBitmap was never called', what='no decode')
+        # a pasted capture heavier than 1.5 MB: re-encoded, not refused (the red of this case without the re-encoding)
+        big = _noise_png(1000, 700)
+        c.ok(len(big) > 1572864, len(big), 'the fabricated capture is over 1.5 MB')
+        _paste(c, [(big, 'image/png', 'image.png')])
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 3 && /\\d+\\.\\d (Mo|MB)/.test(document.querySelector('[data-note]').textContent)", timeout=30000, what='the heavy capture re-encoded and listed')
+        note = c.text('[data-note]')
+        c.ok(re.search(r'\d+\.\d (Mo|MB)', note) and re.search(r'\d+ (Ko|KB)', note), note, 'the screen says the capture was heavy and how much it weighs now')
+        c.eq(c.js('window.__cib') >= 1, True, 'the capture that fits the bound of dimensions is decoded to be re-encoded', what='decoded')
+        urls = c.js("[...document.querySelectorAll('[data-shotslist] .f-sg-shot img')].map(i => i.src)")
+        c.page.fill('[data-title]', 'Capture collée')
+        c.page.fill('[data-text]', 'Ctrl+V dans la fenêtre.')
+        c.tap('[data-send]')
+        c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=20000, what='the report in « Mes signalements »')
+        adds = [p for p in st['posts'] if p['verb'] == 'ajouter']
+        c.ok(len(adds) == 1 and adds[0]['images'] == 3, st['posts'], 'the page asked the same verb as for chosen files, with the three captures')
+        files = sorted((root / 'organisation' / 'images').iterdir(), key=lambda p: p.name)
+        c.eq(len(files), 3, 'three files in organisation/images/ (of the temporary folder of the case)', what='written')
+        c.ok(all(0 < f.stat().st_size <= 1572864 for f in files), [f.stat().st_size for f in files], 'none over 1.5 MB: the launcher\'s bound did not move')
+        kinds = sorted(f.read_bytes()[:3] == b'\xff\xd8\xff' and 'jpeg' or f.read_bytes()[:4] == b'\x89PNG' and 'png' or '?' for f in files)
+        c.eq(kinds, ['jpeg', 'png', 'png'], 'the two light captures went as they were (png), the heavy one re-encoded (jpeg)', what='types')
+        c.eq(c.js(lst), [], 'the list is empty after the send', what='cleared')
+        c.eq([c.js("async (u) => { try { await fetch(u); return 'alive' } catch { return 'freed' } }", u) for u in urls], ['freed'] * 3, 'the thumbnail addresses are freed at the send', what='freed at send')
     c.check_errors()
