@@ -2812,8 +2812,11 @@ def k208(c):
             continue
         missing.append(f)
     c.eq(missing, [], 'every V2 page of the repository is listed in « Old pages (V2) » (an address stub apart)', what='pages not listed')
-    gone = sorted(p for p in listed if not (root / p).is_file())
+    routes = sorted(p for p in listed if p.startswith('__setup/'))      # a page the launcher serves (the chart review workbench of AeroDB): a route, not a file of the repository
+    gone = sorted(p for p in listed if p not in routes and not (root / p).is_file())
     c.eq(gone, [], 'every listed page exists', what='listed pages missing')
+    launch = (root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.eq([p for p in routes if f"'/{p.rstrip('/')}" not in launch], [], 'every listed launcher route is one the launcher serves (tools/launch.py)', what='listed launcher routes unknown')
     c.ok('FuelDashboard/index.html' in listed, None, 'the fuel performance parser (the fuel phase monitor) is in the menu (SOG-0249)')
 
 

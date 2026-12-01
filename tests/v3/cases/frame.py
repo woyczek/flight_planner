@@ -5109,6 +5109,9 @@ def a116(c):
     sj = ROOT / 'frame' / 'legacy.js'
     groups = ['fuel', 'missions', 'families', 'maintenance', 'route', 'stats', 'canadair']   # SOG-0278: the mission families' pages are a group of their own
     title = {'fr': 'Anciennes pages (V2)', 'en': 'Old pages (V2)', 'de': 'Alte Seiten (V2)', 'es': 'Páginas antiguas (V2)'}[c.lang]   # written here: the case fails while a text key is wrong
+    CHART_REVIEW = '__setup/chart-review/'
+    chart_label = {'fr': 'Vérification des cartes (procédures, VFR)', 'en': 'Chart review (procedures, VFR)', 'de': 'Kartenprüfung (Verfahren, VFR)', 'es': 'Verificación de cartas (procedimientos, VFR)'}[c.lang]
+    chart_off = {'fr': 'avec le lanceur du poste', 'en': 'with the workstation’s launcher', 'de': 'mit dem Starter des Arbeitsplatzes', 'es': 'con el lanzador del puesto'}[c.lang]
     for app in (None, 'company', 'maintenance'):
         c.open('fuel' if app is None else ('missions' if app == 'company' else 'data'), app=app, docs=LEVEL3, wait=False)
         c.until("!!document.querySelector('#fView > *')", timeout=20000, what=f'the application {app or "pilot"} is drawn')
@@ -5126,6 +5129,10 @@ def a116(c):
             c.tap('#fMenu li.f-legacy a')
         c.until("!!document.querySelector('[data-screen=legacy]')", timeout=10000, what='the V2 pages screen')
         c.eq(c.js("[...document.querySelectorAll('[data-screen=legacy] [data-group]')].map(g => g.dataset.group)"), groups, 'the six groups', what=f'groups ({app})')
+        # the chart review workbench of AeroDB (a route of the launcher) is in the Route group; without a launcher it is a greyed line that says so, never a link
+        c.eq([[k, norm(t)] for k, t in c.js("[...document.querySelectorAll('[data-screen=legacy] [data-group=route] [data-legacy-off]')].map(l => [l.dataset.legacyOff, l.textContent])")],
+             [[CHART_REVIEW, norm(f'{chart_label} ({chart_off})')]], 'without a launcher: the workbench is a greyed line « … (with the workstation’s launcher) » in the Route group', what=f'chart review off ({app})')
+        c.eq(c.count(f'[data-screen=legacy] a[data-legacy="{CHART_REVIEW}"]'), 0, 'and not a link', what=f'chart review no link ({app})')
         links = c.js("[...document.querySelectorAll('[data-screen=legacy] a[data-legacy]')].map(a => [a.target, a.rel, new URL(a.href).pathname])")
         c.ok(len(links) >= 20 and all(t == '_blank' and 'noopener' in r and ('/apps/' in h or '/FuelDashboard/' in h) for t, r, h in links), str(links[:3]), 'every V2 page opens in a new tab, noopener')
         c.eq(c.text('[data-screen=legacy] h1'), title, 'the title says what it is', what=f'title ({app})')
@@ -5134,6 +5141,26 @@ def a116(c):
         fire = c.js("[...document.querySelectorAll('[data-screen=legacy] [data-group=missions] a[data-legacy]')].map(a => new URL(a.href).pathname.replace(/^.*\\/apps\\//, 'apps/')).filter(p => /FIRE/.test(p))")
         c.eq((peli, fire), (['apps/outils/pelicandromes/index.html', 'apps/outils/pelicandromes/original.html'], ['apps/cr/FIRE/fire_cr.html', 'apps/cr/FIRE/fire_reporting.html']),
              'the Canadair group carries the pelican sites tool, the fire reports are under Missions', what=f'Canadair group ({app})')
+    # with a launcher (a fake /__setup/status): the workbench is a link to the route of the launcher, in a new tab; a launcher on the network (`lan`: GitHub-like or phone) is no launcher here
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    st = {'lan': False, 'hits': 0}
+
+    def answer(r):
+        st['hits'] += 1
+        r.fulfill(status=200, content_type='application/json', body=json.dumps({**full, 'lan': st['lan']}))
+    c.context.route(re.compile(r'/__setup/status'), answer)
+    for lan in (False, True):
+        st['lan'], st['hits'] = lan, 0
+        c.js("localStorage.removeItem('sog.launcher.seen')")     # the frame draws with the last launcher it saw (SOG-0133): this pass must meet its own
+        c.open('legacy', docs=LEVEL3, wait=False)
+        c.until("!!document.querySelector('[data-screen=legacy] [data-group=route]')", timeout=20000, what=f'the V2 pages screen (launcher, lan={lan})')
+        c.ok(st['hits'] > 0, str(st['hits']), 'the page asked the launcher its status')
+        got = c.js(f"[...document.querySelectorAll('[data-screen=legacy] [data-group=route] [data-legacy=\"{CHART_REVIEW}\"], [data-screen=legacy] [data-group=route] [data-legacy-off=\"{CHART_REVIEW}\"]')].map(e => [e.tagName, e.target || '', e.rel || '', e.getAttribute('href') ? new URL(e.href).pathname : ''])")
+        if lan:
+            c.eq(got, [['LI', '', '', '']], 'a launcher of the network is none for the frame: the greyed line again', what='chart review, lan')
+        else:
+            c.eq(got, [['A', '_blank', 'noopener noreferrer', '/__setup/chart-review/']], 'with the launcher of this workstation: a link to its route, in a new tab, noopener', what='chart review, launcher')
+            c.eq(c.count(f'[data-screen=legacy] [data-legacy-off="{CHART_REVIEW}"]'), 0, 'and no greyed line', what='no greyed line')
     # the tool: the user's file kept as it came (original.html, not linked), index.html the adapted copy (MapLibre and js-yaml from the repository, the launcher's content
     # policy blocking the CDN scripts), calling only the vector tiles and the satellite tiles (SOG-0083; DECISIONS)
     d = ROOT / 'apps' / 'outils' / 'pelicandromes'
