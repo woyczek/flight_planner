@@ -50,6 +50,30 @@
    "hand": "none"
   },
   {
+   "id": "anscr",
+   "zone": "cz",
+   "kind": "enr",
+   "publisher": "Air Navigation Services of the Czech Republic",
+   "country": "CZECH REPUBLIC",
+   "state": [
+    "Tchéquie",
+    "Czech Republic",
+    "Tschechien",
+    "República Checa"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "anslt",
    "zone": "lt",
    "kind": "enr",
@@ -291,6 +315,30 @@
     "fetch"
    ],
    "hand": "none"
+  },
+  {
+   "id": "lps",
+   "zone": "sk",
+   "kind": "enr",
+   "publisher": "Letove prevadzkove sluzby Slovenskej republiky",
+   "country": "SLOVAK REPUBLIC",
+   "state": [
+    "Slovaquie",
+    "Slovakia",
+    "Slowakei",
+    "Eslovaquia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
+   "personal": true,
+   "intake": [
+    "deposit-pdf"
+   ],
+   "hand": "only"
   },
   {
    "id": "lvnl",

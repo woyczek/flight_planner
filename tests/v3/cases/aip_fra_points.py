@@ -475,7 +475,7 @@ def k778(c):
     key = ('base', 'ead')
     c.ok(key in V.VERBS and V.VERBS[key][1] is V.check, '', 'the verb is base/ead')
     c.ok(key not in regen_jobs.READ_ONLY and key not in regen_jobs.PARALLEL, '', 'a writer job: neither read-only nor parallel')
-    failed = regen_jobs.load_verbs()
+    failed = [] if key in regen_jobs.REGISTRY else regen_jobs.load_verbs()      # in a full pass another case has already loaded the verbs: loading them twice would refuse every file
     c.ok(failed == [] and key in regen_jobs.REGISTRY, str(failed), 'the launcher loads it with the other verbs, no file refused')
     good = {'source': 'anslt', 'action': 'status'}
     c.eq([V.check(x) for x in (good, {'source': 'anslt', 'action': 'take'})], [good, {'source': 'anslt', 'action': 'take'}], 'the two actions are taken', what='check ok')
@@ -547,7 +547,7 @@ def k782(c):
     import tempfile
     _tools()
     import regen_jobs
-    failed = regen_jobs.load_verbs()
+    failed = [] if ('base', 'cycle') in regen_jobs.REGISTRY else regen_jobs.load_verbs()      # idem
     c.ok(failed == [] and ('base', 'cycle') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verbs')
     fn, check = regen_jobs.REGISTRY[('base', 'cycle')]
 

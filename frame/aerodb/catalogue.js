@@ -1208,6 +1208,144 @@
       'Uso personal: el conjunto se queda en este equipo, nunca se publica.'
     ]
   }, {
+    id: 'anscr',
+    rhythm: 'editions',
+    group: 'base',
+    zones: ['cz'],
+    fetch: {
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'LK_ENR_3_2_en.pdf',
+      pick: {
+        glob: '*.pdf',
+        name: 'LK_ENR_3_2_en.pdf'
+      }
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['ANS CR (AIP Tchéquie)',
+      'ANS CR (Czech Republic AIP)',
+      'ANS CR (AIP Tschechien)',
+      'ANS CR (AIP República Checa)'
+    ],
+    url: 'https://www.ead.eurocontrol.int/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2, con su sentido; disponibilidad sin leer.'
+    ],
+    pub: 'ANS CR',
+    credit: ['Source : ANS CR AIP',
+      'Source: ANS CR AIP',
+      'Quelle: ANS CR AIP',
+      'Fuente: ANS CR AIP'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de ANS CR applicables.',
+      'Personal use; ANS CR terms apply.',
+      'Persönliche Nutzung; Bedingungen von ANS CR gelten.',
+      'Uso personal; condiciones de ANS CR.'
+    ],
+    steps: {
+      page: {
+        url: 'https://www.ead.eurocontrol.int/',
+        home: 'https://www.ead.eurocontrol.int/'
+      },
+      files: [{
+        name: 'LK_ENR_3_2_en.pdf',
+        verified: false, // the page of the file is not known (the page of the sources of the user gives no address for this State): nothing guessed
+        what: ['ENR 3.2 Tchéquie complet',
+          'Complete Czech Republic ENR 3.2',
+          'Vollständiges ENR 3.2 Tschechien',
+          'ENR 3.2 República Checa completo'
+        ],
+        where: ['EAD Basic › AIP Library — chemin à vérifier',
+          'EAD Basic › AIP Library — path to be checked',
+          'EAD Basic › AIP Library — Pfad zu prüfen',
+          'EAD Basic › AIP Library — ruta por comprobar'
+        ],
+        gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.',
+          'RNAV routes; verify the edition with the publisher.',
+          'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.',
+          'Rutas RNAV; comprobar la edición con el editor.'
+        ]
+      }]
+    }
+  }, {
+    id: 'lps',
+    rhythm: 'editions',
+    group: 'base',
+    zones: ['sk'],
+    fetch: {
+      how: 'pick',
+      glob: '*.pdf',
+      name: 'LZ_ENR_3_2_en.pdf',
+      pick: {
+        glob: '*.pdf',
+        name: 'LZ_ENR_3_2_en.pdf'
+      }
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['LPS SR (AIP Slovaquie)',
+      'LPS SR (Slovakia AIP)',
+      'LPS SR (AIP Slowakei)',
+      'LPS SR (AIP Eslovaquia)'
+    ],
+    url: 'https://www.ead.eurocontrol.int/',
+    gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue.',
+      'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
+      'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
+      'Puntos y tramos RNAV de ENR 3.2, con su sentido; disponibilidad sin leer.'
+    ],
+    pub: 'LPS SR',
+    credit: ['Source : LPS SR AIP',
+      'Source: LPS SR AIP',
+      'Quelle: LPS SR AIP',
+      'Fuente: LPS SR AIP'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de LPS SR applicables.',
+      'Personal use; LPS SR terms apply.',
+      'Persönliche Nutzung; Bedingungen von LPS SR gelten.',
+      'Uso personal; condiciones de LPS SR.'
+    ],
+    steps: {
+      page: {
+        url: 'https://www.ead.eurocontrol.int/',
+        home: 'https://www.ead.eurocontrol.int/'
+      },
+      files: [{
+        name: 'LZ_ENR_3_2_en.pdf',
+        verified: false, // the page of the file is not known (the page of the sources of the user gives no address for this State): nothing guessed
+        what: ['ENR 3.2 Slovaquie complet',
+          'Complete Slovakia ENR 3.2',
+          'Vollständiges ENR 3.2 Slowakei',
+          'ENR 3.2 Eslovaquia completo'
+        ],
+        where: ['EAD Basic › AIP Library — chemin à vérifier',
+          'EAD Basic › AIP Library — path to be checked',
+          'EAD Basic › AIP Library — Pfad zu prüfen',
+          'EAD Basic › AIP Library — ruta por comprobar'
+        ],
+        gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.',
+          'RNAV routes; verify the edition with the publisher.',
+          'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.',
+          'Rutas RNAV; comprobar la edición con el editor.'
+        ]
+      }]
+    }
+  }, {
     id: 'austrocontrol',
     rhythm: 'editions',
     group: 'base',

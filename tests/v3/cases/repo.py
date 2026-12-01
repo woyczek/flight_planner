@@ -4642,7 +4642,7 @@ def i73(c):
     c.ok(not any(m in src for m in ('aim_be_enr', 'naviair_enr', 'enav_enr', 'skyguide_enr')), '', 'no line per State left in base_cycle.py (no reader module of a State is named there)')
     # WHO has a set: by the way the profile takes the file in (a PDF deposited by the user), not by the rhythm of the source (the four of the lot A are on an AIRAC rhythm, NAVPT is on editions: K179, the pass of Sécurisation)
     pdf = sorted(sid for sid, p in A.PROFILES.items() if 'deposit-pdf' in p['intake'])
-    c.eq(pdf, ['aimbe', 'austrocontrol', 'enav', 'fintraffic', 'naviair', 'skyguide'], 'the sources that deposit their ENR 3.2 as a PDF are the six of the lot A and of Austria and Finland', what='pdf sources')
+    c.eq(pdf, ['aimbe', 'anscr', 'austrocontrol', 'enav', 'fintraffic', 'lps', 'naviair', 'skyguide'], 'the sources that deposit their ENR 3.2 as a PDF are the six of the lot A and of Austria and Finland', what='pdf sources')
     # the four of the lot A: the same sets as the reader of their own (what they gave before)
     legacy = {'aimbe': 'aim_be_enr', 'naviair': 'naviair_enr', 'enav': 'enav_enr', 'skyguide': 'skyguide_enr'}
     for sid, mod in legacy.items():

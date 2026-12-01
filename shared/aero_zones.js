@@ -372,6 +372,57 @@
       content: ['points'],
       age: 'file'
     },
+    // Czech Republic and Slovakia (the ENR 3.2 PDF dropped by hand, the family interleaved_rnav; the part of the branch of the user v3-central-enr, SOG-0745)
+    anscr: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Air Navigation Services of the Czech Republic - AIP CZECH REPUBLIC',
+        'Air Navigation Services of the Czech Republic - AIP CZECH REPUBLIC',
+        'Air Navigation Services of the Czech Republic - AIP CZECH REPUBLIC',
+        'Air Navigation Services of the Czech Republic - AIP CZECH REPUBLIC'),
+      gives: L4('points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.2, with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.2 mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.2, con su sentido; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le PDF de l’ENR 3.2 de la Tchéquie avec « Choisir le fichier… », puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the ENR 3.2 PDF of the Czech Republic with “Choose the file…”, then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das ENR-3.2-PDF Tschechiens mit „Datei wählen…“ ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el PDF de la ENR 3.2 de la República Checa con «Elegir el archivo…» y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'ANS CR (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'editions',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
+    lps: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Letove prevadzkove sluzby Slovenskej republiky - AIP SLOVAK REPUBLIC',
+        'Letove prevadzkove sluzby Slovenskej republiky - AIP SLOVAK REPUBLIC',
+        'Letove prevadzkove sluzby Slovenskej republiky - AIP SLOVAK REPUBLIC',
+        'Letove prevadzkove sluzby Slovenskej republiky - AIP SLOVAK REPUBLIC'),
+      gives: L4('points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue',
+        'RNAV points and segments of ENR 3.2, with their direction; availability unread',
+        'RNAV-Punkte und -Segmente der ENR 3.2 mit Richtung; Verfügbarkeit ungelesen',
+        'puntos y tramos RNAV de la ENR 3.2, con su sentido; disponibilidad sin leer'),
+      howto: L4(
+        'Déposez le PDF de l’ENR 3.2 de la Slovaquie avec « Choisir le fichier… », puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the ENR 3.2 PDF of Slovakia with “Choose the file…”, then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das ENR-3.2-PDF der Slowakei mit „Datei wählen…“ ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el PDF de la ENR 3.2 de Eslovaquia con «Elegir el archivo…» y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'LPS SR (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'editions',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     eans: {
       kind: 'manual',
       readable: true,
@@ -708,6 +759,8 @@
     nl: ['lvnl'],
     ee: ['eans'],
     lt: ['anslt'],
+    cz: ['anscr'],
+    sk: ['lps'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };
