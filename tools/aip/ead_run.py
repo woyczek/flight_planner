@@ -3,7 +3,7 @@
 What the update of the launcher does with the sources whose profile takes the EAD FIRST (`intake` begins with `ead`), when the access to the EAD is configured: ONE session of the library for all the countries of the update (36 requests expected for the eight countries, a HARD bound of 60 counted by the code), each source in its own `try`, one attempt at most by source and by AIRAC cycle, nothing at all when there is nothing to take.
 
   · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its stamp is of the cycle in force, or its set in force is), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
-  · `run(...)` takes the sources `to-read`, ONE session created and CLOSED here (never global): a document that the library does not have, or that the writer refuses, stops nobody (`failed`, the last refusal is noted by the writer); a refusal of the HOST (403, 429, a page of protection), a refusal of the connection, a SystemExit of `proc_ead` or the bound of requests stops the WHOLE sub-phase (the rest is `not-tried`, never retried) and a refusal of the connection or of the host forbids a new connection by an update for 24 h; the deadline (5 minutes) and the cancellation are looked at BETWEEN documents.
+  · `run(...)` takes the sources `to-read`, ONE session created and CLOSED here (never global): a document that the library does not have, or that the writer refuses, stops nobody (`failed`, the last refusal is noted by the writer); a refusal of the HOST (403, 429, a page of protection), a refusal of the connection, a SystemExit of `proc_ead` (`outside-ead`) or the bound of requests stops the WHOLE sub-phase (the rest is `not-tried`, never retried) and a refusal of the connection or of the host, or a SystemExit, forbids a new connection by an update for 24 h; the stamp of a source is written in a `finally` (any exception of the attempt consumes the attempt of the cycle); the deadline (5 minutes) and the cancellation are looked at BETWEEN documents.
   · The stamps: `data/local/ead/<source>.json` `{ source, cycle, day }` (three closed keys, read as UNTRUSTED), written for each source attempted (a success, an « unchanged », a failure consume the attempt of the cycle); `data/local/ead/connection.json` `{ code, at }` (the refusal that forbids a connection for 24 h). `Relire avec l'EAD` (the gesture of the card, `base/ead take`) is the only replay and writes the stamp too.
 Nothing here reads the secret: `ead_take.EadSession` does, by THE function (`regen_jobs._ead_credentials`); `configured` is a boolean given by the caller."""
 import datetime
@@ -24,7 +24,7 @@ MAX_SECONDS = 300      # the deadline of the sub-phase
 BLOCK_SECONDS = 24 * 3600      # a refusal of the connection or of the host: no new connection by an update before
 OPEN_REQUESTS = 6      # the requests that open the library (login page, login, home, the AIP library, the advanced search: 1 or 2 events)
 MIN_DELAY = 1.0      # the seconds between two requests (`proc_ead.MIN_DELAY`)
-BLOCK_CODES = ('library-unavailable', 'host-refused')
+BLOCK_CODES = ('library-unavailable', 'host-refused', 'outside-ead')      # the stops that forbid a new connection for 24 hours (the SystemExit of `proc_ead` is `outside-ead`: an address or a redirect outside the EAD)
 
 
 def _folder(data):
@@ -203,18 +203,22 @@ def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=
                 try:
                     res = install(data, r['source'], secrets_folder, today=today, session=session)
                     results.append({'source': r['source'], 'zone': r['zone'], 'state': 'read' if res.get('replaced', True) else 'unchanged'})
-                    write_stamp(data, r['source'], cycle, day)
                 except base_upload.Refused as e:
                     results.append({'source': r['source'], 'zone': r['zone'], 'state': 'failed', 'code': str(e.code or e.reason)[:60], 'message': str(e.message or e.reason)[:300]})
-                    write_stamp(data, r['source'], cycle, day)
                     if getattr(e, 'stop', False):
                         out['stopped'] = str(e.code or e.reason)[:60]
-                        if e.code == 'host-refused':
-                            write_block(data, 'host-refused', now)
+                        if out['stopped'] in BLOCK_CODES:
+                            write_block(data, out['stopped'], now)
                         break
+                except Exception as e:      # the disk, a bug of the writer: this source failed, the sub-phase stops, and the attempt of the cycle is consumed all the same
+                    results.append({'source': r['source'], 'zone': r['zone'], 'state': 'failed', 'code': 'failed', 'message': type(e).__name__})
+                    out['stopped'] = 'failed'
+                    break
+                finally:      # ONE attempt by source and by cycle, whatever the attempt did (Sécurisation, 1 Dec 2026)
+                    write_stamp(data, r['source'], cycle, day)
     except ead_take.EadError as e:      # the library does not open (a refusal of the connection or of the host), the secret vanished, the bound
         out['stopped'] = e.state
-        if e.state in ('library-unavailable', 'host-refused'):
+        if e.state in BLOCK_CODES:
             write_block(data, e.state, now)
     except Exception:
         out['stopped'] = 'failed'

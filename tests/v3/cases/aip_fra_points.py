@@ -254,7 +254,7 @@ def k774(c):
         def fetch(self, row):
             raise SystemExit('adresse hors de www.ead.eurocontrol.int refusée: ' + self.password)
     stop = _ead(c, {'factory': Stops})
-    c.eq((stop[0][:2], SECRET[1] in stop[0][2]), (('ead', 'failed'), False), 'the SystemExit that the library raises for an address or a redirect outside the EAD is a refusal with its text cleaned of the secret, never an exit of the job', what='SystemExit')
+    c.eq((stop[0][:2], SECRET[1] in stop[0][2]), (('ead', 'outside-ead'), False), 'the SystemExit that the library raises for an address or a redirect outside the EAD is a refusal with its text cleaned of the secret, never an exit of the job', what='SystemExit')
     import hashlib
     real = b'%PDF-1.4 invented 3_1'
     name = 'anslt-lt-' + hashlib.sha256(real).hexdigest() + '.pdf'
