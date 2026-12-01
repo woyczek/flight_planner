@@ -89,7 +89,7 @@ LANGS = ('fr', 'en', 'de', 'es')
 LANGS4 = ('en', 'de', 'es')
 PHONE = (390, int(os.environ.get('SOG_PHONE_H', '844')))   # SOG_PHONE_H=667: the phone of the user (captures for the ergonomist)
 SCREEN = (1280, 800)
-CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'aip_package', 'base_sources', 'aip_marked_rnav', 'aip_split_rnav', 'aip_compact_rnav', 'aip_symbol_rnav', 'aip_spaced_rnav', 'aip_indsub_package', 'aip_annex_package', 'aip_site_fetch', 'aip_rowtype_package', 'aip_fra_points', 'data', 'aircraft', 'missions', 'journeys', 'aip_interleaved_rnav', 'aip_detached_package', 'refusals', 'fra_routes', 'rad_diagnostics', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds')
+CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'aip_package', 'base_sources', 'aip_marked_rnav', 'aip_split_rnav', 'aip_compact_rnav', 'aip_symbol_rnav', 'aip_spaced_rnav', 'aip_indsub_package', 'aip_annex_package', 'aip_site_fetch', 'aip_rowtype_package', 'aip_fra_points', 'data', 'aircraft', 'missions', 'journeys', 'aip_interleaved_rnav', 'aip_detached_package', 'refusals', 'fra_routes', 'rad_diagnostics', 'rad_logic', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds')
 
 
 # ------------------------------------------------------------------------------------------------------ outcomes
