@@ -502,7 +502,7 @@
   },
   "ee": {
    "cause": "sections-unread",
-   "documents": 9,
+   "documents": 10,
    "done": 2,
    "edition": null,
    "family": "annex_package",
@@ -721,7 +721,7 @@
   },
   "nl": {
    "cause": "sections-unread",
-   "documents": 3,
+   "documents": 4,
    "done": 2,
    "edition": null,
    "family": "indsub_package",
@@ -805,7 +805,7 @@
   },
   "si": {
    "cause": "gap-declared",
-   "documents": 0,
+   "documents": 2,
    "done": 2,
    "edition": null,
    "family": "detached_package",
@@ -822,7 +822,7 @@
     "ENR 4.4"
    ],
    "reads": "sections",
-   "referenced": false,
+   "referenced": true,
    "source": "sloveniacontrol",
    "state": "to-resume",
    "unread": []
