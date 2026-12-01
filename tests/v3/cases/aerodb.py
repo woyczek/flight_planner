@@ -10330,6 +10330,26 @@ def k267(c):
     c.eq(out['none asked'][1], 0, 'no alternatives asked: none searched (the primary alone, as before)', what='none')
 
 
+class _OwnTemp:
+    """The temporary folder of a case: `tempfile.gettempdir()` is a folder that only THIS case writes in while it runs (K268 looks for the folders that a read leaves behind: the shared TEMP of the workstation is written by every other session that reads a PDF, 47 empty `pdfread-*` folders in one pass of Essais, 1 Dec 2026)."""
+
+    def __init__(self, base):
+        import os
+        self.dir = os.path.join(str(base), 'own-temp')
+
+    def __enter__(self):
+        import os
+        import tempfile
+        os.makedirs(self.dir, exist_ok=True)
+        self.was = tempfile.tempdir
+        tempfile.tempdir = self.dir
+        return self.dir
+
+    def __exit__(self, *a):
+        import tempfile
+        tempfile.tempdir = self.was
+
+
 @case('K268', 'PDF libraries as an OPTION (Q-0053, SOG-0336 later): the launcher never imports them; `pdf/status` reads their versions in an isolated child and says the command; a PDF is read in a bounded child (path, timeout of the whole tree, memory, output, clean environment, untrusted answer)', 'K', static=True,
       rule='Q-0053 (the user: yes to pypdf, and pdfplumber for his VAC parser) with the ergonomics session\'s rule (a builder in a separate process, never imported by the launcher or the page, never installed by it) and Sécurisation\'s opinion of 14 Nov 2026: minima pypdf >= 6.21.4 (three denial-of-service advisories before), pdfplumber >= 0.11.10, Pillow >= 13.0.0 (39 advisories before; the workstation has 12.3.0, and pdfplumber asks only >= 12.2.0 so the resolver will not raise it alone: the command names it), versions read by importlib.metadata in `python -I -c` and compared as NUMBERS, never `import`; the child of a read: `-I`, an empty temporary working folder, a cleaned environment, a hard timeout that stops the whole tree, memory limited (a Job object on Windows), a bounded output file whose content is an untrusted input; the PDF under data/local/upload/ or data/sia/zones/<zone>/ only, real path, no link, name by pattern. The mechanism only: no reader uses it yet')
 def k268(c):
@@ -10390,7 +10410,7 @@ def k268(c):
         x = len(out)
         out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n'.encode() + b''.join(f'{o:010d} 00000 n \n'.encode() for o in offs)
         return out + f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n'.encode()
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _OwnTemp(td):
         data = Path(td) / 'data'
         for sub in ('local/upload', 'sia/zones/dk', 'sia/base', 'local/upload/sub'):
             (data / sub).mkdir(parents=True)
@@ -10495,6 +10515,12 @@ def k268(c):
         c.eq((res, why), (None, 'failed'), 'a child that fails without an answer is « failed »', what='failed')
         left = [x for x in os.listdir(tempfile.gettempdir()) if x.startswith('pdfread-')]
         c.eq(left, [], 'the temporary folder of a read is removed every time (success, failure, timeout)', what='cleanup')
+        # counter-proof: a reader that leaves its folder behind turns the same check RED (it sees exactly that folder, in the temporary folder of this case)
+        from unittest.mock import patch
+        with patch.object(G.shutil, 'rmtree', lambda *a, **k: None):
+            run("import sys\nsys.exit(3)\n", 'leak.py')
+        left = [x for x in os.listdir(tempfile.gettempdir()) if x.startswith('pdfread-')]
+        c.eq(len(left), 1, 'counter-proof: a read that does not remove its folder leaves exactly one `pdfread-*` folder in the temporary folder of the case: the check above would be red', what='cleanup counter-proof')
 
 
 @case('K272', 'The zone of the United States is not read for Paris → Dublin (SOG-0356): a manifest line that covers the whole width (a contour across the date line) does not retain a zone on its own; the builder cuts the contour at the antimeridian; the manifest is an untrusted input', 'K', tags=('aerodb',), phone=False,

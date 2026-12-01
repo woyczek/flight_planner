@@ -4673,3 +4673,9 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Rhythm**: the profiles say `editions` (the AIP of Austria and of Finland are published by amendments); the cards of the catalogue said `airac`. The cards follow the profiles (K280 « two catalogues »): the profile is the one declaration.
 - **K63, K64, K146, K283**: the expected values name the two sources (cycle none, hand `only`, in the closed list of the sources a zip may be). Nothing relaxed: each case still compares the whole table.
 - The nicer label (« Austro Control – AIP Autriche (ENR 3.2, routes RNAV) » like the three States of lot A) is left to the ergonomist: it needs the same text in the launcher's table and in the page.
+
+## 1 December 2026 — K268 looks only at the folders of its own reads
+
+- **Fault found** (the pass of Essais, train 26, `--jobs 4`): K268 lists `tempfile.gettempdir()` for `pdfread-*` folders left behind by a read; the TEMP of the workstation is written by every other session that reads a PDF at the same time: 47 empty folders appeared during one pass (01:28 → 02:13), none left by the case, which is green alone on the train 25 and on the train 26.
+- **Correction** (the case only): the case works in a temporary folder of its own (`_OwnTemp`: `tempfile.tempdir` points to a folder under its own `td` while it runs, back to the previous value after), so only its reads write where it looks. What the check proves is intact: every read (success, failure, timeout) removes its folder.
+- **Counter-proof** (in the case): a read made with a `shutil.rmtree` that does nothing leaves exactly ONE `pdfread-*` folder in the folder of the case, and the check sees it. Played by hand on the whole case with a leaking reader: `cleanup` turns RED (16 folders left), the case fails.
