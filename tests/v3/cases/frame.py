@@ -13593,3 +13593,58 @@ def a417(c):
     g, n = gaps(40, 3)
     c.eq(g[-2:], ['slow'] * 2, 'the request lifted: every 5 s again', what='gaps')
     c.check_errors()
+
+
+@case('A418', 'The track of a taxi is fine after a reload (SOG-0753): on the ground, a fix « on the ground » gives one point per write of the frame, from 18 m, to 4 decimals (about 11 m); an unknown ground state, a flight and a stop on the ground are as before; end to end, on a fake launcher with a clock the case drives, the track the frame wrote and read back after a reload follows the taxi and its corner', 'A',
+      tags=('launcher',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0753 (the Map draws the aeroplane on the ground between two writings of the flight, but its small trail is in memory: after a reload only the written track is left, and frame/lib/trail.js added a point per NM or per minute, a corner under 0.2 NM never): on the ground a point per write from TRAIL_GROUND_NM, the fixes rounded to 1e-4 degree; the track stays on the device, 500 points at most (the thinning keeps the corners)")
+def a418(c):
+    c.open('fuel', wait=False)
+    c.until("!!document.querySelector('[data-module=fuel]')", timeout=15000, what='the frame is up')
+    r = c.js("""() => import('/frame/lib/trail.js').then(T => {
+      const S = '2026-12-01T10:00:00Z', t0 = Date.parse(S), M = 1 / 111320, k = Math.cos(48 * Math.PI / 180);
+      const fix = (s, lat, lon, g) => ({ at: new Date(t0 + s * 1000).toISOString(), lat, lon, altFt: 100, ...(g === undefined ? {} : { aglFt: 0, onGround: g }) });
+      const taxi = g => { let tr = []; for (let s = 0; s <= 100; s += 10) { const n = Math.min(s, 60), e = Math.max(0, s - 60);
+        tr = T.next(tr, fix(s, 48 + 5.14 * n * M, 2 + 5.14 * e * M / k, g), S) } return tr };   // 10 kt: 51 m per 10 s, north for 60 s, then east
+      const on = taxi(true), unknown = taxi(undefined), air = taxi(false);
+      let rest = []; for (let s = 0; s <= 100; s += 10) rest = T.next(rest, fix(s, 48.1234, 2.0567, true), S);
+      let land = []; for (let s = 0; s <= 40; s += 10) land = T.next(land, fix(s, 48 + 5.14 * s * M, 2, s >= 20), S);   // two fixes in the air, then on the ground
+      const dec4 = p => [p[0], p[1]].every(x => Math.abs(x * 1e4 - Math.round(x * 1e4)) < 1e-6), dec3 = p => [p[0], p[1]].every(x => Math.abs(x * 1e3 - Math.round(x * 1e3)) < 1e-6);
+      return { on: on.length, onS: on.map(p => p[3]), onDec4: on.every(dec4), onFiner: on.some(p => !dec3(p)), corner: on.some(p => p[3] === 60), unknown: unknown.length, unknownDec3: unknown.every(dec3), air: air.length, airDec3: air.every(dec3), rest: rest.length,
+        land: land.map(p => [p[3], p[5]]), landDec3First: dec3(land[0]) };
+    })""")
+    c.eq(r['onS'], [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 'a taxi at 10 kt, fixes every 10 s: a point for each, the corner at 60 s kept', what='taxi points')
+    c.ok(r['onDec4'] and r['onFiner'], str(r), 'the points on the ground are to 4 decimals (about 11 m), not rounded to 100 m')
+    c.eq((r['unknown'], r['unknownDec3']), (2, True), 'a ground state unknown: as before, one point per minute, to 3 decimals', what='unknown ground')
+    c.eq((r['air'], r['airDec3']), (2, True), 'in the air: as before (the fine step is only for a fix « on the ground »), to 3 decimals', what='in the air')
+    c.eq(r['rest'], 2, 'a stop on the ground: no more than one point per minute', what='at rest')
+    c.eq((r['land'], r['landDec3First']), ([[0, 0], [20, 1], [30, 1], [40, 1]], True), 'in the air as before; from the first fix on the ground (the touchdown) every fix is a point', what='touchdown')
+    # end to end: a fake simulator on the ground at 10 kt (north, then east), the clock driven by the case; the track the frame wrote, read back after a reload
+    mode = {'m': 'fix', 'hits': 0, 'i': 0}
+    _sim_launcher(c, mode)
+
+    def sim(route):
+        mode['hits'] += 1
+        mode['i'] += 1
+        i = mode['i']
+        lat, lon = 47.1 + min(i, 12) * 0.00023, -1.6 + max(0, i - 12) * 0.00034        # 25.6 m per request (5 s at 10 kt), north for 12 requests, then east
+        fix = {'lat': lat, 'lon': lon, 'altFt': 100, 'aglFt': 0, 'onGround': True, 'headingDeg': 0 if i <= 12 else 90, 'trackDeg': 0 if i <= 12 else 90, 'gsKt': 10, 'source': 'xplane'}
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(fix))
+    c.context.route(re.compile(r'/__setup/sim/position'), sim)
+    c.page.clock.install()
+    c.open('fuel', flight=True, started=True, wait=False)
+    c.until("!!window.SogFrame && window.SogFrame.live.status === 'tracking'", timeout=30000, what='a first position is received')
+    for _ in range(110):
+        c.page.clock.run_for(1000)
+        c.wait(60)
+        t = c.js("() => (window.SogFrame.live.trail() || { trail: [] }).trail.length")
+        if t >= 8 and mode['i'] >= 20:
+            break
+    c.page.reload(wait_until='load')
+    c.until("!!window.SogFrame && !!window.SogFrame.live.trail()", timeout=30000, what='the track is read back after the reload')
+    tr = c.js("() => window.SogFrame.live.trail().trail")
+    c.ok(len(tr) >= 8, f'{len(tr)} points: {tr[:3]}', 'after a reload the track of the taxi is fine: a point per write of the frame, not one per minute')
+    lats, lons = [p[0] for p in tr], [p[1] for p in tr]
+    c.ok(all(p[5] == 1 for p in tr[1:]) and lats == sorted(lats) and lons == sorted(lons) and lats[-1] > lats[0] and lons[-1] > lons[0], str(tr[:4]), 'it goes north then east: both the leg and the corner are in it')
+    c.ok(any(abs(p[0] * 1e3 - round(p[0] * 1e3)) > 1e-6 for p in tr), str(tr[:3]), 'to 4 decimals on the ground')
+    c.check_errors()
