@@ -211,6 +211,18 @@ class OffHost(Exception):
     """Redirection hors de HOST : refusée, jamais suivie."""
 
 
+class RequestBudget(Exception):
+    """SOG-0772 : la borne DURE de requêtes d'une session est atteinte : rien de plus n'est demandé (la borne est comptée ICI, par le code, jamais par la page)."""
+
+
+PROTECTION = re.compile(r'captcha|cloudflare|access denied|just a moment|incapsula|akamai|attention required|request blocked', re.I)
+
+
+def host_refusal(code, body):
+    """SOG-0772 : la réponse est un REFUS DE L'HÔTE (403, 429, ou une page de protection derrière un 5xx) : « mettre à jour » s'arrête net, sans second essai."""
+    return code in (403, 429) or (isinstance(code, int) and code >= 500 and bool(PROTECTION.search(str(body)[:4000])))
+
+
 class StayOnHost(urllib.request.HTTPRedirectHandler):
     """Suit une redirection seulement vers HOST (www.ead.eurocontrol.int, ou la copie locale des essais) : une page d'un autre hôte
     n'est ni demandée ni gardée dans le compte rendu."""
@@ -226,11 +238,16 @@ class Session:
         self.jar = http.cookiejar.CookieJar()
         self.op = outbound.opener(urllib.request.HTTPCookieProcessor(self.jar), StayOnHost(), what='EAD')
         self.secrets = secrets
-        self.n = 0
+        self.n = 0      # les requêtes faites (SOG-0772 : comptées ici, une par appel)
+        self.limit = None      # la borne dure d'une session (None : sans borne, les anciens appels) ; au-delà : RequestBudget
+        self.blocked = ''      # le dernier refus de l'hôte vu (code ou « protection ») : vide si aucun
 
     def call(self, url, data=None, headers=None, timeout=60, raw=False):
         if not url.startswith(HOST + '/'):
             raise SystemExit('adresse hors de www.ead.eurocontrol.int refusée: ' + sanitize(url, self.secrets))
+        if self.limit is not None and self.n >= self.limit:
+            raise RequestBudget(f'borne de {self.limit} requêtes atteinte')
+        self.n += 1
         h = {'User-Agent': UA, 'Accept-Language': 'en'}
         h.update(headers or {})
         req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode() if data is not None else None, headers=h)
@@ -240,6 +257,8 @@ class Session:
                 return r.status, r.geturl(), b if raw else b.decode('utf-8', 'replace')
         except urllib.error.HTTPError as e:
             b = e.read()
+            if host_refusal(e.code, b[:4000].decode('utf-8', 'replace')):
+                self.blocked = str(e.code)
             return e.code, url, b if raw else b.decode('utf-8', 'replace')
         except OffHost as e:
             raise SystemExit('redirection hors de www.ead.eurocontrol.int refusée: ' + sanitize(str(e), self.secrets)) from None

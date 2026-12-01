@@ -1,0 +1,399 @@
+"""Area K - the EAD in « Mettre à jour » (SOG-0772, Q-0173 of the user: « les deux : Mettre à jour la lance, la fiche aussi »; the answers of the ergonomist and the six conditions of Sécurisation, 1 Dec 2026).
+
+`tools/aip/ead_run.py` (the plan, the sub-phase, the stamps), `ead_take.EadSession` (ONE session created and closed by the job), `proc_ead.Session` (the requests counted by the code, the refusals of the host), `base_ead.phase` and `base/ead-plan` (the verbs), `base_state.update` (the call). The library, the documents and the sets are INVENTED; no network.
+
+Rules covered
+  * K1044 the stamp of a source (three closed keys, read as UNTRUSTED) and the file of the connection refused (24 h); K1045 the plan: decided WITHOUT any request, `no-account`, `already`, `blocked`, `over` (« {m} others will wait »), the numbers (36 requests for the eight countries, a boolean `configured`); K1046 the sub-phase: ONE session, a country that fails stops nobody, one attempt by source and by cycle, nothing taken when there is nothing to take (the library is not opened); K1047 what stops the WHOLE sub-phase (the connection refused, the host, SystemExit, the bound, the deadline, the cancellation) and what it leaves (24 h without a new connection, the rest `not-tried`); K1048 the requests counted by the code and the refusals of the host seen by the session; K1049 no request without an account, none by a route of reading or by a timer; K1050 `base/update` runs the sub-phase only with the downloads.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+import tempfile
+import types
+from pathlib import Path
+from unittest.mock import patch
+
+from lib import ROOT, case
+
+TODAY = datetime.date(2026, 12, 1)
+NOW = 1796122800      # 2026-12-01 11:00 UTC
+SECRET = ('invented-user', 'S3cretWord-invented')
+CYCLE = '2026-11-26'
+
+
+def _tools():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def profile(i, zone, docs, prefix=None):
+    """An INVENTED profile that takes the EAD first: `docs` documents of the authority `prefix`."""
+    prefix = prefix or (zone[:2].upper())
+    members = {'enr32': f'{prefix}_ENR_3_2_en.pdf'} if docs == 1 else {f'doc{n}': f'{prefix}_ENR_{n}_en.pdf' for n in range(docs)}
+    return {'id': i, 'zone': zone, 'intake': ['ead', 'deposit-pdf'], 'members': members, 'reader': 'x'}
+
+
+def library(documents, refuse_open=False, behave=None):
+    """A made-up library: the calls of `proc_ead.EadLibrary`, `s` = the session (requests counted, bound, refusal of the host)."""
+    class Lib:
+        made = []
+        calls = []
+
+        def __init__(self, user, password, say=print, **kw):
+            self.s = types.SimpleNamespace(n=0, limit=None, blocked='', jar=types.SimpleNamespace(clear=lambda: None))
+            Lib.made.append(self)
+
+        def _count(self, k=1):
+            if self.s.limit is not None and self.s.n + k > self.s.limit:
+                import proc_ead
+                raise proc_ead.RequestBudget('bound')
+            self.s.n += k
+
+        def open(self):
+            Lib.calls.append('open')
+            self._count(6)
+            return not refuse_open
+
+        def authority(self, prefix):
+            Lib.calls.append('authority ' + prefix)
+            self._count()
+            return True
+
+        def choose(self, kind, value):
+            return value
+
+        def search(self, name=None, all_pages=False):
+            Lib.calls.append(('search', name, all_pages))
+            self._count()
+            if behave:
+                behave(self, 'search', name)
+            rows = [{'cells': [n, 'Invented'], 'links': [(n, '/doc/' + n)], 'buttons': []} for n in documents if n.lower().startswith(name.lower())]
+            return {'rows': rows, 'count': len(rows)}
+
+        def fetch(self, row):
+            Lib.calls.append(('fetch', row['links'][0][0]))
+            self._count()
+            if behave:
+                behave(self, 'fetch', row['links'][0][0])
+            if self.s.blocked:      # a real session that met a 403/429 gives the page of the refusal, not the document
+                return b'refused'
+            return documents[row['links'][0][0]]
+    return Lib
+
+
+def fake_install(log=None, fail=None):
+    """The `install` of `ead_run.run`: asks the SESSION for the document of the source and says what happened, as `base_upload.ead_install` does."""
+    _tools()
+    import base_upload
+
+    def install(data, source, secrets, today=None, session=None):
+        from aip import ead_take
+        name = (log or {}).get(source)
+        try:
+            session.fetch_all([('enr32', name)], all_pages=False)
+        except ead_take.EadError as e:
+            r = base_upload.Refused('unrecognised', e.message, [], code=e.state)
+            r.stop = e.stop
+            raise r from None
+        if fail and source in fail:
+            raise base_upload.Refused('unrecognised', 'writer', [], code=fail[source])
+        return {'ok': True, 'replaced': True, 'name': source}
+    return install
+
+
+def env(td, secrets=True):
+    data, folder = Path(td) / 'data', Path(td) / 'secrets'
+    data.mkdir()
+    folder.mkdir()
+    if secrets:
+        (folder / 'ead.json').write_text(json.dumps({'user': SECRET[0], 'password': SECRET[1]}), encoding='utf-8')
+    return str(data), str(folder)
+
+
+@case('K1044', 'EAD update (1): the stamp of a source `{ source, cycle, day }` (three closed keys) and the file of the connection refused `{ code, at }` (24 h) are written atomically and read as UNTRUSTED (bounded, never a link, the shapes checked again); a forged file says nothing',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation, condition 1 and 2): « une estampille locale dans data/local/, à 3 clés fermées (source, cycle, jour), lue comme non fiable ; pas de nouvelle connexion avant 24 h après un refus de connexion »')
+def k1044(c):
+    _tools()
+    from aip import ead_run
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        ok = ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01')
+        body = json.loads((Path(data) / 'local' / 'ead' / 'anscr.json').read_text(encoding='utf-8'))
+        c.eq((ok, body, ead_run.read_stamp(data, 'anscr'), ead_run.read_stamp(data, 'lps')), (True, {'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01'}, {'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01'}, None), 'three closed keys, read back; another source has none', what='stamp')
+        refused = [ead_run.write_stamp(data, s, CYCLE, '2026-12-01') for s in ('../x', 'A', 'x', None)] + [ead_run.write_stamp(data, 'lps', 'now', '2026-12-01'), ead_run.write_stamp(data, 'lps', CYCLE, 'x')]
+        c.eq((refused, sorted(os.listdir(Path(data) / 'local' / 'ead'))), ([False] * 6, ['anscr.json']), 'a source that is not an identifier and a day that is not one are written to nobody', what='refused')
+        target = Path(data) / 'local' / 'ead' / 'anscr.json'
+        forged = {'extra': {'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01', 'text': 'x'}, 'other source': {'source': 'lps', 'cycle': CYCLE, 'day': '2026-12-01'}, 'cycle': {'source': 'anscr', 'cycle': '2026-13-45', 'day': '2026-12-01'},
+                  'missing': {'source': 'anscr', 'cycle': CYCLE}, 'list': [1], 'text': 'x'}
+        got = {}
+        for name, value in forged.items():
+            target.write_text(json.dumps(value), encoding='utf-8')
+            got[name] = ead_run.read_stamp(data, 'anscr')
+        target.write_text('{broken', encoding='utf-8')
+        got['broken'] = ead_run.read_stamp(data, 'anscr')
+        target.write_text(json.dumps({'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01', 'pad': 'x' * 600}), encoding='utf-8')
+        got['big'] = ead_run.read_stamp(data, 'anscr')
+        c.eq(set(got.values()) == {None} and len(got), 8, 'an extra key, another source, a cycle that is not one, a missing key, a list, a text, a broken file and a file over 512 bytes: nothing', what='forged')
+        c.eq((ead_run.read_block(data, NOW), ead_run.write_block(data, 'library-unavailable', NOW), ead_run.read_block(data, NOW + 3600), ead_run.read_block(data, NOW + 24 * 3600 - 1), ead_run.read_block(data, NOW + 24 * 3600)),
+             (0, True, 24 * 3600 - 3600, 1, 0), 'a connection refused forbids a new connection for 24 h, then it is free', what='24 h')
+        c.eq((ead_run.write_block(data, 'budget', NOW), ead_run.write_block(data, 'x', NOW)), (False, False), 'only the refusals of the connection and of the host are kept (the closed codes)', what='codes')
+        (Path(data) / 'local' / 'ead' / 'connection.json').write_text(json.dumps({'code': 'host-refused', 'at': 'yesterday'}), encoding='utf-8')
+        c.eq(ead_run.read_block(data, NOW), 0, 'a forged file forbids nothing (and never raises)', what='forged block')
+
+
+@case('K1045', 'EAD update (2): the plan is decided WITHOUT any request — no account (`no-account`), a source already read for the cycle in force (`already`), a connection refused less than 24 h ago (`blocked`), the documents above the bound of the update (`over`: « {m} others will wait ») — and says the numbers before the launch: the eight countries are 11 documents, 36 requests, at least 36 seconds, ONE connection; `configured` is a boolean',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (the ergonomist, 1 Dec 2026): « le plan dit AVANT : le nombre de documents et de zones, une connexion, une durée minimale, ce qui dépasse, et déjà lu pour l\'édition en vigueur » ; Sécurisation (1, 4): « le plan se décide SANS requête ; plafond de 16 documents »')
+def k1045(c):
+    _tools()
+    from aip import ead_run, sources
+    real = sources.load()
+    zones = {p['zone'] for p in ead_run.candidates(real, {p['zone'] for p in real.values()})}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        p = ead_run.plan(data, zones, True, TODAY, NOW, real)
+        c.eq((sorted(zones), p['documents'], p['zones'], p['requests'], p['seconds'], p['over'], {r['state'] for r in p['sources']}, p['configured'], p['current']),
+             (['at', 'be', 'ch', 'cz', 'dk', 'it', 'lt', 'sk'], 11, 8, 36, 36, 0, {'to-read'}, True, CYCLE), 'the eight countries: 11 documents (7 ENR 3.2 and the 4 of Lithuania), 36 requests (6 + 8 authorities + 2 by document), at least 36 seconds', what='the real profiles')
+        q = ead_run.plan(data, zones, False, TODAY, NOW, real)
+        c.eq(({r['state'] for r in q['sources']}, q['documents'], q['requests'], q['configured']), ({'no-account'}, 0, 0, False), 'no account: nothing to read, no request, `configured` false', what='no account')
+        only = ead_run.plan(data, {'cz'}, True, TODAY, NOW, real)
+        c.eq(([r['source'] for r in only['sources']], only['documents'], only['requests']), (['anscr'], 1, 9), '« Mettre à jour ce pays »: only the sources of the zone asked (6 + 1 + 2)', what='one country')
+        ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01')
+        stamped = ead_run.plan(data, {'cz', 'sk'}, True, TODAY, NOW, real)
+        c.eq(({r['source']: r['state'] for r in stamped['sources']}, stamped['documents']), ({'anscr': 'already', 'lps': 'to-read'}, 1), 'a source with a stamp of the cycle in force is « already read » and costs nothing', what='already')
+        ead_run.write_stamp(data, 'anscr', '2026-10-29', '2026-11-05')
+        c.eq({r['source']: r['state'] for r in ead_run.plan(data, {'cz'}, True, TODAY, NOW, real)['sources']}, {'anscr': 'to-read'}, 'a stamp of another cycle does not hold: the next cycle takes it again', what='old stamp')
+        sets_folder = Path(data) / 'sia' / 'zones' / 'sk'
+        sets_folder.mkdir(parents=True)
+        (sets_folder / 'lps_sk_enr_20261126_20261201.geojson').write_text('{}', encoding='utf-8')
+        c.eq({r['source']: r['state'] for r in ead_run.plan(data, {'sk'}, True, TODAY, NOW, real)['sources']}, {'lps': 'already'}, 'a set in force of the cycle in force (taken by hand or by the EAD) also says « already read »', what='set in force')
+        ead_run.write_block(data, 'host-refused', NOW - 3600)
+        b = ead_run.plan(data, {'cz', 'it'}, True, TODAY, NOW, real)
+        c.eq(({r['source']: r['state'] for r in b['sources']}, b['documents'], b['blockedSeconds'] > 0), ({'anscr': 'blocked', 'enav': 'blocked'}, 0, True), 'a connection refused less than 24 h ago: nothing is attempted, the plan says it', what='blocked')
+    synthetic = {f'p{i}': profile(f'p{i}', f'z{i}', 6, prefix=f'A{chr(65 + i)}') for i in range(4)}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        o = ead_run.plan(data, {f'z{i}' for i in range(4)}, True, TODAY, NOW, synthetic)
+        c.eq(({r['source']: r['state'] for r in o['sources']}, o['documents'], o['over'], o['overSources']), ({'p0': 'to-read', 'p1': 'to-read', 'p2': 'over', 'p3': 'over'}, 12, 12, ['p2', 'p3']), 'above 16 documents the rest waits for the next update, said BEFORE the launch (never silent)', what='over')
+
+
+@case('K1046', 'EAD update (3): ONE session (the library is created once, the secret read once) for all the countries; a document that the library does not have, or that the writer refuses, stops nobody; each source attempted consumes its attempt of the cycle (a second update takes nothing and does not open the library); nothing to take: the library is NOT opened',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation 1, 3, 5): « au plus UNE tentative par source et par cycle ; la bibliothèque n\'est pas ouverte s\'il n\'y a rien à prendre ; chaque source a son try ; une session »')
+def k1046(c):
+    _tools()
+    from aip import ead_run
+    names = {'p0': 'AA_ENR_3_2_en.pdf', 'p1': 'AB_ENR_3_2_en.pdf', 'p2': 'AC_ENR_3_2_en.pdf', 'p3': 'AD_ENR_3_2_en.pdf'}
+    profiles = {k: profile(k, 'z' + k[1], 1, prefix=v[:2]) for k, v in names.items()}
+    docs = {n: b'%PDF-1.4 invented ' + n.encode() for n in names.values() if n != 'AB_ENR_3_2_en.pdf'}      # AB is absent from the library
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        Lib = library(docs)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            out = ead_run.run(data, {'z0', 'z1', 'z2', 'z3'}, secrets, TODAY, NOW, Lib, install=fake_install(names, fail={'p2': 'unread-direction'}), profiles=profiles)
+        states = {r['source']: (r['state'], r.get('code')) for r in out['results']}
+        c.eq((len(Lib.made), states, out['stopped'], out['requests']),
+             (1, {'p0': ('read', None), 'p1': ('failed', 'missing-or-ambiguous-documents'), 'p2': ('failed', 'unread-direction'), 'p3': ('read', None)}, '', 6 + 4 + 2 * 3 + 1),
+             'ONE library for the four countries; the absent document and the refusal of the writer stop nobody; the requests are counted', what='one session')
+        c.eq(sorted(s for s in ('p0', 'p1', 'p2', 'p3') if ead_run.read_stamp(data, s)), ['p0', 'p1', 'p2', 'p3'], 'a success, a failure and a refusal of the writer each consume the attempt of the cycle', what='stamps')
+        Lib2 = library(docs)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            again = ead_run.run(data, {'z0', 'z1', 'z2', 'z3'}, secrets, TODAY, NOW + 60, Lib2, install=fake_install(names), profiles=profiles)
+        c.eq((len(Lib2.made), {r['state'] for r in again['results']}, again['requests']), (0, {'already'}, 0), 'a second update takes NOTHING and does not open the library (the plan said so before)', what='nothing to take')
+        c.eq([x for x in Lib.calls if isinstance(x, tuple) and x[0] == 'search'] and {x[2] for x in Lib.calls if isinstance(x, tuple) and x[0] == 'search'}, {False}, 'a search of an update is ONE page (no `all_pages`)', what='one page')
+
+
+@case('K1047', 'EAD update (4): what stops the WHOLE sub-phase — the connection refused (nothing else is tried, 24 h without a new connection by an update), a refusal of the HOST in the middle (the rest is `not-tried`, never retried, 24 h), a SystemExit of the library, the bound of requests, the deadline, the cancellation — and what a refusal of one country leaves untouched',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (the ergonomist and Sécurisation 2, 4, 5): « un refus de l\'HÔTE arrête TOUTE la sous-phase, le reste est non tenté ; jamais de second essai ; 24 h ; SystemExit arrête tout ; la borne ; l\'échéance et l\'annulation entre documents »')
+def k1047(c):
+    _tools()
+    from aip import ead_run
+    names = {'p0': 'AA_ENR_3_2_en.pdf', 'p1': 'AB_ENR_3_2_en.pdf', 'p2': 'AC_ENR_3_2_en.pdf'}
+    profiles = {k: profile(k, 'z' + k[1], 1, prefix=v[:2]) for k, v in names.items()}
+    docs = {n: b'%PDF-1.4 invented ' + n.encode() for n in names.values()}
+    zones = {'z0', 'z1', 'z2'}
+
+    def go(td, Lib, **kw):
+        data, secrets = env(td) if not Path(td, 'data').exists() else (str(Path(td) / 'data'), str(Path(td) / 'secrets'))
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            return data, ead_run.run(data, zones, secrets, TODAY, kw.pop('now', NOW), Lib, install=fake_install(names), profiles=profiles, **kw)
+    # the connection is refused
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, out = go(td, library(docs, refuse_open=True))
+        c.eq((out['stopped'], [(r['state'], r['code']) for r in out['results']], ead_run.read_block(data, NOW)), ('library-unavailable', [('not-tried', 'library-unavailable')] * 3, 24 * 3600), 'the connection is refused: nothing is tried, no second attempt, a new connection is forbidden for 24 h', what='connection refused')
+        Lib = library(docs)
+        data, soon = go(td, Lib, now=NOW + 3600)
+        c.eq((len(Lib.made), {r['code'] for r in soon['results']}), (0, {'connection-refused-recently'}), 'an hour later: no connection at all (the plan says it)', what='blocked')
+        data, later = go(td, Lib, now=NOW + 24 * 3600 + 5)
+        c.eq((len(Lib.made), {r['state'] for r in later['results']}), (1, {'read'}), 'after 24 h the update may open the library again', what='free again')
+    # a refusal of the host in the middle
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def refuse(lib, kind, name):
+            if kind == 'fetch' and name == 'AB_ENR_3_2_en.pdf':
+                lib.s.blocked = '429'
+        Lib = library(docs, behave=refuse)
+        data, out = go(td, Lib)
+        c.eq(({r['source']: (r['state'], r.get('code')) for r in out['results']}, out['stopped'], ead_run.read_block(data, NOW) > 0, len([x for x in Lib.calls if isinstance(x, tuple) and x[0] == 'fetch'])),
+             ({'p0': ('read', None), 'p1': ('failed', 'host-refused'), 'p2': ('not-tried', 'host-refused')}, 'host-refused', True, 2), 'a 429 in the middle: the country that met it is failed, the rest is NOT TRIED and never retried, 24 h without a new connection', what='host')
+    # SystemExit of the library, the bound
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def leave(lib, kind, name):
+            if kind == 'search' and name.startswith('AB'):
+                raise SystemExit('address outside the EAD refused')
+        data, out = go(td, library(docs, behave=leave))
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped'], ead_run.read_block(data, NOW)), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'failed', 0), 'a SystemExit of the library stops the whole sub-phase (the rest not tried); it is no refusal of the host: no 24 h', what='SystemExit')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, out = go(td, library(docs), budget=6 + 1 + 2 + 1)
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'budget'), 'the bound of requests, counted by the code, stops the sub-phase: the rest is not tried, never silent', what='bound')
+    # the deadline and the cancellation, between documents
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        ticks = iter([0, 0, 400, 400, 400])
+        data, out = go(td, library(docs), clock=lambda: next(ticks))
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'not-tried', 'p2': 'not-tried'}, 'deadline'), 'above 5 minutes the sub-phase stops BETWEEN two documents: the rest is « to take again », never silent', what='deadline')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        asked = []
+        data, out = go(td, library(docs), cancelled=lambda: len(asked) > 0 or asked.append(1) or False)
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'not-tried', 'p2': 'not-tried'}, 'cancelled'), 'the cancellation is looked at between two documents', what='cancelled')
+
+
+@case('K1048', 'EAD update (5): the requests are COUNTED by the code (`proc_ead.Session`: one by call, a hard bound that raises `RequestBudget`, the refusals of the host — 403, 429, a protection page behind a 5xx — seen and kept), the session of an update has the bound of 60, and the session is closed (the secret and the cookies dropped) whatever happens',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation 3, 4): « un compteur de requêtes avec une borne dure (≈ 60, 36 attendues) ; la session est créée et fermée dans le travail ; MIN_DELAY 1 s inchangé »')
+def k1048(c):
+    _tools()
+    import proc_ead
+    from aip import ead_take
+    s = proc_ead.Session(['u', 'p'])
+    seen = []
+
+    class Reply:
+        status = 200
+
+        def __init__(self, code=200, body=b'ok'):
+            self.status, self.body = code, body
+
+        def read(self):
+            return self.body
+
+        def geturl(self):
+            return proc_ead.HOST + '/x'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    queue = [Reply(), Reply(), Reply()]
+    s.op = types.SimpleNamespace(open=lambda req, timeout=60: queue.pop(0))
+    s.limit = 2
+    out = [s.call(proc_ead.HOST + '/a')[0], s.call(proc_ead.HOST + '/b')[0]]
+    try:
+        s.call(proc_ead.HOST + '/c')
+        third = 'asked'
+    except proc_ead.RequestBudget:
+        third = 'refused'
+    c.eq((out, third, s.n, len(queue)), ([200, 200], 'refused', 2, 1), 'the third request is refused BEFORE it leaves, the counter says two', what='bound')
+    import urllib.error
+    import io
+    for code, body, blocked in ((403, b'forbidden', '403'), (429, b'slow down', '429'), (503, b'<html>Just a moment... Cloudflare</html>', '503'), (503, b'maintenance', ''), (404, b'not found', '')):
+        t = proc_ead.Session(['u', 'p'])
+
+        def refuse(req, timeout=60, code=code, body=body):
+            raise urllib.error.HTTPError(proc_ead.HOST + '/x', code, 'x', {}, io.BytesIO(body))
+        t.op = types.SimpleNamespace(open=refuse)
+        t.call(proc_ead.HOST + '/x')
+        seen.append((code, t.blocked))
+    c.eq(seen, [(403, '403'), (429, '429'), (503, '503'), (503, ''), (404, '')], 'a 403, a 429 and a protection page behind a 5xx are refusals of the HOST; a plain 5xx or a 404 is not', what='host refusals')
+    Lib = library({'AA_ENR_3_2_en.pdf': b'%PDF-1.4 x'})
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            with ead_take.EadSession(secrets, Lib) as session:
+                limit, user = Lib.made[0].s.limit, session.user
+                session.fetch('AA_ENR_3_2_en.pdf', all_pages=False)
+        c.eq((limit, ead_take.BUDGET, user, session.user, session.password, session.lib, session.requests), (60, 60, SECRET[0], '', '', None, 6 + 1 + 2), 'the session of an update is bounded to 60 requests; at its end the secret and the library are dropped', what='session')
+    c.eq(ead_take.__dict__['BUDGET'] >= 36, True, 'the bound is above the 36 requests that the eight countries expect', what='36')
+
+
+@case('K1049', 'EAD update (6): NO request without an account, none by a route of reading or by a timer — the sub-phase is started by `base_state.update` only (a job that the pilot started), `base/ead-plan` is a read and never opens the library, the other verbs of reading do not know the EAD, and the launcher has no timer that starts it',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (Sécurisation 6, the ergonomist): « jamais de requête EAD sans une mise à jour lancée par le pilote : ouvrir une fiche ou la carte ne fait rien ; sans compte, AUCUNE requête (cas statique) ; aucun déclenchement par une route de lecture ni par un minuteur (comme K769) »')
+def k1049(c):
+    _tools()
+    import regen_jobs
+    from aip import ead_run
+    Lib = library({})
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td, secrets=False)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            out = ead_run.run(data, {'cz', 'sk', 'it'}, secrets, TODAY, NOW, Lib)
+            nothing = ead_run.run(data, {'cz'}, '', TODAY, NOW, Lib)
+        c.eq((len(Lib.made), {r['state'] for r in out['results']}, {r['code'] for r in out['results']}, nothing['plan']['configured'], os.path.exists(Path(data) / 'local' / 'ead')), (0, {'not-tried'}, {'no-credentials'}, False, False),
+             'no account (no file, no variable, or no folder of secrets): no library, no request, no file written, the cause said', what='no account')
+    c.eq((regen_jobs.ead_configured(''), regen_jobs.ead_configured(None)), (False, False), '`configured` is a boolean (false without a folder of secrets)', what='boolean')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            yes, no = regen_jobs.ead_configured(secrets), regen_jobs.ead_configured(str(Path(td) / 'nowhere'))
+        c.eq((yes, no, type(yes), type(no)), (True, False, bool, bool), 'an account declared: true; none: false; never a value of the secret', what='configured')
+    c.eq((('base', 'ead-plan') in regen_jobs.READ_ONLY, ('base', 'ead-plan') in regen_jobs.PARALLEL, ('base', 'ead') in regen_jobs.READ_ONLY, ('base', 'ead') in regen_jobs.PARALLEL, ('base', 'update') in regen_jobs.READ_ONLY), (True, True, False, False, False),
+         'the plan is a read that goes beside a job that writes; the gesture and the update are WRITES', what='verbs')
+    names = ('ead_run', 'ead_install', 'ead_take', 'EadSession', 'proc_ead')
+    users = {}
+    for path in sorted((ROOT / 'tools').rglob('*.py')):
+        if '__pycache__' in path.parts or 'report-vfr' in path.parts:
+            continue
+        text = path.read_text(encoding='utf-8', errors='replace')
+        hit = [n for n in ('ead_run.run', 'ead_install(', 'EadSession(') if n in text]
+        if hit:
+            users[str(path.relative_to(ROOT)).replace(chr(92), '/')] = hit
+    allowed = {'tools/aip/ead_run.py': ['EadSession('], 'tools/aip/ead_take.py': ['EadSession('], 'tools/base_upload.py': ['ead_install('], 'tools/regen/base_ead.py': ['ead_install(', 'ead_run.run']}
+    c.eq({k: v for k, v in users.items() if k not in allowed or any(x not in allowed[k] for x in v)}, {}, 'only the sub-phase (`base_ead.phase`, called by `base_state.update`), the gesture of the card (`base/ead`) and the library of the session name the taking: no other tool, no verb of reading, no route', what='who takes')
+    update = (ROOT / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
+    launcher = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.eq((update.count("E.phase(job, args, ctx)"), 'ead_run' in launcher or 'base_ead' in launcher, 'Timer(' in update or 'threading' in update), (1, False, False), 'the sub-phase is called ONCE, by `update`; the launcher does not name it and there is no timer in `update`', what='by update only')
+    cycle = (ROOT / 'tools' / 'regen' / 'base_cycle.py').read_text(encoding='utf-8')
+    c.eq(any(w in cycle for w in ('ead_take', 'ead_run', 'EadSession', 'ead_install')), False, 'the list of the cycles (a read that the page opens) does not know the taking', what='base/cycle')
+
+
+@case('K1050', 'EAD update (7): `base/update` runs the sub-phase with the downloads only, once, and gives the answer BY COUNTRY under `ead` — a country read, a country failed, one not tried — while the rest of the update (the zones, the build) goes on; without the downloads (`fetch: false`) the EAD is not asked',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (the ergonomist): « un refus ne bloque pas les autres pays ; le résultat le dit par pays » ; Q-0173: « Mettre à jour la lance »')
+def k1050(c):
+    _tools()
+    import regen_jobs
+    failed = [] if ('base', 'update') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [] and ('base', 'update') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verbs')
+    fn, check = regen_jobs.REGISTRY[('base', 'update')]
+
+    class Job:
+        data = {}
+        logs = []
+
+        def step(self, *a):
+            pass
+
+        def log(self, *a):
+            Job.logs.append(' '.join(map(str, a)))
+
+        def cancelled(self):
+            return False
+    docs = {'LK_ENR_3_2_en.pdf': b'%PDF-1.4 invented LK'}      # the Czech document is there, the Slovak one is not
+    Lib = library(docs)
+    real_fetch, real_check = regen_jobs.REGISTRY[('base', 'fetch')]
+    quiet = types.FunctionType((lambda job, a, ctx: {'ok': True}).__code__, real_fetch.__globals__)      # the downloads do nothing here (no network): the names of the module stay those of base/fetch
+    stub = {('base', 'fetch'): (quiet, real_check)}
+    for fetch in (True, False):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+            ctx = {'data': data, 'today': TODAY, 'secrets': secrets, 'downloads': lambda: [], 'ead_library': Lib, 'build': lambda job, a, ctx: {'ok': True, 'built': [], 'failed': []}}
+            args = check({'zones': ['cz', 'sk'], 'personal': [], 'fetch': fetch}) if True else None
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch.dict(regen_jobs.REGISTRY, stub), patch('base_upload.ead_install', new=fake_install({'anscr': 'LK_ENR_3_2_en.pdf', 'lps': 'LZ_ENR_3_2_en.pdf'})):
+                res = fn(Job(), args, ctx)
+            if fetch:
+                by = {r['source']: (r['state'], r.get('code')) for r in res['ead']['results']}
+                c.eq((by, res['ead']['stopped'], len(Lib.made)), ({'anscr': ('read', None), 'lps': ('failed', 'missing-or-ambiguous-documents')}, '', 1), 'the update says, country by country, what the EAD gave; the Slovak document is absent and stops nobody; ONE library', what='with the downloads')
+            else:
+                c.eq(('ead' in res, len(Lib.made)), (False, 1), 'without the downloads the sub-phase does not run (no new library)', what='without the downloads')

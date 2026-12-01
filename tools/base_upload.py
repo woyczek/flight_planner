@@ -751,7 +751,7 @@ def ead_plan(source):
         raise Refused('unrecognised', e.message, [], code=e.state) from None
 
 
-def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None):
+def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None, session=None):
     """SOG-0745 (D): the capture of a profile through the EAD (`aip.ead_take`), installed by the ordinary writer (`_write_pdf_enr`: the atomic write, the two sets kept). A WRITE: the caller (the launcher verb `base/ead`) has tested that no merge waits in data/. The secret is read by ONE function (`regen_jobs._ead_credentials`, called by `ead_take`) and goes into nothing that is returned or written; every message is already cleaned. The originals kept under local/upload are the ones of THIS capture only: those of an older capture of the same source are removed once the set is installed. Returns the result of the writer with `via: 'ead'` and `documents`; Refused (`code`: the refusal of the reader, or the state of the capture: no-credentials, library-unavailable, missing-or-ambiguous-documents…)."""
     from aip import common, ead_take, sets, sources
     base = os.path.realpath(data)
@@ -760,12 +760,12 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
         raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
     from aip import readers
     if readers.contract_of(p['reader']) in ('v1', 'legacy'):      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1, et le lecteur belge, ancien contrat, que `recognise` reconnaît par son titre) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
-        return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say)
+        return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session)
     day = today or datetime.date.today()
     try:
-        g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say)
+        g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say, session)
     except ead_take.EadError as e:
-        raise Refused('unrecognised', e.message, [], code=e.state) from None
+        raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
     except common.Refusal as r:
         raise Refused('unrecognised', r.message, [], code=r.reason) from None
     rule = sets.Rule(p)
@@ -785,13 +785,19 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
     return {**result, 'via': 'ead', 'documents': len(proof['files'])}
 
 
-def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say):
+def _stopping(refused, error):
+    """SOG-0772: the refusal says that the WHOLE sub-phase of an update stops (a refusal of the host, a SystemExit of the library, the bound of requests)."""
+    refused.stop = bool(getattr(error, 'stop', False))
+    return refused
+
+
+def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session=None):
     """SOG-0772: the ENR 3.2 PDF of a profile of the contract v1 taken through the EAD (`ead_take.take_pdf`: ONE document by its exact name, the secret read by the ONE function) and given, as BYTES, to the writer of the deposit by hand (`receive`: the same recognition by the content, the same bounds, the same writer, the same last refusal); a document that another source owns is refused (`wrong-source`). A WRITE, called by the verb `base/ead`, which has already refused while a merge waits."""
     from aip import ead_take
     try:
-        body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say)
+        body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say, session)
     except ead_take.EadError as e:
-        raise Refused('unrecognised', e.message, [], code=e.state) from None
+        raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
     import io
     status, out = receive(io.BytesIO(body), len(body), name, base, expect_source=source)
     if not out.get('ok'):

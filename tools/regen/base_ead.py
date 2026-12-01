@@ -6,9 +6,11 @@
                { ok: false, reason, code, message } : no-credentials, library-unavailable, country-or-section-unavailable, missing-or-ambiguous-documents, document-unavailable-or-invalid, failed (l'état de la prise) ou le refus du lecteur (no-points, unread-direction, bad-values…).
 C'est un travail d'ÉCRITURE : ni READ_ONLY ni PARALLEL (il passe seul, comme `base/collect`), et il refuse tant qu'une fusion interrompue attend dans data/. Le secret est lu par UNE fonction (regen_jobs._ead_credentials, appelée par aip.ead_take) et ne passe dans aucun résultat,
 aucune ligne du journal, aucun argument ni message d'erreur. Aucun chemin ne vient de la page ; la page ne dit que la source."""
+import datetime
 import os
 import re
 import sys
+import time
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
@@ -32,6 +34,36 @@ def refusal(r):
     return {'ok': False, 'reason': str(r.reason)[:40], **({'code': str(r.code)[:60]} if r.code else {}), 'message': str(r.message or r.reason)[:300]}
 
 
+def _today(ctx):
+    t = ctx.get('today')
+    return t if isinstance(t, datetime.date) else datetime.date.today()
+
+
+def phase(job, args, ctx):
+    """SOG-0772 : la sous-phase EAD de « Mettre à jour » (tools/aip/ead_run.py : le plan, UNE session pour tous les pays, une tentative par source et par cycle, un refus de l'hôte arrête tout, le reste est « non tenté ») ; ne lève jamais ; appelée par `base_state.update`, jamais par une route de lecture ni par un minuteur."""
+    from aip import ead_run
+    if regen_jobs.merge_pending(ctx):      # rien n'est écrit dans data/ tant qu'une fusion y attend
+        return {'plan': None, 'results': [], 'requests': 0, 'stopped': 'merge-pending'}
+    try:
+        return ead_run.run(ctx['data'], set(args['zones']), ctx.get('secrets'), _today(ctx), library_factory=ctx.get('ead_library'), say=job.log, cancelled=job.cancelled)
+    except Exception as e:
+        return {'plan': None, 'results': [], 'requests': 0, 'stopped': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:200]}
+
+
+def check_plan(a):
+    """`base/ead-plan` { zones } et rien d'autre (→ 400 si None)."""
+    if not isinstance(a, dict) or set(a) != {'zones'} or not isinstance(a['zones'], list) or not 1 <= len(a['zones']) <= 60 or not all(isinstance(z, str) and re.fullmatch(r'[a-z]{2,4}', z) for z in a['zones']):
+        return None
+    return {'zones': sorted(set(a['zones']))}
+
+
+def plan_run(job, args, ctx):
+    """SOG-0772 : ce que « Mettre à jour » fera avec l'EAD, dit AVANT le lancement : une LECTURE (aucune requête vers l'EAD, `configured` n'est qu'un booléen)."""
+    from aip import ead_run
+    configured = regen_jobs.ead_configured(ctx.get('secrets')) if ctx.get('secrets') else False
+    return {'ok': True, **ead_run.plan(ctx['data'], set(args['zones']), configured, _today(ctx), time.time())}
+
+
 def run(job, args, ctx):
     source, action = args['source'], args['action']
     if action == 'status':
@@ -45,9 +77,14 @@ def run(job, args, ctx):
         return {'ok': False, 'reason': 'unrecognised', 'code': 'no-credentials', 'message': 'aucun accès à l’EAD n’est déclaré'}
     job.step('lecture des documents par l’EAD', 0, 1, 'étapes')
     try:
-        return base_upload.ead_install(ctx['data'], source, ctx['secrets'], today=ctx.get('today'))
+        result = base_upload.ead_install(ctx['data'], source, ctx['secrets'], today=ctx.get('today'))
+        from aip import ead_run
+        import aero_cycles
+        today = _today(ctx)
+        ead_run.write_stamp(ctx['data'], source, aero_cycles.airac_start(today), today.isoformat())      # « Relire avec l'EAD » consomme la tentative du cycle (la mise à jour ne reprend pas ce que la fiche vient de lire)
+        return result
     except base_upload.Refused as r:
         return refusal(r)
 
 
-VERBS = {('base', 'ead'): (run, check)}
+VERBS = {('base', 'ead'): (run, check), ('base', 'ead-plan'): (plan_run, check_plan)}

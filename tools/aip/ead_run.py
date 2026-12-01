@@ -1,0 +1,225 @@
+"""SOG-0772 — the EAD in « Mettre à jour » (Q-0173: « les deux : Mettre à jour la lance, la fiche aussi »; the ergonomist and Sécurisation, 1 Dec 2026).
+
+What the update of the launcher does with the sources whose profile takes the EAD FIRST (`intake` begins with `ead`), when the access to the EAD is configured: ONE session of the library for all the countries of the update (36 requests expected for the eight countries, a HARD bound of 60 counted by the code), each source in its own `try`, one attempt at most by source and by AIRAC cycle, nothing at all when there is nothing to take.
+
+  · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its stamp is of the cycle in force, or its set in force is), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
+  · `run(...)` takes the sources `to-read`, ONE session created and CLOSED here (never global): a document that the library does not have, or that the writer refuses, stops nobody (`failed`, the last refusal is noted by the writer); a refusal of the HOST (403, 429, a page of protection), a refusal of the connection, a SystemExit of `proc_ead` or the bound of requests stops the WHOLE sub-phase (the rest is `not-tried`, never retried) and a refusal of the connection or of the host forbids a new connection by an update for 24 h; the deadline (5 minutes) and the cancellation are looked at BETWEEN documents.
+  · The stamps: `data/local/ead/<source>.json` `{ source, cycle, day }` (three closed keys, read as UNTRUSTED), written for each source attempted (a success, an « unchanged », a failure consume the attempt of the cycle); `data/local/ead/connection.json` `{ code, at }` (the refusal that forbids a connection for 24 h). `Relire avec l'EAD` (the gesture of the card, `base/ead take`) is the only replay and writes the stamp too.
+Nothing here reads the secret: `ead_take.EadSession` does, by THE function (`regen_jobs._ead_credentials`); `configured` is a boolean given by the caller."""
+import datetime
+import json
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import safe_json  # noqa: E402
+
+FOLDER = ('local', 'ead')
+SOURCE = re.compile(r'[a-z0-9_]{2,24}\Z')
+DAY = re.compile(r'20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\Z')
+MAX_DOCUMENTS = 16      # the documents of an update (SOG-0772, Sécurisation): above, « {m} others will wait for the next update »
+MAX_SECONDS = 300      # the deadline of the sub-phase
+BLOCK_SECONDS = 24 * 3600      # a refusal of the connection or of the host: no new connection by an update before
+OPEN_REQUESTS = 6      # the requests that open the library (login page, login, home, the AIP library, the advanced search: 1 or 2 events)
+MIN_DELAY = 1.0      # the seconds between two requests (`proc_ead.MIN_DELAY`)
+BLOCK_CODES = ('library-unavailable', 'host-refused')
+
+
+def _folder(data):
+    return os.path.join(os.path.realpath(str(data)), *FOLDER)
+
+
+def _safe_path(data, name):
+    root = os.path.realpath(str(data))
+    folder = os.path.join(root, *FOLDER)
+    if os.path.islink(os.path.join(root, FOLDER[0])) or os.path.islink(folder):
+        return None
+    path = os.path.join(folder, name)
+    return None if os.path.commonpath([os.path.realpath(path), root]) != root else path
+
+
+def read_stamp(data, source):
+    """`{ source, cycle, day }` of the last attempt of the source, or None: the file is UNTRUSTED (bounded, never a link, three keys, the shapes checked again)."""
+    try:
+        if not isinstance(source, str) or not SOURCE.match(source):
+            return None
+        path = _safe_path(data, source + '.json')
+        if path is None or os.path.islink(path):
+            return None
+        v, why = safe_json.read(path, 512)
+        if why or not isinstance(v, dict) or set(v) != {'source', 'cycle', 'day'} or v['source'] != source or not (isinstance(v['cycle'], str) and DAY.match(v['cycle'])) or not (isinstance(v['day'], str) and DAY.match(v['day'])):
+            return None
+        return dict(v)
+    except Exception:
+        return None
+
+
+def write_stamp(data, source, cycle, day):
+    """Notes the attempt of `source` for the AIRAC cycle `cycle` (atomic); never raises."""
+    try:
+        if not SOURCE.match(source) or not DAY.match(str(cycle)) or not DAY.match(str(day)):
+            return False
+        path = _safe_path(data, source + '.json')
+        if path is None:
+            return False
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        part = path + '.part'
+        if os.path.islink(part):
+            return False
+        with open(part, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(json.dumps({'source': source, 'cycle': cycle, 'day': day}, sort_keys=True) + '\n')
+        os.replace(part, path)
+        return True
+    except Exception:
+        return False
+
+
+def read_block(data, now):
+    """The seconds that remain before an update may open a new connection (0: it may), from `connection.json` `{ code, at }` (UNTRUSTED: bounded, never a link, the shapes checked again)."""
+    try:
+        path = _safe_path(data, 'connection.json')
+        if path is None or os.path.islink(path):
+            return 0
+        v, why = safe_json.read(path, 256)
+        if why or not isinstance(v, dict) or set(v) != {'code', 'at'} or v['code'] not in BLOCK_CODES or type(v['at']) is not int or not 0 < v['at'] < 1 << 40:
+            return 0
+        return max(0, v['at'] + BLOCK_SECONDS - int(now))
+    except Exception:
+        return 0
+
+
+def write_block(data, code, now):
+    try:
+        if code not in BLOCK_CODES:
+            return False
+        path = _safe_path(data, 'connection.json')
+        if path is None:
+            return False
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        part = path + '.part'
+        if os.path.islink(part):
+            return False
+        with open(part, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(json.dumps({'code': code, 'at': int(now)}, sort_keys=True) + '\n')
+        os.replace(part, path)
+        return True
+    except Exception:
+        return False
+
+
+def candidates(profiles, zones):
+    """The profiles that take the EAD FIRST, of the zones asked, in a fixed order (zone, id)."""
+    out = [p for p in profiles.values() if (p.get('intake') or [''])[0] == 'ead' and p['zone'] in zones]
+    return sorted(out, key=lambda p: (p['zone'], p['id']))
+
+
+def _documents(profile):
+    from aip import ead_take
+    try:
+        return [name for _, name in ead_take._names(profile)]
+    except ead_take.EadError:
+        return []
+
+
+def in_force_cycle(data, profile, today):
+    """The AIRAC cycle of the set in force of the source (read from the NAMES of its files), or None."""
+    try:
+        from aip import sets
+        rule = sets.Rule(profile)
+        folder = os.path.join(os.path.realpath(str(data)), 'sia', 'zones', profile['zone'])
+        rels = ['zones/%s/%s' % (profile['zone'], n) for n in os.listdir(folder)] if os.path.isdir(folder) else []
+        cur = rule.sets_of(rels, today).get('inForce')
+        return (cur or {}).get('cycle')
+    except Exception:
+        return None
+
+
+def plan(data, zones, configured, today, now, profiles=None):
+    """What an update would do with the EAD, decided WITHOUT any request (see the header)."""
+    import aero_cycles
+    from aip import sources
+    profiles = profiles if profiles is not None else sources.load()
+    current = aero_cycles.airac_start(today)
+    blocked = read_block(data, now)
+    rows, taken = [], 0
+    for p in candidates(profiles, set(zones)):
+        docs = _documents(p)
+        row = {'source': p['id'], 'zone': p['zone'], 'documents': docs}
+        stamp = read_stamp(data, p['id'])
+        if not configured:
+            row['state'] = 'no-account'
+        elif (stamp and stamp['cycle'] == current) or in_force_cycle(data, p, today) == current:
+            row['state'] = 'already'
+        elif blocked:
+            row['state'] = 'blocked'
+        elif taken + len(docs) > MAX_DOCUMENTS:
+            row['state'] = 'over'
+        else:
+            row['state'] = 'to-read'
+            taken += len(docs)
+        rows.append(row)
+    todo = [r for r in rows if r['state'] == 'to-read']
+    countries = {n[:2] for r in todo for n in r['documents']}
+    requests = (OPEN_REQUESTS + len(countries) + 2 * sum(len(r['documents']) for r in todo)) if todo else 0
+    return {'configured': bool(configured), 'blockedSeconds': blocked, 'current': current, 'sources': rows,
+            'documents': sum(len(r['documents']) for r in todo), 'zones': len({r['zone'] for r in todo}), 'requests': requests, 'seconds': int(requests * MIN_DELAY),
+            'over': sum(len(r['documents']) for r in rows if r['state'] == 'over'), 'overSources': [r['source'] for r in rows if r['state'] == 'over']}
+
+
+def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=None, cancelled=None, install=None, profiles=None, configured=None, clock=time.monotonic, budget=None):
+    """The sub-phase of an update (see the header): `{ plan, results: [{ source, zone, state, code?, message? }], requests, stopped }`; `install(data, source, secrets_folder, today=…, session=…)` is `base_upload.ead_install`; never raises."""
+    import base_upload
+    from aip import ead_take, sources
+    now = int(time.time() if now is None else now)
+    profiles = profiles if profiles is not None else sources.load()
+    if configured is None:
+        import regen_jobs
+        configured = regen_jobs.ead_configured(secrets_folder) if secrets_folder else False
+    p = plan(data, zones, configured, today, now, profiles)
+    names = {'no-account': 'no-credentials', 'blocked': 'connection-refused-recently', 'over': 'over-bound'}
+    results = [{'source': r['source'], 'zone': r['zone'], 'state': 'already' if r['state'] == 'already' else 'not-tried', **({'code': names[r['state']]} if r['state'] in names else {})}
+               for r in p['sources'] if r['state'] != 'to-read']
+    pending = [r for r in p['sources'] if r['state'] == 'to-read']
+    out = {'plan': p, 'results': results, 'requests': 0, 'stopped': ''}
+    if not pending:
+        return out      # nothing to take: the library is NOT opened
+    install = install or base_upload.ead_install
+    started, cycle = clock(), p['current']
+    day = today.isoformat() if hasattr(today, 'isoformat') else str(today)
+    held = None
+    try:
+        with ead_take.EadSession(secrets_folder, library_factory, say, **({'budget': budget} if budget else {})) as session:
+            held = session
+            while pending:
+                if cancelled and cancelled():
+                    out['stopped'] = 'cancelled'
+                    break
+                if clock() - started > MAX_SECONDS:
+                    out['stopped'] = 'deadline'
+                    break
+                r = pending.pop(0)
+                try:
+                    res = install(data, r['source'], secrets_folder, today=today, session=session)
+                    results.append({'source': r['source'], 'zone': r['zone'], 'state': 'read' if res.get('replaced', True) else 'unchanged'})
+                    write_stamp(data, r['source'], cycle, day)
+                except base_upload.Refused as e:
+                    results.append({'source': r['source'], 'zone': r['zone'], 'state': 'failed', 'code': str(e.code or e.reason)[:60], 'message': str(e.message or e.reason)[:300]})
+                    write_stamp(data, r['source'], cycle, day)
+                    if getattr(e, 'stop', False):
+                        out['stopped'] = str(e.code or e.reason)[:60]
+                        if e.code == 'host-refused':
+                            write_block(data, 'host-refused', now)
+                        break
+    except ead_take.EadError as e:      # the library does not open (a refusal of the connection or of the host), the secret vanished, the bound
+        out['stopped'] = e.state
+        if e.state in ('library-unavailable', 'host-refused'):
+            write_block(data, e.state, now)
+    except Exception:
+        out['stopped'] = 'failed'
+    out['requests'] = getattr(held, 'requests', 0) if held is not None else 0
+    for r in pending:
+        results.append({'source': r['source'], 'zone': r['zone'], 'state': 'not-tried', 'code': out['stopped'] or 'not-tried'})
+    out['results'] = results
+    return out
