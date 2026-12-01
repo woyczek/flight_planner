@@ -72,6 +72,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['ee']
   },
+  anslt: {
+    kind: 'licence',
+    zones: ['lt']
+  },
   lgs: {
     kind: 'licence',
     zones: ['lv']

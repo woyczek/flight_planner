@@ -1,0 +1,43 @@
+{
+  "id": "anslt",
+  "zone": "lt",
+  "kind": "enr",
+  "contents": [
+    "points"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "ead"
+  ],
+  "publisher": "Oro navigacija",
+  "country": "Lithuania",
+  "members": {
+    "enr31": "EY_ENR_3_1_en.pdf",
+    "enr32": "EY_ENR_3_2_en.pdf",
+    "enr33": "EY_ENR_3_3_en.pdf",
+    "enr44": "EY_ENR_4_4_en.pdf"
+  },
+  "file": "anslt_lt_enr_{amendment}_{deposit}.geojson",
+  "reader": "fra_points",
+  "layout": {
+    "bounds": [
+      53,
+      57,
+      18,
+      28
+    ]
+  },
+  "cases": [
+    "K771",
+    "K772",
+    "K773",
+    "K774",
+    "K775",
+    "K776",
+    "K777",
+    "K778",
+    "K779"
+  ]
+}

@@ -1523,3 +1523,10 @@ A State whose AIP is published as an eAIP archive (a zip of HTML pages) is a pro
 | Estonia | eans | annex_package | `ENR-table`, rows `Table-row-type-N`, true tracks | the word Odd / Even in the column of its direction |
 
 No real package is measured here (nothing of the AIPs is in the repository): the counts will be the ones of the first deposits, in this table. The cases read invented packages. A State of these families is a profile and its cases; a new layout is a new family module under `tools/aip/readers/`.
+
+## `base/ead` (SOG-0745 lot D): the documents of a source read with the EAD access of the user, by a gesture
+
+`base/ead { source, action }` and nothing else (`tools/regen/base_ead.py`). A WRITER job like `base/collect`: neither READ_ONLY nor PARALLEL, refused while a merge waits in `data/`.
+- `action: 'status'` — `{ ok: true, source, zone, n, documents: [names] }`: what the gesture will do, known BEFORE it, nothing asked of the EAD (« {n} documents seront lus avec votre accès EAD »). `{ ok: false, reason, code: 'not-ead', message }` for a source whose profile does not take the EAD.
+- `action: 'take'` — the gesture. The answer of the writer plus `via: 'ead'` and `documents`; or `{ ok: false, reason, code, message }` with `code` one of `no-credentials`, `library-unavailable`, `country-or-section-unavailable`, `missing-or-ambiguous-documents`, `document-unavailable-or-invalid`, `failed` (the capture) or `no-points`, `unread-direction`, `bad-values`… (the reader); `reason: 'merge-pending'` while a merge waits. The message is already cleaned of the secret and of any path.
+The page says nothing of the secret: it is read by the launcher (`regen_jobs._ead_credentials`) and is in no answer, no line of the journal, no argument.

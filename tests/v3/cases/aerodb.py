@@ -4932,7 +4932,7 @@ def k63(c):
         stale_fr = '2026-10-01' < cur
         c.eq((res['stale'], res['blocking']), (stale_fr, [{'zone': 'fr', 'source': 'sia', 'cycle': '2026-10-01'}] if stale_fr else []),
              'only fr blocks (its SIA files of 2610): gb holds its NATS cycle, de has no AIRAC', what='blocking')
-        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None, 'lgs': None, 'avinor': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
+        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None, 'lgs': None, 'avinor': None, 'anslt': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
         c.ok(not stale_fr or any(x.startswith('fr: sources sia du cycle 2026-10-01') for x in view['log']), str(view['log'][-4:]), 'the blocking zone is said in the journal')
         idx = json.loads((data / 'sia' / 'base' / 'index.json').read_text(encoding='utf-8'))
         c.eq({z: idx['zones'][z]['cycle'] for z in ('fr', 'gb', 'de')}, res['folders'], 'the manifest carries each zone\'s cycle', what='manifest')
@@ -26850,3 +26850,33 @@ console.log(JSON.stringify({flags:re.flags,answers:JSON.parse(process.argv[3]).m
     got = json.loads(out.stdout)
     c.eq((got['flags'], got['answers']), ('i', [A.sia_name(n) for n in names]), 'the pattern of the page ignores the case and answers like the launcher on every name (the end of the name, the other folder, the other extension, the other source included)', what='same rule')
     c.ok('rel.toLowerCase() === `xml_sia_${cycle}.xml`' in text and 'rel === `XML_SIA_${cycle}.xml`' not in text, 'exact name', 'the XML_SIA file of the cycle (the rings of the FIR) is found whatever its case')
+
+
+@case('K780', 'The card of ENAV (Italy) gives the path of the EAD library as the official page shows it (SOG-0742, answer of the user to Q-0165, screenshot of 1 Dec 2026): AIP Library › Authority (Code) Italy (LI) › AIP Type AIP › AIP Part ENR › Search › LI_ENR_3_2_en.pdf, the same four times, with NO « ENR_3 » folder and no « Civil » level (they do not exist in the library), and the file is marked verified',
+      'K', static=True,
+      rule='SOG-0742 (the ergonomist, through the relay, 1 Dec 2026): « on n\'a pas d\'ENR 3, mais on a les sous-catégories » — the path of the card is the one of the screenshot of the official page, not the one that was guessed')
+def k780(c):
+    import json
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    from lib import Skip
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    script = """const fs=require('fs'),vm=require('vm');const dir=process.argv[2];
+const ctx={document:{currentScript:{src:'http://x/frame/aerodb/catalogue.js'}},location:{href:'http://x/'},navigator:{}};ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['airac.js','catalogue.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),ctx,{filename:f});
+const C=ctx.AeroCatalogue;const e=C.SOURCES.find(s=>s.id==='enav');console.log(JSON.stringify(e.steps.files));"""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        js = Path(td) / 'dump.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'aerodb')], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-300:], 'the catalogue loads in node')
+    files = json.loads(out.stdout)
+    c.eq([f['name'] for f in files], ['LI_ENR_3_2_en.pdf'], 'the card takes the ENR 3.2 of Italy (the one the profile reads)', what='file')
+    where = files[0]['where']
+    ok = len(where) == 4 and len(set(where)) == 1 and all(t in where[0] for t in ('AIP Library', 'Italy (LI)', 'AIP Type : AIP', 'AIP Part : ENR', 'Search', 'LI_ENR_3_2_en.pdf')) and not any(t in where[0] for t in ('› ENR_3', 'Civil', 'ENAV eAIP'))
+    c.ok(ok, where[0] if where else '', 'the path is the one of the official page (four times the same words of the library, no « ENR_3 » folder, no « Civil » level)')
+    c.eq(files[0]['verified'], True, 'the file is marked verified: it is the eye of the user, connected, on the official page', what='verified')

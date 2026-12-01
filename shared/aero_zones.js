@@ -347,6 +347,30 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    // Lithuania (the documents of the EAD library, read with the EAD access of the user by a gesture, SOG-0745 lot D): the points of ENR 4.4 and the route sections 3.1, 3.2 and 3.3 read as published NIL; the set stays local, never published.
+    anslt: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Oro navigacija - AIP Lithuania', 'Oro navigacija - AIP Lithuania', 'Oro navigacija - AIP Lithuania',
+        'Oro navigacija - AIP Lithuania'),
+      gives: L4('points désignés de l’ENR 4.4 ; routes publiées NIL (ENR 3.1, 3.2, 3.3)',
+        'designated points of ENR 4.4; routes published NIL (ENR 3.1, 3.2, 3.3)',
+        'benannte Punkte der ENR 4.4; als NIL veröffentlichte Strecken (ENR 3.1, 3.2, 3.3)',
+        'puntos designados de la ENR 4.4; rutas publicadas NIL (ENR 3.1, 3.2, 3.3)'),
+      howto: L4(
+        'Les documents de la Lituanie se lisent avec votre accès EAD, à votre geste ; le bouton viendra avec l’écran des sources. Vérifiez l’édition auprès du fournisseur.',
+        'The documents of Lithuania are read with your EAD access, by your gesture; the button comes with the screen of the sources. Check the edition with the publisher.',
+        'Die Dokumente Litauens werden mit Ihrem EAD-Zugang auf Ihre Geste hin gelesen; die Schaltfläche kommt mit dem Bildschirm der Quellen. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Los documentos de Lituania se leen con su acceso EAD, por su gesto; el botón llegará con la pantalla de las fuentes. Compruebe la edición con el editor.'
+      ),
+      licence: 'Oro navigacija (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points'],
+      age: 'file'
+    },
     eans: {
       kind: 'manual',
       readable: true,
@@ -682,6 +706,7 @@
     no: ['avinor'],
     nl: ['lvnl'],
     ee: ['eans'],
+    lt: ['anslt'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };

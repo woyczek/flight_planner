@@ -50,6 +50,29 @@
    "hand": "none"
   },
   {
+   "id": "anslt",
+   "zone": "lt",
+   "kind": "enr",
+   "publisher": "Oro navigacija",
+   "country": "Lithuania",
+   "state": [
+    "Lituanie",
+    "Lithuania",
+    "Litauen",
+    "Lituania"
+   ],
+   "contents": [
+    "points"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "ead"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "austrocontrol",
    "zone": "at",
    "kind": "enr",

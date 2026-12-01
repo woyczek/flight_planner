@@ -1122,6 +1122,41 @@
       'Keine Weiterverwendungslizenz gelesen: persönliche Nutzung', 'Sin licencia de reutilización leída: uso personal'
     ]
   }, {
+    id: 'anslt',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the cards of lvnl and eans: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: false,
+    no: null,
+    status: 'used',
+    n: ['Oro navigacija (AIP Lituanie)', 'Oro navigacija (Lithuania AIP)', 'Oro navigacija (AIP Litauen)',
+      'Oro navigacija (AIP Lituania)'
+    ],
+    url: 'https://www.ead.eurocontrol.int/',
+    gives: [
+      'Les points désignés de l’ENR 4.4 de la Lituanie ; ses routes (ENR 3.1, 3.2, 3.3) sont publiées NIL. Lus avec votre accès EAD, à votre geste.',
+      'The designated points of ENR 4.4 of Lithuania; its routes (ENR 3.1, 3.2, 3.3) are published NIL. Read with your EAD access, by your gesture.',
+      'Die benannten Punkte der ENR 4.4 Litauens; seine Strecken (ENR 3.1, 3.2, 3.3) sind als NIL veröffentlicht. Mit Ihrem EAD-Zugang auf Ihre Geste hin gelesen.',
+      'Los puntos designados de la ENR 4.4 de Lituania; sus rutas (ENR 3.1, 3.2, 3.3) están publicadas NIL. Leídos con su acceso EAD, por su gesto.'
+    ],
+    pub: 'Oro navigacija',
+    credit: ['Source : Oro navigacija (AIP Lituanie, EAD)', 'Source: Oro navigacija (AIP Lithuania, EAD)',
+      'Quelle: Oro navigacija (AIP Litauen, EAD)', 'Fuente: Oro navigacija (AIP Lituania, EAD)'
+    ],
+    localOnly: true,
+    lic: ['Usage personnel : le jeu reste sur ce poste, jamais publié.',
+      'Personal use: the set stays on this workstation, never published.',
+      'Persönliche Nutzung: der Datensatz bleibt auf diesem Rechner, nie veröffentlicht.',
+      'Uso personal: el conjunto se queda en este equipo, nunca se publica.'
+    ]
+  }, {
     id: 'austrocontrol',
     rhythm: 'editions',
     group: 'base',
@@ -1332,12 +1367,13 @@
       },
       files: [{
         name: 'LI_ENR_3_2_en.pdf',
-        verified: false, // EAD fallback verified; the ENAV download path still needs checking.
+        verified: true, // the path of the EAD library as the user’s own screenshot of the official page shows it (1 Dec 2026, Q-0165): AIP Library, Authority (Code) Italy (LI), AIP Type AIP, AIP Part ENR, Search, then the list (34 results); there is no « ENR_3 » folder
         what: ['ENR 3.2 Italie complet', 'Complete Italy ENR 3.2', 'Vollständiges ENR 3.2 Italien', 'ENR 3.2 Italia completo'],
-        where: ['ENAV eAIP › à défaut EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
-          'ENAV eAIP › fallback EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
-          'ENAV eAIP › sonst EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3',
-          'ENAV eAIP › alternativa EAD Basic › LI › Civil › EN › AIP › ENR › ENR_3'
+        where: [
+          'EAD Basic › AIP Library › Authority (Code) : Italy (LI) · AIP Type : AIP · AIP Part : ENR › Search › LI_ENR_3_2_en.pdf (« ENR 3.2 AREA NAVIGATION ROUTES »)',
+          'EAD Basic › AIP Library › Authority (Code) : Italy (LI) · AIP Type : AIP · AIP Part : ENR › Search › LI_ENR_3_2_en.pdf (« ENR 3.2 AREA NAVIGATION ROUTES »)',
+          'EAD Basic › AIP Library › Authority (Code) : Italy (LI) · AIP Type : AIP · AIP Part : ENR › Search › LI_ENR_3_2_en.pdf (« ENR 3.2 AREA NAVIGATION ROUTES »)',
+          'EAD Basic › AIP Library › Authority (Code) : Italy (LI) · AIP Type : AIP · AIP Part : ENR › Search › LI_ENR_3_2_en.pdf (« ENR 3.2 AREA NAVIGATION ROUTES »)'
         ],
         gives: ['Routes RNAV ; vérifier l’édition auprès du fournisseur.', 'RNAV routes; verify the edition with the publisher.',
           'RNAV-Strecken; Ausgabe beim Herausgeber prüfen.', 'Rutas RNAV; comprobar la edición con el editor.'
