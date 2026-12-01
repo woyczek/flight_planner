@@ -23,8 +23,11 @@ import {
 import {
   progressState,
   isArrived,
-  sameRoute
+  sameCourse
 } from './flight_time.js';
+import {
+  applyFlight
+} from './data.js';
 import {
   fmtZ
 } from '../../frame/lib/time.js';
@@ -108,27 +111,37 @@ function fullHtml(s) {
 }
 /** SOG-0756 : POURQUOI le suivi n'a rien à dire d'un vol démarré — la raison, jamais une disparition muette. Les conditions sont celles de followState ;
  *  null quand aucun vol n'est démarré (rien à dire) ou quand le suivi parle. Valeurs fermées : 'mission' (une carte de mission est affichée), 'arrived' (le vol est
- *  arrivé), 'short' (la route a moins de deux points), 'position' (ni position réelle ni position prévue). */
+ *  arrivé), 'short' (la route a moins de deux points), 'noquote' (ni position, ni devis de Carburant : aucun devis écrit dans le vol), 'position' (le devis est écrit et ne donne aucune position : ni réelle ni prévue). */
 export function followWhy() {
   const f = S?.route?.flight;
   if (!f || !isStarted(f) || followState()) return null;
-  return S.missionId ? 'mission' : isArrived(f) ? 'arrived' : flownPts().length < 2 ? 'short' : 'position';
+  return S.missionId ? 'mission' : isArrived(f) ? 'arrived' : flownPts().length < 2 ? 'short' : Array.isArray(f.quote?.legs) && f.quote.legs
+    .length ? 'position' : 'noquote';
 }
-/** SOG-0756 : le vol en cours du CADRE (le document du vol, relu) est démarré mais la Carte montre une autre route (un vol périmé, un autre trajet : sa signature n'est pas la
- *  même) : { dep, arr, key } ; la ligne du suivi le dit à sa place, sans geste (« La Carte affiche une autre route »). Relu à l'ouverture et toutes les 15 s ; écrit seulement s'il change. */
+/** SOG-0756 : le document du vol du CADRE (relu toutes les 15 s) est la VÉRITÉ, celui de la Carte une copie. Quand le vol relu est démarré, sur le MÊME trajet, et que la copie de la Carte en diffère par
+ *  le démarrage ou la phase (non démarrée, ou « arrivée » alors que le vol relu ne l'est pas), la Carte REPREND le vol relu (hors de l'édition de la route : une saisie en cours n'est jamais écrasée) et le suivi
+ *  revient sans phrase. « La Carte affiche une autre route » ne se dit que si le TRAJET diffère vraiment : { dep, arr, key } ; la ligne le dit à sa place, sans geste. Relu à l'ouverture et toutes les 15 s ; écrit
+ *  seulement s'il change. L'objet du vol de la Carte gardé à travers un await n'est jamais lu après : il est relu. */
 export async function followCheck() {
   const me = S;
   if (!me?.ctx?.data) return;
   const stored = await me.ctx.data.get(flightPath()).catch(() => null);
   if (S !== me) return;
-  const shown = S.route?.raw || S.route?.flight,
+  const copy = () => S.route?.raw || S.route?.flight,
+    behind = (a, b) => !!a && isStarted(a) && !!b && sameCourse(a, b) && (!isStarted(b) || b.started?.at !== a.started?.at || (isArrived(
+      b) && !isArrived(a)));
+  if (!S.missionId && !S.edit?.on && behind(stored, copy())) {
+    await applyFlight(true); // la Carte reprend le vol du cadre (elle le relit : jamais un objet gardé à travers l'attente)
+    if (S !== me) return;
+  }
+  const shown = copy(),
     short = v => String(v || '?').slice(0, 8),
-    other = stored && isStarted(stored) && !S.missionId && shown && !sameRoute(stored, shown) ? {
+    other = stored && isStarted(stored) && !S.missionId && shown && !sameCourse(stored, shown) ? {
       dep: short(stored.route?.dep),
       arr: short(stored.route?.arr)
     } : null,
     key = other ? `${other.dep}>${other.arr}` : '';
-  if ((S.followOther?.key || '') === key) return;
+  if ((S.followOther?.key || '') === key) return followRender();
   S.followOther = other ? {
     ...other,
     key
