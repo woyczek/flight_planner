@@ -87,4 +87,11 @@ def run(job, args, ctx):
         return refusal(r)
 
 
-VERBS = {('base', 'ead'): (run, check), ('base', 'ead-plan'): (plan_run, check_plan)}
+def update_run(job, args, ctx):
+    """SOG-0772 : `base/ead-update { zones }`, un travail d'ÉCRITURE : la MÊME sous-phase que « Mettre à jour » (`phase` : refusée tant qu'une fusion attend, une session fermée, une tentative par source et par cycle, 24 h après un refus de la connexion ou de l'hôte, aucune requête sans compte) ; rend la même réponse que `res.ead` de `base/update` : { plan, results, requests, stopped } (+ `ok`). La page l'appelle entre `base/fetch` et le second `base/status`, SEULEMENT si `base/ead-plan` dit qu'il y a des sources à lire ; aucune route de lecture ni minuteur ne l'appelle."""
+    job.data['phase'] = 'ead'
+    res = phase(job, args, ctx)
+    return {'ok': res.get('plan') is not None, **res}
+
+
+VERBS = {('base', 'ead'): (run, check), ('base', 'ead-plan'): (plan_run, check_plan), ('base', 'ead-update'): (update_run, check_plan)}
