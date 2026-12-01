@@ -147,9 +147,9 @@ def k784(c):
     extra = ''.join('<a href="' + h + '">x</a>' for h in (
         'http://eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://evil.example.org/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip?x=1',
         'https://eaip.lvnl.nl:8443/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://user:pw@eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2028_01_21.zip',
-        'https://eaip.lvnl.nl/download/other.zip', 'https://www.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_02_30.zip'))
+        'https://eaip.lvnl.nl:abc/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://[eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://eaip.lvnl.nl/download/other.zip', 'https://www.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_01_21.zip', 'https://eaip.lvnl.nl/download/AIRAC%20AMDT%2014-2027_2027_02_30.zip'))
     r7 = _find(c, Site(page=_page(extra)))
-    c.eq((r7['current']['edition'], r7['next']), ('2026-11-26', {'edition': '2026-12-24', 'name': NEXT}), 'none of the nine links that are not one of the table is taken (http, another host, a query, a port, credentials, a year that does not repeat, another name, the host of the page, an impossible day)', what='links')
+    c.eq((r7['current']['edition'], r7['next']), ('2026-11-26', {'edition': '2026-12-24', 'name': NEXT}), 'none of the eleven links that are not one of the table is taken (a port that is not a number and a bracket never make `find` fail; http, another host, a query, a port, credentials, a year that does not repeat, another name, the host of the page, an impossible day)', what='links')
     none = _find(c, Site(page=_page(current=CURRENT.replace('2026_11_26', '2026_12_24'))))
     c.eq(none, ('site', 'changed'), 'no package of the edition in force on the page (only the next one): refused, nothing is invented', what='no current')
     c.eq((_find(c, Site(fail={'page': 403})), _find(c, Site(fail={'page': 500})), _find(c, Site(fail={1: 429}))), (('site', 'refused'), ('site', 'network'), ('site', 'refused')), 'a 403 or a 429 is a refusal that stops the gesture (never worked around); another error is a network failure', what='refusals')
@@ -346,4 +346,12 @@ def k786(c):
             why = 'accepted'
         except P.SiteError as e:
             why = e.reason
+    with patch.object(AF, '_open', opener), patch.object(AF.time, 'monotonic', side_effect=[0, 1000, 1000, 1000]):
+        last[:] = [(206, b'x' * 40, {'Content-Range': 'bytes 0-39/100'})]
+        try:
+            AF._range_get('https://eaip.lvnl.nl/download/a.zip', 0, 39)
+            slow = 'accepted'
+        except AF.TooSlow:
+            slow = 'too-slow'
+    c.eq(slow, 'too-slow', 'a body that trickles in past the wall deadline of a block (180 s, whatever the timeout of each read of the socket) is stopped: the cancellation and the deadline of the capture cannot be held by a slow server', what='wall')
     c.eq((out, out2, reads, why, seen[0][1], seen[0][2] == AF.TIMEOUT), ((206, 'bytes 0-0/10', b'x'), (200, None, b''), 0, 'too-large', {'User-agent': AF.UA['User-Agent'], 'Range': 'bytes=0-0'}, True), 'the opener sends the user agent and the Range header and nothing else (no cookie, no Referer); a 200 is closed with its body NEVER read; a body longer than the block asked is stopped', what='opener')
