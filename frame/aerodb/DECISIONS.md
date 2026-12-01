@@ -4798,3 +4798,21 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **The bounds of Sécurisation**: the weight ceiling is a CONSTANT of the code (`package_fetch.CEILING`, 1 GiB) that bounds each `max_bytes` of the table; a package whose weight is not announced (no 206 with a `Content-Range` read by a bounded pattern: a 200 or anything else is closed, its body never read) or over the bound is refused BEFORE any block; the stream stops at the bound; free room >= the weight + 1 GiB; ONE request at a time (the parallel download of the tool of the user is refused), blocks of 8 MiB, each accepted only as a 206 whose `Content-Range` is exactly the block asked and whose body has exactly its length; 30 minutes, the deadline checked BETWEEN blocks; NO resume; a refusal (403, 429, a page of protection) stops the capture and is said, never worked around; the address is derived from the table and the page, never given by the page of the launcher; the opener sends the user agent and the `Range` header and nothing else, and follows a redirect on the SAME host only.
 - **Remarks of Sécurisation, kept**: an address that the page of the publisher writes badly (a port that is not a number, a bracket) is not a package and never makes `find` fail; a block has a WALL deadline of 180 s (`aero_fetch.BLOCK_WALL`), checked at each small read of the socket (`read1`), so that a server that trickles a block cannot hold the capture past the cancellation or the 30 minutes (the timeout of 120 s bounds only each read of the socket).
 - **Not here**: the screen (BUGS: the sentences and the buttons of the ergonomist); the first REAL `find` and the first REAL `take` are the gestures of the user (every case uses a made-up site).
+
+## 1 December 2026 - Original/data provenance in the local source atlas
+
+- Derive the country inventory from existing profiles, State names and retained
+  acquisition/replay provenance. A stored source is not proof of interpretation;
+  reported page reads, linked results and ambiguous editions remain distinct.
+- Preserve existing charts.base/items. Enriched inspection responses and private
+  copies add chartLinks, a procedure source.chartUrl when exact, and an airway
+  chartUrl with its printed page only for a single confirmed original. Do not
+  invent collection page-to-PDF relationships or publisher URLs. Numeric facts
+  and original/installed JSON are not changed.
+- Serve through a read-only loopback registry of opaque IDs, with root and hash
+  checks. Isolate original HTML. Render only a selected page through pdf_guard's
+  fixed isolated child; no PDF library in the atlas server. No publisher fetch.
+- Request shared importer/build/publication provenance propagation from their
+  owners. This inspection lot does not edit those components or source profiles.
+
+- **Inclusion in tools/ (the ergonomist, on the word of the user, 1 Dec 2026)**: `tools/source_atlas.py`, `tools/source-atlas/` and `tools/pdf_preview_child.py` come from the commit `d919fea21` of the user's branch, with no rebase and no merge, and with their cases K880-K888 (and K889, added here). The tool is AUTONOMOUS: started by hand (`python tools/source_atlas.py --config <roots> --out <folder>`), serving the loopback only, never started by the launcher, with no entry of a page (K889 starts it on invented roots and refuses a foreign Host). It calls four INTERNAL functions of `pdf_guard` (`safe_pdf`, `_run_child`, `_dirs`, `MEMORY_LIMIT`) and `require('vectors')`: said to Sécurisation, who reads them with the server and the child. The atlas is the reference of what the readers read (names of documents, publishers, official addresses, dates); nothing of the flights of the user or of his base is taken.

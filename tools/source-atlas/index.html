@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sources et cartes lues</title>
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="atlas.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">SO GROUP VIRTUAL · AERODB</p><h1 data-t="title">Sources et cartes lues</h1></div>
+    <label><span data-t="language">Langue</span><select id="language"><option value="0">Français</option><option value="1">English</option><option value="2">Deutsch</option><option value="3">Español</option></select></label>
+  </header>
+  <main>
+    <p class="intro" data-t="intro">Les originaux conservés et les données qui leur sont reliées. Une référence par pays, puis tous les documents consultables.</p>
+    <p id="summary" role="status"></p>
+    <section aria-labelledby="country-title">
+      <h2 id="country-title" data-t="countries">Une référence par pays</h2>
+      <p data-t="referenceNote">ENR 3.2 en priorité ; sinon la rubrique effectivement conservée. La présence d'un document ne garantit pas sa lecture complète.</p>
+      <div id="countries" class="countries"></div>
+    </section>
+    <section aria-labelledby="documents-title">
+      <h2 id="documents-title" data-t="documents">Tous les documents</h2>
+      <div class="filters">
+        <label><span data-t="country">Pays</span><select id="country"></select></label>
+        <label><span data-t="family">Rubrique</span><select id="family"><option value="all" data-t="all">Toutes</option><option value="ENR">ENR</option><option>SID</option><option>STAR</option><option>IAC</option><option>VAC</option><option>VACH</option><option>ADC</option><option>APDC</option><option>GMC</option><option>DATA</option></select></label>
+        <label class="search"><span data-t="search">Rechercher un terrain ou un document</span><input id="search" type="search" placeholder="LFBD, EGLL, ENR 3.2…"></label>
+        <label class="checkbox"><input id="with-data" type="checkbox"><span data-t="withData">Avec données reliées</span></label>
+      </div>
+      <div class="workspace">
+        <div class="documents">
+          <p id="list-count" role="status"></p>
+          <div id="list"></div>
+          <button id="more" type="button" data-t="more">Afficher les suivants</button>
+        </div>
+        <section id="viewer" class="viewer" aria-labelledby="selected-title">
+          <h3 id="selected-title" data-t="choose">Choisis un document</h3>
+          <p id="selected-meta"></p>
+          <nav id="links" aria-label="Documents"></nav>
+          <div class="pair">
+            <section><h4 data-t="visual">Carte ou page source</h4><div id="page-controls"><button id="previous-page" type="button">←</button><label><span data-t="page">Page</span><input id="page-number" type="number" min="1" max="2000" value="1"></label><span id="page-total"></span><button id="next-page" type="button">→</button></div><p id="preview-status" role="status"></p><div id="preview-scroll"><img id="preview" alt=""></div><iframe id="original" title="Carte ou page source" src="about:blank"></iframe></section>
+            <section><h4 data-t="numbers">Données chiffrées et liens des cartes</h4><label><span data-t="result">Résultat</span><select id="data-choice"></select></label><p id="data-note"></p><pre id="json" tabindex="0"></pre></section>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -17,6 +17,10 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tools/pdf_preview_child.py', ['K888'], 'Fixed bounded PDF raster child used by the source atlas'),
+    ('tools/source_atlas.py', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790'], 'Local source atlas, exact original/data links and bounded read-only serving'),
+    ('tools/source-atlas/**', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790'], 'Source atlas interface and visual/data references'),
+    ('tests/v3/cases/source_atlas.py', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790'], 'Source atlas invented counterexamples'),
     ('tools/aero_cycles.py', ['K', 'I'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
     ('tools/base_upload.py', ['K', 'I'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
     ('tools/skyguide_enr.py', ['K684', 'K685', 'K686', 'K687', 'K688', 'K717', 'K736', 'I'], 'Swiss airway tables, complete section, direction columns, source lifecycle and personal gates'),
