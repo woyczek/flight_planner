@@ -758,6 +758,9 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
     p = sources.load().get(source if isinstance(source, str) else '')
     if not p or 'ead' not in p['intake']:
         raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
+    from aip import readers
+    if readers.contract_of(p['reader']) == 'v1':      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
+        return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say)
     day = today or datetime.date.today()
     try:
         g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say)
@@ -782,6 +785,20 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
     return {**result, 'via': 'ead', 'documents': len(proof['files'])}
 
 
+def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say):
+    """SOG-0772: the ENR 3.2 PDF of a profile of the contract v1 taken through the EAD (`ead_take.take_pdf`: ONE document by its exact name, the secret read by the ONE function) and given, as BYTES, to the writer of the deposit by hand (`receive`: the same recognition by the content, the same bounds, the same writer, the same last refusal); a document that another source owns is refused (`wrong-source`). A WRITE, called by the verb `base/ead`, which has already refused while a merge waits."""
+    from aip import ead_take
+    try:
+        body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say)
+    except ead_take.EadError as e:
+        raise Refused('unrecognised', e.message, [], code=e.state) from None
+    import io
+    status, out = receive(io.BytesIO(body), len(body), name, base, expect_source=source)
+    if not out.get('ok'):
+        raise Refused(str(out.get('reason') or 'unrecognised'), str(out.get('message') or ''), out.get('expected') or [], code=out.get('code'))
+    return {**out, 'via': 'ead', 'documents': 1}
+
+
 def _sha(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -802,7 +819,7 @@ def _refusal_codes():
     return REFUSAL_FAMILY
 
 
-def receive(rfile, length, hint, data, busy=None, merge_pending=None):
+def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_source=None):
     """Reçoit `length` octets de rfile, les reconnaît, les pose sous data/local/upload/. Rend (statut HTTP, corps JSON) ; `close` dans le corps (clé « _close ») : le lanceur coupe la connexion (un refus avant lecture du corps).
     busy() : un travail du lanceur tourne ; merge_pending() : une fusion interrompue attend dans data/."""
     def no(reason, message='', expected=None, close=False, running=None, code=None):
@@ -851,6 +868,8 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
             tmp = pdf
         try:
             info = recognise(tmp, clean_hint(hint), data=data)
+            if expect_source and info.get('source') != expect_source:      # SOG-0772 : le document pris par l'EAD pour UNE source doit être celui de CETTE source (jamais posé sous une autre)
+                raise Refused('unrecognised', 'ce document n’est pas celui de cette source', EXPECTED, code='wrong-source')
         except Refused as r:
             _drop(tmp)
             if r.source and r.code in _refusal_codes():      # SOG-0766 : un paquet qu'un profil a reconnu et que son lecteur refuse : le dernier refus de la source est noté

@@ -8,7 +8,8 @@
   "rank": "primary",
   "cadence": "editions",
   "licence": "personal",
-  "intake": ["deposit-pdf"],
+  "intake": ["ead", "deposit-pdf"],
+  "members": {"enr32": "LZ_ENR_3_2_en.pdf"},
   "file": "lps_sk_enr_{amendment}_{deposit}.geojson",
   "reader": "interleaved_rnav",
   "layout": {
@@ -29,5 +30,5 @@
     "distanceColumn": [165, 199],
     "bandColumn": [204, 264]
   },
-  "cases": ["K860", "K861", "K862", "K863", "K864", "K865", "K866", "K867", "K868", "K869", "K870", "K871", "K872", "K873", "K874", "K875", "K876", "K877", "K878", "K879"]
+  "cases": ["K860", "K861", "K862", "K863", "K864", "K865", "K866", "K867", "K868", "K869", "K870", "K871", "K872", "K873", "K874", "K875", "K876", "K877", "K878", "K879", "K1036", "K1037", "K1038", "K1039", "K1040", "K1041"]
 }
