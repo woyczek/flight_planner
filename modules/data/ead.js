@@ -63,6 +63,23 @@ const installedOf = item => {
     amd: s.effective || s.amendment || ''
   } : null;
 };
+/** La ligne des voies d'un jeu installé d'après `set.inForce.routeSections { nil, unread }` de base/cycle (SOG-0764) : les sections ENR 3.1, 3.2, 3.3 prouvées vides (NIL) et les non lues ; '' sans ce fait (rien de faux n'est dit). Lu comme NON FIABLE : seules les trois parties connues passent. */
+const routesLine = item => {
+  const rs = M.routeSectionsOf(item?.set?.inForce
+    ?.routeSections
+  ); // lu comme NON FIABLE (model_countries.js) : deux listes de parties connues qui couvrent exactement 3.1, 3.2, 3.3, sinon rien
+  if (!rs) return '';
+  const {
+    nil,
+    unread
+  } = rs;
+  return !unread.length ? tt(TX.ead.routesNil) : !nil.length ? tt(TX.ead.routesNone, {
+    unread: unread.join(', ')
+  }) : tt(TX.ead.routesSome, {
+    nil: nil.join(', '),
+    unread: unread.join(', ')
+  });
+};
 /** Le bloc de la fiche : l'état du jeu installé, le compte avant le geste, le bouton (ou son avancement), ce que le dernier geste a dit. */
 export function eadHtml(id, zone, item) {
   const e = E(),
@@ -76,12 +93,13 @@ export function eadHtml(id, zone, item) {
     idle = !busyNow() && !!S.ctx.launcher;
   return `<div class="d-hand d-ead" data-ead="${esc(id)}" data-ead-state="${job ? 'running' : msg?.level === 'err' ? 'refused' : inst ? 'done' : 'idle'}">${inst ? `
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
-    <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${n ? `
-    <p class="f-muted" data-ead-count>${esc(tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
+    <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
+    <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
+    <p class="f-muted" data-ead-count>${esc(inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
 ${noAccess ? `
     <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : eadBlocked() ? '' : `
-    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(TX.ead.read))}</button></p>`}`}${msg ? `
+    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>`}`}${msg ? `
     <div class="f-muted d-zmsg" data-ead-msg data-level="${esc(msg.level)}">${msg.lines.map(l => `<p data-line>${l}</p>`).join('')}</div>` : ''}</div>`;
 }
 /** Une phrase du dernier geste (déjà échappée : une ligne peut porter le lien du panneau des clés). */

@@ -224,16 +224,29 @@ const texts = (a, n, m = 120) => (Array.isArray(a) ? a : []).slice(0, n).map(x =
 const SET_STATES = ['current', 'future', 'expired'];
 /** Un jeu de l'ENR 3.2 de Belgique lu (une entrée de `set` de base/cycle, ou la réponse d'un dépôt) : { effective, deposited, cycle, expires (AAAA-MM-JJ), state, name } ; null quand la date d'amendement ou celle du dépôt manque (le nom est un texte
  *  borné, jamais un chemin : il ne sert qu'à être comparé à `kept`). */
+/** Les sections de routes d'un jeu pris par l'EAD (SOG-0764 : `set.inForce.routeSections { nil, unread }` de base/cycle) : les parties ENR 3.1, 3.2, 3.3 prouvées vides (NIL) et les non lues ; null sauf si les deux listes, des parties connues seulement, couvrent EXACTEMENT les trois (lu comme non fiable : rien de faux n'est dit). */
+export function routeSectionsOf(v) {
+  const PARTS = ['3.1', '3.2', '3.3'],
+    part = a => Array.isArray(a) && a.every(p => PARTS.includes(p)) ? PARTS.filter(p => a.includes(p)) : null,
+    nil = part(v?.nil),
+    unread = part(v?.unread);
+  return nil && unread && nil.length + unread.length === 3 && !nil.some(p => unread.includes(p)) ? {
+    nil,
+    unread
+  } : null;
+}
 export function setEntryOf(e) {
   if (e === null || typeof e !== 'object') return null;
   const x = {
-    effective: day(e.effective),
-    deposited: day(e.deposited),
-    cycle: day(e.cycle),
-    expires: day(e.expires),
-    state: SET_STATES.includes(e.state) ? e.state : '',
-    name: text(e.name, 80)
-  };
+      effective: day(e.effective),
+      deposited: day(e.deposited),
+      cycle: day(e.cycle),
+      expires: day(e.expires),
+      state: SET_STATES.includes(e.state) ? e.state : '',
+      name: text(e.name, 80)
+    },
+    rs = routeSectionsOf(e.routeSections);
+  if (rs) x.routeSections = rs;
   return x.effective && x.deposited ? x : null;
 }
 /** Les jeux de Belgique d'une source de la liste du cycle : { inForce, next } (chacun un jeu lu ou null) ; null quand la ligne n'en dit pas. */
