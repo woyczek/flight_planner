@@ -15,6 +15,14 @@ export const setEadZones = ids => {
 };
 export const isEadZone = id => EAD.includes(id);
 
+/** Les zones dont une source prend son PAQUET sur le site de l'éditeur au geste de l'utilisateur (`intake: [fetch, deposit-package]` : les Pays-Bas, l'Estonie ; SOG-0746) : « Mettre à jour » et « Tout mettre à jour » n'y prennent jamais rien ;
+ *  tant que la zone n'est pas constructible, elle attend ce geste (`pkg` des bilans). Posée par sources_index.js. */
+let PKG = [];
+export const setPackageZones = ids => {
+  PKG = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
+};
+export const isPackageZone = id => PKG.includes(id);
+
 /** Les états d'une zone que le lanceur donne ; « en cours » (building) est celui de la page, jamais celui du lanceur. */
 export const ZONE_STATES = Object.freeze(['up-to-date', 'stale', 'never-built', 'failed']);
 /** Les codes de raison que la page sait dire (frame/aerodb/INTEGRATION.md) ; un code inconnu est gardé sous `unknown` (la zone reste signalée, sa raison est dite sans détail). */
@@ -240,14 +248,15 @@ export function updatePlan(status, ids) {
   const build = [],
     waiting = [],
     personal = [],
-    ead = [];
+    ead = [],
+    pkg = [];
   let upToDate = 0,
     unknown = 0;
   for (const zone of ids || []) {
     const z = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone] : null;
     if (!z) unknown++;
     else if (z.state === 'up-to-date') upToDate++;
-    else(z.buildable ? build : EAD.includes(zone) ? ead : waitKind(z) === 'personal' ? personal : waiting).push({
+    else(z.buildable ? build : EAD.includes(zone) ? ead : PKG.includes(zone) ? pkg : waitKind(z) === 'personal' ? personal : waiting).push({
       zone,
       reasons: z.reasons
     });
@@ -257,6 +266,7 @@ export function updatePlan(status, ids) {
     waiting,
     personal,
     ead,
+    pkg,
     upToDate,
     unknown
   };
@@ -271,6 +281,7 @@ export function downloadPlan(status, ids) {
     waiting: [],
     personal: [],
     ead: [],
+    pkg: [],
     unknown: []
   };
   for (const id of ids || []) {
@@ -281,6 +292,8 @@ export function downloadPlan(status, ids) {
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
     else if (EAD.includes(id) && !z.buildable) out.ead.push(
       id); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier »
+    else if (PKG.includes(id) && !z.buildable) out.pkg.push(
+      id); // le geste « Chercher le paquet… » (SOG-0746) : ni téléchargée, ni construite, ni « en attente d'un fichier »
     else if (z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z
         .buildable &&
         isHandReason(
@@ -327,6 +340,7 @@ export function balanceOf(status, ids) {
     waiting: [],
     personal: [],
     ead: [],
+    pkg: [],
     unknown: []
   };
   for (const id of ids || []) {
@@ -337,6 +351,8 @@ export function balanceOf(status, ids) {
     else if (z.buildable) out.rebuild.push(id);
     else if (EAD.includes(id)) out.ead.push(
       id); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état
+    else if (PKG.includes(id)) out.pkg.push(
+      id); // paquet à prendre à la demande de l'utilisateur (SOG-0746) : ni un fichier à donner, ni une zone sans état
     else {
       const k = waitKind(z);
       out[k === 'hand' ? 'waiting' : k === 'personal' ? 'personal' : 'unknown'].push(id);

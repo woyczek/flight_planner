@@ -187,7 +187,8 @@ const dateOf = v => !v ? '' : typeof v === 'number' ? String(v) : M.dateText(v, 
 const sourceName = id => (catSource(id)?.n?.[li()] || beName(id) || String(id || '').toUpperCase()).replace(/\s*\(.*\)\s*$/, '');
 /** La phrase d'une raison, dans la langue de l'appli (TX.zr) ; un code que la page ne connaît pas est dit avec son code (« Raison du lanceur : … »), jamais « non reconnue ». */
 export function reasonText(r) {
-  const row = (r.code === 'source-missing' && M.isEadSource(r.source) ? TX.zr['source-missing-ead'] : M.own(TX.zr, r.code)) || TX.zr
+  const row = (r.code === 'source-missing' && M.isEadSource(r.source) ? TX.zr['source-missing-ead'] : r.code === 'source-missing' && M
+      .isPackageSource(r.source) ? TX.zr['source-missing-pkg'] : M.own(TX.zr, r.code)) || TX.zr
     .unknown; // SOG-0745 : une source EAD « reste à lire », elle ne « manque » pas
   return tt(row, {
     code: r.raw || '?',
@@ -248,7 +249,7 @@ export function zoneStateHtml(id) {
     ${open ? `<p class="f-muted d-zwhy" data-zone-why="${esc(id)}">${esc(reasons.join(' ; '))}</p>` : ''}${zoneNotices(id).map(n => `<p class="f-muted d-zwhy" data-zone-notice="${esc(id)}">${esc(n)}</p>`).join('')}`;
 }
 /** Les genres du bilan, dans l'ordre où la phrase d'état les dit : à jour, à reconstruire, en échec, attendent un fichier, attendent la coche d'usage personnel, sans état. */
-export const ZONE_KEYS = ['upToDate', 'rebuild', 'failed', 'waiting', 'ead', 'personal',
+export const ZONE_KEYS = ['upToDate', 'rebuild', 'failed', 'waiting', 'ead', 'pkg', 'personal',
   'unknown'
 ]; // `ead` : à lire avec l'EAD, au geste de la fiche (SOG-0745)
 /** Le bilan des zones de la couverture d'après l'état du lanceur (SOG-0180) : { groups } — les identifiants par genre (ZONE_KEYS), dans l'ordre de la couverture ; null sans état connu (la phrase d'état le dit). Le genre ouvert qui se vide se referme.

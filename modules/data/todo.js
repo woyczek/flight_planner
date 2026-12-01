@@ -134,7 +134,7 @@ function gestureHtml(it, k) {
     plan = S.status && statusKnown() ? M.downloadPlan(S.status, zones) : null,
     work = plan ? [...new Set([...plan.fetch, ...plan.build])] : zones,
     btn = (act, label, extra = '', off = false, reason = '') => `<button type="button" data-todo-act="${act}" data-source="${esc(it.id)}"${extra}${off ? ' disabled' : ''}>${esc(label)}</button>${off ? greyNote(reason) : ''}`;
-  if (k === 'ead')
+  if (k === 'ead' || k === 'pkg')
     return ''; // SOG-0745 : la lecture avec l'EAD est le geste de la fiche du pays (le bouton « Ouvrir la fiche » de la ligne y mène)
   if (k === 'hand') {
     const seen = (it.hand?.inDownloads?.length || 0) > 0 || it.download.state === 'waiting';

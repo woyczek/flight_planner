@@ -757,6 +757,14 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st['posts'][-1].get('set') == 'base' and st.get('ead') is not None:
                 res = st['ead'](st['posts'][-1].get('args') or {})   # base/ead (SOG-0745, the EAD of the user): the RESULT, a function of its args { source, action: status | take } (a refusal is a job « done » with ok: false)
                 body = {'id': 'jea', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'package' and st['posts'][-1].get('set') == 'base' and st.get('package') is not None:
+                pargs = st['posts'][-1].get('args') or {}   # base/package (SOG-0746, the package of the publisher by gesture): the RESULT, a function of its args { source, action: find | take }
+                hold = st.get('package_hold')   # (done, total) bytes: a `take` stays « running » with them until the test sets None (the progress of the capture)
+                if hold and pargs.get('action') == 'take':
+                    body = {'id': 'jpk', 'state': 'running', 'step': 'prise du paquet', 'done': hold[0], 'total': hold[1], 'unit': 'octets', 'log': [], 'result': None, 'zones': {}}
+                else:
+                    res = st['package'](pargs)
+                    body = {'id': 'jpk', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'octets', 'log': [], 'result': res, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
@@ -13090,4 +13098,167 @@ def l202(c):
     c.eq(c.attr(f'{box} [data-tick=download]', 'data-ok'), 'yes', 'and the sign is « done »', what='sign')
     if c.width in (390, 1280):
         c.shot(f'L202_{c.width}_{lang}_latvia_done.png')
+    c.check_errors()
+
+
+@case('L203', 'Données: the card of a source whose PACKAGE is taken from the site of the publisher BY GESTURE (the sixth regime, `package`: the Netherlands, SOG-0746 lot E): the line of the regime, NO request when the card opens, « Chercher le paquet sur {hôte} » then « Prendre ce paquet », the deposit by hand STAYS, never in « Mettre à jour », the summary says « paquet à prendre à votre demande », the progress with « Annuler », the line of the deposit says « pris sur {hôte} le {date} »',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0746 lot E (the ergonomist, 1 Dec 2026, through the relay): lvnl and eans are `intake: [fetch, deposit-package]`, `hand: fallback`; the screen drew them as « prise seule » (a taking that nobody asked for) or as a hand deposit only; the regime `package` is drawn from the generated index (exactly the ways fetch and deposit-package), its line says « Prise par le lanceur à votre demande — dépôt à la main possible. », opening the card sends NOTHING, the first gesture is `find` (two requests said by the launcher), `take` is offered only for the edition in force with an announced size under the ceiling and the room, the deposit by hand stays, a refusal is never worked around; the made-up site is the case's own (the first REAL find and the first REAL take are the gestures of the user)")
+def l203(c):
+    lang = c.lang
+    PK = lambda key: _trow(key, lang, after='  pkg: {')
+    RG = lambda key: _trow(key, lang, after='    regime: {')
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    state = {'installed': False}
+    asked = []
+    FOUND = {'ok': True, 'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'requests': 2, 'max': 1073741824, 'free': 40 * 2 ** 30, 'space': True,
+             'current': {'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': 412 * 2 ** 20, 'installed': False, 'over': False, 'ok': True}, 'next': {'edition': '2027-01-28', 'name': 'AIRAC_AIP_NL_2027-01-28.zip'}}
+    answers = {'find': FOUND, 'take': {'ok': True, 'source': 'lvnl', 'zone': 'nl', 'name': 'lvnl_nl_enr_20261203.zip', 'via': 'fetch', 'host': 'www.lvnl.nl', 'edition': '2026-12-03', 'deposited': '2026-12-01'}}
+
+    def package(args):
+        asked.append(dict(args))
+        assert args['source'] == 'lvnl', args
+        res = answers[args['action']]
+        if args['action'] == 'take' and res.get('ok'):
+            state['installed'] = True
+            held['world']['zs']['nl'] = _zst('never-built', {'code': 'source-unbuilt', 'source': 'lvnl'}, buildable=True)   # the set is there: the launcher now says the zone is to rebuild
+        return res
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            dl = {'state': 'done', 'cycle': '2026-12-03', 'at': '2026-12-01T09:00:00Z'} if state['installed'] else {'state': 'missing'}
+            it = _l89_item('lvnl', 'auto', dl, (1, 1 if state['installed'] else 0), (0, 0, 1), ['nl'], None if state['installed'] else 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['LVNL (AIP Pays-Bas)'] * 4)
+            it['handMode'] = 'fallback'
+            if state['installed']:
+                it['set'] = {'inForce': {'effective': '2026-12-03', 'deposited': '2026-12-01', 'cycle': '2026-12-03', 'state': 'in-force', 'expires': None, 'name': 'lvnl_nl_enr_20261203.zip'}, 'next': None}
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'nl':
+                res['zoneView'] = {'zone': 'nl', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    held = {}
+
+    def world_tweak(world):
+        held['world'] = world
+        world['zs']['nl'] = _zst('never-built', {'code': 'source-missing', 'source': 'lvnl'}, buildable=False)
+
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/package'], world_tweak=world_tweak)   # the Netherlands are in the coverage of the bench already
+    st['package'] = package
+    box = '[data-sheet] [data-pkg=lvnl]'
+    src = '[data-sheet] [data-sheet-source=lvnl]'
+    c.js("document.querySelector('[data-wmap] path[data-zone=nl]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=nl]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box}')", timeout=20000, what='the block of the package on the sheet of the Netherlands')
+    txt = lambda sel: norm(c.text(sel))
+    # ---- the regime, the deposit by hand that STAYS, and NOTHING asked of the publisher by opening the card
+    c.eq(txt(f'{src} [data-regime-line]'), norm(RG('package')), 'the line of the regime: taken by the launcher at your request, dropping it by hand is possible', what='regime line')
+    c.eq(c.attr(src, 'data-regime'), 'package', 'the regime is `package`, not `auto` (a taking nobody asked for) nor `hand`', what='regime')
+    c.ok(c.count(f'{src} [data-act=zone-upload]') >= 1, '', 'the deposit by hand STAYS on the card (the way out of every refusal)')
+    c.eq(asked, [], 'opening the card asked NOTHING of the launcher: no find, no take', what='no request on opening')
+    btn = lambda act: f'{box} [data-act={act}]'
+    want_find = PK('find').replace('{h}', 'LVNL')   # the generated index carries no host yet: the button names the publisher
+    c.eq(txt(btn('pkg-find')), norm(want_find), 'the first gesture: « Chercher le paquet sur {hôte} »', what='find button')
+    c.eq(c.count(btn('pkg-take')), 0, 'no « Prendre ce paquet » before the find', what='no take yet')
+    # ---- never in « Mettre à jour », never « waits for a file »
+    plan = c.js("""async () => { const M = await import('/modules/data/model.js');
+      const z = { state: 'never-built', buildable: false, reasons: [{ code: 'source-missing', source: 'lvnl' }], download: null };
+      const st = { zones: { nl: z, fr: { state: 'up-to-date', buildable: true, reasons: [] } } };
+      return { plan: M.downloadPlan(st, ['nl', 'fr']), bal: M.balanceOf(st, ['nl', 'fr']), up: M.updatePlan(st, ['nl', 'fr']) } }""")
+    c.eq([plan['plan']['pkg'], plan['plan']['fetch'], plan['plan']['build'], plan['plan']['waiting']], [['nl'], [], [], []], 'the zone is in neither the download nor the build of « Mettre à jour », nor in « waiting »: its package is taken at the request of the user', what='downloadPlan')
+    c.eq([plan['bal']['pkg'], plan['bal']['waiting'], [z['zone'] for z in plan['up']['pkg']], plan['up']['waiting']], [['nl'], [], ['nl'], []], 'the balance and the plan of the update count it « pkg », never « waiting »', what='balance')
+    notes = norm(c.js("() => (document.querySelector('[data-update-notes]') || {}).textContent || ''"))
+    words = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.bal.pkg[0][i])", li)
+    tail = norm(words).split('{n}')[1].strip()
+    c.ok(tail in notes, notes, 'the summary says « … paquet à prendre à votre demande » under « Pas dans cette mise à jour »')
+    if c.width in (390, 1280):
+        c.shot(f'L203_before_find_{c.width}_{lang}.png')
+    # ---- find: TWO requests, said by the launcher; then the edition in force, its weight, the room, the next edition (named, no button)
+    c.tap(btn('pkg-find'))
+    c.until(f"!!document.querySelector('{btn('pkg-take')}')", timeout=15000, what='« Prendre ce paquet » after the find')
+    c.eq(asked, [{'source': 'lvnl', 'action': 'find'}], 'the gesture sent base/package find once, and nothing else (no take without the second gesture)', what='find asked')
+    d1 = c.js("(a) => import('/modules/data/model.js').then(M => [M.dateText(a.e, a.l), M.dateText(a.n, a.l), M.fmtBytes(a.s, a.l).replace(/[.,]0(?!\\d)/, ''), M.fmtBytes(a.f, a.l).replace(/[.,]0(?!\\d)/, '')])", {'e': '2026-11-26', 'n': '2027-01-28', 'l': lang, 's': 412 * 2 ** 20, 'f': 40 * 2 ** 30})
+    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(PK('found').replace('{d}', d1[0]).replace('{size}', d1[2]).replace('{h}', 'www.lvnl.nl')), 'the line says the edition in force, its weight and the host that the launcher named', what='found line')
+    c.eq(txt(f'{box} [data-pkg-line="1"]'), norm(PK('free').replace('{free}', d1[3])), 'the room that is free is said BEFORE the take', what='free room')
+    c.eq(txt(f'{box} [data-pkg-line="2"]'), norm(PK('next').replace('{d}', d1[1])), 'the next edition is NAMED with its date, without a button', what='next edition')
+    c.eq([txt(btn('pkg-take')), c.count(btn('pkg-find'))], [norm(PK('take')), 0], '« Prendre ce paquet » is offered, the find button is gone', what='take button')
+    if c.width in (390, 1280):
+        c.shot(f'L203_after_find_{c.width}_{lang}.png')
+    # ---- the take: the progress in bytes, « Annuler », the other updates wait; then the line of the deposit says where the package came from
+    st['package_hold'] = (150 * 2 ** 20, 412 * 2 ** 20)
+    c.tap(btn('pkg-take'))
+    c.until(f"!!document.querySelector('{box} [data-pkg-progress]')", timeout=15000, what='the progress of the take')
+    c.until(f"!!/150/.test((document.querySelector('{box} [data-pkg-bytes]') || {{}}).textContent || '')", timeout=15000, what='the bytes taken')
+    unit = PK('unit')
+    c.eq(txt(f'{box} [data-pkg-bytes]'), norm(PK('progress').replace('{done}', c.js("(l) => (150).toLocaleString(l)", {'fr': 'fr-FR', 'en': 'en-US', 'de': 'de-DE', 'es': 'es-ES'}[lang])).replace('{total}', c.js("(l) => (412).toLocaleString(l)", {'fr': 'fr-FR', 'en': 'en-US', 'de': 'de-DE', 'es': 'es-ES'}[lang])).replace('{unit}', unit)), 'the progress says « {pris} sur {total} Mo »', what='progress')
+    c.eq([txt(f'{box} [data-act=pkg-stop]'), txt(f'{box} [data-pkg-waits]')], [norm(PK('cancel')), norm(PK('waits'))], '« Annuler » and the line that the other updates wait for the end of the capture', what='cancel and waits')
+    c.ok(c.js("() => !!document.querySelector('[data-sheet] [data-act=sheet-update][disabled]') || !document.querySelector('[data-sheet] [data-act=sheet-update]')"), '', '« Mettre à jour ce pays » is not offered while the package is being taken')
+    c.eq(txt('[data-sheet] [data-sheet-update-reason]'), norm(PK('takingNote')), 'under « Mettre à jour ce pays »: « Prise du paquet en cours. »', what='note under the update button')
+    c.eq(c.count(f'{src} [data-hand] [data-grey]'), 0, 'nothing under « Choisir le fichier… » while the package is being taken', what='no note under the chooser')
+    if c.width in (390, 1280):
+        c.shot(f'L203_taking_{c.width}_{lang}.png')
+    st['package_hold'] = None
+    c.until(f"!!document.querySelector('{src} [data-tick=download]:not([data-ok=no])') && !document.querySelector('{src} [data-pkg-bytes]')", timeout=20000, what='the line of the deposit after the take')
+    tick = txt(f'{src} [data-tick=download]')
+    c.ok('www.lvnl.nl' not in tick and 'lvnl' not in tick.lower(), tick, 'after the take the box shows the ORDINARY line of the deposit, never « pris sur {hôte} » (the origin is said once, by the notification)')
+    c.eq(c.count(f'{box} [data-pkg-msg]'), 0, 'no line « Paquet pris sur … » under the box: the notification says it', what='no line after the take')
+    said = [norm(t) for t in c.note_log()]
+    c.ok(norm(PK('done').replace('{h}', 'www.lvnl.nl')) in said, said, 'the notification says where the package was taken from')
+    c.eq([a['action'] for a in asked], ['find', 'take'], 'the second gesture sent base/package take once', what='take asked')
+    c.until("() => !!document.querySelector('[data-sheet] [data-act=sheet-update]:not([disabled])')", timeout=20000, what='« Mettre à jour ce pays » is on again once the package is installed')
+    if c.width in (390, 1280):
+        c.shot(f'L203_after_take_{c.width}_{lang}.png')
+    c.check_errors()
+
+
+@case('L205', 'Données: « déjà installée » (SOG-0746 lot E, the screen) on a POSSIBLE state: the Netherlands are BUILT with the edition in force, the box says « ✓ le {date} · cycle 2612 » from the list of the cycle, `find` says the edition is already installed (« Édition du {d} : déjà installée le {dep}. Rien à prendre. »), « Chercher » stays and there is NO « Prendre ce paquet »',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0746 lot E (the ergonomist, 1 Dec 2026): the first fabrication said « installed » for an edition while the workstation held « no file taken » and a base of 29 Oct: an impossible state proves nothing; here the fabrication is coherent — the list of the cycle says the package of the edition in force was taken (`steps.download` done, the cycle 2026-11-26 = 2612, `set.inForce` effective 2026-11-26 deposited 2026-11-27) and the country is built with that cycle; `find` (launcher: `current.installed`) then says what is already so")
+def l205(c):
+    lang = c.lang
+    PK = lambda key: _trow(key, lang, after='  pkg: {')
+    asked = []
+    FOUND = {'ok': True, 'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'requests': 1, 'max': 1073741824, 'free': 40 * 2 ** 30, 'space': True,
+             'current': {'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': None, 'installed': True, 'over': False, 'ok': False}, 'next': {'edition': '2027-01-28', 'name': 'AIRAC_AIP_NL_2027-01-28.zip'}}
+
+    def package(args):
+        asked.append(dict(args))
+        assert args['source'] == 'lvnl' and args['action'] == 'find', args   # nothing is taken: the edition is installed
+        return FOUND
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            it = _l89_item('lvnl', 'auto', {'state': 'done', 'cycle': '2026-11-26', 'at': '2026-11-27T09:00:00Z'}, (1, 1), (1, 0, 0), ['nl'], None, {'link': '', 'expected': [], 'inDownloads': []}, ['LVNL (AIP Pays-Bas)'] * 4)
+            it['handMode'] = 'fallback'
+            it['set'] = {'inForce': {'effective': '2026-11-26', 'deposited': '2026-11-27', 'cycle': '2026-11-26', 'state': 'in-force', 'expires': None, 'name': 'lvnl_nl_enr_20261126.zip'}, 'next': None}
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'nl':
+                res['zoneView'] = {'zone': 'nl', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    def world_tweak(world):   # the country is BUILT with the edition in force
+        world['zs']['nl'] = {**_zst('up-to-date'), 'builtAt': '2026-11-27T10:00:00Z', 'builtCycle': '2026-11-26', 'publish': {'state': 'published', 'at': '2026-11-27T12:00:00Z'}}
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/package'], world_tweak=world_tweak)
+    st['package'] = package
+    box = '[data-sheet] [data-pkg=lvnl]'
+    src = '[data-sheet] [data-sheet-source=lvnl]'
+    c.js("document.querySelector('[data-wmap] path[data-zone=nl]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=nl]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box}')", timeout=20000, what='the block of the package on the sheet of the Netherlands')
+    txt = lambda sel: norm(c.text(sel))
+    d = c.js("(a) => import('/modules/data/model.js').then(M => [M.dateText(a.e, a.l), M.dateText(a.p, a.l)])", {'e': '2026-11-26', 'p': '2026-11-27', 'l': lang})
+    tick = txt(f'{src} [data-tick=download]')
+    c.ok(norm(d[1]) in tick and '2612' in tick, tick, 'the box says « ✓ le {date} · cycle 2612 » from the list of the cycle: the package of the edition in force WAS taken, the base is built with it')
+    c.ok('aucun fichier' not in tick.lower() and 'no file' not in tick.lower(), tick, 'the box does not say « no file taken » (the impossible state of the first fabrication)')
+    c.eq(asked, [], 'opening the card asked nothing', what='no request on opening')
+    c.tap(f'{box} [data-act=pkg-find]')
+    c.until(f"!!document.querySelector('{box} [data-pkg-line=\"0\"]')", timeout=15000, what='the line of the find')
+    c.eq(asked, [{'source': 'lvnl', 'action': 'find'}], 'the gesture sent base/package find once', what='find asked')
+    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(PK('installedOn').replace('{d}', d[0]).replace('{dep}', d[1])), 'the edition in force is already installed, since the day of the deposit read from the installed set', what='installed line')
+    c.eq([c.count(f'{box} [data-act=pkg-take]'), c.count(f'{box} [data-act=pkg-find]')], [0, 1], 'no « Prendre ce paquet », and « Chercher » stays', what='buttons')
+    if c.width in (390, 1280):
+        c.shot(f'L205_installed_{c.width}_{lang}.png')
     c.check_errors()
