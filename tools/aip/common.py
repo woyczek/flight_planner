@@ -10,11 +10,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import eaip_annexe15 as core  # noqa: E402
 
-REASONS = ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values')      # the CLOSED list of the refusals of a reader (the screen says each in words; `unread-direction` belongs to the writer)
+REASONS = ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'no-points', 'too-many-objects', 'bad-values')      # the CLOSED list of the refusals of a reader (the screen says each in words; `unread-direction` belongs to the writer)
 MAX_PAGES_LIMIT = 2000
 MAX_AHEAD_DAYS = 56      # a set whose latest amendment date is more than two cycles after the day of the deposit is not taken (a misread date)
 KEEP_SETS = 2      # sets kept at most in a zone: the one in force and the one published in advance
 MAX_NM = 2000      # a published distance beyond (or zero, or infinite) is not a leg
+POINT_FIELDS = ('fraRelevance', 'page')      # the fields of a point that a reader may print on it
+SET_FIELDS = ('routeSections',)      # the fields of the set that the identification of a document may give
 MAX_LINE = 400      # a printed line is short: a longer one is discarded (a bounded scan: no regular expression runs on it)
 
 
@@ -70,15 +72,30 @@ def convert(reader, profile, rule, texts, deposit, *, native=None):
 def _finish(profile, rule, info, got, eff, dep, pages):
     """What every reading ends with, whatever the family: the bounds, the GeoJSON, the check that no number is infinite."""
     points, segments, stats = got['points'], got['segments'], dict(got.get('stats') or {})
-    if not segments:
-        raise Refusal('no-routes', 'no leg confirmed by its two points and its printed distance')
+    if 'airways' in (profile.get('contents') or ()):      # a profile that gives airways needs at least one leg; one that gives POINTS ONLY (SOG-0745: a State whose route sections are published NIL) needs at least one point, and a leg is never required of it
+        if not segments:
+            raise Refusal('no-routes', 'no leg confirmed by its two points and its printed distance')
+    else:
+        if not points:
+            raise Refusal('no-points', 'no point read')
+        if segments:      # a profile that does not say `airways` gives no leg: the fact « airways » of its zone would be false
+            raise Refusal('bad-values', 'a profile without airways gives no leg')
     if len(points) > core.MAX_POINTS or len(segments) > core.MAX_SEGMENTS:
         raise Refusal('too-many-objects', 'too many points or legs: these are not the expected pages')
-    g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR 3.2", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
+    g = core.to_geojson(rule.name, f"{profile['publisher']} AIP {profile['country']}, ENR {((profile.get('layout') or {}).get('parts') or ['3.2'])[0] if 'airways' in (profile.get('contents') or ()) else '4.4'}", points, segments, eff.isoformat(), extra=tuple(got.get('extra') or ('nm', 'trk')))
     g['amendment'] = dict(info['latest'], pages=info.get('pages', pages))
     g['deposited'] = dep.isoformat()
     g['skipped'] = {k: v for k, v in stats.items() if isinstance(v, int) and not isinstance(v, bool)}
     g['routes'] = sorted({s['route'] for s in segments})
+    extra_of = {p['id']: p for p in points if isinstance(p, dict)}      # what the reader PRINTED about a point, kept as printed (the FRA roles of a point, its page): never invented, absent when the document does not print it
+    for feature in g['features']:
+        if feature['properties'].get('sog') == 'point':
+            for key in POINT_FIELDS:
+                if key in extra_of.get(feature['properties'].get('id'), {}):
+                    feature['properties'][key] = extra_of[feature['properties']['id']][key]
+    for key in SET_FIELDS:      # what the reader READ of the document as a whole (never what the profile declares): the route sections that the document prints as NIL, with their pages and dates
+        if key in info:
+            g[key] = info[key]
     try:
         json.dumps(g, allow_nan=False)
     except ValueError:
