@@ -7,9 +7,8 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": [
-    "deposit-pdf"
-  ],
+  "intake": ["ead", "deposit-pdf"],
+  "members": {"enr32": "LS_ENR_3_2_en.pdf"},
   "id": "skyguide",
   "zone": "ch",
   "publisher": "Skyguide",
@@ -19,7 +18,9 @@
   "cases": [
     "K807",
     "K808",
-    "K809"
+    "K809",
+    "K1042",
+    "K1043"
   ],
   "layout": {
     "parts": [

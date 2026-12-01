@@ -759,7 +759,7 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
     if not p or 'ead' not in p['intake']:
         raise Refused('unrecognised', 'cette source ne se prend pas par l’EAD', [], code='not-ead')
     from aip import readers
-    if readers.contract_of(p['reader']) == 'v1':      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
+    if readers.contract_of(p['reader']) in ('v1', 'legacy'):      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1, et le lecteur belge, ancien contrat, que `recognise` reconnaît par son titre) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
         return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say)
     day = today or datetime.date.today()
     try:
