@@ -183,7 +183,12 @@ def run_route(request, data, rad_file, fra_file, *, calculate, solver=None):
     if calculate and request.get('route', '').strip():
         raise ValueError('compute takes via, not a prewritten route')
     request.update(mode='calculate' if calculate else 'validate', enable_fra=True, require_fra=True, alternatives=False, proposals=False)
-    solver = solver or plan.compute
+    if solver is None:
+        from route_engine import rad_diagnostics
+        with rad_diagnostics.capture() as evidence:
+            out = run_route(request, data, rad_file, fra_file, calculate=calculate, solver=plan.compute)
+            out['rad_diagnostics'] = rad_diagnostics.report(evidence, out['checked'])
+            return out
     result = solver(request, data, rad_file, fra_file)
     primary = result.get('primary') or {}
     checked = primary
