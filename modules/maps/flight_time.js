@@ -65,6 +65,13 @@ const STALE_MS = 120e3;
 export const isArrived = f => isStarted(f) && f?.progress?.phase === 'arrived';
 /** Même route (points, niveau, départ) : seule la progression a changé. */
 export const sameRoute = (a, b) => !!a && !!b && JSON.stringify(sigOf(a)) === JSON.stringify(sigOf(b));
+/** Le même trajet, quel que soit le DÉMARRAGE (SOG-0756) : la signature sans `started.at`. Deux copies du même vol, l'une démarrée, l'autre non, sont le même trajet ; seule une vraie différence de route est « une autre route ». */
+export const sameCourse = (a, b) => {
+  if (!a || !b) return false;
+  const [p1, l1, , ...r1] = sigOf(a),
+    [p2, l2, , ...r2] = sigOf(b);
+  return JSON.stringify([p1, l1, ...r1]) === JSON.stringify([p2, l2, ...r2]);
+};
 /** Ce qui change la route dessinée : les points, le niveau, le départ, la route et les terrains (le dégagement aussi : SOG-0205, l'écriture du seul dégagement n'était pas vue), les procédures choisies et le
  *  profil prévu par Carburant (profile.path suit les procédures ; ses distances de montée et de descente et les taux de l'aéronef
  *  font la trajectoire verticale de la coupe : un changement de performances la refait, SOG-0006). */

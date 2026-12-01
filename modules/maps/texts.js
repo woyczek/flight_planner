@@ -1002,6 +1002,10 @@ export const TX = {
     short: ['la route a moins de deux points', 'the route has fewer than two points', 'die Route hat weniger als zwei Punkte',
       'la ruta tiene menos de dos puntos'
     ],
+    // SOG-0756 : aucun devis de Carburant n'est écrit dans le vol (le suivi n'a ni position réelle ni position prévue) ; « position inconnue » reste pour un devis écrit qui ne donne rien
+    noquote: ['ni position, ni devis de Carburant', 'no position, no quote from Fuel', 'weder Position noch Kalkulation aus Kraftstoff',
+      'ni posición ni presupuesto de Combustible'
+    ],
     position: ['position inconnue', 'position unknown', 'Position unbekannt', 'posición desconocida']
   },
   followOther: ['Vol en cours : {a} → {b}. La Carte affiche une autre route.',

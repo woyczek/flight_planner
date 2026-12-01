@@ -11867,8 +11867,13 @@ def d348(c):
     f['started'] = {'at': iso(t + datetime.timedelta(hours=2)), 'by': 'fuel'}
     f['progress'].pop('actual')
     open_(f)
-    r = seen('position', 'position', why('position'))
+    # SOG-0756 (the ergonomist, 1 Dec): no quote of Fuel is written in the flight: « ni position, ni devis de Carburant » (« position inconnue » is for a quote that is written and gives nothing)
+    r = seen('noquote', 'noquote', why('noquote'))
     c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'the reason keeps the height of the closed line')
+    f['quote'] = {'minutes': 80, 'block': 4000, 'unit': 'kg', 'legs': [{'id': p['id'], 'min': round(i * 6.5, 1), 'origin': 'route'} for i, p in enumerate(f['route']['points'])]}
+    open_(f)
+    r = seen('position', 'position', why('position'))
+    c.ok(abs(r['lineH'] - h0['lineH']) <= 1, f"{r['lineH']} / {h0['lineH']}", 'a quote that is written and gives nothing: « position inconnue », the height of the closed line')
     # 2. the flight has arrived
     f = _started()
     f['progress']['phase'] = 'arrived'
@@ -12211,3 +12216,39 @@ def d356(c):
     others = ('LFRS', 'LFML', 'LFMT', 'LUGEN', 'NEPIX', 'TOC', 'TOD')
     c.ok(any(b['t'] in others for b in boxes), f'{[b["t"] for b in boxes]}', 'the aerodromes and the route points are written')
     c.eq(_overlaps(boxes, names, others), [], 'no name of a procedure or of its points covers the name of an aerodrome of the flight, a route point, TOC or TOD', what=str([(b['t'], round(b['x0']), round(b['y0'])) for b in boxes if b['t'] in names + others]))
+
+
+# ------------------------------------------------------------------------------------------------------ D357
+@case('D357', 'SOG-0756: the document of the flight of the frame is the truth, the Map holds a copy — a started flight on the SAME course whose copy on the Map is not started, or « arrived » while the flight read is not, is TAKEN again by the Map within one check (15 s), and the follow-up comes back with no sentence; « another route » is said only when the course really differs; nothing is taken in the middle of an edit of the route', 'D',
+      tags=('maps',), screens=False, designs=('standard',), langs4=False,
+      rule="SOG-0756 (the answer of the user to Q-0155, « Rien du tout »: « la carte normale, comme si le vol était terminé; seul fuel montrait que le vol était en cours »; the ergonomist: the pilot has ONE flight and he started it): followCheck read the document of the frame every 15 s and only SAID « another route » when the signature differed (which contains the start); now, when the flight read is started on the same course and the copy of the Map differs by the start or the phase, the Map takes the flight read (applyFlight), outside the edit of the route")
+def d357(c):
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps'), c.js(_STATE_JS))
+    toggle = "() => !!document.querySelector('.mp-follow [data-follow-toggle]')"
+    open_(_started())
+    c.until(toggle, timeout=15000, what='the follow-up of the started flight')
+    # (1) the copy of the Map is NOT started (same course): the flight of the frame is started
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), copy = JSON.parse(JSON.stringify(S.route.flight));
+      delete copy.started; delete copy.progress; S.route = { ...S.route, flight: copy, raw: copy }; F.followRender(); return true }""")
+    c.until("() => !document.querySelector('.mp-follow [data-follow-toggle]')", timeout=5000, what='the copy that is not started hides the follow-up (the situation of the report)')
+    c.js("async () => { await (await import('/modules/maps/follow.js')).followCheck(); return true }")
+    c.until(toggle, timeout=15000, what='the Map took the flight read: the follow-up is back')
+    r = c.js(_FOLLOW_JS)
+    c.eq([r['why'], c.js("() => window.__mp.S.followOther || null"), c.js("() => !!window.__mp.S.route.flight.started")], [None, None, True], 'the follow-up is back with NO sentence (neither a reason nor « another route »), the copy of the Map is started again', what='not started copy')
+    # (2) the copy says « arrived » while the flight read does not
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), copy = JSON.parse(JSON.stringify(S.route.flight));
+      copy.progress = { ...(copy.progress || {}), phase: 'arrived' }; S.route = { ...S.route, flight: copy, raw: copy }; F.followRender(); return true }""")
+    c.until("() => !document.querySelector('.mp-follow [data-follow-toggle]')", timeout=5000, what='an « arrived » copy hides the follow-up')
+    c.js("async () => { await (await import('/modules/maps/follow.js')).followCheck(); return true }")
+    c.until(toggle, timeout=15000, what='the Map took the flight read again: the follow-up is back')
+    c.eq([c.js(_FOLLOW_JS)['why'], c.js("() => window.__mp.S.route.flight.progress.phase")], [None, 'cruise'], 'a copy « arrived » of a flight that is not: taken again', what='arrived copy')
+    # (3) a really other route is still said
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), old = JSON.parse(JSON.stringify(S.route.flight));
+      old.route.arr = 'LFBO'; old.route.points = old.route.points.slice(0, 3); S.route = { ...S.route, flight: old, raw: old }; await F.followCheck(); return true }""")
+    c.eq(c.js(_FOLLOW_JS)['why'], 'other', 'a copy on another course: « The Map shows another route » (the course differs)', what='other route')
+    # (4) in the middle of an edit of the route nothing is taken
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), copy = JSON.parse(JSON.stringify(S.route.flight));
+      delete copy.started; delete copy.progress; S.route = { ...S.route, flight: copy, raw: copy }; S.edit.on = true; await F.followCheck(); return true }""")
+    c.eq(c.js("() => !!window.__mp.S.route.flight.started"), False, 'while the route is being edited the copy of the Map is not replaced (an input in progress is never overwritten)', what='edit mode')
+    c.js("() => { window.__mp.S.edit.on = false; return true }")
+    c.check_errors()
