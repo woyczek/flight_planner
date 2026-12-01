@@ -165,6 +165,44 @@ export const setPackageSources = ids => {
   PKGSRC = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
 };
 export const isPackageSource = id => PKGSRC.includes(id);
+
+/** Le DERNIER REFUS de lecture d'un dépôt (SOG-0766 ; base/cycle : `item.lastRefusal`), la table fermée des codes et de leur FAMILLE, écrite ICI et nulle part ailleurs (miroir de `aip.common.REFUSAL_FAMILY`) :
+ *  `package` : le paquet n'est pas le bon, le pilote a un geste (en choisir un autre) ; `reader` : le lecteur ne sait pas encore le lire, aucun geste aujourd'hui. La famille vient de CETTE table, jamais du fichier. */
+export const REFUSAL_FAMILY = Object.freeze({
+  'not-enr': 'package',
+  'not-routes': 'package',
+  'no-amendment': 'package',
+  'too-many-pages': 'package',
+  'no-routes': 'package',
+  'no-points': 'package',
+  'too-many-objects': 'package',
+  'bad-values': 'package',
+  'unread-direction': 'reader'
+});
+/** La SUITE de la ligne du dernier refus, choisie PAR CODE, ici à côté de la famille (SOG-0766, l'ergonome) : `reader` — le lecteur ne sait pas encore lire ce fichier, aucun geste aujourd'hui ; `other` — le fichier n'est pas le bon, en choisir un autre ; `publisher` — le fichier peut bien être celui de l'éditeur, le garder pour le redéposer. */
+export const REFUSAL_NEXT = Object.freeze({
+  'unread-direction': 'reader',
+  'not-enr': 'other',
+  'not-routes': 'other',
+  'no-amendment': 'publisher',
+  'no-routes': 'publisher',
+  'no-points': 'publisher',
+  'bad-values': 'publisher',
+  'too-many-pages': 'publisher',
+  'too-many-objects': 'publisher'
+});
+const DAY_ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** Le dernier refus lu de la liste du cycle : { code, family, edition, at } ; null si une clé n'est pas celle qu'on attend (un jour ISO, un code de la table) : jamais deviné. */
+export function lastRefusalOf(v) {
+  if (v === null || typeof v !== 'object' || typeof v.code !== 'string' || !Object.hasOwn(REFUSAL_FAMILY, v.code) || !DAY_ISO.test(String(v
+      .at))) return null;
+  return {
+    code: v.code,
+    family: REFUSAL_FAMILY[v.code],
+    edition: DAY_ISO.test(String(v.edition)) ? String(v.edition) : '',
+    at: String(v.at)
+  };
+}
 const DL_STATES = ['done', 'late', 'missing', 'waiting', 'n/a', 'unavailable'];
 /** Le vocabulaire fermé de ce que donne une source (AeroDB, SOG-0369 : CONTENTS), son rang et son rythme de publication. */
 export const CONTENTS = Object.freeze(['airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles', 'aar_tracks',
@@ -210,6 +248,7 @@ function itemOf(it) {
     label: [0, 1, 2, 3].map(i => text(it.label?.[i], 80) || text(it.label?.[0], 80)),
     regime: EADSRC.includes(it.id) ? 'ead' : PKGSRC.includes(it.id) ? 'package' : REGIMES.includes(it.regime) ? it.regime : '',
     personal: it.personal === true,
+    lastRefusal: lastRefusalOf(it.lastRefusal),
     unavailable: it.unavailable !== null && typeof it.unavailable === 'object' ? {
       since: text(it.unavailable.since, 10)
     } : null, // la source n'est plus offerte par son éditeur (K183) : dite à part, ni en retard ni à faire

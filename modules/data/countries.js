@@ -74,7 +74,6 @@ import {
   updateGate
 } from './update.js';
 import {
-  refusedOf,
   uploadHtml,
   zoneUploadOff
 } from './upload.js';
@@ -785,10 +784,18 @@ function chooseHintHtml(sid) {
 }
 /** Les gestes d'une source prise à la main, UN seul but : un fichier vu dans Téléchargements — « Prendre le fichier téléchargé » (blanc : le geste secondaire, qui montre les fichiers dans une question avant de prendre CETTE source seule ; le bouton principal est « Mettre à jour ce pays », en tête de la fiche) et « Choisir un autre fichier… » un lien dessous ; rien de vu — « Choisir le fichier… » seul.
  *  Le bouton de choix dit sa source (`data-source`) : la ligne DIRCAM lit l'ENR 5.7 dans l'archive du SIA (upload.js). `msg` : l'avancement de l'envoi et ce que le dernier geste a dit (reçu, manquant, refusé) restent sur le bloc de la source du dernier geste. */
-/** La ligne du dernier dépôt refusé de la SÉANCE, sous « Choisir le fichier… » (SOG-0766) : « Dernier dépôt refusé : {cause}. Rien n'est installé. » ; '' sans refus (elle tombe au dépôt suivant qui aboutit). */
-const refusedLine = (sid, zone) => {
-  const r = refusedOf(zone, sid);
-  return r ? `<p class="f-muted" data-last-refused="${esc(r.cause)}">${esc(tt(TX.up.lastRefused, { cause: tt(TX.up.refusedCause[r.cause]) }))}</p>` : '';
+/** La ligne du dernier dépôt refusé (SOG-0766), sous « Choisir le fichier… » : lue de `item.lastRefusal` de base/cycle, la même ligne pendant la séance et après un rechargement, aux mêmes mots ; à l'encre ordinaire. Avec l'édition de l'éditeur : « Dernier dépôt refusé — édition du {date} : {cause}. Rien n'est installé. {suite} » ; sans : « … le {jour} : … ».
+ *  La cause et la suite viennent de la table des codes (TX.up.refusal) ; un refus de transport (trop gros, type, occupé, fusion en attente) n'est pas noté par le lanceur : pas de ligne. '' sans refus. */
+const refusedLine = item => {
+  const r = item?.lastRefusal;
+  if (!r || !Object.hasOwn(TX.up.refusal.cause, r.code)) return '';
+  const T = TX.up,
+    text = tt(r.edition ? T.lastRefusedEd : T.lastRefusedAt, {
+      d: dateOf(r.edition || r.at),
+      cause: tt(T.refusal.cause[r.code]),
+      next: tt(T.refusal.next[M.REFUSAL_NEXT[r.code]])
+    });
+  return `<p data-last-refused="${esc(r.code)}" data-family="${esc(r.family)}">${esc(text)}</p>`;
 };
 
 function handHtml(sid, zone, z, item, cy, msg) {
@@ -799,14 +806,14 @@ function handHtml(sid, zone, z, item, cy, msg) {
     hint = chooseHintHtml(sid),
     rename = seen ? renameOf(sid, z, item, cy) : '';
   if (rename) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="rename"><p class="f-warn" data-hand-rename>${esc(tt(TX.now.rename, { n: rename }))}</p>
-    <p class="d-zact d-zalt" data-hand-alt="${esc(sid)}">${choose(' class="d-link"', TX.up.chooseOther)}</p>${refusedLine(sid, zone)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`; // le lanceur refuse ce nom : le bouton est absent, le bandeau le dit (SOG-0370)
-  if (!seen) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="none"><p class="d-zact">${choose('', TX.up.choose)}</p>${refusedLine(sid, zone)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
+    <p class="d-zact d-zalt" data-hand-alt="${esc(sid)}">${choose(' class="d-link"', TX.up.chooseOther)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`; // le lanceur refuse ce nom : le bouton est absent, le bandeau le dit (SOG-0370)
+  if (!seen) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="none"><p class="d-zact">${choose('', TX.up.choose)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
   const g = gateOf('base', 1, [M.PICKUP.verb]).verbs[M.PICKUP.verb],
     off = busy || g.disabled,
     grey = greyOnce(busy ? 'busy' : g.reason, 'base',
       'sheet'); // un bouton gris dit pourquoi, à côté de lui (la carte de l'opération en cours le dit déjà : pas deux fois)
   return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="seen"><p class="d-zact"><span class="f-muted" data-hand-seen>${esc(tt(TX.cwb.seenLine))}</span> <button type="button" data-verb="pickup" data-zones="${esc(zone)}" data-source="${esc(sid)}"${off ? ' disabled' : ''}>${esc(tt(TX.pickup))}</button>${off && grey ? ` <span class="f-muted" data-hand-grey data-grey="${esc(grey)}">${esc(tt(grey === 'busy' && progressHere() ? TX.zx.greyBusy : TX.greyReason[grey]))}</span>` : ''}</p>
-    <p class="d-zact d-zalt" data-hand-alt="${esc(sid)}">${choose(' class="d-link"', TX.up.chooseOther)}</p>${refusedLine(sid, zone)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
+    <p class="d-zact d-zalt" data-hand-alt="${esc(sid)}">${choose(' class="d-link"', TX.up.chooseOther)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
 }
 /** La source calculée sur ce poste que base/cycle dit à part (`local`, K185) : { id, label[4], at, personal, zoneCount } ; null sans. */
 const localSource = (cy, id) => cy.data?.local?.find(x => x.id === id) || null;

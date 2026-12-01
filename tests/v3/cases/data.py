@@ -13264,21 +13264,24 @@ def l205(c):
     c.check_errors()
 
 
-
-@case('L204', 'Données: a deposit refused with « unread-direction » (Slovenia): the notification says the TRUE sentence (« La source n\'est pas installée. Gardez ce paquet : vous le redéposerez quand une version de la suite saura lire ces sens. »: no promise of a gesture that rereads), and the card keeps, under « Choisir le fichier… », the line « Dernier dépôt refusé : {cause}. Rien n\'est installé. » for the SESSION; the line falls when the next deposit is refused for another reason (and when one succeeds)',
+@case('L204', 'Données: the LAST REFUSED deposit of a source (Slovenia, `unread-direction`; SOG-0766): the card reads `item.lastRefusal` of base/cycle — the same line at once after the refusal and after a reload — « Dernier dépôt refusé — édition du {date} : {cause}. Rien n\'est installé. Gardez ce paquet : à redéposer après une mise à jour de la suite. » in the ordinary ink, under « Choisir le fichier… »; the notification says the same cause; the zone « Fichier choisi : … » no longer repeats it; a refusal of transport (too big) stays a notification alone',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
-      rule="SOG-0766 (the ergonomist, 1 Dec 2026, through the relay, after AeroDB's facts): after « unread-direction » the launcher keeps the package and a candidate on the workstation and installs nothing, NO gesture rereads them and base/status does not know the last refusal; so the old sentence « les documents sont conservés pour reprendre la lecture » promised too much; the new one promises no gesture; the line of the last refusal is the one of the session (the persistent version comes later, with the same words); the sentence of a cause is the same in the notification and on the line; the collection of PDFs (Finland) keeps its own true sentence (the PDFs stay in reserve)")
+      rule="SOG-0766 (the ergonomist, 1 Dec 2026, after the lot lots-refus of AeroDB): the launcher notes the last refusal of READING of a source (data/local/refusals/, three closed keys) and base/cycle says it (`item.lastRefusal { code, family, edition, at }`); the card has ONE line, the same during the session and after a reload, built from the closed table of the codes (one cause = one sentence, the same in the notification and on the line; the family « reader » says « Gardez ce paquet : à redéposer après une mise à jour de la suite », the family « package » says « Choisissez un autre paquet »); with the edition of the publisher « édition du {date} », without « le {jour} » (never the hour, never both dates); a refusal of transport is not noted by the launcher: a notification, no line; after a refusal the zone « Fichier choisi » no longer repeats the sentence")
 def l204(c):
     lang = c.lang
     UP = lambda key: _trow(key, lang, after='  up: {')
+    li = ['fr', 'en', 'de', 'es'].index(lang)
     box = '[data-sheet] [data-sheet-source=sloveniacontrol]'
     sent = []
-    answer = {'body': {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'candidate retained locally, source not installed'}}
+    last = {'v': None}
+    answer = {'status': 422, 'body': {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'candidate retained locally, source not installed'}}
 
     def wrap(answer_):
         def f(args):
             res = answer_(args)
             it = _l89_item('sloveniacontrol', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['si'], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['Slovenia Control (AIP Slovénie)'] * 4)
+            if last['v']:
+                it['lastRefusal'] = last['v']
             res['items'] = list(res['items']) + [it]
             if args.get('zone') == 'si':
                 res['zoneView'] = {'zone': 'si', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
@@ -13287,37 +13290,88 @@ def l204(c):
 
     def upload(route):
         sent.append(urllib.parse.unquote(route.request.headers.get('x-sog-name', '')))
-        route.fulfill(status=422, content_type='application/json', body=json.dumps(answer['body']))
-    st = _l102_open(c, wrap=wrap)
+        if answer['status'] == 422 and answer['body'].get('code') == 'unread-direction':
+            last['v'] = {'code': 'unread-direction', 'family': 'reader', 'edition': '2026-11-04', 'at': '2026-12-01'}   # the launcher notes it (the lot lots-refus)
+        route.fulfill(status=answer['status'], content_type='application/json', body=json.dumps(answer['body']))
+
+    def world_tweak(world):
+        world['zs']['si'] = _zst('never-built', {'code': 'source-missing', 'source': 'sloveniacontrol'}, buildable=False)   # a TRUE state: no installed set, the source is missing
+    st = _l102_open(c, wrap=wrap, world_tweak=world_tweak)
     c.context.route(re.compile(r'/__setup/base/upload'), upload)   # after the fake launcher: the last route registered answers first
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until(f"!!document.querySelector('{box} [data-act=zone-upload]')", timeout=20000, what='the deposit of Slovenia on its sheet')
     txt = lambda sel: norm(c.text(sel))
+    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusal.cause['unread-direction'][i])", li)
+    nxt = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusal.next.reader[i])", li)
+    day = lambda iso: c.js("(a) => import('/modules/data/model.js').then(M => M.dateText(a.d, a.l))", {'d': iso, 'l': lang})
+    want = lambda iso: norm(UP('lastRefusedEd').replace('{d}', day(iso)).replace('{cause}', cause).replace('{next}', nxt))
 
     def choose(name):
         with c.page.expect_file_chooser() as fc:
             c.js(f"document.querySelector('{box} [data-act=zone-upload]').click()")
         fc.value.set_files({'name': name, 'mimeType': 'application/zip', 'buffer': b'PK\x03\x04' + b'x' * 2000})
-    c.eq(c.count(f'{box} [data-last-refused]'), 0, 'no « last refused » line before any deposit', what='no line yet')
+    c.eq(c.count(f'{box} [data-last-refused]'), 0, 'no « last refused » line before any refusal', what='no line yet')
     before = len(c.note_log())
     choose('si-eaip.zip')
-    c.until(f"!!document.querySelector('{box} [data-last-refused]')", timeout=20000, what='the line of the last refused deposit')
-    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusedCause['unread-direction'][i])", ['fr', 'en', 'de', 'es'].index(lang))
-    c.eq(txt(f'{box} [data-last-refused]'), norm(UP('lastRefused').replace('{cause}', cause)), 'the line says « Dernier dépôt refusé : {cause}. Rien n\'est installé. » under the button', what='last refused line')
+    c.until(f"!!document.querySelector('{box} [data-last-refused]')", timeout=20000, what='the line of the last refused deposit, read from the list of the cycle')
+    c.eq(txt(f'{box} [data-last-refused]'), want('2026-11-04'), 'the line says the edition of the publisher, the cause, « Rien n\'est installé » and the sequel of the family « reader »', what='last refused line')
+    c.eq(c.attr(f'{box} [data-last-refused]', 'data-family'), 'reader', 'the family comes from the closed table of the code', what='family')
     c.until(f'window.__notes.length > {before}', timeout=8000, what='the notification of the refusal')
     said = [norm(t) for t in c.note_log()[before:]]
-    c.ok(norm(UP('directionUnread')) in said, said, 'the notification says the sentence of the closed list: the source is not installed, keep this package, deposit it again when a version of the suite reads these directions')
-    c.ok(not any(w in norm(UP('directionUnread')) for w in ('reprendre la lecture', 'another reading', 'erneuten Leseversuch', 'volver a leerlos')), UP('directionUnread'), 'no word promises that anything rereads the package')
-    c.ok(norm(cause) in norm(UP('directionUnread')).lower(), UP('directionUnread'), 'the cause of the line is the same phrase as the one of the notification')
-    # the line sits under « Choisir le fichier… », in the block of the source
+    c.ok(norm(UP('directionUnread')) in said, said, 'the notification says the same cause, « Rien n\'est installé. Gardez ce paquet : à redéposer après une mise à jour de la suite. »')
+    c.eq(c.count(f'{box} [data-zone-msg]'), 0, 'the zone « Fichier choisi : … » no longer repeats the sentence: two mentions are left, the notification and the line', what='no zone message')
+    c.ok('si-eaip' not in txt(f'{box} [data-last-refused]'), txt(f'{box} [data-last-refused]'), 'the name of the file does not pass into the line')
+    ink = c.js(f"() => {{ const l = document.querySelector('{box} [data-last-refused]'), p = document.querySelector('{box} .d-hand'); const a = getComputedStyle(l), b = getComputedStyle(p); return [a.color === b.color, a.backgroundColor, a.borderTopWidth, l.classList.contains('f-muted'), l.classList.contains('f-warn')] }}")
+    c.eq(ink, [True, 'rgba(0, 0, 0, 0)', '0px', False, False], 'the line is in the ordinary ink: not grey, not red, no frame', what='ordinary ink')
     c.ok(c.js(f"() => {{ const b = document.querySelector('{box} [data-act=zone-upload]'), l = document.querySelector('{box} [data-last-refused]'); return !!(b && l && (b.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)) }}"), '', 'the line follows the button « Choisir le fichier… »')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'center' }})")
         c.shot(f'L204_after_refusal_{c.width}_{lang}.png')
-    # another refusal, for another reason: the line of the first one falls (it says the LAST deposit refused)
-    answer['body'] = {'ok': False, 'reason': 'unrecognised', 'message': 'not a package'}
-    choose('autre.zip')
-    c.until(f"!document.querySelector('{box} [data-last-refused]')", timeout=20000, what='the line falls with the next refusal for another reason')
-    c.eq(sent, ['si-eaip.zip', 'autre.zip'], 'two deposits were sent', what='deposits sent')
+    # a refusal of TRANSPORT (too big) is a notification alone: the launcher notes nothing, the line stays the one of the last refusal of reading
+    answer.update({'status': 413, 'body': {'ok': False, 'reason': 'too-large', 'message': 'too big'}})
+    before = len(c.note_log())
+    choose('gros.zip')
+    c.until(f'window.__notes.length > {before}', timeout=8000, what='the notification of the refusal of transport')
+    c.eq(txt(f'{box} [data-last-refused]'), want('2026-11-04'), 'a refusal of transport does not touch the line: the last refusal of READING stays', what='line kept')
+    # after a reload the line is the same, read from the launcher alone
+    c.js("location.reload()")
+    c.until(f"!!document.querySelector('[data-wmap] path[data-zone=si]')", timeout=30000, what='the screen after the reload')
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box} [data-last-refused]')", timeout=30000, what='the line after the reload')
+    c.eq(txt(f'{box} [data-last-refused]'), want('2026-11-04'), 'after a reload the line is the SAME, read from base/cycle', what='line after reload')
+    if c.width in (390, 1280):
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'L204_after_reload_{c.width}_{lang}.png')
+    # without the edition of the publisher the line says the day of the refusal
+    last['v'] = {'code': 'not-enr', 'family': 'package', 'edition': '', 'at': '2026-12-01'}
+    c.js("location.reload()")
+    c.until(f"!!document.querySelector('[data-wmap] path[data-zone=si]')", timeout=30000, what='the screen after the second reload')
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box} [data-last-refused=not-enr]')", timeout=30000, what='the line of a refusal of the family package')
+    c2 = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.up.refusal.cause['not-enr'][i], m.TX.up.refusal.next.other[i]])", li)
+    c.eq(txt(f'{box} [data-last-refused]'), norm(UP('lastRefusedAt').replace('{d}', day('2026-12-01')).replace('{cause}', c2[0]).replace('{next}', c2[1])), 'without the edition: « le {jour} », and the sequel of the family « package » (no « Gardez ce paquet »)', what='package line')
+    c.check_errors()
+
+
+@case('L206', 'Données: the MIRROR of the closed table of the refusals of reading: `model_countries.REFUSAL_FAMILY` (the page) holds the SAME codes with the SAME families as `aip.common.REFUSAL_FAMILY` (the launcher), the sentences of the page exist for each code and the sequel is chosen for each code',
+      'L', tags=('data',), phone=False,
+      rule="SOG-0766 (the relay, 1 Dec 2026, like the mirror K52): the page and the launcher each keep a table of the codes of refusal of reading and of their family (`package`: the file is not the right one, `reader`: the reader does not know yet how to read it); two tables that can move alone will diverge — the case is RED if a code or a family changes on one side only, or if a code has no cause, no sequel or no choice of sequel on the page")
+def l206(c):
+    import importlib
+    import sys
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    py = importlib.import_module('aip.common').REFUSAL_FAMILY
+    c.page.goto(f'{c.base}/frame/aerodb/test/vrp_sources.html', wait_until='load')
+    js = c.js("""async () => { const M = await import('/modules/data/model_countries.js'), T = await import('/modules/data/texts.js');
+      return { family: M.REFUSAL_FAMILY, next: M.REFUSAL_NEXT, cause: Object.keys(T.TX.up.refusal.cause), nexts: Object.keys(T.TX.up.refusal.next) } }""")
+    c.eq(dict(py), js['family'], 'the page holds exactly the codes and the families of aip.common.REFUSAL_FAMILY', what='codes and families')
+    c.eq(sorted(js['cause']), sorted(py), 'every code has its cause (four languages) on the page, and no other', what='causes')
+    c.eq(sorted(js['next']), sorted(py), 'every code has its sequel chosen on the page, and no other', what='sequel choice')
+    c.ok(all(v in js['nexts'] for v in js['next'].values()), js['next'], 'every sequel chosen exists in the table of the sequels')
+    c.eq(sorted(set(py.values())), ['package', 'reader'], 'the two families of the ergonomist, no third', what='families')
     c.check_errors()

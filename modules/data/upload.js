@@ -170,7 +170,7 @@ export function outcome(r) {
     return {
       kind: 'fail',
       cause: directionUnread ? 'unread-direction' :
-      '', // SOG-0766 : la cause du dernier refus de la séance (la table fermée TX.up.refusedCause)
+      '', // SOG-0766 : un refus de LECTURE de la table fermée (le lanceur le note : item.lastRefusal)
       running: reason === 'busy' ? M.runningOf(r?.running ?? body.running) : null, // l'opération qui tourne, dite par le lanceur (SOG-0245)
       code: reason === 'unrecognised' && BE_CODES.includes(r?.code ?? body.code) ? r?.code ?? body.code :
       '', // un PDF de l'AIP de Belgique reconnu et refusé, avec son détail (SOG-0541)
@@ -210,19 +210,6 @@ async function faaSet(out, zone) {
     m: miss.join(', ')
   }), 'warn');
   await fetchThenBuild(out.zone || zone);
-}
-/** Le dernier dépôt refusé de CETTE séance, par zone et par source (SOG-0766) : { cause } (une clé de la table fermée TX.up.refusedCause) ; il tombe au dépôt suivant qui aboutit. La version qui survit au rechargement viendra du lanceur (AeroDB, Sécurisation) : aucun fichier n'est lu ici. */
-export const refusedOf = (zone, source) => S.refused?.get(`${zone}/${source}`) || null;
-
-function noteRefused(zone, source, out) {
-  const id = typeof source === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(source) ? source : '';
-  if (!id) return;
-  const map = S.refused ||= new Map(),
-    key = `${zone}/${id}`;
-  if (out.kind === 'fail' && Object.hasOwn(TX.up.refusedCause, out.cause)) map.set(key, {
-    cause: out.cause
-  });
-  else map.delete(key);
 }
 /** Ce que l'envoi n'a pas pu faire est écrit sur la ligne de la zone (le fichier choisi, puis le motif du lanceur) : la notification s'efface, la ligne reste jusqu'à la tentative suivante. */
 function sayOnLine(zone, name, text, detail = '', whole = false) {
@@ -472,8 +459,9 @@ async function sendFile(zone, file, source, note) {
       // un PDF que le lanceur ne reconnaît pas : « ce PDF n'est pas une voie de cette source », jamais les mots du lanceur
       text: (r?.reason || r?.body?.reason) === 'unrecognised' ? tt(TX.col.notRoute) : out.text
     });
-  noteRefused(zone, source, out); // SOG-0766 : le dernier dépôt refusé de la séance, ou rien quand le dépôt aboutit
-  if (out.kind === 'fail') sayOnLine(zone, origin, out.text, out.detail, whole);
+  if (out.kind === 'fail' && !out.cause) sayOnLine(zone, origin, out.text, out.detail,
+    whole
+  ); // un refus de LECTURE (SOG-0766) n'a pas de ligne de zone : la notification et la ligne du dernier dépôt refusé le disent, une fois chacune
   else renderBuild();
   if (out.running) showBusy(out.running,
     'base'); // la carte de l'opération en cours, dans le panneau de la base, avec Voir / Arrêter / Libérer
