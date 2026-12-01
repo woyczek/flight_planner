@@ -43,6 +43,7 @@ _lock = threading.Lock()
 _last = [0.0, None]  # heure du dernier passage, son résultat
 _host = {}  # port -> hôte de la boucle locale qui a répondu
 _down = {}  # simulateur -> heure où il n'a pas répondu (port fermé)
+OFF = False  # option --no-sim du lanceur (SOG-0757) : aucune interrogation, jamais ; « pas de position » sans toucher au réseau
 
 
 def _clock():
@@ -153,7 +154,9 @@ def lnm(port):
 
 
 def position():
-    """Position du simulateur de ce poste, ou None ; au plus un passage par seconde."""
+    """Position du simulateur de ce poste, ou None ; au plus un passage par seconde. OFF : None, sans aucune connexion."""
+    if OFF:
+        return None
     with _lock:
         now = _clock()
         if now - _last[0] < MIN_GAP:

@@ -71,7 +71,7 @@ def run(check, ROOT):
     open(os.path.join(data, 'data_tree.js'), 'w').write('window.DATA_TREE = {}' + chr(10))
     subprocess.run(['git', '-C', data, 'add', '-A'], capture_output=True)
     subprocess.run(['git', '-C', data, 'commit', '-qm', 'init'], capture_output=True)
-    p = subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(port), '--no-browser', '--data', data,
+    p = subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', data,
                           '--relay', HOST, '--relay-port', str(rport)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=ROOT)
     try:
         for _ in range(60):
@@ -82,11 +82,11 @@ def run(check, ROOT):
                 pass
             time.sleep(0.5)
         local = f'127.0.0.1:{port}'
-        both = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(free_port()), '--no-browser',
+        both = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(free_port()), '--no-browser', '--no-sim',
                                '--data', data, '--relay', HOST, '--lan'], capture_output=True, text=True, cwd=ROOT, timeout=60)
         check('--relay with --lan: refused at start', both.returncode == 2 and '--relay' in both.stderr, (both.returncode, both.stderr[-120:]))
         same = free_port()
-        same = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(same), '--no-browser', '--data', data,
+        same = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(same), '--no-browser', '--no-sim', '--data', data,
                                '--relay', HOST, '--relay-port', str(same)], capture_output=True, text=True, cwd=ROOT, timeout=60)
         check('--relay-port equal to the interface\'s port: refused at start', same.returncode == 2, (same.returncode, same.stdout[-160:]))
         prox = {'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.7'}
