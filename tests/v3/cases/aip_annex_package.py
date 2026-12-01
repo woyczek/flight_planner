@@ -128,6 +128,9 @@ def k713(c):
         g = json.loads((Path(folder) / 'sia' / 'zones' / 'ee' / r['name']).read_text(encoding='utf-8'))
         c.eq((g['packageSha256'], g['packageEditionVerified'], g['editionVerified']), (hashlib.sha256(raw).hexdigest(), True, False), 'the derived set carries the hash of the package and says that its edition is the printed one, not the one in force', what='provenance')
         c.eq((Path(folder) / 'sia' / 'base').exists(), False, 'a deposit installs no active country base', what='no base')
+        blind = package_zip(routes=[pages()['routes'][0].replace('<td>Even</td>', '<td></td>')])
+        code4, r4 = U.receive(io.BytesIO(blind), len(blind), 'blind.zip', folder)
+        c.eq((code4, r4.get('code')), (422, 'unread-direction'), 'a package whose direction column is blank is refused by the writer as « unread-direction », never an error', what='direction')
         both = io.BytesIO()
         with zipfile.ZipFile(both, 'w') as z:      # an archive that holds the members of TWO profiles: nobody owns it alone
             for n in ('EH-Cover Page-en-GB.html', 'eAIP/EH-GEN 0.1-en-GB.html', 'eAIP/EH-ENR 4.4-en-GB.html', 'eAIP/EH-Merged_ENR 3.2-en-GB.html', 'html/EE-cover-en-GB.html', 'html/eAIP/EE-GEN-0.1-en-GB.html', 'html/eAIP/EE-ENR-4.4-en-GB.html', 'html/eAIP/EE-ENR-3.3-en-GB.html'):

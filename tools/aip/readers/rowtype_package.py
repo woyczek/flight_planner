@@ -89,7 +89,7 @@ def _read(members, profile):
         for table in Tables(page).tables:
             _table(table, bounds, layout, registry, segments, unread, names)
     points, kept = registry.settle(segments)
-    return {'points': points, 'segments': kept, 'extra': EXTRA + ('dir', 'levelDirections', 'directionEvidence'),
+    return {'points': points, 'segments': kept, 'extra': EXTRA,
             'stats': {'routes': len(names), 'unread': len(unread), 'conflicting_points': len(registry.conflicts), 'precision_reconciled': len(registry.reconciled), 'unjoined': len(unread) + len(segments) - len(kept)}}
 
 
