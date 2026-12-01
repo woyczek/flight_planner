@@ -238,12 +238,13 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
 
   - **The flown track** (`trail`, `frame/lib/trail.js`, `next(trail, fix, startedAt)`): a point is added when the aircraft
     moved 1 NM since the last point, or 60 s passed, or the track turned 15° or more (over 0.2 NM: a turn keeps its
-    corner); at most 500 points — beyond, the inner point whose removal changes the track least (offset from its
+    corner); **on the ground** (a fix with `onGround === true`, never an unknown state; SOG-0753) a point per write of the frame
+    as soon as the aircraft moved 0.01 NM (about 18 m), so a taxi and its corners are in the track after a reload; at most 500 points — beyond, the inner point whose removal changes the track least (offset from its
     neighbours' segment) goes, never the first nor the last. **It stays on the device** (the user's decision, 30 Oct
     2026): `device/trail.json` in the frame's base, never synchronised, never in a backup, never in `progress.actual`
     (the shared flight carries the position only; a track written there before 30 Oct is removed at the next write).
     `ctx.live.trail()` gives `{ from, trail }` or null: `trail` is an array of `[lat, lon, altFt | null, s]` (degrees
-    with 3 decimals, about 100 m; feet; `s` whole seconds since `started.at`; oldest first), `from` the `started.at` it
+    with 3 decimals, about 100 m — 4 decimals, about 11 m, for a point on the ground, **which a track brings back to 3 decimals the day it leaves the device** (report, share, export: the rule of the 1 Dec 2026, DECISIONS); feet; `s` whole seconds since `started.at`; oldest first), `from` the `started.at` it
     belongs to — a track of another `started.at` is never carried on (compared exactly; new start: a new track). It
     grows with the position (at most once every 10 s, about 22 KB for 8 h). The Map draws it when `from` is its flight's
     `started.at`; a module reads it, never writes it.
