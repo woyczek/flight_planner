@@ -1,0 +1,437 @@
+{
+ "layer": "routes-points",
+ "schema": 1,
+ "sections": [
+  "ENR 3.1",
+  "ENR 3.2",
+  "ENR 3.3",
+  "ENR 4.4"
+ ],
+ "states": {
+  "at": {
+   "cause": "sections-unread",
+   "documents": 3,
+   "done": 1,
+   "edition": null,
+   "family": "marked_rnav",
+   "n": 3,
+   "publisher": "Austro Control GmbH",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "austrocontrol",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "be": {
+   "cause": "sections-unread",
+   "documents": 2,
+   "done": 1,
+   "edition": null,
+   "family": "aim_be_enr",
+   "n": 2,
+   "publisher": "AIM Belgium",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "aimbe",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.3"
+   ]
+  },
+  "ch": {
+   "cause": "sections-unread",
+   "documents": 3,
+   "done": 1,
+   "edition": "2026-10-01",
+   "family": "spaced_rnav",
+   "n": 3,
+   "publisher": "Skyguide",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "skyguide",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "cz": {
+   "cause": "sections-unread",
+   "documents": 4,
+   "done": 1,
+   "edition": "2026-03-19",
+   "family": "interleaved_rnav",
+   "n": 4,
+   "publisher": "Air Navigation Services of the Czech Republic",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "anscr",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3",
+    "ENR 4.4"
+   ]
+  },
+  "dk": {
+   "cause": "sections-unread",
+   "documents": 9,
+   "done": 1,
+   "edition": "2026-07-09",
+   "family": "compact_rnav",
+   "n": 4,
+   "publisher": "Naviair",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "naviair",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3",
+    "ENR 4.4"
+   ]
+  },
+  "ee": {
+   "cause": "sections-unread",
+   "documents": 9,
+   "done": 2,
+   "edition": null,
+   "family": "annex_package",
+   "n": 4,
+   "publisher": "EANS",
+   "read": [
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "eans",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.2"
+   ]
+  },
+  "es": {
+   "cause": "all-read",
+   "documents": 0,
+   "done": 4,
+   "edition": null,
+   "family": "aixm5",
+   "n": 4,
+   "publisher": "ENAIRE",
+   "read": [
+    "ENR 3.1",
+    "ENR 3.2",
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "dataset",
+   "referenced": false,
+   "source": "enaire",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "fi": {
+   "cause": "sections-unread",
+   "documents": 64,
+   "done": 1,
+   "edition": "2026-11-26",
+   "family": "split_rnav",
+   "n": 4,
+   "publisher": "FINTRAFFIC ANS",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "fintraffic",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3",
+    "ENR 4.4"
+   ]
+  },
+  "fr": {
+   "cause": "all-read",
+   "documents": 1,
+   "done": 4,
+   "edition": null,
+   "family": "sia",
+   "n": 4,
+   "publisher": "SIA France",
+   "read": [
+    "ENR 3.1",
+    "ENR 3.2",
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "dataset",
+   "referenced": true,
+   "source": "sia",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "gb": {
+   "cause": "all-read",
+   "documents": 4,
+   "done": 4,
+   "edition": null,
+   "family": "aixm5",
+   "n": 4,
+   "publisher": "NATS",
+   "read": [
+    "ENR 3.1",
+    "ENR 3.2",
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "dataset",
+   "referenced": true,
+   "source": "nats",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "hu": {
+   "cause": "reader-to-write",
+   "documents": 4,
+   "done": 0,
+   "edition": null,
+   "family": null,
+   "n": 4,
+   "publisher": null,
+   "read": [],
+   "reads": null,
+   "referenced": true,
+   "source": null,
+   "state": "to-do",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.2",
+    "ENR 3.3",
+    "ENR 4.4"
+   ]
+  },
+  "ie": {
+   "cause": "all-read",
+   "documents": 2,
+   "done": 2,
+   "edition": null,
+   "family": "airnav_eaip",
+   "n": 2,
+   "publisher": "AirNav Ireland",
+   "read": [
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "airnav",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "is": {
+   "cause": "all-read",
+   "documents": 2,
+   "done": 2,
+   "edition": null,
+   "family": "avians_eaip",
+   "n": 2,
+   "publisher": "Avians",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "avians",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "it": {
+   "cause": "sections-unread",
+   "documents": 3,
+   "done": 1,
+   "edition": "2026-10-01",
+   "family": "symbol_rnav",
+   "n": 3,
+   "publisher": "ENAV",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "enav",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "lt": {
+   "cause": "all-read",
+   "documents": 4,
+   "done": 4,
+   "edition": null,
+   "family": "fra_points",
+   "n": 4,
+   "publisher": "Oro navigacija",
+   "read": [
+    "ENR 3.1",
+    "ENR 3.2",
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "anslt",
+   "state": "up-to-date",
+   "unread": []
+  },
+  "lv": {
+   "cause": "sections-unread",
+   "documents": 10,
+   "done": 2,
+   "edition": null,
+   "family": "annex_package",
+   "n": 4,
+   "publisher": "Latvijas Gaisa Satiksme",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "lgs",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "nl": {
+   "cause": "sections-unread",
+   "documents": 3,
+   "done": 2,
+   "edition": null,
+   "family": "indsub_package",
+   "n": 4,
+   "publisher": "LVNL",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "lvnl",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "no": {
+   "cause": "sections-unread",
+   "documents": 12,
+   "done": 2,
+   "edition": null,
+   "family": "rowtype_package",
+   "n": 4,
+   "publisher": "Avinor",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "avinor",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "pt": {
+   "cause": "sections-unread",
+   "documents": 8,
+   "done": 3,
+   "edition": null,
+   "family": "eaip_annexe15",
+   "n": 4,
+   "publisher": "NAV Portugal",
+   "read": [
+    "ENR 3.1",
+    "ENR 3.3",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "navpt",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.2"
+   ]
+  },
+  "se": {
+   "cause": "sections-unread",
+   "documents": 250,
+   "done": 2,
+   "edition": null,
+   "family": "lfv_eaip",
+   "n": 4,
+   "publisher": "LFV",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "lfv",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3"
+   ]
+  },
+  "sk": {
+   "cause": "sections-unread",
+   "documents": 4,
+   "done": 1,
+   "edition": "2025-10-30",
+   "family": "interleaved_rnav",
+   "n": 4,
+   "publisher": "Letove prevadzkove sluzby Slovenskej republiky",
+   "read": [
+    "ENR 3.2"
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "lps",
+   "state": "to-resume",
+   "unread": [
+    "ENR 3.1",
+    "ENR 3.3",
+    "ENR 4.4"
+   ]
+  }
+ }
+}
