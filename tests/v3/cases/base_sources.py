@@ -2403,6 +2403,7 @@ def k177(c):
     blob = buf.getvalue()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = _repo(DS, td, {})
+        __import__('personal_use').write(str(data), True)      # SOG-0772 : le lanceur tient la coche (la garde de regen_jobs.Jobs.start) : `personal=['navpt']` est lu
         # 1. the upload
         code, out = BU.receive(io.BytesIO(blob), len(blob), 'EAIP ISO (1).zip', str(data), busy=None, merge_pending=None)
         c.eq((code, out.get('ok'), out.get('source'), out.get('zone'), out.get('name'), out.get('cycle')), (200, True, 'navpt', 'pt', 'navpt_eaip.zip', '2020-01-15'),
