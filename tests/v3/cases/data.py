@@ -12923,7 +12923,7 @@ def l198(c):
     result['assemble'] = {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'texte du lanceur à ne pas montrer'}
     c.tap(f'{box} [data-act=collect-install]')
     c.until(f"document.querySelector('{box} [data-collect-msg] [data-line]') && document.querySelector('{box} [data-collect-msg] [data-line]').textContent.length > 20 && !document.querySelector('{box} [data-collect-running]')", timeout=20000, what='the refusal is said')
-    c.eq([lines(), c.js(f"document.querySelector('{box}').dataset.collectState")], [[norm(_trow('directionUnreadCol', lang, after='  up: {'))], 'staged'], 'the refusal is the sentence of the closed list (never the text of the launcher) and the PDF stays in reserve', what='refused')
+    c.eq([lines(), c.js(f"document.querySelector('{box}').dataset.collectState")], [[norm({'fr': 'Certains sens des voies restent illisibles. La source n’est pas installée ; les PDF restent en réserve.', 'en': 'Some airway directions remain unreadable. The source is not installed; the PDFs stay in reserve.', 'de': 'Einige Streckenrichtungen bleiben unlesbar. Die Quelle ist nicht installiert; die PDF bleiben in Reserve.', 'es': 'Algunos sentidos de las rutas siguen sin poder leerse. La fuente no está instalada; los PDF siguen en reserva.'}[lang])], 'staged'], 'the refusal is the sentence of the closed list (never the text of the launcher) and the PDF stays in reserve', what='refused')
     if shot:
         c.shot(f'L198_{c.width}_refused.png')
     # ---- empty the reserve
@@ -13106,8 +13106,21 @@ def l202(c):
       rule="SOG-0746 lot E (the ergonomist, 1 Dec 2026, through the relay): lvnl and eans are `intake: [fetch, deposit-package]`, `hand: fallback`; the screen drew them as « prise seule » (a taking that nobody asked for) or as a hand deposit only; the regime `package` is drawn from the generated index (exactly the ways fetch and deposit-package), its line says « Prise par le lanceur à votre demande — dépôt à la main possible. », opening the card sends NOTHING, the first gesture is `find` (two requests said by the launcher), `take` is offered only for the edition in force with an announced size under the ceiling and the room, the deposit by hand stays, a refusal is never worked around; the made-up site is the case's own (the first REAL find and the first REAL take are the gestures of the user)")
 def l203(c):
     lang = c.lang
-    PK = lambda key: _trow(key, lang, after='  pkg: {')
-    RG = lambda key: _trow(key, lang, after='    regime: {')
+    # the expectations are WRITTEN IN CLEAR in the four languages (the rule of the repository: never read from the texts, or a word changed by mistake would stay green)
+    W = {
+        'fr': {'regime': 'Prise par le lanceur à votre demande — dépôt à la main possible.', 'find': 'Chercher le paquet sur LVNL', 'found': 'Édition du 26/11/2026 : 412 Mo seront pris sur www.lvnl.nl.', 'free': 'Place libre sur ce poste : 40 Go.',
+               'next': 'Édition suivante : en vigueur le 28/01/2027.', 'take': 'Prendre ce paquet', 'progress': '150 sur 412 Mo', 'cancel': 'Annuler', 'waits': 'Le dépôt et les autres mises à jour attendent la fin de la prise.',
+               'takingNote': 'Prise du paquet en cours.', 'done': 'Paquet pris sur www.lvnl.nl.', 'balTail': 'paquet à prendre à votre demande'},
+        'en': {'regime': 'Taken by the launcher at your request — dropping it by hand is possible.', 'find': 'Look for the package on LVNL', 'found': 'Edition of 26/11/2026: 412 MB will be taken from www.lvnl.nl.', 'free': 'Free room on this workstation: 40 GB.',
+               'next': 'Next edition: in force on 28/01/2027.', 'take': 'Take this package', 'progress': '150 of 412 MB', 'cancel': 'Cancel', 'waits': 'The deposit and the other updates wait for the end of the take.',
+               'takingNote': 'Taking the package.', 'done': 'Package taken from www.lvnl.nl.', 'balTail': 'package to take at your request'},
+        'de': {'regime': 'Vom Starter auf Ihre Anforderung geholt — Ablegen von Hand möglich.', 'find': 'Paket auf LVNL suchen', 'found': 'Ausgabe vom 26.11.2026: 412 MB werden von www.lvnl.nl geholt.', 'free': 'Freier Platz auf diesem Rechner: 40 GB.',
+               'next': 'Nächste Ausgabe: gültig ab 28.01.2027.', 'take': 'Dieses Paket holen', 'progress': '150 von 412 MB', 'cancel': 'Abbrechen', 'waits': 'Die Ablage und die anderen Aktualisierungen warten auf das Ende des Holens.',
+               'takingNote': 'Das Paket wird geholt.', 'done': 'Paket von www.lvnl.nl geholt.', 'balTail': 'Paket auf Anforderung zu holen'},
+        'es': {'regime': 'La toma el lanzador a petición suya — el depósito a mano es posible.', 'find': 'Buscar el paquete en LVNL', 'found': 'Edición del 26/11/2026: se tomarán 412 MB de www.lvnl.nl.', 'free': 'Espacio libre en este equipo: 40 GB.',
+               'next': 'Edición siguiente: en vigor el 28/01/2027.', 'take': 'Tomar este paquete', 'progress': '150 de 412 MB', 'cancel': 'Cancelar', 'waits': 'El depósito y las demás actualizaciones esperan el final de la toma.',
+               'takingNote': 'Tomando el paquete.', 'done': 'Paquete tomado de www.lvnl.nl.', 'balTail': 'paquete por tomar a petición suya'},
+    }[lang]
     li = ['fr', 'en', 'de', 'es'].index(lang)
     state = {'installed': False}
     asked = []
@@ -13153,12 +13166,12 @@ def l203(c):
     c.until(f"!!document.querySelector('{box}')", timeout=20000, what='the block of the package on the sheet of the Netherlands')
     txt = lambda sel: norm(c.text(sel))
     # ---- the regime, the deposit by hand that STAYS, and NOTHING asked of the publisher by opening the card
-    c.eq(txt(f'{src} [data-regime-line]'), norm(RG('package')), 'the line of the regime: taken by the launcher at your request, dropping it by hand is possible', what='regime line')
+    c.eq(txt(f'{src} [data-regime-line]'), norm(W['regime']), 'the line of the regime: taken by the launcher at your request, dropping it by hand is possible', what='regime line')
     c.eq(c.attr(src, 'data-regime'), 'package', 'the regime is `package`, not `auto` (a taking nobody asked for) nor `hand`', what='regime')
     c.ok(c.count(f'{src} [data-act=zone-upload]') >= 1, '', 'the deposit by hand STAYS on the card (the way out of every refusal)')
     c.eq(asked, [], 'opening the card asked NOTHING of the launcher: no find, no take', what='no request on opening')
     btn = lambda act: f'{box} [data-act={act}]'
-    want_find = PK('find').replace('{h}', 'LVNL')   # the generated index carries no host yet: the button names the publisher
+    want_find = W['find']   # the generated index carries no host yet: the button names the publisher
     c.eq(txt(btn('pkg-find')), norm(want_find), 'the first gesture: « Chercher le paquet sur {hôte} »', what='find button')
     c.eq(c.count(btn('pkg-take')), 0, 'no « Prendre ce paquet » before the find', what='no take yet')
     # ---- never in « Mettre à jour », never « waits for a file »
@@ -13169,8 +13182,7 @@ def l203(c):
     c.eq([plan['plan']['pkg'], plan['plan']['fetch'], plan['plan']['build'], plan['plan']['waiting']], [['nl'], [], [], []], 'the zone is in neither the download nor the build of « Mettre à jour », nor in « waiting »: its package is taken at the request of the user', what='downloadPlan')
     c.eq([plan['bal']['pkg'], plan['bal']['waiting'], [z['zone'] for z in plan['up']['pkg']], plan['up']['waiting']], [['nl'], [], ['nl'], []], 'the balance and the plan of the update count it « pkg », never « waiting »', what='balance')
     notes = norm(c.js("() => (document.querySelector('[data-update-notes]') || {}).textContent || ''"))
-    words = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.bal.pkg[0][i])", li)
-    tail = norm(words).split('{n}')[1].strip()
+    tail = norm(W['balTail'])
     c.ok(tail in notes, notes, 'the summary says « … paquet à prendre à votre demande » under « Pas dans cette mise à jour »')
     if c.width in (390, 1280):
         c.shot(f'L203_before_find_{c.width}_{lang}.png')
@@ -13178,11 +13190,10 @@ def l203(c):
     c.tap(btn('pkg-find'))
     c.until(f"!!document.querySelector('{btn('pkg-take')}')", timeout=15000, what='« Prendre ce paquet » after the find')
     c.eq(asked, [{'source': 'lvnl', 'action': 'find'}], 'the gesture sent base/package find once, and nothing else (no take without the second gesture)', what='find asked')
-    d1 = c.js("(a) => import('/modules/data/model.js').then(M => [M.dateText(a.e, a.l), M.dateText(a.n, a.l), M.fmtBytes(a.s, a.l).replace(/[.,]0(?!\\d)/, ''), M.fmtBytes(a.f, a.l).replace(/[.,]0(?!\\d)/, '')])", {'e': '2026-11-26', 'n': '2027-01-28', 'l': lang, 's': 412 * 2 ** 20, 'f': 40 * 2 ** 30})
-    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(PK('found').replace('{d}', d1[0]).replace('{size}', d1[2]).replace('{h}', 'www.lvnl.nl')), 'the line says the edition in force, its weight and the host that the launcher named', what='found line')
-    c.eq(txt(f'{box} [data-pkg-line="1"]'), norm(PK('free').replace('{free}', d1[3])), 'the room that is free is said BEFORE the take', what='free room')
-    c.eq(txt(f'{box} [data-pkg-line="2"]'), norm(PK('next').replace('{d}', d1[1])), 'the next edition is NAMED with its date, without a button', what='next edition')
-    c.eq([txt(btn('pkg-take')), c.count(btn('pkg-find'))], [norm(PK('take')), 0], '« Prendre ce paquet » is offered, the find button is gone', what='take button')
+    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(W['found']), 'the line says the edition in force, its weight and the host that the launcher named', what='found line')
+    c.eq(txt(f'{box} [data-pkg-line="1"]'), norm(W['free']), 'the room that is free is said BEFORE the take', what='free room')
+    c.eq(txt(f'{box} [data-pkg-line="2"]'), norm(W['next']), 'the next edition is NAMED with its date, without a button', what='next edition')
+    c.eq([txt(btn('pkg-take')), c.count(btn('pkg-find'))], [norm(W['take']), 0], '« Prendre ce paquet » is offered, the find button is gone', what='take button')
     if c.width in (390, 1280):
         c.shot(f'L203_after_find_{c.width}_{lang}.png')
     # ---- the take: the progress in bytes, « Annuler », the other updates wait; then the line of the deposit says where the package came from
@@ -13190,11 +13201,10 @@ def l203(c):
     c.tap(btn('pkg-take'))
     c.until(f"!!document.querySelector('{box} [data-pkg-progress]')", timeout=15000, what='the progress of the take')
     c.until(f"!!/150/.test((document.querySelector('{box} [data-pkg-bytes]') || {{}}).textContent || '')", timeout=15000, what='the bytes taken')
-    unit = PK('unit')
-    c.eq(txt(f'{box} [data-pkg-bytes]'), norm(PK('progress').replace('{done}', c.js("(l) => (150).toLocaleString(l)", {'fr': 'fr-FR', 'en': 'en-US', 'de': 'de-DE', 'es': 'es-ES'}[lang])).replace('{total}', c.js("(l) => (412).toLocaleString(l)", {'fr': 'fr-FR', 'en': 'en-US', 'de': 'de-DE', 'es': 'es-ES'}[lang])).replace('{unit}', unit)), 'the progress says « {pris} sur {total} Mo »', what='progress')
-    c.eq([txt(f'{box} [data-act=pkg-stop]'), txt(f'{box} [data-pkg-waits]')], [norm(PK('cancel')), norm(PK('waits'))], '« Annuler » and the line that the other updates wait for the end of the capture', what='cancel and waits')
+    c.eq(txt(f'{box} [data-pkg-bytes]'), norm(W['progress']), 'the progress says « {pris} sur {total} Mo »', what='progress')
+    c.eq([txt(f'{box} [data-act=pkg-stop]'), txt(f'{box} [data-pkg-waits]')], [norm(W['cancel']), norm(W['waits'])], '« Annuler » and the line that the other updates wait for the end of the capture', what='cancel and waits')
     c.ok(c.js("() => !!document.querySelector('[data-sheet] [data-act=sheet-update][disabled]') || !document.querySelector('[data-sheet] [data-act=sheet-update]')"), '', '« Mettre à jour ce pays » is not offered while the package is being taken')
-    c.eq(txt('[data-sheet] [data-sheet-update-reason]'), norm(PK('takingNote')), 'under « Mettre à jour ce pays »: « Prise du paquet en cours. »', what='note under the update button')
+    c.eq(txt('[data-sheet] [data-sheet-update-reason]'), norm(W['takingNote']), 'under « Mettre à jour ce pays »: « Prise du paquet en cours. »', what='note under the update button')
     c.eq(c.count(f'{src} [data-hand] [data-grey]'), 0, 'nothing under « Choisir le fichier… » while the package is being taken', what='no note under the chooser')
     if c.width in (390, 1280):
         c.shot(f'L203_taking_{c.width}_{lang}.png')
@@ -13204,7 +13214,7 @@ def l203(c):
     c.ok('www.lvnl.nl' not in tick and 'lvnl' not in tick.lower(), tick, 'after the take the box shows the ORDINARY line of the deposit, never « pris sur {hôte} » (the origin is said once, by the notification)')
     c.eq(c.count(f'{box} [data-pkg-msg]'), 0, 'no line « Paquet pris sur … » under the box: the notification says it', what='no line after the take')
     said = [norm(t) for t in c.note_log()]
-    c.ok(norm(PK('done').replace('{h}', 'www.lvnl.nl')) in said, said, 'the notification says where the package was taken from')
+    c.ok(norm(W['done']) in said, said, 'the notification says where the package was taken from')
     c.eq([a['action'] for a in asked], ['find', 'take'], 'the second gesture sent base/package take once', what='take asked')
     c.until("() => !!document.querySelector('[data-sheet] [data-act=sheet-update]:not([disabled])')", timeout=20000, what='« Mettre à jour ce pays » is on again once the package is installed')
     if c.width in (390, 1280):
@@ -13217,7 +13227,9 @@ def l203(c):
       rule="SOG-0746 lot E (the ergonomist, 1 Dec 2026): the first fabrication said « installed » for an edition while the workstation held « no file taken » and a base of 29 Oct: an impossible state proves nothing; here the fabrication is coherent — the list of the cycle says the package of the edition in force was taken (`steps.download` done, the cycle 2026-11-26 = 2612, `set.inForce` effective 2026-11-26 deposited 2026-11-27) and the country is built with that cycle; `find` (launcher: `current.installed`) then says what is already so")
 def l205(c):
     lang = c.lang
-    PK = lambda key: _trow(key, lang, after='  pkg: {')
+    # the expectation is WRITTEN IN CLEAR in the four languages (never read from the texts)
+    W = {'fr': 'Édition du 26/11/2026 : déjà installée le 27/11/2026. Rien à prendre.', 'en': 'Edition of 26/11/2026: already installed on 27/11/2026. Nothing to take.',
+         'de': 'Ausgabe vom 26.11.2026: bereits am 27.11.2026 installiert. Nichts zu holen.', 'es': 'Edición del 26/11/2026: ya instalada el 27/11/2026. Nada que tomar.'}[lang]
     asked = []
     FOUND = {'ok': True, 'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'requests': 1, 'max': 1073741824, 'free': 40 * 2 ** 30, 'space': True,
              'current': {'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': None, 'installed': True, 'over': False, 'ok': False}, 'next': {'edition': '2027-01-28', 'name': 'AIRAC_AIP_NL_2027-01-28.zip'}}
@@ -13257,7 +13269,7 @@ def l205(c):
     c.tap(f'{box} [data-act=pkg-find]')
     c.until(f"!!document.querySelector('{box} [data-pkg-line=\"0\"]')", timeout=15000, what='the line of the find')
     c.eq(asked, [{'source': 'lvnl', 'action': 'find'}], 'the gesture sent base/package find once', what='find asked')
-    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(PK('installedOn').replace('{d}', d[0]).replace('{dep}', d[1])), 'the edition in force is already installed, since the day of the deposit read from the installed set', what='installed line')
+    c.eq(txt(f'{box} [data-pkg-line="0"]'), norm(W), 'the edition in force is already installed, since the day of the deposit read from the installed set', what='installed line')
     c.eq([c.count(f'{box} [data-act=pkg-take]'), c.count(f'{box} [data-act=pkg-find]')], [0, 1], 'no « Prendre ce paquet », and « Chercher » stays', what='buttons')
     if c.width in (390, 1280):
         c.shot(f'L205_installed_{c.width}_{lang}.png')
@@ -13269,7 +13281,21 @@ def l205(c):
       rule="SOG-0766 (the ergonomist, 1 Dec 2026, after the lot lots-refus of AeroDB): the launcher notes the last refusal of READING of a source (data/local/refusals/, three closed keys) and base/cycle says it (`item.lastRefusal { code, family, edition, at }`); the card has ONE line, the same during the session and after a reload, built from the closed table of the codes (one cause = one sentence, the same in the notification and on the line; the family « reader » says « Gardez ce paquet : à redéposer après une mise à jour de la suite », the family « package » says « Choisissez un autre paquet »); with the edition of the publisher « édition du {date} », without « le {jour} » (never the hour, never both dates); a refusal of transport is not noted by the launcher: a notification, no line; after a refusal the zone « Fichier choisi » no longer repeats the sentence")
 def l204(c):
     lang = c.lang
-    UP = lambda key: _trow(key, lang, after='  up: {')
+    # the expectations are WRITTEN IN CLEAR in the four languages (never read from the texts)
+    W = {
+        'fr': {'lastEd': 'Dernier dépôt refusé — édition du 04/11/2026 : certains sens des voies restent illisibles. Rien n’est installé. Gardez ce fichier : à redéposer après une mise à jour de la suite.',
+               'lastAt': 'Dernier dépôt refusé le 01/12/2026 : ce fichier n’est pas la partie ENR attendue. Rien n’est installé. Choisissez un autre fichier.',
+               'note': 'Certains sens des voies restent illisibles. Rien n’est installé. Gardez ce fichier : à redéposer après une mise à jour de la suite.'},
+        'en': {'lastEd': 'Last deposit refused — edition of 04/11/2026: some airway directions remain unreadable. Nothing is installed. Keep this file: to be deposited again after an update of the suite.',
+               'lastAt': 'Last deposit refused on 01/12/2026: this file is not the expected ENR part. Nothing is installed. Choose another file.',
+               'note': 'Some airway directions remain unreadable. Nothing is installed. Keep this file: to be deposited again after an update of the suite.'},
+        'de': {'lastEd': 'Letzte Ablage abgelehnt — Ausgabe vom 04.11.2026: einige Streckenrichtungen bleiben unlesbar. Nichts ist installiert. Behalten Sie diese Datei: nach einer Aktualisierung der Suite erneut ablegen.',
+               'lastAt': 'Letzte Ablage am 01.12.2026 abgelehnt: diese Datei ist nicht der erwartete ENR-Teil. Nichts ist installiert. Wählen Sie eine andere Datei.',
+               'note': 'Einige Streckenrichtungen bleiben unlesbar. Nichts ist installiert. Behalten Sie diese Datei: nach einer Aktualisierung der Suite erneut ablegen.'},
+        'es': {'lastEd': 'Último depósito rechazado — edición del 04/11/2026: algunos sentidos de las rutas siguen sin poder leerse. No se ha instalado nada. Conserve este archivo: para depositarlo de nuevo tras una actualización de la suite.',
+               'lastAt': 'Último depósito rechazado el 01/12/2026: este archivo no es la parte ENR esperada. No se ha instalado nada. Elija otro archivo.',
+               'note': 'Algunos sentidos de las rutas siguen sin poder leerse. No se ha instalado nada. Conserve este archivo: para depositarlo de nuevo tras una actualización de la suite.'},
+    }[lang]
     li = ['fr', 'en', 'de', 'es'].index(lang)
     box = '[data-sheet] [data-sheet-source=sloveniacontrol]'
     sent = []
@@ -13302,10 +13328,7 @@ def l204(c):
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until(f"!!document.querySelector('{box} [data-act=zone-upload]')", timeout=20000, what='the deposit of Slovenia on its sheet')
     txt = lambda sel: norm(c.text(sel))
-    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.readRefusal.cause['unread-direction'][i])", li)
-    nxt = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.readRefusal.next.reader[i])", li)
-    day = lambda iso: c.js("(a) => import('/modules/data/model.js').then(M => M.dateText(a.d, a.l))", {'d': iso, 'l': lang})
-    want = lambda iso: norm(UP('lastRefusedEd').replace('{d}', day(iso)).replace('{cause}', cause).replace('{next}', nxt))
+    want = lambda iso: norm(W['lastEd'])   # the only edition of the case: 04/11/2026
 
     def choose(name):
         with c.page.expect_file_chooser() as fc:
@@ -13319,7 +13342,7 @@ def l204(c):
     c.eq(c.attr(f'{box} [data-last-refused]', 'data-family'), 'reader', 'the family comes from the closed table of the code', what='family')
     c.until(f'window.__notes.length > {before}', timeout=8000, what='the notification of the refusal')
     said = [norm(t) for t in c.note_log()[before:]]
-    c.ok(norm(UP('directionUnread')) in said, said, 'the notification says the same cause, « Rien n\'est installé. Gardez ce paquet : à redéposer après une mise à jour de la suite. »')
+    c.ok(norm(W['note']) in said, said, 'the notification says the same cause, « Rien n\'est installé. Gardez ce paquet : à redéposer après une mise à jour de la suite. »')
     c.eq(c.count(f'{box} [data-zone-msg]'), 0, 'the zone « Fichier choisi : … » no longer repeats the sentence: two mentions are left, the notification and the line', what='no zone message')
     c.ok('si-eaip' not in txt(f'{box} [data-last-refused]'), txt(f'{box} [data-last-refused]'), 'the name of the file does not pass into the line')
     ink = c.js(f"() => {{ const l = document.querySelector('{box} [data-last-refused]'), p = document.querySelector('{box} .d-hand'); const a = getComputedStyle(l), b = getComputedStyle(p); return [a.color === b.color, a.backgroundColor, a.borderTopWidth, l.classList.contains('f-muted'), l.classList.contains('f-warn')] }}")
@@ -13351,8 +13374,7 @@ def l204(c):
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until(f"!!document.querySelector('{box} [data-last-refused=not-enr]')", timeout=30000, what='the line of a refusal of the family package')
-    c2 = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.up.readRefusal.cause['not-enr'][i], m.TX.up.readRefusal.next.other[i]])", li)
-    c.eq(txt(f'{box} [data-last-refused]'), norm(UP('lastRefusedAt').replace('{d}', day('2026-12-01')).replace('{cause}', c2[0]).replace('{next}', c2[1])), 'without the edition: « le {jour} », and the sequel of the family « package » (no « Gardez ce paquet »)', what='package line')
+    c.eq(txt(f'{box} [data-last-refused]'), norm(W['lastAt']), 'without the edition: « le {jour} », and the sequel of the family « package » (no « Gardez ce fichier »)', what='package line')
     c.check_errors()
 
 
