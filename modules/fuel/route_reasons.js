@@ -38,6 +38,20 @@ export const ROWS = {
     '{from} → {to}, Kurs {track}°: eine {parity} Flugfläche wird erwartet — {fls}',
     '{from} → {to}, rumbo {track}°: se espera un nivel {parity} — {fls}'
   ],
+  airway_published_series: ['{from} → {to}, {via}, FL{fl} : un niveau {series} est publié dans ce sens',
+    '{from} → {to}, {via}, FL{fl}: an {series} level is published in this direction',
+    '{from} → {to}, {via}, FL{fl}: eine {series} Flugfläche ist in dieser Richtung veröffentlicht',
+    '{from} → {to}, {via}, FL{fl}: se publica un nivel {series} en este sentido'
+  ],
+  airway_direction_metadata: ['{from} → {to}, {via} : restrictions par sens illisibles',
+    '{from} → {to}, {via}: unreadable restrictions by direction', '{from} → {to}, {via}: Richtungsbeschränkungen nicht lesbar',
+    '{from} → {to}, {via}: restricciones por sentido ilegibles'
+  ],
+  airway_series_unread: ['{from} → {to}, {via}, FL{fl} : niveaux publiés par sens non interprétés',
+    '{from} → {to}, {via}, FL{fl}: levels published by direction not interpreted',
+    '{from} → {to}, {via}, FL{fl}: pro Richtung veröffentlichte Flugflächen nicht ausgewertet',
+    '{from} → {to}, {via}, FL{fl}: niveles publicados por sentido no interpretados'
+  ],
   levelOdd: ['impair', 'odd', 'ungerade', 'impar'],
   levelEven: ['pair', 'even', 'gerade', 'par'],
   levelOr: ['{a} ou {b}', '{a} or {b}', '{a} oder {b}', '{a} o {b}'],
@@ -430,7 +444,30 @@ export function compose(reason, t, lang = 'fr', ctx = {}) {
         up: flOf(v.up_fl),
         upAt: v.up_point
       }) : fallback;
-      // SOG-0530 : le niveau de croisière contre la règle semi-circulaire (lot B d'AeroDB)
+      // SOG-0770 : les niveaux (séries impair/pair, planchers, tranches) publiés par sens (le moteur les lit : airway_permissions.py)
+    case 'airway_direction_metadata':
+    case 'airway_series_unread':
+    case 'airway_published_series': {
+      if (!has(v.from) || !has(v.to) || !has(v.via)) return fallback;
+      if (c !== 'airway_direction_metadata' && !has(v.fl)) return fallback;
+      const vars = {
+        from: v.from,
+        to: v.to,
+        via: v.via,
+        fl: flOf(v.fl)
+      };
+      if (c === 'airway_published_series') {
+        const series = typeof v.series === 'string' ? v.series.split(',').map(x => x.trim()) : [];
+        if (!series.length || series.length > 2 || series.some(x => !['odd', 'even'].includes(x))) return fallback;
+        const names = series.map(x => t(ROWS[x === 'odd' ? 'levelOdd' : 'levelEven']));
+        vars.series = names.length === 1 ? names[0] : t(ROWS.levelOr, {
+          a: names[0],
+          b: names[1]
+        });
+      }
+      return t(ROWS[c], vars);
+    }
+    // SOG-0530 : le niveau de croisière contre la règle semi-circulaire (lot B d'AeroDB)
     case 'level_semicircular': {
       const fls = (Array.isArray(v.suggested) ? v.suggested : []).filter(x => Number.isInteger(x) && x >= 10 && x <= 660).slice(0, 2)
         .map(x => `FL${flOf(x)}`);
