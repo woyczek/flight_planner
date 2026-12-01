@@ -174,3 +174,27 @@ calculation followed by a worse check verdict, missing FRA or provenance, bounde
 existing report. K1010 proves that the tool is only ever run by hand: no module of the launcher, of its verbs or of the
 page names it. The workbook and the reports of a workstation are never part of the repository; they stay under the
 ignored `data/local/` tree.
+
+## Shared airport scope above flat RAD subparagraphs (1 December 2026)
+
+`rad_flight.condition` now reads one explicit ARR, DEP, ARR/DEP or DEP/ARR atom
+shared by sequential A./B. subparagraphs. The airport condition applies to the
+disjunction of the children. Each child retains the existing atom, conjunction
+and profile-level evaluators, including three-valued unknown results. This is a
+bounded subset of the hierarchical paragraph convention described in
+[EUROCONTROL NM Flight Planning Requirements, section on RAD paragraphs](https://www.eurocontrol.int/sites/default/files/2023-11/eurocontrol-nm-fpl-guidelines-v4-0.pdf#page=52).
+Flight-level expressions retain their reference location, as specified by the
+[official RAD keywords](https://nrp-ops.nmui.eurocontrol.int/core/resources/help/RAD/HTML/allowed-keywords-and-expressions.html).
+
+This does not flatten arbitrary nested lists. The shared prefix must be one
+airport atom, labels must be sequential, and all parentheses must balance.
+Nested scopes, EXC or AND-THEN inside a child, semicolons and ambiguous OR
+notation remain outside this form. Existing exception parsing is retained.
+An unread child stays unknown unless another child or the shared airport fact
+logically decides the expression. No altitude or equipment fact is invented.
+
+Validation: cases K1057-K1064 (`tests/v3/cases/rad_logic.py`) on invented
+airports and points cover shared/alternative scope, unknown leaves, profile
+boundaries, numbered parents, malformed structures, NOT/ONLY violations with the
+static blocks, size bounds and a whole-flight compulsory condition. K371
+additionally protects the new form.

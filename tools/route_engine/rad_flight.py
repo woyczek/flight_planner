@@ -373,7 +373,8 @@ def condition(text,ctx,rad):
         results=[condition(a,ctx,rad) for a in numbered]
         return True if any(r is True for r in results) else False if all(r is False for r in results) else None
     if text.startswith('ALL '):text=text[4:]
-    return exception(text,ctx,rad)
+    grouped=airport_children(text,ctx,rad)
+    return exception(text,ctx,rad) if grouped is NotImplemented else grouped
 
 ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']
 
@@ -386,6 +387,34 @@ def sublist(text):
         if pieces[0].strip() or len(body)<2 or found!=names_[:len(body)] or any(not x for x in body):return None
         return body
     return None
+
+def airport_children(text,ctx,rad):
+    """One shared airport flow AND a flat A./B. disjunction (e.g. LP2014).
+
+Only a single ARR/DEP atom may be shared. Nested scopes, exceptions and
+sequences stay with the conservative existing parser, never flattened.
+"""
+    mark=re.search(r'\s+A\.\s+',text)
+    if not mark:return NotImplemented
+    head=text[:mark.start()]
+    token=r'[A-Z][A-Z0-9_*]{1,30}'
+    spec=token+r'|\(\s*'+token+r'(?:\s*,\s*'+token+r')*\s*\)'
+    if not re.fullmatch(r'(?:ARR/DEP|DEP/ARR|ARR|DEP)\s+(?:'+spec+r')',head):return NotImplemented
+    children=sublist(text[mark.start():].strip())
+    if not children:return None
+    for child in children:
+        if re.search(r'\b(?:EXC|AND-THEN|OR)\b|;|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',child):return None
+        depth=0
+        for char in child:
+            if char=='(':depth+=1
+            elif char==')':
+                if not depth:return None
+                depth-=1
+        if depth:return None
+    parent=conjunction(head,ctx,rad)
+    results=[conjunction(child,ctx,rad) for child in children]
+    child=True if any(x is True for x in results) else False if all(x is False for x in results) else None
+    return False if parent is False or child is False else True if parent is True and child is True else None
 
 def exception(text,ctx,rad):
     """« principal EXC exceptions » : vrai si le principal est vrai et qu'aucune exception ne l'est ; un principal vide (« EXC VIA LC ») est toujours vrai ; une sous-liste d'exceptions est un OU. Faux dès que le principal est faux ou qu'une exception est vraie, même si le reste n'est pas décidé."""

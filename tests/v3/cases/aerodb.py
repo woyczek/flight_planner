@@ -17893,7 +17893,7 @@ def k370(c):
     c.eq((D.limit_of(rad2, 'AAAA', 'dep')['state'], D.limit_of(rad2, 'AAZZ', 'dep')['state']), ('known', 'complex'), 'a clause that carries a level (« FL095 and above ») that is NOT an exception of an aerodrome is still « complex » for the aerodromes it covers', what='level')
 
 
-@case('K371', 'Route engine, SOG-0501 (e) (forms of the RAD): a condition is read with its exceptions « EXC » (the exception may be a sub-list « A. … B. … » or « I) … II) … » that carries its own exceptions, or an empty main part « EXC VIA LC »), its sequences « X AND-THEN Y » in the order of the flight, « ARR/DEP », « BTN FLa-FLb AT point », « ABV FLn AT (p, q) » and a numbered list of ONE item; what is still ambiguous (an « EXC » as an alternative, a sub-list without an exception, a sequence whose order is not known) stays not decided',
+@case('K371', 'Route engine, SOG-0501 (e) (forms of the RAD): a condition is read with its exceptions « EXC » (the exception may be a sub-list « A. … B. … » or « I) … II) … » that carries its own exceptions, or an empty main part « EXC VIA LC »), its sequences « X AND-THEN Y » in the order of the flight, « ARR/DEP », « BTN FLa-FLb AT point », « ABV FLn AT (p, q) » and a numbered list of ONE item; what is still ambiguous (an « EXC » as an alternative, a sub-list without a supported shared scope, a sequence whose order is not known) stays not decided',
       'K', static=True,
       rule='SOG-0501 (e) (the relay: « le gros lot des formes du RAD, forme B : listes numérotées + EXC + sous-listes + groupes + « ABV/BLW FL AT » »). Measured on the real RAD of 29 Oct 2026 (8 602 parts of rules of the sheet 2B, a synthetic flight): 28 % of the conditions were read, 72 % are now, and not one result that was true or false has changed. Invented codes (the RAD is the property of EUROCONTROL and stays on the workstation).')
 def k371(c):
@@ -17913,6 +17913,8 @@ def k371(c):
     cond = lambda t: RF.condition(t, dict(ctx), Rad())
     c.eq([cond('DEP QQQQ & ABV FL265 IN ZZFRA'), cond('ABV FL265 IN ZZFRA & DEP QQQQ'), cond('DEP EDDF & ABV FL265 IN ZZFRA'), cond('EXC ARR QQQQ & ABV FL265 IN ZZFRA')], [False, False, None, True],
          'an unknown level belongs to its atom: FALSE AND UNKNOWN is false in either order; TRUE AND UNKNOWN stays unknown; an exception with a false arrival cannot apply', what='unknown atom scope')
+    c.eq([cond('1. ARR QQQQ A. VIA AAA B. VIA ZZZ'), cond('1. ARR LFMN A. VIA AAA B. VIA ZZZ'), cond('1. ARR LFMN A. FLT-TYPE (M) B. VIA ZZZ'), cond('1. ARR QQQQ A. VIA AAA C. VIA ZZZ')], [False, True, None, None],
+         'shared airport scope AND flat alternatives: false prefix decides, unread leaves and malformed numbering do not become permissions', what='airport hierarchy')
     c.eq(cond('ABV FL075 A. DEP QQQQ & VIA AAA B. ARR QQQQ'), None,
          'an unconsumed sub-list is not flattened into a conjunction to manufacture a false result', what='unknown structure')
     c.eq([cond('1. ARR (LFMN, LFML)'), cond('1. ARR (LFML)'), cond('ARR LFMN & VIA (AAA L607 CCC)')], [True, False, True],
@@ -17933,8 +17935,8 @@ def k371(c):
          'ARR/DEP: the aerodrome is the departure or the arrival; BTN: the level of the PROFILE at the point is between the two levels (a point that is not on the route: false; a level not known, or exactly on a limit: not decided)', what='atoms')
     c.eq([cond('ABV FL245 AT (ZZZ, BBB)'), cond('ABV FL400 AT (ZZZ, BBB)'), cond('ABV FL245 AT (ZZZ, AAA)'), cond('BLW FL245 AT (CCC, ZZZ)')], [True, False, None, True],
          'a level at a LIST of points: true at one of them, false at none, not decided when a point of the list is on the route without a known level and none is true', what='at list')
-    c.eq([cond('1. DEP EDDF A. ARR LFMN B. VIA AAA'), cond('VIA AAA AND-THEN A. VIA CCC B. VIA BBB'), cond('FLT-TYPE (M)'), cond('ABV FL245 AT (AAA L607 CCC)')], [None] * 4,
-         'still not decided: a sub-list without an exception, a sub-list after AND-THEN, a flight type, a level along a portion of airway', what='open')
+    c.eq([cond('1. DEP EDDF A. ARR LFMN B. VIA AAA'), cond('VIA AAA AND-THEN A. VIA CCC B. VIA BBB'), cond('FLT-TYPE (M)'), cond('ABV FL245 AT (AAA L607 CCC)')], [True, None, None, None],
+         'a flat A/B list inherits its explicit airport prefix; scopes after AND-THEN, flight types and unread profiles remain undecided', what='open')
 
 
 @case('K372', 'Route engine, SOG-0468 (1): the graph WITHOUT the RAD rules is built once per request — a RAD retry (an avoided point) applies only its rules to the graph already built (no cost of an edge is computed again) and gives the same route as a graph built from nothing; the caches are released with the others',
