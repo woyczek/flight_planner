@@ -9,49 +9,57 @@
   ],
   "states": {
    "am": {
-    "cause": "kinds-unproved",
+    "cause": "all-read",
     "documents": 0,
-    "done": null,
+    "done": 1,
     "edition": null,
     "family": "proc_layouts",
-    "n": null,
+    "n": 1,
     "publisher": null,
-    "read": [],
+    "read": [
+     "STAR"
+    ],
     "reads": "kinds",
     "referenced": false,
     "source": "ead-am",
-    "state": "to-resume",
+    "state": "up-to-date",
     "unread": []
    },
    "at": {
-    "cause": "kinds-unproved",
+    "cause": "all-read",
     "documents": 0,
-    "done": null,
+    "done": 1,
     "edition": null,
     "family": "proc_layouts",
-    "n": null,
+    "n": 1,
     "publisher": null,
-    "read": [],
+    "read": [
+     "STAR"
+    ],
     "reads": "kinds",
     "referenced": false,
     "source": "ead-at",
-    "state": "to-resume",
+    "state": "up-to-date",
     "unread": []
    },
    "be": {
-    "cause": "kinds-unproved",
+    "cause": "kinds-unread",
     "documents": 3,
-    "done": null,
+    "done": 1,
     "edition": null,
     "family": "proc_layouts",
-    "n": null,
+    "n": 2,
     "publisher": null,
-    "read": [],
+    "read": [
+     "IAC"
+    ],
     "reads": "kinds",
     "referenced": true,
     "source": "ead-be",
     "state": "to-resume",
-    "unread": []
+    "unread": [
+     "SID"
+    ]
    },
    "ca": {
     "cause": "reader-to-write",
@@ -69,18 +77,20 @@
     "unread": []
    },
    "de": {
-    "cause": "kinds-unproved",
+    "cause": "all-read",
     "documents": 0,
-    "done": null,
+    "done": 1,
     "edition": null,
     "family": "proc_layouts",
-    "n": null,
+    "n": 1,
     "publisher": null,
-    "read": [],
+    "read": [
+     "STAR"
+    ],
     "reads": "kinds",
     "referenced": false,
     "source": "ead-de",
-    "state": "to-resume",
+    "state": "up-to-date",
     "unread": []
    },
    "dk": {
@@ -169,44 +179,42 @@
     "unread": []
    },
    "fr": {
-    "cause": "kinds-unread",
+    "cause": "all-read",
     "documents": 1107,
-    "done": 1,
+    "done": 3,
     "edition": null,
     "family": "proc_sia",
     "n": 3,
     "publisher": null,
     "read": [
+     "SID",
+     "STAR",
      "IAC"
     ],
     "reads": "kinds",
     "referenced": true,
     "source": "sia-eaip",
-    "state": "to-resume",
-    "unread": [
-     "SID",
-     "STAR"
-    ]
+    "state": "up-to-date",
+    "unread": []
    },
    "gb": {
-    "cause": "kinds-unread",
+    "cause": "all-read",
     "documents": 658,
-    "done": 1,
+    "done": 3,
     "edition": null,
     "family": "proc_layouts",
     "n": 3,
     "publisher": null,
     "read": [
-     "SID"
+     "SID",
+     "STAR",
+     "IAC"
     ],
     "reads": "kinds",
     "referenced": true,
     "source": "ead-uk",
-    "state": "to-resume",
-    "unread": [
-     "STAR",
-     "IAC"
-    ]
+    "state": "up-to-date",
+    "unread": []
    },
    "ge": {
     "cause": "kinds-unproved",
@@ -290,23 +298,24 @@
     ]
    },
    "ie": {
-    "cause": "all-read",
+    "cause": "kinds-unread",
     "documents": 1,
-    "done": 3,
+    "done": 2,
     "edition": null,
     "family": "proc_layouts",
     "n": 3,
     "publisher": null,
     "read": [
      "SID",
-     "STAR",
-     "IAC"
+     "STAR"
     ],
     "reads": "kinds",
     "referenced": true,
     "source": "ead-ie",
-    "state": "up-to-date",
-    "unread": []
+    "state": "to-resume",
+    "unread": [
+     "IAC"
+    ]
    },
    "it": {
     "cause": "all-read",

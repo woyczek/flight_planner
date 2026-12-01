@@ -22,5 +22,9 @@
   {
     "fixture": "uk_star.rows.txt",
     "reference": "Page inventée, sur le modèle de l'AIP du Royaume-Uni, AD 2, table de codage des arrivées aux instruments (STAR). Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "uk_app_coding.rows.txt",
+    "reference": "Page inventée, sur le modèle de l'AIP du Royaume-Uni, AD 2, table de codage des approches aux instruments (IAP). Aucune valeur n'est réelle."
   }
 ]

@@ -1,0 +1,26 @@
+Instrument Flight Procedure
+RNAV ARRIVAL TESTVILLE
+TRANSITION to RWY 16C and RWY 34C RWY 16C/34C
+Designator Route Remarks
+ALFAB 1 N
+Alfab one november transition
+RNAV Transition Coding Table of ALFAB 1 N
+Waypoint Course/ Constraints
+Path Track DIST Turn Navigation
+Remarks
+Terminator Identifier Flyover Coordinates °MAG NM Direction Level Speed Specification
+( True)
+N471760.00
+IF ALFAB no A9000+ RNAV 1
+E0143560.00
+N472100.00 069°
+TF WG101 no 8.7 A8000+ RNAV 1
+E0144800.00 (069.7°)
+N472512.00 054°
+TF WG102 no 7.4 A8000+ K220- RNAV 1
+E0145660.00 (055.4°)
+N473000.00 051°
+TF RONOT yes 7.8 left A8000+ RNAV 1
+E0150560.00 (051.7°)
+Designator Route Remarks
+AIRAC AMDT 1 / 1 JAN 2026 TEST AD 2 MAP
