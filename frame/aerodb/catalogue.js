@@ -1091,7 +1091,32 @@
     localOnly: false,
     lic: ['Aucune licence de réutilisation lue : usage personnel', 'No reuse licence read: personal use',
       'Keine Weiterverwendungslizenz gelesen: persönliche Nutzung', 'Sin licencia de reutilización leída: uso personal'
-    ]
+    ],
+    steps: {
+      page: {
+        url: 'https://ais.lgs.lv/aiseaip',
+        home: 'https://ais.lgs.lv/'
+      },
+      files: [{
+        name: 'ENR 4.4 et ENR 3.2 (pages HTML de l’eAIP)',
+        verified: true,
+        what: ['les pages de l’eAIP de Lettonie : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
+          'the pages of the Latvian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
+          'die Seiten des lettischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
+          'las páginas del eAIP de Letonia: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
+        ],
+        where: ['ais.lgs.lv › l’eAIP en vigueur (« CURRENT ISSUE ») › ENR 4.4 et ENR 3.2 (pages HTML ; PDF EV_ENR_3_2_en.pdf)',
+          'ais.lgs.lv › the eAIP in force (“CURRENT ISSUE”) › ENR 4.4 and ENR 3.2 (HTML pages; PDF EV_ENR_3_2_en.pdf)',
+          'ais.lgs.lv › das gültige eAIP („CURRENT ISSUE“) › ENR 4.4 und ENR 3.2 (HTML-Seiten; PDF EV_ENR_3_2_en.pdf)',
+          'ais.lgs.lv › el eAIP en vigor («CURRENT ISSUE») › ENR 4.4 y ENR 3.2 (páginas HTML; PDF EV_ENR_3_2_en.pdf)'
+        ],
+        gives: ['Points et tronçons RNAV, avec leur sens ; vérifier l’édition auprès du fournisseur.',
+          'RNAV points and segments, with their direction; verify the edition with the publisher.',
+          'RNAV-Punkte und -Segmente mit Richtung; Ausgabe beim Herausgeber prüfen.',
+          'Puntos y tramos RNAV, con su sentido; comprobar la edición con el editor.'
+        ]
+      }]
+    }
   }, {
     id: 'avinor',
     rhythm: 'airac',
@@ -1120,7 +1145,33 @@
     localOnly: false,
     lic: ['Aucune licence de réutilisation lue : usage personnel', 'No reuse licence read: personal use',
       'Keine Weiterverwendungslizenz gelesen: persönliche Nutzung', 'Sin licencia de reutilización leída: uso personal'
-    ]
+    ],
+    steps: {
+      page: {
+        url: 'https://aim-prod.avinor.no/no/AIP/',
+        home: 'https://aim-prod.avinor.no/'
+      },
+      files: [{
+        name: 'ENR 4.4 et ENR 3.2 (pages HTML de l’eAIP)',
+        verified: true,
+        what: ['les pages de l’eAIP de Norvège : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
+          'the pages of the Norwegian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
+          'die Seiten des norwegischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
+          'las páginas del eAIP de Noruega: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
+        ],
+        where: [
+          'aim-prod.avinor.no › AIP Norge › l’édition en vigueur (« Gjeldende utgave », …-AIRAC) › ENR 4.4 et ENR 3.2 (pages HTML ; PDF EN-ENR-3.2-en.pdf)',
+          'aim-prod.avinor.no › AIP Norway › the edition in force (“Gjeldende utgave”, …-AIRAC) › ENR 4.4 and ENR 3.2 (HTML pages; PDF EN-ENR-3.2-en.pdf)',
+          'aim-prod.avinor.no › AIP Norwegen › die gültige Ausgabe („Gjeldende utgave“, …-AIRAC) › ENR 4.4 und ENR 3.2 (HTML-Seiten; PDF EN-ENR-3.2-en.pdf)',
+          'aim-prod.avinor.no › AIP Noruega › la edición en vigor («Gjeldende utgave», …-AIRAC) › ENR 4.4 y ENR 3.2 (páginas HTML; PDF EN-ENR-3.2-en.pdf)'
+        ],
+        gives: ['Points et tronçons RNAV, avec leur sens ; vérifier l’édition auprès du fournisseur.',
+          'RNAV points and segments, with their direction; verify the edition with the publisher.',
+          'RNAV-Punkte und -Segmente mit Richtung; Ausgabe beim Herausgeber prüfen.',
+          'Puntos y tramos RNAV, con su sentido; comprobar la edición con el editor.'
+        ]
+      }]
+    }
   }, {
     id: 'anslt',
     rhythm: 'airac',
@@ -1247,17 +1298,20 @@
     ],
     steps: {
       page: {
-        url: 'https://www.fintraffic.fi/',
-        home: 'https://www.fintraffic.fi/'
+        url: 'https://www.ais.fi/eaip/default.html',
+        home: 'https://www.ais.fi/'
       },
       files: [{
         name: 'ENR 3.2 (PDF)',
-        verified: false, // the page of the file and its path are not known yet (the user's answer, Q-0161): the home page of the publisher, nothing guessed
+        verified: true, // the address of the publisher as the user's own page of the sources shows it (1 Dec 2026, Q-0161): the page of the editions, the menu of the issue in force and one PDF per route
         what: ['ENR 3.2 Finlande (un PDF par voie)', 'Finland ENR 3.2 (one PDF per route)',
           'ENR 3.2 Finnland (ein PDF je Strecke)', 'ENR 3.2 Finlandia (un PDF por ruta)'
         ],
-        where: ['site de l’éditeur › à vérifier', 'publisher’s site › to be checked', 'Website des Herausgebers › zu prüfen',
-          'sitio del editor › por comprobar'
+        where: [
+          'www.ais.fi › l’eAIP en vigueur (« Currently Effective Issue ») › menu › ENR 3.2 › une page par voie › le PDF (EF-ENR 3.2 <voie>.pdf)',
+          'www.ais.fi › the eAIP in force (“Currently Effective Issue”) › menu › ENR 3.2 › one page per route › the PDF (EF-ENR 3.2 <route>.pdf)',
+          'www.ais.fi › das gültige eAIP („Currently Effective Issue“) › Menü › ENR 3.2 › eine Seite je Strecke › das PDF (EF-ENR 3.2 <Strecke>.pdf)',
+          'www.ais.fi › el eAIP en vigor («Currently Effective Issue») › menú › ENR 3.2 › una página por ruta › el PDF (EF-ENR 3.2 <ruta>.pdf)'
         ],
         gives: ['Points et tronçons RNAV, avec leur sens ; vérifier l’édition auprès du fournisseur.',
           'RNAV points and segments, with their direction; verify the edition with the publisher.',
