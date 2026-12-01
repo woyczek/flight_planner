@@ -30,6 +30,7 @@ MAX_DOCUMENTS = 300      # per State
 MAX_EDITIONS = 6
 STATE = re.compile(r'[a-z]{2,3}\Z')
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,150}\Z')
+HEX = re.compile(r'[0-9a-fA-F]{32}')      # the atlas names a review original by its hash when it has no name: a hash is never a name of the table
 LABEL = re.compile(r'[^\x00-\x1f\x7f/\\]{1,80}\Z')
 MAX_URL = 400
 
@@ -80,7 +81,7 @@ def build(atlas):
             continue
         state, name = o.get('country'), o.get('name')
         state = state.lower() if isinstance(state, str) else ''
-        if not STATE.match(state) or not isinstance(name, str) or not NAME.match(name):
+        if not STATE.match(state) or not isinstance(name, str) or not NAME.match(name) or HEX.search(name):
             continue
         doc = {'name': name, 'section': o['section']}
         url = _clean_url(o.get('publisherUrl'))
