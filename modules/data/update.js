@@ -103,6 +103,7 @@ export function planText(dp) {
     [dp.build, TX.upd.planBuild],
     [dp.upToDate, TX.upd.planOk],
     [dp.waiting, TX.upd.planWait],
+    [dp.ead || [], TX.upd.planEad],
     [dp.personal, TX.upd.planTick]
   ].filter(([l]) => l.length).map(([l, t]) => tt(t, {
     z: z(l.length)

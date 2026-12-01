@@ -2,7 +2,7 @@
 // (à la main, en retard, à construire, à publier) ; les sources faites sont comptées, celles que leur éditeur n'offre plus sont dites à part et ne comptent pas. Pur : ni page, ni lanceur, ni stockage.
 
 /** Les genres d'une source pas faite, dans l'ordre où la liste les dit : elle attend votre main, elle est en retard, elle est à construire, elle est à publier. */
-export const TODO_KINDS = Object.freeze(['hand', 'late', 'build', 'publish']);
+export const TODO_KINDS = Object.freeze(['hand', 'ead', 'late', 'build', 'publish']);
 /** Le régime d'une source calculée sur ce poste (MORA, X-Plane…) : un fait, jamais une ligne « à faire » (SOG-0262, lot D1). */
 export const isComputed = reg => reg === 'local' || reg === 'computed';
 /** La source n'est-elle plus offerte par son éditeur d'après la liste (son champ `unavailable`, l'état de son téléchargement, ou la liste du haut) ? */
@@ -25,7 +25,8 @@ export function stepsState(it) {
  *  le fichier est là mais le pays n'est pas à jour : 'build' ; construit mais pas envoyé : 'publish'. */
 export function todoKind(it) {
   const s = stepsState(it);
-  if (s.download === 'no') return it.regime === 'hand' ? 'hand' : 'late';
+  if (s.download === 'no') return it.regime === 'hand' ? 'hand' : it.regime === 'ead' ? 'ead' :
+    'late'; // SOG-0745 : « à lire avec l'EAD » (le geste est sur la fiche), jamais « en retard » ni « à la main »
   if (s.build === 'no') return 'build';
   return s.publish === 'no' ? 'publish' : null;
 }
