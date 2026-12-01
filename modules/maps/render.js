@@ -1417,6 +1417,9 @@
     ['procedure'],
     ['ground'],
     ['route', 'missionPoint'],
+    [
+      'procTag'
+    ], // SOG-0760 : les noms des procédures du vol et de leurs points, APRÈS les points de la route, TOC / TOD et les terrains : ils les laissent lisibles
     ['airway', 'track'],
     ['fix'],
     ['vrp'],

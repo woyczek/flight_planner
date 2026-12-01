@@ -32,6 +32,9 @@ import {
 import {
   runwayAxis
 } from '../../frame/lib/wind.js';
+import {
+  refreshAdCard
+} from './vfr.js';
 
 /** Teintes des procédures, de jour puis de nuit (utilisateur, 29 octobre : « des couleurs de contraste autres que violet (vert ?
  *  orange ? bleu ?) ») : SID en vert, STAR en orange, approche (et son approche interrompue) en bleu ciel — ni le violet de la
@@ -171,6 +174,15 @@ export function gapNote() {
     debut: g.b.id
   }))}</p>`;
 }
+/** SOG-0760 (d) : le nom de la SID ou de la STAR du vol pour le profil vertical (« AMOLO 7A »), la règle du nom sur la carte (nameOf) ; '' sans fiche lue. */
+export function flightProcName(origin) {
+  const P = S.procs || {},
+    f = proceduresOf(S.route?.flight),
+    [rec, id, key] = origin === 'sid' ? [P.sid || P.sidTrans, f.dep?.sid || f.dep?.trans, P.sid ? null : 'trans'] : [P.star || P.starTrans,
+      f.arr?.star || f.arr?.trans, P.star ? null : 'trans'
+    ];
+  return rec ? nameOf(rec, id, key) : '';
+}
 /** Polylignes de la route : les suites de points « route » du chemin (le tronçon que la SID ou la STAR dessine n'est pas
  *  redessiné par la route) ; null sans procédure dessinée, la route est alors tout le chemin (SPEC § 5). Longitudes continues. */
 export function routeLines() {
@@ -195,11 +207,14 @@ export function routeLines() {
  *  rectangle de la taille w × h : le premier des quatre coins qui ne recouvre rien de déjà placé, sinon null ; force : posé au
  *  premier coin de la première place quoi qu'il arrive. within : le rectangle { x0, y0, x1, y1 } dans lequel la boîte tient tout entière (un nom ne passe pas le bord de la carte : SOG-0569) ; une
  *  place dont la boîte en sort n'est pas proposée. */
-export function place(pl, q, w, h, force, key = '', within = null) {
+export function place(pl, q, w, h, force, key = '', within = null, rank = 'procedure', gap = 0) {
   const qs = Array.isArray(q) ? q : [q];
+  w += 2 *
+    gap; // SOG-0760 : un écart visible autour d'un nom (gap, px écran) ; la boîte rendue est celle qui le contient, innerOf donne celle du texte
+  h += 2 * gap;
   return MapsRender.kit.ask(pl, {
     layer: 'screenLabels',
-    rank: 'procedure',
+    rank,
     key,
     anchor: qs[0],
     force: force ? 'paint' : false,
@@ -217,6 +232,18 @@ export function place(pl, q, w, h, force, key = '', within = null) {
   });
 }
 export const LINE_H = 16;
+/** Écart visible (px écran) laissé autour du nom d'une procédure ou de son point : jamais collé à un autre nom (SOG-0760). */
+const NAME_GAP_PX = 4;
+/** La boîte du texte dans la boîte de place() rendue : l'écart en moins de chaque côté. */
+const innerOf = (r, gap) => ({
+  ...r,
+  x0: r.x0 + gap,
+  y0: r.y0 + gap,
+  x1: r.x1 - gap,
+  y1: r.y1 - gap
+});
+/** Distance (px écran) sous laquelle un point de procédure est « sur le terrain » : son nom n'est pas écrit à tout zoom (SOG-0760). */
+const ON_AD_PX = 34;
 /** Largeur d'une ligne de morceaux (la police du libellé étant posée). */
 const widthOf = (ctx, line) => line.parts.reduce((w, c) => {
   ctx.font = `${c.b ? 700 : 600} 11px Arial,sans-serif`;
@@ -362,7 +389,7 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
     const qs = legs.flatMap(({
       a,
       b
-    }) => [.5, .3, .7, .15, .85].map(t => ({
+    }) => [.5, .3, .7, .15, .85, .05, .95, .4, .6, .2, .8].map(t => ({
       x: a.x + (b.x - a.x) * t,
       y: a.y + (b.y - a.y) * t
     })));
@@ -384,6 +411,8 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
     names.push({
       q: qs[0],
       qs,
+      // SOG-0760 : sans place qui laisse lisibles les noms et les anneaux des terrains du vol, la route, TOC et TOD, le nom se pose au bout de son trait, côté jonction avec la route
+      end: origin === 'sid' ? at(own.at(-1)) : origin === 'star' ? at(own[0]) : null,
       text: nameOf(rec, id, key), // le nom SEUL ; son état (un seul) vient après, stateOf
       state: stateOf(rec),
       old: !!rec?.outdated,
@@ -404,6 +433,30 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
       });
     }
   }
+  // SOG-0760 : les points de la SID et de la STAR DU VOL sont nommés comme ceux de la route, à tout zoom, quand une place est libre (après les points de la
+  // route) ; la place qui manque : le point de jonction avec la route d'abord (sauf s'il est déjà nommé comme point de route), puis l'autre bout, puis les
+  // intermédiaires dans l'ordre du trait, jamais un nom du milieu posé seul. L'approche et l'approche interrompue gardent le zoom (procCons).
+  // Un point sur le terrain (à moins de ON_AD_PX d'un bout du vol) n'est pas nommé : le terrain porte déjà son nom, un second nom collé à lui ferait un amas.
+  const routeIds = new Set(routePts.map(p => up(p.id)).filter(Boolean)),
+    ends = [path[0], last].filter(p => p && pos(p)).map(at),
+    onAd = q => ends.some(e => Math.hypot(e.x - q.x, e.y - q.y) < ON_AD_PX),
+    spots = [];
+  if (showNames) {
+    for (const origin of ['sid', 'star']) {
+      const run = pts.filter(q => q.src.origin === origin && !q.unord && !q.gapEnd && q.src.arc !== true && q.src.id && !isRwy(q.src) && !
+        onAd(q));
+      if (!run.length) continue;
+      const join = origin === 'sid' ? run.at(-1) : run[0],
+        far = origin === 'sid' ? run[0] : run.at(-1),
+        first = [join, far].filter((q, i, a) => a.indexOf(q) === i),
+        mid = run.filter(q => !first.includes(q));
+      spots.push({
+        // le point de jonction déjà écrit par la route : on passe au suivant dans l'ordre
+        head: first.filter(q => q !== join || !routeIds.has(up(q.src.id))),
+        mid
+      });
+    }
+  }
   const L = {
     flight,
     missCol,
@@ -418,26 +471,39 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
     reserve(pl) {
       L.labels.length = 0;
       ctx.save();
-      // les points du vol passent AVANT les noms de procédure (SOG-0569) : un nom qui n'a pas la place n'est pas écrit
+      // les points du vol, posés dans l'ordre des demandes du premier tour (l'ordre des appels ne change pas : la passe retrouve ses décisions par rang d'apparition) ;
+      // SOG-0760 : le nom d'une procédure passe avant ses points, ceux dont le nom le toucherait sont retirés plus bas
       if (near || pts.some(q => q.unord || q.gapEnd))
         for (const q of pts) {
           const lines = linesOf(q.src, near || q.unord, q.gapEnd);
           if (!lines.length) continue;
           const w = Math.max(...lines.map(l => widthOf(ctx, l))) + 2,
-            r = place(pl, q, w, lines.length * LINE_H, false);
+            r = place(pl, q, w, lines.length * LINE_H, false, '', null,
+              'procTag'); // SOG-0760 : après la route, TOC / TOD et les terrains, que ses boîtes ne recouvrent jamais
           if (r) L.labels.push({
             r,
             lines,
             col: q.src?.origin === 'missed' ? missCol : flight
           });
         }
+      // SOG-0760 : le nom d'une procédure passe AVANT ses points (deux noms du vol ne se couvrent jamais) : posé d'abord ; un point dont le nom le toucherait se tait (le nom forcé
+      // sans place libre n'est pas réservé par le placeur : c'est ici qu'on l'évite)
+      const taken = [],
+        touches = r => taken.some(t => r.x0 < t.x1 && r.x1 > t.x0 && r.y0 < t.y1 && r.y1 > t.y0);
       for (const n of names) {
         ctx.font = '700 12px Arial,sans-serif';
         const tail = n.state ? ` · ${n.state}` : '', // l'état, en gris, après le nom
           w = ctx.measureText(n.text + tail).width,
-          r = place(pl, n.qs, w + 2, LINE_H,
-            false); // glissé le long de sa trace ; SOG-0569 : sans place, le nom n'est pas écrit (il reste dans la liste)
-        if (!r) continue; // aucune place libre, ou toutes hors de la vue : pas écrit
+          // glissé le long de sa trace, à un rang APRÈS la route, TOC / TOD et les terrains (ils restent lisibles : aucune boîte ne les recouvre, un écart visible autour) ;
+          // SOG-0760 : ce qui est dessiné est nommé — sans place libre (un voisinage dense), le nom se pose au bout de son trait, côté jonction, quoi qu'il arrive
+          tag = n.origin === 'sid' || n.origin ===
+          'star', // l'écart visible et le repli au bout du trait : la SID et la STAR ; l'approche et l'approche interrompue gardent leur place
+          gap = tag ? NAME_GAP_PX : 0,
+          r0 = place(pl, n.qs, w + 2, LINE_H, false, '', null, 'procTag', gap),
+          rEnd = !r0 && n.end ? place(pl, [n.end], w + 2, LINE_H, true, `end:${n.origin}`, null, 'procTag', gap) : null,
+          r = r0 || rEnd ? innerOf(r0 || rEnd, gap) : null;
+        if (!r) continue; // toutes ses places hors de la vue : rien à écrire
+        taken.push(r);
         // l'état en gris (jeton muted), le nom dans la couleur des procédures
         L.labels.push({
           r,
@@ -455,6 +521,30 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
           col: n.origin === 'missed' ? missCol : flight
         });
       }
+      // un point de la procédure dont le nom toucherait le sien se tait (le nom forcé sans place libre n'est pas réservé par le placeur)
+      L.labels = L.labels.filter(l => l.name || !touches(l.r));
+      // SOG-0760 : après les noms des procédures (« ce qui est dessiné est nommé » : leur nom d'abord), les noms des points de la SID et de la STAR du vol, hors du zoom des contraintes
+      if (!near)
+        for (const {
+            head,
+            mid
+          }
+          of spots) {
+          let any = false;
+          for (const q of [...head, ...mid]) {
+            if (!head.includes(q) && !any) continue; // jamais un nom du milieu posé seul
+            const lines = linesOf(q.src, false, true),
+              w = Math.max(...lines.map(l => widthOf(ctx, l))) + 2,
+              r0 = place(pl, q, w, lines.length * LINE_H, false, '', null, 'procTag', NAME_GAP_PX);
+            if (!r0 || touches(innerOf(r0, NAME_GAP_PX))) continue;
+            L.labels.push({
+              r: innerOf(r0, NAME_GAP_PX),
+              lines,
+              col: flight
+            });
+            any = true;
+          }
+        }
       ctx.restore();
     }
   };
@@ -772,13 +862,35 @@ const pageUrl = rec => {
   const u = String(rec?.source?.url ?? '').trim();
   return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 };
-/** Liens « Source » d'un côté : la page de chaque fiche choisie, dans un nouvel onglet ; « Source STAR », « Source APP » quand les
- *  deux en ont une. '' sans page. */
+/** SOG-0760 : l'adresse de la carte d'une procédure choisie, demandée une fois à aerodb (chartUrl, SOG-0045 : celle du lien « Carte » de Carburant ; jamais
+ *  composée ici, https seulement) : une adresse, null (aucune carte connue), ou null tant que la réponse n'est pas venue (la fiche est refaite à son arrivée). */
+const chartOfProc = new Map();
+
+function procChart(rec) {
+  const A = S.ctx?.aerodb;
+  if (!rec?.id || typeof A?.chartUrl !== 'function') return null;
+  const key = `${rec.icao}|${rec.id}`;
+  if (!chartOfProc.has(key)) {
+    chartOfProc.set(key, null);
+    Promise.resolve().then(() => A.chartUrl(rec)).catch(() => null).then(url => {
+      const ok = typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : null;
+      chartOfProc.set(key, ok);
+      if (ok) refreshAdCard();
+    });
+  }
+  return chartOfProc.get(key);
+}
+/** Liens d'un côté : « Source » (la page de chaque fiche choisie : « Source STAR », « Source APP » quand les deux en ont une), puis « Carte SID » (départ),
+ *  « Carte STAR », « Carte APP » (arrivée) : la carte de chaque procédure choisie (SOG-0760, comme Carburant ; jamais « Carte » seul, qui ferait deux sens à côté de
+ *  « Choisir sur la carte » ; pas quand elle n'est que la page de la fiche), chacun dans un nouvel onglet. '' sans lien. */
 function sourceLinks(side) {
   const got = sideRecs(side).map(([k, r]) => [k, pageUrl(r)]).filter(([, u]) => u),
     word = tt(TX.adProcSource),
-    tip = tt(TX.adProcSourceTip);
-  return got.map(([k, u]) => ` <a class="mp-ad-src" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(tip)}">${esc(got.length > 1 ? `${word} ${k}` : word)}</a>`).join('');
+    tip = tt(TX.adProcSourceTip),
+    chartTip = tt(TX.adProcChartTip),
+    charts = sideRecs(side).map(([k, r]) => [k, procChart(r), pageUrl(r)]).filter(([, u, page]) => u && u !== page);
+  return got.map(([k, u]) => ` <a class="mp-ad-src" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(tip)}">${esc(got.length > 1 ? `${word} ${k}` : word)}</a>`).join('') +
+    charts.map(([k, u]) => ` <a class="mp-ad-chart" data-chart="${k}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(chartTip)}">${esc(`${tt(TX.adProcChart)} ${k}`)}</a>`).join('');
 }
 /** Infobulle d'un côté dont les fiches n'ont pas de page publique (EAD, lecture d'image, saisie) : le nom de leur document. */
 function docTitle(side) {
@@ -818,8 +930,10 @@ export function cardHtml(icao) {
     ground = typeof S.ctx?.aerodb?.ground === 'function' ? `<button type="button" class="f-btn mp-ad-ground" data-ground="${esc(k)}" title="${esc(tt(TX.gBtnTip))}">${esc(tt(TX.gBtn))}</button>` : '';
   // « Choisir sur la carte » : le mode choix de ce côté, sur la famille qui manque (choose.js, sans rechargement) ; pleine largeur
   // sur un téléphone (style.js) ; « Changer » ouvre Carburant sur la ligne du côté
+  // « Arrivée : … » : le mot et son deux-points restent ensemble (SOG-0760) — en français une espace fine insécable avant « : », ailleurs rien entre les deux ; le tout est UN élément de la ligne (flex : sinon le mot et le texte se coupent en deux lignes)
+  const colon = (S.ctx.lang?.() || 'fr') === 'fr' ? '\u202f:' : ':';
   return rows.map(([side, label, text]) =>
-    `<p class="mp-ad-proc" data-proc="${side}"${docTitle(side)}><b>${esc(tt(label))}</b> : ${esc(text ?? tt(TX.adProcUnset))}${sourceLinks(side)} <button type="button" class="f-btn" data-go="fuel?focus=${side}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(change)}</button><button type="button" class="f-btn primary mp-ad-choose" data-choose="${side}" data-icao="${esc(k)}" title="${esc(pickTip)}">${esc(pick)}</button>${ground}</p>`
+    `<p class="mp-ad-proc" data-proc="${side}"${docTitle(side)}><span><b>${esc(tt(label))}</b>${colon} ${esc(text ?? tt(TX.adProcUnset))}</span>${sourceLinks(side)} <button type="button" class="f-btn" data-go="fuel?focus=${side}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(change)}</button><button type="button" class="f-btn primary mp-ad-choose" data-choose="${side}" data-icao="${esc(k)}" title="${esc(pickTip)}">${esc(pick)}</button>${ground}</p>`
   ).join('');
 }
 

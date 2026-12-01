@@ -888,7 +888,8 @@ def d42(c):
       void: (g => g && (at => [at(g.a.id).nm, at(g.b.id).nm])(n => S.route.flown.find(p => p.id === n)))(window.__pr.procGap(S.route.path)) } }""")
     c.ok(r['path'], 'profile.path not used', 'profile.path drawn when it exists')
     c.eq(r['mid'], 27000, 'the planned altitude at the middle is the path\'s', what='plan altitude at mid distance')
-    c.eq(r['names'], ['LFRS', 'LUGEN', 'NEPIX', 'LFML'], 'only the route points are named under the profile', what='profile marks')
+    # SOG-0760 (d): the points of the SID and of the STAR of the flight are named under the profile like those of the route (the approach never)
+    c.eq(r['names'], ['LFRS', 'XS01', 'XS02', 'XS03', 'LUGEN', 'NEPIX', 'XT01', 'XT02', 'LFML'], 'the route points and those of the SID and of the STAR are named under the profile, not the approach', what='profile marks')
     c.ok(abs(r['total'] - _FLOWN_NM) < 1, f'{r["total"]:.1f} NM against {_FLOWN_NM:.1f}', 'the profile is cut along the flown path')
     # the marks follow the flown path, at a round step that follows the visible length (SOG-0177: 5 NM in this close view, 50 on a long one): from the first step, regular, none past the end
     # SOG-0569: the STAR of this flight ends at XT02 and its approach starts at XF01 with no common point: no line is drawn from one to the other, so no mark stands in
@@ -2406,7 +2407,7 @@ def d85(c):
     navs = sorted(x['key'].split('@')[0] for x in placed if x['rank'] == 'navaid')
     # SOG-0319: the runway number is reserved as the whole sign it is drawn (16 px high), no longer a narrower box; a beacon whose box would sit under a sign is dropped (a hidden beacon costs less than a cut number)
     c.ok(set(navs) <= {'TBN', 'TBS', 'TD', 'TOU'} and {'TBN', 'TOU'} <= set(navs), str(navs), 'the threshold DMEs and TOU have their boxes (rank 3) as far as the signs of the runway numbers leave room, before the procedure and the route')
-    proc = [x for x in placed if x['rank'] == 'procedure']
+    proc = [x for x in placed if x['rank'] in ('procedure', 'procTag')]   # SOG-0760: the names of the procedures come after the route in the closed list (procTag)
     c.ok(bool(proc), f'{proc}', 'the procedure’s name is written')
     hit = lambda r, q: r['x0'] < q['x1'] and r['x1'] > q['x0'] and r['y0'] < q['y1'] and r['y1'] > q['y0']
     # what the pass placed (a forced label painted without room aside) never overlaps
@@ -12008,3 +12009,205 @@ def d351(c):
     c.eq(c.js("() => window.SogFrame.live.wanted()"), 0, 'the Map left: the frame is asked nothing any more', what='wanted')
     c.eq(c.count('svg.mp-live'), 0, 'and no live marker stays in the page', what='svg')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ D352
+_CHART_JS = """() => { window.__chartAsk = []; window.__mp.S.ctx.aerodb.chartUrl = async p => { window.__chartAsk.push(p.id); return window.__chartAnswer(p) } }"""
+
+
+@case('D352', 'SOG-0760 (b): the departure line of the aerodrome card has a « Carte » link to the chart of the SID, by aerodb.chartUrl (https only, no address composed in the page)', 'D', tags=('maps',),
+      screens=False, designs=('standard',), night=False, langs4=True,
+      rule="SOG-0760 (the user, 1 Dec 2026: « On a aussi besoin du lien direct vers le pdf (de la carte) depuis la carte, pour vérifier », the relay of 1 Dec): the line of the SID in the card of the departure aerodrome carries the link of Fuel (SOG-0045, chartUrl of aerodb, the word « Carte » of Fuel), in a new tab; the address is the one aerodb gives, https only, asked once; none when aerodb knows no chart, when the address is not https, or when it is only the page of the record (a « Source » link already)")
+def d352(c):
+    f = _proc_flight()
+    c.open('maps', docs=fdocs(f) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.sid)", timeout=12000, what='the chosen SID is read')
+    url = 'https://charts.example.invalid/LFRS/SID-XX1A.pdf'
+    c.js("(u) => { window.__chartAnswer = p => u }", url)
+    c.js(_CHART_JS)
+    c.js(_COV_PIN, ['LFRS', 47.1569, -1.6078])
+    c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')", timeout=10000, what='the link of the chart of the SID')
+    links = c.js("() => [...document.querySelectorAll('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.dataset.chart])")
+    c.eq(links, [[tx(M, 'adProcChart', c.lang) + ' SID', url, '_blank', 'noopener noreferrer', 'SID']], 'one « Carte SID » link on the departure line (never « Carte » alone: two meanings next to « Choisir sur la carte »): the address of aerodb, in a new tab', what='chart link')
+    c.eq(c.js("() => window.__chartAsk"), ['LFRS.SID.XX1A.RW03.NONE'], 'aerodb is asked once, with the record of the SID (the page composes nothing)', what='asked')
+    c.eq(c.count('.mp-ad-proc[data-proc=arr]'), 0, 'the arrival line is not on this card', what='arrival')
+    # the arrival aerodrome: the chart of the STAR and of the approach, by the same chartUrl, named « Carte STAR » and « Carte APP »
+    c.js(_COV_PIN, ['LFML', 43.4367, 5.215])
+    c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=arr]')", timeout=10000, what='the card of the arrival')
+    c.until("() => document.querySelectorAll('.mp-ad-proc[data-proc=arr] a.mp-ad-chart').length === 2", timeout=10000, what='the two links of the arrival')
+    # the word and its colon stay together (a colon never begins a line): a narrow no-break space before « : » in French, nothing between the word and « : » elsewhere
+    after = c.js("() => document.querySelector('.mp-ad-proc[data-proc=arr] b').nextSibling.textContent")
+    c.ok(after.startswith(' :' if c.lang == 'fr' else ':'), repr(after[:6]), 'the colon of the line « Arrivée : … » stays with its word (a narrow no-break space in French)')
+    c.eq(c.js("() => [...document.querySelectorAll('.mp-ad-proc[data-proc=arr] a.mp-ad-chart')].map(a => a.textContent)"), [tx(M, 'adProcChart', c.lang) + ' STAR', tx(M, 'adProcChart', c.lang) + ' APP'], 'the arrival line has « Carte STAR » and « Carte APP »', what='arrival links')
+    # the unit: the lines the page writes from an answer (an address that is not https, none, a script, a space: no link)
+    got = c.js("""async () => { const P = await import('/modules/maps/procs.js'), S = window.__mp.S, out = [];
+      const ask = async (u, id) => { S.ctx.aerodb.chartUrl = async () => u; S.procs.sid = { ...S.procs.sid, id };
+        P.cardHtml('LFRS'); await new Promise(r => setTimeout(r, 30)); return /mp-ad-chart/.test(P.cardHtml('LFRS')) };
+      out.push(await ask('http://x.example.invalid/a.pdf', 'LFRS.SID.T1.RW03.NONE'));
+      out.push(await ask(null, 'LFRS.SID.T2.RW03.NONE'));
+      out.push(await ask('javascript:alert(1)', 'LFRS.SID.T3.RW03.NONE'));
+      out.push(await ask('https://x.example.invalid/b pdf', 'LFRS.SID.T4.RW03.NONE'));
+      out.push(await ask('https://x.example.invalid/c.pdf', 'LFRS.SID.T5.RW03.NONE'));
+      return out }""")
+    c.eq(got, [False, False, False, False, True], 'http, no address, javascript: and an address with a space give no link; an https address does', what='refused addresses')
+
+
+_BOXES_JS = """async () => { const S = window.__mp.S, P = CanvasRenderingContext2D.prototype, o = P.fillText, got = [];
+  P.fillText = function (t, x, y, ...a) { if (this.canvas === S.canvas) { const m = this.getTransform(), sz = parseFloat(this.font.match(/(\\d+(?:\\.\\d+)?)px/)?.[1] || 12), w = this.measureText(String(t)).width,
+      x0 = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? x - w : x,
+      y0 = this.textBaseline === 'top' ? y : this.textBaseline === 'middle' ? y - sz / 2 : y - sz * .8;
+    got.push({ t: String(t), x0: x0 * m.a + m.e, y0: y0 * m.d + m.f, x1: (x0 + w) * m.a + m.e, y1: (y0 + sz) * m.d + m.f }) }
+    return o.call(this, t, x, y, ...a) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) }
+  finally { P.fillText = o }
+  return got }"""
+
+
+def _overlaps(boxes, names, others, gap=0):
+    """The pairs (name, other) whose boxes (grown by gap px) overlap: a name of a procedure never covers the name of an aerodrome of the flight, a point of the route, TOC or TOD."""
+    a = [b for b in boxes if b['t'] in names]
+    o = [b for b in boxes if b['t'] in others]
+    return [(x['t'], y['t']) for x in a for y in o if x['x0'] - gap < y['x1'] and x['x1'] + gap > y['x0'] and x['y0'] - gap < y['y1'] and x['y1'] + gap > y['y0']]
+
+
+# ------------------------------------------------------------------------------------------------------ D353
+@case('D353', 'SOG-0760 (a): the points of the SID of the flight are named like the points of the route, at any zoom, when there is room: the junction first, none on the aerodrome, never a middle one alone', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule="SOG-0760 (the ergonomist's choice (1), 1 Dec 2026; SOG-0569 changes on this point): « le nom des points n'est pas écrit »; the points of the SID and of the STAR of the flight are named from the overview, after the points of the route; when the room is missing the junction with the route comes first (unless the route names it), then the other end, then the intermediate points in the order of the track, never a middle name alone; a point on the aerodrome is not named (the aerodrome has its name); procCons keeps the constraints of level and of speed; the approach keeps the zoom")
+def d353(c):
+    docs = _lfbo_docs()
+    c.open('maps', docs=docs, flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S.route.path && window.__mp.S.route.path.some(p => p.origin === 'sid'))", timeout=12000, what='the path holds the SID')
+    c.wait(800)
+    texts = c.js(_TEXTS_ONCE)
+    c.ok('AMOLO7A' in texts, f'{texts}', 'the name of the procedure is written at the overview')
+    c.ok('MEDAP' in texts or 'AMOLO' in texts, f'{texts}', 'the junction of the SID with the route is named at the overview: by the route, or else by the SID (after the points of the route, never twice)')
+    c.ok('BO140' not in texts, f'{texts}', 'a point of the SID on the departure aerodrome is not named (the aerodrome has its name): no cluster')
+    c.ok('RW14R' not in texts and '4000' not in texts, f'{texts}', 'no runway name and no constraint at the overview (procCons keeps the constraints)')
+    c.ok(('BO143' in texts or 'BO145' in texts) <= ('MEDAP' in texts), f'{texts}', 'never a middle name alone: one is written only when the junction is')
+    # the names of the SID never cover the name of an aerodrome of the flight, a point of the route, TOC or TOD (the ergonomist, 1 Dec): at the overview and at 5.8
+    c.eq(_overlaps(c.js(_BOXES_JS), ('AMOLO7A', 'MEDAP', 'BO143', 'BO145'), ('LFBO', 'LFPO', 'AMOLO', 'TOC', 'TOD')), [], 'at the overview no name of the SID covers the name of an aerodrome, a route point, TOC or TOD', what='overlaps at the overview')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [1.55, 43.7], zoom: 5.8 }); return true }")
+    c.wait(900)
+    mid = c.js(_TEXTS_ONCE)
+    c.ok('MEDAP' in mid, f'{mid}', 'at 5.8 the junction is named')
+    c.eq(_overlaps(c.js(_BOXES_JS), ('AMOLO7A', 'MEDAP', 'BO143', 'BO145'), ('LFBO', 'LFPO', 'AMOLO', 'TOC', 'TOD'), 2), [], 'at 5.8 a name of the SID leaves the aerodromes, the route points, TOC and TOD readable, with a visible gap', what='overlaps at 5.8')
+    # nearer, with the zoom of the constraints: every point, its constraints, as before
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [1.55, 43.7], zoom: 8.5 }); return true }")
+    c.wait(900)
+    near = c.js(_TEXTS_ONCE)
+    c.ok(all(t in near for t in ('RW14R', 'BO140', 'BO143', 'BO145', '4000', 'AMOLO7A')) and ('MEDAP' in near or 'AMOLO' in near), f'{near}', 'with the zoom of the constraints: every point is named, with its constraint (the junction by the SID or, since the SID comes after the route, by the route)')
+    # a junction that the route already names is not written twice: the route goes through MEDAP
+    f = next(d[1] for d in docs if d[0] == PATH)
+    f['route']['points'].insert(1, {'id': 'MEDAP', 'lat': 43.921567, 'lon': 2.021647})
+    c.open('maps', docs=docs, flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S.route.path && window.__mp.S.route.path.some(p => p.origin === 'sid'))", timeout=12000, what='the path holds the SID again')
+    c.wait(800)
+    again = c.js(_TEXTS_ONCE)
+    c.le(again.count('MEDAP'), 1, 'a junction the route already names is written once', what=f'{again}')
+
+
+# ------------------------------------------------------------------------------------------------------ D354
+@case('D354', 'SOG-0760 (a): the name of a SID drawn in full is written even where no place is free — a dense neighbourhood of aerodromes does not silence it (what is drawn is named)', 'D',
+      tags=('maps',), screens=False, designs=('standard', 'metro'), night=False,
+      rule="SOG-0760 (the user, 1 Dec 2026, recipe: « la SID était tracée en entier, sans aucun nom »; the ergonomist: what is drawn is named): SOG-0569 wrote the name of a procedure only where a place was free, and the aerodromes (rank 1) took the room in a dense neighbourhood (an invented set of aerodromes around the SID here): the SID stayed without a name; the name is now painted at its first place when none is free (the names of the procedures are painted last)")
+def d354(c):
+    import random
+    docs = _lfbo_docs()
+    rnd = random.Random(3)
+    for d in docs:
+        if d[0].endswith('/aerodromes.json'):
+            d[1]['data'] += [{'icao': f'XD{i:02d}', 'name': f'DENSE AERODROME {i}', 'lat': 43.5 + rnd.random() * .6, 'lon': 1.2 + rnd.random() * 1.5, 'elev': 100,
+                              'public': True, 'hardLen': 1500 + i * 20} for i in range(200)]
+    c.open('maps', docs=docs, flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S.route.path && window.__mp.S.route.path.some(p => p.origin === 'sid'))", timeout=12000, what='the path holds the SID')
+    c.wait(800)
+
+    def seen():                                               # the drawing may be one round late on a loaded machine: read again (a name that is never written stays red)
+        for _ in range(6):
+            if 'AMOLO7A' in c.js(_TEXTS_ONCE):
+                return True
+            c.wait(400)
+        return False
+    got = {'overview': seen()}
+    # two names of the flight never cover each other: the name of the SID (forced when no place is free) goes before its own points, the point whose name would touch it is silent
+    c.eq(_overlaps(c.js(_BOXES_JS), ('AMOLO7A',), ('MEDAP', 'BO140', 'BO143', 'BO145')), [], 'at the overview, in the dense scene, the name of the SID does not cover the name of one of its own points', what='name over its own point')
+    for z in (5.8, 7):
+        c.js("(z) => { window.__mp.S.map.jumpTo({ center: [1.55, 43.7], zoom: z }); return true }", z)
+        c.wait(900)
+        got[z] = seen()
+    c.eq(got, {'overview': True, 5.8: True, 7: True}, 'the name of the SID is written at the overview, at 5.8 and at 7, with 200 aerodromes around it', what='name written')
+    c.js("(z) => { window.__mp.S.map.jumpTo({ center: [1.55, 43.7], zoom: z }); return true }", 5.8)
+    c.wait(900)
+    c.eq(_overlaps(c.js(_BOXES_JS), ('AMOLO7A',), ('LFBO', 'LFPO', 'AMOLO', 'TOC', 'TOD')), [], 'in the dense scene the name of the SID does not cover the name of an aerodrome of the flight, a route point, TOC or TOD', what='dense overlaps')
+
+
+# ------------------------------------------------------------------------------------------------------ D355
+_PROF_TEXTS = """async () => { const o = CanvasRenderingContext2D.prototype.fillText, got = [];
+  CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (this.canvas !== window.__mp.S.canvas) got.push(String(t)); return o.call(this, t, ...a) };
+  try { const V = await import('/modules/maps/profile_view.js'); V.drawProfile(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) }
+  finally { CanvasRenderingContext2D.prototype.fillText = o }
+  return got }"""
+
+
+def _prof_open(c, short=False, via=None):
+    docs = _lfbo_docs()
+    f = next(d[1] for d in docs if d[0] == PATH)
+    if short:                                                 # an invented arrival 135 NM from the departure: the SID covers a third of the width
+        for d in docs:
+            if d[0].endswith('/aerodromes.json'):
+                d[1]['data'].append({'icao': 'LFXA', 'name': 'INVENTED XA', 'lat': 44.2, 'lon': 4.1, 'elev': 100, 'public': True, 'hardLen': 2000})
+        f['route']['arr'] = 'LFXA'
+        f['route']['points'][2] = {'id': 'LFXA', 'lat': 44.2, 'lon': 4.1}
+    if via:                                                   # the route goes through a point of the SID
+        f['route']['points'].insert(1, via)
+    c.open('maps', docs=docs, flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S.route.path && window.__mp.S.route.path.some(p => p.origin === 'sid'))", timeout=12000, what='the path holds the SID')
+    c.wait(1500)
+    return c.js(_PROF_TEXTS)
+
+
+@case('D355', 'SOG-0760 (d): the vertical profile names the points of the SID like those of the route, and the SID on its segment like an airway (a long route, a short one)', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule="SOG-0760 (the user, 1 Dec 2026: « le profil vertical n'affiche pas non plus les points intermédiaires »; the ergonomist's rule (d)): the points of the SID and of the STAR of the flight are named under the section like those of the route, after them, where the placer has room (when it lacks: a point with a drawn constraint, then the junction with the route, the other end, the intermediate points); the name of the procedure is written on its segment by the label of an airway (same rank, same rule for a narrow segment); a point the route already names is not written twice; the approach, the distances and the legs of the route are unchanged (noMark only for the approach)")
+def d355(c):
+    long = _prof_open(c)
+    c.ok('AMOLO7A' in long, f'{long}', 'the name of the SID is written on its segment (a long route: the SID covers a few screen pixels)')
+    c.ok(any(t in long for t in ('BO140', 'MEDAP', 'BO145')), f'{long}', 'points of the SID are named under the section')
+    c.ok('BO140' in long, f'{long}', 'the point that carries a drawn constraint (BO140, at least 4 000 ft) comes first when the room lacks')
+    c.ok('RW14R' not in long, f'{long}', 'no threshold name under the section: the departure aerodrome has its own')
+    c.ok({'LFBO', 'AMOLO', 'LFPO'} <= set(long), f'{long}', 'the points of the route are all named, as before')
+    short = _prof_open(c, short=True)
+    c.ok('AMOLO7A' in short and all(t in short for t in ('BO140', 'MEDAP', 'BO145')), f'{short}', 'a short route (the SID on a third of the width): the name of the SID and its points are written')
+    # a point of the SID that the route already names is written once
+    via = _prof_open(c, via={'id': 'MEDAP', 'lat': 43.921567, 'lon': 2.021647})
+    c.le(via.count('MEDAP'), 1, 'a point that the route names is not written twice', what=f'{via}')
+
+
+# ------------------------------------------------------------------------------------------------------ D356
+@case('D356', 'SOG-0760 (a): the names of the procedures and of their points never cover the name or the ring of an aerodrome of the flight (departure, arrival, alternate), a route point, TOC or TOD', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0760 (the ergonomist's verdict of 1 Dec 2026): « un nom ne recouvre JAMAIS le nom ni l'anneau d'un terrain du vol, ni un point de la route, TOC ou TOD »; seen on the captures: a point of the approach over the name of the arrival, the name of a STAR over the ring of the alternate; the aerodromes of the flight are reserved (never painted over), the names of the SID and of the STAR come after the route in the closed list and slide along their trace to a place that leaves those readable")
+def d356(c):
+    f = _proc_flight()
+    c.open('maps', docs=fdocs(f) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.sid)", timeout=12000, what='the chosen procedures are read')
+    c.js(_COV_PIN, ['LFRS', 47.1569, -1.6078])
+    c.wait(1500)
+    boxes = c.js(_BOXES_JS)
+    names = ('XX1A', 'XX2B', 'XF01', 'XT01', 'XT02', 'XS01', 'XS02', 'XS03', 'I31')
+    others = ('LFRS', 'LFML', 'LFMT', 'LUGEN', 'NEPIX', 'TOC', 'TOD')
+    c.ok(any(b['t'] in others for b in boxes), f'{[b["t"] for b in boxes]}', 'the aerodromes and the route points are written')
+    c.eq(_overlaps(boxes, names, others), [], 'no name of a procedure or of its points covers the name of an aerodrome of the flight, a route point, TOC or TOD', what=str([(b['t'], round(b['x0']), round(b['y0'])) for b in boxes if b['t'] in names + others]))

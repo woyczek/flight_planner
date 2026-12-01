@@ -88,7 +88,8 @@ export function clearance(data) {
   let after = '',
     from = 0;
   for (const m of data.marks || [])
-    if (m && typeof m.name === 'string' && m.name && Number.isFinite(m.s) && m.s <= k.best.s + 1) {
+    if (m && !m.proc && typeof m.name === 'string' && m.name && Number.isFinite(m.s) && m.s <= k.best.s +
+      1) { // SOG-0760 (d) : un point de la SID ou de la STAR n'est pas le point de la route d'où l'on compte
       after = m.name;
       from = m.s;
     }

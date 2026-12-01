@@ -381,7 +381,8 @@ function markAt(x) {
   let best = null,
     bd = 12.5;
   for (const m of S.prof?.marks || []) {
-    const d = m.name ? Math.abs(MapsProfile.xOf(g, m.s) - x) : Infinity;
+    const d = m.name && !m.proc ? Math.abs(MapsProfile.xOf(g, m.s) - x) :
+      Infinity; // SOG-0760 (d) : un point de la SID ou de la STAR n'est pas un point de la route (celui de Carburant)
     if (d < bd) {
       bd = d;
       best = m.name;

@@ -500,7 +500,13 @@
       ti: points[i].ti,
       awy: !!points[i].awy,
       lat: points[i].lat,
-      lon: points[i].lon
+      lon: points[i].lon,
+      // SOG-0760 (d) : un point de la SID ou de la STAR du vol (proc), son rôle et sa contrainte dessinée : ses noms viennent après ceux de la route
+      ...(points[i].proc ? {
+        proc: points[i].proc,
+        role: points[i].role,
+        cons: !!points[i].cons
+      } : {})
     }));
     const ok = r => r?.at ? r : r && +r.fpm > 0 && +r.kt > 0 ? {
       fpm: Math.abs(+r.fpm),
@@ -594,9 +600,10 @@
     // deux rangées ; un nom qui n'a de place sur aucune n'est pas posé (comme les repères de distance : les derniers points d'une route serrée ne s'entassent pas) ; le départ
     // et l'arrivée gardent la leur : l'arrivée fait reculer les noms qui la gênent
     const visible = data.marks.filter(m => inWin(m.s)),
+      routeMarks = visible.filter(m => !m.proc),
       placed = [],
       ends = () => [0, 1].map(r => Math.max(-Infinity, ...placed.filter(q => q.row === r).map(q => q.tx + q.w / 2)));
-    visible.forEach((m, i) => {
+    routeMarks.forEach((m, i) => {
       const x = padL + (W - padL - padR) * (m.s - s0) / dspan,
         dist = `${(m.s / NM).toFixed(m.s / NM < 10 ? 1 : 0)} NM`,
         w = Math.max(ctx.measureText(m.name).width, ctx.measureText(dist).width) + 8 * scale,
@@ -606,7 +613,7 @@
           return tx - w / 2 >= e[0] ? 0 : tx - w / 2 >= e[1] ? 1 : -1;
         };
       let row = pick();
-      if (row < 0 && i === visible.length - 1)
+      if (row < 0 && i === routeMarks.length - 1)
         while (row < 0 && placed.length >
           1) { // l'arrivée : les noms qui la gênent (jamais le départ) s'effacent, du plus proche au plus loin
           placed.splice(placed.length - 1, 1);
@@ -621,6 +628,24 @@
         row
       });
     });
+    // SOG-0760 (d) : les points de la SID et de la STAR du vol, après ceux de la route, là où il reste de la place (jamais sur un nom déjà posé, sur l'une des deux
+    // rangées) ; quand elle manque : d'abord un point qui porte une contrainte dessinée, puis la jonction avec la route, l'autre bout, les intermédiaires
+    const order = m => m.cons ? 0 : m.role === 'join' ? 1 : m.role === 'far' ? 2 : 3;
+    for (const m of visible.filter(q => q.proc && q.name).sort((p, q) => order(p) - order(q) || p.s - q.s)) {
+      const x = padL + (W - padL - padR) * (m.s - s0) / dspan,
+        dist = `${(m.s / NM).toFixed(m.s / NM < 10 ? 1 : 0)} NM`,
+        w = Math.max(ctx.measureText(m.name).width, ctx.measureText(dist).width) + 8 * scale,
+        tx = Math.min(W - padR - w / 2, Math.max(padL + w / 2, x)),
+        row = [0, 1].find(r => placed.every(q => q.row !== r || Math.abs(tx - q.tx) >= (w + q.w) / 2));
+      if (row !== undefined) placed.push({
+        m,
+        x,
+        dist,
+        tx,
+        w,
+        row
+      });
+    }
     const
       padB = (H < 200 && !placed.some(q => q.row) ? 38 : 64) * scale;
     ctx.restore();
@@ -808,6 +833,32 @@
         w: xb - xa
       });
     }
+    // SOG-0760 (d) : le nom de la SID et de la STAR du vol sur leur tronçon, comme celui d'une voie (même étiquette, même rang, même règle d'un tronçon
+    // étroit : elle garde sa largeur, centrée sur le tronçon, posée sur la première place libre avec un trait de rappel) ; au niveau du tracé prévu, hors de lui d'abord
+    for (const b of data.procBands || []) {
+      const sa = Math.max(b.s0, s0),
+        sb = Math.min(b.s1, s0 + dspan);
+      if (!(sb > sa)) continue;
+      const mid = (sa + sb) / 2,
+        k = data.samples.reduce((best, q, i) => Math.abs(q.s - mid) < Math.abs(data.samples[best].s - mid) ? i : best, 0),
+        py = data.plan?.alt?.[k],
+        y = Number.isFinite(py) ? Y(py) : Y(bottom);
+      labels.push({
+        entered: false,
+        soft: false,
+        proc: true,
+        rank: 'awy',
+        col: '#6a1b9a',
+        x: X(mid),
+        y0: y,
+        y1: y,
+        text: b.name,
+        sub: '',
+        xa: X(sa),
+        xb: X(sb),
+        w: X(sb) - X(sa)
+      });
+    }
     // relief (profil maximal du corridor)
     ctx.beginPath();
     ctx.moveTo(X(vis[0].s), Y(0));
@@ -868,6 +919,20 @@
       iB = H - padB - (strictLabels ? reserveBottom : 0);
     let skipped = 0,
       placedZones = 0;
+    // SOG-0760 (d, l'ergonome) : les lettres d'une étiquette de bande (espace, voie, nom de la SID ou de la STAR) ne sont jamais traversées par le trait du plan : les
+    // étiquettes sont peintes APRÈS le trait (late), à fond blanc ; le nom d'une procédure cherche d'abord une place que le trait ne traverse pas
+    const late = [],
+      planPts = data.plan ? data.samples.map((q, i) => data.plan.alt[i] == null ? null : [X(q.s), Y(data.plan.alt[i])]) : [],
+      hitsPath = r => planPts.some((p, i) => {
+        const a = planPts[i - 1];
+        if (!p || !a) return false;
+        for (let t = 0; t <= 1; t += .125) {
+          const x = a[0] + (p[0] - a[0]) * t,
+            y = a[1] + (p[1] - a[1]) * t;
+          if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
+        }
+        return false;
+      });
     const more = strictLabels ? {
       x0: iR - 34 * scale,
       y0: iT,
@@ -890,9 +955,10 @@
           y
         });
       const ok = r => r.y0 >= iT - 2 && r.y1 <= iB && r.x0 >= iL - 1 && r.x1 <= iR + 1;
-      const cands = [rect(cx(l.x), Math.max(iT + hgt / 2, (Math.max(l.y0, iT) + l.y1) / 2)), rect(cx(l.x), l.y0 - hgt / 2 - 2 * scale),
-        rect(cx(l.x), l.y1 + hgt / 2 + 2 * scale)
-      ];
+      const c3 = [rect(cx(l.x), Math.max(iT + hgt / 2, (Math.max(l.y0, iT) + l.y1) / 2)), rect(cx(l.x), l.y0 - hgt / 2 - 2 * scale),
+          rect(cx(l.x), l.y1 + hgt / 2 + 2 * scale)
+        ],
+        cands = l.proc ? [c3[1], c3[2], c3[0]] : c3; // le nom d'une procédure : au-dessus ou au-dessous du tracé d'abord, pas dessus
       const xs = [l.x, (l.xa + l.x) / 2, (l.x + l.xb) / 2, l.xa + w / 2, l.xb - w / 2, l.x - w, l.x + w, l.x - 2 * w, l.x + 2 * w].map(
         cx);
       for (let y = iT + hgt / 2; y <= iB - hgt / 2; y += hgt / 2)
@@ -903,7 +969,10 @@
       const r = placedZones >= maxLabels ? null : ask({
         rank: l.rank,
         key: `zone:${l.text}|${l.sub}|${Math.round(l.xa)}`,
-        boxes: strictLabels ? cands.filter(c => ok(c) && near(c)) : [...cands.filter(ok), cands[0]],
+        boxes: strictLabels ? (l.proc ? [...cands.filter(c => ok(c) && near(c) && !hitsPath(c)), ...cands.filter(c => ok(c) && near(
+          c) && hitsPath(c))] : cands.filter(c => ok(c) && near(c))) : [...(l.proc ? cands.filter(c => ok(c) && !hitsPath(c)) : []),
+          ...cands.filter(ok), cands[0]
+        ],
         force: strictLabels ? false : 'reserve'
       });
       if (!r) {
@@ -911,27 +980,33 @@
         continue;
       }
       placedZones++;
-      if (r.y1 < l.y0 || r.y0 > l.y1 || r.x < l.xa || r.x > l.xb) { // trait de rappel vers la bande
-        const bx = Math.min(l.xb, Math.max(l.xa, r.x)),
-          by = Math.min(l.y1, Math.max(Math.max(l.y0, iT), r.y));
+      late.push(() => {
+        ctx.save();
+        ctx.textAlign = 'center';
+        if (r.y1 < l.y0 || r.y0 > l.y1 || r.x < l.xa || r.x > l.xb) { // trait de rappel vers la bande
+          const bx = Math.min(l.xb, Math.max(l.xa, r.x)),
+            by = Math.min(l.y1, Math.max(Math.max(l.y0, iT), r.y));
+          ctx.strokeStyle = l.col;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(r.x, r.y < by ? r.y1 : r.y0);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,.88)';
+        ctx.fillRect(r.x0, r.y0, w, hgt);
         ctx.strokeStyle = l.col;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(r.x, r.y < by ? r.y1 : r.y0);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,.88)';
-      ctx.fillRect(r.x0, r.y0, w, hgt);
-      ctx.strokeStyle = l.col;
-      ctx.lineWidth = .8;
-      ctx.strokeRect(r.x0, r.y0, w, hgt);
-      ctx.fillStyle = l.col;
-      ctx.font = `bold ${f}px Arial, sans-serif`;
-      ctx.fillText(l.text, r.x, l.sub ? r.y - f * .55 : r.y);
-      ctx.font = `${f * .9}px Arial, sans-serif`;
-      ctx.fillText(l.sub, r.x, r.y + f * .6);
-      ctx.font = `${f}px Arial, sans-serif`;
+        ctx.lineWidth = .8;
+        ctx.strokeRect(r.x0, r.y0, w, hgt);
+        ctx.fillStyle = l.col;
+        ctx.font = `bold ${f}px Arial, sans-serif`;
+        ctx.fillText(l.text, r.x, l.sub ? r.y - f * .55 : r.y);
+        ctx.font = `${f * .9}px Arial, sans-serif`;
+        ctx.fillText(l.sub, r.x, r.y + f * .6);
+        ctx.font = `${f}px Arial, sans-serif`;
+
+        ctx.restore();
+      });
     }
     if (more && skipped) {
       ctx.fillStyle = 'rgba(255,255,255,.9)';
@@ -1094,6 +1169,7 @@
         ctx.fillText(t, x, y);
       }
     }
+    for (const paint of late) paint(); // les étiquettes de bandes, après le trait du plan
     // les mots du plafond de l'aéronef (SOG-0722) : une seule place, le bord haut du profil, HORS du cadre, alignés à droite, en gris ; dans l'échelle un court échantillon du trait puis « Plafond : FL110 », au-dessus de
     // l'échelle « Plafond : FL110 ↑ » sans échantillon ; la bande est celle que padT lui réserve
     if (ceilText && ceilFt > bottom) {

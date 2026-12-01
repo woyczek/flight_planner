@@ -1117,7 +1117,8 @@
         layer: 'points',
         rank: 'aerodrome',
         key: ad.icao || label,
-        force: ad.end ? 'paint' : false, // un terrain de la route : toujours écrit, la route n'en écrit pas un second
+        force: ad.end ? 'reserve' :
+        false, // un terrain de la route : toujours écrit ET réservé (SOG-0760 : aucun nom de procédure ne le recouvre), la route n'en écrit pas un second
         anchor: p,
         boxes: [at(p.y + s * 1.9)],
         around: [at(p.y - s * 1.9 - +labelFont - 2)], // au-dessus du symbole, quand la route traverse le dessous (SPEC § 3)
