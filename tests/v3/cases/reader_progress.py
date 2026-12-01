@@ -1,4 +1,4 @@
-"""Area K - the PROGRESS of the readers by State for the layer « Voies et points » (SOG-0754, lot 1, 1 Dec 2026).
+"""Area K - the PROGRESS of the readers by State for the layers « Voies et points » and « Procédures » (SOG-0754, lots 1 and G3, 1 Dec 2026).
 
 « La couleur dit l'avancement des lecteurs » (the user, Q-0166): a pure function (`aip/progress.py`) turns the profiles and the table of the public references into a state, a degree and a cause per State; `frame/aerodb/reader_progress.json` is that result, generated and committed, never touched by hand. Nothing here reads the workstation or the atlas of the user.
 
@@ -121,3 +121,55 @@ def k796(c):
     c.eq(private, [], 'nothing private in the table: codes, sections, counts, families, publishers, days of the publisher', what='public')
     datasets = {sid: (sources.load()[sid]['reader'], states[sources.load()[sid]['zone']]['reads'], states[sources.load()[sid]['zone']]['done']) for sid in ('sia', 'nats', 'enaire')}
     c.eq(datasets, {'sia': ('sia', 'dataset', 4), 'nats': ('aixm5', 'dataset', 4), 'enaire': ('aixm5', 'dataset', 4)}, 'SIA, NATS and ENAIRE read an AIXM dataset (the family that their profile already names, no field of its own): every route segment and every designated point of the State, so the four sections, said as a dataset and never as sections read', what='datasets')
+
+
+def entry(i, zones, kinds=(), reader='proc_layouts'):
+    return {'id': i, 'reader': reader, 'zones': tuple(zones), 'kinds': tuple(kinds)}
+
+
+@case('K798', 'Reader progress, SOG-0754 lot G3 (1): the layer « Procédures » from the register of the readers and the counts of the charts — `n` is the kinds (SID, STAR, IAC) that the reference has for the State OR that its reader is PROVED to read, a State is up to date when every kind is read, to resume when one is not (or when no kind is proved: degree « — »), to do when the register DECLARES it without a reader (even with no chart) or the reference has a chart of a kind and no reader reads it; a State in neither has no line; types are checked',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, 1 Dec 2026): « {n} = sortes de la référence ∪ sortes lues ; « À faire » : au moins un original de la sorte et aucun lecteur, OU un État que le registre déclare sans lecteur, même sans original ; sans original ni ligne au registre : « Pas de source » ; une sorte sans cas n\'est pas lue » — an invented register and invented counts')
+def k798(c):
+    _tools()
+    import proc_readers
+    from aip import progress as P
+    c.eq(P.PROC_KINDS, proc_readers.KINDS, 'the closed list of kinds of the layer is the one of the register', what='kinds')
+    registry = [entry('all', ('xa',), ('SID', 'STAR', 'IAC')), entry('part', ('xb',), ('SID',)), entry('blind', ('xc',)), entry('norefs', ('xd',), ('IAC',)), entry('none', ('xe', 'xf'), reader=None),
+                entry('both', ('xg',), ('SID',)), entry('second', ('xg',), ('STAR',)), entry('notazone', (), ('SID',)), 'junk', {'id': 'weird', 'reader': 'proc', 'zones': 7}]
+    references = {'xa': {'procedures': {'SID': 5, 'IAC': 2}}, 'xb': {'procedures': {'SID': 1, 'STAR': 4, 'IAC': 2}}, 'xc': {'procedures': {'SID': 1}}, 'xe': {'procedures': {'STAR': 1}}, 'xh': {'procedures': {'IAC': 3}},
+                  'xi': {'procedures': {'XYZ': 3, 'SID': 0, 'STAR': True}}, 'xj': [1], 'xk': {'documents': []}, 'xg': {'procedures': {'IAC': 1}}}
+    out = P.derive_procedures(registry, references)
+    c.eq({z: (v['state'], v['cause'], v['done'], v['n'], v['read'], v['unread']) for z, v in out.items()}, {
+        'xa': ('up-to-date', 'all-read', 3, 3, ['SID', 'STAR', 'IAC'], []),
+        'xb': ('to-resume', 'kinds-unread', 1, 3, ['SID'], ['STAR', 'IAC']),
+        'xc': ('to-resume', 'kinds-unproved', None, None, [], []),
+        'xd': ('up-to-date', 'all-read', 1, 1, ['IAC'], []),
+        'xe': ('to-do', 'reader-to-write', 0, 1, [], ['STAR']),
+        'xf': ('to-do', 'reader-to-write', 0, 0, [], []),
+        'xg': ('to-resume', 'kinds-unread', 2, 3, ['SID', 'STAR'], ['IAC']),
+        'xh': ('to-do', 'reader-to-write', 0, 1, [], ['IAC'])},
+        'a reader proved on every kind is up to date (even when the reference has fewer), one that is not is to resume with the kinds unread, a reader with no proved kind is to resume with « — », a State declared without a reader is to do even with no chart, a State with a chart and no reader is to do, two entries of a State add their kinds; a State in neither, a count that is not a count, a kind that is not one, a register line that is not one: no line, never an exception', what='states')
+    c.eq(({z: out[z]['referenced'] for z in ('xa', 'xd', 'xe', 'xf', 'xh')}, out['xb']['documents'], out['xa']['source'], out['xa']['family'], out['xh']['source'], out['xa']['reads'], out['xh']['reads']),
+         ({'xa': True, 'xd': False, 'xe': True, 'xf': False, 'xh': True}, 7, 'all', 'proc_layouts', None, 'kinds', None),
+         'the facts of a line: the reference has charts for the State or not (the reference is what the user RETAINED), the number of charts, the entry of the register and its family, the same fields as the layer of the routes', what='facts')
+    c.eq(sorted(P.derive_procedures(registry, {'xa': {'procedures': 'x'}})), ['xa', 'xb', 'xc', 'xd', 'xe', 'xf', 'xg'], 'a register alone gives a line for each State that it names (a reference that is not a table adds none)', what='register alone')
+
+
+@case('K799', 'Reader progress, SOG-0754 lot G3 (2): the COMMITTED layer « Procédures » of frame/aerodb/reader_progress.json — the States that the register proves (France, the United States, the United Kingdom, Ireland, Italy, Spain), the States with a reader and no proved kind (Austria, Belgium, Germany, Georgia, Armenia), the States without a reader (to do), the degrees, and nothing private (K796 compares the whole file to the function: it is fresh)',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, 1 Dec 2026): « reader_progress.json porte la couche ; la ligne fixe sur la faiblesse de la référence est un texte d\'écran (BUGS) » — read on the committed files')
+def k799(c):
+    _tools()
+    import proc_readers
+    text = (ROOT / 'frame' / 'aerodb' / 'reader_progress.json').read_text(encoding='utf-8')
+    layer = json.loads(text)['procedures']
+    states = layer['states']
+    c.eq((layer['layer'], layer['sections'], list(states) == sorted(states)), ('procedures', ['SID', 'STAR', 'IAC'], True), 'the layer names itself and its closed list of kinds; the States are sorted', what='head')
+    by = lambda state, cause=None: sorted(z for z, v in states.items() if v['state'] == state and (cause is None or v['cause'] == cause))
+    c.eq((by('up-to-date'), by('to-resume', 'kinds-unproved'), by('to-resume', 'kinds-unread')), (['es', 'ie', 'it', 'us'], ['am', 'at', 'be', 'de', 'ge'], ['fr', 'gb']), 'the States that the register proves on every kind that they have, the readers with no proved kind, the readers that miss a kind', what='readers')
+    declared = {z for e in proc_readers.READERS if e['reader'] is None for z in e['zones']}
+    c.eq((sorted(declared), sorted(z for z in by('to-do') if z in declared)), (['ca', 'dk', 'fo', 'gl', 'se'], ['ca', 'dk', 'fo', 'gl', 'se']), 'the States that the register declares with no reader are to do, with or without a chart', what='declared none')
+    c.eq({z: (v['done'], v['n']) for z, v in states.items() if z in ('fr', 'gb', 'us', 'pt')}, {'fr': (1, 3), 'gb': (1, 3), 'us': (3, 3), 'pt': (0, 3)}, 'the degrees: « {read} kinds read of {n} known »', what='degrees')
+    private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'password', 'token', 'deposit', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
+    c.eq(private, [], 'nothing private: codes, kinds, counts, the id of an entry of the register', what='public')

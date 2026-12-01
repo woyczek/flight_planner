@@ -1,5 +1,444 @@
 {
  "layer": "routes-points",
+ "procedures": {
+  "layer": "procedures",
+  "sections": [
+   "SID",
+   "STAR",
+   "IAC"
+  ],
+  "states": {
+   "am": {
+    "cause": "kinds-unproved",
+    "documents": 0,
+    "done": null,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": null,
+    "publisher": null,
+    "read": [],
+    "reads": "kinds",
+    "referenced": false,
+    "source": "ead-am",
+    "state": "to-resume",
+    "unread": []
+   },
+   "at": {
+    "cause": "kinds-unproved",
+    "documents": 0,
+    "done": null,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": null,
+    "publisher": null,
+    "read": [],
+    "reads": "kinds",
+    "referenced": false,
+    "source": "ead-at",
+    "state": "to-resume",
+    "unread": []
+   },
+   "be": {
+    "cause": "kinds-unproved",
+    "documents": 3,
+    "done": null,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": null,
+    "publisher": null,
+    "read": [],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-be",
+    "state": "to-resume",
+    "unread": []
+   },
+   "ca": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 0,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": []
+   },
+   "de": {
+    "cause": "kinds-unproved",
+    "documents": 0,
+    "done": null,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": null,
+    "publisher": null,
+    "read": [],
+    "reads": "kinds",
+    "referenced": false,
+    "source": "ead-de",
+    "state": "to-resume",
+    "unread": []
+   },
+   "dk": {
+    "cause": "reader-to-write",
+    "documents": 2,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID"
+    ]
+   },
+   "ee": {
+    "cause": "reader-to-write",
+    "documents": 1,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "STAR"
+    ]
+   },
+   "es": {
+    "cause": "all-read",
+    "documents": 1,
+    "done": 1,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": 1,
+    "publisher": null,
+    "read": [
+     "SID"
+    ],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-es",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "fm": {
+    "cause": "reader-to-write",
+    "documents": 12,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID",
+     "STAR",
+     "IAC"
+    ]
+   },
+   "fo": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 0,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": []
+   },
+   "fr": {
+    "cause": "kinds-unread",
+    "documents": 1107,
+    "done": 1,
+    "edition": null,
+    "family": "proc_sia",
+    "n": 3,
+    "publisher": null,
+    "read": [
+     "IAC"
+    ],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "sia-eaip",
+    "state": "to-resume",
+    "unread": [
+     "SID",
+     "STAR"
+    ]
+   },
+   "gb": {
+    "cause": "kinds-unread",
+    "documents": 658,
+    "done": 1,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": 3,
+    "publisher": null,
+    "read": [
+     "SID"
+    ],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-uk",
+    "state": "to-resume",
+    "unread": [
+     "STAR",
+     "IAC"
+    ]
+   },
+   "ge": {
+    "cause": "kinds-unproved",
+    "documents": 1,
+    "done": null,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": null,
+    "publisher": null,
+    "read": [],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-ge",
+    "state": "to-resume",
+    "unread": []
+   },
+   "gl": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 0,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": []
+   },
+   "gr": {
+    "cause": "reader-to-write",
+    "documents": 1,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "STAR"
+    ]
+   },
+   "hr": {
+    "cause": "reader-to-write",
+    "documents": 1,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "STAR"
+    ]
+   },
+   "hu": {
+    "cause": "reader-to-write",
+    "documents": 1,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "STAR"
+    ]
+   },
+   "ie": {
+    "cause": "all-read",
+    "documents": 1,
+    "done": 3,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": 3,
+    "publisher": null,
+    "read": [
+     "SID",
+     "STAR",
+     "IAC"
+    ],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-ie",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "it": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 1,
+    "edition": null,
+    "family": "proc_layouts",
+    "n": 1,
+    "publisher": null,
+    "read": [
+     "IAC"
+    ],
+    "reads": "kinds",
+    "referenced": false,
+    "source": "ead-it",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "lt": {
+    "cause": "reader-to-write",
+    "documents": 1,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 1,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "STAR"
+    ]
+   },
+   "pt": {
+    "cause": "reader-to-write",
+    "documents": 156,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID",
+     "STAR",
+     "IAC"
+    ]
+   },
+   "se": {
+    "cause": "reader-to-write",
+    "documents": 5,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID",
+     "STAR",
+     "IAC"
+    ]
+   },
+   "so": {
+    "cause": "reader-to-write",
+    "documents": 4,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID",
+     "STAR",
+     "IAC"
+    ]
+   },
+   "tf": {
+    "cause": "reader-to-write",
+    "documents": 15,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "SID",
+     "STAR",
+     "IAC"
+    ]
+   },
+   "us": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 3,
+    "edition": null,
+    "family": "proc_cifp",
+    "n": 3,
+    "publisher": null,
+    "read": [
+     "SID",
+     "STAR",
+     "IAC"
+    ],
+    "reads": "kinds",
+    "referenced": false,
+    "source": "faa-cifp",
+    "state": "up-to-date",
+    "unread": []
+   }
+  }
+ },
  "schema": 1,
  "sections": [
   "ENR 3.1",

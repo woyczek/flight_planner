@@ -18,10 +18,10 @@ BASE_DEFAULT = 'origin/v3'
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
     ('tests/v3/cases/proc_kinds.py', ['K797'], 'Kinds of procedures proved on invented pages'),
-    ('tools/aip/progress.py', ['K794', 'K795', 'K796'], 'Progress of the readers by State, one pure function'),
-    ('tools/build_reader_progress.py', ['K794', 'K795', 'K796'], 'Generator of the committed table of the progress of the readers'),
-    ('frame/aerodb/reader_progress.json', ['K794', 'K795', 'K796'], 'Committed table of the progress of the readers'),
-    ('tests/v3/cases/reader_progress.py', ['K794', 'K795', 'K796'], 'Progress of the readers: the function, the generator, the committed table'),
+    ('tools/aip/progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Progress of the readers by State, one pure function'),
+    ('tools/build_reader_progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Generator of the committed table of the progress of the readers'),
+    ('frame/aerodb/reader_progress.json', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Committed table of the progress of the readers'),
+    ('tests/v3/cases/reader_progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Progress of the readers: the function, the generator, the committed table'),
     ('tools/build_source_references.py', ['K787', 'K788', 'K789'], 'Table of the public references drawn from the source atlas'),
     ('frame/aerodb/source_references.json', ['K787', 'K788', 'K789'], 'Committed table of the public references of the sources'),
     ('tests/v3/cases/source_references.py', ['K787', 'K788', 'K789'], 'Source references: public only, aligned with the cards and the profiles'),
