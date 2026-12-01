@@ -883,3 +883,21 @@ case I73 asserts the set of aimbe, naviair, enav and skyguide in the list and th
 for sia, nats, enaire, airnav, avians, lfv and navpt; with a rule by rhythm in source_set, I73 is
 RED on these five lines (the four lose their set, navpt gets one); with the way of the profile it
 is green. K179 stays green.
+
+1 December 2026 - SOG-0741: the verb base/collect (tools/regen/base_collect.py), the launcher side of
+the screen of the collection of Finland. { source, action: status | assemble | drop } and nothing
+else (L197): the arguments are checked like the identifiers of the profiles (2 to 24 signs, no
+path, `fullmatch`: a trailing newline does not pass), the reserve is the folder that base_upload
+fixes (data/local/collections/<source>/), the bounds are those of the reception (32 MB a PDF,
+512 MB a source, 120 PDFs, seven days a PDF, one hour a part; 20 minutes the assembly) and are
+not repeated here. It is a WRITER: neither READ_ONLY nor PARALLEL (it goes through alone, like a
+build), and it refuses while a merge waits in data/ (the same guard as the upload; « busy » is the
+queue of the jobs itself). « status » is answered even then, and says `collection: false` for a
+source whose profile has no atomicCollection (the page asks it of the sources that take a PDF; it
+learns there which of them are collections, with no State named one by one). It also says `known`
+(the routes the workstation has today: the last built base of the zone) and `installed` (the
+set installed, read from its file with the rule of the profile: the day deposited, the last
+amendment, the number of distinct routes, and `verified`: the index of the publisher confirmed it,
+written by the capture of its site, never for a deposit), so that the screen compares before the
+installation and says the installed state after a reload. The completeness is DECLARED by the user: nothing here
+proves it.

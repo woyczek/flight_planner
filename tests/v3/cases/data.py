@@ -12585,3 +12585,89 @@ def l196(c):
     src = (ROOT / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
     c.ok("'austrocontrol'" not in src and "'fintraffic'" not in src, '', 'base_state.py names neither Austria nor Finland: POINT_SOURCES reads the profiles')
     c.check_errors()
+
+
+@case('L197', 'Données: the launcher verb base/collect (SOG-0741, the collection of Finland): { source, action } and nothing else, a WRITER job (neither read-only nor parallel), « status » says what the reserve holds (the NAMES of the routes) and that a source is not a collection, « drop » empties the reserve of THIS source only, « assemble » refuses an empty reserve or a source that is no collection, stops between two pieces when the page cancels (the reserve untouched), and nothing is written while a merge waits in data/', 'L', tags=('data',), static=True, phone=False,
+      rule='SOG-0741 (the ergonomist and Sécurisation, through the relay, 1 Dec 2026): base/collect is the verb of the screen of the collection (frame/aerodb/INTEGRATION.md: « neither READ_ONLY nor PARALLEL, with the guard busy / merge pending of the upload »); the bounds are those of base_upload (32 MB a piece, 512 MB a source, 120 pieces, seven days, one hour for a part), checked at the reception; the verb takes no path from the page; invented pieces (a hash and a note), no reading of a real PDF and no request')
+def l197(c):
+    import hashlib
+    import importlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    V = importlib.import_module('regen.base_collect')
+    J = importlib.import_module('regen_jobs')
+    U = importlib.import_module('base_upload')
+    good = {'source': 'fintraffic', 'action': 'status'}
+    c.eq(V.check(good), good, 'the arguments are { source, action }', what='check ok')
+    bad = [None, [], {}, {'source': 'fintraffic'}, {**good, 'path': '/etc'}, {**good, 'action': 'run'}, {**good, 'source': '../x'}, {**good, 'source': 'Fintraffic'}, {**good, 'source': 'a'}, {**good, 'source': 'x' * 25}, {**good, 'source': 'fintraffic\n'}, {**good, 'source': 'fintraffic\x00'}, {**good, 'source': 7}, {**good, 'action': ['drop']}]
+    c.eq([V.check(b) for b in bad], [None] * len(bad), 'anything else is refused: another key, an unknown action, a source that is not an identifier of 2 to 24 signs (no path, no capital)', what='check refuses')
+    key = ('base', 'collect')
+    c.ok(key in V.VERBS and V.VERBS[key][1] is V.check, '', 'the verb is base/collect')
+    c.ok(key not in J.READ_ONLY and key not in J.PARALLEL, str([key in J.READ_ONLY, key in J.PARALLEL]), 'a WRITER job: neither READ_ONLY nor PARALLEL (it goes through alone, like a build)')
+    failed = [] if key in J.REGISTRY else J.load_verbs()   # in a full pass another case has already loaded the verbs: loading them twice would refuse every file (« verb already defined »)
+    c.ok(failed == [] and key in J.REGISTRY, str(failed), 'the launcher loads it with the other verbs, no file refused (tools/regen/base_collect.py)')
+
+    class Job:
+        def __init__(self, stop=False):
+            self.stop, self.steps = stop, []
+
+        def step(self, *a):
+            self.steps.append(a)
+
+        def cancelled(self):
+            return self.stop
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        ctx = {'data': str(data)}
+        run = lambda action, source='fintraffic', stop=False: V.run(Job(stop), {'source': source, 'action': action}, ctx)
+        c.eq(run('status', 'sia'), {'ok': True, 'source': 'sia', 'collection': False}, 'a source that is no collection says so, and nothing more', what='not a collection')
+        st = run('status')
+        c.eq([st['ok'], st['collection'], st['pieces'], st['routes'], st['known'], st['installed']], [True, True, 0, [], [], None], 'an empty reserve: no piece, no route, nothing known, nothing installed', what='empty status')
+        # what the workstation has today (the built base) and the set installed (its file, read bounded): the screen compares and says the state after a reload
+        built = Path(data) / 'sia' / 'base' / 'fi' / '2026-10-29'
+        built.mkdir(parents=True)
+        (built / 'airways.json').write_text(json.dumps({'data': [{'route': 'L1'}, {'route': 'L9'}, {'route': 'L1'}, {'x': 1}]}), encoding='utf-8')
+        zones = Path(data) / 'sia' / 'zones' / 'fi'
+        zones.mkdir(parents=True)
+        (zones / 'fintraffic_fi_enr_20261112_20261201.geojson').write_text(json.dumps({'features': [{'properties': {'sog': 'airway', 'route': 'L1'}}, {'properties': {'sog': 'airway', 'route': 'L1'}}, {'properties': {'sog': 'airway', 'route': 'L2'}}, {'properties': {'sog': 'point'}}]}), encoding='utf-8')
+        st = run('status')
+        c.eq([st['known'], st['installed']], [['L1', 'L9'], {'deposited': '2026-12-01', 'amendment': '2026-11-12', 'routes': 2, 'verified': False}], 'the routes the workstation has today, and the installed set read from its file: the day deposited, the amendment, the number of distinct routes, and that nothing checked it (a deposit)', what='known and installed')
+        (zones / 'fintraffic_fi_enr_20261112_20261201.geojson').write_text(json.dumps({'collection': {'index': {'announced': 2, 'read': 2, 'missing': [], 'unknown': [], 'verified': True}}, 'features': [{'properties': {'sog': 'airway', 'route': 'L1'}}, {'properties': {'sog': 'airway', 'route': 'L2'}}]}), encoding='utf-8')
+        c.eq(run('status')['installed']['verified'], True, 'a set that the publisher\'s index confirmed says so (collection.index.verified, written by the capture)', what='verified')
+        for action in ('assemble', 'drop'):
+            r = run(action, 'sia')
+            c.eq([r.get('ok'), r.get('code')], [False, 'not-a-collection'], f'{action} on a source that is no collection is refused', what=f'{action} sia')
+        r = run('assemble')
+        c.eq([r.get('ok'), r.get('reason'), r.get('code')], [False, 'unrecognised', 'empty-collection'], 'an empty reserve: nothing to assemble', what='empty assemble')
+        # two sources, pieces in each (a name = the hash of the bytes, a note: the route and the date that the identification read)
+        mine, other = Path(data) / 'local' / 'collections' / 'fintraffic', Path(data) / 'local' / 'collections' / 'skyguide'
+        names = []
+        for folder, tag, route in ((mine, b'a', 'L1'), (mine, b'b', 'L2'), (other, b'c', 'Z9')):
+            folder.mkdir(parents=True, exist_ok=True)
+            raw = b'%PDF-1.4 invented ' + tag
+            h = hashlib.sha256(raw).hexdigest()
+            (folder / f'{h}.pdf').write_bytes(raw)
+            (folder / f'{h}.json').write_text(json.dumps({'route': route, 'date': '2026-11-12', 'amdt': '5/2026', 'pages': 1}), encoding='utf-8')
+            if folder is mine:
+                names.append(h + '.pdf')
+        st = run('status')
+        c.eq([st['pieces'], st['routes'], sorted(i['route'] for i in st['items']), st['bytes'] > 0], [2, ['L1', 'L2'], ['L1', 'L2'], True], 'the reserve says the count and the NAMES of the routes read', what='status')
+        r = run('assemble', stop=True)
+        c.eq(r, {'ok': False, 'cancelled': True}, 'the page cancels: the assembly stops before a piece is read', what='cancel')
+        c.eq(sorted(p.name for p in mine.glob('*.pdf')), sorted(names), 'a cancelled assembly leaves the reserve as it was', what='cancel kept')
+        # a merge waits in data/: nothing is written, the status still answers
+        (data / '.git').mkdir()
+        (data / '.git' / 'MERGE_HEAD').write_text('x', encoding='utf-8')
+        for action in ('assemble', 'drop'):
+            r = run(action)
+            c.eq([r.get('ok'), r.get('reason')], [False, 'merge-pending'], f'{action} is refused while a merge waits in data/', what=f'merge {action}')
+        c.eq(run('status')['pieces'], 2, 'the status is read-only and still answers', what='merge status')
+        (data / '.git' / 'MERGE_HEAD').unlink()
+        r = run('drop')
+        c.eq([r.get('ok'), r.get('dropped')], [True, 4], 'drop empties the reserve of THIS source: the two pieces and their notes', what='drop')
+        c.eq([run('status')['pieces'], len(list(other.glob('*.pdf'))), len(list(other.glob('*.json')))], [0, 1, 1], 'and nothing of another source', what='drop only this')
+    for name, want in (('COLLECT_PIECES', 120), ('COLLECT_PIECE', 32 * 1024 * 1024), ('COLLECT_SOURCE', 512 * 1024 * 1024), ('COLLECT_AGE', 7 * 86400), ('COLLECT_TIME', 20 * 60)):
+        c.eq(getattr(U, name), want, f'the bound {name} of the contract is held by base_upload', what=name)
