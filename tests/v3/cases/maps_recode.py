@@ -1751,8 +1751,9 @@ def d68(c):
     c.wait(500)                                 # the hover of the pointer drawn, then the gesture alone is measured
     c.js("() => performance.clearMeasures()")
     c.page.mouse.down()
-    # a continuous drag: 20 moves in a row (no round trip between them, which would let the 150 ms rest pass)
-    c.page.mouse.move(box[0] - 400, box[1] - 120, steps=20)
+    # a continuous drag: 30 moves in a row (no round trip between them, which would let the 150 ms rest pass); 30, not 20: a loaded machine
+    # (8 copies + 2 light) gave the 10-image threshold below no margin at 20 steps (SOG-0757 train 27, the relay of 1 Dec); the threshold stays 10
+    c.page.mouse.move(box[0] - 400, box[1] - 120, steps=30)
     during = c.js("""() => ({ draws: performance.getEntriesByName('maps:draw').map(e => e.duration),
       follows: performance.getEntriesByName('maps:follow').map(e => e.duration),
       lights: performance.getEntriesByName('maps:light').map(e => e.duration),
