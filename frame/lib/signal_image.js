@@ -288,7 +288,7 @@ async function decode(file, env) {
 /** Réduit UNE photo (un File choisi) : { bytes, type: 'jpeg', w, h } ou { why: 'unreadable', detail } ou { why: 'too-big', bytes: le plus petit poids atteint }. Ré-encodée par un canvas en JPEG (accepté
  *  partout : Safari d'iOS n'écrit pas le WebP, il rend alors du PNG), donc l'EXIF de la photo n'est pas recopié ; le plus grand côté à 1 600 px au plus, 400 Ko au plus : la qualité baisse par paliers, puis la
  *  taille ; on ne refuse qu'en tout dernier, en disant le poids atteint. Les métadonnées que l'encodeur écrit lui-même sont ôtées (stripJpegMeta). L'orientation de la photo est appliquée.
- *  limits : { bytes } pour un essai. */
+ *  limits : { bytes, sides, qualities } pour un essai ou pour une autre borne (les captures collées du poste, SOG-0693 : jusqu'à 2 560 px, 1,5 Mio). */
 export async function reduce(file, env = globalThis, limits = {}) {
   const max = limits.bytes || LIMITS.bytes,
     d = await decode(file, env);
@@ -301,7 +301,7 @@ export async function reduce(file, env = globalThis, limits = {}) {
     }
   });
   let least = Infinity;
-  for (const side of [1600, 1280, 1024, 800, 640]) {
+  for (const side of limits.sides || [1600, 1280, 1024, 800, 640]) {
     const k = Math.min(1, side / Math.max(d.w, d.h)),
       w = Math.max(1, Math.round(d.w * k)),
       h = Math.max(1, Math.round(d.h * k)),
@@ -312,7 +312,7 @@ export async function reduce(file, env = globalThis, limits = {}) {
     g.fillStyle = '#fff'; // une transparence ne devient pas du noir
     g.fillRect(0, 0, w, h);
     g.drawImage(d.bmp, 0, 0, w, h);
-    for (const q of [0.82, 0.68, 0.52, 0.4, 0.3]) {
+    for (const q of limits.qualities || [0.82, 0.68, 0.52, 0.4, 0.3]) {
       const blob = await encode(canvas, q);
       if (!blob || blob.type !== 'image/jpeg')
         continue; // un navigateur qui ne sait pas écrire le JPEG rendrait du PNG : jamais accepté ici

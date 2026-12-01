@@ -2362,6 +2362,37 @@ html.f-land.f-fixed.f-full .f-view:not(.f-split):not(.f-over) {
   border-color: var(--sog-accent);
   font-weight: 600
 }
+.f-sg-shot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 6px 0;
+  padding: 4px 4px 4px 4px;
+  border: 1px solid var(--sog-border)
+}
+.f-sg-shot img {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain
+}
+.f-sg-shotrm {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer
+}
+@media (pointer: coarse) {
+  .f-sg-shotrm {
+    min-width: 44px;
+    min-height: 44px
+  }
+}
 .f-sg-where {
   margin: 0 0 var(--sog-gap);
   padding: 8px 10px;
