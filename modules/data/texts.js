@@ -343,13 +343,16 @@ export const TX = {
       'Keine Strecke vom Herausgeber veröffentlicht: die Abschnitte ENR 3.1, 3.2 und 3.3 sind als leer (NIL) erklärt.',
       'Ninguna aerovía publicada por el editor: las secciones ENR 3.1, 3.2 y 3.3 están declaradas vacías (NIL).'
     ],
-    routesSome: ['Voies : sections ENR prouvées vides (NIL) : {nil}. Sections non lues : {unread}.',
-      'Airways: ENR sections proven empty (NIL): {nil}. Sections not read: {unread}.',
-      'Strecken: als leer (NIL) belegte ENR-Abschnitte: {nil}. Nicht gelesene Abschnitte: {unread}.',
-      'Aerovías: secciones ENR probadas vacías (NIL): {nil}. Secciones sin leer: {unread}.'
+    // le repli quand `unread` n'est pas vide (un jeu posé par un ancien lecteur : « non dit par les documents lus », sans cause) — l'état d'abord, des formes invariables
+    routesSome: ['Voies — déclaré vide (NIL) : ENR {nil}. Non dit par les documents lus : ENR {unread}. Relisez avec l’EAD.',
+      'Airways — declared empty (NIL): ENR {nil}. Not said by the documents read: ENR {unread}. Read again with the EAD.',
+      'Strecken — als leer (NIL) erklärt: ENR {nil}. Von den gelesenen Dokumenten nicht gesagt: ENR {unread}. Erneut mit dem EAD lesen.',
+      'Aerovías — declarado vacío (NIL): ENR {nil}. No dicho por los documentos leídos: ENR {unread}. Relea con el EAD.'
     ],
-    routesNone: ['Voies : sections ENR non lues : {unread}.', 'Airways: ENR sections not read: {unread}.',
-      'Strecken: nicht gelesene ENR-Abschnitte: {unread}.', 'Aerovías: secciones ENR sin leer: {unread}.'
+    routesNone: ['Voies — non dit par les documents lus : ENR {unread}. Relisez avec l’EAD.',
+      'Airways — not said by the documents read: ENR {unread}. Read again with the EAD.',
+      'Strecken — von den gelesenen Dokumenten nicht gesagt: ENR {unread}. Erneut mit dem EAD lesen.',
+      'Aerovías — no dicho por los documentos leídos: ENR {unread}. Relea con el EAD.'
     ],
     points: ['{n} points lus.', '{n} points read.', '{n} Punkte gelesen.', '{n} puntos leídos.'],
     // le refus : l'identifiant manquant est dit ET mène au panneau existant ; la page ne montre ni ne demande jamais un identifiant
