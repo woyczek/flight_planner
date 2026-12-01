@@ -4,6 +4,7 @@
   "kind": "enr",
   "publisher": "LVNL",
   "country": "Netherlands",
+  "host": "www.lvnl.nl",
   "contents": [
     "points",
     "airways"
@@ -12,6 +13,7 @@
   "cadence": "airac",
   "licence": "personal",
   "intake": [
+    "fetch",
     "deposit-package"
   ],
   "members": {

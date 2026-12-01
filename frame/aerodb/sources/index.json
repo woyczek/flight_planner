@@ -189,9 +189,10 @@
    "cadence": "airac",
    "personal": true,
    "intake": [
+    "fetch",
     "deposit-package"
    ],
-   "hand": "only"
+   "hand": "fallback"
   },
   {
    "id": "enaire",
@@ -360,9 +361,10 @@
    "cadence": "airac",
    "personal": true,
    "intake": [
+    "fetch",
     "deposit-package"
    ],
-   "hand": "only"
+   "hand": "fallback"
   },
   {
    "id": "nats",

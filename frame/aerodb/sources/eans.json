@@ -4,6 +4,7 @@
   "kind": "enr",
   "publisher": "EANS",
   "country": "Estonia",
+  "host": "aim.eans.ee",
   "contents": [
     "points",
     "airways"
@@ -12,6 +13,7 @@
   "cadence": "airac",
   "licence": "personal",
   "intake": [
+    "fetch",
     "deposit-package"
   ],
   "members": {
