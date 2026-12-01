@@ -26111,8 +26111,8 @@ def k753(c):
         g = json.loads((Path(data) / 'sia' / 'zones' / 'xx' / body['name']).read_text(encoding='utf-8'))
         c.eq((g['editionVerified'], g['pdfSha256'] == body['sha256'], [x['properties']['dir'] for x in g['features'] if x['properties']['sog'] == 'airway']), (False, True, ['FB']), 'the derived file says it carries no verified edition and the hash of the original; the direction is the printed one', what='provenance')
         (code, body), data = deposit([], data_dir=str(Path(td) / 'data2'))
-        c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists(), len(list((Path(data) / 'local' / 'directions').rglob('*.candidate.json')))), (422, 'unread-direction', False, 1),
-             'native evidence that reads nothing: the profile declares a direction layout, the set is NOT installed (no zones/xx), the candidate is kept for the diagnosis', what='unread direction')
+        c.eq((code, body.get('code'), (Path(data) / 'sia' / 'zones' / 'xx').exists(), len(list((Path(data) / 'local' / 'directions').rglob('*.candidate.json')))), (422, 'unread-direction', False, 0),
+             'native evidence that reads nothing: the profile declares a direction layout, the set is NOT installed (no zones/xx), and NO candidate is kept (SOG-0766, the ergonomist: what nothing re-reads is not kept; the last refusal says it)', what='unread direction')
         twin = dict(prof, id='modelais2', file='modelais2_xx_enr_{effective}_{deposit}.geojson')
         (folder / 'modelais2.json').write_text(json.dumps(twin), encoding='utf-8')
         (code, body), data = deposit(f.native(flow='FB'), data_dir=str(Path(td) / 'data3'))

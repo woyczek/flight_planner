@@ -217,7 +217,7 @@ def k878(c):
         else:
             c.eq('installed', 'unread-direction', what='mandatory writer refusal')
         c.eq((Path(folder) / 'sia').exists(), False, what='no source write')
-        c.eq(len(list((Path(folder) / 'local/directions').rglob('*.candidate.json'))), 1, what='retained candidate')
+        c.eq(len(list((Path(folder) / 'local/directions').rglob('*.candidate.json'))), 0, 'no candidate is kept: what nothing re-reads is not kept (SOG-0766, the last refusal says it)', what='no candidate kept')
 
 
 @case('K879', 'Interleaved RNAV: finite dated derivative and explicit NIL remains no-routes', 'K', static=True, tags=('airways-readers',))
