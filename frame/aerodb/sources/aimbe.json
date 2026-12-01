@@ -8,9 +8,10 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": ["deposit-pdf"],
+  "intake": ["ead", "deposit-pdf"],
+  "members": {"enr32": "EB_ENR_3_2_en.pdf"},
   "file": "aimbe_be_enr_{amendment}_{deposit}.geojson",
   "reader": "aim_be_enr",
   "layout": { "parts": ["3.2"] },
-  "cases": ["K505", "K506", "K507", "K508", "K509", "K511", "K512"]
+  "cases": ["K505", "K506", "K507", "K508", "K509", "K511", "K512", "K1042", "K1043"]
 }

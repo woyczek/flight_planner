@@ -7,9 +7,8 @@
   "rank": "primary",
   "cadence": "editions",
   "licence": "personal",
-  "intake": [
-    "deposit-pdf"
-  ],
+  "intake": ["ead", "deposit-pdf"],
+  "members": {"enr32": "LO_ENR_3_2_en.pdf"},
   "id": "austrocontrol",
   "zone": "at",
   "publisher": "Austro Control GmbH",
@@ -25,7 +24,9 @@
     "K816",
     "K817",
     "K818",
-    "K819"
+    "K819",
+    "K1042",
+    "K1043"
   ],
   "layout": {
     "parts": [

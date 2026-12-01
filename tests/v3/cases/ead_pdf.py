@@ -17,7 +17,9 @@ from unittest.mock import patch
 from lib import ROOT, case
 
 SECRET = ('invented-user', 'S3cretWord-invented')
-NAMES = {'anscr': ('cz', 'LK_ENR_3_2_en.pdf'), 'lps': ('sk', 'LZ_ENR_3_2_en.pdf'), 'enav': ('it', 'LI_ENR_3_2_en.pdf')}
+LOT1 = {'anscr': ('cz', 'LK_ENR_3_2_en.pdf'), 'lps': ('sk', 'LZ_ENR_3_2_en.pdf'), 'enav': ('it', 'LI_ENR_3_2_en.pdf')}
+LOT2 = {'naviair': ('dk', 'EK_ENR_3_2_en.pdf'), 'skyguide': ('ch', 'LS_ENR_3_2_en.pdf'), 'austrocontrol': ('at', 'LO_ENR_3_2_en.pdf'), 'aimbe': ('be', 'EB_ENR_3_2_en.pdf')}
+NAMES = {**LOT1, **LOT2}
 
 
 def _tools():
@@ -105,20 +107,20 @@ def k1036(c):
     P = sources.load()
     refs = json.loads((ROOT / 'frame' / 'aerodb' / 'source_references.json').read_text(encoding='utf-8'))['states']
     got = {}
-    for sid, (zone, name) in NAMES.items():
+    for sid, (zone, name) in LOT1.items():
         p = P[sid]
         plan = base_upload.ead_plan(sid)
         got[sid] = (p['intake'], p.get('members'), name in {d['name'] for d in refs[zone]['documents']}, plan, sources.hand_of(p['intake']))
-    c.eq(got, {sid: (['ead', 'deposit-pdf'], {'enr32': name}, True, {'source': sid, 'zone': zone, 'n': 1, 'documents': [name]}, 'only') for sid, (zone, name) in NAMES.items()},
+    c.eq(got, {sid: (['ead', 'deposit-pdf'], {'enr32': name}, True, {'source': sid, 'zone': zone, 'n': 1, 'documents': [name]}, 'only') for sid, (zone, name) in LOT1.items()},
          'EAD first, the deposit by hand as the way out; ONE document, the ENR 3.2, the one of the reference table; the plan says it before the gesture; the hand stays « only »', what='profiles')
     refused = []
-    for sid in ('naviair', 'skyguide', 'austrocontrol', 'aimbe', 'fintraffic'):
+    for sid in ('fintraffic', 'lvnl', 'eans', 'sloveniacontrol', 'navpt'):
         try:
             base_upload.ead_plan(sid)
             refused.append('accepted')
         except base_upload.Refused as r:
             refused.append(r.code)
-    c.eq(refused, ['not-ead'] * 5, 'a source whose profile does not take the EAD is refused (`not-ead`): nothing is taken by the EAD for it', what='others')
+    c.eq(refused, ['not-ead'] * 5, 'a source whose profile does not take the EAD (Finland: a collection by route; the packages of the Netherlands, Estonia and Slovenia; Portugal: its html pages) is refused (`not-ead`): nothing is taken by the EAD for it', what='others')
 
 
 @case('K1037', 'EAD PDF, SOG-0772 (2): the document found is given as BYTES to the writer of the deposit by hand — the same recognition, the same writer, the same names (`<source>-<zone>-<sha256>.pdf`) — in ONE session of the library, ONE document searched by its exact name, and says `via: ead`, `documents: 1`',
@@ -126,7 +128,7 @@ def k1036(c):
       rule='SOG-0772 (the relay, 1 Dec 2026): « UN document cherché par son nom exact, PDF ≤ 32 Mo, posé comme un dépôt (même nom, mêmes bornes, recognise → _write_pdf_enr) »')
 def k1037(c):
     import hashlib
-    for sid, (zone, name) in NAMES.items():
+    for sid, (zone, name) in LOT1.items():
         body = _pdf(1)
         out, files, lib, said = _run(sid, {name: body, 'XX_ENR_3_2_en.pdf': _pdf(2)})
         sha = hashlib.sha256(body).hexdigest()
@@ -199,3 +201,38 @@ def k1041(c):
     c.eq((out.get('ok'), len(calls), SECRET[1] in json.dumps(out, default=str) or SECRET[1] in ' '.join(map(str, said)), SECRET[0] in json.dumps(out, default=str)), (True, 1, False, False), 'the secret is read once for the gesture and is in no answer and no sentence said', what='one reading')
     text = Path(ead_take.__file__).read_text(encoding='utf-8')
     c.eq((len(re.findall(r'_ead_credentials\(', text)), 'ead.json' in text, 'secrets_folder' in text), (1, False, True), 'the module has ONE call of the function that reads the secret, and no other way to the folder of secrets', what='source')
+
+
+@case('K1042', 'EAD PDF, SOG-0772 lot 2 (1): the profiles of Denmark (naviair), Switzerland (skyguide), Austria (austrocontrol) and Belgium (aimbe) take the EAD FIRST and keep the deposit by hand (`intake` [ead, deposit-pdf]); `members.enr32` is the document of the reference table of the State; the plan (ONE document) is known BEFORE the gesture; the hand stays « only »',
+      'K', static=True, tags=('ead-pdf',),
+      rule='SOG-0772 (the relay, 1 Dec 2026, lot 2): « naviair EK_ENR_3_2_en.pdf, skyguide LS_…, austrocontrol LO_…, aimbe seulement si son lecteur passe par le chemin du dépôt PDF que take_pdf alimente » (it does: `receive` recognises the Belgian PDF by its title)')
+def k1042(c):
+    _tools()
+    import base_upload
+    from aip import sources
+    P = sources.load()
+    refs = json.loads((ROOT / 'frame' / 'aerodb' / 'source_references.json').read_text(encoding='utf-8'))['states']
+    got = {}
+    for sid, (zone, name) in LOT2.items():
+        p = P[sid]
+        got[sid] = (p['intake'], p.get('members'), name in {d['name'] for d in refs[zone]['documents']}, base_upload.ead_plan(sid), sources.hand_of(p['intake']))
+    c.eq(got, {sid: (['ead', 'deposit-pdf'], {'enr32': name}, True, {'source': sid, 'zone': zone, 'n': 1, 'documents': [name]}, 'only') for sid, (zone, name) in LOT2.items()},
+         'EAD first, the deposit by hand as the way out; ONE document, the ENR 3.2, the one of the reference table; the plan says it before the gesture; the hand stays « only »', what='profiles')
+
+
+@case('K1043', 'EAD PDF, SOG-0772 lot 2 (2): the gesture on a made-up library installs the set of each of the four sources through the writer of the deposit by hand (the Belgian one included: its reader recognises the PDF by its title in `receive`), one session, the document by its exact name, `via: ead`, `documents: 1`; a document of another source is refused',
+      'K', static=True, tags=('ead-pdf',),
+      rule='SOG-0772 (the relay, lot 2): the same path as lot 1, for the readers of the contract v1 and for the Belgian reader (legacy, recognised by `_aim_be`)')
+def k1043(c):
+    import hashlib
+    for sid, (zone, name) in LOT2.items():
+        body = _pdf(2)
+        info = _info(sid, zone)
+        if sid == 'aimbe':
+            info.pop('pdf_enr')      # the Belgian recognition has no `pdf_enr`: `receive` takes its branch `aimbe`
+        out, files, lib, said = _run(sid, {name: body, 'XX_ENR_3_2_en.pdf': _pdf(3)}, info=info)
+        sets = sorted(k for k in files if k.startswith(f'sia/zones/{zone}/'))
+        c.eq((out.get('ok'), out.get('via'), out.get('documents'), out.get('source'), len(sets), [x for x in lib.calls if x[0] in ('new', 'search', 'fetch')]),
+             (True, 'ead', 1, sid, 1, [('new',), ('search', name[:-4]), ('fetch', name)]), f'{sid}: installed through the writer of the deposit, one session, the document by its exact name', what=sid)
+        other, files2, lib2, said2 = _run(sid, {name: body}, info=_info('lps' if sid != 'lps' else 'anscr', 'sk'))
+        c.eq((other[:2], [f for f in files2 if f.startswith('sia')]), (('refused', 'wrong-source'), []), f'{sid}: a document that another source owns is refused', what=sid + ' wrong source')

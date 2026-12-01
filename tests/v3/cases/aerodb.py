@@ -22367,7 +22367,7 @@ def k736(c):
         name = p['file'].format(effective=day.strftime('%Y%m%d'), deposit=deposit.strftime('%Y%m%d'))
         c.eq(_json_schema_errors(p, schema), [], f'{sid}: the profile is valid against the schema of step 0a', what=sid + ' valid')
         c.eq((p['rank'], p['cadence'], tuple(p['contents']), p['licence'] == 'personal', p['zone'] in [z for z in ('dk', 'it', 'ch') if sid in BS.sources_of(z)], BS.HANDS[sid], p['intake']),
-             (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', ['ead', 'deposit-pdf'] if sid == 'enav' else ['deposit-pdf']),      # SOG-0772 : Italy takes the EAD first, the deposit by hand stays
+             (rank, cadence, tuple(contents), BS.SOURCES[sid].get('personal') == 'licence', True, 'only', ['ead', 'deposit-pdf']),      # SOG-0772 : Denmark, Italy and Switzerland take the EAD first, the deposit by hand stays
              f'{sid}: the profile says what the tables of today say (rank, cadence, contents, licence, zone, intake by hand)', what=sid + ' tables')
         c.eq((p['reader'], _readers.contract_of(p['reader']), name, bool(reader.FILE.fullmatch(name)), p['layout'].get('directionMode'), reader.DIRECTION_LAYOUT['mode']),
              (family, 'v1', reader.file_name(day, deposit), True, mode, mode),
@@ -25586,7 +25586,7 @@ def k731(c):
     BS = importlib.import_module('regen.base_sources')
     rank, cadence, contents = BS.SOURCE_FACTS['aimbe']
     c.eq((be['rank'], be['cadence'], tuple(be['contents']), be['licence'] == 'personal', be['id'] in BS.sources_of(be['zone']), BS.HANDS['aimbe'], be['intake']),
-         (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', ['deposit-pdf']),
+         (rank, cadence, tuple(contents), BS.SOURCES['aimbe'].get('personal') == 'licence', True, 'only', ['ead', 'deposit-pdf']),      # SOG-0772 : Belgium takes the EAD first, the deposit by hand stays
          'the Belgian profile says what the tables of today say of that source (rank, cadence, contents, licence, zone, intake by hand): nothing is changed, nothing reads it yet', what='tables')
 
 
