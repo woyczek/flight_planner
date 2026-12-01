@@ -1,0 +1,123 @@
+"""Area K - the PROGRESS of the readers by State for the layer « Voies et points » (SOG-0754, lot 1, 1 Dec 2026).
+
+« La couleur dit l'avancement des lecteurs » (the user, Q-0166): a pure function (`aip/progress.py`) turns the profiles and the table of the public references into a state, a degree and a cause per State; `frame/aerodb/reader_progress.json` is that result, generated and committed, never touched by hand. Nothing here reads the workstation or the atlas of the user.
+
+Rules covered
+  * K794 the function on invented profiles and references: the closed list of sections, what a reader reads (its `members` and its `layout.parts`, nothing else), the four states and the five causes, the union rule of `n`, a profile with no degree, a State absent from the reference, a State with no reader;
+  * K795 the generator: the same bytes as the function, `--check` (0 or 1), an unreadable table of references refused (2), nothing written but the file;
+  * K796 the COMMITTED table: equal to the function on the real profiles and the committed references (otherwise STALE, red), public only, and EVERY reader is described — no State is `reader-undescribed` at the delivery.
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from lib import ROOT, case
+
+
+def _tools():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def profile(sid, zone, reader='family_x', members=None, parts=None, contents=('points', 'airways'), publisher='Publisher X'):
+    p = {'id': sid, 'zone': zone, 'reader': reader, 'publisher': publisher, 'contents': list(contents)}
+    if members:
+        p['members'] = members
+    if parts is not None:
+        p['layout'] = {'parts': parts}
+    return p
+
+
+def ref(*sections, editions=('2026-11-26',)):
+    return {'documents': [{'name': f'DOC {s}.pdf', 'section': s} for s in sections], 'editions': list(editions)}
+
+
+@case('K794', 'Reader progress, SOG-0754 lot 1 (1): the function reads two files and nothing else — what a reader reads is the sections that its `members` and its `layout.parts` name (of the CLOSED list ENR 3.1, 3.2, 3.3, 4.4), `n` is the sections that the reference has for the State OR that the reader reads, a State is up to date when every section is read, to resume when one is not (or when the degree cannot be said), to do when the reference has it and no profile reads it; the causes are closed codes; only public facts leave it',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, on the word of the user, 1 Dec 2026): « une liste close de sections, écrite une fois ; {n} = toutes les sections que la référence a pour l\'État ; États : À jour, À reprendre, À faire ; un profil sans degré : À reprendre, degré « — » ; ES : État absent de la référence » — invented profiles and references')
+def k794(c):
+    _tools()
+    from aip import progress as P
+    c.eq(P.SECTIONS, ('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4'), 'the closed list of sections of the layer, written once', what='sections')
+    c.eq([P.sections_read(profile('a', 'xa', members={'points': 'eAIP/XA-ENR 4.4-en-GB.html', 'routes': ['eAIP/XA-ENR 3.2 L1-en-GB.html'], 'cover': 'XA-cover.html', 'gen': 'XA-GEN 0.1-en.html'})),
+          P.sections_read(profile('b', 'xb', parts=['3.2', '3.3'])), P.sections_read(profile('c', 'xc')), P.sections_read(profile('d', 'xd', parts=['5.1', 'x', 7])),
+          P.sections_read(profile('e', 'xe', members={'enr31': 'EY_ENR_3_1_en.pdf', 'enr44': 'EY_ENR_4_4_en.pdf'}, parts=['3.2']))],
+         [('ENR 3.2', 'ENR 4.4'), ('ENR 3.2', 'ENR 3.3'), None, None, ('ENR 3.1', 'ENR 3.2', 'ENR 4.4')],
+         'the sections are read in the names of the `members` (the cover and the GEN are not sections) and in `layout.parts`; a profile that names none has no degree; a part outside the list is ignored', what='read')
+    profiles = {p['id']: p for p in (
+        profile('full', 'xa', parts=['3.1', '3.2', '3.3', '4.4']), profile('some', 'xb', parts=['3.2']), profile('blind', 'xc'), profile('nothere', 'xd', parts=['3.2']),
+        profile('merged', 'xe', parts=['3.2', '4.4']), profile('space', 'xf', parts=['3.2'], contents=('airspace',)), profile('aixm', 'xh', reader='aixm5'), profile('aixm4', 'xi', reader='sia'))}
+    references = {'xh': ref('ENR 4.4'), 'xa': ref('ENR 3.2'), 'xb': ref('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4', editions=('2026-03-19', '2026-11-26')), 'xc': ref('ENR 3.2'), 'xe': ref('ENR 3.1', 'ENR 3.3', 'ENR 4.4'), 'xg': ref('ENR 3.2', 'ENR 3.3')}
+    out = P.derive(profiles, references)
+    brief = {z: (v['state'], v['cause'], v['done'], v['n'], v['read'], v['unread']) for z, v in out.items()}
+    c.eq(brief, {
+        'xa': ('up-to-date', 'all-read', 4, 4, ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4'], []),
+        'xb': ('to-resume', 'sections-unread', 1, 4, ['ENR 3.2'], ['ENR 3.1', 'ENR 3.3', 'ENR 4.4']),
+        'xc': ('to-resume', 'reader-undescribed', None, None, [], []),
+        'xd': ('up-to-date', 'all-read', 1, 1, ['ENR 3.2'], []),
+        'xh': ('up-to-date', 'all-read', 4, 4, ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4'], []),
+        'xi': ('up-to-date', 'all-read', 4, 4, ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4'], []),
+        'xe': ('to-resume', 'sections-unread', 2, 4, ['ENR 3.2', 'ENR 4.4'], ['ENR 3.1', 'ENR 3.3']),
+        'xg': ('to-do', 'reader-to-write', 0, 2, [], ['ENR 3.2', 'ENR 3.3'])},
+        'a reader that reads every section is up to date (even when the reference has fewer: a dataset), one that does not is to resume with the sections named, a profile without a degree is to resume with « — », a State that a reader reads and the reference lacks keeps its state (`referenced: false`), a reader of an AIXM dataset (the families `sia` and `aixm5`) counts for the four sections whatever the reference has, a reference with no reader is to do with its documents; a profile that gives neither routes nor points (airspace only) is not of the layer; a section that the reader reads and the atlas has not kept counts (xe: 3.2)', what='states')
+    c.eq(({z: out[z]['referenced'] for z in ('xa', 'xd', 'xh', 'xg')}, {z: out[z]['reads'] for z in ('xa', 'xh', 'xi', 'xg')}), ({'xa': True, 'xd': False, 'xh': True, 'xg': True}, {'xa': 'sections', 'xh': 'dataset', 'xi': 'dataset', 'xg': None}),
+         'the line says whether the reference has the State (a debt of the reference when it does not) and whether the reader reads sections or a dataset (a card never says « read: ENR 3.1… » for a dataset)', what='mentions')
+    c.eq((out['xb']['source'], out['xb']['family'], out['xb']['publisher'], out['xb']['edition'], out['xb']['documents'], out['xg']['source'], out['xg']['family'], out['xg']['publisher'], out['xg']['documents'], out['xd']['edition']),
+         ('some', 'family_x', 'Publisher X', '2026-11-26', 4, None, None, None, 2, None), 'the facts of a line: the profile, the family of the reader, the publisher of the profile, the latest edition of the reference, the documents of the reference; nothing for a State with no profile or no reference', what='facts')
+    leaks = [k for v in out.values() for k in v if k not in {'state', 'cause', 'source', 'family', 'publisher', 'read', 'unread', 'done', 'n', 'documents', 'edition', 'referenced', 'reads'}]
+    c.eq((leaks, sorted(out) == list(out), set(P.STATES) == {'up-to-date', 'to-resume', 'to-do'}, {v['cause'] for v in out.values()} <= set(P.CAUSES)), ([], True, True, True), 'a line carries only the public fields, the States are sorted, the states and the causes are the closed ones', what='public')
+    weird = P.derive({'p': profile('p', 'xa', parts=['3.2'])}, {'xa': [1, 2], 'xb': 7, 'xc': {'documents': 3, 'editions': 'x'}, 'xd': {'documents': [None, 1, {'section': 'ENR 3.2'}], 'editions': [4, '2026-11-26']}})
+    c.eq({z: (v['state'], v['n'], v['edition']) for z, v in weird.items()}, {'xa': ('up-to-date', 1, None), 'xd': ('to-do', 1, '2026-11-26')}, 'a line of the references that is not a table (a list, a number, a document that is not one) is read as no line, never an exception, and a State with no reader and nothing to read has no line', what='types')
+    twice = P.derive({**profiles, 'second': profile('second', 'xb', parts=['3.3', '4.4'])}, references)
+    c.eq((twice['xb']['read'], twice['xb']['done'], twice['xb']['source']), (['ENR 3.2', 'ENR 3.3', 'ENR 4.4'], 3, 'second'), 'two profiles of a State: the sections they read are added', what='two profiles')
+
+
+@case('K795', 'Reader progress, SOG-0754 lot 1 (2): the generator writes the same bytes as the function (atomically, nothing else), `--check` says whether the file is the one that the function gives (0 or 1) and a table of references that cannot be read is refused (2)',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, 1 Dec 2026): « frame/aerodb/reader_progress.json, généré et commité, jamais retouché à la main ; un cas le dit périmé s\'il diverge de la fonction » — invented references')
+def k795(c):
+    _tools()
+    import build_reader_progress as B
+    from aip import sources
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        refs, out = Path(td) / 'refs.json', Path(td) / 'out.json'
+        refs.write_text(json.dumps({'schema': 1, 'states': {'xg': ref('ENR 3.2')}}), encoding='utf-8')
+        run = lambda *a: subprocess.run([sys.executable, str(ROOT / 'tools' / 'build_reader_progress.py'), '--references', str(refs), '--out', str(out), *a], capture_output=True, text=True, encoding='utf-8', timeout=60)
+        first = run()
+        debt = 'debt of the reference' in first.stderr
+        body = out.read_text(encoding='utf-8')
+        want = B.text(B.build(sources.load(), {'xg': ref('ENR 3.2')}))
+        ok = run('--check').returncode
+        out.write_text(body.replace('"to-do"', '"to-resume"'), encoding='utf-8')
+        stale = run('--check').returncode
+        refs.write_text('not json', encoding='utf-8')
+        broken = run().returncode
+        c.eq((first.returncode, body == want, ok, stale, broken, sorted(p.name for p in Path(td).iterdir()), debt), (0, True, 0, 1, 2, ['out.json', 'refs.json'], True), 'the command writes the table, `--check` says 0 when it is the one of the function and 1 when it is not, an unreadable table of references is refused, nothing else is written, and the report of the run lists the States that a reader reads and the reference lacks (a debt of the reference)', what='command')
+    table = json.loads(body)
+    c.eq((table['schema'], table['layer'], table['sections']), (1, 'routes-points', ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4']), 'the table names its layer and the closed list of its sections', what='head')
+
+
+@case('K796', 'Reader progress, SOG-0754 lot 1 (3): the COMMITTED table frame/aerodb/reader_progress.json is the one that the function gives on the real profiles and the committed references (otherwise it is STALE: red), it is public only, and every reader is DESCRIBED — no State says « reader-undescribed » at the delivery; the datasets (SIA, NATS, ENAIRE) are read as datasets (the four sections), from the family of the profile, with no field of its own',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0754 (the ergonomist, 1 Dec 2026): « AeroDB décrit les sept profils anciens dans le même lot : aucun État dans ce cas à la livraison ; un cas le dit périmé s\'il diverge de la fonction ; contenu public seulement » — read on the committed files')
+def k796(c):
+    _tools()
+    import build_reader_progress as B
+    from aip import sources
+    path = ROOT / 'frame' / 'aerodb' / 'reader_progress.json'
+    text = path.read_text(encoding='utf-8')
+    references = json.loads((ROOT / 'frame' / 'aerodb' / 'source_references.json').read_text(encoding='utf-8'))['states']
+    want = B.text(B.build(sources.load(), references))
+    c.eq(text == want, True, 'the committed table is the one that the function gives: if a profile or the references change, it is regenerated (`python tools/build_reader_progress.py`), never edited', what='fresh')
+    table = json.loads(text)
+    states = table['states']
+    c.eq({z: v['cause'] for z, v in states.items() if v['cause'] == 'reader-undescribed'}, {}, 'every profile of the layer says what its reader reads (`members` or `layout.parts`): no State is « undescribed »', what='described')
+    c.eq(({z: v['state'] for z, v in states.items() if not v['referenced']}, {z: v['state'] for z, v in states.items() if v['cause'] == 'reader-to-write'}), ({'es': 'up-to-date'}, {'hu': 'to-do'}), 'the two States that the reference does not tell are named: Spain has a reader (a dataset: up to date) and no line of the reference (a debt of the reference), Hungary is in the reference and has no reader (to do)', what='named')
+    private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'C:\\\\', 'password', 'token', 'deposit', 'address', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
+    c.eq(private, [], 'nothing private in the table: codes, sections, counts, families, publishers, days of the publisher', what='public')
+    datasets = {sid: (sources.load()[sid]['reader'], states[sources.load()[sid]['zone']]['reads'], states[sources.load()[sid]['zone']]['done']) for sid in ('sia', 'nats', 'enaire')}
+    c.eq(datasets, {'sia': ('sia', 'dataset', 4), 'nats': ('aixm5', 'dataset', 4), 'enaire': ('aixm5', 'dataset', 4)}, 'SIA, NATS and ENAIRE read an AIXM dataset (the family that their profile already names, no field of its own): every route segment and every designated point of the State, so the four sections, said as a dataset and never as sections read', what='datasets')
