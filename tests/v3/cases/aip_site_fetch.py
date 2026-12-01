@@ -480,6 +480,12 @@ def k781(c):
         with patch.object(data_sync, 'merge_pending', return_value='waiting'):
             files4, errors4 = run(waiting)
         c.eq((files4, len(errors4), waiting.calls), ([], 1, []), 'while a merge waits in data/ nothing is asked of the site and nothing is written', what='merge pending')
+        for p in (Path(data) / 'sia' / 'zones' / 'xx').glob('*.geojson'):
+            p.unlink()
+        from aip import site_collection
+        with patch.object(site_collection, 'take', return_value={'ok': True, 'edition': '2026-11-12', 'pieces': 0, 'unchanged': True, 'result': None}):
+            files6, errors6 = run(Site())
+        c.eq((files6, len(errors6)), ([], 1), 'an edition said installed whose set was removed in between is an error that is said, never an exception of the job', what='vanished')
         other = dict(prof, id='fintraffic', intake=['deposit-pdf'])
         other.pop('host', None)
         (folder / 'fintraffic.json').write_text(json.dumps(other), encoding='utf-8')

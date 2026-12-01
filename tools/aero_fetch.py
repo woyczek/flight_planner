@@ -642,9 +642,12 @@ def fintraffic(data, today=None, get=None):
     folder = os.path.join(data, 'sia', 'zones', profile['zone'])
     if got['unchanged']:      # l'édition en vigueur est déjà posée et vérifiée contre l'index : rien n'a été relu
         rule = sets.Rule(profile)
-        names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
-        name = max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n))
-        return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': got['edition'], 'unchanged': True}], []
+        try:
+            names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
+            name = max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n))
+            return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': got['edition'], 'unchanged': True}], []
+        except (OSError, ValueError):      # le jeu posé a disparu entre le test et la liste (nettoyé par ailleurs) : une erreur dite, jamais une exception du travail
+            return [], [f'{label} : le jeu installé n\'est plus dans data/ ; relancez la mise à jour']
     result = got['result']
     return [{'name': result['name'], 'bytes': os.path.getsize(os.path.join(folder, result['name'])), 'features': result['points'] + result['segments'], 'edition': got['edition'], 'pieces': got['pieces'], 'unchanged': False}], []
 
