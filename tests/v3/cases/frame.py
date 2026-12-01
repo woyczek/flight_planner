@@ -13807,3 +13807,41 @@ def a420(c):
     c.page.set_input_files('[data-shots]', {'name': 'IMG_0002.png', 'mimeType': 'image/png', 'buffer': _noise_png(200, 150)})
     c.until("document.querySelector('[data-shotslist]').textContent.includes('IMG_0002.png')", timeout=30000, what='the photo is reduced and listed')
     c.check_errors()
+
+
+@case('A421', "Settings › Administration › Keys: the EAD Basic block says it is a PERSONAL account and what it serves, with the names of the gestures as their screens write them (SOG-0754)", 'A',
+      tags=('settings',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule="SOG-0754 (the ergonomist, 1 Dec): the EAD Basic block says what the credentials are (the user's own account, to create on the EUROCONTROL site, not a company key), that they are given once to the launcher (secrets/), never shown again, never in the data, and what they serve: « Lire les procédures de … » (Fuel, Map: one aerodrome per gesture) and, in Data, « Mettre à jour » and « Lire avec l'EAD » ; the names are those of the TX tables of the modules in each language, never translated again by the card; no « free », no link to register")
+def a421(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True,
+              'relaxNav': False, 'host': 'TEST', 'lan': False}
+    secrets = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}},
+                       'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = status if path.endswith('/__setup/status') else secrets if path.endswith('/__setup/secrets') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"admin\"] li[data-admin=\"keys\"]')", what='the Administration card lists the keys panel')
+    if c.count('[data-group="admin"]') and not c.js("document.querySelector('[data-group=\"admin\"]').open"):
+        c.tap('[data-group="admin"] > summary')
+    loaded = r"performance.getEntriesByType('resource').map(r => r.name).filter(n => /modules\/(data\/texts|fuel\/procedures_texts)\.js/.test(n)).length"
+    c.eq(c.js(loaded), 0, 'the Settings screen drawn, the keys panel still closed: no table of texts of another module was read', what='no import before the panel')
+    c.tap('[data-admin="keys"] > button')
+    hint = '[data-adminpanel="keys"] [data-card="ead"] [data-eadhint]'
+    c.until(f"!!document.querySelector('{hint}')", what='the EAD Basic block is shown')
+    # what the user must read, in the language of the run (the names between the quotes are those of the modules' tables)
+    want = {
+        'fr': "Ce sont les identifiants de votre compte EAD Basic : un compte personnel, à créer par vous sur le site d’EUROCONTROL, pas une clé de la compagnie. Donnés une seule fois au lanceur de cet ordinateur (dossier secrets/), jamais réaffichés, jamais dans les données. Ils servent à « Lire les procédures de … » (un terrain par geste) et, dans Données, à « Mettre à jour » et à « Lire avec l’EAD ».",
+        'en': "These are the credentials of your EAD Basic account: a personal account, to be created by you on the EUROCONTROL website, not a company key. Given once to this computer’s launcher (secrets/ folder), never shown again, never in the data. They are used by “Read the procedures of …” (one aerodrome per gesture) and, in Data, by “Update” and “Read with the EAD”.",
+        'de': "Das sind die Zugangsdaten Ihres EAD-Basic-Kontos: ein persönliches Konto, das Sie selbst auf der Website von EUROCONTROL anlegen, kein Schlüssel der Fluggesellschaft. Einmalig dem Starter dieses Rechners übergeben (Ordner secrets/), nie wieder angezeigt, nie in den Daten. Sie dienen zu „Verfahren von … lesen“ (ein Flugplatz pro Geste) und, in Daten, zu „Aktualisieren“ und „Mit dem EAD lesen“.",
+        'es': "Son las credenciales de su cuenta EAD Basic: una cuenta personal, que usted crea en el sitio de EUROCONTROL, no una clave de la aerolínea. Se entregan una sola vez al lanzador de este equipo (carpeta secrets/), no se vuelven a mostrar, nunca están en los datos. Sirven para «Leer los procedimientos de …» (un aeródromo por gesto) y, en Datos, para «Actualizar» y «Leer con el EAD».",
+    }[c.lang]
+    c.until(f"document.querySelector('{hint}').textContent.includes('{ {'fr': 'Mettre', 'en': 'Update', 'de': 'Aktualisieren', 'es': 'Actualizar'}[c.lang] }')", what='the sentence of the uses is written with the names of the gestures')
+    c.eq(norm(c.text(hint)), norm(want), 'the block says a personal account, where it is kept, and what it serves, with the names of the gestures', what='EAD hint')
+    c.eq(c.js(loaded), 2, 'opening the panel read the two tables of texts', what='the two tables')
+    c.eq(c.js(r"performance.getEntriesByType('resource').map(r => r.name).filter(n => /modules\/(data|fuel)\/(?!texts\.js|procedures_texts\.js|meta\.js)[a-z_]+\.js/.test(n))"), [], 'no other file of the Data or Fuel module (code, state, listeners) was loaded', what='no module code')
+    text = c.text(hint).lower()
+    c.ok(not any(w in text for w in ('gratuit', 'free', 'kostenlos', 'gratis', 'http', 'www.')), text, 'no « free », no link to register')
