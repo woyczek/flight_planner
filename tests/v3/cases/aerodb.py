@@ -25636,7 +25636,7 @@ def k738(c):
           'a number': refused([good[0].replace('1.0 NM', '9.0 NM')]), 'outside the window': refused([good[0].replace(' 450', ' 350')]), 'future date': refused(good, when=datetime.date(2026, 8, 1)), 'too many pages': refused([good[0]] * 201)},
          {'other State': 'not-enr', 'other part': 'not-routes', 'no date': 'no-amendment', 'no leg': 'no-routes', 'no page': 'not-enr', 'a number': 'no-routes', 'outside the window': 'no-routes', 'future date': 'no-amendment', 'too many pages': 'too-many-pages'},
          'every refusal is one of the closed list, with its reason: another State, another part, an amendment without a date, no leg confirmed (a distance that disagrees, a point outside the window of the layout), no page, a date too far after the deposit, too many pages', what='refusals')
-    c.ok(all(x in common.REASONS for x in ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'too-many-objects', 'bad-values')) and len(common.REASONS) == 7, str(common.REASONS), 'the closed list of the refusals has the seven reasons that the screen says')
+    c.ok(all(x in common.REASONS for x in ('not-enr', 'not-routes', 'no-amendment', 'too-many-pages', 'no-routes', 'no-points', 'too-many-objects', 'bad-values')) and len(common.REASONS) == 8, str(common.REASONS), 'the closed list of the refusals has the eight reasons that the screen says (`no-points` since SOG-0745: its sentence is the one of the screen, asked of BUGS with the lot)')
     try:
         common.Refusal('anything', 'x')
         invented = 'accepted'

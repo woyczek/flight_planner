@@ -133,7 +133,7 @@
       }
     },
     "members": {
-      "description": "The members of a package or of an edition that the reader takes: an object ROLE -> NAME (cover, points, gen, routes…; the keys have the form of those of layout, 16 at most), the value a name or a list of 64 names at most. A name is a RELATIVE path inside the package or the edition: plain segments separated by « / », four at most, none of which begins with a dot (so neither « . » nor « .. »), e.g. « eAIP/XX-ENR 4.4-en-GB.html ». Allowed for deposit-package and for fetch.",
+      "description": "The members of a package or of an edition that the reader takes: an object ROLE -> NAME (cover, points, gen, routes…; the keys have the form of those of layout, 16 at most), the value a name or a list of 64 names at most. A name is a RELATIVE path inside the package or the edition: plain segments separated by « / », four at most, none of which begins with a dot (so neither « . » nor « .. »), e.g. « eAIP/XX-ENR 4.4-en-GB.html ». Allowed for deposit-package, for fetch and for ead (the documents of the library, by role).",
       "type": "object",
       "maxProperties": 16,
       "propertyNames": { "pattern": "^[a-z][A-Za-z0-9_]{0,31}$" },

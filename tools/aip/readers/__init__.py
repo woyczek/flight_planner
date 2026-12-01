@@ -24,6 +24,7 @@ TABLE = {
     'indsub_package': ('aip.readers.indsub_package', 'v1-package'),      # the eAIP packages with one table per route (the Netherlands, SOG-0743 lot B)
     'annex_package': ('aip.readers.annex_package', 'v1-package'),      # the eAIP packages in the layout « Table-row-type » (Estonia, SOG-0743 lot B)
     'rowtype_package': ('aip.readers.rowtype_package', 'v1-package'),      # the eAIP pages whose rows say their type in an attribute (Norway, SOG-0744 lot C)
+    'fra_points': ('aip.readers.fra_points', 'v1-package'),      # a State whose route sections are published NIL and whose ENR 4.4 gives designated points (Lithuania, SOG-0745 lot D)
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 
