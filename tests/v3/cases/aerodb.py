@@ -17901,6 +17901,10 @@ def k371(c):
     ctx = RF.context(legs, 'EDDF', 'LFMN')
     ctx['known'], ctx['fl'], ctx['alt'] = None, 350, {'BBB': 35000, 'CCC': 20000}
     cond = lambda t: RF.condition(t, dict(ctx), Rad())
+    c.eq([cond('DEP QQQQ & ABV FL265 IN ZZFRA'), cond('ABV FL265 IN ZZFRA & DEP QQQQ'), cond('DEP EDDF & ABV FL265 IN ZZFRA'), cond('EXC ARR QQQQ & ABV FL265 IN ZZFRA')], [False, False, None, True],
+         'an unknown level belongs to its atom: FALSE AND UNKNOWN is false in either order; TRUE AND UNKNOWN stays unknown; an exception with a false arrival cannot apply', what='unknown atom scope')
+    c.eq(cond('ABV FL075 A. DEP QQQQ & VIA AAA B. ARR QQQQ'), None,
+         'an unconsumed sub-list is not flattened into a conjunction to manufacture a false result', what='unknown structure')
     c.eq([cond('1. ARR (LFMN, LFML)'), cond('1. ARR (LFML)'), cond('ARR LFMN & VIA (AAA L607 CCC)')], [True, False, True],
          'a numbered list of ONE item is that item; the conditions that were read are read as before', what='one item')
     c.eq([cond('ARR LFMN EXC A. VIA (AAA L607 CCC) B. VIA (EEE DCT FFF)'), cond('ARR LFMN EXC A. VIA (EEE DCT FFF) B. VIA (GGG DCT HHH)'), cond('ARR LFMN EXC I) VIA (EEE DCT FFF) II) DEP EDDF'), cond('ARR LFMN EXC A. VIA (EEE DCT FFF) B. VIA (GGG DCT HHH) EXC I) DEP EDDF')],
@@ -20691,7 +20695,7 @@ def k519(c):
     block = fly([row('ZZ5007', '(H1, UH1)', 'P2', 'P3', 'NOT AVBL FOR TFC')], lanes, {'Q2': (50.6, 4.5)})
     legs = [(l['via'], l['start']['id'], l['end']['id']) for l in block['legs']]
     c.ok(('UH1', 'P2', 'P3') not in legs and any(w == 'UH2' for w, _a, _b in legs), str(legs), 'a prohibition written « (H1, UH1) P2–P3, not available for traffic » is avoided by the SEARCH: the route takes UH2 by Q2 (red before: the shorter UH1 P2–P3, the rule silently dropped)')
-@case('K520', 'Route engine, SOG-0561 lot 2: a condition of the RAD written as numbered alternatives (an OR) is TRUE as soon as one alternative is true, even when another alternative carries a level that is not read ("2. ARR ZZCC & ABV FL100 IN ZZ") — before, the level guard refused the whole text (LF2272, one of the nine errors of a real validation: the arrival EIDW was listed in alternative 1 and the rule stayed « unread »)',
+@case('K520', 'Route engine, SOG-0561 lot 2: a condition of the RAD written as numbered alternatives (an OR) is TRUE as soon as one alternative is true, even when another alternative carries a level that is not read ("2. ARR ZZBB & ABV FL100 IN ZZ") — before, the level guard refused the whole text (LF2272, one of the nine errors of a real validation: the arrival EIDW was listed in alternative 1 and the rule stayed « unread »)',
       'K', static=True,
       rule='The ergonomist through the relay, 23 Nov 2026 (SOG-0561, lot 2: « le OU des alternatives numérotées avant le garde-fou de niveau »). `condition` looked for level words on the WHOLE text before it read the numbered alternatives; an alternative that is decided true makes an OR true whatever the others say, and an alternative that is not read stays « not decided » (it never makes a rule violated by itself). Invented base, rules written like LF2272',
       )
@@ -20701,7 +20705,7 @@ def k520(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     from route_engine import plan as P, view as V
     row = lambda rid, way, a, b, util: ['NEW', '29 OCT 2026 [2611]', 'UFN', rid, way, a, b, '', util, 'H24', 'S', 'invented', '', 'ZZACC', 'ZZ']
-    unread_alt = '2. ARR ZZCC & ABV FL100 IN ZZ'      # a level « in a space »: not read
+    unread_alt = '2. ARR ZZBB & ABV FL100 IN ZZ'      # arrival TRUE, so the unknown level keeps this branch undecided; ARR ZZCC would now make the conjunction FALSE
     rules = [row('ZZ6001', 'UH1', 'P1', 'P2', 'NOT AVBL FOR TFC' + chr(10) + '1. VIA P3' + chr(10) + unread_alt),      # alternative 1 true (the flight flies P3): violated, by the rule read on the route
              row('ZZ6002', 'UH1', 'P2', 'P3', 'NOT AVBL FOR TFC' + chr(10) + '1. VIA N1' + chr(10) + unread_alt),      # alternative 1 false, alternative 2 not read: not decided, stays unread
              row('ZZ6003', 'UH1', 'P3', 'P4', 'ONLY AVBL FOR TFC' + chr(10) + '1. VIA P3' + chr(10) + unread_alt),      # alternative 1 true: the traffic is allowed, nothing to report, decided

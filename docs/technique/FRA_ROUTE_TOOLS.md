@@ -122,6 +122,29 @@ The witnesses are the cases K1011-K1017 (`tests/v3/cases/rad_diagnostics.py`, in
 the evaluation, the two codes of a schedule and of a target, the duplicates, a trace never attached to another flight,
 the bounds, the restored context and the scope.
 
+## Unknown atoms inside conjunctions and exceptions
+
+The unknown-level/equipment guard now belongs to each condition atom rather than
+the entire expression. The existing three-valued AND and EXC logic can therefore
+conclude when the other facts suffice: FALSE AND UNKNOWN is FALSE, TRUE AND
+UNKNOWN stays UNKNOWN, and an exception whose arrival condition is false cannot
+apply regardless of its unread vertical condition. No new vertical expression,
+aircraft equipment, implicit connector or abbreviated airport notation is read.
+
+Conjunctions with unconsumed sub-list markers, unhandled OR notation or unbalanced
+parentheses stay undecided; an unread list must not be flattened into an AND.
+Recognised numbered alternatives and exception sub-lists retain their evaluator.
+The source terminology was checked against EUROCONTROL's official
+[allowed keywords and expressions](https://nrp-ops.nmui.eurocontrol.int/core/resources/help/RAD/HTML/allowed-keywords-and-expressions.html):
+ARR/DEP lists, EXC, and the reference location attached to a flight-level
+condition remain distinct concepts. Missing space data is not manufactured.
+
+The witnesses are the cases K1018-K1024 (`tests/v3/cases/rad_logic.py`, invented airports and points): a false conjunct
+decides in either order, a true conjunct does not decide an unknown level or equipment, an exception false by its
+arrival condition, numbered alternatives, what stays unread, the known level atoms, and the agreement of the check of a
+whole flight with the static blocks. K371 protects the logic in the regular suite and the fixture of K520 now uses a
+genuinely unknown branch (its expected verdicts and unread-rule list are unchanged).
+
 ## Witnesses
 
 The offline witnesses are cases of the suite on INVENTED data (`tests/v3/cases/fra_routes.py`, K1003-K1009): cycle

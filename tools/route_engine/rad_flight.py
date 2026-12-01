@@ -372,7 +372,6 @@ def condition(text,ctx,rad):
     if numbered:
         results=[condition(a,ctx,rad) for a in numbered]
         return True if any(r is True for r in results) else False if all(r is False for r in results) else None
-    if re.search(r'\b(?:BELOW|ABOVE|BLW|ABV|RFL|ACFT|PBN|EXCEPT|FL\d+)\b',BTN_ATOM.sub(' ',AT_RUN_SEARCH.sub(' ',AT_LIST.sub(' ',AT_ATOM.sub(' ',RFL_ATOM.sub(' ',text)))))):return None      # les atomes de niveau lus (ci-dessus) ne bloquent plus ; tout autre niveau reste non décidé
     if text.startswith('ALL '):text=text[4:]
     return exception(text,ctx,rad)
 
@@ -459,11 +458,23 @@ def split_and(value):
 
 def conjunction(value,ctx,rad):
     """SOG-0736 (a) (B, décision de l'ergonome du 29/11) : une conjonction est FAUSSE dès qu'un de ses termes est décidé FAUX, même si un autre terme est illisible (« DEP EDDK & FLT-TYPE (M) » pour un vol d'un autre terrain : fausse sans savoir ce qu'est FLT-TYPE : de la logique, pas une supposition) ; vraie si tous les termes sont vrais ; sinon (aucun faux, un terme illisible) NON décidée. Avant : le premier terme illisible rendait toute la conjonction non décidée."""
+    # Unconsumed sub-list markers or broken parentheses do not define a conjunction.
+    # In particular, never turn an unread A./B. list into one flat AND expression.
+    if re.search(r'\bOR\b|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',value):return None
+    depth=0
+    for char in value:
+        if char=='(':depth+=1
+        elif char==')':
+            if not depth:return None
+            depth-=1
+    if depth:return None
     results=[conjunction_term(atom,ctx,rad) for atom in split_and(value)]
     return False if any(r is False for r in results) else None if any(r is None for r in results) else True
 
 def conjunction_term(atom,ctx,rad):
     """Un terme d'une conjonction (un mot-clé et ses noms) : vrai, faux, ou None (illisible ou non décidé)."""
+    # Unknown syntax belongs to this atom: FALSE & UNKNOWN is FALSE, including inside EXC.
+    if re.search(r'\b(?:BELOW|ABOVE|BLW|ABV|RFL|ACFT|PBN|EXCEPT|FL\d+)\b',BTN_ATOM.sub(' ',AT_RUN_SEARCH.sub(' ',AT_LIST.sub(' ',AT_ATOM.sub(' ',RFL_ATOM.sub(' ',atom)))))):return None
     m=TERM.fullmatch(atom)
     if not m:return None
     kind,spec=m[1],m[2]
