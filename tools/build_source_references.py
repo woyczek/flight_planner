@@ -34,6 +34,7 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,150}\Z')
 HEX = re.compile(r'[0-9a-fA-F]{32}')      # the atlas names a review original by its hash when it has no name: a hash is never a name of the table
 LABEL = re.compile(r'[^\x00-\x1f\x7f/\\]{1,80}\Z')
 MAX_URL = 400
+SIA_HOST = 'www.sia.aviation-civile.gouv.fr'      # the publisher of the French AIP, overseas included: its documents are ONE State, `fr` (the atlas files an original by the prefix of its aerodrome: FM... Réunion and Mayotte, TF... Antilles and Guyane, SO..., NT... and NL... the Pacific land under it, none of which are the zones `fm` Micronesia, `tf` TAAF, `so` Somalia or `nl` the Netherlands of the base)
 
 
 def _clean_url(value):
@@ -48,6 +49,15 @@ def _clean_url(value):
     if u.scheme != 'https' or not u.hostname or u.username or u.password or u.query or u.fragment or port not in (None, 443):
         return None
     return value
+
+
+def _state_of(o):
+    """The State of an original of the atlas: the one of its aerodrome, except an original that the SIA publishes — that is France (`fr`), a closed rule on the HOST of the official address."""
+    url = _clean_url(o.get('publisherUrl'))
+    if url and urllib.parse.urlsplit(url).hostname == SIA_HOST:
+        return 'fr'
+    state = o.get('country')
+    return state.lower() if isinstance(state, str) else ''
 
 
 def _publisher_dates(names):
@@ -80,14 +90,13 @@ def build(atlas):
     procs = {}
     for o in atlas['originals']:
         if isinstance(o, dict) and o.get('section') in PROC_SECTIONS:
-            place = o.get('country').lower() if isinstance(o.get('country'), str) else ''
+            place = _state_of(o)
             if STATE.match(place) and isinstance(o.get('id'), str):
                 procs.setdefault(place, {}).setdefault(o['section'], set()).add(o['id'])      # an original once, whatever its copies
             continue
         if not isinstance(o, dict) or o.get('section') not in SECTIONS:
             continue
-        state, name = o.get('country'), o.get('name')
-        state = state.lower() if isinstance(state, str) else ''
+        state, name = _state_of(o), o.get('name')
         if not STATE.match(state) or not isinstance(name, str) or not NAME.match(name) or HEX.search(name):
             continue
         doc = {'name': name, 'section': o['section']}

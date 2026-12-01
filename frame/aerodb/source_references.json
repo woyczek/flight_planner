@@ -571,20 +571,6 @@
     "section": "ENR 3.2"
    }
   },
-  "fm": {
-   "documents": [],
-   "names": [
-    "États fédérés de Micronésie",
-    "Federated States of Micronesia",
-    "Föderierte Staaten von Mikronesien",
-    "Estados Federados de Micronesia"
-   ],
-   "procedures": {
-    "IAC": 3,
-    "SID": 6,
-    "STAR": 3
-   }
-  },
   "fr": {
    "documents": [
     {
@@ -599,9 +585,9 @@
     "Francia (metrópoli y ultramar)"
    ],
    "procedures": {
-    "IAC": 137,
-    "SID": 575,
-    "STAR": 395
+    "IAC": 147,
+    "SID": 586,
+    "STAR": 405
    }
   },
   "gb": {
@@ -2078,34 +2064,6 @@
    "reference": {
     "name": "LZ_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
-   }
-  },
-  "so": {
-   "documents": [],
-   "names": [
-    "Somalie",
-    "Somalia",
-    "Somalia",
-    "Somalia"
-   ],
-   "procedures": {
-    "IAC": 2,
-    "SID": 1,
-    "STAR": 1
-   }
-  },
-  "tf": {
-   "documents": [],
-   "names": [
-    "Terres australes et antarctiques françaises",
-    "French Southern and Antarctic Lands",
-    "Französische Süd- und Antarktisgebiete",
-    "Tierras Australes y Antárticas Francesas"
-   ],
-   "procedures": {
-    "IAC": 5,
-    "SID": 4,
-    "STAR": 6
    }
   }
  }
