@@ -16,7 +16,8 @@ SECTIONS = ('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4')
 LAYER = 'routes-points'
 CONTENTS = ('airways', 'points')      # a profile belongs to this layer when it gives routes or points
 STATES = ('up-to-date', 'to-resume', 'to-do')
-CAUSES = ('all-read', 'sections-unread', 'reader-to-write', 'reader-undescribed')
+CAUSES = ('all-read', 'sections-unread', 'reader-to-write', 'reader-undescribed', 'kinds-unread', 'kinds-unproved')
+PROC_KINDS = ('SID', 'STAR', 'IAC')      # the layer « Procédures » (the approaches are IAC in the files, « APP » on the screen); the same closed list as `proc_readers.KINDS` (a case compares them)
 DATASET_FAMILIES = ('sia', 'aixm5')      # the readers of an AIXM dataset: every route segment and every designated point of the State, no filter on the class or the level (cases K104 and K113 give the segments in and the segments out)
 _SECTION = re.compile(r'ENR[ _.-]?(3)[ _.-]?([1-3])(?![0-9])|ENR[ _.-]?(4)[ _.-]?(4)(?![0-9])', re.I)
 _PART = re.compile(r'(3\.[1-3]|4\.4)\Z')
@@ -78,4 +79,41 @@ def derive(profiles, references):
             universe = tuple(s for s in SECTIONS if s in ref_secs or s in read)
             unread = tuple(s for s in universe if s not in read)
             out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'sections-unread' if unread else 'all-read', 'read': list(read), 'unread': list(unread), 'done': len(read), 'n': len(universe)}
+    return out
+
+
+def derive_procedures(registry, references):
+    """The same for the layer « Procédures »: `{State: line}` from the REGISTER of the procedure readers (`proc_readers.READERS`: a list of entries with `zones`, `kinds`, `reader`) and the `states` of the table of the references (their `procedures`: the COUNTS of the charts that the atlas has retained, by kind). `n` = the kinds that the reference has for the State OR that its reader is PROVED to read (a kind is proved only by a case on invented pages: K797); `done` = those that the reader reads.
+
+    A State with a reader that is proved to read some kinds: `up-to-date` when it reads every kind of the list that the State has, `to-resume` when one is not read (`kinds-unread`). A State with a reader of which no kind is proved: `to-resume`, degree « — » (`kinds-unproved`). A State with no reader is `to-do` (`reader-to-write`) when the register DECLARES it without a reader (even with no chart) or when the reference has at least one chart of a kind for it; a State that is in neither has no line (« no source »). `referenced` says whether the reference has charts of procedures for the State (the reference is what the user RETAINED, not what the publisher publishes). Only public facts: codes, kinds, counts, the id of the entry of the register."""
+    entries = [e for e in registry if isinstance(e, dict)]
+    zones_of = lambda e: tuple(z for z in e['zones'] if isinstance(z, str)) if isinstance(e.get('zones'), (tuple, list)) else ()
+    kinds_of = lambda e: tuple(k for k in e['kinds'] if isinstance(k, str)) if isinstance(e.get('kinds'), (tuple, list)) else ()
+    zones = set(z for e in entries for z in zones_of(e))
+    refs = {}
+    for z, line in (references or {}).items():
+        counts = line.get('procedures') if isinstance(line, dict) else None
+        if isinstance(counts, dict):
+            kept = {k: v for k, v in counts.items() if k in PROC_KINDS and type(v) is int and v >= 1}
+            if kept:
+                refs[z] = kept
+    out = {}
+    for zone in sorted(zones | set(refs)):
+        readers = [e for e in entries if e.get('reader') is not None and zone in zones_of(e)]
+        declared_none = any(e.get('reader') is None and zone in zones_of(e) for e in entries)
+        counts = refs.get(zone, {})
+        ref_kinds = tuple(k for k in PROC_KINDS if k in counts)
+        row = {'source': None, 'family': None, 'publisher': None, 'edition': None, 'documents': sum(counts.values()), 'referenced': bool(ref_kinds), 'reads': 'kinds' if readers else None}
+        if not readers:
+            if declared_none or ref_kinds:
+                out[zone] = {**row, 'state': 'to-do', 'cause': 'reader-to-write', 'read': [], 'unread': list(ref_kinds), 'done': 0, 'n': len(ref_kinds)}
+            continue
+        row.update(source=readers[0].get('id'), family=readers[0].get('reader'))
+        read = tuple(k for k in PROC_KINDS if any(k in kinds_of(e) for e in readers))
+        if not read:
+            out[zone] = {**row, 'state': 'to-resume', 'cause': 'kinds-unproved', 'read': [], 'unread': [], 'done': None, 'n': None}
+            continue
+        universe = tuple(k for k in PROC_KINDS if k in ref_kinds or k in read)
+        unread = tuple(k for k in universe if k not in read)
+        out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'kinds-unread' if unread else 'all-read', 'read': list(read), 'unread': list(unread), 'done': len(read), 'n': len(universe)}
     return out

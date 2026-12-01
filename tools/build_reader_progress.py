@@ -23,9 +23,13 @@ REFERENCES = os.path.join(ROOT, 'frame', 'aerodb', 'source_references.json')
 MAX_REFERENCES = 8 * 1024 * 1024
 
 
-def build(profiles, references):
-    """The table (a dict) from the profiles and the `states` of the table of the references."""
-    return {'schema': 1, 'layer': progress.LAYER, 'sections': list(progress.SECTIONS), 'states': progress.derive(profiles, references)}
+def build(profiles, references, registry=None):
+    """The table (a dict) from the profiles, the `states` of the table of the references and the register of the procedure readers: the layer « Voies et points » (`layer`, `sections`, `states`) and the layer « Procédures » (`procedures`: `layer`, `sections`, `states`)."""
+    if registry is None:
+        import proc_readers
+        registry = proc_readers.READERS
+    return {'schema': 1, 'layer': progress.LAYER, 'sections': list(progress.SECTIONS), 'states': progress.derive(profiles, references),
+            'procedures': {'layer': 'procedures', 'sections': list(progress.PROC_KINDS), 'states': progress.derive_procedures(registry, references)}}
 
 
 def text(table):
@@ -48,7 +52,7 @@ def main(argv=None):
             current = f.read()
     except OSError:
         current = None
-    debts = sorted(z for z, v in json.loads(body)['states'].items() if not v['referenced'])
+    debts = sorted(z for z, v in json.loads(body)['states'].items() if not v['referenced'])      # the layer « Voies et points » (the ENR)
     if debts:      # a debt of the reference (the atlas of the user lacks the State), said at each run
         print('debt of the reference: a reader exists and the reference has no line for ' + ', '.join(debts), file=sys.stderr)
     if args.check:
