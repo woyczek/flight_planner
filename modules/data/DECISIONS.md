@@ -901,3 +901,28 @@ amendment, the number of distinct routes, and `verified`: the index of the publi
 written by the capture of its site, never for a deposit), so that the screen compares before the
 installation and says the installed state after a reload. The completeness is DECLARED by the user: nothing here
 proves it.
+
+1 December 2026 - SOG-0741: the screen of the collection of Finland (collect.js, model_collect.js).
+The page does not know which sources are collections: it asks base/collect { source, action:
+status } of the sources of the open country that take a PDF (the generated index, deposit-pdf) and
+shows the block of the collection for those the launcher answers `collection: true`. A job is
+read as an untrusted input (model_collect.js: names of routes as short words, numbers bounded,
+a refusal brought back to the closed list; L199). The PDFs go through the ordinary upload
+(`staged: true`: in reserve, nothing converted), several at a time, one after the other; the
+bounds (32 MB, 120 PDFs, 512 MB) are applied before the sending as well as at the reception.
+Decisions of the ergonomist (1 Dec): the generic block of a hand source (« downloaded », « seen /
+missing », « File: … missing ») is hidden for a collection: it lied before and after the
+installation; the installed state is a PERSISTENT line read from the launcher (it survives a
+reload); the comparison with what the workstation has comes at once, above the button
+« Install this collection », and stays in the result; ONE notification per gesture, the refused
+PDFs listed under the button; ONE word, « PDF » (neither « pièce » nor « fichier »). « Install this
+collection » is the gesture that DECLARES the collection complete: the sentences say « collection
+declared complete, not checked ». After an installation the build of the country follows, as for
+the PDF of Belgium (the personal-use tick is needed). One reserve and one assembly: the sentence of
+the launcher's own pick of a collection (lot C of AeroDB) will be one more line of M.lines().
+The line of the installed state says « collection checked against the index of the publisher » when
+`verified` (lot C of AeroDB), « declared complete, not checked » otherwise (L198).
+L198 is red without the four points (the generic block shown, no installed line, no comparison
+above the button, a notification per PDF).
+
+- **The reason « source newer » says what it compares (the ergonomist, 1 Dec 2026, through the relay).** `TX.zr['source-newer']` read « plus récente que la construction du 29/10 » beside « construction précédente : le 01/11 », two dates that looked reversed: the first is the cycle of the data that were built, the second the day the build was made. It now says « Source SIA du 26/11, plus récente que les données construites (celles du 29/10) » (and the same in en, de, es): « cycle » is written only for a source with an AIRAC cycle (SOG-0370), so the sentence speaks of the data, not of a build; « construction précédente » is unchanged.

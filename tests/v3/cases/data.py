@@ -751,6 +751,9 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 if isinstance(res, dict) and res.get('ok') is True and isinstance(st['xplane'], dict):   # the launcher now holds a network: the GET says its zones, and its cycle when it says `built` at all
                     st['xplane'] = {**st['xplane'], 'zones': res.get('zones'), **({'built': res.get('cycle')} if 'built' in st['xplane'] else {})}
                 body = {'id': 'jxp', 'state': 'done' if isinstance(res, dict) and res.get('ok') is True else 'error', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'collect' and st['posts'][-1].get('set') == 'base' and st.get('collect') is not None:
+                res = st['collect'](st['posts'][-1].get('args') or {})   # base/collect (SOG-0741): the RESULT, a function of its args { source, action } (a refusal is a job « done » with ok: false, like the launcher's)
+                body = {'id': 'jco', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
@@ -5204,7 +5207,7 @@ def l62(c):
     one = r"'((?:[^'\\]|\\.)*)'"
     unq = lambda x: re.sub(r"\\(.)", r"\1", x)
     # the buttons (and the boxes) of the screen: the keys whose 4 strings are a label; every occurrence of a key counts
-    labels = ['download', 'build', 'purge', 'pickup', 'publish', 'stop', 'addZone', 'pickupReplan', 'updateAll', 'update', 'recompute', 'certify', 'licencesLink', 'retry', 'choose']   # « Choisir le fichier… » (SOG-0199: the button on the line of a zone that waits for a file or whose download was refused)
+    labels = ['download', 'build', 'purge', 'pickup', 'publish', 'stop', 'addZone', 'pickupReplan', 'updateAll', 'update', 'recompute', 'certify', 'licencesLink', 'retry', 'choose', 'add', 'install', 'drop']   # « Choisir le fichier… » (SOG-0199: the button on the line of a zone that waits for a file or whose download was refused)
     allowed = set()
     for k in labels:
         for m in re.finditer(r"^\s*" + k + r": \[\s*" + one + r",\s*" + one + r",\s*" + one + r",\s*" + one, src, re.M):
@@ -6861,7 +6864,8 @@ def _l89_cycle(world):
             res['local'] = local
         # world['next'] / world['unread']: the cycle after and what is seen but not read (lot C)
         zone = args.get('zone')
-        by = {'fr': [sia, dircam, openaip], 'gb': [nats, ukmil, openaip] + ([mora] if world.get('mora') else []), 'es': [enaire, openaip], 'ca': [navcan, openaip], 'us': [faa, openaip]}
+        silent = _l89_item('lgs', 'auto', {}, (1, 0), (0, 0, 0), ['fr'])   # L200: a source taken by the launcher alone, of which neither the cycle list nor base/status says anything
+        by = {'fr': [sia, dircam, openaip] + ([silent] if world.get('silent') else []), 'gb': [nats, ukmil, openaip] + ([mora] if world.get('mora') else []), 'es': [enaire, openaip], 'ca': [navcan, openaip], 'us': [faa, openaip]}
         if zone in by:
             res['zoneView'] = {'zone': zone, 'known': True, 'inCoverage': True, 'sources': by[zone], 'state': None,
                                'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': list(world.get('noreader', {}).get(zone, []))}}
@@ -12671,3 +12675,282 @@ def l197(c):
         c.eq([run('status')['pieces'], len(list(other.glob('*.pdf'))), len(list(other.glob('*.json')))], [0, 1, 1], 'and nothing of another source', what='drop only this')
     for name, want in (('COLLECT_PIECES', 120), ('COLLECT_PIECE', 32 * 1024 * 1024), ('COLLECT_SOURCE', 512 * 1024 * 1024), ('COLLECT_AGE', 7 * 86400), ('COLLECT_TIME', 20 * 60)):
         c.eq(getattr(U, name), want, f'the bound {name} of the contract is held by base_upload', what=name)
+
+
+_L199_JS = r"""async () => {
+  const M = await import('/modules/data/model.js'), L = M.COLLECT_LIMITS;
+  const hostile = [null, 7, 'x', [], { ok: false }, { ok: true, collection: 'yes' }];
+  const reserve = {
+    none: hostile.map(h => M.reserveOf(h)),
+    not: M.reserveOf({ ok: true, source: 'sia', collection: false }),
+    good: M.reserveOf({ ok: true, collection: true, pieces: 3, bytes: 123456, routes: ['L1', 'L2', 'L1', 'x'.repeat(40), 7, null, '\u0000\u0007L9'], known: ['L2', 'L7', 'L7', '', 'L8'], installed: { deposited: '2026-12-01T10:00', amendment: '2026-11-12', routes: 28, verified: true } }),
+    badInstalled: [M.reserveOf({ ok: true, collection: true, installed: { deposited: 'x', amendment: '2026-11-12' } }), M.reserveOf({ ok: true, collection: true, installed: 'yes' }), M.reserveOf({ ok: true, collection: true, installed: { deposited: '2026-12-01', amendment: '2026-11-12', routes: -3 } })].map(r => r.installed),
+    missing: [M.missingOf(M.reserveOf({ ok: true, collection: true, pieces: 2, routes: ['L1', 'L2'], known: ['L9', 'L1', 'L7'] })), M.missingOf(null), M.missingOf({ routes: ['L1'] })],
+    wild: M.reserveOf({ ok: true, collection: true, pieces: 99999, bytes: -5, routes: Array.from({ length: 500 }, (_, i) => 'R' + i) })
+  };
+  const staged = {
+    wrong: [null, {}, { staged: true }, { ok: true, staged: false, source: 'fintraffic' }, { ok: false, staged: true, source: 'fintraffic' }, { ok: true, staged: true, source: 'Fin Traffic' }].map(b => M.stagedOf(b)),
+    good: M.stagedOf({ ok: true, staged: true, known: true, source: 'fintraffic', zone: 'fi', route: 'L12\u0007', date: '2026-11-12T00:00:00', size: 1234, pieces: 3, routes: ['L1', 'L2'] }),
+    badzone: M.stagedOf({ ok: true, staged: true, source: 'fintraffic', zone: '../x', route: 'L1', date: 'tomorrow', pieces: 1, routes: [] })
+  };
+  const gate = [M.pieceGate({ pieces: 0, bytes: 0 }, L.piece), M.pieceGate({ pieces: 0, bytes: 0 }, L.piece + 1), M.pieceGate({ pieces: L.pieces, bytes: 0 }, 10), M.pieceGate({ pieces: L.pieces - 1, bytes: 0 }, 10),
+    M.pieceGate({ pieces: 5, bytes: L.source - 9 }, 10), M.pieceGate({ pieces: 5, bytes: L.source - 10 }, 10), M.pieceGate(null, 10), M.pieceGate({ pieces: 0, bytes: 0 }, NaN)];
+  const done = (state, result, extra = {}) => ({ ok: true, state, result, ...extra });
+  const full = { ok: true, collection: true, pieces: 3, routes: ['L1', 'L2', 'L3', 'L4'], source: 'fintraffic', replaced: [{ route: 'L1', old: '2026-10-29', new: '2026-11-12' }, { route: '<b>', old: 'x', new: '2026-11-12' }],
+    future: [{ route: 'L3', date: '2026-12-24' }], left_out: [{ route: 'L2', date: '2026-11-05' }], discarded: [{ sha256: 'a' }, { sha256: 'b' }], known_missing: ['L7', 'L8'] };
+  const out = M.installOf(done('done', full));
+  const ends = {
+    ok: out,
+    lines: M.lines(out).map(l => [l.key, l.vars]),
+    refused: [M.installOf(done('done', { ok: false, reason: 'unrecognised', code: 'unread-direction' })), M.installOf(done('done', { ok: false, reason: 'unrecognised', code: 'empty-collection' })), M.installOf(done('done', { ok: false, reason: 'merge-pending' })),
+      M.installOf(done('done', { ok: false, reason: 'unrecognised', code: 'pdf-timeout' })), M.installOf(done('done', { ok: false, reason: 'unrecognised', code: 'rm -rf' })), M.installOf(done('error', { ok: false }))].map(x => x && x.why),
+    cancelled: [M.installOf({ cancelled: true }), M.installOf(done('done', { ok: false, cancelled: true }))].map(x => x && x.kind),
+    dropped: M.installOf(done('done', { ok: true, source: 'fintraffic', dropped: 4 })),
+    none: [M.installOf(null), M.installOf({ detached: true }), M.installOf({ aborted: true }), M.installOf('x')]
+  };
+  return { reserve, staged, gate, ends, limits: L };
+}"""
+
+
+@case('L199', 'Données: the model of the collection screen reads what the launcher says as an UNTRUSTED input (SOG-0741): a status or a piece in reserve that is no answer is read as nothing, the names of the routes are short words (control signs removed, 200 at most, no doubles), numbers are bounded, a piece that would pass 32 MB, 120 pieces or 512 MB is stopped BEFORE it is sent, the end of an assembly keeps only the routes and the dates it names (listed in order: installed, replaced, not yet in force, left out, missing, set aside), a refusal is brought back to the closed list (never the text of the launcher) and a stopped assembly says so', 'L', tags=('data',), phone=False,
+      rule='SOG-0741 (the ergonomist and Sécurisation, through the relay, 1 Dec 2026): modules/data/model_collect.js is the pure side of the screen of the collection of Finland: the launcher speaks (base/collect, the answer of the upload), the page reads it closed; nothing here draws or asks; the sentences are texts.js (TX.col), the dates are written by the screen')
+def l199(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js(_L199_JS)
+    c.eq(r['limits'], {'piece': 32 * 1024 * 1024, 'source': 512 * 1024 * 1024, 'pieces': 120}, 'the bounds of the reception, held by the page too', what='limits')
+    c.eq(r['reserve']['none'], [None, None, None, None, None, {'collection': False, 'pieces': 0, 'bytes': 0, 'routes': [], 'known': [], 'installed': None}], 'what is no answer is read as nothing; a status without « collection: true » is not a collection', what='no answer')
+    c.eq(r['reserve']['not'], {'collection': False, 'pieces': 0, 'bytes': 0, 'routes': [], 'known': [], 'installed': None}, 'a source that is no collection says so and nothing more', what='not a collection')
+    c.eq(r['reserve']['good'], {'collection': True, 'pieces': 3, 'bytes': 123456, 'routes': ['L1', 'L2', 'x' * 12, 'L9'], 'known': ['L2', 'L7', 'L8'], 'installed': {'deposited': '2026-12-01', 'amendment': '2026-11-12', 'routes': 28, 'verified': True}}, 'the routes: short words, no double, no control sign, nothing that is not a text; the routes the workstation has; the installed set (two days and a count)', what='good')
+    c.eq(r['reserve']['badInstalled'], [None, None, {'deposited': '2026-12-01', 'amendment': '2026-11-12', 'routes': None, 'verified': False}], 'an installed set without two days is read as nothing; a count that is no count is none', what='bad installed')
+    c.eq(r['reserve']['missing'], [['L7', 'L9'], [], []], 'the routes the workstation has and the PDFs in reserve do not read, sorted (nothing without a reserve)', what='missing')
+    c.eq([r['reserve']['wild']['pieces'], r['reserve']['wild']['bytes'], len(r['reserve']['wild']['routes'])], [0, 0, 200], 'a number out of its bound is 0, a list of routes is cut at 200', what='wild')
+    c.eq(r['staged']['wrong'], [None] * 6, 'an answer that is not a piece in reserve (no flag, refused, no valid source) is not read as one', what='staged wrong')
+    c.eq(r['staged']['good'], {'source': 'fintraffic', 'zone': 'fi', 'route': 'L12', 'date': '2026-11-12', 'known': True, 'pieces': 3, 'routes': ['L1', 'L2'], 'size': 1234}, 'a piece in reserve: the route, the day, the count, the names of the routes', what='staged good')
+    c.eq([r['staged']['badzone']['zone'], r['staged']['badzone']['date']], ['', ''], 'a zone that is no identifier and a date that is no day are read as nothing', what='staged bad')
+    c.eq(r['gate'], ['', 'tooBig', 'tooMany', '', 'full', '', '', 'tooBig'], 'the bounds of a piece (32 MB, 120 pieces, 512 MB for the source) are applied before the sending; a size that is no number is refused', what='gate')
+    e = r['ends']
+    c.eq([e['ok']['kind'], e['ok']['routes'], e['ok']['pieces'], e['ok']['discarded'], e['ok']['missing']], ['ok', 4, 3, 2, ['L7', 'L8']], 'the end of an assembly: the count of the routes and of the pieces, those set aside, the routes the workstation had', what='ok')
+    c.eq([e['ok']['replaced'], e['ok']['future'], e['ok']['leftOut']], [[{'route': 'L1', 'old': '2026-10-29', 'new': '2026-11-12'}], [{'route': 'L3', 'date': '2026-12-24'}], [{'route': 'L2', 'date': '2026-11-05'}]], 'only the routes and the dates that are words and days are kept (an entry that is not a route and two days is dropped)', what='lists')
+    c.eq(e['lines'][0], ['installed', {'r': 4}], 'the sentence of the installation counts the routes, not the PDFs', what='installed vars')
+    c.eq([l[0] for l in e['lines']], ['installed', 'replaced', 'future', 'conflict', 'missingDone', 'discarded'], 'the sentences, in order: installed, replaced, not yet in force (NAMED, not installed), left out (two pieces that do not read the same), missing, set aside', what='lines')
+    c.eq(e['refused'], ['directionUnread', 'empty', 'mergePending', 'timeout', 'failed', 'failed'], 'a refusal is brought back to the closed list; any other code, and a job in error, are « failed » (never a text of the launcher)', what='refused')
+    c.eq(e['cancelled'], ['cancelled', 'cancelled'], 'a stopped assembly says so', what='cancelled')
+    c.eq([e['dropped']], [{'kind': 'dropped', 'n': 4}], 'the reserve emptied: the count of files', what='dropped')
+    c.eq(e['none'], [None, None, None, None], 'a follow-up that was cut says nothing', what='none')
+    c.check_errors()
+
+
+@case('L198', 'Données: the screen of the collection of Finland (SOG-0741): on the sheet of a source whose profile is a collection the generic block of a hand source does not lie (no « downloaded » box, no « seen / missing » count, no « File: … missing » line), « Add PDFs… » takes several PDFs at once and puts each in RESERVE (nothing is installed), ONE notification per choice (never one per PDF), only the refused PDFs listed under the button, named with their cause, the reserve says the count and the NAMES of the routes read and, above « Install this collection », the routes the workstation has today that the collection lacks; a PDF over 32 MB is stopped before it is sent; « Install » assembles and says: installed (declared complete, not checked), the PDFs replaced, the one not yet in force (named, not installed), the routes left out, the PDFs set aside; the installed state is said by a PERSISTENT line (it survives a reload); a refusal is a sentence of the closed list; « Empty the reserve »; the one word « PDF »; four languages', 'L', tags=('data',), phone=True, designs=('standard',), langs4=True, screens=True, night=False,
+      rule='SOG-0741 (the ergonomist, 1 Dec 2026, through the relay): the page asks base/collect { source, action: status } of the sources that take a PDF and shows the block only for those the launcher answers `collection: true` (no State is named in the page); the PDFs go through the ordinary upload (staged: true: in reserve, nothing converted); the completeness is DECLARED by the user and said so, before and after a reload; the bounds (32 MB a PDF, 120 PDFs, 512 MB a source) are applied before the sending; the words are the ergonomist\'s (one word, PDF); fake launcher, no request reaches a real one')
+def l198(c):
+    lang = c.lang
+    COL = lambda key: _trow(key, lang, after='  col: {')
+    reserve = {'pieces': [], 'known': ['L1', 'L7', 'L9'], 'installed': None}
+    result = {'assemble': None}
+    sent = []
+
+    def status():
+        pcs = reserve['pieces']
+        return {'pieces': len(pcs), 'bytes': sum(p['size'] for p in pcs), 'routes': sorted({p['route'] for p in pcs}), 'items': [{'sha256': p['sha'], 'route': p['route'], 'date': p['date']} for p in pcs], 'known': reserve['known'], 'installed': reserve['installed']}
+
+    def collect(args):
+        assert args['source'] == 'fintraffic', args
+        if args['action'] == 'status':
+            return {'ok': True, 'source': 'fintraffic', 'collection': True, **status()}
+        if args['action'] == 'drop':
+            n = len(reserve['pieces'])
+            reserve['pieces'].clear()
+            return {'ok': True, 'source': 'fintraffic', 'dropped': n}
+        res = result['assemble']
+        if res.get('ok'):
+            reserve['pieces'].clear()
+            reserve['installed'] = {'deposited': '2026-12-01', 'amendment': '2026-11-12', 'routes': 3, 'verified': False}
+        return res
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            it = _l89_item('fintraffic', 'hand', {'state': 'waiting'}, (1, 0), (0, 0, 1), ['fi'], None, {'link': '', 'expected': ['*.pdf'], 'inDownloads': []}, ['Fintraffic (AIP Finlande)'] * 4)
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'fi':
+                res['zoneView'] = {'zone': 'fi', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+    refusal = 'texte du lanceur à ne pas montrer'
+    sep = ' : ' if lang == 'fr' else ': '
+    longname = 'LONG-' + 'x' * 45 + '.pdf'
+
+    def upload(route):
+        req = route.request
+        name = urllib.parse.unquote(req.headers.get('x-sog-name', ''))
+        size = len(req.post_data_buffer or b'')
+        sent.append({'name': name, 'size': size})
+        if name.startswith('BAD') or name.startswith('LONG'):
+            return route.fulfill(status=422, content_type='application/json', body=json.dumps({'ok': False, 'reason': 'unrecognised', 'message': refusal}))
+        route_id = name.split('.')[0].upper()
+        date = {'L1': '2026-11-12', 'L2': '2026-11-05'}.get(route_id, '2026-11-12')
+        sha = f'{len(sent):064x}'
+        known = any(p['route'] == route_id and p['size'] == size for p in reserve['pieces'])
+        if not known:
+            reserve['pieces'].append({'sha': sha, 'route': route_id, 'date': date, 'size': size})
+        body = {'ok': True, 'staged': True, 'known': known, 'source': 'fintraffic', 'zone': 'fi', 'sha256': sha, 'size': size, 'route': route_id, 'date': date, 'amendment': '5/2026', 'pieces': len(reserve['pieces']),
+                'routes': sorted({p['route'] for p in reserve['pieces']})}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/collect'])
+    st['collect'] = collect
+    c.context.route(re.compile(r'/__setup/base/upload'), upload)   # after the fake launcher: the last route registered answers first
+    box = '[data-sheet] [data-collect=fintraffic]'
+    src = '[data-sheet] [data-sheet-source=fintraffic]'
+
+    def open_sheet():
+        c.js("document.querySelector('[data-wmap] path[data-zone=fi]').scrollIntoView({ block: 'center' })")
+        c.js("document.querySelector('[data-wmap] path[data-zone=fi]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+        c.until(f"!!document.querySelector('{box}')", timeout=20000, what='the block of the collection on the sheet of Finland, once the launcher said it is one')
+    open_sheet()
+    reads = [p['args'] for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == 'collect']
+    c.eq(reads, [{'source': 'fintraffic', 'action': 'status'}], 'the page asked the reserve of the source that takes a PDF, once, and nothing else', what='status asked')
+    txt = lambda sel: norm(c.text(f'{box} {sel}'))
+    # ---- the generic block of a hand source does not lie for a collection (SOG-0741, the ergonomist): its title and its « Where » stay
+    c.eq([c.count(f'{src} [data-inventory-count]'), c.count(f'{src} [data-file-name]'), c.count(f'{src} .d-ticks'), c.count(f'{src} [data-inventory-state]'), c.count(f'{src} .d-invh')], [0, 0, 0, 0, 0],
+         'no « downloaded » box, no « files to take » title, no « seen / missing » count, no « File: … missing » line: a collection is not a file waiting in Downloads', what='generic hidden')
+    c.ok(c.count(f'{src} [data-file-what]') >= 1 and c.count(f'{src} [data-file-where]') >= 1, '', 'the title « ENR 3.2 Finland » and the line « Where » stay')
+    c.eq([c.js(f"document.querySelector('{box}').dataset.collectState"), txt('[data-collect-reserve]'), c.count(f'{box} [data-act=collect-install]'), c.count(f'{box} [data-act=zone-upload]'), c.count(f'{box} [data-collect-installed]')], ['empty', norm(COL('none')), 0, 1, 0],
+         'empty: no PDF, no « Install », the gesture to add, no installed line (nothing installed yet)', what='empty')
+    c.eq(txt('[data-collect-howto]'), norm(COL('howto')), 'the way is said', what='howto')
+    c.eq(txt('[data-act=zone-upload]'), norm(COL('add')), '« Add PDFs… »', what='add')
+    shot = c.width in (390, 1280) and lang == 'fr'
+    if shot:
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'L198_{c.width}_empty.png')
+
+    def choose(files):
+        with c.page.expect_file_chooser() as fc:
+            c.js(f"document.querySelector('{box} [data-act=zone-upload]').click()")
+        multiple = fc.value.is_multiple()
+        fc.value.set_files(files)
+        return multiple
+    pdf = lambda name, size: {'name': name, 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 ' + b'x' * (size - 9)}
+    refused_lines = lambda: [norm(t) for t in c.js(f"[...document.querySelectorAll('{box} [data-collect-refused] [data-line]')].map(p => p.textContent)")]
+    notes = lambda: [norm(t).rstrip('✕').strip() for t in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent)")]   # the cross that closes a note is not its text
+    # what was ASKED since a moment (the frame's log): a phone shows ONE note at a time and the next waits for its turn, so the screen alone would show the previous choice's note (the red of 390 px)
+    asked_since = lambda since: [norm(t) for t in c.note_log()[since:]]
+    asked_wait = lambda since: c.until(f'window.__notes.length > {since}', timeout=8000, what='the notification of the choice is asked')
+    # ---- three PDFs at once (two good, one refused by the launcher): ONE notification, the refusal named under the button
+    before = len(c.note_log())
+    multiple = choose([pdf('L1.pdf', 1000), pdf('L2.pdf', 2000), pdf('BAD.pdf', 500)])
+    c.ok(multiple, '', 'the chooser takes several files for a collection')
+    c.until(f"document.querySelector('{box}') && document.querySelector('{box}').dataset.collectState === 'staged' && !!document.querySelector('{box} [data-collect-refused]')", timeout=20000, what='two PDFs in reserve and the refused one named')
+    c.eq([[s['name'], s['size']] for s in sent], [['L1.pdf', 1000], ['L2.pdf', 2000], ['BAD.pdf', 500]], 'each PDF is sent alone, one after the other', what='sent')
+    one = norm(_agree(COL('batchRefused').replace('{n}', '2').replace('{r}', '1'), lang))
+    c.until("document.querySelectorAll('#fNotes .f-note').length >= 1", timeout=8000, what='the notification of the choice')
+    c.eq(notes(), [one], 'ONE notification for the whole choice: the count received and the count refused, and where to look', what='one note')
+    asked_wait(before)
+    c.eq(asked_since(before), [one], 'and no other asked: nothing per PDF', what='only one')
+    c.eq(refused_lines(), [norm('BAD.pdf' + sep + COL('notRoute'))], 'the refused PDF is named under the button, with the closed sentence « this PDF is not a route of this source » (never the words of the launcher)', what='refused')
+    c.ok(refusal not in c.text(box), '', 'the words of the launcher are not shown')
+    c.ok(not any(w in c.text(box) for w in (('Pièce reçue', 'pièce') if lang == 'fr' else ('Piece received', 'Teil erhalten', 'Pieza recibida'))), c.text(box)[:300], 'no « piece received » line, and the word « PDF » only')
+    want = norm(_agree(COL('reserve').replace('{n}', '2').replace('{b}', _size(3000, lang)).replace('{r}', 'L1, L2'), lang))
+    c.eq(txt('[data-collect-reserve]'), want, 'the count, the size and the NAMES of the routes read', what='reserve')
+    # ---- the comparison comes at once, ABOVE « Install this collection »
+    c.eq(txt('[data-collect-missing]'), norm(COL('missing').replace('{r}', 'L7, L9')), 'the routes the workstation has today and the collection lacks, named as soon as the PDFs are in reserve', what='missing')
+    above = c.js(f"(() => {{ const m = document.querySelector('{box} [data-collect-missing]'), i = document.querySelector('{box} [data-act=collect-install]'); return !!(m && i && (m.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING)) }})()")
+    c.ok(above, '', 'the comparison is above the button « Install this collection »')
+    c.eq(txt('[data-collect-declare]'), norm(COL('declare')), 'the user is told that he declares the collection complete and that the workstation does not check it', what='declare')
+    c.eq(c.count(f'{box} [data-act=collect-install]:not([disabled])'), 1, '« Install this collection » is there and free', what='install')
+    if shot:
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'L198_{c.width}_reserve.png')
+    # ---- (b) nothing received: the notification says so; (c) the name chosen by the pilot is cut at 40 signs with « … »
+    before = len(c.note_log())
+    choose([pdf(longname, 500)])
+    c.until(f"document.querySelector('{box} [data-collect-refused]') && document.querySelector('{box} [data-collect-refused]').textContent.includes('LONG-')", timeout=15000, what='the refused long name')
+    none = norm(_agree(COL('noneReceived').replace('{r}', '1'), lang))
+    asked_wait(before)
+    c.eq(asked_since(before), [none], '(b) when nothing is received the ONE notification of the choice says « no PDF received; 1 refused: see under « Add PDFs… » » (never « 2 PDFs received », the count of the choice before)', what='none received')
+    c.eq(refused_lines(), [norm(longname[:40] + '…' + sep + COL('notRoute'))], '(c) the name is cut at 40 signs with « … »', what='long name')
+    # ---- a PDF over 32 MB is not sent, and the only notification of that choice says so
+    n0, before = len(sent), len(c.note_log())
+    choose([pdf('BIG.pdf', 33 * 1024 * 1024)])
+    c.until(f"document.querySelector('{box} [data-collect-refused]') && document.querySelector('{box} [data-collect-refused]').textContent.includes('BIG.pdf')", timeout=15000, what='the PDF over 32 MB is refused')
+    c.eq([len(sent), refused_lines()], [n0, [norm('BIG.pdf' + sep + COL('tooBig'))]], 'a PDF over 32 MB is stopped before it is sent, and the line says why', what='too big')
+    asked_wait(before)
+    c.eq(asked_since(before), [none], 'and the only notification of that choice says that nothing was received', what='big note')
+    # ---- install: the launcher says what it did
+    result['assemble'] = {'ok': True, 'source': 'fintraffic', 'zone': 'fi', 'collection': True, 'pieces': 2, 'routes': ['L1', 'L2', 'L3'], 'replaced': [{'route': 'L1', 'old': '2026-10-29', 'new': '2026-11-12', 'sha': 'a' * 64}],
+                          'future': [{'route': 'L3', 'date': '2026-12-24', 'sha': 'b' * 64}], 'left_out': [{'route': 'L2', 'date': '2026-11-05'}], 'discarded': [{'sha256': 'c' * 64, 'why': 'changed'}], 'known_missing': ['L7']}
+    c.tap(f'{box} [data-act=collect-install]')
+    c.until(f"document.querySelector('{box}') && document.querySelector('{box}').dataset.collectState === 'empty' && document.querySelectorAll('{box} [data-collect-msg] [data-line]').length >= 5 && !!document.querySelector('{box} [data-collect-installed]')", timeout=20000, what='the collection is installed, the launcher’s words and the installed state are on the sheet')
+    asked = [p['args'] for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == 'collect' and p['args']['action'] == 'assemble']
+    c.eq(asked, [{'source': 'fintraffic', 'action': 'assemble'}], 'the assembly is asked once, for this source', what='assemble asked')
+    d = lambda iso: c.js(f"import('/modules/data/model.js').then(M => M.dateText('{iso}', '{lang}'))")
+    lines = lambda: [norm(t) for t in c.js(f"[...document.querySelectorAll('{box} [data-collect-msg] [data-line]')].map(p => p.textContent)")]
+    done = [COL('installed').replace('{r}', '3'), COL('replaced').replace('{voie}', 'L1').replace('{ancien}', d('2026-10-29')).replace('{nouveau}', d('2026-11-12')),
+            COL('future').replace('{voie}', 'L3').replace('{date}', d('2026-12-24')), COL('conflict').replace('{voie}', 'L2').replace('{date}', d('2026-11-05')), COL('missingDone').replace('{r}', 'L7'), COL('discarded').replace('{n}', '1')]
+    c.eq(lines(), [norm(_agree(t, lang)) for t in done], 'installed (no count of PDFs), the PDF replaced, the one not yet in force (named, not installed), the route left out, the route the workstation HAD (past tense in the result, present above the button), the PDF set aside', what='installed')
+    state = norm(_agree(COL('state').replace('{dep}', d('2026-12-01')).replace('{amd}', d('2026-11-12')).replace('{n}', '3'), lang))
+    c.eq(txt('[data-collect-installed]'), state, 'the installed state is a PERSISTENT line: the day the pages were deposited, the last amendment read, the number of routes, declared complete and not checked', what='state line')
+    if lang == 'fr':
+        c.ok('déclarée complète, non vérifiée' in txt('[data-collect-installed]').replace(' ', ' ').replace(' ', ' '), txt('[data-collect-installed]'), 'in French: « collection déclarée complète, non vérifiée »')
+    c.eq(txt('[data-collect-reserve]'), norm(COL('none')), 'the reserve is empty after the installation', what='reserve after')
+    if shot:
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'start' }})")
+        c.shot(f'L198_{c.width}_installed.png')
+    # ---- after a RELOAD: the installed state is still said (it comes from the launcher), the messages of the gesture are gone
+    c.page.reload(wait_until='load')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the screen again')
+    open_sheet()
+    c.until(f"!!document.querySelector('{box} [data-collect-installed]')", timeout=20000, what='the installed state after the reload')
+    c.eq([txt('[data-collect-installed]'), txt('[data-collect-reserve]'), c.count(f'{box} [data-collect-msg]'), c.count(f'{src} [data-file-name]')], [state, norm(COL('none')), 0, 0], 'after a reload: the installed line is there, the reserve is empty, the words of the gesture are gone, the generic block still hidden', what='after reload')
+    if shot:
+        c.js(f"document.querySelector('{box}').scrollIntoView({{ block: 'start' }})")
+        c.shot(f'L198_{c.width}_installed_after_reload.png')
+    # ---- a refusal is a sentence of the closed list; the PDF stays in reserve
+    multiple = choose([pdf('L1.pdf', 1000)])
+    c.until(f"document.querySelector('{box}').dataset.collectState === 'staged'", timeout=20000, what='one PDF in reserve again')
+    result['assemble'] = {'ok': False, 'reason': 'unrecognised', 'code': 'unread-direction', 'message': 'texte du lanceur à ne pas montrer'}
+    c.tap(f'{box} [data-act=collect-install]')
+    c.until(f"document.querySelector('{box} [data-collect-msg] [data-line]') && document.querySelector('{box} [data-collect-msg] [data-line]').textContent.length > 20 && !document.querySelector('{box} [data-collect-running]')", timeout=20000, what='the refusal is said')
+    c.eq([lines(), c.js(f"document.querySelector('{box}').dataset.collectState")], [[norm(_trow('directionUnread', lang, after='  up: {'))], 'staged'], 'the refusal is the sentence of the closed list (never the text of the launcher) and the PDF stays in reserve', what='refused')
+    if shot:
+        c.shot(f'L198_{c.width}_refused.png')
+    # ---- empty the reserve
+    c.tap(f'{box} [data-act=collect-drop]')
+    c.until(f"document.querySelector('{box}').dataset.collectState === 'empty'", timeout=20000, what='the reserve is emptied')
+    c.eq(lines(), [norm(_agree(COL('dropped').replace('{n}', '1'), lang))], 'the reserve emptied: the count of PDFs', what='dropped')
+    # ---- the installed set that the publisher's index confirmed (lot C of AeroDB): the same line says it, with the words of the ergonomist
+    reserve['installed']['verified'] = True
+    choose([pdf('L1.pdf', 1000)])
+    c.until(f"document.querySelector('{box}').dataset.collectState === 'staged'", timeout=20000, what='a PDF in reserve, the state is read again')
+    ver = norm(_agree(COL('stateVerified').replace('{dep}', d('2026-12-01')).replace('{amd}', d('2026-11-12')).replace('{n}', '3'), lang))
+    for _ in range(40):   # the state is read again at the end of the choice
+        if txt('[data-collect-installed]') == ver:
+            break
+        c.wait(250)
+    c.eq(txt('[data-collect-installed]'), ver, 'a collection checked against the index of the publisher says « {n} routes ; collection checked against the index of the publisher », not « declared complete, not checked »', what='verified line')
+    c.check_errors()
+
+
+@case('L200', 'Données: on the sheet of a country, a source the launcher takes alone and of which the state says nothing has NO « téléchargé » box when the state was read (no more « téléchargé : non lu » beside « À jour »), and says « non lu » only when the state was NOT read (SOG-0741, Latvia and Norway)',
+      'L', tags=('data',), designs=('standard',), screens=True, night=False,
+      rule='SOG-0741 (the ergonomist, 1 Dec 2026, through the relay): « non lu » is said only when the state was not read (base/status absent or failed); a state that was read and says nothing of a source taken by the launcher draws no box; the line « Prise seule par le lanceur : rien à déposer. » stays; no new word')
+def l200(c):
+    lang = c.lang
+    world = {'sia_seen': True, 'silent': True}
+    st, _x4 = _l89_open(c, world)
+    _l89_sheet(c, 'fr')
+    src = '[data-sheet=fr] [data-sheet-source=lgs]'
+    c.eq(c.count(src), 1, 'the source the launcher takes alone is on the sheet', what='source there')
+    c.eq([c.count(f'{src} .d-ticks'), c.count(f'{src} [data-tick=download]')], [0, 0], 'the state was read and says nothing of it: no « downloaded » box (and no « not read »)', what='no box')
+    c.ok(norm(_trow('dlUnread', lang, after='  cw: {')) not in norm(c.text(src)), c.text(src)[:200], 'the words « not read » are not on it')
+    c.ok(c.count('[data-sheet=fr] [data-sheet-source=sia] [data-tick=download]') == 1, '', 'the other sources keep their box: only the lie is gone')
+    # ---- the state is NOT read (base/status refused): « non lu » stays
+    st['status'] = lambda args: {'ok': False, 'error': 'unreadable'}
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
+    c.settle()
+    c.js("document.querySelectorAll('details.f-group').forEach(g => { g.open = true })")
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length >= 5", timeout=20000, what='the map')
+    _l89_sheet(c, 'fr')
+    c.until(f"!!document.querySelector('{src} [data-tick=download]')", timeout=8000, what='the box says it was not read')
+    c.ok(norm(c.text(f'{src} [data-tick=download]')).endswith(norm(_trow('dlUnread', lang, after='  cw: {'))), c.text(f'{src} [data-tick=download]'), 'the state was not read: « not read » is said')
+    c.check_errors()

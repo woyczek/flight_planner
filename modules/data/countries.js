@@ -78,6 +78,11 @@ import {
   zoneUploadOff
 } from './upload.js';
 import {
+  collectHtml,
+  isCollection,
+  wantCollect
+} from './collect.js'; // SOG-0741 : la collecte d'une source à plusieurs PDF (la Finlande)
+import {
   DIRCAM_MEMBER,
   DIRCAM_SOURCE
 } from './zipmember.js';
@@ -590,8 +595,14 @@ export function downloadTick(id, item, z) {
   if (auto) return auto.present ? tickHtml('download', 'yes', auto.at ? tt(T.on, {
     d: dateOf(auto.at)
   }) : '—') : tickHtml('download', 'todo', tt(T.dlNot));
-  return tickHtml('download', 'na', tt(T.dlUnread));
+  // « non lu » ne se dit que si l'état n'a PAS été lu (base/status absent ou en échec : S.status vide) ; un état lu qui ne dit rien de cette source (prise seule par le lanceur) : pas de case « téléchargé », jamais « non lu » à côté de « À jour » (SOG-0741)
+  return S.status ? '' : tickHtml('download', 'na', tt(T.dlUnread));
 }
+/** La liste des coches « téléchargé » d'une source ; rien quand il n'y a pas de coche à dire. */
+const tickList = (id, item, z) => {
+  const t = downloadTick(id, item, z);
+  return t ? `<ul class="d-ticks d-cells d-cells1">${t}</ul>` : '';
+};
 /** Le détail d'une construction : la date et le cycle (« le 5 oct. · cycle 2610 ») ; '' quand le pays n'a jamais été construit sur ce poste. */
 function builtDetail(z, id) {
   const T = TX.cw;
@@ -642,7 +653,10 @@ function filesOf(id, item) {
 }
 /** L'inventaire des fichiers d'une source prise à la main, UNE fiche de trois lignes par fichier : ce que c'est en mots de pilote (le titre), « Où : … — <lien> (chemin à vérifier) », « Fichier : <nom> — vu dans Téléchargements / manquant » (le lanceur dit ce qu'il y voit). */
 function inventoryHtml(id, item, cy, zone = '', names = []) {
-  const T = TX.cw,
+  const coll = isCollection(
+      id
+    ), // une collection : ni « vu / manque », ni « Fichier : … manquant » (l'état est celui de la réserve et du jeu installé, collect.js)
+    T = TX.cw,
     got = S.cw.recv.get(`${zone}/${id}`) || null, // ce que le lanceur a reçu de cette source à l'instant
     {
       steps,
@@ -658,14 +672,14 @@ function inventoryHtml(id, item, cy, zone = '', names = []) {
         f.name), hand
       .inDownloads))),
     nSeen = files.filter(isSeen).length;
-  return `<div data-inventory="${esc(id)}"><p class="d-invh d-sh d-sh2"><b>${esc(tt(T.inventory))}</b>${ready || nSeen ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>${!ready ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}">${esc(tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
+  return `<div data-inventory="${esc(id)}">${coll ? '' : `<p class="d-invh d-sh d-sh2"><b>${esc(tt(T.inventory))}</b>${!coll && (ready || nSeen) ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>`}${!ready && !coll ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}">${esc(tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
     const shown = String(f.file || f.name),
       recv = isGot(f),
       seen = recv ? true : byContent ? names.length > 0 || (ready ? false : null) : ready ? M.fileSeen(f.name, hand.inDownloads) || M.fileSeen(shown, hand.inDownloads) : null,
       what = Array.isArray(f.what) ? f.what : f.gives;
     return `<li data-file="${esc(f.name)}"${seen === null ? '' : ` data-seen="${seen}"`}>${Array.isArray(what) ? `<b data-file-what>${esc(String(what[li()] ?? what[0] ?? ''))}</b>` : ''}
       ${whereHtml(f, steps, hand)}
-      <span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span></li>`;
+      ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
   }).join('')}</ul></div>`;
 }
 /** Le régime d'une source : celui de la liste du cycle, à défaut celui que le catalogue dit (un fichier pris à la main, lu sur ce poste, pris par le lanceur) ; '' sans. */
@@ -760,6 +774,7 @@ function chooseHintHtml(sid) {
 /** Les gestes d'une source prise à la main, UN seul but : un fichier vu dans Téléchargements — « Prendre le fichier téléchargé » (blanc : le geste secondaire, qui montre les fichiers dans une question avant de prendre CETTE source seule ; le bouton principal est « Mettre à jour ce pays », en tête de la fiche) et « Choisir un autre fichier… » un lien dessous ; rien de vu — « Choisir le fichier… » seul.
  *  Le bouton de choix dit sa source (`data-source`) : la ligne DIRCAM lit l'ENR 5.7 dans l'archive du SIA (upload.js). `msg` : l'avancement de l'envoi et ce que le dernier geste a dit (reçu, manquant, refusé) restent sur le bloc de la source du dernier geste. */
 function handHtml(sid, zone, z, item, cy, msg) {
+  if (isCollection(sid)) return collectHtml(sid, zone); // une collection : ses PDF en réserve, « Installer cette collection » (collect.js)
   const busy = busyNow(),
     seen = handSeen(sid, z, item, cy),
     choose = (cls, label) => `<button type="button"${cls} data-act="zone-upload" data-zone="${esc(zone)}" data-source="${esc(sid)}"${zoneUploadOff() ? ' disabled' : ''}>${esc(tt(label))}</button>${zoneUploadOff() ? sheetGrey(uploadWhy()) : ''}`,
@@ -806,7 +821,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
   return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}</div>
-    ${inCov && !M.isComputed(reg) ? `<ul class="d-ticks d-cells d-cells1">${downloadTick(id, item, z)}</ul>${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy)) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}</section>`;
+    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy)) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
  *  tous deux : ils ne peuvent pas se contredire (SOG-0318). `seenAny` : un fichier est vu dans Téléchargements pour une source à la main du pays. */
@@ -1095,6 +1110,7 @@ export function openCountry(el) {
   S.cw.opener = selectorOf(el, id);
   S.cw.sheet = id;
   wantCycle(id);
+  wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   readNatFor(id);
   readOlderFor(id);
   renderBuild();
@@ -1147,6 +1163,7 @@ export function openCountryById(id) {
   S.cw.opener = '';
   S.cw.sheet = id;
   wantCycle(id);
+  wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   readNatFor(id);
   readOlderFor(id);
 }
@@ -1451,6 +1468,7 @@ export function afterDraw() {
   wantLast();
   wantPlan(); // ce que « Publier » emporterait (base/publish à blanc)
   if (S.cw.sheet) wantCycle(S.cw.sheet);
+  if (S.cw.sheet) wantCollect(S.cw.sheet); // la réserve des sources à PDF de ce pays (base/collect, état)
 }
 /** Les lectures à refaire (une opération vient de finir, un fichier a été envoyé : les fichiers ont bougé). La liste du cycle et la vue du pays ouvert sont marquées « à relire » (elles restent affichées jusqu'à la réponse) ; `all` : les procédures aussi (après un rechargement des données). */
 export function forgetReads(all = true, status = false) {

@@ -145,6 +145,8 @@ export const STYLE = `
 [data-module="data"] .d-zwhy{grid-column:1/-1;margin:0 0 4px 28px}
 [data-module="data"] .d-zmsg{grid-column:1/-1;margin:0 0 4px 28px}
 [data-module="data"] .d-zmsg p{margin:2px 0}
+[data-module="data"] .d-collect .d-zmsg{margin:6px 0 0}
+[data-module="data"] .d-collect .d-crefused{margin:4px 0 0;padding-left:18px}
 /* le bilan en une ligne et l'action sur la ligne d'une zone (SOG-0180) : chaque nombre est un bouton, « Prendre le fichier » et « Réessayer » sont sur la ligne de leur zone */
 [data-module="data"] details.d-covtable{margin:12px 0}
 [data-module="data"] details.d-covtable>summary{min-height:var(--sog-touch);display:flex;align-items:center;cursor:pointer;font-weight:600}

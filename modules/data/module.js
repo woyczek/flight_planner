@@ -153,6 +153,11 @@ import {
   startUpload
 } from './upload.js';
 import {
+  collectGesture,
+  isCollection,
+  pickCollect
+} from './collect.js';
+import {
   cancelRegistry,
   chooseRegistry,
   startRegistryUpload
@@ -234,6 +239,8 @@ function onClick(e) {
     startGesture(tr);
     return chooseTours();
   }
+  const cg = e.target.closest?.('[data-act^="collect-"]'); // « Installer cette collection », « Vider la réserve », « Arrêter » (SOG-0741)
+  if (cg) return collectGesture(cg);
   const uc = e.target.closest?.(
     '[data-act="zone-upload"], [data-act="upload-cancel"]'); // « Choisir le fichier… » et « Annuler » de la ligne d'une zone (SOG-0199)
   if (uc) {
@@ -457,13 +464,16 @@ function onChange(e) {
     .checked); // l'interrupteur d'un paquet (SOG-0147)
   if (t instanceof HTMLInputElement && t.matches(
       '[data-upload-input]')) { // le fichier choisi (SOG-0199) : envoyé au lanceur, le champ est vidé pour pouvoir choisir le même
-    const f = t.files?.[0];
+    const files = [...(t.files || [])],
+      f = files[0];
     t.value = '';
     if (S.uploadSource === 'registry_fr' && !S.uploadZone) return f ? startRegistryUpload(f) :
       undefined; // le fichier du registre français (registry.js)
     if (S.uploadSource === 'vfr_circuits' && !S.uploadZone) return f ? startToursUpload(f) :
       undefined; // le XML des tours de piste (tours.js)
-    return f ? startUpload(S.uploadZone, f, S.uploadSource) : undefined;
+    // une collection : un ou plusieurs PDF, un par un (collect.js)
+    return f ? isCollection(S.uploadSource) ? pickCollect(S.uploadZone, files, S.uploadSource) : startUpload(S.uploadZone, f, S
+      .uploadSource) : undefined;
   }
   if (!(t instanceof HTMLInputElement) || frozen()) return;
   if (t.dataset.certify !== undefined) return setCertified(t

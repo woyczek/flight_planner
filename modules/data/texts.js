@@ -202,6 +202,158 @@ export const TX = {
     ]
   },
   // « Choisir le fichier… » (SOG-0199) : l'envoi d'un fichier choisi au lanceur, qui le reconnaît par son contenu
+  // SOG-0741 (1er déc. 2026) : la collection d'une source dont l'ENR 3.2 tient en plusieurs PDF (la Finlande) — les mots de l'ergonome : UN seul mot, « PDF » (ni « pièce » ni « fichier ») ; les phrases de l'assemblage (replaced, future, conflict) sont celles de aip.collection.PHRASES
+  col: {
+    howto: [
+      'Choisissez les PDF de l’ENR 3.2, un ou plusieurs à la fois : un PDF par voie. Ils restent en réserve sur ce poste, 7 jours au plus. Rien n’est installé avant « Installer cette collection ».',
+      'Choose the PDFs of ENR 3.2, one or several at a time: one PDF per route. They stay in reserve on this workstation, 7 days at most. Nothing is installed before “Install this collection”.',
+      'Wählen Sie die PDF der ENR 3.2, eines oder mehrere auf einmal: ein PDF je Strecke. Sie bleiben auf diesem Rechner in Reserve, höchstens 7 Tage. Vor „Diese Sammlung installieren“ wird nichts installiert.',
+      'Elija los PDF de la ENR 3.2, uno o varios a la vez: un PDF por ruta. Quedan en reserva en este puesto, 7 días como máximo. No se instala nada antes de «Instalar esta colección».'
+    ],
+    add: ['Ajouter des PDF…', 'Add PDFs…', 'PDF hinzufügen…', 'Añadir PDF…'],
+    install: ['Installer cette collection', 'Install this collection', 'Diese Sammlung installieren', 'Instalar esta colección'],
+    drop: ['Vider la réserve', 'Empty the reserve', 'Reserve leeren', 'Vaciar la reserva'],
+    stop: ['Arrêter', 'Stop', 'Anhalten', 'Detener'],
+    none: ['Aucun PDF en réserve.', 'No PDF in reserve.', 'Kein PDF in Reserve.', 'Ningún PDF en reserva.'],
+    reserve: [
+      'En réserve : {n} PDF ({b}). Voies lues : {r}.',
+      'In reserve: {n} PDF ({b}). Routes read: {r}.',
+      'In Reserve: {n} PDF ({b}). Gelesene Strecken: {r}.',
+      'En reserva: {n} PDF ({b}). Rutas leídas: {r}.'
+    ],
+    declare: [
+      'Installer remplace le jeu de ce pays par cette collection. Vous la déclarez complète : le poste ne le vérifie pas.',
+      'Installing replaces the set of this country by this collection. You declare it complete: the workstation does not check it.',
+      'Das Installieren ersetzt den Satz dieses Landes durch diese Sammlung. Sie erklären sie für vollständig: der Rechner prüft das nicht.',
+      'Instalar sustituye el conjunto de este país por esta colección. Usted la declara completa: el puesto no lo comprueba.'
+    ],
+    state: [
+      'Pages déposées le {dep}. Dernier amendement lu : {amd}. {n} voie(s) ; collection déclarée complète, non vérifiée.',
+      'Pages deposited on {dep}. Last amendment read: {amd}. {n} route(s); collection declared complete, not checked.',
+      'Seiten hinterlegt am {dep}. Letzte gelesene Änderung: {amd}. {n} Strecke(n); Sammlung für vollständig erklärt, nicht geprüft.',
+      'Páginas depositadas el {dep}. Última enmienda leída: {amd}. {n} ruta(s); colección declarada completa, no comprobada.'
+    ],
+    stateVerified: [
+      'Pages déposées le {dep}. Dernier amendement lu : {amd}. {n} voie(s) ; collection vérifiée contre l’index de l’éditeur.',
+      'Pages deposited on {dep}. Last amendment read: {amd}. {n} route(s); collection checked against the publisher’s index.',
+      'Seiten hinterlegt am {dep}. Letzte gelesene Änderung: {amd}. {n} Strecke(n); Sammlung gegen den Index des Herausgebers geprüft.',
+      'Páginas depositadas el {dep}. Última enmienda leída: {amd}. {n} ruta(s); colección comprobada con el índice del editor.'
+    ],
+    batch: [
+      '{n} PDF reçu(s) en réserve.',
+      '{n} PDF received in reserve.',
+      '{n} PDF in Reserve erhalten.',
+      '{n} PDF recibido(s) en reserva.'
+    ],
+    noneReceived: [
+      'Aucun PDF reçu ; {r} refusé(s) : voir sous « Ajouter des PDF… ».',
+      'No PDF received; {r} refused: see under “Add PDFs…”.',
+      'Kein PDF erhalten; {r} abgelehnt: siehe unter „PDF hinzufügen…“.',
+      'Ningún PDF recibido; {r} rechazado(s): véase bajo «Añadir PDF…».'
+    ],
+    notRoute: [
+      'ce PDF n’est pas une voie de cette source.',
+      'this PDF is not a route of this source.',
+      'dieses PDF ist keine Strecke dieser Quelle.',
+      'este PDF no es una ruta de esta fuente.'
+    ],
+    missingDone: [
+      'Voies que ce poste avait et que la collection n’a pas : {r}.',
+      'Routes this workstation had and the collection does not have: {r}.',
+      'Strecken, die dieser Rechner hatte und die Sammlung nicht hat: {r}.',
+      'Rutas que este puesto tenía y que la colección no tiene: {r}.'
+    ],
+    batchRefused: [
+      '{n} PDF reçu(s), {r} refusé(s) : voir sous « Ajouter des PDF… ».',
+      '{n} PDF received, {r} refused: see under “Add PDFs…”.',
+      '{n} PDF erhalten, {r} abgelehnt: siehe unter „PDF hinzufügen…“.',
+      '{n} PDF recibido(s), {r} rechazado(s): véase bajo «Añadir PDF…».'
+    ],
+    installed: [
+      'Collection installée : {r} voie(s). Collection déclarée complète, non vérifiée.',
+      'Collection installed: {r} route(s). Collection declared complete, not checked.',
+      'Sammlung installiert: {r} Strecke(n). Sammlung für vollständig erklärt, nicht geprüft.',
+      'Colección instalada: {r} ruta(s). Colección declarada completa, no comprobada.'
+    ],
+    replaced: [
+      '{voie} : PDF du {ancien} remplacé par celui du {nouveau}.',
+      '{voie}: PDF of {ancien} replaced by the one of {nouveau}.',
+      '{voie}: PDF vom {ancien} durch das vom {nouveau} ersetzt.',
+      '{voie}: PDF del {ancien} sustituido por el del {nouveau}.'
+    ],
+    future: [
+      '{voie} : en vigueur le {date} seulement ; non installée.',
+      '{voie}: in force on {date} only; not installed.',
+      '{voie}: erst am {date} gültig; nicht installiert.',
+      '{voie}: en vigor solo el {date}; no instalada.'
+    ],
+    conflict: [
+      '{voie} : deux PDF du {date} au contenu différent ; voie écartée.',
+      '{voie}: two PDFs of {date} with different content; route left out.',
+      '{voie}: zwei PDF vom {date} mit unterschiedlichem Inhalt; Strecke ausgelassen.',
+      '{voie}: dos PDF del {date} con contenido distinto; ruta descartada.'
+    ],
+    missing: [
+      'Voies que ce poste a aujourd’hui et que la collection n’a pas : {r}.',
+      'Routes this workstation has today and the collection does not have: {r}.',
+      'Strecken, die dieser Rechner heute hat und die Sammlung nicht hat: {r}.',
+      'Rutas que este puesto tiene hoy y que la colección no tiene: {r}.'
+    ],
+    discarded: [
+      '{n} PDF écarté(s) : illisible(s), modifié(s) ou disparu(s) depuis la mise en réserve.',
+      '{n} PDF set aside: unreadable, changed or gone since they were put in reserve.',
+      '{n} PDF beiseitegelegt: unlesbar, verändert oder seit der Reservierung verschwunden.',
+      '{n} PDF apartado(s): ilegible(s), modificado(s) o desaparecido(s) desde que se pusieron en reserva.'
+    ],
+    dropped: [
+      'Réserve vidée ({n} PDF).',
+      'Reserve emptied ({n} PDF).',
+      'Reserve geleert ({n} PDF).',
+      'Reserva vaciada ({n} PDF).'
+    ],
+    tooBig: [
+      'Ce PDF dépasse 32 Mo : il n’est pas envoyé.',
+      'This PDF is over 32 MB: it is not sent.',
+      'Dieses PDF ist größer als 32 MB: es wird nicht gesendet.',
+      'Este PDF supera los 32 MB: no se envía.'
+    ],
+    tooMany: [
+      'La réserve tient 120 PDF au plus : celui-ci n’est pas envoyé.',
+      'The reserve holds 120 PDFs at most: this one is not sent.',
+      'Die Reserve fasst höchstens 120 PDF: dieses wird nicht gesendet.',
+      'La reserva admite 120 PDF como máximo: este no se envía.'
+    ],
+    full: [
+      'La réserve de cette source tient 512 Mo au plus : ce PDF n’est pas envoyé.',
+      'The reserve of this source holds 512 MB at most: this PDF is not sent.',
+      'Die Reserve dieser Quelle fasst höchstens 512 MB: dieses PDF wird nicht gesendet.',
+      'La reserva de esta fuente admite 512 MB como máximo: este PDF no se envía.'
+    ],
+    running: ['Assemblage de la collection…', 'Assembling the collection…', 'Sammlung wird zusammengesetzt…',
+      'Ensamblando la colección…'
+    ],
+    empty: ['Aucun PDF en réserve : rien à installer.', 'No PDF in reserve: nothing to install.',
+      'Kein PDF in Reserve: nichts zu installieren.', 'Ningún PDF en reserva: nada que instalar.'
+    ],
+    noRoutes: ['Aucune voie lue dans cette collection : rien n’est installé.', 'No route read in this collection: nothing is installed.',
+      'Keine Strecke in dieser Sammlung gelesen: nichts wird installiert.', 'Ninguna ruta leída en esta colección: no se instala nada.'
+    ],
+    timeout: ['L’assemblage a dépassé 20 minutes : rien n’est installé, les PDF restent en réserve.',
+      'The assembly went over 20 minutes: nothing is installed, the PDFs stay in reserve.',
+      'Das Zusammensetzen dauerte über 20 Minuten: nichts wird installiert, die PDF bleiben in Reserve.',
+      'El ensamblado superó los 20 minutos: no se instala nada, los PDF siguen en reserva.'
+    ],
+    cancelled: ['Assemblage arrêté : rien n’est installé, les PDF restent en réserve.',
+      'Assembly stopped: nothing is installed, the PDFs stay in reserve.',
+      'Zusammensetzen angehalten: nichts wird installiert, die PDF bleiben in Reserve.',
+      'Ensamblado detenido: no se instala nada, los PDF siguen en reserva.'
+    ],
+    failed: ['L’assemblage a échoué : rien n’est installé, les PDF restent en réserve.',
+      'The assembly failed: nothing is installed, the PDFs stay in reserve.',
+      'Das Zusammensetzen ist fehlgeschlagen: nichts wird installiert, die PDF bleiben in Reserve.',
+      'El ensamblado ha fallado: no se instala nada, los PDF siguen en reserva.'
+    ]
+  },
   up: {
     directionUnread: [
       'Certains sens des voies restent illisibles. La source n’est pas installée ; les documents sont conservés pour reprendre la lecture.',
@@ -474,9 +626,10 @@ export const TX = {
     'pickup-waiting': ['{set} {cycle} dans Téléchargements, non repris', '{set} {cycle} in Downloads, not taken yet',
       '{set} {cycle} in Downloads, noch nicht übernommen', '{set} {cycle} en Descargas, sin tomar'
     ],
-    'source-newer': ['Source {source} du {cycle} plus récente que la construction du {built}',
-      '{source} source of {cycle} newer than the build of {built}', 'Quelle {source} vom {cycle} neuer als der Build vom {built}',
-      'Fuente {source} del {cycle} más reciente que la construcción del {built}'
+    'source-newer': ['Source {source} du {cycle}, plus récente que les données construites (celles du {built})',
+      '{source} source of {cycle}, newer than the built data (those of {built})',
+      'Quelle {source} vom {cycle}, neuer als die erstellten Daten (die vom {built})',
+      'Fuente {source} del {cycle}, más reciente que los datos construidos (los del {built})'
     ],
     'inputs-changed': ['{count} fichier(s) source modifié(s) depuis la construction', '{count} source file(s) changed since the build',
       '{count} Quelldatei(en) seit dem Build geändert', '{count} archivo(s) fuente modificado(s) desde la construcción'
