@@ -20353,7 +20353,11 @@ def k509(c):
         except BU.Refused as r:
             got = (r.reason, r.code)
         c.eq(got, ('unrecognised', 'bad-values'), 'the writer refuses a non-finite value with the code `bad-values`', what='writer')
-        c.eq(sorted(str(p.relative_to(td)) for p in Path(td).rglob('*') if p.is_file()), [], 'and writes nothing', what='nothing written')
+        # SOG-0766 (95ce4366b): a refusal of reading is NOTED — exactly ONE file, `local/refusals/aimbe.json`, with its three closed keys (the code, the edition of the publisher: none here, the day) — and nothing else is written (no set, no copy, no candidate)
+        written = sorted(p.relative_to(td).as_posix() for p in Path(td).rglob('*') if p.is_file())
+        last = json.loads((Path(td) / 'local' / 'refusals' / 'aimbe.json').read_text(encoding='utf-8')) if written == ['local/refusals/aimbe.json'] else None
+        c.eq((written, sorted(last or {}), (last or {}).get('code'), (last or {}).get('edition'), bool(re.fullmatch(r'20[0-9]{2}-[01][0-9]-[0-3][0-9]', str((last or {}).get('at'))))),
+             (['local/refusals/aimbe.json'], ['at', 'code', 'edition'], 'bad-values', None, True), 'and writes nothing but the last refusal of the source: its three closed keys (code, edition, day)', what='nothing written')
 
     # the guard of the reader on its own (the bound on the distance already refuses what the text can give: here a non-finite value is forced past it)
     real = B.parse_routes
@@ -22283,7 +22287,7 @@ def _enr_direction_contract(c):
         try:U._write_pdf_enr(folder,{'name':name,'naviair':{'geojson':g}},1,'0'*64,'naviair');got='accepted'
         except U.Refused as e:got=e.code
         c.eq(got,'unread-direction','normal writer blocks an incomplete directional derivative',what='install refusal')
-        c.ok(not (Path(folder)/'sia/zones/dk').exists() and len(list((Path(folder)/'local/directions').rglob('*.candidate.json')))==1,folder,'candidate remains available for local diagnosis')
+        c.ok(not (Path(folder)/'sia/zones/dk').exists() and len(list((Path(folder)/'local/directions').rglob('*.candidate.json')))==0,folder,'no candidate is kept after the refusal (SOG-0766 choice A, 3f0d56600: what nothing re-reads is not kept; the last refusal says it)')
     pts,legs,_=IT.parse(_it_enr_pages(),IT.identify(_it_enr_pages()),_enr_native('enav'))
     c.eq([s.get('directionFloors') for s in legs],[{'F':10000,'B':11000}]*2,'general-note numeric inheritance stays per contiguous route and direction',what='minimum inheritance')
     for segment in legs:segment['page']=1
