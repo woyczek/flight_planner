@@ -785,15 +785,15 @@ function chooseHintHtml(sid) {
 /** Les gestes d'une source prise à la main, UN seul but : un fichier vu dans Téléchargements — « Prendre le fichier téléchargé » (blanc : le geste secondaire, qui montre les fichiers dans une question avant de prendre CETTE source seule ; le bouton principal est « Mettre à jour ce pays », en tête de la fiche) et « Choisir un autre fichier… » un lien dessous ; rien de vu — « Choisir le fichier… » seul.
  *  Le bouton de choix dit sa source (`data-source`) : la ligne DIRCAM lit l'ENR 5.7 dans l'archive du SIA (upload.js). `msg` : l'avancement de l'envoi et ce que le dernier geste a dit (reçu, manquant, refusé) restent sur le bloc de la source du dernier geste. */
 /** La ligne du dernier dépôt refusé (SOG-0766), sous « Choisir le fichier… » : lue de `item.lastRefusal` de base/cycle, la même ligne pendant la séance et après un rechargement, aux mêmes mots ; à l'encre ordinaire. Avec l'édition de l'éditeur : « Dernier dépôt refusé — édition du {date} : {cause}. Rien n'est installé. {suite} » ; sans : « … le {jour} : … ».
- *  La cause et la suite viennent de la table des codes (TX.up.refusal) ; un refus de transport (trop gros, type, occupé, fusion en attente) n'est pas noté par le lanceur : pas de ligne. '' sans refus. */
+ *  La cause et la suite viennent de la table des codes (TX.up.readRefusal) ; un refus de transport (trop gros, type, occupé, fusion en attente) n'est pas noté par le lanceur : pas de ligne. '' sans refus. */
 const refusedLine = item => {
   const r = item?.lastRefusal;
-  if (!r || !Object.hasOwn(TX.up.refusal.cause, r.code)) return '';
+  if (!r || !Object.hasOwn(TX.up.readRefusal.cause, r.code)) return '';
   const T = TX.up,
     text = tt(r.edition ? T.lastRefusedEd : T.lastRefusedAt, {
       d: dateOf(r.edition || r.at),
-      cause: tt(T.refusal.cause[r.code]),
-      next: tt(T.refusal.next[M.REFUSAL_NEXT[r.code]])
+      cause: tt(T.readRefusal.cause[r.code]),
+      next: tt(T.readRefusal.next[M.REFUSAL_NEXT[r.code]])
     });
   return `<p data-last-refused="${esc(r.code)}" data-family="${esc(r.family)}">${esc(text)}</p>`;
 };

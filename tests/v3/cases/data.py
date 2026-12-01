@@ -13302,8 +13302,8 @@ def l204(c):
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until(f"!!document.querySelector('{box} [data-act=zone-upload]')", timeout=20000, what='the deposit of Slovenia on its sheet')
     txt = lambda sel: norm(c.text(sel))
-    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusal.cause['unread-direction'][i])", li)
-    nxt = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.refusal.next.reader[i])", li)
+    cause = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.readRefusal.cause['unread-direction'][i])", li)
+    nxt = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.up.readRefusal.next.reader[i])", li)
     day = lambda iso: c.js("(a) => import('/modules/data/model.js').then(M => M.dateText(a.d, a.l))", {'d': iso, 'l': lang})
     want = lambda iso: norm(UP('lastRefusedEd').replace('{d}', day(iso)).replace('{cause}', cause).replace('{next}', nxt))
 
@@ -13351,7 +13351,7 @@ def l204(c):
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').scrollIntoView({ block: 'center' })")
     c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until(f"!!document.querySelector('{box} [data-last-refused=not-enr]')", timeout=30000, what='the line of a refusal of the family package')
-    c2 = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.up.refusal.cause['not-enr'][i], m.TX.up.refusal.next.other[i]])", li)
+    c2 = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.up.readRefusal.cause['not-enr'][i], m.TX.up.readRefusal.next.other[i]])", li)
     c.eq(txt(f'{box} [data-last-refused]'), norm(UP('lastRefusedAt').replace('{d}', day('2026-12-01')).replace('{cause}', c2[0]).replace('{next}', c2[1])), 'without the edition: « le {jour} », and the sequel of the family « package » (no « Gardez ce paquet »)', what='package line')
     c.check_errors()
 
@@ -13368,7 +13368,7 @@ def l206(c):
     py = importlib.import_module('aip.common').REFUSAL_FAMILY
     c.page.goto(f'{c.base}/frame/aerodb/test/vrp_sources.html', wait_until='load')
     js = c.js("""async () => { const M = await import('/modules/data/model_countries.js'), T = await import('/modules/data/texts.js');
-      return { family: M.REFUSAL_FAMILY, next: M.REFUSAL_NEXT, cause: Object.keys(T.TX.up.refusal.cause), nexts: Object.keys(T.TX.up.refusal.next) } }""")
+      return { family: M.REFUSAL_FAMILY, next: M.REFUSAL_NEXT, cause: Object.keys(T.TX.up.readRefusal.cause), nexts: Object.keys(T.TX.up.readRefusal.next) } }""")
     c.eq(dict(py), js['family'], 'the page holds exactly the codes and the families of aip.common.REFUSAL_FAMILY', what='codes and families')
     c.eq(sorted(js['cause']), sorted(py), 'every code has its cause (four languages) on the page, and no other', what='causes')
     c.eq(sorted(js['next']), sorted(py), 'every code has its sequel chosen on the page, and no other', what='sequel choice')

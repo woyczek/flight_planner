@@ -549,7 +549,7 @@ export const TX = {
       'Último depósito rechazado el {d}: {cause}. No se ha instalado nada. {next}'
     ],
     // les mots par code de la table fermée (REFUSAL_FAMILY de model_countries.js) : la cause, puis la suite de la famille — « package » : le pilote a un geste ; « reader » : aucun geste aujourd'hui
-    refusal: {
+    readRefusal: {
       cause: {
         'unread-direction': ['certains sens des voies restent illisibles', 'some airway directions remain unreadable',
           'einige Streckenrichtungen bleiben unlesbar',
