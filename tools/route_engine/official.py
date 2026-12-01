@@ -84,6 +84,24 @@ def nil_zones(data):
     return out
 
 
+def route_sections(data, rel):
+    """SOG-0764 : ce que le jeu `rel` (chemin relatif à data/sia/, tel que `Rule.sets_of` le donne) dit de ses sections de routes, pour la fiche : `{ nil: [parties prouvées NIL], unread: [parties de 3.1, 3.2, 3.3 non prouvées] }` (listes triées, une partie ne vient que de ses pages lues : `routeSections`, `published-NIL`, `publishedNil` vrai), ou None quand rien ne se prouve (pas de `data`, un chemin hors de data/sia, un lien, un fichier illisible ou borné, pas de liste `routeSections`). Même lecture que `nil_zones` (le fichier est écrit sous data/, non fiable) ; ne lève jamais."""
+    try:
+        import safe_json
+        root = os.path.realpath(os.path.join(str(data), 'sia'))
+        path = os.path.join(root, str(rel).replace(chr(92), '/'))
+        if not data or not isinstance(rel, str) or os.path.islink(path) or os.path.commonpath([root, os.path.realpath(path)]) != root:
+            return None
+        g, why = safe_json.read(path, MAX_SET)
+        sections = g.get('routeSections') if isinstance(g, dict) and not why else None
+        if not isinstance(sections, list):
+            return None
+        nil = sorted({x['part'] for x in sections if isinstance(x, dict) and x.get('part') in NIL_PARTS and x.get('state') == 'published-NIL' and x.get('publishedNil') is True})
+        return {'nil': nil, 'unread': [p for p in NIL_PARTS if p not in nil]}
+    except Exception:
+        return None
+
+
 def is_official(zone, fresh, minimum=None, data=None):
     """La zone a un réseau officiel : une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL ; ou (SOG-0745, avec `data`) sa source primaire PROUVE ses sections de routes NIL : un réseau officiel VIDE."""
     return (isinstance(fresh, int) and not isinstance(fresh, bool) and fresh >= (MIN_OFFICIAL if minimum is None else minimum) and bool(declared(zone))) or (data is not None and zone in nil_zones(data))

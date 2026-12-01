@@ -29,6 +29,7 @@ if TOOLS not in sys.path:
 import aero_cycles  # noqa: E402
 import proc_readers  # noqa: E402
 import regen_jobs  # noqa: E402
+from route_engine import official  # noqa: E402
 import types  # noqa: E402
 
 
@@ -229,6 +230,11 @@ def run(job, args, ctx):
                 'steps': {'download': {'state': state, **({'cycle': held} if held else {}), 'at': iso(at) if at else None, **({'ageDays': age_days(at, today)} if at else {}), **({'deposited': deposits[sid], 'datedBy': 'file'} if deposits.get(sid) else {})}, 'build': {'zones': len(mine), 'upToDate': built}, 'publish': pub}}
         if aim_set:
             item['set'] = {'inForce': aim_set['inForce'], 'next': aim_set['next']}
+            prof = aero_cycles.PROFILES.get(sid) or {}
+            if aim_set['inForce'] and 'ead' in (prof.get('intake') or ()) and 'airways' not in (prof.get('contents') or ()):      # SOG-0764 : un jeu de points pris par l'EAD (la Lituanie) dit ses sections de routes : prouvées NIL, ou non lues (la fiche n'a rien à deviner)
+                proof = official.route_sections(data, aim_set['inForce'].get('name'))
+                if proof:
+                    item['set']['inForce'] = {**aim_set['inForce'], 'routeSections': proof}
         if why:
             item['why'] = why
         if sid in UNAVAILABLE:
