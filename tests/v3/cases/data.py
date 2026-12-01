@@ -765,6 +765,10 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 else:
                     res = st['package'](pargs)
                     body = {'id': 'jpk', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'octets', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') in ('ead-plan', 'ead-update') and st['posts'][-1].get('set') == 'base' and st.get('ead_' + st['posts'][-1]['verb'].split('-', 1)[1]) is not None:
+                eargs = st['posts'][-1].get('args') or {}   # base/ead-plan (a READ: no request to the EAD) and base/ead-update (the sub-phase of « Mettre à jour », SOG-0772): the RESULT is a function of the args { zones }
+                eres = st['ead_' + st['posts'][-1]['verb'].split('-', 1)[1]](eargs)
+                body = {'id': 'jed', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': eres, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
@@ -11610,6 +11614,12 @@ def _l179_go(answer, box):
       rule='SOG-0541 (the user dropped the Belgian AIP pages; the launcher reads the ENR 3.2 PDF, AeroDB e4a583cae): modules/data/belgium.js (the sentences, judged by today’s date), upload.js (the answer, the closed `code` of a refusal, the build that follows), countries.js (the tick of the source, the card), model_countries.js (`set` of base/cycle); frame/aerodb/INTEGRATION.md « Belgium and Luxembourg: the ENR 3.2 of the AIP dropped as a PDF »')
 def l179(c):
     lang = c.lang
+    # SOG-0772: the real index reads Belgium with the EAD FIRST (`[ead, deposit-pdf]`, the card of the EAD: L208); this case is the flow of the Belgian PDF dropped BY HAND (SOG-0541), the index of the case keeps the way of the deposit alone
+    idx = json.load(open(ROOT / 'frame/aerodb/sources/index.json', encoding='utf-8'))
+    for src in idx['sources']:
+        if src['id'] == 'aimbe':
+            src['intake'] = ['deposit-pdf']
+    c.context.route(re.compile(r'frame/aerodb/sources/index\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(idx)))
     BE = {k: v for k, v in _L179_BE[lang].items()}
     BE['notEnr'] = 'Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en.pdf ».'      # SOG-0656: the two refusals are written in French only (the other languages fall back on it)
     BE['pdf'] = 'Ouvrir l’ENR 3.2 de la Belgique (PDF)'      # SOG-0656, French only
@@ -12542,7 +12552,7 @@ _L195_JS = r"""async () => {
   const status = M.statusOf({ state: 'done', result: { ok: true, current: '2026-11-26', parserVersion: 1, zones: { at: { state: 'never-built', reasons: [{ code: 'source-missing', source: 'austrocontrol' }], buildable: false }, zz: { state: 'never-built', reasons: [{ code: 'source-missing', source: 'zzz_unknown' }], buildable: false } } } });
   const plan = status ? M.downloadPlan(status, ['at', 'zz']) : null;
   return { hostile, wrong, pub, before, loadedCount: loaded.length, ids, pdf, hand, kept: kept.length, keptAfter404: keptAfter404.length,
-    declared: cov?.[0]?.declared, present: cov?.[0]?.present, plan: plan ? { waiting: plan.waiting, fetch: plan.fetch, unknown: plan.unknown } : null }
+    declared: cov?.[0]?.declared, present: cov?.[0]?.present, plan: plan ? { waiting: plan.waiting, ead: plan.ead, fetch: plan.fetch, unknown: plan.unknown } : null }
 }"""
 
 
@@ -12560,7 +12570,7 @@ def l195(c):
     c.ok({'austrocontrol', 'anscr', 'lps'} <= set(r['hand']) and 'fintraffic' not in r['hand'], str(r['hand']), 'the sources whose hand is « only » (a file to deposit) come from the index (Finland, taken by the site of the publisher with the deposit as a fallback, is no longer one of them: its hand is « fallback »)')
     c.eq([r['kept'], r['keptAfter404']], [len(r['ids']), len(r['ids'])], 'a read that fails (offline, 404) keeps the last reading, without an error', what='kept')
     c.eq([r['declared'], r['present']], [['austrocontrol', 'fintraffic'], ['austrocontrol']], 'the coverage table keeps Austria and Finland in its sources, and drops a source that is neither written nor in the index', what='coverage')
-    c.eq(r['plan'], {'waiting': ['at'], 'fetch': ['zz'], 'unknown': []}, 'a State whose file is missing from a source of the index WAITS for a file (nothing to download); the same reason on an unknown source does not', what='waiting')
+    c.eq(r['plan'], {'waiting': [], 'ead': ['at'], 'fetch': ['zz'], 'unknown': []}, 'a State whose file is missing from a source of the index is classed from the ways of the index (SOG-0772: Austria is read with the EAD FIRST, so it does not WAIT for a file: it is read with the EAD, not waiting); the same reason on an unknown source is to fetch', what='classed by the index')
     # no State is named one by one any more in the three places; the files are declared
     for f in ('upload.js', 'model_status.js', 'model_coverage.js'):
         src = (ROOT / 'modules' / 'data' / f).read_text(encoding='utf-8')
@@ -12975,7 +12985,7 @@ def l200(c):
 def l201(c):
     lang = c.lang
     EAD = lambda key: _trow(key, lang, after='  ead: {')
-    RG = lambda key: _trow(key, lang, after='    regime: {')
+    RG = {'fr': 'Prise par le lanceur avec votre accès EAD Basic : rien à déposer.', 'en': 'Taken by the launcher with your EAD Basic access: nothing to drop.', 'de': 'Vom Starter mit Ihrem EAD-Basic-Zugang geholt: nichts abzulegen.', 'es': 'La toma el lanzador con su acceso EAD Basic: nada que depositar.'}[lang]   # in clear (SOG-0772: the words changed, « à votre demande » is gone)
     state = {'installed': False, 'answer': {'ok': False, 'reason': 'refused', 'code': 'no-credentials', 'message': 'Identifiants EAD Basic absents'}}
     asked = []
 
@@ -13020,7 +13030,7 @@ def l201(c):
     open_sheet()
     txt = lambda sel: norm(c.text(sel))
     # ---- the regime and what is NOT on the card
-    c.eq(txt(f'{src} [data-regime-line]'), norm(RG('ead')), 'the line of the regime: taken by the launcher with your EAD Basic access, at your request, nothing to drop', what='regime line')
+    c.eq(txt(f'{src} [data-regime-line]'), norm(RG), 'the line of the regime: taken by the launcher with your EAD Basic access, nothing to drop', what='regime line')
     c.eq([c.count(f'{src} [data-inventory]'), c.count(f'{src} [data-file-where]'), c.count(f'{src} [data-act=zone-upload]'), c.count(f'{src} .d-invh'), c.count(f'{src} [data-hand]:not([data-ead])')], [0, 0, 0, 0, 0],
          'no zone of deposit, no « files to take », no « Where: » line, no hand block: nothing is dropped', what='no deposit')
     li = ['fr', 'en', 'de', 'es'].index(lang)
@@ -13040,9 +13050,8 @@ def l201(c):
     c.eq([plan['bal']['ead'], plan['bal']['waiting'], [z['zone'] for z in plan['up']['ead']], plan['up']['waiting']], [['lt'], [], ['lt'], []], 'the balance and the plan of the update count it « ead », never « waiting »', what='balance')
     notes = norm(c.js("() => (document.querySelector('[data-update-notes]') || {}).textContent || ''"))
     li = ['fr', 'en', 'de', 'es'].index(lang)
-    words = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.bal.ead[0][i], m.TX.bal.waiting[0][i]])", li)
-    tail = norm(words[0]).split('{n}')[1].strip()
-    c.ok(tail in notes, notes, 'the summary says « … à lire avec l’EAD » under « Pas dans cette mise à jour »')
+    tail = ['à lire avec l’EAD', 'to read with the EAD', 'mit dem EAD zu lesen', 'por leer con el EAD'][li]
+    c.ok(tail not in notes, notes, 'the summary « Pas dans cette mise à jour » no longer carries the zones read with the EAD: the plan of the EAD (« … seront lus avec votre accès EAD … » or « … non lues : accès EAD non configuré ») says what is read, and the state sentence keeps counting them (SOG-0772)')
     got = c.js("() => Object.fromEntries([...document.querySelectorAll('[data-state-sentence] [data-filter]')].map(b => [b.dataset.filter, parseInt(b.textContent, 10)]))")
     c.eq([got.get('ead'), got.get('waiting')], [1, 1], 'the state sentence counts Lithuania as « to read with the EAD » (1), and « waiting for a file » stays the one of Portugal (1): never « waiting » for the EAD', what='state sentence')
     if c.width in (390, 1280):
@@ -13396,4 +13405,181 @@ def l206(c):
     c.eq(sorted(js['next']), sorted(py), 'every code has its sequel chosen on the page, and no other', what='sequel choice')
     c.ok(all(v in js['nexts'] for v in js['next'].values()), js['next'], 'every sequel chosen exists in the table of the sequels')
     c.eq(sorted(set(py.values())), ['package', 'reader'], 'the two families of the ergonomist, no third', what='families')
+    c.check_errors()
+
+
+@case('L208', 'Données: the EAD in « Mettre à jour » (SOG-0772, the ergonomist of 1 Dec 2026, Q-0173): the sentence of the REGIME of an EAD source is COMPUTED by the page (the intake ways of the index, the account present or not), the card says what « Mettre à jour ce pays » reads, the plan of the general update says the documents and the zones read with the access (and « pourquoi ? » the requests) or the zones not read for want of an account, the result per country says a refusal of the host and that the rest goes on; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0772 (the ergonomist, 1 Dec 2026, « Réponses de l'ergonome »): the EAD is read by « Mettre à jour » when the account is configured (base/ead-plan: a READ, no request to the EAD; base/ead-update: the sub-phase, one connection, a refusal of the HOST stops it and the rest is « non tenté »); « Lire avec l'EAD » stays an ordinary button, « Mettre à jour ce pays » is the blue gesture; the page never shows nor asks a credential; the expectations are written in clear here, never read from the texts")
+def l208(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    rows = lambda state: [{'source': 'anslt', 'zone': 'lt', 'documents': ['a', 'b', 'c', 'd'], 'state': state}, {'source': 'anscr', 'zone': 'cz', 'documents': ['LK_ENR_3_2'], 'state': state}]
+    plan = {'cfg': True}
+    asked = []
+
+    def ead_plan(args):
+        asked.append(('plan', list(args.get('zones') or [])))
+        ok = plan['cfg'] and not plan.get('blocked')
+        return {'ok': True, 'configured': plan['cfg'], 'blockedSeconds': plan.get('blocked', 0), 'current': '2026-11-26', 'sources': rows('to-read' if ok else 'blocked' if plan['cfg'] else 'no-account'), 'documents': 5 if ok else 0, 'zones': 2 if ok else 0, 'requests': 11 if ok else 0, 'seconds': 21 if ok else 0, 'over': 0, 'overSources': []}
+
+    def ead_update(args):
+        asked.append(('update', list(args.get('zones') or [])))
+        if plan.get('budget'):
+            return {'ok': True, 'plan': None, 'requests': 21, 'stopped': 'budget', 'results': [{'source': 'anslt', 'zone': 'lt', 'state': 'read'}, {'source': 'anscr', 'zone': 'cz', 'state': 'not-tried', 'code': 'over-bound'}]}
+        return {'plan': None, 'requests': 4, 'stopped': 'host-refused', 'results': [
+            {'source': 'anslt', 'zone': 'lt', 'state': 'read'},
+            {'source': 'anscr', 'zone': 'cz', 'state': 'failed', 'code': 'document-unavailable-or-invalid', 'message': 'x'},
+            {'source': 'lps', 'zone': 'sk', 'state': 'not-tried', 'code': 'host-refused'},
+            {'source': 'enav', 'zone': 'it', 'state': 'already'}]}   # Italy: already read for the edition in force — the PLAN says it, the notification of the result never does (the ergonomist, 1 Dec)
+
+    def tweak(world):
+        for z in ('lt', 'cz'):
+            world['zs'][z] = _zst('never-built', {'code': 'source-missing', 'source': {'lt': 'anslt', 'cz': 'anscr'}[z]}, buildable=False)
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(src, 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), [z], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for src, z, nm in (('anslt', 'lt', 'Oro navigacija (ANS Lituanie)'), ('anscr', 'cz', 'ANS CR (AIP Tchéquie)'))]
+            res['items'] = list(res['items']) + its
+            z = args.get('zone')
+            if z in ('lt', 'cz'):
+                it = [i for i in its if i['zones'] == [z]][0]
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',))
+    st['ead_plan'] = ead_plan
+    st['ead_update'] = ead_update
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']}
+    plan_now = lambda: c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+
+    def open_sheet(zone):
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until(f"!!document.querySelector('[data-sheet] [data-sheet-source={ {'lt': 'anslt', 'cz': 'anscr'}[zone] }]')", timeout=20000, what=f'the sheet of {zone}')
+        c.until("!!document.querySelector('[data-sheet] [data-sheet-update]')", timeout=20000, what='the block « Mettre à jour » of the sheet')
+        c.wait(600)
+    txt = lambda sel: norm(c.text(sel))
+    NO = 'Oro navigacija'
+    # the sentences, in clear
+    regime_ead = W('Prise par le lanceur avec votre accès EAD Basic : rien à déposer.', 'Taken by the launcher with your EAD Basic access: nothing to drop.',
+                   'Vom Starter mit Ihrem EAD-Basic-Zugang geholt: nichts abzulegen.', 'La toma el lanzador con su acceso EAD Basic: nada que depositar.')
+    regime_dep = W('Prise par le lanceur avec votre accès EAD Basic — dépôt à la main possible.', 'Taken by the launcher with your EAD Basic access — dropping it by hand is possible.',
+                   'Vom Starter mit Ihrem EAD-Basic-Zugang geholt — Ablegen von Hand möglich.', 'La toma el lanzador con su acceso EAD Basic — el depósito a mano es posible.')
+    regime_none = W('Se lit avec un accès EAD Basic : aucun n’est configuré.', 'Read with an EAD Basic access: none is configured.',
+                    'Wird mit einem EAD-Basic-Zugang gelesen: keiner ist eingerichtet.', 'Se lee con un acceso EAD Basic: no hay ninguno configurado.')
+    regime_dep_none = W('À prendre à la main sur le site de la source. Avec un accès EAD Basic, le lanceur la prendrait.', 'To take by hand on the site of the source. With an EAD Basic access, the launcher would take it.',
+                        'Von Hand auf der Seite der Quelle zu holen. Mit einem EAD-Basic-Zugang würde der Starter sie holen.', 'Para tomar a mano en el sitio de la fuente. Con un acceso EAD Basic, el lanzador la tomaría.')
+    does = W('Ce que fait ce bouton : lire 4 documents avec votre accès EAD, reconstruire ce pays.', 'What this button does: read 4 documents with your EAD access, rebuild this country.',
+             'Was diese Schaltfläche tut: 4 Dokumente mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.', 'Lo que hace este botón: leer 4 documentos con su acceso EAD, reconstruir este país.')
+    no_access = W(NO + ' : accès EAD non configuré, non lu.', NO + ': EAD access not configured, not read.', NO + ': EAD-Zugang nicht eingerichtet, nicht gelesen.', NO + ': acceso EAD no configurado, sin leer.')
+    keys = W('→ Clés d’API de la compagnie (IVAO, EAD Basic)', '→ Airline API keys (IVAO, EAD Basic)', '→ API-Schlüssel der Fluggesellschaft (IVAO, EAD Basic)', '→ Claves API de la aerolínea (IVAO, EAD Basic)')
+    button = W('Ce que fait ce bouton : télécharger 4 zones, lire 5 documents de 2 zones avec votre accès EAD, reconstruire 6 zones.', 'What this button does: download 4 zones, read 5 documents of 2 zones with your EAD access, rebuild 6 zones.',
+               'Was diese Schaltfläche tut: 4 Zonen herunterladen, 5 Dokumente von 2 Zonen mit Ihrem EAD-Zugang lesen, 6 Zonen neu bauen.', 'Lo que hace este botón: descargar 4 zonas, leer 5 documentos de 2 zonas con su acceso EAD, reconstruir 6 zonas.')
+    names_line = W('À lire avec l’EAD : Tchéquie, Lituanie', 'To read with the EAD : Czech Republic, Lithuania', 'Mit dem EAD zu lesen : Tschechien, Litauen', 'Por leer con el EAD : República Checa, Lituania')
+    plan_conn = W('Une seule connexion à l’EAD, au moins 21 s.', 'A single connection to the EAD, at least 21 s.', 'Eine einzige Verbindung zum EAD, mindestens 21 s.', 'Una sola conexión al EAD, al menos 21 s.')
+    why_label = W('pourquoi ?', 'why?', 'warum?', '¿por qué?')
+    why_text = W('11 requêtes à l’EAD, en une seule connexion, une à la fois : l’ouverture de la bibliothèque, puis deux par document.', '11 requests to the EAD, in a single connection, one at a time: opening the library, then two per document.',
+                 '11 Anfragen an das EAD, in einer einzigen Verbindung, nacheinander: Öffnen der Bibliothek, dann zwei je Dokument.', '11 solicitudes al EAD, en una sola conexión, una a la vez: la apertura de la biblioteca y luego dos por documento.')
+    plan_none = W('Accès EAD non configuré. Non lu : Tchéquie, Lituanie.', 'EAD access not configured. Not read: Czech Republic, Lithuania.', 'EAD-Zugang nicht eingerichtet. Nicht gelesen: Tschechien, Litauen.', 'Acceso EAD no configurado. Sin leer: República Checa, Lituania.')
+    hand_title = W('Dépôt à la main', 'Deposit by hand', 'Ablage von Hand', 'Depósito a mano')
+    # the end of a suspension: the day and the hour of the post, from a frozen clock
+    import datetime
+    t0 = 1796126400   # 1 Dec 2026, 12:00 UTC
+    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600)
+    day = {'fr': until.strftime('%d/%m/%Y'), 'es': until.strftime('%d/%m/%Y'), 'en': until.strftime('%d/%m/%Y'), 'de': until.strftime('%d.%m.%Y')}[lang]
+    hh = until.strftime('%H:%M')
+    suspended = W(f'Accès EAD suspendu jusqu’au {day} à {hh} après un refus.', f'EAD access suspended until {day} at {hh} after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung.', f'Acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo.')
+    unread2 = W('Non lu : Tchéquie, Lituanie.', 'Not read: Czech Republic, Lithuania.', 'Nicht gelesen: Tschechien, Litauen.', 'Sin leer: República Checa, Lituania.')
+    suspended_src = W(NO + f' : accès EAD suspendu jusqu’au {day} à {hh} après un refus, non lu.', NO + f': EAD access suspended until {day} at {hh} after a refusal, not read.', NO + f': EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung, nicht gelesen.', NO + f': acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo, sin leer.')
+    LT, CZ, SK = W('Lituanie', 'Lithuania', 'Litauen', 'Lituania'), W('Tchéquie', 'Czech Republic', 'Tschechien', 'República Checa'), W('Slovaquie', 'Slovakia', 'Slowakei', 'Eslovaquia')
+    res_lines = [
+        W('L’EAD a refusé la connexion : la lecture EAD de cette mise à jour est arrêtée, le reste continue.', 'The EAD refused the connection: the EAD reading of this update is stopped, the rest goes on.',
+          'Das EAD hat die Verbindung abgelehnt: das EAD-Lesen dieser Aktualisierung ist beendet, der Rest läuft weiter.', 'El EAD rechazó la conexión: la lectura del EAD de esta actualización se detiene, el resto continúa.'),
+        W(f'Lu : {LT}.', f'Read: {LT}.', f'Gelesen: {LT}.', f'Leído: {LT}.'),
+        W(f'Non lu : {CZ} — un document est indisponible ou invalide.', f'Not read: {CZ} — a document is unavailable or invalid.', f'Nicht gelesen: {CZ} — ein Dokument ist nicht verfügbar oder ungültig.', f'Sin leer: {CZ} — un documento no está disponible o no es válido.'),
+        W(f'Non tenté : {SK}.', f'Not tried: {SK}.', f'Nicht versucht: {SK}.', f'No intentado: {SK}.'),
+        W('Aucune nouvelle connexion à l’EAD avant 24 h.', 'No new connection to the EAD before 24 h.', 'Keine neue Verbindung zum EAD vor 24 h.', 'Ninguna nueva conexión al EAD antes de 24 h.')]
+    # ---- the account is configured: the regime, what the button of the sheet does, the plan of the general update
+    plan_now()   # the fake launcher answers the LAST verb posted: the plan is read again, alone
+    c.wait(1500)
+    c.ok(any(a[0] == 'plan' and sorted(a[1]) == ['at', 'be', 'ch', 'cz', 'dk', 'it', 'lt', 'sk'] for a in asked), asked, 'the page asked the plan of the EAD with the zones of the coverage whose source is read with the EAD first, from the index (a read: no request to the EAD)')
+    open_sheet('lt')
+    c.eq(txt('[data-sheet] [data-sheet-source=anslt] [data-regime-line]'), norm(regime_ead), 'the regime of Lithuania (the EAD alone), the account present: taken by the launcher with your access, nothing to drop', what='regime lt')
+    c.eq([txt('[data-sheet] [data-sheet-update-plan]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(does), 1], '« Mettre à jour ce pays » is on and says what it does: read 4 documents with the access, rebuild this country', what='what the button does')
+    c.eq(c.count('[data-sheet] [data-ead-noaccess]'), 0, 'no line of a missing account', what='no noaccess')
+    c.eq([txt('[data-sheet] [data-ead=anslt] [data-act=ead-take]'), c.js("() => document.querySelector('[data-sheet] [data-ead=anslt] [data-act=ead-take]').classList.contains('primary')")],
+         [norm(W('Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD')), False], '« Lire avec l\'EAD » stays an ordinary button (the blue gesture is « Mettre à jour ce pays »)', what='ordinary button')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet-update]')?.scrollIntoView({ block: 'start' })")
+        c.shot(f'L208_sheet_account_{c.width}_{lang}.png')
+    c.js("() => document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]')?.click()")
+    open_sheet('cz')
+    c.eq(txt('[data-sheet] [data-sheet-source=anscr] [data-regime-line]'), norm(regime_dep), 'the regime of Czechia (the EAD, then the deposit): the deposit by hand stays possible', what='regime cz')
+    # R3: with an account, the block of the source is « the regime, the box DOWNLOADED, « Lire avec l'EAD », then the DEPOSIT BY HAND » (no « 0 vu · 1 manque », no « ○ manquant »)
+    pos = c.js("() => { const s = document.querySelector('[data-sheet] [data-sheet-source=anscr]'), all = [...s.querySelectorAll('*')]; return ['[data-regime-line]', '[data-tick]', '[data-ead]', '[data-inventory]', '[data-hand]'].map(q => { const e = s.querySelector(q); return e ? all.indexOf(e) : -1 }) }")
+    pos = [x for k, x in enumerate(pos) if k != 1 or x >= 0]   # the box DOWNLOADED is drawn only when the launcher says its state (not in this world): the others must all be there
+    c.ok(-1 not in pos and pos == sorted(pos), pos, 'the block of Czechia with an account: regime, box DOWNLOADED, « Lire avec l\'EAD », the deposit by hand, « Choisir le fichier… » — in that order')
+    c.eq([txt('[data-sheet] [data-sheet-source=anscr] .d-invh'), c.count('[data-sheet] [data-sheet-source=anscr] [data-inventory-count]'), c.count('[data-sheet] [data-sheet-source=anscr] [data-file-state=missing]')], [norm(hand_title), 0, 0], 'the title of the deposit is « Dépôt à la main », without the count « 0 vu · 1 manque » and without « ○ manquant »', what='deposit title')
+    n_check = c.js("() => (document.querySelector('[data-sheet] [data-sheet-source=anscr] [data-file-where]').textContent.match(/v[ée]rifi|check|pr[üu]f|verific|comprob/gi) || []).length")
+    c.eq(n_check, 1, 'the line « Où : » says that the path is to be checked ONCE (in every language)', what='path check once')
+    # the plan of the general update
+    c.until("() => !!document.querySelector('[data-ead-plan]')", timeout=15000, what='the plan of the EAD on the screen of the update')
+    c.eq(txt('[data-update-plan]'), norm(button), 'R1: the button of the general update says what it does, the EAD in the middle (the documents and the countries read with your access) and the number of countries the build will TRY, the countries read with the EAD included (4 + 2 = 6)', what='general button')
+    c.ok(norm(names_line) in txt('[data-state-names-box]'), txt('[data-state-names-box]'), 'R2: the line of the names adds « À lire avec l\'EAD : … », and the count « 2 zones à lire avec l\'EAD » stays in the sentence')
+    c.eq(c.js("() => document.querySelector('[data-state-sentence] [data-filter=ead]') !== null"), True, 'the count of the zones to read with the EAD stays a button of the state sentence', what='count stays')
+    got = txt('[data-ead-plan]')
+    c.ok(got.startswith(norm(plan_conn)), got, 'R1: the line under says « Une seule connexion à l\'EAD, au moins 21 s. » (the least duration), the countries and never the publishers')
+    c.eq(txt('[data-ead-why] summary'), norm(why_label), '« pourquoi ? » is a link under the plan', what='why label')
+    c.ok(norm(why_text) in norm(c.js("() => document.querySelector('[data-ead-why]').textContent")), got, '« pourquoi ? » says the requests: the library once, then two per document (the folded text)')
+    c.eq(c.count('[data-ead-plan] input, [data-ead-plan] textarea'), 0, 'the plan shows and asks no credential', what='no field')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-update-all]')?.scrollIntoView({ block: 'center' })")
+        c.shot(f'L208_plan_{c.width}_{lang}.png')
+    # ---- a result with a refusal of the HOST: the lines per country, the rest « non tenté », the sub-phase stopped
+    out = c.js("() => import('/modules/data/state.js').then(st => import('/modules/data/ead.js').then(m => m.eadUpdate(st.S, ['lt', 'cz', 'sk', 'fr']).then(r => ({ lines: r.lines, level: r.level, stopped: r.stopped }))))")
+    c.eq([[norm(x) for x in out['lines']], out['level'], out['stopped']], [[norm(x) for x in res_lines], 'warn', 'host-refused'], 'R5: the result says the cause, then Read / Not read (with the reason) / Not tried — the COUNTRIES — then no new connection for 24 h: FIVE sentences, nothing of the country already read (Italy)', what='result')
+    c.eq([(a[0], sorted(a[1])) for a in asked if a[0] == 'update'], [('update', ['cz', 'lt', 'sk'])], 'base/ead-update received the zones read with the EAD that are in the coverage, nothing else (not France, asked in the call)', what='update asked')
+    # ---- the limit of the sub-phase (16 documents, 5 minutes, 60 requests): the rest waits for the next update, said once, no 24 h
+    plan['budget'] = True
+    plan_now()
+    c.wait(1200)
+    out = c.js("() => import('/modules/data/state.js').then(st => import('/modules/data/ead.js').then(m => m.eadUpdate(st.S, ['lt', 'cz']).then(r => ({ lines: r.lines, level: r.level, stopped: r.stopped }))))")
+    limit = W('La lecture EAD de cette mise à jour a atteint sa limite : le reste attendra la mise à jour suivante.', 'The EAD reading of this update has reached its limit: the rest will wait for the next update.',
+              'Das EAD-Lesen dieser Aktualisierung hat seine Grenze erreicht: der Rest wartet auf die nächste Aktualisierung.', 'La lectura del EAD de esta actualización ha alcanzado su límite: el resto esperará a la próxima actualización.')
+    c.eq([[norm(x) for x in out['lines']], out['level'], out['stopped']], [[norm(limit), norm(res_lines[1]), norm(W(f'Non tenté : {CZ}.', f'Not tried: {CZ}.', f'Nicht versucht: {CZ}.', f'No intentado: {CZ}.'))], 'warn', ''], 'a limit of the sub-phase says the rest waits for the next update, and not the refusal of the host (no 24 h)', what='limit')
+    plan['budget'] = False
+    # ---- the suspension after a refusal of the host (`blockedSeconds`): the plan and the card say until when, no gesture is offered
+    c.js("(t) => { window.__now = Date.now; Date.now = () => t * 1000 }", t0)
+    plan['blocked'] = 5 * 3600
+    plan_now()
+    c.wait(1200)
+    c.eq(txt('[data-ead-plan]'), norm(suspended + ' ' + unread2), 'the plan says « Accès EAD suspendu jusqu\'au {jour} à {heure} après un refus. Non lu : … » while the launcher keeps the refusal, and no connection sentence', what='suspended plan')
+    c.js("() => { const q = document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]'); q && q.click() }")
+    open_sheet('lt')
+    c.eq([txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])'), c.count('[data-sheet] [data-act=ead-take]')], [norm(suspended_src), 0, 0], 'the card says the access is suspended until when, offers neither « Mettre à jour ce pays » nor « Lire avec l\'EAD »', what='suspended card')
+    c.js("() => { Date.now = window.__now }")
+    plan['blocked'] = 0
+    # ---- no account: the regime, the line under the button, the link of the keys, the plan
+    plan['cfg'] = False
+    plan_now()
+    c.js("() => { const q = document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]'); q && q.click() }")
+    open_sheet('cz')
+    c.until("() => !!document.querySelector('[data-sheet] [data-ead-noaccess]') || !document.querySelector('[data-sheet]')", timeout=15000, what='the plan without account')
+    c.eq(txt('[data-sheet] [data-sheet-source=anscr] [data-regime-line]'), norm(regime_dep_none), 'Czechia without account: to take by hand, the launcher would take it with an access', what='regime cz none')
+    c.js("() => document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]')?.click()")
+    open_sheet('lt')
+    c.eq(txt('[data-sheet] [data-sheet-source=anslt] [data-regime-line]'), norm(regime_none), 'Lithuania without account: read with an EAD Basic access, none is configured', what='regime lt none')
+    c.eq([txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(no_access), 0], 'the line under « Mettre à jour ce pays » says the access is not configured, the source not read', what='no access line')
+    c.eq([txt('[data-sheet] [data-ead-noaccess]'), c.attr('[data-sheet] [data-ead-keys]', 'href'), c.count('[data-sheet] [data-act=ead-take]'), c.count('[data-sheet] [data-ead=anslt] input'), c.count('[data-sheet] [data-ead=anslt] textarea')],
+         [norm(keys), '#settings?card=admin', 0, 0, 0], 'the card leads to the keys of the company and offers no gesture; it shows and asks no credential', what='keys link')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet-update]')?.scrollIntoView({ block: 'start' })")
+        c.shot(f'L208_sheet_no_account_{c.width}_{lang}.png')
+    c.js("() => document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]')?.click()")
+    c.until("() => !!document.querySelector('[data-ead-plan]')", timeout=15000, what='the plan without account')
+    c.eq(txt('[data-ead-plan]'), norm(plan_none), 'the plan says the zones not read, for want of an account configured', what='plan none')
     c.check_errors()

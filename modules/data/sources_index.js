@@ -15,6 +15,7 @@ import {
   setPackageZones
 } from './model_status.js';
 import {
+  setEadDeposits,
   setEadSources,
   setPackageSources
 } from './model_countries.js';
@@ -66,6 +67,8 @@ export function setSourcesIndex(doc) {
     kept)); // le calcul pur de l'état (model_status.js) n'importe rien : c'est ici qu'on lui dit quelles sources attendent un fichier
   setEadZones(eadIds(kept).map(id => kept.find(s => s.id === id).zone)); // et quelles zones se lisent par le geste EAD
   setEadSources(eadIds(kept)); // et quelles sources (leur régime est `ead`)
+  setEadDeposits(eadIds(kept).filter(id => kept.find(s => s.id === id).intake.length ===
+    2)); // celles dont le dépôt à la main reste possible (`[ead, dépôt]`)
   setPackageZones(packageIds(kept).map(id => kept.find(s => s.id === id).zone)); // les zones dont le paquet se prend au geste (SOG-0746)
   setPackageSources(packageIds(kept)); // et quelles sources (leur régime est `package`)
   return kept;
@@ -74,8 +77,8 @@ export const sourcesIndex = () => kept;
 export const profileIds = (idx = kept) => idx.map(s => s.id);
 export const pdfEnrIds = (idx = kept) => idx.filter(s => s.intake.includes('deposit-pdf')).map(s => s.id);
 /** Les sources qui ATTENDENT un fichier : la main est à l'utilisateur seul ET l'ENR 3.2 se dépose en PDF (celles dont le paquet se dépose, SIA, NATS…, se traitent autrement). */
-/** Les sources prises PAR GESTE avec l'accès EAD de l'utilisateur : la voie d'entrée `ead` SEULE (tout autre mélange avec `ead` reste à son régime : SOG-0745). */
-export const eadIds = (idx = kept) => idx.filter(s => s.intake.length === 1 && s.intake[0] === 'ead').map(s => s.id);
+/** Les sources que le lanceur lit avec l'accès EAD de l'utilisateur : celles dont la PREMIÈRE voie d'entrée est `ead` (SOG-0745 : `[ead]` seul ; SOG-0772 : `[ead, dépôt]` aussi, le dépôt à la main restant possible). Un profil dont `ead` n'est pas la première voie reste à son régime. */
+export const eadIds = (idx = kept) => idx.filter(s => s.intake[0] === 'ead').map(s => s.id);
 /** Les sources dont le PAQUET complet se prend sur le site de l'éditeur au geste de l'utilisateur : EXACTEMENT les voies `fetch` et `deposit-package` (SOG-0746, lot E ; le dépôt à la main reste la sortie des refus). */
 export const packageIds = (idx = kept) => idx.filter(s => s.intake.length === 2 && s.intake.includes('fetch') && s.intake.includes(
   'deposit-package')).map(s => s.id);

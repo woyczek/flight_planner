@@ -2,6 +2,9 @@
 // (follow.js) et ne lit rien du lanceur.
 import * as M from './model.js';
 import {
+  eadPlanHtml
+} from './ead.js';
+import {
   beName
 } from './belgium.js';
 import {
@@ -726,7 +729,7 @@ function stateWhy() {
  *  ambre au milieu de soixante-seize verts ne disaient rien) ; six noms au plus, « et n autres » ensuite. '' quand tout est à jour. */
 function stateNamesHtml(groups) {
   if (!groups) return '';
-  const lines = ['rebuild', 'failed', 'waiting', 'personal', 'unknown'].filter(k => groups[k].length).map(k => {
+  const lines = ['rebuild', 'failed', 'waiting', 'ead', 'personal', 'unknown'].filter(k => groups[k].length).map(k => {
     const ids = groups[k],
       names = ids.slice(0, 6).map(nameOf).join(', '),
       more = ids.length > 6 ? ` ${tt(TX.sn.more, { n: ids.length - 6 })}` : '',
@@ -779,20 +782,19 @@ function stateHeadHtml() {
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
     leftTick = sc.counts ? sc.counts.personal.filter(id => !sc.todo.includes(id)) : [], // celles qui attendent la coche d'usage personnel
-    leftEad = sc.counts ? (sc.counts.ead || []).filter(id => !sc.todo.includes(id)) :
-  [], // celles qui se lisent par le geste EAD de leur fiche (SOG-0745) : jamais « attend un fichier »
     leftPkg = sc.counts ? (sc.counts.pkg || []).filter(id => !sc.todo.includes(id)) :
   [], // celles dont le paquet se prend au geste de leur fiche (SOG-0746) : jamais « attend un fichier »
-    notes = sc.counts ? [left.length || leftTick.length || leftEad.length || leftPkg.length ? tt(TX.upd.waitNote, {
-      z: [left.length ? bal('waiting', left.length) : '', leftEad.length ? bal('ead', leftEad.length) : '', leftPkg.length ? bal('pkg',
-        leftPkg.length) : '', leftTick.length ? bal(
-        'personal', leftTick.length) : ''].filter(Boolean).join(
-        ' · ')
-    }) : ''].filter(Boolean) : [];
+    notes = sc.counts ? [left.length || leftTick.length || leftPkg.length ? tt(TX.upd
+      .waitNote, { // SOG-0772 : les pays lus avec l'EAD ne sont plus un groupe « pas dans cette mise à jour » : le plan de l'EAD (ligne au-dessus) dit ce qui est lu ou non
+        z: [left.length ? bal('waiting', left.length) : '', leftPkg.length ? bal('pkg',
+          leftPkg.length) : '', leftTick.length ? bal(
+          'personal', leftTick.length) : ''].filter(Boolean).join(
+          ' · ')
+      }) : ''].filter(Boolean) : [];
   // le même verbe pour la base seule (SOG-0071) : un lien discret sous la phrase, jamais un second bouton primaire
   const baseOnly = !none && !all.only && sc.known && sc.n > 0 ? `<p class="d-baseonly" data-base-only><button type="button" class="d-link" data-verb="update"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.d4.baseOnly, { n: sc.n }))}</button></p>` : '';
   // la forme de la maquette validée (lot D2) : le titre du cycle et sa barre d'avancement, la légende en une ligne (la phrase d'état, ses nombres restent des boutons), puis le bouton avec, à côté, ce qu'il fait
-  const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
+  const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', eadPlanHtml(sc.plan?.ead || []), notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
   return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
     <div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>
     ${opAreaHtml('base', 'head')}</div>`;
