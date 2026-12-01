@@ -125,6 +125,19 @@ def k692(c):
          'a position outside the box of the State, a leg that the source prints as dashes and a distance that does not agree with the positions give NO leg; text that an amendment deleted does not poison the row that stands', what='barriers')
     conflict = reader.read({**members, 'points': members['points'].replace('520100.1N', '520110.1N')}, p)
     c.eq((len(conflict['segments']), conflict['stats']['conflicting_points'], sorted(x['id'] for x in conflict['points'])), (0, 1, ['AXOPA', 'AXOPC']), 'a true difference of position is never hidden as a rounding: the point is dropped, with the legs that touch it', what='conflict')
+    from aip import common
+    heavy = ('<table>' + '<tr></tr>' * 60000 + '</table>') * 5      # 300 000 empty rows in five tables of one page: more than the page may hold
+    try:
+        reader.read({**members, 'routes': heavy}, p)
+        refused_rows = 'accepted'
+    except common.Refusal as e:
+        refused_rows = e.reason
+    try:
+        reader.read(members, {**p, 'layout': {**p['layout'], 'trackColumn': 99}})
+        refused_layout = 'accepted'
+    except common.Refusal as e:
+        refused_layout = e.reason
+    c.eq((refused_rows, refused_layout), ('too-many-objects', 'not-enr'), 'a page of empty rows is refused by its TOTAL, and a layout of the profile that does not fit the rows is a refusal with a reason, not an error', what='bounds')
     dirless = reader.read({**members, 'routes': members['routes'].replace('<td>↓</td><td>↑</td>', '<td></td><td></td>')}, p)
     c.eq([('dir' in s) for s in dirless['segments']], [False, False], 'blank direction columns give no direction: the writer will say « unread-direction » and keep the candidate, nothing is guessed', what='no direction')
 
@@ -147,6 +160,10 @@ def k693(c):
         c.eq((Path(folder) / 'sia' / 'base').exists(), False, 'a deposit installs no active country base', what='no base')
         code2, r2 = U.receive(io.BytesIO(raw), len(raw), 'again.zip', folder)
         c.eq((code2, r2.get('name') == r['name'], len(list((Path(folder) / 'local' / 'upload').iterdir()))), (200, True, 1), 'the same package deposited twice is the same set and the same retained archive', what='twice')
+        newer = package_zip(cover=pages('3 DEC 2026', '13/2026')['cover'])
+        code4, r4 = U.receive(io.BytesIO(newer), len(newer), 'next.zip', folder)
+        kept = sorted(p.name for p in (Path(folder) / 'local' / 'upload').iterdir())
+        c.eq((code4, kept == [r4['raw']], r4['raw'] != r['raw']), (200, True, True), 'a second, different package of the same source: only the LAST archive is kept on the disk (a package weighs up to 1.5 GB), the set of the first one stays', what='last only')
         bad = package_zip(cover=pages()['cover'].replace('THE NETHERLANDS', 'ELSEWHERE'))
         code3, r3 = U.receive(io.BytesIO(bad), len(bad), 'x.zip', folder)
         c.eq((code3, r3.get('code')), (422, 'not-enr'), 'a package of the members of the profile whose cover is of another State is refused, with the reason', what='refused')
