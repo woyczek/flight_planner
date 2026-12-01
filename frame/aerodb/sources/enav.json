@@ -7,9 +7,8 @@
   "rank": "primary",
   "cadence": "airac",
   "licence": "personal",
-  "intake": [
-    "deposit-pdf"
-  ],
+  "intake": ["ead", "deposit-pdf"],
+  "members": {"enr32": "LI_ENR_3_2_en.pdf"},
   "id": "enav",
   "zone": "it",
   "publisher": "ENAV",
@@ -19,8 +18,7 @@
   "cases": [
     "K804",
     "K805",
-    "K806"
-  ],
+    "K806", "K1036", "K1037", "K1038", "K1039", "K1040", "K1041"],
   "layout": {
     "parts": [
       "3.2"

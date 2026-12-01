@@ -69,6 +69,7 @@
    "cadence": "editions",
    "personal": true,
    "intake": [
+    "ead",
     "deposit-pdf"
    ],
    "hand": "only"
@@ -240,6 +241,7 @@
    "cadence": "airac",
    "personal": true,
    "intake": [
+    "ead",
     "deposit-pdf"
    ],
    "hand": "only"
@@ -337,6 +339,7 @@
    "cadence": "editions",
    "personal": true,
    "intake": [
+    "ead",
     "deposit-pdf"
    ],
    "hand": "only"
