@@ -68,10 +68,33 @@ def k794(c):
          'the line says whether the reference has the State (a debt of the reference when it does not) and whether the reader reads sections or a dataset (a card never says « read: ENR 3.1… » for a dataset)', what='mentions')
     c.eq((out['xb']['source'], out['xb']['family'], out['xb']['publisher'], out['xb']['edition'], out['xb']['documents'], out['xg']['source'], out['xg']['family'], out['xg']['publisher'], out['xg']['documents'], out['xd']['edition']),
          ('some', 'family_x', 'Publisher X', '2026-11-26', 4, None, None, None, 2, None), 'the facts of a line: the profile, the family of the reader, the publisher of the profile, the latest edition of the reference, the documents of the reference; nothing for a State with no profile or no reference', what='facts')
-    leaks = [k for v in out.values() for k in v if k not in {'state', 'cause', 'source', 'family', 'publisher', 'read', 'unread', 'done', 'n', 'documents', 'edition', 'referenced', 'reads'}]
+    leaks = [k for v in out.values() for k in v if k not in {'state', 'cause', 'source', 'family', 'publisher', 'read', 'unread', 'done', 'n', 'documents', 'edition', 'referenced', 'reads', 'gaps'}]
     c.eq((leaks, sorted(out) == list(out), set(P.STATES) == {'up-to-date', 'to-resume', 'to-do'}, {v['cause'] for v in out.values()} <= set(P.CAUSES)), ([], True, True, True), 'a line carries only the public fields, the States are sorted, the states and the causes are the closed ones', what='public')
     weird = P.derive({'p': profile('p', 'xa', parts=['3.2'])}, {'xa': [1, 2], 'xb': 7, 'xc': {'documents': 3, 'editions': 'x'}, 'xd': {'documents': [None, 1, {'section': 'ENR 3.2'}], 'editions': [4, '2026-11-26']}})
     c.eq({z: (v['state'], v['n'], v['edition']) for z, v in weird.items()}, {'xa': ('up-to-date', 1, None), 'xd': ('to-do', 1, '2026-11-26')}, 'a line of the references that is not a table (a list, a number, a document that is not one) is read as no line, never an exception, and a State with no reader and nothing to read has no line', what='types')
+    from aip.common import GAP_CODES
+    gap = [{'code': 'unread-direction', 'edition': '2026-11-04'}]
+    gapped = P.derive({'g': dict(profile('g', 'xa', parts=['3.2']), gaps=gap), 'h': dict(profile('h', 'xb', parts=['3.2']), gaps=gap), 'k': profile('k', 'xc', parts=['3.2']),
+                       'm': dict(profile('m', 'xd', parts=['3.2']), gaps=[{'code': 'nonsense', 'edition': '2026-11-04'}, {'code': 'bad-values', 'edition': 'yesterday'}, 7, {'code': 'not-enr', 'edition': '2026-11-04'}, {'code': 'bad-values', 'edition': '2026-11-04'}])},
+                      {'xa': ref('ENR 3.2'), 'xb': ref('ENR 3.2', 'ENR 3.3'), 'xc': ref('ENR 3.2'), 'xd': ref('ENR 3.2')})
+    c.eq({z: (v['state'], v['cause'], v['done'], v['n'], v.get('gaps')) for z, v in gapped.items()},
+         {'xa': ('to-resume', 'gap-declared', 1, 1, gap), 'xb': ('to-resume', 'sections-unread', 1, 2, gap), 'xc': ('up-to-date', 'all-read', 1, 1, None), 'xd': ('up-to-date', 'all-read', 1, 1, None)},
+         'the rule of the ergonomist (SOG-0765): « up to date » is every known section read AND no declared gap — a reader that reads all but whose profile declares a gap is to resume with the cause `gap-declared`, the degree unchanged (1 section of 1 known), the gaps listed (code and edition); a reader that misses a section stays `sections-unread` and still lists its gaps; a profile without a gap is as before; a code outside the closed list, an edition that is not a day or a thing that is not a gap declare nothing', what='gaps')
+    schema = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'schema.json').read_text(encoding='utf-8'))['properties']['gaps']
+    from aip.common import REASONS, REFUSAL_CODES, REFUSAL_FAMILY
+    c.eq((sorted(REFUSAL_FAMILY), sorted(REFUSAL_CODES), set(REFUSAL_FAMILY.values()), GAP_CODES, [k for k, f in REFUSAL_FAMILY.items() if f == 'reader']),
+         (sorted(REASONS + ('unread-direction',)), sorted(REASONS + ('unread-direction',)), {'package', 'reader'}, ('unread-direction',), ['unread-direction']),
+         'the TWO FAMILIES of a refusal of reading are ONE closed table in `aip.common` that names every refusal once (the eight reasons of the readers and `unread-direction`): « the package is not the right one » (`package`: a gesture exists) and « the reader does not know yet » (`reader`: none today); the codes that a profile may declare as a gap are the second family ONLY', what='families')
+    c.eq(sorted(c_ for c_ in REFUSAL_CODES if c_ not in GAP_CODES) == sorted(REASONS) and not [x for x in REASONS if x in GAP_CODES], True, 'no refusal of the first family can be declared as a gap', what='no package gap')
+    c.eq((tuple(schema['items']['properties']['code']['enum']), sorted(schema['items']['required']), 'unread-direction' in GAP_CODES), (GAP_CODES, ['code', 'edition'], True),
+         'the closed list of the codes of a gap is written once in `aip.common` and the schema of the profiles repeats it (a code and an edition, no free text and no count)', what='closed list')
+    from aip import schema as S
+    bad = [S.errors({**{'id': 'x'}, 'gaps': g}, {'type': 'object', 'properties': {'gaps': schema}}) for g in ([{'code': 'unread-direction'}], [{'code': 'x', 'edition': '2026-11-04'}], [{'code': 'bad-values', 'edition': '2026-13-04'}],
+                                                                                                         [{'code': 'bad-values', 'edition': '2026-11-04', 'text': '5 of 21'}], [])]
+    c.eq([bool(e) for e in bad], [True] * 5, 'a gap with no edition, a code outside the list, a day that is not one, a free text or an empty list is refused by the schema', what='schema refuses')
+    pkg = [S.errors({'id': 'x', 'gaps': [{'code': code, 'edition': '2026-11-04'}]}, {'type': 'object', 'properties': {'gaps': schema}}) for code in REASONS]
+    c.eq((all(bool(e) for e in pkg), len(pkg), P.gaps_of([{'gaps': [{'code': code, 'edition': '2026-11-04'} for code in REASONS]}])), (True, 8, []),
+         'a gap of the FIRST family (« the package is not the right one »: not-enr, bad-values… every reason of the readers) is refused by the schema and counted by nothing: it is never a declared gap (the second family only)', what='package family refused')
     twice = P.derive({**profiles, 'second': profile('second', 'xb', parts=['3.3', '4.4'])}, references)
     c.eq((twice['xb']['read'], twice['xb']['done'], twice['xb']['source']), (['ENR 3.2', 'ENR 3.3', 'ENR 4.4'], 3, 'second'), 'two profiles of a State: the sections they read are added', what='two profiles')
 
@@ -116,7 +139,10 @@ def k796(c):
     table = json.loads(text)
     states = table['states']
     c.eq({z: v['cause'] for z, v in states.items() if v['cause'] == 'reader-undescribed'}, {}, 'every profile of the layer says what its reader reads (`members` or `layout.parts`): no State is « undescribed »', what='described')
-    c.eq(({z: v['state'] for z, v in states.items() if not v['referenced']}, {z: v['state'] for z, v in states.items() if v['cause'] == 'reader-to-write'}), ({'es': 'up-to-date', 'si': 'up-to-date'}, {'hu': 'to-do'}), 'the States that the reference does not tell are named: Spain and Slovenia have a reader (Spain a dataset, Slovenia a package: up to date) and no line of the reference (a debt of the reference), Hungary is in the reference and has no reader (to do)', what='named')
+    c.eq(({z: v['state'] for z, v in states.items() if not v['referenced']}, {z: v['state'] for z, v in states.items() if v['cause'] == 'reader-to-write'}), ({'es': 'up-to-date', 'si': 'to-resume'}, {'hu': 'to-do'}), 'the States that the reference does not tell are named: Spain and Slovenia have a reader (Spain a dataset, Slovenia a package: up to date) and no line of the reference (a debt of the reference), Hungary is in the reference and has no reader (to do)', what='named')
+    si = states['si']
+    c.eq((si['state'], si['cause'], si['done'], si['n'], si['read'], si['gaps'], [z for z, v in states.items() if v.get('gaps')]), ('to-resume', 'gap-declared', 2, 2, ['ENR 3.2', 'ENR 4.4'], [{'code': 'unread-direction', 'edition': '2026-11-04'}], ['si']),
+         'Slovenia (SOG-0765): every known section is read (2 of 2) and the profile declares the gap `unread-direction` found in the edition of 4 November 2026 of the publisher: the State is to resume, not up to date; no other State declares a gap; no count of legs, no free text', what='Slovenia')
     private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'C:\\\\', 'password', 'token', 'deposit', 'address', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
     c.eq(private, [], 'nothing private in the table: codes, sections, counts, families, publishers, days of the publisher', what='public')
     datasets = {sid: (sources.load()[sid]['reader'], states[sources.load()[sid]['zone']]['reads'], states[sources.load()[sid]['zone']]['done']) for sid in ('sia', 'nats', 'enaire')}

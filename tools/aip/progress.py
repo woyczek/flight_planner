@@ -6,7 +6,7 @@ The CLOSED list of sections of the layer (`SECTIONS`, written once, the same for
 
 What a reader reads is declared by its profile: the names of its `members` (a package or a set of documents: `EH-ENR 4.4-en-GB.html` is the ENR 4.4) and `layout.parts` (`['3.2']`), a section of the list nowhere else. A reader of an AIXM DATASET (the families `sia`, AIXM 4.5, and `aixm5`, AIXM 5.1: SIA, NATS, ENAIRE) reads a dataset and not sections: it gives every route segment (conventional, RNAV, other) and every designated point of the State, so it counts for the four sections, and the line says `reads: 'dataset'` (a card says « dataset AIXM of the publisher », never « read: ENR 3.1… »). That comes from the family that the profile already names, with no field of its own.
 
-The states (closed): `up-to-date` (a reader reads every section of the State), `to-resume` (a reader exists and a section is not read, or its degree cannot be said), `to-do` (the State is in the reference and no profile reads it), and `no-source` (the State is in neither file: it is never written, it is the ABSENCE of a line). The causes (closed codes): `all-read`, `sections-unread`, `reader-to-write`, `reader-undescribed` (a profile that says neither `members` nor `layout.parts`, and is not a dataset family: its degree is « — »). A State that a profile reads and that the reference does not have keeps its state (`referenced: false`: said on the card, a debt of the reference, listed by the generator).
+The states (closed): `up-to-date` (a reader reads every section of the State), `to-resume` (a reader exists and a section is not read, or its degree cannot be said), `to-do` (the State is in the reference and no profile reads it), and `no-source` (the State is in neither file: it is never written, it is the ABSENCE of a line). The causes (closed codes): `all-read`, `sections-unread`, `gap-declared` (every section is read and the profile DECLARES a gap: a code of the closed list of the refusals with the edition of the publisher where it was found, SOG-0765; the State is `to-resume`), `reader-to-write`, `reader-undescribed` (a profile that says neither `members` nor `layout.parts`, and is not a dataset family: its degree is « — »). A State that a profile reads and that the reference does not have keeps its state (`referenced: false`: said on the card, a debt of the reference, listed by the generator).
 
 Only public facts leave this module: codes of States and of sections, counts, the family of the reader (its identifier), the publisher of the profile and the date of the edition (the day of the PUBLISHER, never a day of deposit).
 """
@@ -16,11 +16,12 @@ SECTIONS = ('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4')
 LAYER = 'routes-points'
 CONTENTS = ('airways', 'points')      # a profile belongs to this layer when it gives routes or points
 STATES = ('up-to-date', 'to-resume', 'to-do')
-CAUSES = ('all-read', 'sections-unread', 'reader-to-write', 'reader-undescribed', 'kinds-unread', 'kinds-unproved')
+CAUSES = ('all-read', 'sections-unread', 'gap-declared', 'reader-to-write', 'reader-undescribed', 'kinds-unread', 'kinds-unproved')
 PROC_KINDS = ('SID', 'STAR', 'IAC')      # the layer « Procédures » (the approaches are IAC in the files, « APP » on the screen); the same closed list as `proc_readers.KINDS` (a case compares them)
 DATASET_FAMILIES = ('sia', 'aixm5')      # the readers of an AIXM dataset: every route segment and every designated point of the State, no filter on the class or the level (cases K104 and K113 give the segments in and the segments out)
 _SECTION = re.compile(r'ENR[ _.-]?(3)[ _.-]?([1-3])(?![0-9])|ENR[ _.-]?(4)[ _.-]?(4)(?![0-9])', re.I)
 _PART = re.compile(r'(3\.[1-3]|4\.4)\Z')
+_DAY = re.compile(r'20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\Z')
 
 
 def sections_read(profile):
@@ -39,6 +40,17 @@ def sections_read(profile):
             found.add('ENR ' + part)
     found &= set(SECTIONS)
     return tuple(s for s in SECTIONS if s in found) or None
+
+
+def gaps_of(profiles):
+    """The gaps that the profiles of a State DECLARE (SOG-0765): `[{ code, edition }]`, sorted, each once. A code outside the closed list (`aip.common.GAP_CODES`) or an edition that is not an ISO day is no gap (the schema refuses it before: a profile that fails it is not loaded)."""
+    from aip.common import GAP_CODES
+    found = set()
+    for p in profiles:
+        for g in p.get('gaps') if isinstance(p.get('gaps'), list) else []:
+            if isinstance(g, dict) and g.get('code') in GAP_CODES and isinstance(g.get('edition'), str) and _DAY.match(g['edition']):
+                found.add((g['code'], g['edition']))
+    return [{'code': c, 'edition': e} for c, e in sorted(found)]
 
 
 def reference_sections(entry):
@@ -78,7 +90,9 @@ def derive(profiles, references):
         else:
             universe = tuple(s for s in SECTIONS if s in ref_secs or s in read)
             unread = tuple(s for s in universe if s not in read)
-            out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'sections-unread' if unread else 'all-read', 'read': list(read), 'unread': list(unread), 'done': len(read), 'n': len(universe)}
+            gaps = gaps_of(mine)      # « up to date » = every known section read AND no declared gap
+            state, cause = ('to-resume', 'sections-unread') if unread else ('to-resume', 'gap-declared') if gaps else ('up-to-date', 'all-read')
+            out[zone] = {**row, 'state': state, 'cause': cause, 'read': list(read), 'unread': list(unread), 'done': len(read), 'n': len(universe), **({'gaps': gaps} if gaps else {})}
     return out
 
 
