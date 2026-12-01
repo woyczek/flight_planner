@@ -1,0 +1,33 @@
+{
+  "id": "anscr",
+  "zone": "cz",
+  "kind": "enr",
+  "publisher": "Air Navigation Services of the Czech Republic",
+  "country": "CZECH REPUBLIC",
+  "contents": ["points", "airways"],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": ["deposit-pdf"],
+  "file": "anscr_cz_enr_{amendment}_{deposit}.geojson",
+  "reader": "interleaved_rnav",
+  "layout": {
+    "parts": ["3.2"],
+    "bounds": [47, 52, 11, 20],
+    "pointMarkers": [916],
+    "sourceTags": ["ED", "EP", "LO", "LZ"],
+    "routeTotals": false,
+    "bandFormat": "slash",
+    "directionMode": "series-by-direction",
+    "oddWords": ["Liche", "Odd"],
+    "evenWords": ["Sude", "Even"],
+    "directionColumns": [335, 372, 372, 408],
+    "directionHeader": "levels",
+    "directionAnchor": [39190, 20, 260],
+    "pointWindow": [70, 245],
+    "routeWindow": [55, 75],
+    "distanceColumn": [193, 230],
+    "bandColumn": [241, 335]
+  },
+  "cases": ["K860", "K861", "K862", "K863", "K864", "K865", "K866", "K867", "K868", "K869", "K870", "K871", "K872", "K873", "K874", "K875", "K876", "K877", "K878", "K879"]
+}

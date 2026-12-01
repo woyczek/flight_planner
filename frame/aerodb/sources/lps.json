@@ -1,0 +1,33 @@
+{
+  "id": "lps",
+  "zone": "sk",
+  "kind": "enr",
+  "publisher": "Letove prevadzkove sluzby Slovenskej republiky",
+  "country": "SLOVAK REPUBLIC",
+  "contents": ["points", "airways"],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": ["deposit-pdf"],
+  "file": "lps_sk_enr_{amendment}_{deposit}.geojson",
+  "reader": "interleaved_rnav",
+  "layout": {
+    "parts": ["3.2"],
+    "bounds": [47, 51, 16, 23],
+    "pointMarkers": [],
+    "sourceTags": [],
+    "routeTotals": true,
+    "bandFormat": "stacked",
+    "directionMode": "series-by-direction",
+    "oddWords": ["Odd"],
+    "evenWords": ["Even"],
+    "directionColumns": [265, 288, 288, 310],
+    "directionHeader": "series",
+    "directionAnchor": [29400, 100, 350],
+    "pointWindow": [50, 265],
+    "routeWindow": [25, 45],
+    "distanceColumn": [165, 199],
+    "bandColumn": [204, 264]
+  },
+  "cases": ["K860", "K861", "K862", "K863", "K864", "K865", "K866", "K867", "K868", "K869", "K870", "K871", "K872", "K873", "K874", "K875", "K876", "K877", "K878", "K879"]
+}
