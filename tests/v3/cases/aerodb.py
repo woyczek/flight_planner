@@ -16481,7 +16481,7 @@ def k350(c):
     c.ok('uname' not in sz['FAA ZONE'] and 'nat' not in sz['FAA ZONE'], str(sorted(sz['FAA ZONE'])), 'no usual name where the source has none, never a nature of the danger (lot B)')
     sv = [m.group(1) for m in [re.search(r'const VERSION =\s*(\d+)', (ROOT / 'shared' / 'sia_base.js').read_text(encoding='utf-8'))]]
     pv = re.search(r'const PARSER_VERSION = (\d+)', (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8'))
-    c.eq((int(sv[0]), int(pv.group(1))), (31, 31), 'the parser version is 31 in both places (SOG-0513, 19 Nov: the FIR free-route areas and the London UIR read by projection: every zone built before is rebuilt, parser-old; 30 had the DFS airspaces, 29 gave the usual names, kept)', what='version')
+    c.eq((int(sv[0]), int(pv.group(1))), (32, 32), 'the parser version is 32 in both places (8e042ead5, 1 Dec: the published airway permissions survive the build, the line v32-airway-level-series of the table of gains; 31 was SOG-0513, 19 Nov: the FIR free-route areas and the London UIR read by projection: every zone built before is rebuilt, parser-old; 30 had the DFS airspaces, 29 gave the usual names, kept)', what='version')
 
 
 @case('K351', 'Heliports (SOG-0466, lot 1): an openAIP heliport with no code (id = name) is the SAME as the SIA one (code of the list « LF418 ») when it is of kind HP and within 100 m, or within 300 m with the same normalised name; otherwise both stay — the SIA code is kept, the other name goes to `aka` and its source to `also`, `icao` stays empty; the light index of the zone carries every coded heliport under its LIST code (« LF418 ») so that the completion of the aerodrome fields proposes it by code and by name',
