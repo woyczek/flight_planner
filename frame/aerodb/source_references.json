@@ -44,6 +44,10 @@
     "Belgien",
     "Bélgica"
    ],
+   "procedures": {
+    "IAC": 2,
+    "SID": 1
+   },
    "reference": {
     "name": "EB_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
@@ -159,6 +163,9 @@
     "Dänemark",
     "Dinamarca"
    ],
+   "procedures": {
+    "SID": 2
+   },
    "reference": {
     "name": "EK_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
@@ -209,9 +216,24 @@
     "Estland",
     "Estonia"
    ],
+   "procedures": {
+    "STAR": 1
+   },
    "reference": {
     "name": "EE-ENR-3.2-en-GB.html",
     "section": "ENR 3.2"
+   }
+  },
+  "es": {
+   "documents": [],
+   "names": [
+    "Espagne",
+    "Spain",
+    "Spanien",
+    "España"
+   ],
+   "procedures": {
+    "SID": 1
    }
   },
   "fi": {
@@ -549,6 +571,20 @@
     "section": "ENR 3.2"
    }
   },
+  "fm": {
+   "documents": [],
+   "names": [
+    "États fédérés de Micronésie",
+    "Federated States of Micronesia",
+    "Föderierte Staaten von Mikronesien",
+    "Estados Federados de Micronesia"
+   ],
+   "procedures": {
+    "IAC": 3,
+    "SID": 6,
+    "STAR": 3
+   }
+  },
   "fr": {
    "documents": [
     {
@@ -561,7 +597,12 @@
     "France (mainland and overseas)",
     "Frankreich (Mutterland und Übersee)",
     "Francia (metrópoli y ultramar)"
-   ]
+   ],
+   "procedures": {
+    "IAC": 137,
+    "SID": 575,
+    "STAR": 395
+   }
   },
   "gb": {
    "documents": [
@@ -588,9 +629,50 @@
     "Vereinigtes Königreich",
     "Reino Unido"
    ],
+   "procedures": {
+    "IAC": 436,
+    "SID": 108,
+    "STAR": 114
+   },
    "reference": {
     "name": "EG-ENR-3.2-en-GB.html",
     "section": "ENR 3.2"
+   }
+  },
+  "ge": {
+   "documents": [],
+   "names": [
+    "Géorgie",
+    "Georgia",
+    "Georgien",
+    "Georgia"
+   ],
+   "procedures": {
+    "IAC": 1
+   }
+  },
+  "gr": {
+   "documents": [],
+   "names": [
+    "Grèce",
+    "Greece",
+    "Griechenland",
+    "Grecia"
+   ],
+   "procedures": {
+    "STAR": 1
+   }
+  },
+  "hr": {
+   "documents": [],
+   "names": [
+    "Croatie",
+    "Croatia",
+    "Kroatien",
+    "Croacia"
+   ],
+   "procedures": {
+    "STAR": 1
    }
   },
   "hu": {
@@ -618,6 +700,9 @@
     "Ungarn",
     "Hungría"
    ],
+   "procedures": {
+    "STAR": 1
+   },
    "reference": {
     "name": "LH_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
@@ -642,6 +727,9 @@
     "Irland",
     "Irlanda"
    ],
+   "procedures": {
+    "IAC": 1
+   },
    "reference": {
     "name": "EI-ENR-3.3-en-IE.html",
     "section": "ENR 3.3"
@@ -723,6 +811,9 @@
     "Litauen",
     "Lituania"
    ],
+   "procedures": {
+    "STAR": 1
+   },
    "reference": {
     "name": "EY_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
@@ -927,6 +1018,11 @@
     "Portugal",
     "Portugal"
    ],
+   "procedures": {
+    "IAC": 47,
+    "SID": 41,
+    "STAR": 68
+   },
    "reference": {
     "name": "LP-ENR-3.2-en-PT.html",
     "section": "ENR 3.2"
@@ -1941,6 +2037,11 @@
     "Schweden",
     "Suecia"
    ],
+   "procedures": {
+    "IAC": 3,
+    "SID": 1,
+    "STAR": 1
+   },
    "reference": {
     "name": "ES-ENR 3.2 L199-en-GB.html",
     "section": "ENR 3.2"
@@ -1977,6 +2078,34 @@
    "reference": {
     "name": "LZ_ENR_3_2_en.pdf",
     "section": "ENR 3.2"
+   }
+  },
+  "so": {
+   "documents": [],
+   "names": [
+    "Somalie",
+    "Somalia",
+    "Somalia",
+    "Somalia"
+   ],
+   "procedures": {
+    "IAC": 2,
+    "SID": 1,
+    "STAR": 1
+   }
+  },
+  "tf": {
+   "documents": [],
+   "names": [
+    "Terres australes et antarctiques françaises",
+    "French Southern and Antarctic Lands",
+    "Französische Süd- und Antarktisgebiete",
+    "Tierras Australes y Antárticas Francesas"
+   ],
+   "procedures": {
+    "IAC": 5,
+    "SID": 4,
+    "STAR": 6
    }
   }
  }
