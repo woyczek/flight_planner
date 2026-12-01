@@ -239,7 +239,7 @@ class Nav:
             net=xplane_net.net_of(str(self.data_dir))
         except (ImportError,OSError,ValueError,KeyError,TypeError):return
         if not net or not isinstance(net.get('zones'),dict):return
-        official=official_net.zones(self.coverage,self.XPLANE_MIN_OFFICIAL);frozen={z:official_net.freeze(self,z) for z,p in net['zones'].items() if z not in official and isinstance(p,dict) and isinstance(p.get('airways'),list) and p['airways']}      # SOG-0738 : UNE définition du réseau officiel ; le repli REMPLACE le jeu figé d'une zone (gardé, jamais purgé)
+        official=official_net.zones(self.coverage,self.XPLANE_MIN_OFFICIAL,str(self.data_dir));frozen={z:official_net.freeze(self,z) for z,p in net['zones'].items() if z not in official and isinstance(p,dict) and isinstance(p.get('airways'),list) and p['airways']}      # SOG-0738 : UNE définition du réseau officiel ; le repli REMPLACE le jeu figé d'une zone (gardé, jamais purgé)
         try:
             for zone,part in net['zones'].items():
                 if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici

@@ -51,8 +51,9 @@ def without_network(data, boxes):
         zones = sorted(n for n in os.listdir(base) if ZONE.match(n) and os.path.isdir(os.path.join(base, n)))
     except OSError:
         return out
+    proven = official.nil_zones(data)      # SOG-0745 : une zone dont la source primaire PROUVE ses sections de routes NIL n'attend aucun repli
     for z in zones:
-        if z not in boxes or not _in_region(boxes[z]):
+        if z not in boxes or not _in_region(boxes[z]) or z in proven:
             continue
         try:
             cycles = sorted(c for c in os.listdir(os.path.join(base, z)) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', c) and os.path.isdir(os.path.join(base, z, c)))
