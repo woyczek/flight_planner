@@ -4932,7 +4932,7 @@ def k63(c):
         stale_fr = '2026-10-01' < cur
         c.eq((res['stale'], res['blocking']), (stale_fr, [{'zone': 'fr', 'source': 'sia', 'cycle': '2026-10-01'}] if stale_fr else []),
              'only fr blocks (its SIA files of 2610): gb holds its NATS cycle, de has no AIRAC', what='blocking')
-        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
+        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None, 'lgs': None, 'avinor': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
         c.ok(not stale_fr or any(x.startswith('fr: sources sia du cycle 2026-10-01') for x in view['log']), str(view['log'][-4:]), 'the blocking zone is said in the journal')
         idx = json.loads((data / 'sia' / 'base' / 'index.json').read_text(encoding='utf-8'))
         c.eq({z: idx['zones'][z]['cycle'] for z in ('fr', 'gb', 'de')}, res['folders'], 'the manifest carries each zone\'s cycle', what='manifest')
@@ -26352,9 +26352,9 @@ def k744(c):
         c.eq(sorted(O.zones([{'zone': 'za', 'fresh': 20}, {'zone': 'zb', 'fresh': 5}, {'zone': 'zd', 'fresh': 900}])), ['za'], 'zones() takes the coverage of the engine', what='zones')
     finally:
         O.FACTS = kept
-    c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('lv', 108), O.is_official('nl', 19), O.is_official('nl', 20), O.declared('it'), O.declared('nl'), O.declared('fr')),
+    c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('hu', 108), O.is_official('nl', 19), O.is_official('nl', 20), O.declared('it'), O.declared('nl'), O.declared('fr')),
          (False, True, False, True, True, False, False, False, True, ['enav'], ['lvnl'], ['sia']),
-         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and Latvia have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from 20 legs read by kinds, like the others', what='real tables')
+         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and Hungary have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from 20 legs read by kinds, like the others', what='real tables')
     c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
          (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
     c.eq((X.official is O, X.MIN_OFFICIAL, O.MIN_OFFICIAL), (True, 20, 20), 'xplane/build takes the SAME function as the engine, with the same threshold', what='one function')
@@ -26530,7 +26530,7 @@ def k748(c):
     c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sorted(sources.HOSTS)), 'plain host names: no scheme, no path, no port')
     profiles = sources.load()
     fetched = {i: p for i, p in profiles.items() if 'fetch' in p['intake']}
-    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians'), 'enaire': ('aip.enaire.es', 'ENAIRE')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
+    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians'), 'avinor': ('aim-prod.avinor.no', 'Avinor'), 'enaire': ('aip.enaire.es', 'ENAIRE'), 'lgs': ('ais.lgs.lv', 'Latvijas Gaisa Satiksme')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
     airnav, avians = profiles['airnav'], profiles['avians']
     c.eq((sources.may_follow(avians, 'eaip.avians.is'), sources.may_follow(avians, 'eaip.isavia.is'), sources.may_follow(airnav, 'www.airnav.ie')), (True, True, True), 'Avians: its entry host and its second host; AirNav: its own', what='same publisher')
     c.eq((sources.may_follow(avians, 'www.airnav.ie'), sources.may_follow(airnav, 'eaip.avians.is'), sources.may_follow(airnav, 'eaip.isavia.is')), (False, False, False), 'a host of the list but of ANOTHER publisher is refused, both ways', what='another publisher')

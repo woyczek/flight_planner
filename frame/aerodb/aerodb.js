@@ -258,6 +258,8 @@
       ch: 'skyguide',
       at: 'austrocontrol',
       nl: 'lvnl',
+      lv: 'lgs',
+      no: 'avinor',
       ee: 'eans',
       fi: 'fintraffic'
     },

@@ -1,0 +1,58 @@
+{
+  "id": "lgs",
+  "zone": "lv",
+  "kind": "enr",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "fetch"
+  ],
+  "publisher": "Latvijas Gaisa Satiksme",
+  "country": "Latvia",
+  "host": "ais.lgs.lv",
+  "members": {
+    "cover": "eAIP/EV-cover-en-GB.html",
+    "gen": "eAIP/EV-GEN-0.1-en-GB.html",
+    "points": "eAIP/EV-ENR-4.4-en-GB.html",
+    "routes": [
+      "eAIP/EV-ENR-3.2-en-GB.html"
+    ]
+  },
+  "file": "lgs_lv_enr_{effective}.geojson",
+  "reader": "annex_package",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      53,
+      60,
+      18,
+      31
+    ],
+    "headingRow": 4,
+    "inline": true,
+    "trueTracks": false,
+    "directionMode": "arrows-by-series",
+    "directionLabels": [
+      "odd",
+      "even"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ]
+  },
+  "cases": [
+    "K765",
+    "K766",
+    "K767",
+    "K768",
+    "K769"
+  ]
+}

@@ -775,7 +775,7 @@ def k64(c):
     c.ok(not any(s in C.CYCLED for z in ('de', 'us', 'ca', 'nat') for s in BS.sources_of(z)), 'others', 'zones fed only by sources without AIRAC have no dated source (Italy is not one of them since SOG-0742 lot A: ENAV is a dated source)')
     rep = C.report(names, d(2026, 11, 1))
     c.eq(rep, {'sia': {'cycle': '2026-10-29', 'current': '2026-10-29', 'stale': False}, 'nats': {'cycle': '2026-10-01', 'current': '2026-10-29', 'stale': True},
-               'enaire': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'airnav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lfv': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'navpt': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'avians': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'aimbe': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'naviair': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'enav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'skyguide': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'austrocontrol': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'fintraffic': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lvnl': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'eans': {'cycle': None, 'current': '2026-10-29', 'stale': False}},
+               'enaire': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'airnav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lfv': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'navpt': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'avians': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'aimbe': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'naviair': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'enav': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'skyguide': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'austrocontrol': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'fintraffic': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lvnl': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'eans': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'lgs': {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'avinor': {'cycle': None, 'current': '2026-10-29', 'stale': False}},
          'report: the newest cycle of each source (NATS: the AIP alone dates it, SOG-0077; ENAIRE: none without its folder), stale when older than the cycle in force', what='report')
     c.eq(C.report([], d(2026, 11, 1))['sia'], {'cycle': None, 'current': '2026-10-29', 'stale': False}, 'no file: no cycle, not stale', what='no file')
     # base/fetch: the plan (in the view from the start) and the end carry it
@@ -789,7 +789,7 @@ def k64(c):
             view, res = _run(RJ, BS, 'fetch', {'zones': ['de']}, ctx)
         cur = C.airac_start()
         want = {'sia': {'cycle': '2026-10-01', 'current': cur, 'stale': '2026-10-01' < cur}, 'nats': {'cycle': '2026-10-01', 'current': cur, 'stale': '2026-10-01' < cur},
-                'enaire': {'cycle': None, 'current': cur, 'stale': False}, 'airnav': {'cycle': None, 'current': cur, 'stale': False}, 'lfv': {'cycle': None, 'current': cur, 'stale': False}, 'navpt': {'cycle': None, 'current': cur, 'stale': False}, 'avians': {'cycle': None, 'current': cur, 'stale': False}, 'aimbe': {'cycle': None, 'current': cur, 'stale': False}, 'naviair': {'cycle': None, 'current': cur, 'stale': False}, 'enav': {'cycle': None, 'current': cur, 'stale': False}, 'skyguide': {'cycle': None, 'current': cur, 'stale': False}, 'austrocontrol': {'cycle': None, 'current': cur, 'stale': False}, 'fintraffic': {'cycle': None, 'current': cur, 'stale': False}, 'lvnl': {'cycle': None, 'current': cur, 'stale': False}, 'eans': {'cycle': None, 'current': cur, 'stale': False}}
+                'enaire': {'cycle': None, 'current': cur, 'stale': False}, 'airnav': {'cycle': None, 'current': cur, 'stale': False}, 'lfv': {'cycle': None, 'current': cur, 'stale': False}, 'navpt': {'cycle': None, 'current': cur, 'stale': False}, 'avians': {'cycle': None, 'current': cur, 'stale': False}, 'aimbe': {'cycle': None, 'current': cur, 'stale': False}, 'naviair': {'cycle': None, 'current': cur, 'stale': False}, 'enav': {'cycle': None, 'current': cur, 'stale': False}, 'skyguide': {'cycle': None, 'current': cur, 'stale': False}, 'austrocontrol': {'cycle': None, 'current': cur, 'stale': False}, 'fintraffic': {'cycle': None, 'current': cur, 'stale': False}, 'lvnl': {'cycle': None, 'current': cur, 'stale': False}, 'eans': {'cycle': None, 'current': cur, 'stale': False}, 'lgs': {'cycle': None, 'current': cur, 'stale': False}, 'avinor': {'cycle': None, 'current': cur, 'stale': False}}
         c.eq((view['sources'], res['sources']), (want, want), 'the plan and the end of base/fetch give the cycle held per dated source', what='fetch sources')
 
 
@@ -1075,18 +1075,18 @@ def k114(c):
         built('ie')              # the same, and no file of its source (AirNav) on the workstation
         (data / 'sia' / 'aixm5').mkdir(parents=True)
         (data / 'sia' / 'aixm5' / 'LE_Amdt_A_2026_10_AIP_DS_FULL_EnRoute.xml').write_text('<x/>', encoding='utf-8')     # the ENAIRE file IS on the workstation (as on the user's)
-        built('no')              # openAIP only: a source that carries neither
+        built('hu')              # openAIP only: a source that carries neither (Hungary: no source of its own that carries airways; Norway has one since the lot C)
         built('dk', skip_files=True)   # the index declares the cycle, the folder is empty
         built('fr', empty=False)
         index(es='2026-10-29', se='2026-10-29', dk='2026-10-29', fr='2026-10-29', ie='2026-10-29')
         ctx = {'data': str(data), 'downloads': lambda: [], 'today': datetime.date(2026, 11, 9)}
-        z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es', 'no', 'dk', 'fr', 'ie']}), ctx)['zones']
-        c.eq({k: (v['state'], v['reason']['code'] if v['reason'] else None, v['buildable'], [n['code'] for n in v['notices']]) for k, v in z.items() if k in ('es', 'no', 'dk', 'ie')},
-             {'es': ('stale', 'source-unread', False, []), 'no': ('up-to-date', None, False, ['no-points']), 'dk': ('stale', 'index-orphan', True, []), 'ie': ('stale', 'source-missing', False, [])},
+        z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es', 'hu', 'dk', 'fr', 'ie']}), ctx)['zones']
+        c.eq({k: (v['state'], v['reason']['code'] if v['reason'] else None, v['buildable'], [n['code'] for n in v['notices']]) for k, v in z.items() if k in ('es', 'hu', 'dk', 'ie')},
+             {'es': ('stale', 'source-unread', False, []), 'hu': ('up-to-date', None, False, ['no-points']), 'dk': ('stale', 'index-orphan', True, []), 'ie': ('stale', 'source-missing', False, [])},
              'es: built without points or airways although ENAIRE carries them and its file is there: not read, the « personnel » box does not declare it (not buildable as it is); ie: the file of the source is not on the workstation; se: openAIP carries neither, said as a notice, the zone is not stale for it; dk: the index declares a cycle whose files are absent: rebuild', what='states')
         z2 = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es'], 'personal': ['enaire']}), ctx)['zones']['es']
         c.eq((z2['reason'], z2['buildable']), ({'code': 'source-unbuilt', 'source': 'enaire'}, True), 'with the box declared the file is readable and the zone was built before it: rebuild', what='declared')
-        c.eq((z['es']['reason'], z['no']['notices'][0], z['dk']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 13}),
+        c.eq((z['es']['reason'], z['hu']['notices'][0], z['dk']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 13}),
              'the codes with their parameters: the source that is missing, the source that carries nothing, the cycle the index declares and the number of files absent', what='params')
         c.eq((z['fr']['state'], z['fr']['notices']), ('up-to-date', []), 'a zone with its points and airways is up to date, no notice', what='fr')
         # the build never writes an index that points at an absent file (counter-test)
@@ -2604,7 +2604,7 @@ def k283(c):
     from pathlib import Path
     RJ, BS, AF, DS = _mods()
     c.eq({k: v['hand'] for k, v in BS.SOURCES.items()},
-         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'only', 'lvnl': 'only', 'eans': 'only', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
+         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'only', 'lvnl': 'only', 'eans': 'only', 'lgs': 'none', 'avinor': 'none', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
           'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'},
          'the catalogue says how the hand enters each source: `only` (the launcher tries nothing: SIA, NATS, LFV, DIRCAM and NAV Portugal, SOG-0318), `fallback` (taken alone, the deposit is only a fallback: Iceland, UK Mil, openAIP, FAA), `none` (the others)', what='hand')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')

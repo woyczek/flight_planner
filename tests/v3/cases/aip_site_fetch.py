@@ -197,3 +197,106 @@ def k767(c):
         except site_fetch.SiteError as e:
             refused[name] = e.reason
     c.eq(refused, {'a deposit': 'changed', 'another host': 'changed', 'a reader of pages': 'changed'}, 'a profile that is not read from a site (a deposit, a host without a site, a reader of another contract) is refused before any request', what='refused')
+
+
+@case('K768', 'Source profiles, SOG-0744 lot C, Latvia (4): the verb of the launcher — `aero_fetch.fetch(data, "lgs")` takes the edition IN FORCE from the site by its profile and writes the set like any set of a profile (the original pages are not kept, the set carries the hash of the pages and the edition printed on the cover); the edition already held is NOT read again (only the page of the editions is asked); a refusal of the site writes nothing and says so; a direction that is not read refuses the set, as for every profile',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (the ergonomist, 1 Dec 2026): « lecture seule, une requête à la fois, un refus arrête la prise et il est dit » — through the real provider (`aero_fetch.lgs`, `aip_site`) and the real writer (`base_upload._write_pdf_enr`), made-up site')
+def k768(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _tools()
+    import aero_fetch as AF
+    today = datetime.date(2026, 11, 29)
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        site = Site()
+        files, errors = AF.lgs(str(data), today, site.get)
+        zone = data / 'sia' / 'zones' / 'lv'
+        c.eq((errors, [(f['name'], f['unchanged'], f['edition']) for f in files], sorted(p.name for p in zone.iterdir()), (data / 'sia' / 'base').exists()), ([], [('lgs_lv_enr_20261126.geojson', False, '2026-11-26')], ['lgs_lv_enr_20261126.geojson'], False),
+             'the edition in force is written as the set of the zone `lv`, and no country base is installed', what='written')
+        g = json.loads((zone / 'lgs_lv_enr_20261126.geojson').read_text(encoding='utf-8'))
+        c.eq((len(g['captureSha256']), g['packageEditionVerified'], g['editionVerified'], g['amendment']['amdt']), (64, True, False, '012/2026'), 'the set carries the fingerprint of the pages, the printed edition, and never « in force at the publisher »', what='provenance')
+        again = Site()
+        files2, errors2 = AF.lgs(str(data), today, again.get)
+        c.eq((errors2, [f['unchanged'] for f in files2], again.calls), ([], [True], [HOME]), 'the edition already held is not read again: only the page of the editions is asked, once', what='held')
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        site = Site()
+        site.fail[BASE + 'eAIP/EV-ENR-4.4-en-GB.html'] = 403
+        files, errors = AF.lgs(str(data), today, site.get)
+        c.eq((files, len(errors), 'refuse' in errors[0], (data / 'sia' / 'zones' / 'lv').exists(), len(site.calls)), ([], 1, True, False, 4), 'a 403 stops the capture: one error said, nothing written, the pages after it never asked', what='refused')
+        blind = Site()
+        blind.table[BASE + 'eAIP/EV-ENR-3.2-en-GB.html'] = pages()['eAIP/EV-ENR-3.2-en-GB.html'].replace('<td>↓</td><td>↑</td>', '<td></td><td></td>')
+        files, errors = AF.lgs(str(data), today, blind.get)
+        c.eq((files, 'unread-direction' in errors[0], (data / 'sia' / 'zones' / 'lv').exists()), ([], True, False), 'a set whose direction is not read is refused by the writer, as for every profile: nothing installed', what='direction')
+        with patch.object(AF, '_site_get', Site().get):
+            result = AF.fetch(str(data), 'lgs')
+        c.eq((result['ok'], [f['name'] for f in result['files']], result['errors'], AF.fetch(str(data), 'nowhere')['ok']), (True, ['lgs_lv_enr_20261126.geojson'], [], False), 'the verb of the launcher reaches the provider by its name (`lgs`), and an unknown provider is refused', what='dispatch')
+
+
+@case('K769', 'Source profiles, SOG-0744 lot C (5): the opener of the sites — `outbound.UA` and NOTHING else (no cookie, no identifying header), a redirect only on the SAME host and refused BEFORE the request leaves, the body read in pieces and stopped at the bound (`too-large`), a timeout; never called by a route that only reads',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0744 (Sécurisation, review of the lot C (1), conditions of the wiring): the opener does not follow a redirect to another host (the check of `_get` comes after), reads at most limit+1 bytes, has a delay, sends `outbound.UA` and nothing more, is called by a job of writing only')
+def k769(c):
+    import re
+    import urllib.request
+    from unittest.mock import patch
+    _tools()
+    import aero_fetch as AF
+    import outbound
+    from aip import site_fetch
+    seen = []
+
+    class Response:
+        headers = {}
+
+        def __init__(self, body, url, declared=None):
+            self.body, self.url = body, url
+            if declared is not None:
+                self.headers = {'Content-Length': str(declared)}
+
+        def read(self, n=-1):
+            out, self.body = self.body[:n], self.body[n:]
+            return out
+
+        def geturl(self):
+            return self.url
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def opener(request, timeout, quiet):
+        seen.append((request.full_url, dict(request.header_items()), timeout, quiet))
+        return Response(b'x' * 10, request.full_url)
+    with patch.object(AF, '_open', opener):
+        body, final = AF._site_get('https://ais.lgs.lv/aiseaip', 1000)
+    c.eq((body, final, seen[0][0], seen[0][1], seen[0][2] == AF.TIMEOUT), (b'x' * 10, 'https://ais.lgs.lv/aiseaip', 'https://ais.lgs.lv/aiseaip', {'User-agent': outbound.UA}, True), 'the request carries the User-Agent of the launcher and no other header (no cookie, no identification), and a delay', what='headers')
+    why = []
+    for declared in (5000, None):
+        try:
+            with patch.object(AF, '_open', lambda *a: Response(b'x' * 5000, 'https://ais.lgs.lv/a', declared=declared)):
+                AF._site_get('https://ais.lgs.lv/a', 1000)
+            why.append('accepted')
+        except site_fetch.SiteError as e:
+            why.append(e.reason)
+    c.eq(why, ['too-large', 'too-large'], 'a body that declares more than the bound, or that grows past it without saying, is stopped: nothing is kept', what='bound')
+    req = urllib.request.Request('https://ais.lgs.lv/aiseaip', headers=dict(AF.UA))
+    refused = []
+    for new in ('https://evil.example.org/x', 'http://ais.lgs.lv/x', 'https://ais.lgs.lv.evil.org/x'):
+        try:
+            outbound.SameHost().redirect_request(req, None, 302, 'Found', {}, new)
+            refused.append('followed')
+        except urllib.error.HTTPError:
+            refused.append('refused')
+    c.eq(refused, ['refused'] * 3, 'a redirect to another host, to clear http, or to a look-alike is refused by the opener BEFORE any request leaves for it', what='redirect')
+    source = (ROOT / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
+    launch = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.eq((len(re.findall(r'_site_get', source)) >= 2, '_site_get' in launch, 'aip_site' in launch), (True, False, False), 'the opener is used by the provider of the launcher only: no route of the launcher (and so no read of the page) calls it', what='callers')

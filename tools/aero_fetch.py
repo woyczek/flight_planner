@@ -564,6 +564,64 @@ def airnav(data):
     return [{'name': name, 'bytes': len(body), 'features': n + m, 'edition': issue, 'unchanged': not changed}], []
 
 
+def _site_get(url, limit):
+    """`(corps, adresse finale)` d'UNE page d'un site d'éditeur (SOG-0744, lot C ; `aip.site_fetch`) par l'ouvreur du lanceur : `outbound.UA` et rien d'autre (ni cookie ni en-tête d'identification), une redirection n'est suivie que sur le MÊME hôte (`outbound.SameHost` refuse AVANT que la requête parte), le corps est lu par morceaux et arrêté à `limit` (TooLarge → SiteError « too-large »), délai de TIMEOUT. Appelé par les seuls travaux d'ÉCRITURE du lanceur (base/fetch), jamais par une route de lecture de la page."""
+    from aip import site_fetch
+    try:
+        with _open(urllib.request.Request(url, headers=dict(UA)), TIMEOUT, ()) as r:
+            return _body(r, limit), r.geturl()
+    except TooLarge:
+        raise site_fetch.SiteError('too-large', 'une page du site dépasse la borne') from None
+
+
+SITE_SAYS = {'refused': 'le site refuse la requête (403, 429 ou page de protection) : la prise s\'arrête, rien n\'est contourné ; déposez le fichier à la main',
+             'changed': 'le site n\'est plus celui que le profil attend', 'too-large': 'une page du site dépasse la borne', 'network': 'le site ne répond pas ou répond une erreur'}
+
+
+def aip_site(data, source, today=None, get=None):
+    """L'eAIP d'un État pris sur le site de son éditeur par son PROFIL (SOG-0744, lot C ; aip/site_fetch.py) : l'édition COURANTE lue sur la page des éditions, les pages du profil UNE À LA FOIS (jamais en parallèle), arrêt au premier refus, DIT ; le jeu est écrit comme tout jeu d'un profil (`base_upload._write_pdf_enr`). L'édition déjà présente n'est pas relue : seule la page des éditions est demandée. `get` : l'ouvreur (les cas en donnent un faux)."""
+    from aip import common, sets, site_fetch, sources
+    import base_upload
+    profile = sources.load().get(source)
+    label = (profile or {}).get('publisher', source)
+    if profile is None or 'fetch' not in profile.get('intake', ()):
+        return [], [f'{label} : ce profil n\'est pas pris sur un site']
+    rule, day = sets.Rule(profile), today or datetime.date.today()
+    folder = os.path.join(data, 'sia', 'zones', profile['zone'])
+    seen = {}
+
+    def held(edition):
+        seen['edition'] = edition
+        return os.path.isfile(os.path.join(folder, rule.file_name(**{rule.start: edition})))
+    try:
+        got = site_fetch.acquire(profile, get or _site_get, day, held)
+    except site_fetch.SiteError as e:
+        return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]
+    except common.Refusal as r:
+        return [], [f'{label} : {r.message} ({r.reason})']
+    if got is None:
+        name = rule.file_name(**{rule.start: seen['edition']})
+        return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': seen['edition'], 'unchanged': True}], []
+    g, n_points, n_legs, info, (eff, dep), proof = got
+    name = rule.file_name(**{rule.start: eff})
+    packet = {'source': source, 'zone': profile['zone'], 'name': name, source: {'geojson': g, 'points': n_points, 'segments': n_legs, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
+    try:
+        base_upload._write_pdf_enr(os.path.realpath(data), packet, sum(f['bytes'] for f in proof['files']), proof['signature'], source)
+    except base_upload.Refused as r:
+        return [], [f'{label} : {r.message or r.reason} ({r.code or r.reason})']
+    return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'features': n_points + n_legs, 'edition': proof['edition'], 'unchanged': False}], []
+
+
+def lgs(data, today=None, get=None):
+    """Lettonie (Latvijas Gaisa Satiksme, ais.lgs.lv) : l'eAIP par son profil (aip_site)."""
+    return aip_site(data, 'lgs', today, get)
+
+
+def avinor(data, today=None, get=None):
+    """Norvège (Avinor, aim-prod.avinor.no) : l'eAIP par son profil (aip_site)."""
+    return aip_site(data, 'avinor', today, get)
+
+
 def eaip_candidates(prof, downloads):
     """Les eAIP pris à la main qui SE PRÉSENTENT dans les dossiers du lanceur, sans rien lire de leur contenu : [(chemin, nom, date du fichier)] — un zip qui porte une ISO ou le dossier de l'eAIP, une image .iso, un dossier avec `eAIP/html/eAIP/` ; au plus 40.
     C'est ce que base/status regarde pour dire « un fichier attend dans Téléchargements » (pickup-waiting) ; eaip_manual les lit."""
@@ -1021,6 +1079,8 @@ def fetch(data, provider, args=()):
         files, errors = airnav(data)
     elif provider == 'avians':
         files, errors = avians(data)
+    elif provider in ('lgs', 'avinor'):      # SOG-0744 lot C : un eAIP pris sur le site de son éditeur par son profil, UNE requête à la fois
+        files, errors = globals()[provider](data)
     elif provider == 'dfs':
         files, errors = dfs(data)
     elif provider == 'enr51':
