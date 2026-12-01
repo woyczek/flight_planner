@@ -380,7 +380,9 @@ function eadSourceLine(x) {
     x.state === 'failed' ? tt(TX.ead.resFailed, {
       s: nameOf(x.source),
       r: why(x.code)
-    }) : x.state === 'not-tried' && x.code === 'personal-undeclared' ? `${nameOf(x.source)} : ${tt(TX.sourceState.skippedPersonal)}.` : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
+    }) : x.state === 'not-tried' && x.code === 'personal-undeclared' ? tt(TX.ead.rowSkippedPersonal, {
+      z: nameOf(x.source)
+    }) : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
       s: nameOf(x.source)
     }) : '';
 }

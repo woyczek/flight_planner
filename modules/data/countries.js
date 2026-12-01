@@ -1735,6 +1735,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-src .d-zact{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin:0 0 4px}
 [data-module="data"] .d-src .d-hand button:not(.d-link),[data-module="data"] [data-sheet-update] button:not(.d-link){width:100%}
 [data-module="data"] .d-src .d-hand .d-link,[data-module="data"] [data-sheet-update] .d-link{align-self:flex-start}
+[data-module="data"] [data-sheet-update-reason] .d-link{min-height:0;margin-left:0;line-height:inherit;padding:10px 4px;margin-block:-10px}   /* le lien EN LIGNE d'une phrase (« Aller à la coche ») : la zone de toucher déborde, la ligne garde son interligne (SOG-0772) */
 [data-module="data"] .d-facts{margin:0}
 [data-module="data"] .d-hand{margin-top:6px}
 [data-module="data"] .d-zalt{margin:2px 0}
