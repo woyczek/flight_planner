@@ -13061,3 +13061,33 @@ def l201(c):
     if c.width in (390, 1280):
         c.shot(f'L201_after_reading_{c.width}_{lang}.png')
     c.check_errors()
+
+
+@case('L202', 'Données: the box « TÉLÉCHARGÉ » of a source taken by the LAUNCHER from the site of the publisher (Latvia, `fetch`) says « ✓ le {d} » from the line of the cycle (`steps.download.state: done` and `at`, the date of the taking), with the words that exist; when the list says nothing of it (state `missing`) the box says it is to do',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0744 (the relay, 1 Dec 2026, through AeroDB's measure K782): base/cycle already NAMES the sources that a profile takes by `fetch` (lgs, avinor, fintraffic) with steps.download.state, at and cycle; downloadTick reads item.download (itemOf of model_countries.js), so the box needs no new word and nothing in tools/: this case proves it on the card of Latvia, up to date, with its date")
+def l202(c):
+    lang = c.lang
+    taken = {'at': '2026-11-27T08:30:00Z'}
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            it = _l89_item('lgs', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': taken['at']}, (1, 1), (1, 0, 0), ['lv'], None, None, ['LGS (AIP Lettonie)'] * 4)
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'lv':
+                res['zoneView'] = {'zone': 'lv', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+    st = _l102_open(c, wrap=wrap, cover_more=('lv',))
+    box = '[data-sheet] [data-sheet-source=lgs]'
+    c.js("document.querySelector('[data-wmap] path[data-zone=lv]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=lv]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box} [data-tick=download]')", timeout=20000, what='the box « téléchargé » of the source of Latvia')
+    want = c.js("(a) => Promise.all([import('/modules/data/texts.js'), import('/modules/data/model.js')]).then(([T, M]) => T.TX.cw.on[a.i].replace('{d}', M.dateText(a.d, a.l)))", {'i': ['fr', 'en', 'de', 'es'].index(lang), 'l': lang, 'd': taken['at'][:10]})
+    tick = norm(c.text(f'{box} [data-tick=download]'))
+    c.ok(norm(want) in tick, tick, 'the box says « ✓ le {d} » from steps.download.at (the date of the taking), with the existing word « le {d} »')
+    c.eq(c.attr(f'{box} [data-tick=download]', 'data-ok'), 'yes', 'and the sign is « done »', what='sign')
+    if c.width in (390, 1280):
+        c.shot(f'L202_{c.width}_{lang}_latvia_done.png')
+    c.check_errors()
