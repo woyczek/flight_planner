@@ -55,6 +55,8 @@ def note(data, source, code, edition=None, today=None):
         body = json.dumps({'code': code, 'edition': edition if isinstance(edition, str) and DAY.match(edition) else None,
                            'at': today if isinstance(today, str) and DAY.match(today) else time.strftime('%Y-%m-%d', time.gmtime())}, sort_keys=True)
         part = path + '.part'
+        if os.path.islink(part):      # un lien posé là suivrait l'écriture (relecture de Sécurisation)
+            return False
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
             f.write(body + '\n')
         os.replace(part, path)
