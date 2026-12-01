@@ -603,3 +603,61 @@ def k782(c):
          'no list, a list that is not one, a file that is not readable: nothing is said (never an exception, never a guess); a section that is not proved NIL, a part outside 3.1-3.3 and a thing that is not a section are not NIL', what='odd sets')
     c.eq(three[1], 'absent', 'a source that is not a points-only source taken by the EAD (Latvia) carries no `routeSections`', what='other sources')
     c.eq((official.route_sections(None, 'zones/lt/x.geojson'), official.route_sections('/nowhere', '../escape.geojson'), official.route_sections('/nowhere', None)), (None, None, None), 'without data, outside data/sia or with no name: None', what='no data')
+
+
+# Branded English NIL sections and a separate FRA subsection (the Hungarian points-only reading).
+# Every page below is invented; no original page, coordinate or point name is used.
+
+
+def _headed_fixture():
+    p = {**PROFILE, 'id': 'invented', 'zone': 'xx', 'country': 'Invented Republic', 'publisher': 'Invented AIS',
+         'layout': {'bounds': [40, 50, 10, 30], 'sectionStyle': 'headed', 'pointsPart': '4.4.1'},
+         'members': {**PROFILE['members'], 'enr44nil': 'XX_ENR_4_4_en.pdf'}}
+    def page(part, n, body, title=None, joined=False):
+        owner = 'AIP Invented Republic' + ('12 NOV 2026' if joined else '')
+        head = ['Invented AIS', owner, f'ENR {part} - {n}']
+        return '\n'.join(head + ([f'ENR {part} {title}'] if title else []) + body + ['12 NOV 2026', 'AIRAC AMDT 012/2026', '12 NOV 2026'])
+    titles = {'3.1':'CONVENTIONAL NAVIGATION ROUTES', '3.2':'AREA NAVIGATION ROUTES', '3.3':'OTHER ROUTES', '4.4':'NAME-CODE DESIGNATORS FOR SIGNIFICANT POINTS'}
+    m = {role:[page(part,1,['NIL'],titles[part]),page(part,2,['THIS PAGE IS INTENTIONALLY LEFT BLANK'],joined=True)]
+         for role,part in [('enr31','3.1'),('enr32','3.2'),('enr33','3.3'),('enr44nil','4.4')]}
+    m['enr44'] = [page('4.4.1',1,['AXOPA 460000N','0180000E','Nil (I) FL245-FL660','(E) 9500 FT AMSL-FL245','See also','PANEL chart,'], 'NAME-CODE DESIGNATORS FOR FRA SIGNIFICANT POINTS'),
+                  page('4.4.1',2,['AXOPB 460100N','0180000E','Nil Nil No published relevance'])]
+    return p,m,page
+
+
+@case('K899', 'Points-only ENR: branded English NIL/blank pages and a distinct FRA subsection, never Lithuanian assumptions', 'K', static=True, tags=('airways-readers',))
+def k899(c):
+    import copy
+    _tools()
+    from aip import common,readers,sets
+    R = readers.load('fra_points')
+    p,m,page = _headed_fixture()
+    packet = common.convert_package(R,p,sets.Rule(p),m,'2026-12-01')
+    got=R.read(m,p)
+    c.eq((packet[1],packet[2],packet[3]['part'],got['stats']['explicit_nil_relevance']),(2,0,'4.4.1',1),what='actual subsection, no invented routes')
+    c.eq([(v['id'],v['fraRelevance']) for v in got['points']],[('AXOPA',['I','E']),('AXOPB',[])],what='published roles, explicit NIL distinct')
+    c.eq([(v['part'],v['publishedNil'],v['pages']) for v in packet[3]['routeSections']],[('3.1',True,2),('3.2',True,2),('3.3',True,2)],what='NIL read from every original section')
+    changes = [
+        ('enr31',0,'NIL','NOT NIL','not-routes'),
+        ('enr32',0,'NIL','NIL\nZ901 460000N 0180000E','not-routes'),
+        ('enr33',1,'THIS PAGE IS INTENTIONALLY LEFT BLANK','NIL trailing unread text','not-routes'),
+        ('enr31',1,'Invented Republic','Another Republic','not-enr'),
+        ('enr31',1,'ENR 3.1 - 2','ENR 3.2 - 2','not-enr'),
+        ('enr44',1,'12 NOV 2026','31 NOV 2026','no-amendment'),
+        ('enr44',0,'AMDT 012/2026','AMDT 012/2025','no-amendment'),
+        ('enr44',0,'Nil (I)','Nil unknown','bad-values'),
+        ('enr44',1,'AXOPB 460100N','AXOPB invalid','bad-values'),
+        ('enr44',1,'AXOPB 460100N','AXOPA 460100N','bad-values')]
+    for role,index,old,new,expected in changes:
+        bad=copy.deepcopy(m);bad[role][index]=bad[role][index].replace(old,new)
+        try:common.convert_package(R,p,sets.Rule(p),bad,'2026-12-01');why='accepted'
+        except common.Refusal as e:why=e.reason
+        c.eq(why,expected,what='damaged section refused: '+old)
+    bad=copy.deepcopy(m);bad['enr44nil']=bad['enr44']
+    try:R.identify(bad,p);why='accepted'
+    except common.Refusal as e:why=e.reason
+    c.eq(why,'not-enr',what='ENR 4.4 cannot silently replace 4.4.1')
+    bad=copy.deepcopy(m);bad['enr31'].append(page('3.1',3,['NIL']))
+    try:R.identify(bad,p);why='accepted'
+    except common.Refusal as e:why=e.reason
+    c.eq(why,'not-enr',what='blank inside a section never accepted')
