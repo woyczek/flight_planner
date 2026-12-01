@@ -3129,7 +3129,14 @@ def _d5_git(data, *a):
     return subprocess.run(DS.git_cmd('-C', str(data), *a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=DS.git_env()).stdout
 
 
-def _d5_scene(td, with_git=True):
+def _d5_tick(data):
+    """SOG-0772 : la coche d'usage personnel du LANCEUR (data/local/personal_use.json) : sans elle la garde de regen_jobs.Jobs.start vide `personal` (une demande de la page n'est pas une déclaration)."""
+    import importlib
+    _regen()
+    importlib.import_module('personal_use').write(str(data), True)
+
+
+def _d5_scene(td, with_git=True, ticked=False):
     """data/ d'essai : quelques entrées dans sia/ (le faux navigateur ne les lit pas), un dépôt git avec un fichier modifié et un fichier mis en
     attente par l'utilisateur (que les commits du travail ne touchent jamais). Rend (data, dossier du faux navigateur)."""
     from pathlib import Path
@@ -3149,6 +3156,8 @@ def _d5_scene(td, with_git=True):
         (data / 'notes.txt').write_text('first\nedited by the user, not staged\n', encoding='utf-8')
         (data / 'staged.txt').write_text('staged by the user\n', encoding='utf-8')
         _d5_git(data, 'add', 'staged.txt')
+    if ticked:
+        _d5_tick(data)
     return data, fake
 
 
@@ -3377,7 +3386,7 @@ def k44(c):
     import time
     RJ, B, fn, check = _d5_modules()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data, fake = _d5_scene(td)
+        data, fake = _d5_scene(td, ticked=True)
         _d5_modes(fake, {'be': 'hang'})                                                  # the job stays running while we knock at the routes
         run = _D5Run(RJ, data, fake, {'zones': ['be', 'ie'], 'personal': ['enaire']})
         end = time.time() + 20
@@ -4914,7 +4923,7 @@ def k63(c):
     import tempfile
     RJ, B, fn, check = _d5_modules()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data, fake = _d5_scene(td)
+        data, fake = _d5_scene(td, ticked=True)
         (data / 'sia' / 'zones' / 'gb').mkdir(parents=True)
         (data / 'sia' / 'zones' / 'gb' / 'EG_AIP_DS_FULL_20261029.xml').write_text('<x/>', encoding='utf-8')   # NATS : le cycle 2611
         _d5_modes(fake, {'fr': 'ok', 'gb': 'ok', 'de': 'ok'})
@@ -4964,7 +4973,7 @@ def k93(c):
         c.eq((res['cycles'], res['folders'], res['blocking']), ({'gb': None}, {'gb': cur}, []), 'gb built WITHOUT the NATS box: no NATS cycle, written under the cycle in force (never under a later file\'s date)', what='without')
         c.eq(res['unread'], [{'zone': 'gb', 'source': 'nats', 'cycle': '2026-10-01', 'why': 'personal'}], 'and the result says the NATS files were there and not read', what='unread')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data, fake = _d5_scene(td)
+        data, fake = _d5_scene(td, ticked=True)
         (data / 'sia' / 'zones' / 'gb').mkdir(parents=True)
         for n in names:
             (data / 'sia' / n).write_text('<x/>', encoding='utf-8')
@@ -6820,6 +6829,7 @@ def k138(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         (data / 'sia' / 'openaip').mkdir(parents=True)
+        _d5_tick(data)      # SOG-0772 : le lanceur tient la coche
         (data / 'sia' / 'openaip' / 'ie_apt.geojson').write_text(json.dumps(apt), encoding='utf-8')
         ctx = {'data': str(data), 'secrets': str(Path(td) / 's'), 'git_cmd': None, 'git_env': dict, 'zone_timeout': 120}
         jobs = RJ.Jobs(RJ.REGISTRY, ctx)
@@ -26930,3 +26940,43 @@ const C=ctx.AeroCatalogue;console.log(JSON.stringify(C.SOURCES.filter(s=>['fintr
         four = lambda t: isinstance(t, list) and len(t) == 4 and all(isinstance(x, str) and len(x) > 20 for x in t)
         c.eq((host == profiles[sid]['host'], urllib.parse.urlparse(steps['page']['home']).netloc == host, len(files), files[0]['verified'], four(files[0]['what']), four(files[0]['where']), four(files[0]['gives']), all(w.startswith(host) for w in files[0]['where'])),
              (True, True, 1, True, True, True, True, True), f'{sid}: the page of the card is on the host of its profile, the entry is verified and says where to take it in four languages, starting with that host', what=sid)
+
+
+@case('K1056', 'The guard of the launcher on the personal-use tick (SOG-0772, the form of Security): at the ENTRY of base/status, base/fetch, base/update and base/build — ONE point, regen_jobs.Jobs.start — the list `personal` of the page is only a request: without the tick of the launcher (data/local/personal_use.json) it becomes [], with the tick it is kept; a verb outside the four is not touched; no data folder means no tick',
+      'K', static=True,
+      rule="SOG-0772 (Security, 2 Dec 2026): the launcher builds a zone of a `licence: personal` source from the list `personal` of the page alone (base/build trusts it); the page puts the zones of the EAD behind the tick, the launcher closes the other doors (another script of the page, the gesture of the EAD): `personal_use.guard(args, data)` empties the list when `personal_use.certified(data)` is false; the red case is the same four verbs WITHOUT the guard (the list arrives whole)")
+def k1056(c):
+    import tempfile
+    import threading
+    from pathlib import Path
+    RJ = _regen()
+    import importlib
+    PU = importlib.import_module('personal_use')
+
+    def run(data, verb, personal, set_='base'):
+        seen, done = {}, threading.Event()
+
+        def fn(job, args, ctx):
+            seen.update(args)
+            done.set()
+            return {'ok': True}
+        reg = {(set_, verb): (fn, lambda a: a)}
+        jobs = RJ.Jobs(reg, {'data': str(data)} if data is not None else {})
+        r = jobs.start(set_, verb, {'zones': ['ie'], 'personal': personal}, 'TST')
+        c.ok(r.get('ok') is True, str(r), f'{set_}/{verb}: the fake verb starts')
+        c.ok(done.wait(10), verb, f'{set_}/{verb}: the fake verb ran')
+        return seen.get('personal')
+    asked = ['nats', 'enaire']
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        got = {v: run(data, v, asked) for v in ('status', 'fetch', 'update', 'build')}
+        c.eq(got, {v: [] for v in ('status', 'fetch', 'update', 'build')}, 'without the tick of the launcher the list of the page is emptied at the entry of the four verbs', what='no tick')
+        PU.write(str(data), False)
+        c.eq(run(data, 'build', asked), [], 'a tick written as FALSE is no tick', what='tick false')
+        PU.write(str(data), True)
+        got = {v: run(data, v, asked) for v in ('status', 'fetch', 'update', 'build')}
+        c.eq(got, {v: asked for v in ('status', 'fetch', 'update', 'build')}, 'with the tick of the launcher the list of the page is kept whole', what='tick')
+        c.eq(run(data, 'cycle', asked), asked, 'a verb outside the four is not touched by the guard', what='other verb')
+    c.eq(run(None, 'build', asked), [], 'no data folder: nothing is certified, the list is emptied', what='no data')
+    c.eq(PU.guard({'zones': ['ie']}, '/nowhere'), {'zones': ['ie']}, 'arguments without `personal` are returned as they came', what='untouched')
