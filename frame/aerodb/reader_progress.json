@@ -803,6 +803,24 @@
     "ENR 3.3"
    ]
   },
+  "si": {
+   "cause": "all-read",
+   "documents": 0,
+   "done": 2,
+   "edition": null,
+   "family": "detached_package",
+   "n": 2,
+   "publisher": "Slovenia Control",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": false,
+   "source": "sloveniacontrol",
+   "state": "up-to-date",
+   "unread": []
+  },
   "sk": {
    "cause": "sections-unread",
    "documents": 4,

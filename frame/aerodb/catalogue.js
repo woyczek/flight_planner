@@ -1060,6 +1060,39 @@
       'Persönliche Nutzung; Bedingungen von EANS gelten.', 'Uso personal; condiciones de EANS.'
     ]
   }, {
+    id: 'sloveniacontrol',
+    rhythm: 'editions',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Slovenia Control (AIP Slovénie)', 'Slovenia Control (Slovenia AIP)', 'Slovenia Control (AIP Slowenien)',
+      'Slovenia Control (AIP Eslovenia)'
+    ],
+    url: 'https://aim.sloveniacontrol.si/',
+    gives: [
+      'Points désignés (ENR 4.4) et tronçons RNAV de l’ENR 3.2, lus dans le paquet complet de l’eAIP ; les sens non lus sont dits, le dépôt est refusé tant qu’ils le sont. Déposez le paquet complet de l’eAIP.',
+      'Designated points (ENR 4.4) and RNAV segments of ENR 3.2, read in the complete eAIP package; unread directions are said, and the deposit is refused while any is. Drop the complete eAIP package.',
+      'Benannte Punkte (ENR 4.4) und RNAV-Segmente aus ENR 3.2, aus dem vollständigen eAIP-Paket gelesen; ungelesene Richtungen werden genannt, die Ablage wird abgelehnt, solange es welche gibt. Das vollständige eAIP-Paket ablegen.',
+      'Puntos designados (ENR 4.4) y tramos RNAV de ENR 3.2, leídos en el paquete completo del eAIP; los sentidos sin leer se dicen y el depósito se rechaza mientras los haya. Deposite el paquete completo del eAIP.'
+    ],
+    pub: 'Slovenia Control',
+    credit: ['Source : Slovenia Control eAIP', 'Source: Slovenia Control eAIP', 'Quelle: Slovenia Control eAIP',
+      'Fuente: Slovenia Control eAIP'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de Slovenia Control applicables.', 'Personal use; Slovenia Control terms apply.',
+      'Persönliche Nutzung; Bedingungen von Slovenia Control gelten.', 'Uso personal; condiciones de Slovenia Control.'
+    ]
+  }, {
     id: 'lgs',
     rhythm: 'airac',
     group: 'base',

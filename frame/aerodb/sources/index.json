@@ -493,6 +493,30 @@
     "deposit-pdf"
    ],
    "hand": "only"
+  },
+  {
+   "id": "sloveniacontrol",
+   "zone": "si",
+   "kind": "enr",
+   "publisher": "Slovenia Control",
+   "country": "Slovenia",
+   "state": [
+    "Slovénie",
+    "Slovenia",
+    "Slowenien",
+    "Eslovenia"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "editions",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
   }
  ]
 }

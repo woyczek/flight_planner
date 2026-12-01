@@ -912,6 +912,10 @@ A State whose route sections are published NIL and whose ENR 4.4 gives designate
 
 The reader `interleaved_rnav` (contract `v1`, `tools/aip/readers/interleaved_rnav.py`): interleaved RNAV endpoints and own leg rows, with the permissions of the series published in columns; the differences between the States are flat data of the profile (markers, tags, totals, bounds, limit format, native columns). The geometry never gives the permission of a direction; an unreadable cell stays unknown and the common writer refuses the set (`unread-direction`). Profiles `anscr` (cz) and `lps` (sk), `deposit-pdf`, personal licence, no host.
 
+### The family DETACHED PACKAGE (Slovenia)
+
+The reader `detached_package` (contract `v1-package`, `tools/aip/readers/detached_package.py`): a package dropped by hand (`deposit-package`, no host) whose route headings are their own row (`Table-row-type-1`) and whose points (`type-2`) alternate with legs (`type-3`); the distance belongs to the leg's own cell, no empty cell inherits a permission, a level or a distance, a merged row is unread. Courses and availability are explicitly unread; the direction of a leg is read from the published columns and an unread direction makes the common writer refuse the set (`unread-direction`). Profile `sloveniacontrol` (`si`), cases K889–K895.
+
 ### The cards of the catalogue and the verification
 
 The card of a source (`frame/aerodb/catalogue.js`) says where to take it; a file of a card is `verified` only when the address or the path is the one that the user's own page of the sources (or his screenshot of the official page) shows: Finland, Latvia and Norway (the page of the editions and the path of the pages), Italy (the EAD library: Authority Italy (LI), AIP Type AIP, AIP Part ENR, then `LI_ENR_3_2_en.pdf`; there is no « ENR_3 » folder). Austria and Belgium stay not verified. Nothing is guessed.

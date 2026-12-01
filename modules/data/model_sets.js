@@ -84,6 +84,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['sk']
   },
+  sloveniacontrol: {
+    kind: 'licence',
+    zones: ['si']
+  },
   lgs: {
     kind: 'licence',
     zones: ['lv']
