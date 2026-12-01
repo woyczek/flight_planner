@@ -50,6 +50,16 @@ def identify(members, profile):
 
 
 def read(members, profile):
+    """{ points, segments, extra, stats } of the package; a layout of the profile that does not fit the pages (a column outside the row, an unknown direction mode) is a Refusal `not-enr`, never an error up to the server."""
+    try:
+        return _read(members, profile)
+    except Refusal:
+        raise
+    except (IndexError, KeyError, TypeError, ValueError):
+        raise Refusal('not-enr', 'the layout of the profile does not fit the pages of the package') from None
+
+
+def _read(members, profile):
     """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
     box = _layout(profile)
     bounds, direction = box['bounds'], _direction(box)

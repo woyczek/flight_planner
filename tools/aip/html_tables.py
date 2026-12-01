@@ -23,6 +23,7 @@ MAX_CELLS = 64
 MAX_CELL = 400
 MAX_PARTS = 2000
 MAX_TABLES = 4000
+MAX_ROWS_PAGE = 4 * core.MAX_SEGMENTS      # the rows of ALL the tables of a page together (a page of 8 MB made of empty rows)
 _POS = re.compile(r'\b(\d{6}(?:\.\d+)?[NS])\s*(\d{7}(?:\.\d+)?[EW])\b', re.A)
 _ID = re.compile(r'[A-Z][A-Z0-9]{1,5}\Z', re.A)
 _ISSUE = re.compile(r'Effective date\s*:\s*(\d{1,2}) ([A-Z]{3}) (20\d{2})', re.A)
@@ -41,6 +42,7 @@ class Tables(HTMLParser):
         self.row = None
         self.cell = None
         self.tables = []
+        self.rows = 0
         self.feed(str(page))
         self.close()
         if self.target is not None:
@@ -66,8 +68,9 @@ class Tables(HTMLParser):
             if tag == 'tr':
                 self.row = {'attrs': attrs, 'cells': [], 'deleted': hidden}
                 self.target['rows'].append(self.row)
-                if len(self.target['rows']) > core.MAX_SEGMENTS:
-                    raise Refusal('too-many-objects', 'too many rows in a table')
+                self.rows += 1
+                if len(self.target['rows']) > core.MAX_SEGMENTS or self.rows > MAX_ROWS_PAGE:
+                    raise Refusal('too-many-objects', 'too many rows in a table or in a page')
             elif tag in ('td', 'th') and self.row is not None and len(self.row['cells']) < MAX_CELLS:
                 self.cell = {'attrs': attrs, 'parts': []}
                 self.row['cells'].append(self.cell)

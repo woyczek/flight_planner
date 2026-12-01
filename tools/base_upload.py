@@ -834,6 +834,11 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None):
                 info[source]['geojson']['packageSha256' if info.get('raw_ext') == 'zip' else 'pdfSha256'] = h.hexdigest()
                 result = _write_pdf_enr(base, info, got, h.hexdigest(), source)
                 result['raw'] = os.path.basename(raw)
+                if info.get('raw_ext') == 'zip':      # a package weighs up to 1.5 GB: only the LAST one of the source is kept (the set is written; the others of THIS source and zone, by their name `<source>-<zone>-<sha256>.zip`, are removed; nothing is removed when the writing failed)
+                    mine = re.compile(re.escape(f'{source}-{zone}-') + r'[0-9a-f]{64}\.zip\Z')
+                    for name in os.listdir(folder):
+                        if name != result['raw'] and mine.fullmatch(name) and not os.path.islink(os.path.join(folder, name)):
+                            _drop(os.path.join(folder, name))
                 return 200, result
             except Refused as r:
                 return no(r.reason, r.message, r.expected, code=r.code)
