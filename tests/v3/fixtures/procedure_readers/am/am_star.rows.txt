@@ -1,0 +1,42 @@
+AIP Republic of Nowhere XXXX AD 2.2-1
+Standard Arrival Route — Instrument STAR RNAV1 (GNSS) RWY20
+RNAV STAR CODING TABLE OF AAA 1J
+Waypoint Course/ Constraints Navigation
+Path DIST Turn
+Fly Coordinates Track
+Terminator Identifier NM Direction Level IAS Specification Remarks
+Mag(True)
+Over
+N40 30 00.0 E044 00 00.0
+IF AAA N
+FL130+ K210- RNAV1
+N40 53 60.0 E044 17 60.0
+TF BBB N A11500+ RNAV1
+023° (T029.5°) 27.6
+Designator Route Remarks
+RNAV STAR CODING TABLE OF CCC 1J
+Waypoint Course/ Constraints Navigation
+Path DIST Turn
+Fly Coordinates Track
+Terminator Identifier NM Direction Level IAS Specification Remarks
+Mag(True)
+Over
+N40 30 00.0
+IF AAA N FL160+ K210- RNAV1
+E044 00 00.0
+IAF DDD N41 12 00.0 E044 53 60.0 037°(T043.9)
+TF N 58.6 A11500+ RNAV1
+Designator Route Remarks
+RNAV STAR CODING TABLE OF EEE 1J
+Waypoint Course/ Constraints Navigation
+Path DIST Turn
+Fly Coordinates Track
+Terminator Identifier NM Direction Level IAS Specification Remarks
+Mag(True)
+Over
+N40 30 00.0 E044 00 00.0
+IF AAA N
+N40 53 60.0 E044 17 60.0
+TF BBB N
+023° (T034.5°) 27.6
+_____

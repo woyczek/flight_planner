@@ -1,0 +1,20 @@
+AIP AD 2 LFZU DA T A STAR RWY ALL RNAV CODE 02
+FRANCE 22 FEB 24
+XUNUDOP SAMA ZARELOP
+STAR RNAV RWY ALL
+(Casetude pour / Pocuzecut for CA T A, B, C)
+GASON 2K
+- IF GASON - - - - - - FL140 - 1.0
+- TF ZAXEZ - 182 185.1 9.4 - - FL140 - 1.0
+- TF RADOG - 182 184.7 9.7 - - - - 1.0
+- TF SOREF - 199 201.8 17.7 - - - - 1.0
+- TF DEGET - 177 180.0 6.8 - 3000 - - 1.0
+SUKUK 2K
+- IF SUKUK - - - - - - 6000 - 1.0
+- TF XODAV - 278 280.8 16.3 - 6000 - - 1.0
+- TF ZQ528 - 266 268.9 10.0 - - - - 1.0
+- TF DEGET - 177 180.0 6.8 - 3000 - - 1.0
+ROGOM 2K
+- IF ROGOM - - - - - - - - 1.0
+- TF SOREF - 098 100.9 18.8 - - - - 1.0
+- TF DEGET - 177 180.0 6.8 - 3000 - - 1.0

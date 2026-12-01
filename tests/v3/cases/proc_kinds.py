@@ -30,7 +30,9 @@ def _layout(layout, files, **kw):
     found = set()
     for f in files:
         r = L.read_page(layout, _rows(f), **kw)
-        found |= {KIND[t['kind']] for t in r.get('tables', []) if t.get('kind') in KIND}
+        if r.get('warnings'):
+            continue      # a kind counts only from a page read with NO warning (the page that warns proves nothing)
+        found |= {KIND[t.get('kind', r.get('kind'))] for t in r.get('tables', []) if t.get('kind', r.get('kind')) in KIND}      # a table says its kind, or (uk-app) the page does
     return found
 
 
@@ -41,12 +43,17 @@ def proofs():
     import proc_sia as S
     docs, _ = C.parse(l.rstrip('\r\n') for l in open(ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'cifp' / 'KSEA_subset.arinc', encoding='latin-1'))
     ie = sorted(str(p.relative_to(FIXTURES)).replace('\\', '/') for p in (FIXTURES / 'ie').rglob('*.rows.txt'))
+    sia = {f: S.parse_code_table(_rows(f)) for f in ('fr/AD_2_LFZA_DATA_RWY27_ILS_Z_CODE.pdf.rows.txt', 'fr/AD_2_LFZE_DATA_RWY26_INA_RNAV_ILS_Z_CODE.pdf.rows.txt', 'fr/national/LFZR-layout.rows.txt', 'fr/national/LFZU-STAR-CODE.rows.txt')}
     return {
-        'sia-eaip': {KIND[S.parse_code_table(_rows(f))['kind']] for f in ('fr/AD_2_LFZA_DATA_RWY27_ILS_Z_CODE.pdf.rows.txt', 'fr/AD_2_LFZE_DATA_RWY26_INA_RNAV_ILS_Z_CODE.pdf.rows.txt')},
+        'sia-eaip': {KIND[r['kind']] for r in sia.values() if r['groups'] and not r['warnings']},
         'faa-cifp': {KIND[p['id'].split('.')[1]] for p in docs['KSEA']['procedures']},
         'ead-es': _layout('es-prose', ['es/es_gcza.rows.txt']),
         'ead-it': _layout('it-app', ['it/it_liza.rows.txt', 'it/it_lizb.rows.txt']),
-        'ead-uk': _layout('uk-coding', ['uk/uk_sid.rows.txt']),
+        'ead-uk': _layout('uk-coding', ['uk/uk_sid.rows.txt', 'uk/uk_star.rows.txt']) | _layout('uk-app', ['uk/uk_app_coding.rows.txt']),
+        'ead-at': _layout('at-coding', ['at/at_star.rows.txt']),
+        'ead-be': _layout('be-coding', ['be/be_iac.rows.txt']),
+        'ead-am': _layout('am-coding', ['am/am_star.rows.txt']),
+        'ead-de': _layout('de-route', ['de/de_star.rows.txt']),
         'ead-ie': _layout('ei-coding', ie),
         'lfv-local': _layout('se-coding', ['se/ESZY-GAFOV-3M.rows.txt', 'se/ESZY-XUTIV-5L.rows.txt'], kind_hint=None),
     }
@@ -62,9 +69,9 @@ def k797(c):
     proven = proofs()
     declared = {e['id']: set(e.get('kinds', ())) for e in R.READERS}
     c.eq({i: sorted(k) for i, k in declared.items() if k}, {i: sorted(k) for i, k in proven.items() if k}, 'every kind that the register says a reader reads is the kind that the invented pages of that reader give — and every kind that they give is said (a kind with no case is not read, a kind that a case proves and the register does not say is red)', what='proved')
-    c.eq(sorted(i for i, k in declared.items() if not k), sorted(['ead-at', 'ead-be', 'ead-ge', 'ead-am', 'ead-de', 'ead-icao-tab', 'aip-ground', 'none-naviair', 'none-navcan', 'none-lfv']),
-         'the readers that no invented page proves say NONE (Austria, Belgium, Georgia, Armenia, Germany, the table ICAO, the ground names, and the States with no reader): to give them a kind, a page is invented and a case proves it', what='unproved')
-    c.eq({z: R.kinds_of(z) for z in ('us', 'fr', 'gb', 'es', 'it', 'ie', 'at', 'be', 'de', 'dk', 'se', 'xx')}, {'us': ('SID', 'STAR', 'IAC'), 'fr': ('IAC',), 'gb': ('SID',), 'es': ('SID',), 'it': ('IAC',), 'ie': ('SID', 'STAR', 'IAC'), 'at': (), 'be': (), 'de': (), 'dk': (), 'se': (), 'xx': ()},
+    c.eq(sorted(i for i, k in declared.items() if not k), sorted(['ead-ge', 'ead-icao-tab', 'aip-ground', 'none-naviair', 'none-navcan', 'none-lfv']),
+         'the readers that no invented page proves say NONE (Georgia, the table ICAO, the ground names, and the States with no reader): to give them a kind, a page is invented and a case proves it', what='unproved')
+    c.eq({z: R.kinds_of(z) for z in ('us', 'fr', 'gb', 'es', 'it', 'ie', 'at', 'be', 'de', 'am', 'ge', 'dk', 'se', 'xx')}, {'us': ('SID', 'STAR', 'IAC'), 'fr': ('SID', 'STAR', 'IAC'), 'gb': ('SID', 'STAR', 'IAC'), 'es': ('SID',), 'it': ('IAC',), 'ie': ('SID', 'STAR'), 'at': ('STAR',), 'be': ('IAC',), 'de': ('STAR',), 'am': ('STAR',), 'ge': (), 'dk': (), 'se': (), 'xx': ()},
          'the kinds of a State: the union of the kinds of the entries with a reader that name its zone; the table ICAO (no zone) and the local Swedish archive (no zone) prove nothing for a State; a State with no entry has none', what='by State')
     c.eq(R.register_problems(), [], 'the register has no problem', what='register')
     bad = [dict(R.READERS[0], kinds=('SID', 'XYZ')), dict(R.READERS[1], kinds=('SID', 'SID')), dict(R.READERS[2], kinds='SID'), dict(next(e for e in R.READERS if e['reader'] is None), kinds=('SID',))]

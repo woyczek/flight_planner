@@ -1,0 +1,20 @@
+AD 2.EGYA-6-14 LIFAKU XUZITUM AIP
+22 Jan 2026
+Instrument Approach Procedure Coding Tables
+Pozabi Venox RNAV (GNSS) RWY 25 - Instrument Approach Procedure via MEMAK
+Waypoint Fly- Magnetic Distance Turn Level Navigation
+Designator SequenceNumber PathTerm-ruvalo WaypointName Track Constraint
+Co-ordinates over Variation (NM) Direction Constraint Caviganoxus
+°M (°T) (KT)
+515119.98N 253°
+I25 001 IF MEMAK Y - - - +4000 -220 RNAV1
+0024314.51W (254.4°)
+514705.83N 253°
+I25 002 TF ZUM06 N 1.2 5.0 LEFT +3000 -220 RNAV1
+0024728.41W (254.4°)
+514656.85N 253°
+I25 003 TF DAN12 N 1.2 6.0 - 2500 -180 RNAV1
+0023744.38W (254.4°)
+514622.04N 253°
+I25 004 TF RW25 Y 1.2 3.0 - 600 - RNAV1
+0023346.78W (254.4°)

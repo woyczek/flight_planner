@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Procedure readers: more kinds proved on invented pages** (SOG-0754 lot G4; case K797) — France now SID, STAR and approaches, the United Kingdom SID, STAR and approaches, Austria, Germany and Armenia STAR, Belgium approaches; Georgia stays not proved. The layer « Procédures » of the Périmètre moves with the proofs.
 - **The layer « Procédures » in the progress of the readers** (SOG-0754 lot G3; cases K798, K799; `tools/aip/progress.py` `derive_procedures`, `frame/aerodb/reader_progress.json` key `procedures`) — by State, the kinds (SID, STAR, approaches) that the register proves a reader to read, against the kinds that the references say: up to date, to resume, to do.
 - **Counts of the charts of procedures in the references** (SOG-0754 lot G2; case K787; `tools/build_source_references.py`) — by State, how many SID, STAR and approaches (IAC) the atlas has retained: counts only, never a name of chart or an address.
 - **Procedure readers: the kinds they are proved to read** (SOG-0754 lot G1; case K797; `tools/proc_readers.py`) — each entry of the register says which of SID, STAR and approaches (IAC) its reader reads, and a case on invented pages proves each; a kind without a case is not read.
