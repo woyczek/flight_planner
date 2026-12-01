@@ -17,6 +17,9 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tools/build_source_references.py', ['K787', 'K788', 'K789'], 'Table of the public references drawn from the source atlas'),
+    ('frame/aerodb/source_references.json', ['K787', 'K788', 'K789'], 'Committed table of the public references of the sources'),
+    ('tests/v3/cases/source_references.py', ['K787', 'K788', 'K789'], 'Source references: public only, aligned with the cards and the profiles'),
     ('tools/pdf_preview_child.py', ['K888'], 'Fixed bounded PDF raster child used by the source atlas'),
     ('tools/source_atlas.py', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790'], 'Local source atlas, exact original/data links and bounded read-only serving'),
     ('tools/source-atlas/**', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790'], 'Source atlas interface and visual/data references'),

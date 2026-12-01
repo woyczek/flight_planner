@@ -1,0 +1,1983 @@
+{
+ "schema": 1,
+ "states": {
+  "at": {
+   "documents": [
+    {
+     "name": "LO_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LO_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LO_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    }
+   ],
+   "names": [
+    "Autriche",
+    "Austria",
+    "Österreich",
+    "Austria"
+   ],
+   "reference": {
+    "name": "LO_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "be": {
+   "documents": [
+    {
+     "name": "EB_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EB_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    }
+   ],
+   "names": [
+    "Belgique",
+    "Belgium",
+    "Belgien",
+    "Bélgica"
+   ],
+   "reference": {
+    "name": "EB_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "ch": {
+   "documents": [
+    {
+     "name": "LS_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LS_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LS_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    }
+   ],
+   "editions": [
+    "2026-10-01"
+   ],
+   "names": [
+    "Suisse",
+    "Switzerland",
+    "Schweiz",
+    "Suiza"
+   ],
+   "reference": {
+    "name": "LS_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "cz": {
+   "documents": [
+    {
+     "name": "LK_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LK_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LK_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "LK_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "editions": [
+    "2026-03-19"
+   ],
+   "names": [
+    "Tchéquie",
+    "Czechia",
+    "Tschechien",
+    "Chequia"
+   ],
+   "reference": {
+    "name": "LK_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "dk": {
+   "documents": [
+    {
+     "name": "BG_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EK_ENR_3_1_en (1).pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EK_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "BG_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EK_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EK_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "BG_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    },
+    {
+     "name": "EK_ENR_4_4_en (1).pdf",
+     "section": "ENR 4.4"
+    },
+    {
+     "name": "EK_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "editions": [
+    "2026-07-09"
+   ],
+   "names": [
+    "Danemark",
+    "Denmark",
+    "Dänemark",
+    "Dinamarca"
+   ],
+   "reference": {
+    "name": "EK_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "ee": {
+   "documents": [
+    {
+     "name": "EE-ENR-3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EE-ENR-3.1-et.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EE-ENR-3.1.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EE-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EE-ENR-3.2-et.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EE-ENR-3.2.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EE-ENR-3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EE-ENR-3.3-et.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EE-ENR-3.3.pdf",
+     "section": "ENR 3.3"
+    }
+   ],
+   "names": [
+    "Estonie",
+    "Estonia",
+    "Estland",
+    "Estonia"
+   ],
+   "reference": {
+    "name": "EE-ENR-3.2-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "fi": {
+   "documents": [
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.1-en-GB.html",
+     "name": "EF-ENR 3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.1.pdf",
+     "name": "EF-ENR 3.1.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EF-ENR 3.2 M130-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20M130-en-GB.html",
+     "name": "EF-ENR 3.2 M130-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20M130.pdf",
+     "name": "EF-ENR 3.2 M130.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20N156-en-GB.html",
+     "name": "EF-ENR 3.2 N156-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20N156.pdf",
+     "name": "EF-ENR 3.2 N156.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20T255-en-GB.html",
+     "name": "EF-ENR 3.2 T255-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20T255.pdf",
+     "name": "EF-ENR 3.2 T255.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20T82-en-GB.html",
+     "name": "EF-ENR 3.2 T82-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20T82.pdf",
+     "name": "EF-ENR 3.2 T82.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20T83-en-GB.html",
+     "name": "EF-ENR 3.2 T83-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20T83.pdf",
+     "name": "EF-ENR 3.2 T83.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20T95-en-GB.html",
+     "name": "EF-ENR 3.2 T95-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20T95.pdf",
+     "name": "EF-ENR 3.2 T95.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y232-en-GB.html",
+     "name": "EF-ENR 3.2 Y232-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y232.pdf",
+     "name": "EF-ENR 3.2 Y232.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y349-en-GB.html",
+     "name": "EF-ENR 3.2 Y349-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y349.pdf",
+     "name": "EF-ENR 3.2 Y349.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y351-en-GB.html",
+     "name": "EF-ENR 3.2 Y351-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y351.pdf",
+     "name": "EF-ENR 3.2 Y351.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y357-en-GB.html",
+     "name": "EF-ENR 3.2 Y357-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y357.pdf",
+     "name": "EF-ENR 3.2 Y357.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y358-en-GB.html",
+     "name": "EF-ENR 3.2 Y358-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y358.pdf",
+     "name": "EF-ENR 3.2 Y358.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y359-en-GB.html",
+     "name": "EF-ENR 3.2 Y359-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y359.pdf",
+     "name": "EF-ENR 3.2 Y359.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y361-en-GB.html",
+     "name": "EF-ENR 3.2 Y361-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y361.pdf",
+     "name": "EF-ENR 3.2 Y361.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y362-en-GB.html",
+     "name": "EF-ENR 3.2 Y362-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y362.pdf",
+     "name": "EF-ENR 3.2 Y362.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y363-en-GB.html",
+     "name": "EF-ENR 3.2 Y363-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y363.pdf",
+     "name": "EF-ENR 3.2 Y363.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y364-en-GB.html",
+     "name": "EF-ENR 3.2 Y364-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y364.pdf",
+     "name": "EF-ENR 3.2 Y364.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y365-en-GB.html",
+     "name": "EF-ENR 3.2 Y365-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y365.pdf",
+     "name": "EF-ENR 3.2 Y365.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y366-en-GB.html",
+     "name": "EF-ENR 3.2 Y366-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y366.pdf",
+     "name": "EF-ENR 3.2 Y366.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y367-en-GB.html",
+     "name": "EF-ENR 3.2 Y367-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y367.pdf",
+     "name": "EF-ENR 3.2 Y367.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y368-en-GB.html",
+     "name": "EF-ENR 3.2 Y368-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y368.pdf",
+     "name": "EF-ENR 3.2 Y368.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y369-en-GB.html",
+     "name": "EF-ENR 3.2 Y369-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y369.pdf",
+     "name": "EF-ENR 3.2 Y369.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y370-en-GB.html",
+     "name": "EF-ENR 3.2 Y370-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y370.pdf",
+     "name": "EF-ENR 3.2 Y370.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y375-en-GB.html",
+     "name": "EF-ENR 3.2 Y375-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y375.pdf",
+     "name": "EF-ENR 3.2 Y375.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y71-en-GB.html",
+     "name": "EF-ENR 3.2 Y71-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y71.pdf",
+     "name": "EF-ENR 3.2 Y71.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y75-en-GB.html",
+     "name": "EF-ENR 3.2 Y75-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y75.pdf",
+     "name": "EF-ENR 3.2 Y75.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y77-en-GB.html",
+     "name": "EF-ENR 3.2 Y77-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y77.pdf",
+     "name": "EF-ENR 3.2 Y77.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y81-en-GB.html",
+     "name": "EF-ENR 3.2 Y81-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y81.pdf",
+     "name": "EF-ENR 3.2 Y81.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.2%20Y86-en-GB.html",
+     "name": "EF-ENR 3.2 Y86-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.2%20Y86.pdf",
+     "name": "EF-ENR 3.2 Y86.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%203.3-en-GB.html",
+     "name": "EF-ENR 3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%203.3.pdf",
+     "name": "EF-ENR 3.3.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EF-ENR 4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/eAIP/EF-ENR%204.4-en-GB.html",
+     "name": "EF-ENR 4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://www.ais.fi/eaip/006-2026_2026_11_26/documents/PDF/EF-ENR%204.4.pdf",
+     "name": "EF-ENR 4.4.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "editions": [
+    "2026-11-26"
+   ],
+   "names": [
+    "Finlande",
+    "Finland",
+    "Finnland",
+    "Finlandia"
+   ],
+   "reference": {
+    "name": "EF-ENR 3.2 M130.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "fr": {
+   "documents": [
+    {
+     "name": "FR-ENR-4.4-fr-FR.html",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "France (métropole et outre-mer)",
+    "France (mainland and overseas)",
+    "Frankreich (Mutterland und Übersee)",
+    "Francia (metrópoli y ultramar)"
+   ]
+  },
+  "gb": {
+   "documents": [
+    {
+     "name": "EG-ENR-3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EG-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EG-ENR-3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EG-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Royaume-Uni",
+    "United Kingdom",
+    "Vereinigtes Königreich",
+    "Reino Unido"
+   ],
+   "reference": {
+    "name": "EG-ENR-3.2-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "hu": {
+   "documents": [
+    {
+     "name": "LH_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LH_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LH_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "LH_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Hongrie",
+    "Hungary",
+    "Ungarn",
+    "Hungría"
+   ],
+   "reference": {
+    "name": "LH_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "ie": {
+   "documents": [
+    {
+     "address": "https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/html/eAIP/EI-ENR-3.3-en-IE.html",
+     "name": "EI-ENR-3.3-en-IE.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "address": "https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/html/eAIP/EI-ENR-4.4-en-IE.html",
+     "name": "EI-ENR-4.4-en-IE.html",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Irlande",
+    "Ireland",
+    "Irland",
+    "Irlanda"
+   ],
+   "reference": {
+    "name": "EI-ENR-3.3-en-IE.html",
+    "section": "ENR 3.3"
+   }
+  },
+  "is": {
+   "documents": [
+    {
+     "name": "BI-ENR 3.2 UT587.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "BI-ENR 4.4 (1).pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Islande",
+    "Iceland",
+    "Island",
+    "Islandia"
+   ],
+   "reference": {
+    "name": "BI-ENR 3.2 UT587.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "it": {
+   "documents": [
+    {
+     "name": "LI_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LI_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LI_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    }
+   ],
+   "editions": [
+    "2026-10-01"
+   ],
+   "names": [
+    "Italie",
+    "Italy",
+    "Italien",
+    "Italia"
+   ],
+   "reference": {
+    "name": "LI_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "lt": {
+   "documents": [
+    {
+     "name": "EY_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EY_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EY_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EY_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Lituanie",
+    "Lithuania",
+    "Litauen",
+    "Lituania"
+   ],
+   "reference": {
+    "name": "EY_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  },
+  "lv": {
+   "documents": [
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/html/eAIP/EV-ENR-3.1-en-GB.html",
+     "name": "EV-ENR-3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/pdf/EV_ENR_3_1_en.pdf",
+     "name": "EV_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EV-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/html/eAIP/EV-ENR-3.2-en-GB.html",
+     "name": "EV-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/pdf/EV_ENR_3_2_en.pdf",
+     "name": "EV_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/html/eAIP/EV-ENR-3.3-en-GB.html",
+     "name": "EV-ENR-3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/pdf/EV_ENR_3_3_en.pdf",
+     "name": "EV_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EV-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/html/eAIP/EV-ENR-4.4-en-GB.html",
+     "name": "EV-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://ais.lgs.lv/eAIPfiles/2026_004_26-NOV-2026-Non-AIRAC/data/2026-11-26/pdf/EV_ENR_4_4_en.pdf",
+     "name": "EV_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Lettonie",
+    "Latvia",
+    "Lettland",
+    "Letonia"
+   ],
+   "reference": {
+    "name": "EV-ENR-3.2-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "nl": {
+   "documents": [
+    {
+     "name": "EH-ENR 3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EH-ENR 3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EH-ENR 4.4-en-GB.html",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Pays-Bas",
+    "Netherlands",
+    "Niederlande",
+    "Países Bajos"
+   ],
+   "reference": {
+    "name": "EH-ENR 3.1-en-GB.html",
+    "section": "ENR 3.1"
+   }
+  },
+  "no": {
+   "documents": [
+    {
+     "name": "EN-ENR-3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/html/eAIP/EN-ENR-3.1-en-GB.html",
+     "name": "EN-ENR-3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/pdf/EN-ENR-3.1-en.pdf",
+     "name": "EN-ENR-3.1-en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "EN-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/html/eAIP/EN-ENR-3.2-en-GB.html",
+     "name": "EN-ENR-3.2-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/pdf/EN-ENR-3.2-en.pdf",
+     "name": "EN-ENR-3.2-en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "EN-ENR-3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/html/eAIP/EN-ENR-3.3-en-GB.html",
+     "name": "EN-ENR-3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/pdf/EN-ENR-3.3-en.pdf",
+     "name": "EN-ENR-3.3-en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "EN-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/html/eAIP/EN-ENR-4.4-en-GB.html",
+     "name": "EN-ENR-4.4-en-GB.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "address": "https://aim-prod.avinor.no/no/AIP/View/Index/156/2026-11-26-AIRAC/pdf/EN-ENR-4.4-en.pdf",
+     "name": "EN-ENR-4.4-en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Norvège",
+    "Norway",
+    "Norwegen",
+    "Noruega"
+   ],
+   "reference": {
+    "name": "EN-ENR-3.2-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "pt": {
+   "documents": [
+    {
+     "name": "LP-ENR-3.1-en-PT.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LP_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LP-ENR-3.2-en-PT.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LP_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LP-ENR-3.3-en-PT.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "LP_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "LP-ENR-4.4-en-PT.html",
+     "section": "ENR 4.4"
+    },
+    {
+     "name": "LP_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "names": [
+    "Portugal",
+    "Portugal",
+    "Portugal",
+    "Portugal"
+   ],
+   "reference": {
+    "name": "LP-ENR-3.2-en-PT.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "se": {
+   "documents": [
+    {
+     "name": "ES-ENR 3.1-en-GB.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "ES-ENR 3.1-sv-SE.html",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "ES-ENR 3.2 L199-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L199-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L24-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L24-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L617-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L617-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L621-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L621-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L727-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L727-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L734-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L734-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L77-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L77-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L80-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L80-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L87-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L87-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L870-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L870-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L975-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L975-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L983-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L983-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L987-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L987-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L990-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L990-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L996-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L996-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L997-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 L997-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M44-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M44-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M607-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M607-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M611-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M611-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M736-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M736-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M743-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M743-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M745-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M745-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M82-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M82-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M851-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M851-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M852-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M852-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M864-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M864-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M865-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M865-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M92-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M92-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M990-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M990-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M996-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 M996-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N133-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N133-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N15-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N15-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N150-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N150-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N195-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N195-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N197-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N197-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N3-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N3-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N33-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N33-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N5-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N5-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N607-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N607-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N616-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N616-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N623-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N623-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N624-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N624-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N746-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N746-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N850-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N850-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N851-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N851-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N866-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N866-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N872-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N872-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N873-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N873-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N983-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 N983-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P12-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P12-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P156-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P156-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P600-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P600-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P605-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P605-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P606-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P606-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P607-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P607-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P609-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P609-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P739-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P739-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P850-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P850-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P854-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P854-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P855-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P855-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P862-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P862-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P863-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P863-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P998-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 P998-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Q44-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Q44-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Q800-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Q800-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T31-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T31-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T311-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T311-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T314-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T314-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T316-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T316-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T317-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T317-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T318-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T318-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T320-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T320-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T365-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T365-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T400-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T400-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T401-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T401-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T402-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T402-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T403-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T403-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T404-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T404-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T408-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T408-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T519-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T519-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T63-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T63-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T64-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T64-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T65-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T65-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T70-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T70-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T81-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T81-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T89-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 T89-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y130-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y130-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y360-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y360-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y40-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y40-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y41-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y41-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y42-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y42-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y43-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y43-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y430-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y430-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y44-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y44-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y440-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y440-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y96-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Y96-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z108-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z108-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z11-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z11-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z132-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z132-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z15-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z15-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z155-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z155-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z166-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z166-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z183-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z183-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z212-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z212-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z226-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z226-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z227-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z227-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z228-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z228-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z229-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z229-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z255-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z255-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z259-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z259-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z265-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z265-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z330-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z330-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z371-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z371-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z400-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z400-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z418-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z418-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z451-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z451-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z490-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z490-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z491-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z491-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z493-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z493-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z540-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z540-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z702-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z702-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z703-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z703-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z731-en-GB.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.2 Z731-sv-SE.html",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "ES-ENR 3.3-en-GB.html",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "ES-ENR 3.3-sv-SE.html",
+     "section": "ENR 3.3"
+    }
+   ],
+   "names": [
+    "Suède",
+    "Sweden",
+    "Schweden",
+    "Suecia"
+   ],
+   "reference": {
+    "name": "ES-ENR 3.2 L199-en-GB.html",
+    "section": "ENR 3.2"
+   }
+  },
+  "sk": {
+   "documents": [
+    {
+     "name": "LZ_ENR_3_1_en.pdf",
+     "section": "ENR 3.1"
+    },
+    {
+     "name": "LZ_ENR_3_2_en.pdf",
+     "section": "ENR 3.2"
+    },
+    {
+     "name": "LZ_ENR_3_3_en.pdf",
+     "section": "ENR 3.3"
+    },
+    {
+     "name": "LZ_ENR_4_4_en.pdf",
+     "section": "ENR 4.4"
+    }
+   ],
+   "editions": [
+    "2025-10-30"
+   ],
+   "names": [
+    "Slovaquie",
+    "Slovakia",
+    "Slowakei",
+    "Eslovaquia"
+   ],
+   "reference": {
+    "name": "LZ_ENR_3_2_en.pdf",
+    "section": "ENR 3.2"
+   }
+  }
+ }
+}
