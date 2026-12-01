@@ -198,3 +198,44 @@ def k1034(c):
         c.eq(A.record(w, 1, 2, 98.5, 'zz', '2026-11-26'), dict(a=1, b=2, route='A1', lower=10000, upper=66000, dir='F', nm=98.5, zone='zz', source_cycle='2026-11-26'), 'the edge record of a legacy record is the dict that the engine built inline', what='record')
         w['directionFloors'] = {'F': 11000}
         c.eq(A.record(w, 1, 2, 98.5, 'zz', '2026-11-26')['directionFloors'], {'F': 11000}, 'a record that carries a published field keeps it', what='record with metadata')
+
+
+@case('K1035', 'Airway permissions (10): the three reasons of the screen for the published directional permissions — `airway_published_series`, `airway_direction_metadata`, `airway_series_unread` — are written in the four languages (the words of the ergonomist: « un niveau {series} est publié dans ce sens », « restrictions par sens illisibles », « niveaux publiés par sens non interprétés »), name the airway and the points, never leave a brace or the raw French text, and fall back on the raw text when the series is not odd or even',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0770 (the user\'s commit c0d1ffb4c, `tests/test_airway_reasons.mjs`: 16 checks in four languages, run by node) and the words of the ergonomist (1 Dec 2026, aligned on `level_semicircular`)')
+def k1035(c):
+    import shutil
+    import subprocess
+    from lib import Skip
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    reasons = (ROOT / 'modules' / 'fuel' / 'route_reasons.js').resolve().as_uri()
+    script = r"""import assert from 'node:assert/strict';
+const { compose, ROWS } = await import(process.argv[2]);
+const codes = ['airway_published_series', 'airway_direction_metadata', 'airway_series_unread'];
+const languages = ['fr', 'en', 'de', 'es'];
+const expected = ['impair', 'odd', 'ungerade', 'impar'];
+let checks = 0;
+for (const [index, lang] of languages.entries()) {
+  const t = (row, vars = {}) => row[index].replace(/\{(\w+)\}/g, (_match, key) => vars[key] ?? `{${key}}`);
+  for (const code of codes) {
+    assert.equal(ROWS[code].length, 4);
+    const text = compose({ code, values: { from: 'ABCDE', to: 'FGHIJ', via: 'A1', fl: 340, series: 'odd' }, text: 'FRENCH_RAW' }, t, lang);
+    assert.ok(text.includes('ABCDE') && text.includes('FGHIJ') && text.includes('A1'));
+    assert.ok(!text.includes('{') && !text.includes('FRENCH_RAW'));
+    if (code === 'airway_published_series') assert.ok(text.includes(expected[index]));
+    checks++;
+  }
+  const fallback = compose({ code: 'airway_published_series', values: { from: 'ABCDE', to: 'FGHIJ', via: 'A1', fl: 340, series: 'invented' }, text: 'FRENCH_RAW' }, t, lang);
+  assert.ok(fallback.endsWith('RAW'));
+  checks++;
+}
+console.log(checks + ' directional reason checks passed (four languages)');
+"""
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        js = Path(td) / 'reasons.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), reasons], capture_output=True, encoding='utf-8', timeout=60)
+    c.eq((out.returncode, out.stdout.strip(), out.stderr[-300:]), (0, '16 directional reason checks passed (four languages)', ''), 'the four rows of each reason, the names of the airway and of the points, no brace, no raw French text, the raw text kept for a series that is not odd or even', what='node')
