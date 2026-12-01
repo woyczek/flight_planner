@@ -45,3 +45,26 @@ def site_of(host):
 def compiled(site):
     """The two patterns of a row, compiled: `(current .*? after)` and the whole path of the index page of a base."""
     return (re.compile(site['current'] + r'(.*?)(?:' + site['after'] + r'|\Z)', re.S | re.I), re.compile(site['base'] + re.escape(site['cut']), re.A))
+
+
+PACKAGES = {      # SOG-0746 (lot E): the sites whose COMPLETE eAIP package (a zip) the launcher takes, by the gesture of the user only. Keyed by the host of the PAGE of the downloads (the host of the profile); `source` is the profile; `file_host` the host of the files (the same publisher, registered in `aip.sources.HOSTS`); `link` the whole path of the link of a package, with the named groups y, m, d (a link of another shape is not one); `max_bytes` the weight beyond which nothing is taken (bounded by `aip.package_fetch.CEILING`).
+    'www.lvnl.nl': {
+        'source': 'lvnl',
+        'page': 'https://www.lvnl.nl/diensten/aip/downloads',
+        'file_host': 'eaip.lvnl.nl',
+        'link': r'/download/(?P<name>AIRAC AMDT \d{2}-(?P<y>20\d{2})_(?P=y)_(?P<m>\d{2})_(?P<d>\d{2})\.zip)',
+        'max_bytes': 1024 ** 3,
+    },
+    'aim.eans.ee': {
+        'source': 'eans',
+        'page': 'https://aim.eans.ee/en/eaip',
+        'file_host': 'aim.eans.ee',
+        'link': r'/sites/default/files/forms/aim_published_aip/(?P<name>eAIP (?P<y>20\d{2})-(?P<m>\d{2})-(?P<d>\d{2})\.zip)',
+        'max_bytes': 1024 ** 3,
+    },
+}
+
+
+def package_of(host):
+    """The row of the table of the packages for a host, or None."""
+    return PACKAGES.get(host) if isinstance(host, str) else None

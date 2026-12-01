@@ -574,7 +574,26 @@ def _site_get(url, limit):
         raise site_fetch.SiteError('too-large', 'une page du site dépasse la borne') from None
 
 
-SITE_SAYS = {'refused': 'le site refuse la requête (403, 429 ou page de protection) : la prise s\'arrête, rien n\'est contourné ; déposez le fichier à la main',
+def _range_get(url, first, last):
+    """`(statut, Content-Range, corps)` d'UNE requête `Range: bytes=first-last` (SOG-0746, lot E ; `aip.package_fetch`) par le même ouvreur que `_site_get` : `outbound.UA` et le seul en-tête `Range`, ni cookie ni Referer, une redirection n'est suivie que sur le MÊME hôte. Seul un 206 a son corps lu (par morceaux, arrêté à la taille demandée : TooLarge → SiteError « too-large ») ; un 200 ou tout autre statut est fermé SANS que son corps soit lu. Appelé par les seuls travaux d'ÉCRITURE du lanceur (base/package), jamais par une route de lecture de la page."""
+    from aip import site_fetch
+    try:
+        with _open(urllib.request.Request(url, headers={**UA, 'Range': f'bytes={first}-{last}'}), TIMEOUT, ()) as r:
+            status = getattr(r, 'status', None) or r.getcode()
+            if status != 206:
+                return status, None, b''
+            return status, r.headers.get('Content-Range'), _body(r, last - first + 1)
+    except TooLarge:
+        raise site_fetch.SiteError('too-large', 'le site envoie plus que ce qui a été demandé') from None
+
+
+class PackageOpener:
+    """L'ouvreur de `aip.package_fetch` : la page (`_site_get`) et un bloc (`_range_get`) ; les cas en donnent un autre, fabriqué."""
+    page = staticmethod(_site_get)
+    range = staticmethod(_range_get)
+
+
+SITE_SAYS = {'refused':'le site refuse la requête (403, 429 ou page de protection) : la prise s\'arrête, rien n\'est contourné ; déposez le fichier à la main',
              'changed': 'le site n\'est plus celui que le profil attend', 'too-large': 'une page du site dépasse la borne', 'network': 'le site ne répond pas ou répond une erreur'}
 
 
