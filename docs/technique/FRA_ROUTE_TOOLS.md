@@ -145,6 +145,27 @@ arrival condition, numbered alternatives, what stays unread, the known level ato
 whole flight with the static blocks. K371 protects the logic in the regular suite and the fixture of K520 now uses a
 genuinely unknown branch (its expected verdicts and unread-rule list are unchanged).
 
+## Published directional airway restrictions
+
+The engine preserves `levelDirections`, `directionFloors` and `directionBands`
+when loading published airway JSON. F/B refer to the source point order, not to
+magnetic track. Directional bands intersect the original bounds; exclusive bounds
+are moved inward by one foot. Source records with different permissions are not
+collapsed. Invalid metadata closes search permissions and makes text-route checks
+unverifiable. Published odd/even series take precedence over compass fallback.
+Cruise plateaus inside long legs are checked too; climb alone is not a cruise
+series violation. Series above FL410 remain explicitly unverifiable because the
+available labels do not establish the high-level sequence.
+
+`airway_permissions.py` handles these permissions, using the intake validator in
+`directions.py`. Its absence in legacy records preserves legacy behaviour; it does
+not establish that an unannotated airway has no published restrictions. The
+upstream source chain must preserve the three fields and rebuild published bases.
+The cases K1026-K1033 (`tests/v3/cases/airway_permissions.py`) load an invented split published base, orient both source directions,
+check typed routes, preserve competing records, reject malformed metadata and
+select the airway whose published series admits the requested cruising level.
+They demonstrate engine behaviour, not operational validity for a real country; the reading of the rules is the number `RULES_READING` (2 with this lot: SOG-0771), said in `rad.reading`.
+
 ## Witnesses
 
 The offline witnesses are cases of the suite on INVENTED data (`tests/v3/cases/fra_routes.py`, K1003-K1009): cycle
