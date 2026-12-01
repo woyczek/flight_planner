@@ -401,12 +401,15 @@ class Atlas:
                     source = obj(chart, 'source'); raw = source.get('file'); name = source.get('name')
                     if not isinstance(raw, str) or not isinstance(name, str):
                         continue
-                    original = Path(raw)
-                    owner = next((tag for tag, root in self.roots.items() if original.resolve().is_relative_to(root)), None)
-                    if owner and original.is_file() and not original.is_symlink():
-                        digest = source.get('sha256')
-                        self.metadata[(str(original.parent), original.name)] = {'name': name, 'sha256': digest}
-                        self.original(original, owner)
+                    try:      # a path written in a record that cannot exist (a NUL byte, too long) skips that chart, never the whole catalogue
+                        original = Path(raw)
+                        owner = next((tag for tag, root in self.roots.items() if original.resolve().is_relative_to(root)), None)
+                        if owner and original.is_file() and not original.is_symlink():
+                            digest = source.get('sha256')
+                            self.metadata[(str(original.parent), original.name)] = {'name': name, 'sha256': digest}
+                            self.original(original, owner)
+                    except (ValueError, OSError):
+                        continue
                 self.document(path, value, label)
         return self
 
@@ -551,7 +554,7 @@ def handler(atlas, preview_root=None):
         def do_GET(self):
             """Refuse foreign Host/Origin and unknown or traversal-shaped object IDs."""
             allowed = {'127.0.0.1:' + str(self.server.server_port), 'localhost:' + str(self.server.server_port)}
-            if self.headers.get('Host') not in allowed or self.headers.get('Origin') not in (None, *('http://' + host for host in allowed)):
+            if self.headers.get('Host') not in allowed or self.headers.get('Origin') not in (None, *('http://' + host for host in allowed)) or self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site'):      # a page of another site can make the browser ask (an image tag has no Origin): the browser says so, and a preview is never rendered for it
                 return self.send(403, b'Forbidden', 'text/plain')
             path = urlsplit(self.path).path
             try:

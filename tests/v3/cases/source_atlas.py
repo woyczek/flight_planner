@@ -234,3 +234,75 @@ def k790(c):
     launch = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     loader = (ROOT / 'tools' / 'regen_jobs.py').read_text(encoding='utf-8')
     c.eq(any(w in text for text in (launch, loader) for w in ('source_atlas', 'source-atlas', 'pdf_preview_child')), False, 'neither the launcher nor its jobs name the atlas: it is started by hand, never by the launcher, and has no entry of a page', what='no launcher')
+
+
+@case('K791', 'Source atlas: a request that the browser marks as coming from ANOTHER SITE (`Sec-Fetch-Site: cross-site`) is refused — a third-party page can no longer make the server render a preview with an image tag (remark of Sécurisation, 1 Dec 2026)', 'K', static=True, tags=('source-atlas',))
+def k791(c):
+    """Expect: Host and Origin as before, and now Sec-Fetch-Site cross-site (or same-site) refused on every route; same-origin, none or absent allowed."""
+    tool = module()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        fixture(folder); atlas = build(folder)
+        server = tool.ThreadingHTTPServer(('127.0.0.1', 0), tool.handler(atlas))
+        worker = threading.Thread(target=server.serve_forever, daemon=True); worker.start()
+        try:
+            def status(headers):
+                client = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                client.request('GET', '/catalogue.json', headers=headers); response = client.getresponse(); response.read(); client.close()
+                return response.status
+            got = {w: status({'Sec-Fetch-Site': w} if w else {}) for w in ('cross-site', 'same-site', 'same-origin', 'none', '')}
+            c.eq(got, {'cross-site': 403, 'same-site': 403, 'same-origin': 200, 'none': 200, '': 200}, 'cross-site and same-site are refused, same-origin, none (the address typed by the user) and absent (a tool) are served', what='fetch site')
+        finally:
+            server.shutdown(); server.server_close()
+
+
+@case('K792', 'Source atlas: a path with a NUL byte in a record cannot stop the whole catalogue — `build()` skips that chart and goes on (remark of Sécurisation, 1 Dec 2026)', 'K', static=True, tags=('source-atlas',))
+def k792(c):
+    """Expect: a derived JSON whose vac chart source.file holds a NUL byte (or is too long) leaves the other originals and the inventory intact."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        fixture(folder)
+        for n, raw in enumerate(('x\x00y.pdf', 'a' * 5000 + '.pdf', '\ud800')):
+            record = {'vac': {'charts': {'one': {'source': {'file': raw, 'name': 'Invented chart', 'sha256': 'f' * 64}}}}}
+            (Path(folder) / f'vac{n}.json').write_text(json.dumps(record), encoding='utf-8')
+        real = Path.resolve
+
+        def resolve(self, *a, **k):
+            if '\x00' in str(self):
+                raise ValueError('embedded null byte')      # what a POSIX system says for a path that cannot exist (Windows does not): the case holds on both
+            return real(self, *a, **k)
+        try:
+            with patch.object(Path, 'resolve', resolve):
+                public = build(folder).public()
+            got = (len(public['originals']), len(public['countries']))
+        except (ValueError, OSError) as e:
+            got = type(e).__name__
+        c.eq(got, (1, 1), 'the invented original is still in the inventory when a record names a path that cannot exist', what='nul')
+
+
+@case('K793', 'Source atlas: the internal functions of pdf_guard that the preview calls keep the shape that it relies on — `require(purpose)`, `safe_pdf(data, path)`, `_run_child(argv_of, timeout, memory, child=…)`, `_dirs()`, `MEMORY_LIMIT` — and, when the PDF library is here, ONE page of an invented PDF is rendered by the bounded child as a PNG (remark of Sécurisation: a change of signature must not break the preview in silence)', 'K', static=True, tags=('source-atlas',))
+def k793(c):
+    """Expect the signatures, and a real bounded render of an invented one-page PDF when pypdfium2 is available."""
+    import inspect
+    module()
+    import pdf_guard
+    shape = lambda f: list(inspect.signature(f).parameters)
+    c.eq((shape(pdf_guard.require)[:1], shape(pdf_guard.safe_pdf)[:2], shape(pdf_guard._run_child)[:3], 'child' in shape(pdf_guard._run_child), shape(pdf_guard._dirs), isinstance(pdf_guard.MEMORY_LIMIT, int)),
+         (['purpose'], ['data', 'path'], ['argv_of', 'timeout', 'memory'], True, [], True), 'the functions and the constant that the preview of the atlas calls have the parameters that it passes', what='signatures')
+    try:
+        import pypdfium2  # noqa: F401
+    except ImportError:
+        from lib import Skip
+        raise Skip('pypdfium2 is not here: the signatures were checked, the render was not')
+    tool = module()
+    pdf = (b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+           b'3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF\n')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        root = Path(folder) / 'roots'; root.mkdir()
+        (root / 'XZ_ENR_3_2_en.pdf').write_bytes(pdf); digest = hashlib.sha256(pdf).hexdigest()
+        (root / 'manifest.json').write_text(json.dumps({'files': [{'file': 'XZ_ENR_3_2_en.pdf', 'sha256': digest}]}), encoding='utf-8')
+        atlas = build(root)
+        try:
+            value = atlas.preview(digest, 1, Path(folder) / 'cache')
+        except ValueError as e:
+            from lib import Skip
+            raise Skip('the isolated PDF library is not usable here (' + str(e) + '): the signatures were checked, the render was not')
+        c.eq((isinstance(value, dict), value.get('pages') if isinstance(value, dict) else value, base64.b64decode(value['png'])[:8] if isinstance(value, dict) else None), (True, 1, b'\x89PNG\r\n\x1a\n'), 'the isolated child renders ONE page of an invented PDF as a bounded PNG through the real functions of pdf_guard', what='render')
