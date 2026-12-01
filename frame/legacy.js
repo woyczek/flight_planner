@@ -137,6 +137,12 @@
     }, {
       path: 'apps/cpco/map_parser.html',
       label: L('Studio cartographique', 'Map studio', 'Kartenstudio', 'Estudio cartográfico')
+    }, {
+      // l'atelier de vérification des cartes (procédures, cartes à vue) d'AeroDB : une route du lanceur, pas un fichier du dépôt (le chemin se résout comme les autres, depuis la racine servie)
+      path: '__setup/chart-review/',
+      launcher: true,
+      label: L('Vérification des cartes (procédures, VFR)', 'Chart review (procedures, VFR)', 'Kartenprüfung (Verfahren, VFR)',
+        'Verificación de cartas (procedimientos, VFR)')
     }]
   }, {
     id: 'stats',
