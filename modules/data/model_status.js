@@ -7,6 +7,14 @@ export const setHandSources = ids => {
   HAND = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
 };
 
+/** Les zones dont une source se prend PAR GESTE avec l'accès EAD de l'utilisateur (un profil dont la voie d'entrée est `ead` SEULE : la Lituanie ; SOG-0745) : rien ne s'y télécharge, rien ne s'y dépose, « Mettre à jour » et « Tout mettre à jour » n'y lisent jamais rien ;
+ *  tant que la zone n'est pas constructible, elle attend ce geste (`ead` des bilans). Posée par sources_index.js. */
+let EAD = [];
+export const setEadZones = ids => {
+  EAD = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
+};
+export const isEadZone = id => EAD.includes(id);
+
 /** Les états d'une zone que le lanceur donne ; « en cours » (building) est celui de la page, jamais celui du lanceur. */
 export const ZONE_STATES = Object.freeze(['up-to-date', 'stale', 'never-built', 'failed']);
 /** Les codes de raison que la page sait dire (frame/aerodb/INTEGRATION.md) ; un code inconnu est gardé sous `unknown` (la zone reste signalée, sa raison est dite sans détail). */
@@ -231,14 +239,15 @@ export const STATE_TONE = Object.freeze({
 export function updatePlan(status, ids) {
   const build = [],
     waiting = [],
-    personal = [];
+    personal = [],
+    ead = [];
   let upToDate = 0,
     unknown = 0;
   for (const zone of ids || []) {
     const z = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone] : null;
     if (!z) unknown++;
     else if (z.state === 'up-to-date') upToDate++;
-    else(z.buildable ? build : waitKind(z) === 'personal' ? personal : waiting).push({
+    else(z.buildable ? build : EAD.includes(zone) ? ead : waitKind(z) === 'personal' ? personal : waiting).push({
       zone,
       reasons: z.reasons
     });
@@ -247,6 +256,7 @@ export function updatePlan(status, ids) {
     build,
     waiting,
     personal,
+    ead,
     upToDate,
     unknown
   };
@@ -260,6 +270,7 @@ export function downloadPlan(status, ids) {
     build: [],
     waiting: [],
     personal: [],
+    ead: [],
     unknown: []
   };
   for (const id of ids || []) {
@@ -268,6 +279,8 @@ export function downloadPlan(status, ids) {
       out.unknown.push(id);
       out.fetch.push(id);
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
+    else if (EAD.includes(id) && !z.buildable) out.ead.push(
+      id); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier »
     else if (z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z
         .buildable &&
         isHandReason(
@@ -313,6 +326,7 @@ export function balanceOf(status, ids) {
     failed: [],
     waiting: [],
     personal: [],
+    ead: [],
     unknown: []
   };
   for (const id of ids || []) {
@@ -321,6 +335,8 @@ export function balanceOf(status, ids) {
     else if (z.state === 'up-to-date') out.upToDate.push(id);
     else if (z.state === 'failed') out.failed.push(id);
     else if (z.buildable) out.rebuild.push(id);
+    else if (EAD.includes(id)) out.ead.push(
+      id); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état
     else {
       const k = waitKind(z);
       out[k === 'hand' ? 'waiting' : k === 'personal' ? 'personal' : 'unknown'].push(id);

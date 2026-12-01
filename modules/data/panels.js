@@ -779,8 +779,11 @@ function stateHeadHtml() {
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
     leftTick = sc.counts ? sc.counts.personal.filter(id => !sc.todo.includes(id)) : [], // celles qui attendent la coche d'usage personnel
-    notes = sc.counts ? [left.length || leftTick.length ? tt(TX.upd.waitNote, {
-      z: [left.length ? bal('waiting', left.length) : '', leftTick.length ? bal('personal', leftTick.length) : ''].filter(Boolean).join(
+    leftEad = sc.counts ? (sc.counts.ead || []).filter(id => !sc.todo.includes(id)) :
+  [], // celles qui se lisent par le geste EAD de leur fiche (SOG-0745) : jamais « attend un fichier »
+    notes = sc.counts ? [left.length || leftTick.length || leftEad.length ? tt(TX.upd.waitNote, {
+      z: [left.length ? bal('waiting', left.length) : '', leftEad.length ? bal('ead', leftEad.length) : '', leftTick.length ? bal(
+        'personal', leftTick.length) : ''].filter(Boolean).join(
         ' · ')
     }) : ''].filter(Boolean) : [];
   // le même verbe pour la base seule (SOG-0071) : un lien discret sous la phrase, jamais un second bouton primaire

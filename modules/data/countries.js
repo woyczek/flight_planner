@@ -83,6 +83,10 @@ import {
   wantCollect
 } from './collect.js'; // SOG-0741 : la collecte d'une source à plusieurs PDF (la Finlande)
 import {
+  eadHtml,
+  wantEad
+} from './ead.js'; // SOG-0745 : la source prise par le geste EAD (la Lituanie)
+import {
   DIRCAM_MEMBER,
   DIRCAM_SOURCE
 } from './zipmember.js';
@@ -684,6 +688,8 @@ function inventoryHtml(id, item, cy, zone = '', names = []) {
 }
 /** Le régime d'une source : celui de la liste du cycle, à défaut celui que le catalogue dit (un fichier pris à la main, lu sur ce poste, pris par le lanceur) ; '' sans. */
 export function regimeOf(id, item) {
+  if (M.isEadSource(id))
+    return 'ead'; // SOG-0745 : prise PAR GESTE avec l'accès EAD de l'utilisateur (la voie d'entrée `ead` seule) : ni « à la main », ni « prise seule »
   const s = catSource(id);
   // une source que le lanceur lit sur le site (`auto`) mais dont le catalogue dit que le fichier se PREND À LA MAIN (`fetch.pick` : le disque ISO du Portugal) est une source à la main pour l'écran : « Prise seule par le lanceur : rien à déposer » serait faux quand un fichier attend dans Téléchargements (SOG-0318)
   const byHand = item?.handMode === 'fallback' ? false : !!(s?.fetch?.how === 'pick' || s?.fetch
@@ -821,7 +827,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
   return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}</div>
-    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy)) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}</section>`;
+    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy)) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' ? eadHtml(id, zone, item) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
  *  tous deux : ils ne peuvent pas se contredire (SOG-0318). `seenAny` : un fichier est vu dans Téléchargements pour une source à la main du pays. */
@@ -836,6 +842,7 @@ function nowOf(id, seenAny, rename = '') {
   if (plan.waiting.includes(id)) return {
     k: rename ? 'rename' : seenAny ? 'pick' : 'file'
   };
+  if (plan.ead.includes(id)) return null; // SOG-0745 : le geste « Lire avec l'EAD » est sur la fiche, la phrase de tête n'a rien à dire
   if (plan.personal.includes(id)) return {
     k: 'tick'
   };
@@ -899,6 +906,8 @@ function updateBlockHtml(id, seenAny = false, step = null) {
         l: [tt(TX.zx.doPick), tt(T.doBuild)].join(', ')
       });
     else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
+    else if (plan.ead.includes(id))[off, why] = [true, ['waits-ead', tt(T
+      .waitsEad)]]; // SOG-0745 : la lecture EAD est le geste de la fiche, jamais celui de « Mettre à jour »
     else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
     else line = tt(T.doLine, {
       l: [plan.fetch.includes(id) ? tt(T.doDl) : '', plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean).join(', ')
@@ -1111,6 +1120,7 @@ export function openCountry(el) {
   S.cw.sheet = id;
   wantCycle(id);
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
+  wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
   readNatFor(id);
   readOlderFor(id);
   renderBuild();
@@ -1164,6 +1174,7 @@ export function openCountryById(id) {
   S.cw.sheet = id;
   wantCycle(id);
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
+  wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
   readNatFor(id);
   readOlderFor(id);
 }
@@ -1469,6 +1480,7 @@ export function afterDraw() {
   wantPlan(); // ce que « Publier » emporterait (base/publish à blanc)
   if (S.cw.sheet) wantCycle(S.cw.sheet);
   if (S.cw.sheet) wantCollect(S.cw.sheet); // la réserve des sources à PDF de ce pays (base/collect, état)
+  if (S.cw.sheet) wantEad(S.cw.sheet); // le compte des documents d'une source EAD (base/ead, état)
 }
 /** Les lectures à refaire (une opération vient de finir, un fichier a été envoyé : les fichiers ont bougé). La liste du cycle et la vue du pays ouvert sont marquées « à relire » (elles restent affichées jusqu'à la réponse) ; `all` : les procédures aussi (après un rechargement des données). */
 export function forgetReads(all = true, status = false) {
@@ -1648,7 +1660,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-src[data-src-tone=err]{--d-c:var(--sog-err)}
 [data-module="data"] .d-srch{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 [data-module="data"] .d-srch h4{flex:1 1 140px;margin:0}
-[data-module="data"] .d-regbadge{flex:none;margin:0;padding:3px 6px;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);background:var(--d-soft);font-size:.78em;line-height:1;white-space:nowrap}
+[data-module="data"] .d-regbadge{flex:0 1 auto;min-width:0;max-width:100%;margin:0;padding:3px 6px;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);background:var(--d-soft);font-size:.78em;line-height:1.25;overflow-wrap:anywhere}
 [data-module="data"] .d-ticks,[data-module="data"] .d-inv{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
 [data-module="data"] .d-ticks li,[data-module="data"] .d-inv li{overflow-wrap:anywhere}
 [data-module="data"] .d-tk{display:inline-block;width:1.2em;text-align:center;font-weight:700}

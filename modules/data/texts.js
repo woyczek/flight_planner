@@ -201,6 +201,59 @@ export const TX = {
       '{name}: estas páginas son más antiguas que las ya depositadas. No se ha depositado nada.'
     ]
   },
+  // SOG-0745 : la fiche d'une source prise PAR GESTE avec l'accès EAD de l'utilisateur (base/ead : la Lituanie) — aucun dépôt, le compte AVANT le geste, le bouton, ce que le geste a dit
+  ead: {
+    count: ['{n} documents seront lus avec votre accès EAD.', '{n} documents will be read with your EAD access.',
+      '{n} Dokumente werden mit Ihrem EAD-Zugang gelesen.',
+      '{n} documentos se leerán con su acceso EAD.'
+    ],
+    countOne: ['1 document sera lu avec votre accès EAD.', '1 document will be read with your EAD access.',
+      '1 Dokument wird mit Ihrem EAD-Zugang gelesen.',
+      '1 documento se leerá con su acceso EAD.'
+    ],
+    read: ['Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD'],
+    running: ['Lecture avec l’EAD en cours…', 'Reading with the EAD…', 'Lesen mit dem EAD läuft…', 'Leyendo con el EAD…'],
+    state: ['Pages prises par EAD le {dep}. Dernier amendement lu : {amd}.',
+      'Pages taken by the EAD on {dep}. Last amendment read: {amd}.',
+      'Seiten am {dep} vom EAD geholt. Zuletzt gelesene Änderung: {amd}.',
+      'Páginas tomadas por el EAD el {dep}. Última enmienda leída: {amd}.'
+    ],
+    points: ['{n} points lus.', '{n} points read.', '{n} Punkte gelesen.', '{n} puntos leídos.'],
+    // le refus : l'identifiant manquant est dit ET mène au panneau existant ; la page ne montre ni ne demande jamais un identifiant
+    noCredentials: ['Identifiants EAD Basic absents :', 'EAD Basic credentials missing:', 'EAD-Basic-Zugangsdaten fehlen:',
+      'Faltan las credenciales de EAD Basic:'
+    ],
+    keys: ['Clés d’API de la compagnie', 'Airline API keys', 'API-Schlüssel der Fluggesellschaft', 'Claves API de la aerolínea'],
+    done: ['Lecture avec l’EAD terminée.', 'Reading with the EAD done.', 'Lesen mit dem EAD beendet.', 'Lectura con el EAD terminada.'],
+    cancelled: ['Lecture avec l’EAD arrêtée.', 'Reading with the EAD stopped.', 'Lesen mit dem EAD angehalten.',
+      'Lectura con el EAD detenida.'
+    ],
+    refused: ['Lecture avec l’EAD refusée : {r}.', 'Reading with the EAD was refused — {r}.', 'Lesen mit dem EAD abgelehnt: {r}.',
+      'Lectura con el EAD rechazada: {r}.'
+    ],
+    why: {
+      'library-unavailable': ['la bibliothèque de l’EAD ne répond pas', 'the EAD library does not answer',
+        'die EAD-Bibliothek antwortet nicht', 'la biblioteca del EAD no responde'
+      ],
+      'country-or-section-unavailable': ['le pays ou la section n’est pas dans la bibliothèque',
+        'the country or the section is not in the library',
+        'das Land oder der Abschnitt ist nicht in der Bibliothek', 'el país o la sección no está en la biblioteca'
+      ],
+      'missing-or-ambiguous-documents': ['un document manque ou n’est pas unique', 'a document is missing or not unique',
+        'ein Dokument fehlt oder ist nicht eindeutig',
+        'falta un documento o no es único'
+      ],
+      'document-unavailable-or-invalid': ['un document est indisponible ou invalide', 'a document is unavailable or invalid',
+        'ein Dokument ist nicht verfügbar oder ungültig',
+        'un documento no está disponible o no es válido'
+      ],
+      'merge-pending': ['une fusion interrompue attend dans data/', 'an interrupted merge waits in data/',
+        'eine unterbrochene Zusammenführung wartet in data/',
+        'una fusión interrumpida espera en data/'
+      ],
+      failed: ['la lecture a échoué', 'the reading failed', 'das Lesen ist fehlgeschlagen', 'la lectura ha fallado']
+    }
+  },
   // « Choisir le fichier… » (SOG-0199) : l'envoi d'un fichier choisi au lanceur, qui le reconnaît par son contenu
   // SOG-0741 (1er déc. 2026) : la collection d'une source dont l'ENR 3.2 tient en plusieurs PDF (la Finlande) — les mots de l'ergonome : UN seul mot, « PDF » (ni « pièce » ni « fichier ») ; les phrases de l'assemblage (replaced, future, conflict) sont celles de aip.collection.PHRASES
   col: {
@@ -574,6 +627,11 @@ export const TX = {
       ['{n} attend un fichier', '{n} waits for a file', '{n} wartet auf eine Datei', '{n} espera un archivo'],
       ['{n} attendent un fichier', '{n} wait for a file', '{n} warten auf eine Datei', '{n} esperan un archivo']
     ],
+    // SOG-0745 : les zones dont la source se lit par le geste « Lire avec l'EAD » (la Lituanie) : jamais « attend un fichier » ; le geste est sur la fiche
+    ead: [
+      ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD'],
+      ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD']
+    ],
     // les zones dont la source personnelle n'est pas lue faute de la coche « usage personnel » : aucun fichier à donner
     personal: [
       ['{n} attend la coche d’usage personnel', '{n} waits for the personal-use tick',
@@ -666,6 +724,12 @@ export const TX = {
       'Built without points or airways: the {source} file is missing', 'Ohne Punkte und Strecken erstellt: die {source}-Datei fehlt',
       'Construida sin puntos ni aerovías: falta el archivo {source}'
     ],
+    // SOG-0745 : la source d'une zone se lit par le geste « Lire avec l'EAD » : le fichier ne « manque » pas, il reste à lire
+    'source-missing-ead': ['Construite sans points ni voies : {source} reste à lire avec l’EAD',
+      'Built without points or airways: {source} is still to be read with the EAD',
+      'Ohne Punkte und Strecken erstellt: {source} ist noch mit dem EAD zu lesen',
+      'Construida sin puntos ni aerovías: {source} queda por leer con el EAD'
+    ],
     'no-points': ['Zone sans points ni voies : la source ne les porte pas (openAIP)',
       'Zone without points or airways: the source does not carry them (openAIP)',
       'Zone ohne Punkte und Strecken: die Quelle enthält sie nicht (openAIP)',
@@ -707,6 +771,7 @@ export const TX = {
     planBuild: ['{z} à reconstruire', '{z} to rebuild', '{z} neu zu erstellen', '{z} por reconstruir'],
     planOk: ['{z} déjà à jour', '{z} already up to date', '{z} bereits aktuell', '{z} ya al día'],
     planWait: ['{z} en attente d’un fichier', '{z} waiting for a file', '{z} mit ausstehender Datei', '{z} a la espera de un archivo'],
+    planEad: ['{z} à lire avec l’EAD', '{z} to read with the EAD', '{z} mit dem EAD zu lesen', '{z} por leer con el EAD'],
     planTick: ['{z} en attente de la coche d’usage personnel', '{z} waiting for the personal-use tick',
       '{z} mit ausstehendem Häkchen für den persönlichen Gebrauch',
       '{z} a la espera de la casilla de uso personal'
@@ -860,6 +925,12 @@ export const TX = {
       ],
       local: ['Calculée ou lue sur ce poste : rien à déposer.', 'Computed or read on this workstation: nothing to drop.',
         'Auf diesem Rechner berechnet oder gelesen: nichts abzulegen.', 'Calculada o leída en este equipo: nada que depositar.'
+      ],
+      // SOG-0745 : une source prise PAR GESTE avec l'accès EAD de l'utilisateur (la Lituanie : le site refuse, les documents viennent de l'EAD)
+      ead: ['Prise par le lanceur avec votre accès EAD Basic, à votre demande : rien à déposer.',
+        'Taken by the launcher with your EAD Basic access, at your request: nothing to drop.',
+        'Vom Starter mit Ihrem EAD-Basic-Zugang auf Ihre Anforderung geholt: nichts abzulegen.',
+        'La toma el lanzador con su acceso EAD Basic, a petición suya: nada que depositar.'
       ]
     },
     tick: {
@@ -2604,6 +2675,12 @@ export const TX = {
     waitsFile: ['Ce pays attend un fichier : prenez-le d’abord.', 'This country waits for a file: take it first.',
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
+    // SOG-0745 : un pays dont la source se lit par le geste EAD : la mise à jour ne la lit jamais ; le geste est plus bas, sur la fiche
+    waitsEad: ['La lecture avec l’EAD est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
+      'Reading with the EAD is a gesture of the sheet, below: it is not part of the update.',
+      'Das Lesen mit dem EAD ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
+      'La lectura con el EAD es un gesto de la ficha, más abajo: no forma parte de la actualización.'
+    ],
     waitsTick: ['Ce pays attend la coche d’usage personnel : cochez-la d’abord.',
       'This country waits for the personal-use tick: tick it first.',
       'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
@@ -2644,6 +2721,7 @@ export const TX = {
     todoDone: ['Déjà faits ({n})', 'Already done ({n})', 'Schon erledigt ({n})', 'Ya hechos ({n})'],
     kind: {
       hand: ['attend votre main', 'waits for your hand', 'wartet auf Ihre Hand', 'espera su mano'],
+      ead: ['à lire avec l’EAD', 'to read with the EAD', 'mit dem EAD zu lesen', 'por leer con el EAD'],
       late: ['en retard', 'late', 'verspätet', 'atrasado'],
       build: ['à construire', 'to build', 'zu erstellen', 'por construir'],
       publish: ['à publier', 'to publish', 'zu veröffentlichen', 'por publicar'],
@@ -2652,7 +2730,8 @@ export const TX = {
     badge: {
       auto: ['pris par le lanceur', 'taken by the launcher', 'vom Starter geholt', 'tomado por el lanzador'],
       hand: ['à la main', 'by hand', 'von Hand', 'a mano'],
-      local: ['sur ce poste', 'on this workstation', 'auf diesem Rechner', 'en este equipo']
+      local: ['sur ce poste', 'on this workstation', 'auf diesem Rechner', 'en este equipo'],
+      ead: ['avec l’EAD', 'with the EAD', 'mit dem EAD', 'con el EAD']
     },
     dlLateDates: ['en retard : fichier du {f}, le cycle est du {c}', 'late: file of {f}, the cycle is of {c}',
       'verspätet: Datei vom {f}, der Zyklus ist vom {c}', 'atrasado: archivo del {f}, el ciclo es del {c}'

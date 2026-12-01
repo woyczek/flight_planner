@@ -754,6 +754,9 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'collect' and st['posts'][-1].get('set') == 'base' and st.get('collect') is not None:
                 res = st['collect'](st['posts'][-1].get('args') or {})   # base/collect (SOG-0741): the RESULT, a function of its args { source, action } (a refusal is a job « done » with ok: false, like the launcher's)
                 body = {'id': 'jco', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st['posts'][-1].get('set') == 'base' and st.get('ead') is not None:
+                res = st['ead'](st['posts'][-1].get('args') or {})   # base/ead (SOG-0745, the EAD of the user): the RESULT, a function of its args { source, action: status | take } (a refusal is a job « done » with ok: false)
+                body = {'id': 'jea', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': res, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
@@ -12546,7 +12549,7 @@ def l195(c):
     c.eq(r['before'], {'ids': [], 'cov': False}, 'before any reading, no source with a profile is known: the lists are the written ones alone', what='nothing read')
     c.ok({'aimbe', 'austrocontrol', 'enav', 'fintraffic', 'naviair', 'skyguide'} <= set(r['ids']) and r['loadedCount'] == len(r['ids']), str(r['ids']), 'the index of the repository is read: the sources with a profile, Austria and Finland among them')
     c.ok({'austrocontrol', 'fintraffic'} <= set(r['pdf']), str(r['pdf']), 'the sources whose ENR 3.2 is deposited as a PDF come from the index: Austria and Finland are there with no line written for them')
-    c.ok({'austrocontrol', 'fintraffic'} <= set(r['hand']), str(r['hand']), 'the sources whose hand is « only » (a file to deposit) come from the index')
+    c.ok({'austrocontrol', 'anscr', 'lps'} <= set(r['hand']) and 'fintraffic' not in r['hand'], str(r['hand']), 'the sources whose hand is « only » (a file to deposit) come from the index (Finland, taken by the site of the publisher with the deposit as a fallback, is no longer one of them: its hand is « fallback »)')
     c.eq([r['kept'], r['keptAfter404']], [len(r['ids']), len(r['ids'])], 'a read that fails (offline, 404) keeps the last reading, without an error', what='kept')
     c.eq([r['declared'], r['present']], [['austrocontrol', 'fintraffic'], ['austrocontrol']], 'the coverage table keeps Austria and Finland in its sources, and drops a source that is neither written nor in the index', what='coverage')
     c.eq(r['plan'], {'waiting': ['at'], 'fetch': ['zz'], 'unknown': []}, 'a State whose file is missing from a source of the index WAITS for a file (nothing to download); the same reason on an unknown source does not', what='waiting')
@@ -12576,7 +12579,9 @@ def l196(c):
             continue
         c.eq([len(v['label']), len(v['gives']), len(v['howto'])], [4, 4, 4], f'{sid}: label, what it gives and how to take it in four languages', what=f'{sid} x4')
         c.ok(all(w in lab for lab in v['label']) and all(len(t) > 20 for t in v['howto']) and all('ENR' in t for t in v['gives']), str(v['label']), f'{sid}: the label names the publisher, in each language; what it gives and how to take it are said (ENR) in each')
-        c.eq([v['kind'], v['personal'], v['hand'], v['rank'], v['rhythm'], v['content'], v['age']], ['manual', 'licence', 'only', 'primary', 'editions', ['points', 'airways'], 'file'], f'{sid}: a file to deposit, personal licence, hand only, primary, editions, points and airways', what=f'{sid} fields')
+        # Austria: a file to deposit (hand only); Finland: taken by the site of the publisher, the deposit is the fallback (SOG-0744 lot C (5): kind download, hand fallback)
+        kind, hand = ('download', 'fallback') if sid == 'fintraffic' else ('manual', 'only')
+        c.eq([v['kind'], v['personal'], v['hand'], v['rank'], v['rhythm'], v['content'], v['age']], [kind, 'licence', hand, 'primary', 'editions', ['points', 'airways'], 'file'], f'{sid}: {kind}, personal licence, hand {hand}, primary, editions, points and airways', what=f'{sid} fields')
         c.ok(sid in (r[zone] or []), str(r[zone]), f'the zone {zone} lists {sid} among its sources')
         c.eq(r['personal'][zone], {'kind': 'licence', 'zones': [zone]}, f'{sid}: the sources of personal use (box « Je certifie… ») know it', what=f'{sid} personal')
     c.eq(r['file'], {'zone': 'at', 'source': 'austrocontrol'}, 'a file zones/at/austrocontrol_at_enr_… is attributed to Austria and austrocontrol', what='fileSource')
@@ -12953,4 +12958,106 @@ def l200(c):
     _l89_sheet(c, 'fr')
     c.until(f"!!document.querySelector('{src} [data-tick=download]')", timeout=8000, what='the box says it was not read')
     c.ok(norm(c.text(f'{src} [data-tick=download]')).endswith(norm(_trow('dlUnread', lang, after='  cw: {'))), c.text(f'{src} [data-tick=download]'), 'the state was not read: « not read » is said')
+    c.check_errors()
+
+
+@case('L201', 'Données: the card of a source taken BY GESTURE with the EAD access of the user (the fifth regime, `ead`: Lithuania, SOG-0745): the line of the regime, NO deposit, the count of the documents BEFORE the gesture, « Lire avec l\'EAD », never in « Mettre à jour », the summary says « à lire avec l\'EAD » and never « attend un fichier », the missing credentials are said and lead to the existing panel, the line after the reading comes from the installed set',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0745 (the ergonomist, 1 Dec 2026, through the relay): hand_of(['ead']) said « only », « To take by hand on the source's site », while the site refuses (403): a useless deposit, and the country counted as « waiting for a file »; the regime `ead` is drawn from `intake: [ead]` ALONE (the generated index), its words are the ergonomist's, the page never shows nor asks a credential, no new verb, nothing in tools/ (the verb is base/ead { source, action: status | take }, AeroDB); a fake EAD in the case")
+def l201(c):
+    lang = c.lang
+    EAD = lambda key: _trow(key, lang, after='  ead: {')
+    RG = lambda key: _trow(key, lang, after='    regime: {')
+    state = {'installed': False, 'answer': {'ok': False, 'reason': 'refused', 'code': 'no-credentials', 'message': 'Identifiants EAD Basic absents'}}
+    asked = []
+
+    def ead(args):
+        asked.append(dict(args))
+        assert args['source'] == 'anslt', args
+        if args['action'] == 'status':
+            return {'ok': True, 'source': 'anslt', 'zone': 'lt', 'n': 4, 'documents': ['EY_ENR_3_1_en.pdf', 'EY_ENR_3_2_en.pdf', 'EY_ENR_3_3_en.pdf', 'EY_ENR_4_4_en.pdf']}
+        if state['answer'].get('ok'):
+            state['installed'] = True
+            held['world']['zs']['lt'] = _zst('never-built', {'code': 'source-unbuilt', 'source': 'anslt'}, buildable=True)   # the set is there: the launcher now says the zone is to rebuild
+        return state['answer']
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            dl = {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'} if state['installed'] else {'state': 'missing'}
+            it = _l89_item('anslt', 'hand', dl, (1, 1 if state['installed'] else 0), (0, 0, 1), ['lt'], None if state['installed'] else 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['Oro navigacija (ANS Lituanie)'] * 4)
+            if state['installed']:
+                it['set'] = {'inForce': {'effective': '2026-11-26', 'deposited': '2026-12-01', 'cycle': '2026-10-29', 'state': 'in-force', 'expires': None, 'name': 'anslt_lt_enr_20261126_20261201.geojson'}, 'next': None}
+            res['items'] = list(res['items']) + [it]
+            if args.get('zone') == 'lt':
+                res['zoneView'] = {'zone': 'lt', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    held = {}
+
+    def world_tweak(world):
+        held['world'] = world
+        world['zs']['lt'] = _zst('never-built', {'code': 'source-missing', 'source': 'anslt'}, buildable=False)
+
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/ead'], world_tweak=world_tweak, cover_more=('lt',))
+    st['ead'] = ead
+    box = '[data-sheet] [data-ead=anslt]'
+    src = '[data-sheet] [data-sheet-source=anslt]'
+
+    def open_sheet():
+        c.js("document.querySelector('[data-wmap] path[data-zone=lt]').scrollIntoView({ block: 'center' })")
+        c.js("document.querySelector('[data-wmap] path[data-zone=lt]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+        c.until(f"!!document.querySelector('{box}')", timeout=20000, what='the block of the EAD on the sheet of Lithuania')
+    open_sheet()
+    txt = lambda sel: norm(c.text(sel))
+    # ---- the regime and what is NOT on the card
+    c.eq(txt(f'{src} [data-regime-line]'), norm(RG('ead')), 'the line of the regime: taken by the launcher with your EAD Basic access, at your request, nothing to drop', what='regime line')
+    c.eq([c.count(f'{src} [data-inventory]'), c.count(f'{src} [data-file-where]'), c.count(f'{src} [data-act=zone-upload]'), c.count(f'{src} .d-invh'), c.count(f'{src} [data-hand]:not([data-ead])')], [0, 0, 0, 0, 0],
+         'no zone of deposit, no « files to take », no « Where: » line, no hand block: nothing is dropped', what='no deposit')
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    miss = c.js("(i) => import('/modules/data/texts.js').then(m => m.TX.zr['source-missing-ead'][i].replace('{source}', 'Oro navigacija'))", li)
+    c.ok(norm(miss) in norm(c.text('[data-sheet]')), norm(c.text('[data-sheet]'))[:300], 'the top of the card says « … : Oro navigacija reste à lire avec l’EAD », never « le fichier … manque »')
+    c.ok('manque' not in norm(c.text('[data-sheet]')).split('SOURCES')[0].lower() or lang != 'fr', '', 'no « manque » for a source that is read with the EAD')
+    # ---- the count BEFORE the gesture (base/ead status), then the button
+    c.until("() => !!document.querySelector('[data-sheet] [data-ead-count]')", timeout=15000, what='the count of the documents')
+    c.eq([txt(f'{box} [data-ead-count]'), txt(f'{box} [data-act=ead-take]')], [norm(EAD('count').replace('{n}', '4')), norm(EAD('read'))], 'the count of the documents is said before the gesture, then « Lire avec l\'EAD »', what='count and button')
+    c.eq([a for a in asked], [{'source': 'anslt', 'action': 'status'}], 'the page asked the plan once, and nothing else (no take without the gesture)', what='status only')
+    # ---- never in « Mettre à jour », never « waits for a file » (the model, then the summary)
+    plan = c.js("""async () => { const M = await import('/modules/data/model.js'), S = window.__dataStatus || null;
+      const z = { state: 'never-built', buildable: false, reasons: [{ code: 'source-missing', source: 'anslt' }], download: null };
+      const st = { zones: { lt: z, fr: { state: 'up-to-date', buildable: true, reasons: [] } } };
+      return { plan: M.downloadPlan(st, ['lt', 'fr']), bal: M.balanceOf(st, ['lt', 'fr']), up: M.updatePlan(st, ['lt', 'fr']) } }""")
+    c.eq([plan['plan']['ead'], plan['plan']['fetch'], plan['plan']['build'], plan['plan']['waiting']], [['lt'], [], [], []], 'the zone is in neither the download nor the build of « Mettre à jour », nor in « waiting »: it is to read with the EAD', what='downloadPlan')
+    c.eq([plan['bal']['ead'], plan['bal']['waiting'], [z['zone'] for z in plan['up']['ead']], plan['up']['waiting']], [['lt'], [], ['lt'], []], 'the balance and the plan of the update count it « ead », never « waiting »', what='balance')
+    notes = norm(c.js("() => (document.querySelector('[data-update-notes]') || {}).textContent || ''"))
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    words = c.js("(i) => import('/modules/data/texts.js').then(m => [m.TX.bal.ead[0][i], m.TX.bal.waiting[0][i]])", li)
+    tail = norm(words[0]).split('{n}')[1].strip()
+    c.ok(tail in notes, notes, 'the summary says « … à lire avec l’EAD » under « Pas dans cette mise à jour »')
+    got = c.js("() => Object.fromEntries([...document.querySelectorAll('[data-state-sentence] [data-filter]')].map(b => [b.dataset.filter, parseInt(b.textContent, 10)]))")
+    c.eq([got.get('ead'), got.get('waiting')], [1, 1], 'the state sentence counts Lithuania as « to read with the EAD » (1), and « waiting for a file » stays the one of Portugal (1): never « waiting » for the EAD', what='state sentence')
+    if c.width in (390, 1280):
+        c.shot(f'L201_before_creds_present_{c.width}_{lang}.png')
+    # ---- the credentials are missing: said, and the way to the existing panel; the page shows and asks no credential
+    c.tap(f'{box} [data-act=ead-take]')
+    c.until(f"!!document.querySelector('{box} [data-ead-keys]')", timeout=15000, what='the refusal for the missing credentials')
+    c.eq(txt(f'{box} [data-ead-msg] [data-line]'), norm(EAD('noCredentials') + ' → ' + EAD('keys')), 'the line says the credentials are missing and leads to « Clés d\'API de la compagnie »', what='no credentials')
+    c.eq([c.attr(f'{box} [data-ead-keys]', 'href'), c.count(f'{box} input'), c.count(f'{box} textarea')], ['#settings?card=admin', 0, 0], 'the link leads to the panel of the keys; the card has no field: it never shows nor asks a credential', what='no field')
+    c.eq([a['action'] for a in asked], ['status', 'take'], 'the gesture sent base/ead take once', what='take asked')
+    if c.width in (390, 1280):
+        c.shot(f'L201_creds_absent_{c.width}_{lang}.png')
+    # ---- the reading succeeds: the line after the reading comes from the installed set
+    state['answer'] = {'ok': True, 'source': 'anslt', 'zone': 'lt', 'name': 'anslt_lt_enr_20261126_20261201.geojson', 'via': 'ead', 'documents': 4, 'points': 87, 'routes': [], 'segments': 0, 'effective': '2026-11-26', 'deposited': '2026-12-01'}
+    c.tap(f'{box} [data-act=ead-take]')
+    c.until(f"!!document.querySelector('{box} [data-ead-installed]')", timeout=20000, what='the line of the installed set')
+    # a reading that succeeds closes the refusal of the same gesture: the notification AND the line; and the top follows (no dead end): the zone is « to rebuild », « Mettre à jour » is on again
+    c.eq([c.js("() => [...document.querySelectorAll('#fNotes .f-note')].filter(n => /EAD Basic|credentials|Zugangsdaten|credenciales/i.test(n.textContent)).length"), c.count(f'{box} [data-ead-keys]')], [0, 0], 'the refusal for the missing credentials is gone, notification and line', what='refusal closed')
+    c.until("() => !!document.querySelector('[data-sheet] [data-act=sheet-update]:not([disabled])')", timeout=20000, what='« Mettre à jour ce pays » is on again once the set is installed')
+    c.ok('reste à lire' not in norm(c.text('[data-sheet]')) or lang != 'fr', '', 'the top no longer says that the source is still to be read')
+    want = c.js("(a) => Promise.all([import('/modules/data/texts.js'), import('/modules/data/model.js')]).then(([T, M]) => T.TX.ead.state[a.i].replace('{dep}', M.dateText(a.dep, a.l)).replace('{amd}', M.dateText(a.amd, a.l)))", {'i': li, 'l': lang, 'dep': '2026-12-01', 'amd': '2026-11-26'})
+    c.eq(txt(f'{box} [data-ead-installed]'), norm(want), 'after the reading: « Pages prises par EAD le {dep}. Dernier amendement lu : {amd}. », read from the installed set', what='installed line')
+    c.eq(txt(f'{box} [data-ead-points]'), norm(EAD('points').replace('{n}', '87')), 'and the points read by the gesture', what='points')
+    if c.width in (390, 1280):
+        c.shot(f'L201_after_reading_{c.width}_{lang}.png')
     c.check_errors()

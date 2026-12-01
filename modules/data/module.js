@@ -158,6 +158,9 @@ import {
   pickCollect
 } from './collect.js';
 import {
+  eadGesture
+} from './ead.js';
+import {
   cancelRegistry,
   chooseRegistry,
   startRegistryUpload
@@ -241,6 +244,8 @@ function onClick(e) {
   }
   const cg = e.target.closest?.('[data-act^="collect-"]'); // « Installer cette collection », « Vider la réserve », « Arrêter » (SOG-0741)
   if (cg) return collectGesture(cg);
+  const eg = e.target.closest?.('[data-act^="ead-"]'); // « Lire avec l'EAD », « Arrêter » (SOG-0745)
+  if (eg) return eadGesture(eg);
   const uc = e.target.closest?.(
     '[data-act="zone-upload"], [data-act="upload-cancel"]'); // « Choisir le fichier… » et « Annuler » de la ligne d'une zone (SOG-0199)
   if (uc) {

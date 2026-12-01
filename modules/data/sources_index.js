@@ -10,8 +10,12 @@
 //   profileIds(idx?), pdfEnrIds(idx?), handIds(idx?) → les identifiants : tous, ceux qui se déposent en PDF (voie deposit-pdf), ceux qui attendent un fichier (main « only » ET dépôt en PDF).
 
 import {
+  setEadZones,
   setHandSources
 } from './model_status.js';
+import {
+  setEadSources
+} from './model_countries.js';
 
 /** L'adresse de l'index, relative à ce fichier (déclaré dans meta.files : gardé hors ligne). */
 export const INDEX_URL = '../../frame/aerodb/sources/index.json';
@@ -55,12 +59,16 @@ export function setSourcesIndex(doc) {
   kept = parseSourcesIndex(doc);
   setHandSources(handIds(
     kept)); // le calcul pur de l'état (model_status.js) n'importe rien : c'est ici qu'on lui dit quelles sources attendent un fichier
+  setEadZones(eadIds(kept).map(id => kept.find(s => s.id === id).zone)); // et quelles zones se lisent par le geste EAD
+  setEadSources(eadIds(kept)); // et quelles sources (leur régime est `ead`)
   return kept;
 }
 export const sourcesIndex = () => kept;
 export const profileIds = (idx = kept) => idx.map(s => s.id);
 export const pdfEnrIds = (idx = kept) => idx.filter(s => s.intake.includes('deposit-pdf')).map(s => s.id);
 /** Les sources qui ATTENDENT un fichier : la main est à l'utilisateur seul ET l'ENR 3.2 se dépose en PDF (celles dont le paquet se dépose, SIA, NATS…, se traitent autrement). */
+/** Les sources prises PAR GESTE avec l'accès EAD de l'utilisateur : la voie d'entrée `ead` SEULE (tout autre mélange avec `ead` reste à son régime : SOG-0745). */
+export const eadIds = (idx = kept) => idx.filter(s => s.intake.length === 1 && s.intake[0] === 'ead').map(s => s.id);
 export const handIds = (idx = kept) => idx.filter(s => s.hand === 'only' && s.intake.includes('deposit-pdf')).map(s => s.id);
 
 /** Lit l'index une fois (un montage) ; le fichier est du dépôt : une réponse de plus de 256 Ko n'est pas lue. Rend la liste gardée, vide si rien n'a pu être lu. */

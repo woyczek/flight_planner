@@ -56,7 +56,7 @@ export async function ask(name) {
 export function busyNow() {
   return !!S.run || !!S.zop || !!S.other || !!S.asking || !!S.pub.phase || !!S.chain || !!S.route?.phase || S.world?.phase === 'running' ||
     !!S
-    .updating || !!S.collect?.job || !!S.upload || !!S.move
+    .updating || !!S.collect?.job || !!S.ead?.job || !!S.upload || !!S.move
     ?.phase || S.xp?.build?.state ===
     'running'; // S.upload : un envoi de fichier au lanceur (SOG-0199) ; S.move.phase : le rangement des sources brutes (SOG-0030), plan ou exécution ou question
 }

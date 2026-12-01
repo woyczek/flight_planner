@@ -152,7 +152,13 @@ export function procReadersOf(rows) {
 }
 
 // ------------------------------------------------------------------------------------------------ base/cycle
-const REGIMES = ['auto', 'hand', 'local'];
+const REGIMES = ['auto', 'hand', 'local', 'ead'];
+/** Les sources prises PAR GESTE avec l'accès EAD de l'utilisateur (profil à `intake: [ead]` seul : SOG-0745) : leur régime est `ead`, jamais « à la main » ni « prise seule ». Posée par sources_index.js. */
+let EADSRC = [];
+export const setEadSources = ids => {
+  EADSRC = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
+};
+export const isEadSource = id => EADSRC.includes(id);
 const DL_STATES = ['done', 'late', 'missing', 'waiting', 'n/a', 'unavailable'];
 /** Le vocabulaire fermé de ce que donne une source (AeroDB, SOG-0369 : CONTENTS), son rang et son rythme de publication. */
 export const CONTENTS = Object.freeze(['airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles', 'aar_tracks',
@@ -196,7 +202,7 @@ function itemOf(it) {
   return {
     id: it.id,
     label: [0, 1, 2, 3].map(i => text(it.label?.[i], 80) || text(it.label?.[0], 80)),
-    regime: REGIMES.includes(it.regime) ? it.regime : '',
+    regime: EADSRC.includes(it.id) ? 'ead' : REGIMES.includes(it.regime) ? it.regime : '',
     personal: it.personal === true,
     unavailable: it.unavailable !== null && typeof it.unavailable === 'object' ? {
       since: text(it.unavailable.since, 10)
