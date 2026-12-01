@@ -32,6 +32,13 @@ def certified(data):
     return read(data)['certified']
 
 
+def guard(args, data):
+    """SOG-0772 (la garde, la forme de Sécurisation) : `personal = []` tant que la coche du LANCEUR n'est pas posée, à l'ENTRÉE des quatre verbes base/status, base/fetch, base/update et base/build. La liste `personal` que la page envoie n'est qu'une DEMANDE : sans la coche (data/local/personal_use.json), aucune source sous licence personnelle n'est lue ni construite, par aucune voie (un autre script de la page, un geste de l'EAD) ; le reste retombe sur les raisons existantes (source non lue, coche non cochée). Rend `args` tel quel quand la coche est posée ou qu'aucune source n'est demandée."""
+    if isinstance(args, dict) and args.get('personal') and not (data and certified(data)):      # sans dossier de données, rien n'est certifié
+        return {**args, 'personal': []}
+    return args
+
+
 def exists(data):
     return os.path.isfile(path(data))
 

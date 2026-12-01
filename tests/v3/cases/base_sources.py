@@ -2738,6 +2738,7 @@ def k181(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         td = Path(td)
         data = _repo(DS, td, {})
+        __import__('personal_use').write(str(data), True)      # SOG-0772 : le lanceur tient la coche (la garde de regen_jobs.Jobs.start)
         dl = td / 'dl'
         dl.mkdir()
         with zipfile.ZipFile(dl / 'EAIP ISO (1).zip', 'w', zipfile.ZIP_DEFLATED) as z:

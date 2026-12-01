@@ -29,6 +29,7 @@ import urllib.request
 import uuid
 
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
+import personal_use  # la coche « usage personnel » tenue par le lanceur (SOG-0238) : la garde de SOG-0772
 from secrets import token_urlsafe  # jeton d'un travail (le paramètre « secrets » des fonctions est un dossier)
 
 # sorties publiées (chemins de data/) et sorties locales jamais publiées ; caches des sources : data/sia/<source>/
@@ -240,6 +241,7 @@ SOURCE_PART = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$')     # un nom de 
 # la raison d'un refus d'arguments (400), dans ses mots : chaque jeu exporte EXPLAIN = { (jeu, verbe): fonction(args) → { reason, message, ...paramètres } | None } ; load_verbs les réunit ici (SOG-0144)
 EXPLAIN = {}
 # les verbes qui ne font que lire : leur travail ne remplace pas le dernier travail qui a écrit (Jobs.work, tools/.regen_last.json › work)
+PERSONAL_VERBS = frozenset({('base', 'status'), ('base', 'fetch'), ('base', 'update'), ('base', 'build')})  # SOG-0772 : les verbes dont `args.personal` est une DEMANDE de la page, gardée par la coche du lanceur (personal_use.guard)
 READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('base', 'scope'), ('base', 'cycle'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'compute'), ('route', 'levels'), ('route', 'fra-points'), ('ground', 'state'), ('stats', 'output'), ('proc', 'lnm'), ('signalement', 'lister'), ('signalement', 'detail')}
 # SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là
 # était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
@@ -400,6 +402,8 @@ class Jobs:
             except Exception:       # la raison est un plus : un refus reste un refus
                 why = None
             return {'ok': False, 'status': 400, **(why if isinstance(why, dict) and why.get('message') else {'message': 'invalid arguments'})}
+        if key in PERSONAL_VERBS:      # SOG-0772 (la garde, la forme de Sécurisation) : UN seul point, à l'ENTRÉE des quatre verbes qui reçoivent `personal` ; sans la coche du lanceur la liste de la page n'est qu'une demande, jamais lue
+            a = personal_use.guard(a, self.ctx.get('data'))
         with self.lock:
             procs = self._sweep()      # SOG-0432 : les lectures que plus personne ne suit ou qui ne répondent plus rendent leur place avant que celle-ci soit comptée
         self._kill(procs)
