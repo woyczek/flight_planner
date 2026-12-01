@@ -586,9 +586,10 @@ export function downloadTick(id, item, z) {
     d: dateOf(d.deposited || d.at)
   }), 'twDeposit');
   if (d?.state) {
-    const cyc = d.cycle && S.airac ? tt(T.cycleOf, {
-      c: M.cycleName(S.airac, d.cycle)
-    }) : '';
+    const cyc = d.cycle && S.airac && !M.isEadSource(id) ? tt(T
+      .cycleOf, { // une prise EAD dit le JOUR : « cycle » ne vaut que pour une source AIRAC, l'amendement est dans la ligne d'en dessous (SOG-0764)
+        c: M.cycleName(S.airac, d.cycle)
+      }) : '';
     if (d.state === 'done') return tickHtml('download', 'yes', [d.at ? tt(T.on, {
       d: dateOf(d.at)
     }) : '', d.edition ? tt(T.edition, {
@@ -851,8 +852,8 @@ function sourceHtml(id, zone, z, inCov, msg) {
     name = (catSource(id)?.n?.[li()] || item?.label?.[li()] || loc?.label?.[li()] || id).replace(/\s*\(.*\)\s*$/, '');
   const ds = item?.download?.state,
     fb = item?.handMode === 'fallback', // prise par le lanceur, dépôt à la main en repli
-    eadFirst = reg === 'ead' && M.isEadDeposit(id) && eadConfigured() ===
-    true, // SOG-0772 R3 : avec un compte configuré, l'EAD d'abord, le dépôt à la main ensuite
+    eadFirst = reg === 'ead' && M.isEadDeposit(id) && eadConfigured() !==
+    false, // SOG-0772 R3 : avec un compte configuré, l'EAD d'abord, le dépôt à la main ensuite
     handUi = reg === 'hand' || reg === 'package' || (reg === 'ead' && M.isEadDeposit(id)) || (fb && (!!failOf(zone, id) || ds !==
       'done')), // un repli ne s'ouvre qu'après un échec, ou tant qu'aucune prise n'a réussi
     tone = item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds === 'done' ? item?.download?.datedBy ===

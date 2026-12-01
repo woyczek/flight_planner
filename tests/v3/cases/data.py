@@ -13585,34 +13585,35 @@ def l208(c):
     c.check_errors()
 
 
-@case('L209', 'Données: the card of a source read with the EAD says its AIRWAYS from the list of the cycle (SOG-0764): « Aucune voie publiée par l\'éditeur … (NIL) » when the three sections ENR 3.1, 3.2 and 3.3 are proven empty, the sections proven NIL and the sections NOT read otherwise, nothing when the launcher says nothing; one word for what is taken — « documents » — and, after a reading, « Relire avec l\'EAD » with « Une nouvelle lecture reprendra les 4 documents. »; the sentences are written IN CLEAR',
+@case('L209', 'Données: the card of a source read with the EAD says its AIRWAYS from the list of the cycle (SOG-0764): the three sections ENR 3.1, 3.2, 3.3 declared NIL, or — for a set laid by an older reader whose `unread` is not empty — « non dit par les documents lus » with « Relisez avec l\'EAD »; nothing when the launcher says nothing; one word for what is taken (« documents »); after a reading « Relire avec l\'EAD » and the box DOWNLOADED says the DAY, never « cycle »; with an account the block is regime, box, documents read, airways, the gesture, THEN « Dépôt à la main »; the sentences are written IN CLEAR',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
-      rule="SOG-0764 (the ergonomist, 1 Dec 2026): base/cycle carries `set.inForce.routeSections { nil, unread }` for a set of points taken with the EAD (Lithuania: tools/regen/base_cycle.py, official.route_sections), the page reads it as UNTRUSTED (only the three known parts), says what it proves and nothing false; « documents » replaces « fichier » and « pages » on the card; the count of the points of the last gesture comes from the answer of the gesture and is not kept across a reload (the list of the cycle does not carry it)")
+      rule="SOG-0764 (the ergonomist, 1-2 Dec 2026): base/cycle carries `set.inForce.routeSections { nil, unread }` ONLY for Lithuania (tools/regen/base_cycle.py, official.route_sections), `unread` meaning « not said NIL by the set », with no cause; the page reads it as UNTRUSTED (only the three known parts) and says what it proves, nothing false; the line serves to explain why a country has NO airways; « documents » replaces « fichier » and « pages »; the count of the points is the answer of the gesture and is not kept across a reload")
 def l209(c):
     lang = c.lang
     i4 = ['fr', 'en', 'de', 'es'].index(lang)
     W = lambda fr, en, de, es: (fr, en, de, es)[i4]
-    sets = {'lt': (['3.1', '3.2', '3.3'], []), 'cz': (['3.1'], ['3.2', '3.3']), 'sk': ([], ['3.1', '3.2', '3.3']), 'it': (None, None)}
-    src_of = {'lt': 'anslt', 'cz': 'anscr', 'sk': 'lps', 'it': 'enav'}
+    rs_now = {'lt': {'nil': ['3.1', '3.2', '3.3'], 'unread': []}, 'cz': None, 'it': None}
+    src_of = {'lt': 'anslt', 'cz': 'anscr', 'it': 'enav'}
 
     def tweak(world):
-        for z in sets:
-            world['zs'][z] = {**_zst('stale', {'code': 'source-unbuilt', 'source': src_of[z]}, buildable=True), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+        for z in rs_now:
+            world['zs'][z] = {**_zst('stale', {'code': 'source-unbuilt', 'source': src_of[z]}, buildable=True), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'},
+                              'download': {'done': True, 'sources': 1, 'list': {}}}   # the documents are taken: the button only rebuilds
 
     def wrap(answer):
         def f(args):
             res = answer(args)
             its = []
-            for z, (nil, unread) in sets.items():
+            for z, rs in rs_now.items():
                 inf = {'effective': '2026-11-26', 'deposited': '2026-12-01', 'cycle': '2026-10-29', 'state': 'in-force', 'expires': None, 'name': f'{src_of[z]}_{z}_enr_20261126_20261201.geojson'}
-                if nil is not None:
-                    inf['routeSections'] = {'nil': nil, 'unread': unread}
-                it = _l89_item(src_of[z], 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'}, (1, 1), (0, 0, 1), [z], None, {'link': '', 'expected': [], 'inDownloads': []}, [{'lt': 'Oro navigacija', 'cz': 'ANS CR', 'sk': 'LPS SR', 'it': 'ENAV'}[z]] * 4)
+                if rs is not None:
+                    inf['routeSections'] = rs
+                it = _l89_item(src_of[z], 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'}, (1, 1), (0, 0, 1), [z], None, {'link': '', 'expected': [], 'inDownloads': []}, [{'lt': 'Oro navigacija', 'cz': 'ANS CR', 'it': 'ENAV'}[z]] * 4)
                 it['set'] = {'inForce': inf, 'next': None}
                 its.append(it)
             res['items'] = list(res['items']) + its
             z = args.get('zone')
-            if z in sets:
+            if z in rs_now:
                 it = [i for i in its if i['zones'] == [z]][0]
                 res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
             return res
@@ -13637,32 +13638,50 @@ def l209(c):
     again = W('Une nouvelle lecture reprendra les 4 documents.', 'A new reading will read the 4 documents again.', 'Eine neue Lesung liest die 4 Dokumente erneut.', 'Una nueva lectura volverá a leer los 4 documentos.')
     reread = W('Relire avec l’EAD', 'Read again with the EAD', 'Erneut mit dem EAD lesen', 'Releer con el EAD')
     routes = {
-        'lt': W('Aucune voie publiée par l’éditeur : les sections ENR 3.1, 3.2 et 3.3 sont déclarées vides (NIL).', 'No airway published by the publisher: sections ENR 3.1, 3.2 and 3.3 are declared empty (NIL).',
-                'Keine Strecke vom Herausgeber veröffentlicht: die Abschnitte ENR 3.1, 3.2 und 3.3 sind als leer (NIL) erklärt.', 'Ninguna aerovía publicada por el editor: las secciones ENR 3.1, 3.2 y 3.3 están declaradas vacías (NIL).'),
-        'cz': W('Voies : sections ENR prouvées vides (NIL) : 3.1. Sections non lues : 3.2, 3.3.', 'Airways: ENR sections proven empty (NIL): 3.1. Sections not read: 3.2, 3.3.',
-                'Strecken: als leer (NIL) belegte ENR-Abschnitte: 3.1. Nicht gelesene Abschnitte: 3.2, 3.3.', 'Aerovías: secciones ENR probadas vacías (NIL): 3.1. Secciones sin leer: 3.2, 3.3.'),
-        'sk': W('Voies : sections ENR non lues : 3.1, 3.2, 3.3.', 'Airways: ENR sections not read: 3.1, 3.2, 3.3.', 'Strecken: nicht gelesene ENR-Abschnitte: 3.1, 3.2, 3.3.', 'Aerovías: secciones ENR sin leer: 3.1, 3.2, 3.3.')}
+        'nil': W('Aucune voie publiée par l’éditeur : les sections ENR 3.1, 3.2 et 3.3 sont déclarées vides (NIL).', 'No airway published by the publisher: sections ENR 3.1, 3.2 and 3.3 are declared empty (NIL).',
+                 'Keine Strecke vom Herausgeber veröffentlicht: die Abschnitte ENR 3.1, 3.2 und 3.3 sind als leer (NIL) erklärt.', 'Ninguna aerovía publicada por el editor: las secciones ENR 3.1, 3.2 y 3.3 están declaradas vacías (NIL).'),
+        'none': W('Voies — non dit par les documents lus : ENR 3.1, 3.2, 3.3. Relisez avec l’EAD.', 'Airways — not said by the documents read: ENR 3.1, 3.2, 3.3. Read again with the EAD.',
+                  'Strecken — von den gelesenen Dokumenten nicht gesagt: ENR 3.1, 3.2, 3.3. Erneut mit dem EAD lesen.', 'Aerovías — no dicho por los documentos leídos: ENR 3.1, 3.2, 3.3. Relea con el EAD.'),
+        'some': W('Voies — déclaré vide (NIL) : ENR 3.1. Non dit par les documents lus : ENR 3.2, 3.3. Relisez avec l’EAD.', 'Airways — declared empty (NIL): ENR 3.1. Not said by the documents read: ENR 3.2, 3.3. Read again with the EAD.',
+                  'Strecken — als leer (NIL) erklärt: ENR 3.1. Von den gelesenen Dokumenten nicht gesagt: ENR 3.2, 3.3. Erneut mit dem EAD lesen.', 'Aerovías — declarado vacío (NIL): ENR 3.1. No dicho por los documentos leídos: ENR 3.2, 3.3. Relea con el EAD.')}
     cause = W('les documents de Oro navigacija sont là : reconstruire', 'the Oro navigacija documents are there: rebuild', 'die Dokumente von Oro navigacija sind da: neu erstellen', 'los documentos de Oro navigacija están: reconstruir')
-    # Lithuania: the three sections proven NIL
+    rebuild = W('Ce que fait ce bouton : reconstruire ce pays.', 'What this button does: rebuild this country.', 'Was diese Schaltfläche tut: dieses Land neu bauen.', 'Lo que hace este botón: reconstruir este país.')
+    # Lithuania: the three sections declared NIL
     open_sheet('lt')
     box = '[data-sheet] [data-ead=anslt]'
     c.until(f"!!document.querySelector('{box} [data-ead-count]')", timeout=20000, what='the count of the documents of a new reading')
-    c.eq([txt(f'{box} [data-ead-installed]'), txt(f'{box} [data-ead-routes]')], [norm(state_line), norm(routes['lt'])], 'the card says the documents read and, from the list of the cycle, that the publisher published no airway (the three sections declared NIL)', what='lt lines')
+    c.eq([txt(f'{box} [data-ead-installed]'), txt(f'{box} [data-ead-routes]')], [norm(state_line), norm(routes['nil'])], 'the card says the documents read and, from the list of the cycle, that the publisher published no airway (the three sections declared NIL)', what='lt lines')
     c.eq([txt(f'{box} [data-ead-count]'), txt(f'{box} [data-act=ead-take]')], [norm(again), norm(reread)], 'after a reading the gesture is « Relire avec l\'EAD » and the count says what a new reading takes again', what='reread')
-    c.eq(c.count(f'{box} [data-ead-points]'), 0, 'the count of points is the answer of a gesture, not a fact of the list of the cycle: after a reload of the page it is not said', what='no points')
+    c.eq(c.count(f'{box} [data-ead-points]'), 0, 'the count of points is the answer of a gesture: it is not a fact of the list of the cycle, after a reload it is not said', what='no points')
     c.ok(norm(cause) in txt('[data-sheet]'), txt('[data-sheet]')[:400], 'the cause at the top says « les documents de {source} sont là » for a source read with the EAD, never « le fichier … est là »')
+    c.eq(txt('[data-sheet] [data-sheet-update-plan]'), norm(rebuild), 'when nothing is missing the button only rebuilds: no « télécharger ce qui manque »', what='only rebuild')
     c.eq(c.js("() => /fichier|file|Datei|archivo|pages|Seiten|páginas/i.test(document.querySelector('[data-sheet] [data-ead=anslt]').innerText)"), False, 'one word for what is taken on the card: no « fichier », no « pages »', what='one word')
     if c.width in (390, 1280):
         c.js("() => document.querySelector('[data-sheet] [data-ead=anslt]')?.scrollIntoView({ block: 'center' })")
         c.shot(f'L209_lithuania_{c.width}_{lang}.png')
-    # Czechia: one section proven NIL, two not read; Slovakia: none proven; Italy: the launcher says nothing
-    for z in ('cz', 'sk'):
+    # Lithuania, a set laid by an OLDER reader: nothing proven NIL, then one section declared NIL — « non dit par les documents lus », and the way out
+    for key, rs in (('none', {'nil': [], 'unread': ['3.1', '3.2', '3.3']}), ('some', {'nil': ['3.1'], 'unread': ['3.2', '3.3']})):
+        rs_now['lt'] = rs
         back()
-        open_sheet(z)
-        c.eq(txt(f'[data-sheet] [data-ead={src_of[z]}] [data-ead-routes]'), norm(routes[z]), f'{z}: the sections proven NIL and the sections not read, in the order of the parts', what=f'{z} routes')
-        if c.width in (390, 1280) and z == 'cz':
-            c.js("() => document.querySelector('[data-sheet] [data-ead=anscr]')?.scrollIntoView({ block: 'center' })")
-            c.shot(f'L209_partial_{c.width}_{lang}.png')
+        c.page.reload(wait_until='load')
+        c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the screen after the reload')
+        open_sheet('lt')
+        c.eq(txt(f'{box} [data-ead-routes]'), norm(routes[key]), f'an older reader ({key}): the line says what the documents read do not say, the state first, and « Relisez avec l\'EAD »', what=f'lt {key}')
+        if c.width in (390, 1280):
+            c.js("() => document.querySelector('[data-sheet] [data-ead=anslt]')?.scrollIntoView({ block: 'center' })")
+            c.shot(f'L209_lithuania_{key}_{c.width}_{lang}.png')
+    # Czechia, a document taken: the block is « regime, box DOWNLOADED (the DAY, no cycle), documents read, the gesture, THEN the deposit by hand » — no « 0 vu · 1 manque », no « manquant »
+    back()
+    open_sheet('cz')
+    pos = c.js("() => { const s = document.querySelector('[data-sheet] [data-sheet-source=anscr]'), all = [...s.querySelectorAll('*')]; return ['[data-regime-line]', '[data-tick=download]', '[data-ead-installed]', '[data-act=ead-take]', '[data-inventory]', '[data-hand]'].map(q => { const e = s.querySelector(q); return e ? all.indexOf(e) : -1 }) }")
+    c.ok(-1 not in pos and pos == sorted(pos), pos, 'Czechia after a reading: regime, box DOWNLOADED, documents read, « Relire avec l\'EAD », then the deposit by hand, « Choisir le fichier… »')
+    cz = '[data-sheet] [data-sheet-source=anscr]'
+    c.eq([txt(f'{cz} .d-invh'), c.count(f'{cz} [data-inventory-count]'), c.count(f'{cz} [data-file-state]')], [norm(W('Dépôt à la main', 'Deposit by hand', 'Ablage von Hand', 'Depósito a mano')), 0, 0], 'the deposit by hand has its own title, no « 0 vu · 1 manque », no « ○ manquant »', what='deposit')
+    c.eq(c.js("(q) => /cycle|Zyklus|ciclo/i.test(document.querySelector(q).innerText)", f'{cz} [data-tick=download]'), False, 'the box DOWNLOADED of a source taken with the EAD says the day, never « cycle » (the amendment is in the line below)')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet] [data-sheet-source=anscr]')?.scrollIntoView({ block: 'start' })")
+        c.shot(f'L209_czechia_after_{c.width}_{lang}.png')
+    # Italy: the launcher says nothing of the airways: the card says nothing
     back()
     open_sheet('it')
     c.eq(c.count('[data-sheet] [data-ead=enav] [data-ead-routes]'), 0, 'without `routeSections` the launcher says nothing, the card says nothing', what='it nothing')
