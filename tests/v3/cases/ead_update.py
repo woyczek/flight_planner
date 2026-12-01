@@ -458,3 +458,63 @@ def k1053(c):
             plan = soon['plan']
             states = {r['state'] for r in plan['sources']}
             c.eq((len(Next.made), plan['blockedSeconds'] > 0, states <= {'blocked', 'already'}, states == {'blocked'} if label == 'at the opening' else True), (0, True, True, True), f'{label}: an hour later the next update opens NO session, the plan says `blocked` (a source already stamped stays `already`)', what='next ' + label)
+
+
+
+@case('K1054', 'EAD update (10): the WRITE verb `base/ead-update { zones }` runs the SAME sub-phase as « Mettre à jour » and gives the same answer { plan, results, requests, stopped } — refused while a merge waits, one session, one attempt by source and by cycle, no request without an account; it is no read, no timer: only the screen (between the downloads and the second status) and `base/update` call the sub-phase',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0772 (BUGS and the relay, 1 Dec 2026): « la page ne lance PAS base/update : startUpdate compose status, fetch, status, question, build » — a verb of its own, with the same guards, called by no route of reading and no timer (as K1049)')
+def k1054(c):
+    _tools()
+    import regen_jobs
+    failed = [] if ('base', 'update') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [] and ('base', 'ead-update') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verb')
+    fn, check = regen_jobs.REGISTRY[('base', 'ead-update')]
+    c.eq((check({'zones': ['sk', 'cz', 'cz']}), check({'zones': []}), check({'zones': ['CZ']}), check({'zones': ['cz'], 'x': 1}), check({}), check({'zones': 'cz'}), check(None)), ({'zones': ['cz', 'sk']}, None, None, None, None, None, None),
+         'the arguments are { zones: [1 to 60 identifiers] } and nothing else (a 400 otherwise)', what='arguments')
+    c.eq((('base', 'ead-update') in regen_jobs.READ_ONLY, ('base', 'ead-update') in regen_jobs.PARALLEL), (False, False), 'a WRITE job: it never goes beside another job that writes, it is no read', what='write')
+
+    class Job:
+        data = {}
+
+        def log(self, *a):
+            pass
+
+        def cancelled(self):
+            return False
+    names = {'anscr': 'LK_ENR_3_2_en.pdf', 'lps': 'LZ_ENR_3_2_en.pdf'}
+    docs = {'LK_ENR_3_2_en.pdf': b'%PDF-1.4 invented LK', 'LZ_ENR_3_2_en.pdf': b'%PDF-1.4 invented LZ'}
+    for case_name in ('answer', 'merge', 'again', 'no-account'):
+        Lib = library(docs)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td, secrets=case_name != 'no-account')
+            ctx = {'data': data, 'today': TODAY, 'secrets': secrets, 'ead_library': Lib}
+            args = check({'zones': ['cz', 'sk']})
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('base_upload.ead_install', new=fake_install(names)):
+                if case_name == 'merge':
+                    with patch('regen_jobs.merge_pending', new=lambda ctx: True):
+                        res = fn(Job(), args, ctx)
+                    c.eq((res['ok'], res['stopped'], res['results'], len(Lib.made)), (False, 'merge-pending', [], 0), 'refused while a merge waits: nothing is asked, no library', what='merge')
+                    continue
+                res = fn(Job(), args, ctx)
+                if case_name == 'answer':
+                    c.eq((res['ok'], sorted(k for k in res if k != 'ok'), {r['source']: r['state'] for r in res['results']}, res['stopped'], len(Lib.made), Job.data.get('phase')), (True, ['plan', 'requests', 'results', 'stopped'], {'anscr': 'read', 'lps': 'read'}, '', 1, 'ead'),
+                         'the same answer as `res.ead` of base/update: { plan, results by country, requests, stopped }, ONE library for the two countries', what='answer')
+                elif case_name == 'again':
+                    again = fn(Job(), args, ctx)
+                    c.eq(({r['source']: r['state'] for r in again['results']}, len(Lib.made)), ({'anscr': 'already', 'lps': 'already'}, 1), 'called again: one attempt by source and by cycle, nothing taken, the library is NOT opened again', what='again')
+                else:
+                    c.eq((res['ok'], {r['code'] for r in res['results']}, len(Lib.made), res['requests']), (True, {'no-credentials'}, 0, 0), 'no account: no library, no request, the cause said by country', what='no account')
+    base = (ROOT / 'tools' / 'regen' / 'base_ead.py').read_text(encoding='utf-8')
+    state = (ROOT / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
+    launcher = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    callers = {}
+    for path in sorted((ROOT / 'tools').rglob('*.py')):
+        if '__pycache__' in path.parts or 'report-vfr' in path.parts:
+            continue
+        text = path.read_text(encoding='utf-8', errors='replace')
+        n = len(re.findall(r'(?<!def )(?<![A-Za-z_])phase\(job, args, ctx\)', text))
+        if n:
+            callers[str(path.relative_to(ROOT)).replace(chr(92), '/')] = n
+    c.eq((callers, 'ead-update' in launcher, 'update_run' in state), ({'tools/regen/base_ead.py': 1, 'tools/regen/base_state.py': 1}, False, False),
+         'the sub-phase is called twice in all the tools: by `base/update` and by `base/ead-update`; the launcher does not name the verb (the table loads it) and no verb of reading calls it', what='who calls')
