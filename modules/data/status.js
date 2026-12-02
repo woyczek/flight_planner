@@ -187,6 +187,12 @@ const dateOf = v => !v ? '' : typeof v === 'number' ? String(v) : M.dateText(v, 
 const sourceName = id => (catSource(id)?.n?.[li()] || beName(id) || String(id || '').toUpperCase()).replace(/\s*\(.*\)\s*$/, '');
 /** La phrase d'une raison, dans la langue de l'appli (TX.zr) ; un code que la page ne connaît pas est dit avec son code (« Raison du lanceur : … »), jamais « non reconnue ». */
 export function reasonText(r) {
+  // SOG-0773 (point 8) : après la coche, un fichier personal lu pour la PREMIÈRE fois n'est pas une « modification » : la raison nomme la source (UNE phrase, avec ou sans fichiers modifiés) ; `modified` seul : la phrase d'aujourd'hui
+  if (r.code === 'inputs-changed' && r.firstRead?.length) return tt(TX.zr[r.modified > 0 ? 'inputs-changed-first-read' :
+    'inputs-first-read'], {
+    count: r.modified ?? '',
+    source: r.firstRead.map(sourceName).join(', ')
+  }).replace(/\s+/g, ' ').trim();
   const row = (r.code === 'source-unbuilt' && M.isEadSource(r.source) ? TX.zr['source-unbuilt-ead'] : r.code === 'source-missing' && M
       .isEadSource(r.source) ? TX.zr['source-missing-ead'] : r.code === 'source-missing' && M
       .isPackageSource(r.source) ? TX.zr['source-missing-pkg'] : M.own(TX.zr, r.code)) || TX.zr

@@ -275,8 +275,8 @@ const word = t => tt(TX.cw.word[M.own(TX.cw.word, t) ? t : 'none']);
 /** Ce qu'un pays À JOUR peut encore recevoir (SOG-0568) : 'redo' (une relecture, sans téléchargement), 'update' (une pièce à télécharger), null (rien : « à jour » plein). */
 const redoOf = id => Object.hasOwn(S.status?.zones || {}, id) ? M.gainLevel(S.status.zones[id]) : null;
 /** Un pays à jour dont SEULS des gains attendent la coche d'usage personnel (`gains.waitsTick`, SOG-0772) : rien à recevoir par une relecture, la coche est dite à la place de l'en-tête. */
-const waitsOnly = id => Object.hasOwn(S.status?.zones || {}, id) && S.status.zones[id].state === 'up-to-date' && !redoOf(id) && (S.status
-  .zones[id].gains?.waitsTick?.length || 0) > 0;
+const waitsOnly = id => Object.hasOwn(S.status?.zones || {}, id) && S.status.zones[id].state === 'up-to-date' && !redoOf(id) && ((S.status
+  .zones[id].gains?.waitsTick?.length || 0) > 0 || (S.status.zones[id].personalUnread?.length || 0) > 0);
 /** Le mot d'un pays à jour qui peut encore recevoir quelque chose : « à jour · relecture possible » ; '' sans. */
 const gainWord = id => redoOf(id) ? tt(TX.gn[redoOf(id) === 'redo' ? 'stateRedo' : 'stateUpd']) : '';
 /** La carte : un SVG cadré sur la couverture, un chemin par pays (la teinte de son état, ses procédures en hachure, la bordure bleue du paquet ouvert, le plein du pays survolé) puis la légende et « Voir le monde entier » ; '' sans contours. */
@@ -974,10 +974,12 @@ function updateBlockHtml(id, seenAny = false, step = null) {
 function gainsBlockHtml(id) {
   const g = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id].gains : null,
     T = TX.gn;
-  if (!g || !(g.redo.length || g.update.length || g.waitsTick.length)) return '';
+  const unread = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id].personalUnread || [] :
+[]; // SOG-0773 : les sources personnelles dont le fichier est sur le poste, non lues faute de coche
+  if (!g || !(g.redo.length || g.update.length || g.waitsTick.length || unread.length)) return '';
   const list = a => a.map(x => x.label[li()]).join(', ');
   // SOG-0772 : le gain d'une source sous licence personnelle NON déclarée ne s'apporte pas par une relecture : la phrase existante de la coche, son lien, AUCUN bouton « Relire » (aucun mot neuf)
-  const tick = g.waitsTick.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(TX.cwb.waitsTick))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p><p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p></div>` : '';
+  const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(TX.cwb.waitsTick))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
   return `<div class="d-upd d-gains" data-sheet-update data-gains>
     ${tick}
     ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(T.btnRedo))}</button></p></div>` : ''}

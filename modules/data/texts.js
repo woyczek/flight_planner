@@ -1064,6 +1064,18 @@ export const TX = {
       'Ohne Punkte und Strecken erstellt: das Paket von {source} ist noch zu holen',
       'Construida sin puntos ni aerovías: el paquete de {source} queda por tomar'
     ],
+    // SOG-0773, point 8 (l'ergonome, 02/12) : après la coche, la raison nomme la source qui reste à lire, au lieu de « 1 fichier source modifié » ; le fragment entre dans « pas à jour : {r} », « Pourquoi pas à jour : {r} » et « Terminé, mais … : {r} »
+    'inputs-first-read': ['usage personnel coché depuis la construction, reste à lire {source}',
+      'personal use ticked since the build, {source} still to be read',
+      'persönliche Nutzung seit der Erstellung angekreuzt, {source} noch zu lesen',
+      'uso personal marcado desde la construcción, queda por leer {source}'
+    ],
+    'inputs-changed-first-read': [
+      '{count} fichier(s) source modifié(s) et usage personnel coché depuis la construction, reste à lire {source}',
+      '{count} source file(s) changed and personal use ticked since the build, {source} still to be read',
+      '{count} Quelldatei(en) geändert und persönliche Nutzung angekreuzt seit der Erstellung, {source} noch zu lesen',
+      '{count} archivo(s) fuente modificado(s) y uso personal marcado desde la construcción, queda por leer {source}'
+    ],
     'source-unbuilt-ead': ['Construite sans points ni voies, les documents de {source} sont là : reconstruire',
       'Built without points or airways, the {source} documents are there: rebuild',
       'Ohne Punkte und Strecken erstellt, die Dokumente von {source} sind da: neu erstellen',
@@ -3045,6 +3057,10 @@ export const TX = {
       'Das Lesen mit dem EAD ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
       'La lectura con el EAD es un gesto de la ficha, más abajo: no forma parte de la actualización.'
     ],
+    // SOG-0773 : « Non lu sans la coche : {s}. » (l'ergonome, 02/12) ; {s} : le nom d'éditeur du bloc de source, séparés par des virgules ; la coche est nommée comme waitsTick la nomme
+    unreadNoTick: ['Non lu sans la coche : {s}.', 'Not read without the tick: {s}.', 'Ohne das Häkchen nicht gelesen: {s}.',
+      'No leído sin la casilla: {s}.'
+    ],
     waitsTick: ['Ce pays attend la coche d’usage personnel : cochez-la d’abord.',
       'This country waits for the personal-use tick: tick it first.',
       'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
@@ -3720,6 +3736,10 @@ export const TX = {
     ],
     'r_source-newer': ['une source plus récente existe', 'a newer source exists', 'es gibt eine neuere Quelle',
       'existe una fuente más reciente'
+    ],
+    // SOG-0773 (d) : la raison commune à plusieurs pays, quand TOUS sont en première lecture seule (sans les sources) ; dès qu'un pays a un fichier modifié : « r_inputs-changed »
+    'r_inputs-first-read': ['usage personnel coché depuis la construction', 'personal use ticked since the build',
+      'persönliche Nutzung seit der Erstellung angekreuzt', 'uso personal marcado desde la construcción'
     ],
     'r_inputs-changed': ['sources modifiées depuis la construction', 'sources changed since the build',
       'Quellen seit dem Aufbau geändert', 'fuentes modificadas desde la construcción'

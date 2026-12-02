@@ -827,9 +827,9 @@ _SENTENCE_JS = "[...document.querySelectorAll('[data-state-sentence] [data-filte
 _SENT_UPTO = "(() => { const b = document.querySelector('[data-state-sentence] [data-filter=upToDate]'); return !!b && parseInt(b.textContent, 10) === %d })()"
 
 
-def _ready(c, n, timeout=10000):
-    """Waits until the state sentence counts `n` zones (the launcher's state of the coverage has been read)."""
-    c.until("[...document.querySelectorAll('[data-state-sentence] [data-filter]')].reduce((a, b) => a + parseInt(b.textContent, 10), 0) === %d" % n, timeout=timeout, what=f'the state of the {n} zones')
+def _ready(c, n, timeout=10000, both=0):
+    """Waits until the state sentence counts `n` zones (the launcher's state of the coverage has been read); `both`: the zones counted TWICE (up to date AND waiting for the tick, SOG-0773)."""
+    c.until("[...document.querySelectorAll('[data-state-sentence] [data-filter]')].reduce((a, b) => a + parseInt(b.textContent, 10), 0) === %d" % (n + both), timeout=timeout, what=f'the state of the {n} zones')
 
 
 def _unfold(c, zone):
@@ -7195,7 +7195,8 @@ def l91(c):
       return out }""")
     allowed = ('up.tick', 'certifyHint', 'tickOnStation', 'tickRefused', 'bal.personal', 'toCertify', 'zr.', 'upd.planTick', 'packs.', 'personalKept', 'greyReason.no-set', 'greyReason.no-state', 'zoneMap.', 'mapLegendNote',
                'pickupUnread', 'pk.fixUnread', 'cwb.waitsTick', 'lc.addPersonal', 'sn.personal', 'now.tick',
-               'xp.reason.notPersonal', 'xp.netFail.not-personal')   # the X-Plane line: « Cochez d'abord l'usage personnel » speaks of the « personnel » box, which exists
+               'xp.reason.notPersonal', 'xp.netFail.not-personal',   # the X-Plane line: « Cochez d'abord l'usage personnel » speaks of the « personnel » box, which exists
+               'cwb.unreadNoTick', 'sn.r_inputs-first-read')   # SOG-0773 : la case « personnel », qui existe (exact keys; zr.inputs-first-read and zr.inputs-changed-first-read are under 'zr.')
     c.eq([h for h in hits if not h.startswith(allowed)], [], 'only the texts about the « Je certifie… » box, the coverage fold, the States of the Procédures and the proc map still say ticked / selection', what='selection texts')
     t = c.js("""async () => { const { TX } = await import('/modules/data/texts.js'); return [TX.upd.none, TX.upd.ask, TX.advice.partial, TX.advice.interrupted, TX.greyReason['no-zone']] }""")
     c.ok(all(not re.search(r'coch|ticked|angekreuzt|marcad', ' '.join(row), re.I) for row in t), t, '« Rien à reconstruire : ces n sont à jour », the question, the advice and « no zone » no longer say ticked')
@@ -8227,7 +8228,7 @@ def _l102_cycle(world, labels):
     return answer
 
 
-def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None):
+def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0):
     """The Données screen of the capture: real outlines, real names, real packs, real catalogue; invented states."""
     labels = _l102_labels()
     geo, packs, cover = _l102_world()
@@ -8254,7 +8255,7 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
         tweak(cfg)   # D4: a case adds its own sub-zone names or catalogue steps
     _open(c, cfg, target=target, my_coverage=False, detail=detail)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the real map and the list of the month')
-    _ready(c, len(cover), timeout=20000)
+    _ready(c, len(cover), timeout=20000, both=both)
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     return st
 
@@ -13946,4 +13947,145 @@ def l211(c):
     open_sheet('fr')
     c.eq([txt('[data-sheet=fr] [data-gain=redo] [data-act=sheet-reread]'), c.count('[data-sheet=fr] [data-gain=waits-tick]')], [norm(reread), 0], 'a gain without `waitsTick` is a reread as before: nothing about the tick', what='fr as before')
     shot('fr', 'fr_not_personal')
+    c.check_errors()
+@case('L212', 'Données: SOG-0773 — a file of a personal-licence source that is on the workstation and NOT read for want of the tick is said (`personalUnread` of base/status): the country that is up to date has NO « Rien à faire », the note of the tick then « Non lu sans la coche : {éditeur}. » (the fragments of a waiting gain as a detail), it counts among the countries that « attendent la coche » (no hatching, no ring); once the tick is set the reason NAMES the source (« usage personnel coché depuis la construction, reste à lire {éditeur} »), with the modified files in ONE sentence when there are some, and the sentence of today for a real modification; the common reason of a group is the short one only when EVERY country of the group is a first reading; the sentences are written IN CLEAR on the states the launcher says',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0773 (the ergonomist, 2 Dec 2026, rule + point 8; AeroDB's contract, commit 643d29262): what waits for the tick is a FILE, not a gain: per zone `personalUnread` (ids only, always present) stays after a reread without the tick, when the gain `waitsTick` is gone; `inputs-changed` carries `modified` and `firstRead` so that a first reading is not said « 1 fichier source modifié »; the words are the ergonomist's (« Non lu sans la coche : {sources}. », « usage personnel coché depuis la construction, reste à lire {sources} », « {count} fichier(s) source modifié(s) et usage personnel coché depuis la construction, reste à lire {sources} »)")
+def l212(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    gain = {'id': 'v32-airway-level-series', 'kind': 'absent', 'label': ['niveaux des voies publiés par sens (absents aujourd’hui)', 'airway levels published by direction (not there today)', 'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)', 'niveles de las aerovías publicados por sentido (hoy ausentes)']}
+    holder = {}
+
+    def tweak(world):
+        holder['w'] = world
+        up = lambda **kw: {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': []}, 'personalUnread': [], **kw}
+        stale = lambda reason: {**_zst('stale', reason, buildable=True), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': []}, 'personalUnread': [], 'download': {'done': True, 'sources': 1, 'list': {}}}
+        holder['up'], holder['stale'] = up, stale
+        for z in ('fr', 'gb', 'de', 'it'):   # the ordinary countries of the screen are up to date: the groups of the general screen are the ones of the case
+            world['zs'][z] = up()
+        world['zs']['cz'] = up(personalUnread=['anscr'])                                   # a reread WITHOUT the tick: the gain waitsTick is gone, the file stays unread
+        world['zs']['sk'] = up(personalUnread=['lps'], gains={'redo': [], 'update': [], 'waitsTick': [gain]})   # the file AND the gain that waits
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(src, 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'}, (1, 1), (0, 0, 1), [z], None, {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for src, z, nm in (('anscr', 'cz', 'ANS CR'), ('lps', 'sk', 'LPS SR'), ('austrocontrol', 'at', 'Austro Control'), ('naviair', 'dk', 'Naviair'), ('skyguide', 'ch', 'Skyguide'))]
+            res['items'] = list(res['items']) + its
+            z = args.get('zone')
+            if z in ('cz', 'sk', 'at', 'dk', 'ch'):
+                it = [i for i in its if i['zones'] == [z]][0]
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+    st = _l102_open(c, world_tweak=tweak, wrap=wrap, both=2)   # Czechia and Slovakia are counted up to date AND waiting for the tick
+
+    def open_sheet(zone):
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-state]') && !!document.querySelector('[data-sheet={zone}] [data-sheet-update]')", timeout=15000, what=f'the sheet of {zone}')
+        c.until(f"!document.querySelector('[data-sheet={zone}] [data-inventory-state=loading]')", timeout=20000, what=f'the end of « Lecture de Téléchargements… » on the sheet of {zone}')
+        c.wait(300)
+
+    def close_sheet():
+        if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+            c.tap('[data-act=sheet-close]')
+        c.wait(200)
+
+    def shot(zone, name):
+        if c.width in (390, 1280):
+            c.js(f"() => document.querySelector('[data-sheet={zone}] [data-gains], [data-sheet={zone}] [data-sheet-update]')?.scrollIntoView({{ block: 'center' }})")
+            c.shot(f'L212_{name}_{c.width}_{lang}.png')
+    txt = lambda sel: norm(c.text(sel))
+    shot_general = lambda name: (c.js("() => { document.activeElement?.blur(); document.querySelector('[data-state-head]')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -140) }"), c.shot(f'L212_{name}_{c.width}_{lang}.png')) if c.width in (390, 1280) else None
+    waits = W('Ce pays attend la coche d’usage personnel : cochez-la d’abord.', 'This country waits for the personal-use tick: tick it first.', 'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'Este país espera la casilla de uso personal: márquela primero.')
+    link = W('Aller à la coche', 'Go to the tick', 'Zum Häkchen', 'Ir a la casilla')
+    unread = lambda s: W(f'Non lu sans la coche : {s}.', f'Not read without the tick: {s}.', f'Ohne das Häkchen nicht gelesen: {s}.', f'No leído sin la casilla: {s}.')
+    after = W('Ensuite, une mise à jour apporte : niveaux des voies publiés par sens (absents aujourd’hui).', 'Then an update brings: airway levels published by direction (not there today).', 'Danach bringt eine Aktualisierung: Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden).', 'Después, una actualización aporta: niveles de las aerovías publicados por sentido (hoy ausentes).')
+    first = lambda s: W(f'usage personnel coché depuis la construction, reste à lire {s}', f'personal use ticked since the build, {s} still to be read', f'persönliche Nutzung seit der Erstellung angekreuzt, {s} noch zu lesen', f'uso personal marcado desde la construcción, queda por leer {s}')
+    both = lambda s: W(f'1 fichier source modifié et usage personnel coché depuis la construction, reste à lire {s}', f'1 source file changed and personal use ticked since the build, {s} still to be read',
+                       f'1 Quelldatei geändert und persönliche Nutzung angekreuzt seit der Erstellung, {s} noch zu lesen', f'1 archivo fuente modificado y uso personal marcado desde la construcción, queda por leer {s}')
+    modified = W('1 fichier source modifié depuis la construction', '1 source file changed since the build', '1 Quelldatei seit dem Build geändert', '1 archivo fuente modificado desde la construcción')
+    # ---- 1. a reread WITHOUT the tick: the gain is gone, the FILE stays unread: no « Rien à faire », the note of the tick, then « Non lu sans la coche : {éditeur}. »
+    open_sheet('cz')
+    c.eq([c.count('[data-sheet=cz] [data-sheet-now]'), c.count('[data-sheet=cz] [data-now=fresh]')], [0, 0], 'no « Rien à faire » when a file waits for the tick', what='cz no head')
+    c.eq([txt('[data-sheet=cz] [data-gain=waits-tick] [data-sheet-update-reason]'), txt('[data-sheet=cz] [data-unread-line]'), c.count('[data-sheet=cz] [data-gain-fragments]')], [norm(waits + ' ' + link), norm(unread('ANS CR')), 0], 'the note of the tick, then the line of the file that is not read, no fragment (no gain waits)', what='cz unread')
+    c.eq([c.count('[data-sheet=cz] [data-act=sheet-reread]'), c.count('[data-sheet=cz] [data-act=sheet-update]')], [0, 0], 'no gesture that has nothing to do', what='cz no gesture')
+    shot('cz', 'cz_unread')
+    # the general screen: the country counts among those that wait for the tick, with its name; no hatching, no ring, not in « Relire tous les pays »
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    wn = _l102_world()[0]
+    pers = norm(c.js("(e => e ? e.textContent : '')(document.querySelector('[data-state-names=personal]'))"))
+    c.ok(all(norm(wn[z]['n'][li]) in pers for z in ('cz', 'sk')), pers, 'the line « Attendent la coche d\'usage personnel » names the two countries that have an unread file')
+    c.eq(c.js("(['cz', 'sk'].map(z => [z, document.querySelector(`[data-wmap] path[data-zone=${z}]`)?.hasAttribute('data-redo')]))"), [['cz', False], ['sk', False]], 'no hatching on the map for a country that only waits for the tick', what='map')
+    c.eq(c.count('[data-reread-all]'), 0, 'not counted in « Relire tous les pays (n) »: no country has a reread here', what='no reread all')
+    close_sheet()
+    # the header does not read as a sum: a country that is up to date and waits for the tick STAYS counted « à jour » (its state, its list, its plain green) AND is named among those that wait for the tick
+    heads = c.js("() => [...document.querySelectorAll('[data-state-sentence] [data-act=zone-filter]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())")
+    c.eq(heads, [W('25 zones à jour', '25 zones up to date', '25 Zonen aktuell', '25 zonas al día'), W('1 zone attend un fichier', '1 zone waits for a file', '1 Zone wartet auf eine Datei', '1 zona espera un archivo'),
+                 W('2 zones attendent la coche d’usage personnel', '2 zones wait for the personal-use tick', '2 Zonen warten auf das Häkchen für den persönlichen Gebrauch', '2 zonas esperan la casilla de uso personal')], 'the header counts the two countries among those that are up to date AND among those that wait for the tick', what='header')
+    c.eq(c.js("(['cz', 'sk'].map(z => document.querySelector(`[data-wmap] path[data-zone=${z}]`)?.dataset.tone))"), ['ok', 'ok'], 'plain green on the map: nothing on the map that the legend does not say', what='tone')
+    shot_general('general_unread')
+    # ---- 2. the file AND a gain that waits: the line of the file first, the gain as a DETAIL under it
+    open_sheet('sk')
+    order = c.js("() => { const s = document.querySelector('[data-sheet=sk]'), all = [...s.querySelectorAll('*')], a = s.querySelector('[data-unread-line]'), b = s.querySelector('[data-gain-fragments]'); return [all.indexOf(a), all.indexOf(b)] }")
+    c.ok(order[0] >= 0 and order[1] > order[0], order, 'the line of the file is ABOVE the fragments of the gain that waits (a detail)')
+    c.eq([txt('[data-sheet=sk] [data-unread-line]'), txt('[data-sheet=sk] [data-gain-fragments]')], [norm(unread('LPS SR')), norm(after)], 'the line of the file, then the gain that waits as a detail', what='sk detail')
+    shot('sk', 'sk_unread_gain')
+    close_sheet()
+    # ---- the tick is set: the launcher reads the files that waited and says `stale` / inputs-changed with `firstRead` (and `modified` when files changed too); nothing is unread any more
+    st['personal'] = {'certified': True, 'at': '2026-11-10T09:00:00Z'}
+    zs = holder['w']['zs']
+    zs['cz'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['anscr_cz_enr.pdf'], 'modified': 0, 'firstRead': ['anscr']})
+    zs['sk'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['lps_sk_enr.pdf'], 'modified': 0, 'firstRead': ['lps']})
+    zs['at'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['austrocontrol_at_enr.pdf'], 'modified': 0, 'firstRead': ['austrocontrol']})
+    zs['dk'] = holder['stale']({'code': 'inputs-changed', 'count': 2, 'names': ['naviair_dk_enr.pdf', 'dk_obstacles.xml'], 'modified': 1, 'firstRead': ['naviair']})
+    zs['ch'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['skyguide_ch_enr.pdf'], 'modified': 1})
+    c.page.reload(wait_until='load')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the screen after the tick')
+    # ---- 3. the tick set, a FIRST reading: the reason names the source (never « 1 fichier source modifié »)
+    open_sheet('cz')
+    c.ok(norm('pas à jour : ' + first('ANS CR')) in txt('[data-sheet=cz]') if lang == 'fr' else norm(first('ANS CR')) in txt('[data-sheet=cz]'), txt('[data-sheet=cz]')[:400], 'Czechia ticked: « usage personnel coché depuis la construction, reste à lire ANS CR »')
+    c.eq([c.count('[data-sheet=cz] [data-unread-line]'), c.count('[data-sheet=cz] [data-gain=waits-tick]'), c.count('[data-sheet=cz] [data-act=ead-take]:not([disabled])')], [0, 0, 1], 'ticked: nothing about the tick any more, the gesture of the EAD is on', what='cz ticked')
+    shot('cz', 'cz_ticked_first_read')
+    close_sheet()
+    open_sheet('at')
+    c.ok(norm('pas à jour : ' + first('Austro Control')) in txt('[data-sheet=at]') if lang == 'fr' else norm(first('Austro Control')) in txt('[data-sheet=at]'), txt('[data-sheet=at]')[:400], 'a first reading: « usage personnel coché depuis la construction, reste à lire {éditeur} »')
+    c.ok(norm(modified) not in txt('[data-sheet=at]'), txt('[data-sheet=at]')[:400], 'never « 1 fichier source modifié » for a first reading')
+    shot('at', 'at_first_read')
+    close_sheet()
+    # ---- 4. a first reading AND a modified file: ONE sentence ; 5. a real modification: the sentence of today
+    open_sheet('dk')
+    c.ok(norm(both('Naviair')) in txt('[data-sheet=dk]'), txt('[data-sheet=dk]')[:400], 'a first reading and one modified file: ONE sentence, the modified files first, then the tick, then the sources')
+    shot('dk', 'dk_first_and_modified')
+    close_sheet()
+    open_sheet('ch')
+    c.ok(norm(modified) in txt('[data-sheet=ch]') and 'Skyguide' not in txt('[data-sheet=ch] [data-sheet-state]'), txt('[data-sheet=ch]')[:400], 'a real modification: the sentence of today, unchanged')
+    shot('ch', 'ch_modified')
+    close_sheet()
+    # ---- 6. the general screen: the line of the countries to rebuild carries a reason ONLY when it is common to ALL the countries it names (first reading alone, modified file alone, both together are three reasons)
+    names = lambda: c.js("() => (document.querySelector('[data-state-names=rebuild]') || {}).textContent || ''")
+    short = W('usage personnel coché depuis la construction', 'personal use ticked since the build', 'persönliche Nutzung seit der Erstellung angekreuzt', 'uso personal marcado desde la construcción')
+    longer = W('sources modifiées depuis la construction', 'sources changed since the build', 'Quellen seit dem Aufbau geändert', 'fuentes modificadas desde la construcción')
+
+    def general(what):
+        c.page.reload(wait_until='load')
+        c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what=f'the screen ({what})')
+        c.until("!!document.querySelector('[data-state-names=rebuild]')", timeout=15000, what=f'the line of the countries to rebuild ({what})')
+    # (i) the mixed group: Czechia, Slovakia and Austria in first reading, Switzerland modified, Denmark both: NO reason on the line, every sheet says its own
+    general('mixed group')
+    c.ok(norm(short) not in norm(names()) and norm(longer) not in norm(names()) and ' — ' not in names(), norm(names()), 'a group of three different reasons: no reason on the line (the sheet of each country says its own)')
+    shot_general('general_mixed')
+    # (ii) first reading alone for every country of the group: the short reason stays
+    zs['dk'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['naviair_dk_enr.pdf'], 'modified': 0, 'firstRead': ['naviair']})
+    zs['ch'] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': ['skyguide_ch_enr.pdf'], 'modified': 0, 'firstRead': ['skyguide']})
+    general('first reading alone')
+    c.ok(norm(short) in norm(names()) and norm(longer) not in norm(names()), norm(names()), 'every country of the group is a first reading alone: the short reason, without the sources')
+    shot_general('general_first_only')
+    # (iii) a modified file alone for every country of the group: the sentence of today
+    for z, f in (('cz', 'anscr_cz_enr.pdf'), ('sk', 'lps_sk_enr.pdf'), ('at', 'austrocontrol_at_enr.pdf'), ('dk', 'naviair_dk_enr.pdf'), ('ch', 'skyguide_ch_enr.pdf')):
+        zs[z] = holder['stale']({'code': 'inputs-changed', 'count': 1, 'names': [f], 'modified': 1})
+    general('modified alone')
+    c.ok(norm(longer) in norm(names()) and norm(short) not in norm(names()), norm(names()), 'every country of the group has a modified file alone: the sentence of today')
     c.check_errors()
