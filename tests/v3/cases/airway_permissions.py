@@ -312,7 +312,7 @@ def _base_of(meta=None):
         return view.to_view(plan.compute(request(), str(root), str(rad_file), str(fra_file)), request())
 
 
-@case('K1216', 'Airway permissions (14): the answer of the engine says the base it was computed on, `base: { fp, zones }` (SOG-0778) — on an invented base, `zones` is the zone that served, `fp` is 8 hexadecimal digits, the same base gives the same stamp, and a meta.json that differs (the parser version, a missing file, a file over the bound) gives another one; the answer carries no path and no text of the file',
+@case('K1216', 'Airway permissions (14): the answer of the engine says the base it was computed on, `base: { zones: { <id>: <8 hex> } }` (SOG-0778, one stamp PER zone) — on an invented base, the zone that served has an 8-digit stamp, the same base gives the same stamp, and a meta.json that differs (the parser version, a missing file, a file over the bound) gives another one; the answer carries no path and no text of the file',
       'K', static=True, tags=('airway-permissions',),
       rule='SOG-0778 (the ergonomist, 2 Dec 2026): the stamp of the base in the answer of the engine, a closed value that the screen compares and never shows')
 def k1216(c):
@@ -322,8 +322,8 @@ def k1216(c):
     none = _base_of(None)
     big = _base_of(b'{"parserVersion": 31, "pad": "' + b'x' * 300000 + b'"}')
     stamps = [r['base'] for r in (one, again, other, none, big)]
-    c.eq((stamps[0]['zones'], bool(re.fullmatch(r'[0-9a-f]{8}', stamps[0]['fp'])), sorted(stamps[0])), (['zz'], True, ['fp', 'zones']), 'one zone served; the stamp is 8 hexadecimal digits; nothing else is in it', what='form')
-    c.eq((stamps[0] == stamps[1], len({s['fp'] for s in stamps})), (True, 4), 'the same base, the same stamp; a version, an absent file and a file over the bound make FOUR stamps in all', what='stability and difference')
+    c.eq((sorted(stamps[0]), sorted(stamps[0]['zones']), bool(re.fullmatch(r'[0-9a-f]{8}', stamps[0]['zones']['zz']))), (['zones'], ['zz'], True), 'one zone served; its stamp is 8 hexadecimal digits; no overall stamp and nothing else is in the value', what='form')
+    c.eq((stamps[0] == stamps[1], len({s['zones']['zz'] for s in stamps})), (True, 4), 'the same base, the same stamp; a version, an absent file and a file over the bound make FOUR stamps in all', what='stability and difference')
     c.eq(('INVENTED' in json.dumps(one['base']), tempfile.gettempdir() in json.dumps(one['base'])), (False, False), 'no text of the file and no path in the stamp', what='closed value')
     _tools()
     from route_engine import base_stamp as S
@@ -371,18 +371,19 @@ def k1217(c):
     def parts(result, level_table=table):
         with patch.object(S.level_rule, 'load', return_value=level_table):
             return S.parts_of(Nav, result)
-    fp = lambda p: S.answer([p])['fp']
+    fp = lambda p: S.answer([p])['zones']['fr']
     france, france2, nothing = parts(route(['fr'])), parts(route(['fr']), dict(table, lower=[[1, 3], [2, 6]])), parts(route(['fr']), None)
     c.eq((sorted(france), fp(france) != fp(france2), fp(france) != fp(nothing)), (['fr', 'levels_fr'], True, True), 'France served: the table of levels is in the stamp; another table, or none, is another stamp', what='levels_fr')
     foreign = parts(route(['ed', 'nat', 'qq'], 'EDAA', 'XXXX'))
     fallback = parts(route(['ed', 'ed'], 'XXXX', 'XXXX', src='xplane'))
-    c.eq((sorted(foreign), S.answer([foreign])['zones'], fallback), (['ed'], ['ed'], {}), 'a zone with its base: in; NAT, a zone with no base read (an unknown name), an aerodrome without a zone: out; the legs of the X-Plane fallback: out; the table of France is not in the stamp when `fr` did not serve', what='scope')
+    c.eq((sorted(foreign), sorted(S.answer([foreign])['zones']), fallback), (['ed'], ['ed'], {}), 'a zone with its base: in; NAT, a zone with no base read (an unknown name), an aerodrome without a zone: out; the legs of the X-Plane fallback: out; the table of France is not in the stamp when `fr` did not serve', what='scope')
     fallback_zone = parts(route(['zz'], 'XXXX', 'XXXX'))
     c.eq((fallback_zone, parts({'ok': False, 'legs': route(['fr'])['legs']}), parts(None)), ({}, {}, {}), 'a zone that the fallback alone covers has no base read; a route that did not come out serves nothing', what='no base')
     union = S.answer([france, foreign, None, {}, 'x'])
-    c.eq((union['zones'], S.answer([{}, {}])), (['ed', 'fr'], None), 'the union of the routes of an answer; none served: no stamp', what='union')
+    c.eq((sorted(union['zones']), S.answer([{}, {}])), (['ed', 'fr'], None), 'the union of the routes of an answer; none served: no stamp', what='union')
+    c.eq((S.answer([foreign])['zones']['ed'], S.answer([france])['zones']['fr']), (union['zones']['ed'], union['zones']['fr']), 'ONE stamp PER zone: the stamp of a zone is the same whichever other zones the route served (two routes on one base do not disagree)', what='independence')
     many = {f'z{n:02d}': f'z{n:02d}|c|1|s' for n in range(80)}
-    c.eq((len(S.answer([many])['zones']), S.answer([{'Bad Id': 'x', 'ok1': 'ok1|c|1|s'}])['zones']), (60, ['ok1']), 'at most 60 zones; an identifier that is not one is dropped', what='bounds')
+    c.eq((len(S.answer([many])['zones']), sorted(S.answer([{'Bad Id': 'x', 'ok1': 'ok1|c|1|s'}])['zones'])), (60, ['ok1']), 'at most 60 zones; an identifier that is not one is dropped', what='bounds')
 
 
 @case('K1218', 'Airway permissions (16): the reason for a level outside the bounds of a leg carries a CODE and closed VALUES, and says whether the bound APPLIED comes from a NOTE of the leg or from the COLUMN (SOG-0779) — a ceiling FL240 of the note: `level_above_ceiling`, `note: true`, `upper_from_note` true on the leg; the same ceiling in the column: `note: false`, `upper_from_note` false; the same for the floor 12,000 ft and `level_below_floor`; a note LOOSER than the column is the column',
