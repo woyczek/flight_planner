@@ -3763,30 +3763,6 @@ export const TX = {
       '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
       '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
     ],
-    handFiles: [
-      '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
-      '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
-      '{s}: {n} Dateien des gültigen Zyklus auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
-      '{s}: {n} archivos del ciclo vigente por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
-    ],
-    handFile: [
-      '{s} : le fichier du cycle en vigueur est à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
-      '{s}: the file of the cycle in force is to take by hand on the site of the source, then “Choose the file…”, below.',
-      '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
-      '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
-    ],
-    handFiles: [
-      '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
-      '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
-      '{s}: {n} Dateien des gültigen Zyklus auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
-      '{s}: {n} archivos del ciclo vigente por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
-    ],
-    handFile: [
-      '{s} : le fichier du cycle en vigueur est à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
-      '{s}: the file of the cycle in force is to take by hand on the site of the source, then “Choose the file…”, below.',
-      '{s}: die Datei des gültigen Zyklus ist auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
-      '{s}: el archivo del ciclo vigente se toma a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
-    ],
     fetchFailed: ['{s} : la prise sur le site a échoué. Réessayez, ou déposez {w} à la main.',
       '{s}: the taking from the site failed. Try again, or deposit {w} by hand.',
       '{s}: die Übernahme von der Webseite ist fehlgeschlagen. Versuchen Sie es erneut oder hinterlegen Sie {w} von Hand.',
