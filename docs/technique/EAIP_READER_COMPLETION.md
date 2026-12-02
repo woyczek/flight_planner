@@ -222,3 +222,34 @@ Seven cases on invented labels and the fictional route of the suite (K1151-K1157
 cover the measured suffixes, the unsupported notes, the beacon names, the direction
 qualification, the roles kept, the repeated annotation, the conflicts of position
 and the bound of a label.
+
+## OCR narrative STAR and prefix-DMS appendix
+
+`tools/proc_narrative_star.read(pages)` reads, from the positioned words of at most
+four pages of one chart, the family that has a STAR NAME / PROCEDURE pair of
+columns, a From / To narrative with minimum altitudes and a speed cap at the
+destination, and a WP ID / Latitude / Longitude appendix with hemisphere-prefix
+DMS coordinates. The columns are measured from their headings, never from an
+absolute position (a translation or a scale of the page changes nothing). The
+chart identity (aerodrome, runways, printed date) must agree on every page; the
+datum (WGS-84) and the altitude unit (feet) are known only when printed on a page
+of the same chart, otherwise they stay unknown and are said unread. The speed cap
+is attached to the destination point. The transition altitude and the RNAV / GNSS
+statement are read only beneath their own explicit headings; a nearby label
+cannot give them.
+
+Every word has a confidence and, from the bounded child, a second, independent
+reading of its box. The reader keeps both readings and requires ONE typed
+interpretation: two competing numbers or coordinates refuse the affected
+procedure or table, a low confidence is unread, and a letter O is never read as a
+zero. Extra or unknown prose is never discarded: it refuses the procedure. The
+result always carries `status: ocr-unverified`, `verificationRequired: true` and
+`complete: false`; the geometry of the drawn route, the path terminators, the
+verification of the OCR and the notes of the chart stay listed as unread. This
+family adds no installed or operationally validated procedure, and it is not
+called by anything yet.
+
+Eighteen cases on invented words (K1161-K1178, `tests/v3/cases/proc_narrative_star.py`)
+cover the fields, the units and the datum, mixed pages, conflicting readings, the
+refusals, the bounds, the invariance of the placement, the hemispheres and the
+explicit contexts. Original chart text and coordinates are never fixtures.
