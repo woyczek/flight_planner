@@ -1018,7 +1018,7 @@ def k109(c):
               'nl': ('failed', 'failed', True), 'fr': ('stale', 'source-newer', True), 'gb': ('stale', 'source-old', False)},
              'one state per zone: de (not dated: a cycle changing makes it nothing) up to date; it never built; dk old parser; no inputs changed; se files missing; nl failed; fr source newer than the build; gb dated source older than the cycle in force (nothing to build)', what='states')
         c.eq((z['dk']['reason'], z['no']['reason'], z['se']['reason'], z['fr']['reason'], z['gb']['reason'], z['nl']['reason']),
-             ({'code': 'parser-old', 'built': 13, 'current': parser}, {'code': 'inputs-changed', 'count': 1, 'names': ['openaip/no_asp.geojson']}, {'code': 'files-missing', 'count': 2},
+             ({'code': 'parser-old', 'built': 13, 'current': parser}, {'code': 'inputs-changed', 'count': 1, 'names': ['openaip/no_asp.geojson'], 'modified': 1}, {'code': 'files-missing', 'count': 2},
               {'code': 'source-newer', 'source': 'sia', 'cycle': '2026-10-29', 'built': '2026-10-01'}, {'code': 'source-old', 'source': 'nats', 'cycle': '2026-10-01', 'current': '2026-10-29'}, {'code': 'failed', 'error': 'page-error', 'message': 'AIXM4.5_all_FR_OM_2026-10-01.xml : HTTP 404'}),
              'the reasons are codes with their parameters (the page says them in four languages)', what='reasons')
         c.eq((r['counts'], r['current'], r['parserVersion']), ({'up-to-date': 1, 'never-built': 1, 'stale': 5, 'failed': 1}, '2026-10-29', parser), 'the counts, the cycle in force and the parser version', what='counts')
@@ -4078,6 +4078,131 @@ def k1111(c):
         z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['cz'], 'personal': []}), ctx)['zones']['cz']
         g = z['gains']['waitsTick'][0]
         c.eq((z['state'], sorted(g), [isinstance(x, str) and bool(x.strip()) for x in g['label']]), ('up-to-date', ['id', 'kind', 'label'], [True] * 4), 'the zone stays up to date; the waiting gain has the same shape and the same four-language words as a relecture', what='shape')
+
+
+def _built_with_record(data, ST, BA, SB, cur, zone, version, files, personal=()):
+    """A country BUILT with the record that `base/build` writes (base.py: the signature of the files that the build reads, the list `personal` of that build), the box declaring `personal` at that build; with its points."""
+    _gain_zone(data, ST, BA, zone, version, cur, files)
+    d = data / 'sia' / 'base' / zone / cur
+    for k in ('points', 'airways'):
+        (d / f'{k}.json').write_text(json.dumps({'schema': 2, 'zone': zone, 'cycle': cur, 'kind': k, 'data': [{'id': 'AXOPA'}] if k == 'points' else []}), encoding='utf-8')
+    SB.write_record(str(data), zone, cycle=cur, builtAt='2026-12-02T10:00:00Z', parserVersion=version, personal=list(personal), inputs=SB.signature(SB.inputs_of(str(data), zone, list(personal)), None))
+
+
+@case('K1134', 'base/status (SOG-0773): `personalUnread` — the sources of the personal licence whose file is on the workstation and that the build in place did not read for lack of the tick; identifiers only; it stays after a reread without the tick (when the gain is gone), goes once the box declares the source, is empty for a source that is not personal, and coexists with `waitsTick`',
+      'K', static=True, tags=('personal-use',),
+      rule='SOG-0773 (the ergonomist, 2 Dec 2026): « base/status donne, dans une liste à part, par zone, les sources personal dont le fichier est présent mais n\'a pas été lu faute de coche. La liste est fermée et bornée, avec des identifiants de source seulement, jamais de chemin ni de nom de fichier. » — played on trees that carry the record of the build, as base.py writes it')
+def k1134(c):
+    RJ, BS, AF, DS = _mods()
+    AC = importlib.import_module('aero_cycles')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    cz = 'zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        ctx = {'data': str(data), 'downloads': lambda: []}
+
+        def read(personal, zones):
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': list(zones), 'personal': personal}), ctx)['zones']
+            return {k: (z[k]['state'], z[k]['personalUnread'], [g['id'] for g in z[k]['gains']['waitsTick']], [g['id'] for g in z[k]['gains']['redo']]) for k in zones}
+        # built by the reader 31 with no tick: the gain waits AND the file is said unread
+        _built_with_record(data, ST, BA, SB, cur, 'cz', 31, [cz])
+        c.eq(read([], ['cz'])['cz'], ('up-to-date', ['anscr'], ['v32-airway-level-series'], []), 'built without the tick, the file of ANSCR on the workstation: the source is listed, and the gain waits for the tick (both at once)', what='waits')
+        # the pilot REREADS without the tick (the build record of a build by the current reader, the box not declaring the source): the gain is gone, the source stays listed
+        _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), [cz])
+        c.eq(read([], ['cz'])['cz'], ('up-to-date', ['anscr'], [], []), 'a reread without the tick: the gain disappears, the list still says that the file of ANSCR was not read', what='reread no tick')
+        # the box declares the source: it is no longer « unread for lack of the tick » (the reason of the rebuild says it, K1135)
+        c.eq(read(['anscr'], ['cz'])['cz'][:2], ('stale', []), 'the box ticked: the list is empty', what='ticked')
+        # a source that is not personal: never listed
+        _built_with_record(data, ST, BA, SB, cur, 'fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])
+        c.eq(read([], ['fr'])['fr'][1], [], 'a source that is not personal is never listed', what='not personal')
+        # built WITH the tick, then the box is cleared: the reason `personal-undeclared` says it, the source was READ by the build: not listed
+        _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), [cz], personal=['anscr'])
+        got = status(RJ.Job('base', 'status', {}), check_s({'zones': ['cz'], 'personal': []}), ctx)['zones']['cz']
+        c.eq((got['personalUnread'], [r['code'] for r in got['reasons']]), ([], ['personal-undeclared']), 'a source that the build READ and that the box no longer declares is `personal-undeclared`, not « unread »', what='undeclared')
+        # identifiers only, from the closed list, bounded
+        every = status(RJ.Job('base', 'status', {}), check_s({'zones': ['cz', 'fr'], 'personal': []}), ctx)['zones']
+        listed = [x for z in every.values() for x in z['personalUnread']]
+        c.eq(all(isinstance(x, str) and x in AC.PERSONAL_CYCLED and '/' not in x and '.' not in x for x in listed) and all(len(z['personalUnread']) <= len(AC.PERSONAL_CYCLED) for z in every.values()), True, 'only identifiers of the closed list of the personal sources, never a path or a file name', what='closed')
+
+
+@case('K1135', 'base/status (SOG-0773, point 8): once the box declares a source that the build in place had not read, the reason of the rebuild NAMES it (`firstRead`, with `modified` = 0) and is not « one source file modified »; a real modification of a file that the build had read, and a NEW file of a source that it had read, carry `modified` and no `firstRead`',
+      'K', static=True, tags=('personal-use',),
+      rule='SOG-0773 point 8 (the ergonomist): « après la coche, la raison de reconstruction nomme cette source, et non « 1 fichier source modifié » » — the launcher tells the two apart by the record of the build (`inputs` and `personal`): a file that the record does not know, of a personal source that its `personal` list does not hold, is a FIRST reading')
+def k1135(c):
+    RJ, BS, AF, DS = _mods()
+    AC = importlib.import_module('aero_cycles')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    lps = 'zones/sk/lps_sk_enr_2026-11-26_2026-12-01.geojson'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        ctx = {'data': str(data), 'downloads': lambda: []}
+
+        def reason(personal, zone):
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': [zone], 'personal': personal}), ctx)['zones'][zone]
+            r = next((x for x in z['reasons'] if x['code'] == 'inputs-changed'), None)
+            return (z['state'], None if r is None else (r['count'], r['modified'], r.get('firstRead')), z['personalUnread'])
+        # built by the launcher WITHOUT the tick; the file of LPS on the workstation; then the box declares LPS
+        _built_with_record(data, ST, BA, SB, cur, 'sk', SB.parser_version(), [lps, 'openaip/sk_asp.geojson'])
+        c.eq(reason(['lps'], 'sk'), ('stale', (1, 0, ['lps']), []), 'the first reading of LPS: one file, none modified, LPS named', what='first read')
+        # a REAL modification: built WITH the tick (the record holds LPS and the signature of its file), then the file changes
+        _built_with_record(data, ST, BA, SB, cur, 'sk', SB.parser_version(), [lps, 'openaip/sk_asp.geojson'], personal=['lps'])
+        (data / 'sia' / lps).write_text('changed', encoding='utf-8')
+        c.eq(reason(['lps'], 'sk'), ('stale', (1, 1, None), []), 'a file that the build had read and that changed: one modification, no first reading', what='modified')
+        # a NEW file of a source that the build had read (another amendment of LPS): a modification, not a first reading
+        _built_with_record(data, ST, BA, SB, cur, 'sk', SB.parser_version(), [lps, 'openaip/sk_asp.geojson'], personal=['lps'])
+        (data / 'sia' / 'zones' / 'sk' / 'lps_sk_enr_2026-12-01_2026-12-02.geojson').write_text('x', encoding='utf-8')
+        c.eq(reason(['lps'], 'sk')[1:], ((1, 1, None), []), 'a new file of a source that the build had read is a modification, not the first reading of the source', what='new file')
+        # both at once: the first reading of ANSCR and the change of a file of LPS read before — a country with the two sources
+        _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'])
+        c.eq(reason(['anscr'], 'cz'), ('stale', (1, 0, ['anscr']), []), 'one more country: the same (the record says that ANSCR was not read)', what='cz')
+        # a record with no list `personal` (an old record): nothing is claimed
+        rec = SB.read_record(str(data), 'cz')
+        SB.write_record(str(data), 'cz', **{k: v for k, v in rec.items() if k not in ('zone', 'personal')})
+        c.eq(reason(['anscr'], 'cz')[1], (1, 1, None), 'a record that does not say which sources it read: the launcher does not guess, it is a plain change', what='old record')
+
+
+@case('K1136', 'base/status (SOG-0773): the record of the build is read as UNTRUSTED — a list `personal` with an element that is not a string (a list, a dictionary, a number) does not raise, the strings only count; a `personal` that is not a list claims nothing',
+      'K', static=True, tags=('personal-use',),
+      rule='SOG-0773 (BUGS, after the debt noted by Security on 2 Dec): the verb never falls on the content of a file of data/local — `data/local/build/<zone>.json` is read as not trusted')
+def k1136(c):
+    RJ, BS, AF, DS = _mods()
+    AC = importlib.import_module('aero_cycles')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    lps = 'zones/sk/lps_sk_enr_2026-11-26_2026-12-01.geojson'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        ctx = {'data': str(data), 'downloads': lambda: []}
+        _built_with_record(data, ST, BA, SB, cur, 'sk', SB.parser_version(), [lps, 'openaip/sk_asp.geojson'])
+        record = SB.read_record(str(data), 'sk')
+        got = {}
+        for label, personal in (('hostile', [[], {}, 3, None, 'lps']), ('not a list', 'lps'), ('only hostile', [[], {}])):
+            SB.write_record(str(data), 'sk', **{**{k: v for k, v in record.items() if k != 'zone'}, 'personal': personal})
+            for declared in ([], ['lps']):
+                try:
+                    z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['sk'], 'personal': declared}), ctx)['zones']['sk']
+                    r = next((x for x in z['reasons'] if x['code'] == 'inputs-changed'), None)
+                    got[(label, tuple(declared))] = (z['personalUnread'], None if r is None else (r['modified'], r.get('firstRead')))
+                except Exception as e:      # the verb must NEVER fall on the content of that file
+                    got[(label, tuple(declared))] = type(e).__name__
+        c.eq(got, {('hostile', ()): ([], None), ('hostile', ('lps',)): ([], (1, None)),
+                   ('not a list', ()): (['lps'], None), ('not a list', ('lps',)): ([], (1, None)),
+                   ('only hostile', ()): (['lps'], None), ('only hostile', ('lps',)): ([], (0, ['lps']))},
+             'no exception: a `personal` that holds the string « lps » among hostile elements says LPS was read — not listed, and its file that the record does not know is a modification, not a first reading; a `personal` that is not a list claims nothing (listed unticked, a plain change ticked); one with no string at all says nothing was read: listed unticked, the first reading of LPS ticked', what='untrusted record')
 
 
 @case('K523', 'The table of gains (tools/base_gains.py) is complete: every reader version above 28 up to the current one has its line (or a `nogain` line), one sentence per language, a known kind, unique ids — no version of the reader without its line (SOG-0568)', 'K', static=True,
