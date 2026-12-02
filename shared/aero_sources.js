@@ -210,6 +210,9 @@
     cls: z.cls || '',
     name: z.name || z.key || '',
     key: z.key || z.name || '',
+    ...(typeof z.code === 'string' && /^[A-Z0-9]{2,12}$/.test(z.code) ? {
+      code: z.code
+    } : {}),
     lower: z.lower || '',
     upper: z.upper || '',
     azba: false,
@@ -463,6 +466,7 @@
           name: dfs && /^[RD]$/.test(type) ? dfsName(text(s, 'designator'), text(s, 'name')) : text(s, 'name') || text(s,
             'designator'),
           key: text(s, 'designator') || idOf(f),
+          code: text(s, 'designator'),
           upper: limit(up?.textContent, up?.getAttribute('uom'), text(v, 'upperLimitReference')),
           lower: limit(lo?.textContent, lo?.getAttribute('uom'), text(v, 'lowerLimitReference')),
           act: /NOTAM/i.test(notes) ? 'NOTAM' : activable(type) ? 'activable' : '',

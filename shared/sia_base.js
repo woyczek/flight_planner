@@ -30,7 +30,7 @@
   const COMPAT =
     14; // plus ancien format encore utilisable tel quel (15 n'ajoute que aero.vrp ; 17 à 21 ne changent pas le format : une base 14 à 20 se lit, signalée « outdated »)
   const VERSION =
-    32; // 32: preserve published GeoJSON airway directions and directional altitude restrictions through build/export; rebuild affected zones. 31 : les espaces SANS surface propre qui prennent la projection horizontale d'un autre (la UIR de Londres, celle de la FIR : un renvoi par identifiant, borné) et les zones de route libre (« EGTT FRA WEST », type FRA) du fichier AIXM d'un État (SOG-0513 lot C : le moteur teste un direct contre l'espace « au-dessus de FL245, hors de la route libre ») ; 30 : les terrains de l'Allemagne à indicatif OACI (AD, HP, LS) et leurs pistes (jeux « ED AirportHeliport » et « ED Runway » de la DFS, lus l'un après l'autre avec une table commune) ; les espaces de l'Allemagne lus dans le jeu « ED Airspace StrokedBorders » de la DFS (CTR, TMA par ses gradins, R, D, RMZ, TMZ, ATZ ; AeroSources.aixm5 avec source « dfs », les gradins d'un même fichier ne se dédoublonnent pas entre eux ; la DFS passe avant openAIP, qui reste le repli) : la zone de est à reconstruire ; 29 : le nom usuel (uname) des espaces R / D / P de France (XML_SIA NomUsuel, joint par territoire + type + nom à l'AIXM), les horaires (hours) et remarques (rem) des fichiers GeoJSON (FAA / NAV CANADA : TIMESOFUSE ; openAIP : ses vrais horaires, jamais le « 00:00-00:00 » par défaut, et ses remarques) ; 28 : les ILS, LOC, GLS et MLS des fichiers AIXM 5.1 (NATS, ENAIRE) comme balises `ILS` (id, name « EGLL 27L », freq, ad, rwy, bearing, dme ; loc / sys quand ce n'est pas un ILS complet), au lieu d'être sautés (avant : la France seule avait des ILS) ; 27 : le genre du terrain (type : AD, AH, HP, MIL) dans l'index léger des terrains, et la plus longue piste en dur (hardLen) des terrains AIXM 5.1 (NATS, ENAIRE : la longueur nominale des pistes à revêtement dur) ; 26 : les FIR et UIR des sources qui les portent (openAIP, AIXM 5.1 ; avant : la France seulement), contours simplifiés à 0,01° ; 25 : longueur de la plus longue piste en dur (hardLen) dans l'index léger des terrains (aeroindex), pour proposer les principaux terrains d'un pays ; 24 : horaires (hours) et remarques (rem) d'AIP des espaces, tels que la source les publie (SIA : txtRmkWorkHr, Timsh, txtRmk ; AIXM 5.1 : notes), les zones construites avant n'en ont pas ; 23 : les extrémités d'un tronçon AIXM 5.1 sans point dans le fichier (DFS) sont nommées par la référence et placées par la courbe du tronçon ; 22 : sens des voies aériennes (dir : F, B ou FB, d'après le SIA, NATS / ENAIRE et X-Plane ; absent : la source ne le dit pas ; les zones construites avant n'ont pas dir) ; 13 : gestionnaire (admin) et mode d'activation (act) des espaces AIXM ; 14 : voies aériennes (aero.airways) ; 15 : points de report VFR (aero.vrp) ; 16 : sources (src) et données d'autres pays (shared/aero_sources.js) ; 17 : un seul point de report VFR par point (le jumeau nu d'openAIP n'est plus ajouté à celui du SIA, AeroSources.merge) ; 18 : limites des espaces OpenAir d'X-Plane en pieds (le M de « MSL » n'est plus des mètres, AeroSources.openair : les zones construites avant sont à reconstruire) ; 19 : secteurs d'une même famille qui se recouvrent avec des planchers différents, signalés (ovl sur les espaces, overlaps dans le meta de la zone ; les zones construites avant n'ont ni l'un ni l'autre) ; 20 : pistes des terrains d'openAIP (bearing, hardLen, water, runways) et magVar, comme le SIA les donne à la France (AeroSources.geojson ; les zones construites avant ne les ont pas) ; 21 : un espace de classe E plafonné au plancher de la classe A de son État (États-Unis, Canada : 17 999 ft AMSL au lieu du « FL 600 » d'openAIP), capped: 'classA'
+    33; // 33: preserve official AIXM 5.1 volume designators and join SIA bounds/hours/notes; rebuild affected zones. 32: preserve published GeoJSON airway directions and directional altitude restrictions through build/export; rebuild affected zones. 31 : les espaces SANS surface propre qui prennent la projection horizontale d'un autre (la UIR de Londres, celle de la FIR : un renvoi par identifiant, borné) et les zones de route libre (« EGTT FRA WEST », type FRA) du fichier AIXM d'un État (SOG-0513 lot C : le moteur teste un direct contre l'espace « au-dessus de FL245, hors de la route libre ») ; 30 : les terrains de l'Allemagne à indicatif OACI (AD, HP, LS) et leurs pistes (jeux « ED AirportHeliport » et « ED Runway » de la DFS, lus l'un après l'autre avec une table commune) ; les espaces de l'Allemagne lus dans le jeu « ED Airspace StrokedBorders » de la DFS (CTR, TMA par ses gradins, R, D, RMZ, TMZ, ATZ ; AeroSources.aixm5 avec source « dfs », les gradins d'un même fichier ne se dédoublonnent pas entre eux ; la DFS passe avant openAIP, qui reste le repli) : la zone de est à reconstruire ; 29 : le nom usuel (uname) des espaces R / D / P de France (XML_SIA NomUsuel, joint par territoire + type + nom à l'AIXM), les horaires (hours) et remarques (rem) des fichiers GeoJSON (FAA / NAV CANADA : TIMESOFUSE ; openAIP : ses vrais horaires, jamais le « 00:00-00:00 » par défaut, et ses remarques) ; 28 : les ILS, LOC, GLS et MLS des fichiers AIXM 5.1 (NATS, ENAIRE) comme balises `ILS` (id, name « EGLL 27L », freq, ad, rwy, bearing, dme ; loc / sys quand ce n'est pas un ILS complet), au lieu d'être sautés (avant : la France seule avait des ILS) ; 27 : le genre du terrain (type : AD, AH, HP, MIL) dans l'index léger des terrains, et la plus longue piste en dur (hardLen) des terrains AIXM 5.1 (NATS, ENAIRE : la longueur nominale des pistes à revêtement dur) ; 26 : les FIR et UIR des sources qui les portent (openAIP, AIXM 5.1 ; avant : la France seulement), contours simplifiés à 0,01° ; 25 : longueur de la plus longue piste en dur (hardLen) dans l'index léger des terrains (aeroindex), pour proposer les principaux terrains d'un pays ; 24 : horaires (hours) et remarques (rem) d'AIP des espaces, tels que la source les publie (SIA : txtRmkWorkHr, Timsh, txtRmk ; AIXM 5.1 : notes), les zones construites avant n'en ont pas ; 23 : les extrémités d'un tronçon AIXM 5.1 sans point dans le fichier (DFS) sont nommées par la référence et placées par la courbe du tronçon ; 22 : sens des voies aériennes (dir : F, B ou FB, d'après le SIA, NATS / ENAIRE et X-Plane ; absent : la source ne le dit pas ; les zones construites avant n'ont pas dir) ; 13 : gestionnaire (admin) et mode d'activation (act) des espaces AIXM ; 14 : voies aériennes (aero.airways) ; 15 : points de report VFR (aero.vrp) ; 16 : sources (src) et données d'autres pays (shared/aero_sources.js) ; 17 : un seul point de report VFR par point (le jumeau nu d'openAIP n'est plus ajouté à celui du SIA, AeroSources.merge) ; 18 : limites des espaces OpenAir d'X-Plane en pieds (le M de « MSL » n'est plus des mètres, AeroSources.openair : les zones construites avant sont à reconstruire) ; 19 : secteurs d'une même famille qui se recouvrent avec des planchers différents, signalés (ovl sur les espaces, overlaps dans le meta de la zone ; les zones construites avant n'ont ni l'un ni l'autre) ; 20 : pistes des terrains d'openAIP (bearing, hardLen, water, runways) et magVar, comme le SIA les donne à la France (AeroSources.geojson ; les zones construites avant ne les ont pas) ; 21 : un espace de classe E plafonné au plancher de la classe A de son État (États-Unis, Canada : 17 999 ft AMSL au lieu du « FL 600 » d'openAIP), capped: 'classA'
   const SCRIPT_URL = document.currentScript?.src || location.href;
   /** URL d'un fichier de l'application (chemin depuis la racine : « shared/carto/… »). */
   const appUrl = path => new URL('../' + path, SCRIPT_URL).href;
@@ -1027,8 +1027,7 @@
     }
     return [...grouped.values()];
   }
-  /** SOG-0749 (lot 1) : l'identifiant (codeId) que l'AIXM 4.5 donne aux FIR, aux UIR et aux cellules de route libre (un Ase de type RAS et de type local FRA : « LFFRASW » pour « FRANCE FRA - SOUTH-WEST CELL »). L'XML_SIA, d'où la base tient ces espaces,
-   *  n'a que leur type et leur nom : l'identifiant du RAD (LFFRASW, LFRRACC sans « ACC »…) était perdu. [{ type, name (majuscules, espaces repliés), code }] ; un code mal formé n'est pas gardé. */
+  /** Exact AIXM 4.5 FIR/UIR/FRA identity plus optional published vertical/activity metadata. No default bounds or hours. */
   function parseAixmCodes(doc) {
     const out = [];
     for (const ase of doc.getElementsByTagName('Ase')) {
@@ -1037,30 +1036,65 @@
       const raw = txt(uid, 'codeType').toUpperCase(),
         type = raw === 'RAS' && txt(ase, 'txtLocalType').toUpperCase() === 'FRA' ? 'FRA' : raw,
         code = txt(uid, 'codeId').trim();
-      if (/^(FIR|UIR|FRA)$/.test(type) && /^[A-Z0-9]{2,12}$/.test(code)) out.push({
+      if (!/^(FIR|UIR|FRA)$/.test(type) || !/^[A-Z0-9]{2,12}$/.test(code)) continue;
+      // Same published units as parseAixmAirspaces; no guessed vertical range.
+      const limit = suffix => {
+        const ref = txt(ase, 'codeDistVer' + suffix).toUpperCase(),
+          value = txt(ase, 'valDistVer' + suffix),
+          unit = txt(ase, 'uomDistVer' + suffix).toUpperCase();
+        if (!/^\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(+value)) return '';
+        if (unit === 'FL' && (!ref || ref === 'STD')) return 'FL ' + value;
+        if (!/^(FT|M)$/.test(unit) || !/^(ALT|HEI)$/.test(ref)) return '';
+        if (ref === 'HEI' && +value === 0) return 'SFC';
+        return `${value} ${unit === 'M' ? 'm' : 'ft'} ${ref === 'HEI' ? 'ASFC' : 'AMSL'}`;
+      };
+      const volume = {
+        lower: limit('Lower'),
+        upper: limit('Upper'),
+        hours: aixmHours(ase),
+        act: activationOf(txt(ase, 'txtRmk')).act,
+        rem: aipLines(txt(ase, 'txtRmk'))
+      };
+      const hasVolume = volume.lower || volume.upper || volume.hours.length || volume.act || volume.rem.length;
+      out.push({
         type,
         name: txt(ase, 'txtName').replace(/\s+/g, ' ').trim().toUpperCase(),
-        code
+        code,
+        ...(hasVolume ? {
+          volume
+        } : {})
       });
     }
     return out;
   }
-  /** SOG-0749 (lot 1) : l'identifiant va aux FIR, UIR et cellules FRA de l'XML_SIA qui ont le même type et le même nom ; `code` est ajouté, jamais remplacé ; deux identifiants différents pour un même type et un même nom : aucun
-   *  (rien n'est deviné). Rien ne lit encore ce champ. Rend le nombre d'espaces qui l'ont reçu. */
+  /** Exact type/name join. Keep existing codes and metadata; conflicting source records do not create a blended volume. Rings are untouched. Returns the number of codes assigned. */
   function joinCodes(airspaces, codes) {
-    const by = new Map;
+    const by = new Map,
+      signature = c => JSON.stringify([c.code, c.volume || null]);
     for (const c of codes || []) {
       const k = c.type + '|' + c.name;
-      by.set(k, by.has(k) && by.get(k) !== c.code ? null : c.code);
+      if (!by.has(k)) by.set(k, c);
+      else if (!by.get(k) || signature(by.get(k)) !== signature(c)) by.set(k, null);
     }
     let n = 0;
     for (const a of airspaces || []) {
-      if (a.code || !/^(FIR|UIR|FRA)$/.test(a.type)) continue;
-      const code = by.get(a.type + '|' + String(a.name || '').replace(/\s+/g, ' ').trim().toUpperCase());
-      if (code) {
-        a.code = code;
+      if (!/^(FIR|UIR|FRA)$/.test(a.type)) continue;
+      const record = by.get(a.type + '|' + String(a.name || '').replace(/\s+/g, ' ').trim().toUpperCase());
+      if (!record || (a.code && a.code !== record.code)) continue;
+      if (!a.code) {
+        a.code = record.code;
         n++;
       }
+      if (!record.volume) continue;
+      // Existing metadata is preserved. Conflicts never create a blended volume.
+      const keys = ['lower', 'upper', 'hours', 'act', 'rem'];
+      const present = v => v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length);
+      if (keys.some(k => present(a[k]) && JSON.stringify(a[k]) !== JSON.stringify(record.volume[k]))) continue;
+      for (const k of keys)
+        if (!present(a[k])) {
+          const value = record.volume[k];
+          a[k] = Array.isArray(value) ? value.slice() : value;
+        }
     }
     return n;
   }

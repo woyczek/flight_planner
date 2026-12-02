@@ -4012,8 +4012,8 @@ def k522(c):
              {'fr': ('up-to-date', False), 'gb': ('up-to-date', False), 'it': ('up-to-date', False), 'se': ('up-to-date', False), 'dk': ('stale', True), 'no': ('up-to-date', False), 'nl': ('stale', True)},
              'built by an older reader (28, 30): up to date, nothing to rebuild; below the format the page reads (13): to rebuild, with its reason; a missing file: to rebuild', what='states')
         c.eq([x['code'] for x in z['dk']['reasons']], ['parser-old'], '`parser-old` stays for the format the page no longer reads', what='parser-old')
-        c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names'], ['fr-levels-table']), 'France read by 28: the usual names (a relecture), and the levels table never read (an update)', what='fr')
-        c.eq((ids('gb', 'redo'), ids('gb', 'update')), (['v31-gb-uir-fra'], []), 'the United Kingdom read by 30: the London UIR (a relecture)', what='gb')
+        c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table']), 'France read by 28: the usual names and the limits and hours of its FIR, UIR and free-route areas (a relecture), and the levels table never read (an update)', what='fr')
+        c.eq((ids('gb', 'redo'), ids('gb', 'update')), (['v31-gb-uir-fra'], []), 'the United Kingdom read by 30: the London UIR (a relecture; the official identifiers of version 33 are a `nogain` line: nothing more is offered)', what='gb')
         c.eq((ids('it', 'redo'), ids('it', 'update')), ([], []), 'a country no line names: nothing to offer, plain green', what='it')
         c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours'], []), 'by source: the openAIP airspaces on the workstation, read by 28', what='se')
         c.eq((ids('no', 'redo'), ids('no', 'update')), ([], []), 'no gain for a country the scope does not reach', what='no')
@@ -4052,6 +4052,13 @@ def k523(c):
     c.eq(sorted({g['kind'] for g in BG.GAINS if not g.get('nogain')} - set(BG.KINDS)), [], 'two kinds only: « absent » (a piece missing today) and « better »', what='kinds')
     c.eq(len({g['id'] for g in BG.GAINS}), len(BG.GAINS), 'unique ids', what='ids')
     c.eq([g['id'] for g in BG.GAINS if 'piece' in g and ('source' not in g or 'since' in g)], [], 'a piece gain names the source to download and carries no version', what='pieces')
+    redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True)['redo']]
+    c.eq(redo('cz', 31, ['anscr']), ['v32-airway-level-series'], 'a held eAIP airway source that publishes its levels by direction gets the gain of version 32 (its scope is proved by K1051)', what='v32 scope')
+    c.eq(redo('cz', 32, ['anscr']), [], 'a source already read by parser 32 is not offered that gain again', what='v32 read')
+    c.eq(redo('fr', 32, ['sia']), ['v33-fr-volume-limits'], 'France read by 32 is offered the limits and hours of its FIR, UIR and free-route areas', what='v33 fr')
+    c.eq((redo('fr', 33, ['sia']), redo('gb', 32, ['nats']), redo('es', 32, ['enaire']), redo('de', 32, ['dfs']), redo('it', 32, ['openaip'])), ([], [], [], [], []),
+         'read by 33 nothing is offered again; the official identifiers (NATS, ENAIRE, DFS) are a `nogain` line: no country goes to « relecture possible » for them', what='v33 codes')
+    c.eq((redo('fr', 33, ['enr51']), redo('it', 31, ['openaip'])), ([], []), 'a country that no line names (Italy), or France read by the current reader: nothing is offered', what='unrelated sources')
 
 
 @case('K524', 'base/fetch of a country that is UP TO DATE and lacks only a piece (France: the ENR 1.7 levels table) asks that page alone: no other source of the country is called again (SOG-0568)', 'K', static=True,

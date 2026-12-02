@@ -198,3 +198,8 @@ airports and points cover shared/alternative scope, unknown leaves, profile
 boundaries, numbered parents, malformed structures, NOT/ONLY violations with the
 static blocks, size bounds and a whole-flight compulsory condition. K371
 additionally protects the new form.
+
+
+## Exact volume evidence (2 December 2026)
+
+See [RAD volume resolution and evidence](FRA_GEOMETRY_CONTROL.md) for the source-to-base repairs, the bounded lookup of the volumes that a RAD rule names and the limits that remain. A spatial identity is resolved where it is published; the applicability of a volume stays unverifiable.

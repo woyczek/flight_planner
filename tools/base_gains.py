@@ -49,6 +49,13 @@ GAINS = (
                'airway levels published by direction (not there today)',
                'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)',
                'niveles de las aerovías publicados por sentido (hoy ausentes)']},
+    {'id': 'v33-fr-volume-limits', 'since': 33, 'kind': 'absent', 'zones': ('fr',),
+     'label': ['limites verticales et horaires des FIR, UIR et zones de route libre (absents aujourd’hui)',
+               'vertical limits and hours of the FIRs, UIRs and free-route areas (not there today)',
+               'Höhengrenzen und Zeiten der FIR, UIR und Gebiete mit freier Streckenführung (heute nicht vorhanden)',
+               'límites verticales y horarios de las FIR, UIR y zonas de ruta libre (hoy ausentes)']},
+    # les identifiants officiels des volumes (nats, enaire, dfs : le `designator` AIXM 5.1 ; sia : le codeId) : lus par le contrôle de route du RAD seulement, aucune fiche ne les montre ; la version a sa ligne, aucun pays n'est offert
+    {'id': 'v33-airspace-codes', 'since': 33, 'kind': 'absent', 'nogain': True},
     # hors version : une pièce que le code attend (SOG-0530 : la table des niveaux de croisière de l'ENR 1.7, lue pour la règle semi-circulaire)
     {'id': 'fr-levels-table', 'piece': ('route', 'levels_fr.json'), 'source': 'enr51', 'kind': 'absent', 'zones': ('fr',),
      'label': ['règle semi-circulaire (absente aujourd’hui)',

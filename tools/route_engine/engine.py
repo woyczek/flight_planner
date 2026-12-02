@@ -9,7 +9,7 @@ from . import planning
 from . import rad_flight
 from . import nav_data
 from . import nat_layer     # SOG-0263
-from . import geo, airway_permissions     # SOG-0468 (3) : la formule du grand cercle, une fois
+from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
 from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
@@ -1334,7 +1334,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             ad_end=l['start'] if far_end is l['end'] else l['end']
             ad_id,far_id,km=ad_end['id'],far_end['id'],l['nm']
             issue('REVUE',f"Réseau absent : la base n'a pas le réseau de cet État près de {ad_id} ; la route s'arrête au dernier point connu {far_id}, puis un direct de {km:.0f} NM jusqu'au terrain, simulation non validée (aucune route lue).")
-    candidates=rad.candidates(dep,arr,known_ids,used_routes | {alias for route_name in used_routes for alias in rad_flight.aliases(route_name)})
+    volume_lookup,candidates=rad_geometry.candidates(rad,nav,legs,dep,arr,known_ids,used_routes)      # la recherche des volumes publiés et des règles à juger : rad_geometry (le plafond de ce fichier se tient en sortant la logique)
     if request.get('unable_rnav'):
         for a,b,e in parsed:
             if e.get('kind') in ['SID','STAR','APPROACH_LINK']:
@@ -1366,11 +1366,11 @@ def assess(request,_nav=None,_rad=None,_path=None):
     elapsed=0.
     for leg in legs:
         leg['time_start_min']=elapsed;elapsed+=leg['nm']/(leg.get('planned_speed_kt') or options['speed_kt'])*60;leg['time_end_min']=elapsed
-    rad_summary=rad_flight.evaluate(rad,legs,dep,arr,when,candidates,set(nav.ids)|used_routes,fl,nav.airway_portion,natural=not marks and not written,locate=nav.positions)      # SOG-0513 (A) : sans changement de niveau dans la route, les règles de niveau jugent le profil du niveau déposé
+    rad_summary=rad_flight.evaluate(rad,legs,dep,arr,when,candidates,set(nav.ids)|used_routes,fl,nav.airway_portion,natural=not marks and not written,locate=nav.positions,volume_lookup=volume_lookup)      # SOG-0513 (A) : sans changement de niveau dans la route, les règles de niveau jugent le profil du niveau déposé
     atomic_ids={(b['sheet'],b['row']) for b in violations}
     not_verified=rad_flight.not_verified(rad,legs,dep,arr,candidates,set(nav.ids)|used_routes,nav.airway_portion,locate=nav.positions)      # SOG-0532 lot 2 : par État, le COMPTE des règles du RAD dont la cible est volée et non décidées (avec leur raison en code), et celui des règles qui ne visent qu'un espace inconnu ; la phrase « Règles RAD NON appliquées » (SOG-0501 (c)) n'est plus dite : une ligne par État
     for nv in not_verified:
-        issue('REVUE',f"RAD, État {nv['state']} : "+(f"{nv['flown']} règle(s) visent un tronçon ou un point de cette route et n'ont pas pu être vérifiées" if nv['flown'] else '')+(' ; ' if nv['flown'] and nv['spaces_only'] else '')+(f"{nv['spaces_only']} règle(s) ne visent qu'un espace que la base ne connaît pas" if nv['spaces_only'] else '')+'.','rad_unread',True,state=nv['state'],flown=nv['flown'],spaces_only=nv['spaces_only'])
+        issue('REVUE',f"RAD, État {nv['state']} : "+(f"{nv['flown']} règle(s) visent un tronçon ou un point de cette route et n'ont pas pu être vérifiées" if nv['flown'] else '')+(' ; ' if nv['flown'] and nv['spaces_only'] else '')+(f"{nv['spaces_only']} règle(s) ciblent un espace dont le contrôle reste non vérifiable" if nv['spaces_only'] else '')+'.','rad_unread',True,state=nv['state'],flown=nv['flown'],spaces_only=nv['spaces_only'])
     for finding in rad_summary['findings']:
         if (finding['sheet'],finding['row']) not in atomic_ids:issue('ERREUR',('Règle RAD enfreinte (aucune route sans infraction, la meilleure est rendue) : ' if fallback else '')+finding['text'],'rad_rule',id=finding['id'],sheet=finding['sheet'],row=finding['row'],**({'target':finding['target']} if finding.get('target') else {}))      # SOG-0532 lot 2 bis : `target` : le tronçon ou le point de la route qui a déclenché la règle      # SOG-0532 (3)
         for index in finding['segments']:
