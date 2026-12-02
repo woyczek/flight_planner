@@ -181,7 +181,7 @@ class Nav:
     def __init__(self,root,date):
         self.root=Path(root); self.date=date; self.nodes={}; self.ids=collections.defaultdict(list)
         self.data_dir=Path(DATA_DIR) if DATA_DIR else self.root/'data'   # SOG-0081 : DATA_DIR
-        self.ads={}; self.zone_prefix={}; self.edges=[]; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
+        self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
         base=self.data_dir/'sia/base'   # SOG-0081 : data_dir
         if not base.is_dir(): raise ValueError('Base introuvable : '+str(base))
         for zone in sorted(base.iterdir()):
@@ -193,7 +193,7 @@ class Nav:
             if isinstance(index,dict):index=[dict(zip(index['fields'],row)) for row in index.get('rows',[])]
             for a in index:
                 if self.valid(a) and a.get('icao'):
-                    self.ads[a['icao']]=a;self.add(dict(a,id=a['icao']))
+                    self.ads[a['icao']]=a;self.ad_zone[a['icao']]=zone.name;self.add(dict(a,id=a['icao']))      # SOG-0778 : la zone qui a donné le terrain (l'empreinte de la base de la réponse)
             prefixes=collections.Counter(a['icao'][:2] for a in index if self.valid(a) and isinstance(a.get('icao'),str) and len(a['icao'])==4)      # SOG-0669 : le préfixe OACI PRINCIPAL de la zone (celui de la plupart de ses aérodromes) : l'État est dit par ce préfixe, comme les écrans le nomment (EAD_STATES), jamais par le code de zone de la base
             if prefixes:self.zone_prefix[zone.name]=sorted(prefixes.items(),key=lambda x:(-x[1],x[0]))[0][0]
             for kind in ['points','navaids','vrp']:
