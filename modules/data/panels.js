@@ -636,13 +636,16 @@ function resultHtml(panel = 'base', carded = false) {
       .kind) ? M.zoneRows(
       v, S.ids,
       'build', set !== 'base') : []; // rien n'a tourné : pas de lignes « en attente »
+  // SOG-0776 b : à la RÉOUVERTURE d'une fin PARTIELLE, seules les zones NON construites sont listées (le compte « n zones » de sa phrase dit le reste) ; en direct, la liste entière ; une fin interrompue
+  // ou arrêtée garde toute sa liste (sa phrase ne dit pas combien de zones sont construites : la liste est la seule à le dire)
+  const shown = r.live === false && r.out.kind === 'partial' ? rows.filter(z => z.state !== 'built') : rows;
   // des sources d'un cycle passé (reconstruire sans télécharger refait l'ancien) : UNE ligne qui nomme chaque source une fois ; rien sinon (jamais « construit pour le cycle X » pour toutes les zones)
   const blocked = set === 'base' && r.out.blocking?.length ? blockingHtml(r.out) : '';
   return `<div data-build-result data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}${blocked}
     ${(sm.notes || []).map(n => `<p class="f-warn" data-line>${esc(n)}</p>`).join('')}
     ${sm.advice ? `<p class="f-muted" data-advice>${esc(tt(sm.advice))}</p>` : ''}
     ${failedHtml(r.out, set)}
-    ${rows.length ? `<ul class="d-zl">${rows.map(z => zoneLineHtml(z, 'build', set)).join('')}</ul>` : ''}</div>`;
+    ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'build', set)).join('')}</ul>` : ''}</div>`;
 }
 /** La carte (ou, d'un lanceur qui ne dit pas laquelle, la phrase seule) d'une autre opération du lanceur à l'endroit `place` ; '' sans. */
 export function cardAreaHtml(panel, place = 'head') {
