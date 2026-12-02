@@ -14188,3 +14188,198 @@ def l213(c):
     c.check_errors()
 
 
+
+
+@case('L214', 'Données: the layer « Lecteurs » of the map (SOG-0754, Q-0174 / Q-0175, the ergonomist: the rule of 1 and 2 Dec 2026): a radio « Données | Lecteurs » above the map; in « Lecteurs » the colour is the progress of the OFFICIAL readers (four violets from pale to dark, grey: no source) read from frame/aerodb/reader_progress.json ALONE (never the launcher); the title says « Lecteurs : {y} % des types connus ont un lecteur officiel fini. »; the families (Toutes, Procédures, Route: only those with a described type) filter the map AND the summary; the tooltip (and its aria-label) has four lines at most, an empty one is not written; the summary « Par type de lecteur » has the NINE types in the fixed order of the four families, one line each that unfolds and names the States begun then to write (the finished ones are not named), « pas encore décrit » for a type no file describes, FRA off the map at the end of the Route family; the sheet opened from « Lecteurs » starts with the first line of the tooltip and its column « Lecteur »; « Données » stays as it was; the sentences are written IN CLEAR on a table of the same shape as the file',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0754 (Q-0171 refounded, Q-0174 « on code », Q-0175 nine types, one type for the airways, NAT included): the unit is the TYPE of reader; four types are described by the file (SID, STAR, APP, Voies et points), the five others are neither counted nor listed in the tooltip; the colour is the share of FINISHED types among the known ones (4: all, 3: more than half, 2: begun, 1: to write); the summary is BY TYPE and replaces a list by State; no « Copier » button')
+def l214(c):
+    import json
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+
+    def vp(state, cause, read, unread, **extra):
+        return {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'sia', 'publisher': 'X', 'reads': 'sections', 'referenced': True, 'source': 'x', **extra}
+    allr = ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4']
+    pr = lambda state, cause, read, unread: {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'proc_layouts', 'publisher': None, 'reads': 'kinds', 'referenced': True, 'source': 'x'}
+    doc = {'schema': 1, 'layer': 'routes-points', 'sections': allr,
+           'states': {'fr': vp('up-to-date', 'all-read', allr, []), 'gb': vp('up-to-date', 'all-read', allr, []), 'es': vp('up-to-date', 'all-read', allr, []),
+                      'at': vp('to-resume', 'sections-unread', ['ENR 3.2'], ['ENR 3.1', 'ENR 3.3']), 'dk': vp('to-resume', 'sections-unread', ['ENR 3.2'], ['ENR 3.1', 'ENR 3.3', 'ENR 4.4']),
+                      'si': vp('to-resume', 'gap-declared', ['ENR 3.2', 'ENR 4.4'], [], gaps=[{'code': 'unread-direction', 'edition': '2026-11-04'}]),
+                      'hu': vp('to-do', 'reader-to-write', [], allr)},
+           'procedures': {'layer': 'procedures', 'sections': ['SID', 'STAR', 'IAC'], 'states': {
+               'fr': pr('up-to-date', 'all-read', ['SID', 'STAR', 'IAC'], []), 'gb': pr('up-to-date', 'all-read', ['SID', 'STAR', 'IAC'], []), 'es': pr('up-to-date', 'all-read', ['SID'], []),
+               'at': pr('up-to-date', 'all-read', ['STAR'], []), 'dk': pr('to-do', 'reader-to-write', [], ['SID']), 'ie': pr('to-resume', 'kinds-unread', ['SID', 'STAR'], ['IAC']),
+               'pt': pr('to-do', 'reader-to-write', [], ['SID', 'STAR', 'IAC']), 'hu': pr('to-do', 'reader-to-write', [], ['STAR']),
+               'ge': {**pr('to-resume', 'kinds-unproved', [], []), 'done': None, 'n': None}, 'ca': pr('to-do', 'reader-to-write', [], [])}}}
+    asked = []
+
+    def serve(route):
+        asked.append(route.request.url)
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(doc))
+    c.context.route('**/frame/aerodb/reader_progress.json', serve)
+    st = _l102_open(c)
+    names = _l102_world()[0]
+    nm = lambda z: names[z]['n'][i4]
+    txt = lambda sel: norm(c.text(sel))
+    # ---- « Données » is the layer of today: the radio is there, « Données » is chosen, no violet on the map
+    c.until("!!document.querySelector('[data-layers]')", timeout=15000, what='the radio of the layers (the file of the readers is read)')
+    c.eq([[norm(b.strip()) for b in c.js("[...document.querySelectorAll('[data-layers] button')].map(b => b.textContent)")], c.js("[...document.querySelectorAll('[data-layers] button')].map(b => b.getAttribute('aria-checked'))"), c.count('[data-wmap] [data-tone=rd]')],
+         [[norm(W('Données', 'Data', 'Daten', 'Datos')), norm(W('Lecteurs', 'Readers', 'Leser', 'Lectores'))], ['true', 'false'], 0], 'the radio « Données | Lecteurs »: « Données » is chosen, the map has no violet', what='radio')
+    c.eq(txt('[data-map-sub]'), norm(W('Ce qui est à jour sur ce poste, et ce que la suite sait lire.', 'What is up to date on this workstation, and what the suite can read.', 'Was auf diesem Rechner aktuell ist und was die Suite lesen kann.', 'Lo que está al día en este equipo y lo que la suite sabe leer.')), 'the subtitle says the two layers', what='subtitle')
+    reads0 = len(asked)
+    none = W('Aucun groupe ouvert', 'No group open', 'Keine Gruppe geöffnet', 'Ningún grupo abierto')
+    c.ok(c.count('[data-map-title]') == 1 and txt('[data-map-title]') != '', txt('[data-map-title]'), 'in « Données » the map says which group is open (the words of today)')
+    # the layout: from 900 px the radio is on the line of the title « La carte » (32 px) and the subtitle is the title of the group; on a phone the radio has its full width and its 46 px, the subtitle is written
+    box = c.js("(q => { const r = e => e.getBoundingClientRect(); const d = q('[data-layers]'), h = q('.d-maphead h3'), s = q('[data-map-sub]'); return { dh: r(d).height, dw: r(d).width, ht: r(h).top, dt: r(d).top, sub: s.offsetParent !== null, title: d.getAttribute('title') } })(s => document.querySelector(s))")
+    sub = W('Ce qui est à jour sur ce poste, et ce que la suite sait lire.', 'What is up to date on this workstation, and what the suite can read.', 'Was auf diesem Rechner aktuell ist und was die Suite lesen kann.', 'Lo que está al día en este equipo y lo que la suite sabe leer.')
+    if c.width >= 900:
+        c.ok(box['dh'] <= 34 and abs(box['dt'] - box['ht']) < 24 and box['sub'] is False and norm(box['title']) == norm(sub), box, 'from 900 px: the radio is on the line of the title (32 px at most), the subtitle is not written and is the title of the group')
+    else:
+        c.ok(box['dh'] >= 44 and box['sub'] is True and norm(box['title']) == norm(sub), box, 'on a phone: the radio keeps its 46 px and the subtitle is written')
+    # ---- « Lecteurs »
+    c.tap('[data-layers] [data-layer=readers]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 20", timeout=10000, what='the layer « Lecteurs » is drawn')
+    pc = lambda n: f'{n}%' if lang == 'en' else f'{n} %'
+    title = lambda n: W(f'Lecteurs : {pc(n)} des types connus ont un lecteur officiel fini.', f'Readers: {pc(n)} of the known types have a finished official reader.', f'Leser: {pc(n)} der bekannten Typen haben einen fertigen amtlichen Leser.', f'Lectores: el {pc(n)} de los tipos conocidos tiene un lector oficial terminado.')
+    c.eq([c.count('[data-map-title]'), txt('[data-map-title]'), c.count('[data-map-links] button')], [1, '', 2], '« Aucun groupe ouvert » is not written in « Lecteurs »; the two links of framing stay', what='no group line')
+    c.eq(txt('[data-rd-title]'), norm(title(50)), 'the title: 13 finished types out of the 26 known ones of the table (50 %)', what='title all')
+    steps = lambda: c.js("Object.fromEntries(['fr', 'gb', 'es', 'at', 'dk', 'si', 'hu', 'ie', 'pt', 'ge', 'ca'].map(z => [z, document.querySelector(`[data-wmap] [data-zone=${z}]`).dataset.rd]))")
+    c.eq(steps(), {'fr': '4', 'gb': '4', 'es': '4', 'at': '2', 'dk': '2', 'si': '2', 'hu': '1', 'ie': '3', 'pt': '1', 'ge': '2', 'ca': '0'}, 'the colour is the share of finished types: 4 complete, 3 more than half, 2 begun, 1 to write, 0 no source', what='steps all')
+    c.eq(c.js("[...document.querySelectorAll('[data-rd-leg]')].map(e => e.dataset.rdLeg)"), ['1', '2', '3', '4', '0'], 'the legend shows only the marks that are on the map, from pale to dark, then « pas de source »', what='legend')
+    c.eq(c.count('[data-wmap] [data-wh] path'), 0, 'no hatch of the procedures in this layer', what='no hatch')
+    # ---- the tooltip: four lines at most, an empty line is not written; the same text in the aria-label
+    tip = lambda z: c.js(f"(p => [p.querySelector('title').textContent, p.getAttribute('aria-label')])(document.querySelector('[data-wmap] [data-zone={z}]'))")
+    fin, beg, wri = W('Finis : ', 'Finished: ', 'Fertig: ', 'Terminados: '), W('Commencés : ', 'Begun: ', 'Begonnen: ', 'Empezados: '), W('À écrire : ', 'To write: ', 'Zu schreiben: ', 'Por escribir: ')
+    route, sid, star, app = [W('Voies et points', 'Airways and points', 'Strecken und Punkte', 'Aerovías y puntos'), 'SID', 'STAR', 'APP']
+    head = lambda z, f, n, p: W(f'{nm(z)} · lecteurs officiels : {f} type{"s" if f > 1 else ""} fini{"s" if f > 1 else ""} sur {n} ({pc(p)})', f'{nm(z)} · official readers: {f} of {n} type{"s" if n > 1 else ""} finished ({pc(p)})',
+                                f'{nm(z)} · amtliche Leser, fertige Typen: {f} von {n} ({pc(p)})', f'{nm(z)} · lectores oficiales: {f} de {n} tipo{"s" if n > 1 else ""} terminado{"s" if n > 1 else ""} ({pc(p)})')
+    want_at = '\n'.join([head('at', 1, 2, 50), fin + star, beg + route])
+    want_hu = '\n'.join([head('hu', 0, 2, 0), wri + f'{star}, {route}'])
+    want_ge = '\n'.join([head('ge', 0, 3, 0), beg + f'{sid}, {star}, {app}'])
+    want_fr = '\n'.join([head('fr', 4, 4, 100), fin + f'{sid}, {star}, {app}, {route}'])
+    want_ca = W(f'{nm("ca")} · aucune source officielle connue', f'{nm("ca")} · no known official source', f'{nm("ca")} · keine amtliche Quelle bekannt', f'{nm("ca")} · ninguna fuente oficial conocida')
+    got = {z: tip(z) for z in ('at', 'hu', 'ge', 'fr', 'ca')}
+    c.eq({z: [norm(a.replace('\n', ' | ')), norm(b.replace('\n', ' | '))] for z, (a, b) in got.items()},
+         {z: [norm(w.replace('\n', ' | '))] * 2 for z, w in (('at', want_at), ('hu', want_hu), ('ge', want_ge), ('fr', want_fr), ('ca', want_ca))},
+         'the tooltip and its aria-label: the first line, then the finished, begun and to-write types in the fixed order (a line with nothing is not written); a State without source says so', what='tooltips')
+    c.eq(max(len(a.split('\n')) for a, _ in got.values()), 3, 'four lines at most (here three: nothing empty is written)', what='lines')
+    # ---- the summary BY TYPE, below the map: nine types in the fixed order of the four families, FRA apart
+    spaces = W('Espaces', 'Airspaces', 'Lufträume', 'Espacios')
+    prd = W('Zones P R D', 'P R D areas', 'P-R-D-Gebiete', 'Zonas P R D')
+    sol, vac, vach = W('Sol', 'Ground', 'Boden', 'Suelo'), 'VAC', 'VACH'
+    rows = c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)")
+    c.eq(rows, ['sid', 'star', 'app', 'route', 'fra', 'airspace', 'prd', 'ground', 'vac', 'vach'], 'the nine types in the fixed order of the four families (Procédures, Route, Espaces, Sol et VFR), FRA right after the Route family, never sorted by score', what='rows')
+    row = lambda t, f, p, a: {'fr': f'{t} : {f} État{"s" if f > 1 else ""} fini{"s" if f > 1 else ""} · {p} commencé{"s" if p > 1 else ""} · {a} à écrire', 'en': f'{t}: {f} State{"s" if f > 1 else ""} finished · {p} begun · {a} to write',
+                                     'de': f'{t}: Staaten fertig {f} · begonnen {p} · zu schreiben {a}', 'es': f'{t}: {f} Estado{"s" if f > 1 else ""} terminado{"s" if f > 1 else ""} · {p} empezado{"s" if p > 1 else ""} · {a} por escribir'}[lang]
+    undesc = lambda t: W(f'{t} : pas encore décrit', f'{t}: not described yet', f'{t}: noch nicht beschrieben', f'{t}: aún sin describir')
+    c.eq([txt('[data-rd-summary] [data-rd-row=sid]'), txt('[data-rd-summary] [data-rd-row=star]'), txt('[data-rd-summary] [data-rd-row=app]'), txt('[data-rd-summary] [data-rd-row=route]')],
+         [norm(row(sid, 4, 1, 2)), norm(row(star, 4, 1, 2)), norm(row(app, 2, 1, 2)), norm(row(route, 3, 3, 1))], 'a line per described type: finished, begun, to write (the States of the table)', what='rows text')
+    fra = W('Route libre (FRA), points et limites : un document unique pour l’Europe, un seul lecteur — commencé. Par État : les points FRA sont comptés dans « Voies et points », les zones dans « Espaces ».',
+            'Free route (FRA), points and limits: a single document for Europe, a single reader — begun. By State: the FRA points are counted in “Airways and points”, the areas in “Airspaces”.',
+            'Freie Streckenführung (FRA), Punkte und Grenzen: ein einziges Dokument für Europa, ein einziger Leser — begonnen. Je Staat: Die FRA-Punkte werden unter „Strecken und Punkte“ gezählt, die Gebiete unter „Lufträume“.',
+            'Ruta libre (FRA), puntos y límites: un único documento para Europa, un único lector — empezado. Por Estado: los puntos FRA se cuentan en «Aerovías y puntos», las zonas en «Espacios».')
+    c.eq([txt('[data-rd-summary] [data-rd-row=airspace]'), txt('[data-rd-summary] [data-rd-row=vach]'), txt('[data-rd-summary] [data-rd-fra]'), c.count('[data-rd-fra-view]')], [norm(undesc(spaces)), norm(undesc(vach)), norm(fra), 0],
+         'a type no file describes says « pas encore décrit »; the line of FRA (« Route libre (FRA)… », the state « commencé » by default, never « classeur ») is off the map, written ONCE: in the summary, at the end of the Route family', what='undescribed and FRA')
+    # the colour and the outline: an opaque violet outline of 1 px on a State that has a source, none on « pas de source »; the borders of « Données » are not drawn
+    style = lambda z: c.js(f"(p => {{ const s = getComputedStyle(p); return [s.stroke, s.strokeWidth, s.strokeOpacity] }})(document.querySelector('[data-wmap] [data-zone={z}]'))")
+    violet = 'rgb(224, 143, 245)' if c.tone == 'night' else 'rgb(156, 39, 176)'
+    c.eq([style('fr'), style('at'), style('ca')[0]], [[violet, '1px', '1'], [violet, '1px', '1'], 'none'], 'one violet token (#9c27b0 by day, #e08ff5 by night): an opaque 1 px outline on a State with a source, none on « pas de source »', what='outline')
+    # the four steps: « à écrire » is the violet OUTLINE alone, the land keeps its grey (the same grey as « pas de source », which has no outline); the three others fill with .35, .65 and 1 of the same token
+    fill = lambda z: c.js(f"getComputedStyle(document.querySelector('[data-wmap] [data-zone={z}]')).fill + ' ' + getComputedStyle(document.querySelector('[data-wmap] [data-zone={z}]')).fillOpacity")
+    pastille = lambda s: c.js(f"(e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopWidth])(document.querySelector('[data-rd-leg=\"{s}\"] .d-sw'))")
+    c.eq([fill('hu'), fill('hu') == fill('ca'), style('hu')[0] == violet, style('ca')[0]], [fill('hu'), True, True, 'none'], 'à écrire: no fill (the land keeps the grey of « pas de source »), the violet outline alone; « pas de source » has no outline', what='step 1')
+    c.eq([pastille(1), pastille(0)[1]], [['rgba(0, 0, 0, 0)', '1px'], '0px'], 'the pastille of « à écrire » is an empty ring, the one of « pas de source » has no ring', what='legend ring')
+    fills = [fill(z) for z in ('at', 'ie', 'fr')]
+    c.ok(len(set(fills)) == 3 and fills[2].startswith(violet) and fills[0] != fill('hu'), fills, 'commencé, plus de la moitié and complet fill with .35, .65 and 1 of the token: three different fills, the last one is the token itself')
+    c.eq(c.count('[data-wmap] [data-tone=rd][data-grp], [data-wmap] [data-tone=rd][data-sel], [data-wmap] [data-tone=rd][data-hl]'), 0, 'the borders of « Données » (country ticked, pack open) are not drawn in this layer', what='no data borders')
+    # a legend entry unfolds the list of its States, each opens its sheet
+    c.eq(c.attr('[data-rd-leg="4"]', 'aria-expanded'), 'false', 'the entries of the legend are buttons, folded', what='legend folded')
+    c.tap('[data-rd-leg="4"]')
+    c.until("!!document.querySelector('[data-rd-leg-list=\"4\"]')", timeout=5000, what='the list of the States of the step « complet »')
+    c.eq([c.js("[...document.querySelectorAll('[data-rd-leg-list] button')].map(b => b.dataset.zone).sort()"), c.attr('[data-rd-leg="4"]', 'aria-expanded')], [['es', 'fr', 'gb'], 'true'], 'the step complete: France, the United Kingdom, Spain', what='legend list')
+    c.tap('[data-rd-leg-list] [data-zone=gb]')
+    c.until("!!document.querySelector('[data-sheet=gb] [data-sheet-readers]')", timeout=15000, what='the sheet of the United Kingdom from the legend')
+    c.tap('[data-sheet] [data-act=sheet-close]:visible')
+    c.tap('[data-rd-leg="4"]')
+    c.until("!document.querySelector('[data-rd-leg-list]')", timeout=5000, what='the list folds')
+    c.eq(c.count('[data-rd-summary] button:not([data-act=rd-row])') + c.count('[data-act=copy], [data-rd-copy]'), 0, 'no « Copier » button', what='no copy')
+    # a line unfolds (44 px) and names the States begun, then to write; the finished ones are not named
+    c.eq(c.js("document.querySelector('[data-rd-row=route] button').getBoundingClientRect().height >= 44"), True, 'the line is 44 px high at least', what='touch height')
+    c.tap('[data-rd-row=route] button')
+    c.until("!!document.querySelector('[data-rd-row=route] [data-rd-more]')", timeout=5000, what='the line unfolds')
+    c.eq([txt('[data-rd-row=route] [data-rd-begun]'), txt('[data-rd-row=route] [data-rd-towrite]'), c.attr('[data-rd-row=route] button', 'aria-expanded')],
+         [norm(beg + ', '.join(nm(z) for z in W(['at', 'dk', 'si'], ['at', 'dk', 'si'], ['dk', 'at', 'si'], ['at', 'dk', 'si']))), norm(wri + nm('hu')), 'true'], 'unfolded: « Commencés : … » then « À écrire : … », the finished ones are not named', what='unfolded')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-world-map]').scrollIntoView({ block: 'start' })")
+        c.wait(400)
+        c.shot(f'L214_readers_{c.width}_{lang}{"" if (c.design, c.tone) == ("standard", "day") else f"_{c.design}_{c.tone}"}.png')
+        c.js("document.querySelector('[data-rd-summary]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L214_summary_{c.width}_{lang}{"" if (c.design, c.tone) == ("standard", "day") else f"_{c.design}_{c.tone}"}.png')
+    c.tap('[data-rd-row=route] button')
+    c.until("!document.querySelector('[data-rd-row=route] [data-rd-more]')", timeout=5000, what='the line folds')
+    # ---- the families filter the map AND the summary
+    c.eq([[norm(b) for b in c.js("[...document.querySelectorAll('[data-rd-fams] button')].map(b => b.textContent.trim())")]],
+         [[norm(W('Toutes', 'All', 'Alle', 'Todas')), norm(W('Procédures', 'Procedures', 'Verfahren', 'Procedimientos')), norm(W('Route', 'Route', 'Strecke', 'Ruta'))]], 'the families that have a described type: Toutes, Procédures, Route', what='families')
+    c.tap('[data-rd-fams] [data-fam=route]')
+    c.until("document.querySelector('[data-rd-fams] [data-fam=route]').getAttribute('aria-pressed') === 'true'", timeout=5000, what='the family Route is chosen')
+    c.eq([txt('[data-rd-title]'), c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)")], [norm(title(43)), ['route', 'fra']], 'Route: 3 finished of 7 known (43 %); the summary has the Route family only, FRA at its end', what='route')
+    c.eq(c.js("Object.fromEntries(['fr', 'at', 'ie', 'pt'].map(z => [z, document.querySelector(`[data-wmap] [data-zone=${z}]`).dataset.rd]))"), {'fr': '4', 'at': '2', 'ie': '0', 'pt': '0'}, 'the map follows the family: Ireland and Portugal have no airways type (no source)', what='steps route')
+    c.tap('[data-rd-fams] [data-fam=proc]')
+    c.until("document.querySelector('[data-rd-fams] [data-fam=proc]').getAttribute('aria-pressed') === 'true'", timeout=5000, what='the family Procédures is chosen')
+    c.eq([txt('[data-rd-title]'), c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)"), c.count('[data-rd-atlas]')], [norm(title(53)), ['sid', 'star', 'app'], 1], 'Procédures: 10 finished of 19 known (53 %); SID, STAR, APP and the line of the atlas', what='proc')
+    c.tap('[data-rd-fams] [data-fam=all]')
+    c.until("document.querySelector('[data-rd-fams] [data-fam=all]').getAttribute('aria-pressed') === 'true'", timeout=5000, what='Toutes')
+    # ---- the sheet opened from « Lecteurs »: the first line of the tooltip, then the column « Lecteur »
+    c.js("document.querySelector('[data-wmap] path[data-zone=at]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=at]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=at] [data-sheet-readers]')", timeout=15000, what='the sheet of Austria from « Lecteurs »')
+    c.eq(txt('[data-sheet=at] [data-rd-head]'), norm(head('at', 1, 2, 50)), 'the sheet opens with the first line of the tooltip', what='sheet head')
+    st_ = lambda t: c.attr(f'[data-sheet=at] [data-rd-type={t}]', 'data-rd-state')
+    c.eq([c.count('[data-sheet=at] [data-rd-table] thead th.d-rdst'), c.count('[data-sheet=at] [data-rd-table] tbody th.d-rdst')], [1, 0], 'the header « Lecteur » is written once, at the head of the column', what='header once')
+    c.eq([st_('star'), st_('route'), c.count('[data-sheet=at] [data-rd-type=sid]'), c.count('[data-sheet=at] [data-rd-type=airspace][data-rd-undescribed]')], ['done', 'part', 0, 1], 'the column « Lecteur »: finished, begun; a type the State does not have is not listed; a type not described says so', what='sheet rows')
+    c.eq(c.js("document.querySelector('[data-sheet=at] [data-sheet-readers]').compareDocumentPosition(document.querySelector('[data-sheet=at] [data-sheet-state]')) & 4"), 4, 'the readers block is ABOVE the state of the sheet', what='order')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=at]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L214_sheet_{c.width}_{lang}{"" if (c.design, c.tone) == ("standard", "day") else f"_{c.design}_{c.tone}"}.png')
+    c.tap('[data-sheet] [data-act=sheet-close]:visible')
+    c.js("document.querySelector('[data-wmap] path[data-zone=si]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=si] [data-sheet-readers]')", timeout=15000, what='the sheet of Slovenia')
+    gapday = W('04/11/2026', '04/11/2026', '04.11.2026', '04/11/2026')
+    c.ok(gapday in txt('[data-sheet=si] [data-sheet-readers]'), txt('[data-sheet=si] [data-sheet-readers]'), 'the declared gap of Slovenia is said with the day of the edition')
+    c.tap('[data-sheet] [data-act=sheet-close]:visible')
+    # ---- back to « Données »: the map is what it was
+    c.tap('[data-layers] [data-layer=data]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length === 0", timeout=10000, what='the layer « Données » is back')
+    c.eq([c.count('[data-rd-summary]'), c.count('[data-rd-title]')], [0, 0], 'nothing of « Lecteurs » stays under the map of « Données »', what='back to data')
+    c.eq([len(asked), [p['verb'] for p in st['posts'] if 'reader' in str(p)]], [reads0, []], 'the file of the readers is read once, not again when the layer changes, and never through the launcher', what='one read')
+    # ---- the survey of the REPOSITORY (a public fact, the file that is generated and committed): the layer is drawn from it too, for the eyes of the ergonomist (the four steps on the real table)
+    if c.width in (390, 1280) and c.design == 'standard' and lang == 'fr':
+        import pathlib
+        real = (pathlib.Path(__file__).resolve().parents[3] / 'frame' / 'aerodb' / 'reader_progress.json').read_text(encoding='utf-8')   # the survey that is generated and committed: a public fact
+        c.context.unroute('**/frame/aerodb/reader_progress.json')
+        c.context.route('**/frame/aerodb/reader_progress.json', lambda route: route.fulfill(status=200, content_type='application/json', body=real))   # the offline cache of the page holds the table of the case: the real file is served in its place
+        cdp2 = c.page.context.new_cdp_session(c.page)
+        cdp2.send('Network.enable')
+        cdp2.send('Network.setBypassServiceWorker', {'bypass': True})   # the service worker holds the table of the case: the page reads the file as served
+        c.page.reload(wait_until='load')
+        c.until("!!document.querySelector('[data-layers]')", timeout=30000, what='the radio, from the real file')
+        c.tap('[data-layers] [data-layer=readers]')
+        c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 20", timeout=10000, what='the real table is drawn')
+        nreal = c.js("document.querySelectorAll('[data-wmap] [data-tone=rd]:not([data-rd=\"0\"])').length")
+        c.ok(nreal > 10, nreal, 'the real file gives more than ten States with a source')
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.wait(600)
+        c.js("document.querySelector('[data-world-map]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        shots = pathlib.Path(__file__).resolve().parents[1] / 'shots'   # the section of the map alone (the map, its legend, the families): never cut by the bar of the page
+        shots.mkdir(exist_ok=True)
+        c.js("document.querySelectorAll('body *').forEach(e => { if (['fixed', 'sticky'].includes(getComputedStyle(e).position)) e.style.visibility = 'hidden' })")   # the bars of the page, for the capture only
+        box = c.js("(() => { const s = document.querySelector('[data-world-map]').getBoundingClientRect(), t = document.querySelector('[data-rd-summary]').getBoundingClientRect(); return { x: s.left + scrollX, y: s.top + scrollY, w: s.width, h: t.top - s.top } })()")
+        c.page.screenshot(path=str(shots / f'L214_real_{c.width}_{lang}{"" if c.tone == "day" else "_standard_night"}.png'), full_page=True, clip={'x': box['x'], 'y': box['y'], 'width': box['w'], 'height': box['h']})   # from the title to the line of count: no bar of the page over it
+    c.check_errors()
+
+
