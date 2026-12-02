@@ -241,7 +241,7 @@ console.log(checks + ' directional reason checks passed (four languages)');
     c.eq((out.returncode, out.stdout.strip(), out.stderr[-300:]), (0, '16 directional reason checks passed (four languages)', ''), 'the four rows of each reason, the names of the airway and of the points, no brace, no raw French text, the raw text kept for a series that is not odd or even', what='node')
 
 
-@case('K1051', 'Airway permissions (11): the gain of reader version 32 is the one of the sources that PUBLISH the levels by direction — the sources come from the profiles (the readers that read these columns), never from « everything built before 32 »; a country outside has NO gain and stays plainly up to date; the gesture is the re-reading; the words are a fragment in the four languages, with no key of consequence',
+@case('K1051', 'Airway permissions (11): the gain of reader version 32 is the one of the sources that PUBLISH the levels by direction — the sources are DERIVED from the profiles (the ones whose layout declares `directionMode`), never listed by hand nor taken from « everything built before 32 »; a country outside has NO gain and stays plainly up to date; the gesture is the re-reading; the words are a fragment in the four languages, with no key of consequence',
       'K', static=True, tags=('airway-permissions',),
       rule='SOG-0770 (the ergonomist, 1 Dec 2026): « seules les zones dont la source PUBLIE ces niveaux par sens passent au vert strié ; une zone dont le lecteur ne les lit pas reste verte ; le geste est Relire ce pays, jamais Mettre à jour ; les quatre langues et un cas qui dit la portée »')
 def k1051(c):
@@ -253,10 +253,9 @@ def k1051(c):
     gain = [g for g in G.GAINS if g['id'] == 'v32-airway-level-series']
     c.eq(len(gain), 1, 'the table has the line of version 32', what='line')
     g = gain[0]
-    readers = {'interleaved_rnav', 'marked_rnav', 'split_rnav'}      # the readers of the tables of airways that keep the series, the floors and the bands
     profiles = sources.load()
-    wanted = sorted(i for i, p in profiles.items() if p.get('reader') in readers and 'airways' in (p.get('contents') or ()))
-    c.eq((sorted(g['sources']), 'zones' not in g, g['since'], g['kind']), (wanted, True, 32, 'absent'), 'the scope is the list of the sources whose reader reads these columns, taken from the profiles: Czech Republic, Slovakia, Austria, Finland — no « all that was built before 32 »', what='scope')
+    wanted = sorted(i for i, p in profiles.items() if (p.get('layout') or {}).get('directionMode'))      # a profile that declares how the direction of its airways is read: the reader keeps the direction, the series, the floors and the bands
+    c.eq((sorted(g['sources']), 'zones' not in g, g['since'], g['kind']), (wanted, True, 32, 'absent'), 'the scope is the list of the sources whose profile declares `directionMode`, DERIVED from the profiles (twelve: a profile added later with its direction joins the scope, a source without one never does) — no « all that was built before 32 »', what='scope')
     zone = {i: p['zone'] for i, p in profiles.items()}
     for source in wanted:
         got = G.pending(zone[source], 31, [source], lambda x: True)
@@ -270,4 +269,4 @@ def k1051(c):
     fragment = lambda v: isinstance(v, list) and len(v) == 4 and all(isinstance(x, str) and x.strip() and x[0] != ' ' and not x.endswith('.') and x.endswith(')') for x in v)
     c.eq((fragment(pub['label']), sorted(pub), 'consequence' in g, pub['kind']), (True, ['id', 'kind', 'label'], False, 'absent'), 'the words are a FRAGMENT in each of the four languages [fr, en, de, es], in the form of the lines of versions 29 to 31, and the table carries no key of consequence', what='words')
     c.eq(pub['label'][0], 'niveaux des voies publiés par sens (absents aujourd’hui)', 'the fragment of the ergonomist, in French', what='fr')
-    c.eq(sorted(z for z, i in {(zone[s], s) for s in wanted} if G.pending(z, 31, [i], lambda x: True)['redo']), ['at', 'cz', 'fi', 'sk'], 'the zones touched, in clear: Austria, Czech Republic, Finland, Slovakia', what='zones')
+    c.eq(sorted(z for z, i in {(zone[s], s) for s in wanted} if G.pending(z, 31, [i], lambda x: True)['redo']), ['at', 'ch', 'cz', 'dk', 'ee', 'fi', 'it', 'lv', 'nl', 'no', 'si', 'sk'], 'the zones touched, in clear: Austria, Switzerland, Czech Republic, Denmark, Estonia, Finland, Italy, Latvia, Netherlands, Norway, Slovenia, Slovakia', what='zones')

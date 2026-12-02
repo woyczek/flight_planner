@@ -44,7 +44,7 @@ GAINS = (
                'London UIR and free-route areas (not there today)',
                'UIR London und Gebiete mit freier Streckenführung (heute nicht vorhanden)',
                'UIR de Londres y zonas de ruta libre (hoy ausentes)']},
-    {'id': 'v32-airway-level-series', 'since': 32, 'kind': 'absent', 'sources': ('anscr', 'lps', 'austrocontrol', 'fintraffic'),
+    {'id': 'v32-airway-level-series', 'since': 32, 'kind': 'absent', 'sources': ('anscr', 'austrocontrol', 'avinor', 'eans', 'enav', 'fintraffic', 'lgs', 'lps', 'lvnl', 'naviair', 'skyguide', 'sloveniacontrol'),
      'label': ['niveaux des voies publiés par sens (absents aujourd’hui)',
                'airway levels published by direction (not there today)',
                'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)',
