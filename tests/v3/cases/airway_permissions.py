@@ -8,6 +8,7 @@ Rules covered
 import copy
 import gzip
 import json
+import re
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -32,7 +33,7 @@ FACTS = {'dir': 'FB', 'levelDirections': {'F': ['odd'], 'B': ['even']},
 
 
 @contextmanager
-def published(facts=None, alternatives=()):
+def published(facts=None, alternatives=(), meta=None):
     A, E, fra, level_rule, plan = _tools()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         root = Path(temp)
@@ -46,6 +47,8 @@ def published(facts=None, alternatives=()):
                  'airways': [way, *[dict(way, **copy.deepcopy(f)) for f in alternatives]]}
         for kind, data in files.items():
             (folder / (kind + '.json')).write_text(json.dumps({'schema': 2, 'zone': 'zz', 'cycle': '2026-11-26', 'kind': kind, 'data': data}), encoding='utf-8')
+        if meta is not None:
+            (folder / 'meta.json').write_bytes(meta if isinstance(meta, bytes) else json.dumps(meta).encode('utf-8'))
         (root / 'route').mkdir()
         rad_file, fra_file = root / 'route/rad.json.gz', root / 'route/fra.json.gz'
         book = {'file': 'invented.xlsx', 'title': 'INVENTED RAD', 'start': '2026-11-26', 'end_exclusive': '2026-12-24', 'sha256': '0' * 64,
@@ -300,3 +303,83 @@ def k1214(c):
     c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
          ([], [('other', 'A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft).')], (12000, 66000)),
          'FL120 is the floor: open; FL110: the exact text; the bound applied (the floor 12000, not the column 10000)', what='floor reason')
+
+
+def _base_of(meta=None):
+    A, E, fra, level_rule, plan = _tools()
+    from route_engine import view
+    with published(meta=meta) as (root, _nav, rad_file, fra_file):
+        return view.to_view(plan.compute(request(), str(root), str(rad_file), str(fra_file)), request())
+
+
+@case('K1216', 'Airway permissions (14): the answer of the engine says the base it was computed on, `base: { fp, zones }` (SOG-0778) — on an invented base, `zones` is the zone that served, `fp` is 8 hexadecimal digits, the same base gives the same stamp, and a meta.json that differs (the parser version, a missing file, a file over the bound) gives another one; the answer carries no path and no text of the file',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0778 (the ergonomist, 2 Dec 2026): the stamp of the base in the answer of the engine, a closed value that the screen compares and never shows')
+def k1216(c):
+    one = _base_of({'parserVersion': 31, 'note': 'INVENTED'})
+    again = _base_of({'parserVersion': 31, 'note': 'INVENTED'})
+    other = _base_of({'parserVersion': 32, 'note': 'INVENTED'})
+    none = _base_of(None)
+    big = _base_of(b'{"parserVersion": 31, "pad": "' + b'x' * 300000 + b'"}')
+    stamps = [r['base'] for r in (one, again, other, none, big)]
+    c.eq((stamps[0]['zones'], bool(re.fullmatch(r'[0-9a-f]{8}', stamps[0]['fp'])), sorted(stamps[0])), (['zz'], True, ['fp', 'zones']), 'one zone served; the stamp is 8 hexadecimal digits; nothing else is in it', what='form')
+    c.eq((stamps[0] == stamps[1], len({s['fp'] for s in stamps})), (True, 4), 'the same base, the same stamp; a version, an absent file and a file over the bound make FOUR stamps in all', what='stability and difference')
+    c.eq(('INVENTED' in json.dumps(one['base']), tempfile.gettempdir() in json.dumps(one['base'])), (False, False), 'no text of the file and no path in the stamp', what='closed value')
+    _tools()
+    from route_engine import base_stamp as S
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        folder = Path(temp) / '2026-11-26'
+        folder.mkdir()
+        (folder / 'meta.json').mkdir()
+        directory = S.meta_of(folder)
+        (folder / 'meta.json').rmdir()
+        (folder / 'meta.json').write_text('{"parserVersion": 31}', encoding='utf-8')
+        plain = S.meta_of(folder)
+        (folder / 'meta.json').unlink()
+        (Path(temp) / 'real.json').write_text('{"parserVersion": 31}', encoding='utf-8')
+        try:
+            (folder / 'meta.json').symlink_to(Path(temp) / 'real.json')
+            link = S.meta_of(folder)
+        except (OSError, NotImplementedError):
+            link = (None, 'none')      # no right to make a link on this workstation: the refusal is the same value
+        (folder / 'meta.json').unlink(missing_ok=True)
+        (folder / 'meta.json').write_text('{"parserVersion": NaN}', encoding='utf-8')
+        nan = S.meta_of(folder)
+    c.eq((directory, link, plain[0], plain[1] not in ('none', 'big', 'bad'), nan), ((None, 'none'), (None, 'none'), 31, True, (None, 'bad')), 'a directory or a link named meta.json is not read (none); an ordinary file is; a NaN is unreadable (bad)', what='ordinary file only')
+
+
+@case('K1217', 'Airway permissions (15): what enters the stamp of the base and what does not (SOG-0778) — the zones that served a route (its legs, its two aerodromes), the table of levels of France when `fr` served; never the X-Plane fallback, the NAT layer, a zone that no leg used; at most 60 zones; the union of the routes of an answer',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0778 (the ergonomist, 2 Dec 2026): `levels_fr` enters the stamp when the zone `fr` served, the zones are identifiers, sorted, bounded, the fallback stays out')
+def k1217(c):
+    _tools()
+    from route_engine import base_stamp as S
+
+    def zone(name, sources=None):
+        return {'zone': name, 'cycle': '2026-11-26', 'sources': sources or [f'/invented/sia/base/{name}/2026-11-26/airways.json']}
+
+    class Nav:
+        data_dir = '/invented'
+        coverage = [zone('fr'), zone('ed'), zone('zz', ['xplane']), {'zone': 'nat', 'cycle': None, 'sources': []}]
+        ad_zone = {'LFAA': 'fr', 'EDAA': 'ed'}
+
+    def route(zones, dep='LFAA', arr='LFAA', **extra):
+        return {'ok': True, 'dep': dep, 'arr': arr, 'legs': [dict({'source_zone': z}, **extra) for z in zones]}
+
+    table = {'cycle': '2026-11-26', 'lower': [[1, 3], [2, 4]], 'upper': [[5], [6]]}
+
+    def parts(result, level_table=table):
+        with patch.object(S.level_rule, 'load', return_value=level_table):
+            return S.parts_of(Nav, result)
+    fp = lambda p: S.answer([p])['fp']
+    france, france2, nothing = parts(route(['fr'])), parts(route(['fr']), dict(table, lower=[[1, 3], [2, 6]])), parts(route(['fr']), None)
+    c.eq((sorted(france), fp(france) != fp(france2), fp(france) != fp(nothing)), (['fr', 'levels_fr'], True, True), 'France served: the table of levels is in the stamp; another table, or none, is another stamp', what='levels_fr')
+    foreign = parts(route(['ed', 'nat', 'qq'], 'EDAA', 'XXXX'))
+    fallback = parts(route(['ed', 'ed'], 'XXXX', 'XXXX', src='xplane'))
+    c.eq((sorted(foreign), S.answer([foreign])['zones'], fallback), (['ed'], ['ed'], {}), 'a zone with its base: in; NAT, a zone with no base read (an unknown name), an aerodrome without a zone: out; the legs of the X-Plane fallback: out; the table of France is not in the stamp when `fr` did not serve', what='scope')
+    fallback_zone = parts(route(['zz'], 'XXXX', 'XXXX'))
+    c.eq((fallback_zone, parts({'ok': False, 'legs': route(['fr'])['legs']}), parts(None)), ({}, {}, {}), 'a zone that the fallback alone covers has no base read; a route that did not come out serves nothing', what='no base')
+    union = S.answer([france, foreign, None, {}, 'x'])
+    c.eq((union['zones'], S.answer([{}, {}])), (['ed', 'fr'], None), 'the union of the routes of an answer; none served: no stamp', what='union')
+    many = {f'z{n:02d}': f'z{n:02d}|c|1|s' for n in range(80)}
+    c.eq((len(S.answer([many])['zones']), S.answer([{'Bad Id': 'x', 'ok1': 'ok1|c|1|s'}])['zones']), (60, ['ok1']), 'at most 60 zones; an identifier that is not one is dropped', what='bounds')
