@@ -3,6 +3,8 @@
   · `base/status` { zones?: [identifiants], personal?: [sources] } : UN appel, l'état de chaque zone demandée (par défaut, celles que la base publie et celles que le poste a construites), avec la ou les RAISONS en code et paramètres
     (la page les dit dans les quatre langues : frame/aerodb/INTEGRATION.md « The state per zone »). Rend { ok, current, parserVersion, zones: { <zone>: { state, reason, reasons, buildable, builtCycle, expectedCycle, parserVersion } }, counts }.
     state : 'up-to-date' | 'stale' | 'never-built' | 'failed' ('building' est celui de la page : un travail en cours occupe le lanceur, ce verbe est alors refusé (409) et la page lit les zones du travail).
+    personalUnread (SOG-0773) : [source] les sources sous licence personnelle dont le fichier est sur le poste pour la zone et que la construction en place n'a pas lues faute de coche (identifiants seulement ; toujours présent, [] par défaut) ;
+    la raison `inputs-changed` porte `modified` (les vraies modifications) et `firstRead` ([source] : premier fichier lu d'une source que la coche vient de déclarer).
     reasons : [{ code, ... }] dans l'ordre d'importance : never-built, failed, pickup-waiting, source-newer, inputs-changed, parser-old, files-missing, source-old ; reason = le premier ; buildable : une construction changerait quelque chose
     (faux pour pickup-waiting et source-old : il faut d'abord un fichier plus récent, que la reprise ou le téléchargement apporte). Rien n'est écrit.
   · `base/update` { zones, personal?, fetch?: vrai } : « Mettre à jour » — télécharge (base/fetch : seulement ce qui a changé), lit l'état, construit SEULES les zones que l'état dit à reconstruire (jamais construites, en échec, source plus récente,
@@ -311,7 +313,13 @@ def zone_states(data, zones, personal, ctx):
                 changed = sorted({k for k in now if k not in rec['inputs'] or rec['inputs'][k].get('sha256') != now[k]['sha256']} | {k for k in rec['inputs'] if k not in now})
                 changed = [k for k in changed if not ((fs := S.file_source(k)) and fs['source'] in undeclared)]        # les fichiers de la source non déclarée ne sont pas des « entrées changées » : c'est la raison ci-dessus
                 if changed:
-                    reasons.append({'code': 'inputs-changed', 'count': len(changed), 'names': changed[:3]})
+                    # SOG-0773 : le fichier d'une source sous licence personnelle que la construction en place n'avait PAS lue (la case ne la déclarait pas ; l'enregistrement le sait : `personal`) et que la coche vient de poser parmi les entrées n'est pas une
+                    # « modification » : c'est sa PREMIÈRE lecture. Une vraie modification est un fichier que l'enregistrement connaît (même clé, autre empreinte) ou un fichier d'une source qu'il avait déjà lue.
+                    was = {x for x in rec['personal'] if isinstance(x, str)} if isinstance(rec.get('personal'), list) else None      # le fichier est local au poste mais lu comme NON FIABLE : seules les chaînes comptent (jamais un TypeError sur un élément non hachable)
+                    source_of = lambda k: ((S.file_source(k) or {}).get('source') if S else None)
+                    first_read = lambda k: was is not None and k in now and k not in rec['inputs'] and source_of(k) in aero_cycles.PERSONAL_CYCLED and source_of(k) not in was
+                    first = sorted({source_of(k) for k in changed if first_read(k)})
+                    reasons.append({'code': 'inputs-changed', 'count': len(changed), 'names': changed[:3], 'modified': sum(1 for k in changed if not first_read(k)), **({'firstRead': first} if first else {})})
             version = _meta_version(os.path.join(data, 'sia', 'base', z, built, 'meta.json'))
             if parser and (version is None or version < max(compat, 1)):      # SOG-0568 : SOUS le format que la page lit encore seulement ; au-dessus, les données servent (les gains, plus bas)
                 reasons.append({'code': 'parser-old', 'built': version, 'current': parser})
@@ -348,11 +356,16 @@ def zone_states(data, zones, personal, ctx):
             waits = [g for g in held if g['id'] not in {x['id'] for x in gains['redo']}]
             gains['update'] = [g for g in gains['update'] if 'source' in g or g['id'] not in {x['id'] for x in waits}]      # sans fichier lisible, un gain de relecture ne devient pas une « mise à jour » : il attend la coche
             gains['waitsTick'] = waits
+        # SOG-0773 : les sources sous licence personnelle dont le fichier est sur le poste pour cette zone et que la construction en place n'a pas lues faute de coche (ni déclarées maintenant, ni lues par la construction : son enregistrement) ;
+        # des identifiants de source seulement, jamais un chemin ni un nom de fichier ; la liste est fermée (PERSONAL_CYCLED) et triée
+        read_before = {x for x in rec['personal'] if isinstance(x, str)} if rec and isinstance(rec.get('personal'), list) else set()      # idem : seules les chaînes comptent
+        present = {fs['source'] for rel in inputs if S and S.attributed_zone(rel) in (z, '*') and (fs := S.file_source(rel)) and fs['source'] in aero_cycles.PERSONAL_CYCLED}
+        personal_unread = sorted(x for x in present if x not in personal and x not in read_before)
         first = reasons[0]['code'] if reasons else None
         state = 'up-to-date' if not reasons else 'never-built' if first == 'never-built' else 'failed' if first == 'failed' else 'stale'
         out[z] = {'state': state, 'reason': reasons[0] if reasons else None, 'reasons': reasons, 'notices': notices, 'buildable': any(r['code'] in BUILDABLE for r in reasons), 'builtCycle': built, 'builtAt': (rec or {}).get('builtAt'),
                   'expectedCycle': own or built, 'parserVersion': _meta_version(os.path.join(data, 'sia', 'base', z, built, 'meta.json')) if built else None,
-                  'download': download_state(z, current, personal, latest, S, absent) if S else None, 'gains': gains}
+                  'download': download_state(z, current, personal, latest, S, absent) if S else None, 'gains': gains, 'personalUnread': personal_unread}
         dep = hand_deposit(z, rec, inputs, deposit_rx) if folders else ''
         if dep:          # SOG-0368 : la zone est construite sur un dépôt à la main (aucune édition) : la liste des pays le sait sans ouvrir la fiche
             out[z].update(datedBy='file', deposited=dep)
