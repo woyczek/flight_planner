@@ -33,7 +33,7 @@ FACTS = {'dir': 'FB', 'levelDirections': {'F': ['odd'], 'B': ['even']},
 
 
 @contextmanager
-def published(facts=None, alternatives=(), meta=None, column=None, near=False):
+def published(facts=None, alternatives=(), meta=None, column=None, near=False, patch_text=None):
     A, E, fra, level_rule, plan = _tools()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         root = Path(temp)
@@ -46,7 +46,8 @@ def published(facts=None, alternatives=(), meta=None, column=None, near=False):
                  'points': list(nodes.values()), 'navaids': [], 'vrp': [],
                  'airways': [way, *[dict(way, **copy.deepcopy(f)) for f in alternatives]]}
         for kind, data in files.items():
-            (folder / (kind + '.json')).write_text(json.dumps({'schema': 2, 'zone': 'zz', 'cycle': '2026-11-26', 'kind': kind, 'data': data}), encoding='utf-8')
+            text = json.dumps({'schema': 2, 'zone': 'zz', 'cycle': '2026-11-26', 'kind': kind, 'data': data})
+            (folder / (kind + '.json')).write_text(patch_text(kind, text) if patch_text else text, encoding='utf-8')
         if meta is not None:
             (folder / 'meta.json').write_bytes(meta if isinstance(meta, bytes) else json.dumps(meta).encode('utf-8'))
         (root / 'route').mkdir()
@@ -399,10 +400,41 @@ def k1218(c):
         return [(v['code'], v['values']) for v in r['violations']], (leg.get('lower_from_note'), leg.get('upper_from_note'))
 
     base = {'via': 'A1', 'from': 'ABCDE', 'to': 'FGHIJ', 'cycle': '2026-11-26', 'zone': 'zz', 'gap_ft': 1000}
-    above = dict(base, fl=250, high_fl=240, legs=1)
-    below = dict(base, fl=110, low_fl=120)
-    c.eq(verdict(250, facts={'dir': 'F', 'directionBands': {'F': {'upper': 24000}}}), ([('level_above_ceiling', dict(above, note=True))], (False, True)), 'a ceiling of the note: the code, the closed values, the bound comes from the note', what='ceiling, note')
-    c.eq(verdict(250, facts={'dir': 'F'}, column={'upper': 24000}), ([('level_above_ceiling', dict(above, note=False))], (None, None)), 'the same ceiling in the column: `note` false, no mark on the leg', what='ceiling, column')
-    c.eq(verdict(110, facts={'dir': 'F', 'directionFloors': {'F': 12000}}), ([('level_below_floor', dict(below, note=True))], (True, False)), 'a floor of the note (an explicit MEA): the code `level_below_floor`, the bound comes from the note', what='floor, note')
-    c.eq(verdict(110, facts={'dir': 'F'}, column={'lower': 12000}), ([('level_below_floor', dict(below, note=False))], (None, None)), 'the same floor in the column: `note` false', what='floor, column')
+    col = lambda ft: {'kind': 'col', 'value': ft}
+    above = dict(base, fl=250, legs=1)
+    below = dict(base, fl=110)
+    c.eq(verdict(250, facts={'dir': 'F', 'directionBands': {'F': {'upper': 24000}}}), ([('level_above_ceiling', dict(above, low=col(10000), high={'kind': 'fl', 'value': 240}, note=True))], (False, True)), 'a ceiling of the note: the code, the closed values, the bound comes from the note and is published as a LEVEL (`fl`, 240); the column floor has no unit kept (`col`, in feet)', what='ceiling, note')
+    c.eq(verdict(250, facts={'dir': 'F'}, column={'upper': 24000}), ([('level_above_ceiling', dict(above, low=col(10000), high=col(24000), note=False))], (None, None)), 'the same ceiling in the column: `note` false, no mark on the leg, and its unit is not kept by the readers: `col`, 24,000 in feet', what='ceiling, column')
+    c.eq(verdict(110, facts={'dir': 'F', 'directionFloors': {'F': 12000}}), ([('level_below_floor', dict(below, low={'kind': 'ft', 'value': 12000}, high=col(66000), note=True))], (True, False)), 'a floor of the note (an explicit MEA): the code `level_below_floor`, the bound comes from the note and is published in FEET (`ft`, 12,000: never converted to a level)', what='floor, note')
+    c.eq(verdict(110, facts={'dir': 'F'}, column={'lower': 12000}), ([('level_below_floor', dict(below, low=col(12000), high=col(66000), note=False))], (None, None)), 'the same floor in the column: `note` false, unit `col`', what='floor, column')
+    c.eq(verdict(250, facts={'dir': 'F'}, column={'lower': 0, 'upper': 24000})[0], [('level_above_ceiling', dict(above, low={'kind': 'sfc', 'value': 0}, high=col(24000), note=False))], 'a floor on the ground (`lower` 0): `low` is `sfc` (value 0), and BOTH bounds of the band are in the values, each with its published unit, so that the phrase can write « bande SFC–FL240 » or « 11 000 ft–FL240 »', what='the two bounds with their unit')
     c.eq(verdict(250, facts={'dir': 'F', 'directionBands': {'F': {'upper': 30000}}}, column={'upper': 24000})[1], (False, False), 'a note LOOSER than the column (ceiling 30,000 over a column of 24,000): the bound applied is that of the column, `upper_from_note` false', what='looser note')
+
+
+@case('K1220', 'Airway permissions (17): a bound that is no finite number never breaks the engine — an `airways.json` of the data folder with `"upper": 1e400` (Python reads `inf`; the reader of the data refuses only the word Infinity), `"lower": 1e400` or an integer of 400 digits gives a verdict (unverifiable: `airway_direction_metadata`, the rule of a malformed note, K1031), never an OverflowError, and the profile, called with such a bound, writes `null` for it',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0779 (Security, 2 Dec 2026, measured): `_fl` and the gap were applied to every numeric leg: a bound of 1e400 raised OverflowError in `flight_profile.build` (the parent passed); an integer of 400 digits raised in the search itself')
+def k1220(c):
+    A, E, fra, level_rule, plan = _tools()
+    from route_engine import flight_profile as FP
+    out = {}
+    for name, kw in (('upper 1e400', dict(column={'upper': 424242}, patch_text=lambda kind, text: text.replace('424242', '1e400'))),
+                     ('lower 1e400', dict(column={'lower': 424242}, patch_text=lambda kind, text: text.replace('424242', '1e400'))),
+                     ('lower -1e400', dict(column={'lower': 424242}, patch_text=lambda kind, text: text.replace('424242', '-1e400'))),
+                     ('upper 10**400', dict(column={'upper': 10 ** 400})), ('lower 10**400', dict(column={'lower': 10 ** 400}))):
+        try:
+            with published(facts={'dir': 'F'}, **kw) as (root, _nav, rad_file, fra_file):
+                r = plan.compute(request(fl=350), str(root), str(rad_file), str(fra_file))['primary']
+            out[name] = (r.get('ok'), r['verdict'], [v['code'] for v in r['violations']], 'airway_direction_metadata' in [v['code'] for v in r['unverifiable']])
+        except Exception as exc:      # noqa: BLE001 : the case says WHICH one raised
+            out[name] = ('raised', type(exc).__name__)
+    c.eq(out, {name: (True, 'unverifiable', [], True) for name in ('upper 1e400', 'lower 1e400', 'lower -1e400', 'upper 10**400', 'lower 10**400')},
+         'no raise on any of the five; the airway is closed like a malformed note: the verdict is « unverifiable », no violation', what='data with a bound that is no number')
+    leg = {'via': 'A1', 'start': {'id': 'ABCDE', 'lat': 0, 'lon': 3}, 'end': {'id': 'FGHIJ', 'lat': 0, 'lon': 7}, 'nm': 240, 'lower': 10000, 'upper': float('inf'), 'kind': 'AIRWAY', 'source_zone': 'zz', 'source_cycle': '2026-11-26'}
+    try:
+        profile = FP.build([dict(leg)], 0, 0, 350)
+        raised = None
+    except Exception as exc:      # noqa: BLE001
+        profile, raised = None, type(exc).__name__
+    c.eq((raised, FP._fl(float('inf')), FP._fl(10 ** 400), FP._fl(float('nan')), FP._fl(24000), FP._bound(float('inf'), None), FP._bound(10 ** 400, 'fl', True), FP._bound(0, None, True), FP._bound(11000, 'ft'), FP._bound(float('-inf'), None, True), FP._bound(float('nan'), 'fl'), FP._bound(True, None), FP._bound(10_000_001, None)),
+         (None, None, None, None, 240, None, None, {'kind': 'sfc', 'value': 0}, {'kind': 'ft', 'value': 11000}, None, None, None, None), 'the profile called with a ceiling of infinity does not raise; `_fl` and `_bound` give null for what is no finite number of ±10,000,000 ft (inf, -inf, NaN, a giant integer, a boolean)', what='profile and helpers')
