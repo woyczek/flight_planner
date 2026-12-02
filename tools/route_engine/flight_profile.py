@@ -2,6 +2,8 @@
 import bisect
 import math
 
+from .airway_permissions import number      # SOG-0779 : un nombre FINI de ±1 000 000 ft : tout le reste (1e400, un entier de 400 chiffres, NaN) n'est pas une borne
+
 FREE=1e7   # ft/s : « libre » (SOG-0161)
 ELEV_MIN_FT, ELEV_MAX_FT = -1500.0, 30000.0      # SOG-0354 L5 (4) : l'élévation d'un aérodrome est comprise entre -1 500 ft (la mer Morte est à -1 400 ft) et 30 000 ft ; hors de cette borne la demande est REFUSÉE et dit pourquoi
 
@@ -84,10 +86,28 @@ def changes_of(legs, ranges, altitudes, nominals, positions, window):
     return out
 
 
+def _finite(ft):
+    """SOG-0779 (Sécurité, le remède exact) : un nombre FINI de ±10 000 000 ft : ni inf, ni −inf, ni NaN, ni un entier géant (`1e400`, `10**400`), ni un booléen."""
+    return isinstance(ft, (int, float)) and not isinstance(ft, bool) and -10_000_000 <= ft <= 10_000_000
+
+
 def _fl(ft):
     """SOG-0779 : un niveau en pieds → un nombre de niveaux (FL) : entier quand il tombe juste, sinon au dixième."""
+    if not _finite(ft):
+        return None      # jamais d'OverflowError sur un `upper` de 1e400 ou de 10**400 lu d'un fichier de data/ (Security, mesuré)
     x = ft / 100
     return int(x) if x == int(x) else round(x, 1)
+
+
+def _bound(ft, kind, low=False):
+    """SOG-0779 : une borne de voie avec son UNITÉ PUBLIÉE : { kind: 'sfc' | 'ft' | 'fl' | 'col', value } ; `sfc` : un plancher au sol (`lower` 0, value 0) ; `ft` : un plancher de note (une MEA), en pieds ; `fl` : une borne de bande, en niveaux ; `col` : la colonne du tableau,
+    dont les lecteurs ne gardent pas l'unité (value en PIEDS, rien n'est deviné) ; None quand la voie n'a pas cette borne."""
+    if not _finite(ft):
+        return None
+    if low and ft == 0:
+        return {'kind': 'sfc', 'value': 0}
+    kind = kind if kind in ('ft', 'fl') else 'col'
+    return {'kind': kind, 'value': _fl(ft) if kind == 'fl' else int(round(ft))}
 
 
 def band_findings(legs, cruise_fl, window, levels=None):
@@ -100,7 +120,7 @@ def band_findings(legs, cruise_fl, window, levels=None):
         override = bool(levels and levels[n])
         cruise = (levels[n] if override else cruise_fl) * 100
         low, high = leg.get('lower'), leg.get('upper')
-        if not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or leg.get('kind') in TERMINAL_KINDS or leg.get('data_gap') or leg.get('vertical_errors'):
+        if not number(low) or not number(high) or leg.get('kind') in TERMINAL_KINDS or leg.get('data_gap') or leg.get('vertical_errors'):
             continue
         reached = leg.get('natural_max_ft')
         top = cruise if override or not isinstance(reached, (int, float)) else min(cruise, reached)      # SOG-0513 (A) : le niveau le plus haut que l'avion atteint SUR ce tronçon (profil naturel) : une voie dont le plafond est sous lui n'existe pas dans « F(plafond)..F999 » (l'IFPS : PROF195), qu'il monte, croise ou descende ; sous le plancher : seulement en croisière, comme avant
@@ -126,11 +146,11 @@ def band_findings(legs, cruise_fl, window, levels=None):
             chain = chain[:3] + ['…'] + chain[-2:]
         above = run['top'] > high + .5
         cruise = run['top'] if above else cruise      # le niveau le plus haut atteint sur la suite (le niveau déposé en croisière)
-        gap = round(cruise - high if above else low - cruise)
+        gap = round(cruise - high if above else low - cruise)      # les deux bornes sont des nombres finis (le test plus haut)
         verdict = f'au-dessus du plafond {fl_text(high)}' if above else f'sous le plancher {fl_text(low)}'
         source = ', '.join(x for x in [f'cycle {cycle}' if cycle else '', f'zone {zone}' if zone else ''] if x)
         label = (f'Tronçon {via} {chain[0]}–{chain[-1]}' if len(members) == 1 else f'Tronçons {via} {"–".join(chain)}')
-        values = {'via': via, 'from': members[0]['start']['id'], 'to': members[-1]['end']['id'], 'fl': _fl(cruise), 'high_fl' if above else 'low_fl': _fl(high if above else low), 'gap_ft': gap, 'legs': len(members), 'cycle': cycle, 'zone': zone,
+        values = {'via': via, 'from': members[0]['start']['id'], 'to': members[-1]['end']['id'], 'fl': _fl(cruise), 'low': _bound(low, members[0].get('lower_kind'), True), 'high': _bound(high, members[0].get('upper_kind')), 'gap_ft': gap, 'legs': len(members), 'cycle': cycle, 'zone': zone,
                   'note': bool(members[0].get('upper_from_note' if above else 'lower_from_note'))}      # SOG-0779 : le code et les valeurs FERMÉES de la raison (l'écran compose la phrase dans la langue)
         out.append(dict(legs=members, code='level_above_ceiling' if above else 'level_below_floor', values=values, text=f'{label} : niveau {fl_text(cruise)} hors de la bande {fl_text(low)}–{fl_text(high)} de la voie, {verdict}' + (f' ({source})' if source else ''),
                         short=f'Niveau {fl_text(cruise)} {verdict} de la voie (bande {fl_text(low)}–{fl_text(high)}, écart {gap} ft).'))
@@ -202,10 +222,11 @@ def build(legs,departure_ft,arrival_ft,cruise_fl,speed_kt=450,climb_fps=2000/60,
         heights=altitudes[a:b+1]; min_h=min(heights); max_h=max(heights); reasons=[]
         natural=[nominal(t) for t in elapsed[a:b+1]]      # SOG-0513 (A) : le profil NATUREL du niveau déposé sur ce tronçon (montée, croisière, descente), quelle que soit la stratégie : c'est celui que l'IFPS juge ; `altitude_*` est celui de la stratégie (adapté aux plafonds)
         lower=leg.get('lower'); upper=leg.get('upper'); whys=[]      # SOG-0779 : `whys` suit `reasons` : le code et les valeurs fermées d'une borne franchie (None pour les autres raisons)
+        band=dict(low=_bound(leg.get('lower'),leg.get('lower_kind'),True),high=_bound(upper,leg.get('upper_kind')))      # SOG-0779 : la BANDE entière dans les deux codes, chaque borne avec son unité publiée (`sfc` pour un plancher au sol) ; None quand la voie n'a pas cette borne
         where=lambda **extra:dict(via=leg['via'],**{'from':leg['start']['id'],'to':leg['end']['id']},**extra,cycle=leg.get('source_cycle'),zone=leg.get('source_zone'))
         if isinstance(lower,(int,float)) and lower==0:lower=ground
-        if isinstance(lower,(int,float)) and min_h<lower-.1: reasons.append(f'Profil minimum {min_h:.0f} ft sous le plancher {lower:g} ft (écart {lower-min_h:.0f} ft).');whys.append(dict(code='level_below_floor',values=where(fl=_fl(min_h),low_fl=_fl(lower),gap_ft=round(lower-min_h),note=bool(leg.get('lower_from_note')))))
-        if isinstance(upper,(int,float)) and max_h>upper+.1: reasons.append(f'Profil maximum {max_h:.0f} ft au-dessus du plafond {upper:g} ft (écart {max_h-upper:.0f} ft).');whys.append(dict(code='level_above_ceiling',values=where(fl=_fl(max_h),high_fl=_fl(upper),gap_ft=round(max_h-upper),note=bool(leg.get('upper_from_note')))))
+        if number(lower) and min_h<lower-.1: reasons.append(f'Profil minimum {min_h:.0f} ft sous le plancher {lower:g} ft (écart {lower-min_h:.0f} ft).');whys.append(dict(code='level_below_floor',values=where(fl=_fl(min_h),**band,gap_ft=round(lower-min_h),note=bool(leg.get('lower_from_note')))))
+        if number(upper) and max_h>upper+.1: reasons.append(f'Profil maximum {max_h:.0f} ft au-dessus du plafond {upper:g} ft (écart {max_h-upper:.0f} ft).');whys.append(dict(code='level_above_ceiling',values=where(fl=_fl(max_h),**band,gap_ft=round(max_h-upper),note=bool(leg.get('upper_from_note')))))
         if leg.get('kind')=='SID' and any(v<u-.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil redescend sur une SID : incompatible avec la phase de départ choisie.')
         if leg.get('kind') in ['STAR','APPROACH_LINK'] and any(v>u+.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil remonte pendant la phase d’arrivée : profil à corriger.')
         constraint=leg.get('node_constraints') or {}

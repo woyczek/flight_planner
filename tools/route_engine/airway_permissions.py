@@ -56,6 +56,10 @@ def orient(edge, flow):
     # SOG-0779 : d'où vient la borne APPLIQUÉE : de la note du tronçon (plancher ou bande du sens) quand elle est plus serrée que la colonne, sinon de la colonne
     out['upper_from_note'] = bool(highs) and (not number(edge.get('upper')) or min(highs) < edge['upper'])
     out['lower_from_note'] = bool(lows) and (not number(edge.get('lower')) or max(lows) > edge['lower'])
+    # SOG-0779 : l'UNITÉ PUBLIÉE de la borne appliquée : `ft` pour le plancher d'une note (une MEA, écrite en pieds), `fl` pour une borne de bande (un niveau), `col` pour la colonne du tableau (les lecteurs n'en gardent pas l'unité : la valeur est en pieds, rien n'est deviné)
+    floor = (edge.get('directionFloors') or {}).get(flow)
+    out['lower_kind'] = ('ft' if number(floor) and floor == max(lows) else 'fl') if out['lower_from_note'] else 'col'
+    out['upper_kind'] = 'fl' if out['upper_from_note'] else 'col'
     return out
 
 
@@ -141,7 +145,11 @@ def findings(legs, profile=None):
 
 def record(w, a, b, nm, zone, cycle):
     """The edge of a source airway `w` between the nodes `a` and `b`: its bounds, its `dir` (SOG-0078), its length, its zone and cycle, and the published permissions that the record carries (`metadata`)."""
-    return dict(a=a, b=b, route=w['route'], lower=w.get('lower'), upper=w.get('upper'), dir=w.get('dir'), nm=nm, zone=zone, source_cycle=cycle, **metadata(w))
+    meta = metadata(w)
+    if any(w.get(k) is not None and not number(w.get(k)) for k in ('lower', 'upper')):      # SOG-0779 (Security) : une borne de la colonne qui n'est pas un nombre fini (1e400, un entier de 400 chiffres, un texte) n'ouvre rien : la même règle que pour les notes (K1031), la recherche est fermée et le contrôle d'une route écrite non vérifiable
+        meta = {'permission_error': True}
+    bound = lambda k: w.get(k) if number(w.get(k)) else None      # une borne qui n'est pas un nombre fini n'entre jamais dans un calcul du moteur (un entier de 400 chiffres fait lever OverflowError dans la recherche)
+    return dict(a=a, b=b, route=w['route'], lower=bound('lower'), upper=bound('upper'), dir=w.get('dir'), nm=nm, zone=zone, source_cycle=cycle, **meta)
 
 
 def directed(e, directed, admits):
