@@ -1,9 +1,9 @@
-"""SOG-0778 : l'empreinte de la base sur laquelle une réponse du moteur a été calculée : `base: { fp, zones }`.
+"""SOG-0778 : l'empreinte de la base sur laquelle une réponse du moteur a été calculée : `base: { zones: { <identifiant>: <8 chiffres hexadécimaux> } }`.
 
-`zones` : les identifiants des zones dont les tronçons ou les terrains ont SERVI à la réponse (triés, 60 au plus, jamais affichés) ; `fp` : 8 chiffres
-hexadécimaux sur (zone, cycle, version du parseur, empreinte du meta.json) de chacune, et, quand la zone `fr` a servi, du tableau des niveaux de la France
-(`route/levels_fr.json`, lu par `level_rule` : sa présence change des verdicts). Une VALEUR FERMÉE : jamais affichée, jamais copiée, comparée seulement à celle que
-l'écran a gardée. Hors de l'empreinte, dit : le repli X-Plane, la couche NAT, les procédures, les espaces et le RAD (autres sources, autres cycles).
+Une empreinte PAR zone (décision de l'ergonome, option B : deux routes différentes sur une base qui n'a pas changé disent la même empreinte pour une zone qu'elles ont
+toutes deux servie) : les zones dont les tronçons ou les terrains ont SERVI à la réponse (60 au plus, jamais affichées), chacune avec 8 chiffres hexadécimaux sur
+(zone, cycle, version du parseur, empreinte du meta.json) et, pour la zone `fr`, sur le tableau des niveaux de la France (`route/levels_fr.json`, lu par `level_rule` :
+sa présence change des verdicts). Pas d'empreinte globale. Une VALEUR FERMÉE : jamais affichée, jamais copiée, comparée seulement à celle que l'écran a gardée. Hors de l'empreinte, dit : le repli X-Plane, la couche NAT, les procédures, les espaces et le RAD (autres sources, autres cycles).
 Le moteur lit ici UN fichier de plus de data/ par zone SERVIE : `meta.json` du dossier du cycle, au moment de la réponse (jamais au chargement de la base), par
 `safe_json.read` (un fichier ORDINAIRE seulement, jamais un lien : refusé avant l'ouverture ; borné à MAX_META), l'empreinte porte sur son contenu LU (sérialisé de façon
 canonique) et son `parserVersion` est lu s'il est un entier ; jamais un chemin, jamais un texte du fichier dans la réponse.
@@ -73,7 +73,8 @@ def parts_of(nav, result):
 
 
 def answer(parts_list):
-    """`{ fp, zones }` : l'UNION des lignes des routes données (la proposée et ses alternatives) ; None quand aucune zone n'a servi."""
+    """`{ zones: { identifiant: empreinte } }` : l'UNION des zones des routes données (la proposée et ses alternatives), chacune avec SON empreinte (celle d'une zone ne dépend
+    d'aucune autre : c'est ce qui permet de comparer deux réponses de routes différentes) ; None quand aucune zone n'a servi."""
     lines = {}
     for parts in parts_list:
         if isinstance(parts, dict):
@@ -81,8 +82,8 @@ def answer(parts_list):
     zones = sorted(k for k in lines if ZONE.fullmatch(k))[:MAX_ZONES]
     if not zones:
         return None
-    wanted = sorted(lines[k] for k in zones) + ([lines['levels_fr']] if 'levels_fr' in lines and 'fr' in zones else [])
-    return {'fp': hashlib.sha256('\n'.join(wanted).encode('utf-8')).hexdigest()[:8], 'zones': zones}
+    wanted = lambda z: [lines[z]] + ([lines['levels_fr']] if z == 'fr' and 'levels_fr' in lines else [])
+    return {'zones': {z: hashlib.sha256('\n'.join(wanted(z)).encode('utf-8')).hexdigest()[:8] for z in zones}}
 
 
 def of_results(nav, results):
