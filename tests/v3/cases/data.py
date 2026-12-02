@@ -8721,9 +8721,15 @@ def l111(c):
 
     def open_sheet(zone):
         c.js(f"window.location.hash = '#data?zone={zone}'")
-        c.js(f"(async () => (await import('/modules/data/countries.js')).openCountryById('{zone}'))()")
-        c.js("(async () => (await import('/modules/data/panels.js')).renderBuild())()")
-        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-source]')", timeout=10000, what=f'the sheet of {zone}')
+        # the link `#data?zone=<id>` makes the frame mount the module again, and the page itself opens the sheet once it stands (update.wantZone, after its state exists): this helper calls openCountryById only when the module has a state (S null while it is being mounted: the call of a test before that is the test's, never the page's)
+        for _ in range(150):
+            if c.js("import('/modules/data/state.js').then(m => !!(m.S && m.S.d && m.S.cw))"):
+                break
+            c.wait(100)
+        if not c.count(f'[data-sheet={zone}]'):
+            c.js(f"(async () => (await import('/modules/data/countries.js')).openCountryById('{zone}'))()")
+            c.js("(async () => (await import('/modules/data/panels.js')).renderBuild())()")
+        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-source]')", timeout=15000, what=f'the sheet of {zone}')
 
     # France: the SIA and DIRCAM both carry a known reason in the catalogue (AeroDB 6e27a6a8a): both are said, in the four languages
     open_sheet('fr')
