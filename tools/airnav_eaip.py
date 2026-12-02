@@ -141,9 +141,13 @@ def parse_enr33(page):
             pt = {**point_label(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
             if pt and prev and pend:
                 lower, upper = level_ft(pend.get('lo')), level_ft(pend.get('up'))
-                facts={k:v for k,v in direction.items() if k!='_endpoints'}
+                facts={k:v for k,v in direction.items() if k not in ('_endpoints','_verticalBounds')}
                 if facts.get('dir') and direction.get('_endpoints')!=[{k:p[k] for k in ('id','lat','lon')} for p in (prev,pt)]:
                     facts={'directionUnread':['unmatched-direction-endpoints']}
+                if facts.get('dir') and any((lower is not None and band['upper']<lower) or (upper is not None and band['upper']>upper) for band in facts.get('directionBands',{}).values()):
+                    facts={'directionUnread':['inconsistent-published-level-note'],'directionEvidence':facts.get('directionEvidence',{})}
+                if facts.get('dir') and '_verticalBounds' in direction and direction['_verticalBounds']!={'lower':lower,'upper':upper}:
+                    facts={'directionUnread':['unmatched-vertical-bounds'],'directionEvidence':facts.get('directionEvidence',{})}
                 out.append({'route': route, 'a': prev, 'b': pt, 'lower': lower, 'upper': upper, 'nm': pend.get('nm'), 'trk': pend.get('trk'), **facts})
             prev, pend = pt, {}
             direction=unknown
