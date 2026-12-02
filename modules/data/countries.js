@@ -54,9 +54,9 @@ import {
   layerRadioHtml,
   legendItemsHtml,
   legendListHtml,
-  loadReaders,
   pathStep,
   pathTip,
+  readersBusy,
   readersOn,
   sheetHtml as readersSheetHtml,
   subtitleHtml,
@@ -302,7 +302,6 @@ const gainWord = id => redoOf(id) ? tt(TX.gn[redoOf(id) === 'redo' ? 'stateRedo'
 /** La carte : un SVG cadré sur la couverture, un chemin par pays (la teinte de son état, ses procédures en hachure, la bordure bleue du paquet ouvert, le plein du pays survolé) puis la légende et « Voir le monde entier » ; '' sans contours. */
 function mapHtml() {
   loadOutlines();
-  loadReaders();
   if (!S.outlines || S.outlines === 'loading') return '';
   const all = drawn();
   if (!all.length) return '';
@@ -340,7 +339,7 @@ function mapHtml() {
   const sw = t => `<span class="d-sw" data-tone="${t}"></span>`,
     gp = S.cw.grp ? packList().find(x => x.pack.id === S.cw.grp)?.pack : null,
     gname = gp ? gp.names[li()] || gp.names[0] : '';
-  return `<section class="d-wmapbox d-mapsec" data-world-map><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : ''}
+  return `<section class="d-wmapbox d-mapsec" data-world-map${readersBusy() ? ' aria-busy="true"' : ''}><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : ''}
     <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : rdMode ? '' : esc(tt(TX.d2.mapNone))}</span>
       <span class="d-maplinks" data-map-links><button type="button" class="d-link" data-act="world-toggle" aria-pressed="${S.cw.world}">${esc(tt(TX.zx.mvWorld))}</button> <button type="button" class="d-link" data-act="map-home" aria-pressed="${!S.cw.world}">${esc(tt(TX.zx.mvHome))}</button></span></div>
     <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs><pattern id="d-hatch" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${cell.toFixed(2)}" stroke="currentColor" stroke-width="${(cell * .3).toFixed(2)}"></line></pattern><pattern id="d-redo" width="${(cell * 1.1).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(cell * .55).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" fill="var(--sog-ok)"></rect></pattern></defs><g data-wz>${paths}</g><g class="d-whg" data-wh>${hatch}</g></svg>

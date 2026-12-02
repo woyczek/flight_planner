@@ -14221,10 +14221,19 @@ def l214(c):
                'ge': {**pr('to-resume', 'kinds-unproved', [], []), 'done': None, 'n': None}, 'ca': pr('to-do', 'reader-to-write', [], [])}}}
     asked = []
 
+    mode = {'fail': False}
+
     def serve(route):
-        asked.append(route.request.url)
-        route.fulfill(status=200, content_type='application/json', body=json.dumps(doc))
+        if route.request.service_worker is None:   # the reads of the PAGE only: the offline cache of the service worker (meta.files) fills itself and is not the screen's
+            asked.append(route.request.url)
+        if mode['fail']:
+            route.fulfill(status=404, content_type='text/plain', body='')   # the file is absent
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(doc))
     c.context.route('**/frame/aerodb/reader_progress.json', serve)
+    cdp0 = c.page.context.new_cdp_session(c.page)
+    cdp0.send('Network.enable')
+    cdp0.send('Network.setBypassServiceWorker', {'bypass': True})   # the page reads the file as served (the service worker holds a copy that would answer in its place)
     st = _l102_open(c)
     names = _l102_world()[0]
     nm = lambda z: names[z]['n'][i4]
@@ -14234,6 +14243,22 @@ def l214(c):
     c.eq([[norm(b.strip()) for b in c.js("[...document.querySelectorAll('[data-layers] button')].map(b => b.textContent)")], c.js("[...document.querySelectorAll('[data-layers] button')].map(b => b.getAttribute('aria-checked'))"), c.count('[data-wmap] [data-tone=rd]')],
          [[norm(W('Données', 'Data', 'Daten', 'Datos')), norm(W('Lecteurs', 'Readers', 'Leser', 'Lectores'))], ['true', 'false'], 0], 'the radio « Données | Lecteurs »: « Données » is chosen, the map has no violet', what='radio')
     c.eq(txt('[data-map-sub]'), norm(W('Ce qui est à jour sur ce poste, et ce que la suite sait lire.', 'What is up to date on this workstation, and what the suite can read.', 'Was auf diesem Rechner aktuell ist und was die Suite lesen kann.', 'Lo que está al día en este equipo y lo que la suite sabe leer.')), 'the subtitle says the two layers', what='subtitle')
+    # ---- SOG-0780: the file of the readers is NOT read at the opening (the default view is « Données »: a screen does not load what it does not show)
+    c.eq(len(asked), 0, 'no request to reader_progress.json at the opening of the screen', what='no read at the mount')
+    # the first choice of « Lecteurs » with the file ABSENT: the radio comes back on « Données », ONE notification (the cause, then the consequence, the name of the button is the one of the radio), « Lecteurs » stays offered
+    mode['fail'] = True
+    c.tap('[data-layers] [data-layer=readers]')
+    failed = W('L’avancement des lecteurs n’a pas pu être lu : la carte reste sur « Données ».', 'The readers’ progress could not be read: the map stays on “Data”.', 'Der Stand der Leser konnte nicht gelesen werden: Die Karte bleibt auf „Daten“.', 'No se pudo leer el avance de los lectores: el mapa sigue en «Datos».')
+    c.until("[...document.querySelectorAll('[data-layers] button')].map(b => b.getAttribute('aria-checked')).join() === 'true,false' && document.querySelector('[data-world-map]').getAttribute('aria-busy') === null", timeout=15000, what='the radio is back on « Données »')
+    c.eq([len(asked), len(_notes_with(c, failed)), c.count('[data-wmap] [data-tone=rd]'), c.js("[...document.querySelectorAll('[data-layers] button')].map(b => b.disabled)")], [1, 1, 0, [False, False]],
+         'the file is absent: one request, ONE notification, the map is still « Données », « Lecteurs » is neither greyed nor removed', what='read failed')
+    # a second choice reads again, and the file (now there) is drawn
+    mode['fail'] = False
+    c.tap('[data-layers] [data-layer=readers]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 20", timeout=15000, what='the second choice reads the file again')
+    c.eq([len(asked), len(_notes_with(c, failed))], [2, 1], 'a second choice starts the read again (two requests in all), no second notification', what='read again')
+    c.tap('[data-layers] [data-layer=data]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length === 0", timeout=10000, what='back on « Données »')
     reads0 = len(asked)
     none = W('Aucun groupe ouvert', 'No group open', 'Keine Gruppe geöffnet', 'Ningún grupo abierto')
     c.ok(c.count('[data-map-title]') == 1 and txt('[data-map-title]') != '', txt('[data-map-title]'), 'in « Données » the map says which group is open (the words of today)')

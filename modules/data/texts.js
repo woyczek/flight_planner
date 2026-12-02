@@ -940,6 +940,12 @@ export const TX = {
   // ce que compte le nombre de « Zones de la couverture (n) » (SOG-0228) : les zones que la base couvre sur ce poste, sur celles que la suite connaît
   // SOG-0754 : le calque « Lecteurs » de la carte (l'avancement des lecteurs officiels, d'après frame/aerodb/reader_progress.json) ; le français est celui de l'ergonome (maquette v4 et règles du 2 déc. 2026), l'anglais, l'allemand et l'espagnol sont à relire
   rd: {
+    // SOG-0780 (l'ergonome, 2 déc.) : la lecture du relevé échoue : la cause, puis la conséquence ; le nom du bouton est pris de TX.rd.layer.data ({d}), jamais écrit en dur
+    failed: ['L’avancement des lecteurs n’a pas pu être lu : la carte reste sur « {d} ».',
+      'The readers’ progress could not be read: the map stays on “{d}”.',
+      'Der Stand der Leser konnte nicht gelesen werden: Die Karte bleibt auf „{d}“.',
+      'No se pudo leer el avance de los lectores: el mapa sigue en «{d}».'
+    ],
     layerLabel: ['Calque de la carte', 'Map layer', 'Kartenebene', 'Capa del mapa'],
     layer: {
       data: ['Données', 'Data', 'Daten', 'Datos'],
