@@ -629,3 +629,13 @@ def k1215(c):
     except ValueError as e:
         got = str(e)
     c.eq(got, 'too many open ENR notes', 'forty notes open at once in a cell: refused', what='open bound')
+
+
+@case('K1212', 'Irish level notes (3): the converter marks the file as read WITH the level notes — `levelNotes` with the numbers of ceilings and of minima read (the invented route: one ceiling, no minimum; with its MEA: one of each), 0 and 0 when the page has none; this is the mark that the second line of the gain looks for',
+      'K', static=True, tags=('airnav',),
+      rule='SOG-0777 (the ergonomist, 2 Dec 2026): the second line `piece` of the same source; the mark is written by the converter, read by `piece_present` and by the download')
+def k1212(c):
+    A, R = _tools()
+    p44 = (FIX / 'EI-ENR-4.4-extract.html').read_text(encoding='utf-8')
+    got = [A.convert(p44, p, '2026-10-29')[0].get('levelNotes') for p in (page(), with_mea('5000 FT'), page().replace(NOTE, ''))]
+    c.eq(got, [{'ceilings': 1, 'minima': 0}, {'ceilings': 1, 'minima': 1}, {'ceilings': 0, 'minima': 0}], 'the numbers read, 0 and 0 when none', what='mark')

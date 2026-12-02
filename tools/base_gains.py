@@ -64,6 +64,11 @@ GAINS = (
                'direction of the airways (not there today)',
                'Richtung der Strecken (heute nicht vorhanden)',
                'sentido de las aerovías (hoy ausente)']},
+    {'id': 'ie-airway-ceilings', 'piece': {'key': 'levelNotes'}, 'source': 'airnav', 'kind': 'absent',
+     'label': ['plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)',
+               'airway ceilings and minimum altitudes published by leg (not there today)',
+               'Obergrenzen und Mindesthöhen der Strecken je Teilstück veröffentlicht (heute nicht vorhanden)',
+               'techos y altitudes mínimas de las aerovías publicados por tramo (hoy ausentes)']},
     # hors version : une pièce que le code attend (SOG-0530 : la table des niveaux de croisière de l'ENR 1.7, lue pour la règle semi-circulaire)
     {'id': 'fr-levels-table', 'piece': ('route', 'levels_fr.json'), 'source': 'enr51', 'kind': 'absent', 'zones': ('fr',),
      'label': ['règle semi-circulaire (absente aujourd’hui)',

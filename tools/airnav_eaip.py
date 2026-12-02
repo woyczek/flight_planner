@@ -176,7 +176,10 @@ def to_geojson(points, segments, issue):
             for p in records:
                 current=p.get('remarks','')
                 if remark not in current.split('; '):p['remarks']='; '.join(x for x in (current,remark) if x)
-    return core.to_geojson(NAME, 'AirNav Ireland eAIP (ENR 4.4, ENR 3.3)', points, segments, issue, extra=('nm', 'trk'))
+    g = core.to_geojson(NAME, 'AirNav Ireland eAIP (ENR 4.4, ENR 3.3)', points, segments, issue, extra=('nm', 'trk'))
+    # SOG-0777 : la marque que le fichier a été lu AVEC les notes de niveau (plafonds publiés, minima) : les nombres lus, 0 quand il n'y en a pas ; le lanceur la cherche pour dire si le fichier du poste a été lu ainsi
+    g['levelNotes'] = {'ceilings': sum(1 for s in segments if s.get('directionBands')), 'minima': sum(1 for s in segments if s.get('directionFloors'))}
+    return g
 
 
 def convert(enr44, enr33, issue):

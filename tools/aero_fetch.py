@@ -540,9 +540,9 @@ def enr51_pages(data, today=None):
 
 
 def airnav_has_direction(path):
-    """SOG-0777 : le fichier de l'édition porte-t-il l'audit du sens des voies (`directionAudit`, écrit par la lecture du sens) ? Lu par safe_json, borné à 8 Mio, jamais d'exception : un fichier illisible n'a pas le sens."""
+    """SOG-0777 : le fichier de l'édition a-t-il été lu AVEC le sens des voies (`directionAudit`) ET avec les notes de niveau (`levelNotes`) ? Lu par safe_json, borné à 8 Mio, jamais d'exception : un fichier illisible n'a ni l'un ni l'autre."""
     held, why = safe_json.read(path, 8 * 1024 * 1024)
-    return not why and isinstance(held, dict) and 'directionAudit' in held
+    return not why and isinstance(held, dict) and 'directionAudit' in held and 'levelNotes' in held
 
 
 def airnav(data):
