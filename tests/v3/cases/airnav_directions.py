@@ -205,3 +205,76 @@ def k1158(c):
     # the type-3 test is made on the tag, in the code: a row of another class and a tag with a « < » in an attribute give nothing
     legs = A.parse_enr33(page_with(lambda p: p.replace('class="Table-row-type-3 "', 'class="Table-row-type-30 "')))
     c.eq('dir' in legs[0], False, 'a class that merely CONTAINS the name is not the class: no direction', what='class token')
+
+
+@case('K1151', 'Irish point labels (1): only the measured annotations leave the identifier — a star, « (FIR BDRY) » or both are removed and the label is kept in the remarks; a plain label has no remark',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_only_measured_annotations_leave_the_identifier`, invented labels')
+def k1151(c):
+    A, R = _tools()
+    got = [(A.point_label(label)['id'], A.point_label(label)['remarks']) for label in ('AXOPA*', 'AXOPB (FIR BDRY)', 'AXOPC* (FIR BDRY)')]
+    c.eq((got, 'remarks' in A.point_label('AXOPA')), ([('AXOPA', 'ENR 3.3 label: AXOPA*'), ('AXOPB', 'ENR 3.3 label: AXOPB (FIR BDRY)'), ('AXOPC', 'ENR 3.3 label: AXOPC* (FIR BDRY)')], False),
+         'the identifier without the annotation, the label kept in the remarks; a plain label has no remark', what='annotations')
+
+
+@case('K1152', 'Irish point labels (2): unknown notes are not beacon identifiers — « (HOLD) », a double star, « (CTA BDRY) » stay as they are; a beacon with its code in brackets gives the code',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_unknown_notes_are_not_beacon_identifiers`, invented labels')
+def k1152(c):
+    A, R = _tools()
+    got = [A.point_id(x) for x in ('AXOPA (HOLD)', 'AXOPA**', 'AXOPA (CTA BDRY)', 'UNKNOWN REFERENCE: TEST DVOR/DME (TSD)', 'TEST NDB (TS)')]
+    c.eq(got, ['AXOPA (HOLD)', 'AXOPA**', 'AXOPA (CTA BDRY)', 'TSD', 'TS'], 'the notes stay; the beacon code is the identifier', what='notes')
+
+
+@case('K1153', 'Irish point labels (3): an annotated end point keeps the end-point check of the direction — the star leaves the identifier, stays in the remarks, and the direction is still read',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_annotation_keeps_the_direction_endpoint_qualification`, the invented route Z999')
+def k1153(c):
+    A, R = _tools()
+    s = A.parse_enr33(page().replace('>TSTAC</span>', '>TSTAC*</span>'))[0]
+    c.eq((s['b']['id'], 'TSTAC*' in s['b']['remarks'], s['dir'], s['levelDirections']), ('TSTAC', True, 'F', {'F': ['odd']}), 'identifier, remark, direction', what='endpoint')
+
+
+@case('K1154', 'Irish point labels (4): the join to the own-source point keeps its roles and does not duplicate — the existing remark and the boundary annotation both there, the annotation once, the inputs unchanged',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_own_source_position_join_preserves_roles_and_deduplicates`, the invented route Z999')
+def k1154(c):
+    A, R = _tools()
+    s = A.parse_enr33(page().replace('>TSTAC</span>', '>TSTAC (FIR BDRY)</span>'))
+    points = [dict(id='TSTAC', lat=52.5, lon=-7.0, remarks='FRA (I).')]
+    original = copy.deepcopy((points, s))
+    other = copy.deepcopy(s[0])
+    other['route'] = 'Y998'
+    g = A.to_geojson(points, s + [other], '2026-10-29')
+    prop = next(f['properties'] for f in g['features'] if f['properties']['sog'] == 'point')
+    c.eq(('FRA (I).' in prop['remarks'], 'FIR BDRY' in prop['remarks'], prop['remarks'].count('ENR 3.3 label:'), (points, s) == original), (True, True, 1, True), 'both roles, the annotation once, nothing modified in place', what='join')
+
+
+@case('K1155', 'Irish point labels (5): a star has no invented boundary role — the label is in the remarks, no « BDRY »',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_star_has_no_invented_boundary_role`, the invented route Z999')
+def k1155(c):
+    A, R = _tools()
+    s = A.parse_enr33(page().replace('>TSTAC</span>', '>TSTAC*</span>'))
+    g = A.to_geojson([dict(id='TSTAC', lat=52.5, lon=-7.0, remarks='FRA (I).')], s, '2026-10-29')
+    prop = next(f['properties'] for f in g['features'] if f['properties']['sog'] == 'point')
+    c.eq(('TSTAC*' in prop['remarks'], 'BDRY' in prop['remarks']), (True, False), 'the label, no role', what='star')
+
+
+@case('K1156', 'Irish point labels (6): two positions are never joined by name — the same identifier at another position raises, and the point is not modified',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_conflicting_positions_are_never_joined_by_name`, the invented route Z999')
+def k1156(c):
+    A, R = _tools()
+    s = A.parse_enr33(page().replace('>TSTAC</span>', '>TSTAC*</span>'))
+    points = [dict(id='TSTAC', lat=52.6, lon=-7.0, remarks='original')]
+    got = raises(A.to_geojson, points, s, '2026-10-29')
+    c.eq((got is not None and 'conflicts with ENR 4.4' in got, points[0]['remarks']), (True, 'original'), 'refused, not modified', what='conflict')
+
+
+@case('K1157', 'Irish point labels (7): the bound of a label — 401 characters raise a value error',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (dfa4e9f4a): `test_label_bound`, invented label')
+def k1157(c):
+    A, R = _tools()
+    c.eq(raises(A.point_label, 'A' * 401) is not None, True, 'refused', what='label')

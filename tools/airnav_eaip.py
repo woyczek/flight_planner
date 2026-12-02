@@ -97,12 +97,25 @@ _TOK = re.compile(
 level_ft = core.level_ft    # « FL245 », « 3000 ft », « GND », « UNL » → pieds (tools/eaip_annexe15.py)
 
 
-def point_id(name):
-    """L'identifiant d'un point de route : « SUROX » → SUROX ; « DUBLIN DVOR/DME (DUB) » → DUB (le code entre parenthèses d'une balise) ; une mention « unknown reference: … » est retirée."""
+def point_label(name):
+    """A printed point label, with only the measured suffix annotations removed.
+
+    An asterisk has no inferred operational meaning. Its normalized source label is
+    retained in remarks, as is a literal FIR boundary annotation.
+    """
     t = re.sub(r'\s+', ' ', htmllib.unescape(name or '')).strip().upper()
     t = re.sub(r'^UNKNOWN REFERENCE:\s*', '', t)
-    m = re.search(r'\(([A-Z0-9]{2,5})\)\s*$', t)
-    return m.group(1) if m else t
+    if len(t)>400:raise ValueError('oversize route point label')
+    marked=re.fullmatch(r'([A-Z][A-Z0-9]{1,5})(\*)?(?:\s+\((FIR) BDRY\))?',t)
+    if marked and (marked[2] or marked[3]):
+        return {'id':marked[1],'remarks':'ENR 3.3 label: '+t}
+    beacon=re.search(r'\(([A-Z0-9]{2,5})\)\s*$',t) if re.search(r'\b(?:D?VOR|DME|NDB|TACAN|VORTAC)\b',t) else None
+    return {'id':beacon[1] if beacon else t}
+
+
+def point_id(name):
+    """The identifier of a measured point label, without inventing note meanings."""
+    return point_label(name)['id']
 
 
 def parse_enr33(page):
@@ -125,11 +138,11 @@ def parse_enr33(page):
                 direction=directions.get((route,m.group('segment')),unknown)
         elif m.group('name') is not None:
             la, lo = dms(m.group('lat')), dms(m.group('lon'))
-            pt = {'id': point_id(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
+            pt = {**point_label(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
             if pt and prev and pend:
                 lower, upper = level_ft(pend.get('lo')), level_ft(pend.get('up'))
                 facts={k:v for k,v in direction.items() if k!='_endpoints'}
-                if facts.get('dir') and direction.get('_endpoints')!=[prev,pt]:
+                if facts.get('dir') and direction.get('_endpoints')!=[{k:p[k] for k in ('id','lat','lon')} for p in (prev,pt)]:
                     facts={'directionUnread':['unmatched-direction-endpoints']}
                 out.append({'route': route, 'a': prev, 'b': pt, 'lower': lower, 'upper': upper, 'nm': pend.get('nm'), 'trk': pend.get('trk'), **facts})
             prev, pend = pt, {}
@@ -144,6 +157,21 @@ def parse_enr33(page):
 def to_geojson(points, segments, issue):
     """Le GeoJSON de la zone ie : un Feature `sog: 'point'` par point désigné de l'ENR 4.4, un Feature `sog: 'airway'` (LineString de deux positions) par tronçon de l'ENR 3.3 (avec la distance `nm` et le cap `trk`).
     `issue` : la date de l'édition (AAAA-MM-JJ). Les limites infinies sont écrites « UNL » (le JSON n'a pas d'infini)."""
+    # Keep route-label annotations on the same own-source designated point.
+    # Exact position equality is required; a name alone never merges positions.
+    points=[dict(p) for p in points]
+    by_id={}
+    for p in points:by_id.setdefault(p['id'],[]).append(p)
+    for segment in segments:
+        for endpoint in (segment['a'],segment['b']):
+            remark=endpoint.get('remarks')
+            if not remark:continue
+            records=by_id.get(endpoint['id'],[])
+            if any((p['lat'],p['lon'])!=(endpoint['lat'],endpoint['lon']) for p in records):
+                raise ValueError('annotated route point conflicts with ENR 4.4: '+endpoint['id'])
+            for p in records:
+                current=p.get('remarks','')
+                if remark not in current.split('; '):p['remarks']='; '.join(x for x in (current,remark) if x)
     return core.to_geojson(NAME, 'AirNav Ireland eAIP (ENR 4.4, ENR 3.3)', points, segments, issue, extra=('nm', 'trk'))
 
 

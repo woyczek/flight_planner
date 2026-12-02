@@ -17,9 +17,9 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
-    ('tools/airnav_eaip.py', ['K70', 'K71', 'K733', 'K1137', 'K1138', 'K1139', 'K1140', 'K1141', 'K1142', 'K1143', 'K1144', 'K1145', 'K1146', 'K1147', 'K1148', 'K1149', 'K1150', 'K1158'], 'The Irish ENR reader, its published direction and the exported GeoJSON'),
+    ('tools/airnav_eaip.py', ['K70', 'K71', 'K733', 'K1137', 'K1138', 'K1139', 'K1140', 'K1141', 'K1142', 'K1143', 'K1144', 'K1145', 'K1146', 'K1147', 'K1148', 'K1149', 'K1150', 'K1151', 'K1152', 'K1153', 'K1154', 'K1155', 'K1156', 'K1157', 'K1158'], 'The Irish ENR reader, its published direction and the exported GeoJSON'),
     ('tools/aip_html_series.py', ['K70', 'K1137', 'K1138', 'K1139', 'K1140', 'K1141', 'K1142', 'K1143', 'K1144', 'K1145', 'K1146', 'K1147', 'K1148', 'K1149', 'K1150', 'K1158'], 'The direction columns (cruising series) of the nested Annex-15 HTML table'),
-    ('tests/v3/cases/airnav_directions.py', ['K70', 'K1137', 'K1138', 'K1139', 'K1140', 'K1141', 'K1142', 'K1143', 'K1144', 'K1145', 'K1146', 'K1147', 'K1148', 'K1149', 'K1150', 'K1158'], 'Invented tables: the published direction of the Irish airways'),
+    ('tests/v3/cases/airnav_directions.py', ['K70', 'K1137', 'K1138', 'K1139', 'K1140', 'K1141', 'K1142', 'K1143', 'K1144', 'K1145', 'K1146', 'K1147', 'K1148', 'K1149', 'K1150', 'K1151', 'K1152', 'K1153', 'K1154', 'K1155', 'K1156', 'K1157', 'K1158'], 'Invented tables: the published direction of the Irish airways'),
     ('tools/proc_inline_tab.py', ['K1079', 'K1080', 'K1081', 'K1082', 'K1083', 'K1084', 'K1085', 'K1086', 'K1087', 'K1088', 'K1089', 'K1090', 'K1091', 'K1092', 'K1093'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
     ('tools/proc_serial_positions.py', ['K1079', 'K1080', 'K1081', 'K1082', 'K1083', 'K1084', 'K1085', 'K1086', 'K1087', 'K1088', 'K1089', 'K1090', 'K1091', 'K1092', 'K1093'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
     ('tools/proc_point_table.py', ['K1094', 'K1095', 'K1096', 'K1097', 'K1098', 'K1099', 'K1100', 'K1101', 'K1102'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
