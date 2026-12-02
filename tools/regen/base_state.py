@@ -334,11 +334,20 @@ def zone_states(data, zones, personal, ctx):
                     notices.append({'code': 'no-points', 'source': 'openaip'})
         reasons += wait.get(z, [])
         reasons.sort(key=lambda r: ORDER.index(r['code']))
-        gains = {'redo': [], 'update': []}
+        gains = {'redo': [], 'update': [], 'waitsTick': []}
         if not reasons and folders:      # SOG-0568 : un pays à jour dit ce qu'une relecture (sans téléchargement) ou une mise à jour (une page) lui apporterait ; un pays à refaire n'a pas de relecture à proposer
             mine = [rel for rel in inputs if S and S.attributed_zone(rel) in (z, '*')]
             srcs = {fs['source'] for rel in mine if S and (fs := S.file_source(rel))}
-            gains = base_gains.pending(z, _meta_version(os.path.join(data, 'sia', 'base', z, built, 'meta.json')), srcs, lambda g: piece_present(data, g), has_inputs=bool(mine))
+            version = _meta_version(os.path.join(data, 'sia', 'base', z, built, 'meta.json'))
+            # la coche (SOG-0772, l'ergonome) : un gain se juge sur ce que la CONSTRUCTION lirait (inputs_of : une source sous licence personnelle que la case ne déclare pas n'est pas lue) ;
+            # celui qui ne tient QU'À de telles sources n'est pas une relecture possible : il attend la coche (`waitsTick`, le même libellé), sans geste de relecture
+            unread = lambda rel: bool(S and (fs := S.file_source(rel)) and fs['source'] in aero_cycles.PERSONAL_CYCLED and fs['source'] not in personal)
+            kept = [rel for rel in mine if not unread(rel)]
+            gains = {**base_gains.pending(z, version, {x for x in srcs if x not in aero_cycles.PERSONAL_CYCLED or x in personal}, lambda g: piece_present(data, g), has_inputs=bool(kept)), 'waitsTick': []}
+            held = base_gains.pending(z, version, srcs, lambda g: piece_present(data, g), has_inputs=bool(mine))['redo']
+            waits = [g for g in held if g['id'] not in {x['id'] for x in gains['redo']}]
+            gains['update'] = [g for g in gains['update'] if 'source' in g or g['id'] not in {x['id'] for x in waits}]      # sans fichier lisible, un gain de relecture ne devient pas une « mise à jour » : il attend la coche
+            gains['waitsTick'] = waits
         first = reasons[0]['code'] if reasons else None
         state = 'up-to-date' if not reasons else 'never-built' if first == 'never-built' else 'failed' if first == 'failed' else 'stale'
         out[z] = {'state': state, 'reason': reasons[0] if reasons else None, 'reasons': reasons, 'notices': notices, 'buildable': any(r['code'] in BUILDABLE for r in reasons), 'builtCycle': built, 'builtAt': (rec or {}).get('builtAt'),
