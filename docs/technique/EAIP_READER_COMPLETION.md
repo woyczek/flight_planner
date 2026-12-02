@@ -136,3 +136,28 @@ substituted. Named-point association, flight centerline, operational altitudes a
 clipping stay unread.
 
 Twenty-two cases on invented paths, rings and arrows, K1112-K1133 (`tests/v3/cases/vfr_drawn_readers.py`): the circuit traces (K1112-K1122) and the holding glyphs (K1123-K1133). Original chart text, names and coordinates are never fixtures.
+
+## Bounded PDF children of the two drawn-geometry readers
+
+`tools/pdf_vfr_vectors_child.py` and `tools/pdf_vfr_glyphs_child.py` are the fixed
+acquisition helpers of the two readers above: children of `pdf_guard`
+(`read_text(..., child=...)`, the same arguments as the text child, one JSON
+payload per page). Each checks the declared version of the optional PDFium library
+before use and stops with a fixed message when it is not there; each opens the
+document with PDFium and with `pypdf` (for the viewport metadata of the page); none
+touches the network, installs anything or interprets the chart.
+
+The vectors child returns the path objects of a page whose paint is one of the
+families of the circuit diagram, with their commands (moves, lines and cubic
+curves), their matrices applied (a non-uniform transform is refused), dash
+patterns, stroke widths and the text labels of the page. Bounds: 50,000 characters
+and 5,000 labels (500 characters each) per page, 100,000 objects at a depth of 16,
+250,000 path points, 32 dash values, and the size of the JSON body of a page.
+
+The glyphs child measures the legend first and loads only the outlines of its font
+cohort. Bounds: 50,000 characters per page, 1,000 fonts, 500 glyphs, 2,000 segments
+per outline, 50,000 commands, and the size of the body. Each character costs about
+ten native calls (code point, box, font, paint, matrix, origin, flags). A page over
+a bound is refused, never cut. The page count is bounded by the caller, not in the
+child. Only the vectors child is replayed by a case (K1122); the glyphs child has
+no replay of its own.
