@@ -1220,7 +1220,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
         legs.append(dict(start=nav.nodes[a],end=nav.nodes[b],via=e['route'],kind=e.get('kind','AIRWAY' if e['route']!='DCT' else 'DCT'),
             data_gap=e.get('data_gap'),fra_area=e.get('fra_area'),from_role=e.get('from_role'),to_role=e.get('to_role'),fra_rows=e.get('fra_rows'),fra_near_miss=e.get('fra_near_miss'),nm=round(e['nm'],2),
             lower=e.get('lower'),upper=e.get('upper'),node_constraints=e.get('node_constraints'),planned_speed_kt=e.get('planned_speed_kt'),speed_limit_ias=e.get('speed_limit_ias'),
-            fra_floor_cap=e.get('fra_floor_cap'),procedure_id=e.get('procedure_id'),procedure_name=e.get('procedure_name'),procedure_partial=bool(e.get('partial')),procedure_airport=e.get('airport'),runways=e.get('runways'),source_zone=e.get('zone'),source_cycle=e.get('source_cycle') or nav.cycles.get(e.get('zone')),
+            fra_floor_cap=e.get('fra_floor_cap'),procedure_id=e.get('procedure_id'),procedure_name=e.get('procedure_name'),procedure_partial=bool(e.get('partial')),procedure_airport=e.get('airport'),runways=e.get('runways'),source_zone=e.get('zone'),upper_from_note=e.get('upper_from_note'),lower_from_note=e.get('lower_from_note'),source_cycle=e.get('source_cycle') or nav.cycles.get(e.get('zone')),
             direction=({'F':'sens unique','B':'sens unique','FB':'double sens'}.get(e.get('dir'),'inconnue') if e['route']!='DCT' else 'non vérifiée'),
             nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src','published_series','source_flow','permission_error') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
     dep_elev=nav.ads.get(dep,{}).get('elev'); arr_elev=nav.ads.get(arr,{}).get('elev')
@@ -1236,8 +1236,8 @@ def assess(request,_nav=None,_rad=None,_path=None):
     profile=flight_profile.build(legs,dep_elev or 0,arr_elev or 0,fl,**options,strategy=strategy,**free)
     for l in legs:
         if l.get('data_gap'):l['compatible']=None
-        for text in l['vertical_errors']:
-            issue('ERREUR',f'{l["via"]} {l["start"]["id"]}–{l["end"]["id"]} : {text}')
+        for text,why in zip(l['vertical_errors'],l.get('vertical_whys') or [None]*len(l['vertical_errors'])):
+            issue('ERREUR',f'{l["via"]} {l["start"]["id"]}–{l["end"]["id"]} : {text}',*([why['code'],False] if why else []),**(why['values'] if why else {}))      # SOG-0779 : une borne de la voie franchie porte son code et ses valeurs
     if legs:      # SOG-0530 lot B : le niveau de croisière contre la règle semi-circulaire de l'AIP de France (tableau lu par le lanceur) : un AVERTISSEMENT, jamais une erreur ; le doute (route proche d'une coupure, État sans tableau) est DIT
         level_warnings,level_open,level_notes,level_stats=level_rule.check(legs,nav.ads,level_table)
         for x in level_warnings+level_open+level_notes:issue('REVUE',x['text'],x['code'],False,**x['values'])      # l'ergonome : un doute sur le niveau (route proche d'une coupure, variation inconnue) est une ligne du groupe d'AVERTISSEMENT, jamais un non-vérifiable : aucune de ces raisons ne change le verdict
@@ -1268,10 +1268,10 @@ def assess(request,_nav=None,_rad=None,_path=None):
     band_runs=flight_profile.band_findings(legs,fl,profile.get('cruise_nm'),leg_levels(legs,words,marks))
     if band_runs and (generated or _path is not None):
         count=sum(len(r['legs']) for r in band_runs)
-        issue('REVUE',f'Profil adapté aux plafonds : {count} tronçon{"s" if count>1 else ""} de croisière hors de la bande du niveau FL{fl:03d} (voie{"s" if len({r["legs"][0]["via"] for r in band_runs})>1 else ""} {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in band_runs))[:6])}) : le palier y est ramené, voir `profile_changes`'+(' ; la route porte les changements de niveau (POINT/Fnnn).' if written else '.'))
+        issue('REVUE',f'Profil adapté aux plafonds : {count} tronçon{"s" if count>1 else ""} de croisière hors de la bande du niveau FL{fl:03d} (voie{"s" if len({r["legs"][0]["via"] for r in band_runs})>1 else ""} {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in band_runs))[:6])}) : le palier y est ramené, voir `profile_changes`'+(' ; la route porte les changements de niveau (POINT/Fnnn).' if written else '.'),'profile_lowered_to_ceilings',False,count=count,fl=fl)      # SOG-0779 : le code de la revue d'une route générée
     elif band_runs:
         for r in band_runs[:MAX_BAND_ISSUES]:
-            issue('ERREUR',r['text'])
+            issue('ERREUR',r['text'],r['code'],False,**r['values'])      # SOG-0779 : le code (level_above_ceiling | level_below_floor) et les valeurs de la suite de tronçons
         if len(band_runs)>MAX_BAND_ISSUES:
             more=band_runs[MAX_BAND_ISSUES:]
             issue('ERREUR',f'{sum(len(r["legs"]) for r in more)} autres tronçons de croisière hors de la bande du niveau FL{fl:03d} ({len(more)} suites, voies {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in more))[:8])}), non détaillés.')
