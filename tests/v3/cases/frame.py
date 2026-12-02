@@ -13845,3 +13845,28 @@ def a421(c):
     c.eq(c.js(r"performance.getEntriesByType('resource').map(r => r.name).filter(n => /modules\/(data|fuel)\/(?!texts\.js|procedures_texts\.js|meta\.js)[a-z_]+\.js/.test(n))"), [], 'no other file of the Data or Fuel module (code, state, listeners) was loaded', what='no module code')
     text = c.text(hint).lower()
     c.ok(not any(w in text for w in ('gratuit', 'free', 'kostenlos', 'gratis', 'http', 'www.')), text, 'no « free », no link to register')
+
+
+@case('A422', "Backup of the device: the table of the workstation's state (cache/data/scope.json, SOG-0754 lot 2) is left out of the dump and dropped by a load, like the weather reserve; the other files of cache/data/ are kept", 'A',
+      tags=('backup',), designs=('standard',), screens=False, night=False,
+      rule="SOG-0754 lot 2 (the relay, 2 Dec 2026): Data keeps between two openings a table of the state of THIS workstation read from its launcher (cache/data/scope.json, policy cache); FrameData.dump() leaves it out and load() drops it from a backup (a replace keeps this device's), as for cache/weather/: another workstation reads its own; the other cache/data/ files (coverage) stay in a backup")
+def a422(c):
+    scope = {'schema': 1, 'at': 1000, 'zones': {'lf': {'builtAt': '2026-12-01T10:00:00Z', 'types': {'sid': 4}}}}
+    cover = {'zones': ['lf', 'eg'], 'updated_at': '2026-12-01T10:00:00Z'}
+    c.open('settings', docs=[['cache/data/scope.json', scope, 'cache'], ['cache/data/coverage.json', cover, 'cache'],
+                             ['cache/weather/metar/LFML.json', {'at': 1, 'data': {}}, 'cache']])
+    c.until("!!window.FrameData && !!window.FrameData.dump", what='the frame data')
+    c.eq(c.doc('cache/data/scope.json'), scope, 'the table is on the device', what='seeded table')
+    dump = c.js("FrameData.dump().then(d => JSON.parse(d.text))")
+    got = sorted(x['path'] for x in dump['docs'])
+    c.ok('cache/data/scope.json' not in got, got, 'the dump does not hold the table of the state of the workstation')
+    c.ok('cache/data/coverage.json' in got, got, 'the dump holds the coverage of the workstation (a file of cache/data/ that is a setting)')
+    c.ok(not any(p.startswith('cache/weather/') for p in got), got, 'the dump holds no weather (the rule this one follows)')
+    other = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'pending': [], 'conflicts': [], 'docs': [
+        {'path': 'cache/data/scope.json', 'policy': 'cache', 'at': 9, 'text': '{"schema":1,"at":9,"zones":{"zz":{"builtAt":"x"}}}'},
+        {'path': 'cache/data/coverage.json', 'policy': 'cache', 'at': 9, 'text': '{"zones":["lf"],"updated_at":"2026-12-02T09:00:00Z"}'}]}
+    for mode in ('merge', 'replace'):
+        c.js("([b, m]) => FrameData.load(b, { mode: m })", [other, mode])
+        c.eq(c.doc('cache/data/scope.json'), scope, f"a {mode} load of a backup that carries a table leaves this device's table as it was", what=f'table after {mode}')
+    c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'the coverage of the backup was taken by the replace load (a file of cache/data/ stays in a backup)', what='coverage taken')
+    c.check_errors()

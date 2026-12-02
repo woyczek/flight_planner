@@ -98,7 +98,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    alone on several devices, several users, server (disabled, "to come").
 5. **Backup of this device** (no exchange only), through the frame's `FrameData.dump()` and `FrameData.load()`:
    "Export (one file)" downloads the dump (`{ name, text, counts }`: copies, pending writes, conflicts; never a token;
-   reference bases left out) and says how many files, pending writes and bytes. "Import (merge)…" asks, then loads
+   reference bases left out; neither the weather cache nor `cache/data/scope.json`, the state of this workstation read from its launcher) and says how many files, pending writes and bytes. "Import (merge)…" asks, then loads
    in `merge` mode: nothing of this device is lost, only what is missing here or older here is taken. "Replace from a
    file…" asks, saying that this device's copies, pending writes and conflicts will be erased, then loads in `replace`
    mode. A file that is not a device backup is refused with a notification; the result says added, updated, kept
