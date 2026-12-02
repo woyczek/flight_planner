@@ -57,6 +57,8 @@ RULES = [
     ('tools/aip_pdf_directions.py', ['K717', 'K718', 'K687', 'K724', 'K737', 'I'], 'Guarded native PDF direction columns, mirrored headers and exact continuation endpoints'),
     ('tools/pdf_words_child.py', ['K717', 'K718', 'K687', 'K724', 'I'], 'Fixed bounded positioned-PDF decoder'),
     ('tools/aip_capture.py', ['K718', 'K687', 'K724', 'I'], 'One owned bounded staging of a deposited PDF for the positioned readers'),
+    ('tools/route_engine/airway_permissions.py', ['K1026', 'K1028', 'K1213', 'K1214', 'K1218'], 'The published bounds of a leg and the code of the reason for a level outside them (SOG-0770, SOG-0779)'),
+    ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218'], 'The reason for a level outside the bounds of a leg (SOG-0779)'),
     ('tools/route_engine/base_stamp.py', ['K1216', 'K1217', 'K1026', 'K1028'], 'The stamp of the base in the answer of the engine (SOG-0778)'),
     ('tools/route_engine/directions.py', ['K717', 'K718', 'K687', 'K724', 'I'], 'Validation of the direction metadata of a segment (the engine does not read it yet)'),
     ('docs/**', ['I'], 'documents only'),

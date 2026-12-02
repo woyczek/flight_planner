@@ -53,6 +53,9 @@ def orient(edge, flow):
         out['lower'] = max(lows)
     if highs:
         out['upper'] = min(highs)
+    # SOG-0779 : d'où vient la borne APPLIQUÉE : de la note du tronçon (plancher ou bande du sens) quand elle est plus serrée que la colonne, sinon de la colonne
+    out['upper_from_note'] = bool(highs) and (not number(edge.get('upper')) or min(highs) < edge['upper'])
+    out['lower_from_note'] = bool(lows) and (not number(edge.get('lower')) or max(lows) > edge['lower'])
     return out
 
 

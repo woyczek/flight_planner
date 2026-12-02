@@ -33,16 +33,16 @@ FACTS = {'dir': 'FB', 'levelDirections': {'F': ['odd'], 'B': ['even']},
 
 
 @contextmanager
-def published(facts=None, alternatives=(), meta=None):
+def published(facts=None, alternatives=(), meta=None, column=None, near=False):
     A, E, fra, level_rule, plan = _tools()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         root = Path(temp)
         folder = root / 'sia/base/zz/2026-11-26'
         folder.mkdir(parents=True)
         nodes = {'ABCDE': {'id': 'ABCDE', 'lat': 0, 'lon': 3}, 'FGHIJ': {'id': 'FGHIJ', 'lat': 0, 'lon': 7}}
-        way = dict(route='A1', a=nodes['ABCDE'], b=nodes['FGHIJ'], lower=10000, upper=66000, **copy.deepcopy(FACTS if facts is None else facts))
+        way = dict(route='A1', a=nodes['ABCDE'], b=nodes['FGHIJ'], **dict({'lower': 10000, 'upper': 66000}, **(column or {})), **copy.deepcopy(FACTS if facts is None else facts))
         files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'],
-                               'rows': [['ZZAA', 'INVENTED A', 0, 0, 100, 0, 0], ['ZZBB', 'INVENTED B', 0, 10, 100, 0, 0]]},
+                               'rows': [['ZZAA', 'INVENTED A', 0, 2.5 if near else 0, 100, 0, 0], ['ZZBB', 'INVENTED B', 0, 7.5 if near else 10, 100, 0, 0]]},
                  'points': list(nodes.values()), 'navaids': [], 'vrp': [],
                  'airways': [way, *[dict(way, **copy.deepcopy(f)) for f in alternatives]]}
         for kind, data in files.items():
@@ -286,8 +286,8 @@ def k1213(c):
         bad = plan.compute(request(fl=250), str(root), str(rad_file), str(fra_file))['primary']
     leg = next(l for l in bad['legs'] if l.get('via') == 'A1')
     c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
-         ([], [('other', 'Tronçon A1 ABCDE–FGHIJ : niveau FL250 hors de la bande FL100–FL240 de la voie, au-dessus du plafond FL240 (cycle 2026-11-26, zone zz)')], (10000, 24000)),
-         'FL240 is the inclusive cap: open; FL250: the exact text; the bounds applied (the cap, not the column 66000)', what='ceiling reason')
+         ([], [('level_above_ceiling', 'Tronçon A1 ABCDE–FGHIJ : niveau FL250 hors de la bande FL100–FL240 de la voie, au-dessus du plafond FL240 (cycle 2026-11-26, zone zz)')], (10000, 24000)),
+         'FL240 is the inclusive cap: open; FL250: the exact text, now with its code `level_above_ceiling` (SOG-0779); the bounds applied (the cap, not the column 66000)', what='ceiling reason')
 
 
 @case('K1214', 'Airway permissions (13): the reason for a level under a published FLOOR (an explicit MEA), from end to end in the engine — on an invented base whose leg carries a floor of 12,000 ft, the typed route at FL120 has no violation and at FL110 has ONE: « A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft). », and the lower bound of the leg of the answer is the floor APPLIED (12,000), not the column\'s (10,000)',
@@ -301,8 +301,8 @@ def k1214(c):
         bad = plan.compute(request(fl=110), str(root), str(rad_file), str(fra_file))['primary']
     leg = next(l for l in bad['legs'] if l.get('via') == 'A1')
     c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
-         ([], [('other', 'A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft).')], (12000, 66000)),
-         'FL120 is the floor: open; FL110: the exact text; the bound applied (the floor 12000, not the column 10000)', what='floor reason')
+         ([], [('level_below_floor', 'A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft).')], (12000, 66000)),
+         'FL120 is the floor: open; FL110: the exact text, now with its code `level_below_floor` (SOG-0779); the bound applied (the floor 12000, not the column 10000)', what='floor reason')
 
 
 def _base_of(meta=None):
@@ -383,3 +383,25 @@ def k1217(c):
     c.eq((union['zones'], S.answer([{}, {}])), (['ed', 'fr'], None), 'the union of the routes of an answer; none served: no stamp', what='union')
     many = {f'z{n:02d}': f'z{n:02d}|c|1|s' for n in range(80)}
     c.eq((len(S.answer([many])['zones']), S.answer([{'Bad Id': 'x', 'ok1': 'ok1|c|1|s'}])['zones']), (60, ['ok1']), 'at most 60 zones; an identifier that is not one is dropped', what='bounds')
+
+
+@case('K1218', 'Airway permissions (16): the reason for a level outside the bounds of a leg carries a CODE and closed VALUES, and says whether the bound APPLIED comes from a NOTE of the leg or from the COLUMN (SOG-0779) — a ceiling FL240 of the note: `level_above_ceiling`, `note: true`, `upper_from_note` true on the leg; the same ceiling in the column: `note: false`, `upper_from_note` false; the same for the floor 12,000 ft and `level_below_floor`; a note LOOSER than the column is the column',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0779 (the ergonomist, 2 Dec 2026): two codes for the reason of a level outside the bounds, and « Borne publiée en note pour ce tronçon. » only when the bound applied is that of a note')
+def k1218(c):
+    A, E, fra, level_rule, plan = _tools()
+
+    def verdict(fl, **kw):
+        with published(**kw) as (root, _nav, rad_file, fra_file):
+            r = plan.compute(request(fl=fl), str(root), str(rad_file), str(fra_file))['primary']
+        leg = next(l for l in r['legs'] if l.get('via') == 'A1')
+        return [(v['code'], v['values']) for v in r['violations']], (leg.get('lower_from_note'), leg.get('upper_from_note'))
+
+    base = {'via': 'A1', 'from': 'ABCDE', 'to': 'FGHIJ', 'cycle': '2026-11-26', 'zone': 'zz', 'gap_ft': 1000}
+    above = dict(base, fl=250, high_fl=240, legs=1)
+    below = dict(base, fl=110, low_fl=120)
+    c.eq(verdict(250, facts={'dir': 'F', 'directionBands': {'F': {'upper': 24000}}}), ([('level_above_ceiling', dict(above, note=True))], (False, True)), 'a ceiling of the note: the code, the closed values, the bound comes from the note', what='ceiling, note')
+    c.eq(verdict(250, facts={'dir': 'F'}, column={'upper': 24000}), ([('level_above_ceiling', dict(above, note=False))], (None, None)), 'the same ceiling in the column: `note` false, no mark on the leg', what='ceiling, column')
+    c.eq(verdict(110, facts={'dir': 'F', 'directionFloors': {'F': 12000}}), ([('level_below_floor', dict(below, note=True))], (True, False)), 'a floor of the note (an explicit MEA): the code `level_below_floor`, the bound comes from the note', what='floor, note')
+    c.eq(verdict(110, facts={'dir': 'F'}, column={'lower': 12000}), ([('level_below_floor', dict(below, note=False))], (None, None)), 'the same floor in the column: `note` false', what='floor, column')
+    c.eq(verdict(250, facts={'dir': 'F', 'directionBands': {'F': {'upper': 30000}}}, column={'upper': 24000})[1], (False, False), 'a note LOOSER than the column (ceiling 30,000 over a column of 24,000): the bound applied is that of the column, `upper_from_note` false', what='looser note')
