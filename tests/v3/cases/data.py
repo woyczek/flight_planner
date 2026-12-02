@@ -14389,3 +14389,95 @@ def l214(c):
     c.check_errors()
 
 
+@case('L215', 'Données: the line of a gain that carries `pages` (SOG-0777, the ergonomist: the Irish airway direction): the sheet of a country that is up to date says « à jour · complément possible », then « Une mise à jour apporte : sens des voies (absent aujourd\'hui). », « Avec téléchargement de {n} pages. » (n = the documents the update takes, COUNTED by the launcher, from 2 to 20) and « La lecture actuelle est remplacée. » instead of « Les données d\'avant sont gardées. »; a gain with no `pages` keeps the sentence of a page and « Les données d\'avant sont gardées. »; a `pages` that is not an integer from 1 to 20 is ignored; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0777 (AeroDB's contract through the relay and the words of the ergonomist, 2 Dec 2026): the Irish line is a piece of the source airnav whose update takes the pages of `layout.parts` of its profile, the page of the AIM that finds the edition not counted; the update replaces the current reading of the file (the direction of the airways is read again from the same edition), so the reading is « replaced », not « kept »; France keeps its sentence of one page")
+def l215(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    label = ['sens des voies (absent aujourd’hui)', 'direction of the airways (not there today)', 'Richtung der Strecken (heute nicht vorhanden)', 'sentido de las aerovías (hoy ausente)']   # the real label of tools/base_gains.py
+    levels = ['règle semi-circulaire (absente aujourd’hui)', 'semicircular rule (not there today)', 'Halbkreisregel (heute nicht vorhanden)', 'regla semicircular (hoy ausente)']
+    ceilings = ['plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)', 'airway ceilings and minimum altitudes published by leg (not there today)', 'Obergrenzen und Mindesthöhen der Strecken je Teilstück veröffentlicht (heute nicht vorhanden)', 'techos y altitudes mínimas de las aerovías publicados por tramo (hoy ausentes)']   # the real label of the second line of the same source (tools/base_gains.py `ie-airway-ceilings`)
+    irish = {'id': 'ie-airway-direction', 'kind': 'absent', 'label': label, 'source': 'airnav', 'pages': 2}
+    irish2 = {'id': 'ie-airway-ceilings', 'kind': 'absent', 'label': ceilings, 'source': 'airnav', 'pages': 2}
+    french = {'id': 'fr-levels-table', 'kind': 'absent', 'label': levels, 'source': 'enr51'}   # the gain of the piece of France: no `pages`
+    holder = {}
+
+    def tweak(world):
+        holder['w'] = world
+        ok = lambda g: {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [g], 'waitsTick': []}, 'personalUnread': []}
+        world['zs']['ie'] = ok(irish)                                                   # the Irish line: 2 pages
+        world['zs']['fr'] = ok(french)                                                  # no `pages`: the sentence of a page
+        world['zs']['be'] = ok({**irish, 'id': 'be-x', 'pages': 25})                    # out of range: ignored
+        world['zs']['nl'] = ok({**irish, 'id': 'nl-x', 'pages': '2'})                   # not an integer: ignored
+        world['zs']['es'] = ok({**irish, 'id': 'es-x', 'pages': 1})                     # one page counted: the sentence of a page, and « kept »
+        world['zs']['ch'] = ok({**irish, 'id': 'ch-x', 'pages': 20})                    # the top of the range
+        z = ok(irish)
+        z['gains']['update'] = [irish, irish2]                                           # Ireland with BOTH lines of the same source: ONE sentence, ONE gesture, two pages (the maximum of the source, never the sum)
+        world['zs']['ie'] = z
+        z2 = ok(irish)
+        z2['gains']['update'] = [{**irish, 'id': 'a-x', 'source': 'srca', 'pages': 2}, {**irish, 'id': 'b-x', 'source': 'srcb', 'pages': 3}]   # two DIFFERENT sources: their pages are added
+        world['zs']['de'] = z2
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(src, 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'}, (1, 1), (0, 0, 1), [z], None, {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for src, z, nm in (('airnav', 'ie', 'AirNav Ireland'), ('enr51', 'fr', 'SIA France'), ('belx', 'be', 'AIM Belgium'), ('nlx', 'nl', 'LVNL'), ('esx', 'es', 'ENAIRE'), ('chx', 'ch', 'Skyguide'))]
+            res['items'] = list(res['items']) + its
+            z = args.get('zone')
+            if z in ('ie', 'fr', 'be', 'nl', 'es', 'ch'):
+                it = [i for i in its if i['zones'] == [z]][0]
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+    _l102_open(c, world_tweak=tweak, wrap=wrap)
+
+    def open_sheet(zone):
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-state]') && !!document.querySelector('[data-sheet={zone}] [data-gain=update]')", timeout=15000, what=f'the sheet of {zone}')
+        c.until(f"!document.querySelector('[data-sheet={zone}] [data-inventory-state=loading]')", timeout=20000, what=f'the end of the read of the downloads on the sheet of {zone}')
+        c.wait(300)
+
+    def close_sheet():
+        if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+            c.tap('[data-act=sheet-close]')
+        c.wait(200)
+    txt = lambda sel: norm(c.text(sel))
+    state = W('à jour · complément possible', 'up to date · supplement possible', 'aktuell · Ergänzung möglich', 'al día · complemento posible')
+    line_ie = W(f'Une mise à jour apporte : {label[0]}.', f'An update brings: {label[1]}.', f'Eine Aktualisierung bringt: {label[2]}.', f'Una actualización aporta: {label[3]}.')
+    line_fr = W(f'Une mise à jour apporte : {levels[0]}.', f'An update brings: {levels[1]}.', f'Eine Aktualisierung bringt: {levels[2]}.', f'Una actualización aporta: {levels[3]}.')
+    pages = lambda n: W(f'Avec téléchargement de {n} pages.', f'With the download of {n} pages.', f'Mit dem Download von {n} Seiten.', f'Con la descarga de {n} páginas.')
+    one = W('Avec téléchargement d’une page.', 'With the download of one page.', 'Mit dem Download einer Seite.', 'Con la descarga de una página.')
+    replaced = W('La lecture actuelle est remplacée.', 'The current reading is replaced.', 'Die aktuelle Lesung wird ersetzt.', 'La lectura actual se reemplaza.')
+    kept = W('Les données d’avant sont gardées.', 'The previous data are kept.', 'Die bisherigen Daten bleiben erhalten.', 'Los datos anteriores se conservan.')
+    # ---- Ireland: two lines of the same source, two pages counted by the launcher (once for the source): ONE sentence with both fragments, the number is written, the reading is REPLACED
+    line_ie2 = W(f'Une mise à jour apporte : {label[0]}, {ceilings[0]}.', f'An update brings: {label[1]}, {ceilings[1]}.', f'Eine Aktualisierung bringt: {label[2]}, {ceilings[2]}.', f'Una actualización aporta: {label[3]}, {ceilings[3]}.')
+    open_sheet('ie')
+    c.eq([txt('[data-sheet=ie] .d-sbadge'), txt('[data-sheet=ie] [data-gain=update] p b'), txt('[data-sheet=ie] [data-upd-note]'), txt('[data-sheet=ie] [data-keep]'), c.count('[data-sheet=ie] [data-gain=update]'), c.count('[data-sheet=ie] [data-act=sheet-update]')], [norm('✓ ' + state), norm(line_ie2), norm(pages(2)), norm(replaced), 1, 1],
+         'Ireland: « à jour · complément possible », the line of the gain, « Avec téléchargement de 2 pages. », « La lecture actuelle est remplacée. » (never « Les données d\'avant sont gardées. »)', what='ie')
+    c.eq(c.count('[data-sheet=ie] [data-act=sheet-update]:not([disabled])'), 1, 'the gesture is « Mettre à jour ce pays » (a reread never takes this line)', what='ie button')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=ie] [data-gain=update]').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot(f'L215_ie_{c.width}_{lang}.png')
+    close_sheet()
+    # ---- two lines of DIFFERENT sources: their pages are added (2 + 3)
+    open_sheet('de')
+    c.eq(txt('[data-sheet=de] [data-upd-note]'), norm(pages(5)), 'two sources, 2 and 3 pages: 5 pages', what='de')
+    close_sheet()
+    # ---- the top of the range, and the three that are ignored: the sentence of a page, « kept »
+    open_sheet('ch')
+    c.eq([txt('[data-sheet=ch] [data-upd-note]'), txt('[data-sheet=ch] [data-keep]')], [norm(pages(20)), norm(replaced)], '20 pages: written, the reading is replaced', what='ch')
+    close_sheet()
+    for z in ('be', 'nl', 'es'):
+        open_sheet(z)
+        c.eq([txt(f'[data-sheet={z}] [data-upd-note]'), txt(f'[data-sheet={z}] [data-keep]')], [norm(one), norm(kept)], f'{z}: `pages` out of the range, not an integer or equal to one: nothing is counted, the sentence of a page and « kept »', what=z)
+        close_sheet()
+    # ---- France: no `pages`, the sentence of a page and « kept », as before
+    open_sheet('fr')
+    c.eq([txt('[data-sheet=fr] [data-gain=update] p b'), txt('[data-sheet=fr] [data-upd-note]'), txt('[data-sheet=fr] [data-keep]')], [norm(line_fr), norm(one), norm(kept)], 'France: the piece without `pages` keeps the sentence of a page and « kept »', what='fr')
+    c.check_errors()
+
+
