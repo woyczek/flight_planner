@@ -49,6 +49,21 @@ import {
   bigHtml
 } from './zoneop.js';
 import {
+  countLineHtml,
+  familiesHtml,
+  layerRadioHtml,
+  legendItemsHtml,
+  legendListHtml,
+  loadReaders,
+  pathStep,
+  pathTip,
+  readersOn,
+  sheetHtml as readersSheetHtml,
+  subtitleHtml,
+  summaryHtml as readersSummaryHtml,
+  titleHtml as readersTitleHtml
+} from './readers.js'; // SOG-0754 : le calque « Lecteurs » de la carte
+import {
   nasrHint,
   refreshStatus,
   statusKnown,
@@ -158,6 +173,11 @@ export const cwInit = () => ({
   recv: new Map(), // les fichiers que le lanceur vient de recevoir par « Choisir le fichier… » : « zone/source » → { name, size, at } ; la ligne du fichier dit « reçu » jusqu'à ce que la lecture suivante du pays dise autre chose (le fichier n'y est plus vu)
   paths: new Map(),
   pathsFor: null,
+  layer: 'data', // SOG-0754 : le calque de la carte, 'data' (Données) ou 'readers' (Lecteurs : l'avancement des lecteurs officiels, readers.js)
+  fam: 'all', // la famille de lecteurs choisie dans « Lecteurs » (les pastilles), 'all' ou l'identifiant d'une famille
+  rd: null, // le relevé des lecteurs (frame/aerodb/reader_progress.json) : { state: 'loading' | 'ready' | 'none', rd }
+  rdOpen: new Set(), // les lignes dépliées du résumé « Par type de lecteur »
+  rdLeg: null, // l'entrée de la légende dépliée (le pas de teinte dont on lit les États)
   cycle: null,
   todo: null,
   last: null, // le journal du lanceur (base/last) : { state ('loading' | 'ready' | 'busy' | 'unread' | 'none'), data (M.lastOf), dirty } : le fil de la dernière opération d'un pays y est lu
@@ -282,6 +302,7 @@ const gainWord = id => redoOf(id) ? tt(TX.gn[redoOf(id) === 'redo' ? 'stateRedo'
 /** La carte : un SVG cadré sur la couverture, un chemin par pays (la teinte de son état, ses procédures en hachure, la bordure bleue du paquet ouvert, le plein du pays survolé) puis la légende et « Voir le monde entier » ; '' sans contours. */
 function mapHtml() {
   loadOutlines();
+  loadReaders();
   if (!S.outlines || S.outlines === 'loading') return '';
   const all = drawn();
   if (!all.length) return '';
@@ -300,7 +321,12 @@ function mapHtml() {
     cell = Math.max(frame[2] / 110, .3);
   let unread = 0,
     busy = 0;
+  const rdMode = readersOn(); // le calque « Lecteurs » : mêmes gestes (survol, focus, toucher), une autre teinte et une autre infobulle
   const paths = list.map(p => {
+    if (rdMode) {
+      const tip = pathTip(p.id);
+      return `<path class="d-wz" d="${p.d}" data-zone="${esc(p.id)}" data-hz="${esc(p.id)}" data-tone="rd" data-rd="${pathStep(p.id)}" data-act="open-country" tabindex="-1" role="button" aria-label="${esc(tip)}"${p.approx ? ' data-approx' : ''}${S.cw.hover === p.id ? ' data-hover' : ''}><title>${esc(tip)}</title></path>`; // les bordures de « Données » (pays coché, paquet ouvert) ne sont pas dessinées dans ce calque
+    }
     const t = tone(p.id);
     if (t === 'unread') unread++;
     if (t === 'busy') busy++;
@@ -310,17 +336,17 @@ function mapHtml() {
       label = `${nameOf(p.id)} : ${t === 'ok' && redoOf(p.id) ? gainWord(p.id) : word(t)}${why ? ` (${why})` : ''}${procs[p.id] ? `, ${tt(TX.cw.procYes, { s: procs[p.id].map(procName).join(', ') })}` : ''}`;
     return `<path class="d-wz" d="${p.d}" data-zone="${esc(p.id)}" data-hz="${esc(p.id)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(p.id) ? ' data-redo' : ''} data-act="open-country" tabindex="-1" role="button" aria-label="${esc(label)}"${p.approx ? ' data-approx' : ''}${open.has(p.id) ? ' data-grp' : ''}${S.cw.hover === p.id ? ' data-hover' : ''}${S.packHl?.has(p.id) ? ' data-hl' : ''}${S.cw.sel.has(p.id) ? ' data-sel' : ''}><title>${esc(label)}</title></path>`;
   }).join('');
-  const hatch = list.filter(p => procs[p.id]).map(p => `<path class="d-wh" d="${p.d}" data-proc="${esc(p.id)}"></path>`).join('');
+  const hatch = rdMode ? '' : list.filter(p => procs[p.id]).map(p => `<path class="d-wh" d="${p.d}" data-proc="${esc(p.id)}"></path>`).join('');
   const sw = t => `<span class="d-sw" data-tone="${t}"></span>`,
     gp = S.cw.grp ? packList().find(x => x.pack.id === S.cw.grp)?.pack : null,
     gname = gp ? gp.names[li()] || gp.names[0] : '';
-  return `<section class="d-wmapbox d-mapsec" data-world-map><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>
-    <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : esc(tt(TX.d2.mapNone))}</span>
+  return `<section class="d-wmapbox d-mapsec" data-world-map><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : ''}
+    <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : rdMode ? '' : esc(tt(TX.d2.mapNone))}</span>
       <span class="d-maplinks" data-map-links><button type="button" class="d-link" data-act="world-toggle" aria-pressed="${S.cw.world}">${esc(tt(TX.zx.mvWorld))}</button> <button type="button" class="d-link" data-act="map-home" aria-pressed="${!S.cw.world}">${esc(tt(TX.zx.mvHome))}</button></span></div>
     <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs><pattern id="d-hatch" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${cell.toFixed(2)}" stroke="currentColor" stroke-width="${(cell * .3).toFixed(2)}"></line></pattern><pattern id="d-redo" width="${(cell * 1.1).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(cell * .55).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" fill="var(--sog-ok)"></rect></pattern></defs><g data-wz>${paths}</g><g class="d-whg" data-wh>${hatch}</g></svg>
 </div>
-    <p class="d-lgd" data-cw-legend><span class="d-lgl">${['ok', 'warn', 'err'].map(t => `<span class="d-lgi">${sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>${t === 'ok' && list.some(p => redoOf(p.id)) ? `<span class="d-lgi"><span class="d-sw" data-redo></span>${esc(tt(TX.gn[list.some(p => redoOf(p.id) === 'redo') ? 'stateRedo' : 'stateUpd']))}</span>` : ''}`).join('')}${busy ? `<span class="d-lgi">${sw('busy')}${esc(tt(TX.cw.word.busy))}</span>` : ''}${unread ? `<span class="d-lgi">${sw('unread')}${esc(tt(TX.cw.word.unread))}</span>` : ''}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span></span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
-    ${S.cw.legend ? `<p class="f-muted" data-cw-legend-more><span class="d-sw" data-hatch></span>${esc(tt(TX.cw.hatch))} · <span class="d-sw" data-grp></span>${esc(tt(TX.cw.border))}${all.some(p => p.approx) ? ` · ${esc(tt(TX.mapLegendApprox))}` : ''} · ${esc(tt(TX.d2.mapTouch))} · ${esc(tt(TX.d4.selHelp))}</p>` : ''}${selBarHtml()}</section>`;
+    <p class="d-lgd" data-cw-legend><span class="d-lgl">${rdMode ? legendItemsHtml(list.map(p => p.id)) : `${['ok', 'warn', 'err'].map(t => `<span class="d-lgi">${sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>${t === 'ok' && list.some(p => redoOf(p.id)) ? `<span class="d-lgi"><span class="d-sw" data-redo></span>${esc(tt(TX.gn[list.some(p => redoOf(p.id) === 'redo') ? 'stateRedo' : 'stateUpd']))}</span>` : ''}`).join('')}${busy ? `<span class="d-lgi">${sw('busy')}${esc(tt(TX.cw.word.busy))}</span>` : ''}${unread ? `<span class="d-lgi">${sw('unread')}${esc(tt(TX.cw.word.unread))}</span>` : ''}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span>`}</span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
+    ${S.cw.legend && !rdMode ? `<p class="f-muted" data-cw-legend-more><span class="d-sw" data-hatch></span>${esc(tt(TX.cw.hatch))} · <span class="d-sw" data-grp></span>${esc(tt(TX.cw.border))}${all.some(p => p.approx) ? ` · ${esc(tt(TX.mapLegendApprox))}` : ''} · ${esc(tt(TX.d2.mapTouch))} · ${esc(tt(TX.d4.selHelp))}</p>` : ''}${rdMode ? `${legendListHtml(list.map(p => p.id))}${familiesHtml()}${countLineHtml()}${readersSummaryHtml()}` : ''}${selBarHtml()}</section>`;
 }
 /** Le nom d'une origine de procédures (CIFP, eAIP, EAD) ; le code tel quel pour une autre. */
 const procName = s => tt(M.own(TX.cw.procSource, s) || [s, s, s, s]);
@@ -1131,6 +1157,7 @@ function sheetHtml() {
         tn));
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(T.sheetLabel, { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
+    ${readersOn() ? readersSheetHtml(id) : ''}
     ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(T.notInCoverage, { c: name }))}</p>`}
     ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
     ${S.cw.proc?.state === 'ready' && !off ? `<p class="f-muted" data-sheet-proc${procs ? '' : ` data-proc-reader="${esc(S.cw.proc.readers?.[id] || '')}"`}>${esc(procs ? tt(T.procYes, { s: procs.map(procName).join(', ') }) : tt(procReasonOf(S.cw.proc.readers?.[id])))}</p>` : ''}
@@ -1625,6 +1652,49 @@ export const CW_STYLE = `
 [data-module="data"] .d-wz[data-tone=muted]{fill-opacity:.1}
 [data-module="data"] .d-wz[data-tone=unread]{fill-opacity:.12;stroke-dasharray:3 2}
 [data-module="data"] .d-wz[data-tone=busy]{stroke:var(--sog-accent);fill:var(--sog-accent)}
+[data-module="data"] .d-wz[data-tone=rd]{fill-opacity:1;stroke-width:1px}
+[data-module="data"] .d-wz[data-rd="0"]{fill:var(--sog-muted);fill-opacity:.25;stroke:none}
+[data-module="data"] .d-sw[data-rd="0"]{background:color-mix(in srgb,var(--sog-muted) 25%,var(--sog-surface));border:0}
+[data-module="data"] .d-wz[data-rd="1"]{fill:var(--sog-muted);fill-opacity:.25}
+[data-module="data"] .d-sw[data-rd="1"]{background:transparent}
+[data-module="data"] .d-wz[data-rd="2"],[data-module="data"] .d-sw[data-rd="2"]{fill:color-mix(in srgb,var(--sog-reader) 35%,var(--sog-surface));background:color-mix(in srgb,var(--sog-reader) 35%,var(--sog-surface))}
+[data-module="data"] .d-wz[data-rd="3"],[data-module="data"] .d-sw[data-rd="3"]{fill:color-mix(in srgb,var(--sog-reader) 65%,var(--sog-surface));background:color-mix(in srgb,var(--sog-reader) 65%,var(--sog-surface))}
+[data-module="data"] .d-wz[data-rd="4"],[data-module="data"] .d-sw[data-rd="4"]{fill:var(--sog-reader);background:var(--sog-reader)}
+[data-module="data"] .d-wz[data-rd="1"],[data-module="data"] .d-wz[data-rd="2"],[data-module="data"] .d-wz[data-rd="3"],[data-module="data"] .d-wz[data-rd="4"]{stroke:var(--sog-reader);stroke-opacity:1}
+[data-module="data"] .d-sw[data-rd="1"],[data-module="data"] .d-sw[data-rd="2"],[data-module="data"] .d-sw[data-rd="3"],[data-module="data"] .d-sw[data-rd="4"]{border:1px solid var(--sog-reader)}
+[data-module="data"] .d-lgb{border:0;background:none;color:inherit;font:inherit;padding:0;min-height:32px;cursor:pointer}
+[data-module="data"] .d-lgb[aria-expanded="true"]{text-decoration:underline}
+[data-module="data"] .d-rdleglist{list-style:none;margin:4px 0;padding:0;columns:2 180px;max-height:12em;overflow:auto}
+[data-module="data"] .d-rdleglist button{min-height:32px}
+[data-module="data"] .d-layers{display:flex;margin:8px 0;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);overflow:hidden}
+[data-module="data"] .d-layers button{flex:1 1 50%;min-height:44px;border:0;border-radius:0;background:var(--sog-surface);color:var(--sog-fg);font:inherit}
+[data-module="data"] .d-layers button[aria-checked="true"]{background:var(--sog-fg);color:var(--sog-surface)}
+[data-module="data"] .d-mapsub{margin:0 0 4px}
+[data-module="data"] .d-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[data-module="data"] .d-rdfam th{padding-top:12px;font-size:.85em;letter-spacing:.03em;text-transform:uppercase;color:var(--sog-muted)}
+@media (min-width:900px){
+[data-module="data"] .d-maphead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 2px;padding:0 0 6px;border-bottom:1px solid var(--sog-border)}
+[data-module="data"] .d-maphead .d-sh{margin:0;padding:0;border:0;flex:1 1 auto}
+[data-module="data"] .d-maphead .d-layers{margin:-16px 0 -6px;flex:0 0 auto;min-width:220px}
+[data-module="data"] .d-maphead .d-layers button{min-height:32px}
+[data-module="data"] .d-mapsub{display:none}
+}
+[data-module="data"] .d-rdtitle{margin:6px 0}
+[data-module="data"] .d-rdfams{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+[data-module="data"] .d-rdfams button{min-height:44px;padding:0 12px;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);background:var(--sog-surface);color:inherit;font:inherit}
+[data-module="data"] .d-rdfams button[aria-pressed="true"]{background:var(--sog-fg);color:var(--sog-surface)}
+[data-module="data"] .d-rdsum{margin:12px 0 0}
+[data-module="data"] .d-rdlist{list-style:none;margin:0;padding:0}
+[data-module="data"] .d-rdrow{border-top:1px solid var(--sog-border)}
+[data-module="data"] .d-rdhead{display:block;width:100%;min-height:44px;padding:10px 0;text-align:left;border:0;background:none;color:inherit;font:inherit}
+[data-module="data"] button.d-rdhead::after{content:"▸";float:right;margin-left:8px}
+[data-module="data"] button.d-rdhead[aria-expanded="true"]::after{content:"▾"}
+[data-module="data"] .d-rdmore{padding:0 0 10px 12px}
+[data-module="data"] .d-rdmore p{margin:2px 0}
+[data-module="data"] .d-rdsheet{margin:8px 0}
+[data-module="data"] .d-rdtable{width:100%;border-collapse:collapse;margin:8px 0}
+[data-module="data"] .d-rdtable th,[data-module="data"] .d-rdtable td{padding:6px 4px;border-top:1px solid var(--sog-border);text-align:left;vertical-align:top}
+[data-module="data"] .d-rdtable .d-rdst{text-align:right;white-space:nowrap}
 [data-module="data"] .d-now{margin:10px 0 4px;padding:8px 10px;border-left:4px solid var(--sog-accent);background:var(--d-acc-bg)}
 [data-module="data"] .d-now[data-now=fresh]{border-left-color:var(--sog-ok)}
 [data-module="data"] .d-wz[data-approx]{stroke-dasharray:4 3}

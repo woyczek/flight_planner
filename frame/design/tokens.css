@@ -26,6 +26,8 @@
   --sog-map-sid: #1b8a3a;
   --sog-map-star: #d95500;
   --sog-map-app: #0a86c4;
+  /* SOG-0754 : le violet du calque « Lecteurs » de la carte de Données (l'avancement des lecteurs officiels) : UN jeton, le même dans tous les designs ; un design ne le redéfinit que si sa palette s'y heurte */
+  --sog-reader: #9c27b0;
   /* les huit teintes des procédures à comparer (SOG-0569, maquette v2 validée) : bleu, orange, vert, sarcelle, or, brun, olive, rouge (le
      rouge en dernier : il dit déjà les zones interdites) ; contraste sur le fond de carte ≥ 3,4 : 1 de jour, ≥ 5,8 : 1 de nuit ; le numéro dans
      la pastille fait l'identité, jamais la teinte seule */
@@ -42,6 +44,7 @@
 /* ---- leurs valeurs de nuit, à l'écran seulement (forcée, ou demandée par le système sauf data-tone="day") */
 @media screen {
   [data-tone="night"] {
+    --sog-reader: #e08ff5;
     --sog-map-sid: #5cd27a;
     --sog-map-star: #ff9a4d;
     --sog-map-app: #5cc4f5;
@@ -57,6 +60,7 @@
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-tone="day"]) {
+    --sog-reader: #e08ff5;
     --sog-map-sid: #5cd27a;
     --sog-map-star: #ff9a4d;
     --sog-map-app: #5cc4f5;

@@ -75,6 +75,12 @@ import {
   toggleLegend
 } from './countries.js';
 import {
+  setFamily,
+  setLayer,
+  toggleLegendStep,
+  toggleRow
+} from './readers.js'; // SOG-0754 : le calque « Lecteurs »
+import {
   todoGesture,
   TODO_STYLE
 } from './todo.js';
@@ -319,6 +325,11 @@ function onClick(e) {
   if (e.target.closest?.('[data-act="see-busy"]')) return seeBusy(); // SOG-0696 : « Voir son avancement »
   if (e.target.closest?.('[data-act="focus-states"]'))
     return focusStates(); // « Cochez au moins un État » (un geste grisé) : le lien qui mène aux États des procédures
+  const rl = e.target.closest?.(
+    '[data-act="layer"], [data-act="rd-fam"], [data-act="rd-row"], [data-act="rd-leg"]'
+  ); // SOG-0754 : le radio « Données | Lecteurs », les pastilles de famille, une ligne du résumé par type
+  if (rl) return rl.dataset.act === 'layer' ? setLayer(rl.dataset.layer) : rl.dataset.act === 'rd-fam' ? setFamily(rl.dataset.fam) :
+    rl.dataset.act === 'rd-leg' ? toggleLegendStep(rl.dataset.step) : toggleRow(rl.dataset.type);
   if (e.target.closest?.('[data-act="legend-more"]')) return toggleLegend();
   if (e.target.closest?.('[data-act="todo-done"]'))
     return toggleDone(); // le pli « Déjà faits » : son état est retenu (le toggle natif suit)

@@ -934,6 +934,130 @@ export const TX = {
     building: ['En cours', 'Running', 'Läuft', 'En curso']
   },
   // ce que compte le nombre de « Zones de la couverture (n) » (SOG-0228) : les zones que la base couvre sur ce poste, sur celles que la suite connaît
+  // SOG-0754 : le calque « Lecteurs » de la carte (l'avancement des lecteurs officiels, d'après frame/aerodb/reader_progress.json) ; le français est celui de l'ergonome (maquette v4 et règles du 2 déc. 2026), l'anglais, l'allemand et l'espagnol sont à relire
+  rd: {
+    layerLabel: ['Calque de la carte', 'Map layer', 'Kartenebene', 'Capa del mapa'],
+    layer: {
+      data: ['Données', 'Data', 'Daten', 'Datos'],
+      readers: ['Lecteurs', 'Readers', 'Leser', 'Lectores']
+    },
+    sub: ['Ce qui est à jour sur ce poste, et ce que la suite sait lire.',
+      'What is up to date on this workstation, and what the suite can read.',
+      'Was auf diesem Rechner aktuell ist und was die Suite lesen kann.',
+      'Lo que está al día en este equipo y lo que la suite sabe leer.'
+    ],
+    title: ['Lecteurs : {pc} % des types connus ont un lecteur officiel fini.',
+      'Readers: {pc}% of the known types have a finished official reader.',
+      'Leser: {pc} % der bekannten Typen haben einen fertigen amtlichen Leser.',
+      'Lectores: el {pc} % de los tipos conocidos tiene un lector oficial terminado.'
+    ],
+    titleNone: ['Lecteurs : aucun type décrit dans cette famille.', 'Readers: no type described in this family.',
+      'Leser: kein Typ in dieser Familie beschrieben.',
+      'Lectores: ningún tipo descrito en esta familia.'
+    ],
+    family: {
+      all: ['Toutes', 'All', 'Alle', 'Todas'],
+      proc: ['Procédures', 'Procedures', 'Verfahren', 'Procedimientos'],
+      route: ['Route', 'Route', 'Strecke', 'Ruta'],
+      space: ['Espaces', 'Airspaces', 'Lufträume', 'Espacios'],
+      ground: ['Sol et VFR', 'Ground and VFR', 'Boden und VFR', 'Suelo y VFR']
+    },
+    familyLabel: ['Famille de lecteurs', 'Family of readers', 'Leserfamilie', 'Familia de lectores'],
+    type: {
+      sid: ['SID', 'SID', 'SID', 'SID'],
+      star: ['STAR', 'STAR', 'STAR', 'STAR'],
+      app: ['APP', 'APP', 'APP', 'APP'],
+      route: ['Voies et points', 'Airways and points', 'Strecken und Punkte', 'Aerovías y puntos'],
+      airspace: ['Espaces', 'Airspaces', 'Lufträume', 'Espacios'],
+      prd: ['Zones P R D', 'P R D areas', 'P-R-D-Gebiete', 'Zonas P R D'],
+      ground: ['Sol', 'Ground', 'Boden', 'Suelo'],
+      vac: ['VAC', 'VAC', 'VAC', 'VAC'],
+      vach: ['VACH', 'VACH', 'VACH', 'VACH']
+    },
+    legend: {
+      1: ['à écrire', 'to write', 'zu schreiben', 'por escribir'],
+      2: ['commencé', 'begun', 'begonnen', 'empezado'],
+      3: ['plus de la moitié', 'more than half', 'mehr als die Hälfte', 'más de la mitad'],
+      4: ['complet', 'complete', 'vollständig', 'completo'],
+      0: ['pas de source', 'no source', 'keine Quelle', 'sin fuente']
+    },
+    count: ['Compté sur {n} type(s) décrit(s)', 'Counted on {n} described type(s)', 'Beschriebene Typen gezählt: {n}',
+      'Contado sobre {n} tipo(s) descrito(s)'
+    ],
+    notDescribed: [' ; pas encore décrits : {s}', '; not described yet: {s}', '; noch nicht beschrieben: {s}',
+      '; aún sin describir: {s}'
+    ],
+    outside: ['Obstacles, MORA, villes : hors compte.', 'Obstacles, MORA, cities: not counted.',
+      'Hindernisse, MORA, Städte: nicht gezählt.',
+      'Obstáculos, MORA, ciudades: fuera del cómputo.'
+    ],
+    atlas: ['Procédures : la référence ne compte que les cartes retenues dans l’atlas, pas tout ce que publie l’éditeur.',
+      'Procedures: the reference counts only the charts kept in the atlas, not everything the publisher issues.',
+      'Verfahren: Die Referenz zählt nur die im Atlas geführten Karten, nicht alles, was der Herausgeber veröffentlicht.',
+      'Procedimientos: la referencia solo cuenta las cartas retenidas en el atlas, no todo lo que publica el editor.'
+    ],
+    tip: {
+      head: ['{c} · lecteurs officiels : {f} type(s) fini(s) sur {n} ({pc} %)',
+        '{c} · official readers: {f} of {n} type(s) finished ({pc}%)',
+        '{c} · amtliche Leser, fertige Typen: {f} von {n} ({pc} %)',
+        '{c} · lectores oficiales: {f} de {n} tipo(s) terminado(s) ({pc} %)'
+      ],
+      none: ['{c} · aucune source officielle connue', '{c} · no known official source', '{c} · keine amtliche Quelle bekannt',
+        '{c} · ninguna fuente oficial conocida'
+      ],
+      finished: ['Finis : {s}', 'Finished: {s}', 'Fertig: {s}', 'Terminados: {s}'],
+      begun: ['Commencés : {s}', 'Begun: {s}', 'Begonnen: {s}', 'Empezados: {s}'],
+      toWrite: ['À écrire : {s}', 'To write: {s}', 'Zu schreiben: {s}', 'Por escribir: {s}']
+    },
+    sum: {
+      title: ['Par type de lecteur', 'By type of reader', 'Nach Lesertyp', 'Por tipo de lector'],
+      row: ['{t} : {f} État(s) fini(s) · {c} commencé(s) · {a} à écrire', '{t}: {f} State(s) finished · {c} begun · {a} to write',
+        '{t}: Staaten fertig {f} · begonnen {c} · zu schreiben {a}',
+        '{t}: {f} Estado(s) terminado(s) · {c} empezado(s) · {a} por escribir'
+      ],
+      undescribed: ['{t} : pas encore décrit', '{t}: not described yet', '{t}: noch nicht beschrieben', '{t}: aún sin describir'],
+      begun: ['Commencés : {s}', 'Begun: {s}', 'Begonnen: {s}', 'Empezados: {s}'],
+      toWrite: ['À écrire : {s}', 'To write: {s}', 'Zu schreiben: {s}', 'Por escribir: {s}'],
+    },
+    // la ligne FRA, hors carte, à la fin de la famille Route, dans la vue ET dans le résumé (l'ergonome, 2 déc. : la décision est définitive, pas de dixième type) ; jamais « classeur »
+    fra: {
+      line: ['Route libre (FRA), points et limites : un document unique pour l’Europe, un seul lecteur — {s}.',
+        'Free route (FRA), points and limits: a single document for Europe, a single reader — {s}.',
+        'Freie Streckenführung (FRA), Punkte und Grenzen: ein einziges Dokument für Europa, ein einziger Leser — {s}.',
+        'Ruta libre (FRA), puntos y límites: un único documento para Europa, un único lector — {s}.'
+      ],
+      state: {
+        done: ['fini', 'finished', 'fertig', 'terminado'],
+        part: ['commencé', 'begun', 'begonnen', 'empezado']
+      },
+      byState: ['Par État : les points FRA sont comptés dans « {a} », les zones dans « {b} ».',
+        'By State: the FRA points are counted in “{a}”, the areas in “{b}”.',
+        'Je Staat: Die FRA-Punkte werden unter „{a}“ gezählt, die Gebiete unter „{b}“.',
+        'Por Estado: los puntos FRA se cuentan en «{a}», las zonas en «{b}».'
+      ]
+    },
+    sheet: {
+      col: ['Lecteur', 'Reader', 'Leser', 'Lector'],
+      type: ['Type', 'Type', 'Typ', 'Tipo'],
+      state: {
+        done: ['● fini', '● finished', '● fertig', '● terminado'],
+        part: ['◐ commencé', '◐ begun', '◐ begonnen', '◐ empezado'],
+        none: ['○ à écrire', '○ to write', '○ zu schreiben', '○ por escribir']
+      },
+      undescribed: ['pas encore décrit', 'not described yet', 'noch nicht beschrieben', 'aún sin describir'],
+      gap: ['Écart déclaré : le dépôt de l’édition du {d} est refusé, sens non lu sur des tronçons.',
+        'Declared gap: the deposit of the edition of {d} is refused, direction not read on some legs.',
+        'Erklärte Lücke: Die Ablage der Ausgabe vom {d} wird abgelehnt, Richtung auf Teilstücken nicht gelesen.',
+        'Brecha declarada: el depósito de la edición del {d} se rechaza, sentido no leído en algunos tramos.'
+      ],
+      equal: [
+        'Toutes les parts sont égales : chaque type connu compte pour 1 sur {n}. Un type est fini quand toutes ses sections ou sortes connues sont lues, sans écart déclaré.',
+        'All shares are equal: each known type counts for 1 out of {n}. A type is finished when all its known sections or kinds are read, with no declared gap.',
+        'Alle Anteile sind gleich: Jeder bekannte Typ zählt 1 von {n}. Ein Typ ist fertig, wenn alle seine bekannten Abschnitte oder Arten gelesen sind, ohne erklärte Lücke.',
+        'Todas las partes son iguales: cada tipo conocido cuenta 1 de {n}. Un tipo está terminado cuando se leen todas sus secciones o clases conocidas, sin brecha declarada.'
+      ]
+    }
+  },
   bal: {
     upToDate: [
       ['{n} à jour', '{n} up to date', '{n} aktuell', '{n} al día'],

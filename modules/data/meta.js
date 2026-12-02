@@ -27,6 +27,8 @@ export const meta = {
     'zipmember.js', 'belgium.js', 'model_mapview.js', 'sources_index.js', '../../frame/aerodb/sources/index.json',
     'mapview.js',
     'model_thread.js',
+    'model_readers.js', 'readers.js',
+    '../../frame/aerodb/reader_progress.json', // SOG-0754 : le calque « Lecteurs » (l'avancement des lecteurs officiels)
     'zoneop.js', 'select.js',
     '../../frame/lib/plural.js', '../../frame/lib/untrusted.js', // SOG-0468 (c) : importé par model_sets.js
     '../../frame/lib/sortlist.js', // SOG-0498 : le tri du tableau de couverture (covtable.js)
