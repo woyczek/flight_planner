@@ -59,9 +59,27 @@ def compat_version():
 
 
 def piece_present(data, g):
-    """La pièce d'un gain (un fichier que le code attend, hors de data/sia : route/levels_fr.json) est-elle là et lisible ? Lue par safe_json (bornée, jamais d'exception)."""
-    held, why = safe_json.read(os.path.join(data, *g['piece']), 65536)
+    """La pièce d'un gain (un fichier que le code attend, hors de data/sia : route/levels_fr.json) est-elle là et lisible ? Lue par safe_json (bornée, jamais d'exception).
+    SOG-0777 : `piece: {key}` : un fichier de la SOURCE du gain (ceux que file_source lui attribue) est un objet JSON qui porte cette clé de premier niveau (`directionAudit` : le fichier a été lu avec le sens)."""
+    piece = g['piece']
+    if isinstance(piece, dict):
+        return source_piece_present(data, g.get('source'), piece.get('key'))
+    held, why = safe_json.read(os.path.join(data, *piece), 65536)
     return not why and isinstance(held, dict)
+
+
+def source_piece_present(data, source, key):
+    """SOG-0777 : un fichier de `source` porte-t-il la clé `key` ? Lu par safe_json (borné à 8 Mio, jamais d'exception : un fichier illisible n'a pas la clé)."""
+    if not isinstance(source, str) or not isinstance(key, str):
+        return False
+    B, S = _ns(('base', 'build')), _ns(('base', 'fetch'))
+    for rel, path in B.list_inputs(data).items():
+        fs = S.file_source(rel)
+        if fs and fs['source'] == source:
+            held, why = safe_json.read(path, 8 * 1024 * 1024)
+            if not why and isinstance(held, dict) and key in held:
+                return True
+    return False
 
 
 def parser_version():
@@ -356,6 +374,11 @@ def zone_states(data, zones, personal, ctx):
             waits = [g for g in held if g['id'] not in {x['id'] for x in gains['redo']}]
             gains['update'] = [g for g in gains['update'] if 'source' in g or g['id'] not in {x['id'] for x in waits}]      # sans fichier lisible, un gain de relecture ne devient pas une « mise à jour » : il attend la coche
             gains['waitsTick'] = waits
+            # SOG-0777 : un gain de PIÈCE dont la source est sous licence personnelle que la case ne déclare pas : la mise à jour ne la lirait pas (base/fetch la saute) : il attend la coche, comme un gain de relecture
+            moved = [g for g in gains['update'] if g.get('source') in aero_cycles.PERSONAL_CYCLED and g['source'] not in personal]
+            if moved:
+                gains['update'] = [g for g in gains['update'] if g not in moved]
+                gains['waitsTick'] = waits + moved
         # SOG-0773 : les sources sous licence personnelle dont le fichier est sur le poste pour cette zone et que la construction en place n'a pas lues faute de coche (ni déclarées maintenant, ni lues par la construction : son enregistrement) ;
         # des identifiants de source seulement, jamais un chemin ni un nom de fichier ; la liste est fermée (PERSONAL_CYCLED) et triée
         read_before = {x for x in rec['personal'] if isinstance(x, str)} if rec and isinstance(rec.get('personal'), list) else set()      # idem : seules les chaînes comptent

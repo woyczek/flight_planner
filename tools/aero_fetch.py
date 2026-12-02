@@ -539,6 +539,12 @@ def enr51_pages(data, today=None):
     return files + more, errors + more_errors
 
 
+def airnav_has_direction(path):
+    """SOG-0777 : le fichier de l'édition porte-t-il l'audit du sens des voies (`directionAudit`, écrit par la lecture du sens) ? Lu par safe_json, borné à 8 Mio, jamais d'exception : un fichier illisible n'a pas le sens."""
+    held, why = safe_json.read(path, 8 * 1024 * 1024)
+    return not why and isinstance(held, dict) and 'directionAudit' in held
+
+
 def airnav(data):
     """eAIP d'Irlande (AirNav Ireland) : l'édition en vigueur (adresse lue sur la page AIM, contrôlée), ses pages ENR 4.4 et ENR 3.3 lues (tools/airnav_eaip.py) et rangées en GeoJSON dans zones/ie/
     (airnav_ie_enr_AAAAMMJJ.geojson : la date de l'édition est son cycle). L'édition déjà présente n'est pas relue ; les éditions précédentes du même jeu sont retirées."""
@@ -551,7 +557,7 @@ def airnav(data):
         url, issue = cur
         name = airnav_eaip.out_name(issue)
         path = os.path.join(folder, name)
-        if os.path.exists(path):  # l'édition en vigueur est déjà là : rien à lire
+        if os.path.exists(path) and airnav_has_direction(path):  # l'édition en vigueur est déjà là, lue AVEC le sens : rien à lire (SOG-0777 : un fichier lu avant le sens est relu ; l'écriture est tout ou rien : un refus ou un échec laisse le fichier en place)
             return [{'name': name, 'bytes': os.path.getsize(path), 'edition': issue, 'unchanged': True}], []
         e44 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[0])).decode('utf-8', 'replace')
         e33 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[1])).decode('utf-8', 'replace')

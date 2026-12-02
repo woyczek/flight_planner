@@ -4212,6 +4212,97 @@ def k1136(c):
              'no exception: a `personal` that holds the string « lps » among hostile elements says LPS was read — not listed, and its file that the record does not know is a modification, not a first reading; a `personal` that is not a list claims nothing (listed unticked, a plain change ticked); one with no string at all says nothing was read: listed unticked, the first reading of LPS ticked', what='untrusted record')
 
 
+@case('K1159', 'base/status (SOG-0777): the Irish airway direction is a PIECE gain, an UPDATE (never a reread): the country ie holds a file of its source (airnav) that was written before the direction was read — « direction of the airways (not there today) » is offered as an update; waiting for the tick while the box does not declare the personal source; gone once the file carries `directionAudit`; for no other country; its country is read from the PROFILE of the source',
+      'K', static=True, tags=('personal-use', 'airnav'),
+      rule='SOG-0777 (the ergonomist, 2 Dec 2026): « une ligne `piece`, c\'est-à-dire une mise à jour, jamais une relecture » ; « la portée se lit du profil, pas d\'une liste recopiée. Un cas rouge sans la ligne, sur un fichier inventé sans `directionAudit`. »')
+def k1159(c):
+    RJ, BS, AF, DS = _mods()
+    AC = importlib.import_module('aero_cycles')
+    BG = importlib.import_module('base_gains')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    name = 'zones/ie/airnav_ie_enr_' + cur.replace('-', '') + '.geojson'
+    line = [g for g in BG.GAINS if g['id'] == 'ie-airway-direction']
+    c.eq((len(line), BG.source_zone('airnav'), line[0]['source'], 'zones' not in line[0], 'since' not in line[0]), (1, 'ie', 'airnav', True, True),
+         'one line, a piece of the source airnav; the country is NOT written in the table: it is the zone of the profile of the source', what='line')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        ctx = {'data': str(data), 'downloads': lambda: []}
+
+        def read(personal, zones=('ie', 'cz')):
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': list(zones), 'personal': personal}), ctx)['zones']
+            return {k: (z[k]['state'], tuple([g['id'] for g in z[k]['gains'][key]] for key in ('redo', 'update', 'waitsTick'))) for k in zones}
+        _built_with_record(data, ST, BA, SB, cur, 'ie', SB.parser_version(), [name], personal=['airnav'])
+
+        def put(text, personal=('airnav',)):
+            """The Irish file as a BUILD of the launcher saw it: its content, and the record of the build with its signature (a file changed after the record would be `inputs-changed`)."""
+            (data / 'sia' / name).write_text(text, encoding='utf-8')
+            SB.write_record(str(data), 'ie', cycle=cur, builtAt='2026-12-02T10:00:00Z', parserVersion=SB.parser_version(), personal=list(personal), inputs=SB.signature(SB.inputs_of(str(data), 'ie', list(personal)), None))
+        put(json.dumps({'type': 'FeatureCollection', 'features': []}))      # the file as it was written BEFORE the direction was read: no `directionAudit`
+        _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'], personal=['anscr'])
+        got = read(['airnav', 'anscr'])
+        c.eq(got['ie'][1], ([], ['ie-airway-direction'], []), 'the file has no audit: an UPDATE is offered (the source is declared), never a reread', what='update')
+        c.eq(got['cz'][1], ([], [], []), 'another country is not offered it', what='other country')
+        gain = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ie'], 'personal': ['airnav', 'anscr']}), ctx)['zones']['ie']['gains']['update'][0]
+        profile = importlib.import_module('aip.sources').load()['airnav']
+        c.eq((gain['source'], gain['pages'], gain['pages'] == len(profile['layout']['parts']), sorted(gain)), ('airnav', 2, True, ['id', 'kind', 'label', 'pages', 'source']),
+             '« Avec téléchargement de {n} pages » : n is COUNTED on the profile (the documents of `layout.parts`: ENR 3.3 and ENR 4.4), never written; the page AIM that finds the edition is the means, not a page', what='pages')
+        c.eq(BS._pieces_only(str(data), 'ie', {'airnav'}, ctx), {'airnav'}, 'the gesture of a country up to date that lacks only this piece asks that source ALONE (no other page, no reread)', what='pieces only')
+        put(json.dumps({'type': 'FeatureCollection', 'features': []}), personal=())      # the country BUILT without the tick: the build did not read the file of airnav
+        got = read([])
+        c.eq(got['ie'], ('up-to-date', ([], [], ['ie-airway-direction'])), 'built without the tick, the box not declaring the personal source: the update would not read it, the gain waits for the tick (no update, no reread)', what='waits')
+        # the piece of France (a path, a source that is not personal) is UNCHANGED: an update, with its source and no `pages`, whatever the box says
+        _built_with_record(data, ST, BA, SB, cur, 'fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])
+        for personal in ([], ['airnav', 'anscr']):
+            fr = status(RJ.Job('base', 'status', {}), check_s({'zones': ['fr'], 'personal': personal}), ctx)['zones']['fr']['gains']
+            piece = [g for g in fr['update'] if g['id'] == 'fr-levels-table']
+            c.eq((len(piece), piece[0]['source'], 'pages' in piece[0], [g['id'] for g in fr['waitsTick']]), (1, 'enr51', False, []), 'the piece of France: still an update, its source, no number of pages, never waiting for a tick', what='france ' + str(len(personal)))
+        # the file carries the audit: the piece is there
+        put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}}))
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], [], []), 'the file carries its audit: nothing is offered', what='present')
+        # an unreadable or oversize file has no audit
+        put('[' * 70000)
+        c.eq(read(['airnav', 'anscr'])['ie'][1][1], ['ie-airway-direction'], 'an unreadable file has no direction: the update is offered', what='unreadable')
+
+
+@case('K1160', 'Ireland download (SOG-0777): the edition in force is read AGAIN when the file that the workstation holds was written before the direction was read (no `directionAudit`) — the same three requests to the same host as a new edition; with the audit it is not read again (one request); all or nothing: a refusal of the host, a page that gives no point or no leg leave the file in place, byte for byte',
+      'K', static=True, tags=('airnav',),
+      rule='SOG-0777 (the ergonomist): « tout ou rien : si la reprise échoue ou si l\'hôte refuse, le fichier en place reste, et le refus n\'est pas contourné » ; « aucun hôte nouveau : la même requête que le téléchargement d\'aujourd\'hui »')
+def k1160(c):
+    RJ, BS, AF, DS = _mods()
+    fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
+    aim, p44, p33 = [(fx / n).read_text(encoding='utf-8') for n in ('aim-extract.html', 'EI-ENR-4.4-extract.html', 'EI-ENR-3.3-Z999.html')]
+    routes = {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode()}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'sia' / 'zones' / 'ie'
+        folder.mkdir(parents=True)
+        path = folder / 'airnav_ie_enr_20261029.geojson'
+        old = json.dumps({'type': 'FeatureCollection', 'features': []}).encode('utf-8')      # written BEFORE the direction was read: no audit
+        path.write_bytes(old)
+        # all or nothing: the host refuses a page, or the page gives no leg: the file stays as it was
+        for label, bad in (('a refusal of the host', {**routes, 'EI-ENR-3.3-en-IE.html': ('http', 503)}), ('a page with no leg', {**routes, 'EI-ENR-3.3-en-IE.html': b'<p>nothing</p>'})):
+            with _Net(AF, bad) as net:
+                out, err = AF.airnav(str(data))
+            c.eq((out, bool(err), path.read_bytes() == old), ([], True, True), f'{label}: an error is said, nothing is written, the file in place is the same bytes', what=label)
+        with _Net(AF, routes) as net:
+            out, err = AF.airnav(str(data))
+        c.eq((err, [(f['name'], f['unchanged']) for f in out], len(net.calls), all(u.startswith('https://www.airnav.ie/') for u, _ in net.calls)), ([], [('airnav_ie_enr_20261029.geojson', False)], 3, True),
+             'a file without the audit: the edition is read again, three requests (the AIM page, ENR 4.4, ENR 3.3), only the host of today', what='reread')
+        got = json.loads(path.read_text(encoding='utf-8'))
+        c.eq(('directionAudit' in got, any('dir' in f['properties'] for f in got['features'] if f['properties'].get('sog') == 'airway')), (True, True), 'the new file carries the audit and the direction of the leg', what='written')
+        with _Net(AF, {'aeronautical-information-management': aim.encode()}) as net2:
+            out2, err2 = AF.airnav(str(data))
+        c.eq((err2, [f['unchanged'] for f in out2], len(net2.calls)), ([], [True], 1), 'with the audit: not read again, only the AIM page is asked', what='unchanged')
+        for odd in ('[' * 70000, '[]', 'not json'):
+            path.write_text(odd, encoding='utf-8')
+            c.eq(AF.airnav_has_direction(str(path)), False, 'an unreadable file, a list or a text has no direction: read again', what='odd ' + odd[:6])
+
+
 @case('K523', 'The table of gains (tools/base_gains.py) is complete: every reader version above 28 up to the current one has its line (or a `nogain` line), one sentence per language, a known kind, unique ids — no version of the reader without its line (SOG-0568)', 'K', static=True,
       rule='SOG-0568, the lasting rule (the ergonomist, 23 Nov 2026): every evolution of a reader that changes the compiled data declares its gain in the table, one line per evolution with its scope and its label in four languages; no rise of the reader version without its line; a version with no effect for the pilot has its line marked `nogain` and does NOT make a country « relecture possible ». This case reads VERSION (shared/sia_base.js) and PARSER_VERSION (frame/aerodb/catalogue.js) and compares them with the table')
 def k523(c):
