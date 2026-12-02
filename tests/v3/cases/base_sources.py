@@ -4013,11 +4013,11 @@ def k522(c):
              'built by an older reader (28, 30): up to date, nothing to rebuild; below the format the page reads (13): to rebuild, with its reason; a missing file: to rebuild', what='states')
         c.eq([x['code'] for x in z['dk']['reasons']], ['parser-old'], '`parser-old` stays for the format the page no longer reads', what='parser-old')
         c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table']), 'France read by 28: the usual names and the limits and hours of its FIR, UIR and free-route areas (a relecture), and the levels table never read (an update)', what='fr')
-        c.eq((ids('gb', 'redo'), ids('gb', 'update')), (['v31-gb-uir-fra'], []), 'the United Kingdom read by 30: the London UIR (a relecture; the official identifiers of version 33 are a `nogain` line: nothing more is offered)', what='gb')
+        c.eq((ids('gb', 'redo'), ids('gb', 'update'), ids('gb', 'waitsTick')), ([], [], ['v31-gb-uir-fra']), 'the United Kingdom read by 30, its only file being NATS (the personal licence) and the box not ticked: the London UIR is not a relecture, it waits for the tick', what='gb')
         c.eq((ids('it', 'redo'), ids('it', 'update')), ([], []), 'a country no line names: nothing to offer, plain green', what='it')
         c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours'], []), 'by source: the openAIP airspaces on the workstation, read by 28', what='se')
         c.eq((ids('no', 'redo'), ids('no', 'update')), ([], []), 'no gain for a country the scope does not reach', what='no')
-        c.eq((z['nl']['gains'], z['dk']['gains']), ({'redo': [], 'update': []}, {'redo': [], 'update': []}), 'a zone to rebuild offers no relecture', what='stale')
+        c.eq((z['nl']['gains'], z['dk']['gains']), ({'redo': [], 'update': [], 'waitsTick': []}, {'redo': [], 'update': [], 'waitsTick': []}), 'a zone to rebuild offers no relecture', what='stale')
         g = z['fr']['gains']['redo'][0]
         c.eq((g['kind'], [isinstance(x, str) and bool(x.strip()) for x in g['label']], 'source' in g), ('absent', [True] * 4, False), 'a gain: its kind and one sentence per language', what='shape')
         c.eq(z['fr']['gains']['update'][0]['source'], 'enr51', 'a piece to download says its source', what='piece source')
@@ -4032,7 +4032,52 @@ def k522(c):
         # built by the CURRENT reader: nothing missing for the versions
         _gain_zone(data, ST, BA, 'gb', parser, cur, ['zones/gb/EG_AIP_DS_FULL_20261001.xml'])
         z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['gb'], 'personal': []}), ctx)['zones']
-        c.eq((z['gb']['state'], z['gb']['gains']), ('up-to-date', {'redo': [], 'update': []}), 'built by the current reader: plain green, nothing offered', what='current')
+        c.eq((z['gb']['state'], z['gb']['gains']), ('up-to-date', {'redo': [], 'update': [], 'waitsTick': []}), 'built by the current reader: plain green, nothing offered', what='current')
+
+
+@case('K1111', 'base/status: a gain that rests ONLY on sources of the personal licence that the box does not declare is not a « relecture possible » — it waits for the tick (`gains.waitsTick`, the same label, no gesture) because the relecture would not read the file; once the tick is set, a country BUILT by the launcher (with the record that base/build always writes) is « to redo » (`stale`, `inputs-changed`): the update brings the gain; a source that is not personal is a relecture without the tick',
+      'K', static=True, tags=('personal-use',),
+      rule='SOG-0772 (the ergonomist, 2 Dec 2026): « que dit la fiche d\'un pays dont le gain ne tient qu\'à une source personal SANS coche ? L\'attendu : la coche d\'abord (waitsTick), pas « relecture possible » » ; the tree carries the record of the build, as `tools/regen/base.py` writes it — a tree with no record is a country built before SOG-0260 and is not the real state')
+def k1111(c):
+    RJ, BS, AF, DS = _mods()
+    AC = importlib.import_module('aero_cycles')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+
+        def built(zone, version, files, personal=()):
+            """A country built by the reader `version` WITHOUT the tick, with its points, and the record of the build as base.py writes it (the signature of the files that the build reads, the list `personal` of that build)."""
+            _gain_zone(data, ST, BA, zone, version, cur, files)
+            d = data / 'sia' / 'base' / zone / cur
+            for k in ('points', 'airways'):
+                (d / f'{k}.json').write_text(json.dumps({'schema': 2, 'zone': zone, 'cycle': cur, 'kind': k, 'data': [{'id': 'AXOPA'}] if k == 'points' else []}), encoding='utf-8')
+            SB.write_record(str(data), zone, cycle=cur, builtAt='2026-12-02T10:00:00Z', parserVersion=version, personal=list(personal), inputs=SB.signature(SB.inputs_of(str(data), zone, list(personal)), None))
+        built('cz', 31, ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'])      # a file of ANSCR only (personal licence)
+        built('sk', 31, ['zones/sk/lps_sk_enr_2026-11-26_2026-12-01.geojson', 'openaip/sk_asp.geojson'])      # LPS (personal) AND openAIP (not): the gain of version 32 rests on LPS only
+        built('fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])      # a source that is not personal
+        ctx = {'data': str(data), 'downloads': lambda: []}
+
+        def read(personal, zones=('cz', 'sk', 'fr')):
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': list(zones), 'personal': personal}), ctx)['zones']
+            return {k: (z[k]['state'], [r['code'] for r in z[k]['reasons']], tuple([g['id'] for g in z[k]['gains'][key]] for key in ('redo', 'update', 'waitsTick'))) for k in zones}
+        none, wait = ([], [], []), ([], [], ['v32-airway-level-series'])
+        got = read([])
+        c.eq((got['cz'], got['sk']), (('up-to-date', [], wait), ('up-to-date', [], wait)),
+             'box not ticked: the Czech and the Slovak files are of the personal licence — the gain of version 32 waits for the tick, it is NOT a relecture (not even an update); the other file of Slovakia does not change that (the gain rests on LPS)', what='no tick')
+        c.eq(got['fr'], ('up-to-date', [], (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table'], [])), 'France, a source that is not personal: a relecture and an update without any tick', what='not personal')
+        got = read(['anscr', 'lps'])
+        c.eq((got['cz'], got['sk']), ((('stale', ['inputs-changed'], none)), (('stale', ['inputs-changed'], none))),
+             'box ticked for the two sources: the file is a NEW input of the build record, the country is `stale` (« to redo »: the update reads the file and brings the gain), and a country with a reason offers no gain', what='ticked')
+        got = read(['lps'])
+        c.eq((got['cz'], got['sk']), (('up-to-date', [], wait), ('stale', ['inputs-changed'], none)), 'the box is per source: ticked for LPS only, Slovakia is to redo and the Czech Republic still waits', what='per source')
+        z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['cz'], 'personal': []}), ctx)['zones']['cz']
+        g = z['gains']['waitsTick'][0]
+        c.eq((z['state'], sorted(g), [isinstance(x, str) and bool(x.strip()) for x in g['label']]), ('up-to-date', ['id', 'kind', 'label'], [True] * 4), 'the zone stays up to date; the waiting gain has the same shape and the same four-language words as a relecture', what='shape')
 
 
 @case('K523', 'The table of gains (tools/base_gains.py) is complete: every reader version above 28 up to the current one has its line (or a `nogain` line), one sentence per language, a known kind, unique ids — no version of the reader without its line (SOG-0568)', 'K', static=True,
