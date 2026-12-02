@@ -967,7 +967,7 @@ def l7(c):
     # the end: partial; the summary stays in the panel, one notification with the counts
     c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the end of the build')
     want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', 'gb')
-    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] b'))], ['partial', norm(want)], 'the summary: 1 zone built, 1 failed (gb)', what='summary')
+    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['partial', norm(want)], 'the summary: 1 zone built, 1 failed (gb)', what='summary')
     c.eq(norm(c.text('[data-build-result] [data-advice]')), norm(_trow('partial', lang, 'advice: {')), 'what to do', what='advice')
     c.eq(norm(c.text('[data-build-result] [data-zone-state=gb]')), norm(f"{gb_name} : {_trow('failed', lang, 'zoneState: {').replace('{r}', _trow('invalid-output', lang, 'zoneError: {'))}"),
          'the failed zone says why, in words', what='gb failed line')
@@ -997,7 +997,7 @@ def l7(c):
     c.until('document.querySelector("[data-build-result][data-result=done]")', timeout=10000, what='the second build ends')
     c.eq(st['posts'][1]['args'], {'zones': ['fr', 'gb'], 'personal': ['nats']}, 'ticking the box adds the personal sources of the zones (not X-Plane)', what='second body')
     want = _trow('sumDone', lang).replace('{built}', _zones_text(lang, 2))
-    c.eq(norm(c.text('[data-build-result] b')), norm(want), 'a clean end: « Base construite : 2 zones »', what='summary')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(want), 'a clean end: « Base construite : 2 zones »', what='summary')
     c.eq(len(_notes_with(c, want)), 1, 'its own notification', what='notifications')
     # the sources being of the previous cycle: ONE warning that names each blocking source once, in a link with the expected file; nothing says « built for cycle X » for all the zones
     nm = {'fr': ('SIA France', 'France'), 'en': ('SIA France', 'France'), 'de': ('SIA Frankreich', 'Frankreich'), 'es': ('SIA Francia', 'Francia')}[lang]
@@ -1069,7 +1069,7 @@ def l8(c):
     c.tap('[data-verb=build]')
     c.until("!!document.querySelector('[data-build-result][data-result]')", timeout=10000, what='the end is said')
     sent = _trow('sumFailed', 'fr').replace('{failed}', '0').replace('{zones}', '')
-    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] b'))], ['failed', norm(sent)], 'reason « constructor »: the generic failure sentence, data-result is the plain fallback string', what='constructor reason')
+    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['failed', norm(sent)], 'reason « constructor »: the generic failure sentence, data-result is the plain fallback string', what='constructor reason')
     c.check_errors()
 
 
@@ -1095,7 +1095,7 @@ def l9(c):
     c.until("!!document.querySelector('[data-build-result][data-result=cancelled]')", timeout=10000, what='the cancelled end is shown')
     lang = c.lang
     want = _trow('sumCancelled', lang).replace('{n}', '1')
-    c.eq(norm(c.text('[data-build-result] b')), norm(want), 'Construction arrêtée, 1 zone already built', what='summary')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(want), 'Construction arrêtée, 1 zone already built', what='summary')
     c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['fr', 'built'], ['gb', 'cancelled']],
          'the zones\' last states', what='zone lines')
     c.eq(len(_notes_with(c, want)), 1, 'one notification', what='notifications')
@@ -1115,7 +1115,7 @@ def l10(c):
     cfg, _ = _fixture()
     _open(c, cfg)
     c.until("!!document.querySelector('[data-build-result]')", timeout=6000, what='the interrupted job is shown at mount')
-    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] b'))], ['interrupted', norm(_trow('sumInterrupted', lang))],
+    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['interrupted', norm(_trow('sumInterrupted', lang))],
          '« Construction interrompue (le lanceur s\'est arrêté) »', what='interrupted line')
     c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['fr', 'built'], ['gb', 'building'], ['es', 'waiting']],
          'the zones\' last states', what='zone lines')
@@ -1137,7 +1137,7 @@ def l10(c):
     _head(c)
     c.until("document.querySelector('[data-build-result]')?.dataset.result === 'partial'", timeout=6000, what='the last job\'s summary is shown')
     want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', 'gb')
-    c.eq([norm(c.text('[data-build-result] b')), len(_notes_with(c, want))], [norm(want), 0], 'its summary line, no notification', what='partial summary')
+    c.eq([norm(c.text('[data-build-result] [data-result-text]')), len(_notes_with(c, want))], [norm(want), 0], 'its summary line, no notification', what='partial summary')
     c.eq(norm(c.text('[data-build-result] [data-zone-state=gb]')), norm(f"{c.text('[data-build-result] [data-zone-state=gb] b')} : {_trow('failed', lang, 'zoneState: {').replace('{r}', _trow('timeout', lang, 'zoneError: {'))}"),
          'the failed zone with its reason', what='gb line')
     # a build found RUNNING is followed to its end: one notification then
@@ -1716,7 +1716,7 @@ def l15(c):
     _screen_ok(c, 'running')
     c.until("!!document.querySelector('[data-build-result][data-op=fetch]')", timeout=10000, what='the end of the download')
     want = _trow('fetchSum', lang).replace('{c}', _trow('fetchChanged', lang, row=0).replace('{n}', '1')).replace('{u}', _trow('fetchSame', lang, row=1).replace('{n}', '0')).replace('{f}', _trow('fetchFails', lang, row=0).replace('{n}', '1'))
-    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] b'))], ['partial', norm(want)], 'the summary: 1 zone changed, 0 unchanged, 1 failure', what='summary')
+    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['partial', norm(want)], 'the summary: 1 zone changed, 0 unchanged, 1 failure', what='summary')
     outside = _trow('fetchOutside', lang, row=1).replace('{n}', '3')
     c.eq(norm(c.text('[data-build-result] [data-outside]')), norm(outside), 'files outside the synchronised data: said (3)', what='outside')
     c.eq(norm(c.text('[data-build-result] [data-manual-hint]')), norm(_trow('fetchManual', lang)), '« à déposer à la main »', what='manual hint')
@@ -1795,7 +1795,7 @@ def l15(c):
     c.eq({k: st['posts'][-1][k] for k in ('set', 'verb', 'args')}, {'set': 'base', 'verb': 'purge', 'args': {'zones': ['es', 'fr']}}, 'the real body has no dry', what='real body')
     c.until("!!document.querySelector('[data-build-result][data-op=purge][data-result=done]')", timeout=10000, what='the end of the purge')
     done = _trow('purgeDone', lang).replace('{n}', f'15 {FILES[lang][1]}').replace('{s}', _size(14994636, lang))
-    c.eq(norm(c.text('[data-build-result] b')), norm(done), 'the end: « Purgé : 15 fichiers, 14,3 Mo »', what='summary')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(done), 'the end: « Purgé : 15 fichiers, 14,3 Mo »', what='summary')
     c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent.replace(/\\s+/g, ' ').trim())"),
          [norm(_trow('purgeShared', lang)), norm(_trow('purgeKept', lang, row=1).replace('{n}', '2')), norm(_trow('purgeUnsafe', lang, row=0).replace('{n}', '1'))],
          'the sentences of the warnings: SIA shared, files kept, one path refused and left in place', what='warning lines')
@@ -1835,7 +1835,7 @@ def l15(c):
     c.eq(c.count('[data-zone-state=fr] [data-source=openaip]'), 1, 'and its sources', what='source line')
     c.until("!!document.querySelector('[data-build-result][data-op=fetch][data-result=done]')", timeout=10000, what='the followed download ends')
     want = _trow('fetchSum', lang).replace('{c}', _trow('fetchChanged', lang, row=0).replace('{n}', '1')).replace('{u}', _trow('fetchSame', lang, row=0).replace('{n}', '1')).replace('{f}', _trow('fetchFails', lang, row=1).replace('{n}', '0'))
-    c.eq([norm(c.text('[data-build-result] b')), len(_notes_with(c, want)), c.count('[data-outside]'), c.count('[data-manual-list]')], [norm(want), 1, 0, 0], 'followed to its end: the summary, one notification, no outside line, no manual list', what='summary')
+    c.eq([norm(c.text('[data-build-result] [data-result-text]')), len(_notes_with(c, want)), c.count('[data-outside]'), c.count('[data-manual-list]')], [norm(want), 1, 0, 0], 'followed to its end: the summary, one notification, no outside line, no manual list', what='summary')
     # ---- I: a build running: the other two verbs are grey too
     st['views'], st['i'], st['start'], st['current'] = [_view(step='Zone fr', done=0, zones={'fr': _zs('building', 1, 4), 'gb': _zs('waiting')}, jid='b1')], 0, (200, {'job': 'b1'}), None
     c.tap('[data-verb=build]')
@@ -2309,7 +2309,7 @@ def l17(c):
     c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result]')", timeout=10000, what='the end of the job')
     unit_state = lambda n: f"{n} {_unit('state', lang, n)}"
     want = sm('buildPartial').replace('{s}', label('proc')).replace('{built}', unit_state(1)).replace('{failed}', '1').replace('{items}', name('LF'))
-    c.eq([c.attr('[data-set-panel=proc] [data-build-result]', 'data-result'), _line(c, '[data-set-panel=proc] [data-build-result] b')], ['partial', norm(want)],
+    c.eq([c.attr('[data-set-panel=proc] [data-build-result]', 'data-result'), _line(c, '[data-set-panel=proc] [data-build-result] [data-result-text]')], ['partial', norm(want)],
          'the summary of the set: « Procédures : construction terminée (1 État) ; 1 en échec (France) »', what='summary')
     c.eq(_line(c, '[data-set-panel=proc] [data-advice]'), norm(T('partial', 'setAdvice: {')), 'what to do', what='advice')
     c.eq(_line(c, '[data-set-panel=proc] [data-item-state=LF]'), norm(f"{name('LF')} : {T('failed', 'zoneState: {').replace('{r}', T('no-cache', 'itemError: {'))}"),
@@ -2351,7 +2351,7 @@ def l17(c):
     c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result][data-op=purge][data-result=done]')", timeout=10000, what='the end of the purge')
     c.eq({k: st['posts'][-1][k] for k in ('set', 'verb', 'args')}, {'set': 'proc', 'verb': 'purge', 'args': {'states': SORTED, 'dry': False}}, 'the real run says dry false', what='real body')
     done = T('purgeDone').replace('{n}', f'5 {FILES[lang][1]}').replace('{s}', _size(3072, lang))
-    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] b'), len(_notes_with(c, done))], [norm(done), 1], 'the end: « Purgé : 5 fichiers, 3,0 Ko », one notification', what='purge end')
+    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] [data-result-text]'), len(_notes_with(c, done))], [norm(done), 1], 'the end: « Purgé : 5 fichiers, 3,0 Ko », one notification', what='purge end')
     c.eq(len([o for o in c.doc('cache/data/journal.json')['ops'] if o['verb'] == 'purge']), 1, 'ONE journal entry: the real run only', what='journal purge')
     # ---- C: an older launcher (404 on regen/verbs): the base only
     st2 = _launcher(c, [], verbs=404)
@@ -2397,7 +2397,7 @@ def l17(c):
     c.eq(_line(c, '[data-set-panel=aircraft] [data-item-state=types]'), norm(f"{T('types', 'stepName: {')} : {T('building', 'zoneState: {')}"), 'a step line, named in the language', what='step line')
     c.until("!!document.querySelector('[data-set-panel=aircraft] [data-build-result]')", timeout=10000, what='the end of the job')
     want = sm('buildPartial').replace('{s}', label('aircraft')).replace('{built}', f"1 {_unit('step', lang, 1)}").replace('{failed}', '1').replace('{items}', T('apd', 'stepName: {'))
-    c.eq(_line(c, '[data-set-panel=aircraft] [data-build-result] b'), norm(want), 'the summary counts steps; the failed step is named', what='aircraft summary')
+    c.eq(_line(c, '[data-set-panel=aircraft] [data-build-result] [data-result-text]'), norm(want), 'the summary counts steps; the failed step is named', what='aircraft summary')
     c.eq(_line(c, '[data-set-panel=aircraft] [data-item-state=apd]'), norm(f"{T('apd', 'stepName: {')} : {T('failed', 'zoneState: {').replace('{r}', 'exit-2')}"), 'its failure: exit-2 as written', what='apd line')
     # the field empty: codes [] (the fleet's types); a launcher reason says what to do
     c.page.fill('[data-set-panel=aircraft] [data-f=codes]', '')
@@ -2407,7 +2407,7 @@ def l17(c):
     c.tap('[data-set-panel=aircraft] [data-verb=download]')
     c.until("document.querySelector('[data-set-panel=aircraft] [data-build-result]')?.dataset.result === 'no-codes'", timeout=8000, what='no-codes is said')
     c.eq({k: st3['posts'][-1][k] for k in ('set', 'verb', 'args')}, {'set': 'aircraft', 'verb': 'fetch', 'args': {'codes': []}}, 'an empty field sends codes [] (the fleet\'s types)', what='empty body')
-    c.eq([_line(c, '[data-set-panel=aircraft] [data-build-result] b'), c.count('[data-set-panel=aircraft] [data-item-state]')], [norm(sm('noCodes').replace('{s}', label('aircraft'))), 0], 'one sentence, no step lines', what='no-codes')
+    c.eq([_line(c, '[data-set-panel=aircraft] [data-build-result] [data-result-text]'), c.count('[data-set-panel=aircraft] [data-item-state]')], [norm(sm('noCodes').replace('{s}', label('aircraft'))), 0], 'one sentence, no step lines', what='no-codes')
     # aircraft purge: dry {dry:true} only, one total (not per item), then the real run
     p_dry = _sview('aircraft', 'purge', None, None, state='done', jid='a3', args={'dry': True}, result={'ok': True, 'dry': True, 'removed': {'files': 4, 'bytes': 2048}, 'warnings': []})
     p_real = _sview('aircraft', 'purge', None, None, state='done', jid='a4', args={'dry': False}, result={'ok': True, 'dry': False, 'removed': {'files': 4, 'bytes': 2048}, 'warnings': []})
@@ -2442,7 +2442,7 @@ def l17(c):
     c.until("!!document.querySelector('[data-set-panel=sheets] [data-build-result][data-op=publish]')", timeout=10000, what='the end of the publication')
     c.eq(st3['posts'][-1]['args'], {'dry': False}, 'the real run says dry false', what='sheets real body')
     done = T('sheetsDone').replace('{c}', f"2 {_unit('sheet', lang, 2)}").replace('{r}', f"1 {_unit('sheet', lang, 1)}")
-    c.eq([_line(c, '[data-set-panel=sheets] [data-build-result] b'), len(_notes_with(c, done))], [norm(done), 1], 'the end: the counts, one notification', what='sheets end')
+    c.eq([_line(c, '[data-set-panel=sheets] [data-build-result] [data-result-text]'), len(_notes_with(c, done))], [norm(done), 1], 'the end: the counts, one notification', what='sheets end')
     j = [o for o in c.doc('cache/data/journal.json')['ops'] if o['verb'] == 'publish' and o.get('set') == 'aircraft']
     c.eq([[o['copied'], o['removed'], o['result']] for o in j], [[2, 1, 'done']], 'ONE journal entry (the real run)', what='sheets journal')
     # no trigram: the launcher says so, a sentence
@@ -2453,7 +2453,7 @@ def l17(c):
     st3['start'] = (200, {'job': 's4'})
     c.tap('.f-modal [data-ok]')
     c.until("document.querySelector('[data-set-panel=sheets] [data-build-result]')?.dataset.result === 'no-author'", timeout=10000, what='no trigram is said')
-    c.eq(_line(c, '[data-set-panel=sheets] [data-build-result] b'), norm(T('sheetsNoAuthor')), 'a sentence: set your trigram', what='no-author')
+    c.eq(_line(c, '[data-set-panel=sheets] [data-build-result] [data-result-text]'), norm(T('sheetsNoAuthor')), 'a sentence: set your trigram', what='no-author')
     # a suite update in progress refuses the start (409 updating): said in the panel, no question, the button stays live
     st3['start'] = (409, {'reason': 'updating', 'message': 'no job starts now (updating)'})
     n = len(st3['posts'])
@@ -2468,7 +2468,7 @@ def l17(c):
     n = len(st3['posts'])
     c.tap('[data-set-panel=sheets] [data-verb=publish-sheets]')
     c.until("document.querySelector('[data-set-panel=sheets] [data-build-result]')?.dataset.result === 'nothing'", timeout=8000, what='nothing to publish is said')
-    c.eq([_line(c, '[data-set-panel=sheets] [data-build-result] b'), c.count('.f-modal'), len(st3['posts']) - n], [norm(T('sheetsNothing')), 0, 1], 'an empty plan: the sentence, no question, no second job', what='sheets nothing')
+    c.eq([_line(c, '[data-set-panel=sheets] [data-build-result] [data-result-text]'), c.count('.f-modal'), len(st3['posts']) - n], [norm(T('sheetsNothing')), 0, 1], 'an empty plan: the sentence, no question, no second job', what='sheets nothing')
     _panels_ok(c, 'at the end')
     # ---- F: a running job of another set found at mount is followed in its own panel
     run = _sview('proc', 'fetch', 'states', {'LF': _zs('fetching', 1, 3), 'K': _zs('waiting')}, step='État LF', jid='f7', unit='states')
@@ -2483,7 +2483,7 @@ def l17(c):
     c.eq(sorted(c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item-state]')].map(l => l.dataset.itemState)")), ['K', 'LF'], 'its own lines', what='lines')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result][data-op=fetch][data-result=done]')", timeout=10000, what='the followed job ends')
     want = sm('fetchDone').replace('{s}', label('proc')).replace('{c}', f"12 {_unit('aerodrome', lang, 12)}").replace('{u}', f"3 {_unit('aerodrome', lang, 3)}").replace('{f}', _trow('fetchFails', lang, row=1).replace('{n}', '0'))
-    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] b'), len(_notes_with(c, want))], [norm(want), 1], 'followed to its end: the summary, one notification', what='fetch summary')
+    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] [data-result-text]'), len(_notes_with(c, want))], [norm(want), 1], 'followed to its end: the summary, one notification', what='fetch summary')
     _all_open(c)
     _panels_ok(c, 'after the followed job')
     # ---- G: the VAC points (the shapes of tools/regen/vfr.py): fetch with charts not published, build without a commit, a dry purge, the reasons
@@ -2505,7 +2505,7 @@ def l17(c):
     c.eq(_line(c, '[data-set-panel=vfr] [data-running] [data-count]'), norm(T('runCount').replace('{n}', f"12 {_unit('aerodrome', lang, 12)}").replace('{m}', '40')), 'the count is the launcher\'s unit: aerodromes', what='vfr count')
     c.until("!!document.querySelector('[data-set-panel=vfr] [data-build-result][data-op=fetch]')", timeout=10000, what='the end of the download')
     want = _trow('fetchDone', lang, 'vfrSum: {').replace('{s}', label('vfr')).replace('{c}', '12').replace('{u}', '25').replace('{p}', _trow('vfrNotPublished', lang, row=1).replace('{n}', '3')).replace('{f}', _trow('fetchFails', lang, row=1).replace('{n}', '0'))
-    c.eq([c.attr('[data-set-panel=vfr] [data-build-result]', 'data-result'), _line(c, '[data-set-panel=vfr] [data-build-result] b'), len(_notes_with(c, want))], ['done', norm(want), 1],
+    c.eq([c.attr('[data-set-panel=vfr] [data-build-result]', 'data-result'), _line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), len(_notes_with(c, want))], ['done', norm(want), 1],
          'the end: charts downloaded, already there, « 3 cartes pas encore publiées » (not a failure), no failure; one notification', what='vfr fetch end')
     doc = c.until_doc('cache/data/journal.json', lambda d: bool(d and any(o.get('set') == 'vfr' for o in d.get('ops', []))), what='the download is journaled')
     e = [o for o in doc['ops'] if o.get('set') == 'vfr'][-1]
@@ -2516,7 +2516,7 @@ def l17(c):
     st3['views'], st3['i'], st3['start'] = [nb], 0, (200, {'job': 'v2'})
     c.tap('[data-set-panel=vfr] [data-verb=download]')
     c.until("document.querySelector('[data-set-panel=vfr] [data-build-result]')?.dataset.result === 'no-base'", timeout=8000, what='no-base is said')
-    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] b'), c.count('[data-set-panel=vfr] [data-item-state]')], [norm(_trow('noBase', lang, 'vfrSum: {').replace('{s}', label('vfr'))), 0], '« Construisez d\'abord la base France de ce cycle »', what='no-base')
+    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), c.count('[data-set-panel=vfr] [data-item-state]')], [norm(_trow('noBase', lang, 'vfrSum: {').replace('{s}', label('vfr'))), 0], '« Construisez d\'abord la base France de ce cycle »', what='no-base')
     # build: done, but no commit (no trigram): said
     b_run = _sview('vfr', 'build', 'cycles', {cyc: {'state': 'building', 'done': 1, 'total': 3}}, step='contrôle', done=1, total=3, unit='steps', jid='v3')
     b_end = _sview('vfr', 'build', 'cycles', {cyc: {'state': 'done', 'done': 3, 'total': 3}}, state='done', done=3, total=3, unit='steps', jid='v3',
@@ -2527,7 +2527,7 @@ def l17(c):
     c.until("!!document.querySelector('[data-set-panel=vfr] [data-build-result][data-result=done]')", timeout=10000, what='the end of the build')
     c.eq({k: st3['posts'][n][k] for k in ('set', 'verb', 'args')}, {'set': 'vfr', 'verb': 'build', 'args': {'cycle': cyc}}, 'the build body', what='vfr build body')
     done = _trow('buildDone', lang, 'setSum: {').replace('{s}', label('vfr')).replace('{built}', f"1 {_unit('cycle', lang, 1)}")
-    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] b'), _line(c, '[data-set-panel=vfr] [data-build-result] [data-line]'), c.count('[data-set-panel=vfr] [data-item-state=\"' + cyc + '\"][data-state=built]')],
+    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), _line(c, '[data-set-panel=vfr] [data-build-result] [data-line]'), c.count('[data-set-panel=vfr] [data-item-state=\"' + cyc + '\"][data-state=built]')],
          [norm(done), norm(_trow('vfrNoCommit', lang)), 1], 'the cycle is built (« done » of the launcher), and the missing commit is said (no trigram)', what='vfr build end')
     c.eq(len(_notes_with(c, _trow('vfrNoCommit', lang))), 1, 'one notification, carrying that sentence', what='vfr build note')
     # build refused: pypdf missing: a sentence and the link to the first-install assistant
@@ -2536,16 +2536,16 @@ def l17(c):
     st3['views'], st3['i'], st3['start'] = [nop], 0, (200, {'job': 'v4'})
     c.tap('[data-set-panel=vfr] [data-verb=build]')
     c.until("document.querySelector('[data-set-panel=vfr] [data-build-result]')?.dataset.result === 'no-pypdf'", timeout=8000, what='no-pypdf is said')
-    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] b'), c.count('[data-set-panel=vfr] [data-build-result] a'), c.count('[data-set-panel=vfr] [data-failed]')],
+    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), c.count('[data-set-panel=vfr] [data-build-result] a'), c.count('[data-set-panel=vfr] [data-failed]')],
          [norm(_trow('noPypdf', lang, 'vfrSum: {').replace('{s}', label('vfr'))), 0, 0], 'a sentence that names the script to run (SOG-0376: the first-install assistant installs nothing, no link to it)', what='no-pypdf')
-    c.ok('premier_lancement' not in c.js("document.querySelector('[data-set-panel=vfr]').outerHTML") and 'pip' not in _line(c, '[data-set-panel=vfr] [data-build-result] b').split(), '', 'no link to the first-install page and no pip command')
+    c.ok('premier_lancement' not in c.js("document.querySelector('[data-set-panel=vfr]').outerHTML") and 'pip' not in _line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]').split(), '', 'no link to the first-install page and no pip command')
     # the plan refused: its problems are listed
     inv = _sview('vfr', 'build', 'cycles', {cyc: {'state': 'failed', 'error': 'invalid'}}, state='error', jid='v5', unit='steps', done=1, total=3,
                  result={'ok': False, 'cycle': cyc, 'reason': 'invalid', 'failed': [{'item': 'plan', 'error': 'point <b>x</b>'}], 'summary': {}})
     st3['views'], st3['i'], st3['start'] = [inv], 0, (200, {'job': 'v5'})
     c.tap('[data-set-panel=vfr] [data-verb=build]')
     c.until("document.querySelector('[data-set-panel=vfr] [data-build-result]')?.dataset.result === 'invalid'", timeout=8000, what='invalid is said')
-    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] b'), _line(c, '[data-set-panel=vfr] [data-failed] li'), c.count('[data-set-panel=vfr] [data-failed] b b')],
+    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), _line(c, '[data-set-panel=vfr] [data-failed] li'), c.count('[data-set-panel=vfr] [data-failed] b b')],
          [norm(_agree(_trow('invalid', lang, 'vfrSum: {').replace('{s}', label('vfr')).replace('{failed}', '1'), lang)), 'plan : point <b>x</b>', 0], 'the problem of the plan is listed, as text', what='invalid')
     # purge: the plan (dry sent explicitly, no cycle: all of them), one question, the real run; unsafe paths are said
     warn = [{'code': 'unsafe-path', 'count': 2}]
@@ -2561,7 +2561,7 @@ def l17(c):
     c.tap('.f-modal [data-ok]')
     c.until("!!document.querySelector('[data-set-panel=vfr] [data-build-result][data-op=purge]')", timeout=10000, what='the purge ends')
     c.eq(st3['posts'][-1]['args'], {'dry': False}, 'the real run says dry false', what='vfr real purge')
-    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] b'), c.js("[...document.querySelectorAll('[data-set-panel=vfr] [data-build-result] [data-line]')].map(p => p.textContent.replace(/\\s+/g, ' ').trim())")],
+    c.eq([_line(c, '[data-set-panel=vfr] [data-build-result] [data-result-text]'), c.js("[...document.querySelectorAll('[data-set-panel=vfr] [data-build-result] [data-line]')].map(p => p.textContent.replace(/\\s+/g, ' ').trim())")],
          [norm(T('purgeDone').replace('{n}', f'6 {FILES[lang][1]}').replace('{s}', _size(3072, lang))), [norm(_trow('purgeUnsafe', lang, row=1).replace('{n}', '2'))]],
          'the end, and « 2 chemins refusés, laissés en place »', what='vfr purge end')
     # a State read by EAD one aerodrome at a time: the launcher's error is a sentence, never a bulk read
@@ -2574,7 +2574,7 @@ def l17(c):
     st3['views'], st3['i'], st3['start'] = [mp], 0, (200, {'job': 'm1'})
     c.tap('[data-set-panel=proc] [data-verb=build]')
     c.until("document.querySelector('[data-set-panel=proc] [data-build-result]')?.dataset.result === 'merge-pending'", timeout=8000, what='merge-pending is said')
-    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] b'), c.count('[data-set-panel=proc] [data-item-state]'), len(_notes_with(c, T('mergePending')))], [norm(T('mergePending')), 0, 1],
+    c.eq([_line(c, '[data-set-panel=proc] [data-build-result] [data-result-text]'), c.count('[data-set-panel=proc] [data-item-state]'), len(_notes_with(c, T('mergePending')))], [norm(T('mergePending')), 0, 1],
          'a merge waits in data/: one sentence (synchronise first), no line, one notification; nothing was written', what='merge-pending')
     st3['views'], st3['i'], st3['start'] = [ead], 0, (200, {'job': 'e1'})
     c.tap('[data-set-panel=proc] [data-verb=download]')
@@ -2923,7 +2923,7 @@ def l19(c):
     c.tap(pk)
     c.until("document.querySelector('[data-build-result][data-op=pickup]')?.dataset.result === 'nothing'", timeout=8000, what='nothing to take is said')
     lines = [norm(T('pickupMissing').replace('{z}', zname('fr')).replace('{s}', _shortname(s_sia)).replace('{e}', 'export_xml_bd_SIA_*.zip')), norm(miss_txt)]
-    c.eq([norm(c.text('[data-build-result] b')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('.f-modal'), len(st['posts']) - n,
+    c.eq([norm(c.text('[data-build-result] [data-result-text]')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('.f-modal'), len(st['posts']) - n,
           c.count('[data-build-result] [data-pickup-hint]'), len(_notes_with(c, T('nothing', 'pickupSum: {')))],
          [norm(T('nothing', 'pickupSum: {')), lines, 0, 1, 0, 1], 'no file found: the sentence and each missing pattern, no question, no second job, no hint', what='nothing')
     # ---- E: a zip too large and a zip with nothing useful: the failures are named; a partial end
@@ -2940,7 +2940,7 @@ def l19(c):
     c.tap('.f-modal [data-ok]')
     c.until("document.querySelector('[data-build-result][data-op=pickup]')?.dataset.result === 'partial'", timeout=10000, what='the partial end')
     partial = T('partial', 'pickupSum: {').replace('{n}', f"3 {FILES[lang][1]}").replace('{s}', _size(5242880, lang)).replace('{f}', T('fetchFails', row=0).replace('{n}', '1'))
-    c.eq([norm(c.text('[data-build-result] b')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('[data-build-result] [data-pickup-hint]')],
+    c.eq([norm(c.text('[data-build-result] [data-result-text]')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('[data-build-result] [data-pickup-hint]')],
          [norm(partial), [norm(big_txt)], 0], 'partial: what was taken, the failure named, no hint and no automatic build (a failure leaves the screen to its gestures)', what='partial')
     # ---- F: the manual sources of a download that the launcher can take carry a button
     man = [{'zone': 'fr', 'source': 'sia', 'url': 'https://www.sia.example/aip', 'name': ['SIA fr', 'SIA en', 'SIA de', 'SIA es'], 'pickup': True, 'expected': 'export_xml_bd_SIA_*.zip'},
@@ -2978,11 +2978,11 @@ def l19(c):
     c.eq(st['posts'][-1]['args'], {'zones': ['fr', 'gb'], 'personal': [], 'dry': False, 'zips': {'sia': {'name': sia_zip['zip'], 'size': 3000000}, 'nats': {'name': nats_zip['zip'], 'size': 2097152}}},
          'the real body carries both zips of the plan, equal to what it showed', what='real body 2')
     chg = T('pickupChanged').replace('{z}', zname('gb')).replace('{s}', _shortname(s_nats)).replace('{zip}', changed['zip'])
-    c.eq([[norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('[data-build-result] b b'),
+    c.eq([[norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('[data-build-result] [data-result-text] b'),
           norm(c.text('[data-build-result] [data-verb=pickup-replan]')), c.attr('[data-build-result] [data-verb=pickup-replan]', 'data-zones')],
          [[norm(chg)], 0, norm(T('pickupReplan')), 'gb'], 'the refusal is said with the newest name (as text, escaped), with a « Relancer le plan » button for that zone', what='changed')
     taken_one = T('partial', 'pickupSum: {').replace('{n}', f"3 {FILES[lang][1]}").replace('{s}', _size(5242880, lang)).replace('{f}', T('fetchFails', row=0).replace('{n}', '1'))
-    c.eq(norm(c.text('[data-build-result] b')), norm(taken_one), 'the other source was taken', what='partial summary')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(taken_one), 'the other source was taken', what='partial summary')
     plan4 = _pk_plan([{**nats_zip, 'zip': changed['zip'].replace('<b>', ''), 'size': 3145728}], [], [], jid='h3', zones=('gb',))
     st['views'], st['i'], st['start'] = [plan4], 0, (200, {'job': 'h3'})
     n = len(st['posts'])
@@ -3038,7 +3038,7 @@ def l19(c):
     n = len(st['posts'])
     c.tap('[data-build] [data-verb=pickup]')
     c.until("document.querySelector('[data-build-result][data-op=pickup]')?.dataset.result === 'blocked'", timeout=8000, what='nothing ready is said')
-    c.eq([norm(c.text('[data-build-result] b')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('.f-modal'), len(st['posts']) - n],
+    c.eq([norm(c.text('[data-build-result] [data-result-text]')), [norm(t) for t in c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent)")], c.count('.f-modal'), len(st['posts']) - n],
          [norm(T('blocked', 'pickupSum: {')), [norm(rename)], 0, 1], 'no ready source: no question, the line to rename, only the plan was called', what='blocked')
     # a suite update in progress refuses every start: said, the button stays live
     st['start'] = (409, {'reason': 'updating', 'message': 'no job starts now (updating)'})
@@ -5128,7 +5128,7 @@ def l58(c):
     c.tap('[data-build] [data-verb=pickup]')
     c.until("document.querySelector('[data-build-result][data-op=pickup]')", timeout=10000, what='the end of the plan')
     c.eq(st['posts'][-1]['args'].get('personal'), [], 'the plan carries the box: nothing declared', what='personal A')
-    said = norm(c.text('[data-build-result] b'))
+    said = norm(c.text('[data-build-result] [data-result-text]'))
     c.eq(said, norm(_agree(T('inPlace', 'pickupSum: {').replace('{n}', '3').replace('{s}', 'NATS'), lang)), 'the end says the sets are already taken', what='already taken')
     c.ok(norm(T('nothing', 'pickupSum: {')) != said, said, 'not « Rien à prendre »')
     want = norm(T('pickupUnread').replace('{z}', gb).replace('{n}', '3').replace('{s}', 'NATS'))
@@ -14089,3 +14089,102 @@ def l212(c):
     general('modified alone')
     c.ok(norm(longer) in norm(names()) and norm(short) not in norm(names()), norm(names()), 'every country of the group has a modified file alone: the sentence of today')
     c.check_errors()
+@case('L213', 'Données: the end of an operation is a dated EVENT, not a state (SOG-0774, the ergonomist): a label « Dernière opération » and its moment in grey (« le 02/12/2026 à 14:05 », the day as the sheet says it, the hour of the workstation in 24 h) above the sentence of the end, which keeps its words, in normal weight and the colour of its level; an end seen live shows it; an end FOUND at the opening: a successful end (`done`) is NOT shown (the state of the zones says it and the journal keeps it), the other ends (partial, failed, stopped, interrupted) stay, dated, with their advice, until the next operation; without a valid hour (the launcher did not say it): the label alone; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0774 (the ergonomist, 2 Dec 2026): « Base construite : 0 zone » under « 20 zones à jour » read as a total; the end of an operation is an event and the screen drew it as a state; the launcher says the end (`ended`, seconds), no change of tools/; no memory of « already seen », no delay')
+def l213(c):
+    import datetime
+    import time
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    holder = {}
+    st = _l102_open(c, world_tweak=lambda world: holder.update(w=world))   # the real screen of the capture: the launcher answers base/status for the 26 countries
+    cover = _l102_world()[2]
+    ended = int(time.time()) - 420   # seven minutes ago, on the day of the bench; the day and the hour are those of the workstation, written here by Python (never read from the page)
+    d = datetime.datetime.fromtimestamp(ended)
+    day = W(d.strftime('%d/%m/%Y'), d.strftime('%d/%m/%Y'), d.strftime('%d.%m.%Y'), d.strftime('%d/%m/%Y'))
+    hour = d.strftime('%H:%M')
+    label = W('Dernière opération', 'Last operation', 'Letzter Vorgang', 'Última operación')   # the text of the page; the capitals are the style of the label (checked below)
+    moment = W(f'le {day} à {hour}', f'on {day} at {hour}', f'am {day} um {hour}', f'el {day} a las {hour}')
+    built = [z for z in cover if z != 'gb']
+    n = len(built)
+    sentence = W(f'Base construite : {n} zones ; 1 en échec (gb)', f'Base built: {n} zones; 1 failed (gb)', f'Basis erstellt: {n} Zonen; 1 fehlgeschlagen (gb)', f'Base construida: {n} zonas; 1 con fallo (gb)')
+    clean = W(f'Base construite : {len(cover)} zones', f'Base built: {len(cover)} zones', f'Basis erstellt: {len(cover)} Zonen', f'Base construida: {len(cover)} zonas')
+    zs = {z: _zs('built', 4, 4, commit='abc1234') for z in built}
+    zs['gb'] = _zs('failed', 5, 5, error='invalid-output')
+    v1 = _view(step='Zone fr', done=0, total=len(cover), zones={**{z: _zs('waiting') for z in cover}, 'fr': _zs('building', 1, 4)}, jid='jb')
+    partial = {**_view('done', step='Terminé', done=len(cover), total=len(cover), zones=zs, jid='jb',
+                       result={'built': built, 'failed': [{'zone': 'gb', 'error': 'invalid-output'}], 'commits': [], 'reason': 'partial'}), 'ended': ended}
+    ok = {**_view('done', step='Terminé', done=len(cover), total=len(cover), zones={z: _zs('built', 4, 4, commit='abc1234') for z in cover}, jid='jb',
+                  result={'built': list(cover), 'failed': [], 'commits': [], 'reason': None}), 'ended': ended}
+    # what the launcher says of the countries once the job is over: the ones that were built are up to date (the state it reads again after the end), the failed one says it
+    for z in built:
+        holder['w']['zs'][z] = {**_zst('up-to-date'), 'builtAt': d.strftime('%Y-%m-%dT%H:%M:%SZ'), 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}}
+    holder['w']['zs']['gb'] = {**_zst('failed', {'code': 'failed', 'error': 'invalid-output'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    st['views'], st['i'], st['start'] = [v1, partial], 0, (200, {'job': 'jb'})
+    txt = lambda sel: norm(c.text(sel))
+    # ---- an end seen LIVE: the label, its moment, the sentence in normal weight
+    c.js("document.querySelectorAll('details').forEach(d => { d.open = true })")
+    c.tap('[data-verb=build]')
+    c.until("!!document.querySelector('[data-build-result]')", timeout=20000, what='the end of the build')
+    c.eq([c.attr('[data-build-result]', 'data-result'), txt('[data-build-result] [data-last-op] b'), txt('[data-build-result] [data-last-op-at]'), txt('[data-build-result] [data-result-text]')],
+         ['partial', norm(label), norm(moment), norm(sentence)], 'live end: the label, its moment, the sentence of the end with its own words', what='live')
+    c.eq(c.js("(e => [getComputedStyle(e).fontWeight, getComputedStyle(e).textTransform])(document.querySelector('[data-build-result] [data-last-op] b'))"), ['400', 'uppercase'], 'the label is a small capital label, not a title', what='label style')
+    c.eq(c.js("getComputedStyle(document.querySelector('[data-build-result] [data-result-text]')).fontWeight"), '400', 'the sentence of the end is no longer a bold title', what='sentence weight')
+    c.eq(c.js("[...document.querySelectorAll('[data-build-result] > p')].map(p => p.hasAttribute('data-last-op') ? 'label' : p.hasAttribute('data-result-text') ? 'sentence' : 'other').slice(0, 2)"), ['label', 'sentence'], 'the label is ABOVE the sentence', what='order')
+    c.eq(c.count('[data-build-result] [data-advice]'), 1, 'the advice of a partial end is there', what='advice')
+    c.until("!document.querySelector('[data-state-sentence] [data-filter=rebuild]') && !!document.querySelector('[data-state-sentence] [data-filter=failed]')", timeout=15000, what='the state of the zones is read again after the end')
+    if c.width in (390, 1280):
+        c.wait(600)
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.scrollTo(0, Math.max(0, document.querySelector('[data-build-result]').getBoundingClientRect().top + scrollY - 160))")
+        c.shot(f'L213_live_partial_{c.width}_{lang}.png')
+    # ---- the page is reopened: a PARTIAL end is found again, dated, with its advice
+    st['views'], st['i'], st['current'] = [partial], 0, partial   # what the launcher says now: the job is already finished, nothing runs
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the partial end is found again')
+    c.eq([txt('[data-build-result] [data-last-op] b'), txt('[data-build-result] [data-last-op-at]'), txt('[data-build-result] [data-result-text]'), c.count('[data-build-result] [data-advice]')],
+         [norm(label), norm(moment), norm(sentence), 1], 'reopened after a partial end: dated label, sentence, advice, until the next operation', what='reopened partial')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !document.querySelector('[data-state-sentence] [data-filter=rebuild]') && !!document.querySelector('[data-state-sentence] [data-filter=failed]')", timeout=30000, what='the state of the zones is read at the reopening')
+    if c.width in (390, 1280):
+        c.wait(600)
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.scrollTo(0, Math.max(0, document.querySelector('[data-build-result]').getBoundingClientRect().top + scrollY - 160))")
+        c.shot(f'L213_reopened_partial_{c.width}_{lang}.png')
+    # ---- the page is reopened after a SUCCESSFUL end: no line at all (the state of the zones says it, the journal keeps it)
+    ok = {**_view('done', step='Terminé', done=2, zones={'fr': _zs('built', 4, 4), 'gb': _zs('built', 5, 5)}, result={'built': ['fr', 'gb'], 'failed': [], 'commits': [], 'reason': None}), 'ended': ended}
+    holder['w']['zs']['gb'] = {**_zst('up-to-date'), 'builtAt': d.strftime('%Y-%m-%dT%H:%M:%SZ'), 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}}   # a clean end: every country is built
+    st['views'], st['i'], st['current'] = [ok], 0, ok   # what the launcher says now: the job is already finished, nothing runs
+    c.page.reload(wait_until='load')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the page after the reload')
+    c.wait(1500)
+    body = norm(c.text('body'))
+    c.eq([c.count('[data-build-result]'), c.count('[data-last-op]'), norm(clean) in body], [0, 0, False], 'reopened after a clean end: no « Base construite : n zones », no label', what='reopened clean')
+    if c.width in (390, 1280):
+        c.shot(f'L213_reopened_clean_{c.width}_{lang}.png')
+    # ---- without a valid hour (the launcher did not say it): the label alone
+    nohour = {k: v for k, v in partial.items() if k != 'ended'}
+    st['views'], st['i'], st['current'] = [nohour], 0, nohour   # what the launcher says now: the job is already finished, nothing runs
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the partial end without an hour')
+    c.eq([txt('[data-build-result] [data-last-op] b'), c.count('[data-build-result] [data-last-op-at]'), txt('[data-build-result] [data-result-text]')], [norm(label), 0, norm(sentence)], 'without an hour: the label alone, never an invented moment', what='no hour')
+    # ---- an end where NOTHING ran (no browser, nothing to do…) never comes back at the opening of the page
+    norun = {**_view('error', jid='jb', zones={}, result={'ok': False, 'reason': 'no-browser'}), 'ended': ended}
+    st['views'], st['i'], st['current'] = [norun], 0, norun
+    c.page.reload(wait_until='load')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the page after the reload')
+    c.wait(1500)
+    c.eq([c.count('[data-build-result]'), c.count('[data-last-op]')], [0, 0], 'a « nothing ran » end (no browser) is not found again at the opening', what='no-run at the opening')
+    # ---- the DAY is the local one too, never a UTC day with a local hour: 23:30 on the 2nd in Los Angeles (UTC-8 in December) is already the 3rd in UTC
+    cdp = c.page.context.new_cdp_session(c.page)
+    cdp.send('Emulation.setTimezoneOverride', {'timezoneId': 'America/Los_Angeles'})
+    la = datetime.datetime(2026, 12, 2, 23, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=-8)))
+    edge = {**partial, 'ended': int(la.timestamp())}
+    st['views'], st['i'], st['current'] = [edge], 0, edge
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result]')", timeout=30000, what='the end around midnight')
+    day2 = W('02/12/2026', '02/12/2026', '02.12.2026', '02/12/2026')
+    c.eq(txt('[data-build-result] [data-last-op-at]'), norm(W(f'le {day2} à 23:30', f'on {day2} at 23:30', f'am {day2} um 23:30', f'el {day2} a las 23:30')), 'the day and the hour are those of the workstation (the 2nd at 23:30, though it is the 3rd in UTC)', what='local day')
+    cdp.send('Emulation.setTimezoneOverride', {'timezoneId': ''})
+    c.check_errors()
+
+

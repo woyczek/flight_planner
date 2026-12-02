@@ -1761,6 +1761,11 @@ export const TX = {
     unknown: ['cause inconnue', 'unknown cause', 'unbekannte Ursache', 'causa desconocida']
   },
   // la fin : la ligne de résumé (aussi le texte de la notification) et ce qu’il y a à faire
+  // SOG-0774 (l'ergonome, 2 déc.) : la fin d'une opération est un ÉVÉNEMENT, l'écran la dessine comme un état : une étiquette au-dessus de la phrase de fin (qui garde ses mots), suivie du moment en gris
+  lastOp: {
+    label: ['Dernière opération', 'Last operation', 'Letzter Vorgang', 'Última operación'],
+    at: ['le {d} à {t}', 'on {d} at {t}', 'am {d} um {t}', 'el {d} a las {t}']
+  },
   sumDone: ['Base construite : {built}', 'Base built: {built}', 'Basis erstellt: {built}', 'Base construida: {built}'],
   sumPartial: ['Base construite : {built} ; {failed} en échec ({zones})', 'Base built: {built}; {failed} failed ({zones})',
     'Basis erstellt: {built}; {failed} fehlgeschlagen ({zones})', 'Base construida: {built}; {failed} con fallo ({zones})'

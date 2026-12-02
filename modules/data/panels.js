@@ -544,13 +544,27 @@ function manualHtml(list, set = 'base') {
   return `<p data-manual-hint>${esc(tt(TX.fetchManual))}</p><ul class="d-manual" data-manual-list>${list.map(item).join('')}</ul>
     ${set === 'base' && zones.length ? `<p><button type="button"${missingList().length ? ' class="primary"' : ''} data-verb="pickup" data-zones="${esc(zones.join(','))}"${off}>${esc(tt(TX.pickup))}</button></p>` : ''}`;
 }
+/** Les fins où RIEN n'a tourné (pas de navigateur, pas de script, rien à faire…) : une phrase, sans l'étiquette « Dernière opération » (aucune opération n'a eu lieu). */
+export const NO_RUN = new Set(['nothing', 'no-codes', 'no-script', 'no-base', 'not-published', 'no-browser', 'xplane-in-page', 'no-pypdf',
+  'no-cache', 'merge-pending'
+]);
+/** SOG-0774 (l'ergonome) : la fin d'une opération est un ÉVÉNEMENT : l'étiquette « DERNIÈRE OPÉRATION » et, en gris, son moment (« le 02/12/2026 à 14:05 », le jour comme la fiche le dit, l'heure du poste en 24 h), puis la phrase de fin, en graisse normale et dans la couleur de son niveau ; sans heure valable (le lanceur ne l'a pas dite) : l'étiquette seule. */
+function resultHead(sm, at, kind = '') {
+  const d = Number.isFinite(at) ? new Date(at) : null,
+    p = n => String(n).padStart(2, '0'),
+    when = d ? ` <span data-last-op-at>${esc(tt(TX.lastOp.at, {
+      d: M.dateText(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, lang()),
+      t: `${p(d.getHours())}:${p(d.getMinutes())}`
+    }))}</span>` : '';
+  return `${NO_RUN.has(kind) ? '' : `<p class="d-lastop" data-last-op><b>${esc(tt(TX.lastOp.label))}</b>${when}</p>`}<p class="${sm.level === 'ok' ? 'f-ok' : 'f-warn'}" data-result-text>${esc(sm.text)}</p>`;
+}
 /** La fin d'un téléchargement : le résumé, les fichiers hors synchronisation, les sources manuelles, les lignes des zones et de leurs sources. */
-function fetchResultHtml(out, set = 'base') {
+function fetchResultHtml(out, set = 'base', at = null) {
   const sm = fetchSummary(out, set),
     rows = ['nothing', 'no-codes', 'no-script', 'no-base', 'not-published'].includes(out.kind) ? [] : M.zoneRows(opView(set), S.ids,
       'fetch', set !==
       'base'); // rien n'a tourné : pas de lignes « en attente »
-  return `<div data-build-result data-op="fetch" data-result="${out.kind}"><p class="${sm.level === 'ok' ? '' : 'f-warn'}"><b>${esc(sm.text)}</b></p>
+  return `<div data-build-result data-op="fetch" data-result="${out.kind}">${resultHead(sm, at, out.kind)}
     ${sm.outside ? `<p class="f-warn" data-outside>${esc(sm.outside)}</p>` : ''}
     ${manualHtml(out.manual, set)}
     ${failedHtml(out, set)}
@@ -572,7 +586,7 @@ function purgeResultHtml(r) {
     v = opView(set),
     sm = purgeSummary(r.out, !!r.nothing),
     rows = !r.nothing && v?.zones ? M.zoneRows(v, S.ids, 'purge', set !== 'base') : [];
-  return `<div data-build-result data-op="purge" data-result="${r.nothing ? 'nothing' : r.out.kind}"><p class="${sm.level === 'ok' ? '' : 'f-warn'}"><b>${esc(sm.text)}</b></p>
+  return `<div data-build-result data-op="purge" data-result="${r.nothing ? 'nothing' : r.out.kind}">${resultHead(sm, r.at, r.nothing ? 'nothing' : r.out.kind)}
     ${sm.notes.map(n => `<p class="f-muted" data-line>${esc(n)}</p>`).join('')}
     ${rows.length ? `<ul class="d-zl">${rows.map(z => zoneLineHtml(z, 'purge', set)).join('')}</ul>` : ''}</div>`;
 }
@@ -601,7 +615,7 @@ export function sheetsSummary(out, none = false) {
 /** La fin d'une publication de fiches (ou « Rien à publier » quand le plan est vide) : une phrase. */
 function sheetsResultHtml(r) {
   const sm = sheetsSummary(r.out, !!r.nothing);
-  return `<div data-build-result data-op="publish" data-result="${r.nothing ? 'nothing' : r.out.kind}"><p class="${sm.level === 'ok' ? '' : 'f-warn'}"><b>${esc(sm.text)}</b></p></div>`;
+  return `<div data-build-result data-op="publish" data-result="${r.nothing ? 'nothing' : r.out.kind}">${resultHead(sm, r.at, r.nothing ? 'nothing' : r.out.kind)}</div>`;
 }
 /** La fin de la dernière opération du panneau `panel` (M.panelOf) : la phrase de résumé, ce qu'il y a à faire, puis les lignes des éléments (leurs
  *  derniers états, avec le motif des échecs) ; ou la phrase d'un départ refusé. Vide si la dernière opération est celle d'un autre panneau. */
@@ -614,7 +628,7 @@ function resultHtml(panel = 'base', carded = false) {
   if (r.refused) return `<div data-build-result data-result="refused" data-refusal="${r.refused.key}"><p class="f-warn">${esc(refusedText(r.refused))}</p></div>`;
   const set = r.set || 'base';
   if (panel === 'sheets') return sheetsResultHtml(r);
-  if (r.verb === 'fetch') return fetchResultHtml(r.out, set);
+  if (r.verb === 'fetch') return fetchResultHtml(r.out, set, r.at);
   if (r.verb === 'purge') return purgeResultHtml(r);
   const sm = summary(r.out, set),
     v = opView(set),
@@ -624,7 +638,7 @@ function resultHtml(panel = 'base', carded = false) {
       'build', set !== 'base') : []; // rien n'a tourné : pas de lignes « en attente »
   // des sources d'un cycle passé (reconstruire sans télécharger refait l'ancien) : UNE ligne qui nomme chaque source une fois ; rien sinon (jamais « construit pour le cycle X » pour toutes les zones)
   const blocked = set === 'base' && r.out.blocking?.length ? blockingHtml(r.out) : '';
-  return `<div data-build-result data-result="${r.out.kind}"><p class="${sm.level === 'ok' ? '' : 'f-warn'}"><b>${esc(sm.text)}</b></p>${blocked}
+  return `<div data-build-result data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}${blocked}
     ${(sm.notes || []).map(n => `<p class="f-warn" data-line>${esc(n)}</p>`).join('')}
     ${sm.advice ? `<p class="f-muted" data-advice>${esc(tt(sm.advice))}</p>` : ''}
     ${failedHtml(r.out, set)}
@@ -1167,7 +1181,7 @@ export function setHandMsgs(hand) {
 /** La fin d'une prise (ou « Rien à prendre » quand le plan ne trouve rien) : le résumé, le conseil, puis ce qui manque ou a échoué. */
 function pickupResultHtml(r) {
   const sm = pickupSummary(r.out);
-  return `<div data-build-result data-op="pickup" data-result="${r.out.kind}"><p class="${sm.level === 'ok' ? '' : 'f-warn'}"><b>${esc(sm.text)}</b></p>
+  return `<div data-build-result data-op="pickup" data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}
     ${sm.hint ? `<p class="f-muted" data-pickup-hint>${esc(sm.hint)}</p>` : ''}
     ${pickupProblems(r.out).map(t => `<p class="f-muted" data-line>${esc(t)}</p>`).join('')}
     ${replanHtml(r.out)}</div>`;
