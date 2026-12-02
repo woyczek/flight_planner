@@ -5,7 +5,7 @@
 // Ce module construit les morceaux de la carte pour « Lecteurs » (le radio, le titre, la légende, les pastilles de famille, la ligne de compte, le résumé PAR TYPE, la fiche) ; countries.js les place
 // et dessine les contours. Rien n'est écrit : ni dans data/, ni dans la page au-delà de son état (S.cw.layer, S.cw.fam, S.cw.rdOpen).
 //
-// API : loadReaders() (une fois par montage), readersReady(), readersOn(), layerRadioHtml(), subtitleHtml(), titleHtml(), legendItemsHtml(ids), pathTip(id), pathStep(id), familiesHtml(), countLineHtml(),
+// API : loadReaders() (au premier choix de « Lecteurs », jamais au montage), readersReady(), readersOn(), layerRadioHtml(), subtitleHtml(), titleHtml(), legendItemsHtml(ids), pathTip(id), pathStep(id), familiesHtml(), countLineHtml(),
 //   summaryHtml(), sheetHtml(id), setLayer(layer), setFamily(fam), toggleRow(type).
 
 import * as R from './model_readers.js';
@@ -29,10 +29,10 @@ import {
 /** L'adresse du fichier, relative à ce module (déclaré dans meta.files : gardé hors ligne). */
 export const PROGRESS_URL = '../../frame/aerodb/reader_progress.json';
 const MAX_BYTES = 524288;
-/** Lit le relevé une fois par montage ; un fichier absent, trop gros ou illisible : le calque n'est pas offert (jamais d'erreur à l'écran). */
+/** Lit le relevé au PREMIER choix de « Lecteurs » (jamais au montage : la vue par défaut est « Données », un écran ne charge pas ce qu'il ne montre pas, SOG-0780) ; une lecture qui tourne ou qui a réussi n'est pas relancée ; un fichier absent, trop gros ou illisible : la carte revient sur « Données » et UNE notification le dit, « Lecteurs » reste offert (le choisir de nouveau relance la lecture). */
 export function loadReaders() {
   const c = S.cw;
-  if (c.rd) return;
+  if (c.rd?.state === 'loading' || c.rd?.state === 'ready') return;
   c.rd = {
     state: 'loading'
   };
@@ -46,21 +46,26 @@ export function loadReaders() {
       const t = await r.text();
       if (t.length > MAX_BYTES) throw new Error('trop gros');
       const rd = R.parseProgress(JSON.parse(t));
-      if (S === me) c.rd = Object.keys(rd.zones).length ? {
+      if (!Object.keys(rd.zones).length) throw new Error('vide');
+      if (S === me) c.rd = {
         state: 'ready',
         rd
-      } : {
-        state: 'none'
       };
     } catch {
-      if (S === me) c.rd = {
-        state: 'none'
-      };
+      if (S === me) {
+        c.rd = null; // rien n'est gardé : le prochain choix relance la lecture
+        c.layer = 'data'; // le radio REVIENT sur « Données »
+        S.ctx.notify(tt(TX.rd.failed, {
+          d: tt(TX.rd.layer.data)
+        }), 'warn'); // UNE notification flottante : la cause, puis la conséquence ; le nom du bouton est pris de TX.rd.layer.data
+      }
     }
     if (S === me) renderBuild();
   })();
 }
 export const readersReady = () => S.cw.rd?.state === 'ready';
+/** La lecture du relevé tourne pour un calque « Lecteurs » déjà choisi : la carte est `aria-busy`. */
+export const readersBusy = () => S.cw.layer === 'readers' && S.cw.rd?.state === 'loading';
 /** Le calque « Lecteurs » est-il celui de la carte ? */
 export const readersOn = () => S.cw.layer === 'readers' && readersReady();
 const rdOf = () => S.cw.rd.rd;
@@ -70,11 +75,10 @@ const pct = n => String(n);
 
 /** Le radio « Données | Lecteurs » (un seul calque à la fois) ; '' tant que le relevé n'est pas lu. */
 export function layerRadioHtml() {
-  if (!readersReady()) return '';
   return `<div class="d-layers" role="radiogroup" aria-label="${esc(tt(TX.rd.layerLabel))}" title="${esc(tt(TX.rd.sub))}" data-layers>${['data', 'readers'].map(k => `<button type="button" role="radio" aria-checked="${S.cw.layer === k || !S.cw.layer && k === 'data'}" data-act="layer" data-layer="${k}">${esc(tt(TX.rd.layer[k]))}</button>`).join('')}</div>`;
 }
 /** Le sous-titre de la carte (il dit les deux calques) ; '' sans le radio. */
-export const subtitleHtml = () => readersReady() ? `<p class="f-muted d-mapsub" data-map-sub>${esc(tt(TX.rd.sub))}</p>` : '';
+export const subtitleHtml = () => `<p class="f-muted d-mapsub" data-map-sub>${esc(tt(TX.rd.sub))}</p>`;
 /** « Lecteurs : {y} % des types connus ont un lecteur officiel fini. », ou « aucun type décrit dans cette famille ». */
 export function titleHtml() {
   const p = R.percentOf(rdOf(), fam()),
@@ -214,8 +218,9 @@ export function sheetHtml(id) {
 }
 /** « Données » ou « Lecteurs » : le calque de la carte. */
 export function setLayer(layer) {
-  if (!['data', 'readers'].includes(layer) || !readersReady()) return;
-  S.cw.layer = layer;
+  if (!['data', 'readers'].includes(layer)) return;
+  S.cw.layer = layer; // le radio bascule tout de suite
+  if (layer === 'readers') loadReaders(); // la lecture part au premier choix (et reprend après un échec)
   renderBuild();
 }
 /** Une pastille de famille : la carte et le résumé suivent. */
