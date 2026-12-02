@@ -48,6 +48,8 @@ Whitespace is compacted only within typed cells; remarks and raw cells survive.
 Unknown glyphs reject the whole affected procedure. The caller supplies the kind
 and the runways from the identity of the document, not from a guessed country.
 
+`tools/pdf_charboxes_child.py` is the fixed bounded acquisition helper for that reader, a child process of `pdf_guard` (`read_text(..., child=...)`: the same arguments as the text child, one JSON payload per page). It opens the document with the optional PDFium library, under the guard's timeout, memory and output bounds, reads at most 50,000 characters per page (a page over it is refused) and returns the box of each character; where the library does not offer the hyphen or the generated flag (a value of -1) the character is left as it is. It does not interpret the page, does not touch the network and installs nothing. It is not called by anything yet.
+
 Native glyphs. A character that the font does not map to a code point is kept as
 it is, with one exception: `native_character(value, hyphen, unicode_value,
 generated)` decodes the replacement character U+FFFE as `-` only when the native
