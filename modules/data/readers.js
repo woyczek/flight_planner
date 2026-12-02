@@ -25,6 +25,12 @@ import {
 import {
   renderBuild
 } from './panels.js';
+import {
+  scopeCell,
+  scopeHeadHtml,
+  scopeOn,
+  scopeRow
+} from './scope.js';
 
 /** L'adresse du fichier, relative à ce module (déclaré dans meta.files : gardé hors ligne). */
 export const PROGRESS_URL = '../../frame/aerodb/reader_progress.json';
@@ -202,17 +208,32 @@ export function sheetHtml(id) {
   const rd = rdOf(),
     t = R.tipOf(rd, id, 'all'),
     e = Object.hasOwn(rd.zones, id) ? rd.zones[id] : null,
-    head = t.none ? tt(TX.rd.tip.none, {
-      c: nameOf(id)
-    }) : pathTip(id, 'all').split('\n')[0];
+    head = t.none ? tt(TX.rd.sheet.none) : tt(TX.rd.sheet
+      .head, { // la phrase de tête de la fiche : sans le nom du pays (déjà dans son titre ; le nom reste dans l'infobulle), en gras
+        f: t.done,
+        n: t.known,
+        pc: pct(t.pct)
+      });
   if (!e || t.none) return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p></div>`;
+  // SOG-0754 lot 2 : la colonne « Ce poste » (l'état de ce poste, type par type : un mot, puis un nombre avec son unité) s'ajoute à « Lecteur » dès que la table de base/scope est là ; les deux colonnes sont indépendantes
+  const poste = scopeOn() && !!scopeRow(id),
+    cols = poste ? 3 : 2,
+    cell = x => {
+      const c = scopeCell(id, x);
+      return c === null ? null : `<td class="d-rdst d-rdpo" data-po-type="${x}">${c}</td>`;
+    };
   const rows = R.FAMILIES.map(f => {
     const ts = f.types.filter(x => R.DESCRIBED.includes(x) ? Object.hasOwn(e.types, x) : true);
-    return ts.length ? `<tr class="d-rdfam"><th scope="rowgroup" colspan="2">${esc(tt(TX.rd.family[f.id]))}</th></tr>${ts.map(x => R.DESCRIBED.includes(x) ? `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
-      d: dateOf(e.gap)
-    }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td></tr>` : `<tr data-rd-type="${x}" data-rd-undescribed><td class="f-muted">${esc(typeName(x))}</td><td class="d-rdst f-muted">${esc(tt(TX.rd.sheet.undescribed))}</td></tr>`).join('')}` : '';
+    return ts.length ? `<tr class="d-rdfam"><th scope="rowgroup" colspan="${cols}">${esc(tt(TX.rd.family[f.id]))}</th></tr>${ts.map(x => {
+      const po = poste ? cell(x) : '';
+      if (R.DESCRIBED.includes(x)) return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
+        d: dateOf(e.gap)
+      }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td>${po ?? ''}</tr>`;
+      // un type que le fichier des lecteurs ne décrit pas : « pas encore décrit » dans la case du lecteur ; côté poste, dans SA case, le fait s'il est mesuré (Sol, VAC), sinon « non mesuré » (deux cases, deux faits)
+      return `<tr data-rd-type="${x}" data-rd-undescribed><td class="f-muted">${esc(typeName(x))}</td><td class="d-rdst f-muted">${esc(tt(TX.rd.sheet.undescribed))}</td>${poste ? po === null ? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : po : ''}</tr>`;
+    }).join('')}` : '';
   }).join('');
-  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p><table class="d-rdtable" data-rd-table><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th></tr></thead><tbody>${rows}</tbody></table><p class="f-muted" data-rd-equal>${esc(tt(TX.rd.sheet.equal, {
+  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p>${poste ? scopeHeadHtml(id) : ''}<table class="d-rdtable" data-rd-table><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th>${poste ? `<th scope="col" class="d-rdst">${esc(tt(TX.sc.col))}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table><p class="f-muted" data-rd-equal>${esc(tt(TX.rd.sheet.equal, {
     n: t.known
   }))}</p></div>`;
 }

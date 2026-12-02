@@ -2,6 +2,9 @@
 // chaque zone de la liste (verte, orange avec sa raison au toucher, grise, rouge, bleue pendant que la page la traite). Le lanceur dit l'état, la page le dessine : aucun critère n'est calculé ici.
 import * as M from './model.js';
 import {
+  wantScope
+} from './scope.js';
+import {
   beName
 } from './belgium.js';
 import {
@@ -117,6 +120,7 @@ export function fetchStatus(ids) {
         keepStatus(S.status);
       }
       renderBuild();
+      wantScope(); // SOG-0754 lot 2 : l'état est lu, la table de l'état du poste (base/scope) peut partir ensuite, sans bloquer
       refreshRows(); // une ligne de jeu de la base lit aussi cet état (« à publier », SOG-0510)
     } else {
       if (complete) readFailed();

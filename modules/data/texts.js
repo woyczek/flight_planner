@@ -98,6 +98,10 @@ export const TX = {
       ['classeur', 'workbook', 'Arbeitsmappe', 'libro'],
       ['classeurs', 'workbooks', 'Arbeitsmappen', 'libros']
     ],
+    segment: [
+      ['tronçon', 'leg', 'Teilstück', 'tramo'],
+      ['tronçons', 'legs', 'Teilstücke', 'tramos']
+    ],
     aerodrome: [
       ['terrain', 'aerodrome', 'Flugplatz', 'aeródromo'],
       ['terrains', 'aerodromes', 'Flugplätze', 'aeródromos']
@@ -939,6 +943,54 @@ export const TX = {
   },
   // ce que compte le nombre de « Zones de la couverture (n) » (SOG-0228) : les zones que la base couvre sur ce poste, sur celles que la suite connaît
   // SOG-0754 : le calque « Lecteurs » de la carte (l'avancement des lecteurs officiels, d'après frame/aerodb/reader_progress.json) ; le français est celui de l'ergonome (maquette v4 et règles du 2 déc. 2026), l'anglais, l'allemand et l'espagnol sont à relire
+  // SOG-0754, lot 2 (la règle (A) de l'ergonome, 2 déc. 2026) : l'état de CE poste, type par type, dans le calque « Données » (base/scope : `kinds`) ; les en, de et es suivent les mots de la légende de « Données » (TX.mapLegendBase)
+  sc: {
+    loading: ['Données : lecture de la complétion de ce poste…', 'Data: reading how complete this workstation is…',
+      'Daten: Die Vollständigkeit dieses Rechners wird gelesen…', 'Datos: leyendo lo completo que está este equipo…'
+    ],
+    title: ['Données : {pc} % des types mesurés sont sur ce poste.', 'Data: {pc}% of the measured types are on this workstation.',
+      'Daten: {pc} % der gemessenen Typen sind auf diesem Rechner.', 'Datos: el {pc} % de los tipos medidos está en este equipo.'
+    ],
+    failed: ['Données : la complétion de ce poste n’a pas pu être lue.', 'Data: how complete this workstation is could not be read.',
+      'Daten: Die Vollständigkeit dieses Rechners konnte nicht gelesen werden.',
+      'Datos: no se pudo leer lo completo que está este equipo.'
+    ],
+    count: ['Compté sur {n} type(s) mesuré(s), toutes sources confondues ; non mesurés : {s}.',
+      'Counted on {n} measured type(s), all sources combined; not measured: {s}.',
+      'Gemessene Typen gezählt: {n}, alle Quellen zusammen; nicht gemessen: {s}.',
+      'Contado sobre {n} tipo(s) medido(s), todas las fuentes juntas; no medidos: {s}.'
+    ],
+    legend: {
+      dn: ['à jour, du moins au plus complet', 'up to date, from least to most complete', 'aktuell, von wenig bis ganz vollständig',
+        'al día, de menos a más completo'
+      ],
+      mix: ['en partie à refaire', 'partly to redo', 'teilweise neu zu machen', 'en parte por rehacer'],
+      more: ['Plus ce poste a de types parmi les six mesurés, plus le vert est foncé : {s}.',
+        'The darker the green, the more types are present on this workstation, out of the six measured: {s}.',
+        'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den sechs gemessenen: {s}.',
+        'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los seis medidos: {s}.'
+      ]
+    },
+    col: ['Ce poste', 'This workstation', 'Dieser Rechner', 'Este equipo'],
+    word: {
+      current: ['à jour', 'up to date', 'aktuell', 'al día'],
+      old: ['à refaire', 'to redo', 'neu zu erstellen', 'por rehacer'],
+      partial: ['partiel', 'partial', 'teilweise', 'parcial'],
+      idle: ['à faire', 'to do', 'zu tun', 'por hacer'],
+      fallback: ['repli', 'fallback', 'Ersatz', 'reserva'],
+      fallbackSrc: ['repli · {s}', 'fallback · {s}', 'Ersatz · {s}', 'reserva · {s}'],
+      unmeasured: ['non mesuré', 'not measured', 'nicht gemessen', 'no medido']
+    },
+    source: {
+      xplane: ['réseau X-Plane', 'X-Plane network', 'X-Plane-Netz', 'red de X-Plane'],
+      'xplane-frozen': ['ancien jeu X-Plane', 'old X-Plane set', 'alter X-Plane-Satz', 'antiguo juego de X-Plane']
+    },
+    head: ['Ce poste : {p} type(s) présent(s) sur {k} mesurés', 'This workstation: {p} type(s) present out of {k} measured',
+      'Dieser Rechner: {p} von {k} gemessenen Typ(en) vorhanden', 'Este equipo: {p} de {k} tipo(s) medido(s) presentes'
+    ],
+    headOld: [', dont {r} à refaire.', ', {r} to redo.', ', davon {r} neu zu erstellen.', ', de ellos {r} por rehacer.'],
+    headEnd: ['.', '.', '.', '.']
+  },
   rd: {
     // SOG-0780 (l'ergonome, 2 déc.) : la lecture du relevé échoue : la cause, puis la conséquence ; le nom du bouton est pris de TX.rd.layer.data ({d}), jamais écrit en dur
     failed: ['L’avancement des lecteurs n’a pas pu être lu : la carte reste sur « {d} ».',
@@ -1047,6 +1099,13 @@ export const TX = {
       ]
     },
     sheet: {
+      // la phrase de tête de la fiche (sans le nom du pays, déjà dans son titre ; le nom reste dans l'infobulle)
+      head: ['Lecteurs officiels : {f} type(s) fini(s) sur {n} ({pc} %)', 'Official readers: {f} of {n} type(s) finished ({pc}%)',
+        'Amtliche Leser, fertige Typen: {f} von {n} ({pc} %)', 'Lectores oficiales: {f} de {n} tipo(s) terminado(s) ({pc} %)'
+      ],
+      none: ['Aucune source officielle connue', 'No known official source', 'Keine amtliche Quelle bekannt',
+        'Ninguna fuente oficial conocida'
+      ],
       col: ['Lecteur', 'Reader', 'Leser', 'Lector'],
       type: ['Type', 'Type', 'Typ', 'Tipo'],
       state: {
@@ -1321,9 +1380,6 @@ export const TX = {
     world: ['Voir le monde entier', 'See the whole world', 'Ganze Welt anzeigen', 'Ver el mundo entero'],
     mine: ['Revenir à mes pays définis', 'Back to my defined countries', 'Zurück zu meinen festgelegten Ländern',
       'Volver a mis países definidos'
-    ],
-    hatch: ['hachuré : procédures disponibles', 'hatched: procedures available', 'schraffiert: Verfahren verfügbar',
-      'rayado: procedimientos disponibles'
     ],
     border: ['bordure bleue : le paquet ouvert', 'blue border: the open pack', 'blauer Rand: das geöffnete Paket',
       'borde azul: el paquete abierto'
