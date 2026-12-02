@@ -64,6 +64,17 @@ import {
   titleHtml as readersTitleHtml
 } from './readers.js'; // SOG-0754 : le calque « Lecteurs » de la carte
 import {
+  forgetScope,
+  scopeCountHtml,
+  scopeLegendHtml,
+  scopeMoreHtml,
+  scopeOn,
+  scopeMixed,
+  scopeStep,
+  scopeTitleHtml,
+  wantScope
+} from './scope.js'; // SOG-0754, lot 2 : l'état de ce poste, type par type (base/scope)
+import {
   nasrHint,
   refreshStatus,
   statusKnown,
@@ -333,19 +344,24 @@ function mapHtml() {
       why = t === 'warn' || t === 'err' ? (M.own(TX.sn, `r_${code}`) ? tt(TX.sn[`r_${code}`]) : zoneReasons(p.id)[0]) :
       '', // l'infobulle dit pourquoi une zone n'est pas verte
       label = `${nameOf(p.id)} : ${t === 'ok' && redoOf(p.id) ? gainWord(p.id) : word(t)}${why ? ` (${why})` : ''}${procs[p.id] ? `, ${tt(TX.cw.procYes, { s: procs[p.id].map(procName).join(', ') })}` : ''}`;
-    return `<path class="d-wz" d="${p.d}" data-zone="${esc(p.id)}" data-hz="${esc(p.id)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(p.id) ? ' data-redo' : ''} data-act="open-country" tabindex="-1" role="button" aria-label="${esc(label)}"${p.approx ? ' data-approx' : ''}${open.has(p.id) ? ' data-grp' : ''}${S.cw.hover === p.id ? ' data-hover' : ''}${S.packHl?.has(p.id) ? ' data-hl' : ''}${S.cw.sel.has(p.id) ? ' data-sel' : ''}><title>${esc(label)}</title></path>`;
+    return `<path class="d-wz" d="${p.d}" data-zone="${esc(p.id)}" data-hz="${esc(p.id)}" data-tone="${esc(t)}"${t === 'ok' && scopeStep(p.id) ? ` data-dn="${scopeStep(p.id)}"` : ''}${t === 'ok' && scopeMixed(p.id) ? ' data-mix' : ''}${t === 'ok' && redoOf(p.id) && !scopeMixed(p.id) ? ' data-redo' : ''} data-act="open-country" tabindex="-1" role="button" aria-label="${esc(label)}"${p.approx ? ' data-approx' : ''}${open.has(p.id) ? ' data-grp' : ''}${S.cw.hover === p.id ? ' data-hover' : ''}${S.packHl?.has(p.id) ? ' data-hl' : ''}${S.cw.sel.has(p.id) ? ' data-sel' : ''}><title>${esc(label)}</title></path>`;
   }).join('');
-  const hatch = rdMode ? '' : list.filter(p => procs[p.id]).map(p => `<path class="d-wh" d="${p.d}" data-proc="${esc(p.id)}"></path>`).join('');
+  const lg = rdMode ? {
+    dnSw: '',
+    mix: ''
+  } : scopeLegendHtml(list.filter(p => tone(p.id) === 'ok').map(p => p
+    .id)); // SOG-0754 lot 2 : la légende des forces, une fois la table de l'état du poste là
   const sw = t => `<span class="d-sw" data-tone="${t}"></span>`,
     gp = S.cw.grp ? packList().find(x => x.pack.id === S.cw.grp)?.pack : null,
     gname = gp ? gp.names[li()] || gp.names[0] : '';
-  return `<section class="d-wmapbox d-mapsec" data-world-map${readersBusy() ? ' aria-busy="true"' : ''}><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : ''}
+  return `<section class="d-wmapbox d-mapsec" data-world-map${readersBusy() ? ' aria-busy="true"' : ''}><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : scopeTitleHtml()}
     <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : rdMode ? '' : esc(tt(TX.d2.mapNone))}</span>
       <span class="d-maplinks" data-map-links><button type="button" class="d-link" data-act="world-toggle" aria-pressed="${S.cw.world}">${esc(tt(TX.zx.mvWorld))}</button> <button type="button" class="d-link" data-act="map-home" aria-pressed="${!S.cw.world}">${esc(tt(TX.zx.mvHome))}</button></span></div>
-    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs><pattern id="d-hatch" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${cell.toFixed(2)}" stroke="currentColor" stroke-width="${(cell * .3).toFixed(2)}"></line></pattern><pattern id="d-redo" width="${(cell * 1.1).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(cell * .55).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" fill="var(--sog-ok)"></rect></pattern></defs><g data-wz>${paths}</g><g class="d-whg" data-wh>${hatch}</g></svg>
+    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs><pattern id="d-redo" width="${(cell * 1.1).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(cell * .55).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" fill="var(--sog-ok)"></rect></pattern><pattern id="d-mix" width="${(cell * 2.4).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="${(cell * 1.2).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" fill="var(--sog-ok)"></rect><rect x="${(cell * 1.2).toFixed(2)}" width="${(cell * 1.2).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" fill="var(--sog-warn)"></rect></pattern></defs><g data-wz>${paths}</g></svg>
 </div>
-    <p class="d-lgd" data-cw-legend><span class="d-lgl">${rdMode ? legendItemsHtml(list.map(p => p.id)) : `${['ok', 'warn', 'err'].map(t => `<span class="d-lgi">${sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>${t === 'ok' && list.some(p => redoOf(p.id)) ? `<span class="d-lgi"><span class="d-sw" data-redo></span>${esc(tt(TX.gn[list.some(p => redoOf(p.id) === 'redo') ? 'stateRedo' : 'stateUpd']))}</span>` : ''}`).join('')}${busy ? `<span class="d-lgi">${sw('busy')}${esc(tt(TX.cw.word.busy))}</span>` : ''}${unread ? `<span class="d-lgi">${sw('unread')}${esc(tt(TX.cw.word.unread))}</span>` : ''}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span>`}</span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
-    ${S.cw.legend && !rdMode ? `<p class="f-muted" data-cw-legend-more><span class="d-sw" data-hatch></span>${esc(tt(TX.cw.hatch))} · <span class="d-sw" data-grp></span>${esc(tt(TX.cw.border))}${all.some(p => p.approx) ? ` · ${esc(tt(TX.mapLegendApprox))}` : ''} · ${esc(tt(TX.d2.mapTouch))} · ${esc(tt(TX.d4.selHelp))}</p>` : ''}${rdMode ? `${legendListHtml(list.map(p => p.id))}${familiesHtml()}${countLineHtml()}${readersSummaryHtml()}` : ''}${selBarHtml()}</section>`;
+    <p class="d-lgd" data-cw-legend><span class="d-lgl">${rdMode ? legendItemsHtml(list.map(p => p.id)) : `${['ok', 'warn', 'err'].map(t => `<span class="d-lgi"${t === 'ok' && lg.dnSw ? ' data-dn-legend' : ''}>${t === 'ok' && lg.dnSw ? lg.dnSw : sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>`).join('')}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span>`}</span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
+    ${rdMode ? '' : scopeCountHtml()}
+    ${S.cw.legend && !rdMode ? `<div class="f-muted" data-cw-legend-more>${scopeOn() && lg.dnSw ? `<p class="d-lgx" data-more-dn><span class="d-lgi">${lg.dnSw}${esc(tt(TX.sc.legend.dn))}</span> ${scopeMoreHtml()}</p>` : ''}${scopeCountHtml('data-dn-count-more')}${lg.mix ? `<p class="d-lgx" data-more-mix>${lg.mix}</p>` : ''}${list.some(p => redoOf(p.id) && !scopeMixed(p.id)) ? `<p class="d-lgx" data-more-redo><span class="d-lgi"><span class="d-sw" data-redo></span>${esc(tt(TX.gn[list.some(p => redoOf(p.id) === 'redo') ? 'stateRedo' : 'stateUpd']))}</span></p>` : ''}${busy ? `<p class="d-lgx" data-more-busy><span class="d-lgi">${sw('busy')}${esc(tt(TX.cw.word.busy))}</span></p>` : ''}${unread ? `<p class="d-lgx" data-more-unread><span class="d-lgi">${sw('unread')}${esc(tt(TX.cw.word.unread))}</span></p>` : ''}<p class="d-lgx"><span class="d-sw" data-grp></span>${esc(tt(TX.cw.border))}${all.some(p => p.approx) ? ` · ${esc(tt(TX.mapLegendApprox))}` : ''} · ${esc(tt(TX.d2.mapTouch))} · ${esc(tt(TX.d4.selHelp))}</p></div>` : ''}${rdMode ? `${legendListHtml(list.map(p => p.id))}${familiesHtml()}${countLineHtml()}${readersSummaryHtml()}` : ''}${selBarHtml()}</section>`;
 }
 /** Le nom d'une origine de procédures (CIFP, eAIP, EAD) ; le code tel quel pour une autre. */
 const procName = s => tt(M.own(TX.cw.procSource, s) || [s, s, s, s]);
@@ -1158,7 +1174,8 @@ function sheetHtml() {
     badgeTone = off && offSt.text ? offSt.tone : stepWord ? step.k === 'fetch-failed' ? 'err' : 'warn' : tn,
     badgeText = off ? offSt.text || tt(TX.cw.offUnread) : stepWord || (inCov && z?.state === 'stale' && needsFileOf(id) ? tt(waitingFileOf(
         id) ? TX.zst.waiting : TX.zst.files) : inCov && ['stale', 'never-built'].includes(z?.state) ? tt(TX.zst[z.state]) :
-      tn === 'ok' && redoOf(id) ? gainWord(id) : word( // la pastille dit le mot de la case ÉTAT (SOG-0370)
+      tn === 'ok' && scopeMixed(id) ? `${word(tn)} \u00b7 ${tt(TX.sc.legend.mix)}` : tn === 'ok' && redoOf(id) ? gainWord(id) :
+      word( // la pastille dit le mot de la case ÉTAT (SOG-0370) ; UN état, celui que la carte dessine : la hachure vert / orange prime sur « relecture possible » (SOG-0754 lot 2), que la fiche dit par son bloc
         tn));
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(T.sheetLabel, { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
@@ -1452,7 +1469,7 @@ export async function wantLast() {
   renderBuild();
 }
 /** Un travail du lanceur en lecture seule (le verbe `base/<verb>`), passé à la file de l'écran ; refusé (`{ status: 409 }`, sans appel) quand une opération tourne à l'instant du départ ; null si le lanceur n'a pas répondu. Ne lève jamais. */
-async function readJob(verb, args) {
+export async function readJob(verb, args) {
   const L = S?.ctx?.launcher;
   try {
     return await serial(() => busyNow() ? {
@@ -1566,6 +1583,8 @@ export function afterDraw() {
   if (!S?.cw) return;
   wantSetStates(); // l'état des autres jeux, dit par les verbes d'état du lanceur (SOG-0119)
   wantProc();
+  wantScope
+    (); // SOG-0754 lot 2 : l'état de ce poste, type par type, APRÈS le reste (jamais avant la carte, jamais dans un onglet caché, jamais pendant une opération)
   wantTodo();
   wantLast();
   wantPlan(); // ce que « Publier » emporterait (base/publish à blanc)
@@ -1584,6 +1603,7 @@ export function forgetReads(all = true, status = false) {
   if (S.cw.sheet) readOlderFor(S.cw.sheet);
   forgetSetStates();
   forgetPlan();
+  forgetScope();
   if (all && S.cw.proc?.state !== 'loading') S.cw.proc = null;
   if (status) S.cw.statusDirty =
     true; // un fichier a bougé sans rechargement des données (une prise, un envoi, un plan) : l'état des pays se relit aussi
@@ -1602,6 +1622,8 @@ export function readsIdle() {
   if (due(c.todo)) wantTodo();
   if (due(c.last)) wantLast();
   setStatesIdle(); // l'état des autres jeux : relu quand il est « à relire » ou qu'un refus l'a laissé en attente
+  wantScope
+    (); // SOG-0754 lot 2 : l'état de ce poste par type (la table attend une opération qui finit, un onglet qui redevient visible, l'état lu)
   wantPlan(); // le plan de « Publier » : lu dès que l'état des zones l'est, relu quand il est « à relire »
 }
 /** La mise en page propre à la carte, aux paquets et à la fiche (à côté de STYLE, jetons du cadre). En large la fiche est à droite de la carte ; au téléphone elle recouvre l'écran (position fixe, son propre défilement). */
@@ -1649,6 +1671,31 @@ export const CW_STYLE = `
 [data-module="data"] .d-wz[data-tone=ok]{stroke:var(--sog-ok);fill:var(--sog-ok)}
 [data-module="data"] .d-wz[data-tone=warn]{stroke:var(--sog-warn);fill:var(--sog-warn)}
 [data-module="data"] .d-wz[data-redo]{fill:url(#d-redo);fill-opacity:1}
+/* SOG-0754 lot 2 : la force du vert d'un pays à jour = les types présents sur ce poste (quatre pas, une fois la table là) ; la hachure vert / orange : une partie à jour, une partie à refaire */
+[data-module="data"] .d-wz[data-tone=ok][data-dn="1"]{fill-opacity:.2}
+[data-module="data"] .d-wz[data-tone=ok][data-dn="2"]{fill-opacity:.4}
+[data-module="data"] .d-wz[data-tone=ok][data-dn="3"]{fill-opacity:.6}
+[data-module="data"] .d-wz[data-tone=ok][data-dn="4"]{fill-opacity:.8}
+[data-module="data"] .d-wz[data-mix]{fill:url(#d-mix);fill-opacity:1}
+[data-module="data"] .d-sw4{display:inline-flex;margin-right:4px}
+[data-module="data"] .d-lgx{margin:4px 0}
+[data-module="data"] .d-lgd .d-sw4 .d-sw,[data-module="data"] [data-cw-legend-more] .d-sw4 .d-sw{width:14px;height:12px;margin:0;border-radius:0;border:1px solid var(--sog-ok)}
+[data-module="data"] [data-dn-more]{display:block;margin-top:2px}
+[data-module="data"] .d-sw[data-dn="1"]{background:color-mix(in srgb,var(--sog-ok) 20%,var(--d-sea))}
+[data-module="data"] .d-sw[data-dn="2"]{background:color-mix(in srgb,var(--sog-ok) 40%,var(--d-sea))}
+[data-module="data"] .d-sw[data-dn="3"]{background:color-mix(in srgb,var(--sog-ok) 60%,var(--d-sea))}
+[data-module="data"] .d-sw[data-dn="4"]{background:color-mix(in srgb,var(--sog-ok) 80%,var(--d-sea))}
+[data-module="data"] .d-sw[data-mix]{background:repeating-linear-gradient(-45deg,var(--sog-ok) 0 5px,var(--sog-warn) 5px 10px);border-color:var(--sog-ok)}
+[data-module="data"] .d-rdtitle.d-dntitle{min-height:2lh}
+@container data (min-width:900px){
+[data-module="data"] [data-dn-count]{display:none}
+}
+@container data (max-width:899px){
+[data-module="data"] [data-dn-count-more]{display:none}
+}
+@media (min-width:900px){
+[data-module="data"] .d-rdtitle.d-dntitle{min-height:1lh}
+}
 [data-module="data"] .f-dot[data-redo]{background:transparent;box-shadow:inset 0 0 0 2px var(--sog-ok)}
 [data-module="data"] .d-sw[data-redo]{background:repeating-linear-gradient(135deg,var(--sog-ok) 0 3px,var(--sog-surface) 3px 6px);border-color:var(--sog-ok)}
 [data-module="data"] .d-gcb[data-redo]{position:relative;border-left-color:transparent}
@@ -1709,9 +1756,6 @@ export const CW_STYLE = `
 [data-module="data"] .d-wz[data-sel]{fill-opacity:.7}
 [data-module="data"] .d-wz[data-hover]{fill-opacity:1}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
-[data-module="data"] .d-whg{pointer-events:none;color:var(--sog-text,currentColor)}
-[data-module="data"] .d-wh{fill:url(#d-hatch);stroke:none;pointer-events:none}
-[data-module="data"] .d-sw[data-hatch]{background:repeating-linear-gradient(45deg,var(--sog-text,currentColor) 0 1px,transparent 1px 4px);border-color:var(--sog-muted)}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
 [data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}
 [data-module="data"] .d-lgl{flex:1;min-width:0}
@@ -1836,6 +1880,9 @@ export const CW_STYLE = `
 @media (pointer:fine){
 [data-module="data"] .d-cap button,[data-module="data"] .d-mapbar{min-height:32px}
 [data-module="data"] .d-lg,[data-module="data"] .d-zoom button{min-width:32px;min-height:32px}
+}
+@media (min-width:900px) and (pointer:fine){
+[data-module="data"] .d-mapbar .d-link{min-height:32px}
 }
 @container data (min-width:640px){
 [data-module="data"] .d-gl{grid-template-columns:repeat(2,minmax(0,1fr))}
