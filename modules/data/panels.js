@@ -733,9 +733,16 @@ function stateNamesHtml(groups) {
     const ids = groups[k],
       names = ids.slice(0, 6).map(nameOf).join(', '),
       more = ids.length > 6 ? ` ${tt(TX.sn.more, { n: ids.length - 6 })}` : '',
-      codes = new Set(ids.map(id => S.status?.zones?.[id]?.reasons?.[0]?.code)),
-      code = codes.size === 1 ? [...codes][0] : '',
-      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, `r_${code}`) ? ` — ${tt(TX.sn[`r_${code}`])}` : '';
+      // SOG-0773 (d, l'ergonome) : la raison de la ligne n'y est que si elle est COMMUNE à tous les pays nommés ; « inputs-changed » en porte trois : première lecture seule, fichier modifié seul, les deux ensemble (une raison chacune) ; mêlées : aucune raison sur la ligne, chaque fiche dit la sienne
+      kindOf = id => {
+        const r0 = S.status?.zones?.[id]?.reasons?.[0],
+          first = r0?.code === 'inputs-changed' && r0.firstRead?.length > 0;
+        return first ? r0.modified > 0 ? 'inputs-changed+first-read' : 'inputs-first-read' : r0?.code || '';
+      },
+      kinds = new Set(ids.map(kindOf)),
+      code = kinds.size === 1 ? [...kinds][0] : '',
+      key = `r_${code}`,
+      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : '';
     return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k]))}</b> : ${esc(names)}${esc(more)}${esc(why)}</span>`;
   });
   return lines.length ? `<p class="f-muted d-names" data-state-names-box>${lines.join(' · ')}</p>` : '';

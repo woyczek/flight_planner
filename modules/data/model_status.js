@@ -59,6 +59,10 @@ const day = v => typeof v === 'string' && DAY.test(v) ? v.slice(0, 10) : '';
 /** Un entier fini et borné, sinon null. */
 const int = v => Number.isFinite(v) ? Math.max(0, Math.min(Math.trunc(v), 1e9)) : null;
 /** Une raison lue : { code, source, set, cycle, built, current, count, names, zip, error } — seulement les paramètres lus de la forme permise (les dates en « AAAA-MM-JJ », les versions et les comptes en entiers). */
+/** Des identifiants de source lus comme NON FIABLES (SOG-0773) : des chaînes courtes de la forme d'un identifiant, sans doublon, au plus `max`, triées ; rien d'autre n'est gardé. */
+const idsOf = (a, max = 20) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(
+  x)))].sort().slice(0, max);
+
 function reasonOf(r) {
   const code = typeof r?.code === 'string' && (REASON_CODES.includes(r.code) || NOTICE_CODES.includes(r.code)) ? r.code : 'unknown',
     isParser = code === 'parser-old',
@@ -74,6 +78,10 @@ function reasonOf(r) {
     built: isParser ? num(r?.built) : day(r?.built),
     current: isParser ? num(r?.current) : day(r?.current),
     count: num(r?.count),
+    modified: num(r
+      ?.modified
+    ), // SOG-0773 : les vraies modifications d'`inputs-changed` (null : un ancien lanceur ne le dit pas, le compte entier est alors celui de `count`)
+    firstRead: idsOf(r?.firstRead), // SOG-0773 : les sources personnelles lues pour la PREMIÈRE fois depuis que la coche les déclare
     names: (Array.isArray(r?.names) ? r.names : []).slice(0, 3).map(n => text(n, 60)).filter(Boolean),
     zip: text(r?.zip, 100),
     error: text(r?.error, 60)
@@ -153,6 +161,9 @@ export function zoneStateOf(z) {
     publish: publishOf(z.publish),
     download: downloadOf(z.download),
     gains: gainsOf(z.gains),
+    personalUnread: idsOf(z
+      .personalUnread
+    ), // SOG-0773 : les sources sous licence personnelle dont le fichier est sur le poste et que la construction en place n'a pas lues faute de coche ([] par défaut)
     datedBy: z.datedBy === 'file' ? 'file' :
     null, // la zone est construite sur un dépôt à la main, sans édition (SOG-0368 ; AeroDB 1e8ac887f) : la liste des pays le sait sans ouvrir la fiche
     deposited: day(z.deposited)
@@ -355,8 +366,12 @@ export function balanceOf(status, ids) {
   for (const id of ids || []) {
     const z = Object.hasOwn(status?.zones || {}, id) ? status.zones[id] : null;
     if (!z) out.unknown.push(id);
-    else if (z.state === 'up-to-date') out.upToDate.push(id);
-    else if (z.state === 'failed') out.failed.push(id);
+    else if (z.state === 'up-to-date') {
+      out.upToDate.push(id);
+      if (z.personalUnread?.length) out.personal.push(
+        id
+      ); // SOG-0773 (l'ergonome) : un fichier personal sur le poste, non lu faute de coche : le pays RESTE compté « à jour » (son état, sa liste, son vert) ET est nommé parmi ceux qui attendent la coche : l'en-tête ne se lit pas comme une somme
+    } else if (z.state === 'failed') out.failed.push(id);
     else if (z.buildable) out.rebuild.push(id);
     else if (EAD.includes(id)) out[ticked() ? 'ead' : 'personal'].push(
       id
