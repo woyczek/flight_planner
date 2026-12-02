@@ -4583,3 +4583,42 @@ def k1219(c):
     derived = ('partialBy', 'fallback')      # the two facts derived from the same rows and layers
     strip = lambda d: {k: {f: v for f, v in r.items() if f not in derived} for k, r in d.items()}
     c.eq({st['zone']: strip(st['rows']) for st in table['states']}, {zn: strip(ks) for zn, ks in kinds.items()}, 'the `kinds` are the rows of the table of the scope as they are (nothing read more), but the two derived facts', what='same as the table')
+
+
+@case('K1221', 'Scope of the maps, a LIST of zones as the argument of `base/scope` (lot 2 of the scope view): `{ zones: [identifiers] }`, the same closed list as `base/status` (known identifiers, 1 to 60, nothing else) — only those zones are computed and returned, each IDENTICAL to its entry in the answer for all the zones, and the loop of the other zones is not run; an invalid list is refused (400)',
+      'K', static=True,
+      rule='Lot 2 of the scope view (the ergonomist, rule A, 2 Dec 2026): the page keeps the table by zone with the `builtAt` of the zone as the key and asks again only for the zones that changed; a closed argument, Security reads it')
+def k1221(c):
+    RJ, _B, _AF, _DS = _mods()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import scope_table as T
+    fn, check = RJ.REGISTRY[('base', 'scope')]
+
+    def w(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+    seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+    aero = lambda *codes: {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[a, a, 40.0, 1.0, 10, 0, 0] for a in codes]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        now = T.base_state.parser_version()
+        for name, rows, codes in (('fr', [seg(i) for i in range(25)], ('LFAA',)), ('ie', [seg(i) for i in range(5)], ('EIAA',)), ('ca', [], ('CYAA',))):
+            for kind, doc in (('airways', rows), ('airspaces', []), ('points', []), ('aeroindex', aero(*codes))):
+                w(os.path.join(data, 'sia', 'base', name, '2026-11-26', kind + '.json'), {'schema': 2, 'data': doc})
+            w(os.path.join(data, 'sia', 'base', name, '2026-11-26', 'meta.json'), {'schema': 2, 'zone': name, 'cycle': '2026-11-26', 'kind': 'meta', 'parserVersion': now, 'data': {}})
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': [p]} for z, p in (('fr', 'LF'), ('ie', 'EI'), ('ca', 'CY'))}})
+        w(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'aerodromes': {'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'official'}}})
+        full = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+        seen = []
+        real = T.airways_of
+        T.airways_of = lambda d, z: (seen.append(z), real(d, z))[1]
+        try:
+            two = fn(RJ.Job('base', 'scope', {}), {'zones': ['ie', 'fr']}, {'data': data})
+        finally:
+            T.airways_of = real
+    c.eq((sorted(two['zones']), all(two['zones'][z] == full['zones'][z] for z in two['zones']), two['scope'] == full['scope'], 'ca' in full['zones']), (['fr', 'ie'], True, True, True), 'only the zones asked for, each identical to its entry in the answer for all the zones; the vocabulary is the same', what='the zones asked for')
+    c.eq(sorted(seen), ['fr', 'ie'], 'the loop of the other zones is not run (the reading of the airways of `ca` is not made)', what='the others are not computed')
+    big = [f'z{n:02d}' for n in range(61)]
+    c.eq((check({'zones': ['fr', 'ie']}), check({'zones': []}), check({'zones': ['zz-unknown']}), check({'zones': 'fr'}), check({'zones': ['fr'], 'personal': []}), check({'zones': ['fr'], 'x': 1}), check({'zones': big}), check({}), check(None)),
+         ({'zones': ['fr', 'ie']}, None, None, None, None, None, None, {}, {}), 'the argument is a closed list of known identifiers (1 to 60) and nothing else; no argument: all the zones, as before', what='the argument')

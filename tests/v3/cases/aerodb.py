@@ -25429,7 +25429,7 @@ def k734(c):
         finally:
             T.build = broken
     st = lambda zn, layer: (z[zn][layer]['state'], z[zn][layer]['cause'], z[zn][layer]['gesture'])
-    c.eq((check({}), check({'zones': ['fr']}), ('base', 'scope') != ('base', 'coverage')), ({}, None, True), 'no argument; a verb of its own, apart from base/coverage', what='contract')
+    c.eq((check({}), check({'zones': ['fr']}), check({'zones': ['fr'], 'personal': []}), check({'x': 1}), ('base', 'scope') != ('base', 'coverage')), ({}, {'zones': ['fr']}, None, None, True), 'no argument, or ONLY a closed list of zones (K1221); a verb of its own, apart from base/coverage', what='contract')
     c.ok(all('scope' not in v for v in plain['zones'].values()) and 'scope' not in plain, str(sorted(plain)), 'base/coverage is what it was: no `scope` of zone, no global one (1.3 s and 36 KB on the real base, the screen calls it when it opens)')
     c.ok(all(k in z for k in ('be', 'ca', 'de', 'es', 'fr', 'ie', 'it')) and 'dk' in z, str(sorted(z)), 'one line per zone of the index, and of the register of the readers (Denmark has its line with no reader)')
     c.eq((r['scope']['layers'], r['scope']['states'], r['scope']['causes'], r['scope']['gestures']), (list(R.LAYERS), list(R.LAYER_STATES), list(R.CAUSES), list(R.GESTURES)), 'the vocabulary: FOUR layers (« others » is none of them), five states, the causes, the gestures', what='vocabulary')

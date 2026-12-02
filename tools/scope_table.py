@@ -312,17 +312,17 @@ def in_region(root):
         return set()
 
 
-def build(data, root=None, readers=None):
+def build(data, root=None, readers=None, zones=None):
     """La table de `_build`, avec SA liste de fichiers illisibles (locale à l'appel : un appel imbriqué ou parallèle ne touche pas à celle d'un autre)."""
     sink, before = [], getattr(LOCAL, 'sink', None)
     LOCAL.sink = sink
     try:
-        return _build(data, root, readers, sink)
+        return _build(data, root, readers, sink, zones)
     finally:
         LOCAL.sink = before
 
 
-def _build(data, root, readers, unreadable):
+def _build(data, root, readers, unreadable, only=None):
     """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
     readers = proc_readers.READERS if readers is None else readers
@@ -351,6 +351,8 @@ def _build(data, root, readers, unreadable):
     out = []
     region = in_region(root)      # SOG-0738 : les zones de la RÉGION du repli X-Plane (tools/regen/xplane.py)
     for z in sorted(zones):
+        if only is not None and z not in only:      # `only` : une liste FERMÉE de zones (le verbe `base/scope` en argument) : les autres n'ont pas leur boucle (0,02 à 0,25 s chacune)
+            continue
         e = zones[z]
         wired, _none = scope_rows.wired_readers(z, readers)
         mine = by_zone.get(z, {})

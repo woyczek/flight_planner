@@ -1,7 +1,7 @@
 """Le verbe « base/scope » du lanceur : le PÉRIMÈTRE DES CARTES par zone, à la demande (SOG-0754, contrat de l'ergonome du 30 nov. 2026). L'écran de Données le demande au premier choix de « Périmètre » et le garde pour la session ;
 `base/coverage` (K540) reste ce qu'il était (1,3 s, 36 Ko : il est appelé à l'ouverture de l'écran).
 
-`base/scope` {} (lecture seule, rien n'est écrit, aucun réseau) → { ok, scope: { layers, states, causes, gestures, sorts, kindStates }, zones: { <zone>: { layers: { spaces, airways, procedures, ground_vfr : { state, cause, sources, reader, cycle, read, known, gesture } }, kinds: { <sorte> : { state, held, … gesture } }, other: { obstacles, mora, cities } } } } :
+`base/scope` {} ou { zones: [identifiants connus, 1 à 60] } (lecture seule, rien n'est écrit, aucun réseau ; avec `zones`, seules ces zones sont calculées et rendues : environ 0,3 s pour une, contre 3 s pour toutes) → { ok, scope: { layers, states, causes, gestures, sorts, kindStates }, zones: { <zone>: { layers: { spaces, airways, procedures, ground_vfr : { state, cause, sources, reader, cycle, read, known, gesture } }, kinds: { <sorte> : { state, held, … gesture } }, other: { obstacles, mora, cities } } } } :
   · `kinds` (lot 2 Périmètre) : l'état PAR SORTE de ce poste (`sorts` : airways = voies et points, sid, star, approach, vfr, ground ; les sortes à venir s'y ajoutent) : `state` de `kindStates` (read, partial, reader-idle, none), `held` (voies : tronçons ; procédures : terrains qui en détiennent ; vfr, ground : terrains), `sense`, `cycle`, `fallback` (voies), `items`, `flagged`, `known` (procédures : éléments, terrains signalés, terrains connus), `partialBy` (`station` | `reader`, seulement pour `partial`), `sources` (identifiants), `gesture` ; `fallback` (voies) : `xplane` | `xplane-frozen` ; la ligne que la table de périmètre dérive déjà, rien de plus lu ;
   · QUATRE couches (`spaces` : les espaces ; `airways` : les voies et les points ; `procedures` : les départs, les arrivées et les approches ; `ground_vfr` : le sol et les cartes à vue) ; « parseur autonome ou repli » n'est pas une couche : c'est l'état `fallback` de chacune ;
   · CINQ états (`current` : à jour ; `redo` : à reprendre ; `not-done` : pas faites ; `fallback` : repli ; `none` : inexistantes), le plus défavorable l'emporte quand plusieurs sources se mêlent ;
@@ -46,7 +46,7 @@ def scope(job, args, ctx):
     try:
         import scope_rows
         import scope_table
-        table = scope_table.build(ctx['data'])
+        table = scope_table.build(ctx['data'], zones=set((args or {}).get('zones') or ()) or None)
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}
     return {'ok': True, 'scope': {'layers': list(scope_rows.LAYERS), 'states': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'gestures': list(scope_rows.GESTURES), 'sorts': list(scope_rows.SORTS), 'kindStates': list(scope_rows.STATES)},
@@ -54,8 +54,14 @@ def scope(job, args, ctx):
 
 
 def check(a):
-    """Contrôle d'arguments (→ 400 si None) : aucun."""
-    return {} if a == {} or a is None else None
+    """Contrôle d'arguments (→ 400 si None) : aucun, ou { zones: [identifiants connus, 1 à 60] } et rien d'autre (la même liste close que `base/status`) : seules ces zones sont calculées et rendues."""
+    if a == {} or a is None:
+        return {}
+    if not isinstance(a, dict) or set(a) != {'zones'}:
+        return None
+    from regen import base_state
+    c = base_state.check_status({'zones': a['zones']})
+    return {'zones': c['zones']} if c else None
 
 
 VERBS = {('base', 'scope'): (scope, check)}
