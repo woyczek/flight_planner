@@ -38,6 +38,7 @@ import {
   fetchSummary,
   gateOf,
   knownSources,
+  NO_RUN,
   openGroup,
   pickupAsk,
   pickupSummary,
@@ -140,6 +141,8 @@ async function endRun(me, final, live) {
   if (verb === 'purge') return dry ? endPlan(me, final, run) : endPurge(final, live, seconds, set);
   return endBuild(final, live, seconds, set);
 }
+/** L'heure de fin d'un travail (ms) d'après la vue du lanceur (`ended`, secondes, posée à la fin y compris pour un travail interrompu) : null si le lanceur ne la dit pas ou dit n'importe quoi (la vue vient du lanceur, sans confiance). */
+const endedAt = final => Number.isFinite(final?.ended) && final.ended > 0 && final.ended < 4e9 ? Math.round(final.ended * 1000) : null;
 /** La fin commune d'une opération réelle (construction, téléchargement, purge, prise du fichier, fiches) : le résultat dans le panneau du jeu et son dessin, UNE notification (seulement si la fin
  *  s'est produite sous nos yeux, `live`), l'entrée du journal, puis la relecture de ce qui est publié. Chaque verbe donne ce qui le distingue : `sm` (son résumé : texte et niveau), `note` (les
  *  phrases de la notification), `entry` (l'entrée de son constructeur) et `reload` (faux : la prise du fichier ne change rien de publié). Dans la chaîne « Tout mettre à jour » (S.chain) la fin se
@@ -148,12 +151,15 @@ async function finishOp(set, verb, out, live, {
   sm,
   note,
   entry,
-  reload = true
+  reload = true,
+  at = null
 }) {
-  S.result = {
+  // SOG-0774 : la fin est un fait DATÉ (l'heure de fin que le lanceur rend, `ended`) ; une fin RÉUSSIE trouvée à l'ouverture (travail déjà fini) n'est pas montrée : l'état des zones la dit et le journal la garde ; une fin où RIEN n'a tourné (NO_RUN) ne revient jamais à l'ouverture ; les autres fins (partielle, en échec, arrêtée, interrompue) restent, datées, jusqu'à l'opération suivante
+  S.result = !live && (out.kind === 'done' || NO_RUN.has(out.kind)) ? null : {
     set,
     verb,
-    out
+    out,
+    at
   };
   keepSources(set, verb, out);
   renderBuild();
@@ -195,7 +201,8 @@ async function endBuild(final, live, seconds, set = 'base') {
   return finishOp(set, 'build', out, live, {
     sm,
     note: [sm.text, ...(sm.notes || [])],
-    entry: opEntry(set, 'build', out, final, seconds)
+    entry: opEntry(set, 'build', out, final, seconds),
+    at: endedAt(final)
   });
 }
 /** Fin d'un téléchargement : le résumé, les sources manuelles et les lignes dans le panneau ; la notification dit aussi les fichiers hors synchronisation (journal : verbe « download »). */
@@ -206,7 +213,8 @@ async function endFetch(final, live, seconds, set = 'base') {
   return finishOp(set, 'fetch', out, live, {
     sm,
     note: [sm.text, sm.outside],
-    entry: opEntry(set, 'fetch', out, final, seconds)
+    entry: opEntry(set, 'fetch', out, final, seconds),
+    at: endedAt(final)
   });
 }
 /** Fin d'une purge réelle : le résumé et les phrases des avertissements dans le panneau. */
@@ -216,7 +224,8 @@ async function endPurge(final, live, seconds, set = 'base') {
   return finishOp(set, 'purge', out, live, {
     sm,
     note: [sm.text, ...sm.notes],
-    entry: opEntry(set, 'purge', out, final, seconds)
+    entry: opEntry(set, 'purge', out, final, seconds),
+    at: endedAt(final)
   });
 }
 /** Fin d'une publication de fiches réelle : le résumé dans le panneau. */
@@ -231,7 +240,8 @@ async function endSheets(final, live, seconds) {
       seconds,
       out,
       job: final.job || final.id
-    })
+    }),
+    at: endedAt(final)
   });
 }
 /** Fin d'une prise réelle : le résumé et le conseil « Lancez maintenant Construire » dans le panneau, avec les zips du plan que la prise n'a pas lancés ; rien de publié ne change (pas de relecture). */
@@ -250,7 +260,8 @@ async function endPickup(final, live, seconds) {
     note: [sm.text, sm.hint, ...(out.kind === 'done' ? pickupProblems(out) :
   [])], // la construction qui suit remplace le panneau : ce qui reste à dire (un fichier encore absent, un nom à renommer) l'est aussi dans la notification
     entry: opEntry('base', M.PICKUP.verb, out, final, seconds),
-    reload: false
+    reload: false,
+    at: endedAt(final)
   });
   // prendre le fichier lance de lui-même la construction des zones prises (SOG-0180) : aucune consigne « cliquez ensuite sur… »
   const zones = [...new Set(out.taken.map(t => t.zone).filter(Boolean))];

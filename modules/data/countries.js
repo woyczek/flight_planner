@@ -1582,6 +1582,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-title-ok{color:var(--sog-ok)}
 [data-module="data"] .d-cbar{height:8px;background:var(--d-soft);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);overflow:hidden}
 [data-module="data"] .d-cbar>i{display:block;height:100%;background:var(--sog-ok)}
+[data-module="data"] .d-lastop{margin:10px 0 0;color:var(--sog-muted);font-size:.7rem;letter-spacing:.03em}[data-module="data"] .d-lastop b{font-weight:400;text-transform:uppercase}[data-module="data"] [data-result-text]{margin:2px 0 8px;font-weight:400}
 [data-module="data"] .d-cap{margin:6px 0 2px;color:var(--sog-muted);font-size:var(--sog-size-xs,.8rem);line-height:1.4}
 [data-module="data"] .d-cap button{min-height:var(--sog-touch);padding:0 2px;border:0;background:none;color:var(--sog-link);text-decoration:underline;font:inherit}
 [data-module="data"] .d-cap button[aria-expanded="true"]{font-weight:700;outline:0}
