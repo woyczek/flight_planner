@@ -17,6 +17,14 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tools/proc_inline_tab.py', ['K1079', 'K1080', 'K1081', 'K1082', 'K1083', 'K1084', 'K1085', 'K1086', 'K1087', 'K1088', 'K1089', 'K1090', 'K1091', 'K1092', 'K1093'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tools/proc_serial_positions.py', ['K1079', 'K1080', 'K1081', 'K1082', 'K1083', 'K1084', 'K1085', 'K1086', 'K1087', 'K1088', 'K1089', 'K1090', 'K1091', 'K1092', 'K1093'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tools/proc_point_table.py', ['K1094', 'K1095', 'K1096', 'K1097', 'K1098', 'K1099', 'K1100', 'K1101', 'K1102'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tools/vfr_report_labels.py', ['K1103', 'K1104', 'K1105', 'K1106', 'K1107', 'K1108', 'K1109', 'K1110'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tests/v3/cases/proc_pure_readers.py', ['K1079', 'K1080', 'K1081', 'K1082', 'K1083', 'K1084', 'K1085', 'K1086', 'K1087', 'K1088', 'K1089', 'K1090', 'K1091', 'K1092', 'K1093', 'K1094', 'K1095', 'K1096', 'K1097', 'K1098', 'K1099', 'K1100', 'K1101', 'K1102', 'K1103', 'K1104', 'K1105', 'K1106', 'K1107', 'K1108', 'K1109', 'K1110'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tools/vfr_circuit_vectors.py', ['K1112', 'K1113', 'K1114', 'K1115', 'K1116', 'K1117', 'K1118', 'K1119', 'K1120', 'K1121', 'K1122', 'K1123', 'K1124', 'K1125', 'K1126', 'K1127', 'K1128', 'K1129', 'K1130', 'K1131', 'K1132', 'K1133'], 'The circuit traces and, through them, the holding glyphs (the second reader reuses its checks and its curve sampling)'),
+    ('tools/vfr_glyph_holds.py', ['K1123', 'K1124', 'K1125', 'K1126', 'K1127', 'K1128', 'K1129', 'K1130', 'K1131', 'K1132', 'K1133'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
+    ('tests/v3/cases/vfr_drawn_readers.py', ['K1112', 'K1113', 'K1114', 'K1115', 'K1116', 'K1117', 'K1118', 'K1119', 'K1120', 'K1121', 'K1122', 'K1123', 'K1124', 'K1125', 'K1126', 'K1127', 'K1128', 'K1129', 'K1130', 'K1131', 'K1132', 'K1133'], 'Pure readers of procedure and VFR documents (dead code until a coordinator), proved on invented rows and glyphs'),
     ('tests/v3/cases/proc_kinds.py', ['K797'], 'Kinds of procedures proved on invented pages'),
     ('tools/aip/progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Progress of the readers by State, one pure function'),
     ('tools/build_reader_progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Generator of the committed table of the progress of the readers'),
