@@ -13841,3 +13841,109 @@ def l210(c):
     out = c.js("() => import('/modules/data/ead.js').then(m => m.eadResultOf({ results: [{ source: 'anscr', zone: 'cz', state: 'not-tried', code: 'personal-undeclared' }], stopped: '' }))")
     c.eq([[norm(x) for x in out['lines']], out['level']], [[norm(skipped)], 'ok'], 'the result says the zone skipped by the guard of the launcher: « Licence non déclarée : {pays}. »', what='skipped')
     c.check_errors()
+
+
+@case('L211', 'Données: the gain of a source under a personal licence NOT DECLARED waits for the tick (SOG-0772, the ergonomist): `gains.waitsTick` of base/status puts, at the place of the head of the sheet of a country that is up to date, the sentence « Ce pays attend la coche d\'usage personnel : cochez-la d\'abord. » with « Aller à la coche » (a grey note, never « Rien à faire »), then « Ensuite, une mise à jour apporte : {fragments}. », and NO « Relire ce pays »; when the country also has a reread, the note of the tick is ABOVE it and the reread keeps only its own words; a country that has only waiting gains is not « relecture possible »; the tick set, the launcher says `stale` / inputs-changed and the gesture is « Mettre à jour ce pays »; a built country without any point nor airway says the tick once, by its reason; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0772 (AeroDB's facts through the relay, 2 Dec 2026): without the tick of the launcher the gains of a country that is up to date were computed on ALL the files, so base/status offered « Relire ce pays » for a gain that the build would not bring; the launcher now says `up-to-date`, `reasons: []`, `gains.waitsTick: [gain]` for a country built without the tick with the points of ANOTHER source; once the tick is set it says `stale` / `inputs-changed`, buildable, gains empty (the gains are computed only for a zone without a reason); the ordinary country built WITHOUT any point nor airway says `stale` / `source-unread` and no gain; the page says the existing sentence of the tick, lists the fragments with the sentence of the ergonomist, and draws no gesture that has nothing to do (SOG-0568)")
+def l211(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    label = ['niveaux des voies publiés par sens (absents aujourd’hui)', 'airway levels published by direction (not there today)', 'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)', 'niveles de las aerovías publicados por sentido (hoy ausentes)']   # the real fragment of the gain v32 (tools/base_gains.py): a fragment, no full stop
+    gain = {'id': 'v32-airway-level-series', 'kind': 'absent', 'label': label}
+    hours_label = ['horaires des zones mieux lus', 'hours of the areas better read', 'Zeiten der Gebiete besser gelesen', 'horarios de las zonas mejor leídos']   # the real fragment of v29-openaip-hours (tools/base_gains.py)
+    hours = {'id': 'v29-openaip-hours', 'kind': 'better', 'label': hours_label}
+    names_label = ['noms usuels des zones R, D et P (absents aujourd’hui)', 'usual names of the R, D and P areas (not there today)', 'Gebrauchsnamen der R-, D- und P-Gebiete (heute nicht vorhanden)', 'nombres de uso de las zonas R, D y P (hoy ausentes)']   # the real fragment of v29-fr-usual-names
+    names = {'id': 'v29-fr-usual-names', 'kind': 'absent', 'label': names_label}
+    holder = {}
+
+    def tweak(world):
+        holder['w'] = world
+        ok = lambda **g: {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': [], **g}}
+        holder['ok'] = ok
+        world['zs']['cz'] = ok(waitsTick=[gain])                    # built without the tick with the points of ANOTHER source: up-to-date, no reason, the gain waits for the tick
+        # Slovakia with a file of lps (personal, no tick) AND a file of openAIP: a reread of the openAIP hours AND the gain v32 of lps that waits (the state AeroDB played with the launcher)
+        world['zs']['sk'] = ok(redo=[hours], waitsTick=[gain])
+        world['zs']['fr'] = ok(redo=[names])                        # a source that is not personal: a reread as before
+        # the ORDINARY case of a country built without the tick and without any point or airway: `stale`, the reason `source-unread`, every list of gains EMPTY (the tick is said ONCE, by its reason)
+        world['zs']['at'] = {**_zst('stale', {'code': 'source-unread', 'source': 'austrocontrol', 'why': 'personal'}, buildable=False), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': []}}
+
+    def wrap(answer):
+        # the lists of the cycle of Czechia and Slovakia (sources taken with the EAD, a document to deposit by hand): the card of their source is READ, not « Lecture de Téléchargements… »
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(src, 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-12-01T09:00:00Z'}, (1, 1), (0, 0, 1), [z], None, {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for src, z, nm in (('anscr', 'cz', 'ANS CR'), ('lps', 'sk', 'LPS SR'), ('austrocontrol', 'at', 'Austro Control'))]
+            res['items'] = list(res['items']) + its
+            z = args.get('zone')
+            if z in ('cz', 'sk', 'at'):
+                it = [i for i in its if i['zones'] == [z]][0]
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+    st = _l102_open(c, world_tweak=tweak, wrap=wrap)
+
+    def open_sheet(zone):
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-state]') && !!document.querySelector('[data-sheet={zone}] [data-sheet-update]')", timeout=15000, what=f'the sheet of {zone}')
+        c.until(f"!document.querySelector('[data-sheet={zone}] [data-inventory-state=loading]')", timeout=20000, what=f'the end of « Lecture de Téléchargements… » on the sheet of {zone}')
+        c.wait(300)
+
+    def close_sheet():
+        if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+            c.tap('[data-act=sheet-close]')
+        c.wait(200)
+
+    def shot(zone, name):
+        if c.width in (390, 1280):
+            c.js(f"() => document.querySelector('[data-sheet={zone}] [data-gains], [data-sheet={zone}] [data-sheet-update]')?.scrollIntoView({{ block: 'center' }})")
+            c.shot(f'L211_{name}_{c.width}_{lang}.png')
+    txt = lambda sel: norm(c.text(sel))
+    waits = W('Ce pays attend la coche d’usage personnel : cochez-la d’abord.', 'This country waits for the personal-use tick: tick it first.', 'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'Este país espera la casilla de uso personal: márquela primero.')
+    link = W('Aller à la coche', 'Go to the tick', 'Zum Häkchen', 'Ir a la casilla')
+    reread = W('Relire ce pays', 'Reread this country', 'Dieses Land erneut einlesen', 'Releer este país')
+    update = W('Mettre à jour ce pays', 'Update this country', 'Dieses Land aktualisieren', 'Actualizar este país')
+    reread_all = W('Relire tous les pays (2)', 'Reread all countries (2)', 'Alle Länder erneut einlesen (2)', 'Releer todos los países (2)')
+    own = W('Une relecture apporte : ' + hours_label[0] + '.', 'A reread brings: ' + hours_label[1] + '.', 'Ein erneutes Einlesen bringt: ' + hours_label[2] + '.', 'Una relectura aporta: ' + hours_label[3] + '.')
+    after = W('Ensuite, une mise à jour apporte : ' + label[0] + '.', 'Then an update brings: ' + label[1] + '.', 'Danach bringt eine Aktualisierung: ' + label[2] + '.', 'Después, una actualización aporta: ' + label[3] + '.')
+    # ---- Czechia, no tick: only a gain that waits for the tick — the note of the tick at the place of the head, then the sentence of the ergonomist and the fragments
+    open_sheet('cz')
+    c.eq([c.count('[data-sheet=cz] [data-sheet-now]'), c.count('[data-sheet=cz] [data-now=fresh]')], [0, 0], '« Rien à faire : cycle en cours, lu par la version actuelle. » is NOT drawn when a gain waits for the tick (the sentence would be false: the country was read before; SOG-0568)', what='no fresh head')
+    c.eq(txt('[data-sheet=cz] [data-gain=waits-tick] [data-sheet-update-reason]'), norm(waits + ' ' + link), 'a gain of a source not declared: the existing sentence of the tick and its link, no new word, in a grey note', what='cz tick')
+    c.eq(txt('[data-sheet=cz] [data-gain-fragments]'), norm(after), 'under the link: « Ensuite, une mise à jour apporte : {fragments}. » (the words of the ergonomist, the form of the sentence of an update)', what='cz fragments')
+    c.eq([c.count('[data-sheet=cz] [data-act=sheet-reread]'), c.count('[data-sheet=cz] [data-act=sheet-update]'), c.count('[data-sheet=cz] [data-gain=redo]')], [0, 0, 0], 'no « Relire ce pays », no « Mettre à jour ce pays »: a gesture that has nothing to do is not drawn', what='cz no gesture')
+    c.eq(c.attr('[data-sheet=cz] [data-gain=waits-tick] [data-act=zone-certify]', 'data-act'), 'zone-certify', 'the link is the one of the tick of the other sheets', what='cz link')
+    # a country that has ONLY waiting gains is not « relecture possible »: no hatching on the map, not counted in « Relire tous les pays (n) »
+    c.eq(c.js("(['cz', 'sk', 'fr'].map(z => [z, document.querySelector(`[data-wmap] path[data-zone=${z}]`)?.hasAttribute('data-redo')]))"), [['cz', False], ['sk', True], ['fr', True]], 'the map hatches the countries that have a reread (sk, fr) and not the one that only waits for the tick (cz)', what='map')
+    c.eq(norm(c.text('[data-reread-all] button')), norm(reread_all), '« Relire tous les pays (n) » counts the two countries that have a reread, not the one that waits for the tick', what='reread all')
+    shot('cz', 'cz_waits_tick')
+    close_sheet()
+    # ---- Slovakia: a reread of ANOTHER source (openAIP) AND a gain that waits: the note of the tick is ABOVE the reread (it says « d'abord »), the reread keeps ONLY its own words
+    open_sheet('sk')
+    order = c.js("() => { const s = document.querySelector('[data-sheet=sk]'), all = [...s.querySelectorAll('*')], a = s.querySelector('[data-gain=waits-tick]'), b = s.querySelector('[data-gain=redo]'); return [all.indexOf(a), all.indexOf(b)] }")
+    c.ok(order[0] >= 0 and order[1] > order[0], order, 'the note of the tick is ABOVE the block « Relire ce pays »')
+    c.eq([txt('[data-sheet=sk] [data-gain=redo] [data-act=sheet-reread]'), txt('[data-sheet=sk] [data-gain=redo] p b'), txt('[data-sheet=sk] [data-gain=waits-tick] [data-sheet-update-reason]'), txt('[data-sheet=sk] [data-gain-fragments]')],
+         [norm(reread), norm(own), norm(waits + ' ' + link), norm(after)], 'the reread announces ONLY what it brings (the gain that waits is not in its sentence), the tick and the fragments of the gain that waits are above', what='sk both')
+    shot('sk', 'sk_both')
+    close_sheet()
+    # ---- Austria, built WITHOUT any point nor airway and without the tick: the tick is said ONCE (the reason and the existing line of the button), no block of gains, no fragment
+    open_sheet('at')
+    c.eq([c.count('[data-sheet=at] [data-gain=waits-tick]'), c.count('[data-sheet=at] [data-gain-fragments]'), txt('[data-sheet=at] [data-sheet-update-reason=waits-tick]')], [0, 0, norm(waits + ' ' + link)], 'a country with a reason of the tick and no gain: the existing sentence of the tick once, never a block of gains', what='at once')
+    close_sheet()
+    # ---- Czechia once the tick is set: what the launcher says then — `stale` / inputs-changed, buildable, no gain; the gesture is « Mettre à jour ce pays » (no « Relire »), the button of the EAD is no longer off
+    st['personal'] = {'certified': True, 'at': '2026-11-10T09:00:00Z'}
+    holder['w']['zs']['cz'] = {**_zst('stale', {'code': 'inputs-changed', 'count': 1, 'names': ['anscr_cz_enr.pdf']}, buildable=True), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': []}, 'download': {'done': True, 'sources': 1, 'list': {}}}   # the file is on the workstation: the button only rebuilds
+    c.page.reload(wait_until='load')
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the screen after the reload')
+    open_sheet('cz')
+    c.eq([c.count('[data-sheet=cz] [data-act=sheet-update]:not([disabled])'), txt('[data-sheet=cz] [data-act=sheet-update]'), c.count('[data-sheet=cz] [data-act=sheet-reread]'), c.count('[data-sheet=cz] [data-gain=waits-tick]'), c.count('[data-sheet=cz] [data-ead-notpersonal]')],
+         [1, norm(update), 0, 0, 0], 'the tick set: « Mettre à jour ce pays » (no « Relire », nothing about the tick), and the block of the source no longer says « Cochez d\'abord l\'usage personnel »', what='cz ticked')
+    c.eq(c.count('[data-sheet=cz] [data-act=ead-take]:not([disabled])'), 1, 'the gesture of the EAD is on (the account is not known to be missing)', what='cz ead on')
+    shot('cz', 'cz_ticked')
+    close_sheet()
+    # ---- France, a source that is not personal: a reread as before, nothing about the tick
+    open_sheet('fr')
+    c.eq([txt('[data-sheet=fr] [data-gain=redo] [data-act=sheet-reread]'), c.count('[data-sheet=fr] [data-gain=waits-tick]')], [norm(reread), 0], 'a gain without `waitsTick` is a reread as before: nothing about the tick', what='fr as before')
+    shot('fr', 'fr_not_personal')
+    c.check_errors()

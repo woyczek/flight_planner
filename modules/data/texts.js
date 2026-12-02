@@ -2984,6 +2984,10 @@ export const TX = {
     allNoteBare: ['Sans téléchargement · la lecture actuelle est remplacée', 'No download · the current reading is replaced',
       'Ohne Download · die aktuelle Lesung wird ersetzt', 'Sin descarga · la lectura actual se reemplaza'
     ],
+    // SOG-0772 : sous la phrase de la coche, ce que la mise à jour apportera une fois la coche posée (les mots de l'ergonome, la forme de updLine : le cas `stale` du lanceur est une mise à jour, pas une relecture)
+    afterTick: ['Ensuite, une mise à jour apporte : {list}.', 'Then an update brings: {list}.',
+      'Danach bringt eine Aktualisierung: {list}.', 'Después, una actualización aporta: {list}.'
+    ],
     updLine: ['Une mise à jour apporte : {list}.', 'An update brings: {list}.', 'Eine Aktualisierung bringt: {list}.',
       'Una actualización aporta: {list}.'
     ],

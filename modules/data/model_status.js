@@ -112,7 +112,7 @@ function publishOf(p) {
     at: typeof p.at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(p.at) ? p.at.slice(0, 30) : null
   };
 }
-/** Les gains d'un pays à jour (base/status, SOG-0568 ; tools/base_gains.py) : { redo: [gain], update: [gain] } ; `redo` : ce qu'une RELECTURE (sans téléchargement) apporterait, `update` : ce qu'une MISE À JOUR (une page à télécharger)
+/** Les gains d'un pays à jour (base/status, SOG-0568 ; tools/base_gains.py) : { redo: [gain], update: [gain], waitsTick: [gain] } ; `waitsTick` (SOG-0772) : les gains d'une source sous licence personnelle NON DÉCLARÉE — la relecture ne les apporterait pas, la coche d'usage personnel d'abord ; `redo` : ce qu'une RELECTURE (sans téléchargement) apporterait, `update` : ce qu'une MISE À JOUR (une page à télécharger)
  *  apporterait ; un gain : { id, kind ('absent' | 'better'), label ([fr, en, de, es] : une phrase entière chacune), source ('' sauf pour une pièce à télécharger) }. Lu comme une entrée non fiable : listes bornées, textes courts, jamais d'exception. */
 function gainsOf(g) {
   const one = list => (Array.isArray(list) ? list : []).slice(0, 12).map(x => ({
@@ -124,7 +124,8 @@ function gainsOf(g) {
   })).filter(x => x.id && x.label && x.label.every(Boolean));
   return {
     redo: one(g?.redo),
-    update: one(g?.update)
+    update: one(g?.update),
+    waitsTick: one(g?.waitsTick)
   };
 }
 /** Ce qu'un pays À JOUR peut encore recevoir : 'redo' (une relecture : le lecteur de la suite lirait mieux ce que le poste détient), 'update' (une pièce à télécharger, sans relecture), null (rien, ou le pays n'est pas à jour). */
