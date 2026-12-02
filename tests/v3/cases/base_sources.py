@@ -4557,11 +4557,13 @@ def k1219(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         now = T.base_state.parser_version()
-        for name, rows, codes in (('fr', [seg(i) for i in range(25)], ('LFAA',)), ('ca', [], ('CYAA',))):
+        for name, rows, codes in (('fr', [seg(i) for i in range(25)], ('LFAA',)), ('ca', [], ('CYAA',)), ('ie', [seg(i) for i in range(5)], ('EIAA',)), ('am', [], ('UDAA',))):
             for kind, doc in (('airways', rows), ('airspaces', []), ('points', []), ('aeroindex', aero(*codes))):
                 w(os.path.join(data, 'sia', 'base', name, '2026-11-26', kind + '.json'), {'schema': 2, 'data': doc})
             w(os.path.join(data, 'sia', 'base', name, '2026-11-26', 'meta.json'), {'schema': 2, 'zone': name, 'cycle': '2026-11-26', 'kind': 'meta', 'parserVersion': now, 'data': {}})
-        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {'fr': {'cycle': '2026-11-26', 'prefixes': ['LF']}, 'ca': {'cycle': '2026-11-26', 'prefixes': ['CY']}}})
+        w(os.path.join(data, 'sia', 'base', 'am', '2026-10-01.json'), {'schema': 1, 'aero': {'airways': [seg(i) for i in range(30)]}})      # the old whole file, that the engine still reads (the frozen fallback)
+        w(os.path.join(data, 'local', 'xplane', 'net_2610.json'), {'schema': 1, 'source': 'X', 'cycle': '2610', 'zones': {'ca': {'points': [], 'airways': []}}})      # the live fallback network, for Canada
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': [p]} for z, p in (('fr', 'LF'), ('ca', 'CY'), ('ie', 'EI'), ('am', 'UD'))}})
         w(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'aerodromes': {'CYAA': {'SID': 0, 'STAR': 2, 'APP': 0, 'status': 'official'}, 'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'official'}}})
         w(os.path.join(data, 'proc', 'manual', 'index.json'), {'schema': 1, 'aerodromes': {'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'check', 'pages_unread': 4, 'doubt': 0, 'partial': 0}}})
         answer = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
@@ -4573,7 +4575,11 @@ def k1219(c):
     c.eq((kinds['fr']['airways']['state'], kinds['fr']['airways']['held'], kinds['fr']['airways']['cycle'], kinds['fr']['sid']['state'], kinds['fr']['sid']['held'], kinds['fr']['sid']['flagged'], kinds['fr']['sid']['known'], kinds['fr']['sid']['gesture']),
          ('read', 25, '2026-11-26', 'partial', 1, 1, 1, 'read-procedures'), 'France: 25 airways read at the cycle in force; the procedures read in part (a page of the reading of the workstation is not read): a flag, the gesture to read them', what='France')
     c.eq((kinds['ca']['sid']['state'], kinds['ca']['star']['state'], kinds['ca']['star']['held'], kinds['ca']['star']['items'], kinds['ca']['approach']['state']), ('none', 'read', 1, 2, 'none'), 'Canada: the register reads STARs, not SID nor approaches: `none` for the two, `read` for the STAR (the type is not « missing »)', what='Canada')
-    bad = [(zn, k, f) for zn, ks in kinds.items() for k, v in ks.items() for f in v if f not in ('state', 'held', 'sense', 'items', 'flagged', 'known', 'cycle', 'fallback', 'sources', 'gesture')]
+    c.eq((kinds['fr']['sid']['partialBy'], kinds['ie']['airways']['state'], kinds['ie']['airways']['partialBy'], [k for zn, ks in kinds.items() for k, v in ks.items() if 'partialBy' in v and v['state'] != 'partial']), ('reader', 'partial', 'station', []), 'a partial says where it comes from: the procedures flagged by their own reading are `reader`; a few airways with a source that a gesture can bring (rebuild) are `station`; `partialBy` only on a `partial`', what='partialBy')
+    c.eq((kinds['am']['airways']['state'], kinds['am']['airways']['fallback'], kinds['ca']['airways']['state'], kinds['ca']['airways']['fallback'], kinds['fr']['airways']['fallback']), ('none', 'xplane-frozen', 'none', 'xplane', ''), 'a `none` with a fallback gives its source as a closed identifier: the frozen whole file (`xplane-frozen`) for a State with no official source of airways, the live network of the workstation (`xplane`) for Canada; none for a zone read', what='fallback')
+    bad = [(zn, k, f) for zn, ks in kinds.items() for k, v in ks.items() for f in v if f not in ('state', 'held', 'sense', 'items', 'flagged', 'known', 'cycle', 'fallback', 'partialBy', 'sources', 'gesture')]
     states = [(zn, k) for zn, ks in kinds.items() for k, v in ks.items() if v['state'] not in R.STATES or v['gesture'] not in R.GESTURES]
     c.eq((bad, states, [s for s in strings if '/' in s or chr(92) in s or s.endswith('.json')]), ([], [], []), 'only the closed fields; every state and gesture of the closed lists; no value is a path nor a file name', what='closed')
-    c.eq({st['zone']: {k: {f: v for f, v in r.items()} for k, r in st['rows'].items()} for st in table['states']}, {zn: ks for zn, ks in kinds.items()}, 'the `kinds` are the rows of the table of the scope as they are (nothing read more, nothing derived apart)', what='same as the table')
+    derived = ('partialBy', 'fallback')      # the two facts derived from the same rows and layers
+    strip = lambda d: {k: {f: v for f, v in r.items() if f not in derived} for k, r in d.items()}
+    c.eq({st['zone']: strip(st['rows']) for st in table['states']}, {zn: strip(ks) for zn, ks in kinds.items()}, 'the `kinds` are the rows of the table of the scope as they are (nothing read more), but the two derived facts', what='same as the table')
