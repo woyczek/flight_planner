@@ -98,3 +98,41 @@ Thirty-two cases on invented rows and boxes, K1079-K1110
 native cells and the measure of the columns (K1087-K1093), the coordinate tables
 (K1094-K1102) and the labels (K1103-K1110). Original AIP text, names and
 coordinates are never fixtures.
+
+## Drawn VFR circuits and holding patterns
+
+Two more pure readers take what a bounded PDF child gives (the vector paths of a
+page, or the outlines of its embedded glyphs with their native boxes) and return
+SOURCE geometry in PDF points. Neither infers a geographic position, a direction
+of flight, a runway assignment, an altitude or a flown centerline; both say that
+the result is not complete and list what stays unread. Neither is called by
+anything yet.
+
+`tools/vfr_circuit_vectors.read(native)` reads the family of the recommended-turn
+circuit diagram. The heading, the paint, the physical line width and the curved
+outline select it: no State, filename or object number does. It keeps the cubic
+curves, the separate moves, the open ends and the object identities of the source
+commands, and returns an adaptive polyline whose control-hull error is bounded at
+0.25 PDF point (a statement about the source page, not about geography). A closure
+exists only when the source closes the path; crossings or equal endpoints never
+merge two objects. A road, a frame, a dashed line or another paint is not
+relabelled as a trace, and a trace that leaves the page is refused (clipping is
+not guessed). The order of painting is not a direction of flight; the runways of
+the heading are chart metadata and are assigned to no trace.
+
+`tools/vfr_glyph_holds.read(native)` reads the separate family in which holding
+patterns are embedded glyphs. The printed legend supplies the ring and the arrow
+templates; no font name, character value, country or glyph index selects the
+reader. Each outline is placed by its native matrix and origin (the measured
+unit-font layout; another convention is refused) and must agree with the
+independent native character box within 0.15 PDF point. The ring is a footprint
+with its hole (two contours of opposite winding). An equilateral arrow has no
+inherent apex, so the reader requires one vertex aligned with the tangent of the
+nearby ring, for the legend's arrows too; missing or ambiguous arrows leave the
+sense `unknown`, and a mirrored page changes the sense it reads. The map frame of
+the source viewport is used only as a physical envelope that separates the legend
+from the map: no latitude/longitude transform is applied and no datum is
+substituted. Named-point association, flight centerline, operational altitudes and
+clipping stay unread.
+
+Twenty-two cases on invented paths, rings and arrows, K1112-K1133 (`tests/v3/cases/vfr_drawn_readers.py`): the circuit traces (K1112-K1122) and the holding glyphs (K1123-K1133). Original chart text, names and coordinates are never fixtures.
