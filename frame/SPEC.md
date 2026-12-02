@@ -301,7 +301,8 @@ used alone:
   the pending writes and the conflicts. Reference bases only with `references: true` (they can be read again from
   their source). Never a token or an access setting (they are not in this database), never the transport state, never
   the weather cache (`cache/weather/`, its ledger included: it can be read again, and its count belongs to this device;
-  `load` drops it from a backup and `replace` keeps this device's).
+  `load` drops it from a backup and `replace` keeps this device's), never the table of this workstation's state by type
+  of document (`cache/data/scope.json`, read from the launcher by Data, SOG-0754: same rule, same reason).
 - `load(file | text | object, { mode })`:
   - `merge` (default): nothing of this device is lost. A file absent here, or newer in the backup (`updated_at`),
     becomes a pending write (a device cache file or a reference copy is written directly). A pending write here

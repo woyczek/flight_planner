@@ -2208,7 +2208,10 @@
   const WEATHER = 'cache/weather/';
   // trace volée de l'appareil (device/trail.json, décision du 30 oct. : la trace reste locale) : jamais dans une sauvegarde
   const TRAIL = 'device/trail.json';
-  const saved = path => path !== KEYS && path !== TRAIL && !path.startsWith(WEATHER);
+  // la table de l'état de CE poste par type de document (cache/data/scope.json, SOG-0754 lot 2 : lue du lanceur, clé builtAt par zone) : relisible, propre à ce poste,
+  // jamais dans une sauvegarde ni reprise d'une sauvegarde (un autre poste la relirait de son lanceur)
+  const SCOPE = 'cache/data/scope.json';
+  const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
    *  clé (device/keys.json laissé de côté), ni l'état du transport (meta, propre à l'appareil). */
