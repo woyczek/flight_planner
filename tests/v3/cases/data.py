@@ -1114,12 +1114,15 @@ def l10(c):
     st = _launcher(c, [interrupted], last=interrupted)
     cfg, _ = _fixture()
     _open(c, cfg)
+    # SOG-0776 (b): the sentence of an interrupted end says the count of the zones already built (one here), written IN CLEAR
+    i_text = ['Construction interrompue (le lanceur s’est arrêté) ; zones déjà construites : 1', 'Build interrupted (the launcher stopped); zones already built: 1',
+              'Aufbau unterbrochen (der Starter wurde beendet); bereits erstellte Zonen: 1', 'Construcción interrumpida (el lanzador se detuvo); zonas ya construidas: 1'][['fr', 'en', 'de', 'es'].index(lang)]
     c.until("!!document.querySelector('[data-build-result]')", timeout=6000, what='the interrupted job is shown at mount')
-    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['interrupted', norm(_trow('sumInterrupted', lang))],
+    c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['interrupted', norm(i_text)],
          '« Construction interrompue (le lanceur s\'est arrêté) »', what='interrupted line')
-    c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['fr', 'built'], ['gb', 'building'], ['es', 'waiting']],
-         'the zones\' last states', what='zone lines')
-    c.eq([c.count('[data-running]'), c.js("document.querySelector('[data-verb=build]').disabled"), len(_notes_with(c, _trow('sumInterrupted', lang)))], [0, False, 0],
+    c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['gb', 'building'], ['es', 'waiting']],
+         'SOG-0776 (b): the interrupted end is found again at the opening and its sentence says the count of the built zones: the list holds only the zones NOT built (the one being built and the one waiting stay, with their word: they say where to resume)', what='zone lines')
+    c.eq([c.count('[data-running]'), c.js("document.querySelector('[data-verb=build]').disabled"), len(_notes_with(c, i_text))], [0, False, 0],
          'nothing runs, the button is live, no notification for what ended before', what='state')
     doc = c.until_doc('cache/data/journal.json', lambda d: bool(d and d.get('ops')), what='the interrupted job is in the journal')
     c.eq([[o['result'], o['job']] for o in doc['ops']], [['interrupted', 'j0']], 'journal: interrupted, once', what='journal')
@@ -14192,6 +14195,29 @@ def l213(c):
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the page after the reload')
     c.wait(1500)
     c.eq([c.count('[data-build-result]'), c.count('[data-last-op]')], [0, 0], 'a « nothing ran » end (no browser) is not found again at the opening', what='no-run at the opening')
+    # ---- SOG-0776 (b), the general rule: reopened, the list is reduced to the zones NOT done ONLY when the sentence of the end says the count of those that are done; otherwise it stays whole
+    rows_of = "[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"
+    stopped_text = W('Construction arrêtée ; zones déjà construites : 1', 'Build stopped; zones already built: 1', 'Aufbau angehalten; bereits erstellte Zonen: 1', 'Construcción detenida; zonas ya construidas: 1')
+    stopped = {**_view('cancelled', step='Arrêté', done=1, total=3, zones={'fr': _zs('built', 4, 4), 'gb': _zs('cancelled'), 'es': _zs('waiting')}, jid='jb'), 'ended': ended}
+    st['views'], st['i'], st['current'] = [stopped], 0, stopped
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the stopped end is found again')
+    c.eq([c.attr('[data-build-result]', 'data-result'), txt('[data-build-result] [data-result-text]'), c.js(rows_of)], ['cancelled', norm(stopped_text), [['gb', 'cancelled'], ['es', 'waiting']]],
+         'a STOPPED end reopened: its sentence says « zones already built: 1 », the list holds only the zones not built (the stopped one and the one that waits keep their word)', what='stopped reopened')
+    fetched = lambda state, **kw: {**_fview({'fr': _fz('done', 3, 3), 'gb': _fz('failed', 2, 2, {'ukmil': {'state': 'failed', 'error': 'http', 'status': 404}}, error='http')}, state=state, jid='jf', done=2,
+                                           result={'ok': True, 'fetched': ['fr'], 'unchanged': [], 'failed': [{'zone': 'gb', 'source': 'ukmil', 'error': 'http', 'status': 404}], 'manual': [], 'outside_sync': 0, 'warnings': []}), 'ended': ended, **kw}
+    fp = fetched('done')
+    st['views'], st['i'], st['current'] = [fp], 0, fp
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result][data-op=fetch]')", timeout=10000, what='the partial download is found again')
+    c.eq([c.attr('[data-build-result]', 'data-result'), c.js(rows_of)], ['partial', [['gb', 'failed']]],
+         'a PARTIAL download reopened: its sentence says the count of what was downloaded; the list holds only the zone that failed (the rule is the same for every set)', what='fetch reopened')
+    fi = {**_fview({'fr': _fz('done', 3, 3), 'gb': _fz('fetching', 1, 2)}, state='interrupted', jid='jf', done=1), 'ended': ended}
+    st['views'], st['i'], st['current'] = [fi], 0, fi
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('[data-build-result][data-op=fetch]')", timeout=10000, what='the interrupted download is found again')
+    c.eq([c.attr('[data-build-result]', 'data-result'), c.js(rows_of)], ['interrupted', [['fr', 'done'], ['gb', 'fetching']]],
+         'an INTERRUPTED download reopened: its sentence does not say the count of what was downloaded, so the list stays whole', what='fetch interrupted reopened')
     # ---- the DAY is the local one too, never a UTC day with a local hour: 23:30 on the 2nd in Los Angeles (UTC-8 in December) is already the 3rd in UTC
     cdp = c.page.context.new_cdp_session(c.page)
     cdp.send('Emulation.setTimezoneOverride', {'timezoneId': 'America/Los_Angeles'})

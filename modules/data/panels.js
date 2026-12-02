@@ -558,17 +558,37 @@ function resultHead(sm, at, kind = '') {
     }))}</span>` : '';
   return `${NO_RUN.has(kind) ? '' : `<p class="d-lastop" data-last-op><b>${esc(tt(TX.lastOp.label))}</b>${when}</p>`}<p class="${sm.level === 'ok' ? 'f-ok' : 'f-warn'}" data-result-text>${esc(sm.text)}</p>`;
 }
+/** SOG-0776 (b), la règle générale de l'ergonome : à la RÉOUVERTURE d'une fin (`r.live` faux), la liste des éléments se réduit aux NON faits SEULEMENT quand la phrase de fin dit le compte des faits
+ *  (« Base construite : 25 zones ; 1 en échec », « … ; zones déjà construites : n », « Téléchargé : n nouveautés, n sans changement ») ; sinon elle reste entière, et en direct aussi. Les lignes « en cours »
+ *  et « en attente » restent listées avec leur mot : elles disent où reprendre. `says` : les genres de fin dont la phrase dit ce compte, par verbe (la fin interrompue de la base le dit depuis SOG-0776 ;
+ *  celle des autres jeux et celle d'un téléchargement ne le disent pas), `done` : l'état « fait » du verbe. */
+const COUNTS_DONE = {
+  build: {
+    done: 'built',
+    says: base => base ? ['partial', 'cancelled', 'interrupted'] : ['partial', 'cancelled']
+  },
+  fetch: {
+    done: 'done',
+    says: () => ['partial', 'cancelled']
+  }
+};
+
+function undoneRows(r, rows, verb, base) {
+  const rule = COUNTS_DONE[verb];
+  return r?.live === false && rule && rule.says(base).includes(r.out?.kind) ? rows.filter(z => z.state !== rule.done) : rows;
+}
 /** La fin d'un téléchargement : le résumé, les fichiers hors synchronisation, les sources manuelles, les lignes des zones et de leurs sources. */
-function fetchResultHtml(out, set = 'base', at = null) {
+function fetchResultHtml(out, set = 'base', at = null, r = null) {
   const sm = fetchSummary(out, set),
     rows = ['nothing', 'no-codes', 'no-script', 'no-base', 'not-published'].includes(out.kind) ? [] : M.zoneRows(opView(set), S.ids,
       'fetch', set !==
-      'base'); // rien n'a tourné : pas de lignes « en attente »
+      'base'), // rien n'a tourné : pas de lignes « en attente »
+    shown = undoneRows(r, rows, 'fetch', set === 'base');
   return `<div data-build-result data-op="fetch" data-result="${out.kind}">${resultHead(sm, at, out.kind)}
     ${sm.outside ? `<p class="f-warn" data-outside>${esc(sm.outside)}</p>` : ''}
     ${manualHtml(out.manual, set)}
     ${failedHtml(out, set)}
-    ${rows.length ? `<ul class="d-zl">${rows.map(r => zoneLineHtml(r, 'fetch', set)).join('')}</ul>` : ''}</div>`;
+    ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'fetch', set)).join('')}</ul>` : ''}</div>`;
 }
 /** Les échecs d'un téléchargement ou d'une construction des points VFR : une ligne par carte ou par problème du plan (l'OACI ou « plan », puis le motif),
  *  sept au plus, le reste sous « n autres ». */
@@ -628,7 +648,7 @@ function resultHtml(panel = 'base', carded = false) {
   if (r.refused) return `<div data-build-result data-result="refused" data-refusal="${r.refused.key}"><p class="f-warn">${esc(refusedText(r.refused))}</p></div>`;
   const set = r.set || 'base';
   if (panel === 'sheets') return sheetsResultHtml(r);
-  if (r.verb === 'fetch') return fetchResultHtml(r.out, set, r.at);
+  if (r.verb === 'fetch') return fetchResultHtml(r.out, set, r.at, r);
   if (r.verb === 'purge') return purgeResultHtml(r);
   const sm = summary(r.out, set),
     v = opView(set),
@@ -636,9 +656,7 @@ function resultHtml(panel = 'base', carded = false) {
       .kind) ? M.zoneRows(
       v, S.ids,
       'build', set !== 'base') : []; // rien n'a tourné : pas de lignes « en attente »
-  // SOG-0776 b : à la RÉOUVERTURE d'une fin PARTIELLE, seules les zones NON construites sont listées (le compte « n zones » de sa phrase dit le reste) ; en direct, la liste entière ; une fin interrompue
-  // ou arrêtée garde toute sa liste (sa phrase ne dit pas combien de zones sont construites : la liste est la seule à le dire)
-  const shown = r.live === false && r.out.kind === 'partial' ? rows.filter(z => z.state !== 'built') : rows;
+  const shown = undoneRows(r, rows, 'build', set === 'base');
   // des sources d'un cycle passé (reconstruire sans télécharger refait l'ancien) : UNE ligne qui nomme chaque source une fois ; rien sinon (jamais « construit pour le cycle X » pour toutes les zones)
   const blocked = set === 'base' && r.out.blocking?.length ? blockingHtml(r.out) : '';
   return `<div data-build-result data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}${blocked}
