@@ -418,7 +418,7 @@ export function summary(out, set = 'base') {
       s: base ? '' : tt(TX.setLabel[set]),
       built: count(unit, n),
       failed: out.failed.length,
-      zones: out.failed.map(f => f.zone).join(', '),
+      zones: out.failed.map(f => nameOf(f.zone)).join(', '), // SOG-0776 (a) : le NOM du pays (« Royaume-Uni »), jamais son code (« gb »)
       items: out.failed.map(f => itemName(set, f.zone)).join(', '),
       n: base ? n : count(unit, n)
     },
@@ -783,7 +783,7 @@ function stateHeadHtml() {
   const parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
     tail = !groups ? esc(tt(TX.stateUnknown, {
       r: stateWhy()
-    })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map(k => `<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button>`).join(' · ')}` : esc(tt(TX.stateEmpty)),
+    })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map((k, i) => `<span class="d-pi">${i ? '<span class="d-sep" aria-hidden="true">· </span>' : ''}<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button></span>`).join(' ')}` : esc(tt(TX.stateEmpty)),
     open = groups && S.zoneFilter && groups[S.zoneFilter]?.length ? S.zoneFilter : null;
   const list = open ? `<ul class="d-statezones" data-state-zones data-state-open="${open}">${groups[open].map(id => `<li class="d-zrow" data-zone-row="${esc(id)}">${zoneRowInner(id)}</li>`).join('')}</ul>` : '';
   const sc = updateScope(),

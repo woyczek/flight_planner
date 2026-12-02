@@ -966,7 +966,7 @@ def l7(c):
     _screen_ok(c, 'running')
     # the end: partial; the summary stays in the panel, one notification with the counts
     c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the end of the build')
-    want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', 'gb')
+    want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'][['fr', 'en', 'de', 'es'].index(lang)])
     c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['partial', norm(want)], 'the summary: 1 zone built, 1 failed (gb)', what='summary')
     c.eq(norm(c.text('[data-build-result] [data-advice]')), norm(_trow('partial', lang, 'advice: {')), 'what to do', what='advice')
     c.eq(norm(c.text('[data-build-result] [data-zone-state=gb]')), norm(f"{gb_name} : {_trow('failed', lang, 'zoneState: {').replace('{r}', _trow('invalid-output', lang, 'zoneError: {'))}"),
@@ -1136,7 +1136,7 @@ def l10(c):
     c.page.reload(wait_until='load')
     _head(c)
     c.until("document.querySelector('[data-build-result]')?.dataset.result === 'partial'", timeout=6000, what='the last job\'s summary is shown')
-    want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', 'gb')
+    want = _trow('sumPartial', lang).replace('{built}', _zones_text(lang, 1)).replace('{failed}', '1').replace('{zones}', ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'][['fr', 'en', 'de', 'es'].index(lang)])
     c.eq([norm(c.text('[data-build-result] [data-result-text]')), len(_notes_with(c, want))], [norm(want), 0], 'its summary line, no notification', what='partial summary')
     c.eq(norm(c.text('[data-build-result] [data-zone-state=gb]')), norm(f"{c.text('[data-build-result] [data-zone-state=gb] b')} : {_trow('failed', lang, 'zoneState: {').replace('{r}', _trow('timeout', lang, 'zoneError: {'))}"),
          'the failed zone with its reason', what='gb line')
@@ -6556,27 +6556,28 @@ def l87(c):
     tones = {zid: c.js(f"document.querySelector('[data-wmap] path[data-zone={zid}]').dataset.tone") for zid in ('fr', 'gb', 'us', 'es')}
     c.eq(tones, {'fr': 'ok', 'gb': 'warn', 'us': 'warn', 'es': 'err'}, 'on the map: up to date green, a zone that waits for a file amber, the failed one red', what='map tones')
     # ---- 6. SOG-0261: the « pourquoi ? » of a row says it opens something, keeps the scroll, folds on the second tap
-    _unfold(c, 'q60')
-    hint = f"{row('q60')} button.d-st [data-why-hint]"
-    c.js(f"document.querySelector('{row('q60')}').scrollIntoView({{ block: 'center' }})")
+    # the row is the LAST of the list to rebuild (it was q60: the line « Votre base » is now 32 px shorter when it wraps, SOG-0775, and the page no longer scrolls the 30 px that the case wants before the tap)
+    _unfold(c, 'q62')
+    hint = f"{row('q62')} button.d-st [data-why-hint]"
+    c.js(f"document.querySelector('{row('q62')}').scrollIntoView({{ block: 'center' }})")
     c.wait(300)
-    c.eq([norm(c.text(hint)), c.count(f'{hint} .d-chev'), c.attr(f"{row('q60')} button.d-st", 'aria-expanded')], [norm(_trow('whyHint', lang)), 1, 'false'], 'the dotted state word says « pourquoi ? » with a chevron, and that it is closed', what='hint')
+    c.eq([norm(c.text(hint)), c.count(f'{hint} .d-chev'), c.attr(f"{row('q62')} button.d-st", 'aria-expanded')], [norm(_trow('whyHint', lang)), 1, 'false'], 'the dotted state word says « pourquoi ? » with a chevron, and that it is closed', what='hint')
     pos = lambda: c.js("() => [Math.round(window.scrollY), 0]")
     y0 = pos()
     c.ok(y0[0] > 30 or y0[1] > 30, y0, 'the list is scrolled down (page or its own frame) before the tap: a real case, not a row at the top')
-    c.tap(f"{row('q60')} button.d-st")
-    c.until(f"!!document.querySelector('{row('q60')} [data-zone-why]')", timeout=4000, what='the reason opens')
+    c.tap(f"{row('q62')} button.d-st")
+    c.until(f"!!document.querySelector('{row('q62')} [data-zone-why]')", timeout=4000, what='the reason opens')
     c.wait(300)
     y1 = pos()
     c.ok(abs(y1[0] - y0[0]) <= 2 and abs(y1[1] - y0[1]) <= 2, [y0, y1], 'the tap on the state word does not move the scroll (page and list within 2 px)')
-    c.eq([c.attr(f"{row('q60')} button.d-st", 'aria-expanded'), norm(c.text(f"{row('q60')} [data-zone-why]"))], ['true', norm(ZR('parser-old').replace('{built}', '23').replace('{current}', '28'))], 'aria-expanded is true and the reason is said', what='open')
+    c.eq([c.attr(f"{row('q62')} button.d-st", 'aria-expanded'), norm(c.text(f"{row('q62')} [data-zone-why]"))], ['true', norm(ZR('parser-old').replace('{built}', '23').replace('{current}', '28'))], 'aria-expanded is true and the reason is said', what='open')
     c.eq(c.js("document.activeElement?.matches('[data-act=zone-why]')"), True, 'the word keeps the focus', what='focus')
-    c.tap(f"{row('q60')} button.d-st")
-    c.until(f"!document.querySelector('{row('q60')} [data-zone-why]')", timeout=4000, what='the second tap folds it')
+    c.tap(f"{row('q62')} button.d-st")
+    c.until(f"!document.querySelector('{row('q62')} [data-zone-why]')", timeout=4000, what='the second tap folds it')
     c.wait(300)
     y2 = pos()
     c.ok(abs(y2[0] - y0[0]) <= 2 and abs(y2[1] - y0[1]) <= 2, [y0, y2], 'folding does not move it either')
-    c.eq(c.attr(f"{row('q60')} button.d-st", 'aria-expanded'), 'false', 'closed again', what='folded')
+    c.eq(c.attr(f"{row('q62')} button.d-st", 'aria-expanded'), 'false', 'closed again', what='folded')
     # ---- the delivered state, read by the ergonomist
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     if c.width in (390, 1280):
@@ -8228,7 +8229,10 @@ def _l102_cycle(world, labels):
     return answer
 
 
-def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0):
+_WORLD_DAY = datetime.datetime(2026, 11, 10, 10, 0, 0)   # a day of the cycle 2611, the one of the world of the bench (SOG-0776 c)
+
+
+def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0, today=None):
     """The Données screen of the capture: real outlines, real names, real packs, real catalogue; invented states."""
     labels = _l102_labels()
     geo, packs, cover = _l102_world()
@@ -8253,6 +8257,10 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
         st['setstate'] = setstate   # the state verbs of the other sets (SOG-0119)
     if tweak:
         tweak(cfg)   # D4: a case adds its own sub-zone names or catalogue steps
+    # SOG-0776 (c): `today` is the day of the page when a case shows the screen to the ergonomist: the day of the WORLD of the bench (the cycle 2611 is in force: 29 Oct to 25 Nov 2026), so that the header (« en vigueur 2611 ») does not contradict the states that say « à jour » on 2611; the cases that measure the layout (L87, L102, L108, L179…) keep the real day, their numbers were taken on it
+    if today is not None:
+        c.page.clock.install(time=today)
+        c.page.clock.resume()
     _open(c, cfg, target=target, my_coverage=False, detail=detail)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the real map and the list of the month')
     _ready(c, len(cover), timeout=20000, both=both)
@@ -13888,7 +13896,7 @@ def l211(c):
                 res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
             return res
         return f
-    st = _l102_open(c, world_tweak=tweak, wrap=wrap)
+    st = _l102_open(c, world_tweak=tweak, wrap=wrap, today=_WORLD_DAY)
 
     def open_sheet(zone):
         c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
@@ -14115,7 +14123,8 @@ def l213(c):
     moment = W(f'le {day} à {hour}', f'on {day} at {hour}', f'am {day} um {hour}', f'el {day} a las {hour}')
     built = [z for z in cover if z != 'gb']
     n = len(built)
-    sentence = W(f'Base construite : {n} zones ; 1 en échec (gb)', f'Base built: {n} zones; 1 failed (gb)', f'Basis erstellt: {n} Zonen; 1 fehlgeschlagen (gb)', f'Base construida: {n} zonas; 1 con fallo (gb)')
+    gbn = _l102_world()[0]['gb']['n'][i4]   # the NAME of the country that failed, never its code (SOG-0776 a)
+    sentence = W(f'Base construite : {n} zones ; 1 en échec ({gbn})', f'Base built: {n} zones; 1 failed ({gbn})', f'Basis erstellt: {n} Zonen; 1 fehlgeschlagen ({gbn})', f'Base construida: {n} zonas; 1 con fallo ({gbn})')
     clean = W(f'Base construite : {len(cover)} zones', f'Base built: {len(cover)} zones', f'Basis erstellt: {len(cover)} Zonen', f'Base construida: {len(cover)} zonas')
     zs = {z: _zs('built', 4, 4, commit='abc1234') for z in built}
     zs['gb'] = _zs('failed', 5, 5, error='invalid-output')
@@ -14140,6 +14149,7 @@ def l213(c):
     c.eq(c.js("getComputedStyle(document.querySelector('[data-build-result] [data-result-text]')).fontWeight"), '400', 'the sentence of the end is no longer a bold title', what='sentence weight')
     c.eq(c.js("[...document.querySelectorAll('[data-build-result] > p')].map(p => p.hasAttribute('data-last-op') ? 'label' : p.hasAttribute('data-result-text') ? 'sentence' : 'other').slice(0, 2)"), ['label', 'sentence'], 'the label is ABOVE the sentence', what='order')
     c.eq(c.count('[data-build-result] [data-advice]'), 1, 'the advice of a partial end is there', what='advice')
+    n_live = c.count('[data-build-result] [data-zone-state]')   # SOG-0776 b: the list of the zones of the end, live
     c.until("!document.querySelector('[data-state-sentence] [data-filter=rebuild]') && !!document.querySelector('[data-state-sentence] [data-filter=failed]')", timeout=15000, what='the state of the zones is read again after the end')
     if c.width in (390, 1280):
         c.wait(600)
@@ -14151,6 +14161,7 @@ def l213(c):
     c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the partial end is found again')
     c.eq([txt('[data-build-result] [data-last-op] b'), txt('[data-build-result] [data-last-op-at]'), txt('[data-build-result] [data-result-text]'), c.count('[data-build-result] [data-advice]')],
          [norm(label), norm(moment), norm(sentence), 1], 'reopened after a partial end: dated label, sentence, advice, until the next operation', what='reopened partial')
+    c.eq([c.count('[data-build-result] [data-zone-state]'), n_live], [len(cover), len(cover)], 'the list of the zones is the same live and reopened: EVERY zone of the job, built or not (the view of the launcher lists every zone asked)', what='same list')
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !document.querySelector('[data-state-sentence] [data-filter=rebuild]') && !!document.querySelector('[data-state-sentence] [data-filter=failed]')", timeout=30000, what='the state of the zones is read at the reopening')
     if c.width in (390, 1280):
         c.wait(600)
@@ -14506,3 +14517,30 @@ def l215(c):
     c.check_errors()
 
 
+@case('L216', 'Données: « Toutes les zones sont à jour. » is said in every case where the zones are all up to date, even when the month still has lines to do (SOG-0776 d, the ergonomist: the sentence is never silenced; the three subjects stay three lines): the word « zone » of the sentence is the one of the line « {n} zones à jour » just above, in the four languages; the line « À faire ce mois-ci » is there at the same time; the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0776 d (the ergonomist, 2 Dec 2026): « Tout est à jour. » next to « À faire ce mois-ci · 4 » read as a contradiction; the answer is not to silence the sentence but to say what it is about: the ZONES (« Toutes les zones sont à jour. »); the month is another subject and keeps its line; the state of the bench is the one a launcher can say (every zone up to date, a publication or a source of the month not done)')
+def l216(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+
+    def tweak(world):
+        ok = lambda: {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': [], 'update': [], 'waitsTick': []}, 'personalUnread': []}
+        for z in list(world['zs']):
+            world['zs'][z] = ok()    # EVERY zone is up to date (no zone to rebuild, none that fails, none that waits)
+    _l102_open(c, world_tweak=tweak, today=_WORLD_DAY)
+    c.until("!!document.querySelector('[data-all-fresh]')", timeout=15000, what='the sentence « all zones are up to date »')
+    fresh = W('Toutes les zones sont à jour.', 'All zones are up to date.', 'Alle Zonen sind aktuell.', 'Todas las zonas están al día.')
+    zones_up = W(r'zones à jour', r'zones up to date', r'Zonen aktuell', r'zonas al día')   # the word of the line « {n} zones à jour » just above
+    head = norm(c.text('[data-state-sentence]'))
+    c.ok(zones_up in head, head, 'the line above says « {n} zones à jour » (the same word: zones)')
+    c.eq(norm(c.text('[data-all-fresh]')), norm(fresh), 'the sentence names the ZONES', what='all fresh')
+    c.eq(c.count('[data-all-fresh]'), 1, 'written once', what='one')
+    todo = c.js("(e => e ? parseInt((e.textContent.match(/\\d+/) || ['0'])[0], 10) : -1)(document.querySelector('[data-todo] summary'))")
+    c.ok(todo > 0, todo, 'and the month still has lines to do (« À faire ce mois-ci » is not empty): the three subjects stay three lines, the sentence is not silenced')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-all-fresh]').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot(f'L216_{c.width}_{lang}.png')
+    c.check_errors()

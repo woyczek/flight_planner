@@ -1131,7 +1131,8 @@ export const TX = {
   stateReading: ['Lecture de l’état des zones…', 'Reading the state of the zones…', 'Der Zustand der Zonen wird gelesen…',
     'Leyendo el estado de las zonas…'
   ],
-  allFresh: ['Tout est à jour.', 'Everything is up to date.', 'Alles ist aktuell.', 'Todo está al día.'],
+  // SOG-0776 (d, l'ergonome) : « Toutes les zones sont à jour. » dans tous les cas ; le mot « zone » est celui de la ligne « {n} zones à jour » (TX.unit.zone) ; la phrase n'est jamais tue quand le mois a des lignes à faire (trois sujets, trois lignes)
+  allFresh: ['Toutes les zones sont à jour.', 'All zones are up to date.', 'Alle Zonen sind aktuell.', 'Todas las zonas están al día.'],
   // « Mettre à jour » n'a rien à faire seul mais des zones attendent l'utilisateur : dit à la place de « Tout est à jour. » (jamais les deux)
   handAlone: [
     ['Rien à mettre à jour seul : {z} attend votre main.', 'Nothing to update on its own: {z} waits for you.',
