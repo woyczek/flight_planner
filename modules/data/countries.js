@@ -1004,12 +1004,18 @@ function gainsBlockHtml(id) {
 []; // SOG-0773 : les sources personnelles dont le fichier est sur le poste, non lues faute de coche
   if (!g || !(g.redo.length || g.update.length || g.waitsTick.length || unread.length)) return '';
   const list = a => a.map(x => x.label[li()]).join(', ');
+  // SOG-0777 : les pages que la mise à jour reprend (celles que le lanceur COMPTE, une pour une ligne qui n'en dit rien) ; à partir de deux : « Avec téléchargement de {n} pages. », et la lecture actuelle est REMPLACÉE (les données d'avant ne sont pas « gardées »)
+  // les pages se comptent par SOURCE distincte, une fois : le maximum des lignes qui la nomment, jamais leur somme (deux lignes d'une même source : « 2 pages », pas quatre) ; une ligne sans source se compte seule
+  const bySource = new Map();
+  for (const x of g.update) bySource.set(x.source || x.id, Math.max(bySource.get(x.source || x.id) || 1, x.pages || 1));
+  const pages = [...bySource.values()].reduce((n, v) => n + v, 0),
+    counted = g.update.some(x => x.pages) && pages >= 2;
   // SOG-0772 : le gain d'une source sous licence personnelle NON déclarée ne s'apporte pas par une relecture : la phrase existante de la coche, son lien, AUCUN bouton « Relire » (aucun mot neuf)
   const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(TX.cwb.waitsTick))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
   return `<div class="d-upd d-gains" data-sheet-update data-gains>
     ${tick}
     ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(T.btnRedo))}</button></p></div>` : ''}
-    ${g.update.length ? `<div class="d-gain" data-gain="update"><p><b>${esc(tt(T.updLine, { list: list(g.update) }))}</b></p><p class="f-muted">${esc(tt(T.updNote))}</p><p class="d-verbs"><button type="button"${g.redo.length ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}" data-gain="1">${esc(tt(TX.cwb.update))}</button></p><p class="f-muted" data-keep>${esc(tt(T.keep))}</p></div>` : ''}</div>`;
+    ${g.update.length ? `<div class="d-gain" data-gain="update"><p><b>${esc(tt(T.updLine, { list: list(g.update) }))}</b></p><p class="f-muted" data-upd-note>${esc(counted ? tt(T.updNotePages, { n: pages }) : tt(T.updNote))}</p><p class="d-verbs"><button type="button"${g.redo.length ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}" data-gain="1">${esc(tt(TX.cwb.update))}</button></p><p class="f-muted" data-keep>${esc(tt(counted ? T.replaced : T.keep))}</p></div>` : ''}</div>`;
 }
 /** Le téléchargement de ce pays qui vient d'échouer (la fin de « Mettre à jour » le dit) : ce que le site a répondu ; le fichier choisi à la main reste le chemin (la FAA : l'abonnement du cycle, UN fichier). '' sans échec. */
 function failedHtml(id) {

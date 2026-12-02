@@ -4,6 +4,10 @@
 import {
   meta
 } from './meta.js';
+// SOG-0777 : « La lecture actuelle est remplacée. » : UNE phrase, UN verbe dans le module (la relecture la dit après « Sans téléchargement. », la mise à jour d'une ligne qui porte des pages la dit seule)
+const REPLACED = ['La lecture actuelle est remplacée.', 'The current reading is replaced.', 'Die aktuelle Lesung wird ersetzt.',
+  'La lectura actual se reemplaza.'
+];
 export const TX = {
   title: meta.title, // SOG-0728 : écrit dans meta.js, que le cadre lit sans ouvrir le module
   // en-tête : le cycle AIRAC en vigueur, le suivant, le lanceur
@@ -3115,9 +3119,7 @@ export const TX = {
     redoLine: ['Une relecture apporte : {list}.', 'A reread brings: {list}.', 'Ein erneutes Einlesen bringt: {list}.',
       'Una relectura aporta: {list}.'
     ],
-    redoNote: ['Sans téléchargement. La lecture actuelle est remplacée.', 'No download. The current reading is replaced.',
-      'Ohne Download. Die aktuelle Lesung wird ersetzt.', 'Sin descarga. La lectura actual se reemplaza.'
-    ],
+    redoNote: [`Sans téléchargement. ${REPLACED[0]}`, `No download. ${REPLACED[1]}`, `Ohne Download. ${REPLACED[2]}`, `Sin descarga. ${REPLACED[3]}`],
     allNote: ['Sans téléchargement · environ {t} · la lecture actuelle est remplacée',
       'No download · about {t} · the current reading is replaced', 'Ohne Download · etwa {t} · die aktuelle Lesung wird ersetzt',
       'Sin descarga · unos {t} · la lectura actual se reemplaza'
@@ -3135,6 +3137,11 @@ export const TX = {
     updNote: ['Avec téléchargement d’une page.', 'With the download of one page.', 'Mit dem Download einer Seite.',
       'Con la descarga de una página.'
     ],
+    // SOG-0777 (l'ergonome, 2 déc.) : une ligne de gain qui porte `pages` (le nombre de documents repris, compté par le lanceur) dit « Avec téléchargement de {n} pages. » (de 2 à 20) ; et la lecture actuelle y est REMPLACÉE, les données d'avant ne sont pas « gardées »
+    updNotePages: ['Avec téléchargement de {n} pages.', 'With the download of {n} pages.', 'Mit dem Download von {n} Seiten.',
+      'Con la descarga de {n} páginas.'
+    ],
+    replaced: REPLACED,
     keep: ['Les données d’avant sont gardées.', 'The previous data are kept.', 'Die bisherigen Daten bleiben erhalten.',
       'Los datos anteriores se conservan.'
     ],

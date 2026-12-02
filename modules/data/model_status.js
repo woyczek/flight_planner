@@ -128,7 +128,11 @@ function gainsOf(g) {
     kind: x?.kind === 'absent' ? 'absent' : 'better',
     label: Array.isArray(x?.label) && x.label.length === 4 && x.label.every(l => typeof l === 'string') ? x.label.map(l => text(l,
       160)) : null,
-    source: text(x?.source, 20)
+    source: text(x?.source, 20),
+    // SOG-0777 : le nombre de documents (pages) que la mise à jour reprend, COMPTÉ par le lanceur pour la ligne d'une pièce de source (l'Irlande : 2) ; un entier de 1 à 20, sinon la ligne n'en dit rien
+    ...(Number.isInteger(x?.pages) && x.pages >= 1 && x.pages <= 20 ? {
+      pages: x.pages
+    } : {})
   })).filter(x => x.id && x.label && x.label.every(Boolean));
   return {
     redo: one(g?.redo),
