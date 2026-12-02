@@ -13993,7 +13993,7 @@ def l212(c):
                 res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
             return res
         return f
-    st = _l102_open(c, world_tweak=tweak, wrap=wrap, both=2)   # Czechia and Slovakia are counted up to date AND waiting for the tick
+    st = _l102_open(c, world_tweak=tweak, wrap=wrap, both=2, today=_WORLD_DAY)   # Czechia and Slovakia are counted up to date AND waiting for the tick
 
     def open_sheet(zone):
         c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
@@ -14103,7 +14103,7 @@ def l212(c):
     general('modified alone')
     c.ok(norm(longer) in norm(names()) and norm(short) not in norm(names()), norm(names()), 'every country of the group has a modified file alone: the sentence of today')
     c.check_errors()
-@case('L213', 'Données: the end of an operation is a dated EVENT, not a state (SOG-0774, the ergonomist): a label « Dernière opération » and its moment in grey (« le 02/12/2026 à 14:05 », the day as the sheet says it, the hour of the workstation in 24 h) above the sentence of the end, which keeps its words, in normal weight and the colour of its level; an end seen live shows it; an end FOUND at the opening: a successful end (`done`) is NOT shown (the state of the zones says it and the journal keeps it), the other ends (partial, failed, stopped, interrupted) stay, dated, with their advice, until the next operation; without a valid hour (the launcher did not say it): the label alone; the sentences are written IN CLEAR',
+@case('L213', 'Données: the end of an operation is a dated EVENT, not a state (SOG-0774, the ergonomist; SOG-0776 b: live the list of the zones is whole, reopened it lists only the zones NOT built): a label « Dernière opération » and its moment in grey (« le 02/12/2026 à 14:05 », the day as the sheet says it, the hour of the workstation in 24 h) above the sentence of the end, which keeps its words, in normal weight and the colour of its level; an end seen live shows it; an end FOUND at the opening: a successful end (`done`) is NOT shown (the state of the zones says it and the journal keeps it), the other ends (partial, failed, stopped, interrupted) stay, dated, with their advice, until the next operation; without a valid hour (the launcher did not say it): the label alone; the sentences are written IN CLEAR',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule='SOG-0774 (the ergonomist, 2 Dec 2026): « Base construite : 0 zone » under « 20 zones à jour » read as a total; the end of an operation is an event and the screen drew it as a state; the launcher says the end (`ended`, seconds), no change of tools/; no memory of « already seen », no delay')
 def l213(c):
@@ -14113,9 +14113,9 @@ def l213(c):
     i4 = ['fr', 'en', 'de', 'es'].index(lang)
     W = lambda fr, en, de, es: (fr, en, de, es)[i4]
     holder = {}
-    st = _l102_open(c, world_tweak=lambda world: holder.update(w=world))   # the real screen of the capture: the launcher answers base/status for the 26 countries
+    st = _l102_open(c, world_tweak=lambda world: holder.update(w=world), today=_WORLD_DAY)   # the real screen of the capture: the launcher answers base/status for the 26 countries
     cover = _l102_world()[2]
-    ended = int(time.time()) - 420   # seven minutes ago, on the day of the bench; the day and the hour are those of the workstation, written here by Python (never read from the page)
+    ended = int(_WORLD_DAY.timestamp()) - 420   # seven minutes before the CLOCK OF THE BENCH (10 Nov 2026, 10:00: the page clock is installed there), never the real time: the end is never dated in the future of the bench; the day and the hour are those of the workstation, written here by Python (never read from the page)
     d = datetime.datetime.fromtimestamp(ended)
     day = W(d.strftime('%d/%m/%Y'), d.strftime('%d/%m/%Y'), d.strftime('%d.%m.%Y'), d.strftime('%d/%m/%Y'))
     hour = d.strftime('%H:%M')
@@ -14161,7 +14161,8 @@ def l213(c):
     c.until("!!document.querySelector('[data-build-result]')", timeout=10000, what='the partial end is found again')
     c.eq([txt('[data-build-result] [data-last-op] b'), txt('[data-build-result] [data-last-op-at]'), txt('[data-build-result] [data-result-text]'), c.count('[data-build-result] [data-advice]')],
          [norm(label), norm(moment), norm(sentence), 1], 'reopened after a partial end: dated label, sentence, advice, until the next operation', what='reopened partial')
-    c.eq([c.count('[data-build-result] [data-zone-state]'), n_live], [len(cover), len(cover)], 'the list of the zones is the same live and reopened: EVERY zone of the job, built or not (the view of the launcher lists every zone asked)', what='same list')
+    c.eq([n_live, c.count('[data-build-result] [data-zone-state]'), c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(e => e.getAttribute('data-zone-state'))")],
+         [len(cover), 1, ['gb']], 'SOG-0776 b: LIVE the list holds EVERY zone of the job; REOPENED a partial end lists only the zones that are NOT built (here the one that failed; the count « n zones » of the sentence says the rest)', what='list live and reopened')
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !document.querySelector('[data-state-sentence] [data-filter=rebuild]') && !!document.querySelector('[data-state-sentence] [data-filter=failed]')", timeout=30000, what='the state of the zones is read at the reopening')
     if c.width in (390, 1280):
         c.wait(600)
