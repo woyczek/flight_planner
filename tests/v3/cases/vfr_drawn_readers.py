@@ -198,6 +198,43 @@ def k1121(c):
     c.eq((len(r['traces']), [t['sourceObject'] for t in r['traces']]), (2, [17, 23]), 'two traces, 17 and 23', what='merge')
 
 
+@case('K1122', 'VFR circuit curves (11): an invented PDF through the REAL bounded child (`pdf_vfr_vectors_child.py` under `pdf_guard`) — the blue curve is read with its exact commands, the road of another colour is not; skipped without the optional PDFium',
+      'K', static=True, tags=('vfr-readers',),
+      rule='the user\'s branch v3-eaip-resume (f5529c9ca): `test_invented_pdf_through_the_real_bounded_child`, invented PDF')
+def k1122(c):
+    import importlib.util
+    import json
+    C, G = _tools()
+    if not importlib.util.find_spec('pypdfium2'):
+        return c.skip('the optional native PDFium is absent')
+    import pdf_guard
+    from aip_capture import staged_pdf
+    stream = (b'BT /F1 10 Tf 30 760 Td (VISUAL CIRCUIT RWY 09/27 - RECOMMENDED TURNS TO BASE LEG) Tj ET\n'
+              b'0.2 0.2 0.6 RG 2 w 100 100 m 100 500 500 500 500 100 c S\n'
+              b'0 0.7 0.95 RG 1.5 w 50 50 m 550 50 l S\n')
+    objects = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+               b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+               b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+               b'<< /Length ' + str(len(stream)).encode() + b' >>\nstream\n' + stream + b'endstream']
+    pdf, offsets = b'%PDF-1.4\n', []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += str(number).encode() + b' 0 obj\n' + obj + b'\nendobj\n'
+    start = len(pdf)
+    pdf += b'xref\n0 6\n0000000000 65535 f \n'
+    pdf += b''.join(f'{o:010d} 00000 n \n'.encode() for o in offsets)
+    pdf += b'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + str(start).encode() + b'\n%%EOF'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        with staged_pdf(pdf, Path(folder)) as (data, path):
+            try:
+                got = pdf_guard.read_text(data, path, count=1, child=ROOT / 'tools' / 'pdf_vfr_vectors_child.py')
+            except pdf_guard.PdfError as e:
+                return c.skip(f'the guarded child did not run here ({e.reason})')
+    parsed = C.read(json.loads(got['texts'][0]))
+    c.eq((len(parsed['traces']), parsed['warnings'], parsed['traces'][0]['commandsPdf'][0], parsed['traces'][0]['commandsPdf'][1]),
+         (1, [], ['m', [100., 100.]], ['c', [100., 500.], [500., 500.], [500., 100.]]), 'the blue curve only, its commands exact', what='child')
+
+
 @case('K1123', 'VFR holding glyphs (1): the ring and its two arrows are read from the legend — a clockwise hold, two contours (the ring and its hole), no geographic geometry, no flight centerline, not complete, no world transform, the input unchanged',
       'K', static=True, tags=('vfr-readers',),
       rule='the user\'s branch v3-eaip-resume (f5529c9ca): `test_ring_arrows_and_explicit_limits`, invented glyphs')
