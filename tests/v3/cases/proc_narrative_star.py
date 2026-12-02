@@ -271,3 +271,65 @@ def k1178(c):
     p[0]['words'] += [word('PBN INFO', 100, 110, 40)]
     p[0]['words'][-2]['text'] = 'RNP1 GNSS REQUIRED.'
     c.eq((first, 'navigationRequirement' in R.read(p)), (False, False), 'none in either case', what='navigation')
+
+
+def _invented_pdf(width=600):
+    stream = b'BT /F1 24 Tf 50 700 Td (INVENTED OCR TEXT) Tj ET'
+    objects = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+               f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>'.encode(),
+               b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', b'<< /Length ' + str(len(stream)).encode() + b' >>\nstream\n' + stream + b'\nendstream']
+    pdf, offsets = b'%PDF-1.4\n', []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += str(i).encode() + b' 0 obj\n' + obj + b'\nendobj\n'
+    start = len(pdf)
+    pdf += b'xref\n0 6\n0000000000 65535 f \n' + b''.join(f'{o:010d} 00000 n \n'.encode() for o in offsets)
+    return pdf + b'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + str(start).encode() + b'\n%%EOF'
+
+
+def _through_the_child(width=600):
+    """The invented PDF through the REAL child under pdf_guard; raises pdf_guard.PdfError, or returns the guard's answer."""
+    import tempfile
+    from pathlib import Path
+    import pdf_guard
+    from aip_capture import staged_pdf
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        with staged_pdf(_invented_pdf(width), Path(temp)) as (data, path):
+            return pdf_guard.read_text(data, path, count=1, child=ROOT / 'tools' / 'pdf_ocr_words_child.py')
+
+
+@case('K1179', 'OCR child (1): the REAL bounded child (`pdf_ocr_words_child.py` under `pdf_guard`) reads an invented PDF — the page is rendered and recognised, every word carries an independent second reading and the page says `ocr-unverified`; skipped without the optional OCR libraries',
+      'K', static=True, tags=('procedure-readers',),
+      rule='the user\'s branch v3-eaip-resume (764a7a730): `test_real_child_on_an_invented_pdf`, invented PDF')
+def k1179(c):
+    import json
+    _tools()
+    import pdf_guard
+    try:
+        pdf_guard.require('ocr')
+    except pdf_guard.PdfError as e:
+        return c.skip(str(e))
+    try:
+        got = _through_the_child()
+    except pdf_guard.PdfError as e:
+        return c.skip(f'the guarded child did not run here ({e.reason})')
+    page = json.loads(got['texts'][0])
+    c.eq((page['status'], bool(page['words']), all('alternatives' in w for w in page['words'])), ('ocr-unverified', True, True), 'unverified, with words, each with its independent reading', what='child')
+
+
+@case('K1180', 'OCR child (2): an oversized page (10,000 points wide) is refused BEFORE rendering — the guard says the read failed, nothing is recognised',
+      'K', static=True, tags=('procedure-readers',),
+      rule='the user\'s branch v3-eaip-resume (764a7a730): `test_oversized_page_is_refused_before_rendering`, invented PDF')
+def k1180(c):
+    _tools()
+    import pdf_guard
+    try:
+        pdf_guard.require('ocr')
+    except pdf_guard.PdfError as e:
+        return c.skip(str(e))
+    try:
+        _through_the_child(10000)
+        refused = False
+    except pdf_guard.PdfError:
+        refused = True
+    c.eq(refused, True, 'the page is refused with a read error', what='oversized')

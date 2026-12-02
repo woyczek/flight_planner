@@ -253,3 +253,29 @@ Eighteen cases on invented words (K1161-K1178, `tests/v3/cases/proc_narrative_st
 cover the fields, the units and the datum, mixed pages, conflicting readings, the
 refusals, the bounds, the invariance of the placement, the hemispheres and the
 explicit contexts. Original chart text and coordinates are never fixtures.
+
+## Bounded OCR child of the narrative reader
+
+`tools/pdf_ocr_words_child.py` is the fixed acquisition helper of the reader
+above: a child of `pdf_guard` (`read_text(..., child=...)`, the same arguments as the
+text child, one JSON payload per page). It checks the declared versions of the three
+optional libraries that it uses (PDFium, RapidOCR, Pillow) and stops with a fixed
+message when one is missing or out of bounds; it opens the document with PDFium,
+renders each page, recognises the words, and then recognises the padded box of every
+detected word a SECOND time, independently; both readings are returned, with the
+box, the confidence, the resolution and the status `ocr-unverified`. No network is
+used and nothing is installed.
+
+Bounds: at most four pages per call; a page of 20 to 4,000 points on each side; a
+render of at most twelve million pixels (the scale falls to fit), at most 20 million
+pixels of word crops, 5,000 words per page, 400 characters per reading, finite
+coordinates and confidences in [0, 1], and the size of the body of a page; a page
+over a bound raises and nothing is cut. The page count is bounded by the caller,
+the time (120 s) and the memory (2 GiB of the process tree) by `pdf_guard`.
+
+The second reading calls `engine.text_recognizer(crops)` of RapidOCR, an attribute
+of the engine that is not part of its documented interface: a change of the library
+can break it, and the child then refuses (the counts of the two readings must
+agree), it never guesses. Two cases (K1179, K1180) run the real child on an invented
+PDF and refuse an oversized page; they are skipped when the optional OCR libraries
+are absent. Nothing calls the child yet.
