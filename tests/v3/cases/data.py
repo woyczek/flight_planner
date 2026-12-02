@@ -601,6 +601,9 @@ def _trow(key, lang, after=None, row=0):
     return out[4 * row + LANGS.index(lang)]
 
 
+LANGS4 = ['fr', 'en', 'de', 'es']
+
+
 def _one(lang, n):
     """The agreement of frame/lib/plural.js: fr, 0 and 1 are singular; en, de, es only 1."""
     return 0 <= n < 2 if lang == 'fr' else n == 1
@@ -3671,13 +3674,51 @@ def _mv_res(moved=(), dry=True, undo=False, already=(), kept=(), conflicts=(), f
     return r
 
 
+# L29: the sentences of the card « Ranger les sources brutes », written IN CLEAR (fr, en, de, es): never read from texts.js, so that a word changed there by mistake is not green
+# the card: the two buttons, the questions, the result lines
+_L29_MOVE = {
+    'plan': ('Ranger les sources brutes', 'Put the raw sources away', 'Rohquellen ablegen', 'Guardar las fuentes brutas'),
+    'planUndo': ('Remettre à leur place', 'Put them back', 'Zurücklegen', 'Devolverlas a su sitio'),
+    'ask': ('Ranger {n} fichier(s) ({b}) ? Chacun est copié dans data/local/sources/sia/<cycle>/, vérifié, puis l’ancien retiré.', 'Put {n} file(s) ({b}) away? Each is copied into data/local/sources/sia/<cycle>/, checked, then the old one removed.', '{n} Datei(en) ({b}) ablegen? Jede wird nach data/local/sources/sia/<cycle>/ kopiert, geprüft, dann die alte entfernt.', '¿Guardar {n} archivo(s) ({b})? Cada uno se copia en data/local/sources/sia/<cycle>/, se verifica y se retira el antiguo.'),
+    'askUndo': ('Remettre {n} fichier(s) ({b}) à leur place d’origine ? Chacun est copié, vérifié, puis celui du rangement retiré.', 'Put {n} file(s) ({b}) back where they came from? Each is copied, checked, then the one that was put away is removed.', '{n} Datei(en) ({b}) an ihren ursprünglichen Ort zurücklegen? Jede wird kopiert, geprüft, dann die abgelegte entfernt.', '¿Devolver {n} archivo(s) ({b}) a su sitio de origen? Cada uno se copia, se verifica y se retira el guardado.'),
+    'done': ('{n} fichier(s) rangé(s) ({b}).', '{n} file(s) put away ({b}).', '{n} Datei(en) abgelegt ({b}).', '{n} archivo(s) guardado(s) ({b}).'),
+    'already': ('{n} déjà au bon endroit.', '{n} already in the right place.', '{n} bereits am richtigen Ort.', '{n} ya en su sitio.'),
+    'kept': ('{n} ancien(s) gardé(s) : suivi(s) par git.', '{n} old one(s) kept: tracked by git.', '{n} alte behalten: von git verfolgt.', '{n} antiguo(s) conservado(s): seguido(s) por git.'),
+    'refused': ('{n} refusé(s) :', '{n} refused:', '{n} abgelehnt:', '{n} rechazado(s):'),
+    'nothing': ('Rien à ranger : aucun fichier XML brut du SIA à la racine de data/sia/.', 'Nothing to put away: no raw SIA XML file at the root of data/sia/.', 'Nichts abzulegen: keine rohe SIA-XML-Datei im Stamm von data/sia/.', 'Nada que guardar: ningún archivo XML bruto del SIA en la raíz de data/sia/.'),
+}
+
+
+# the reasons of a refused file
+_L29_WHY = {
+    'different': ('un autre fichier de même nom est déjà là', 'another file of the same name is already there', 'eine andere Datei gleichen Namens ist schon da', 'ya hay otro archivo con el mismo nombre'),
+    'sha-mismatch': ('la copie diffère de l’original', 'the copy differs from the original', 'die Kopie weicht vom Original ab', 'la copia difiere del original'),
+}
+
+
+# the refusals of the launcher, in the words of the card
+_L29_REFUSAL = {
+    'forbidden': ('Le lanceur refuse : ce geste se fait depuis le poste, pas depuis un appareil apparié.', 'The launcher refuses: this is done from the workstation, not from a paired device.', 'Der Starter lehnt ab: Das geht vom Rechner aus, nicht von einem gekoppelten Gerät.', 'El lanzador rechaza: esto se hace desde el puesto, no desde un dispositivo emparejado.'),
+    'busy': ('Un autre travail du lanceur tourne : réessayez à sa fin.', 'Another launcher job is running: try again when it ends.', 'Ein anderer Starter-Auftrag läuft: Versuchen Sie es nach seinem Ende erneut.', 'Otro trabajo del lanzador está en curso: inténtelo cuando termine.'),
+    'sync': ('Une fusion est en attente dans data/ : rien n’est déplacé, synchronisez d’abord.', 'A merge is pending in data/: nothing is moved, synchronise first.', 'In data/ steht eine Zusammenführung aus: Nichts wird verschoben, zuerst synchronisieren.', 'Hay una fusión pendiente en data/: no se mueve nada, sincronice primero.'),
+}
+
+
+# the reason of a partial run
+_L29_REASON = {
+    'partial': ('Fait en partie : voir les refusés.', 'Partly done: see the refused ones.', 'Teilweise erledigt: siehe die abgelehnten.', 'Hecho en parte: vea los rechazados.'),
+}
+
+
 @case('L29', 'Données: « Ranger les sources brutes » in the inventory card (the plan first, one question, the run, the result with its reasons, a refusal, nothing to do, never a path or a hostile text)',
       'L', tags=('data',), langs4=True, designs=('standard',),
       rule='SOG-0030 (SOG-0010 § 6; modules/data/SPEC 12): base/move-sources from the inventory card — dry first (names and sizes, never a path), the run on confirmation, moved / kept / refused with bounded reasons, the undo; refused while a merge is pending or an operation runs; the card stays read only for a launcher that does not know the verb')
 def l29(c):
     lang = c.lang
-    T = lambda key, after='move: {': _trow(key, lang, after)
-    why = lambda k: _trow(k, lang, 'why: {')
+    i4 = LANGS4.index(lang)
+    T = lambda key: _L29_MOVE[key][i4]
+    why = lambda k: _L29_WHY[k][i4]
+    refusal = lambda k: _L29_REFUSAL[k][i4]
     cfg, _ = _fixture()
     xml = lambda n, cyc, b: {'name': n, 'cycle': cyc, 'from': 'sia/' + n, 'to': f'local/sources/sia/{cyc}/' + n, 'bytes': b}
     f1, f2 = xml('XML_SIA_2026-10-01.xml', '2026-10-01', 41943040), xml('AIXM4.5_all_2026-10-01.xml', '2026-10-01', 5242880)
@@ -3727,7 +3768,7 @@ def l29(c):
     refused = [(x[0], norm(x[1])) for x in c.js("[...document.querySelectorAll('[data-move-refused] li')].map(li => [li.dataset.why, li.textContent])")]
     c.eq(posts(st)[-1].get('args'), {'dry': False, 'undo': False}, 'the run is the same verb with dry false', what='run body')
     c.eq(lines, [norm(_agree(T('done').replace('{n}', '2').replace('{b}', _size(total, lang)), lang)), norm(_agree(T('already').replace('{n}', '1'), lang)), norm(_agree(T('kept').replace('{n}', '1'), lang)),
-                 norm(_agree(T('refused').replace('{n}', '2'), lang)), norm(_trow('partial', lang, 'reason: {'))],
+                 norm(_agree(T('refused').replace('{n}', '2'), lang)), norm(_L29_REASON['partial'][i4])],
          'the result: moved, already in place, kept (tracked), refused, the reason of a partial run', what='result lines')
     c.eq([r[0] for r in refused], ['different', 'sha-mismatch'], 'the refused ones, each with its reason from the closed list', what='refused whys')
     c.ok(norm(why('different')) in refused[0][1] and norm(why('sha-mismatch')) in refused[1][1], refused, 'the reasons are said in words')
@@ -3753,14 +3794,14 @@ def l29(c):
         st['start'] = (code, {'error': '<img src=x onerror=window.__pwn=1> /secret/path'})
         c.tap('[data-move=plan]')
         c.until(f"document.querySelector('[data-move-state=refused]')?.dataset.why === '{key}'", timeout=20000, what=f'the refusal {key}')
-        c.eq([norm(c.text('[data-move-state=refused]')), c.js("window.__pwn === undefined")], [norm(_trow(key, lang, 'refusal: {')), True], f'{code}: the card says why in its own words, the launcher text is never shown', what=key)
+        c.eq([norm(c.text('[data-move-state=refused]')), c.js("window.__pwn === undefined")], [norm(refusal(key)), True], f'{code}: the card says why in its own words, the launcher text is never shown', what=key)
     # ---- F: a merge pending in data/: refused before any job; counter-test: without it the job goes out
     st['sync'] = {'changes': 0, 'ahead': 0, 'merging': True, 'last': None}
     st['start'] = (200, {'job': 'm1'})
     n0 = len(posts(st))
     c.tap('[data-move=plan]')
     c.until("document.querySelector('[data-move-state=refused]')?.dataset.why === 'sync'", timeout=20000, what='the refusal for a pending merge')
-    c.eq([len(posts(st)) - n0, norm(c.text('[data-move-state=refused]'))], [0, norm(_trow('sync', lang, 'refusal: {'))], 'a merge pending: refused, no job started', what='merge')
+    c.eq([len(posts(st)) - n0, norm(c.text('[data-move-state=refused]'))], [0, norm(refusal('sync'))], 'a merge pending: refused, no job started', what='merge')
     st['sync'] = {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}
     st['views'], st['i'] = [_mv_view(_mv_res([f1]))], 0
     c.tap('[data-move=plan]')
@@ -12765,11 +12806,36 @@ def l199(c):
     c.check_errors()
 
 
+# L198: the sentences of the card of a collection (Finland), written IN CLEAR (fr, en, de, es): never read from texts.js
+# the card of a collection of PDFs
+_L198_COL = {
+    'add': ('Ajouter des PDF…', 'Add PDFs…', 'PDF hinzufügen…', 'Añadir PDF…'),
+    'batchRefused': ('{n} PDF reçu(s), {r} refusé(s) : voir sous « Ajouter des PDF… ».', '{n} PDF received, {r} refused: see under “Add PDFs…”.', '{n} PDF erhalten, {r} abgelehnt: siehe unter „PDF hinzufügen…“.', '{n} PDF recibido(s), {r} rechazado(s): véase bajo «Añadir PDF…».'),
+    'conflict': ('{voie} : deux PDF du {date} au contenu différent ; voie écartée.', '{voie}: two PDFs of {date} with different content; route left out.', '{voie}: zwei PDF vom {date} mit unterschiedlichem Inhalt; Strecke ausgelassen.', '{voie}: dos PDF del {date} con contenido distinto; ruta descartada.'),
+    'declare': ('Installer remplace le jeu de ce pays par cette collection. Vous la déclarez complète : le poste ne le vérifie pas.', 'Installing replaces the set of this country by this collection. You declare it complete: the workstation does not check it.', 'Das Installieren ersetzt den Satz dieses Landes durch diese Sammlung. Sie erklären sie für vollständig: der Rechner prüft das nicht.', 'Instalar sustituye el conjunto de este país por esta colección. Usted la declara completa: el puesto no lo comprueba.'),
+    'discarded': ('{n} PDF écarté(s) : illisible(s), modifié(s) ou disparu(s) depuis la mise en réserve.', '{n} PDF set aside: unreadable, changed or gone since they were put in reserve.', '{n} PDF beiseitegelegt: unlesbar, verändert oder seit der Reservierung verschwunden.', '{n} PDF apartado(s): ilegible(s), modificado(s) o desaparecido(s) desde que se pusieron en reserva.'),
+    'dropped': ('Réserve vidée ({n} PDF).', 'Reserve emptied ({n} PDF).', 'Reserve geleert ({n} PDF).', 'Reserva vaciada ({n} PDF).'),
+    'future': ('{voie} : en vigueur le {date} seulement ; non installée.', '{voie}: in force on {date} only; not installed.', '{voie}: erst am {date} gültig; nicht installiert.', '{voie}: en vigor solo el {date}; no instalada.'),
+    'howto': ('Choisissez les PDF de l’ENR 3.2, un ou plusieurs à la fois : un PDF par voie. Ils restent en réserve sur ce poste, 7 jours au plus. Rien n’est installé avant « Installer cette collection ».', 'Choose the PDFs of ENR 3.2, one or several at a time: one PDF per route. They stay in reserve on this workstation, 7 days at most. Nothing is installed before “Install this collection”.', 'Wählen Sie die PDF der ENR 3.2, eines oder mehrere auf einmal: ein PDF je Strecke. Sie bleiben auf diesem Rechner in Reserve, höchstens 7 Tage. Vor „Diese Sammlung installieren“ wird nichts installiert.', 'Elija los PDF de la ENR 3.2, uno o varios a la vez: un PDF por ruta. Quedan en reserva en este puesto, 7 días como máximo. No se instala nada antes de «Instalar esta colección».'),
+    'installed': ('Collection installée : {r} voie(s). Collection déclarée complète, non vérifiée.', 'Collection installed: {r} route(s). Collection declared complete, not checked.', 'Sammlung installiert: {r} Strecke(n). Sammlung für vollständig erklärt, nicht geprüft.', 'Colección instalada: {r} ruta(s). Colección declarada completa, no comprobada.'),
+    'missing': ('Voies que ce poste a aujourd’hui et que la collection n’a pas : {r}.', 'Routes this workstation has today and the collection does not have: {r}.', 'Strecken, die dieser Rechner heute hat und die Sammlung nicht hat: {r}.', 'Rutas que este puesto tiene hoy y que la colección no tiene: {r}.'),
+    'missingDone': ('Voies que ce poste avait et que la collection n’a pas : {r}.', 'Routes this workstation had and the collection does not have: {r}.', 'Strecken, die dieser Rechner hatte und die Sammlung nicht hat: {r}.', 'Rutas que este puesto tenía y que la colección no tiene: {r}.'),
+    'none': ('Aucun PDF en réserve.', 'No PDF in reserve.', 'Kein PDF in Reserve.', 'Ningún PDF en reserva.'),
+    'noneReceived': ('Aucun PDF reçu ; {r} refusé(s) : voir sous « Ajouter des PDF… ».', 'No PDF received; {r} refused: see under “Add PDFs…”.', 'Kein PDF erhalten; {r} abgelehnt: siehe unter „PDF hinzufügen…“.', 'Ningún PDF recibido; {r} rechazado(s): véase bajo «Añadir PDF…».'),
+    'notRoute': ('ce PDF n’est pas une voie de cette source.', 'this PDF is not a route of this source.', 'dieses PDF ist keine Strecke dieser Quelle.', 'este PDF no es una ruta de esta fuente.'),
+    'replaced': ('{voie} : PDF du {ancien} remplacé par celui du {nouveau}.', '{voie}: PDF of {ancien} replaced by the one of {nouveau}.', '{voie}: PDF vom {ancien} durch das vom {nouveau} ersetzt.', '{voie}: PDF del {ancien} sustituido por el del {nouveau}.'),
+    'reserve': ('En réserve : {n} PDF ({b}). Voies lues : {r}.', 'In reserve: {n} PDF ({b}). Routes read: {r}.', 'In Reserve: {n} PDF ({b}). Gelesene Strecken: {r}.', 'En reserva: {n} PDF ({b}). Rutas leídas: {r}.'),
+    'state': ('Pages déposées le {dep}. Dernier amendement lu : {amd}. {n} voie(s) ; collection déclarée complète, non vérifiée.', 'Pages deposited on {dep}. Last amendment read: {amd}. {n} route(s); collection declared complete, not checked.', 'Seiten hinterlegt am {dep}. Letzte gelesene Änderung: {amd}. {n} Strecke(n); Sammlung für vollständig erklärt, nicht geprüft.', 'Páginas depositadas el {dep}. Última enmienda leída: {amd}. {n} ruta(s); colección declarada completa, no comprobada.'),
+    'stateVerified': ('Pages déposées le {dep}. Dernier amendement lu : {amd}. {n} voie(s) ; collection vérifiée contre l’index de l’éditeur.', 'Pages deposited on {dep}. Last amendment read: {amd}. {n} route(s); collection checked against the publisher’s index.', 'Seiten hinterlegt am {dep}. Letzte gelesene Änderung: {amd}. {n} Strecke(n); Sammlung gegen den Index des Herausgebers geprüft.', 'Páginas depositadas el {dep}. Última enmienda leída: {amd}. {n} ruta(s); colección comprobada con el índice del editor.'),
+    'tooBig': ('Ce PDF dépasse 32 Mo : il n’est pas envoyé.', 'This PDF is over 32 MB: it is not sent.', 'Dieses PDF ist größer als 32 MB: es wird nicht gesendet.', 'Este PDF supera los 32 MB: no se envía.'),
+}
+
+
 @case('L198', 'Données: the screen of the collection of Finland (SOG-0741): on the sheet of a source whose profile is a collection the generic block of a hand source does not lie (no « downloaded » box, no « seen / missing » count, no « File: … missing » line), « Add PDFs… » takes several PDFs at once and puts each in RESERVE (nothing is installed), ONE notification per choice (never one per PDF), only the refused PDFs listed under the button, named with their cause, the reserve says the count and the NAMES of the routes read and, above « Install this collection », the routes the workstation has today that the collection lacks; a PDF over 32 MB is stopped before it is sent; « Install » assembles and says: installed (declared complete, not checked), the PDFs replaced, the one not yet in force (named, not installed), the routes left out, the PDFs set aside; the installed state is said by a PERSISTENT line (it survives a reload); a refusal is a sentence of the closed list; « Empty the reserve »; the one word « PDF »; four languages', 'L', tags=('data',), phone=True, designs=('standard',), langs4=True, screens=True, night=False,
       rule='SOG-0741 (the ergonomist, 1 Dec 2026, through the relay): the page asks base/collect { source, action: status } of the sources that take a PDF and shows the block only for those the launcher answers `collection: true` (no State is named in the page); the PDFs go through the ordinary upload (staged: true: in reserve, nothing converted); the completeness is DECLARED by the user and said so, before and after a reload; the bounds (32 MB a PDF, 120 PDFs, 512 MB a source) are applied before the sending; the words are the ergonomist\'s (one word, PDF); fake launcher, no request reaches a real one')
 def l198(c):
     lang = c.lang
-    COL = lambda key: _trow(key, lang, after='  col: {')
+    COL = lambda key: _L198_COL[key][LANGS4.index(lang)]
     reserve = {'pieces': [], 'known': ['L1', 'L7', 'L9'], 'installed': None}
     result = {'assemble': None}
     sent = []
