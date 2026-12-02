@@ -196,3 +196,29 @@ Fourteen cases on the invented route Z999 of the suite cover the published order
 the arrows, both directions, blank cells, unknown texts, the heading, hidden and
 duplicate rows, spans, the export and its audit, the saturated cell, the end
 points, the rows of one leg and the bounds.
+
+## Annotated route-point identities
+
+The ENR 3.3 of AirNav Ireland prints some route designators with an asterisk and
+some with a literal `(FIR BDRY)` suffix. The reader used to keep those annotations
+in the identifier, which disconnected the identity of the point from its ENR 4.4
+record. `airnav_eaip.point_label` now separates the measured suffix forms from the
+identifier and keeps the normalized printed label in `remarks`. An asterisk is not
+given any operational meaning. A suffix of another kind stays in the label, and a
+short word in brackets is read as a beacon code only when an explicit
+VOR/DME/NDB/TACAN/VORTAC type is printed in the label (before this change the
+bracketed code was taken for any label).
+
+The writer of the GeoJSON keeps these route annotations on the own-source
+designated point only where the coordinates are exactly equal; a conflicting
+position refuses the conversion with a value error instead of joining by name. The
+existing ENR 4.4 remarks (the FRA roles, the published levels) survive and a
+repeated label is not written twice; the input points and legs are not modified.
+The check of the end points of the direction reader still compares the identity
+and the coordinates only: the provenance remarks do not take part in it. No
+profile, base pipeline or route engine changes.
+
+Seven cases on invented labels and the fictional route of the suite (K1151-K1157)
+cover the measured suffixes, the unsupported notes, the beacon names, the direction
+qualification, the roles kept, the repeated annotation, the conflicts of position
+and the bound of a label.
