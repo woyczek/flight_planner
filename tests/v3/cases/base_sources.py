@@ -1232,7 +1232,10 @@ def k70(c):
     pts = A.parse_enr44(p44)
     c.eq([(p['id'], p['lat'], p['lon']) for p in pts], [('TSTAA', 51.172222, -8.511111), ('TSTAB', 51.333472, -9.000069)], 'ENR 4.4: the two points, names and positions', what='enr44')
     segs = A.parse_enr33(p33)
-    c.eq(segs, [{'route': 'Z999', 'a': {'id': 'TSD', 'lat': 51.396, 'lon': -7.258389}, 'b': {'id': 'TSTAC', 'lat': 52.5, 'lon': -7.0}, 'lower': 7500, 'upper': 24500, 'nm': 33.0, 'trk': 18}],
+    c.eq(segs, [{'route': 'Z999', 'a': {'id': 'TSD', 'lat': 51.396, 'lon': -7.258389}, 'b': {'id': 'TSTAC', 'lat': 52.5, 'lon': -7.0}, 'lower': 7500, 'upper': 24500, 'nm': 33.0, 'trk': 18,
+                     'dir': 'F', 'levelDirections': {'F': ['odd']},
+                     'directionEvidence': {'method': 'series-by-direction', 'columns': [{'column': 'F', 'text': 'Odd(1)'}, {'column': 'B', 'text': ''}],
+                                          'reference': 'printed-route-point-order'}}],
          'ENR 3.3: the route Z999, one segment between its two points (a navaid is named by the code in brackets), FL075 to FL 245 in feet, distance and track', what='enr33')
     c.eq([A.level_ft(x) for x in ('FL245', 'FL 245', '3000 ft', 'GND', 'UNL', '', 'x')], [24500, 24500, 3000, 0, float('inf'), None, None], 'levels', what='levels')
     g, n, m = A.convert(p44, p33, '2026-10-29')
@@ -1279,6 +1282,10 @@ def k70(c):
             view, res = _run(RJ, BS, 'fetch', {'zones': ['ie'], 'personal': ['airnav']}, ctx)
         c.eq((view['zones']['ie']['sources']['airnav']['state'], res['sources']['airnav']), ('downloaded', {'cycle': '2026-10-29', 'current': C.airac_start(), 'stale': '2026-10-29' < C.airac_start()}),
              'declared: downloaded, and the cycle the workstation holds for airnav is the edition\'s', what='declared')
+    # Direction is read from the published columns, never inferred from the MAG track.
+    airway = next(f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway')
+    c.eq((airway['dir'], airway['levelDirections'], airway['directionRequired'], g['directionAudit']['known']),
+         ('F', {'F': ['odd']}, True, 1), 'the published forward odd series survives the GeoJSON export, with its audit', what='direction')
 
 
 @case('K71', 'Ireland: the build reads the points and the airways of the eAIP file (sog: point, sog: airway) like those of the other sources', 'K', tags=('aerodb',), phone=False,

@@ -161,3 +161,38 @@ ten native calls (code point, box, font, paint, matrix, origin, flags). A page o
 a bound is refused, never cut. The page count is bounded by the caller, not in the
 child. Only the vectors child is replayed by a case (K1122); the glyphs child has
 no replay of its own.
+
+## Irish ENR cruising directions
+
+The AirNav ENR 3.3 reader (`tools/airnav_eaip.py`) now reads the direction that
+the table publishes, through `tools/aip_html_series.py` (the nested HTML layout of
+the cruising-series columns). The parent heading « Direction of cruising levels »
+and its two arrow sub-headings say which column belongs to which direction: down
+is the printed order of the points (F), up the reverse order (B). Odd and Even are
+kept per direction as `levelDirections`, even forward series included; the MAG
+track is never a permission. The facts are attached while the existing reader builds
+the leg of the physical row, by the exact table and row identity; the visible end
+points of the row must be those of the leg that the reader builds, and a hidden,
+deleted or duplicated row, or several rows for one leg, give nothing.
+
+A missing or ambiguous heading, an unsupported span, a blank cell, a cell of an
+unsupported text or an oversized cell leaves the leg with `directionUnread` and
+no `dir`; a blank cell never inherits a permission from another row or table. The
+GeoJSON writer (the shared one) keeps the evidence, writes `directionRequired` and
+the direction-only audit of the file. The section counts of the progress table do
+not prove the completeness of a direction field and are not redefined by this.
+No source profile changes (the profile of the source has no `directionMode`: it
+belongs to the readers of PDF layouts) and the reader of the base is unchanged:
+the direction travels in the GeoJSON file that the download writes.
+
+This reader is on the PATH of the real download (`aero_fetch.airnav` →
+`airnav_eaip.convert`), unlike the pure readers above. **A file of the edition in
+force that the workstation already holds is not read again** (the download says
+« already there »), so the direction reaches a workstation with the next edition,
+or with a decision about the refresh of the file (a lot of its own, asked for by the
+ergonomist).
+
+Fourteen cases on the invented route Z999 of the suite cover the published order,
+the arrows, both directions, blank cells, unknown texts, the heading, hidden and
+duplicate rows, spans, the export and its audit, the saturated cell, the end
+points, the rows of one leg and the bounds.

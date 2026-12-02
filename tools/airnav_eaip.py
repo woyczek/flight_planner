@@ -90,7 +90,8 @@ _TOK = re.compile(
     r'|class="Route-segment-length">(?P<nm>[\d.]+)\s*NM'
     r'|class="Route-segment-upper">(?P<up>[^<]*)<'
     r'|class="Route-segment-lower">(?P<lo>[^<]*)<'
-    r'|class="Route-segment-mag-track">(?P<trk>\d*)<')
+    r'|class="Route-segment-mag-track">(?P<trk>\d*)<'
+    r'|(?P<segment><tr\b[^<>]{0,2048}>)')      # une balise de ligne, bornée et SANS « < » ni « > » dedans (Sécurisation : l'ancienne alternative, à classe imbriquée, était quadratique sur une page sans « > ») ; que la ligne soit du type 3 se teste dans le code, sur la balise
 
 
 level_ft = core.level_ft    # « FL245 », « 3000 ft », « GND », « UNL » → pieds (tools/eaip_annexe15.py)
@@ -105,19 +106,34 @@ def point_id(name):
 
 
 def parse_enr33(page):
-    """Les tronçons des routes de l'ENR 3.3 : [{ route, a: { id, lat, lon }, b: { id, lat, lon }, lower, upper, nm, trk }]. Une table de route suit ses points et, entre deux points, la ligne du tronçon
+    """Published legs include dir/levelDirections from the cruising-series columns;
+    absent or unsupported evidence is directionUnread, never a course-derived permission.
+
+    Les tronçons des routes de l'ENR 3.3 : [{ route, a: { id, lat, lon }, b: { id, lat, lon }, lower, upper, nm, trk }]. Une table de route suit ses points et, entre deux points, la ligne du tronçon
     (cap magnétique, distance, limites). Un tronçon sans l'un des deux points (position illisible) n'est pas rendu ; une limite absente est null."""
+    from aip_html_series import read as direction_rows
+    directions=direction_rows(page,point_id)
+    unknown={'directionUnread':['unmatched-direction-row']}
+    direction=unknown
     out, route, prev, pend = [], None, None, {}
     for m in _TOK.finditer(page):
         if m.group('route'):
             route, prev, pend = m.group('route'), None, {}
+            direction=unknown
+        elif m.group('segment') is not None:
+            if 'Table-row-type-3' in (re.search(r'\bclass="([^"]{0,200})"',m.group('segment')) or (0,''))[1].split():      # la classe est testée ICI, sur la balise : un « < » dans un attribut ne donne rien (« unknown », fermé)
+                direction=directions.get((route,m.group('segment')),unknown)
         elif m.group('name') is not None:
             la, lo = dms(m.group('lat')), dms(m.group('lon'))
             pt = {'id': point_id(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
             if pt and prev and pend:
                 lower, upper = level_ft(pend.get('lo')), level_ft(pend.get('up'))
-                out.append({'route': route, 'a': prev, 'b': pt, 'lower': lower, 'upper': upper, 'nm': pend.get('nm'), 'trk': pend.get('trk')})
+                facts={k:v for k,v in direction.items() if k!='_endpoints'}
+                if facts.get('dir') and direction.get('_endpoints')!=[prev,pt]:
+                    facts={'directionUnread':['unmatched-direction-endpoints']}
+                out.append({'route': route, 'a': prev, 'b': pt, 'lower': lower, 'upper': upper, 'nm': pend.get('nm'), 'trk': pend.get('trk'), **facts})
             prev, pend = pt, {}
+            direction=unknown
         elif prev is not None:
             for k in ('nm', 'up', 'lo', 'trk'):
                 if m.group(k) is not None:
