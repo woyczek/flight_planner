@@ -8729,7 +8729,7 @@ def l111(c):
         if not c.count(f'[data-sheet={zone}]'):
             c.js(f"(async () => (await import('/modules/data/countries.js')).openCountryById('{zone}'))()")
             c.js("(async () => (await import('/modules/data/panels.js')).renderBuild())()")
-        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-source]')", timeout=15000, what=f'the sheet of {zone}')
+        c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-source]')", timeout=10000, what=f'the sheet of {zone}')
 
     # France: the SIA and DIRCAM both carry a known reason in the catalogue (AeroDB 6e27a6a8a): both are said, in the four languages
     open_sheet('fr')
