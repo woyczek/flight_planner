@@ -8,13 +8,59 @@ import re
 from aip.html_tables import Tables, cell_text, cells, grid, MAX_PARTS
 from aip_directions import columns
 import eaip_annexe15 as core
+import aip_html_limits as limits
+import aip_html_mea as mea
+
+
+MAX_OPEN_NOTES=16      # les notes ouvertes en même temps (un « <acronym> » jamais fermé en laisserait une par cellule)
 
 
 class _Tables(Tables):
+    def __init__(self,*args,**kwargs):
+        self._note_captures=[]
+        super().__init__(*args,**kwargs)
+
     def handle_starttag(self,tag,attrs):
         super().handle_starttag(tag,attrs)
         if tag=='tr' and self.target and self.depth==self.target['depth'] and self.row is not None:
             self.row['sourceTag']=self.get_starttag_text()
+        if not self.target or (self.stack and self.stack[-1][1]):return
+        attrs=dict(attrs);destination=None;role=None
+        if tag=='p' and 'Route-segment-remark' in (attrs.get('class') or '').split() and any(t=='tfoot' for t,_ in self.stack):
+            destination=self.target.setdefault('footerNotes',[])
+        elif tag=='acronym' and self.cell is not None:
+            destination=self.cell.setdefault('inlineNotes',[])
+        elif tag=='span' and self.cell is not None:
+            roles=set((attrs.get('class') or '').split()) & {'Route-segment-upper','Route-segment-lower','Route-segment-MEA'}
+            if roles:
+                destination=self.cell.setdefault('verticalFields',[])
+                role=next(iter(roles)).removeprefix('Route-segment-') if len(roles)==1 else 'ambiguous'
+        if destination is not None:
+            if len(destination)>=64:raise ValueError('too many ENR notes')
+            if len(self._note_captures)>=MAX_OPEN_NOTES:raise ValueError('too many open ENR notes')      # Sécurité : la liste des captures ouvertes est parcourue à CHAQUE texte ; bornée, jamais quadratique
+            title=attrs.get('title') or ''
+            record={'parts':[],'characters':0,'closed':False,'title':title if len(title)<=400 else '', 'oversized':len(title)>400,'htmlDepth':len(self.stack)}
+            if role is not None:record['role']=role
+            destination.append(record);self._note_captures.append((tag,record))
+
+    def handle_data(self,text):
+        super().handle_data(text)
+        if self.stack and self.stack[-1][1]:return
+        for _,record in self._note_captures:
+            record['characters']+=len(text)
+            if record['characters']>400 or len(record['parts'])>=MAX_PARTS:record['oversized']=True
+            if not record['oversized']:record['parts'].append(text)
+
+    def handle_endtag(self,tag):
+        depth=next((i+1 for i in range(len(self.stack)-1,-1,-1) if self.stack[i][0]==tag),None)
+        for i in range(len(self._note_captures)-1,-1,-1):
+            if self._note_captures[i][0]==tag and self._note_captures[i][1]['htmlDepth']==depth:
+                self._note_captures[i][1]['closed']=True
+                del self._note_captures[i:]
+                break
+        if tag in ('td','th','tr','table') and depth is not None:      # la fin d'une cellule, d'une ligne ou d'une table ferme TOUT ce qui s'y est ouvert : une capture jamais fermée (balise manquante) ne survit pas à sa portée, elle reste « non fermée » (illisible)
+            self._note_captures=[(t,r) for t,r in self._note_captures if r['htmlDepth']<depth]
+        super().handle_endtag(tag)
 
 
 def _header(rows):
@@ -31,7 +77,7 @@ def _header(rows):
         values=cells(arrows)
         if len(values)!=2 or set(values)!={'↓','↑'}:continue
         if any(c['attrs'].get('colspan','1')!='1' or c['attrs'].get('rowspan','1')!='1' for c in arrows['cells']):continue
-        matches.append({'mode':'series-by-direction','columns':{('F' if a=='↓' else 'B'):5+j for j,a in enumerate(values)}})
+        matches.append({'mode':'series-by-direction','vertical_column':4 if ''.join(cell_text(expanded[4]).upper().split())=='UPPERANDLOWERLIMITSMEA' else None,'columns':{('F' if a=='↓' else 'B'):5+j for j,a in enumerate(values)}})
     return matches[0] if len(matches)==1 else None
 
 
@@ -44,6 +90,8 @@ def read(page,identify):
         route=table['attrs'].get('id','')
         if not re.fullmatch(r'[A-Z]{1,2}\d{1,4}[A-Z]?',route):continue
         layout=_header(table['rows'])
+        try:notes=limits.definitions(table)
+        except ValueError as e:notes={'_error':str(e)}
         for row in table['rows']:
             if 'Table-row-type-3' not in row['attrs'].get('class','').split():continue
             key=(route,row['sourceTag'])
@@ -54,7 +102,7 @@ def read(page,identify):
                     # No cut-to-fit cell can become a published permission.
                     if any(len(c['parts'])>=MAX_PARTS or len(' '.join(''.join(c['parts']).split()))>400 for c in row['cells']):
                         value={'directionUnread':['oversize-direction-row']}
-                    else:value=columns([cell_text(c) for c in expanded],layout)
+                    else:value=mea.apply(limits.apply(columns([cell_text(c) for c in expanded],layout),expanded,layout,notes),expanded,layout)
                 else:value={'directionUnread':['unsupported-direction-row-spans']}
             elif row['deleted']:value={'directionUnread':['hidden-or-deleted-direction-row']}
             if key in seen:value={'directionUnread':['duplicate-direction-row-identity']}

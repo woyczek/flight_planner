@@ -279,3 +279,44 @@ can break it, and the child then refuses (the counts of the two readings must
 agree), it never guesses. Two cases (K1179, K1180) run the real child on an invented
 PDF and refuse an oversized page; they are skipped when the optional OCR libraries
 are absent. Nothing calls the child yet.
+
+## Irish ENR 3.3: the highest usable levels and the explicit MEA
+
+The reader of the nested ENR 3.3 table (`tools/aip_html_series.py`) now also reads,
+for each leg whose direction it reads, the two vertical statements that the table
+prints.
+
+`tools/aip_html_limits.py` reads the explicit notes « Highest usable level FLnnn »:
+the footer definitions of a table and the inline references of a cell (a visible
+reference and its title) stay in their own table and cell. A note in the remarks cell
+applies to the published directions of the leg; a note in a cruising-series cell
+applies to the direction of that column only. A footer note that nothing references
+never restricts a route, a title and a definition that both exist must agree, and
+no compass word is interpreted. Only an unconditional, fully parsed statement is
+read; its maximum is INCLUSIVE and goes to `directionBands` while the published
+upper and lower columns are left as printed. A condition, another form of level, an
+unresolved or ambiguous reference, an unsupported column, conflicting values, an
+oversized text, a deleted note or a cap outside the published vertical band leaves
+the direction unknown (`directionUnread`): a truncated text is never accepted as a
+limit.
+
+`tools/aip_html_mea.py` reads an explicit minimum en-route altitude in the vertical-cell
+variant that prints one. The heading of the column, the native roles of the upper,
+lower and MEA values and the whole visible text of the cell must agree; the MEA is
+in feet and is kept apart from the published lower limit: `directionFloors` carries
+it for each direction that the source publishes, and `lower` keeps the column value.
+Deleted data, a missing or duplicate role, a unit other than feet, a condition, extra
+text, another column, a value above the column's upper limit or above the cap, and a
+cell whose bounds do not match the constructed leg leave the direction unknown.
+
+What the engine does with them (`route_engine/airway_permissions.orient`): the upper
+bound of a direction is the SMALLEST of the leg's upper limit and the cap, the lower
+bound the LARGEST of the leg's lower limit, the floor and the band. A ceiling therefore
+closes the levels above it on that direction; an MEA can only raise the floor, never
+lower it, so an MEA under the published lower limit changes nothing. Both facts are
+exported in the GeoJSON with their evidence and are checked by the direction audit
+(a failed note or MEA keeps the audit incomplete).
+
+Twenty-nine cases on the invented route Z999 (K1181-K1209, `tests/v3/cases/airnav_directions.py`)
+cover the references, the scopes, the conditions, the units, the deletions, the
+bounds and the export, and two cases (K1210, K1211) show the verdict of the engine.

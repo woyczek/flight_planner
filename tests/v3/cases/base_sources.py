@@ -1235,7 +1235,9 @@ def k70(c):
     c.eq(segs, [{'route': 'Z999', 'a': {'id': 'TSD', 'lat': 51.396, 'lon': -7.258389}, 'b': {'id': 'TSTAC', 'lat': 52.5, 'lon': -7.0}, 'lower': 7500, 'upper': 24500, 'nm': 33.0, 'trk': 18,
                      'dir': 'F', 'levelDirections': {'F': ['odd']},
                      'directionEvidence': {'method': 'series-by-direction', 'columns': [{'column': 'F', 'text': 'Odd(1)'}, {'column': 'B', 'text': ''}],
-                                          'reference': 'printed-route-point-order'}}],
+                                          'reference': 'printed-route-point-order',
+                                          'notes': [{'reference': '2', 'text': 'Highest usable level FL240', 'column': 8, 'scope': 'leg', 'upperFt': 24000, 'source': 'inline-and-footer'}]},
+                     'directionBands': {'F': {'upper': 24000, 'upperExclusive': False}}}],
          'ENR 3.3: the route Z999, one segment between its two points (a navaid is named by the code in brackets), FL075 to FL 245 in feet, distance and track', what='enr33')
     c.eq([A.level_ft(x) for x in ('FL245', 'FL 245', '3000 ft', 'GND', 'UNL', '', 'x')], [24500, 24500, 3000, 0, float('inf'), None, None], 'levels', what='levels')
     g, n, m = A.convert(p44, p33, '2026-10-29')

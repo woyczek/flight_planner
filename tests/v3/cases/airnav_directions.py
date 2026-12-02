@@ -278,3 +278,354 @@ def k1156(c):
 def k1157(c):
     A, R = _tools()
     c.eq(raises(A.point_label, 'A' * 401) is not None, True, 'refused', what='label')
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# The published CEILINGS (« Highest usable level ») and the explicit MEA of the Irish legs (the user's branch v3-eaip-resume, 989c9ad32 and b79ce9ecd), on the invented route Z999.
+# A ceiling is INCLUSIVE and is kept apart from the published column (`directionBands`); an MEA is kept apart from the published lower limit (`directionFloors`) and can only
+# RAISE the floor that the engine uses (it takes the largest lower bound and the smallest upper bound). What is conditional, conflicting or unresolved leaves the direction unknown.
+NOTE = '<acronym title="Highest usable level FL240 ">(2) </acronym>'
+
+
+def band(p):
+    A, R = _tools()
+    return A.parse_enr33(p)[0]
+
+
+def with_mea(value='9000 FT', paragraph=None):
+    import re
+    note = paragraph if paragraph is not None else '<p>MEA= <span class="Route-segment-MEA">' + value + '</span></p>'
+    pattern = r'(<span[^>]*class="Route-segment-lower"[^>]*>[^<]*</span></td></tr></tbody></table></div>)'
+    result, n = re.subn(pattern, lambda m: m[1] + note, page())
+    assert n == 1
+    return result
+
+
+@case('K1181', 'Irish ceilings (1): an inclusive cap is distinct from the published column — the upper limit stays FL245, the cap FL240 is in `directionBands` (inclusive), with its evidence (reference, scope, value)',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_inclusive_cap_is_distinct_from_the_published_column`, the invented route Z999')
+def k1181(c):
+    s = band(page())
+    n = s['directionEvidence']['notes'][0]
+    c.eq(((s['lower'], s['upper']), s['directionBands'], (n['reference'], n['scope'], n['upperFt'])), ((7500, 24500), {'F': {'upper': 24000, 'upperExclusive': False}}, ('2', 'leg', 24000)), 'the column unchanged, the cap apart, its evidence', what='cap')
+
+
+@case('K1182', 'Irish ceilings (2): a note of the whole leg applies to both published directions — and the engine accepts the metadata',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_whole_leg_cap_applies_to_both_published_directions`, the invented route Z999')
+def k1182(c):
+    _tools()
+    from route_engine.directions import valid_metadata
+    s = band(series(page(), 'Odd', 'Even'))
+    c.eq((s['directionBands'], bool(valid_metadata(s))), ({f: {'upper': 24000, 'upperExclusive': False} for f in ('F', 'B')}, True), 'both directions, valid for the engine', what='both')
+
+
+@case('K1183', 'Irish ceilings (3): the column of a note and the reversed header own the scope — a note in the forward series cell caps the forward direction only; the reversed arrows give the backward direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_direction_column_and_reversed_header_own_the_scope`, the invented route Z999')
+def k1183(c):
+    p = series(page(), 'Odd', 'Even').replace(NOTE, '')
+    p = p.replace('<span>Odd<acronym', '<span>Odd' + NOTE + '<acronym')
+    first = set(band(p)['directionBands'])
+    second = set(band(p.replace('<th>↓</th><th>↑</th>', '<th>↑</th><th>↓</th>'))['directionBands'])
+    c.eq((first, second), ({'F'}, {'B'}), 'forward, then backward when the arrows are swapped', what='scope')
+
+
+@case('K1184', 'Irish ceilings (4): an unreferenced footer note is never applied — without the reference in the leg the direction stays and no cap is written',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_unreferenced_footer_is_never_applied`, the invented route Z999')
+def k1184(c):
+    s = band(page().replace(NOTE, ''))
+    c.eq(('directionBands' in s, s['dir']), (False, 'F'), 'no cap, the direction kept', what='unreferenced')
+
+
+@case('K1185', 'Irish ceilings (5): a visible reference resolves its own footer without a title — the cap is read, its source says « footer »',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_visible_reference_resolves_its_own_footer_without_a_title`, the invented route Z999')
+def k1185(c):
+    s = band(page().replace(NOTE, '<acronym>(2)</acronym>'))
+    c.eq((s['directionBands']['F']['upper'], s['directionEvidence']['notes'][0]['source']), (24000, 'footer'), 'the cap from the footer', what='footer')
+
+
+@case('K1186', 'Irish ceilings (6): an inline note stays explicit without a footer — the cap is read, its source says « inline-title »',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_inline_note_remains_explicit_without_a_footer`, the invented route Z999')
+def k1186(c):
+    import re
+    s = band(re.sub(r'<tfoot>.*?</tfoot>', '', page(), flags=re.S))
+    c.eq((s['directionBands']['F']['upper'], s['directionEvidence']['notes'][0]['source']), (24000, 'inline-title'), 'the cap from the title', what='inline')
+
+
+@case('K1187', 'Irish ceilings (7): a condition, another wording, a text with no spaces and a title that disagrees with the footer leave the direction UNKNOWN — no direction, no cap, the reason says the note',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_conditions_and_disagreeing_definitions_stay_unknown`, the invented route Z999')
+def k1187(c):
+    got = []
+    for p in (page().replace('Highest usable level FL240', 'Highest usable level FL240 if cleared'), page().replace('Highest usable level FL240', 'Maximum usable level FL240'),
+              page().replace('Highest usable level FL240', 'HighestusablelevelFL240'), page().replace('title="Highest usable level FL240 "', 'title="Highest usable level FL090"')):
+        s = band(p)
+        got.append(('dir' in s, 'directionBands' in s, 'published-level-note' in s['directionUnread'][0]))
+    c.eq(got, [(False, False, True)] * 4, 'unknown in the four cases', what='unknown')
+
+
+@case('K1188', 'Irish ceilings (8): a duplicated definition is ambiguous — no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_duplicate_definition_is_ambiguous`, the invented route Z999')
+def k1188(c):
+    import re
+    p = page()
+    record = re.search(r'<p[^>]*Route-segment-remark[^>]*>.*?</p>', p)[0]
+    c.eq('dir' in band(p.replace(record, record + record)), False, 'unknown', what='duplicate')
+
+
+@case('K1189', 'Irish ceilings (9): an unresolved reference is not a permission — no footer and a reference with no title: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_unresolved_reference_is_not_a_permission`, the invented route Z999')
+def k1189(c):
+    import re
+    p = re.sub(r'<tfoot>.*?</tfoot>', '', page(), flags=re.S).replace(NOTE, '<acronym>(2)</acronym>')
+    c.eq('dir' in band(p), False, 'unknown', what='unresolved')
+
+
+@case('K1190', 'Irish ceilings (10): the same reference number does not cross tables — two routes with the same « (2) » have each their own cap (FL240, FL090)',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_same_reference_number_does_not_cross_tables`, the invented route Z999')
+def k1190(c):
+    A, R = _tools()
+    p = page() + page().replace('Z999', 'Y998').replace('Highest usable level FL240', 'Highest usable level FL090')
+    a, b = A.parse_enr33(p)
+    c.eq((a['directionBands']['F']['upper'], b['directionBands']['F']['upper']), (24000, 9000), 'each its own', what='tables')
+
+
+@case('K1191', 'Irish ceilings (11): an unknown column scope is refused — the note moved into the upper-limit cell: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_unknown_column_scope_is_refused`, the invented route Z999')
+def k1191(c):
+    import re
+    p = page().replace(NOTE, '')
+    upper = re.search(r'<span[^>]*class="Route-segment-upper"[^>]*>[^<]*</span>', p)[0]
+    c.eq('dir' in band(p.replace(upper, upper + NOTE)), False, 'unknown', what='scope')
+
+
+@case('K1192', 'Irish ceilings (12): a cap outside the published vertical band is refused — FL050 under the lower limit, FL250 over the upper limit: no direction, reason `inconsistent-published-level-note`',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_cap_outside_published_vertical_band_is_refused`, the invented route Z999')
+def k1192(c):
+    got = []
+    for level in ('050', '250'):
+        s = band(page().replace('Highest usable level FL240', 'Highest usable level FL' + level))
+        got.append(('dir' in s, s['directionUnread']))
+    c.eq(got, [(False, ['inconsistent-published-level-note'])] * 2, 'refused', what='outside')
+
+
+@case('K1193', 'Irish ceilings (13): a deleted note does not restrict the visible leg — no cap',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_deleted_note_does_not_restrict_the_visible_leg`, the invented route Z999')
+def k1193(c):
+    p = page().replace(NOTE, NOTE.replace('<acronym ', '<acronym class="deleted" '))
+    c.eq('directionBands' in band(p), False, 'no cap', what='deleted')
+
+
+@case('K1194', 'Irish ceilings (14): a bad marker and an oversized content are never cut into limits — « (x) », a title of 401 characters: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_bad_marker_and_oversized_content_are_never_cut_into_limits`, the invented route Z999')
+def k1194(c):
+    got = ['dir' in band(p) for p in (page().replace(NOTE, NOTE.replace('(2)', '(x)')), page().replace('title="Highest usable level FL240 "', 'title="Highest usable level FL240 ' + 'x' * 401 + '"'))]
+    c.eq(got, [False, False], 'unknown', what='bounds')
+
+
+@case('K1195', 'Irish ceilings (15): the GeoJSON keeps the cap, and a note that fails keeps the unknown audit — complete when read, one unknown (and not complete) for a condition',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (989c9ad32): `test_geojson_keeps_the_cap_and_failed_notes_keep_unknown_audit`, the invented route Z999')
+def k1195(c):
+    A, R = _tools()
+    p44 = (FIX / 'EI-ENR-4.4-extract.html').read_text(encoding='utf-8')
+    g, _, _ = A.convert(p44, page(), '2026-10-29')
+    prop = next(f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway')
+    first = (prop['directionBands']['F']['upper'], g['directionAudit']['complete'])
+    g, _, _ = A.convert(p44, page().replace('Highest usable level FL240', 'Highest usable level FL240 when active'), '2026-10-29')
+    c.eq((first, g['directionAudit']['unknown'], g['directionAudit']['complete']), ((24000, True), 1, False), 'kept; failed note: one unknown', what='export')
+
+
+@case('K1196', 'Irish MEA (1): an MEA is not the airway lower limit — 5000 ft is kept in `directionFloors` while the column lower stays 7500; the evidence says MEA; no internal field leaks',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_mea_is_not_the_airway_lower_limit`, the invented route Z999')
+def k1196(c):
+    s = band(with_mea('5000 FT'))
+    m = s['directionEvidence']['minima'][0]
+    c.eq(((s['lower'], s['upper']), s['directionFloors'], (m['type'], m['minimumFt']), '_verticalBounds' in s), ((7500, 24500), {'F': 5000}, ('MEA', 5000), False), 'apart from the column', what='mea')
+
+
+@case('K1197', 'Irish MEA (2): a higher MEA is retained without overwriting the column — the lower stays 7500, the floor is 9000, the cap stays FL240',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_higher_mea_is_retained_without_overwriting_the_column`, the invented route Z999')
+def k1197(c):
+    s = band(with_mea())
+    c.eq((s['lower'], s['directionFloors']['F'], s['directionBands']['F']['upper']), (7500, 9000, 24000), 'the three apart', what='higher')
+
+
+@case('K1198', 'Irish MEA (3): an MEA applies only to the published directions — both when the two are published, the backward one only when only that one is',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_mea_applies_only_to_published_directions`, the invented route Z999')
+def k1198(c):
+    c.eq((band(series(with_mea(), 'Odd', 'Even'))['directionFloors'], band(series(with_mea(), '', 'Even'))['directionFloors']), ({'F': 9000, 'B': 9000}, {'B': 9000}), 'by published direction', what='directions')
+
+
+@case('K1199', 'Irish MEA (4): unknown units, conditions and numbers stay unknown — no unit, metres, a flight level, a height above the ground, a condition, negative, zero, over 100,000, letter O: no direction, no floor',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_unknown_units_conditions_and_numbers_remain_unknown`, the invented route Z999')
+def k1199(c):
+    values = ('5000', '5000 M', 'FL050', '5000 FT AGL', '5000 FT WHEN ACTIVE', '-5000 FT', '0 FT', '100001 FT', '5OOO FT')
+    got = {v: ('dir' in band(with_mea(v)), 'directionFloors' in band(with_mea(v))) for v in values}
+    c.eq(got, {v: (False, False) for v in values}, 'nine values, none read', what='units')
+
+
+@case('K1200', 'Irish MEA (5): the native role and the printed label are BOTH required — a label with no native role, and a role with no printed label: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_native_role_and_printed_label_are_both_required`, the invented route Z999')
+def k1200(c):
+    got = ['dir' in band(with_mea(paragraph=x)) for x in ('<p>MEA= <span>9000 FT</span></p>', '<p><span class="Route-segment-MEA">9000 FT</span></p>')]
+    c.eq(got, [False, False], 'unknown', what='roles')
+
+
+@case('K1201', 'Irish MEA (6): a wrong header or column does not supply a minimum — another heading for the column, or the MEA put in another cell: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_wrong_header_or_column_does_not_supply_a_minimum`, the invented route Z999')
+def k1201(c):
+    import re
+    p, n = re.subn(r'Upper and Lower limits\s+MEA', 'Other data', with_mea())
+    paragraph = '<p>MEA= <span class="Route-segment-MEA">9000 FT</span></p>'
+    q = page().replace('<td><p id=', '<td>' + paragraph + '<p id=', 1)
+    c.eq((n, 'dir' in band(p), 'dir' in band(q)), (1, False, False), 'unknown in both', what='column')
+
+
+@case('K1202', 'Irish MEA (7): an MEA above the column or the referenced cap is refused — 24,200 ft (above the cap FL240) and 25,000 ft: no direction, reason `published-MEA:`',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_mea_above_column_or_referenced_cap_is_refused`, the invented route Z999')
+def k1202(c):
+    got = []
+    for value in ('24200 FT', '25000 FT'):
+        s = band(with_mea(value))
+        got.append(('dir' in s, 'published-MEA:' in s['directionUnread'][0]))
+    c.eq(got, [(False, True)] * 2, 'refused', what='above')
+
+
+@case('K1203', 'Irish MEA (8): duplicate fields and extra text are not flattened — the MEA twice, a sentence after it: no direction',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_duplicate_fields_and_extra_text_are_not_flattened`, the invented route Z999')
+def k1203(c):
+    para = '<p>MEA= <span class="Route-segment-MEA">9000 FT</span></p>'
+    got = ['dir' in band(with_mea(paragraph=x)) for x in (para + para, para + 'temporary condition')]
+    c.eq(got, [False, False], 'unknown', what='duplicate')
+
+
+@case('K1204', 'Irish MEA (9): a minimum does not leak to another route — the same page twice with another route name: the floor is on the first only',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_minimum_does_not_leak_to_another_route`, the invented route Z999')
+def k1204(c):
+    A, R = _tools()
+    a, b = A.parse_enr33(with_mea('5000 FT') + page().replace('Z999', 'Y998'))
+    c.eq((a['directionFloors'], 'directionFloors' in b), ({'F': 5000}, False), 'no leak', what='leak')
+
+
+@case('K1205', 'Irish MEA (10): nested markup is read until the owning span closes — bold or a span inside is read, a trailing condition after the span is not',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_nested_markup_is_read_until_the_owning_span_closes`, the invented route Z999')
+def k1205(c):
+    first = band(with_mea('<b>9000</b> FT'))['directionFloors']
+    second = band(with_mea('<span>9000</span> FT'))['directionFloors']
+    c.eq((first, second, 'dir' in band(with_mea('<span>9000 FT</span> WHEN ACTIVE'))), ({'F': 9000}, {'F': 9000}, False), 'read, read, refused', what='nested')
+
+
+@case('K1206', 'Irish MEA (11): deleted data does not create a floor — a deleted paragraph leaves the direction and no floor; a deleted value inside is unknown',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_deleted_data_does_not_create_a_floor`, the invented route Z999')
+def k1206(c):
+    s = band(with_mea(paragraph='<p class="deleted">MEA= <span class="Route-segment-MEA">9000 FT</span></p>'))
+    t = band(with_mea(paragraph='<p>MEA= <span class="Route-segment-MEA deleted">9000 FT</span></p>'))
+    c.eq((s['dir'], 'directionFloors' in s, 'dir' in t), ('F', False, False), 'deleted', what='deleted')
+
+
+@case('K1207', 'Irish MEA (12): the vertical bounds must match the constructed leg — a cell whose bounds the reader cannot tie to the leg (another quoting of the class): no direction, `unmatched-vertical-bounds`',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_vertical_bounds_must_match_the_constructed_edge`, the invented route Z999')
+def k1207(c):
+    s = band(with_mea().replace('class="Route-segment-upper"', "class='Route-segment-upper'"))
+    c.eq(('dir' in s, s['directionUnread']), (False, ['unmatched-vertical-bounds']), 'refused', what='bounds')
+
+
+@case('K1208', 'Irish MEA (13): the serialized export keeps the minimum and the maximum — the floor 9000, the cap 24000, the lower 7500, valid for the engine, the audit complete',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_serialized_export_preserves_minimum_and_maximum`, the invented route Z999')
+def k1208(c):
+    import json
+    A, R = _tools()
+    from route_engine.directions import valid_metadata
+    p44 = (FIX / 'EI-ENR-4.4-extract.html').read_text(encoding='utf-8')
+    g, _, _ = A.convert(p44, with_mea(), '2026-10-29')
+    g = json.loads(json.dumps(g, allow_nan=False))
+    prop = next(f['properties'] for f in g['features'] if f['properties']['sog'] == 'airway')
+    c.eq((prop['directionFloors'], prop['directionBands']['F']['upper'], prop['lower'], bool(valid_metadata(prop)), g['directionAudit']['complete']), ({'F': 9000}, 24000, 7500, True, True), 'kept through the JSON', what='export')
+
+
+@case('K1209', 'Irish MEA (14): an unread MEA cannot keep a complete direction audit — metres: one unknown, not complete',
+      'K', static=True, tags=('airnav',),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): `test_unread_mea_cannot_keep_a_complete_direction_audit`, the invented route Z999')
+def k1209(c):
+    A, R = _tools()
+    p44 = (FIX / 'EI-ENR-4.4-extract.html').read_text(encoding='utf-8')
+    g, _, _ = A.convert(p44, with_mea('9000 M'), '2026-10-29')
+    c.eq((g['directionAudit']['complete'], g['directionAudit']['unknown']), (False, 1), 'not complete', what='audit')
+
+
+@case('K1210', 'Irish ceilings and the engine (1): a published ceiling CHANGES the verdict — on the invented leg (column FL075 to FL245, even series forward) with the cap FL230: FL220 is open and FL240 is closed, whereas without the cap FL240 is open; the engine takes the smallest of the two upper bounds',
+      'K', static=True, tags=('airnav', 'airway-permissions'),
+      rule='SOG-0770 / the user\'s branch v3-eaip-resume (989c9ad32): the cap enters `airway_permissions.orient` (`highs`: `upper` of the leg and `directionBands.upper`), the test of the level of the graph is `Nav.level`')
+def k1210(c):
+    A, R = _tools()
+    from route_engine import airway_permissions as AP, engine as E
+
+    def open_at(page_text, level):
+        leg = A.parse_enr33(page_text)[0]
+        return E.Nav.level(AP.orient(AP.record(leg, 1, 2, 33.0, 'ie', '2026-10-29'), 'F'), level)
+    even = series(page(), 'Even', '')
+    capped = even.replace('FL240', 'FL230')
+    c.eq(((open_at(capped, 220), open_at(capped, 240)), (open_at(even.replace(NOTE, ''), 220), open_at(even.replace(NOTE, ''), 240))), ((True, False), (True, True)),
+         'with the cap FL230: FL220 open, FL240 closed; without a cap (the reader before): both open', what='ceiling')
+
+
+@case('K1211', 'Irish MEA and the engine (2): an MEA can only RAISE the floor — 5000 ft under the column lower limit (7500) changes nothing (FL070 stays closed, FL090 open); 11000 ft above it closes FL090 and keeps FL110 open (odd series)',
+      'K', static=True, tags=('airnav', 'airway-permissions'),
+      rule='the user\'s branch v3-eaip-resume (b79ce9ecd): « une MEA ne peut qu\'élever le plancher » — `orient` takes the largest of `lower`, `directionFloors` and the band; the test of the level is `Nav.level`')
+def k1211(c):
+    A, R = _tools()
+    from route_engine import airway_permissions as AP, engine as E
+
+    def open_at(page_text, level):
+        leg = A.parse_enr33(page_text)[0]
+        return E.Nav.level(AP.orient(AP.record(leg, 1, 2, 33.0, 'ie', '2026-10-29'), 'F'), level)
+    low, high = with_mea('5000 FT'), with_mea('11000 FT')
+    c.eq(((open_at(low, 70), open_at(low, 90)), (open_at(high, 90), open_at(high, 110))), ((False, True), (False, True)), 'a lower MEA changes nothing; a higher one raises the floor', what='floor')
+
+
+@case('K1215', 'Irish ENR notes (4): a page of notes that are never closed does not freeze the launcher — 500 rows of 20 cells, each with an « acronym » that no tag closes (about 300 KB), is read in a fraction of a second and no note stays open after its row (the list of the open captures was walked at EVERY text and grew with every cell: 5.5 s for this page, hours for the 8 MB allowed, `re` and the parser holding the GIL); at most 16 notes open at once',
+      'K', static=True, tags=('airnav',),
+      rule='Security (2 Dec 2026): `_note_captures` was emptied only when the closing tag matched; the remedy: the end of a cell, a row or a table closes what was opened inside, and more than 16 open notes raise')
+def k1215(c):
+    import time
+    A, R = _tools()
+    import aip_html_series
+    cell = '<td><acronym title="x">a</td>'
+    page = '<table class="ENR-table" id="Z999"><tbody>' + ('<tr class="Table-row-type-3">' + cell * 20 + '</tr>') * 500 + '</tbody></table>'
+    start = time.perf_counter()
+    tables = aip_html_series._Tables(page, {'ENR-table'})
+    elapsed = time.perf_counter() - start
+    c.eq((len(tables._note_captures), elapsed < 0.5), (0, True), f'no note left open, in under half a second ({elapsed:.2f} s measured; 5.5 s before the remedy)', what='unclosed notes')
+    # the bound on the notes open at the same time: one cell with nested unclosed acronyms
+    nested = '<table class="ENR-table" id="Z999"><tbody><tr><td>' + '<acronym title="x">a' * 40 + '</td></tr></tbody></table>'
+    try:
+        aip_html_series._Tables(nested, {'ENR-table'})
+        got = 'read'
+    except ValueError as e:
+        got = str(e)
+    c.eq(got, 'too many open ENR notes', 'forty notes open at once in a cell: refused', what='open bound')
