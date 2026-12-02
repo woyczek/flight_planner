@@ -270,3 +270,33 @@ def k1051(c):
     c.eq((fragment(pub['label']), sorted(pub), 'consequence' in g, pub['kind']), (True, ['id', 'kind', 'label'], False, 'absent'), 'the words are a FRAGMENT in each of the four languages [fr, en, de, es], in the form of the lines of versions 29 to 31, and the table carries no key of consequence', what='words')
     c.eq(pub['label'][0], 'niveaux des voies publiés par sens (absents aujourd’hui)', 'the fragment of the ergonomist, in French', what='fr')
     c.eq(sorted(z for z, i in {(zone[s], s) for s in wanted} if G.pending(z, 31, [i], lambda x: True)['redo']), ['at', 'ch', 'cz', 'dk', 'ee', 'fi', 'it', 'lv', 'nl', 'no', 'si', 'sk'], 'the zones touched, in clear: Austria, Switzerland, Czech Republic, Denmark, Estonia, Finland, Italy, Latvia, Netherlands, Norway, Slovenia, Slovakia', what='zones')
+
+
+@case('K1213', 'Airway permissions (12): the reason for a level refused by a published CEILING, from end to end in the engine — on an invented base whose leg carries a ceiling FL240, the typed route at FL240 has no violation and at FL250 has ONE: the exact text « Tronçon A1 ABCDE–FGHIJ : niveau FL250 hors de la bande FL100–FL240 de la voie, au-dessus du plafond FL240 (cycle 2026-11-26, zone zz) », and the bounds of the leg of the answer are the bounds APPLIED (the ceiling), not those of the column',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0777 (the ergonomist, 2 Dec 2026, point 3): the phrase that v3 says for a level refused by the upper bound of a leg, and whether the bounds written are those of the note')
+def k1213(c):
+    A, E, fra, level_rule, plan = _tools()
+    facts = {'dir': 'F', 'directionBands': {'F': {'upper': 24000, 'upperExclusive': False}}}
+    with published(facts=facts) as (root, _nav, rad_file, fra_file):
+        ok = plan.compute(request(fl=240), str(root), str(rad_file), str(fra_file))['primary']
+        bad = plan.compute(request(fl=250), str(root), str(rad_file), str(fra_file))['primary']
+    leg = next(l for l in bad['legs'] if l.get('via') == 'A1')
+    c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
+         ([], [('other', 'Tronçon A1 ABCDE–FGHIJ : niveau FL250 hors de la bande FL100–FL240 de la voie, au-dessus du plafond FL240 (cycle 2026-11-26, zone zz)')], (10000, 24000)),
+         'FL240 is the inclusive cap: open; FL250: the exact text; the bounds applied (the cap, not the column 66000)', what='ceiling reason')
+
+
+@case('K1214', 'Airway permissions (13): the reason for a level under a published FLOOR (an explicit MEA), from end to end in the engine — on an invented base whose leg carries a floor of 12,000 ft, the typed route at FL120 has no violation and at FL110 has ONE: « A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft). », and the lower bound of the leg of the answer is the floor APPLIED (12,000), not the column\'s (10,000)',
+      'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0777 (the ergonomist, 2 Dec 2026, point 3 for the two bounds): the phrase that v3 says for a level refused by the lower bound of a leg, and whether the bound written is the one of the note')
+def k1214(c):
+    A, E, fra, level_rule, plan = _tools()
+    facts = {'dir': 'F', 'directionFloors': {'F': 12000}}
+    with published(facts=facts) as (root, _nav, rad_file, fra_file):
+        ok = plan.compute(request(fl=120), str(root), str(rad_file), str(fra_file))['primary']
+        bad = plan.compute(request(fl=110), str(root), str(rad_file), str(fra_file))['primary']
+    leg = next(l for l in bad['legs'] if l.get('via') == 'A1')
+    c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
+         ([], [('other', 'A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft).')], (12000, 66000)),
+         'FL120 is the floor: open; FL110: the exact text; the bound applied (the floor 12000, not the column 10000)', what='floor reason')

@@ -4247,16 +4247,18 @@ def k1159(c):
         put(json.dumps({'type': 'FeatureCollection', 'features': []}))      # the file as it was written BEFORE the direction was read: no `directionAudit`
         _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'], personal=['anscr'])
         got = read(['airnav', 'anscr'])
-        c.eq(got['ie'][1], ([], ['ie-airway-direction'], []), 'the file has no audit: an UPDATE is offered (the source is declared), never a reread', what='update')
+        c.eq(got['ie'][1], ([], ['ie-airway-direction', 'ie-airway-ceilings'], []), 'the file has neither the audit nor the level notes: the TWO lines are offered, as UPDATES (the source is declared), never a reread', what='update')
         c.eq(got['cz'][1], ([], [], []), 'another country is not offered it', what='other country')
         gain = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ie'], 'personal': ['airnav', 'anscr']}), ctx)['zones']['ie']['gains']['update'][0]
         profile = importlib.import_module('aip.sources').load()['airnav']
+        both = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ie'], 'personal': ['airnav', 'anscr']}), ctx)['zones']['ie']['gains']['update']
+        c.eq(({g['source'] for g in both}, {g['pages'] for g in both}), ({'airnav'}, {2}), 'the two lines name the SAME source and the same two documents: ONE gesture, ONE download (the screen counts the pages of a source once)', what='one gesture')
         c.eq((gain['source'], gain['pages'], gain['pages'] == len(profile['layout']['parts']), sorted(gain)), ('airnav', 2, True, ['id', 'kind', 'label', 'pages', 'source']),
              '« Avec téléchargement de {n} pages » : n is COUNTED on the profile (the documents of `layout.parts`: ENR 3.3 and ENR 4.4), never written; the page AIM that finds the edition is the means, not a page', what='pages')
         c.eq(BS._pieces_only(str(data), 'ie', {'airnav'}, ctx), {'airnav'}, 'the gesture of a country up to date that lacks only this piece asks that source ALONE (no other page, no reread)', what='pieces only')
         put(json.dumps({'type': 'FeatureCollection', 'features': []}), personal=())      # the country BUILT without the tick: the build did not read the file of airnav
         got = read([])
-        c.eq(got['ie'], ('up-to-date', ([], [], ['ie-airway-direction'])), 'built without the tick, the box not declaring the personal source: the update would not read it, the gain waits for the tick (no update, no reread)', what='waits')
+        c.eq(got['ie'], ('up-to-date', ([], [], ['ie-airway-direction', 'ie-airway-ceilings'])), 'built without the tick, the box not declaring the personal source: the update would not read it, the gain waits for the tick (no update, no reread)', what='waits')
         # the piece of France (a path, a source that is not personal) is UNCHANGED: an update, with its source and no `pages`, whatever the box says
         _built_with_record(data, ST, BA, SB, cur, 'fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])
         for personal in ([], ['airnav', 'anscr']):
@@ -4265,10 +4267,12 @@ def k1159(c):
             c.eq((len(piece), piece[0]['source'], 'pages' in piece[0], [g['id'] for g in fr['waitsTick']]), (1, 'enr51', False, []), 'the piece of France: still an update, its source, no number of pages, never waiting for a tick', what='france ' + str(len(personal)))
         # the file carries the audit: the piece is there
         put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}}))
-        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], [], []), 'the file carries its audit: nothing is offered', what='present')
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], ['ie-airway-ceilings'], []), 'a file read WITH the direction but WITHOUT the level notes (no `levelNotes`): only the ceilings line is offered (red without the line)', what='audit only')
+        put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}, 'levelNotes': {'ceilings': 0, 'minima': 0}}))
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], [], []), 'the file carries both marks: nothing is offered', what='present')
         # an unreadable or oversize file has no audit
         put('[' * 70000)
-        c.eq(read(['airnav', 'anscr'])['ie'][1][1], ['ie-airway-direction'], 'an unreadable file has no direction: the update is offered', what='unreadable')
+        c.eq(read(['airnav', 'anscr'])['ie'][1][1], ['ie-airway-direction', 'ie-airway-ceilings'], 'an unreadable file has neither: both lines are offered', what='unreadable')
 
 
 @case('K1160', 'Ireland download (SOG-0777): the edition in force is read AGAIN when the file that the workstation holds was written before the direction was read (no `directionAudit`) — the same three requests to the same host as a new edition; with the audit it is not read again (one request); all or nothing: a refusal of the host, a page that gives no point or no leg leave the file in place, byte for byte',
@@ -4300,6 +4304,11 @@ def k1160(c):
         with _Net(AF, {'aeronautical-information-management': aim.encode()}) as net2:
             out2, err2 = AF.airnav(str(data))
         c.eq((err2, [f['unchanged'] for f in out2], len(net2.calls)), ([], [True], 1), 'with the audit: not read again, only the AIM page is asked', what='unchanged')
+        # a file read WITH the direction but WITHOUT the level notes is read again as well (the mark `levelNotes` is the second line of the gain)
+        path.write_text(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}}), encoding='utf-8')
+        with _Net(AF, routes) as net3:
+            out3, err3 = AF.airnav(str(data))
+        c.eq((err3, [f['unchanged'] for f in out3], len(net3.calls), 'levelNotes' in json.loads(path.read_text(encoding='utf-8'))), ([], [False], 3, True), 'the audit without the level notes: read again (three requests), the mark is written', what='audit only')
         for odd in ('[' * 70000, '[]', 'not json'):
             path.write_text(odd, encoding='utf-8')
             c.eq(AF.airnav_has_direction(str(path)), False, 'an unreadable file, a list or a text has no direction: read again', what='odd ' + odd[:6])
