@@ -4536,3 +4536,44 @@ def k550(c):
       rule='Sécurisation, on the 5000-sign free text of the recette: same guard as recette/verdict (K650) for the answers to the points to decide; red before: the file passes 2 Mio')
 def k551(c):
     _rec_big(c, 'decision', 'DECISIONS_REPONSES.json', 'sog-decisions/1', lambda n: f'Q-{n:04d}', lambda t: {'choice': 0, 'text': t})
+
+
+@case('K1219', 'Scope of the maps, the state PER KIND of this workstation (lot 2 Périmètre): `base/scope` gives, per zone, `kinds` = the six sorts (airways and points, SID, STAR, approaches, VFR charts, ground; the sorts to come are in `sorts`), each `{ state, held, … , sources, gesture }` of the closed lists, derived by the table of the scope and nothing more read — on an invented base, France holds 25 airways read and its procedures partly (a page not read), the register reads STARs for Canada with no SID, no value is a path or a file name, and the keys of `kinds` are the sorts of the table',
+      'K', static=True,
+      rule='lot 2 Périmètre (the ergonomist, 2 Dec 2026, lot 2 of the scope view): the state of THIS workstation by type, with closed values, bounded, no path nor file name; the answer of the existing verb, no new reading')
+def k1219(c):
+    RJ, _B, _AF, _DS = _mods()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import scope_rows as R
+    import scope_table as T
+    fn, _check = RJ.REGISTRY[('base', 'scope')]
+
+    def w(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+    seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+    aero = lambda *codes: {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[a, a, 40.0, 1.0, 10, 0, 0] for a in codes]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        now = T.base_state.parser_version()
+        for name, rows, codes in (('fr', [seg(i) for i in range(25)], ('LFAA',)), ('ca', [], ('CYAA',))):
+            for kind, doc in (('airways', rows), ('airspaces', []), ('points', []), ('aeroindex', aero(*codes))):
+                w(os.path.join(data, 'sia', 'base', name, '2026-11-26', kind + '.json'), {'schema': 2, 'data': doc})
+            w(os.path.join(data, 'sia', 'base', name, '2026-11-26', 'meta.json'), {'schema': 2, 'zone': name, 'cycle': '2026-11-26', 'kind': 'meta', 'parserVersion': now, 'data': {}})
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {'fr': {'cycle': '2026-11-26', 'prefixes': ['LF']}, 'ca': {'cycle': '2026-11-26', 'prefixes': ['CY']}}})
+        w(os.path.join(data, 'proc', '2026-11-26', 'index.json'), {'schema': 1, 'aerodromes': {'CYAA': {'SID': 0, 'STAR': 2, 'APP': 0, 'status': 'official'}, 'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'official'}}})
+        w(os.path.join(data, 'proc', 'manual', 'index.json'), {'schema': 1, 'aerodromes': {'LFAA': {'SID': 1, 'STAR': 1, 'APP': 1, 'status': 'check', 'pages_unread': 4, 'doubt': 0, 'partial': 0}}})
+        answer = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+        table = T.build(data)
+    kinds = {zn: v['kinds'] for zn, v in answer['zones'].items()}
+    flat = [x for ks in kinds.values() for k in ks.values() for x in k.values()]
+    strings = [x for v in flat for x in (v if isinstance(v, list) else [v]) if isinstance(x, str)]
+    c.eq((answer['scope']['sorts'], answer['scope']['kindStates'], all(list(ks) == list(R.SORTS) for ks in kinds.values())), (list(R.SORTS), list(R.STATES), True), 'the sorts and the states of the vocabulary; every zone has exactly the sorts of the table, in its order', what='vocabulary')
+    c.eq((kinds['fr']['airways']['state'], kinds['fr']['airways']['held'], kinds['fr']['airways']['cycle'], kinds['fr']['sid']['state'], kinds['fr']['sid']['held'], kinds['fr']['sid']['flagged'], kinds['fr']['sid']['known'], kinds['fr']['sid']['gesture']),
+         ('read', 25, '2026-11-26', 'partial', 1, 1, 1, 'read-procedures'), 'France: 25 airways read at the cycle in force; the procedures read in part (a page of the reading of the workstation is not read): a flag, the gesture to read them', what='France')
+    c.eq((kinds['ca']['sid']['state'], kinds['ca']['star']['state'], kinds['ca']['star']['held'], kinds['ca']['star']['items'], kinds['ca']['approach']['state']), ('none', 'read', 1, 2, 'none'), 'Canada: the register reads STARs, not SID nor approaches: `none` for the two, `read` for the STAR (the type is not « missing »)', what='Canada')
+    bad = [(zn, k, f) for zn, ks in kinds.items() for k, v in ks.items() for f in v if f not in ('state', 'held', 'sense', 'items', 'flagged', 'known', 'cycle', 'fallback', 'sources', 'gesture')]
+    states = [(zn, k) for zn, ks in kinds.items() for k, v in ks.items() if v['state'] not in R.STATES or v['gesture'] not in R.GESTURES]
+    c.eq((bad, states, [s for s in strings if '/' in s or chr(92) in s or s.endswith('.json')]), ([], [], []), 'only the closed fields; every state and gesture of the closed lists; no value is a path nor a file name', what='closed')
+    c.eq({st['zone']: {k: {f: v for f, v in r.items()} for k, r in st['rows'].items()} for st in table['states']}, {zn: ks for zn, ks in kinds.items()}, 'the `kinds` are the rows of the table of the scope as they are (nothing read more, nothing derived apart)', what='same as the table')
