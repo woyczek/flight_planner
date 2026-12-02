@@ -1911,8 +1911,10 @@ export const TX = {
   sumCancelled: ['Construction arrêtée ; zones déjà construites : {n}', 'Build stopped; zones already built: {n}',
     'Aufbau angehalten; bereits erstellte Zonen: {n}', 'Construcción detenida; zonas ya construidas: {n}'
   ],
-  sumInterrupted: ['Construction interrompue (le lanceur s’est arrêté)', 'Build interrupted (the launcher stopped)',
-    'Aufbau unterbrochen (der Starter wurde beendet)', 'Construcción interrumpida (el lanzador se detuvo)'
+  sumInterrupted: ['Construction interrompue (le lanceur s’est arrêté) ; zones déjà construites : {n}',
+    'Build interrupted (the launcher stopped); zones already built: {n}',
+    'Aufbau unterbrochen (der Starter wurde beendet); bereits erstellte Zonen: {n}',
+    'Construcción interrumpida (el lanzador se detuvo); zonas ya construidas: {n}'
   ],
   sumNoBrowser: ['Ni Edge ni Chrome n’ont été trouvés sur ce poste : installez l’un des deux.',
     'Neither Edge nor Chrome was found on this workstation: install one of them.',
