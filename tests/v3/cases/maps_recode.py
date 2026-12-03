@@ -4317,7 +4317,8 @@ _GEO_SHEET = """() => { const q = s => document.querySelector(s), r = e => { if 
            scrolled: sc, doc: [document.scrollingElement.scrollTop, innerHeight] } }"""
 
 
-@case('D133', 'The sheet of a space does not move the page: the profile keeps its geometry when the sheet opens and closes, nothing scrolls outside the sheet’s body, the map and the sheet keep their heights', 'D',
+@case('D133', 'The sheet of a space does not move the page: the profile keeps its geometry when the sheet opens and closes, nothing scrolls outside the sheet’s body; closed, the space stays chosen '
+      '(the geometry of the choice), a tap off any block gives back the geometry of the opening', 'D',
       tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=True,
       rule='user 10 Nov, refusal of SOG-0163 (« l\'affichage est fortement impacté, sizing vertical non recalculé »; capture 095804: in the double view the map takes the whole height and the profile sheet is reduced to its toolbar at the bottom): opening the sheet of a space must scroll the body of the sheet only (scrollIntoView scrolled every scrollable ancestor, the pane too); the profile’s width and height are the same after it closes, the sheet’s and the map’s heights never change, the sheet is where it was')
 def d133(c):
@@ -4335,7 +4336,14 @@ def d133(c):
         c.js("() => { window.__sIV = []; const o = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function () { window.__sIV.push((this.className || '').toString()); return o.apply(this, arguments) }; return true }")
         g0 = c.js(_GEO_SHEET)
         c.js("() => { window.__want = 'R'; return true }")
-        _open_space_from_profile(c, "() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && k.textContent.length > 20 }", f'the sheet of the R opens ({w} px)')
+        # the ergonomist (3 Dec 2026, train 44, (a)): the state before the sheet is « space chosen » (first tap), and closing the sheet gives
+        # it back; since 35eb0a0cc its band is a line of the profile's card that sheetFit counts: the geometry of the choice is measured here
+        _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(_SPACE_CLICK_JS, 5000)), "() => !!document.querySelector('.mp-spsel [data-spfiche]')", f'the R is chosen ({w} px)')
+        c.wait(900)
+        gc = c.js(_GEO_SHEET)
+        c.eq(gc['pc'], g0['pc'], 'chosen: the plot does not move (the band takes its own line, SOG-0790)', what=f'{w}: plot when chosen')
+        c.tap('.mp-spsel [data-spfiche]')
+        c.until("() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && k.textContent.length > 20 }", timeout=6000, what=f'the sheet of the R opens ({w} px)')
         c.wait(700)
         g1 = c.js(_GEO_SHEET)
         if w < 700:   # SOG-0364 (15 Nov, the ergonomist's second pass): on a phone the sheet takes the height of its content (half the view at most): the sheet and the map share the same page height
@@ -4351,7 +4359,18 @@ def d133(c):
         c.js("() => { const b = document.querySelector('.f-sheet-close'); if (b) b.click(); return true }")
         c.wait(900)
         g2 = c.js(_GEO_SHEET)
-        c.eq([g2['panel'], g2['box'], g2['pc']], [g0['panel'], g0['box'], g0['pc']], 'closed: the sheet, the map and the profile are exactly as at the opening (width and height of the graph)', what=f'{w}: after')
+        band = c.js("() => { const b = document.querySelector('.mp-spsel'); return { chosen: !!window.__mp.S.selSpace, band: !!b && !b.hidden && b.getBoundingClientRect().height > 0 } }")
+        c.eq(band, {'chosen': True, 'band': True}, 'closed: the space stays chosen, its band is there (one step back: the state before the sheet)', what=f'{w}: choice after the close')
+        c.eq([g2['panel'], g2['box'], g2['pc']], [gc['panel'], gc['box'], gc['pc']], 'closed: the sheet, the map and the profile exactly as just after the choice '
+             '(red before: compared with the opening, the band of the choice not counted)', what=f'{w}: after the close')
+        # a tap in the plot off any block takes the choice away: nothing is left of the sheet nor of the choice (the case's first intent)
+        pt = c.js("() => { const S = window.__mp.S, g = S.geo, r = S.profBox.getBoundingClientRect(); return { x: r.left + g.padL + (g.W - g.padL - g.padR) * .88, y: r.top + g.padT + (g.H - g.padT - g.padB) * .5 } }")   # 88 % along the route: past the R
+        c.page.mouse.click(pt['x'], pt['y'])
+        c.until("() => !window.__mp.S.selSpace && !document.querySelector('.mp-spsel [data-spfiche]')", timeout=5000, what=f'a tap off any block chooses nothing ({w} px)')
+        c.wait(900)
+        g3 = c.js(_GEO_SHEET)
+        c.eq(c.js("() => { const b = document.querySelector('.mp-spsel'); return !!b && !b.hidden && b.getBoundingClientRect().height > 0 }"), False, 'nothing chosen: no band', what=f'{w}: band')
+        c.eq([g3['panel'], g3['box'], g3['pc']], [g0['panel'], g0['box'], g0['pc']], 'nothing chosen: the sheet, the map and the profile exactly as at the opening (width and height of the graph)', what=f'{w}: unchosen')
 
 
 @case('D134', 'Profile: a tap on a space block chooses it (highlight, its name and limits and a « Sheet » button under the profile); only a second tap on it, or the button, opens the sheet; a tap elsewhere chooses nothing; the profile is never replaced without an explicit gesture', 'D',
