@@ -18,7 +18,7 @@ BASE_DEFAULT = 'origin/v3'
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
     ('tests/v3/cases/gain_proofs.py', ['K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309'], 'A line of gain is proved on invented data'),
-    ('tools/base_gains.py', ['I', 'K522', 'K523', 'K1111', 'K1302', 'K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309'], 'A line of gain is proved: the table and its proofs move together'),
+    ('tools/base_gains.py', ['I', 'K522', 'K523', 'K1111', 'K1302', 'K1312', 'K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309'], 'A line of gain is proved: the table and its proofs move together'),
     ('tests/v3/cases/proc_done.py', ['K1280'], 'A State said done reads its procedures through detection'),
     ('tests/v3/cases/proc_bounds.py', ['K1278', 'K1279'], 'Bounds of the readers of procedure pages against a hostile page'),
     ('tools/proc_rnp_star_rows.py', ['K1268', 'K1270'], 'The non-serial RNP STAR rows (taken in, nothing registers it)'),
