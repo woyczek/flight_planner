@@ -11,6 +11,7 @@ import math
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from lib import ROOT, case
 
@@ -373,3 +374,33 @@ def k1133(c):
     n = holds()
     n['glyphs'][-1]['index'] = 1
     c.eq(G.read(n)['holds'], [], 'no hold', what='identity')
+
+
+@case('K1323', 'VFR curve sampling: the bound of vertices of a path bounds the WORK of a call, not only its answer — on invented subpaths whose vertices together exceed it, the sampling stops in the subpath that crosses the bound, for straight '
+      'and for curved subpaths; exactly at the bound the answer is complete', 'K', static=True, tags=('vfr-readers',),
+      rule='Security, through the relay, 3 Dec 2026: the bound of 20,000 vertices limited the output and not the work; before any first caller of the source-vector traces, a cumulative counter in `_segments`')
+def k1323(c):
+    C, G = _tools()
+    drawn = []
+
+    def subpaths(count, step):
+        for k in range(count):
+            drawn.append(k)
+            yield ['m', [0, 0]]
+            yield step
+
+    def read(count, step):
+        drawn.clear()
+        try:
+            return sum(map(len, C._segments(subpaths(count, step), .25))), len(drawn)
+        except ValueError as e:
+            return str(e).endswith('sample bound'), len(drawn)
+
+    line, curve = ['l', [1, 0]], ['c', [0, 300], [300, 300], [300, 0]]
+    with patch.object(C, 'MAX_SAMPLES', 200):
+        one = len(C._segments([['m', [0, 0]], curve], .25)[0])
+        c.ok(2 < one <= 200, str(one), 'one invented curve alone is under the bound (the case is not vacuous)')
+        c.eq(read(100, line), (200, 100), 'a hundred straight subpaths of two vertices: exactly the bound, all answered', what='at the bound')
+        c.eq(read(5000, line), (True, 101), 'five thousand: refused in the 101st subpath, the others never drawn', what='lines')
+        c.eq(read(200 // one, curve), (200 // one * one, 200 // one), 'the curves that fit are all answered', what='curves that fit')
+        c.eq(read(5000, curve), (True, 200 // one + 1), 'five thousand curves: refused in the first one that crosses the bound', what='curves')
