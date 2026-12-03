@@ -2,9 +2,9 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-11-30",
-  "tests": 494,
-  "verdicts": 312
+  "at": "2026-12-03",
+  "tests": 525,
+  "verdicts": 313
  },
  "apps": [
   "pilote",
@@ -3299,6 +3299,19 @@
    "at": "2026-11-16T13:54:42Z"
   },
   {
+   "id": "SOG-0336",
+   "app": "maintenance",
+   "title": {
+    "fr": "Atelier VAC : le parseur entre dans le lanceur, le serveur de l'atelier disparaît, la Carte lit le JSON",
+    "en": "VAC workbench: the parser moves into the launcher, the workbench server goes away, the Map reads the JSON",
+    "de": "VAC-Werkbank: der Parser zieht in den Launcher, der Werkbank-Server entfällt, die Karte liest das JSON",
+    "es": "Taller VAC: el analizador entra en el lanzador, el servidor del taller desaparece, el Mapa lee el JSON"
+   },
+   "test": "Ouvre Anciennes pages (V2) › Route › « Vérification des cartes (procédures, VFR) » sur le poste : la carte d'un terrain s'affiche, une correction s'enregistre et se retrouve au rechargement. Au téléphone, la ligne est grisée « avec le lanceur du poste ».",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
    "id": "SOG-0337",
    "app": "maintenance",
    "title": {
@@ -6106,8 +6119,9 @@
    },
    "test": "Lance « Auto » sur un long vol transatlantique : la réponse vient en une vingtaine de secondes au plus, sans « interrompu ».",
    "since": "2026-11-26",
-   "state": "todo",
-   "delivered": "2026-11-26T21:29:47Z"
+   "state": "ok",
+   "delivered": "2026-11-26T21:29:47Z",
+   "at": "2026-11-30T16:30:28Z"
   },
   {
    "id": "SOG-0572",
@@ -6794,6 +6808,16 @@
    "delivered": "2026-11-27T21:57:33Z"
   },
   {
+   "id": "SOG-0693",
+   "app": "maintenance",
+   "title": {
+    "fr": "Signaler : coller une image dans la fenêtre d'ajout"
+   },
+   "test": "Signaler : colle une capture (Ctrl+V ou Maj+Inser) ; elle rejoint la liste des captures, avec vignette, nom et « × » ; choisis aussi un fichier : il s'ajoute à la liste sans remplacer la capture collée ; une grande capture est envoyée réduite. Signaler : joins une photo démesurée (plus de 30 000 points d'un côté) : elle est refusée et nommée comme trop grande, sans figer la page ; une photo de téléphone ordinaire (48 mégapixels, ou HEIC) passe comme avant.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
    "id": "SOG-0694",
    "app": "pilote",
    "title": {
@@ -6901,7 +6925,8 @@
    },
    "test": "Maintenance › Données, pendant une mise à jour en cours, demande-en une autre : « En attente : … » avec « Annuler », et « Votre demande partira dès qu'elle aura fini. » ; elle part seule à la fin.",
    "since": "2026-11-30",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0712",
@@ -6945,7 +6970,7 @@
    "test": "Hors connexion, avec une prévision gardée depuis plus de 12 h : « Météo de la route » dit « AROME, run du … à … h UTC (il y a … h) » ; sous 12 h, le modèle et l'heure seulement.",
    "since": "2026-11-28",
    "state": "todo",
-   "delivered": "2026-11-30T09:44:20Z"
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0716",
@@ -6967,7 +6992,7 @@
    "test": "Si un signalement n'a pas pu partir : le bloc « État » dit « {n} signalement(s) non envoyé(s) depuis le {date} » ; « Ouvrir » mène à Signaler. La ligne n'apparaît qu'après un envoi échoué.",
    "since": "2026-11-28",
    "state": "todo",
-   "delivered": "2026-11-30T09:44:20Z"
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0721",
@@ -7023,7 +7048,8 @@
    },
    "test": "Carte au téléphone (390), une route : le libellé du départ et celui de l'arrivée sont entiers, jamais coupés par le bord de l'écran.",
    "since": "2026-11-30",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0729",
@@ -7033,7 +7059,8 @@
    },
    "test": "Ouvre un écran : il paraît sans attendre le manuel ; le texte de « Comment s'en servir » paraît quand tu déplies le pli.",
    "since": "2026-11-30",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0732",
@@ -7065,7 +7092,8 @@
    },
    "test": "Carburant, deux terrains sans route calculée : au-dessus de « Copier pour Eurocontrol », la ligne « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
    "since": "2026-11-30",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0735",
@@ -7076,7 +7104,7 @@
    "test": "Une route avec un saut de plus de 1 000 NM : le saut est dit une fois, sous la route, rien au-dessus de la copie. Une route par un État lu à un cycle ancien : le pli fermé s'appelle « Ce que le contrôle ne couvre pas · données périmées » et commence par « Voies et points périmés : … ; aucune source plus récente. » ; Maintenance › Données dit la même date sur la fiche de l'État.",
    "since": "2026-11-29",
    "state": "todo",
-   "delivered": "2026-11-30T09:44:20Z"
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0736",
@@ -7087,7 +7115,7 @@
    "test": "« Copier pour Eurocontrol » : la route est copiée tout de suite, puis la notification dit « Route copiée. Le contrôle y trouve {n} écart(s) : voir sous la route. », « Route copiée. Contrôle : aucun écart détecté. » ou « Route copiée. Contrôle incomplet faute de données : à vérifier sous la route. » — jamais « aucun écart » quand la page dit « contrôle incomplet ».",
    "since": "2026-11-30",
    "state": "todo",
-   "delivered": "2026-11-30T09:44:20Z"
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0737",
@@ -7097,6 +7125,17 @@
    },
    "test": "Un vol dont l'étape dépasse l'autonomie de l'appareil : le Résultat dit « Carburant au bloc (…) au-dessus du carburant utilisable de la fiche (…) : étape hors d'autonomie. », les deux quantités dans la même unité.",
    "since": "2026-11-30",
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
+  },
+  {
+   "id": "SOG-0738",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : 17 États n'ont aucune source de voies et de points au build V3 ; leurs données vieillissent sans mise à jour"
+   },
+   "test": "Après une reconstruction avec X-Plane coché, calcule une traversée de l'Atlantique et une route par les Pays-Bas : chacune est inchangée, ou chaque écart est dit sous la route.",
+   "since": "2026-12-01",
    "state": "known"
   },
   {
@@ -7122,6 +7161,66 @@
    "delivered": "2026-11-30T08:26:59Z"
   },
   {
+   "id": "SOG-0741",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : un profil JSON par source et un lecteur par famille de mise en page ; ajouter un État = ajouter des fichiers (lot 0 de l'inclusion des lecteurs ENR)"
+   },
+   "test": "Données, la fiche du Royaume-Uni, de l'Espagne et de la France : chacune dit sa source et son cycle comme avant ; une reconstruction de ces trois pays donne les mêmes voies qu'avant. Finlande : « Ajouter des PDF… » prend plusieurs PDF de l'ENR 3.2 en un choix ; une note dit le compte, les refus sont nommés sous le bouton ; « Installer cette collection » installe les voies ; après un rechargement, la fiche dit encore les pages déposées, le dernier amendement et le nombre de voies.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0742",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : voies du Danemark, de l'Italie et de la Suisse, par dépôt d'un PDF (lot A)"
+   },
+   "test": "Données, dépose le PDF ENR 3.2 du Danemark, puis de l'Italie et de la Suisse : leurs voies paraissent sur la carte avec leur sens ; les tronçons sans preuve imprimée sont écartés, pas devinés.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0743",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : voies des Pays-Bas, de l'Autriche et de l'Estonie, par dépôt d'un paquet complet (lot B)"
+   },
+   "test": "Données, fiches de l'Autriche et de la Finlande : « Choisir le fichier… » prend leur PDF ENR 3.2 (la Finlande : un PDF par voie, un à la fois) ; après dépôt, leurs voies paraissent sur la carte. Les Pays-Bas et l'Estonie : « Choisir le fichier… » prend le paquet complet de leur eAIP (le .zip tel que publié) ; après dépôt, leurs voies paraissent sur la carte, et un paquet qui n'est pas le leur est refusé avec sa cause.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0744",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : voies de la Norvège, de la Finlande et de la Lettonie, prises par le lanceur (lot C)"
+   },
+   "test": "Données, fiches de la Norvège et de la Lettonie : « Mettre à jour ce pays » prend leur eAIP sur le site de l'éditeur ; le pays passe « À jour » avec des voies sur la carte. La carte de la source ne dit plus « Téléchargé — (sans objet) / non lu ». Données, fiche de la Finlande : « Mettre à jour ce pays » prend les pages de voies sur le site de l'éditeur, une à la fois ; la fiche dit ensuite que la collection est vérifiée contre l'index de l'éditeur ; le dépôt à la main reste possible. Données, fiche de la Lettonie après une mise à jour : la case « Téléchargé » dit « ✓ » avec le jour de la prise.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0745",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : points FRA de la Lituanie par EAD (lot D)"
+   },
+   "test": "Données, fiche de la Lituanie, avec ton accès EAD dans Mon profil : avant le geste, la fiche dit combien de documents seront lus ; « Lire avec l'EAD » prend les pages, puis la fiche dit le jour de la prise, le dernier amendement lu et le nombre de points ; « Mettre à jour ce pays » se rallume et construit la Lituanie. Données, fiche de la Lituanie, SANS accès EAD dans Mon profil : la fiche dit ce qui manque et où le mettre ; aucun bouton ne lance de lecture. Données, Tchéquie et Slovaquie : dépose l'ENR 3.2 (PDF) de chaque pays ; le pays se construit avec ses voies, et les sens des voies sont lus (rien « inconnu » sur la Carte).",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0746",
+   "app": "maintenance",
+   "title": {
+    "fr": "Routes : outils du poste pour les paquets AIP (lot E)"
+   },
+   "test": "En ligne de commande, lance l'inventaire local des cartes (tools/aip_local_inventory.py) : il liste les PDF de cartes gardés sur le poste sans rien télécharger, et son manifeste dit ce qu'il n'établit pas. En ligne de commande, lance l'atlas des sources depuis le dépôt (python tools/source_atlas.py --config <ta configuration> --out <dossier> --port 8779) : la page « Sources et cartes lues » s'ouvre sur 127.0.0.1 comme dans ton clone, en lecture seule ; une adresse autre que 127.0.0.1 ou localhost est refusée. Données, fiche des Pays-Bas ou de l'Estonie : ouvrir la fiche ne contacte pas l'éditeur ; « Chercher le paquet sur {hôte} » dit l'édition, sa taille et la place libre ; « Prendre ce paq",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
    "id": "SOG-0748",
    "app": "maintenance",
    "title": {
@@ -7129,7 +7228,8 @@
    },
    "test": "X-Plane coché et son réseau présent sur l'appareil : contrôle une route par la Belgique ou l'Espagne ; « Repris d'X-Plane : … » nomme ces États, jamais « vérifié ». Sans réseau X-Plane, rien ne change.",
    "since": "2026-11-30",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-11-30T13:08:33Z"
   },
   {
    "id": "SOG-0749",
@@ -7139,6 +7239,226 @@
    },
    "test": "Carburant, LFPO → LFBD au FL290 : « Calculer A → B » puis « Copier pour Eurocontrol » ; la page dit, avant ou au moment de la copie, que le contrôle est incomplet (« Contrôle incomplet faute de données : à vérifier sous la route. »).",
    "since": "2026-11-30",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0750",
+   "app": "pilote",
+   "title": {
+    "fr": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture"
+   },
+   "test": "Carburant, ouvre un vol avec un dégagement : le devis paraît tout de suite, puis se recalcule UNE fois quand la météo des terrains arrive ; rien ne saute ; au téléphone, faire défiler la page ne redessine rien.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0751",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : l'approche choisie ne prend pas d'elle-même la transition qui commence au dernier point connu de l'arrivée"
+   },
+   "test": "Carburant, une route qui finit par un point d'entrée d'approche connu : l'approche prend d'elle-même la transition qui commence à ce point.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0752",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : déposer le plan de vol sur IVAO ou VATSIM en un geste"
+   },
+   "test": "Carburant, après « Calculer A → B » : « Déposer sur IVAO ↗ » est à côté de « Copier pour Eurocontrol » et ouvre le dépôt de plan de vol d'IVAO. Carburant, après « Calculer A → B », avec un identifiant VATSIM dans Mon profil : « Copier et ouvrir VATSIM ↗ » est à côté de « Copier pour Eurocontrol » ; le plan est copié, puis la page de dépôt de VATSIM s'ouvre dans un nouvel onglet ; colle le plan, rien n'est rempli à ta place. Sans identifiant VATSIM, le bouton n'est pas là.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0753",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : au sol, la position de l'avion n'est pas relevée assez souvent"
+   },
+   "test": "Carte, un vol démarré, X-Plane au sol en roulage : l'avion avance sur la carte environ toutes les 2 s, à la même taille que le repère habituel ; à l'arrêt, rien ne bouge ; aucun avion noir au coin de la carte avant le premier relevé. Après un rechargement de la page pendant le roulage, la trace au sol reste fine (elle suit les virages du taxiway).",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0754",
+   "app": "pilote",
+   "title": {
+    "fr": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole"
+   },
+   "test": "Données, la carte, calque « Données » : à l'ouverture, la ligne « Données : lecture de la complétion de ce poste… », puis « Données : {x} % des types mesurés sont sur ce poste. » quand la lecture est faite. Le vert est plus foncé quand plus de types sont présents ; rien ne saute à l'écran. La légende garde quatre entrées, et le « ? » explique le dégradé et la hachure « en partie à refaire ». Fiche d'un pays ouverte depuis « Données » : « Ce poste : … » en tête ; un toucher déplie le tableau Lecteur | Ce poste (« à jour, 40 terrains », « partiel », « à faire », « repli · réseau X-Plane »…). Recharge la page : pas de nouvelle lecture si aucun pays n'a changé. En allemand à 1280 px, la première",
+   "since": "2026-12-03",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0755",
+   "app": "maintenance",
+   "title": {
+    "fr": "Bases : une zone qui garde deux éditions datées d'une même source écrit chaque tronçon deux fois (généraliser le filtre de SOG-0740)"
+   },
+   "test": "Données, la Suède (ou l'Irlande, le Portugal, l'Islande) avec deux éditions déposées : la reconstruction ne lit que la plus récente ; aucune voie en double sur la carte.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0756",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : en vol, après des allers-retours entre écrans, la fenêtre de suivi ne peut plus être réaffichée"
+   },
+   "test": "Carte, un vol démarré avec X-Plane fermé : à la place de la ligne du suivi, « Suivi du vol indisponible : position inconnue. » ; avec une carte de mission ouverte, ou un vol arrivé, la phrase dit cette raison-là. Un vol en cours, la Carte ouverte : change la route du vol depuis Préparer ; la Carte reprend le vol relu en moins de 15 s, sans phrase sur un écart, sans perdre la position ni le devis de Carburant.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0757",
+   "app": "maintenance",
+   "title": {
+    "fr": "Banc d'essai : un lanceur d'essai ne doit jamais pouvoir interroger le X-Plane du poste"
+   },
+   "test": "En ligne de commande : un lanceur d'essai lancé avec --no-sim n'interroge pas X-Plane (ta position du simulateur ne bouge pas, aucune requête vers lui pendant les essais).",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0758",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : un montage sans changement réécrit le vol (24 écritures pour 24 allers-retours)"
+   },
+   "test": "Carburant, ouvre un vol puis quitte sans rien toucher : dans Mes vols, ce vol n'est pas marqué modifié.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0760",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : une SID tracée sans le nom de ses points ni celui de la procédure ; lien vers la carte de l'AIP, et la carte superposée"
+   },
+   "test": "Carte et profil vertical, avec un vol qui a une SID et une STAR : les points de la procédure sont nommés comme ceux de la route ; aucun nom de procédure ne recouvre un terrain du vol, un point de la route, TOC ou TOD ; la fiche du terrain de départ a son lien « Carte SID ».",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0761",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : en vol, la consigne de montée ne montre pas l'altitude en cours"
+   },
+   "test": "Vol en cours, « Consignes de montée » : l'altitude courante s'affiche ; un vol en retard sur son horaire garde son point de montée.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0762",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : un fichier du SIA au nom en minuscules est daté par le lanceur, puis refusé ou ignoré par la page de construction"
+   },
+   "test": "Données : un fichier du SIA au nom en minuscules (« xml_sia_….xml ») déposé dans le nouvel emplacement est lu par la page de construction, pas refusé.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0764",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : la fiche d'un État pris par l'EAD dit ses points et ses voies (NIL prouvé, sections non lues), et un seul mot pour ce qui est pris"
+   },
+   "test": "Données, fiche de la Lituanie après une lecture avec l'EAD : la fiche dit quelles sections de voies sont prouvées NIL et lesquelles ne sont pas lues. Données, fiche de la Lituanie lue par l'EAD : « Aucune voie publiée par l'éditeur : les sections ENR 3.1, 3.2 et 3.3 sont déclarées vides (NIL). », « Une nouvelle lecture reprendra les 4 documents. » au-dessus de « Relire avec l'EAD ».",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0765",
+   "app": "pilote",
+   "title": {
+    "fr": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur"
+   },
+   "test": "Données, fiche de la Slovénie : dépose le paquet complet de l'eAIP slovène (le .zip de Slovenia Control) par « Choisir le fichier… » ; sur l'édition en vigueur, le refus attendu est « Certains sens des voies restent illisibles. La source n'est pas installée… » et rien n'est installé. Un paquet d'un autre pays est refusé avec sa cause. Données, fiche de la Slovénie : son écart (sens non lu sur des tronçons, édition du 04/11/2026) est connu de la suite ; la Slovénie reste « à reprendre », jamais « à jour ».",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0766",
+   "app": "pilote",
+   "title": {
+    "fr": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)"
+   },
+   "test": "Données, dépose un fichier que le lecteur refuse (par exemple un paquet dont les sens ne se lisent pas) : la notification dit la cause et « Gardez ce fichier : à redéposer après une mise à jour de la suite. » ; sous « Choisir le fichier… », la ligne « Dernier dépôt refusé… » reste après un rechargement, et tombe au premier dépôt qui aboutit. Le paquet refusé n'est pas gardé sur le poste. Réglages, carte des clés : le texte EAD Basic dit que c'est un compte personnel, donné une fois au lanceur, et qu'il sert à « Lire les procédures de … », à « Mettre à jour » et à « Lire avec l'EAD ».",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0771",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : le verdict RAD gardé avec une route enregistrée n'est jamais relu"
+   },
+   "test": "Carburant, une route enregistrée avant cette version : la ligne dit « Contrôle à refaire : il date d'une version précédente. » avec « Contrôler » ; après un contrôle, « Contrôle du {date}, règles en vigueur à partir du {date} : … » ; « Copier pour Eurocontrol » copie le message OACI seul, et la notification dit l'état.",
+   "since": "2026-12-01",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0772",
+   "app": "pilote",
+   "title": {
+    "fr": "Les lecteurs PDF prennent leur document dans l'EAD : le dépôt à la main devient le repli"
+   },
+   "test": "Données, fiches de la Tchéquie, de la Slovaquie, de l'Italie, du Danemark, de la Suisse, de l'Autriche et de la Belgique : avec ton accès EAD Basic configuré, « Lire avec l'EAD » prend l'ENR 3.2 dans la bibliothèque EAD (un document, nombre dit avant le geste) et construit le pays ; un document absent de la bibliothèque est dit, et le dépôt à la main reste possible. Données, avec ton accès EAD Basic configuré et la coche d'usage personnel faite : « Tout mettre à jour » annonce avant le lancement « {n} documents de {z} zones seront lus avec votre accès EAD : une seule connexion, au moins {durée}. », lit l'EAD une seule fois par cycle, et dit le résultat pays par pays. Sans la coche : les pays",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0773",
+   "app": "pilote",
+   "title": {
+    "fr": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part"
+   },
+   "test": "Données, sans la coche d'usage personnel, avec un fichier ENR de la Tchéquie (ou d'un autre pays EAD) déjà sur le poste : la fiche dit « Non lu sans la coche : ANS CR. » sous la note de la coche, sans « Rien à faire », même après « Relire ce pays ». L'en-tête compte le pays dans « zones à jour » ET dans « zones attendent la coche d'usage personnel ». Coche posée : la fiche dit « pas à jour : usage personnel coché depuis la construction, reste à lire ANS CR » et « Mettre à jour ce pays » ; avec un fichier vraiment changé en plus : « 1 fichier source modifié et usage personnel coché depuis la construction, reste à lire … ». Écran général : la ligne « À reconstruire » ne donne une raison que si",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0774",
+   "app": "pilote",
+   "title": {
+    "fr": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base"
+   },
+   "test": "Données, après « Tout mettre à jour » terminé en partie (un pays en échec) : au-dessus de la phrase de fin, une étiquette grise « DERNIÈRE OPÉRATION le {jour} à {heure} », à l'heure de ton poste ; la phrase de fin est en texte normal, avec son conseil. Recharge la page : la même fin revient, datée. Après une mise à jour entièrement réussie, recharge la page : aucune ligne de fin ; l'état des zones suffit. Une fin où rien n'a tourné (« Rien à télécharger… ») ne revient jamais au rechargement.",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0776",
+   "app": "pilote",
+   "title": {
+    "fr": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte"
+   },
+   "test": "Données : après une mise à jour où un pays échoue, la phrase dit « 1 en échec (Royaume-Uni) », avec le nom du pays et non son code. Recharge la page : la fin partielle ne liste plus que le pays en échec ; le compte (« 25 zones ») dit le reste. Pendant la mise à jour, toutes les lignes restent. Quand toutes tes zones sont à jour, la ligne verte dit « Toutes les zones sont à jour. », même s'il reste des choses à faire dans le mois. Au téléphone, l'en-tête « Votre base : … » ne laisse plus de « · » seul en fin de ligne.",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0777",
+   "app": "pilote",
+   "title": {
+    "fr": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante"
+   },
+   "test": "Données, fiche de l'Irlande déjà téléchargée avant cette version : « à jour · complément possible », puis « Une mise à jour apporte : sens des voies (absent aujourd’hui), plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui). », « Avec téléchargement de 2 pages. » et « Mettre à jour ce pays ». Après la mise à jour, la ligne disparaît. Carburant, une route par l'Irlande à un niveau au-dessus d'un plafond publié : le niveau n'est plus ouvert sur ce tronçon.",
+   "since": "2026-12-02",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0782",
+   "app": "pilote",
+   "title": {
+    "fr": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)"
+   },
+   "test": "Données, la carte : le titre, la fiche et la ligne du compte comptent maintenant HUIT types mesurés, dont les espaces (ENR 2) et les zones P, R, D (ENR 5). Ouvre la fiche d'un pays depuis « Données » : sous « Ce poste : … », le tableau déplié affiche « n espaces » ou « n zones », et « repli · openAIP » ou « repli · X-Plane » quand aucun lecteur officiel ne les lit. Une cellule ne dit plus « dont n autres » sur la même ligne : le mot et le nombre sont sur deux lignes. Depuis le calque « Lecteurs », le tableau est déjà ouvert sous « Lecteurs officiels : … », en graisse normale, et la fiche nomme les sortes lues et non lues. Si la lecture des lecteurs échoue, le dépliage n'est jamais vide : la ",
+   "since": "2026-12-03",
    "state": "known"
   }
  ],
@@ -7188,61 +7508,393 @@
    "state": "todo"
   },
   {
-   "id": "Q-0150",
-   "fiche": "SOG-0573",
-   "app": "maintenance",
-   "question": "Rôle du pilote : que doit décider le rôle lu dans le registre signé ?",
-   "context": "État dressé par Sécurisation le 30/11 (lecture seule, rien codé ; docs/technique/SOG-0573_SIGNED_REGISTRY_STATE.md) : le registre signé (clés de poste, registre chaîné, enrôlement) n'existe qu'en V2, avec deux rôles, admin_centre et utilisateur. Le cadre V3 ne lit aucun rôle : l'application s'ouvre par l'adresse (?app=), toutes les applications sont servies à tous. La signature empêche seulement de se donner un rôle par un fichier forgé ; elle ne protège quelque chose que si le rôle décide des actions permises. Si le rôle ne choisit que l'application ouverte par défaut, le registre signé n'est pas nécessaire pour cette fiche (un réglage suffit). S'il décide aussi des actions permises, le registre signé en est la source : environ trois lots, chacun relu par Sécurisation.",
+   "id": "Q-0179",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "Datum d'une table qui ne l'imprime pas : prendre celui que l'AIP déclare en GEN 2.1.3, noté dans le profil avec sa référence ?",
+   "context": "Ton lecteur italien (031aed68b) rend le datum inconnu : sans datum, pas de position ni de tracé. Trois endroits comptent, dans cet ordre : imprimé sur la table ; imprimé dans le document du terrain ; déclaré par l'AIP lui-même en GEN 2.1.3, une phrase de la même publication, notée dans le profil de la source avec sa référence (rubrique, édition). Une table qui imprime un autre datum que celui du profil est refusée. C'est une retouche de ton principe « aucun datum fourni par une autre page ». L'ergonome recommande oui ; si c'est non, l'Italie attend un datum imprimé.",
    "options": [
-    "Seulement l'application ouverte par défaut (pas de registre signé pour cette fiche)",
-    "Aussi les actions permises (le registre signé en est la source ; environ trois lots)",
-    "Pas maintenant"
+    "Oui, et l'AIP Italie dit WGS-84 (recommandé)",
+    "Oui, mais je n'ai pas vérifié l'Italie",
+    "Non : seulement ce qu'imprime la table ou le document du terrain"
    ],
-   "since": "2026-11-30",
+   "since": "2026-12-03",
    "state": "todo"
   },
   {
-   "id": "Q-0151",
-   "fiche": "SOG-0573",
-   "app": "maintenance",
-   "question": "Rôles : garder les deux rôles existants, ou en créer de nouveaux ?",
-   "context": "État dressé par Sécurisation le 30/11 (lecture seule, rien codé ; docs/technique/SOG-0573_SIGNED_REGISTRY_STATE.md) : le registre signé (clés de poste, registre chaîné, enrôlement) n'existe qu'en V2, avec deux rôles, admin_centre et utilisateur. Le cadre V3 ne lit aucun rôle : l'application s'ouvre par l'adresse (?app=), toutes les applications sont servies à tous. La signature empêche seulement de se donner un rôle par un fichier forgé ; elle ne protège quelque chose que si le rôle décide des actions permises. Aujourd'hui : admin_centre et utilisateur ; le code V2 rabat tout autre rôle sur « utilisateur ». De nouveaux rôles (cpco, client) demandent un changement de la V2 dans le même lot. Cette question ne compte que si Q-0150 donne « aussi les actions permises ».",
+   "id": "Q-0182",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "La page STAR RNP de l'AIP Italie imprime-t-elle « Coordinates (WGS84) » au-dessus de sa liste de points ?",
+   "context": "Question NON bloquante, pour fermer un doute. Ton lecteur proc_rnp_star_rows ne prend le datum que de ce que la page imprime. Ta page inventée imprime « Coordinates (WGS84) » ; l'ergonome la prend comme modèle de la vraie (la règle de toutes les pages inventées : la structure est celle de l'original), et l'Italie se branche au train qui suit la reprise. Si la vraie page ne l'imprime pas, rien de faux n'est tracé : la STAR reste « à vérifier », sans position, et c'est la page inventée qu'on corrige. Q-0179 (le datum déclaré en GEN 2.1.3) reste ouverte à part, pour les pages qui n'impriment rien.",
    "options": [
-    "Les deux rôles existants, associés aux applications",
-    "Nouveaux rôles cpco et client (changement de la V2 dans le même lot)",
-    "Pas maintenant"
+    "Oui",
+    "Non",
+    "Je ne sais pas"
    ],
-   "since": "2026-11-30",
+   "since": "2026-12-03",
    "state": "todo"
   },
   {
-   "id": "Q-0152",
+   "id": "Q-0155",
+   "fiche": "SOG-0756",
+   "app": "pilote",
+   "question": "Ton signalement « la popup sur la carte n'est plus réaffichable » (30/11, 12:03Z) : au moment du défaut, que voyais-tu sous la carte ?",
+   "context": "Signalement fait sur l'ordinateur (écran Carte). Le défaut n'a pas pu être reproduit par des allers-retours entre écrans. La suite va désormais dire pourquoi le suivi n'est pas affiché ; ta réponse aide à trouver la cause sans attendre qu'il revienne.",
+   "options": [
+    "Rien du tout",
+    "Une ligne, sans « Prochain point »",
+    "La ligne habituelle, mais elle ne s'ouvrait plus",
+    "Je ne sais plus"
+   ],
+   "since": "2026-11-30",
+   "state": "answered",
+   "choice": 0,
+   "text": "La carte normale, comme si le vol était terminé. Seul fuel montrait que le vol était en cours (avec la liste des prochains points)",
+   "at": "2026-12-01T08:16:28Z"
+  },
+  {
+   "id": "Q-0156",
    "fiche": "SOG-0752",
    "app": "pilote",
-   "question": "Dépôt du plan de vol sur IVAO / VATSIM : Sécurisation peut-elle lire leur documentation officielle sur le dépôt d'un plan de vol (API ou lien prérempli) ?",
-   "context": "Ta demande du 30/11 (« envoyer le FPL sur IVAO, et/ou VATSIM en un clic, préenregistré »). Sécurisation sait aujourd'hui LIRE les plans (IVAO avec la clé de la suite, VATSIM sans clé) mais pas les DÉPOSER : il faut lire la documentation officielle des deux réseaux, en lecture seule, rien de téléchargé ni d'envoyé. Sans cela, la voie sûre reste « copier le plan OACI puis ouvrir la page de dépôt du réseau » en un clic. Un dépôt par API demandera de toute façon ton jeton personnel sur ton appareil (Q-0142).",
+   "question": "VATSIM : l'adresse https://my.vatsim.net/pilots/flightplan est-elle bien ta page de dépôt d'un plan de vol ?",
+   "context": "Pour le bouton « Copier et ouvrir VATSIM ↗ » (le plan est copié, puis la page de dépôt de VATSIM s'ouvre ; VATSIM n'a pas de préremplissage officiel). Sécurisation a confirmé que my.vatsim.net est le portail officiel de VATSIM, mais aucune page officielle ne cite le chemin /pilots/flightplan (vu seulement sur le forum de VATSIM, avec « Import ICAO Flightplan » en haut à droite), et la page est protégée par Cloudflare : seul ton œil peut la confirmer. Ouvre-la une fois, connecté à VATSIM.",
    "options": [
-    "Oui, lecture seule de leur documentation officielle",
-    "Non : copier le plan puis ouvrir la page du réseau suffit",
-    "Pas maintenant"
+    "Oui, c'est la page de dépôt",
+    "Non, ce n'est pas la bonne page",
+    "Je n'en ai pas besoin (pas de bouton VATSIM)"
    ],
    "since": "2026-11-30",
-   "state": "todo",
-   "recommended": 0
+   "state": "answered",
+   "choice": 0,
+   "text": "j’ai donné les variables dans le bug report, oui, c’est bien la bonne page",
+   "at": "2026-12-01T08:16:53Z"
   },
   {
-   "id": "Q-0154",
-   "fiche": "SOG-0753",
-   "app": "pilote",
-   "question": "Carte au roulage : sur quel appareil, et par quelle adresse, regardes-tu la Carte en roulant ?",
-   "context": "Ta demande du 30/11 (« au sol, il faut des relevés plus fréquents sur la vue carte » ; « pas la peine de refresh toutes les secondes à l'arrêt »). La correction prévue suit la position lue dans X-Plane toutes les 2 s en mouvement au sol. Elle sert le PC, et un téléphone ou une tablette QUI OUVRE LA SUITE À L'ADRESSE DU PC (réseau local, appareil appairé). Un téléphone qui ouvre la suite par GitHub, l'appli installée ou le relais de la compagnie n'a pas accès au simulateur : sa position vient de son GPS (toutes les 10 s) ou d'IVAO / VATSIM, et la correction ne change rien pour lui.",
+   "id": "Q-0157",
+   "fiche": "SOG-0738",
+   "app": "maintenance",
+   "question": "Voies venues d'X-Plane dans ton dépôt de données publié : que fait-on des fichiers déjà suivis ?",
+   "context": "AeroDB a vérifié, sans rien toucher : ton dépôt de données publié suit 25 fichiers entiers « sia/base/<zone>/2026-10-01.json », écrits le 29/10 par l'ancien constructeur de la page. Pour 17 zones (af ch dz id in iq ir it kh ma mm nl pk sy th tr vn ; environ 12 500 tronçons, 7,7 Mo), les voies ne peuvent venir que des fichiers d'X-Plane ; c'est probable aussi pour be de ie pt nat ; fr gb es sont officielles. Le constructeur d'aujourd'hui ne met jamais les données d'X-Plane dans la base commitée (SOG-0162). Retirer les fichiers du suivi ne les retire pas de l'historique déjà publié. Les sessions ne touchent pas à ton dépôt de données : le geste est le tien.",
    "options": [
-    "Sur le PC",
-    "Sur un téléphone ou une tablette, à l'adresse du PC (réseau local)",
-    "Sur un téléphone, par GitHub, l'appli installée ou le relais",
-    "Plusieurs de ces façons"
+    "Les garder suivis, figés au 1er octobre",
+    "Les retirer du suivi (je le fais ; l'historique les garde)",
+    "Les retirer du suivi et nettoyer aussi l'historique publié (je le fais)",
+    "Plus tard"
    ],
    "since": "2026-11-30",
+   "state": "answered",
+   "choice": 3,
+   "text": "les fichiers sont là, le dépôt est privé. on cherche à éviter de les construire, c’est tout.",
+   "at": "2026-12-01T08:18:03Z"
+  },
+  {
+   "id": "Q-0159",
+   "fiche": "SOG-0744",
+   "app": "maintenance",
+   "question": "La GEN 0.4 de l'AIP de Finlande (liste de contrôle des pages) donne-t-elle les pages de l'ENR 3.2 avec leur date ?",
+   "context": "Pour la collection de PDF de la Finlande (une voie par PDF, ta livraison v3-state-readers). Aujourd'hui, rien ne dit quelles voies manquent : la suite te fera déclarer la collection complète, et l'écran dira « déclarée complète, non vérifiée ». Si la GEN 0.4 liste les pages de l'ENR 3.2 avec leur date, son lecteur (un rôle de plus du même profil, livré par ton outil) prouverait la complétude ET la fraîcheur. Personne ne l'a regardée : aucune lecture en ligne sans ton mot.",
+   "options": [
+    "Oui",
+    "Non",
+    "Je ne sais pas : regardez vous-mêmes (lecture en ligne de la page officielle permise)"
+   ],
+   "since": "2026-11-30",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-01T08:18:28Z"
+  },
+  {
+   "id": "Q-0161",
+   "fiche": "SOG-0743",
+   "app": "maintenance",
+   "question": "Autriche, Finlande, Belgique : où se trouve la page officielle où tu prends le PDF de l'ENR 3.2 ?",
+   "context": "Pour les fiches de dépôt de Maintenance › Données (« où le prendre » : la page, le fichier, le chemin). Ni tes profils, ni ton README, ni ton INTEGRATION ne les donnent ; la suite ne les invente pas. En attendant, les trois sources ont leur nom dans la case « Je certifie… », sans mode d'emploi. Donne les adresses dans ta note (une par État), ou laisse la suite les chercher sur les sites officiels.",
+   "options": [
+    "Je les donne dans la note",
+    "Cherchez-les vous-mêmes (lecture en ligne des sites officiels permise)",
+    "Plus tard"
+   ],
+   "since": "2026-11-30",
+   "state": "answered",
+   "choice": 2,
+   "text": "je vais faire publier une page dédiée.",
+   "at": "2026-12-01T08:20:31Z"
+  },
+  {
+   "id": "Q-0164",
+   "fiche": "SOG-0760",
+   "app": "pilote",
+   "question": "Carte, ta SID sans noms : que voyais-tu exactement ?",
+   "context": "BUGS ne reproduit pas l'absence du nom de la procédure sur une SID tracée en entier : le nom y est écrit à tous les zooms. Les noms des POINTS, eux, ne paraissent qu'en zoomant (la vue d'ensemble ne les montre pas) ; l'ergonome décide s'ils doivent paraître comme ceux de la route. Une SID lue seulement en partie dans l'AIP n'est pas tracée du tout, ce qui expliquerait le nom manquant. Pas besoin de donner ta route.",
+   "options": [
+    "La SID était tracée en entier, sans aucun nom",
+    "La SID était tracée, son nom écrit, seuls les points sans nom",
+    "La SID n'était pas tracée (seul le point de sortie)",
+    "Je ne sais plus"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 0,
+   "text": "Cf. dernier screenshot (toujours pas de possibilité de ctrl+ins dans les bug reports pour coller le screenshot). la vue carte n’affiche pas le nom des sids, la vue verticale non plus. le profil vertical n’affiche pas non plus les points intermédiaires. le profil horizontal affiche bien les points, et (ouf !) les altitudes.",
+   "at": "2026-12-01T08:23:17Z"
+  },
+  {
+   "id": "Q-0165",
+   "fiche": "SOG-0742",
+   "app": "maintenance",
+   "question": "Italie (ENAV), suite de ta question « url ? » : le chemin « AIP Library › LI › … › ENR_3 » de l'EAD Basic mène-t-il bien au PDF de l'ENR 3.2 ?",
+   "context": "L'adresse : https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/ (la page de connexion d'EAD Basic, celle de la fiche du catalogue). Une fois connecté à ton compte, ouvre « AIP Library », l'État « LI » (Italie), puis la partie ENR jusqu'à ENR 3. Les fiches du Danemark et de la Suisse sont dites « vérifiées » ; celle de l'Italie attend ton œil.",
+   "options": [
+    "Oui, le chemin est juste",
+    "Non, le chemin est faux",
+    "Pas encore regardé"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 2,
+   "text": "le titre est tronqué… je ne lis pas tout. cf screenshot. le chemin permet de se logguer. on n’a pas d’ENR 3, mais on a les sous catégories.",
+   "at": "2026-12-01T08:26:48Z"
+  },
+  {
+   "id": "Q-0166",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "Vue « Périmètre » de Données (maquette) : est-ce ce que tu attendais ?",
+   "context": "La maquette, sur une page (données inventées) : http://localhost:8000/organisation/captures_maquette_perimetre/index.html — ou une image à la fois : http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_1280_fiche_maroc.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_1280_procedures.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_1280_voies.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_fiche_maroc.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_nil.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_reprendre.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_sections.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_procedures.png ; http://localhost:8000/organisation/captures_maquette_perimetre/perimetre_390_voies.png. Rien ne se code avant ta réponse.",
+   "options": [
+    "Oui, à coder",
+    "Oui, mais je voulais surtout l'avancement des LECTEURS à écrire, pas l'état des données du poste",
+    "À revoir, je précise"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 1,
+   "text": "Je voulais, sur la même carte, l’avancement des lecteurs. avec un disclaimer pour afficher l’état de collecte. 1/ pour moi, savoir sur quoi mettre l’accent 2/ pour les users, pour qu’ils sachent ce qui est réellement collecté.",
+   "at": "2026-12-01T10:24:22Z"
+  },
+  {
+   "id": "Q-0167",
+   "fiche": "SOG-0742",
+   "app": "maintenance",
+   "question": "Ton « le titre est tronqué » (réponse à Q-0165) : où était-il coupé ?",
+   "context": "V3 Frame ne le reproduit pas : la question Q-0165 s'affiche en entier dans l'onglet « À trancher », dans les cinq designs, sur l'ordinateur comme sur le téléphone. Si ta page n'avait pas été rechargée depuis longtemps, une ancienne version coupait les questions à 300 signes : un rechargement suffit alors.",
+   "options": [
+    "La question, dans l'onglet « À trancher »",
+    "Le titre d'une fiche, dans l'onglet des tests",
+    "Ailleurs (je précise)",
+    "Je ne le vois plus après rechargement"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-01T10:24:35Z"
+  },
+  {
+   "id": "Q-0170",
+   "fiche": "SOG-0765",
+   "app": "pilote",
+   "question": "Slovénie : peux-tu relancer ton atlas sur le paquet slovène ?",
+   "context": "Le lecteur de la Slovénie (ton commit du 01/12) est repris et attend sa relecture de sécurité. Il lit l'ENR 3.2 et l'ENR 4.4. Ton atlas, qui fait foi, n'a pour la Slovénie qu'une carte d'aérodrome : il ne garde ni l'ENR 3.2 ni l'ENR 4.4. Sans eux, la référence des sources n'a pas la Slovénie, et la vue « Périmètre » le dira comme une dette. Le lecteur entre quand même : rien n'attend ta réponse.",
+   "options": [
+    "C'est fait, l'atlas a les deux",
+    "Plus tard",
+    "Non : je précise"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 0,
+   "text": "c’est en cours pour le prochain commit.",
+   "at": "2026-12-01T15:36:29Z"
+  },
+  {
+   "id": "Q-0171",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "Vue « Périmètre » : la couleur dit l'avancement des lecteurs, le point ce qui est lu sur ce poste.",
+   "context": "Suite de ta réponse à Q-0166 (« sur la même carte, l'avancement des lecteurs, avec un disclaimer pour l'état de collecte »). Maquette sur des données inventées, sauf les états de « Voies et points », tirés du relevé des lecteurs : http://localhost:8000/organisation/captures_maquette_perimetre/index.html — Couleur : À jour, À reprendre, À faire, Pas de source, par couche (Voies et points | Procédures). Point sombre : l'État est lu sur ce poste. Une ligne fixe sous le sélecteur dit : « Cette vue dit ce que la suite sait lire, pas ce qui est lu sur ce poste. » La fiche d'un pays sépare trois lignes : ce que lit le lecteur (« Lues / Non lues »), la référence de ton atlas (« Référence : … »), et ce poste (« Sur ce poste : … »). Sous la carte, la liste des lecteurs à reprendre ou à écrire, avec ce qui manque.",
+   "options": [
+    "Oui, à coder",
+    "Oui, sans le point : l'état du poste reste dans « Mise à jour »",
+    "L'état de collecte, c'est autre chose : je précise"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 2,
+   "text": "En substance, un calque pour les données à jour, genre bouton radio, un calque pour l’existance d’un lecteur, et sa completion.  Actuellement, les hachures pour les SID, sont demain simplement un type de lecteur. Dans les lecteurs, on a SID/STAR/ILS/APPROCHES, sol, airspaces, airways (dont nats), fra, zones P R D, VAC/VACH, j’en oublie. Chaque lecteur fini. apporte un degré de saturation de la couleur. Par ex, un pays à jour, mais que les SID, sol, sans les VAC ni les AWY, sera à 50% de saturation (vert pâle). Un pays qui est non lu, est gris. un pays en cours de lecture est bleu. chaque item lu force le bleu. ça donne directement un % de réalisation. un pays vert, peut-être plus ou moins foncé selon sa complétion. Un pays hachuré vert/orange est partiellement à jour, partiellement à refaire. un pays hachuré vert/blanc est un pays dont le lecteur ajoute des fonctionnalités non encore appliquées. relecture impérative par l’ergonome.",
+   "at": "2026-12-01T15:35:21Z"
+  },
+  {
+   "id": "Q-0172",
+   "fiche": "SOG-0745",
+   "app": "maintenance",
+   "question": "Hongrie : comment AeroDB peut-il voir la forme de 4 pages hongroises pour écrire son lecteur ?",
+   "context": "La Hongrie serait un nouvel État sur la carte, en « points seuls » : ses voies ENR 3.1, 3.2 et 3.3 sont publiées NIL, et ses points sont dans l'ENR 4.4. Ton atlas a bien ces originaux (LH_ENR_3_1/3_2/3_3, LH_ENR_4_4). Le lecteur des points seuls a été écrit sur les pages lituaniennes : leur phrase NIL et leur page blanche sont en lituanien. Pour ne pas inventer la forme hongroise, AeroDB a besoin du TEXTE de 4 premières pages : la page NIL d'une ENR 3.x (titre, phrase NIL, page blanche, pied, date) et la première page de l'ENR 4.4 (amendement, écriture d'un point). C'est une mesure seulement : les cas restent sur des pages inventées, rien de ton poste n'entre dans le dépôt. À confirmer aussi : l'éditeur s'imprime-t-il « HungaroControl » ?",
+   "options": [
+    "AeroDB lit ces 4 pages dans mon atlas (je le relance)",
+    "Je colle les textes ici",
+    "Plus tard"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 2,
+   "text": "en cours de fix.",
+   "at": "2026-12-01T15:35:43Z"
+  },
+  {
+   "id": "Q-0173",
+   "fiche": "SOG-0745",
+   "app": "maintenance",
+   "question": "Lecture EAD : dans « Mettre à jour ce pays » (et la mise à jour générale), ou geste de la fiche comme aujourd'hui pour la Lituanie ?",
+   "context": "Tu l'as dit : le dépôt fichier par fichier n'est pas le fonctionnement visé, et les nouveaux lecteurs passeront par l'EAD quand leurs documents y sont (AeroDB vérifie lesquels, la Tchéquie et la Slovaquie d'abord). Pour la Lituanie, l'ergonome avait fait de la lecture EAD un geste de la fiche (« Lire avec l'EAD », « 4 documents seront lus avec votre accès EAD »), hors de « Mettre à jour », parce qu'elle se connecte avec ton compte. Avec ton compte configuré, veux-tu que la mise à jour la lance elle-même ?",
+   "options": [
+    "Dans « Mettre à jour », avec mon compte configuré",
+    "Geste de la fiche, comme la Lituanie",
+    "Les deux : « Mettre à jour » la lance, la fiche aussi"
+   ],
+   "since": "2026-12-01",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-01T15:36:00Z"
+  },
+  {
+   "id": "Q-0180",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "Sécurisation peut-elle chercher sur le web les avis de sécurité de pypdfium2, pour vérifier sa borne de version ?",
+   "context": "Le branchement de la STAR croate borne pypdfium2 dans requirements-optional.txt (condition C7). Aucun avis de sécurité n'a été relu pour choisir cette borne, faute de recherche web, que tu n'as pas autorisée. Non bloquant.",
+   "options": [
+    "Oui, une recherche sur les avis de pypdfium2 et de PDFium",
+    "Non, la borne actuelle suffit"
+   ],
+   "since": "2026-12-03",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-03T11:33:12Z"
+  },
+  {
+   "id": "Q-0181",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "CLAUDE.md, point 5 « Avant chaque commit » : ajouter la ligne diff3 (« ||||||| ») au motif des marques de conflit ?",
+   "context": "Une marque de conflit au style diff3 (la ligne de sept barres verticales) est restée commitée dans le CHANGELOG d'un commit d'AeroDB : le motif de CLAUDE.md, « ^(<<<<<<<|>>>>>>>) », ne la voit pas. Le cas I2 a été corrigé (train 40). CLAUDE.md est à toi : aucune session n'y touche sans ton mot. Motif proposé : git grep -l -E \"^(<<<<<<<|\\|{7}|>>>>>>>) \".",
+   "options": [
+    "Oui, mettez le motif à jour dans CLAUDE.md",
+    "Non, le cas I2 suffit"
+   ],
+   "since": "2026-12-03",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-03T11:33:17Z"
+  }
+ ],
+ "readers": [
+  {
+   "id": "Q-0184",
+   "file": "tools/proc_named_rnp.py",
+   "question": "Brouillon : la taille rendue n'est pas bornée ; un refus met dans les avertissements le texte de l'exception (même d'une bibliothèque) au lieu d'un ValueError ou d'une phrase à lui ; la preuve des positions manque.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
+   "state": "todo",
+   "blocks": "Les approches RNP nommées (Italie)."
+  },
+  {
+   "id": "Q-0185",
+   "file": "tools/proc_ils_rnav_segments.py",
+   "question": "Brouillon : la taille rendue n'est pas bornée (les lignes de la page sont recopiées plusieurs fois) ; même défaut de refus que proc_named_rnp ; la preuve des positions manque.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
+   "state": "todo",
+   "blocks": "Les segments RNAV vers l'ILS (Italie)."
+  },
+  {
+   "id": "Q-0186",
+   "file": "tools/proc_serial_coding.py",
+   "question": "Brouillon (aide commune de proc_named_rnp et proc_ils_rnav_segments) : aucun essai à lui, taille non bornée, pas de cas de temps ; une altitude sans signe et une vitesse « @ » ou « + » ressortent vides sans avertissement ; les lignes après « HOLDING », « LIST » ou « REMARK » sont sautées sans avertissement.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont « rien d'imprimé ne disparaît sans avertissement ».",
+   "state": "todo",
+   "blocks": "proc_named_rnp et proc_ils_rnav_segments, qui l'importent."
+  },
+  {
+   "id": "Q-0187",
+   "file": "tools/proc_significant_star.py",
+   "question": "Brouillon : son détecteur prend des pages de la disposition de-route (cas K15) ; pas de fichier d'essais à lui ; deux clés hors contrat (publishedLevel, reportingSymbol) ; un niveau sans signe ressort vide sans avertissement ; taille non bornée.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont un essai où une page de-route est refusée, et une section de SPEC.",
+   "state": "todo",
+   "blocks": "Les STAR de Pologne."
+  },
+  {
+   "id": "Q-0188",
+   "file": "tools/proc_departure_constraints.py",
+   "question": "Brouillon : il rend complete et sourceRows en plus de la forme, et par table icao, status, doubt et complete ; une entrée refusée rend un dictionnaire sans kind au lieu d'un ValueError ; l'extrait est écrit deux fois ; taille non bornée.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
+   "state": "todo",
+   "blocks": "Les contraintes des départs d'Espagne (le lecteur actuel reste en place)."
+  },
+  {
+   "id": "Q-0189",
+   "file": "tools/proc_transition_grid.py",
+   "question": "Borne S1 due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
+   "closes": "la borne S1 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "Les transitions et attentes RNAV d'Autriche."
+  },
+  {
+   "id": "Q-0190",
+   "file": "tools/aip_html_note_inventory.py",
+   "question": "Borne S2 due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
+   "closes": "la borne S2 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "Les conditions notées des voies HTML d'Irlande (militaire, CDR)."
+  },
+  {
+   "id": "Q-0191",
+   "file": "tools/vfr_coordinate_blocks.py",
+   "question": "Bornes S3 et C3 dues. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
+   "closes": "la borne S3, C3 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "Les blocs de coordonnées lus par OCR sur les cartes VFR (Lettonie)."
+  },
+  {
+   "id": "Q-0192",
+   "file": "tools/proc_narrative_star.py",
+   "question": "Borne C1 due (le fichier est sur v3).",
+   "closes": "la borne C1 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "La STAR de Hongrie par OCR."
+  },
+  {
+   "id": "Q-0193",
+   "file": "tools/pdf_ocr_words_child.py",
+   "question": "Borne C2 due (le fichier est sur v3).",
+   "closes": "la borne C2 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "La STAR de Hongrie par OCR, et les blocs de coordonnées VFR (même enfant OCR)."
+  },
+  {
+   "id": "Q-0194",
+   "file": "tools/pdf_vfr_glyphs_child.py",
+   "question": "Borne C6 due : aucun rejeu sur un PDF inventé (le fichier est sur v3).",
+   "closes": "la borne C6 de la table « Writing a reader » de frame/aerodb/SPEC.md.",
+   "state": "todo",
+   "blocks": "Les attentes dessinées des cartes VFR."
+  },
+  {
+   "id": "Q-0195",
+   "file": "tools/pdf_grid_child.py",
+   "question": "Borne C10 due : le code admet 100 000 arêtes, sans borne sur le produit des positions. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
+   "closes": "la borne C10 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
+   "state": "todo",
+   "blocks": "Tous les lecteurs en grille : approches, branches numérotées, transitions (Autriche), STAR en prose (Norvège), points ENR 4.4."
+  },
+  {
+   "id": "Q-0196",
+   "file": "tools/eaip_grid_replay.py",
+   "question": "Borne --out due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
+   "closes": "la borne --out de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
    "state": "todo"
   }
  ],
