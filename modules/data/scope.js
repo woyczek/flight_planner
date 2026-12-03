@@ -297,8 +297,8 @@ export function scopeCell(id, type) {
   const word = w.word === 'fallback' && src ? tt(TX.sc.word.fallbackSrc, {
       s: src
     }) : tt(TX.sc.word[w.word]),
-    others = w.other > 0 && (sort === 'airspace' || sort === 'prd') ? `<br><span class="f-muted d-cn" data-cell-other>${esc(tt(TX.sc.word.others, { n: w.other }))}</span>` : '',
-    n = w.n === null ? '' : `<br><span class="f-muted d-cn" data-cell-n>${esc(count(SC.UNIT_OF[sort], w.n))}</span>${others}`;
+    n = w.n === null ? '' :
+    `<br><span class="f-muted d-cn" data-cell-n>${esc(count(SC.UNIT_OF[sort], w.n))}</span>`; // deux lignes : le mot, puis le nombre avec son unité (le compte « autres » reste dans la donnée, il n'est pas écrit)
   return `<span data-cell-word="${w.word}">${esc(word)}</span>${n}`;
 }
 /** Le nom d'un repli : pour les voies, le réseau (ou l'ancien jeu) X-Plane ; pour les espaces et les zones, le jeu lui-même (X-Plane, openAIP). */
