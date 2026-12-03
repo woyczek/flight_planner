@@ -6,8 +6,7 @@ import {
   S,
   esc,
   tt,
-  onMission,
-  level
+  onMission
 } from './state.js';
 import {
   text
@@ -214,6 +213,20 @@ function fillCard(card, a) {
     if (el && st?.cycle) el.textContent = `(${dayText(String(st.cycle).slice(0, 10))})`; // SOG-0789 : « (26/11/2026) »
   });
 }
+/** Graduation de l'axe du graphique des espaces (SOG-0785, l'ergonome 03/12) : par l'écrivain unique des limites verticales
+ *  (frame/lib/vlimit.js) — « FL060 » à partir de l'altitude de transition de la compagnie (5000 ft sinon), « 4000 ft » en dessous,
+ *  jamais de séparateur de milliers dans une altitude. */
+function axisText(ft) {
+  const v = Math.round(ft / 100) * 100;
+  return v >= (+S?.ctx.airline?.transitionFt || 5000) ? window.SogVlimit.boundText({
+    kind: 'fl',
+    value: v / 100
+  }) : window.SogVlimit.boundText({
+    kind: 'ft',
+    value: v
+  });
+}
+
 export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
   bh -= also?.length ? 56 : 0; // la ligne repliée « Aussi ici » (44 px + son espacement) reste dans la vue, sous le graphique
   // la même lecture des limites que la coupe verticale (SiaAero.limitRead) : « 800 ASFC » est 800 ft au-dessus du sol, pas le sol
@@ -289,7 +302,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     gap = Math.min(4, colW * .2);
   let svg = '';
   for (let v = bot; v <= top; v += step) svg +=
-    `<line x1="${L}" x2="${W - 2}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="currentColor" stroke-opacity=".15"/>${unl && y(v) - (T - 8) < 12 ? '' : `<text x="${L - 4}" y="${y(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(v ? level(v) : 'SFC')}</text>`}`; // « UNL » prend la place d'une graduation voisine, jamais par-dessus
+    `<line x1="${L}" x2="${W - 2}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="currentColor" stroke-opacity=".15"/>${unl && y(v) - (T - 8) < 12 ? '' : `<text x="${L - 4}" y="${y(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(v ? axisText(v) : 'SFC')}</text>`}`; // « UNL » prend la place d'une graduation voisine, jamais par-dessus
   if (unl) svg += `<text x="${L - 4}" y="${T - 8}" text-anchor="end" dominant-baseline="middle">UNL</text>`;
   rows.forEach((r, i) => {
     const x = L + 4 + i * colW,
@@ -297,7 +310,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
       y1 = y(r.lo),
       ft = r.unl ? 'UNL' : r.unk ? '?' : Math.round(r.up);
     svg +=
-      `<rect class="mp-lv-col${S.lvOpen === r.a ? ' mp-lv-sel' : ''}" data-i="${i}" data-lo="${Math.round(r.lo)}" data-up="${ft}" x="${(x + gap / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${(colW - gap).toFixed(1)}" height="${Math.max(2, y1 - y0).toFixed(1)}" fill="${r.col}" fill-opacity="${S.lvOpen === r.a ? '.4' : r.unk ? '.07' : '.18'}" stroke="${r.col}"${S.lvOpen === r.a ? ' stroke-width="2.5"' : ''}${r.unk ? ' stroke-dasharray="3 2"' : ''}><title>${esc([r.a.type, r.a.name].filter(Boolean).join(' '))} ${esc(MapsRender.siaLimit(r.a.lower))}|${esc(MapsRender.siaLimit(r.a.upper))}</title></rect>`;
+      `<rect class="mp-lv-col${S.lvOpen === r.a ? ' mp-lv-sel' : ''}" data-i="${i}" data-lo="${Math.round(r.lo)}" data-up="${ft}" x="${(x + gap / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${(colW - gap).toFixed(1)}" height="${Math.max(2, y1 - y0).toFixed(1)}" fill="${r.col}" fill-opacity="${S.lvOpen === r.a ? '.4' : r.unk ? '.07' : '.18'}" stroke="${r.col}"${S.lvOpen === r.a ? ' stroke-width="2.5"' : ''}${r.unk ? ' stroke-dasharray="3 2"' : ''}><title>${esc([r.a.type, r.a.name].filter(Boolean).join(' '))} ${esc(MapsRender.siaPair(r.a.lower, r.a.upper))}</title></rect>`;
     if (colW >= 10) svg +=
       `<text x="${(x + colW / 2).toFixed(1)}" y="${Math.min(B - 4, Math.max(T, y0 + 9)).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${r.col}" font-weight="700">${i + 1}</text>`;
     if (r.unk && colW >= 10 && y1 - y0 > 24) svg +=
