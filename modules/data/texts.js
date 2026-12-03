@@ -987,8 +987,7 @@ export const TX = {
       idle: ['à faire', 'to do', 'zu tun', 'por hacer'],
       fallback: ['repli', 'fallback', 'Ersatz', 'reserva'],
       fallbackSrc: ['repli · {s}', 'fallback · {s}', 'Ersatz · {s}', 'reserva · {s}'],
-      unmeasured: ['non mesuré', 'not measured', 'nicht gemessen', 'no medido'],
-      others: ['dont {n} autre(s)', 'including {n} other(s)', 'davon {n} andere', 'de ellos {n} otro(s)']
+      unmeasured: ['non mesuré', 'not measured', 'nicht gemessen', 'no medido']
     },
     source: {
       xplane: ['réseau X-Plane', 'X-Plane network', 'X-Plane-Netz', 'red de X-Plane'],

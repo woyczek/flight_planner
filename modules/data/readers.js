@@ -239,26 +239,38 @@ export function tableHtml(id) {
     n: t.known
   }))}</p>`;
 }
-export function sheetHtml(id) {
-  const rd = rdOf(),
-    t = R.tipOf(rd, id, 'all'),
-    head = t.none ? tt(TX.rd.sheet.none) : tt(TX.rd.sheet
-      .head, { // la phrase de tête de la fiche : sans le nom du pays (déjà dans son titre ; le nom reste dans l'infobulle), en gras
-        f: t.done,
-        n: t.known,
-        pc: pct(t.pct)
-      }),
-    table = tableHtml(id);
-  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p>${table ? scopeHeadHtml(id) + table : ''}</div>`;
+/** La phrase des lecteurs d'un État, sans le nom du pays (déjà dans le titre de la fiche ; il reste dans l'infobulle) : « Lecteurs officiels : 4 types finis sur 4 (100 %) », ou « Aucune source officielle connue ». */
+function readersHeadText(id) {
+  const t = R.tipOf(rdOf(), id, 'all');
+  return t.none ? tt(TX.rd.sheet.none) : tt(TX.rd.sheet.head, {
+    f: t.done,
+    n: t.known,
+    pc: pct(t.pct)
+  });
 }
-/** La fiche ouverte depuis « Données » : « Ce poste : … » en gras est le titre dépliable (replié à l'ouverture, 44 px au doigt, le signe de dépliage des autres lignes de l'écran), le MÊME tableau dessous ; le fichier des
- *  lecteurs n'est lu qu'au premier dépliage (un écran ne charge pas ce qu'il ne montre pas) ; '' sans ligne de la table de l'état du poste pour l'État. */
+export function sheetHtml(id) {
+  const table = tableHtml(id);
+  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(readersHeadText(id))}</b></p>${table ? scopeHeadHtml(id) + table : ''}</div>`;
+}
+/** Le tableau quand le relevé des lecteurs n'a PAS pu être lu (la notification l'a dit) : jamais un dépliage vide : la colonne « Ce poste » (elle vient de base/scope, déjà lu) est remplie, la colonne « Lecteur » reste vide ; ni
+ *  phrase des lecteurs, ni phrase des parts égales (elles viennent du relevé). */
+function postOnlyTableHtml(id) {
+  const rows = R.FAMILIES.map(f => `<tr class="d-rdfam"><th scope="rowgroup" colspan="3">${esc(tt(TX.rd.family[f.id]))}</th></tr>${f.types.map(x => {
+    const c = scopeCell(id, x);
+    return `<tr data-rd-type="${x}"><td>${esc(typeName(x))}</td><td class="d-rdst" data-rd-nolect></td>${c === null ? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : `<td class="d-rdst d-rdpo" data-po-type="${x}">${c}</td>`}</tr>`;
+  }).join('')}`).join('');
+  return `<table class="d-rdtable" data-rd-table data-rd-noreader><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th><th scope="col" class="d-rdst">${esc(tt(TX.sc.col))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+/** La fiche ouverte depuis « Données » : « Ce poste : … » en gras est le titre dépliable (replié à l'ouverture, 44 px au doigt, le signe de dépliage des autres lignes de l'écran) ; déplié : la phrase des lecteurs (graisse
+ *  normale, ce à quoi la phrase des parts égales se rapporte), puis le MÊME tableau ; le fichier des lecteurs n'est lu qu'au premier dépliage (un écran ne charge pas ce qu'il ne montre pas) ; illisible : le tableau sans la
+ *  colonne des lecteurs. '' sans ligne de la table de l'état du poste pour l'État. */
 export function dataSheetHtml(id) {
   const text = scopeHeadText(id);
   if (!text) return '';
   const open = !!S.cw.dnOpen?.has(id),
-    ready = readersReady();
-  return `<div class="d-rdsheet d-dnfold" data-dn-head><button type="button" class="d-dnt" data-act="dn-table" data-zone="${esc(id)}" aria-expanded="${open}"><i class="d-chev" aria-hidden="true"></i><b>${text}</b></button>${open ? `<div data-dn-body${S.cw.rd?.state === 'loading' ? ' aria-busy="true"' : ''}>${ready ? tableHtml(id) || `<p class="f-muted">${esc(tt(TX.rd.sheet.none))}</p>` : ''}</div>` : ''}</div>`;
+    loading = S.cw.rd?.state === 'loading';
+  const body = !open ? '' : readersReady() ? `<p data-dn-rdhead>${esc(readersHeadText(id))}</p>${tableHtml(id)}` : loading ? '' : postOnlyTableHtml(id);
+  return `<div class="d-rdsheet d-dnfold" data-dn-head><button type="button" class="d-dnt" data-act="dn-table" data-zone="${esc(id)}" aria-expanded="${open}"><i class="d-chev" aria-hidden="true"></i><b>${text}</b></button>${open ? `<div data-dn-body${loading ? ' aria-busy="true"' : ''}>${body}</div>` : ''}</div>`;
 }
 /** Un toucher sur « Ce poste : … » : le tableau s'ouvre ou se replie ; le premier dépliage lit le relevé des lecteurs. */
 export function toggleDataTable(id) {
