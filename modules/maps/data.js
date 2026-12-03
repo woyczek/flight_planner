@@ -828,6 +828,12 @@ const union = (a, b) => {
   }
   return out;
 };
+/** Couche « Autres espaces » (p.otherZones) : les types présents hors des trois familles, ajoutés au choix du profil p ; éteinte,
+ *  p tel quel. Le seul calcul : la carte (loadData) et la coupe (profile_view.js buildProfile) le partagent (l'ergonome, 03/12). */
+export const withOtherZones = (p, airspaces) => p?.otherZones ? {
+  ...p,
+  zones: [...(p.zones || []), ...new Set(airspaces.map(a => a.type).filter(t => groupOf(t) === 'asOther'))]
+} : p;
 export async function readOnce(name, f, boxes, extra) {
   const memo = S.dataMemo ||= new Map(),
     last = S.dataLast ||= new Map(),
@@ -908,11 +914,7 @@ async function loadData(box, corridor = 0) {
   // axes de ravitaillement et tracks NAT : lus après les zones de la vue (SPEC § 6.3)
   const [aar, nat] = await Promise.all([E.aarTracks && A.aarTracks ? A.aarTracks() : [], E.natTracks && A.natTracks ? A.natTracks() : []]
     .map(x => Promise.resolve(x).catch(() => [])));
-  // couche « Autres espaces » : les types présents hors des trois familles, ajoutés au choix du profil
-  const pz = p.otherZones ? {
-    ...p,
-    zones: [...(p.zones || []), ...new Set(airspaces.map(a => a.type).filter(t => groupOf(t) === 'asOther'))]
-  } : p;
+  const pz = withOtherZones(p, airspaces);
   performance.measure('maps:load', {
     start: t0
   });
