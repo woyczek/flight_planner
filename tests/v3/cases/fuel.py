@@ -14098,10 +14098,11 @@ def f384(c):
           list: t(document.querySelector('{FUEL} [data-routealts] [data-reasons=violates] [data-reason=rad_block]')) }} }})()""")
     why = dict(got['why'])
     c.eq(got['list'], _CARD_RAD[c.lang], 'the line of the list, composed from the code', what='list')
-    c.eq(why.get('LUGEN-NEPIX'), f'LUGEN → NEPIX (DCT) : {_CARD_RAD[c.lang]}', 'the card of the point says the line of the list (red '
-         'before: « RAD — Interdiction RAD XX9999 »)', what='card LUGEN-NEPIX')
-    c.eq(why.get('NEPIX-LFML'), norm(f'NEPIX → LFML (DCT) : {M + " " if M else ""}Constat inventé du moteur'), 'a reason without code: the '
-         'engine\'s text with the mention of its language, never the kind (red before: « altitude — … »)', what='card NEPIX-LFML')
+    # the ergonomist (3 Dec 2026): the line of the point IS the sentence of the list, nothing before it (no « FROM → TO (VIA) : »)
+    c.eq(why.get('LUGEN-NEPIX'), got['list'], 'the card of the point EQUALS the line of the list (red before: « RAD — Interdiction RAD '
+         'XX9999 », then « LUGEN → NEPIX (DCT) : … »)', what='card LUGEN-NEPIX')
+    c.eq(why.get('NEPIX-LFML'), norm(f'{M[0].upper() + M[1:] + " " if M else ""}Constat inventé du moteur'), 'a reason without code: the '
+         'engine\'s text with the mention of its language, which OPENS the line (a capital), never the kind', what='card NEPIX-LFML')
     if c.lang != 'fr':
         c.ok(not [w for w in why.values() if 'Interdiction' in w or ' — ' in w], why, 'no French word of the engine outside its mention, '
              'no kind', what='no French')
@@ -14184,8 +14185,7 @@ def f385(c):
           card: t(document.querySelector('{FUEL} [data-segerr="LUGEN-NEPIX"] [data-segwhy]')) }} }})()""")
     c.eq(got['band'], norm(_FRA_WORDS[c.lang][2]), 'the list says the exit band by its sentence', what='list band')
     c.eq(got['role'], norm(_FRA_WORDS[c.lang][3]), 'the unverifiable exit role by its sentence', what='list role')
-    c.eq(got['card'], norm(f'LUGEN → NEPIX (DCT) : {_FRA_WORDS[c.lang][2]}'), 'the card of the faulty point says the line of the list',
-         what='card')
+    c.eq(got['card'], got['band'], 'the card of the faulty point EQUALS the line of the list', what='card')
     if c.lang in ('fr', 'en'):  # the capture read by the ergonomist: the group of the rules broken
         c.js(f"(() => {{ const e = document.querySelector('{B} [data-reasons=violates]'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
         c.wait(400)

@@ -434,12 +434,12 @@ export const engineText = (raw, t, lang = 'fr', opens = true) => {
 };
 
 /** SOG-0787 (seconde partie) : les raisons d'un tronçon fautif (`segments[].reasons`, le code et les valeurs MÊMES de `violations`,
- *  AeroDB 1686e1539) dans la carte de son point : la phrase de la liste, par compose ; sans code, le texte du moteur et sa mention de
- *  langue (après « : », elle n'ouvre pas la ligne) ; la sorte (`kind`) n'est jamais dite. h : les aides de l'écran (tt, lang, states, zones). */
+ *  AeroDB 1686e1539) dans la carte de son point : la ligne EST la phrase de la liste, rien devant (l'ergonome, 03/12 : ni « A → B (voie) : »,
+ *  qui faisait lire le tronçon deux fois) ; sans code, le texte du moteur et sa mention de langue, qui ouvre la ligne ; la sorte (`kind`)
+ *  n'est jamais dite. h : les aides de l'écran (tt, lang, states, zones). */
 export const segLine = (reasons, h) => (Array.isArray(reasons) ? reasons : []).map(x => compose(x, h.tt, h.lang(), {
   states: h.states(),
-  zones: h.zones(),
-  opens: false
+  zones: h.zones()
 })).filter(Boolean).join(' ; ');
 
 export function compose(reason, t, lang = 'fr', ctx = {}) {
