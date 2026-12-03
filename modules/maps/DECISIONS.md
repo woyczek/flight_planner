@@ -3520,3 +3520,10 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   said the whole title stays in it). D75 rewritten with its words in clear in the four languages, at 390 and 1280 (`screens4`): at
   1280 the title ends with « · autour du vol »; at 390 no « … », whole elements, the box first, ticked and in the window; the tooltip
   says it; unticked, neither says it. Counter-test: red on the tooltip without the line of `corr`.
+- **3 Dec 2026 — SOG-0798, the line of source of an openAIP sheet** (the ergonomist): « Source : openAIP (communautaire) (26/11/2026) »
+  read as two parentheses in a row; the qualifier goes into the label, « Source communautaire : openAIP · texte du cycle … (26/11/2026) »
+  (en « Community source: openAIP », de « Gemeinschaftsquelle: openAIP », es « Fuente comunitaria: openAIP »). `spCommunity` and
+  `spSource` became whole sentences with `{p}` (the publisher): the line was built as « label + ' : ' + publisher », the French space
+  before the colon in every language (« Source : SIA » in English); now « Source: SIA », « Quelle: SIA », « Fuente: SIA », French
+  keeping its narrow no-break space. Cases F388 (now in four languages, captures 390 and 1280 fr), D279 and D271 expect the words in
+  clear (red before: « Source : openAIP (communautaire) », « Source : SIA » in en, de, es).

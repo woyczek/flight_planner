@@ -283,7 +283,8 @@ export const TX = {
     'Condiciones y observaciones publicadas'
   ],
   spWho: ['Organisme et fréquence', 'Unit and frequency', 'Stelle und Frequenz', 'Organismo y frecuencia'],
-  spSource: ['Source', 'Source', 'Quelle', 'Fuente'],
+  // la ligne de source d'une fiche (SOG-0789, SOG-0798) : la phrase entière, le deux-points écrit selon la langue ; {p} l'éditeur
+  spSource: ['Source : {p}', 'Source: {p}', 'Quelle: {p}', 'Fuente: {p}'],
   // la loupe de la Carte (SOG-0491)
   findHelp: ['Chercher un lieu', 'Find a place', 'Ort suchen', 'Buscar un lugar'],
   findHolder: ['Terrain, balise, point, ville…', 'Aerodrome, navaid, point, town…', 'Flugplatz, Funkfeuer, Punkt, Stadt…',
@@ -307,9 +308,8 @@ export const TX = {
     'Organismo y condiciones de penetración'
   ],
   spFreq: ['Fréquence ou contact', 'Frequency or contact', 'Frequenz oder Kontakt', 'Frecuencia o contacto'],
-  spCommunity: ['openAIP (communautaire)', 'openAIP (community-maintained)', 'openAIP (von der Gemeinschaft gepflegt)',
-    'openAIP (mantenido por la comunidad)'
-  ],
+  // SOG-0798 (l'ergonome) : openAIP, le qualificatif dans le libellé, sans parenthèse avant la date
+  spCommunity: ['Source communautaire : {p}', 'Community source: {p}', 'Gemeinschaftsquelle: {p}', 'Fuente comunitaria: {p}'],
   // SOG-0789 (temps 2) : un espace sans éditeur nommé par AeroDB (`publisher` absent) — les mots de l'ergonome, jamais `src`
   spUnnamed: ['Source non nommée', 'Unnamed source', 'Quelle ohne Namen', 'Fuente sin nombre'],
   spEd: ['texte du cycle {c}', 'text of cycle {c}', 'Text des Zyklus {c}', 'texto del ciclo {c}'],

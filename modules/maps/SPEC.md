@@ -1240,7 +1240,9 @@ cursor until all fingers are up.
   the stack, « Aussi ici » and the tooltips), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
   `sched`, when the base carries them: else no line: a field the record does not carry writes none, SOG-0462), AIP conditions and
   remarks (`rem` / `remarks`) as published, unit and frequency (`admin` · `info`), source and the base's cycle date (SOG-0789: « Source : » and AeroDB's `publisher`, closed list,
-  « openAIP (communautaire) » for openAIP; absent or outside the list « Source non nommée »; never `src`, a reader's family that can be a format), and for R, D,
+  openAIP: the qualifier in the label, « Source communautaire : openAIP » (SOG-0798, no parenthesis before the date); one sentence per language,
+  `spSource` / `spCommunity` with `{p}`, the colon written by the language (« Source: SIA » in English); absent or outside the list « Source non nommée »;
+  never `src`, a reader's family that can be a format), and for R, D,
   TSA, TRA the frank line « actual activity not known: published hours only (neither NOTAM nor AZBA read) » (placed right after the activation,
   before the hours and remarks: AeroDB gives up to twelve lines of each, the frank line stays in the seven shown). Seven lines, then « n more »
   (`<details>`). The text of the base is bounded and stripped of markup. Today's SIA base carries `act`, `admin`, `info`, `azba`, `src` and
