@@ -14016,19 +14016,19 @@ def a423(c):
         sets = lambda: len([p for p in st['posts'] if (p.get('args') or {}).get('action') == 'set'])
 
         def quiet():
-            # the writes owed by the gestures before are over (an earlier send may still be queued): none for 800 ms
+            # the writes owed by the gestures before are over (an earlier send may still be queued behind a job the page reads back once a second): none for 2.4 s
             n, still = sets(), 0
             for _ in range(60):
                 c.wait(200)
                 still = still + 1 if sets() == n else 0
                 n = sets()
-                if still >= 4:
+                if still >= 12:
                     break
             return n
         n = quiet()
+        c.eq(n, 2, 'two gestures, two writes: no later one repeats the file', what='two writes')
         c.tap('[data-rtake="Q-0901"]')
-        c.wait(700)
-        c.eq((sets(), written()['Q-0901']['at']), (n, one['at']), 'a gesture that changes nothing writes nothing', what='no echo')
+        c.eq((quiet(), written()['Q-0901']['at']), (n, one['at']), 'a gesture that changes nothing writes nothing', what='no echo')
         # « Relivré » writes choice 1 and keeps the words of the answer of before
         c.tap('[data-rdone="Q-0902"]')
         c.until("document.querySelector('[data-q=Q-0902]')?.dataset.reader === 'redelivered'", what='delivered again')
