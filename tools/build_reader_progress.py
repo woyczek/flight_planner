@@ -32,9 +32,10 @@ def build(profiles, references, registry=None, spaces=None):
         import space_register
         spaces = space_register.READERS
     import scope_rows
+    others = {p['zone'] for p in profiles.values() if isinstance(p, dict) and isinstance(p.get('zone'), str)} | {z for e in registry if isinstance(e, dict) and e.get('reader') for z in e.get('zones') or () if isinstance(z, str)}      # les États qu'un lecteur officiel d'un AUTRE type sert : connus
     return {'schema': 1, 'layer': progress.LAYER, 'sections': list(progress.SECTIONS), 'states': progress.derive(profiles, references),
             'procedures': {'layer': 'procedures', 'sections': list(progress.PROC_KINDS), 'states': progress.derive_procedures(registry, references)},
-            **{k: {'layer': k, 'sections': list(scope_rows.SPACE_OWED[k] + scope_rows.SPACE_COUNTED[k]), 'states': progress.derive_spaces(spaces, k, references)} for k in scope_rows.SPACE_TYPES}}
+            **{k: {'layer': k, 'sections': list(scope_rows.SPACE_OWED[k] + scope_rows.SPACE_COUNTED[k]), 'states': progress.derive_spaces(spaces, k, references, others)} for k in scope_rows.SPACE_TYPES}}
 
 
 def text(table):

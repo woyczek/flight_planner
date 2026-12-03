@@ -4653,6 +4653,7 @@ def k1246(c):
         data = os.path.join(td, 'data')
         for z, (cycle, spaces) in zones.items():
             w(os.path.join(data, 'sia', 'base', z, cycle, 'airspaces.json'), {'schema': 2, 'data': spaces})
+        w(os.path.join(data, 'sia', 'base', 'fr', '2026-11-26', 'meta.json'), {'schema': 2, 'zone': 'fr', 'cycle': '2026-11-26', 'kind': 'meta', 'parserVersion': 1, 'data': {}})      # built by an OLDER reader, at the cycle in force: up to date (the re-reading is the line of the gain)
         w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': [z.upper()]} for z in zones}})
         answer = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
     k = {z: {t: answer['zones'][z]['kinds'][t] for t in R.SPACE_TYPES} for z in zones}
@@ -4660,7 +4661,7 @@ def k1246(c):
     c.eq((answer['scope']['sorts'][-2:], list(answer['zones']['fr']['kinds'])[-2:]), (['airspace', 'prd'], ['airspace', 'prd']), 'the two types are two more sorts of the table', what='sorts')
     c.eq((fr['state'], fr['held'], fr['sorts'], fr['sources'], fr['cycle'], fr['gesture'], 'partialBy' in fr),
          ('read', 9, {'FIR': 1, 'UIR': 1, 'CTA': 1, 'TMA': 2, 'CTR': 1, 'FRA': 1, 'other': 2}, ['sia'], '2026-11-26', 'none', False),
-         'France, spaces of ENR 2: the counts by kind from the official spaces only (the openAIP CTR, a line that is no space and a type that is no text count nothing); read at the cycle in force', what='airspace')
+         'France, spaces of ENR 2: the counts by kind from the official spaces only (the openAIP CTR, a line that is no space and a type that is no text count nothing); read at the cycle in force, although the base was built by an older reader (« to redo » is for an older cycle only)', what='airspace')
     c.eq((prd['state'], prd['held'], prd['sorts'], prd['sources']), ('read', 6, {'P': 1, 'R': 2, 'D': 1, 'TRA': 1, 'TSA': 0, 'MOA': 0, 'W': 0, 'A': 0, 'other': 1}, ['dircam', 'sia']),
          'the zones P R D: the DIRCAM zone is official, SUR goes to `other` of prd', what='prd')
     c.eq((k['gb']['airspace']['sources'], k['gb']['prd']['sources'], k['gb']['prd']['sorts']['MOA'], k['ca']['prd']['state'], k['ca']['prd']['sources'], k['ca']['airspace']['state'], k['ca']['airspace']['fallback']),
