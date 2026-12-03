@@ -10274,6 +10274,27 @@ def f390(c):
         c.shot('F390_standard_390_fr_list.png')
 
 
+@case('F393', 'The type is written once in the sheet, the list of the point and the title of a block when the name carries it already (« TMA 6 TEST », never « TMA TMA 6 TEST »)', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False,
+      rule='SOG-0794: the tooltips wrote the type once (typed), the sheet and the list « CTA CTA 7 TEST »; one writer, typed()')
+def f393(c):
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    t = c.js("""async () => { const L = await import('/modules/maps/lv.js'), ring = [[44, 1], [44, 3.8], [46, 3.8], [46, 1], [44, 1]],
+        list = [{ type: 'TMA', name: 'TMA 6 TEST', lower: 'SFC', upper: 'FL065', cls: 'D', rings: [ring] },
+          { type: 'CTA', name: 'CTA 7 TEST', lower: 'FL065', upper: 'FL195', cls: 'D', rings: [ring] },
+          { type: 'R', name: '57', lower: 'SFC', upper: 'FL065', rings: [ring] }],
+        d = document.createElement('div'), card = a => { d.innerHTML = L.spaceCardHtml(a); return d.querySelector('.mp-sp-lines p').textContent.replace(/\\s+/g, ' ').trim() };
+      const sheets = list.map(card); d.innerHTML = L.levelsHtml(list, 360, 200);
+      return { sheets, names: [...d.querySelectorAll('.mp-lv-name')].map(x => x.textContent), cols: [...d.querySelectorAll('.mp-lv-col title')].map(x => x.textContent) } }""")
+    c.ok(t['sheets'][0].startswith('TMA 6 TEST ·') and t['sheets'][1].startswith('CTA 7 TEST ·') and t['sheets'][2].startswith('R 57 ·'), str(t['sheets']),
+         'the sheet: the type once (red before: « TMA TMA 6 TEST »); a name without it gets it (« R 57 »)')
+    c.eq(sorted(t['names']), ['CTA 7 TEST', 'R 57', 'TMA 6 TEST'], 'the list of the point: the type once', what='list')
+    c.ok(t['cols'] and not any('TMA TMA' in x or 'CTA CTA' in x for x in t['cols']) and any(x.startswith('TMA 6 TEST ') for x in t['cols']), str(t['cols']),
+         'the title of a block of the stack: the type once')
+
+
 @case('D280', 'The embedded profile says the clearance of the planned level over the relief (profile_embed.js, SOG-0464): { minFt, atNm, below }; none without relief or without a level', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='SOG-0464 (Mission creation asks: a cruise under the relief must be said): drawProfile gives, beside { ok, terrain, nm }, `clear`: the smallest margin in feet between the planned altitude and the relief of the corridor, where it is (NM from the start) and whether it is negative; null when the relief is not read or no level is given; the Map itself says nothing about it (nothing changes there)')

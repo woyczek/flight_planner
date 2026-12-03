@@ -35,7 +35,8 @@
    *  par word, le mot de la langue (« classe D ») : une lettre seule se lirait « zone dangereuse » (l'ergonome, 03/12) ; le seul
    *  écrivain de cette règle (liste du point, bulles, étiquette de l'espace choisi). Sans word, la lettre. */
   const shownClass = (a, word = null) => !a?.cls ? '' : shownType(a) || !word ? String(a.cls) : word(String(a.cls));
-  // « TMA LYON », « TMA BARCELONA AREA 1 » : le type une fois, même quand le nom le porte déjà (bases étrangères)
+  // « TMA LYON », « TMA BARCELONA AREA 1 » : le type une fois, même quand le nom le porte déjà (bases étrangères) ; le seul écrivain
+  // du nom d'un espace (bulles, étiquette, fiche, liste du point, titre d'un bloc de la pile, « Aussi ici » : SOG-0794)
   const typed = a => {
     const t = shownType(a),
       n = String(a.name || '');
@@ -754,6 +755,7 @@
     selectAirspaces,
     shownType,
     shownClass,
+    typed,
     sia,
     siaLimit,
     siaPair: (lo, up) => window.SogVlimit.pair(lo, up), // SOG-0785 : « plancher → plafond », celle de la fiche et du bandeau

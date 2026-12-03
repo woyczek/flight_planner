@@ -197,7 +197,7 @@ const navName = n => [n.kind === 'ILS' && n.rwy ? `ILS ${n.rwy}` : n.kind, n.id,
  *  libellé) ; vide s'il n'y en a pas. */
 function alsoTip(a, ll) {
   if (!ll) return '';
-  const own = [MapsRender.shownType(a), a.name].filter(Boolean).join(' '),
+  const own = MapsRender.typed(a), // le nom tel que « Aussi ici » l'écrit (typed : SOG-0794)
     also = MapsRender.airspacesAround(S.data?.data?.airspaces || [], ll.lat, ll.lon, S.data?.data?.flat).also.filter(n => n !== own);
   return also.length ? tt(TX.tipAlso, {
     l: also.join(' · ')
