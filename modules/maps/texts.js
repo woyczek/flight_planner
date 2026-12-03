@@ -307,9 +307,11 @@ export const TX = {
     'Organismo y condiciones de penetración'
   ],
   spFreq: ['Fréquence ou contact', 'Frequency or contact', 'Frequenz oder Kontakt', 'Frecuencia o contacto'],
-  spCommunity: ['openAIP, communautaire', 'openAIP, community-maintained', 'openAIP, von der Gemeinschaft gepflegt',
-    'openAIP, mantenido por la comunidad'
+  spCommunity: ['openAIP (communautaire)', 'openAIP (community-maintained)', 'openAIP (von der Gemeinschaft gepflegt)',
+    'openAIP (mantenido por la comunidad)'
   ],
+  // SOG-0789 (temps 2) : un espace sans éditeur nommé par AeroDB (`publisher` absent) — les mots de l'ergonome, jamais `src`
+  spUnnamed: ['Source non nommée', 'Unnamed source', 'Quelle ohne Namen', 'Fuente sin nombre'],
   spEd: ['texte du cycle {c}', 'text of cycle {c}', 'Text des Zyklus {c}', 'texto del ciclo {c}'],
   spActual: ['Activité réelle non connue : horaires publiés seulement (ni NOTAM ni AZBA lus).',
     'Actual activity not known: published hours only (neither NOTAM nor AZBA read).',

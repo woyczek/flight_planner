@@ -9784,7 +9784,7 @@ def d271(c):
       const fr = L.spaceCardHtml({ type: 'R', name: 'LFR12', uname: 'MONT SAINT MICHEL', lower: 0, upper: 'FL115', admin: 'CCER BORDEAUX', src: 'sia', ed: '2026-11-13', act: 'activable',
         hours: ['H24 sauf NOTAM'], rem: ['Activité aérienne intense'], nat: 'Tir à munitions réelles. / Live firing.', auth: 'CDC TOURS tel 02 47 00 00 00. / Contact before entering.' });
       const evil = L.spaceCardHtml({ type: 'D', name: 'LFD1', uname: '<img src=x onerror=alert(1)>', lower: 0, upper: 'FL50', src: 'sia', nat: '<script>alert(1)</script> & "x"', auth: '<b>bold</b>' });
-      const other = L.spaceCardHtml({ type: 'R', name: 'EGR1', lower: 0, upper: 'FL60', src: 'openaip' });
+      const other = L.spaceCardHtml({ type: 'R', name: 'EGR1', lower: 0, upper: 'FL60', src: 'openaip', publisher: 'openAIP' });
       const long = L.spaceCardHtml({ type: 'R', name: 'LFR9', lower: 0, upper: 'FL60', src: 'sia', nat: 'N'.repeat(900), auth: 'A'.repeat(900) });
       const bare = L.spaceCardHtml({ type: 'TMA', name: 'TMA 1', lower: 1500, upper: 'FL65' });
       const dup = L.spaceCardHtml({ type: 'R', name: 'LFR12', lower: 0, upper: 'FL115', src: 'sia', admin: 'CCER BORDEAUX', info: 'BORDEAUX ESSAIS 122.9', auth: 'CCER BORDEAUX — accord du CCER. / CCER clearance.' }), alone = L.spaceCardHtml({ type: 'R', name: 'LFR13', lower: 0, upper: 'FL115', src: 'sia', admin: 'CCER BORDEAUX', info: 'BORDEAUX ESSAIS 122.9' });
@@ -9815,11 +9815,11 @@ def d271(c):
       rule='SOG-0462: the delivered state to read at 390 and 1280: the window of a zone of France carries every field the base has; that of another State shows what openAIP gives and says it is community-maintained, nothing more')
 def d272(c):
     ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
-    zones = [{'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'uname': 'MONT SAINT MICHEL', 'lower': 'SFC', 'upper': 'FL115', 'act': 'activable', 'admin': 'CCER Bordeaux', 'src': 'sia', 'ed': '2026-11-13',
+    zones = [{'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'uname': 'MONT SAINT MICHEL', 'lower': 'SFC', 'upper': 'FL115', 'act': 'activable', 'admin': 'CCER Bordeaux', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-13',
               'hours': ['Lundi au jeudi 0700-1600. / Monday to Thursday 0700-1600.', 'Vendredi 0700-1300. / Friday 0700-1300.', 'Veille de jour férié : 0700-1000. / Eve of a holiday: 0700-1000.', 'Hors ces horaires, par NOTAM. / Outside these hours, by NOTAM.', 'Activité de nuit : sur préavis. / Night activity: on notice.'], 'rem': ['Hors ces horaires, par NOTAM. / Outside these hours, by NOTAM.', 'Tir en mer, hauteur maximale 3 000 ft. / Firing at sea, maximum height 3 000 ft.', 'Zone traversée par une voie de transit. / Zone crossed by a transit lane.'],
               'nat': 'Tir à munitions réelles, activités aériennes. / Firing with live ammunition, air activities.', 'auth': 'CCER BORDEAUX — pénétration soumise à l’accord du CCER. / Penetration subject to the CCER’s clearance.',
               'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
-             {'type': 'D', 'cls': '', 'name': '33', 'key': 'LED33', 'lower': 'SFC', 'upper': 'FL115', 'src': 'aixm5', 'admin': 'ENAIRE', 'rem': ['Actividad aérea de entrenamiento. / Air training activity.', 'Contactar con el control antes de penetrar. / Contact the control before entering.', 'Posible actividad de globos. / Possible balloon activity.', 'Véase el NOTAM. / See the NOTAM.'], 'rings': [ring(44.6, 45.4, 1.9, 2.4)]}]
+             {'type': 'D', 'cls': '', 'name': '33', 'key': 'LED33', 'lower': 'SFC', 'upper': 'FL115', 'src': 'aixm5', 'publisher': 'ENAIRE', 'admin': 'ENAIRE', 'rem': ['Actividad aérea de entrenamiento. / Air training activity.', 'Contactar con el control antes de penetrar. / Contact the control before entering.', 'Posible actividad de globos. / Possible balloon activity.', 'Véase el NOTAM. / See the NOTAM.'], 'rings': [ring(44.6, 45.4, 1.9, 2.4)]}]
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
@@ -10128,6 +10128,50 @@ def d279(c):
                "[L.dayText('2026-11-13'), L.dayText('2026-11-13T00:00:00Z'), L.dayText('cycle 2613'), L.dayText('')] : null }")
     c.eq(got, [day, day, 'cycle 2613', ''], 'one writer of the dates of the line (the cycle of the base too); another form as it is',
          what='dayText')
+    # SOG-0789 (time 2, the ergonomist 3 Dec 2026): the line says AeroDB's `publisher` (closed list), never `src` (« GEOJSON »); absent or
+    # outside the list: « Source non nommée » and the date; openAIP: the word that exists, in parentheses (red before: « GEOJSON », « SIA »
+    # from `src`, « openAIP, communautaire »)
+    s = c.js("""async () => { const L = await import('/modules/maps/lv.js'), line = a => { const h = L.spaceCardHtml({ type: 'R', name: '7', lower: 0, upper: 'FL65', ed: '2026-11-13', ...a });
+        const d = document.createElement('div'); d.innerHTML = h; return d.querySelector('.mp-sp-src').textContent.replace(/\\s+/g, ' ').trim() };
+      return { sia: line({ src: 'sia', publisher: 'SIA' }), oaip: line({ src: 'openaip', publisher: 'openAIP' }), xp: line({ src: 'xplane', publisher: 'X-Plane' }),
+        geo: line({ src: 'geojson' }), oaipSrc: line({ src: 'openaip' }), evil: line({ src: 'geojson', publisher: '<b>EVIL</b>' }), none: line({}) } }""")
+    W = {'fr': ('Source', 'openAIP (communautaire)', 'Source non nommée', 'texte du cycle'),
+         'en': ('Source', 'openAIP (community-maintained)', 'Unnamed source', 'text of cycle'),
+         'de': ('Quelle', 'openAIP (von der Gemeinschaft gepflegt)', 'Quelle ohne Namen', 'Text des Zyklus'),
+         'es': ('Fuente', 'openAIP (mantenido por la comunidad)', 'Fuente sin nombre', 'texto del ciclo')}[c.lang]
+    c.eq(s['sia'], f'{W[0]} : SIA · {W[3]} {day}', 'an official source: its publisher and the date', what='SIA')
+    c.eq(s['oaip'], f'{W[0]} : {W[1]} · {W[3]} {day}', 'openAIP: its name, then « community-maintained » in parentheses', what='openAIP')
+    c.eq(s['xp'], f'{W[0]} : X-Plane · {W[3]} {day}', 'X-Plane without a qualifier', what='X-Plane')
+    for k in ('geo', 'oaipSrc', 'evil'):
+        c.eq(s[k], f'{W[2]} · {W[3]} {day}', 'no publisher (or one outside the closed list): « unnamed source » and the date, never `src`', what=k)
+    c.eq(s['none'], f'{W[2]} · {W[3]} {day}', 'a record without src nor publisher: the same', what='bare')
+
+@case('F388', 'The sheet of a space says its publisher (SOG-0789, captures): an official source, openAIP « (communautaire) », an unnamed source', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='SOG-0789 (the ergonomist, 3 Dec 2026): « Source : … » shows `publisher` (AeroDB parser 35), else « Source non nommée » and the date; never `src` (« GEOJSON »)')
+def f388(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    base = {'cls': '', 'lower': 'SFC', 'upper': 'FL115', 'ed': '2026-11-13'}
+    zones = [{**base, 'type': 'R', 'name': '12', 'key': 'LFR12', 'src': 'sia', 'publisher': 'SIA', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {**base, 'type': 'D', 'name': '41', 'key': 'EBD41', 'src': 'openaip', 'publisher': 'openAIP', 'rings': [ring(44.6, 45.4, 1.5, 2.1)]},
+             {**base, 'type': 'P', 'name': '5', 'key': 'XXP5', 'src': 'geojson', 'rings': [ring(44.6, 45.4, 2.4, 3.0)]}]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && ['R', 'D', 'P'].every(t => window.__mp.S.prof.crossed.some(x => x.a.type === t)))", timeout=15000,
+            what='the profile crosses the three spaces')
+    c.wait(500)
+    for want, name, expect in (('R', 'official', 'Source : SIA'), ('D', 'openaip', 'Source : openAIP (communautaire)'), ('P', 'unnamed', 'Source non nommée')):
+        c.js("(w) => { window.__want = w; return true }", want)
+        _open_space_from_profile(c, "() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && !!k.querySelector('.mp-sp-src') }",
+                                 f'the sheet of the {name} space opens')
+        t = c.js("() => document.querySelector('.mp-sp-card .mp-sp-src').textContent.replace(/\\s+/g, ' ').trim()")
+        c.ok(t.startswith(expect) and '13/11/2026' in t and 'GEOJSON' not in t.upper(), t, f'the {name} space: « {expect} … » and the date')
+        if c.width == 390:
+            c.shot(f'F388_standard_390_fr_{name}.png')
+        c.js("() => { const b = document.querySelector('.f-sheet-close'); if (b) b.click(); return true }")
+        c.wait(400)
+
 
 @case('D280', 'The embedded profile says the clearance of the planned level over the relief (profile_embed.js, SOG-0464): { minFt, atNm, below }; none without relief or without a level', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
