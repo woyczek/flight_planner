@@ -231,7 +231,7 @@ export const STYLE = `
 [data-module="maps"] .mp-lv-stack{flex:none;position:sticky;top:-7px;padding-top:7px;z-index:2;background:var(--sog-surface)}
 [data-module="maps"] .mp-lv-wrap[data-solo="1"] .mp-lv-list{display:none}
 [data-module="maps"] .mp-data[data-card="1"] .mp-notes{display:none}
-[data-module="maps"] .mp-lv-wrap[data-wide="0"] .mp-lv-stack{width:100%}
+[data-module="maps"] .mp-lv-wrap[data-wide="0"] .mp-lv-stack{width:100%;padding-bottom:4px;border-bottom:1px solid var(--sog-border)}
 [data-module="maps"] .mp-lv-side{flex:1 1 auto;min-width:0;width:100%}
 [data-module="maps"] .mp-lv-col{cursor:pointer}
 [data-module="maps"] .mp-lv-also{margin:8px 0 0}
