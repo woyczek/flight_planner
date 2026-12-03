@@ -17,6 +17,7 @@ BASE_DEFAULT = 'origin/v3'
 
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
+    ('tests/v3/cases/proc_done.py', ['K1280'], 'A State said done reads its procedures through detection'),
     ('tests/v3/cases/proc_bounds.py', ['K1278', 'K1279'], 'Bounds of the readers of procedure pages against a hostile page'),
     ('tools/proc_rnp_star_rows.py', ['K1270'], 'The non-serial RNP STAR rows (taken in, nothing registers it)'),
     ('tests/test_proc_rnp_star_rows.py', ['K1270'], 'Author tests of the non-serial RNP STAR rows'),
