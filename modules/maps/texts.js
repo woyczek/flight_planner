@@ -278,8 +278,9 @@ export const TX = {
   ],
   spActivity: ['Activité publiée', 'Published activity', 'Veröffentlichte Aktivität', 'Actividad publicada'],
   spHours: ['Horaires publiés', 'Published hours', 'Veröffentlichte Zeiten', 'Horarios publicados'],
-  spRemarks: ['Conditions et remarques de l’AIP', 'AIP conditions and remarks', 'Bedingungen und Bemerkungen des AIP',
-    'Condiciones y observaciones del AIP'
+  // un seul titre, vrai pour toute source (SIA, NAV CANADA, UK Mil, openAIP) ; la ligne « Source : … » dit d'où vient le texte (l'ergonome, 03/12)
+  spRemarks: ['Conditions et remarques publiées', 'Published conditions and remarks', 'Veröffentlichte Bedingungen und Hinweise',
+    'Condiciones y observaciones publicadas'
   ],
   spWho: ['Organisme et fréquence', 'Unit and frequency', 'Stelle und Frequenz', 'Organismo y frecuencia'],
   spSource: ['Source', 'Source', 'Quelle', 'Fuente'],

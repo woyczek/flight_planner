@@ -70,7 +70,7 @@ const linesOf = v => (Array.isArray(v) ? v : [v]).filter(x => typeof x === 'stri
  *  une entrée externe (SOG-0462), nettoyée comme les autres lignes et échappée à l'affichage ; '' sans elle. */
 const textOf = v => text(v, 800);
 /** La fiche d'un espace (SOG-0163 ; un clic ou un appui sur sa ligne de la liste, ou sur son bloc du profil) : nom et type, limites, activité et
- *  horaires publiés, conditions et remarques de l'AIP telles quelles, organisme et fréquence, source et date, et une phrase franche sur
+ *  horaires publiés, conditions et remarques publiées telles quelles (un titre vrai pour toute source, la ligne « Source » dit laquelle), organisme et fréquence, source et date, et une phrase franche sur
  *  l'activité réelle. Ne dit que ce que la base porte (AeroDB relève ce que chaque source donne) ; un P dit « interdit ». */
 export function spaceCardHtml(a) {
   const type = String(a.type || ''),
