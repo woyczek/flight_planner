@@ -1,11 +1,16 @@
 """Use the coded AeroDB SID/STAR point sequences; reject missing geometry and doubtful records."""
 import collections,json,re
 from pathlib import Path
+from .airway_permissions import number
+
+def readable(alt):
+    """Une contrainte d'altitude que la procédure peut garder : aucune, ou un objet dont `ft`, et `ft2` s'il est écrit, sont des nombres finis et bornés (airway_permissions.number).
+    data/proc n'est pas fiable : sinon la procédure est dite incomplète, jamais volée sans sa contrainte."""
+    return not alt or isinstance(alt,dict) and number(alt.get('ft')) and (alt.get('ft2') is None or number(alt.get('ft2')))
 
 def bounds(alt):
-    if not alt:return None,None
-    value=alt.get('ft');kind=alt.get('type')
-    if not isinstance(value,(int,float)):return None,None
+    if not alt or not readable(alt):return None,None
+    value=alt['ft'];kind=alt.get('type')
     return (value,value) if kind=='at' else (value,None) if kind=='min' else (None,value) if kind=='max' else (None,None)
 
 class Catalog:
@@ -33,7 +38,7 @@ class Catalog:
             points=[];valid=True
             for point in proc.get('points',[]):
                 if point.get('phase')=='missed':continue
-                if point.get('gap') or point.get('leg') in ['HM','HF','HA','RF','AF']:
+                if point.get('gap') or point.get('leg') in ['HM','HF','HA','RF','AF'] or not readable(point.get('alt')):
                     valid=False;break
                 p=dict(point)
                 if not nav.valid(p):

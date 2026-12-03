@@ -524,3 +524,34 @@ def k1303(c):
         c.eq(got, [_SAID_1303[c.lang]], 'the DISPLAYED reason, in the language of the run: the points, the airway, the level, « un niveau impair est publié »', what='reason on screen')
         c.js(f"document.querySelector('{said}').scrollIntoView({{block: 'center'}})")
         c.shot(f'K1303_{c.design}_{c.width}_{c.lang}.png')
+
+
+@case('K1322', 'Procedures: a SID with an altitude constraint that cannot be read (a giant whole number, NaN, Infinity, a text, no `ft`, not an object, a giant `ft2`) is said INCOMPLETE and is not flown without its constraint; the check '
+      'of a written route that names it still answers. Witnesses: a readable constraint is kept on its leg, no constraint stays no constraint', 'K', static=True, tags=('airway-permissions',),
+      rule='ordered by the relay, 3 Dec 2026: a giant whole number in data/proc raised OverflowError in the altitude profile and the whole check of a route taking the procedure was lost; only `airway_permissions.number` is '
+           'accepted, and the procedure is said incomplete rather than its constraint dropped in silence')
+def k1322(c):
+    A, E, fra, level_rule, plan = _tools()
+
+    def check(alt):
+        with published() as (root, _nav, rad_file, fra_file):
+            (root / 'proc/2026-11-26').mkdir(parents=True)
+            points = [{'id': 'ZZSDX', 'lat': 0.2, 'lon': 1.5, 'leg': 'TF', 'alt': alt}, {'id': 'ABCDE', 'lat': 0, 'lon': 3, 'leg': 'TF', 'alt': None}]
+            doc = {'cycle': '2026-11-26', 'procedures': [{'id': 'ZZAA-S1', 'name': 'ZZSID1', 'kind': 'SID', 'status': 'check', 'points': points}]}
+            (root / 'proc/2026-11-26/ZZAA.json').write_text(json.dumps(doc), encoding='utf-8')
+            asked = dict(request(fl=250), route='ZZAA ZZSID1 ABCDE A1 FGHIJ DCT ZZBB', use_procedures=True)
+            try:
+                answer = plan.compute(asked, str(root), str(rad_file), str(fra_file))['primary']
+            except Exception as e:
+                return type(e).__name__
+        kept = [(l['node_constraints']['end_min'], l['node_constraints']['end_max']) for l in answer['legs'] if l.get('procedure_name') == 'ZZSID1'][:1]
+        said = any(i['level'] == 'REVUE' and i['text'].startswith('ZZAA : aucune SID complète') and '1 incomplètes' in i['text'] for i in answer['issues'])
+        return answer['procedure_coverage']['ZZAA'], kept, said
+
+    usable = {'SID_total': 1, 'SID_usable': 1}
+    c.eq(check({'type': 'min', 'ft': 4000}), (usable, [(4000, None)], False), 'a readable constraint: the SID is flown and its first leg carries it', what='readable')
+    c.eq(check(None), (usable, [(None, None)], False), 'no constraint: the SID is flown, with none', what='none')
+    damaged = {'giant': {'type': 'min', 'ft': 10 ** 400}, 'giant below zero': {'type': 'max', 'ft': -10 ** 400}, 'NaN': {'type': 'min', 'ft': float('nan')}, 'minus Infinity': {'type': 'max', 'ft': float('-inf')},
+               'text': {'type': 'min', 'ft': '4000'}, 'no ft': {'type': 'min'}, 'not an object': 5, 'giant ft2': {'type': 'between', 'ft': 3000, 'ft2': 10 ** 400}}
+    c.eq({name: check(alt) for name, alt in damaged.items()}, {name: ({'SID_total': 1, 'SID_incomplete': 1}, [], True) for name in damaged},
+         'each damaged constraint: the check answers, the SID is counted incomplete, none of its legs is flown, and the review says it', what='damaged')
