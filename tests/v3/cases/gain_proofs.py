@@ -7,7 +7,9 @@ Why: the line of version 29 announced the remarks of the areas of the United Sta
 Rules covered
   * K1282 the guard: every line that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a re-reading line is carried by `sources`;
   * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
-  * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two pieces of Ireland in K1291).
+  * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two pieces of Ireland in K1291), and K1320 for version 36;
+  * K1321 the merge of the openAIP areas published without a kind (version 36): never a double of a named controlled airspace, never a tier lost;
+  * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages.
 """
 import contextlib
 import datetime
@@ -22,7 +24,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from lib import ROOT, case
+from lib import ROOT, case, tx_row
 
 from cases.space_readers import _dah, _read, _ukmil
 
@@ -126,6 +128,73 @@ def k1285(c):
     got = _read(c, _WRITTEN + "return written('fr', w.AeroSources.geojson(arg, 'fr_asp.geojson')).map(a => [a.name, a.hours || null]);", {'type': 'FeatureCollection', 'features': features})
     c.eq(sorted(got), [['INVENTED DEFAULT', None], ['INVENTED NOTAM', ['BY NOTAM']], ['INVENTED WEEK', ['MON-FRI 08:00-17:00']]],
          'the published days and times are hours of the base file; the default writes nothing; « by NOTAM » is said', what='openaip hours')
+
+
+# ---------------------------------------------------------------- version 36 (openAIP, areas published without a kind)
+def _area(name, kind, cls, floor=0, lat=44.0):
+    """An invented openAIP area: the published numbers of its kind and class; `floor` 0 is the ground, else a flight level."""
+    lower = {'value': 0, 'unit': 1, 'referenceDatum': 0} if not floor else {'value': floor, 'unit': 6, 'referenceDatum': 2}
+    p = {'_id': name, 'name': name, 'type': kind, 'icaoClass': cls, 'country': 'FR', 'upperLimit': {'value': 195, 'unit': 6, 'referenceDatum': 2}, 'lowerLimit': lower}
+    return {'type': 'Feature', 'properties': p, 'geometry': {'type': 'Polygon', 'coordinates': [[[1.0, lat], [2.0, lat], [2.0, lat + .5], [1.0, lat]]]}}
+
+
+@case('K1320', 'Gain proved (v36, openAIP): the areas published without a kind and classed A to E are read into the base with their class and limits, the kind stays unknown; classes F and G stay out; '
+      'the line is offered to a country that holds the airspace file of openAIP, built before version 36', 'K', tags=('aerodb', 'gains'), phone=False, rule=RULE)
+def k1320(c):
+    features = [_area(f'INVENTED CLASS {x}', 0, i, lat=40.0 + i) for i, x in enumerate('ABCDEFG')]
+    got = _read(c, _WRITTEN + "return written('fr', w.AeroSources.geojson(arg, 'fr_asp.geojson')).map(a => [a.name, a.type, a.cls, a.lower, a.upper]);",
+                {'type': 'FeatureCollection', 'features': features})
+    c.eq(sorted(got), [[f'INVENTED CLASS {x}', 'OTHER', x, 'SFC', 'FL 195'] for x in 'ABCDE'],
+         'the five controlled classes are in the base file, kind unknown, limits as published; F and G are not', what='untyped areas')
+    offered = _offered('v36-openaip-untyped', {'airspaces': ('us', 35, ['openaip/us_asp.geojson']), 'airports alone': ('us', 35, ['openaip/us_apt.geojson']),
+                                               'built by 36': ('us', 36, ['openaip/us_asp.geojson'])})
+    c.eq(offered, {'airspaces': _SEEN, 'airports alone': _NOT, 'built by 36': _NOT}, 'offered with the airspace file of openAIP only, and not once rebuilt', what='scope')
+
+
+@case('K1321', 'openAIP areas published without a kind: one of the same outline, floor and class as a named controlled airspace is its double and is left out, whatever the order of reading; '
+      'another floor, another class or a restricted area of that outline keeps both', 'K', tags=('aerodb', 'gains'), phone=False, rule=RULE)
+def k1321(c):
+    js = _WRITTEN + """
+      const ring = [[44, 1], [44, 2], [44.5, 2], [44, 1]];
+      const official = (type, cls, lower) => ({ airspaces: [{ src: 'sia', type, cls, name: 'OFFICIAL ' + type, lower, upper: 'FL 195', rings: [ring] }] });
+      const open = list => w.AeroSources.geojson({ type: 'FeatureCollection', features: list }, 'fr_asp.geojson');
+      const names = (...parts) => written('fr', ...parts).map(a => a.name).sort();
+      const [d, c, tier] = [open([arg.d]), open([arg.c]), open([arg.tier])];
+      return { after: names(official('CTR', 'D', 'SFC'), d), before: names(d, official('CTR', 'D', 'SFC')), bare: names(official('TMA', '', 'SFC'), d),
+        layered: names(d, { ...official('CTR', 'D', 'SFC'), layered: true }), otherClass: names(official('CTR', 'D', 'SFC'), c),
+        otherFloor: names(official('CTR', 'D', 'SFC'), tier), restricted: names(official('R', '', 'SFC'), d),
+        tiers: names(open([arg.d, arg.tier])), twice: names(d, d) };"""
+    got = _read(c, js, {'d': _area('INVENTED AREA', 0, 3), 'c': _area('INVENTED AREA C', 0, 2), 'tier': _area('INVENTED AREA', 0, 3, floor=65)})
+    c.eq(got, {'after': ['OFFICIAL CTR'], 'before': ['OFFICIAL CTR'], 'bare': ['OFFICIAL TMA'], 'layered': ['OFFICIAL CTR'],
+               'otherClass': ['INVENTED AREA C', 'OFFICIAL CTR'], 'otherFloor': ['INVENTED AREA', 'OFFICIAL CTR'], 'restricted': ['INVENTED AREA', 'OFFICIAL R'],
+               'tiers': ['INVENTED AREA', 'INVENTED AREA'], 'twice': ['INVENTED AREA']},
+         'no double of a named controlled airspace, no tier lost', what=str(got))
+
+
+_MAPS_TEXTS = 'modules/maps/texts.js'
+
+
+def _unnamed(label, title, layer, layers):
+    """The languages whose phrase does not say « class E: layer X of the Map » with the words the Map writes: its title, the name of the layer, the word « layer »."""
+    form = (('classe E : couche « {n} » de la {m}', 'couche'), ('class E: “{n}” layer of the {m}', 'layer'), ('Klasse E: Ebene „{n}“ der {m}', 'Ebene'),
+            ('clase E: capa «{n}» del {m}', 'capa'))
+    return [lang for i, (lang, (phrase, word)) in enumerate(zip(('fr', 'en', 'de', 'es'), form))
+            if phrase.format(m=title[i], n=layer[i]) not in label[i] or not layers[i].lower().startswith(word.lower())]
+
+
+@case('K1325', 'The line of gain of version 36 says where its class E airspaces are seen: the layer « Autres espaces » of the Map, each written as the Map writes it in the four languages; a layer '
+      'renamed on the Map alone is red', 'K', static=True, tags=('gains', 'maps'), rule='the ergonomist, 3 Dec 2026: the line of version 36 names the layer of the Map where its class E airspaces are seen (SOG-0797: classes A to D go with the TMA / CTR)')
+def k1325(c):
+    _tools()
+    import base_gains as G
+    label = next(g for g in G.GAINS if g['id'] == 'v36-openaip-untyped')['label']
+    title, layers = tx_row(_MAPS_TEXTS, 'title'), tx_row(_MAPS_TEXTS, 'layers')
+    names = [tx_row(_MAPS_TEXTS, 'asOther', after='layerNames', n=n) for n in (0, 1)]
+    c.eq([_unnamed(label, title, name, layers) for name in names], [[], []], 'each phrase names the class E layer and the Map, in both lists of layer names of the Map', what=str(label))
+    renamed = [names[0][0], names[0][1], 'Sonstige Lufträume', names[0][3]]
+    c.eq(_unnamed(label, title, renamed, layers), ['de'], 'a layer renamed on the Map alone is seen', what='counter: layer')
+    c.eq(_unnamed(label, ['Plan', *title[1:]], names[0], layers), ['fr'], 'a Map renamed alone is seen', what='counter: title')
+    c.eq(_unnamed(label, title, names[0], [*layers[:3], 'Niveles']), ['es'], 'another word for « layer » on the Map is seen', what='counter: word')
 
 
 # ---------------------------------------------------------------- versions 30 and 31 (AIXM 5.1)
@@ -608,6 +677,7 @@ def _proofs():
         'v33-fr-volume-limits': ('limites verticales et horaires des FIR, UIR et zones de route libre (absents aujourd’hui)', ('sia',), k1289),
         'v34-navcan-remarks': ('remarques des zones (absentes aujourd’hui)', ('navcan',), k1290),
         'v34-ukmil-remarks': ('remarques des espaces militaires (absentes aujourd’hui)', ('ukmil',), k1290),
+        'v36-openaip-untyped': ('espaces de classe A à E publiés sans type (absents aujourd’hui ; classe E : couche « Autres espaces » de la Carte)', ('openaip',), k1320),
         'ie-airway-direction': ('sens des voies (absent aujourd’hui)', ('airnav',), k1291),
         'ie-airway-ceilings': ('plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)', ('airnav',), k1291),
         'fr-levels-table': ('règle semi-circulaire (absente aujourd’hui)', ('fr',), k1292),

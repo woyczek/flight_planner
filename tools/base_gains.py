@@ -91,6 +91,12 @@ GAINS = (
                'observaciones de los espacios militares (hoy ausentes)']},
     # SOG-0789 : l'éditeur d'un espace (`publisher`), écrit quand le nom du fichier le désigne : il arrive au cycle suivant, aucun pays n'est offert à la relecture pour lui
     {'id': 'v35-airspace-publisher', 'since': 35, 'kind': 'absent', 'nogain': True},
+    {'id': 'v36-openaip-untyped', 'since': 36, 'kind': 'absent', 'sources': ('openaip',),
+     'files': {'openaip': (r'^openaip/[a-z]{2}_asp',)},      # la couche des espaces
+     'label': ['espaces de classe A à E publiés sans type (absents aujourd’hui ; classe E : couche « Autres espaces » de la Carte)',
+               'class A to E airspaces published without a type (not there today; class E: “Other airspaces” layer of the Map)',
+               'Lufträume der Klassen A bis E ohne veröffentlichten Typ (heute nicht vorhanden; Klasse E: Ebene „Andere Lufträume“ der Karte)',
+               'espacios de clase A a E publicados sin tipo (hoy ausentes; clase E: capa «Otros espacios» del Mapa)']},
     # hors version : une pièce que le code attend, dont la présence est un fichier de la SOURCE qui porte une clé (`piece: {key}`) : la portée (le pays) se lit du PROFIL de la source, jamais d'une liste recopiée ici (SOG-0777)
     {'id': 'ie-airway-direction', 'piece': {'key': 'directionAudit'}, 'source': 'airnav', 'kind': 'absent',
      'label': ['sens des voies (absent aujourd’hui)',
