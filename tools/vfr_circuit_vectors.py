@@ -77,32 +77,34 @@ def _mid(a,b):
     return [(a[0]+b[0])/2,(a[1]+b[1])/2]
 
 
-def _curve(a,b,c,d,tol,output,depth=0):
+def _curve(a,b,c,d,tol,output,room,depth=0):
     # The control hull lies within this distance of the chord segment. This
     # bounds curve approximation in source PDF points, not geographic accuracy.
     if max(_distance(b,a,d),_distance(c,a,d))<=tol:
-        if len(output)>=MAX_SAMPLES:raise ValueError('curve sample bound')
+        if len(output)>=room:raise ValueError('curve sample bound')
         output.append(d[:]);return
     if depth>=20:raise ValueError('curve subdivision bound')
     ab,bc,cd=_mid(a,b),_mid(b,c),_mid(c,d)
     abc,bcd=_mid(ab,bc),_mid(bc,cd)
     center=_mid(abc,bcd)
-    _curve(a,ab,abc,center,tol,output,depth+1)
-    _curve(center,bcd,cd,d,tol,output,depth+1)
+    _curve(a,ab,abc,center,tol,output,room,depth+1)
+    _curve(center,bcd,cd,d,tol,output,room,depth+1)
 
 
 def _segments(commands,tol):
-    result,current=[],[]
+    # MAX_SAMPLES bounds the WORK of a call, not only its answer: the samples of the subpaths already closed are counted while the others are built
+    result,current,done=[],[],0
     def flush():
-        if current:result.append(current[:]);current.clear()
+        nonlocal done
+        if current:result.append(current[:]);done+=len(current);current.clear()
     for cmd in commands:
         if cmd[0]=='m':flush();current.append(cmd[1][:])
         elif cmd[0]=='l':current.append(cmd[1][:])
-        elif cmd[0]=='c':_curve(current[-1],*cmd[1:],tol,current)
+        elif cmd[0]=='c':_curve(current[-1],*cmd[1:],tol,current,MAX_SAMPLES-done)
         elif cmd[0]=='h':
             if current[-1]!=current[0]:current.append(current[0][:])
+        if done+len(current)>MAX_SAMPLES:raise ValueError('path sample bound')
     flush()
-    if sum(map(len,result))>MAX_SAMPLES:raise ValueError('path sample bound')
     return result
 
 
