@@ -1156,6 +1156,49 @@ the same class and floor. A different floor, a different class or an area of
 another nature keeps both. The reader is version 36; the line of gain is offered
 to a country that holds the openAIP airspace file (K1320, K1321).
 
+### Named RNP coding with its coordinate appendix (`proc_named_rnp_annex`)
+
+`tools/proc_named_rnp_annex.py` exposes pure `detect(rows)` and `read(rows)` for
+named RNP coding tables followed by exactly one same-page WAYPOINT LIST. It
+composes the typed cells of `proc_named_rnp` / `proc_serial_coding` with explicit
+DMS parsing; its range check is shared with `proc_rnp_star_rows`. Whitespace
+around explicit DMS symbols is accepted; digits inserted before a hemisphere are
+not repaired or silently dropped.
+It opens nothing and has no optional dependency, status policy or registration.
+
+The return is exactly `{kind:'APP', tables, warnings}`. Tables use
+`{title,kind,name,runways,transition,legs,chart_data,partial}`; `chart_data` retains
+the printed coding evidence and `partial` names interpretations not supplied.
+Legs use only the common procedure fields and their permitted `seq`, `true`, `nm`
+and `turn`. No final path, threshold or point is inferred. Raw availability,
+holding, minima and unsigned VPA interpretation remain incomplete and produce
+warnings rather than an application clearance.
+
+Only an explicit WGS84 declaration on the coordinate table, or failing that on
+the same page, enables positions. The table takes precedence. A declaration after
+the AIP/page footer is outside the appendix and cannot supply its datum. A datum
+other than WGS84 is not transformed. Missing datum, missing/invalid coordinates
+and conflicting identifiers leave the affected positions unknown and produce
+warnings; one conflicting occurrence invalidates every position for its identifier.
+The reader takes no profile datum argument: the referenced GEN 2.1.3 context must
+have its own agreed coordinator interface before use.
+
+A printed altitude or speed cell that remains untyped produces a route/point
+warning quoting the cell, even when its raw evidence is retained. An unread
+coding branch is not bridged; other readable branches survive with their own
+identities. Repeated identities or conflicting datum declarations raise ValueError.
+The warning-to-unread record policy is the common consumer's responsibility.
+
+Input limits are 2,000 rows and 200,000 characters, checked before normalization;
+32 tables, 128 coding legs per table and 2,000 appendix coordinate rows. Returned
+compact JSON (ensure_ascii=False) is at most 400,000 characters: the empty envelope,
+every table and every warning, including separators, are charged before append.
+Overflow raises ValueError. Tests accept exact input/table/output budgets, refuse
+one over and exercise the near-input-limit page within 5 seconds. Output budgets
+are tested both at the serialized size of a page and one character below it.
+Invented pages prove joined positions and their printed course/distance, and prove
+that absent datum and contradictory coordinates cannot produce a resolved path.
+
 ### Bounds required by the security review
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.
