@@ -488,6 +488,36 @@ def k1317(c):
         console.warn = warn;
       }
     }""")
-    line = lambda zone, n: f'aerodb: airspaces of {zone} 2026-10-29: {n} record(s) set aside, not an object'
+    line = lambda zone, n: f'aerodb: airspaces of {zone} 2026-10-29: {n} record(s) set aside, not a readable record'
     c.eq(got, {'error': None, 'names': ['FIRST', 'LAST', 'WHOLE'], 'again': 3, 'warned': [line('es', 1), line('fr', 5), line('it', 1)]},
          'the other spaces are answered; each zone says once how many records it set aside (split file, whole zone file, a part that is not a list)', what='set aside')
+
+
+@case('K1318', 'A file of the data repository is not trusted: an airspace whose outline cannot be read (rings that are not lists of positions of finite numbers, latitude ±90, longitude ±360) is set aside as a whole and counted; the other spaces are answered, a record without outline is neither given nor counted', 'K',
+      tags=('aerodb',), phone=False,
+      rule='proposal of AeroDB agreed by the relay, 3 Dec 2026: the whole record is set aside and counted, never cleaned in part (a truncated outline would be drawn as another space)')
+def k1318(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    got = c.js("""async () => {
+      const C = '2026-10-29', ring = x => [[45, x], [45, x + 0.4], [45.4, x + 0.4], [45, x]];
+      const space = (name, rings) => ({ type: 'R', name, key: name, src: 'sia', rings });
+      const bad = [5, 'ring', {}, [5], [[null]], [[5, 6]], [[[45]]], [[['45', '2']]], [[[95, 2], [45, 2]]], [[[45, 400], [45, 2]]], [[[45, Infinity], [45, 2]]], [ring(1), [[45, 2], [null, 3]]], [ring(1), 'second']];
+      const none = [{ type: 'R', name: 'NO RINGS', key: 'n', src: 'sia' }, space('NULL RINGS', null), space('EMPTY', []), space('EMPTY RING', [[]])];
+      const good = [space('PLAIN', [ring(3)]), space('THREE', [ring(5).map(p => [...p, 1500])]), space('TWO RINGS', [ring(7), ring(8)])];
+      const files = { ['sia/base/fr/' + C + '/meta.json']: { data: {} }, ['sia/base/fr/' + C + '/airspaces.json']: { parserVersion: 35, data: [...bad.map((r, i) => space('BAD' + i, r)), ...none, ...good] } };
+      files['sia/base/index.json'] = { zones: { fr: { cycle: C, prefixes: [], kb: {}, cells: { '45': [[0, 16]] } } } };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-14T12:00:00Z') });
+      const said = [], warn = console.warn;
+      console.warn = (...a) => said.push(a.join(' '));
+      try {
+        const list = await db.airspaces({ bbox: [0, 44, 16, 46] });
+        return { error: null, names: list.map(a => a.name).sort(), warned: said.filter(s => s.startsWith('aerodb: airspaces of')), bad: bad.length };
+      } catch (e) {
+        return { error: e.constructor.name };
+      } finally {
+        console.warn = warn;
+      }
+    }""")
+    c.eq(got, {'error': None, 'names': ['PLAIN', 'THREE', 'TWO RINGS'], 'warned': ['aerodb: airspaces of fr 2026-10-29: 13 record(s) set aside, not a readable record'], 'bad': 13},
+         'the three readable spaces are answered; the thirteen unreadable outlines are counted once; the records without outline are neither given nor counted', what='outlines')

@@ -376,6 +376,11 @@
       if (y >= y0 && y <= y1 && x >= x0 && x <= x1) yield v;
     }
   }
+  /** Un espace lu : un objet, sans contour (`rings` absent ou null) ou dont CHAQUE position de chaque anneau est un couple de nombres finis,
+   *  latitude ±90, longitude ±360. Sinon il est écarté en entier : un contour amputé serait celui d'un autre espace. */
+  const placed = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 360;
+  const readable = a => a !== null && typeof a === 'object' && !Array.isArray(a) &&
+    (a.rings == null || Array.isArray(a.rings) && a.rings.every(r => Array.isArray(r) && r.every(placed)));
   /** Cadre [ouest, sud, est, nord] des anneaux [[lat, lon]…] d'un espace. */
   function ringBox(rings) {
     let w = 180,
@@ -1652,8 +1657,8 @@
             wide = [],
             boxes = new Map();
           const all = [].concat(await part(z, 'airspaces'));
-          const records = all.filter(a => a && typeof a === 'object' && !Array.isArray(a)); // data/ non fiable
-          if (records.length < all.length) console.warn(`aerodb: airspaces of ${z.id} ${z.cycle}: ${all.length - records.length} record(s) set aside, not an object`);
+          const records = all.filter(readable); // data/ non fiable
+          if (records.length < all.length) console.warn(`aerodb: airspaces of ${z.id} ${z.cycle}: ${all.length - records.length} record(s) set aside, not a readable record`);
           for (const a of records) {
             const b = ringBox(a.rings);
             if (!b) continue;
