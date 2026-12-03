@@ -9936,6 +9936,15 @@ def d279(c):
     c.ok('H4' in h.split('<details>')[1] and 'R6' in h.split('<details>')[1], h[-400:], 'the folded lines are under « n more », in the order of their headings')
     c.ok('<b>x</b>' not in h and '&lt;' not in h.replace('&lt;', '&lt;') or '<b>x</b>' not in h, h[:200], 'a tag in a line is not kept')
     c.ok(not re.search(r'undefined|null', r['bare']) and r['lbl']['hours'] not in r['bare'] and r['lbl']['rem'] not in r['bare'], r['bare'][:200], 'a record with no heading writes none')
+    # SOG-0789 (time 1, the ergonomist): the dates of the line « Source : … » (the text's, the base's cycle) in the writing of the suite,
+    # never « 2026-11-13 » (red before: the date as the base gives it, and no lv.js dayText)
+    day = {'de': '13.11.2026'}.get(c.lang, '13/11/2026')
+    src = re.sub(r'<[^>]+>', '', h.split('mp-sp-src')[1])
+    c.ok(day in src and '2026-11-13' not in src, src[:200], 'the date of the text in the writing of the suite')
+    got = c.js("async () => { const L = await import('/modules/maps/lv.js'); return typeof L.dayText === 'function' ? "
+               "[L.dayText('2026-11-13'), L.dayText('2026-11-13T00:00:00Z'), L.dayText('cycle 2613'), L.dayText('')] : null }")
+    c.eq(got, [day, day, 'cycle 2613', ''], 'one writer of the dates of the line (the cycle of the base too); another form as it is',
+         what='dayText')
 
 @case('D280', 'The embedded profile says the clearance of the planned level over the relief (profile_embed.js, SOG-0464): { minFt, atNm, below }; none without relief or without a level', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,

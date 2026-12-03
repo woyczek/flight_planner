@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Map: the dates of the source of an airspace's sheet in the writing of the suite** (SOG-0789, time 1; case D279; `modules/maps/lv.js` `dayText`) — « texte du cycle 2026-11-27 (2026-11-26) » is now « texte du cycle 27/11/2026 (26/11/2026) ».
 - **Map: one title for the published remarks of an airspace, true for every source** (the ergonomist, 3 Dec 2026; case D279; `modules/maps/texts.js` `spRemarks`) — « Conditions et remarques de l'AIP » was false on the sheets of NAV CANADA, UK Mil and openAIP; it is now « Conditions et remarques publiées » (×4), the line « Source : … » below says where the text comes from.
 - **Recette: an answer already sent is no longer written a second time** (`frame/help/recette.js`; case A423) — two answers given before the first send had left (points to decide, readers to fix) rewrote the launcher's file identically.
 - **Gains: every line of the gain table is now proved by a reading** (AeroDB): for each line that offers a rebuild or an update, and each country or source of its scope, today's code reads invented data in the publisher's shape and yields what the line announces; a line, a source or changed words without a proof turn the tests red. Tests only (K1282–K1292).

@@ -24,6 +24,9 @@ import {
 import {
   releaseAd
 } from './vfr.js';
+import {
+  fmtDateZ
+} from '../../frame/lib/time.js';
 
 /** Couleur d'un type d'espace (celles du profil vertical). */
 const ZONE_COL = {
@@ -60,6 +63,13 @@ function sameFamilyOverlap(list, read) {
   }
   return [...floors.values()].some(s => s.size > 1);
 }
+/** SOG-0789 (temps 1, l'ergonome) : une date de la ligne « Source : … » (celle du texte, le cycle de la base) dans l'écriture de la
+ *  suite, « 26/11/2026 » (frame/lib/time.js fmtDateZ, sans l'heure), jamais « 2026-11-26 » ; une autre forme telle quelle, bornée. */
+export const dayText = v => {
+  const s = textOf(v),
+    m = /^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+Z?)?$/.exec(s);
+  return m ? fmtDateZ(`${m[1]}T00:00:00Z`, S.ctx?.lang?.() || 'fr').split(' ')[0] || s.slice(0, 32) : s.slice(0, 32);
+};
 /** Sept lignes au plus dans la fiche, puis « n autres » (SOG-0163). */
 const CARD_LINES = 7; // (avant les rubriques : la fiche ne se coupe plus à sept lignes)
 /** Les lignes d'une rubrique montrées (horaires, remarques…), le reste sous « n autres ». */
@@ -113,7 +123,7 @@ export function spaceCardHtml(a) {
     rest = folded.reduce((n, r) => n + r[1].length - SECTION_LINES, 0),
     src = String(a.src || '?').toLowerCase() === 'openaip' ? tt(TX.spCommunity) : String(a.src || '?')
     .toUpperCase(), // openAIP : « communautaire », dit
-    ed = textOf(a.ed).slice(0, 32);
+    ed = dayText(a.ed); // SOG-0789
   return `<div class="mp-sp-lines">${L.map(x => `<p>${x}</p>`).join('')}${kept}</div>${rest ? `<details><summary>${esc(tt(TX.spMore, {
     n: rest
   }))}</summary>${folded.map(r => section(r[0], r[1].slice(SECTION_LINES))).join('')}</details>` : ''}<p class="mp-sp-src">${esc(tt(TX.spSource))} : ${esc(src)}${ed ? ` · ${esc(tt(TX.spEd, {
@@ -200,7 +210,7 @@ function fillCard(card, a) {
   }
   Promise.resolve(S.ctx?.aerodb?.status?.()).catch(() => null).then(st => {
     const el = card.querySelector('.mp-sp-cyc');
-    if (el && st?.cycle) el.textContent = `(${String(st.cycle).slice(0, 10)})`;
+    if (el && st?.cycle) el.textContent = `(${dayText(String(st.cycle).slice(0, 10))})`; // SOG-0789 : « (26/11/2026) »
   });
 }
 export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
