@@ -651,7 +651,7 @@ export async function startTiles() {
         passive: true
       });
       map.on('movestart', e => {
-        hideTips();
+        hideTips(isOwnResize(map)); // la remise à taille du module : la bulle du profil reste (SOG-0790)
         // un mouvement qui n'est ni un cadrage du module (MODULE_MOVE) ni la remise à taille : celui de l'utilisateur, sa caméra est gardée
         if (S && !e.module && !S.selfMove && !isOwnResize(map)) {
           S.userMoved = true;

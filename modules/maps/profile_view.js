@@ -55,7 +55,8 @@ import {
 import {
   dataHead,
   legendSync,
-  redrawSheet
+  redrawSheet,
+  sheetFit
 } from './sheet_view.js';
 import {
   drawProgressProfile,
@@ -501,8 +502,20 @@ function selFill() {
   const sel = S.selSpace && S.prof ? MapsRender.sia(S.selSpace)[0] : '';
   if (el.dataset.k === sel) return;
   el.dataset.k = sel;
+  const was = !el.hidden;
   el.hidden = !sel;
-  if (!sel) return el.replaceChildren();
+  // le bandeau, une ligne à lui au-dessus du tracé (SOG-0790) : la feuille grandit ou rend sa ligne dans la même image, le tracé
+  // ne bouge pas sous le doigt (sheetFit lit sa hauteur)
+  const fit = () => {
+    if (was !== !el.hidden) {
+      sheetFit();
+      S.sh?.settle?.();
+    }
+  };
+  if (!sel) {
+    el.replaceChildren();
+    return fit();
+  }
   const b = document.createElement('button'),
     t = document.createElement('span');
   b.type = 'button';
@@ -511,6 +524,7 @@ function selFill() {
   b.textContent = tt(TX.spBtn);
   t.textContent = sel;
   el.replaceChildren(t, b);
+  fit();
 }
 
 function strip() {

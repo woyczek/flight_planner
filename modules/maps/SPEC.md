@@ -1207,7 +1207,11 @@ cursor until all fingers are up.
   FIR among the named spaces; not added to a touch.
 
 - **The sheet of a space** (SOG-0163, 10 Nov): a tap on a row of the list above, or on a space's block in the profile (`click` on the
-  profile, in two gestures: a first tap **chooses** the block whose limits hold the touched altitude, the narrowest first — highlighted, its name and limits and a « Sheet » button in a label over the profile (`.mp-spsel`; the strip under the profile is hidden unless the sheet is expanded) — and a second tap on the chosen block, or the button, opens the list of the spaces crossed at the cursor; a tap outside any block chooses nothing; the profile is never replaced without an explicit gesture), opens
+  profile, in two gestures: a first tap **chooses** the block whose limits hold the touched altitude, the narrowest first — highlighted, its name and limits and a « Sheet » button in a band (`.mp-spsel`, SOG-0790: a line of its own in the profile's card, between
+  the toolbar and the plot, present only when a space is chosen; the name wraps, never « … »; « Sheet » on the right, 44 px under a
+  finger; the plot does not move: `sheetFit` adds the band's height to the sheet, which grows upward and the map yields — at the
+  sheet's greatest height, half of the view, the map keeps its half and the plot yields that line; the map resized by the module
+  does not close the profile's tooltip, `hideTips(true)`; the strip under the profile is hidden unless the sheet is expanded) — and a second tap on the chosen block, or the button, opens the list of the spaces crossed at the cursor; a tap outside any block chooses nothing; the profile is never replaced without an explicit gesture), opens
   under the chart `spaceCardHtml(a)` (`lv.js`) — a click, not a hover: no hover on a finger, and conditions run to several lines. Lines:
   name and type (a **P says « prohibited »**), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
   `sched`, when the base carries them: else no line: a field the record does not carry writes none, SOG-0462), AIP conditions and

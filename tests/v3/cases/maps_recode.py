@@ -4414,6 +4414,69 @@ def f386(c):
         c.shot('F386_standard_390_fr_axis.png')
 
 
+_F391_GEO_JS = """() => { const S = window.__mp.S, q = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] },
+  b = document.querySelector('.mp-spsel'), sp = b && b.querySelector('span'), btn = b && b.querySelector('[data-spfiche]');
+  return { prof: q(S.profBox), head: q(S.dheadEl), panel: q(S.dataEl), map: q(S.box), shown: !!b && !b.hidden, band: b && !b.hidden ? q(b) : null,
+    inPlot: !!b && !!b.closest('.mp-prof'), name: sp ? sp.textContent : '', cut: !!sp && (sp.scrollWidth > sp.clientWidth + 1 || getComputedStyle(sp).textOverflow === 'ellipsis'),
+    btn: btn ? q(btn) : null, coarse: matchMedia('(pointer:coarse)').matches, pos: S.sh.pos } }"""
+
+
+@case('F391', 'Profile, the band of the chosen space: a line of its own between the toolbar and the plot; the plot does not move (the sheet grows), the name wraps, « Fiche » on the right', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='the ergonomist 3 Dec 2026 (SOG-0790): the band left over the plot covered its top (« TOC 62 NM » read « 2 NM »); its own line, '
+           'present only when a space is chosen; the plot does not move under the finger, the map yields; the name wraps; « Fiche » on the right, finger size')
+def f391(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [{'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {'type': 'D', 'cls': '', 'name': _F387_LONG, 'key': 'LFD8', 'lower': 'FL055', 'upper': 'FL095', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.6, 1.0)]}]
+    w = c.width
+
+    def open_():
+        c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'D'))", timeout=15000, what='the profile crosses the D')
+        c.wait(900)
+        c.js("() => { window.__want = 'D'; return true }")
+
+    def choose(what):
+        _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(_SPACE_CLICK_JS, 7000)), "() => !!document.querySelector('.mp-spsel [data-spfiche]')", what)
+        c.page.mouse.move(2, 2)
+        c.wait(900)
+        return c.js(_F391_GEO_JS)
+
+    open_()
+    a = c.js(_F391_GEO_JS)
+    c.eq(a['shown'], False, 'nothing chosen: no band', what='band before')
+    c.shot(f'F391_standard_{w}_fr_before.png')
+    b = choose('the D (long name) is chosen')
+    c.ok(b['shown'] and not b['inPlot'], str(b), 'the band is a line of its own, out of the plot (red before: laid over its top)')
+    c.ok(b['band'][1] >= b['head'][3] - 1 and b['band'][3] <= b['prof'][1] + 1, str(b), 'between the toolbar and the plot')
+    c.ok(_F387_LONG in b['name'] and not b['cut'], str(b), 'the name is whole: it wraps, no « … »')
+    c.ok(b['btn'][2] >= b['band'][2] - 12 and b['btn'][0] > b['band'][0] + (b['band'][2] - b['band'][0]) / 2, str(b), '« Fiche » on the right of the band')
+    if b['coarse']:
+        c.ge(b['btn'][3] - b['btn'][1], 44, '« Fiche » at the size of a finger', what='Fiche height')
+    if w < 1000:
+        c.ok(abs(b['prof'][1] - a['prof'][1]) <= 1 and abs(b['prof'][3] - a['prof'][3]) <= 1, f"before {a['prof']} after {b['prof']}",
+             'the plot does not move under the finger: the same place, the same height')
+        c.ok(b['panel'][1] < a['panel'][1] - 4 and abs(b['panel'][3] - a['panel'][3]) <= 1, f"before {a['panel']} after {b['panel']}",
+             'the sheet, anchored at the bottom, grows upward by the line of the band')
+        c.ok(b['map'][3] < a['map'][3], f"before {a['map']} after {b['map']}", 'the map yields the height')
+    c.shot(f'F391_standard_{w}_fr_after.png')
+    # on a phone, the sheet already at its greatest height (half of the view): the map keeps its half (SOG-0363), the plot yields the
+    # line of the band (a capture for the ergonomist)
+    if w < 1000:
+        open_()
+        c.js("() => { window.__mp.S.sh.set('expanded', true); return true }")
+        c.wait(1500)
+        e0 = c.js(_F391_GEO_JS)
+        e1 = choose('the D is chosen, the sheet expanded')
+        c.ok(e1['shown'] and not e1['inPlot'], str(e1), 'expanded: the band is its own line too')
+        c.ok(abs(e1['map'][3] - e0['map'][3]) <= 1 and e1['prof'][1] > e0['prof'][1], f"map {e0['map']} → {e1['map']}, plot {e0['prof']} → {e1['prof']}",
+             'expanded: the map keeps its half, the plot yields the line of the band')
+        c.shot(f'F391_standard_{w}_fr_expanded.png')
+
+
 _F387_TIP_JS = """() => { const S = window.__mp.S, t = S.ptipEl, g = S.geo, r = S.profBox.getBoundingClientRect(), b = t.getBoundingClientRect();
   return { hidden: t.hidden, text: t.hidden ? '' : t.innerText.replace(/\\s+/g, ' ').trim(), cut: !t.hidden && [...t.children].some(d => d.scrollWidth > d.clientWidth + 1),
     bottom: Math.round(b.bottom - r.top), ground: Math.round(g.H - g.padB - (g.ticks && g.ticks.length ? 18 : 0)), left: Math.round(b.left - r.left), axis: Math.round(g.padL),
