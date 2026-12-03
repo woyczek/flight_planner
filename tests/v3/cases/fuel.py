@@ -14120,6 +14120,79 @@ def f384(c):
     c.check_errors()
 
 
+# SOG-0788 (G): the four findings of the free route, the ergonomist's words written in clear (never read from route_reasons.js)
+_FRA_WORDS = {
+    'fr': ['XQPNT, entrée de la route libre XQFRA, FL370 : cette entrée n’est ouverte qu’à un niveau impair (points FRA d’Eurocontrol)',
+           'XQPNT, sortie de la route libre XQFRA, FL360 : cette sortie n’est ouverte qu’à un niveau pair (points FRA d’Eurocontrol)',
+           'XQPNT, sortie de la route libre XQFRA, FL370 : cette sortie n’existe qu’entre FL195 et FL285 (points FRA d’Eurocontrol)',
+           'XQPNT : la route quitte la route libre XQFRA par un point qui n’en est pas une sortie publiée (points FRA d’Eurocontrol)'],
+    'en': ['XQPNT, entry of free route area XQFRA, FL370: this entry is open at an odd level only (Eurocontrol FRA points)',
+           'XQPNT, exit of free route area XQFRA, FL360: this exit is open at an even level only (Eurocontrol FRA points)',
+           'XQPNT, exit of free route area XQFRA, FL370: this exit exists between FL195 and FL285 only (Eurocontrol FRA points)',
+           'XQPNT: the route leaves free route area XQFRA at a point that is not a published exit (Eurocontrol FRA points)'],
+    'de': ['XQPNT, Einflug in das Gebiet freier Streckenführung XQFRA, FL370: dieser Einflug ist nur offen, wenn die Flugfläche ungerade ist (FRA-Punkte von Eurocontrol)',
+           'XQPNT, Ausflug aus dem Gebiet freier Streckenführung XQFRA, FL360: dieser Ausflug ist nur offen, wenn die Flugfläche gerade ist (FRA-Punkte von Eurocontrol)',
+           'XQPNT, Ausflug aus dem Gebiet freier Streckenführung XQFRA, FL370: diesen Ausflug gibt es nur zwischen FL195 und FL285 (FRA-Punkte von Eurocontrol)',
+           'XQPNT: die Route verlässt das Gebiet freier Streckenführung XQFRA an einem Punkt, der kein veröffentlichter Ausflugpunkt ist (FRA-Punkte von Eurocontrol)'],
+    'es': ['XQPNT, entrada del área de ruta libre XQFRA, FL370: esta entrada solo está abierta a un nivel impar (puntos FRA de Eurocontrol)',
+           'XQPNT, salida del área de ruta libre XQFRA, FL360: esta salida solo está abierta a un nivel par (puntos FRA de Eurocontrol)',
+           'XQPNT, salida del área de ruta libre XQFRA, FL370: esta salida solo existe entre FL195 y FL285 (puntos FRA de Eurocontrol)',
+           'XQPNT: la ruta sale del área de ruta libre XQFRA por un punto que no es una salida publicada (puntos FRA de Eurocontrol)']}
+_FRA_REASONS = [
+    {'code': 'fra_entry_orientation', 'values': {'area': 'XQFRA', 'point': 'XQPNT', 'fl': 370, 'parity': 'ODD'}, 'text': 'Route libre : entrée inventée'},
+    {'code': 'fra_exit_orientation', 'values': {'area': 'XQFRA', 'point': 'XQPNT', 'fl': 360, 'parity': 'EVEN'}, 'text': 'Route libre : sortie inventée'},
+    {'code': 'fra_exit_band', 'values': {'area': 'XQFRA', 'point': 'XQPNT', 'fl': 370, 'lower_fl': 195, 'upper_fl': 285}, 'text': 'Route libre : bande inventée'},
+    {'code': 'fra_exit_role', 'values': {'area': 'XQFRA', 'point': 'XQPNT', 'fl': 370}, 'text': 'Route libre : rôle inventé'}]
+
+
+@case('F385', 'The four findings of the free route (entry and exit orientation, exit band, exit role) are written by their sentence in '
+      'the four languages, the place first; a value missing or out of its form: the engine\'s text with its mention, never a sentence '
+      'with a hole; the list of the check and the card of the faulty point say the same line',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-0788, family G (the ergonomist\'s words, 3 Dec 2026; fra.py values {area, point, fl, parity: ODD | EVEN, lower_fl, upper_fl}); '
+      'a fake launcher, invented points and areas')
+def f385(c):
+    M = _ENGINE_FR[c.lang]
+    say = lambda t: norm(f'{M[0].upper() + M[1:]} {t}' if M else t)    # a reason of the list OPENS its line
+    st = _route_launcher(c, ['route/compute'])
+    viol, rev = _FRA_REASONS[:3], _FRA_REASONS[3:]
+    st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN XQPNT LFML', 370, 370, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX', dict(viol[2],
+                       kind='altitude')), _seg('NEPIX', 'LFML')], sid=False), faulty=True, verdict='violates', violations=viol, unverifiable=rev)
+    st['issues'] = []
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    open_proc(c)
+    # the pure part: compose, the four codes, then a value missing (red before: the engine's text for all)
+    got = c.js("""async ({ rs, lang }) => { const RR = await import('/modules/fuel/route_reasons.js'), i = ['fr', 'en', 'de', 'es'].indexOf(lang),
+          tt = (row, v = {}) => String(row[i] ?? row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m);
+        const bad = [{ ...rs[0], values: { ...rs[0].values, parity: 'ALL' } }, { ...rs[2], values: { ...rs[2].values, upper_fl: null } },
+          { ...rs[3], values: { fl: 370 } }];
+        return { ok: rs.map(r => RR.compose(r, tt, lang)), bad: bad.map(r => RR.compose(r, tt, lang)) } }""", {'rs': _FRA_REASONS, 'lang': c.lang})
+    c.eq([norm(x) for x in got['ok']], [norm(x) for x in _FRA_WORDS[c.lang]], 'each finding of the free route by its sentence (red before: '
+         'the French text of the engine)', what='compose')
+    c.eq([norm(x) for x in got['bad']], [say(r['text']) for r in (_FRA_REASONS[0], _FRA_REASONS[2], _FRA_REASONS[3])], 'a value missing '
+         'or out of its form: the engine\'s text with its mention', what='fallback')
+    # the screen: the list of the check, then the card of the faulty point, the same line
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]:not([disabled])')", timeout=10000, what='« Contrôler »')
+    c.tap(f'{FUEL} [data-do="rcheck"]')
+    B = f'{FUEL} [data-routealts]'
+    c.until(f"!!document.querySelector('{B} [data-reasons=violates]')", timeout=10000, what='the group « Règles connues enfreintes »')
+    c.js(f"document.querySelectorAll('{B} details').forEach(d => d.open = true)")
+    t = "e => (e?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    got = c.js(f"""(() => {{ const t = {t};
+        return {{ band: t(document.querySelector('{B} [data-reasons=violates] [data-reason=fra_exit_band]')),
+          role: t(document.querySelector('{B} [data-reason=fra_exit_role]')),
+          card: t(document.querySelector('{FUEL} [data-segerr="LUGEN-NEPIX"] [data-segwhy]')) }} }})()""")
+    c.eq(got['band'], norm(_FRA_WORDS[c.lang][2]), 'the list says the exit band by its sentence', what='list band')
+    c.eq(got['role'], norm(_FRA_WORDS[c.lang][3]), 'the unverifiable exit role by its sentence', what='list role')
+    c.eq(got['card'], norm(f'LUGEN → NEPIX (DCT) : {_FRA_WORDS[c.lang][2]}'), 'the card of the faulty point says the line of the list',
+         what='card')
+    if c.lang in ('fr', 'en'):  # the capture read by the ergonomist: the group of the rules broken
+        c.js(f"(() => {{ const e = document.querySelector('{B} [data-reasons=violates]'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
+        c.wait(400)
+        c.shot(f'F385_{c.design}_390_{c.lang}_fra.png')
+    c.check_errors()
+
+
 @case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
