@@ -9649,7 +9649,7 @@ def d272(c):
         _open_space_from_profile(c, f"() => {{ const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && k.textContent.includes({check!r}) }}", f'the window of the {name} zone opens')
         t = c.js("() => document.querySelector('.mp-sp-card').textContent")
         if want == 'R':
-            c.ok('MONT SAINT MICHEL' in t and 'Tir à munitions réelles' in t and 'CCER BORDEAUX' in t and '0700-1600' in t and '13/11/2026' in t, t, 'the France zone: usual name, nature of the danger, authority, hours, the cycle')
+            c.ok('MONT SAINT MICHEL' in t and 'Tir à munitions réelles' in t and 'CCER BORDEAUX' in t and '0700-1600' in t and {'de': '13.11.2026'}.get(c.lang, '13/11/2026') in t, t, 'the France zone: usual name, nature of the danger, authority, hours, the cycle')
         else:
             c.ok('ENAIRE' in t and 'Actividad aérea' in t and not re.search(r'undefined|null', t), t, 'the other State: the manager and the remarks it carries, nothing invented')
         c.shot(f'D272_{name}_{c.width}.png')
