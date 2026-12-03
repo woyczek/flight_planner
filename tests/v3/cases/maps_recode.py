@@ -9867,7 +9867,9 @@ def d271(c):
          'the suite (SOG-0789)')
     c.ok('<script' not in r['evil'] and '<img' not in r['evil'] and '<b>bold' not in r['evil'] and ('&amp;' in r['evil'] or '&#38;' in r['evil']) and not re.search(r'<[^>]*onerror', r['evil']), r['evil'][:300], 'every external text is cleaned then escaped: no tag survives from uname, nat or auth, the ampersand and the quotes are escaped')
     oth = r['other']
-    c.ok(('communautaire' in oth or 'community' in oth or 'Gemeinschaft' in oth or 'comunidad' in oth) and not re.search(r'undefined|null', oth), oth[:260], 'openAIP is said community-maintained; nothing is invented for the fields the record does not carry')
+    # SOG-0798: the label says it, in clear per language (red before: « openAIP (communautaire) »)
+    comm = {'fr': 'Source communautaire', 'en': 'Community source', 'de': 'Gemeinschaftsquelle', 'es': 'Fuente comunitaria'}[c.lang]
+    c.ok(comm in oth and not re.search(r'undefined|null', oth), oth[:260], 'openAIP is said community-maintained (« Source communautaire : openAIP »); nothing is invented for the fields the record does not carry')
     for k in ('nat', 'auth'):
         c.ok(r['labels'][k][0] not in oth and r['labels'][k][0] not in r['bare'], k, f'no « {k} » line when the record has none')
     c.ok(not re.search(r'non relevés|not carried|nicht enthalten|no recogidos', r['other']), r['other'][:300], 'a field the record does not carry writes no line: no « hours not carried » for a zone of another State')
@@ -10204,20 +10206,22 @@ def d279(c):
         const d = document.createElement('div'); d.innerHTML = h; return d.querySelector('.mp-sp-src').textContent.replace(/\\s+/g, ' ').trim() };
       return { sia: line({ src: 'sia', publisher: 'SIA' }), oaip: line({ src: 'openaip', publisher: 'openAIP' }), xp: line({ src: 'xplane', publisher: 'X-Plane' }),
         geo: line({ src: 'geojson' }), oaipSrc: line({ src: 'openaip' }), evil: line({ src: 'geojson', publisher: '<b>EVIL</b>' }), none: line({}) } }""")
-    W = {'fr': ('Source', 'openAIP (communautaire)', 'Source non nommée', 'texte du cycle'),
-         'en': ('Source', 'openAIP (community-maintained)', 'Unnamed source', 'text of cycle'),
-         'de': ('Quelle', 'openAIP (von der Gemeinschaft gepflegt)', 'Quelle ohne Namen', 'Text des Zyklus'),
-         'es': ('Fuente', 'openAIP (mantenido por la comunidad)', 'Fuente sin nombre', 'texto del ciclo')}[c.lang]
-    c.eq(s['sia'], f'{W[0]} : SIA · {W[3]} {day}', 'an official source: its publisher and the date', what='SIA')
-    c.eq(s['oaip'], f'{W[0]} : {W[1]} · {W[3]} {day}', 'openAIP: its name, then « community-maintained » in parentheses', what='openAIP')
-    c.eq(s['xp'], f'{W[0]} : X-Plane · {W[3]} {day}', 'X-Plane without a qualifier', what='X-Plane')
+    # SOG-0798 (the ergonomist, 3 Dec 2026): « community » goes into the label, no parenthesis before the date; the colon written per
+    # language (red before: « Source : openAIP (communautaire) », and « Source : SIA » with the French space in en, de, es)
+    W = {'fr': ('Source : ', 'Source communautaire : openAIP', 'Source non nommée', 'texte du cycle'),
+         'en': ('Source: ', 'Community source: openAIP', 'Unnamed source', 'text of cycle'),
+         'de': ('Quelle: ', 'Gemeinschaftsquelle: openAIP', 'Quelle ohne Namen', 'Text des Zyklus'),
+         'es': ('Fuente: ', 'Fuente comunitaria: openAIP', 'Fuente sin nombre', 'texto del ciclo')}[c.lang]
+    c.eq(s['sia'], f'{W[0]}SIA · {W[3]} {day}', 'an official source: its publisher and the date', what='SIA')
+    c.eq(s['oaip'], f'{W[1]} · {W[3]} {day}', 'openAIP: « community » in the label, no parenthesis', what='openAIP')
+    c.eq(s['xp'], f'{W[0]}X-Plane · {W[3]} {day}', 'X-Plane without a qualifier', what='X-Plane')
     for k in ('geo', 'oaipSrc', 'evil'):
         c.eq(s[k], f'{W[2]} · {W[3]} {day}', 'no publisher (or one outside the closed list): « unnamed source » and the date, never `src`', what=k)
     c.eq(s['none'], f'{W[2]} · {W[3]} {day}', 'a record without src nor publisher: the same', what='bare')
 
-@case('F388', 'The sheet of a space says its publisher (SOG-0789, captures): an official source, openAIP « (communautaire) », an unnamed source', 'D',
-      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
-      rule='SOG-0789 (the ergonomist, 3 Dec 2026): « Source : … » shows `publisher` (AeroDB parser 35), else « Source non nommée » and the date; never `src` (« GEOJSON »)')
+@case('F388', 'The sheet of a space says its publisher (SOG-0789, SOG-0798, captures): an official source, openAIP « Source communautaire », an unnamed source', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='SOG-0789 (the ergonomist, 3 Dec 2026): « Source : … » shows `publisher` (AeroDB parser 35), else « Source non nommée » and the date; never `src` (« GEOJSON »). SOG-0798 (the ergonomist, 3 Dec 2026): openAIP « Source communautaire : openAIP », the qualifier in the label, no parenthesis before the date')
 def f388(c):
     ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
     base = {'cls': '', 'lower': 'SFC', 'upper': 'FL115', 'ed': '2026-11-13'}
@@ -10230,14 +10234,19 @@ def f388(c):
     c.until("() => !!(window.__mp.S && window.__mp.S.prof && ['R', 'D', 'P'].every(t => window.__mp.S.prof.crossed.some(x => x.a.type === t)))", timeout=15000,
             what='the profile crosses the three spaces')
     c.wait(500)
-    for want, name, expect in (('R', 'official', 'Source : SIA'), ('D', 'openaip', 'Source : openAIP (communautaire)'), ('P', 'unnamed', 'Source non nommée')):
+    # in clear (never read from tx()); red before SOG-0798: « Source : openAIP (communautaire) », « Source : SIA » in en, de, es
+    W = {'fr': ('Source : SIA', 'Source communautaire : openAIP', 'Source non nommée'), 'en': ('Source: SIA', 'Community source: openAIP', 'Unnamed source'),
+         'de': ('Quelle: SIA', 'Gemeinschaftsquelle: openAIP', 'Quelle ohne Namen'), 'es': ('Fuente: SIA', 'Fuente comunitaria: openAIP', 'Fuente sin nombre')}[c.lang]
+    day = {'de': '13.11.2026'}.get(c.lang, '13/11/2026')
+    for want, name, expect in (('R', 'official', W[0]), ('D', 'openaip', W[1]), ('P', 'unnamed', W[2])):
         c.js("(w) => { window.__want = w; return true }", want)
         _open_space_from_profile(c, "() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && !!k.querySelector('.mp-sp-src') }",
                                  f'the sheet of the {name} space opens')
         t = c.js("() => document.querySelector('.mp-sp-card .mp-sp-src').textContent.replace(/\\s+/g, ' ').trim()")
-        c.ok(t.startswith(expect) and '13/11/2026' in t and 'GEOJSON' not in t.upper(), t, f'the {name} space: « {expect} … » and the date')
-        if c.width == 390:
-            c.shot(f'F388_standard_390_fr_{name}.png')
+        c.ok(t.startswith(expect + ' ·') and day in t and 'GEOJSON' not in t.upper() and '(' + day not in t.replace(' ', ''), t,
+             f'the {name} space: « {expect} · … » and the date, no parenthesis before it')
+        if c.lang == 'fr':
+            c.shot(f'F388_standard_{c.width}_fr_{name}.png')
         c.js("() => { const b = document.querySelector('.f-sheet-close'); if (b) b.click(); return true }")
         c.wait(400)
 

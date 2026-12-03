@@ -127,7 +127,10 @@ export function spaceCardHtml(a) {
     folded = R.filter(r => r[1].length > SECTION_LINES),
     rest = folded.reduce((n, r) => n + r[1].length - SECTION_LINES, 0),
     pub = PUBLISHERS.has(a.publisher) ? a.publisher : '', // SOG-0789 (temps 2) : l'éditeur, jamais `src`
-    src = !pub ? tt(TX.spUnnamed) : `${tt(TX.spSource)} : ${pub === 'openAIP' ? tt(TX.spCommunity) : pub}`,
+    // SOG-0798 : une phrase par langue (« Source communautaire : openAIP », « Source: SIA » en anglais)
+    src = !pub ? tt(TX.spUnnamed) : tt(pub === 'openAIP' ? TX.spCommunity : TX.spSource, {
+      p: pub
+    }),
     ed = dayText(a.ed); // SOG-0789
   return `<div class="mp-sp-lines">${L.map(x => `<p>${x}</p>`).join('')}${kept}</div>${rest ? `<details><summary>${esc(tt(TX.spMore, {
     n: rest
