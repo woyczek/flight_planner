@@ -1238,6 +1238,54 @@ with a warning. Bounds and conflicting same-level datums raise ValueError. The
 helper shares DMS syntax/range checks already used by the RNP row readers and
 never opens a file, consumes a profile or writes a base.
 
+### Inline-course RNP coding with metric TCH (`proc_rnp_metric_rows`)
+
+`tools/proc_rnp_metric_rows.py` exposes pure `detect(rows)` and `read(rows)` for
+named RNP coding with two explicit column headings: VPA (degrees), TCH (m),
+altitude (ft), distance (NM), speed limit (kt) and magnetic/true courses. It needs
+one same-page waypoint list. No country, filename, profile, unit conversion or
+runway inference selects the parser. Header units belong to each branch, never
+to the preceding branch. Detection is separate from semantic row validation.
+
+The return is exactly `{kind:'APP',tables,warnings}`. Tables carry
+`{title,kind,name,runways,transition,legs,chart_data,partial}`. Legs carry only
+`{seq,id,leg,lat,lon,alt,kt,crs,true,nm,turn,over,remark}`. `seq` follows the printed
+serial sequence, which starts at 010 and advances by ten; only the printed
+IF/TF/CF/DF/CA/VA/FM/VM terminators are admitted. IF/TF/CF/DF require their
+printed fix identifier. A second IF, wrong serial,
+unsupported terminator or malformed cell refuses the branch with a warning and
+no path. Other readable branches survive. Repeated branch identities raise
+ValueError. A printed runway point must match the title, never be relabelled.
+
+Inline course pairs retain the magnetic value and the parenthesized true value.
+A course without its true pair is not repaired. Explicit altitude +, - and @ mean
+minimum, maximum and exact feet respectively; FL is multiplied by 100. An unsigned
+altitude stays unknown with its printed cell in a warning. A numeric speed or -n
+in the explicitly labelled speed-limit column is a maximum in kt; +n and @n
+remain unknown with warnings. Fly-over Y/N becomes true/false; a dash stays
+unknown. Printed slash distance or turn cells remain unknown and warned; a bare
+variation number is retained as raw evidence and warned, without assigning an
+unprinted unit.
+
+A VPA/TCH cell supplies raw numeric angle and height in chart_data with
+`tchUnit:'M'` only because the header prints metres. Neither a signed VPA, a
+threshold nor a vertical path is inferred from this evidence. That interpretation
+stays partial and warned. Values are bounded (course 0–360, distance >0–300 NM,
+altitude >0–100000 ft, speed 30–600 kt, angle -10–10, TCH >0–200 m). Holding/minima
+interpretation stays partial and warned. `proc_appendix_positions` supplies only
+explicit same-page WGS84 positions; absent datum, invalid rows and contradictions
+remain unknown with warnings. No status, record, registration or base is made.
+
+Input is bounded to 2,000 rows and 200,000 characters, 16 tables and 99 numbered
+legs per branch. Returned compact JSON is bounded to 400,000 characters; the
+empty envelope, every warning/table and separators are charged before append.
+Type and bound violations raise ValueError. Invented tests cover exact row,
+character, table, leg and output budgets and one over (the output budget also at
+a page's serialized size and one character below), within 5 seconds at the input
+limit. Positive geometry checks use printed true course/distance and joined DMS
+positions; negative cases cannot gain a position, unit, missing leg or VPA by
+inference. Common record/geometry checks are isolated tests, not runtime wiring.
+
 ### Bounds required by the security review
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.

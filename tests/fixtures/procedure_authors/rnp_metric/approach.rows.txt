@@ -1,0 +1,13 @@
+TABULAR DESCRIPTION
+RNP Z RWY 35 - Instrument Approach Procedure
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA (°)/ Navigation
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH (m) Specification
+Speed Limit (kt)
+010 IF ZENAB - - - - - +6400 -190 - RNP APCH
+020 TF ZENAC N 306 (310.0) - 7.0 - +5000 180 3.0/ 15.0 RNP APCH
+WAYPOINTS LIST
+Waypoint Coordinates
+Identifier
+Coordinates (WGS84)
+ZENAB 40 ° 28 ’ 54.80 ” N – 020 ° 03 ’ 58.86 ” E
+ZENAC 40 ° 33 ’ 24.54 ” N – 019 ° 56 ’ 56.69 ” E
