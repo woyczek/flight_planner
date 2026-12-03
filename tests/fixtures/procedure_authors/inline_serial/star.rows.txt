@@ -1,0 +1,8 @@
+INVENTED STANDARD ARRIVAL RWY 27
+Serial number Route Path descriptor Waypoint name Flyover Course Magnetic variation Distance Turn direction Altitude Speed Remarks NAV SPEC
+010 AXOPA 9Z IF AXOPA -- 6°W - -- - -
+020 TF AXOPB - 6°W 8.5 083° - +7000 - -
+(077.0°T)
+030 TF AXOPC -6 ° W 1 1 . 2 R 084° -FL140 -210 IAF
+(078.0°T)
+RNAV 1

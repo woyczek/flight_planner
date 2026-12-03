@@ -1,0 +1,14 @@
+TABULAR DESCRIPTION
+RNP Z RWY 36 - Instrument Approach Procedure
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA/ Navigation
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH Specification
+Speed Limit (kt)/Bank Angle
+010 IF ZENAA - - - - - +4800 190 - RNP APCH
+020 TF ZENAB - 002 - 1.0 - +3200 180 - RNP APCH
+(00 0 . 0 )
+030 TF RW36 Y 002 - 1.0 - - - 3.1°/ RNP APCH
+(000.0) 48FT
+040 CF ZENAC - 002 2 - - +2600 170 - RNP APCH
+(000.0)
+WAYPOINT HOLDING
+Uninterpreted invented holding appendix.

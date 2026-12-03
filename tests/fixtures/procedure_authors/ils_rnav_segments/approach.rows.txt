@@ -1,0 +1,22 @@
+TABULAR DESCRIPTION
+RNAV TO ILS APPROACH RWY36 TRANSITION
+Speed
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA/ Navigation
+Limit
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH Specification
+(kt)
+010 IF ZENAA - - - - - + 4 8 00 190 - RNAV 1
+020 TF ZENAB - 002 - 1.0 - +3200 180 - RNAV 1
+(000.0)
+T RANSITION TO RNAV MISSED APPROACH
+Speed
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA/ Navigation
+Limit
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH Specification
+(kt)
+010 CF ZENAC - 002 2 - - +2600 - - RNAV 1
+(000.0)
+020 TF ZENAD - 002 - 1.0 - +2800 - - RNAV 1
+(000. 0 )
+WAYPOINT HOLDING
+Invented unpublished-shape holding text retained as unread.
