@@ -782,6 +782,70 @@ def d26(c):
     d26_many(c)
 
 
+# SOG-0785 (the ergonomist, 3 Dec 2026): ONE screen writer of a vertical limit, frame/lib/vlimit.js (window.SogVlimit). The forms are
+# written in clear here (never read from the code): the reference always written, the published unit kept, no thousands separator,
+# the pair with an arrow (never the bar « | »).  Invented airspaces, on the place of D26.
+F383_READ = [
+    ('1500 ft ASFC', '1500 ft ASFC'), ('800 ASFC', '800 ft ASFC'), ('800AGL', '800 ft ASFC'), ('2000', '2000 ft AMSL'),
+    ('2500 FT AMSL', '2500 ft AMSL'), ('1500 MSL', '1500 ft AMSL'), ('600 M', '600 m AMSL'), ('300 m ASFC', '300 m ASFC'),
+    ('FL 95', 'FL095'), ('FL100', 'FL100'), ('fl245', 'FL245'), ('SFC', 'SFC'), ('GND', 'SFC'), ('', 'SFC'), ('UNL', 'UNL'),
+    ('FL999', 'UNL'), ('ABC', 'ABC'),
+    # V3 Frame (3 Dec 2026): a text not read to its end is rendered as it is, never with a supposed reference; and bounded (40 signs)
+    ('1000 FT ABOVE GND', '1000 FT ABOVE GND'), ('3000 FT STD', '3000 FT STD'), ('1 000 FT AMSL', '1 000 FT AMSL'),
+    ('FL 095 TEST', 'FL 095 TEST'), ('X' * 5000, 'X' * 40)]
+F383_BOUND = [
+    ({'kind': 'sfc', 'value': 0}, True, 'SFC'), ({'kind': 'ft', 'value': 11000}, True, '11000 ft'),  # no reference: the engine does not know one (AeroDB, the ergonomist, 3 Dec)
+    ({'kind': 'fl', 'value': 240}, True, 'FL240'), ({'kind': 'col', 'value': 24550}, True, 'FL245'),
+    ({'kind': 'col', 'value': 24550}, False, 'FL246'), ({'kind': 'col', 'value': 0}, False, 'SFC'), (None, True, ''),
+    ({'kind': 'fl', 'value': 0}, True, ''), ({'kind': 'ft', 'value': -5}, False, '')]
+F383_AS = [
+    {'type': 'R', 'name': 'R 901 TEST', 'lower': '1500 ASFC', 'upper': 'FL095', 'rings': [_BIG]},
+    {'type': 'CTR', 'name': 'CTR 902 TEST', 'lower': 'SFC', 'upper': '600 M', 'cls': 'D', 'rings': [_BIG]},
+    {'type': 'TMA', 'name': 'TMA 903 TEST', 'lower': '2000', 'upper': 'FL 145', 'cls': 'D', 'rings': [_BIG]},
+]
+F383_PAIRS = {'R 901': '1500 ft ASFC → FL095', 'CTR 902': 'SFC → 600 m AMSL', 'TMA 903': '2000 ft AMSL → FL145'}
+
+
+@case('F383', 'One screen writer of a vertical limit (frame/lib/vlimit.js): « FL100 », « 2000 ft ASFC », « 2000 ft AMSL », '
+      '« 600 m AMSL », « SFC », « UNL », the pair « SFC → 2000 ft ASFC »; the same airspace written the same way on the banner of '
+      'the profile and on its sheet, never the bar « | »', 'D', tags=('sheet', 'maps'), designs=('standard',), screens=False,
+      rule='SOG-0785 (the ergonomist, 3 Dec 2026: the reference always written, the published unit kept; one writer, reviewed by '
+      'the frame); invented airspaces')
+def f383(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    c.open('maps', flight=True, docs=[['cache/maps/ui.json', {'preset': 'low', 'layers': {}}, 'cache']], airspaces=F383_AS)
+    c.wait(1500)
+    # the pure part: the three functions of the one writer (red before: no window.SogVlimit)
+    c.ok(c.js("!!window.SogVlimit && ['limitText', 'pair', 'boundText'].every(k => typeof window.SogVlimit[k] === 'function')"),
+         'window.SogVlimit', 'the one writer is loaded by the Map, with its three functions')
+    got = c.js("rows => rows.map(r => window.SogVlimit.limitText(r[0]))", F383_READ)
+    c.eq(got, [w for _, w in F383_READ], 'every notation of the base written in the one form', what='limitText')
+    c.eq(c.js("window.SogVlimit.pair('SFC', '2000 ASFC')"), 'SFC → 2000 ft ASFC', 'a floor and its ceiling with an arrow', what='pair')
+    got = c.js("rows => rows.map(r => window.SogVlimit.boundText(r[0], r[1]))", F383_BOUND)
+    c.eq(got, [w for _, _, w in F383_BOUND], 'a bound of the route engine (a column rounded toward the inside of the band)', what='boundText')
+    # the banner of the profile: the list of the airspaces of the point
+    tap_airspaces(c)
+    c.until("document.querySelectorAll('.mp-lv-list li').length >= 3", what='the three airspaces listed')
+    rows = c.js("[...document.querySelectorAll('.mp-lv-list li')].map(l => l.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    for k, want in F383_PAIRS.items():
+        line = next((r for r in rows if f'{k} TEST' in r), '')
+        c.ok(want in line, line or f'{k}: not listed in {rows}', f'the banner writes {k} « {want} »')
+    c.ok(not [r for r in rows if '|' in r], f'{rows}', 'no bar « | » on the banner (red before: « 2000|FL145 »)')
+    if c.lang == 'fr':
+        c.shot(f'F383_{c.design}_390_{c.lang}_banner.png')
+    # the sheet of an airspace: the same writing as its line of the banner
+    c.js("""() => { const li = [...document.querySelectorAll('.mp-lv-list li')].find(l => l.textContent.includes('TMA 903 TEST'));
+        li.scrollIntoView({block: 'center'}); li.click() }""")
+    c.until("(() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && /TMA 903/.test(k.textContent) })()",
+            what='the sheet of TMA 903')
+    card = c.js("document.querySelector('.mp-sp-card').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.ok(F383_PAIRS['TMA 903'] in card, card, 'the sheet writes TMA 903 as its line of the banner: « 2000 ft AMSL → FL145 » '
+         '(red before: « 2000 → FL145 », the reference left out)')
+    if c.lang == 'fr':
+        c.shot(f'F383_{c.design}_390_{c.lang}_sheet.png')
+    c.check_errors()
+
+
 # user 26 Oct ("Pour lire, le plus haut en haut, le plus bas en bas. Inverser 12345 quoi."): the list reads like the vertical axis, number 1 is
 # the highest space; the columns of the graph carry the number of their line and go from left to right in the same order.  Ceiling descending
 # (UNL highest), then floor descending, then the name; an unreadable ceiling is ranked with its floor, after the known ceilings above it.
