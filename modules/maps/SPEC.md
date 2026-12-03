@@ -1215,7 +1215,8 @@ cursor until all fingers are up.
   under the chart `spaceCardHtml(a)` (`lv.js`) — a click, not a hover: no hover on a finger, and conditions run to several lines. Lines:
   name and type (a **P says « prohibited »**), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
   `sched`, when the base carries them: else no line: a field the record does not carry writes none, SOG-0462), AIP conditions and
-  remarks (`rem` / `remarks`) as published, unit and frequency (`admin` · `info`), source (`src`) and the base's cycle date, and for R, D,
+  remarks (`rem` / `remarks`) as published, unit and frequency (`admin` · `info`), source and the base's cycle date (SOG-0789: « Source : » and AeroDB's `publisher`, closed list,
+  « openAIP (communautaire) » for openAIP; absent or outside the list « Source non nommée »; never `src`, a reader's family that can be a format), and for R, D,
   TSA, TRA the frank line « actual activity not known: published hours only (neither NOTAM nor AZBA read) » (placed right after the activation,
   before the hours and remarks: AeroDB gives up to twelve lines of each, the frank line stays in the seven shown). Seven lines, then « n more »
   (`<details>`). The text of the base is bounded and stripped of markup. Today's SIA base carries `act`, `admin`, `info`, `azba`, `src` and

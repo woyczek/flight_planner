@@ -121,12 +121,12 @@ export function spaceCardHtml(a) {
     kept = R.map(([label, items]) => section(label, items.slice(0, SECTION_LINES))).join(''),
     folded = R.filter(r => r[1].length > SECTION_LINES),
     rest = folded.reduce((n, r) => n + r[1].length - SECTION_LINES, 0),
-    src = String(a.src || '?').toLowerCase() === 'openaip' ? tt(TX.spCommunity) : String(a.src || '?')
-    .toUpperCase(), // openAIP : « communautaire », dit
+    pub = PUBLISHERS.has(a.publisher) ? a.publisher : '', // SOG-0789 (temps 2) : l'éditeur, jamais `src`
+    src = !pub ? tt(TX.spUnnamed) : `${tt(TX.spSource)} : ${pub === 'openAIP' ? tt(TX.spCommunity) : pub}`,
     ed = dayText(a.ed); // SOG-0789
   return `<div class="mp-sp-lines">${L.map(x => `<p>${x}</p>`).join('')}${kept}</div>${rest ? `<details><summary>${esc(tt(TX.spMore, {
     n: rest
-  }))}</summary>${folded.map(r => section(r[0], r[1].slice(SECTION_LINES))).join('')}</details>` : ''}<p class="mp-sp-src">${esc(tt(TX.spSource))} : ${esc(src)}${ed ? ` · ${esc(tt(TX.spEd, {
+  }))}</summary>${folded.map(r => section(r[0], r[1].slice(SECTION_LINES))).join('')}</details>` : ''}<p class="mp-sp-src">${esc(src)}${ed ? ` · ${esc(tt(TX.spEd, {
     c: ed
   }))}` : ''} <span class="mp-sp-cyc"></span></p>`;
 }
@@ -226,6 +226,10 @@ function axisText(ft) {
     value: v
   });
 }
+
+/** SOG-0789 (temps 2, l'ergonome 03/12) : les éditeurs qu'AeroDB nomme (`publisher`, version 35 du lecteur, frame/aerodb/SPEC.md
+ *  « The publisher of an airspace ») — liste close ; un autre mot (un fichier de data/ est une entrée non fiable) vaut « non nommé ». */
+const PUBLISHERS = new Set(['SIA', 'NATS', 'ENAIRE', 'DFS', 'FAA', 'NAV CANADA', 'UK Military AIP', 'openAIP', 'X-Plane']);
 
 export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
   bh -= also?.length ? 56 : 0; // la ligne repliée « Aussi ici » (44 px + son espacement) reste dans la vue, sous le graphique
