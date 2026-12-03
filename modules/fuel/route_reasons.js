@@ -407,10 +407,19 @@ export const engineText = (raw, t, lang = 'fr', opens = true) => {
   return s && lang !== 'fr' ? `${engineMention(t, lang, opens)} ${s}` : s;
 };
 
+/** SOG-0787 (seconde partie) : les raisons d'un tronçon fautif (`segments[].reasons`, le code et les valeurs MÊMES de `violations`,
+ *  AeroDB 1686e1539) dans la carte de son point : la phrase de la liste, par compose ; sans code, le texte du moteur et sa mention de
+ *  langue (après « : », elle n'ouvre pas la ligne) ; la sorte (`kind`) n'est jamais dite. h : les aides de l'écran (tt, lang, states, zones). */
+export const segLine = (reasons, h) => (Array.isArray(reasons) ? reasons : []).map(x => compose(x, h.tt, h.lang(), {
+  states: h.states(),
+  zones: h.zones(),
+  opens: false
+})).filter(Boolean).join(' ; ');
+
 export function compose(reason, t, lang = 'fr', ctx = {}) {
   const c = reason?.code,
     v = reason?.values || {},
-    fallback = engineText(reason?.text, t, lang); // le texte du moteur, faute de mieux (SOG-0788)
+    fallback = engineText(reason?.text, t, lang, ctx?.opens !== false); // le texte du moteur, faute de mieux (SOG-0788)
   switch (c) {
     case 'rad_block':
     case 'rad_rule':

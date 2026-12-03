@@ -3117,7 +3117,7 @@ def f109(c):
     c.until(f"document.querySelectorAll('{FUEL} [data-segerr]').length === 2", what='two faulty segments red in the list of points')
     why = c.js(f"[...document.querySelectorAll('{FUEL} [data-segerr]')].map(e => [e.dataset.segerr, (e.querySelector('[data-segwhy]')?.textContent || '').trim()])")
     c.eq([w[0] for w in why], ['LUGEN-NEPIX', 'NEPIX-LFML'], 'the two segments', what='segments')
-    c.ok('RAD' in why[0][1] and 'LF9999' in why[0][1] and 'ceiling' in why[1][1], why, 'each with its reason (RAD rule, ceiling)')
+    c.ok('LF9999' in why[0][1] and '19500' in why[1][1], why, 'each with its reason (RAD rule, ceiling; SOG-0787: the sentence, never the kind)')
     c.until(f"(document.querySelector('{FUEL} .fu-result [data-ctxfaults]')?.textContent || '').includes('2')", what='the count on the context line')
     c.ok(c.js(f"!!document.querySelector('{FUEL} [data-routealts] [data-rlimits]')"), 'no limits', 'what the check does not cover is shown')
     chk = [p['args'] for p in st['posts'] if (p.get('args') or {}).get('action') == 'check'][0]
@@ -14064,6 +14064,59 @@ def f382(c):
             c.js(f"(() => {{ const e = document.querySelector('{sel}'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
             c.wait(400)
             c.shot(f'F382_{c.design}_390_{c.lang}_{name}.png')
+    c.check_errors()
+
+
+# SOG-0787, second part: the sentence of a rule broken, written in clear (route_reasons.js ROWS.rad_block)
+_CARD_RAD = {'fr': 'UN10 : route interdite par le RAD (XX9999)', 'en': 'UN10: route prohibited by the RAD (XX9999)',
+             'de': 'UN10: Route durch das RAD verboten (XX9999)', 'es': 'UN10: ruta prohibida por el RAD (XX9999)'}
+
+
+@case('F384', 'The card of a faulty point says the sentence of the list (the code and the values of the leg\'s reason, composed by the '
+      'same function), never the kind of the reason nor the French text of the engine in another language; a reason without code: the '
+      'engine\'s text with the mention of its language',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-0787, second part (AeroDB 1686e1539: `segments[].reasons[]` carry `code` and `values` in the form of `violations`); a fake '
+      'launcher, invented routes and rules')
+def f384(c):
+    M = _ENGINE_FR[c.lang]
+    rad = {'code': 'rad_block', 'values': {'id': 'XX9999', 'target': 'UN10'}, 'text': 'Interdiction RAD XX9999'}
+    st = _route_launcher(c, ['route/compute'])
+    st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX', dict(rad, kind='RAD',
+                       ruleId='XX9999')), _seg('NEPIX', 'LFML', {'kind': 'altitude', 'text': 'Constat inventé du moteur', 'code': 'other',
+                       'values': {}})], sid=False), faulty=True, verdict='violates', violations=[rad])
+    st['issues'] = []
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]:not([disabled])')", timeout=10000, what='« Contrôler »')
+    c.tap(f'{FUEL} [data-do="rcheck"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-segerr]').length === 2", timeout=10000, what='two faulty points')
+    c.js(f"document.querySelectorAll('{FUEL} [data-routealts] details').forEach(d => d.open = true)")
+    t = "e => (e?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    got = c.js(f"""(() => {{ const t = {t};
+        return {{ why: [...document.querySelectorAll('{FUEL} [data-segerr]')].map(e => [e.dataset.segerr, t(e.querySelector('[data-segwhy]'))]),
+          list: t(document.querySelector('{FUEL} [data-routealts] [data-reasons=violates] [data-reason=rad_block]')) }} }})()""")
+    why = dict(got['why'])
+    c.eq(got['list'], _CARD_RAD[c.lang], 'the line of the list, composed from the code', what='list')
+    c.eq(why.get('LUGEN-NEPIX'), f'LUGEN → NEPIX (DCT) : {_CARD_RAD[c.lang]}', 'the card of the point says the line of the list (red '
+         'before: « RAD — Interdiction RAD XX9999 »)', what='card LUGEN-NEPIX')
+    c.eq(why.get('NEPIX-LFML'), norm(f'NEPIX → LFML (DCT) : {M + " " if M else ""}Constat inventé du moteur'), 'a reason without code: the '
+         'engine\'s text with the mention of its language, never the kind (red before: « altitude — … »)', what='card NEPIX-LFML')
+    if c.lang != 'fr':
+        c.ok(not [w for w in why.values() if 'Interdiction' in w or ' — ' in w], why, 'no French word of the engine outside its mention, '
+             'no kind', what='no French')
+    if c.lang in ('fr', 'en'):  # the capture read by the ergonomist: the faulty point
+        # the fold « Points » opened first
+        c.js(f"(() => {{ const e = document.querySelector('{FUEL} [data-segerr]'); e.closest('details')?.setAttribute('open', ''); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
+        c.wait(400)
+        c.shot(f'F384_{c.design}_390_{c.lang}_point.png')
+    # SOG-0788 (G): an error or a review keeps its code and its values the day AeroDB gives them; `other` and {} without code
+    got = c.js("""async () => { const E = await import('/modules/fuel/route_engine.js');
+        return E.normalize({ ok: true, alternatives: [], issues: [{ level: 'error', text: 'Erreur inventée', code: 'invented_code',
+          values: { point: 'XQPNT', __proto__x: 1 } }, { level: 'review', text: 'Revue inventée' }] }, 'check').issueReasons }""")
+    c.eq(got, {'error': [{'code': 'invented_code', 'values': {'point': 'XQPNT'}, 'text': 'Erreur inventée'}],
+               'review': [{'code': 'other', 'values': {}, 'text': 'Revue inventée'}]}, 'the code and the values of an issue are kept, '
+         'bounded like those of `violations`', what='issueReasons')
     c.check_errors()
 
 
