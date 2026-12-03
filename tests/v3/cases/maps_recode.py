@@ -2025,10 +2025,29 @@ _TEXT_HOOK = """() => { window.__chT = []; const o = CanvasRenderingContext2D.pr
     CanvasRenderingContext2D.prototype.fillText.__ch = true } return true }"""
 
 
-@case('D75', 'Layers: "Around the flight only" at the top, said in the title and the "i" chip; unticked, the whole view at the same density', 'D',
-      tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
-      rule='user 30 Oct (France / Spain at zoom 7.5: nothing away from the route "même en augmentant la complexité"): the corridor reading is an explicit box at the top of Layers, "Around the flight only (faster)", "otherwise the whole view", ticked by default and kept on the device; ticked, the pane title ends "· around the flight" and the "i" chip says nothing is read outside; unticked, the whole view is read and filtered by complexity only, except a view wider than 600 NM (corridor imposed, said in the chip); a name carrying its type ("TMA FARVILLE") reads the type once')
+# the words of the screen, in clear (never read from tx()): « around the flight » of the title, the box and its sub-label, the « i » chip
+_D75_TX = {
+    'fr': {'corr': 'autour du vol', 'box': 'Autour du vol seulement (plus rapide)', 'sub': 'sinon toute la vue',
+           'chip': 'Autour du vol seulement : hors du couloir du vol, rien n’est lu', 'wide': 'Vue de plus de 3 000 NM : seulement autour du vol'},
+    'en': {'corr': 'around the flight', 'box': 'Around the flight only (faster)', 'sub': 'otherwise the whole view',
+           'chip': 'Around the flight only: outside the flight’s corridor nothing is read', 'wide': 'View wider than 3,000 NM: around the flight only'},
+    'de': {'corr': 'rund um den Flug', 'box': 'Nur rund um den Flug (schneller)', 'sub': 'sonst die ganze Ansicht',
+           'chip': 'Nur rund um den Flug: außerhalb des Flugkorridors wird nichts gelesen', 'wide': 'Ansicht breiter als 3 000 NM: nur rund um den Flug'},
+    'es': {'corr': 'alrededor del vuelo', 'box': 'Solo alrededor del vuelo (más rápido)', 'sub': 'si no, toda la vista',
+           'chip': 'Solo alrededor del vuelo: fuera del corredor del vuelo no se lee nada', 'wide': 'Vista de más de 3 000 NM: solo alrededor del vuelo'},
+}
+# the title of the sheet as shown, whole (dataset.full, SOG-0792) and its tooltip; the box « corridor », its place in the window
+_D75_HEAD = r"""() => { const t = document.querySelector('.mp-dtitle'), i = document.querySelector('.mp-layer-set input[data-layer=corridor]'),
+  l = i && i.closest('label'), r = l && l.getBoundingClientRect();
+  return { title: t.textContent, full: t.dataset.full || '', tip: t.title || '', checked: !!(i && i.checked),
+    label: l ? l.textContent.replace(/\s+/g, ' ').trim() : '', inView: !!r && r.top >= 0 && r.bottom <= innerHeight } }"""
+
+
+@case('D75', 'Layers: "Around the flight only" at the top, said in the title (or, cut, in its tooltip) and the "i" chip; unticked, the whole view at the same density', 'D',
+      tags=('maps',), screens=True, screens4=True, designs=('standard',), night=False, langs4=True,
+      rule='user 30 Oct (France / Spain at zoom 7.5: nothing away from the route "même en augmentant la complexité"): the corridor reading is an explicit box at the top of Layers, "Around the flight only (faster)", "otherwise the whole view", ticked by default and kept on the device; ticked, the whole pane title ends "· around the flight" and the "i" chip says nothing is read outside; unticked, the whole view is read and filtered by complexity only, except a view wider than 3 000 NM (corridor imposed, said in the chip); a name carrying its type ("TMA FARVILLE") reads the type once. The ergonomist (SOG-0792 (b), 3 Dec 2026): too long for its line (390), the title loses « around the flight » first, whole elements, never « … » — the box, first and ticked under the title, says it, and the tooltip of the title says it')
 def d75(c):
+    w = _D75_TX[c.lang]
     ui = ['cache/maps/ui.json', {'preset': 'auto', 'layers': {'auto': {'detail': 2}}}, 'cache']
     view = 'maps?view=-1.5,42.2,3.5,45.2'
     c.open(view, docs=fdocs(flight()) + [ui], flight=False, airfields=True, airspaces=[_FAR_TMA, _FAR_R], wait=False)
@@ -2038,26 +2057,35 @@ def d75(c):
     c.wait(400)
     st = c.js(_CORR_STATE)
     c.eq([st['corridor'] > 0, st['far'], st['farR']], [True, False, False], 'ticked by default: everything is read along the flight only, the far TMA (a big family) and the far R alike (SOG-0246: the box acts on every layer)', what='ticked')
-    c.ok(norm(tx(M, 'lgCorr', c.lang)) in norm(st['legend']), st['legend'], 'the "i" chip says nothing is read outside the corridor')
-    # the box heads the Layers content; the title says it
+    c.ok(norm(w['chip']) in norm(st['legend']), st['legend'], 'the "i" chip says nothing is read outside the corridor')
+    # the box heads the Layers content, ticked, in the window without scrolling; the title (or its tooltip) says it
     c.js("async () => (await import('/modules/maps/layers.js')).toggleLayers(true)")
     c.until("() => !!document.querySelector('.mp-layer-set input[data-layer]')", what='the Layers content')
+    c.wait(600)
     first = c.js("() => document.querySelector('.mp-layer-set input[data-layer]').dataset.layer")
     c.eq(first, 'corridor', '"Around the flight only" is the first box of Layers', what='first box')
-    lab = c.js("() => document.querySelector('.mp-layer-set input[data-layer=corridor]').closest('label').textContent.replace(/\\s+/g, ' ').trim()")
-    c.ok(norm(tx(M, 'corridor', c.lang, after='layerNames: {')) in norm(lab) and norm(tx(M, 'corrSub', c.lang)) in norm(lab), lab,
-         'its label and sub-label')
-    title = c.js("() => document.querySelector('.mp-dtitle').textContent")
-    c.ok(norm(title).endswith(norm(tx(M, 'ttlCorr', c.lang))), title, 'the pane title ends with "around the flight"')
+    h = c.js(_D75_HEAD)
+    c.eq([h['checked'], h['inView']], [True, True], 'the box is ticked and in the window without scrolling', what='box')
+    c.ok(norm(w['box']) in norm(h['label']) and norm(w['sub']) in norm(h['label']), h['label'], 'its label and sub-label')
+    c.ok(norm(h['full']).endswith(' · ' + w['corr']), h['full'], 'the whole title ends with « · around the flight »')
+    if c.width >= 1280:
+        c.ok(norm(h['title']).endswith(' · ' + w['corr']), h['title'], 'at 1280 the title, not cut, ends with « · around the flight »')
+    else:
+        parts, whole = h['title'].split(' · '), h['full'].split(' · ')
+        c.ok('…' not in h['title'], h['title'], 'at 390 the title has no « … »')
+        c.eq(parts, whole[:len(parts)], 'at 390 each element of the title is whole: the first elements of the whole title, the last ones fallen', what='title')
+    c.ok(w['corr'] in h['tip'], h['tip'], 'the tooltip of the title says « around the flight » (red before: only the summary)')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot('D75_standard_390_fr_layers.png')
     # unticked: the whole view, the far TMA read and drawn, its type written once
     c.js(_TEXT_HOOK)
     c.tap('.mp-layer-set input[data-layer=corridor]')
     c.until("() => { const S = window.__mp.S; return !!(S.data && S.data.corridor === 0) }", timeout=12000, what='the whole view is read')
     st = c.js(_CORR_STATE)
     c.eq([st['corridor'], st['far'], st['farR']], [0, True, True], 'unticked: the whole view, the far TMA and the far R read', what='unticked')
-    c.ok(norm(tx(M, 'lgCorr', c.lang)) not in norm(st['legend']), st['legend'], 'the chip no longer speaks of the corridor')
-    title = c.js("() => document.querySelector('.mp-dtitle').textContent")
-    c.ok(not norm(title).endswith(norm(tx(M, 'ttlCorr', c.lang))), title, 'the title no longer says "around the flight"')
+    c.ok(norm(w['chip']) not in norm(st['legend']), st['legend'], 'the chip no longer speaks of the corridor')
+    h = c.js(_D75_HEAD)
+    c.ok(w['corr'] not in h['full'] and w['corr'] not in h['tip'], f"{h['full']} / {h['tip']}", 'unticked: neither the title nor its tooltip says « around the flight »')
     c.until("() => (window.__chT || []).some(t => /FARVILLE/.test(t))", timeout=8000, what='the far TMA labelled')
     names = sorted({t for t in c.js('window.__chT') if 'FARVILLE' in t})
     c.ok(not any('TMA TMA' in t for t in names), f'{names}', 'the type is written once ("TMA FARVILLE", not "TMA TMA FARVILLE")')
@@ -2071,8 +2099,7 @@ def d75(c):
     c.wait(400)
     st = c.js(_CORR_STATE)
     c.ok(st['corridor'] > 0, f"{st['corridor']}", 'wider than 3 000 NM: around the flight even unticked')
-    c.ok(norm(tx(M, 'lgCorrWide', c.lang)) in norm(st['legend']), st['legend'], 'the chip says the view is too wide')
-
+    c.ok(norm(w['wide']) in norm(st['legend']), st['legend'], 'the chip says the view is too wide')
 
 # ------------------------------------------------------------------------------------------------------ D76
 _LAYERS_AT = """() => { const b = document.querySelector('[data-mp=layers]'), g = document.querySelector('.mp-grip'), r = b && b.getBoundingClientRect(),
