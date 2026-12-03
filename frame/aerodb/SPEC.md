@@ -1336,6 +1336,43 @@ limit. Positive geometry checks use printed true course/distance and joined DMS
 positions; negative cases cannot gain a position, unit, missing leg or VPA by
 inference. Common record/geometry checks are isolated tests, not runtime wiring.
 
+### ENR route references to navaids without inline coordinates
+
+The existing Annex-15 HTML reader `airnav_eaip.parse_enr33` accepts optional
+`navaid_page`, `datum` and `datum_reference` arguments. The common intake must
+supply a qualified WGS84 declaration and its source reference before using the
+supplement; this does not define or implement a new source-profile datum schema.
+The reader never downloads a missing page. `convert` forwards these arguments;
+without the supplement it refuses a page with unresolved visible blank points,
+rather than publishing a silently partial network.
+
+`tools/aip_html_navaid_join.py` is its pure helper. `read(page)` returns exactly
+`{navaids:{id:{id,kind,latDms,lonDms}},unread:[id]}`. It reads only explicit SP-ID-KIND
+rows with the same identifier in the ID cell and one valid DMS pair in the
+coordinate cell; hidden, malformed or conflicting occurrences invalidate that
+identifier everywhere. Raw DMS strings are retained without a datum assumption.
+`fill(route_page,navaid_page,datum=...,datum_reference=...)` prepares text only in
+memory. It requires `datum:'WGS84'` and a nonempty reference of at most 200 characters,
+provided by the qualified common caller, and fills only a visible, physically
+parsed, empty coordinate cell whose navaid ID AND kind match. It never replaces a
+printed position, repairs an invalid coordinate, uses a nearby beacon, or changes
+a distance, track, level or direction. An unresolved reference raises ValueError.
+
+A route point whose coordinates remain unread is a barrier: the legacy scanner
+must not bridge it to the next valid point, including when its label cannot be
+read. Direction/level facts are independently rebound to the resulting endpoints.
+The final GeoJSON and point/leg contracts stay unchanged. Reader acceptance does
+not wire acquisition of ENR 4.1 or datum-profile context; those are common intake
+work, including retention under data/local and rebuilding the affected base.
+
+Each HTML input is at most 1,000,000 characters; at most 2,000 navaid rows and
+2,000 joined points are accepted. Returned prepared HTML is at most 1,100,000
+characters, charged before each replacement; raw navaid fields have fixed bounded
+syntax and count. Violations raise ValueError. Invented tests cover exact input,
+object, join and output limits and one over, finish a near-limit input in 5 seconds,
+and prove valid positions/distance as well as absent datum, kind mismatch,
+contradictions, hidden/script markup and an unread middle-point barrier.
+
 ### Bounds required by the security review
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.

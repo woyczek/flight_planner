@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "routes.html",
+    "reference": "Page inventée, sur le modèle de l'AIP d'Irlande, ENR 3.3, tableau RNAV Annex 15. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "navaids.html",
+    "reference": "Page inventée, sur le modèle de l'AIP d'Irlande, ENR 4.1, balises et coordonnées en cellules séparées. Aucune valeur n'est réelle."
+  }
+]

@@ -86,7 +86,7 @@ def parse_enr44(page):
 # un événement de l'ENR 3.3 : début d'une table de route, un point (nom et position), les champs du tronçon qui suit
 _TOK = re.compile(
     r'<table[^>]*\bid="(?P<route>[A-Z]{1,2}\d{1,4}[A-Z]?)"[^>]*class="ENR-table'
-    r'|class="Significant-point-description">(?P<name>[^<]*)</span></td><td colspan="3">(?P<lat>\d+(?:\.\d+)?[NS])\s(?P<lon>\d+(?:\.\d+)?[EW])'
+    r'|class="Significant-point-description">(?P<name>[^<]{0,400})</span></td><td colspan="3">(?:\s*(?P<lat>\d+(?:\.\d+)?[NS])\s*(?P<lon>\d+(?:\.\d+)?[EW]))?'
     r'|class="Route-segment-length">(?P<nm>[\d.]+)\s*NM'
     r'|class="Route-segment-upper">(?P<up>[^<]*)<'
     r'|class="Route-segment-lower">(?P<lo>[^<]*)<'
@@ -118,26 +118,38 @@ def point_id(name):
     return point_label(name)['id']
 
 
-def parse_enr33(page):
+def parse_enr33(page, *, navaid_page=None, datum=None, datum_reference=None):
     """Published legs include dir/levelDirections from the cruising-series columns;
     absent or unsupported evidence is directionUnread, never a course-derived permission.
 
     Les tronçons des routes de l'ENR 3.3 : [{ route, a: { id, lat, lon }, b: { id, lat, lon }, lower, upper, nm, trk }]. Une table de route suit ses points et, entre deux points, la ligne du tronçon
     (cap magnétique, distance, limites). Un tronçon sans l'un des deux points (position illisible) n'est pas rendu ; une limite absente est null."""
+    if not isinstance(page,str) or len(page)>1000000:raise ValueError('ENR 3.3 input bound or type')
     from aip_html_series import read as direction_rows
+    if navaid_page is not None:
+        from aip_html_navaid_join import fill
+        page=fill(page,navaid_page,datum=datum,datum_reference=datum_reference)
     directions=direction_rows(page,point_id)
     unknown={'directionUnread':['unmatched-direction-row']}
     direction=unknown
     out, route, prev, pend = [], None, None, {}
+    point_row_pending=False
     for m in _TOK.finditer(page):
         if m.group('route'):
             route, prev, pend = m.group('route'), None, {}
+            point_row_pending=False
             direction=unknown
         elif m.group('segment') is not None:
+            classes=(re.search(r'\bclass="([^"]{0,200})"',m.group('segment')) or (0,''))[1].split()
+            if 'Table-row-type-2' in classes:point_row_pending=True
+            elif 'Table-row-type-3' in classes and point_row_pending:
+                prev,pend=None,{}
+                point_row_pending=False
             if 'Table-row-type-3' in (re.search(r'\bclass="([^"]{0,200})"',m.group('segment')) or (0,''))[1].split():      # la classe est testée ICI, sur la balise : un « < » dans un attribut ne donne rien (« unknown », fermé)
                 direction=directions.get((route,m.group('segment')),unknown)
         elif m.group('name') is not None:
-            la, lo = dms(m.group('lat')), dms(m.group('lon'))
+            point_row_pending=False
+            la, lo = dms(m.group('lat') or ''), dms(m.group('lon') or '')
             pt = {**point_label(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
             if pt and prev and pend:
                 lower, upper = level_ft(pend.get('lo')), level_ft(pend.get('up'))
@@ -182,9 +194,15 @@ def to_geojson(points, segments, issue):
     return g
 
 
-def convert(enr44, enr33, issue):
-    """(GeoJSON, nombre de points, nombre de tronçons) d'après les deux pages ; lève ValueError si l'une ne donne rien (une page changée) ou trop de choses."""
-    points, segments = parse_enr44(enr44), parse_enr33(enr33)
+def convert(enr44, enr33, issue, *, navaid_page=None, datum=None, datum_reference=None):
+    """GeoJSON and counts; unresolved route references require ENR 4.1 plus a qualified datum.
+
+    The common intake supplies optional navaid_page/datum/datum_reference; this reader
+    performs no acquisition and never infers positions from an identifier alone.
+    """
+    from aip_html_navaid_join import has_blank
+    if navaid_page is None and has_blank(enr33):raise ValueError('ENR 3.3 has unresolved points; ENR 4.1 and a referenced datum are required')
+    points, segments = parse_enr44(enr44), parse_enr33(enr33,navaid_page=navaid_page,datum=datum,datum_reference=datum_reference)
     if not points:
         raise ValueError('aucun point lu dans l’ENR 4.4 (mise en page changée ?)')
     if not segments:
