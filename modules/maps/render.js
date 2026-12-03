@@ -1362,7 +1362,8 @@
       big = a => (+a.hardLen || 0) >= 1800 || (a.controlled && (+a.hardLen || 0) >= 1200);
     return {
       ...data,
-      airspaces: (data.airspaces || []).filter(a => v(zoneKey(a.type))),
+      // SOG-0797 : le seuil de la famille (un espace contrôlé sans type, celui d'une CTA)
+      airspaces: (data.airspaces || []).filter(a => v(zoneKey(window.MapsRender.familyType(a)))),
       aerodromes: tier === 'far' ? (data.aerodromes || []).filter(big) : data.aerodromes,
       navaids: v('navaids') ? data.navaids : [],
       vrp: v('vrp') ? data.vrp : [],
@@ -1775,7 +1776,7 @@
             airspaces: shown.airspaces?.length || 0,
             // par famille de seuil (asTma, asCtr, asP, asR, asD, …) : ce que les curseurs gardent, pour les mesures
             byKey: (shown.airspaces || []).reduce((n, a) => {
-              const k = zoneKey(a.type);
+              const k = zoneKey(window.MapsRender.familyType(a));
               n[k] = (n[k] || 0) + 1;
               return n;
             }, {}),

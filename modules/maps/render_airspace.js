@@ -42,6 +42,14 @@
       n = String(a.name || '');
     return t && !n.toUpperCase().startsWith(`${t.toUpperCase()} `) ? [t, n].filter(Boolean).join(' ') : n || t;
   };
+  /** Le type de rangement d'un espace (SOG-0797, l'ergonome 03/12) : un espace sans type (« OTHER ») de classe A, B, C ou D est un
+   *  espace contrôlé, rangé et seuillé comme une CTA (famille « Espaces TMA / CTR ») ; la classe E (ou sans classe) sans type reste
+   *  dans « Autres espaces » ; tout autre espace, son type. Le seul écrivain de cette règle (choix des espaces, seuils de zoom,
+   *  couleurs de la coupe, de la pile et des numéros de la liste ; jamais un mot : shownType et typed écrivent). */
+  const familyType = a => {
+    const t = String(a?.type || '');
+    return t.toUpperCase() === 'OTHER' && /^[ABCD]$/i.test(String(a?.cls || '')) ? 'CTA' : t;
+  };
   const family = (types, t) => types.has(t) || (t === 'RMZ-TMZ' && (types.has('RMZ') || types.has('TMZ')));
   // emprise des anneaux d'un espace, gardée à part : les fiches d'aerodb sont gelées (couche de données, références partagées) et une
   // propriété posée sur elles lève une TypeError qui vidait la lecture du couloir (utilisateur, 30 octobre : tout invisible en vue
@@ -132,7 +140,8 @@
         .includes(q))),
       lim = A()?.limitFt;
     if (!types.size) return [];
-    let out = (list || []).filter(a => family(types, a.type) && (!(lo > 0) || !lim || lim(a.upper, true) > lo) && (!(hi > 0) || !lim ||
+    let out = (list || []).filter(a => family(types, familyType(a)) && (!(lo > 0) || !lim || lim(a.upper, true) > lo) && (!(hi > 0) || !
+      lim ||
       lim(a.lower, false) < hi) && (!names.length || (profile.zoneMode === 'black' ? !hit(a) : hit(a))));
     const nm = +profile?.corridorNm || 0,
       pts = route.filter(p => Number.isFinite(p?.lat));
@@ -753,6 +762,7 @@
   });
   Object.assign(R, {
     selectAirspaces,
+    familyType,
     shownType,
     shownClass,
     typed,

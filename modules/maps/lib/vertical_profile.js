@@ -579,7 +579,11 @@
     // V3 maps (ajout, sans effet par défaut) : win { s0, s1 } (mètres depuis le départ) — fenêtre sur l'axe des distances : seule cette
     // portion est dessinée, l'axe vertical se recale sur ce qui y est visible (relief, obstacles, espaces, trajectoire, niveaux des
     // points), les points, TOC / TOD et niveaux hors fenêtre ne sont pas posés ; la géométrie rendue dit la fenêtre (w0, w1)
-    win = null
+    win = null,
+    // V3 maps (ajout, sans effet par défaut) : zoneFamily(a) — le type qui décide de la couleur d'un espace (SOG-0797 : un espace contrôlé
+    // sans type prend celle d'une CTA) ; zoneKey(a) — la clé de sa ligne de légende (geo.drawn.zones) ; sans elles, a.type
+    zoneFamily = null,
+    zoneKey = null
   } = {}) {
     const f = 11 * scale,
       padL = (abbrev && strictLabels ? 50 : 58) * scale, // V3 maps : pas de blanc à gauche des niveaux (profil du vol : « FL 250 » tient)
@@ -773,7 +777,7 @@
       }
       of crossed) {
       const a = c.a,
-        col = COLORS[a.type] || '#6d4c41';
+        col = COLORS[zoneFamily ? zoneFamily(a) : a.type] || '#6d4c41';
       const lo = i => (rel(a.lower) ? data.samples[i].center : 0) + limitFt(a.lower, false),
         hi = i => {
           const v = limitFt(a.upper, true);
@@ -786,7 +790,7 @@
           break;
         }
       if (!seen) continue; // espace entièrement au-dessus du plafond ou au-dessous du plancher de la coupe
-      drawnZones.set(a.type, col);
+      drawnZones.set(zoneKey ? zoneKey(a) : a.type, col);
       ctx.beginPath();
       for (let i = i0; i <= i1; i++) {
         const x = X(data.samples[i].s),

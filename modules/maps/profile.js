@@ -441,7 +441,10 @@
       ceilText,
       maxLabels: 7, // au plus 7 espaces étiquetés par écran ; les autres dans la liste du dessous
       reserveBottom: 18 * scale, // marques NM posées par module.js au bas de la coupe
-      placer
+      placer,
+      // SOG-0797 : la couleur de la famille (familyType), un objet une couleur ; la légende ne dit jamais « CTA » pour un espace sans type
+      zoneFamily: a => window.MapsRender.familyType(a),
+      zoneKey: a => window.MapsRender.familyType(a) !== String(a.type || '') ? '#ctl' : window.MapsRender.shownType(a)
     });
     geo.drawn.terrain = !!data.terrainOk;
     geo.drawn.mora = !data.terrainOk && data.samples.some(q => Number.isFinite(q.mora));
