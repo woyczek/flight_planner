@@ -133,26 +133,26 @@ def derive_procedures(registry, references):
     return out
 
 
-def derive_spaces(register, kind, references):
+def derive_spaces(register, kind, references, others=()):
     """The layers « Spaces » (`kind` = 'airspace') and « P R D zones » ('prd') of the progress of the readers (SOG-0782 (c)): `{State: line}` from the register of the OFFICIAL readers of spaces (`space_register.READERS`: a list of
     `{ id, zones, reader, publisher, proofs: { kind: case } }`) and the `states` of the table of the references. The owed kinds are the same for every State (`scope_rows.SPACE_OWED`): a CAPACITY of the reader, proved by a case on
     invented data, never the claim that the State publishes such a space; the counted kinds (`SPACE_COUNTED`: UIR, free route; TRA, TSA, MOA, W, A) enter the degree when a case proves them and are never missing. A State with a reader
-    that proves a kind of the type: `up-to-date` when every owed kind is proved, else `to-resume` (`kinds-unread`). No reader of the type: `to-do` (`reader-to-write`) when the State is in the table of the references (the atlas retains a
-    document of it: today it keeps no ENR 2 / ENR 5 count, so the State stands for it), no line otherwise (no source)."""
+    that proves a kind of the type: `up-to-date` when every owed kind is proved, else `to-resume` (`kinds-unread`). No reader of the type: `to-do` (`reader-to-write`) when the State is KNOWN, no line otherwise (no source). A State is known when it is in the table of the references
+    (the atlas retains a document of it) or has an official reader of ANY type (a space reader of the register, or a State of `others`: a reader of the airways or of the procedures): every AIP has an ENR 2 and an ENR 5, it is its structure."""
     import scope_rows
     owed, counted = scope_rows.SPACE_OWED[kind], scope_rows.SPACE_COUNTED[kind]
     order = owed + counted
     entries = [e for e in register if isinstance(e, dict)]
     zones_of = lambda e: tuple(z for z in e['zones'] if isinstance(z, str)) if isinstance(e.get('zones'), (tuple, list)) else ()
     proofs_of = lambda e: e['proofs'] if isinstance(e.get('proofs'), dict) else {}
-    known = {z for z, line in (references or {}).items() if isinstance(z, str) and isinstance(line, dict)}
+    referenced = {z for z, line in (references or {}).items() if isinstance(z, str) and isinstance(line, dict)}
+    known = referenced | {z for e in entries if proofs_of(e) for z in zones_of(e)} | {z for z in others if isinstance(z, str)}
     out = {}
-    for zone in sorted(known | {z for e in entries for z in zones_of(e)}):
+    for zone in sorted(known):
         readers = [e for e in entries if zone in zones_of(e) and any(k in proofs_of(e) for k in order)]
-        row = {'source': None, 'family': None, 'publisher': None, 'edition': None, 'documents': 0, 'referenced': zone in known, 'reads': 'sorts' if readers else None}
+        row = {'source': None, 'family': None, 'publisher': None, 'edition': None, 'documents': 0, 'referenced': zone in referenced, 'reads': 'sorts' if readers else None}
         if not readers:
-            if zone in known:
-                out[zone] = {**row, 'state': 'to-do', 'cause': 'reader-to-write', 'read': [], 'unread': list(owed), 'done': 0, 'n': len(owed)}
+            out[zone] = {**row, 'state': 'to-do', 'cause': 'reader-to-write', 'read': [], 'unread': list(owed), 'done': 0, 'n': len(owed)}
             continue
         row.update(source=readers[0].get('id'), family=readers[0].get('reader'), publisher=readers[0].get('publisher'))
         proven = {k for e in readers for k in proofs_of(e) if k in order}

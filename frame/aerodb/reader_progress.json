@@ -10,6 +10,26 @@
    "FRA"
   ],
   "states": {
+   "am": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
    "at": {
     "cause": "reader-to-write",
     "documents": 0,
@@ -41,6 +61,26 @@
     "read": [],
     "reads": null,
     "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "ca": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
     "source": null,
     "state": "to-do",
     "unread": [
@@ -573,6 +613,25 @@
    "A"
   ],
   "states": {
+   "am": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
    "at": {
     "cause": "reader-to-write",
     "documents": 0,
