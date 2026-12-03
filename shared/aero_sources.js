@@ -1058,10 +1058,13 @@
       if (p._id && (p.upperLimit || p.icaoCode !== undefined || p.trafficType !== undefined || p.identifier !== undefined || p
           .compulsory !== undefined || typeof p.type === 'number')) {
         if (p.upperLimit && ringsOf(g).length) {
-          const type = OA_ASP[p.type] || 'OTHER';
-          if (!KEEP.has(type)) continue;
-          const cls = OA_CLASS[p.icaoClass] || '',
-            upper = oaLimit(p.upperLimit);
+          const type = OA_ASP[p.type] || 'OTHER',
+            cls = OA_CLASS[p.icaoClass] || '';
+          // An unspecified kind does not erase an explicitly controlled class.
+          // Keep the published OTHER kind; no name or country guesses CTR/CTA/TMA.
+          const controlledOther = p.type === 0 && Number.isInteger(p.icaoClass) && /^[A-E]$/.test(cls);
+          if (!KEEP.has(type) && !controlledOther) continue;
+          const upper = oaLimit(p.upperLimit);
           out.airspaces.push(zone('openaip', {
             type,
             cls,
@@ -1466,7 +1469,9 @@
   // ---------------------------------------------------------------- fusion avec la base SIA
   /** Ajoute à la base les données d'une source (part : { airspaces, aero, obstacleMax, moraCells }) sans doublons :
    *  un espace de même type et même nom déjà présent (SIA d'abord) est gardé ; un aérodrome de même indicatif ; une
-   *  balise ou un point de même identifiant à moins de 2 NM ; obstacles et MORA : seulement les cases encore vides. */
+   *  balise ou un point de même identifiant à moins de 2 NM ; obstacles et MORA : seulement les cases encore vides.
+   *  Un polygone sans genre (openAIP « OTHER » de classe A à E) de même contour, même plancher et classe compatible qu'un
+   *  espace contrôlé nommé est son doublon, quel que soit l'ordre de lecture : le genre nommé reste. */
   const FAMILY = {
     CTA: 'C',
     TMA: 'C',
@@ -1482,40 +1487,52 @@
       lo)] : [la, lo, la, lo];
     return b;
   };
-  /** Index des emprises par famille de type et case de 0,1° de leur centre : un espace d'une autre source qui a la même
-   *  emprise (bords à moins de 0,05°) qu'un espace déjà présent de la même famille est un doublon, quel que soit son nom
-   *  (le SIA et X-Plane ne nomment pas les zones de la même façon). */
-  function shapeIndex(list) {
+  /** Polygone d'openAIP au genre non publié (« OTHER ») et de classe contrôlée. Il n'a pas de famille de type : ses doublons se jugent à part. */
+  const untyped = a => a.type === 'OTHER' && /^[A-E]$/.test(a.cls || '');
+  /** Plancher d'un espace tel que la base l'écrit, pour séparer les tranches empilées sur un même contour. */
+  const floorOf = a => String(a.lower || '').trim().toUpperCase();
+  /** Espace contrôlé au genre NOMMÉ : CTR, CTA, TMA et MCTR (avec ou sans classe), ATZ de classe A à E. */
+  const namedControl = a => /^(CTR|CTA|TMA|MCTR)$/.test(a.type) && (!a.cls || /^[A-E]$/.test(a.cls)) || a.type === 'ATZ' && /^[A-E]$/
+    .test(a.cls || '');
+  /** Vrai si l'espace nommé n et le polygone sans genre u ont des classes compatibles (la même, ou aucune du côté nommé). */
+  const sameAir = (n, u) => !n.cls || n.cls === u.cls;
+  /** Famille d'emprise d'un espace : celle de son type ; un polygone sans genre ne se compare qu'à ceux de même classe et même plancher. */
+  const familyOf = a => untyped(a) ? `OTHER|${a.cls}|${floorOf(a)}` : FAMILY[a.type] || a.type;
+  /** Clé de nom d'un espace : type et nom ; pour un polygone sans genre, aussi la classe et le plancher. */
+  const nameKey = a => `${a.type}|${String(a.name).toUpperCase()}${untyped(a) ? `|${a.cls}|${floorOf(a)}` : ''}`;
+  /** Index des emprises par famille (keyOf) et case de 0,1° de leur centre : deux espaces d'une même famille dont les cadres ont leurs
+   *  quatre bords à moins de 0,05° ont le même contour, quel que soit leur nom (le SIA et X-Plane ne nomment pas les zones de la même
+   *  façon). */
+  function shapeIndex(list, keyOf = familyOf) {
     const grid = new Map;
     const key = (f, la, lo) => `${f}|${la}|${lo}`;
     /** Range le cadre de l'espace a dans la case de sa famille et de son centre. */
     const add = a => {
       const b = bbox(a);
       if (!b) return;
-      const f = FAMILY[a.type] || a.type,
-        la = Math.round((b[0] + b[2]) * 5),
-        lo = Math.round((b[1] + b[3]) * 5),
-        k = key(f, la, lo);
-      (grid.get(k) || grid.set(k, []).get(k)).push(b);
+      const k = key(keyOf(a), Math.round((b[0] + b[2]) * 5), Math.round((b[1] + b[3]) * 5));
+      (grid.get(k) || grid.set(k, []).get(k)).push([b, a]);
     };
-    /** Vrai si un cadre de même famille, dans la case du centre ou une case voisine, a ses quatre bords à moins de 0,05°. */
-    const has = a => {
-      const b = bbox(a);
-      if (!b) return false;
-      const f = FAMILY[a.type] || a.type,
+    /** Les espaces rangés de même famille et de même contour que a, cherchés dans la case de son centre et les voisines. */
+    const same = a => {
+      const b = bbox(a),
+        out = [];
+      if (!b) return out;
+      const f = keyOf(a),
         la = Math.round((b[0] + b[2]) * 5),
         lo = Math.round((b[1] + b[3]) * 5);
       for (let i = -1; i <= 1; i++)
         for (let j = -1; j <= 1; j++)
-          for (const q of grid.get(key(f, la + i, lo + j)) || [])
+          for (const [q, o] of grid.get(key(f, la + i, lo + j)) || [])
             if (Math.abs(q[0] - b[0]) < .05 && Math.abs(q[1] - b[1]) < .05 && Math.abs(q[2] - b[2]) < .05 && Math.abs(q[3] - b[3]) <
-              .05) return true;
-      return false;
+              .05) out.push(o);
+      return out;
     };
     list.forEach(add);
     return {
       add,
-      has
+      same,
+      has: a => same(a).length > 0
     };
   }
 
@@ -1568,19 +1585,29 @@
    *  nu à moins de 0,5 NM) — le SIA, lu en premier, garde son identifiant, sa description et sa position à 6 décimales. */
   function merge(base, part) {
     base.airspaces ||= [];
-    const seenZ = new Set(base.airspaces.map(a => a.type + '|' + String(a.name).toUpperCase())),
-      shapes = shapeIndex(base.airspaces);
+    const seenZ = new Set(base.airspaces.map(nameKey)),
+      shapes = shapeIndex(base.airspaces),
+      named = shapeIndex(base.airspaces.filter(namedControl), floorOf),
+      loose = shapeIndex(base.airspaces.filter(untyped), floorOf),
+      replaced = new Set; // les polygones sans genre qu'un espace nommé, lu après eux, remplace
     for (const a of part.airspaces || []) {
-      const k = a.type + '|' + String(a.name).toUpperCase();
+      const k = nameKey(a);
       if (a.type !== 'MTR' && (seenZ.has(k) || shapes.has(a))) continue;
+      if (untyped(a) && named.same(a).some(n => sameAir(n, a))) continue;
+      if (namedControl(a))
+        for (const u of loose.same(a))
+          if (sameAir(a, u)) replaced.add(u);
       if (!part
         .layered
       ) { // DFS lot 2 (layered) : les espaces d'un même fichier ne se comparent pas entre eux (les gradins d'un TMA ont le même contour, d'autres planchers) ; seulement à ceux d'avant
         seenZ.add(k);
         shapes.add(a);
+        if (namedControl(a)) named.add(a);
+        else if (untyped(a)) loose.add(a);
       }
       base.airspaces.push(a);
     }
+    if (replaced.size) base.airspaces = base.airspaces.filter(a => !replaced.has(a));
     if (part.aero) {
       base.aero ||= {
         aerodromes: [],

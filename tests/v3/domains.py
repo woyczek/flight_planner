@@ -19,8 +19,8 @@ BASE_DEFAULT = 'origin/v3'
 RULES = [
     ('shared/carto/vertical_profile.js', ['D358', 'I'], 'the vertical profile of the studio (the V2 screens): which spaces the cut holds'),
     ('tests/v3/cases/studio_profile.py', ['D358'], 'the case of the profile of the studio'),
-    ('tests/v3/cases/gain_proofs.py', ['K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309'], 'A line of gain is proved on invented data'),
-    ('tools/base_gains.py', ['I', 'K522', 'K523', 'K1111', 'K1302', 'K1312', 'K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309'], 'A line of gain is proved: the table and its proofs move together'),
+    ('tests/v3/cases/gain_proofs.py', ['K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309', 'K1320', 'K1321', 'K1325'], 'A line of gain is proved on invented data'),
+    ('tools/base_gains.py', ['I', 'K522', 'K523', 'K1111', 'K1302', 'K1312', 'K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309', 'K1320', 'K1321', 'K1325'], 'A line of gain is proved: the table and its proofs move together'),
     ('tests/v3/cases/proc_done.py', ['K1280'], 'A State said done reads its procedures through detection'),
     ('tests/v3/cases/proc_bounds.py', ['K1278', 'K1279'], 'Bounds of the readers of procedure pages against a hostile page'),
     ('tools/proc_rnp_star_rows.py', ['K1268', 'K1270'], 'The non-serial RNP STAR rows (taken in, nothing registers it)'),
@@ -140,6 +140,7 @@ RULES = [
     ('tests/v3/cases/maps_recode.py', ['D'], 'the map cases added with the recode'),
     ('tests/v3/fixtures/missions/**', ['D33', 'D38', 'J6'], 'the synthetic mission of the map tests'),
     ('modules/maps/lib/map_base.js', ['D', 'E', 'B', 'I'], 'shared map base: both map modules'),
+    ('modules/maps/texts.js', ['D', 'B', 'C', 'I', 'K1325'], 'the texts of the Map; a line of gain names one of its layers'),
     ('modules/maps/**', ['D', 'B', 'C', 'I'], 'the map module and the primitives it uses'),
     ('modules/atmosphere/**', ['E', 'B', 'C', 'I'], 'the atmosphere module and the primitives it uses'),
     ('modules/fuel/**', ['F', 'I', 'A7'] + TITLED, 'fuel (in the Preparer group: the popover)'),

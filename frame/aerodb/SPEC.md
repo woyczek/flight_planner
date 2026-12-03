@@ -1132,6 +1132,28 @@ assigned wrappers, domain mapping and warning-to-doubt policy belong to AeroDB.
 
 **A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered yet.** A printed cell that the module does not turn into a value stays unknown and is said in a warning (the section above). A branching still needs: the module to say it by the fields of « What a procedure reader did not keep » (`partial` with `cells`; `refused`), which this delivery does not return; and the caller that sets the doubt and reads `refused`, with a case red before. The caller makes up for none of it by reading the column a second time. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
 
+### Controlled openAIP polygons with an unspecified kind
+
+The existing GeoJSON reader (`shared/aero_sources.js`, `geojson`) retains a polygon
+whose published openAIP type is exactly numeric 0 (OTHER) when its published
+numeric ICAO class is A, B, C, D or E. The base keeps `type:'OTHER'` and that class:
+no country, name suffix, floor or ceiling invents a CTR, CTA or TMA designation.
+Missing/unknown classes, F/G and unknown numeric kinds do not gain this exception.
+Ordinary named kinds retain their existing policy. Geometry, limits, activation,
+remarks and source provenance use the same validated conversion as other polygons.
+A retained OTHER polygon requires consumer filtering by its explicit class; it
+must not be advertised as a proved CTR/CTA/TMA capability. Any consumer filter
+change remains separate from this reader fix.
+
+**Never a double, never a tier lost** (`AeroSources.merge`). A retained OTHER
+polygon is the double of a named controlled airspace — CTR, CTA, TMA, MCTR, or an
+ATZ classed A to E — when the two have the same outline and the same floor as
+written in the base, and the same class (or the named one has none): only the named
+one stays, whatever the order of reading. Two OTHER polygons are doubles only with
+the same class and floor. A different floor, a different class or an area of
+another nature keeps both. The reader is version 36; the line of gain is offered
+to a country that holds the openAIP airspace file (K1320, K1321).
+
 ### Bounds required by the security review
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.
