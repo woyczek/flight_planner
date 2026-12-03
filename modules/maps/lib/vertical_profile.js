@@ -348,6 +348,30 @@
     }
     return c;
   };
+  /** SOG-0800 (la méthode de BUGS, shared/carto/vertical_profile.js) : vrai si le côté (y0, x0) → (y1, x1) entre dans la boîte — découpage
+   *  de Liang-Barsky, bords compris. */
+  const sideEnters = (box, y0, x0, y1, x1) => {
+    let t0 = 0,
+      t1 = 1;
+    const clip = (p, q) => {
+      if (!p) return q >= 0;
+      if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+      return t0 <= t1;
+    };
+    return clip(x0 - x1, x0 - box.w) && clip(x1 - x0, box.e - x0) && clip(y0 - y1, y0 - box.s) && clip(y1 - y0, box.n - y0);
+  };
+  /** SOG-0800 : un anneau et la boîte de la route — '' (rien en commun), 'part' (son contour la coupe), 'all' (il la contient). Avant, un
+   *  anneau n'était lu que si l'un de ses SOMMETS était dans la boîte : un grand espace autour d'une route courte manquait à la coupe. */
+  const ringOnBox = (ring, box) => {
+    const b = ringBox(ring);
+    if (b.s > box.n || b.n < box.s || b.w > box.e || b.e < box.w) return '';
+    // à cheval sur l'antiméridien (cadre de plus de 180°) : la règle d'avant, un sommet dans la boîte (sans elle, il couvrirait l'Europe)
+    if (b.e - b.w > 180) return ring.some(([la, lo]) => la > box.s && la < box.n && lo > box.w && lo < box.e) ? 'part' : '';
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+      if (sideEnters(box, ring[j][0], ring[j][1], ring[i][0], ring[i][1])) return 'part';
+    return inRing(box.s, box.w, ring) ? 'all' : '';
+  };
   // la dernière réponse : mêmes espaces (le même tableau), même cheminement → mêmes intervalles
   let crossMemo = null;
   /** Espaces traversés : [[espace, premier échantillon, dernier échantillon]…] (intervalles d'échantillons à l'intérieur d'un anneau). */
@@ -355,16 +379,21 @@
     const sig = `${n}|${points.map(p => `${p.lat},${p.lon}`).join(';')}`;
     if (crossMemo && crossMemo.airspaces === airspaces && crossMemo.sig === sig) return crossMemo.list;
     const list = [];
+    // un anneau qui contient la boîte contient tout le chemin seulement si chaque échantillon y est (la loxodromie, rhumbAt, peut en sortir
+    // près de l'antiméridien) : sinon, le test échantillon par échantillon
+    const allIn = samples.every(q => q.lat >= box.s && q.lat <= box.n && q.lon >= box.w && q.lon <= box.e);
     let t0 = performance.now();
     for (const a of airspaces) {
-      const rings = (a.rings || []).filter(r => r.length >= 3 && r.some(([la, lo]) => la > box.s && la < box.n && lo > box.w && lo < box
-        .e));
+      const on = (a.rings || []).filter(r => r.length >= 3).map(r => [r, ringOnBox(r, box)]).filter(([, k]) => k),
+        rings = on.map(([r]) => r),
+        whole = allIn && on.some(([, k]) => k === 'all');
       if (!rings.length) continue;
       const bx = rings.map(ringBox);
       let start = -1;
       for (let i = 0; i <= n + 1; i++) {
         let inside = false;
-        if (i <= n) {
+        if (i <= n && whole) inside = true;
+        else if (i <= n) {
           const q = samples[i];
           for (let k = 0; k < rings.length && !inside; k++) {
             const b = bx[k];
