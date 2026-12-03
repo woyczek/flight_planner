@@ -103,8 +103,15 @@ removed (§ 5 quinquies); the raw sources never are.
   « NATS »; and the files read from the X-Plane folder. **Absent for every other file**: never the fallback
   source of its zone (`fileSource` still attributes an unknown file of `zones/gb/` to `nats`, for the settings of the zone), never
   guessed from a format or from the content. `src` is unchanged: it is the family of the reader (it can be a format, `geojson`,
-  `aixm5`) and is not a name to show. A reader shows `publisher`, and says that the source is not named when it is absent. A base
-  built before 35 has no `publisher`: it arrives with the next cycle (line of gain `nogain`).
+  `aixm5`) and is not a name to show. A reader shows `publisher`, and says that the source is not named when it is absent.
+  **A file written before reader 35** (its `parserVersion` under 35, or none) has no `publisher`: the written one arrives with the
+  next cycle (line of gain `nogain`). Until then `aerodb` says it **at the reading**, on the records of that file only, when `src`
+  alone names the publisher: `sia` and `dircam` (the AZBA areas, read in the files of the SIA) → `SIA`, `openaip` → `openAIP`,
+  `dfs` → `DFS`, `xplane` → `X-Plane`. Never for `geojson`, `aixm5` or `openair`, which are formats, and never over a `publisher`
+  already there; a file of 35 or later that says none gets none. Nothing is written back to the files, nor into the object read: the frame serves
+  a base deep-frozen, the same value to every reader, so a record that receives a name is answered as a frozen **copy**. Before 35 the tag `openaip`
+  was also given to a GeoJSON file whose name only looked like an export of openAIP: such a file reads `openAIP`, as the screen
+  said it until then. No other module keeps a table of `src` (case K1316).
 - **Aircraft types**: `AircraftDB/aircraft_db.json` and `aircraft_perf.json`; when absent, the V2 files
   `aircraft_db.js` and `aircraft_perf.js` (`window.AIRCRAFT_DB = {…};`) read as a JSON literal — never executed.
 - **VFR reporting points of the VAC charts** (§ 5 quater): `sia/vfr/<ICAO>.json`, one file per aerodrome, and

@@ -1646,6 +1646,15 @@
       })().catch(() => null);
       return p;
     }
+    // SOG-0789 : un fichier d'avant le lecteur 35 n'écrit pas `publisher` ; déduit ici, à la lecture, quand `src` nomme à elle seule l'éditeur, jamais d'un format (SPEC, « The publisher of an airspace »)
+    // l'objet lu n'est JAMAIS écrit (le cadre rend la base gelée, la même à tous les lecteurs) : l'espace qui reçoit un nom est rendu en copie, gelée elle aussi
+    const SRC_PUB = new Map('sia:SIA dircam:SIA openaip:openAIP dfs:DFS xplane:X-Plane'.split(' ').map(s => s.split(':')));
+    const named = a => !SRC_PUB.has(a?.src) || a.publisher ? a : Object.freeze({
+      ...a,
+      publisher: SRC_PUB.get(a.src)
+    });
+    const before35 = (list, v) => v >= 35 || !Array.isArray(list) ? list : list.map(named);
+    const dataOf = (kind, doc) => kind === 'airspaces' ? before35(doc?.data, doc?.parserVersion) : doc?.data;
     /** Données d'une sorte d'une zone (lues une fois) : tableau, objet (obstaclemax, meta) ; vides si absentes. */
     function part(z, kind) {
       if (z.parts.has(kind)) return z.parts.get(kind);
@@ -1675,7 +1684,7 @@
                 ms: Math.round(performance.now() - t0),
                 late: true
               });
-              z.parts.set(kind, Promise.resolve(valueOf(got)?.data ?? empty));
+              z.parts.set(kind, Promise.resolve(dataOf(kind, valueOf(got)) ?? empty));
               for (const k of [kind, `ident:${kind}`, ...(kind === 'aeroindex' ? ['aerodromes:lite'] : [])]) delete z.idx[k];
               if (kind === 'aeroindex') z.parts.delete('aeroindex:list');
               emit({
@@ -1702,12 +1711,13 @@
             ms: Math.round(performance.now() - t0)
           });
           if (!r) z.parts.delete(kind); // sorte non gardée ou lecture échouée : vide cette fois, redemandée ensuite
-          return valueOf(r)?.data ?? empty;
+          return dataOf(kind, valueOf(r)) ?? empty;
         })();
       } else {
         const d = z.data,
           a = d.aero || {};
-        p = Promise.resolve(kind === 'airspaces' ? d.airspaces || [] : POINT_KINDS.includes(kind) || kind === 'airways' ? a[kind] || [] :
+        p = Promise.resolve(kind === 'airspaces' ? before35(d.airspaces, d.parserVersion) || [] : POINT_KINDS.includes(kind) || kind ===
+          'airways' ? a[kind] || [] :
           kind === 'mora' ? d.moraCells || [] : kind === 'obstaclemax' ? d.obstacleMax || {} : kind === 'meta' ? d : kind === 'cities' ?
           null : empty);
       }
