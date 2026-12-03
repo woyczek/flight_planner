@@ -102,6 +102,14 @@ export const TX = {
       ['tronçon', 'leg', 'Teilstück', 'tramo'],
       ['tronçons', 'legs', 'Teilstücke', 'tramos']
     ],
+    airspace: [
+      ['espace', 'airspace', 'Luftraum', 'espacio'],
+      ['espaces', 'airspaces', 'Lufträume', 'espacios']
+    ],
+    prdZone: [
+      ['zone', 'area', 'Gebiet', 'zona'],
+      ['zones', 'areas', 'Gebiete', 'zonas']
+    ],
     aerodrome: [
       ['terrain', 'aerodrome', 'Flugplatz', 'aeródromo'],
       ['terrains', 'aerodromes', 'Flugplätze', 'aeródromos']
@@ -965,10 +973,10 @@ export const TX = {
         'al día, de menos a más completo'
       ],
       mix: ['en partie à refaire', 'partly to redo', 'teilweise neu zu machen', 'en parte por rehacer'],
-      more: ['Plus ce poste a de types parmi les six mesurés, plus le vert est foncé : {s}.',
-        'The darker the green, the more types are present on this workstation, out of the six measured: {s}.',
-        'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den sechs gemessenen: {s}.',
-        'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los seis medidos: {s}.'
+      more: ['Plus ce poste a de types parmi les {n} mesurés, plus le vert est foncé : {s}.',
+        'The darker the green, the more types are present on this workstation, out of the {n} measured: {s}.',
+        'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den {n} gemessenen: {s}.',
+        'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los {n} medidos: {s}.'
       ]
     },
     col: ['Ce poste', 'This workstation', 'Dieser Rechner', 'Este equipo'],
@@ -979,11 +987,14 @@ export const TX = {
       idle: ['à faire', 'to do', 'zu tun', 'por hacer'],
       fallback: ['repli', 'fallback', 'Ersatz', 'reserva'],
       fallbackSrc: ['repli · {s}', 'fallback · {s}', 'Ersatz · {s}', 'reserva · {s}'],
-      unmeasured: ['non mesuré', 'not measured', 'nicht gemessen', 'no medido']
+      unmeasured: ['non mesuré', 'not measured', 'nicht gemessen', 'no medido'],
+      others: ['dont {n} autre(s)', 'including {n} other(s)', 'davon {n} andere', 'de ellos {n} otro(s)']
     },
     source: {
       xplane: ['réseau X-Plane', 'X-Plane network', 'X-Plane-Netz', 'red de X-Plane'],
-      'xplane-frozen': ['ancien jeu X-Plane', 'old X-Plane set', 'alter X-Plane-Satz', 'antiguo juego de X-Plane']
+      'xplane-frozen': ['ancien jeu X-Plane', 'old X-Plane set', 'alter X-Plane-Satz', 'antiguo juego de X-Plane'],
+      xplaneSpaces: ['X-Plane', 'X-Plane', 'X-Plane', 'X-Plane'],
+      openaip: ['openAIP', 'openAIP', 'openAIP', 'openAIP']
     },
     head: ['Ce poste : {p} type(s) présent(s) sur {k} mesurés', 'This workstation: {p} type(s) present out of {k} measured',
       'Dieser Rechner: {p} von {k} gemessenen Typ(en) vorhanden', 'Este equipo: {p} de {k} tipo(s) medido(s) presentes'
@@ -1106,6 +1117,9 @@ export const TX = {
       none: ['Aucune source officielle connue', 'No known official source', 'Keine amtliche Quelle bekannt',
         'Ninguna fuente oficial conocida'
       ],
+      // les couches d'espaces (SOG-0782) : les sortes lues et non lues sont NOMMÉES (leurs codes : FIR, CTA, TMA, CTR… ; P, R, D…)
+      read: ['Lues : {s}', 'Read: {s}', 'Gelesen: {s}', 'Leídas: {s}'],
+      unread: ['Non lues : {s}', 'Not read: {s}', 'Nicht gelesen: {s}', 'No leídas: {s}'],
       col: ['Lecteur', 'Reader', 'Leser', 'Lector'],
       type: ['Type', 'Type', 'Typ', 'Tipo'],
       state: {

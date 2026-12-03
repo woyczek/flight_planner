@@ -1,8 +1,9 @@
 // V3 data — l'état de CE poste, type par type (SOG-0754, lot 2, la règle (A) de l'ergonome du 2 décembre 2026) : ce que le lanceur dit de chaque sorte, par État (`base/scope` : `kinds`), traduit
 // en mots de l'écran, en nombres et en force de teinte. Fonctions PURES : rien n'est lu ni écrit ici (scope.js lit et garde), aucun texte traduit (texts.js : TX.sc).
 //
-// Les six sortes mesurées (`SORTS`, la liste du lanceur : voies et points, SID, STAR, approches, cartes à vue, sol) font six des neuf types de l'écran (`TYPE_OF`) ; Espaces, Zones P R D et VACH ne sont pas
-// décrits (ils le disent). Une sorte a UN mot par État :
+// Les sortes mesurées sont CELLES QUE LE LANCEUR DIT (`scopeSorts` de base/status, le même tableau que `scope.sorts` de base/scope), jamais une liste écrite ici : `TYPE_OF` n'est que la table des sortes que
+// l'écran sait nommer (le type de l'écran de chacune) ; une sorte inconnue de cette table est écartée. Leur NOMBRE fait tout le reste : le dénominateur du titre et de la fiche, les quarts de la force du vert, le
+// compte et la phrase du « ? ». Les types sans sorte (VACH aujourd'hui) disent « non mesuré ». Une sorte a UN mot par État :
 //   current  — lue, d'un cycle en vigueur (ou sans cycle à comparer)  → « à jour »
 //   old      — lue d'un cycle plus ancien que celui en vigueur, ou lue en partie PAR LE POSTE (`partialBy: 'station'`) → « à refaire »
 //   partial  — lue en partie (`partialBy` absent ou 'reader') → « partiel »
@@ -12,19 +13,21 @@
 // « Présente » : current, old, partial, fallback (toutes sources confondues). « Connue » : tout sauf none.
 // Le lanceur dit des NOMBRES, des codes et des identifiants de listes closes : tout le reste est écarté ici (jamais un chemin ni un nom de fichier).
 
-/** Les sortes de la liste du lanceur, dans l'ordre de l'écran. */
-export const SORTS = Object.freeze(['airways', 'sid', 'star', 'approach', 'vfr', 'ground']);
-/** Le type de l'écran (model_readers.TYPES) que chaque sorte mesurée fait. */
+/** Les sortes que l'écran sait nommer : le type de l'écran (model_readers.TYPES) que chacune fait. */
 export const TYPE_OF = Object.freeze({
   airways: 'route',
   sid: 'sid',
   star: 'star',
   approach: 'app',
   vfr: 'vac',
-  ground: 'ground'
+  ground: 'ground',
+  airspace: 'airspace',
+  prd: 'prd'
 });
-/** La sorte mesurée d'un type de l'écran ; null : le type n'est pas décrit pour ce poste. */
-export const sortOf = type => Object.keys(TYPE_OF).find(k => TYPE_OF[k] === type) || null;
+/** Les sortes mesurées d'après la liste du lanceur (`scopeSorts`) : celles que l'écran sait nommer, dans son ordre à lui ; [] : le lanceur n'en dit pas (rien de la table n'est montré). */
+export const measuredOf = list => Array.isArray(list) ? list.filter(s => typeof s === 'string' && Object.hasOwn(TYPE_OF, s)) : [];
+/** La sorte mesurée d'un type de l'écran parmi `sorts` ; null : le type n'est pas mesuré par ce lanceur. */
+export const sortOf = (type, sorts) => (sorts || []).find(k => TYPE_OF[k] === type) || null;
 /** L'unité du nombre de chaque sorte (TX.unit) : des tronçons pour les voies, des terrains pour le reste. */
 export const UNIT_OF = Object.freeze({
   airways: 'segment',
@@ -32,7 +35,9 @@ export const UNIT_OF = Object.freeze({
   star: 'aerodrome',
   approach: 'aerodrome',
   vfr: 'aerodrome',
-  ground: 'aerodrome'
+  ground: 'aerodrome',
+  airspace: 'airspace',
+  prd: 'prdZone'
 });
 const STATES = ['read', 'partial', 'reader-idle', 'none'];
 const ZONE = /^[a-z0-9_-]{2,12}$/;
@@ -49,18 +54,21 @@ export function kindOf(k) {
     held: int(k.held) ?? 0,
     cycle: typeof k.cycle === 'string' && DAY.test(k.cycle) ? k.cycle : null,
     fallback: typeof k.fallback === 'string' && SOURCE.test(k.fallback) ? k.fallback : '',
-    partialBy: k.partialBy === 'station' ? 'station' : k.partialBy === 'reader' ? 'reader' : ''
+    partialBy: k.partialBy === 'station' ? 'station' : k.partialBy === 'reader' ? 'reader' : '',
+    other: int(k.sorts?.other) ?? int(k.other) ??
+      0 // les espaces et les zones : la part « autres » (`sorts.other`, comprise dans `held`) ; `other` : la forme gardée sur l'appareil
   };
 }
 /** La réponse de base/scope (le résultat du travail) en table { zone : { sorte : kind } } ; null si ce n'est pas une réponse. */
-export function parseScope(result) {
-  if (!result || typeof result !== 'object' || result.ok === false || !result.zones || typeof result.zones !== 'object' || Array.isArray(
+export function parseScope(result, sorts) {
+  if (!sorts?.length || !result || typeof result !== 'object' || result.ok === false || !result.zones || typeof result.zones !== 'object' ||
+    Array.isArray(
       result.zones)) return null;
   const out = {};
   for (const [zone, z] of Object.entries(result.zones).slice(0, MAX_ZONES)) {
     if (!ZONE.test(zone) || !z || typeof z !== 'object' || !z.kinds || typeof z.kinds !== 'object') continue;
     const row = {};
-    for (const s of SORTS) {
+    for (const s of sorts) {
       const k = kindOf(z.kinds[s]);
       if (k) row[s] = k;
     }
@@ -75,11 +83,13 @@ export function wordOf(k, current = null) {
   if (k.state === 'read') return {
     word: old ? 'old' : 'current',
     n: k.held,
+    other: k.other,
     source: ''
   };
   if (k.state === 'partial') return {
     word: k.partialBy === 'station' ? 'old' : 'partial',
     n: k.held,
+    other: k.other,
     source: ''
   };
   if (k.state === 'reader-idle') return {
@@ -98,13 +108,13 @@ export function wordOf(k, current = null) {
   };
 }
 const PRESENT = ['current', 'old', 'partial', 'fallback'];
-/** Le bilan d'un État : { known, present, old, current, step (0 : rien de connu ; 1 à 4 : la force = le nombre de types présents sur les six mesurés), mixed (une partie à jour, une partie à refaire) }. */
-export function summaryOf(row, current = null) {
+/** Le bilan d'un État sur les sortes mesurées `sorts` : { known, present, old, current, step (0 : pas de ligne ; 1 à 4 : la force = le QUART des sortes mesurées présentes : plafond(présentes × 4 / nombre), un État sans aucune prend le pas 1 ; à six : 1, 2-3, 4, 5-6 ; à huit : 1-2, 3-4, 5-6, 7-8), mixed (une partie à jour, une partie à refaire) }. */
+export function summaryOf(row, current = null, sorts = []) {
   let known = 0,
     present = 0,
     old = 0,
     cur = 0;
-  for (const s of SORTS) {
+  for (const s of sorts) {
     const w = wordOf(row?.[s], current)?.word;
     if (!w || w === 'none') continue;
     known++;
@@ -112,8 +122,8 @@ export function summaryOf(row, current = null) {
     if (w === 'old') old++;
     if (w === 'current') cur++;
   }
-  const step = row ? Math.max(1, Math.ceil(present * 4 / SORTS.length)) :
-    0; // la force dit COMBIEN de types sont là (sur les six mesurés), jamais la part des connus : un État qui ne tient que le repli de ses voies n'est pas le plus foncé ; un pays à jour sans aucune des six sortes prend le pas 1
+  const step = row && sorts.length ? Math.max(1, Math.ceil(present * 4 / sorts.length)) :
+    0; // la force dit COMBIEN de types sont là, jamais la part des connus : un État qui ne tient que le repli de ses voies n'est pas le plus foncé
   return {
     known,
     present,
@@ -123,16 +133,16 @@ export function summaryOf(row, current = null) {
     mixed: old > 0 && cur > 0
   };
 }
-/** « {x} % des types mesurés sont sur ce poste » : les types PRÉSENTS sur les États `ids` que la table décrit, sur six fois leur nombre (les six sortes mesurées) ; { present, total, zones, pct }. */
-export function percentOf(table, ids, current = null) {
+/** « {x} % des types mesurés sont sur ce poste » : les types PRÉSENTS sur les États `ids` que la table décrit, sur le nombre de sortes mesurées fois leur nombre ; { present, total, zones, pct }. */
+export function percentOf(table, ids, current = null, sorts = []) {
   let present = 0,
     zones = 0;
   for (const id of ids) {
     if (!Object.hasOwn(table || {}, id)) continue;
     zones++;
-    present += summaryOf(table[id], current).present;
+    present += summaryOf(table[id], current, sorts).present;
   }
-  const total = zones * SORTS.length;
+  const total = zones * sorts.length;
   return {
     present,
     total,
@@ -140,14 +150,14 @@ export function percentOf(table, ids, current = null) {
     pct: total ? Math.round(100 * present / total) : 0
   };
 }
-/** Les types de l'écran que ce poste ne mesure pas encore (Espaces, Zones P R D, VACH), dans l'ordre des familles. */
-export const undescribedTypes = types => types.filter(t => !sortOf(t));
+/** Les types de l'écran que ce lanceur ne mesure pas (VACH aujourd'hui), dans l'ordre des familles. */
+export const undescribedTypes = (types, sorts) => types.filter(t => !sortOf(t, sorts));
 
 /** La clé d'un État pour le cache : le jour de construction que base/status dit (`builtAt`) ; un État jamais construit a la clé « - » (rien ne le date : il ne change que par une construction, qui lui donne un builtAt). */
 export const keyOf = z => typeof z?.builtAt === 'string' && z.builtAt && z.builtAt.length <= 40 ? z.builtAt : '-';
 /** La table à garder (cache/data/scope.json) : { at, zones : { zone : { builtAt, kinds } } } ; `status` : les zones de base/status (clé : leur builtAt, le jour de construction que le lanceur dit). Un État qui n'est plus
  *  dans base/status n'est pas gardé. */
-export function persistable(table, statusZones, at = Date.now()) {
+export function persistable(table, statusZones, sorts, at = Date.now()) {
   const zones = {};
   for (const [id, row] of Object.entries(table || {})) {
     if (!Object.hasOwn(statusZones || {}, id)) continue;
@@ -158,16 +168,20 @@ export function persistable(table, statusZones, at = Date.now()) {
   }
   return {
     at,
+    sorts: [...(sorts || [])],
     zones
   };
 }
 /** Ce que le document gardé donne encore : { table (les États dont le builtAt est celui de base/status), missing (les États de base/status à relire : changés ou absents du document) }. Les États qui ont disparu de
  *  base/status ne sont pas repris. Un document illisible ne donne rien. */
-export function reuseOf(doc, statusZones) {
+export function reuseOf(doc, statusZones, sorts) {
   const ids = Object.keys(statusZones || {}),
     table = {},
     missing = [];
-  const kept = doc && typeof doc === 'object' && doc.zones && typeof doc.zones === 'object' && !Array.isArray(doc.zones) ? doc.zones : {};
+  const same = Array.isArray(doc?.sorts) && doc.sorts.length === sorts?.length && doc.sorts.every((s, i) => s === sorts[
+    i
+  ]); // la liste des sortes du document n'est plus celle du lanceur : rien n'en est repris, la table est relue ENTIÈRE même si aucun builtAt n'a bougé
+  const kept = same && doc.zones && typeof doc.zones === 'object' && !Array.isArray(doc.zones) ? doc.zones : {};
   for (const id of ids) {
     const e = Object.hasOwn(kept, id) ? kept[id] : null,
       b = keyOf(statusZones[id]);
@@ -177,7 +191,7 @@ export function reuseOf(doc, statusZones) {
           kinds: e.kinds
         }
       }
-    })?.[id] : null;
+    }, sorts)?.[id] : null;
     if (row) table[id] = row;
     else missing.push(id);
   }

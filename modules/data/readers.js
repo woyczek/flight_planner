@@ -143,13 +143,13 @@ export function toggleLegendStep(step) {
 }
 /** Les pastilles de famille (Toutes + les familles qui ont un type décrit) : elles filtrent la carte ET le résumé. */
 export function familiesHtml() {
-  return `<div class="d-rdfams" role="group" aria-label="${esc(tt(TX.rd.familyLabel))}" data-rd-fams>${['all', ...R.describedFamilies().map(f => f.id)].map(f => `<button type="button" data-act="rd-fam" data-fam="${f}" aria-pressed="${fam() === f}">${esc(tt(TX.rd.family[f]))}</button>`).join('')}</div>`;
+  return `<div class="d-rdfams" role="group" aria-label="${esc(tt(TX.rd.familyLabel))}" data-rd-fams>${['all', ...R.describedFamilies(rdOf()).map(f => f.id)].map(f => `<button type="button" data-act="rd-fam" data-fam="${f}" aria-pressed="${fam() === f}">${esc(tt(TX.rd.family[f]))}</button>`).join('')}</div>`;
 }
 /** « Compté sur {n} types décrits ; pas encore décrits : … » puis la ligne de l'atlas pour les procédures. */
 export function countLineHtml() {
   const pool = R.TYPES.filter(t => fam() === 'all' || R.familyOf(t).id === fam()),
-    ds = pool.filter(t => R.DESCRIBED.includes(t)),
-    nd = pool.filter(t => !R.DESCRIBED.includes(t));
+    ds = pool.filter(t => R.describedOf(rdOf()).includes(t)),
+    nd = pool.filter(t => !R.describedOf(rdOf()).includes(t));
   return `<p class="f-muted" data-rd-count>${esc(tt(TX.rd.count, {
     n: ds.length
   }) + (nd.length ? tt(TX.rd.notDescribed, {
@@ -204,6 +204,10 @@ export function summaryHtml() {
 }
 /** La fiche d'un pays ouverte depuis « Lecteurs » : en tête la première ligne de l'infobulle, puis la colonne « Lecteur » par famille et par type (fini, commencé, à écrire ; un type que l'État n'a pas n'est pas
  *  listé, un type pas encore décrit le dit), l'écart déclaré, et la règle des parts égales. Les cinq types non décrits ne comptent pas. */
+/** Sous le nom d'un type d'espaces : les sortes LUES et NON LUES, nommées par leurs codes (FIR, CTA, TMA, CTR… ; P, R, D…) : jamais seulement « 2 sur 4 » (les dénominateurs varient d'un État à l'autre) ; '' pour les autres types. */
+const sortsLines = s => s ? ['read', 'unread'].filter(k => s[k].length).map(k => `<br><span class="f-muted d-rdsorts" data-rd-sorts="${k}">${esc(tt(TX.rd.sheet[k], {
+  s: s[k].join(', ')
+}))}</span>`).join('') : '';
 export function sheetHtml(id) {
   const rd = rdOf(),
     t = R.tipOf(rd, id, 'all'),
@@ -223,10 +227,11 @@ export function sheetHtml(id) {
       return c === null ? null : `<td class="d-rdst d-rdpo" data-po-type="${x}">${c}</td>`;
     };
   const rows = R.FAMILIES.map(f => {
-    const ts = f.types.filter(x => R.DESCRIBED.includes(x) ? Object.hasOwn(e.types, x) : true);
+    const described = R.describedOf(rd),
+      ts = f.types.filter(x => described.includes(x) ? Object.hasOwn(e.types, x) : true);
     return ts.length ? `<tr class="d-rdfam"><th scope="rowgroup" colspan="${cols}">${esc(tt(TX.rd.family[f.id]))}</th></tr>${ts.map(x => {
       const po = poste ? cell(x) : '';
-      if (R.DESCRIBED.includes(x)) return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
+      if (described.includes(x)) return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${sortsLines(e.sorts?.[x])}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
         d: dateOf(e.gap)
       }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td>${po ?? ''}</tr>`;
       // un type que le fichier des lecteurs ne décrit pas : « pas encore décrit » dans la case du lecteur ; côté poste, dans SA case, le fait s'il est mesuré (Sol, VAC), sinon « non mesuré » (deux cases, deux faits)
@@ -246,13 +251,13 @@ export function setLayer(layer) {
 }
 /** Une pastille de famille : la carte et le résumé suivent. */
 export function setFamily(f) {
-  if (f !== 'all' && !R.describedFamilies().some(x => x.id === f)) return;
+  if (f !== 'all' && !R.describedFamilies(rdOf()).some(x => x.id === f)) return;
   S.cw.fam = f;
   renderBuild();
 }
 /** Une ligne du résumé se déplie ou se replie. */
 export function toggleRow(type) {
-  if (!R.DESCRIBED.includes(type)) return;
+  if (!R.describedOf(rdOf()).includes(type)) return;
   const open = S.cw.rdOpen || (S.cw.rdOpen = new Set());
   if (open.has(type)) open.delete(type);
   else open.add(type);

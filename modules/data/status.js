@@ -141,6 +141,7 @@ function keepStatus(st) {
       at: Date.now(),
       current: p.current,
       parserVersion: p.parserVersion,
+      scopeSorts: p.scopeSorts,
       zones: p.zones
     });
     if (w && typeof w.catch === 'function') w.catch(() => {});

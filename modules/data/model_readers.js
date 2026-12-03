@@ -3,17 +3,17 @@
 // tools/build_reader_progress.py, du dépôt seul : rien du lanceur, rien du poste). Le document vient du dépôt, mais il se lit comme une entrée non fiable : codes d'État et de type
 // d'une liste fermée, valeurs d'une liste fermée, tailles bornées ; une entrée mal formée est écartée, jamais devinée.
 //
-// L'unité est le TYPE de lecteur : NEUF types en QUATRE familles (liste close, l'ordre est fixe, jamais trié par score). Seuls QUATRE sont DÉCRITS par le fichier (SID, STAR, APP, Voies et
-// points) ; les cinq autres ne sont ni comptés ni listés dans l'infobulle et disent « pas encore décrit » dans le résumé. Pour un État, un type est « fini » (tout ce qui est connu est lu,
+// L'unité est le TYPE de lecteur : NEUF types en QUATRE familles (liste close, l'ordre est fixe, jamais trié par score). Le fichier en décrit QUATRE (SID, STAR, APP, Voies et
+// points), et deux de plus quand il porte les couches d'espaces (Espaces, Zones P R D) ; les autres ne sont ni comptés ni listés dans l'infobulle et disent « pas encore décrit » dans le résumé. Pour un État, un type est « fini » (tout ce qui est connu est lu,
 // sans écart déclaré), « commencé » (lu en partie, ou écart déclaré, ou degré non prouvé) ou « à écrire » (connu, aucun lecteur) ; un type que l'État n'a pas (hors référence et non lu) n'existe pas pour lui.
 //
 // API :
-//   FAMILIES, TYPES, DESCRIBED, familyOf(type) ; les listes closes ;
+//   FAMILIES, TYPES, DESCRIBED, describedOf(rd), familyOf(type) ; les listes closes ;
 //   parseProgress(doc) → { zones: { [État]: { types: { [type]: 'done' | 'part' | 'none' }, gap: 'AAAA-MM-JJ' | null } } } (vide sans document valide) ;
 //   knownOf(rd, zone, fam) → les types DÉCRITS connus de l'État dans la famille ('all' ou l'identifiant d'une famille), dans l'ordre fixe ;
 //   countsOf(rd, zone, fam) → { known, done, part, none } ; stepOf(rd, zone, fam) → 0 (pas de source) … 4 (complet) : 1 à écrire, 2 commencé, 3 plus de la moitié, 4 complet ;
 //   percentOf(rd, fam) → { known, done, pct } sur tous les États du fichier ; summaryOf(rd, fam) → une ligne par type, dans l'ordre fixe ;
-//   tipOf(rd, zone, fam) → { none, known, done, pct, finished[], begun[], toWrite[] } (les types dans l'ordre fixe) ; describedFamilies() ; fraState().
+//   tipOf(rd, zone, fam) → { none, known, done, pct, finished[], begun[], toWrite[] } (les types dans l'ordre fixe) ; describedFamilies(rd) ; fraState().
 
 export const FAMILIES = Object.freeze([
   Object.freeze({
@@ -34,13 +34,19 @@ export const FAMILIES = Object.freeze([
   })
 ]);
 export const TYPES = Object.freeze(FAMILIES.flatMap(f => [...f.types]));
-/** Les types que le fichier décrit (un fichier du dépôt les décrit) : les autres ne sont ni comptés ni listés. */
+/** Les types que le relevé décrit depuis le premier lot ; les couches d'espaces (SOG-0782 : `airspace`, `prd`) s'y ajoutent quand le fichier les porte (`rd.described`). Un type que le fichier ne décrit pas n'est ni compté ni listé. */
 export const DESCRIBED = Object.freeze(['sid', 'star', 'app', 'route']);
+/** Les types décrits par CE relevé (dans l'ordre fixe des familles) : ceux du premier lot, et les couches d'espaces que le fichier porte. */
+export const describedOf = rd => rd?.described || DESCRIBED;
+/** Les couches d'espaces du fichier : { clé du fichier = type de l'écran } ; chacune a la forme des procédures ({ layer, sections, states }). */
+const LAYERS = Object.freeze(['airspace', 'prd']);
+const SORT_CODE = /^[A-Z]{1,6}$/;
+const codes = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && SORT_CODE.test(x)).slice(0, 16) : [];
 /** L'état du lecteur FRA (route libre : points et limites, UN document pour toute l'Europe, UN seul lecteur) : « commencé » PAR DÉFAUT ; « fini » seulement quand un cas du dépôt prouve chaque sorte lue, sur un document inventé (la règle de l'ergonome, 2 déc. 2026). Le seul endroit à changer. */
 export const fraState = () => 'part';
 export const familyOf = type => FAMILIES.find(f => f.types.includes(type)) || null;
-/** Les familles qui ont au moins un type décrit (les pastilles du filtre) : aujourd'hui Procédures et Route. */
-export const describedFamilies = () => FAMILIES.filter(f => f.types.some(t => DESCRIBED.includes(t)));
+/** Les familles qui ont au moins un type décrit (les pastilles du filtre) : Procédures et Route ; Espaces quand le fichier porte une couche d'espaces. */
+export const describedFamilies = rd => FAMILIES.filter(f => f.types.some(t => describedOf(rd).includes(t)));
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const MAX_ZONES = 400;
@@ -94,15 +100,33 @@ export function parseProgress(doc) {
     }
     if (!Object.hasOwn(zones, z)) slot(z); // un État sans type connu : présent, sans source
   }
+  // les espaces (SOG-0782) : une couche par type ; un État a le type quand le fichier le dit : fini (toutes les sortes connues lues), commencé (une sorte reste), à écrire ; les sortes lues et non lues sont NOMMÉES dans la fiche (les dénominateurs varient d'un État à l'autre : UIR et zones de route libre ne comptent que prouvées)
+  const added = [];
+  for (const type of LAYERS) {
+    const layer = obj(doc[type]) && obj(doc[type].states) ? doc[type].states : null;
+    if (!layer) continue;
+    added.push(type);
+    for (const z of Object.keys(layer).slice(0, MAX_ZONES)) {
+      const e = layer[z];
+      if (!ZONE.test(z) || !obj(e) || !Object.hasOwn(ROUTE_STATE, e.state)) continue;
+      const s = slot(z);
+      s.types[type] = ROUTE_STATE[e.state];
+      (s.sorts ||= {})[type] = {
+        read: codes(e.read),
+        unread: codes(e.unread)
+      };
+    }
+  }
   return {
-    zones
+    zones,
+    described: TYPES.filter(t => DESCRIBED.includes(t) || added.includes(t))
   };
 }
 const inFamily = (t, fam) => fam === 'all' || familyOf(t)?.id === fam;
 /** Les types décrits que l'État connaît dans la famille, dans l'ordre fixe des quatre familles. */
 export function knownOf(rd, zone, fam = 'all') {
   const e = rd && Object.hasOwn(rd.zones || {}, zone) ? rd.zones[zone] : null;
-  return e ? TYPES.filter(t => DESCRIBED.includes(t) && Object.hasOwn(e.types, t) && inFamily(t, fam)) : [];
+  return e ? TYPES.filter(t => describedOf(rd).includes(t) && Object.hasOwn(e.types, t) && inFamily(t, fam)) : [];
 }
 const statusOf = (rd, zone, t) => rd.zones[zone].types[t];
 export function countsOf(rd, zone, fam = 'all') {
@@ -142,7 +166,7 @@ export function percentOf(rd, fam = 'all') {
 export function summaryOf(rd, fam = 'all') {
   const zs = Object.keys(rd?.zones || {}).sort();
   return TYPES.filter(t => inFamily(t, fam)).map(type => {
-    if (!DESCRIBED.includes(type)) return {
+    if (!describedOf(rd).includes(type)) return {
       type,
       described: false,
       done: 0,

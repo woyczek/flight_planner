@@ -185,9 +185,12 @@ export function statusOf(final) {
   return {
     current: day(r.current),
     parserVersion: int(r.parserVersion),
+    scopeSorts: sortsList(r.scopeSorts),
     zones
   };
 }
+/** Les sortes mesurées que le lanceur dit (`scopeSorts`, SOG-0782 : le même tableau que `scope.sorts` de base/scope) : des identifiants, seize au plus, sans doublon ; [] quand il n'en dit pas. */
+const sortsList = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)))].slice(0, 16) : [];
 /** Une raison lue, remise sous la forme que le lanceur la dit (celle que reasonOf relit) : le code inconnu est rendu tel que le lanceur l'avait donné. */
 const reasonRaw = r => ({
   code: r.code === 'unknown' ? r.raw : r.code,
@@ -225,11 +228,13 @@ export function persistable(st) {
     deposited: z.deposited,
     gains: z.gains
   };
+  const scopeSorts = sortsList(st?.scopeSorts);
   return {
     current: st?.current || '',
     parserVersion: st?.parserVersion ?? null,
+    scopeSorts,
     zones,
-    key: JSON.stringify(zones)
+    key: JSON.stringify([scopeSorts, zones])
   };
 }
 /** Le dernier état gardé sur l'appareil (cache/data/status-last.json), lu comme une entrée NON FIABLE : le même lecteur que la réponse du lanceur (statusOf : listes fermées, textes courts, nombres bornés), cent zones au plus ; { status, at (ms) } ; null pour un fichier illisible, vide ou sans date, comme s'il n'existait pas. */
@@ -243,6 +248,7 @@ export function lastStatusOf(file) {
       ok: true,
       current: file.current,
       parserVersion: file.parserVersion,
+      scopeSorts: file.scopeSorts,
       zones: Object.fromEntries(Object.entries(zs).slice(0, 100))
     }
   });

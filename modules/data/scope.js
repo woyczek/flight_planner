@@ -49,7 +49,10 @@ const sc = () => S.cw.scope || (S.cw.scope = {
 });
 const zonesOf = () => S.status?.zones && typeof S.status.zones === 'object' ? S.status.zones : {};
 /** Le lanceur dit-il base/scope ? (sans lui, ni lecture, ni écriture, ni ligne de titre). */
-const offered = () => !!S.ctx.launcher && !!S.known?.includes(VERB) && !!S.status && Object.keys(zonesOf()).length > 0;
+const offered = () => !!S.ctx.launcher && !!S.known?.includes(VERB) && !!S.status && Object.keys(zonesOf()).length > 0 && measured()
+  .length > 0;
+/** Les sortes mesurées que le lanceur dit à l'ouverture (`scopeSorts` de base/status, SOG-0782) : jamais une liste écrite ici ; [] : il n'en dit pas, rien de la table n'est montré. */
+const measured = () => SC.measuredOf(S.status?.scopeSorts);
 /** Les lignes montrées : celles dont la clé est le builtAt de base/status d'aujourd'hui. */
 const rows = () => {
   const t = sc().table,
@@ -69,7 +72,7 @@ export function scopeState() {
   return sc().state === 'failed' ? 'failed' : 'loading';
 }
 export const scopeRow = id => rows()[id] || null;
-const summary = id => (scopeRow(id) ? SC.summaryOf(scopeRow(id), current()) : null);
+const summary = id => (scopeRow(id) ? SC.summaryOf(scopeRow(id), current(), measured()) : null);
 /** La force de la teinte d'un État à jour (1 à 4) ; 0 : pas de table pour lui. */
 export const scopeStep = id => summary(id)?.step || 0;
 /** Une partie à jour, une partie à refaire. */
@@ -93,6 +96,17 @@ const ready = () => document.visibilityState !== 'hidden' && !busyNow() && !!S.c
 export function wantScope() {
   if (!S?.cw || !S.ctx.launcher) return;
   const c = sc();
+  const list = measured().join();
+  if (list && c.list !==
+    list
+  ) { // la liste des sortes mesurées a changé (un lanceur plus récent) : ce qui a été lu avec l'autre ne vaut plus, la table est relue ENTIÈRE même si aucun builtAt n'a bougé
+    if (c.list) {
+      c.table = {};
+      c.staged = {};
+      c.state = 'idle';
+    }
+    c.list = list;
+  }
   if (!c.vis) {
     const me = S;
     c.vis = () => {
@@ -130,7 +144,7 @@ function mergeKept() {
   if (!c.kept || !S.status) return;
   const {
     table
-  } = SC.reuseOf(c.kept, zonesOf());
+  } = SC.reuseOf(c.kept, zonesOf(), measured());
   for (const id of Object.keys(table))
     if (!c.table[id] || c.table[id].key !== SC.keyOf(zonesOf()[id])) c.table[id] = {
       key: SC.keyOf(zonesOf()[id]),
@@ -184,7 +198,7 @@ async function read() {
         c.state = 'idle';
         return;
       }
-      const t = final?.state === 'done' ? SC.parseScope(final.result) : null;
+      const t = final?.state === 'done' ? SC.parseScope(final.result, measured()) : null;
       if (!t) {
         c.state = 'failed';
         renderBuild();
@@ -208,8 +222,8 @@ function keep() {
   try {
     const flat = {};
     for (const id of Object.keys(c.table)) flat[id] = c.table[id].row;
-    const doc = SC.persistable(flat, zonesOf()),
-      key = JSON.stringify(doc.zones);
+    const doc = SC.persistable(flat, zonesOf(), measured()),
+      key = JSON.stringify([doc.sorts, doc.zones]);
     if (key === c.written) return;
     c.written = key;
     const w = S.ctx.data.put(SCOPE_FILE, doc);
@@ -229,7 +243,7 @@ const typeName = t => tt(TX.rd.type[t]);
 export function scopeTitleHtml() {
   const st = scopeState();
   if (st === 'off') return '';
-  const p = st === 'ready' ? SC.percentOf(rows(), Object.keys(rows()), current()) : null;
+  const p = st === 'ready' ? SC.percentOf(rows(), Object.keys(rows()), current(), measured()) : null;
   const text = st === 'ready' ? tt(TX.sc.title, {
     pc: String(p.pct)
   }) : tt(TX.sc[st]);
@@ -238,19 +252,21 @@ export function scopeTitleHtml() {
 /** « Compté sur {n} types décrits, toutes sources confondues ; pas encore décrits : … » : sous la légende au téléphone, dans le « ? » de la légende dès 900 px (le même contenu) ; `attr` : l'attribut qui le marque. */
 export function scopeCountHtml(attr = 'data-dn-count') {
   if (scopeState() === 'off')
-    return ''; // elle ne dépend PAS de la table (les six types mesurés sont ceux du code) : écrite dès l'ouverture, dans les trois états, pour que rien ne descende à l'arrivée de la table
-  const nd = SC.undescribedTypes(R.TYPES),
+    return ''; // elle ne dépend PAS de la table (base/status dit les sortes mesurées dès l'ouverture) : écrite dans les trois états, pour que rien ne descende à l'arrivée de la table
+  const nd = SC.undescribedTypes(R.TYPES, measured()),
     n = R.TYPES.length - nd.length;
   return `<p class="f-muted" ${attr}>${esc(tt(TX.sc.count, {
     n,
     s: nd.map(typeName).join(', ')
   }))}</p>`;
 }
-/** Ce que « complet » compte, dit dans le « ? » de la légende : les six types mesurés. */
+/** Ce que « complet » compte, dit dans le « ? » de la légende : les types mesurés, leur nombre LU (jamais écrit en lettres), leurs noms dans l'ordre des familles. */
 export function scopeMoreHtml() {
   if (!scopeOn()) return '';
+  const types = R.TYPES.filter(t => SC.sortOf(t, measured()));
   return `<span data-dn-more>${esc(tt(TX.sc.legend.more, {
-    s: ['route', 'sid', 'star', 'app', 'vac', 'ground'].map(typeName).join(', ')
+    n: types.length,
+    s: types.map(typeName).join(', ')
   }))}</span>`;
 }
 /** La légende des forces : { dnSw : la pastille des quatre verts du pâle au foncé (ce que la rangée de la légende pose devant « à jour »), mix : l'entrée de la hachure vert / orange (« en partie à refaire »), dite dans le « ? » } ; '' sans table. */
@@ -272,19 +288,24 @@ export function scopeLegendHtml(ids) {
 }
 /** Le mot, puis le nombre avec son unité en petit gris : la cellule de « Ce poste » d'un type pour un État ; null : le type n'est pas mesuré (« pas encore décrit »), '' : cellule vide (aucune source, aucun repli). */
 export function scopeCell(id, type) {
-  const sort = SC.sortOf(type);
+  const sort = SC.sortOf(type, measured());
   if (!sort) return null;
   const k = scopeRow(id)?.[sort],
     w = SC.wordOf(k, current());
   if (!w || w.word === 'none') return '';
-  const src = w.source && sourceName(w.source);
+  const src = w.source && sourceName(w.source, sort);
   const word = w.word === 'fallback' && src ? tt(TX.sc.word.fallbackSrc, {
       s: src
     }) : tt(TX.sc.word[w.word]),
-    n = w.n === null ? '' : `<br><span class="f-muted d-cn" data-cell-n>${esc(count(SC.UNIT_OF[sort], w.n))}</span>`;
+    others = w.other > 0 && (sort === 'airspace' || sort === 'prd') ? `<br><span class="f-muted d-cn" data-cell-other>${esc(tt(TX.sc.word.others, { n: w.other }))}</span>` : '',
+    n = w.n === null ? '' : `<br><span class="f-muted d-cn" data-cell-n>${esc(count(SC.UNIT_OF[sort], w.n))}</span>${others}`;
   return `<span data-cell-word="${w.word}">${esc(word)}</span>${n}`;
 }
-const sourceName = s => (Object.hasOwn(TX.sc.source, s) ? tt(TX.sc.source[s]) : '');
+/** Le nom d'un repli : pour les voies, le réseau (ou l'ancien jeu) X-Plane ; pour les espaces et les zones, le jeu lui-même (X-Plane, openAIP). */
+const sourceName = (s, sort) => {
+  const key = (sort === 'airspace' || sort === 'prd') && s === 'xplane' ? 'xplaneSpaces' : s;
+  return Object.hasOwn(TX.sc.source, key) ? tt(TX.sc.source[key]) : '';
+};
 /** La phrase de tête de la fiche, côté poste : « Ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » ; '' sans table pour cet État. `lead` : la fiche vient du calque « Données » : la phrase du calque d'où l'on
  *  vient est en tête, en gras (dans la fiche ouverte depuis « Lecteurs », c'est celle des lecteurs qui l'est, et celle-ci suit). */
 export function scopeHeadHtml(id, lead = false) {
@@ -292,7 +313,7 @@ export function scopeHeadHtml(id, lead = false) {
   if (!s) return '';
   const text = esc(tt(TX.sc.head, {
     p: s.present,
-    k: SC.SORTS.length
+    k: measured().length
   }) + (s.old ? tt(TX.sc.headOld, {
     r: s.old
   }) : tt(TX.sc.headEnd)));
