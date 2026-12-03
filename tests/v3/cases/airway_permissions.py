@@ -555,3 +555,47 @@ def k1322(c):
                'text': {'type': 'min', 'ft': '4000'}, 'no ft': {'type': 'min'}, 'not an object': 5, 'giant ft2': {'type': 'between', 'ft': 3000, 'ft2': 10 ** 400}}
     c.eq({name: check(alt) for name, alt in damaged.items()}, {name: ({'SID_total': 1, 'SID_incomplete': 1}, [], True) for name in damaged},
          'each damaged constraint: the check answers, the SID is counted incomplete, none of its legs is flown, and the review says it', what='damaged')
+
+
+@case('K1324', 'Route engine (SOG-0795): a coordinate that is a giant whole number is no position, in a procedure point as in the published base — the check of a written route answers; a procedure point without a position is placed by its identifier '
+      'as one that has none, else its procedure is incomplete; a spoiled row of the base changes nothing of the answer', 'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0795, ordered by the relay, 3 Dec 2026, on a defect AeroDB reported: a giant latitude raised OverflowError in `Nav.valid`, and both the check and the calculation of a route were lost')
+def k1324(c):
+    A, E, fra, level_rule, plan = _tools()
+    huge = 10 ** 400
+    c.eq([E.Nav.valid(p) for p in ({'lat': 45, 'lon': 3}, {'lat': huge, 'lon': 3}, {'lat': 45, 'lon': -huge}, {'lat': float('nan'), 'lon': 3}, {'lat': 45, 'lon': float('inf')}, {'lat': 90.5, 'lon': 3}, {'lat': '45', 'lon': 3})],
+         [True] + [False] * 6, 'a position is two numbers within the bounds, whatever the size of a wrong one', what='valid')
+
+    def check(points=None, patch_text=None):
+        asked = request(fl=250)
+        try:
+            with published(patch_text=patch_text) as (root, _nav, rad_file, fra_file):
+                if points:
+                    (root / 'proc/2026-11-26').mkdir(parents=True)
+                    doc = {'cycle': '2026-11-26', 'procedures': [{'id': 'ZZAA-S1', 'name': 'ZZSID1', 'kind': 'SID', 'status': 'check', 'points': points}]}
+                    (root / 'proc/2026-11-26/ZZAA.json').write_text(json.dumps(doc), encoding='utf-8')
+                    asked = dict(asked, route='ZZAA ZZSID1 ABCDE A1 FGHIJ DCT ZZBB', use_procedures=True)
+                answer = plan.compute(asked, str(root), str(rad_file), str(fra_file))['primary']
+        except Exception as e:
+            return type(e).__name__
+        if points:
+            return answer['procedure_coverage']['ZZAA']
+        return sorted(codes(answer)), [l.get('via') for l in answer['legs']]
+
+    first, last = {'id': 'ZZSDX', 'lat': 0.2, 'lon': 1.5, 'leg': 'TF', 'alt': None}, {'id': 'ABCDE', 'lat': 0, 'lon': 3, 'leg': 'TF', 'alt': None}
+    c.eq(check([dict(first, lat=huge), last]), {'SID_total': 1, 'SID_incomplete': 1}, 'a point the base does not hold, with a giant latitude: the check answers, the SID is incomplete', what='unknown point')
+    c.eq(check([first, dict(last, lat=huge, lon=-huge)]), {'SID_total': 1, 'SID_usable': 1}, 'a point the base holds, with giant coordinates: placed by its identifier, the SID is flown', what='known point')
+
+    def spoiled(kind, text):
+        doc = json.loads(text)
+        if kind == 'points':
+            doc['data'].append({'id': 'ZZHUG', 'lat': huge, 'lon': 1})
+        if kind == 'airways':
+            doc['data'].append({'route': 'B9', 'a': {'id': 'ZZHUG', 'lat': huge, 'lon': 1}, 'b': {'id': 'ABCDE', 'lat': 0, 'lon': 3}, 'lower': 0, 'upper': 66000})
+        if kind == 'aeroindex':
+            doc['data']['rows'].append(['ZZHU', 'INVENTED C', 0, -huge, 0, 0, 0])
+        return json.dumps(doc)
+
+    witness = check()
+    c.ok('A1' in witness[1], str(witness), 'the written route is checked on its airway (the case is not vacuous)')
+    c.eq(check(patch_text=spoiled), witness, 'a spoiled point, airway and aerodrome row in the base: the same answer as without them', what='base')

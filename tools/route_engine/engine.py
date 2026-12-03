@@ -300,7 +300,7 @@ class Nav:
         if getattr(self,'fra',None):self.fra.release()      # SOG-0587 : les voisins de route libre du clic
 
     @staticmethod
-    def valid(p): return all(isinstance(p.get(k),(int,float)) and math.isfinite(p[k]) for k in ['lat','lon']) and -90<=p['lat']<=90 and -180<=p['lon']<=180
+    def valid(p): return all(isinstance(p.get(k),(int,float)) for k in ['lat','lon']) and -90<=p['lat']<=90 and -180<=p['lon']<=180      # SOG-0795 : les bornes seules : NaN et l'infini n'y entrent pas, un entier géant s'y compare sans passer par un flottant (math.isfinite levait OverflowError)
 
     def add(self,p):
         ident=p['id'].strip().upper()
