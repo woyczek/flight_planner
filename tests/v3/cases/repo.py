@@ -4345,7 +4345,7 @@ CODE_CEILING = {
     'frame/app.js': 6810,
     'modules/missions/editor_view.js': 5673,
     'tools/launch.py': 4833,
-    'frame/aerodb/aerodb.js': 4272,
+    'frame/aerodb/aerodb.js': 4200,
 }
 CODE_BIG_OLD = {
     'modules/missions/module.js', 'modules/missions/editor.js', 'modules/fuel/procedures.js', 'frame/store/frame_data.js', 'frame/aerodb/catalogue.js',
