@@ -965,6 +965,7 @@ The closed list of sections of the layer is written once (`SECTIONS`: ENR 3.1, 3
 **One path: reader → JSON → AeroDB.** AeroDB is the local base: a reader compiles a document into data that AeroDB can interpret. There is no second base: no coordinator, module or builder consumes a reading kept beside AeroDB; a development tool may write evidence under `data/local/`, and a rebuild calls the reader again on the kept original.
 
 - **A reader is pure** (« What a reader never does » above holds for every lane): standard library, no file, network, process or write; nothing invented or bridged (coordinate, datum, unit, course, runway, leg); what it does not understand is counted or refused.
+- **Its time and the size of what it returns are bounded** by a figure written with its case, and it refuses only by `ValueError` (the `Refusal` of the route readers is one).
 - **Routes and points**: the contract above (`TABLE`, `identify` / `read`, the model reader).
 - **Procedures**: a layout of the ordered list `tools/proc_layouts.py`, its analyser in a module of its own (below), and an entry of the register `tools/proc_readers.py`. Its reading returns exactly `{ kind, tables: [{ title, kind: 'SID' | 'STAR' | 'APP', name, runways, transition, legs }], warnings }`, a leg being `{ id, leg, lat, lon, alt, kt, crs, over, remark }` and, when printed, `true`, `nm`, `turn`, `vpa`, `phase: 'missed'`, `gap`, `speed`; `lat` / `lon` are `None` when not printed, `alt` is the constraint of the point schema (§ 5 quinquies). What was not read is said in `warnings`, never with a text of a library. The reader sets **no status** and makes no record: `proc_records` builds them and the one check of `proc_geometry` says `check` or `doubt` with its code (§ 5 quinquies, « Guards »).
 
@@ -1007,19 +1008,19 @@ Three places count, in this order: printed on the table; printed in the document
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.
 
-Required of a delivery before the file named is wired (some files are not on the branch yet). A bound marked « proposed » is the author's to confirm with the security review.
+Required of a delivery before the file named is wired (some files are not on the branch yet). The figures are those of the security review.
 
 | Ref. | File | Bound |
 |---|---|---|
 | S1 | `tools/proc_transition_grid.py` (`_transition`) | an empty name of a summary row or a missing cell is a refusal (`ValueError`), never an `IndexError` or `AttributeError`; a case red before |
-| S2 | `tools/aip_html_note_inventory.py` (`read`) | a ceiling on the TOTAL of the notes returned (135 KB of input gave a peak of 10 MB); proposed: 1,000,000 characters, refused beyond |
-| S3, C3 | `tools/vfr_coordinate_blocks.py` (`read`) | the quadratic pairing is bounded (about 3 s at 5,000 words of the shape of a coordinate); proposed: more than 500 such words refuse the page; counted in the time limit of the caller |
+| S2 | `tools/aip_html_note_inventory.py` (`read`) | at most 1,000,000 characters of returned text, every returned text counted (`texts`, `text`, `sourceCell`, `sourceCells`, `footerDefinitions`), AND at most 20,000 returned notes (a reference without a definition costs almost no character); both counted while building, refused on overflow. They may be raised up to 4,000,000 and 50,000 on the measure of a real page (kept outside the repository), without asking the figure again |
+| S3, C3 | `tools/vfr_coordinate_blocks.py` (`read`) | more than 500 words of the shape of a coordinate refuse the page (the pairing is quadratic; at worst 0.5 s at 500, 1 s at 1,000, 6.1 s at 4,000); the time counts in the limit of the caller |
 | S4 | every caller of `tools/pdf_grid_child.py` | at most 4 pages a call, and the `max_chars` of `read_text` kept |
 | C1 | `tools/proc_narrative_star.py` (`_context`) | at most 8 headings per label, refused beyond; a case |
 | C2 | `tools/pdf_ocr_words_child.py` | the child refuses a rendered page of more than 7,000,000 pixels (today 12,100,000): the child refuses, not the guard |
 | C4 | each wiring of a child | its caller is reviewed (above) |
 | C6 | `tools/pdf_vfr_glyphs_child.py` | a replay on an invented PDF (it has none) |
-| C10 | `tools/pdf_grid_child.py` | the inputs are bounded BEFORE `find_tables()` (the tables cannot be counted before it): the edges, 100,000 today, lowered on a measure; a case of a page refused before the call |
+| C10 | `tools/pdf_grid_child.py` | BEFORE `find_tables()` (the tables cannot be counted before it), BOTH: at most 20,000 edges (`p.edges`); AND the number of distinct positions of the horizontal edges multiplied by that of the vertical ones, rounded to 1 pt, at most 10,000. The bound of 100,000 edges of today does not protect (a grid of 200 × 200, 400 edges, takes 38 s). A case of a page refused before the call |
 | `--out` | `tools/eaip_grid_replay.py` | the report never replaces another `.json` of `data/local`: a new file, or a report of this tool for the same original, else refused |
 
 ## 6. Invariants
