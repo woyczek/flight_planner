@@ -1,0 +1,30 @@
+TABULAR DESCRIPTION
+RNAV TO ILS APPROACH RWY36 TRANSITION
+Speed
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA/ Navigation
+Limit
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH Specification
+(kt)
+010 IF ZENAA - - - - - + 4 8 00 190 - RNAV 1
+020 TF ZENAB - 306 - 7.0 - +3200 180 - RNAV 1
+(310.0)
+T RANSITION TO RNAV MISSED APPROACH
+Speed
+Serial Path Waypoint Fly Course Magnetic Distance Turn Altitude VPA/ Navigation
+Limit
+Number Terminator Identifier Over °M(°T) Variation (NM) Direction (ft) TCH Specification
+(kt)
+010 CF ZENAC - 002 2 - - +2600 - - RNAV 1
+(000.0)
+020 TF ZENAD - 306 - 7.0 - +2800 - - RNAV 1
+(310.0)
+WAYPOINT HOLDING
+Invented unpublished-shape holding text retained as unread.
+WAYPOINT LIST
+Waypoint Coordinates
+Identifier
+Coordinates (WGS84)
+ZENAA 40 ° 28 ’ 54.80 ” N – 020 ° 03 ’ 58.86 ” E
+ZENAB 40 ° 33 ’ 24.54 ” N – 019 ° 56 ’ 56.69 ” E
+ZENAC 40 ° 28 ’ 54.80 ” N – 022 ° 03 ’ 58.86 ” E
+ZENAD 40 ° 33 ’ 24.54 ” N – 021 ° 56 ’ 56.69 ” E

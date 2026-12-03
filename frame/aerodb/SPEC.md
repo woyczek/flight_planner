@@ -1199,6 +1199,45 @@ are tested both at the serialized size of a page and one character below it.
 Invented pages prove joined positions and their printed course/distance, and prove
 that absent datum and contradictory coordinates cannot produce a resolved path.
 
+### RNAV/ILS segments with an appendix (`proc_ils_segments_annex`)
+
+`tools/proc_ils_segments_annex.py` exposes pure `detect(rows)` and `read(rows)` for
+the printed RNAV-to-ILS/LOC and RNAV-missed captions, serial coding and a single
+same-page waypoint appendix. It composes `proc_ils_rnav_segments` and the bounded
+DMS helper below. It returns exactly `{kind:'APP',tables,warnings}`. The table is
+`{title,kind,name,runways,transition,legs,chart_data,partial}`; legs have only common
+procedure fields. Positions are joined by the printed identifier. Unread cells
+and missing positions produce scoped warnings. No status or record is made.
+
+The first missed leg retains `gap:true` and `phase:'missed'` on all missed legs.
+No connector, threshold or final ILS path is made between the two segments, even
+when all four endpoint positions are known. `partial.unread` includes final-path;
+a known coordinate datum removes only the coordinate-datum item. Other printed
+information not interpreted (holding, minima, VPA) stays incomplete and warned.
+A malformed segment cannot be joined to the other as if it were the same path.
+
+Input is bounded to 2,000 rows, 200,000 characters and 128 total numbered coding
+rows before parsing. The returned compact JSON is at most 400,000 characters,
+counting the envelope, tables, warnings and separators before append. Type and
+bound violations raise ValueError. An AIP/page footer after the appendix ends the
+page's content; following material is neither coding nor metadata for this page.
+Invented tests cover exact row/character/leg/output budgets and one over, finish
+the near-limit page within 5 seconds and check both independent printed segments
+with the common geometry checker; a countercase shows why the gap must remain.
+
+`tools/proc_appendix_positions.py` is an internal pure helper, not an AeroDB
+reader. `read(rows)` returns exactly `{positions:{id:(lat,lon)},warnings:[text]}`.
+It accepts at most 2,000 rows and 200,000 characters; its output is at most 400,000
+compact JSON characters, charged before each warning/position insertion. Exact
+limits and one over are tested. One explicit WAYPOINT LIST is required. Only
+WGS84 declared on that table, otherwise the same page, enables positions. AIP/page
+footer material cannot declare a datum for the preceding table. Other datums are
+not transformed. Invalid or conflicting occurrences invalidate every position of
+an identifier; missing/ambiguous appendix or unknown datum returns no positions
+with a warning. Bounds and conflicting same-level datums raise ValueError. The
+helper shares DMS syntax/range checks already used by the RNP row readers and
+never opens a file, consumes a profile or writes a base.
+
 ### Bounds required by the security review
 
 **Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.
