@@ -116,6 +116,17 @@
       agl = /^(SFC|GND|HEI|AGL|ASFC)$/.test(r);
     return `${Math.round(+v)} ${m} ${agl ? 'ASFC' : 'AMSL'}`;
   }
+  /** SOG-0783 : une limite publiée en TEXTE (« FL100 », « 2000 FT AGL ») est lue en valeur, unité et référence, puis écrite comme toute limite (limit) ; tout texte hors de cette grammaire fermée (« 2000 FT » sans référence, « FT MSD », « By NOTAM ») reste tel qu'il est publié : rien n'est deviné. */
+  function publishedLimit(text) {
+    const s = String(text ?? '').trim(),
+      u = s.toUpperCase();
+    let m;
+    if (m = /^FL ?(\d{2,3})$/.exec(u)) return limit(m[1], 'FL');
+    if (m = /^(\d{1,5}) ?FT (AGL|ASFC|AMSL|MSL|ALT)$/.exec(u)) return limit(m[1], 'FT', m[2]);
+    if (/^(SFC|GND|SURFACE)$/.test(u)) return 'SFC';
+    if (/^(UNL|UNLTD|UNLIMITED)$/.test(u)) return 'UNL';
+    return s;
+  }
   /** Point à distance (m) et cap vrai (degrés) d'un point [lat, lon] (sphère). */
   function dest([lat, lon], dist, brg) {
     const d = dist / R_EARTH,
@@ -1135,7 +1146,8 @@
         if (/^CLASS_?[A-G]$/.test(type)) type = 'CTA';
         if (!KEEP.has(type)) continue;
         const cls = faaClass || String(pick(p, 'class', 'icaoClass', 'airspace_class') || '').replace(/^CLASS_?/i, ''),
-          upper = p.UPPER_VAL !== undefined ? limit(p.UPPER_VAL, p.UPPER_UOM, p.UPPER_CODE) : String(pick(p, 'upper', 'upperLimit',
+          upper = p.UPPER_VAL !== undefined ? limit(p.UPPER_VAL, p.UPPER_UOM, p.UPPER_CODE) : publishedLimit(pick(p, 'upper',
+            'upperLimit',
             'ceiling', 'top') || '');
         out.airspaces.push(zone(src, {
           type,
@@ -1144,13 +1156,16 @@
           key: pick(p, 'designator', 'ident', 'GLOBAL_ID', 'id', 'name'),
           upper,
           ...(faaClass ? classECap(cls, upper, 'US') : {}), // Class Airspace de la FAA : les États-Unis
-          lower: p.LOWER_VAL !== undefined ? limit(p.LOWER_VAL, p.LOWER_UOM, p.LOWER_CODE) : String(pick(p, 'lower', 'lowerLimit',
+          lower: p.LOWER_VAL !== undefined ? limit(p.LOWER_VAL, p.LOWER_UOM, p.LOWER_CODE) : publishedLimit(pick(p, 'lower',
+            'lowerLimit',
             'floor', 'bottom') || ''),
           act: /NOTAM/i.test(p.TIMESOFUSE || '') ? 'NOTAM' : activable(type) ? 'activable' : '',
           info: p.TIMESOFUSE ? String(p.TIMESOFUSE) : '',
           admin: p.CONT_AGENT || '',
           // SOG-0462 : les horaires publiés (FAA et NAV CANADA : TIMESOFUSE, « CONTINUOUS », « INTERMITTENT BY NOTAM ») ; `info` reste (les fenêtres de la carte le lisent)
           hours: textLines(p.TIMESOFUSE),
+          // SOG-0783 : les remarques du fichier (NAV CANADA, UK Mil : contour approché, plafond fixé par NOTAM, nature de la zone) entrent dans la base ; un `remarks` qui n'est pas un texte est ignoré, jamais converti
+          rem: typeof p.remarks === 'string' ? textLines(p.remarks.slice(0, 4800)) : [],
           rings
         }));
       }

@@ -58,6 +58,17 @@ GAINS = (
                'límites verticales y horarios de las FIR, UIR y zonas de ruta libre (hoy ausentes)']},
     # les identifiants officiels des volumes (nats, enaire, dfs : le `designator` AIXM 5.1 ; sia : le codeId) : lus par le contrôle de route du RAD seulement, aucune fiche ne les montre ; la version a sa ligne, aucun pays n'est offert
     {'id': 'v33-airspace-codes', 'since': 33, 'kind': 'absent', 'nogain': True},
+    # SOG-0783 : les remarques des espaces lus en GeoJSON (la version 29 les annonçait pour us et ca avec les horaires : elles n'arrivaient pas) ; la portée est la SOURCE du fichier, jamais une liste de pays
+    {'id': 'v34-navcan-remarks', 'since': 34, 'kind': 'absent', 'sources': ('navcan',),
+     'label': ['remarques des zones (absentes aujourd’hui)',
+               'remarks of the areas (not there today)',
+               'Hinweise der Gebiete (heute nicht vorhanden)',
+               'observaciones de las zonas (hoy ausentes)']},
+    {'id': 'v34-ukmil-remarks', 'since': 34, 'kind': 'absent', 'sources': ('ukmil',),
+     'label': ['remarques des espaces militaires (absentes aujourd’hui)',
+               'remarks of the military airspaces (not there today)',
+               'Hinweise der militärischen Lufträume (heute nicht vorhanden)',
+               'observaciones de los espacios militares (hoy ausentes)']},
     # hors version : une pièce que le code attend, dont la présence est un fichier de la SOURCE qui porte une clé (`piece: {key}`) : la portée (le pays) se lit du PROFIL de la source, jamais d'une liste recopiée ici (SOG-0777)
     {'id': 'ie-airway-direction', 'piece': {'key': 'directionAudit'}, 'source': 'airnav', 'kind': 'absent',
      'label': ['sens des voies (absent aujourd’hui)',
