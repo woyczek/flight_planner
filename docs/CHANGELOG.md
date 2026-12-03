@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Recette: an answer already sent is no longer written a second time** (`frame/help/recette.js`; case A423) — two answers given before the first send had left (points to decide, readers to fix) rewrote the launcher's file identically.
 - Fix proc_rnp_star_rows: unsigned altitude and uninterpreted speed cells remain unknown and emit route/point-scoped warnings with the printed cell. Keep signed altitude and maximum-speed typing, positions and the exact return shape. Add invented positive/negative and exact-bound tests; state the durable cell rule and the AeroDB-owned warning-to-unread requirement without changing runtime integration. (cases K1268, K1270)
 - **Procedure readers: an author may also deliver the correction of a module of their own** (SPEC § 5 octies) — made from its version on `v3`, under the same rules; in the SPEC the section of a module is its author’s, the common shape, the conditions of a branching and the doubt are AeroDB’s.
 - **Procedure readers: how a reader says what it did not keep** (SPEC § 5 octies; documentation only) — a partial table (`partial`, the label `cells` asks for a doubt « unread »), a refused route (`refused`, a bounded list of names; its page is not counted as read) and a page warning (marks nothing); a leg of a reader carries no order number, the builder numbers the points. The doubt and `refused` are not built yet.

@@ -1298,6 +1298,8 @@
         if (!quiet && launcher()) c.notify?.(t(ui.dwhy === 'unknown' ? T.dUnknown : T.dNoWrite), 'warn');
         return false;
       }
+      // un envoi en file derrière un autre qui a déjà tout porté n'a plus rien à dire : réécrire le fichier à l'identique serait une écriture sans geste
+      if (!Object.keys(ui.dlocal).length) return true;
       const mine = {
           ...ui.dlocal
         },
