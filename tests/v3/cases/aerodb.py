@@ -27117,6 +27117,16 @@ def k1313(c):
     c.eq([(w['code'], w['values']['point'], w['values']['ft'], w['values']['limit']) for x in (leg, other) for w in x['vertical_whys']],
          [('below_procedure_minimum', 'BB', 5433, 12000), ('above_procedure_maximum', 'CC', 8100, 3000)], 'the constraint of a point, below and above', what='A15 A16')
     c.eq([len(x['vertical_whys']) for x in (leg, other)], [len(x['vertical_errors']) for x in (leg, other)], 'one why per reason', what='aligned')
+    for strategy in ('natural', 'adapt'):      # a constraint of data/proc can be Infinity (procedures.bounds takes it): the values never copy it, nor the altitude it drives to infinity
+        low = dict(start={'id': 'AA'}, end={'id': 'BB'}, via='SIDX', kind='SID', nm=20.0, node_constraints={'end_min': float('inf')})
+        high = dict(start={'id': 'BB'}, end={'id': 'CC'}, via='UH1', kind='AIRWAY', nm=100.0, node_constraints={'end_max': float('-inf')})
+        try:
+            flight_profile.build([low, high, dict(start={'id': 'CC'}, end={'id': 'DD'}, via='STARX', kind='STAR', nm=30.0)], 100, 100, 250, strategy=strategy)
+            limits = {w['values']['limit'] for x in (low, high) for w in x['vertical_whys'] if 'limit' in w['values']}
+            json.dumps([V.segment(x)['reasons'] for x in (low, high)], allow_nan=False)
+        except (ValueError, OverflowError) as e:
+            limits = repr(e)
+        c.eq(limits, {None}, 'a limit that is not a finite number is said as none, and the reasons stay valid JSON', what='not finite ' + strategy)
 
     tree = ast.parse((ROOT / 'tools' / 'route_engine' / 'engine.py').read_text(encoding='utf-8'))
     bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'issue' and n.args and getattr(n.args[0], 'value', None) == 'ERREUR'
