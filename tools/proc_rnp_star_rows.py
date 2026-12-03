@@ -49,13 +49,27 @@ def _coordinate(m):
 
 
 def read(rows):
-    rows=_rows(rows);result={'kind':'STAR','tables':[],'warnings':[]};used=64
-    def warn(message):
+    rows=_rows(rows);result={'kind':'STAR','tables':[],'warnings':[]}
+    encode=lambda v:json.dumps(v,ensure_ascii=False,separators=(',',':'))
+    used=len(encode(result))
+    def append(key,value):
         nonlocal used
-        used+=len(json.dumps(message,ensure_ascii=False))+1
+        if key not in result:used+=len(encode(key))+4;result[key]=[]
+        used+=len(encode(value))+bool(result[key])
         if used>MAX_OUTPUT_CHARS:raise ValueError('STAR output bound')
-        result['warnings'].append(message)
-    if not detect(rows):warn('unsupported non-serial STAR layout');return result
+        result[key].append(value)
+    def warn(message):append('warnings',message)
+    def refuse(name):
+        if len(result.get('refused',[]))>=128 or len(name)>64 or any(ord(c)<32 or ord(c)==127 for c in name):raise ValueError('STAR refused name bound')
+        append('refused',name)
+    if not detect(rows):
+        warn('unsupported non-serial STAR layout')
+        titles=[i for i,r in enumerate(rows) if _TITLE.fullmatch(r)]
+        if len(titles)==1:
+            end=next((i for i in range(titles[0]+1,len(rows)) if ''.join(rows[i].upper().split()) in ('WAYPOINTHOLDING','WAYPOINTSLIST','WAYPOINTLIST')),len(rows))
+            for row in rows[titles[0]+1:end]:
+                if _NAME.fullmatch(row):refuse(row)
+        return result
     titles=[(i,_TITLE.fullmatch(r)) for i,r in enumerate(rows) if _TITLE.fullmatch(r)];start,title=titles[0]
     stops=[i for i,r in enumerate(rows) if ''.join(r.upper().split())=='WAYPOINTHOLDING'];end=min(stops) if stops else len(rows)
     annex=next((i for i,r in enumerate(rows) if ''.join(r.upper().split()) in ('WAYPOINTSLIST','WAYPOINTLIST')),len(rows));end=min(end,annex)
@@ -84,8 +98,8 @@ def read(rows):
     if rawcoords and datum!='WGS84':warn('coordinate datum not established as WGS84; positions left unknown')
     for ident in invalid:points.pop(ident,None)
     for (n,name),stop in zip(names,[i for i,_ in names[1:]]+[end]):
-        body=rows[n+1:stop];first=next((i for i,r in enumerate(body) if re.match(r'^(?:IF|TF|CF|DF)\b',r)),len(body));legs=[];bad=False
-        if not _header(body[:first]):warn(name[0]+': missing heading units');continue
+        body=rows[n+1:stop];first=next((i for i,r in enumerate(body) if re.match(r'^(?:IF|TF|CF|DF)\b',r)),len(body));legs=[];bad=False;unread_cells=False
+        if not _header(body[:first]):warn(name[0]+': missing heading units');refuse(name[0]);continue
         for row in body[first:]:
             if not row:continue
             m=_LEG.fullmatch(row)
@@ -103,22 +117,21 @@ def read(rows):
                 a=re.fullmatch(r'([+@-]?)(FL)?\s*([0-9]{2,5})',alt);value=int(a[3])*(100 if a[2] else 1)
                 if not 0<value<=100000:bad=True;break
                 if a[1]:altitude={'type':{'+':'min','-':'max','@':'at'}[a[1]],'ft':value}
-                else:warn(name[0]+': '+ident+' unread altitude cell: '+alt)
+                else:unread_cells=True;warn(name[0]+': '+ident+' unread altitude cell: '+alt)
             kt=None
             if speed!='-':
                 value=int(speed.lstrip('+@-'))
                 if not 30<=value<=600:bad=True;break
                 if speed.startswith('-'):kt=value
-                else:warn(name[0]+': '+ident+' unread speed cell: '+speed)
+                else:unread_cells=True;warn(name[0]+': '+ident+' unread speed cell: '+speed)
             pos=points.get(ident) if datum=='WGS84' else None
             legs.append({'id':ident,'leg':term,'lat':pos[0] if pos else None,'lon':pos[1] if pos else None,
                          'alt':altitude,'kt':kt,'crs':crs,'true':true,'nm':distance,'turn':turn if turn!='-' else None,'over':True if fly=='Y' else None,'remark':name[3] or ''})
             if len(legs)>MAX_LEGS:raise ValueError('STAR leg bound')
-        if bad or len(legs)<2:warn(name[0]+': unread STAR row or counts');continue
+        if bad or len(legs)<2:warn(name[0]+': unread STAR row or counts');refuse(name[0]);continue
         table={'title':name[0],'kind':'STAR','name':name[1]+' '+name[2],'runways':[title[1]],'transition':None,'legs':legs}
-        encoded=json.dumps(table,ensure_ascii=False,separators=(',',':'));used+=len(encoded)+1
-        if used>MAX_OUTPUT_CHARS:raise ValueError('STAR output bound')
-        result['tables'].append(table)
+        if unread_cells:table['partial']={'read':['coded-legs','printed-fields'],'unread':['cells']}
+        append('tables',table)
         if name[3]:warn(name[0]+': ATC discretion condition retained, applicability unread')
     if invalid:warn('conflicting or unread coordinate identifiers: '+','.join(sorted(invalid)))
     if len(json.dumps(result,ensure_ascii=False,separators=(',',':')))>MAX_OUTPUT_CHARS:raise ValueError('STAR output bound')
