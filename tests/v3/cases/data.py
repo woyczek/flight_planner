@@ -8229,6 +8229,9 @@ def _scope_kind(state, held=0, **kw):
     return {'state': state, 'held': held, 'sources': [], 'gesture': 'none', **kw}
 
 
+_SIX_SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground')
+
+
 def _l102_scope(cover):
     """base/scope for the bench (SOG-0754 lot 2): invented kinds for every country of the coverage; most are read (the sorts the launcher measures), France reads its airways of an OLDER cycle (a part to redo, the rest current),
     the United Kingdom has a partial SID and a reader that has read nothing for the approaches, Ireland has no reader but the X-Plane fallback for its airways, Norway reads only its airways."""
@@ -8294,7 +8297,9 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
     st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': procs})], verbs=_VERBS + ['base/pickup', 'base/cycle', 'base/coverage'] + list(extra_verbs) + (['base/scope'] if scope is not None else []), cycle=(wrap or (lambda a: a))(_l102_cycle(world, labels)), last_results=last_results, personal=personal)
     if world_tweak:
         world_tweak(world)   # SOG-0318: what the launcher says of one country
-    st['status'] = lambda args: _status(world['zs'])
+    # SOG-0782: base/status says the measured sorts (`scopeSorts`, the same array as `scope.sorts` of base/scope); a bench whose table says none (a failed read) keeps the six
+    sorts_said = (scope.get('scope', {}).get('sorts') if isinstance(scope, dict) else None) or _SIX_SORTS
+    st['status'] = lambda args: {**_status(world['zs']), **({'scopeSorts': list(sorts_said)} if scope is not None else {})}
     if scope is not None:
         st['scope'] = _l102_scope(cover) if scope is True else scope   # SOG-0754 lot 2: base/scope (True: the table of the bench)
         st['scope_hold'] = scope_hold   # True: the table never arrives (the line of the title says « lecture… »): the layout of the opening, before the table
@@ -14714,8 +14719,8 @@ def l217(c):
     c.eq([txt('[data-dn-legend]'), c.count('[data-dn-legend] .d-sw'), c.count('[data-cw-legend] .d-lgi')], [norm(ok_word), 4, 4], 'the visible row of the legend is still the FOUR short entries (à jour, à faire, en échec, non défini): only the pastille of « à jour » becomes the four greens, from the pale to the dark', what='legend row')
     count_line = W('Compté sur 6 types mesurés, toutes sources confondues ; non mesurés : Espaces, Zones P R D, VACH.', 'Counted on 6 measured types, all sources combined; not measured: Airspaces, P R D areas, VACH.',
                    'Gemessene Typen gezählt: 6, alle Quellen zusammen; nicht gemessen: Lufträume, P-R-D-Gebiete, VACH.', 'Contado sobre 6 tipos medidos, todas las fuentes juntas; no medidos: Espacios, Zonas P R D, VACH.')
-    more = W('Plus ce poste a de types parmi les six mesurés, plus le vert est foncé : Voies et points, SID, STAR, APP, VAC, Sol.', 'The darker the green, the more types are present on this workstation, out of the six measured: Airways and points, SID, STAR, APP, VAC, Ground.',
-             'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den sechs gemessenen: Strecken und Punkte, SID, STAR, APP, VAC, Boden.', 'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los seis medidos: Aerovías y puntos, SID, STAR, APP, VAC, Suelo.')
+    more = W('Plus ce poste a de types parmi les 6 mesurés, plus le vert est foncé : SID, STAR, APP, Voies et points, Sol, VAC.', 'The darker the green, the more types are present on this workstation, out of the 6 measured: SID, STAR, APP, Airways and points, Ground, VAC.',
+             'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den 6 gemessenen: SID, STAR, APP, Strecken und Punkte, Boden, VAC.', 'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los 6 medidos: SID, STAR, APP, Aerovías y puntos, Suelo, VAC.')
     # EVERYTHING ELSE is behind the « ? » (« Autres signes de la carte »), in this order: the gradient and what « complete » counts, the hatch green / orange, then the other signs
     c.tap('[data-act=legend-more]')
     c.until("!!document.querySelector('[data-more-dn]')", timeout=5000, what='the « ? » of the legend')
@@ -14903,4 +14908,122 @@ def l221(c):
         c.wait(500)
     c.eq(c.js("document.querySelector('[data-dn-title]')?.dataset.scopeState"), 'ready', 'the table resumes after the operation and is shown', what='resumed')
     c.ge(len(_posts(st, 'scope')), n, 'the packets go on after the operation')
+    c.check_errors()
+
+
+@case('L222', 'Données: EIGHT measured types (SOG-0782: airspaces and P R D zones): the list of the measured sorts is the one the launcher SAYS at the opening (`scopeSorts` of base/status), never written in the page: the title, the head of the sheet, the count and the phrase of the « ? » read its number; the four strengths of the green are QUARTERS of it (at eight: 1-2, 3-4, 5-6, 7-8); the table kept with six sorts is read again WHOLE when the launcher says eight, though no zone changed; the sheet from « Lecteurs » NAMES the sorts read and not read of the airspace types, and « Ce poste » says the number of spaces / zones, « dont n autres » and the fallback (openAIP, X-Plane); the sentences are written IN CLEAR',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026): « la liste des sortes mesurées vient de scope.sorts, jamais écrite en dur » ; « les quatre pas du vert se définissent par QUART des types mesurés » ; « la phrase du « ? » n\'écrit pas six en toutes lettres » ; « Espaces et Zones P R D NOMMENT les sortes lues et non lues »')
+def l222(c):
+    import json
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    K = _scope_kind
+    cover = _l102_world()[2]
+    eight = list(_SIX_SORTS) + ['airspace', 'prd']
+
+    def row(**kinds):
+        base = {s: K('none') for s in eight}
+        base.update(kinds)
+        return {'layers': {}, 'kinds': base, 'other': {}, 'unreadable': False}
+
+    def present(n):
+        order = ['airways', 'sid', 'star', 'approach', 'vfr', 'ground', 'airspace', 'prd']
+        return row(**{s: K('read', 10) for s in order[:n]})
+    zones = {z: present(1) for z in cover}
+    for z, n in (('be', 1), ('nl', 2), ('lu', 3), ('ch', 4), ('at', 5), ('cz', 6), ('dk', 7), ('es', 8)):
+        zones[z] = present(n)
+    zones['fr'] = row(airways=K('read', 300), airspace=K('read', 42, sorts={'FIR': 2, 'CTA': 37, 'other': 3}), prd=K('none', fallback='openaip'))
+    zones['ie'] = row(airspace=K('none', fallback='xplane'), prd=K('read', 12, sorts={'P': 12, 'other': 0}))
+    t8 = {'ok': True, 'scope': {'sorts': eight, 'kindStates': ['read', 'partial', 'reader-idle', 'none']}, 'zones': zones}
+    # the file of the readers carries the two layers of the airspaces
+    allr = ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4']
+    vp = lambda state, cause, read, unread: {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'sia', 'publisher': 'X', 'reads': 'sections', 'referenced': True, 'source': 'sia'}
+    pr = lambda state, cause, read, unread: {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'proc_layouts', 'publisher': None, 'reads': 'kinds', 'referenced': True, 'source': 'cifp'}
+    sp = lambda state, cause, read, unread: {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'sia', 'publisher': 'X', 'reads': 'sorts', 'referenced': True, 'source': 'sia'}
+    doc = {'schema': 1, 'layer': 'routes-points', 'sections': allr, 'states': {'fr': vp('up-to-date', 'all-read', allr, [])},
+           'procedures': {'layer': 'procedures', 'sections': ['SID', 'STAR', 'IAC'], 'states': {'fr': pr('up-to-date', 'all-read', ['SID', 'STAR', 'IAC'], [])}},
+           'airspace': {'layer': 'airspace', 'sections': ['FIR', 'CTA', 'TMA', 'CTR', 'UIR', 'FRA'], 'states': {'fr': sp('to-resume', 'kinds-unread', ['FIR', 'CTA', 'TMA'], ['CTR']), 'ie': sp('to-do', 'reader-to-write', [], ['FIR', 'CTA', 'TMA', 'CTR'])}},
+           'prd': {'layer': 'prd', 'sections': ['P', 'R', 'D', 'TRA', 'TSA', 'MOA', 'W', 'A'], 'states': {'fr': sp('up-to-date', 'all-read', ['P', 'R', 'D'], []), 'ie': sp('to-do', 'reader-to-write', [], ['P', 'R', 'D'])}}}
+    c.context.route('**/frame/aerodb/reader_progress.json', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(doc)))
+    cdp0 = c.page.context.new_cdp_session(c.page)
+    cdp0.send('Network.enable')
+    cdp0.send('Network.setBypassServiceWorker', {'bypass': True})
+    txt = lambda sel: norm(c.text(sel))
+    holder = {}
+    # ---- first a launcher of SIX sorts: the table is read and KEPT
+    st = _l102_open(c, scope=_l102_scope(cover), world_tweak=lambda world: holder.update(w=world), today=_WORLD_DAY)
+    c.until("document.querySelector('[data-dn-title]')?.dataset.scopeState === 'ready'", timeout=40000, what='the table of six sorts')
+    kept6 = c.until_doc('cache/data/scope.json', lambda d: bool(d and d.get('sorts')), what='the table is kept with its list of sorts')
+    c.eq(kept6['sorts'], list(_SIX_SORTS), 'the kept document says the list of the sorts it was read with', what='kept sorts')
+    n6 = len(_posts(st, 'scope'))
+    # ---- the launcher now says EIGHT (no zone changed: same builtAt): the table is read again WHOLE
+    st['scope'] = t8
+    st['status'] = lambda args: {**_status(holder['w']['zs']), 'scopeSorts': eight}
+    c.page.reload(wait_until='load')
+    c.until("document.querySelector('[data-dn-title]')?.dataset.scopeState === 'ready'", timeout=40000, what='the table of eight sorts')
+    title = W('Données : 27 % des types mesurés sont sur ce poste.', 'Data: 27% of the measured types are on this workstation.', 'Daten: 27 % der gemessenen Typen sind auf diesem Rechner.', 'Datos: el 27 % de los tipos medidos está en este equipo.')
+    c.until(f"(document.querySelector('[data-dn-title]') || {{}}).textContent.replace(/\\s+/g, ' ').includes('27')", timeout=40000, what='the title of the eight types')
+    c.eq(txt('[data-dn-title]'), norm(title), 'the share of the types present over EIGHT times the number of countries (57 of 208)', what='title')
+    asked = [z for p in _posts(st, 'scope')[n6:] for z in p.get('args', {}).get('zones', [])]
+    c.eq(sorted(asked) == sorted(cover), True, 'the list of sorts differs from the kept one: EVERY zone is read again, though no builtAt moved', what='read whole')
+    kept8 = c.until_doc('cache/data/scope.json', lambda d: bool(d and len(d.get('sorts', [])) == 8), what='the table is kept again')
+    c.eq(kept8['sorts'], eight, 'and kept with the eight sorts', what='kept eight')
+    steps = c.js("Object.fromEntries([...document.querySelectorAll('[data-wmap] path[data-dn]')].map(p => [p.dataset.zone, p.dataset.dn]))")
+    want = {'be': '1', 'nl': '1', 'lu': '2', 'ch': '2', 'at': '3', 'cz': '3', 'dk': '4', 'es': '4'}
+    c.eq({k: steps.get(k) for k in want}, want, 'the four strengths are QUARTERS of the eight measured types: 1-2, 3-4, 5-6, 7-8', what='quarters')
+    # ---- the « ? » reads the number; the line of the count says VACH only
+    c.tap('[data-act=legend-more]')
+    c.until("!!document.querySelector('[data-more-dn]')", timeout=5000, what='the « ? »')
+    more = W('Plus ce poste a de types parmi les 8 mesurés, plus le vert est foncé : SID, STAR, APP, Voies et points, Espaces, Zones P R D, Sol, VAC.',
+             'The darker the green, the more types are present on this workstation, out of the 8 measured: SID, STAR, APP, Airways and points, Airspaces, P R D areas, Ground, VAC.',
+             'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den 8 gemessenen: SID, STAR, APP, Strecken und Punkte, Lufträume, P-R-D-Gebiete, Boden, VAC.',
+             'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los 8 medidos: SID, STAR, APP, Aerovías y puntos, Espacios, Zonas P R D, Suelo, VAC.')
+    c.eq(txt('[data-dn-more]'), norm(more), 'the phrase of the « ? » reads the number of the measured types (8) and names them, never « six » in words', what='more')
+    count_line = W('Compté sur 8 types mesurés, toutes sources confondues ; non mesurés : VACH.', 'Counted on 8 measured types, all sources combined; not measured: VACH.', 'Gemessene Typen gezählt: 8, alle Quellen zusammen; nicht gemessen: VACH.', 'Contado sobre 8 tipos medidos, todas las fuentes juntas; no medidos: VACH.')
+    sel = '[data-dn-count-more]' if c.width >= 900 else '[data-dn-count]'
+    c.eq(txt(sel), norm(count_line), 'the line of the count: eight measured types, only VACH is not', what='count')
+    c.tap('[data-act=legend-more]')
+    # ---- the sheet from « Données »: the sentence of the workstation, out of eight
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=fr] [data-dn-head] b')", timeout=15000, what='the sheet of France from « Données »')
+    head = W('Ce poste : 3 types présents sur 8 mesurés.', 'This workstation: 3 types present out of 8 measured.', 'Dieser Rechner: 3 von 8 gemessenen Typen vorhanden.', 'Este equipo: 3 de 8 tipos medidos presentes.')
+    c.eq(txt('[data-sheet=fr] [data-dn-head]'), norm(head), 'the head of the sheet reads the number of the measured types (no « dont » at zero)', what='head')
+    if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+        c.tap('[data-act=sheet-close]')
+        c.wait(200)
+    # ---- the sheet from « Lecteurs »: the sorts read and not read are NAMED; « Ce poste » says spaces, zones, « dont n autres », the fallback
+    c.tap('[data-layers] [data-layer=readers]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 5", timeout=15000, what='the layer « Lecteurs »')
+    c.eq(c.count('[data-rd-fams] [data-fam=space]'), 1, 'the family « Espaces » appears: the file describes its types', what='family')
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=fr] [data-rd-type=airspace] [data-rd-sorts]')", timeout=15000, what='the sheet of France from « Lecteurs »')
+    head_rd = W('Lecteurs officiels : 5 types finis sur 6 (83 %)', 'Official readers: 5 of 6 types finished (83%)', 'Amtliche Leser, fertige Typen: 5 von 6 (83 %)', 'Lectores oficiales: 5 de 6 tipos terminados (83 %)')
+    c.eq(txt('[data-sheet=fr] [data-rd-head]'), norm(head_rd), 'six types of the file for France (the airspace types are counted)', what='head readers')
+    read_l = W('Lues : FIR, CTA, TMA', 'Read: FIR, CTA, TMA', 'Gelesen: FIR, CTA, TMA', 'Leídas: FIR, CTA, TMA')
+    unread_l = W('Non lues : CTR', 'Not read: CTR', 'Nicht gelesen: CTR', 'No leídas: CTR')
+    c.eq([txt('[data-sheet=fr] [data-rd-type=airspace] [data-rd-sorts=read]'), txt('[data-sheet=fr] [data-rd-type=airspace] [data-rd-sorts=unread]')], [norm(read_l), norm(unread_l)], 'the airspaces NAME the sorts read and not read, never only « 3 sur 4 »', what='sorts')
+    cur = W('à jour', 'up to date', 'aktuell', 'al día')
+    cell = lambda z, t: c.js(f"(td => [td.querySelector('[data-cell-word]')?.textContent || '', td.querySelector('[data-cell-n]')?.textContent || '', td.querySelector('[data-cell-other]')?.textContent || ''])(document.querySelector('[data-sheet={z}] [data-po-type={t}]'))")
+    spaces = W('42 espaces', '42 airspaces', '42 Lufträume', '42 espacios')
+    others = W('dont 3 autres', 'including 3 others', 'davon 3 andere', 'de ellos 3 otros')
+    c.eq([norm(x) for x in cell('fr', 'airspace')], [norm(cur), norm(spaces), norm(others)], '« Ce poste », airspaces: the word, the number of spaces, « dont 3 autres »', what='airspace cell')
+    fb = W('repli · openAIP', 'fallback · openAIP', 'Ersatz · openAIP', 'reserva · openAIP')
+    c.eq([norm(x) for x in cell('fr', 'prd')], [norm(fb), '', ''], '« Ce poste », P R D without an official source: the fallback of openAIP, no number', what='prd fallback')
+    unmeas = W('non mesuré', 'not measured', 'nicht gemessen', 'no medido')
+    c.eq(txt('[data-sheet=fr] [data-po-type=vach]'), norm(unmeas), 'VACH is not measured', what='vach')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=fr] [data-sheet-readers]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy({ top: -80, behavior: 'instant' })")
+        c.wait(300)
+        c.shot(f'L222_sheet_{c.width}_{lang}.png')
+    if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+        c.tap('[data-act=sheet-close]')
+        c.wait(200)
+    c.js("document.querySelector('[data-wmap] path[data-zone=ie]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=ie] [data-po-type=prd]')", timeout=15000, what='the sheet of Ireland')
+    fx = W('repli · X-Plane', 'fallback · X-Plane', 'Ersatz · X-Plane', 'reserva · X-Plane')
+    zones_n = W('12 zones', '12 areas', '12 Gebiete', '12 zonas')
+    c.eq([norm(x) for x in cell('ie', 'airspace')], [norm(fx), '', ''], 'Ireland, airspaces: no official source, the fallback of X-Plane', what='ie airspace')
+    c.eq([norm(x) for x in cell('ie', 'prd')], [norm(cur), norm(zones_n), ''], 'Ireland, P R D: the number of zones, no « autres » at zero', what='ie prd')
     c.check_errors()
