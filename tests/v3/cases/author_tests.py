@@ -5,6 +5,7 @@ that the file held when it entered, so that a file that runs nothing is not gree
 that says so); the other tests of the file still run.
 
 Rules covered
+  * K1268 the unread altitude and speed cells of the non-serial RNP STAR rows (the author's second file on that module);
   * K1270 the non-serial RNP STAR rows (`tools/proc_rnp_star_rows.py`, nothing registers it) and the reference line of every invented page of
     `tests/fixtures/procedure_authors/`;
   * K1271 to K1277 the author's files on readers that the branch already holds (their rules are also written as cases of their own, ported test by test; these
@@ -28,7 +29,7 @@ def run(c, name, at_least):
 
 
 @case('K1270', 'Author tests, as written: the non-serial RNP STAR rows and their DMS appendix (not registered: no capability)', 'K', static=True,
-      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « The non-serial RNP STAR rows » and « Intake without a second reading »; invented pages only')
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Non-serial RNP STAR rows and coordinate appendix » and « Intake without a second reading »; invented pages only')
 def ka1(c):
     run(c, 'test_proc_rnp_star_rows.py', 21)
     tools = str(ROOT / 'tools')
@@ -80,3 +81,9 @@ def ka7(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
 def ka8(c):
     run(c, 'test_vfr_glyph_holds.py', 11)
+
+
+@case('K1268', 'Author tests, as written: an altitude or a speed that the non-serial RNP STAR reader does not turn into a value stays unknown and is said, with its printed cell', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Non-serial RNP STAR rows and coordinate appendix », « Printed constraints »; invented pages only')
+def ka9(c):
+    run(c, 'test_proc_rnp_star_rows_unread.py', 10)
