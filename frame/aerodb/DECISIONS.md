@@ -5019,3 +5019,10 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **The ground of a proof**: invented data in the structure of the publisher, field names included (the FAA layer takes the attribute names of its public description), or through the converter of the suite (NAV CANADA, UK Military AIP, the package and PDF readers by their production entries, where only the two bounded PDF children are replaced). Where a family reads positioned words, the invented words sit in the columns of the profile as the suite holds it.
 - **Limit**: what is proved is the reading — not that the publisher fills the field, that its current edition passes the writer, or that a file already derived on a workstation carries the field.
 - **Not changed**: no reader, no writer, no table; nothing under `tools/`.
+
+## 3 December 2026 — SOG-0787: the reason of a leg is the reason of the rule
+
+- **Defect**: under « Points », the red line of a leg showed the French text of the engine in every language, while the same finding was composed in the language of the screen in the verdict.
+- **What**: the code and the values are put on the leg where the finding is made, not guessed from its text afterwards: `leg['alert_why']`, written by `route_engine/leg_alerts.py` from the very reason said to `violations`, and read by `view.reason_of`. The cases: a level outside the bounds (a single leg or a run), a level off the published series, an explicit RAD ban, a RAD condition, a direct at a connector longer than the RAD limit. One finding with two marks on a leg gives one reason.
+- **Without code, `other`** (nothing new invented): an airway above the floor of the free route, the profile that descends on a SID or climbs on an arrival, the altitude constraint of a procedure point.
+- **Not changed**: the text and the `kind` of a reason (read from the French text: a `rad_rule` mark still says `altitude`; the screen composes from `code`), the verdict, the counts. The control reason of a layer (`controlReason`) is still the French text.

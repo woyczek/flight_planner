@@ -5274,6 +5274,7 @@ def k106(c):
     c.eq([V.reason_of(t)['kind'] for t in ('Interdiction RAD LF9003', 'Profil minimum 8000 ft sous le plancher 9000 ft (écart 1000 ft).', 'Profil maximum 21424 ft au-dessus du plafond 8500 ft (écart 12924 ft).', 'LFPO : altitude prévue 5000 ft sous la contrainte procédure 6000 ft minimum.', 'Liaison FRA sans entrée', 'Sens interdit : A1 est à sens unique', 'Continuité absente dans AeroDB')],
          ['RAD', 'floor', 'ceiling', 'altitude', 'FRA', 'direction', 'continuity'], 'the kind of a reason is read from the engine\'s text (RAD with its rule id, floor and ceiling with their gap in feet, altitude by default)', what='kinds')
     c.eq((V.reason_of('Interdiction RAD LF9003')['ruleId'], V.reason_of('Profil maximum 21424 ft au-dessus du plafond 8500 ft (écart 12924 ft).')['deltaFt']), ('LF9003', 12924), 'the rule id and the gap', what='ids')
+    c.eq((V.reason_of('Interdiction RAD LF9003')['code'], V.reason_of('Interdiction RAD LF9003')['values']), ('other', {}), 'SOG-0787: a text that no reason with a code says stays `other`, without values', what='no code')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         os.makedirs(data)
@@ -5289,6 +5290,8 @@ def k106(c):
         bad_seg = [s for s in r['segments'] if s['state'] == 'error']
         c.eq(([(s['from'], s['to'], s['via']) for s in bad_seg], bad_seg[0]['reasons'][0]['kind'], bad_seg[0]['reasons'][0]['ruleId'], a['faults'], r['segments'] == a['segments']), ([('SITET', 'KEPAD', 'A1')], 'RAD', 'LF9003', 1, True),
              'the segment SITET-KEPAD is the one in error, reason RAD with its rule id; faults = 1; the top-level segments are the alternative\'s', what='segments')
+        c.eq([(x['code'], x['values']) for x in bad_seg[0]['reasons']], [(v['code'], v['values']) for v in a['violations']],
+             'SOG-0787: the segment carries the code and the values of the rule it breaks, once: the ban and its condition on the same leg are one finding', what='leg code')
         c.ok(any(i['level'] == 'error' and 'LF9003' in i['text'] for i in r['issues']) and r['rad']['start'] == '2026-10-29', str(r['issues'][:2]), 'issues: level error with the RAD rule; the RAD book is named')
         c.eq([s['state'] for s in r['segments'] if (s['from'], s['to']) != ('SITET', 'KEPAD')], ['ok'] * 4, 'the other segments are ok', what='ok segments')
         rad2 = os.path.join(td, 'RAD_2612_v1_0.xlsx')           # the same book without the forbidden segment: the route can be calculated
@@ -17851,6 +17854,8 @@ def k366(c):
         plain = D.check(rad, [air('EGGW', 'PTAAA', 10, 'xx'), leg('PTAAA', 'LQXX', 327.3)], 'EGGW', 'LQXX', False)[1]
         within = D.check(rad, [air('EGGW', 'PTAAA', 10, 'xx'), leg('PTAAA', 'LQXX', 40.0, no_network=True)], 'EGGW', 'LQXX', False)[1]
         far = D.check(rad, [air('EGGW', 'PTAAA', 10, 'xx'), leg('PTAAA', 'PTBBB', 327.3, no_network=True)], 'EGGW', 'LQXX', False)[1]
+        typed = [air('EGGW', 'PTAAA', 10, 'xx'), leg('PTAAA', 'LQXX', 327.3)]
+        refused = D.check(rad, typed, 'EGGW', 'LQXX', True)[1]
     finally:
         D.limit_of = kept
     c.eq([i[0] for i in issues], ['REVUE'], 'the fallback direct of an aerodrome without network that is longer than the RAD limit gives ONE review', what='level')
@@ -17859,6 +17864,9 @@ def k366(c):
     c.eq([summary['checked'][0]['state'], summary['checked'][0]['limit_nm'], len(plain), len(within), len(far)], ['exceeded', 45.0, 1, 0, 0], 'the state is `exceeded` in `dct_limits.checked`; a direct inside the limit says nothing; a no-network direct that does not touch the aerodrome is not judged (the gap of K358)', what='state')
     one = RF.unread_spaces_issue({'unknown_spaces': [{'space': 'LDZOC', 'rules': ['LD3003']}, {'space': 'LDZON', 'rules': ['LD2098', 'LD2098', 'LD2099', 'LD2100', 'LD2101']}]})
     c.eq((one[1], 'LDZOC (LD3003)' in one[0], 'LDZON (LD2098, LD2098, LD2099, …)' in one[0], 'NON appliquées' in one[0]), (5, True, True, True), 'the rules not applied for lack of an outline are counted (distinct ones) and named by space, three at most each', what='rules')
+    V = importlib.import_module('route_engine.view')
+    c.eq([(r['code'], r['values']) for r in V.segment(typed[1])['reasons']], [(i[2]['code'], i[2]['values']) for i in refused if i[0] == 'ERREUR'],
+         'SOG-0787: the connector longer than the RAD limit in a typed route marks its leg with the code `connector_limit` and the values of the rule', what='leg reason')
     many = RF.unread_spaces_issue({'unknown_spaces': [{'space': f'SP{i}', 'rules': [f'R{i}']} for i in range(12)]})
     c.eq((many[1], '4 autre(s) espace(s)' in many[0], 'SP7' in many[0], 'SP8' in many[0]), (12, True, True, False), 'at most eight spaces are listed, the others counted', what='bound')
     named = RF.unread_spaces_issue({'unknown_spaces': [{'space': 'AAA', 'rules': ['R1']}, {'space': 'ZZZ', 'rules': ['R9', 'R8'], 'ad': ['R9']}]})[0]

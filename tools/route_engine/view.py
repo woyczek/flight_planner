@@ -4,7 +4,7 @@ Appel : `launcher.job('regen/job', { set: 'route', verb: 'compute', args })` ave
 compute : `via: [identifiants]` (passages imposés, dans l'ordre), check : `route: '<texte saisi>'` tel quel. `to_request` traduit ces arguments en la demande fermée du moteur (plan.check_request).
 Réponse : { ok, alternatives: [alt], segments: [seg], issues: [{ level: 'error' | 'review', text, kind? }], rad, fra, report } ;
   alt = { id, name, route, distanceNm, fl, profile: [{ nm, ft }], sid: { id, name, runway } | null, star: idem, faults, segments: [seg] } — jusqu'à 3 pour compute, une seule (la route saisie) pour check ;
-  seg = { from, to, via, state: 'ok' | 'error', reasons: [{ kind: 'RAD' | 'FRA' | 'direction' | 'floor' | 'ceiling' | 'altitude' | 'continuity', text, ruleId?, deltaFt? }] } ;
+  seg = { from, to, via, state: 'ok' | 'error', reasons: [{ kind: 'RAD' | 'FRA' | 'direction' | 'floor' | 'ceiling' | 'altitude' | 'continuity', text, code, values, ruleId?, deltaFt? }] } ; `code` et `values` (SOG-0787) : ceux de la raison dans `violations`, `other` et {} sans code ;
   `profile_changes` (SOG-0401) : [{ point, end_point, from_ft, to_ft, via, kind: 'ceiling' | 'release' | 'profile', reason, limit: { via, from, to, ft } | null }] — les changements de palier que le profil vertical impose en croisière à la route de tête (au plus 60 ; `profile_changes_total` dit le total) ; [] pour une route dans ses bandes.
   `route` de chaque alternative (SOG-0401, retouche j) : le texte de la route ; celui d'une route de la RECHERCHE porte les changements de palier de `profile_changes`, un groupe « POINT/Fnnn » (le nouveau niveau en centaines de pieds) sur le point où chacun COMMENCE ; sans changement, le texte d'avant.
   `segments` du niveau supérieur = ceux de la première alternative (la proposée, ou la route saisie). Le texte des motifs est celui du moteur ; le genre est reconnu d'après lui (rien n'est inventé : un motif inconnu est « altitude »).
@@ -46,9 +46,9 @@ def to_request(args):
     return req
 
 
-def reason_of(text):
-    """Un motif d'un segment (texte du moteur) → { kind, text, ruleId?, deltaFt? }."""
-    r = {'text': text}
+def reason_of(text, why=None):
+    """Un motif d'un segment (texte du moteur) → { kind, text, code, values, ruleId?, deltaFt? }. `why` (SOG-0787) : le code et les valeurs MÊMES de la raison dite à `violations` (leg_alerts), l'écran en compose la même phrase ; sans code : `other`, valeurs vides."""
+    r = {'text': text, 'code': (why or {}).get('code') or 'other', 'values': dict((why or {}).get('values') or {})}
     m = re.search(r'Interdiction RAD (\S+)', text)
     delta = re.search(r'écart (\d+(?:\.\d+)?) ft', text)
     if m:
@@ -71,7 +71,11 @@ def reason_of(text):
 
 
 def segment(leg):
-    reasons = [reason_of(t) for t in dict.fromkeys(leg.get('alerts') or [])]
+    reasons, said = [], []
+    for r in (reason_of(t, (leg.get('alert_why') or {}).get(t)) for t in dict.fromkeys(leg.get('alerts') or [])):
+        if r['code'] == 'other' or (r['code'], r['values']) not in said:      # SOG-0787 : un constat a UNE phrase : deux alertes d'une même raison (interdiction RAD et sa condition) n'en font qu'une, la première
+            reasons.append(r)
+            said.append((r['code'], r['values']))
     return {'from': leg['start']['id'], 'to': leg['end']['id'], 'via': leg['via'], 'state': 'error' if reasons or leg.get('compatible') is False else 'ok', 'reasons': reasons,
             **({'control': leg['control'], 'layer': leg['layer'], 'controlReason': leg['control_reason']} if leg.get('control') else {}),       # SOG-0161 : controlled | incomplete | fallback | error, la couche (SID, LOW, HIGH, FRA, STAR), pourquoi
             **({'nat': {**leg['nat'], **({'link': leg['nat_link']} if leg.get('nat_link') else {})}} if leg.get('nat') else {})}       # SOG-0263 : { track, direction, from, to, stale, issued } ; link: entry | exit pour un raccord DCT de la couche

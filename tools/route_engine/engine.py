@@ -11,7 +11,7 @@ from . import nav_data
 from . import nat_layer     # SOG-0263
 from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
-from . import fra_floor      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
+from . import fra_floor, leg_alerts      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
 from . import xplane_fill      # SOG-0748 : le sens et les limites que le repli X-Plane donne à un État officiel sans sens, et le fait « sens des voies » en trois listes (fonctions pures)
 from . import space_dct;from . import official as official_net      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
@@ -1277,7 +1277,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             issue('ERREUR',f'{sum(len(r["legs"]) for r in more)} autres tronçons de croisière hors de la bande du niveau FL{fl:03d} ({len(more)} suites, voies {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in more))[:8])}), non détaillés.')
         for r in band_runs:
             for l in r['legs']:
-                l['alerts'].append(r['short']); l['compatible']=False
+                leg_alerts.add(l,r['short'],r); l['compatible']=False
     floor_of=fra_floor.floors(rad)      # SOG-0401 (lot 3) : PROF407 d'Eurocontrol : une voie de la Suisse ou de l'Italie que le PROFIL met au-dessus du plancher de la route libre n'existe pas ; ERREUR pour une route SAISIE, REVUE pour une route de la recherche (qui garde la route la plus courte et le dit : à remplacer par des directs entre points de route libre, non calculé)
     floor_runs=fra_floor.findings(legs,floor_of)
     floor_unknown=fra_floor.unknown(legs,floor_of)
@@ -1361,7 +1361,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
         if hit:
             violations.append(block)
             issue('ERREUR',f'Interdiction RAD explicite {block["id"]} ({block["sheet"]}, ligne {block["row"]}){" enfreinte : aucune route sans infraction, la meilleure est rendue" if fallback else ""}.','rad_block',id=block['id'],sheet=block['sheet'],row=block['row'],target=rad_flight.leg_label(affected[0]))      # SOG-0532 lot 2 bis : `target` : l'élément de la ROUTE que la règle atteint (le premier tronçon touché)      # SOG-0532 (3) : une règle connue enfreinte est une ERREUR, jamais une revue (route calculée comme route tapée)
-            for l in affected: l['alerts'].append('Interdiction RAD '+block['id'])
+            for l in affected: leg_alerts.add(l,'Interdiction RAD '+block['id'],issues[-1])
     # Full-flight conditions see the expanded SID/STAR, not only filed endpoints.
     elapsed=0.
     for leg in legs:
@@ -1374,7 +1374,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     for finding in rad_summary['findings']:
         if (finding['sheet'],finding['row']) not in atomic_ids:issue('ERREUR',('Règle RAD enfreinte (aucune route sans infraction, la meilleure est rendue) : ' if fallback else '')+finding['text'],'rad_rule',id=finding['id'],sheet=finding['sheet'],row=finding['row'],**({'target':finding['target']} if finding.get('target') else {}))      # SOG-0532 lot 2 bis : `target` : le tronçon ou le point de la route qui a déclenché la règle      # SOG-0532 (3)
         for index in finding['segments']:
-            leg=legs[index];leg['alerts'].append('RAD '+finding['id']+' : '+', '.join(finding['phases']));leg['compatible']=False
+            leg=legs[index];leg_alerts.add(leg,'RAD '+finding['id']+' : '+', '.join(finding['phases']),leg_alerts.rule_of(issues,finding['sheet'],finding['row']));leg['compatible']=False
     for c in candidates:
         if any(x['sheet']==c['sheet'] and x['row']==c['row'] for x in violations): c['assessment']='INFRACTION : interdiction simple H24 applicable'
     fra_loaded=bool(getattr(nav,'fra',None) and nav.fra.book)
