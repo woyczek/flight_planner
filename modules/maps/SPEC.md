@@ -949,7 +949,11 @@ to its size. A new content replaces the open one; opening the airspaces list rel
   `dataset.full`, writes it, then drops the last part while the line overflows; again at each settled size (`onSheetSettled`).
   A line without width (hidden) keeps the whole title. **Limit** (the ergonomist, with his BON on 5cd226dbc): the rule holds
   because each element of the title is said again elsewhere on the screen (the drawing, the tooltip, Fuel); an element said ONLY in
-  this title may never be the one that falls — it goes first, or the ergonomist is asked before.
+  this title may never be the one that falls — it goes first, or the ergonomist is asked before. **The order of the elements is
+  the order of the cut** (the ergonomist, D75, 3 Dec 2026): an element read ONLY in the title comes before those read elsewhere.
+  « Couches · FL080 · 170 NM · autour du vol »: the level and the distance are read nowhere else in Layers, « autour du vol » is:
+  (b) holds on its box alone, first and ticked under the title; the « i » chip (`lgCorr`) says it once open. At 390 it is the
+  one that falls, and the tooltip of the title says it (`corr`, `dataHead`); unticked, neither the title nor its tooltip says it.
 - **One distance** (sixth reading, 31 Oct 2026, gap 3): the distance of the title (and of its tooltip) is the flown path's —
   the route with its chosen procedures, the last `nm` of `flownPath(expandedPath(flight, procedures))` of
   `frame/lib/current_flight.js` — the one Fuel shows (« procedures included ») and the profile's axis ends on; the title is

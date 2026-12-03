@@ -349,12 +349,12 @@ export function dataHead() {
       .dataProfile) : '',
     own = !!S.dpanel && !wx, // contenu ouvert par openData : son titre
     lay = S.dpanel === 'layers', // « Couches · <vol> » : le contexte comme le profil
+    // la lecture autour du vol seulement : dernier élément du titre de Couches (la case cochée le redit en tête du volet), et son infobulle
+    corr = lay && S.profile?.corridorNm > 0 ? tt(TX.ttlCorr) : '',
     // « Couches · FL260 · 333 NM · autour du vol » : la lecture autour du vol seulement se lit dans le titre du volet
-    title = own && !lay ? S.dtitle : [lay ? S.dtitle : tt(wx ? TX.ttlWeather : TX.ttlProfile), lay && onMission() ? '' : S.sum, lay && S
-      .profile?.corridorNm > 0 ?
-      tt(TX.ttlCorr) : ''
-    ].filter(Boolean).join(' · '),
-    tip = own && !lay ? S.dlabel : [lay ? S.dlabel : wx ? S.dlabel : tt(TX.dataProfile), S.sumTip].filter(Boolean).join(' · ');
+    title = own && !lay ? S.dtitle : [lay ? S.dtitle : tt(wx ? TX.ttlWeather : TX.ttlProfile), lay && onMission() ? '' : S.sum, corr]
+    .filter(Boolean).join(' · '),
+    tip = own && !lay ? S.dlabel : [lay ? S.dlabel : wx ? S.dlabel : tt(TX.dataProfile), S.sumTip, corr].filter(Boolean).join(' · ');
   show(S.dataEl, has);
   // en paysage la feuille est une colonne sans position réduite : rien à faire
   const empty = bareBox && !document.documentElement.classList.contains('f-land');
