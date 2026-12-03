@@ -233,8 +233,8 @@ def build(legs,departure_ft,arrival_ft,cruise_fl,speed_kt=450,climb_fps=2000/60,
         constraint=leg.get('node_constraints') or {}
         for side,index,point in [('start',a,leg['start']['id']),('end',b,leg['end']['id'])]:
             low_c=constraint.get(side+'_min');high_c=constraint.get(side+'_max');h=altitudes[index]
-            if low_c is not None and h<low_c-.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft sous la contrainte procédure {low_c:g} ft minimum.');whys.append(dict(code='below_procedure_minimum',values=where(point=point,ft=round(h),limit=low_c)))
-            if high_c is not None and h>high_c+.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft au-dessus de la contrainte procédure {high_c:g} ft maximum.');whys.append(dict(code='above_procedure_maximum',values=where(point=point,ft=round(h),limit=high_c)))
+            if low_c is not None and h<low_c-.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft sous la contrainte procédure {low_c:g} ft minimum.');whys.append(dict(code='below_procedure_minimum',values=where(point=point,ft=round(h) if number(h) else None,limit=low_c if number(low_c) else None)))
+            if high_c is not None and h>high_c+.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft au-dessus de la contrainte procédure {high_c:g} ft maximum.');whys.append(dict(code='above_procedure_maximum',values=where(point=point,ft=round(h) if number(h) else None,limit=high_c if number(high_c) else None)))
         delta=altitudes[b]-altitudes[a]
         phase='montée' if delta>1 else 'descente' if delta<-1 else 'palier'
         if max_h-min_h>1 and abs(delta)<1: phase='montée / descente'
