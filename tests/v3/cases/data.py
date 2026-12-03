@@ -14798,6 +14798,22 @@ def l217(c):
     c.js("document.querySelector('[data-wmap] path[data-zone=dk]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
     c.until("!!document.querySelector('[data-sheet=dk] [data-sheet-badge]')", timeout=15000, what='the sheet of Denmark')
     c.eq(txt('[data-sheet=dk] [data-sheet-badge]'), norm('✓ ' + W('à jour · en partie à refaire', 'up to date · partly to redo', 'aktuell · teilweise neu zu machen', 'al día · en parte por rehacer')), 'the badge says ONE state, the one the map draws: « à jour · en partie à refaire »', what='badge')
+    # ---- the sheet opened from « Données »: « Ce poste : … » is the first sentence, in bold (the sentence of the layer we come from); no « Lecteurs » block, no table; the same sentence as above, once
+    if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
+        c.tap('[data-act=sheet-close]')   # on a phone the sheet covers the screen: it is closed before the radio is touched
+        c.wait(200)
+    c.tap('[data-layers] [data-layer=data]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length === 0", timeout=10000, what='back on « Données »')
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=fr] [data-dn-head] b')", timeout=15000, what='the sheet of France from « Données » with its sentence')
+    c.eq([txt('[data-sheet=fr] [data-dn-head] b'), c.count('[data-sheet=fr] [data-dn-head]'), c.count('[data-sheet=fr] [data-sheet-readers]')], [norm(head), 1, 0],
+         'the sheet opened from « Données » says « Ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » in bold, once, with no block of the readers', what='data sheet head')
+    c.eq(c.js("(h => [h.previousElementSibling.tagName, !!(h.compareDocumentPosition(document.querySelector('[data-sheet=fr] [data-sheet-state]')) & 4)])(document.querySelector('[data-sheet=fr] [data-dn-head]'))"), ['HEADER', True],
+         'it is the FIRST sentence of the sheet: right under its title, above the state', what='first')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=fr]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy({ top: -80, behavior: 'instant' })")
+        c.wait(300)
+        c.shot(f'L217_datasheet_{c.width}_{lang}.png')
     c.check_errors()
 
 

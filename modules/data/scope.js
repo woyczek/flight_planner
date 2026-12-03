@@ -281,14 +281,16 @@ export function scopeCell(id, type) {
   return `<span data-cell-word="${w.word}">${esc(word)}</span>${n}`;
 }
 const sourceName = s => (Object.hasOwn(TX.sc.source, s) ? tt(TX.sc.source[s]) : '');
-/** Les lignes qui ouvrent la fiche, côté poste : « Données de ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » ; '' sans table pour cet État. */
-export function scopeHeadHtml(id) {
+/** La phrase de tête de la fiche, côté poste : « Ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » ; '' sans table pour cet État. `lead` : la fiche vient du calque « Données » : la phrase du calque d'où l'on
+ *  vient est en tête, en gras (dans la fiche ouverte depuis « Lecteurs », c'est celle des lecteurs qui l'est, et celle-ci suit). */
+export function scopeHeadHtml(id, lead = false) {
   const s = summary(id);
   if (!s) return '';
-  return `<p data-dn-head>${esc(tt(TX.sc.head, {
+  const text = esc(tt(TX.sc.head, {
     p: s.present,
     k: SC.SORTS.length
   }) + (s.old ? tt(TX.sc.headOld, {
     r: s.old
-  }) : tt(TX.sc.headEnd)))}</p>`;
+  }) : tt(TX.sc.headEnd)));
+  return `<p data-dn-head>${lead ? `<b>${text}</b>` : text}</p>`;
 }
