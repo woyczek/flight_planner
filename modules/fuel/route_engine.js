@@ -374,6 +374,9 @@ function segOf(s) {
     reasons: (Array.isArray(s?.reasons) ? s.reasons : []).slice(0, 5).map(x => ({
       kind: KINDS.includes(x?.kind) ? x.kind : 'altitude',
       text: text(x?.text, 200),
+      // SOG-0787 (AeroDB 1686e1539) : le code et les valeurs de la raison, ceux de `violations`, bornés comme eux ; sans code : `other`
+      code: /^[a-z][a-z_]{0,39}$/.test(text(own(x, 'code'), 40)) ? text(own(x, 'code'), 40) : 'other',
+      values: valuesOf(own(x, 'values')),
       // la règle du livre RAD (ou d'un point FRA) : un identifiant court, rien d'autre (entrée non fiable)
       ruleId: /^[A-Z0-9][A-Z0-9_./-]{0,23}$/i.test(String(x?.ruleId ?? '')) ? String(x.ruleId).toUpperCase() : ''
     })).filter(x => x.text)
@@ -865,6 +868,12 @@ export function normalize(res, action = 'compute', asked = null) {
     reason: '',
     message: !plans.length && errors[0] ? errors[0] : text(res.message, 300),
     errors,
+    // SOG-0788 (G, l'ergonome) : le code et les valeurs d'une erreur ou d'une revue, le jour où AeroDB leur en donne (reasonsOf :
+    // `other` et {} sans code, le texte borné) ; l'écran les compose alors comme `violations` — d'ici là il lit `errors` et `reviews`
+    issueReasons: {
+      error: reasonsOf((Array.isArray(res.issues) ? res.issues : []).filter(x => x?.level === 'error')).slice(0, 5),
+      review: reasonsOf((Array.isArray(res.issues) ? res.issues : []).filter(x => x?.level === 'review')).slice(0, 5)
+    },
     plans,
     level: check ? null : levelOf(res, asked, plans),
     depart: check ? null : departOf(res, asked),
