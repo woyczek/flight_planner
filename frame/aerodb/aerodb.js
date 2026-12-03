@@ -1744,7 +1744,10 @@
           const cells = new Map(),
             wide = [],
             boxes = new Map();
-          for (const a of await part(z, 'airspaces')) {
+          const all = [].concat(await part(z, 'airspaces'));
+          const records = all.filter(a => a && typeof a === 'object' && !Array.isArray(a)); // data/ non fiable
+          if (records.length < all.length) console.warn(`aerodb: airspaces of ${z.id} ${z.cycle}: ${all.length - records.length} record(s) set aside, not an object`);
+          for (const a of records) {
             const b = ringBox(a.rings);
             if (!b) continue;
             boxes.set(a, b);
