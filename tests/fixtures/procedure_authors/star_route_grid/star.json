@@ -1,0 +1,180 @@
+{
+  "rows": [
+    "STANDARD ARRIVAL",
+    "ROUTES - INSTRUMENT (STAR)",
+    "RWY 05L/R, 23L/R",
+    "Designator",
+    "Identification\nSignificant Points",
+    "Mag\n(True)\nTrack",
+    "Dist\nNM",
+    "MNM IFR Crusing\nLevel",
+    "Remarks",
+    "WAYPOINTS LIST",
+    "Waypoint Coordinates",
+    "Coordinates (WGS84)",
+    "ZENAA 58°00’00.00”N – 011°00’00.00”E",
+    "ZENAB 58°01’00.00”N – 011°00’00.00”E",
+    "ZENAC 58°10’00.00”N – 011°00’00.00”E",
+    "ZENAD 58°10’00.00”N – 011°01’53.45”E",
+    "ZENEZ 58°10’00.00”N – 011°03’46.90”E"
+  ],
+  "native": {
+    "schema": 1,
+    "page": 1,
+    "width": 800,
+    "height": 1000,
+    "tables": [
+      {
+        "bbox": [
+          0,
+          0,
+          800,
+          400
+        ],
+        "rows": [
+          [
+            "Designator",
+            "Identification\nSignificant Points",
+            "Mag\n(True)\nTrack",
+            "Dist\nNM",
+            "MNM IFR Crusing\nLevel",
+            "Remarks"
+          ],
+          [
+            "ZENAA 1A",
+            "ZENAA ONE ALPHA\nZENAA\nZENAB",
+            "000 (000.0)",
+            "1.0",
+            "5000",
+            "Invented applicability remark."
+          ],
+          [
+            "ZENAC 2B",
+            "ZENAC TWO BRAVO\nZENAC\nZENAD\nZENEZ",
+            "090 (090.0)\n090 (090.0)",
+            "1.0\n1.0",
+            "FL 60+\n4000+",
+            ""
+          ]
+        ],
+        "boxes": [
+          [
+            [
+              0,
+              20,
+              100,
+              120
+            ],
+            [
+              100,
+              20,
+              300,
+              120
+            ],
+            [
+              300,
+              20,
+              380,
+              120
+            ],
+            [
+              380,
+              20,
+              460,
+              120
+            ],
+            [
+              460,
+              20,
+              600,
+              120
+            ],
+            [
+              600,
+              20,
+              800,
+              120
+            ]
+          ],
+          [
+            [
+              0,
+              120,
+              100,
+              220
+            ],
+            [
+              100,
+              120,
+              300,
+              220
+            ],
+            [
+              300,
+              120,
+              380,
+              220
+            ],
+            [
+              380,
+              120,
+              460,
+              220
+            ],
+            [
+              460,
+              120,
+              600,
+              220
+            ],
+            [
+              600,
+              120,
+              800,
+              220
+            ]
+          ],
+          [
+            [
+              0,
+              220,
+              100,
+              320
+            ],
+            [
+              100,
+              220,
+              300,
+              320
+            ],
+            [
+              300,
+              220,
+              380,
+              320
+            ],
+            [
+              380,
+              220,
+              460,
+              320
+            ],
+            [
+              460,
+              220,
+              600,
+              320
+            ],
+            [
+              600,
+              220,
+              800,
+              320
+            ]
+          ]
+        ]
+      }
+    ],
+    "context": []
+  }
+}
