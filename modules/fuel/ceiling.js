@@ -16,10 +16,18 @@ export const TX = {
     'por encima del techo (FL{c})'
   ],
   // SOG-0674 (l'ergonome, 26/11) : la limite que le modèle de performance calcule (le vario y tombe au vario résiduel) n'est jamais dite
-  // « plafond » ; français seul (SOG-0680, dette de traduction)
-  lvlCalc: ['Au-dessus de la limite de montée calculée du {type} (FL{c}).'],
-  lvlCalcD: ['Au-dessus de la limite de montée calculée du {type} (FL{c}) ; plafond déclaré : FL{d}.'],
-  rAboveCalc: ['au-dessus de la limite de montée calculée (FL{c})']
+  // « plafond » (ni « ceiling », « Dienstgipfelhöhe », « techo ») : ces mots restent au plafond déclaré ; les quatre langues, ses mots du 03/12
+  lvlCalc: ['Au-dessus de la limite de montée calculée du {type} (FL{c}).', 'Above the calculated climb limit of the {type} (FL{c}).',
+    'Über der berechneten Steiggrenze der {type} (FL{c}).', 'Por encima del límite de ascenso calculado del {type} (FL{c}).'
+  ],
+  lvlCalcD: ['Au-dessus de la limite de montée calculée du {type} (FL{c}) ; plafond déclaré : FL{d}.',
+    'Above the calculated climb limit of the {type} (FL{c}); declared ceiling: FL{d}.',
+    'Über der berechneten Steiggrenze der {type} (FL{c}); angegebene Dienstgipfelhöhe: FL{d}.',
+    'Por encima del límite de ascenso calculado del {type} (FL{c}); techo declarado: FL{d}.'
+  ],
+  rAboveCalc: ['au-dessus de la limite de montée calculée (FL{c})', 'above the calculated climb limit (FL{c})',
+    'über der berechneten Steiggrenze (FL{c})', 'por encima del límite de ascenso calculado (FL{c})'
+  ]
 };
 
 /** Un niveau de vol sur trois chiffres (« FL055 » s'écrit « 055 »). */
