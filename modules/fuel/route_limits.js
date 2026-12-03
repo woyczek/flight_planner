@@ -7,10 +7,13 @@
 //   (route_reasons.js : terrainRules, terrainRules1, more), perfDefault() (la ligne des performances par défaut de module.js) }. Tout ce
 //   qui vient du moteur ou du RAD est échappé (esc). SOG-0669 : h.states() (la table des préfixes OACI d'aerodb, null tant qu'elle n'est pas
 //   lue) nomme les États du sens des voies ; TX : ses textes, quatre langues. SOG-0735 (2) : en tête du pli, « Voies et points
-//   périmés : … » (stale_line.js, d'après les raisons stale_cycle des itinéraires n.plans ; h.lang(), h.zones()).
+//   périmés : … » (stale_line.js, d'après les raisons stale_cycle des itinéraires n.plans ; h.lang(), h.zones()). SOG-0788 : la
+//   `limitation` et les `gaps` (des textes du moteur sans code) avec la mention de leur langue (route_reasons.js engineText).
 
 import {
-  stateName
+  stateName,
+  engineText,
+  engineMention
 } from './route_reasons.js';
 import {
   staleLine
@@ -79,7 +82,9 @@ function gapHtml(g, h) {
       u: say(u)
     }))}</p>`;
   }
-  return g?.name ? `<p class="f-muted"><b>${h.esc(g.name)}</b> ${h.esc(g.reason)}</p>` : '';
+  // SOG-0788 : un domaine hors contrôle du moteur, sans code : la mention de langue d'abord (engineText), son nom en gras
+  const head = engineMention(h.tt, h.lang());
+  return g?.name ? `<p class="f-muted">${head ? `${h.esc(head)} ` : ''}<b>${h.esc(g.name)}</b> ${h.esc(g.reason)}</p>` : '';
 }
 
 /** Ce que le contrôle ne couvre pas (le contrat le demande : « aucune incompatibilité » ne vaut que pour ce qui est contrôlé) : la phrase
@@ -93,7 +98,7 @@ export const limitsHtml = (n, h, st = staleLine(n.plans, h)) => h.perfDefault() 
     t: h.tt(h.TX.rLimits)
   }) : h.tt(h.TX.rLimits),
   sumCls: st ? 'f-warn' : 'f-muted',
-  body: `${st ? `<p class="f-warn" data-gapstale>${h.esc(st)}</p>` : ''}${n.limitation ? `<p class="f-muted">${h.esc(n.limitation)}</p>` : ''}${n.gaps.map(g => gapHtml(g, h)).join('')}${terrainHtml(n.rad?.terrain_rules, h)}${n.rad ? '<div data-radlist></div>' : ''}`
+  body: `${st ? `<p class="f-warn" data-gapstale>${h.esc(st)}</p>` : ''}${n.limitation ? `<p class="f-muted">${h.esc(engineText(n.limitation, h.tt, h.lang()))}</p>` : ''}${n.gaps.map(g => gapHtml(g, h)).join('')}${terrainHtml(n.rad?.terrain_rules, h)}${n.rad ? '<div data-radlist></div>' : ''}`
 }) : '');
 /** SOG-0539 (l'ergonome) : les règles du RAD qui citent un terrain du vol et un espace non lu — un fait du VOL, hors de tout verdict : une
  *  fois par écran, dans « Ce que le contrôle ne couvre pas » (liste et « Contrôler »), le départ d'abord, aucune ligne à 0 ; chaque ligne

@@ -14023,6 +14023,49 @@ def f381(c):
     c.check_errors()
 
 
+# SOG-0788: the mention of the language of a text of the engine without code, written in clear (route_reasons.js ROWS.engineFr)
+_ENGINE_FR = {'fr': '', 'en': 'engine text, in French:', 'de': 'Text der Routenberechnung, auf Französisch:', 'es': 'texto del motor, en francés:'}
+
+
+@case('F382', 'A text of the engine shown WITHOUT code carries the mention of its language outside French, by the rule of the list of '
+      'rules (« engine text, in French: … »): under « Ce que le contrôle ne couvre pas » the `limitation` and each of the `gaps`, the line of '
+      'a faulty segment (« Interdiction RAD XX9999 »), the reasons « revue » of an incomplete check; in French, the text alone',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-0788, time 1 (the ergonomist, 3 Dec 2026: no new word; the codes and their phrases are AeroDB\'s time 2); a fake launcher, '
+      'invented texts and rules')
+def f382(c):
+    M = _ENGINE_FR[c.lang]
+    # the ergonomist (3 Dec 2026): a capital when the mention OPENS the line, as written after a « · » (German: a noun, its capital)
+    say = lambda t, opens=False: norm(f'{(M[0].upper() + M[1:]) if opens else M} {t}' if M else t)
+    st = _route_launcher(c, ['route/compute'])
+    st['check'] = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX', {'kind': 'RAD', 'text':
+                       'Interdiction RAD XX9999', 'ruleId': 'XX9999'}), _seg('NEPIX', 'LFML')], sid=False), incomplete=True)
+    st['issues'] = [{'level': 'review', 'text': 'Revue inventée du moteur'}]
+    st['extra_check'] = {'limitation': 'Limite inventée du contrôle.', 'gaps': [{'name': 'Domaine inventé', 'reason': 'Raison inventée.'}]}
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]:not([disabled])')", timeout=10000, what='« Contrôler »')
+    c.tap(f'{FUEL} [data-do="rcheck"]')
+    B = f'{FUEL} [data-routealts]'
+    c.until(f"!!document.querySelector('{B} [data-faults]') && !!document.querySelector('{B} [data-rlimits]')", timeout=10000, what='the check drawn')
+    c.js(f"document.querySelectorAll('{B} details').forEach(d => d.open = true)")
+    got = c.js(f"""(() => {{ const t = e => (e?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+        return {{ fault: t([...document.querySelectorAll('{B} [data-fault]')].find(e => e.textContent.includes('XX9999'))),
+          review: t(document.querySelector('{B} [data-incomplete]')),
+          limits: [...document.querySelectorAll('{B} [data-rlimits] p')].map(t).filter(x => x.includes('inventé')) }} }})()""")
+    c.ok(got['fault'].endswith(say('Interdiction RAD XX9999')), got['fault'], 'the line of the faulty segment: the text of the engine with '
+         'the mention of its language (red before: French bare outside French)')
+    c.ok(got['review'].endswith(say('Revue inventée du moteur')), got['review'], 'the reason « revue » of the incomplete check, with its mention')
+    c.eq(got['limits'], [say('Limite inventée du contrôle.', True), say('Domaine inventé Raison inventée.', True)], 'the `limitation` and the gap '
+         'under « Ce que le contrôle ne couvre pas », each with its mention', what='limits')
+    if c.lang in ('fr', 'en'):  # the captures read by the ergonomist: the faulty line, then « Ce que le contrôle ne couvre pas »
+        for name, sel in (('fault', f'{B} [data-faults]'), ('limits', f'{B} [data-rlimits]')):
+            c.js(f"(() => {{ const e = document.querySelector('{sel}'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
+            c.wait(400)
+            c.shot(f'F382_{c.design}_390_{c.lang}_{name}.png')
+    c.check_errors()
+
+
 @case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,

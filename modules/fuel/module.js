@@ -5259,9 +5259,9 @@ async function routeTimingCopy() {
 /** « N écarts aux règles » n'est jamais un nombre seul (SOG-0134) : un pli dont le titre dit le nombre et qui liste chaque écart — son
  *  segment, sa règle (l'identifiant du RAD ou du point FRA, sinon son genre), la phrase du moteur — sept lignes puis « N autres ». */
 function faultsHtml(lines, plan = null) {
-  const li = l => `<li data-fault>${[l.seg ? `<b>${esc(l.seg)}</b>` : '<b>—</b>', l.ruleId || l.kind ? `<span class="fu-faultrule">${esc(l.ruleId || tt(TX.rKinds[l.kind] || TX.rKinds.altitude))}</span>` : '', l.text ? esc(l.text) : ''].filter(Boolean).join(' · ')}</li>`;
+  const li = l => `<li data-fault>${[l.seg ? `<b>${esc(l.seg)}</b>` : '<b>—</b>', l.ruleId || l.kind ? `<span class="fu-faultrule">${esc(l.ruleId || tt(TX.rKinds[l.kind] || TX.rKinds.altitude))}</span>` : '', l.text ? esc(RR.engineText(l.text, tt, S.ctx.lang(), false)) : ''].filter(Boolean).join(' · ')}</li>`; // SOG-0788 : la mention de langue
   // SOG-0081 : un contrôle incomplet le dit en titre et en première ligne, avec ses raisons « revue » quand il en a
-  const inc = plan?.incomplete ? `<li data-incomplete><b>${esc(tt(TX.rIncomplete))}</b> · ${esc(plan.reviews?.length ? plan.reviews.join(' · ') : tt(TX.rIncompleteWhy))}</li>` : '';
+  const inc = plan?.incomplete ? `<li data-incomplete><b>${esc(tt(TX.rIncomplete))}</b> · ${esc(plan.reviews?.length ? RR.engineText(plan.reviews.join(' · '), tt, S.ctx.lang(), false) : tt(TX.rIncompleteWhy))}</li>` : '';
   return `${fold({ cls: 'fu-rfaults', attrs: { 'data-faults': true, 'data-rcheck': true }, title: [lines.length ? tt(TX.rCheckN, { n: lines.length }) : '', plan?.incomplete ? tt(TX.rIncomplete) : ''].filter(Boolean).join(' · '), sumCls: lines.length || plan?.faulty ? 'f-err' : 'f-warn', body: `<ul class="fu-faultlist">${inc}${lines.slice(0, 7).map(li).join('')}</ul>${lines.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-faultmore': true }, title: tt(TX.rMore, { n: lines.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist">${lines.slice(7).map(li).join('')}</ul>` }) : ''}` })}`;
 }
 /** Le partage d'un itinéraire (SOG-0161) : « contrôlé 22 % · incomplet 65 % · repli 14 % » (l'erreur si elle a une part) ; « contrôlé »
