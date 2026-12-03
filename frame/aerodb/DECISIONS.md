@@ -5088,3 +5088,5 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   `LH_ENR_4_4_1_en.pdf` is written in the table FROM THE MEMBER OF THE PROFILE, with no address: the atlas of the user was not read. His next regeneration keeps it if his
   atlas holds that original; if it does not, K789 is red again, and says it. K114 was an expectation outdated by the new source: Hungary is no longer a zone that openAIP
   alone feeds. The example is Algeria, with the same expectation, and Hungary is expected beside it as what it now is (« source-missing », `hungarocontrol`).
+
+- **4 Dec 2026 — how an author maintains their readers** (the ergonomist's ruling, through the relay; SPEC § 5 octies, « Who writes what »). The author's « fix » commits are taken one by one: one commit, one recorded defect, only the author's own files. **Why**: a fix on a branched reader changes what the pilot receives, so the version of the reader and its line of gain stay with AeroDB and the change goes through the train.

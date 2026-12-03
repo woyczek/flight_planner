@@ -1,0 +1,12 @@
+AD 2-ZZZZ SID 1.3
+ESPAÑA
+PISTA 09 RUNWAY 09
+SALIDA ZENAA DOS BRAVO (ZENAA2B)
+Pendiente mínima de ascenso 4.2% hasta 2800 ft.
+Pendiente mínima de ascenso 3.8% desde 2800 ft hasta ZENAC.
+Autorización inicial ATC a 3800 ft.
+Cruzar ZENAC a FL110 o superior. Directo a ZENAD a FL180 o inferior.
+SALIDA ZENAB UNO CHARLIE (ZENAB1C)
+Pendiente mínima de ascenso 5.2% hasta FL120.
+AUTORIZACIÓN INICIAL ATC: Subir a FL090 y esperar posterior autorización.
+ZENAB a 4200 ft o superior.
