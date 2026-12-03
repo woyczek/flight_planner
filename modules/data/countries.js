@@ -1730,6 +1730,9 @@ export const CW_STYLE = `
 [data-module="data"] .d-rdfam th{padding-top:12px;font-size:.85em;letter-spacing:.03em;text-transform:uppercase;color:var(--sog-muted)}
 @media (min-width:900px){
 [data-module="data"] .d-maphead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 2px;padding:0 0 6px;border-bottom:1px solid var(--sog-border)}
+/* L102 en allemand à 1280 (rouge hérité) : la phrase « Votre base » tient sur une ligne (liens à 4 px au lieu de 8) et le texte à côté du bouton « Tout mettre à jour » sur deux (le bouton prend la largeur de ses mots au lieu de 230 px) : la première rangée de paquets tient à l'écran, sans un mot changé, sans taille de police changée, et sans rien resserrer au-dessus de « La carte » (le radio y recouvrirait le texte) */
+[data-module="data"] .d-statehead [data-state-sentence] [data-filter]{padding:0 4px}
+[data-module="data"] .d-page [data-build]>.d-statehead .d-all .d-go button[data-verb]{min-width:0}
 [data-module="data"] .d-maphead .d-sh{margin:0;padding:0;border:0;flex:1 1 auto}
 [data-module="data"] .d-maphead .d-layers{margin:-16px 0 -6px;flex:0 0 auto;min-width:220px}
 [data-module="data"] .d-maphead .d-layers button{min-height:32px}

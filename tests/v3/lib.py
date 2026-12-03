@@ -114,11 +114,12 @@ REGISTRY = {}                                   # id -> Case, in declaration ord
 
 
 class Case:
-    def __init__(self, id, title, area, fn, tags, langs4, screens, phone, designs, static, night, rule, tone=None):
+    def __init__(self, id, title, area, fn, tags, langs4, screens, phone, designs, static, night, rule, tone=None, screens4=False):
         self.id, self.title, self.area, self.fn = id, title, area, fn
         self.tags, self.langs4, self.screens, self.phone = tuple(tags), langs4, screens, phone
         self.designs, self.static, self.night, self.rule = designs, static, night, rule
         self.tone = tone                        # forces the tone of every run (A10)
+        self.screens4 = screens4                # langs4 at 1280 too (en, de, es): a case whose budget on a wide screen depends on the length of the words
 
     def runs(self):
         """The (width, design, lang, tone) combinations of the case, following PLAN.md section 0."""
@@ -134,20 +135,20 @@ class Case:
                 out.append((PHONE[0], 'standard', 'fr', 'night'))
         if self.screens:
             out.append((SCREEN[0], 'standard', 'fr', self.tone or 'day'))
-            if self.langs4 and not self.phone:
+            if self.langs4 and (not self.phone or self.screens4):
                 out += [(SCREEN[0], 'standard', l, 'day') for l in LANGS4]
         return out
 
 
 def case(id, title, areas, tags=(), langs4=False, screens=True, phone=True, designs=None, static=False, night=True,
-         rule='', tone=None):
+         rule='', tone=None, screens4=False):
     """Registers a case.  `areas` is the plan's area letter; `screens`: also once at 1280 in `standard`; `phone`:
-    run at 390 in the five designs (`designs` narrows them); `langs4`: also in en, de, es (phone, `standard`);
+    run at 390 in the five designs (`designs` narrows them); `langs4`: also in en, de, es (phone, `standard`); `screens4`: also in en, de, es at 1280;
     `static`: no browser; `night`: (area A only) one extra run with the night tone."""
     def deco(fn):
         if id in REGISTRY:
             raise RuntimeError(f'duplicate case id {id}')
-        REGISTRY[id] = Case(id, title, areas, fn, tags, langs4, screens, phone, designs, static, night, rule, tone)
+        REGISTRY[id] = Case(id, title, areas, fn, tags, langs4, screens, phone, designs, static, night, rule, tone, screens4)
         return fn
     return deco
 
