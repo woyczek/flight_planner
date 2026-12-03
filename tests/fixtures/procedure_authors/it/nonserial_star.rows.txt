@@ -1,0 +1,27 @@
+STAR RNP1 RWY35 – Invented aerodrome
+ZENAA 2B
+Speed
+Path Waypoint Fly Course Magnetic Distance Turn Altitude Navigation
+Limit
+Terminator Identifier Over °M (°T) Variation (NM) Direction (ft) Specification
+(kt)
+IF ZENAA - - - - - - - RNP 1
+TF ZENAB - 306 (310.2) - 21.8 - +FL 90 - RNP 1
+TF ZENAC 306 (310.0) - 7.0 - +6400 -190 RNP 1
+TF ZENDD 255 (258.6) - 7.0 - +6400 - RNP 1
+ZENEE 1C
+Speed
+Path Waypoint Fly Course Magnetic Distance Turn Altitude Navigation
+Limit
+Terminator Identifier Over °M (°T) Variation (NM) Direction (ft) Specification
+(kt)
+IF ZENEE - - - - - - - RNP 1
+TF ZENDD - 104 (108.0) - 15.6 - +6400 - RNP 1
+WAYPOINT HOLDING
+Invented holding body is outside this reader.
+WAYPOINTS LIST
+Waypoint
+Coordinates (WGS84)
+Identifier
+ZENAB 40°28’54.80”N – 020°03’58.86”E
+ZENAC 40°33’24.54”N – 019°56’56.69”E

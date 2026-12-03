@@ -1,0 +1,82 @@
+"""Area K - the test files of the author of the readers (`unittest`, taken AS THEY ARE), one case per file.
+
+The sessions of the repository do not edit those files. A case runs one of them in an interpreter of its own and asks for at least the number of tests
+that the file held when it entered, so that a file that runs nothing is not green. A test that needs an optional library skips without it (it is the file
+that says so); the other tests of the file still run.
+
+Rules covered
+  * K1270 the non-serial RNP STAR rows (`tools/proc_rnp_star_rows.py`, nothing registers it) and the reference line of every invented page of
+    `tests/fixtures/procedure_authors/`;
+  * K1271 to K1277 the author's files on readers that the branch already holds (their rules are also written as cases of their own, ported test by test; these
+    cases take the author's files as he wrote them, and what he adds to them later).
+"""
+import re
+import subprocess
+import sys
+
+from lib import ROOT, case
+
+AUTHOR_PAGES = ROOT / 'tests' / 'fixtures' / 'procedure_authors'
+
+
+def run(c, name, at_least):
+    r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', name], cwd=str(ROOT), capture_output=True, text=True,
+                       encoding='utf-8', errors='replace', timeout=120)
+    ran = re.search(r'^Ran (\d+) tests?', r.stderr, re.M)
+    c.ge(int(ran[1]) if ran else 0, at_least, 'the tests of the file run', what=name)
+    c.ok(r.returncode == 0, r.stderr[-1500:], 'OK', 'the file is green as its author wrote it', what=name)
+
+
+@case('K1270', 'Author tests, as written: the non-serial RNP STAR rows and their DMS appendix (not registered: no capability)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « The non-serial RNP STAR rows » and « Intake without a second reading »; invented pages only')
+def ka1(c):
+    run(c, 'test_proc_rnp_star_rows.py', 21)
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import proc_readers
+    folders = tuple(sorted(p.name for p in AUTHOR_PAGES.iterdir() if p.is_dir()))
+    c.ok(folders, repr(folders), 'at least one folder', 'the pages of the modules that nothing registers yet', what='folders')
+    c.eq(proc_readers.fixture_problems(str(AUTHOR_PAGES), readers=[{'fixtures': folders}]), [], 'every invented page has its reference line, every line its page', what='references')
+
+
+@case('K1271', 'Author tests, as written: the published direction of the Irish airways and the labels of their points', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
+def ka2(c):
+    run(c, 'test_airnav_directions.py', 50)
+
+
+@case('K1272', 'Author tests, as written: the inline serial coding tables', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
+def ka3(c):
+    run(c, 'test_proc_inline_tab.py', 15)
+
+
+@case('K1273', 'Author tests, as written: the explicit coordinate tables', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
+def ka4(c):
+    run(c, 'test_proc_point_table.py', 9)
+
+
+@case('K1274', 'Author tests, as written: the visible reporting-point labels of a VFR chart', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
+def ka5(c):
+    run(c, 'test_vfr_report_labels.py', 8)
+
+
+@case('K1275', 'Author tests, as written: the OCR narrative STAR and its bounded child (the tests of the child skip without the optional OCR libraries)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Tests »: a case that needs an optional library skips without it')
+def ka6(c):
+    run(c, 'test_proc_narrative_star.py', 20)
+
+
+@case('K1276', 'Author tests, as written: the drawn traces of a recommended circuit (the test of the child skips without PDFium)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Tests »: a case that needs an optional library skips without it')
+def ka7(c):
+    run(c, 'test_vfr_circuit_vectors.py', 11)
+
+
+@case('K1277', 'Author tests, as written: the drawn holding symbols of a VFR chart', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Tests »: the author’s unittest files are taken as they are, one case per file')
+def ka8(c):
+    run(c, 'test_vfr_glyph_holds.py', 11)
