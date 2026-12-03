@@ -521,3 +521,32 @@ def k1318(c):
     }""")
     c.eq(got, {'error': None, 'names': ['PLAIN', 'THREE', 'TWO RINGS'], 'warned': ['aerodb: airspaces of fr 2026-10-29: 13 record(s) set aside, not a readable record'], 'bad': 13},
          'the three readable spaces are answered; the thirteen unreadable outlines are counted once; the records without outline are neither given nor counted', what='outlines')
+
+
+@case('K1319', 'A space of a base built before parser 35, from its file to its sheet (SOG-0789): read by aerodb, then written by the sheet of Maps, an SIA space says « Source : SIA »; the witness of the same file, a GeoJSON space, says « Source non nommée »', 'K',
+      tags=('aerodb', 'maps'), designs=('standard',), night=False, screens=False,
+      rule='the ergonomist through the relay, 3 Dec 2026 (condition of train 45 on the sheet of SOG-0789): on a base from before parser 35 the sheet of a space of the SIA says « Source : SIA », by the deduction made at reading; the whole chain, no publisher written into the file nor into the record')
+def k1319(c):
+    c.open('maps', flight=True, airfields=True, wait=False)   # the sheet is written in the language and with the writers of the running module
+    c.ready('maps', sheet=True)
+    got = c.js("""async () => {
+      const L = await import('/modules/maps/lv.js');
+      const C = '2026-10-29', space = (name, src, x) => ({ type: 'TMA', cls: 'D', name, key: name, src, lower: 'FL195', upper: 'FL300', rings: [[[45, x], [45, x + 0.5], [45.5, x + 0.5], [45, x]]] });
+      const files = { ['sia/base/fr/' + C + '/meta.json']: { data: {} },
+        ['sia/base/fr/' + C + '/airspaces.json']: { schema: 2, zone: 'fr', cycle: C, kind: 'airspaces', parserVersion: 34, data: [space('OFFICIAL', 'sia', 1), space('LOCAL', 'geojson', 2)] },
+        'sia/base/index.json': { zones: { fr: { cycle: C, prefixes: [], kb: {}, cells: { '45': [[0, 4]] } } } } };
+      const carried = files['sia/base/fr/' + C + '/airspaces.json'].data.filter(a => 'publisher' in a).length;   // counted BEFORE the reading
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-14T12:00:00Z') });
+      const read = await db.airspaces({ bbox: [0, 44, 4, 46] });
+      const sheet = name => {
+        const a = read.find(s => s.name === name);
+        if (!a) return null;
+        const d = document.createElement('div');
+        d.innerHTML = L.spaceCardHtml(a);
+        return d.querySelector('.mp-sp-src').textContent.replace(/\\s+/g, ' ').trim();
+      };
+      return { carried, official: sheet('OFFICIAL'), local: sheet('LOCAL') };
+    }""")
+    c.eq(got, {'carried': 0, 'official': 'Source : SIA', 'local': 'Source non nommée'},
+         'no publisher in the file; the sheet of the SIA space names the SIA, the sheet of the GeoJSON space names no source', what='sheet')
