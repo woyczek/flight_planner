@@ -1649,6 +1649,17 @@ p.f-back {
 .f-rc-item[data-state="known"] {
   border-left-color: var(--sog-warn)
 }
+/* les sections de la recette (3 déc. 2026) : les onglets tiennent sur une rangée (le texte d'un onglet passe à la ligne plutôt que l'onglet) ; les deux gestes d'une remarque sur un lecteur sont côte à côte, à la taille d'un doigt */
+.f-rm-bar[data-tabs] {
+  flex-wrap: nowrap
+}
+.f-rm-bar[data-tabs] .f-rm-btn {
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+.f-rc-item[data-reader] .f-rm-btn {
+  min-height: var(--sog-touch, 44px)
+}
 /* les chemins de test de la recette (recette.js, frame/lib/recette_paths.js) : un chemin se replie, ses pas sont des cartes à trois états (bon, mauvais, pas joué), ses tests couverts sont repliés dessous */
 .f-rc-path {
   border-left: 4px solid var(--sog-border);

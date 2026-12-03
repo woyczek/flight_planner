@@ -34,6 +34,15 @@ Output `decisions`: [{ id, fiche, app, question, context, options, recommended?,
 text?, at? }]; a closed question (its fiche is dispatched) leaves the list; an answer with neither a valid choice nor a text
 does not count.
 
+The readers to fix (the user, 3 Dec 2026: « lecteurs à corriger … qu'elles ne disparaissent pas sous une pile de messages »; « j'ai dit que c'est une
+3e section ») — the same two files, no new writing path. An entry of DECISIONS_A_PRENDRE.json with "section": "lecteurs" ({ question: the remark in one
+sentence, file: the reader's file, closes: what closes it, blocks?: what it blocks, options: ["Pris en compte", "Relivré"], closed?: true }), written by
+the relay, is NOT a point to decide: it goes to `readers`:
+[{ id, file, question, closes, blocks?, state: 'todo' | 'taken' | 'redelivered', choice?, text?, at? }], in the order of their identifiers. The state
+comes from the answer (recette/decision): none (or no valid choice) = 'todo', choice 0 = 'taken', choice 1 = 'redelivered'. An entry "closed": true
+leaves the list (the relay closes it — « résolu » — once the delivery has been seen); an entry without a remark is not listed. Only the fields above
+are copied.
+
 The test paths (the user, 21 Nov 2026: « quelques chemins d'usage valident beaucoup de fiches d'un coup »; the ergonomist's Q4):
   · RECETTE_CHEMINS.json  { schema: 1, preamble, order: ['C1', …], paths: [{ id: 'C1', title, where, note?, folded?, show_when_delivered?,
                           ref?, covers?: [SOG-…], steps: [{ gesture, expect, fiches: [SOG-…], optional? }] }], majors_first: [SOG-…],
@@ -64,6 +73,8 @@ _COMMITS = None
 
 
 QID = re.compile(r'^Q-\d{4}$')
+READERS = 'lecteurs'                                        # the section of DECISIONS_A_PRENDRE.json that goes to `readers`
+READER_STATES = {0: 'taken', 1: 'redelivered'}              # the choice of the answer: « Pris en compte », « Relivré »
 PID = re.compile(r'^C\d{1,3}$')
 # the bounds of the test paths: the same as LIMITS of frame/lib/recette_paths.js (the case K513 compares them)
 PATH_LIMITS = {'paths': 30, 'steps': 40, 'fiches': 12, 'covers': 80, 'majors': 40, 'no_test': 200, 'id': 20, 'title': 120, 'where': 30,
@@ -172,7 +183,7 @@ def decisions(org, fs):
     answers = read_json(os.path.join(org, 'DECISIONS_REPONSES.json')).get('items') or {}
     out = []
     for qid, q in sorted((read_json(os.path.join(org, 'DECISIONS_A_PRENDRE.json')).get('questions') or {}).items()):
-        if not QID.match(str(qid)) or not isinstance(q, dict) or q.get('closed') is True or not isinstance(q.get('question'), str):
+        if not QID.match(str(qid)) or not isinstance(q, dict) or q.get('closed') is True or not isinstance(q.get('question'), str) or q.get('section') == READERS:
             continue
         options = [clean(o, 600) for o in q.get('options') or [] if isinstance(o, str)][:4]
         if len(options) < 2:
@@ -194,6 +205,32 @@ def decisions(org, fs):
                     row['at'] = a['at'][:24]
         out.append(row)
     return sorted(out, key=lambda r: (r['state'] != 'todo', r['id']))
+
+
+def readers(org):
+    """The readers to fix, with the user's two gestures (see the header): the same bounds and cleaning as the points to decide."""
+    answers = read_json(os.path.join(org, 'DECISIONS_REPONSES.json')).get('items') or {}
+    out = []
+    for qid, q in sorted((read_json(os.path.join(org, 'DECISIONS_A_PRENDRE.json')).get('questions') or {}).items()):
+        if not QID.match(str(qid)) or not isinstance(q, dict) or q.get('section') != READERS or q.get('closed') is True:
+            continue
+        text = lambda k, n: clean(q[k], n) if isinstance(q.get(k), str) else ''
+        if not text('question', 2000):
+            continue
+        row = {'id': qid, 'file': text('file', 300), 'question': text('question', 2000), 'closes': text('closes', 600), 'state': 'todo'}
+        if text('blocks', 600):
+            row['blocks'] = text('blocks', 600)
+        a = answers.get(qid) if isinstance(answers, dict) else None
+        if isinstance(a, dict):
+            c = a.get('choice')
+            choice = c if isinstance(c, int) and not isinstance(c, bool) and c in READER_STATES else None
+            words = clean(a['text'], 5000) if isinstance(a.get('text'), str) else ''
+            if choice is not None or words:
+                row.update({'state': READER_STATES.get(choice, 'todo'), 'choice': choice, 'text': words})
+                if isinstance(a.get('at'), str) and re.match(r'^\d{4}-\d{2}-\d{2}T', a['at']):
+                    row['at'] = a['at'][:24]
+        out.append(row)
+    return out
 
 
 def fiche_ids(value, n):
@@ -296,7 +333,7 @@ def build(org):
            'generated': {'tool': 'tools/recette_build.py', 'at': datetime.date.today().isoformat(), 'tests': len(tests),
                           'verdicts': sum(1 for t in tests if t['state'] in ('ok', 'ko', 'reserve'))},
            'apps': [a for a, _, _ in RB.APPS] if hasattr(RB, 'APPS') else ['pilote', 'compagnie', 'maintenance', 'stats'],
-           'tests': tests, 'decisions': decisions(org, fs)}
+           'tests': tests, 'decisions': decisions(org, fs), 'readers': readers(org)}
     paths = chemins(org, fs)
     if paths:
         doc['paths'] = paths
@@ -314,7 +351,8 @@ def main():
         f.write('\n')
     g = doc['generated']
     todo = sum(1 for d in doc['decisions'] if d['state'] == 'todo')
-    print(f"recette: {g['tests']} tests, {g['verdicts']} verdicts ; {len(doc['decisions'])} points à trancher, {todo} sans réponse")
+    print(f"recette: {g['tests']} tests, {g['verdicts']} verdicts ; {len(doc['decisions'])} points à trancher, {todo} sans réponse ; "
+          f"{len(doc['readers'])} remarque(s) sur des lecteurs")
     print('written', os.path.relpath(a.out))
 
 
