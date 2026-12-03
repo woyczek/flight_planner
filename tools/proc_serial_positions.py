@@ -9,6 +9,7 @@ import math
 import re
 import statistics
 LABELS=['Serial','Route','Path','Waypoint','Flyover','Course','Magnetic','Distance','Turn','Altitude','Speed','Remarks','NAV']
+MAX_SERIAL_ROWS=200   # numbered rows of one page: the characters are assigned row by row below (characters x rows, in the caller's process); a 10 pt spacing leaves about 84 on A4, 119 on A3
 def words(chars):
  lines=[]
  for c in sorted(chars,key=lambda c:(-(c['bbox'][1]+c['bbox'][3])/2,c['bbox'][0])):
@@ -34,7 +35,7 @@ def cells(payload):
  if not isinstance(payload,dict) or (type(payload.get("schema")) is not int or payload["schema"] != 1) or not isinstance(payload.get("chars"),list) or len(payload["chars"])>50000:
   raise ValueError("invalid or oversized native page")
  for c in payload["chars"]:
-  if not isinstance(c,dict) or not isinstance(c.get("text"),str) or not 1<=len(c["text"])<=4 or not isinstance(c.get("bbox"),list) or len(c["bbox"])!=4 or any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>100000 for v in c["bbox"]):
+  if not isinstance(c,dict) or not isinstance(c.get("text"),str) or not 1<=len(c["text"])<=4 or not isinstance(c.get("bbox"),list) or len(c["bbox"])!=4 or any(type(v) not in (int,float) or abs(v)>100000 or not math.isfinite(v) for v in c["bbox"]):
    raise ValueError("invalid native character")
   b=c["bbox"]
   if b[0]>b[2] or b[1]>b[3]:raise ValueError("inverted character box")
@@ -66,7 +67,7 @@ def cells(payload):
   label=''.join(c['text'] for c in sorted(cs,key=lambda c:c['bbox'][0])).replace(' ','')
   if re.fullmatch(r'[0-9]{3}',label):
    h=max(c['bbox'][3] for c in cs)-min(c['bbox'][1] for c in cs);serials.append((y,label,h))
- if not serials or len(serials)>10000:raise ValueError('missing or oversized serial rows')
+ if not serials or len(serials)>MAX_SERIAL_ROWS:raise ValueError('missing or oversized serial rows')
  serials.sort(reverse=True)
  if any(a[0]-b[0]<10 for a,b in zip(serials,serials[1:])):raise ValueError('ambiguous serial row spacing')
  groups=[[[] for _ in LABELS] for _ in serials]

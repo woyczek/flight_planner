@@ -36,6 +36,12 @@ def _layout(layout, files, **kw):
     return found
 
 
+def _serial_inline():
+    """The kinds of the inline serial tables, read the way the launcher reads them: through the coordinator, from the invented cells and coordinates; a procedure to check proves nothing."""
+    from cases.proc_serial_inline import build
+    return {KIND[p['kind']] for p in build()['procedures'] if p['status'] == 'check'}
+
+
 def proofs():
     """{ id of an entry of the register: the kinds that the invented pages of its reader prove }; an entry that is not here has no page that proves anything."""
     _tools()
@@ -54,6 +60,7 @@ def proofs():
         'ead-be': _layout('be-coding', ['be/be_iac.rows.txt']),
         'ead-am': _layout('am-coding', ['am/am_star.rows.txt']),
         'ead-de': _layout('de-route', ['de/de_star.rows.txt']),
+        'ead-hr': _serial_inline(),
         'ead-ie': _layout('ei-coding', ie),
         'lfv-local': _layout('se-coding', ['se/ESZY-GAFOV-3M.rows.txt', 'se/ESZY-XUTIV-5L.rows.txt'], kind_hint=None),
     }

@@ -1,0 +1,4 @@
+INVENTED STANDARD ARRIVAL RWY 27
+Serial number Route Path descriptor Waypoint name Flyover Course Magnetic variation Distance Turn direction Altitude Speed Remarks NAV SPEC
+010 ZZXAB 1A IF ZZXAA
+020 TF ZZXAB 083° (077.0°T) 8.5 +7000 -210 IAF RNAV 1

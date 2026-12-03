@@ -123,11 +123,14 @@ def derive_procedures(registry, references):
                 out[zone] = {**row, 'state': 'to-do', 'cause': 'reader-to-write', 'read': [], 'unread': list(ref_kinds), 'done': 0, 'n': len(ref_kinds)}
             continue
         row.update(source=readers[0].get('id'), family=readers[0].get('reader'))
-        read = tuple(k for k in PROC_KINDS if any(k in kinds_of(e) for e in readers))
-        if not read:
+        # a reader whose table prints no position (`positions: annex`) reads its kinds only with the reader of that annex: without it they are claimed and not read (« started »)
+        whole = lambda e: e.get('positions') != 'annex' or bool(e.get('annex'))
+        claimed = tuple(k for k in PROC_KINDS if any(k in kinds_of(e) for e in readers))
+        read = tuple(k for k in PROC_KINDS if any(k in kinds_of(e) and whole(e) for e in readers))
+        if not claimed:
             out[zone] = {**row, 'state': 'to-resume', 'cause': 'kinds-unproved', 'read': [], 'unread': [], 'done': None, 'n': None}
             continue
-        universe = tuple(k for k in PROC_KINDS if k in ref_kinds or k in read)
+        universe = tuple(k for k in PROC_KINDS if k in ref_kinds or k in claimed)
         unread = tuple(k for k in universe if k not in read)
         out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'kinds-unread' if unread else 'all-read', 'read': list(read), 'unread': list(unread), 'done': len(read), 'n': len(universe)}
     return out

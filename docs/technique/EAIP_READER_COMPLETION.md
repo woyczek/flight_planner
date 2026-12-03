@@ -6,11 +6,11 @@ Four pure readers read what a procedure or VFR document PRINTS and nothing else:
 serial coding tables, the native character columns of such a table, explicit
 coordinate tables, and the visible reporting-point labels of a VFR chart.
 Profiles, acquisition and intake integration, publication and the route engine
-belong to their owners. **These readers are not called by the launcher, by a
-page or by any importer yet**: they are dead code until a coordinator, with its
-profiles, calls them (a lot of its own, asked for by the user or the
-ergonomist). A reader available here is not an installed source and not a claim
-that every document of a State is now read.
+belong to their owners. **The serial coding table, its native columns and the
+coordinate tables are wired** (see below: the inline coding tables of an
+aerodrome read through EAD Basic); **the visible VFR labels are not yet wired**.
+A reader available here is not an installed source and not a claim that every
+document of a State is now read.
 
 All four share the same rules. Their input is bounded (rows, characters, pages).
 No State, filename, path or URL chooses the algorithm. A doubtful row refuses its
@@ -48,7 +48,39 @@ Whitespace is compacted only within typed cells; remarks and raw cells survive.
 Unknown glyphs reject the whole affected procedure. The caller supplies the kind
 and the runways from the identity of the document, not from a guessed country.
 
-`tools/pdf_charboxes_child.py` is the fixed bounded acquisition helper for that reader, a child process of `pdf_guard` (`read_text(..., child=...)`: the same arguments as the text child, one JSON payload per page). It opens the document with the optional PDFium library, under the guard's timeout, memory and output bounds, reads at most 50,000 characters per page (a page over it is refused) and returns the box of each character; where the library does not offer the hyphen or the generated flag (a value of -1) the character is left as it is. It does not interpret the page, does not touch the network and installs nothing. It is not called by anything yet.
+`tools/pdf_charboxes_child.py` is the fixed bounded acquisition helper for that reader, a child process of `pdf_guard` (`read_text(..., child=...)`: the same arguments as the text child). It refuses a PDFium version outside the bounds of `tools/requirements-optional.txt`, reads ONE page per call and at most 50,000 characters of it, and writes the boxes of the characters in one or several JSON bodies, each within the bound of the guard (a dense page is split, never cut); where the library does not offer the hyphen or the generated flag (a value of -1) the character is left as it is. It does not interpret the page, does not touch the network and installs nothing.
+
+## The inline coding tables, branched (`tools/proc_serial_read.py`)
+
+The layout `serial-inline` of `tools/proc_layouts.py` is registered for Croatia
+(`tools/proc_readers.py`, entry `ead-hr`, STAR). It is read when the procedures
+of an aerodrome are fetched through EAD Basic:
+
+- the readers' progress calls the State up to date only for the pair: the coding
+  table AND the coordinate annex (`positions: annex`, the annex reader named by
+  the entry). Without a registered annex the kind stays unread. The catalogue of
+  EAD States (`frame/aerodb/catalogue.js`) names the same layout;
+- the table is read from the physical cells of the page only. The text rows say
+  the kind (SID or STAR, never both) and the runways. A page whose cells cannot be
+  read is reported unread, with a fixed sentence: there is no second reading from
+  the text rows;
+- the child opens a temporary copy of the document under `data/local/upload/`,
+  removed after the page; at most 40 pages per aerodrome, and the first page
+  abandoned on time stops the aerodrome;
+- a page of more than 200 numbered rows is refused;
+- the table prints no position. They are joined by the printed identifier from
+  the coordinate tables of the documents of the same aerodrome, from a table that
+  prints WGS-84. An identifier printed at two positions is not retained. No other
+  list of coordinates is used for this layout;
+- a procedure whose every point is resolved is kept `check`; one point missing
+  leaves it `doubt`, `unresolved`: listed as to be verified, never presented as
+  complete. A junction with the ENR 4.4 points of the State is not possible for
+  Croatia: the suite has no reader of its airways and points.
+
+Limit to be seen on real documents: the reader of the cells attaches every
+character under the last numbered row to that row, so text printed under the
+table on the same page (a footer, a coordinate list) refuses the last
+procedure of the page.
 
 Native glyphs. A character that the font does not map to a code point is kept as
 it is, with one exception: `native_character(value, hyphen, unicode_value,

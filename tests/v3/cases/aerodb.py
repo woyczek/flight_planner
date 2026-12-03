@@ -2836,11 +2836,11 @@ def k29(c):
     c.ok(all(callable(e.detect) and e.tolerances in G.TOLERANCES and (e.read is None) == (e.name == 'sia-code') for e in L.LAYOUTS), str(names),
          'every entry detects, names a tolerance of proc_geometry, and only sia-code has no parser here (proc_sia reads it)')
     c.eq((sorted(L.PARSERS), sorted(L.OCR_LAYOUTS), sorted(L.NORMALIZERS), sorted(k for k, v in L.KNOWN_FINGERPRINTS.items() if v)),
-         (['am-coding', 'at-coding', 'be-coding', 'de-route', 'ei-coding', 'es-prose', 'ge-coding', 'icao-tab', 'it-app', 'se-coding', 'uk-app', 'uk-coding'],
+         (['am-coding', 'at-coding', 'be-coding', 'de-route', 'ei-coding', 'es-prose', 'ge-coding', 'icao-tab', 'it-app', 'se-coding', 'serial-inline', 'uk-app', 'uk-coding'],
           ['am-coding', 'at-coding', 'be-coding', 'ei-coding', 'ge-coding', 'uk-app', 'uk-coding'], ['at-coding', 'be-coding', 'ge-coding', 'uk-app', 'uk-coding'], ['sia-code', 'uk-app']),
          'PARSERS, OCR_LAYOUTS, NORMALIZERS and KNOWN_FINGERPRINTS are derived from the list', what='derived tables')
     c.eq(([e.name for e in L.LAYOUTS if e.kind_hint], [e.name for e in L.LAYOUTS if e.known_names], L.BY_NAME['de-route'].tolerances, L.BY_NAME['uk-app'].tolerances),
-         (['se-coding', 'icao-tab'], ['ei-coding'], 'magnetic', 'true'), 'what a reader takes from the other pages, and the tolerance of what it prints', what='entry fields')
+         (['se-coding', 'serial-inline', 'icao-tab'], ['ei-coding'], 'magnetic', 'true'), 'what a reader takes from the other pages, and the tolerance of what it prints', what='entry fields')
     c.eq((L.detect_layout(['nothing', 'to see']), L.detect_layout(['Path Terminator', 'Waypoint', 'Fly over'])), (None, 'sia-code'), 'a page nobody recognises is None; the SIA header is sia-code', what='detect_layout')
 
 
@@ -2915,7 +2915,7 @@ def k31(c):
     c.eq(((ei['status'], ei.get('doubt')), de['status'], none['status']), (('doubt', 'geometry'), 'check', 'check'),
          'records_uk_app: the Irish layout (true) judges a distance-only leg tightly, the German one (magnetic) and no layout as before', what='records_uk_app')
     # unresolved: only the layouts that require positions
-    c.eq({e.name: e.positions for e in L.LAYOUTS if e.positions != 'deferred'}, {'se-coding': 'required', 'be-coding': 'required'}, 'only the Belgian list and the Swedish tables (positions come from their own waypoint list) require positions', what='positions')
+    c.eq({e.name: e.positions for e in L.LAYOUTS if e.positions != 'deferred'}, {'se-coding': 'required', 'be-coding': 'required', 'serial-inline': 'required'}, 'only the Belgian list, the Swedish tables and the inline serial tables (positions come from a list or an annex, never from the table) require positions', what='positions')
     miss = {'tables': [{**tbl, 'legs': [tbl['legs'][0], {**tbl['legs'][1], 'lat': None, 'lon': None, 'true': 90.0, 'nm': None}]}], 'warnings': []}
     be = P.records_uk_app('EBXX', miss, 'f.pdf', '2026-10-29', None, 'EB', 'be-coding')
     ea = P.records_uk_app('EIXX', miss, 'f.pdf', '2026-10-29', None, 'EI', 'ei-coding')
@@ -11490,7 +11490,7 @@ def k284(c):
     # (1) one file, read by one reader, held equal to the minima of pdf_guard
     groups = OL.load()
     c.eq(([g['id'] for g in groups], OL.minima(groups) == G.MINIMA, [p[0] for p in groups[0]['packages']], [p[0] for p in groups[1]['packages']]),
-         (['pdf', 'ocr'], True, ['pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six'], ['pypdfium2', 'rapidocr-onnxruntime']),
+         (['pdf', 'ocr'], True, ['pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six', 'pypdfium2'], ['rapidocr-onnxruntime']),
          'the bounds file has two groups (pdf, ocr) and the minima of pdf_guard ARE the lines of the file (one source: the script and the state cannot disagree)', what='one file')
     c.eq({p[0]: p[1] for p in G.MINIMA if p[0] in ('pypdfium2', 'rapidocr-onnxruntime')}, {'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'}, 'the OCR bounds are the versions proved on the workstation (5.14.0, 1.2.3), not « >=5 »', what='ocr bounds')
     c.eq({p[0]: (p[1], p[2]) for p in G.MINIMA if p[0] in ('pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six')},

@@ -1,0 +1,4 @@
+Waypoint coordinates
+Waypoint name WGS-84 latitude WGS-84 longitude
+ZZXAA 450000.00N 0150000.00E
+ZZXAB 450154.72N 0151142.97E

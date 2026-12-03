@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 import proc_arc
 import proc_geometry as G
+import proc_serial_read
 from proc_layouts import amdt_date,BY_NAME, detect_layout, ei_names, fingerprint, KNOWN_FINGERPRINTS, page_date, PARSERS, read_page
 from proc_pdf import PdfTimeout, waypoint_coords
 
@@ -71,12 +72,14 @@ def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None
     return out, warnings
 
 
-def build_pdf_dir(icao, pdfs, rows_of, cycle):
+def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
     """Fichier d'un terrain d'après des PDF d'AIP déjà téléchargés à la main ou par la sonde EAD (dossier de PDF) : CHAQUE page de chaque PDF passe par la détection de disposition
     (le tableau de codage est souvent à la page 2 ou plus, la première étant une carte) ; une disposition connue est lue, une inconnue est signalée (rien de deviné) ; chaque
     table est contrôlée par la géométrie (caps et coordonnées). Les points sans coordonnées sont complétés par les listes de coordonnées de TOUS les PDF du terrain
     (`waypoint_coords`, marque `coords_from: 'liste'`) AVANT le contrôle géométrique, qui juge donc la procédure complétée.
-    `pdfs` : noms ; `rows_of(nom)` : liste des pages, chacune une liste de lignes (une liste de chaînes = ancien contrat, première page seulement)."""
+    `pdfs` : noms ; `rows_of(nom)` : liste des pages, chacune une liste de lignes (une liste de chaînes = ancien contrat, première page seulement).
+    `cells_of(nom, page depuis 0)` : les caractères d'une page (proc_serial_read.reader), pour la disposition `serial-inline` seule, dont le tableau se lit dans les cellules
+    et les positions dans les tables de coordonnées (proc_point_table) du terrain, jamais dans la liste libre ; sans lui, ses pages sont dites non lues."""
     procs, warnings, formats = [], [], []
     pages_of, failed = {}, {}
     for f in sorted(pdfs):
@@ -96,6 +99,9 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle):
             if detect_layout(rows) == 'ei-coding':        # les noms coupés par la couche de texte se confirment d'une page à l'autre du terrain (mêmes coordonnées, même nom entier)
                 for k, v in ei_names(rows).items():
                     ei_known.setdefault(k, set()).update(v)
+    serial = any(detect_layout(rows) == 'serial-inline' for pages in pages_of.values() for rows in pages)
+    listed, listed_warnings, listed_pages = proc_serial_read.positions(pages_of) if serial else ({}, [], {})
+    warnings += listed_warnings
     for f in sorted(pdfs):
         known = 0
         last_kind = None                      # type de procédure lu à la page précédente du document (le mot STAR / SID n'est parfois imprimé qu'à la première page)
@@ -105,7 +111,10 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle):
                 continue
             known += 1
             fp = fingerprint(rows)
-            parsed = read_page(layout, rows, kind_hint=last_kind, known=ei_known)       # l'analyseur de la disposition (proc_layouts.LAYOUTS) ; le type et les noms confirmés viennent des pages déjà lues
+            if layout == 'serial-inline':
+                parsed = proc_serial_read.read(rows, cells_of, f, n - 1, last_kind)
+            else:
+                parsed = read_page(layout, rows, kind_hint=last_kind, known=ei_known)       # l'analyseur de la disposition (proc_layouts.LAYOUTS) ; le type et les noms confirmés viennent des pages déjà lues
             if layout == 'se-coding':
                 headings = ' '.join(pages_of[f][0][:20])
                 source_runways = sorted(set(re.findall(r'\b(?:SID|STAR)\s+RWY\s+(\d{2}[LRC]?)\b', headings)))
@@ -118,10 +127,11 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle):
             kinds_read = {t.get('kind') for t in parsed['tables']}
             if len(kinds_read) == 1 and None not in kinds_read:
                 last_kind = kinds_read.pop()
+            source_list = listed if layout == 'serial-inline' else coords
             for t in parsed['tables']:
                 for lg in t['legs']:
-                    if lg.get('lat') is None and lg['id'] in coords:
-                        lg['lat'], lg['lon'] = coords[lg['id']]
+                    if lg.get('lat') is None and lg['id'] in source_list:
+                        lg['lat'], lg['lon'] = source_list[lg['id']]
                         lg['coords_from'] = 'liste'
             recs, w = records_uk_app(icao, parsed, f, cycle, page_date(rows), icao[:2], layout)
             ok = bool(recs) and len(recs) == len(parsed['tables']) and not any('NON retenue' in x for x in w)
@@ -134,6 +144,13 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle):
         if f in failed:
             formats.append({'file': f, 'pages': 0, 'layout': None, 'fingerprint': None, 'ok': False, 'reason': 'timeout', 'problems': [failed[f]]})
             warnings.append(f'{f}: NON lu, {failed[f]}')
+            continue
+        if not known and f in listed_pages:      # un document de coordonnées dont les points ont servi : ses pages lues sont dites lues ; une autre page qui porte une table ne l'est pas
+            formats += [{'file': f, 'page': n, 'layout': 'point-list', 'fingerprint': fingerprint(pages_of[f][n - 1]), 'ok': True, 'problems': []} for n in listed_pages[f]]
+            for n, rows in enumerate(pages_of[f], 1):
+                if n not in listed_pages[f] and has_table_header(rows):
+                    formats.append({'file': f, 'page': n, 'layout': None, 'fingerprint': fingerprint(rows), 'ok': False, 'reason': 'layout', 'problems': ['disposition non reconnue']})
+                    warnings.append(f'{f} p.{n}: NON lue, disposition non reconnue')
             continue
         if not known:
             most = max(len(r) for r in pages_of[f])

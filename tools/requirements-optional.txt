@@ -18,11 +18,13 @@ pypdf>=6.21.4,<7
 pdfplumber>=0.11.10,<0.12
 Pillow>=13.0.0,<14
 pdfminer.six>=20260107
+# pypdfium2 : les caractères et les tracés d'une page (tableaux de codage en cellules, cartes à vue) ; pdfplumber le tire déjà, la borne est la nôtre.
+# La borne est une version ÉPROUVÉE sur le poste, pas un minimum de sécurité : aucun avis n'a été relu pour elle.
+pypdfium2>=5.14.0,<6
 
 # group: ocr
-# OCR des constructeurs de poste (tools/proc_ocr.py), à part : lourd (numpy, opencv, onnxruntime) et rarement utile.
+# OCR des constructeurs de poste (tools/proc_ocr.py), à part : lourd (numpy, opencv, onnxruntime) et rarement utile ; il emploie aussi pypdfium2 (groupe pdf).
 # Jamais installé par défaut.
 # ATTENTION : les bornes de ce groupe sont des versions ÉPROUVÉES sur le poste (celles qui ont servi à écrire et à tester les
 # constructeurs), PAS des minima de sécurité : aucun avis n'a été relu pour elles (contrairement au groupe pdf).
-pypdfium2>=5.14.0,<6
 rapidocr-onnxruntime>=1.2.3,<2

@@ -663,6 +663,7 @@ both ways.
   - Measured on 2610 (9 MB zip, 53 MB file, 4.5 s): 3,070 aerodromes, 51,497 procedures (9,672 SID, 9,475 STAR, 32,350 approaches
     with their transitions), 274,703 points of which 1 without a position, no duplicate id, 47 MB of JSON (largest aerodrome, KDEN,
     434 KB).
+- **Inline serial coding tables** (layout `serial-inline`, `tools/proc_serial_read.py`; Croatia): the table is read from the physical cells of the page (the character-box child, one page a call, at most 50,000 characters), at most 200 numbered rows a page and 40 pages an aerodrome, the first page abandoned on time stopping the aerodrome; the positions come from the coordinate tables of the documents of the same aerodrome, from a printed WGS-84 only; the register claims the kind only for the pair (`positions: annex`, `annex` listed in `proc_readers.ANNEXES`).
 - **Test**: `frame/aerodb/test/procedures.html` (18 checks), cases K4 (FAA CIFP reader, fixture `test/fixtures/cifp/KSEA_subset.arinc`: the real records of KSEA BANGR9, HAWKZ8 and I16C with the positions they use), K1 (API), K2 (tables read from `test/fixtures/eaip/*.rows.txt`,
   lines of text kept from the SIA's pages) and K3 (aerodrome file) of `tests/v3/`.
 

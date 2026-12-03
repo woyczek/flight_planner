@@ -2352,7 +2352,7 @@
     LD: {
       names: ['Croatie', 'Croatia', 'Kroatien', 'Croacia'],
       outcome: 'read',
-      layout: 'icao-tab'
+      layout: 'serial-inline'
     },
     LA: {
       names: ['Albanie', 'Albania', 'Albanien', 'Albania'],
