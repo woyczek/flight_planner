@@ -92,6 +92,10 @@ removed (§ 5 quinquies); the raw sources never are.
   - on each airspace involved, **`ovl`**: the family name (« DUBLIN CTA »), a string; absent otherwise. A reader that wants
     « sectors of one family overlap here » tests `a.ovl`; two airspaces with the same `ovl` (and the same `type`, `cls`,
     `src`) are the family. It is data of the source, not an error of the base: the Map says so, it does not cut.
+- **A record that is not one** (3 Dec 2026; case K1317): a file of the data repository is not trusted. When `aerodb` reads the airspaces of a
+  zone, what is not an object (`null`, a number, a text, a list; or the whole part when it is not a list) is **set aside** and the others are
+  answered: one console warning per zone and reading of its index, with the number set aside. `airspaces(q)` never fails for such a record.
+  What is inside a record (its rings included) is not checked by this rule.
 - **The publisher of an airspace (parser version 35)** (SOG-0789, 3 Dec 2026; cases K1310–K1312). A record of `airspaces.json` (and of the
   page's own base) may carry **`publisher`**: the short proper name of the publisher of the file it was read from, the same in the
   four languages, never a format, a country or an identifier. **Closed list** (the field `publisher` of a source in

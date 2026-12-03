@@ -464,3 +464,30 @@ def k1316(c):
     c.eq((got['held'], got['loose']), (['HELD'], []), 'the files still carry only the publisher they were written with; every space answered is frozen, the copy that received a name included', what='frozen')
 
 
+@case('K1317', 'A file of the data repository is not trusted: a record of airspaces.json that is null or not an object is set aside and counted in one warning; `airspaces(q)` still answers every other space', 'K',
+      tags=('aerodb',), phone=False,
+      rule='ordered by the ergonomist through the relay, 3 Dec 2026: a file of data/ is not reliable; a null record, or one that is not an object, is set aside with a counted warning and no longer fails the whole of airspaces(q)')
+def k1317(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    got = c.js("""async () => {
+      const C = '2026-10-29', space = (name, x) => ({ type: 'R', name, key: name, src: 'sia', rings: [[[45, x], [45, x + 0.5], [45.5, x + 0.5], [45, x]]] });
+      const files = { ['sia/base/fr/' + C + '/meta.json']: { data: {} }, ['sia/base/fr/' + C + '/airspaces.json']: { parserVersion: 35, data: [space('FIRST', 1), null, 7, 'text', true, [[45, 2]], space('LAST', 3)] },
+        ['sia/base/es/' + C + '.json']: { parserVersion: 34, airspaces: [null, space('WHOLE', 9)], aero: {} },
+        ['sia/base/it/' + C + '/meta.json']: { data: {} }, ['sia/base/it/' + C + '/airspaces.json']: { parserVersion: 35, data: 'not a list' } };
+      files['sia/base/index.json'] = { zones: Object.fromEntries(['fr', 'es', 'it'].map(z => [z, { cycle: C, prefixes: [], kb: {}, cells: { '45': [[0, 16]] } }])) };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-14T12:00:00Z') });
+      const said = [], warn = console.warn;
+      console.warn = (...a) => said.push(a.join(' '));
+      try {
+        const ask = () => db.airspaces({ bbox: [0, 44, 16, 46] }), first = await ask(), again = await ask();
+        return { error: null, names: first.map(a => a.name).sort(), again: again.length, warned: said.filter(s => s.startsWith('aerodb: airspaces of')).sort() };
+      } catch (e) {
+        return { error: e.constructor.name };
+      } finally {
+        console.warn = warn;
+      }
+    }""")
+    line = lambda zone, n: f'aerodb: airspaces of {zone} 2026-10-29: {n} record(s) set aside, not an object'
+    c.eq(got, {'error': None, 'names': ['FIRST', 'LAST', 'WHOLE'], 'again': 3, 'warned': [line('es', 1), line('fr', 5), line('it', 1)]},
+         'the other spaces are answered; each zone says once how many records it set aside (split file, whole zone file, a part that is not a list)', what='set aside')
