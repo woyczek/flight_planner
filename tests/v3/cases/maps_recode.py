@@ -4439,6 +4439,27 @@ _PROF_TEXTS_INIT = """(() => { const o = CanvasRenderingContext2D.prototype.fill
     if (window.__pt.length > 3000) window.__pt.splice(0, 1500); window.__pt.push(String(t)) } return o.call(this, t, x, y, w) } })()"""
 
 
+@case('F392', 'The title of the sheet is never cut: too long for its line, it loses its last elements (« · »), the whole title in its tooltip', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='SOG-0792 (the ergonomist, 3 Dec 2026, on the capture F391 expanded: « Profil · FL080 · 170 NM · vol … »): the title wraps or loses its last element, never « … »')
+def f392(c):
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof)", timeout=15000, what='the profile')
+    c.js("() => { window.__mp.S.sh.set('expanded', true); return true }")
+    c.wait(1500)
+    t = c.js("""() => { const e = window.__mp.S.dtitleEl; return { text: e.textContent, full: [window.__mp.S.sum].join(''), over: e.scrollWidth > e.clientWidth + 1,
+      w: e.clientWidth, tip: e.title, ell: getComputedStyle(e).textOverflow } }""")
+    c.ok(t['w'] > 0 and t['text'], str(t), 'the expanded sheet has a title line')
+    c.ok(not t['over'], str(t), 'the title is never cut: it fits its line (red before: « Profil · FL080 · 170 NM · vol … »)')
+    parts = t['text'].split(' · ')
+    c.ok(all(p and '…' not in p for p in parts), str(t), 'each element shown is whole: an element that does not fit is left out, never cut')
+    c.ok(t['tip'] != '', str(t), 'the tooltip of the title says it whole')
+    if c.width == 390:
+        c.shot('F392_standard_390_fr_expanded.png')
+
+
 _F391_GEO_JS = """() => { const S = window.__mp.S, q = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] },
   b = document.querySelector('.mp-spsel'), sp = b && b.querySelector('span'), btn = b && b.querySelector('[data-spfiche]');
   return { prof: q(S.profBox), head: q(S.dheadEl), panel: q(S.dataEl), map: q(S.box), shown: !!b && !b.hidden, band: b && !b.hidden ? q(b) : null,

@@ -235,6 +235,7 @@ function onSheetSettled() {
   if (!S) return;
   S.sheetBusyAt = 0; // la taille est arrêtée : le prochain dessin relit si la vue sort de ce qui est lu
   sheetFit(); // une vue d'une autre taille : la moitié change (un jeton changé relance la feuille, puis ce passage)
+  fitTitle(); // une autre largeur : le titre reprend ses éléments, ou en perd (SOG-0792)
   S.onSheetPos?.(S.sh.pos); // le volet ouvert (par un geste ou par le code) : le suivi du vol se replie (SOG-0363)
   const key = [S.box, S.dbodyEl, S.profBox].map(e => `${e.clientWidth}x${e.clientHeight}`).join(' ') +
     ` ${S.sh.pos} ${document.documentElement.classList.contains('f-land')}`;
@@ -319,6 +320,20 @@ export function legendSync() {
 /** En-tête de la feuille (SPEC § 7.2) : nu (poignée et puces) devant un dessin à la position par défaut hors colonne paysage,
  *  titré sinon ; les trois puces devant un dessin, la croix devant un contenu ; la feuille absente sans profil ni contenu.
  *  Écrit seulement ce qui change. */
+/** SOG-0792 (l'ergonome) : le titre du volet ne se coupe pas — trop long pour sa ligne, il perd ses derniers éléments (« · »), jamais
+ *  « … » ; le titre entier reste dans son infobulle. Écrit seulement s'il change ; une ligne sans largeur (cachée) garde le titre entier. */
+function fitTitle() {
+  const el = S?.dtitleEl;
+  if (!el) return;
+  const full = el.dataset.full || '',
+    parts = full.split(' · '),
+    put = t => {
+      if (el.textContent !== t) el.textContent = t;
+    };
+  put(full);
+  if (!(el.clientWidth > 0)) return;
+  for (let n = parts.length - 1; n >= 1 && el.scrollWidth > el.clientWidth + 1; n--) put(parts.slice(0, n).join(' · '));
+}
 export function dataHead() {
   if (!S?.dataEl) return;
   const view = drawingShown(),
@@ -367,7 +382,8 @@ export function dataHead() {
   const label = gripLabel(keep.sheet);
   if (S.gripEl.title !== label) S.gripEl.title = label;
   if (S.gripEl.getAttribute('aria-label') !== label) S.gripEl.setAttribute('aria-label', label);
-  if (S.dtitleEl.textContent !== (bare ? '' : title)) S.dtitleEl.textContent = bare ? '' : title;
+  S.dtitleEl.dataset.full = bare ? '' : title;
+  fitTitle();
   if (S.dtitleEl.title !== (bare ? '' : tip)) S.dtitleEl.title = bare ? '' : tip;
   show(S.dcloseEl, own);
   // la fiche d'un espace (« n espaces sur ce point ») est une vue du profil, pas des Couches (SOG-0185) : les puces du dessin restent dans la ligne, celle du profil
