@@ -7,6 +7,7 @@ converted to a permission; absent legacy metadata retains legacy behaviour.
 import copy
 import json
 import math
+from . import leg_alerts
 from .directions import valid_metadata
 
 FIELDS = ('levelDirections', 'directionFloors', 'directionBands')
@@ -138,8 +139,8 @@ def findings(legs, profile=None):
                 text = f"Niveau FL{feet / 100:03g} hors de la série publiée ({facts['series']}) : {values['via']} {values['from']}–{values['to']}."
                 leg['permission_errors'] = True
                 leg['compatible'] = False
-                leg.setdefault('alerts', []).append(text)
                 out.append({'level': 'ERREUR', 'code': 'airway_published_series', 'unverifiable': False, 'values': facts, 'text': text})
+                leg_alerts.add(leg, text, out[-1])
     return out
 
 

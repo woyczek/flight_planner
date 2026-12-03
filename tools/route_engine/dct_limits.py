@@ -12,6 +12,8 @@ Ce que ce module NE lit PAS : la limite des directs EN ROUTE par espace (annexe 
 Python : bibliothèque standard."""
 import re
 
+from . import leg_alerts
+
 SHEET = 'Annex 3A Conditions'
 ID = re.compile(r'^([A-Z]{2})_LIM_AD$')
 NM = re.compile(r'(\d{1,4})\s*NM', re.I)      # une limite de NM s'écrit en quatre chiffres au plus (jamais un entier non borné : un texte falsifié ne lève rien)
@@ -173,7 +175,7 @@ def check(rad, legs, dep, arr, typed, procedures=None, ceiling_ft=None, strict=F
         what = 'départ' if end == 'dep' else 'arrivée'
         link = f'{ad} → {far}' if end == 'dep' else f'{far} → {ad}'
         proc = 'SID' if end == 'dep' else 'STAR'
-        flag = lambda: (leg.setdefault('alerts', []).append('Limite du direct au raccord (RAD ' + str(lim['rule']) + ')'), leg.__setitem__('compatible', False))
+        flag = lambda: (leg_alerts.add(leg, 'Limite du direct au raccord (RAD ' + str(lim['rule']) + ')', issues[-1][2]), leg.__setitem__('compatible', False))      # SOG-0787 : l'alerte porte la raison dite juste avant
         if lim['state'] == 'known' and lim['nm'] > 0:
             if nm > lim['nm']:
                 rec['state'] = 'exceeded'

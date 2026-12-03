@@ -2,6 +2,7 @@
 import bisect
 import math
 
+from . import leg_alerts
 from .airway_permissions import number      # SOG-0779 : un nombre FINI de ±1 000 000 ft : tout le reste (1e400, un entier de 400 chiffres, NaN) n'est pas une borne
 
 FREE=1e7   # ft/s : « libre » (SOG-0161)
@@ -241,7 +242,7 @@ def build(legs,departure_ft,arrival_ft,cruise_fl,speed_kt=450,climb_fps=2000/60,
             altitude_start_ft=round(altitudes[a],1),altitude_end_ft=round(altitudes[b],1),altitude_min_ft=round(min_h,1),altitude_max_ft=round(max_h,1),
             natural_start_ft=round(natural[0],1),natural_end_ft=round(natural[-1],1),natural_max_ft=round(max(natural),1),
             phase=phase,speed_kt=speeds[n],speed_limit=None,compatible=not reasons if leg.get('kind')!='APPROACH_LINK' and (leg['via']!='DCT' or leg.get('kind')=='FRA') else None,
-            vertical_errors=reasons,vertical_whys=whys+[None]*(len(reasons)-len(whys)),alerts=list(reasons),source_cycle=leg.get('source_cycle'))
+            vertical_errors=reasons,vertical_whys=whys+[None]*(len(reasons)-len(whys)),alerts=list(reasons),alert_why=leg_alerts.known(reasons,whys),source_cycle=leg.get('source_cycle'))
     if abs(altitudes[0]-departure_ft)>.1 or abs(altitudes[-1]-arrival_ft)>.1: feasible=False
     holds=[h for h in holds if h['end_nm']-h['start_nm']>.5 and abs(h['altitude_ft']/100-round(h['altitude_ft']/100))<.001]
     return dict(strategy=strategy,points=points,holds=holds,feasible=feasible,duration_min=round(total_seconds/60,2),max_altitude_ft=round(max(altitudes),1),

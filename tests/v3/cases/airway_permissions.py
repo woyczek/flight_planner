@@ -109,6 +109,10 @@ def k1028(c):
         bad = plan.compute(request(340), str(root), str(rad_file), str(fra_file))['primary']
         c.eq(('airway_published_series' in codes(good), 'airway_published_series' in codes(bad), any(r['via'] == 'A1' for r in bad['refused'])), (False, True, True),
              'the odd series admits FL350, not FL340; the refused list names the airway', what='check')
+    from route_engine import view
+    leg = next(l for l in bad['legs'] if l.get('via') == 'A1')
+    c.eq([(r['code'], r['values']) for r in view.segment(leg)['reasons']], [(v['code'], v['values']) for v in bad['violations']],
+         'SOG-0787: the leg says the published series with the code and the values of the rule, not the French text alone', what='leg reason')
 
 
 @case('K1029', 'Airway permissions (4): the reverse direction is read by its own series, and the exclusive boundary is a violation',
@@ -289,6 +293,9 @@ def k1213(c):
     c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
          ([], [('level_above_ceiling', 'Tronçon A1 ABCDE–FGHIJ : niveau FL250 hors de la bande FL100–FL240 de la voie, au-dessus du plafond FL240 (cycle 2026-11-26, zone zz)')], (10000, 24000)),
          'FL240 is the inclusive cap: open; FL250: the exact text, now with its code `level_above_ceiling` (SOG-0779); the bounds applied (the cap, not the column 66000)', what='ceiling reason')
+    from route_engine import view
+    c.eq([(r['code'], r['values']) for r in view.segment(leg)['reasons']], [(v['code'], v['values']) for v in bad['violations']],
+         'SOG-0787: the leg of the answer says its reason with the code and the values of the rule: one finding, one phrase', what='leg reason')
 
 
 @case('K1214', 'Airway permissions (13): the reason for a level under a published FLOOR (an explicit MEA), from end to end in the engine — on an invented base whose leg carries a floor of 12,000 ft, the typed route at FL120 has no violation and at FL110 has ONE: « A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft). », and the lower bound of the leg of the answer is the floor APPLIED (12,000), not the column\'s (10,000)',
@@ -304,6 +311,9 @@ def k1214(c):
     c.eq(([v['code'] for v in ok['violations']], [(v['code'], v['text']) for v in bad['violations']], (leg['lower'], leg['upper'])),
          ([], [('level_below_floor', 'A1 ABCDE–FGHIJ : Profil minimum 11000 ft sous le plancher 12000 ft (écart 1000 ft).')], (12000, 66000)),
          'FL120 is the floor: open; FL110: the exact text, now with its code `level_below_floor` (SOG-0779); the bound applied (the floor 12000, not the column 10000)', what='floor reason')
+    from route_engine import view
+    c.eq([(r['code'], r['values']) for r in view.segment(leg)['reasons']], [(v['code'], v['values']) for v in bad['violations']],
+         'SOG-0787: the leg of the answer says its reason with the code and the values of the rule: one finding, one phrase', what='leg reason')
 
 
 def _base_of(meta=None):
