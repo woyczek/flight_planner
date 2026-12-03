@@ -31,6 +31,10 @@
     const t = String(a?.type || '');
     return t.toUpperCase() === 'OTHER' ? '' : t;
   };
+  /** La classe écrite d'un espace : la lettre seule après un type écrit (« TMA NANTES … D ») ; sans type écrit, en toutes lettres
+   *  par word, le mot de la langue (« classe D ») : une lettre seule se lirait « zone dangereuse » (l'ergonome, 03/12) ; le seul
+   *  écrivain de cette règle (liste du point, bulles, étiquette de l'espace choisi). Sans word, la lettre. */
+  const shownClass = (a, word = null) => !a?.cls ? '' : shownType(a) || !word ? String(a.cls) : word(String(a.cls));
   // « TMA LYON », « TMA BARCELONA AREA 1 » : le type une fois, même quand le nom le porte déjà (bases étrangères)
   const typed = a => {
     const t = shownType(a),
@@ -648,10 +652,11 @@
    *  s'écrit par l'écrivain unique de la suite (frame/lib/vlimit.js, window.SogVlimit, chargé avant ce script) : « FL145 »,
    *  « 2000 ft ASFC », « 2000 ft AMSL », « 600 m AMSL », « SFC », « UNL » ; la paire avec une flèche, jamais la barre. */
   const siaLimit = v => window.SogVlimit.limitText(v);
-  const sia = a => [
+  /** Les deux lignes d'un espace (bulles, étiquette de l'espace choisi) ; word : le mot de la classe (shownClass). */
+  const sia = (a, word = null) => [
     // limites omises quand l'espace n'en porte aucune (FIR, UTA de la base : rien plutôt que « SFC → SFC »)
     typed(a) + (a.lower == null && a.upper == null ? '' : ` ${window.SogVlimit.pair(a.lower, a.upper)}`) +
-    (a.cls ? ` ${a.cls}` : ''),
+    (a.cls ? ` ${shownClass(a, word)}` : ''),
     [a.act, a.info].filter(Boolean).join(' · ')
   ];
   /** Niveau d'une voie (pieds) en notation SIA : FL au-dessus de 5000 ft, UNL au plafond ouvert. */
@@ -748,6 +753,7 @@
   Object.assign(R, {
     selectAirspaces,
     shownType,
+    shownClass,
     sia,
     siaLimit,
     siaPair: (lo, up) => window.SogVlimit.pair(lo, up), // SOG-0785 : « plancher → plafond », celle de la fiche et du bandeau

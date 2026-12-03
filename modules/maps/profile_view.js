@@ -3,6 +3,7 @@
 // route), la ligne sous le profil, la fenêtre sur l'axe des distances (lib/axis_window.js) partagée avec la coupe météo.
 
 import {
+  classWord,
   openSpace
 } from './lv.js';
 import {
@@ -500,7 +501,7 @@ export function clearSel() {
 function selFill() {
   const el = S?.selEl;
   if (!el) return;
-  const sel = S.selSpace && S.prof ? MapsRender.sia(S.selSpace)[0] : '';
+  const sel = S.selSpace && S.prof ? MapsRender.sia(S.selSpace, classWord)[0] : '';
   if (el.dataset.k === sel) return;
   el.dataset.k = sel;
   const was = !el.hidden;
@@ -533,7 +534,7 @@ function strip() {
   let text = '';
   if (S.prof && S.cursor != null) {
     const i = MapsProfile.at(S.prof, S.cursor),
-      zones = MapsRender.sortAirspacesTopDown(i.zones).map(z => MapsRender.sia(z)[0]);
+      zones = MapsRender.sortAirspacesTopDown(i.zones).map(z => MapsRender.sia(z, classWord)[0]);
     text = [tt(TX.dist, {
       d: i.nm.toFixed(i.nm < 10 ? 1 : 0)
     }), i.alt != null ? tt(TX.planned, {
@@ -607,7 +608,7 @@ export function profileEvents() {
       S.ptipEl.hidden = true;
       return;
     }
-    const l = shown.map(z => MapsRender.sia(z)[0]);
+    const l = shown.map(z => MapsRender.sia(z, classWord)[0]);
     followTip(S.ptipEl, S.profBox, x, y, hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
       n: l.length - 2
     })}` : l[1] || ''), {

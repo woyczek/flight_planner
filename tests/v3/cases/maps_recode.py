@@ -10201,17 +10201,18 @@ def f389(c):
     c.until("() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && !!k.querySelector('.mp-sp-lines p') }", timeout=6000,
             what='the sheet of the space of unknown type')
     c.wait(600)
-    t = c.js("""() => { const k = document.querySelector('.mp-sp-card'), p = [...k.querySelectorAll('.mp-sp-lines p')].map(x => x.textContent.replace(/\\s+/g, ' ').trim()),
+    t = c.js("""async () => { const k = document.querySelector('.mp-sp-card'), p = [...k.querySelectorAll('.mp-sp-lines p')].map(x => x.textContent.replace(/\\s+/g, ' ').trim()),
       li = [...document.querySelectorAll('.mp-lv-list li')].map(x => [x.querySelector('.mp-lv-n')?.textContent, x.querySelector('.mp-lv-name')?.textContent,
         x.getAttribute('aria-label')]), col = [...document.querySelectorAll('.mp-lv-col title')].map(x => x.textContent),
       a = window.__mp.S.lvList.find(x => x.type === 'OTHER');
-      return { p, li, col, tip: MapsRender.sia(a)[0], all: document.querySelector('.mp-lv-wrap').textContent } }""")
+      return { p, li, col, tip: MapsRender.sia(a, (await import('/modules/maps/lv.js')).classWord)[0], all: document.querySelector('.mp-lv-wrap').textContent } }""")
     c.eq(t['p'][:2], ['AQUITAINE TEST 3 · espace aérien', 'Limites : SFC → FL065 · classe D'],
          'the sheet: « <name> · espace aérien », then the limits and the class (red before: « OTHER AQUITAINE TEST 3 »)', what='sheet')
     c.ok(any(n == 'AQUITAINE TEST 3' and (a or '').startswith('AQUITAINE TEST 3 —') for _, n, a in t['li']), str(t['li']),
          'the list of the point: « n · AQUITAINE TEST 3 · … », the code not written')
     c.ok(not t['col'] or 'AQUITAINE TEST 3 SFC|FL065' in t['col'], str(t['col']), 'the block of the stack, its title the same')
-    c.eq(t['tip'], 'AQUITAINE TEST 3 SFC|FL065 D', 'the tooltip (the map, the profile and the label of a chosen space: one writer): the same', what='tooltip')
+    c.eq(t['tip'], 'AQUITAINE TEST 3 SFC|FL065 classe D', 'the tooltip (the map, the profile and the label of a chosen space: one writer): the same, '
+         '« classe D » (lot A)', what='tooltip')
     c.ok('OTHER' not in t['all'], t['all'][:300], 'the code « OTHER » is written nowhere in the sheet')
     if c.width == 390:
         c.shot('F389_standard_390_fr_other.png')
@@ -10249,6 +10250,8 @@ def f390(c):
             what='the tooltip of the profile names the space')
     tip = c.js("() => document.querySelector('.mp-prof .mp-tip').textContent")
     c.ok('OTHER' not in tip, tip, 'the tooltip of the profile: no « OTHER »')
+    c.ok('AQUITAINE TEST 3 SFC|FL065 classe D' in tip and 'R 12 SFC|FL115' in tip, tip,
+         'the tooltip: the space without type writes « classe D » (red before: « … SFC|FL065 D »); the R unchanged')
     if c.width == 390:
         c.shot('F390_standard_390_fr_tip.png')
     # chosen (a first tap on its block): its label over the profile, without « OTHER »
@@ -10256,7 +10259,8 @@ def f390(c):
                 'the block of the space of unknown type is chosen')
     c.wait(600)
     sel = c.js("() => document.querySelector('.mp-spsel span').textContent")
-    c.ok('AQUITAINE TEST 3' in sel and 'OTHER' not in sel, sel, 'the label of the chosen space: its name, no « OTHER »')
+    c.eq(sel, 'AQUITAINE TEST 3 SFC|FL065 classe D', 'the label of the chosen space: its name, no « OTHER », « classe D » (red before: « D »)',
+         what='label')
     if c.width == 390:
         c.shot('F390_standard_390_fr_label.png')
     # then its list (« Fiche »): the line « classe D »

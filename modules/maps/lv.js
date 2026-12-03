@@ -69,6 +69,11 @@ export const dayText = v => {
     m = /^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+Z?)?$/.exec(s);
   return m ? fmtDateZ(`${m[1]}T00:00:00Z`, S.ctx?.lang?.() || 'fr').split(' ')[0] || s.slice(0, 32) : s.slice(0, 32);
 };
+/** Le mot de la classe d'un espace dans la langue de l'écran (« classe D ») : ce que MapsRender.shownClass écrit quand le type ne
+ *  l'est pas (liste du point, bulles, étiquette de l'espace choisi). */
+export const classWord = c => tt(TX.spClass, {
+  c
+});
 /** Sept lignes au plus dans la fiche, puis « n autres » (SOG-0163). */
 const CARD_LINES = 7; // (avant les rubriques : la fiche ne se coupe plus à sept lignes)
 /** Les lignes d'une rubrique montrées (horaires, remarques…), le reste sous « n autres ». */
@@ -329,10 +334,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
       lim = x.lower == null && x.upper == null ? '' : MapsRender.siaPair(x.lower, x.upper),
       // « plafond déduit » : dit dans la fiche (un toucher), jamais sur la coupe (la valeur vient d'aerodb, qui plafonne la classe E sous la A)
       deduced = x.capped === 'classA' ? tt(TX.ceilingDeduced) : '',
-      // un espace sans type écrit : « classe D », jamais « D » seul, qui se lit « zone dangereuse » (l'ergonome, 03/12)
-      tail = [lim, x.cls && !MapsRender.shownType(x) ? tt(TX.spClass, {
-        c: x.cls
-      }) : x.cls, deduced].filter(Boolean).join(' · '),
+      tail = [lim, MapsRender.shownClass(x, classWord), deduced].filter(Boolean).join(' · '), // « classe D » sans type écrit
       note = [x.act, x.info, deduced].filter(Boolean).join(' · ');
     return `<li data-i="${i}" data-open="${S.lvOpen && S.lvOpen === x ? 1 : 0}" tabindex="0" role="button" aria-label="${esc(`${name} — ${tt(TX.spOpen)}`)}"${note ? ` title="${esc(note)}"` : ''}><span class="mp-lv-n" style="color:${r.col}">${i + 1}</span><span class="mp-lv-txt"><b class="mp-lv-name">${esc(name)}</b>${tail ? `<span class="mp-lv-lim f-muted">${esc(tail)}</span>` : ''}</span></li>`;
   }).join('');

@@ -42,6 +42,7 @@ import {
   setCursor
 } from './profile_view.js';
 import {
+  classWord,
   showLvAt,
   closeLv
 } from './lv.js';
@@ -235,12 +236,12 @@ export function tipAt(x, y, lat = null, lon = null, tap = false) {
     n: Math.round(S.gc.nm)
   })];
   const z = (S.zoneHits || []).find(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
-  if (z) return [...MapsRender.sia(z.a), alsoTip(z.a, lat == null ? llAt(x, y) : {
+  if (z) return [...MapsRender.sia(z.a, classWord), alsoTip(z.a, lat == null ? llAt(x, y) : {
     lat,
     lon
   })];
   if (lat == null) return null;
-  const l = MapsRender.airspacesAt(S.data?.data?.airspaces || [], lat, lon).map(a => MapsRender.sia(a)[0]);
+  const l = MapsRender.airspacesAt(S.data?.data?.airspaces || [], lat, lon).map(a => MapsRender.sia(a, classWord)[0]);
   return l.length ? [l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
     n: l.length - 2
   })}` : l[1] || ''] : null;
