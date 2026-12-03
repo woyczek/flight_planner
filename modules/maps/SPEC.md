@@ -1099,6 +1099,7 @@ follow the relief, so the crossings change with it.
   A space chosen on the profile (`.mp-spsel`) is not said again (SOG-0790): the tooltip names only the OTHER spaces of the point, there
   is none when no other is there. In every state the tooltip stays in the plot, right of the vertical axis and above the ground line and its
   distance marks (the marks of the axes stay readable), on an opaque background (`--sog-surface`): the line of the profile never crosses its text.
+  Its lines are all in normal weight: their order (the order of entry along the route) says nothing a bold would.
 - **API**: `build(points, { levelFt, profile, airspaces, elevation, mora })`, `draw(ctx, cut, { W, H, scale, window })` →
   geometry, `xOf(geo, s)`, `sOf(geo, x)`, `at(cut, s)`, `posAt(cut, s)`, `nearest(cut, toC, x, y, maxPx)`; distances in
   metres, altitudes in feet.

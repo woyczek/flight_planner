@@ -4418,7 +4418,8 @@ _F387_TIP_JS = """() => { const S = window.__mp.S, t = S.ptipEl, g = S.geo, r = 
   return { hidden: t.hidden, text: t.hidden ? '' : t.innerText.replace(/\\s+/g, ' ').trim(), cut: !t.hidden && [...t.children].some(d => d.scrollWidth > d.clientWidth + 1),
     bottom: Math.round(b.bottom - r.top), ground: Math.round(g.H - g.padB - (g.ticks && g.ticks.length ? 18 : 0)), left: Math.round(b.left - r.left), axis: Math.round(g.padL),
     bg: (() => { const p = document.createElement('i'); p.style.color = 'var(--sog-surface)'; t.parentNode.append(p); const want = getComputedStyle(p).color; p.remove();
-      const got = getComputedStyle(t).backgroundColor; return [got === want, got] })() } }"""
+      const got = getComputedStyle(t).backgroundColor; return [got === want, got] })(),
+    weight: t.hidden ? [] : [...t.children].map(d => +getComputedStyle(d.querySelector('b') || d).fontWeight) } }"""
 _F387_CROSSED_JS = "() => window.__mp.S.prof.crossed.map(x => `${x.a.type} ${x.a.name}`)"
 _F387_LONG = 'AQUITAINE PARTIE OUEST DE TEST POUR UNE LIGNE LONGUE 8'
 
@@ -4462,6 +4463,9 @@ def f387(c):
     c.ge(t['left'], t['axis'], '(c) right of the vertical axis, as when a space is chosen', what='tip left (c)')
     c.le(t['bottom'], t['ground'], '(c) above the ground line and its distance marks (25, 50, 75 …)', what='tip bottom (c)')
     c.ok(t['bg'][0], str(t['bg']), '(c) an opaque background, the surface of the design: the line of the profile does not cross the text')
+    # the ergonomist (3 Dec 2026): the bold of the first line said nothing (the first space entered along the route): every line normal
+    # (red before: 700 on the first)
+    c.ok(t['weight'] and all(w < 600 for w in t['weight']), str(t['weight']), '(c) every line of the tip in normal weight')
     if c.width == 390 and c.lang == 'fr':
         c.shot('F387_standard_390_fr_c.png')
     # (b) the R chosen, the D at the same point: the tip says the D only, above the ground line even with the pointer near the ground
@@ -4473,6 +4477,7 @@ def f387(c):
     c.le(t['bottom'], t['ground'], '(b) the tip stays above the ground line and its distance marks', what='tip bottom')
     c.ge(t['left'], t['axis'], '(b) and right of the vertical axis: its marks (« 2000 ft ») stay readable', what='tip left')
     c.ok(t['bg'][0], str(t['bg']), '(b) an opaque background, the surface of the design')
+    c.ok(t['weight'] and all(w < 600 for w in t['weight']), str(t['weight']), '(b) its line in normal weight, though it is now the first')
     if c.width == 390 and c.lang == 'fr':
         c.shot('F387_standard_390_fr_b.png')
     # (a) the chosen space alone under the pointer: it is named once, by the label (« Fiche »), no tip (red before: the tip said it again)
