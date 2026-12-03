@@ -816,6 +816,8 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      // V3 maps (SOG-0790, l'ergonome) : l'espace choisi n'a pas d'étiquette dans le tracé (son bandeau le nomme, son contour épais le désigne)
+      if (select && a === select && !a.airway) continue;
       const mid = Math.round((i0 + i1) / 2);
       let entered = false;
       if (strictLabels && data.plan?.alt)
@@ -835,6 +837,8 @@
         text: a.airway ? String(a.name) : (n => abbrev ? n : `${a.type} ${n}`)(String(a.name ?? '').toUpperCase().startsWith(`${String(a.type ?? '').toUpperCase()} `) ?
           String(a.name).slice(String(a.type).length + 1) : a.name),
         sub: limits ? `${a.lower || 'SFC'} – ${a.upper || 'UNL'}` : '',
+        // V3 maps (SOG-0790) : l'étiquette d'un espace ne dépasse pas sa boîte (« … ») ; une voie garde sa largeur (SOG-0760 d)
+        fit: !a.airway,
         xa,
         xb,
         w: xb - xa
@@ -920,6 +924,15 @@
     // dessous, puis première place libre en balayant la coupe (trait de rappel vers la bande) ; faute de
     // place, posé quand même dans la bande.
     ctx.textAlign = 'center';
+    /** V3 maps (SOG-0790) : un texte d'étiquette d'espace à la largeur max (px), coupé par « … » ; un texte court (un numéro, « 61 »)
+     *  ne change pas ; le nom entier reste dans la bulle et la ligne sous le tracé. */
+    const fitText = (t, max) => {
+      t = String(t || '');
+      if (t.length <= 4 || ctx.measureText(t).width <= max) return t;
+      let n = t.length - 1;
+      while (n > 1 && ctx.measureText(`${t.slice(0, n).trimEnd()}…`).width > max) n--;
+      return `${t.slice(0, n).trimEnd()}…`;
+    };
     const iL = padL,
       iR = W - padR,
       iT = padT,
@@ -949,6 +962,10 @@
     if (more) pl.add(more); // la case « +n » : réservée avant tout
     // les classes non réglementées en dernier : leurs étiquettes passent après celles des espaces à respecter
     for (const l of labels.sort((a, b) => (a.soft - b.soft) || (strictLabels ? (b.entered - a.entered) || (b.w - a.w) : b.w - a.w))) {
+      if (l.fit) {
+        l.text = fitText(l.text, l.w - 8 * scale);
+        l.sub = fitText(l.sub, l.w - 8 * scale);
+      }
       const w = Math.max(ctx.measureText(l.text).width, ctx.measureText(l.sub).width) + 8 * scale,
         hgt = f * (l.sub ? 2.3 : 1.4);
       /** Abscisse d'étiquette ramenée dans le cadre. */
