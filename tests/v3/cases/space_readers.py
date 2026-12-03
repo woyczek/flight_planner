@@ -267,19 +267,83 @@ def _ukmil_case(c, name, kind, lower, upper):
     got = _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: arg }, 'ukmil_enr52.geojson').airspaces;", feature)
     c.eq(len(got), 1, 'one space read', what='count')
     c.eq(_pick(got[0], ('type', 'name', 'key', 'lower', 'upper')) | {'points': len(got[0]['rings'][0])},
-         {'type': kind, 'name': name, 'key': name, 'lower': lower, 'upper': upper, 'points': 4}, 'the kind, name, identifier, limits as published and outline in the base', what=f'ukmil {kind}')
+         {'type': kind, 'name': name, 'key': name, 'lower': lower, 'upper': upper, 'points': 4}, 'the kind, name, identifier, limits (written like every limit) and outline in the base', what=f'ukmil {kind}')
 
 
 @case('K1243', 'Space readers, UK Military AIP: a Low Flying Area is a MOA in the base, from the surface to 2000 feet above the ground', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
 def k1243(c):
-    _ukmil_case(c, 'LFA 99T', 'MOA', 'SFC', '2000 FT AGL')
+    _ukmil_case(c, 'LFA 99T', 'MOA', 'SFC', '2000 ft ASFC')
 
 
 @case('K1244', 'Space readers, UK Military AIP: a Valley Aerial Tactics Area is a TRA in the base, between two flight levels', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
 def k1244(c):
-    _ukmil_case(c, 'VATA NORTH', 'TRA', 'FL100', 'FL285')
+    _ukmil_case(c, 'VATA NORTH', 'TRA', 'FL 100', 'FL 285')
 
 
 @case('K1245', 'Space readers, UK Military AIP: the Thames Valley Avoidance Area is an area to avoid R in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
 def k1245(c):
-    _ukmil_case(c, 'TVAA (Thames Valley Avoidance Area)', 'R', 'SFC', '2000 FT AGL')
+    _ukmil_case(c, 'TVAA (Thames Valley Avoidance Area)', 'R', 'SFC', '2000 ft ASFC')
+
+
+# ---------------------------------------------------------------- SOG-0783: the remarks and the published limits of the GeoJSON airspaces
+def _published(properties):
+    ring = [[1.0, 45.0], [2.0, 45.0], [2.0, 46.0], [1.0, 46.0], [1.0, 45.0]]
+    return {'type': 'Feature', 'properties': properties, 'geometry': {'type': 'Polygon', 'coordinates': [ring]}}
+
+
+@case('K1300', 'Space readers, GeoJSON airspaces: the remarks of the file reach the base (NAV CANADA and UK Military AIP: approximate outline, ceiling set by NOTAM, nature of the area), line by line; a `remarks` that is not a text is ignored, an empty one writes nothing, a very long one is bounded', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0783 (found by AeroDB with SOG-0782): the generic GeoJSON branch of shared/aero_sources.js never kept `remarks`, so the pilot was not told of an approximate outline')
+def k1300(c):
+    _tools()
+    import navcan_dah as N
+    ring = [(45.0, 1.0), (45.0, 2.0), (46.0, 2.0), (45.0, 1.0)]
+    navcan = N.geojson([{'type': 'R', 'designator': 'CYR990', 'name': 'CYR990 INVENTED', 'rings': [ring], 'upper': 'FL 230', 'lower': 'SFC', 'time': 'By NOTAM', 'agency': 'INVENTED',
+                         'remark': 'contour approché (limites décrites en toutes lettres dans le DAH : segments droits) — plafond fixé par NOTAM'}])['features']
+    ukmil = [f for f in _ukmil()['features'] if f['properties']['name'] == 'TVAA (Thames Valley Avoidance Area)']
+    c.ok(ukmil[0]['properties']['remarks'].startswith('zone d’évitement'), ukmil[0]['properties']['remarks'], 'the UK converter writes the nature of the area in `remarks`')
+    odd = [_published({'type': 'R', 'name': 'ODD OBJECT', 'remarks': {'a': 1}}), _published({'type': 'R', 'name': 'ODD EMPTY', 'remarks': '   '}), _published({'type': 'R', 'name': 'ODD NONE'}),
+           _published({'type': 'R', 'name': 'ODD LONG', 'remarks': 'x' * 100000}), _published({'type': 'R', 'name': 'ODD LINES', 'remarks': 'first  line\nsecond line'})]
+    got = _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: arg }, 'invented.geojson').airspaces;", navcan + ukmil + odd)
+    rem = {a['name']: a.get('rem') for a in got}
+    c.eq(rem['CYR990 INVENTED'], ['contour approché (limites décrites en toutes lettres dans le DAH : segments droits) — plafond fixé par NOTAM'], 'NAV CANADA: the remarks of the fiche are in the base', what='navcan')
+    c.eq(rem['TVAA (Thames Valley Avoidance Area)'], [ukmil[0]['properties']['remarks']], 'UK Military AIP: the remarks of the area are in the base', what='ukmil')
+    c.eq([rem['ODD OBJECT'], rem['ODD EMPTY'], rem['ODD NONE']], [None, None, None], 'not a text, blank or absent: nothing is written', what='odd')
+    c.eq([len(rem['ODD LONG']), len(rem['ODD LONG'][0])], [1, 400], 'a very long remark: one line of 400 signs at most', what='long')
+    c.eq(rem['ODD LINES'], ['first line', 'second line'], 'one entry a line, spaces collapsed', what='lines')
+
+
+@case('K1301', 'Space readers, GeoJSON airspaces: a limit published as a text is read as a value, a unit and a reference and written like every limit (« FL 100 », « 2000 ft ASFC », « 5000 ft AMSL », « SFC », « UNL »); a text outside this closed grammar stays as published', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0783 (the ergonomist, 3 Dec 2026): one notion, one writing; a limit that cannot be read stays as it is published, never guessed')
+def k1301(c):
+    table = [('FL100', 'FL 100'), ('FL 285', 'FL 285'), ('fl65', 'FL 65'), ('2000 FT AGL', '2000 ft ASFC'), ('2000FT AGL', '2000 ft ASFC'), ('5000 ft AMSL', '5000 ft AMSL'), ('3500 FT ALT', '3500 ft AMSL'),
+             ('1500 FT MSL', '1500 ft AMSL'), ('2000 ft ASFC', '2000 ft ASFC'), ('Surface', 'SFC'), ('GND', 'SFC'), ('Unlimited', 'UNL'),
+             ('2000 FT', '2000 FT'), ('250 FT MSD', '250 FT MSD'), ('13,500 FT AGL', '13,500 FT AGL'), ('By NOTAM', 'By NOTAM'), ('FL100 - FL200', 'FL100 - FL200'), ('FL 7', 'FL 7'), ('FL1000', 'FL1000'), ('', '')]
+    feats = [_published({'type': 'R', 'name': f'L{i}', 'lower': text, 'upper': text}) for i, (text, _) in enumerate(table)]
+    got = _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: arg }, 'invented.geojson').airspaces;", feats)
+    byname = {a['name']: (a['lower'], a['upper']) for a in got}
+    c.eq([(table[i][0], byname[f'L{i}']) for i in range(len(table))], [(text, (want, want)) for text, want in table], 'floor and ceiling alike', what='limits')
+
+
+@case('K1302', 'Gains of version 34 (SOG-0783): the remarks are offered to a country by the SOURCE of its file (NAV CANADA, UK Military AIP), one line each in the words of the ergonomist; a country without that source is offered nothing; the sources of the two lines are those of the files whose airspace reader writes `remarks`', 'K', static=True,
+      rule='SOG-0783 (the ergonomist, 3 Dec 2026): « La portée se lit des SOURCES, jamais d’une liste de zones recopiée. Un cas la compare. Un pays ne passe pas en « relecture possible » pour une source qu’il n’a pas. »')
+def k1302(c):
+    _tools()
+    import re as _re
+    sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
+    import base_gains as BG
+    import base_sources as BS
+    lines = [g for g in BG.GAINS if g.get('since') == 34]
+    c.eq([(g['kind'], g.get('sources'), 'zones' in g, g['label']) for g in lines], [
+        ('absent', ('navcan',), False, ['remarques des zones (absentes aujourd’hui)', 'remarks of the areas (not there today)', 'Hinweise der Gebiete (heute nicht vorhanden)', 'observaciones de las zonas (hoy ausentes)']),
+        ('absent', ('ukmil',), False, ['remarques des espaces militaires (absentes aujourd’hui)', 'remarks of the military airspaces (not there today)', 'Hinweise der militärischen Lufträume (heute nicht vorhanden)', 'observaciones de los espacios militares (hoy ausentes)'])],
+        'two lines, kind absent, scoped by source, the words in the four languages', what='lines')
+    writers = {}
+    for module in sorted((ROOT / 'tools').glob('*.py')):
+        src = module.read_text(encoding='utf-8')
+        if _re.search(r"'remarks': z\['remark'\]", src):      # an airspace reader that writes remarks into its GeoJSON
+            writers[module.stem] = {'navcan_dah': 'zones/ca/navcan_dah.geojson', 'ukmil_aip': 'zones/gb/ukmil_enr52.geojson'}.get(module.stem)
+    c.eq(sorted(writers), ['navcan_dah', 'ukmil_aip'], 'the airspace readers that write remarks (a new one is to be added to the table of gains)', what='readers')
+    c.eq(sorted(BS.file_source(rel)['source'] for rel in writers.values()), sorted(s for g in lines for s in g['sources']), 'the sources of the two lines are the sources of the files of those readers', what='scope')
+    redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True)['redo'] if g['id'].startswith('v34')]
+    c.eq([redo('ca', 33, ['navcan']), redo('gb', 33, ['ukmil', 'nats']), redo('gb', 33, ['nats']), redo('ca', 33, ['openaip']), redo('us', 33, ['faa', 'faaclass']), redo('ca', 34, ['navcan'])],
+         [['v34-navcan-remarks'], ['v34-ukmil-remarks'], [], [], [], []], 'offered by the source held, once; never to a country without it', what='offered')
