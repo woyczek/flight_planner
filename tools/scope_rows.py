@@ -54,6 +54,7 @@ def listed_row(airports, reader, gesture_if_idle, sources):
 SPACE_TYPES = ('airspace', 'prd')
 SPACE_SORTS = {'airspace': ('FIR', 'UIR', 'CTA', 'TMA', 'CTR', 'FRA', 'other'), 'prd': ('P', 'R', 'D', 'TRA', 'TSA', 'MOA', 'W', 'A', 'other')}      # les clés FERMÉES des comptes ; `other` : le reste du type (airspace : RMZ, TMZ, ATZ, SIV…)
 SPACE_OWED = {'airspace': ('FIR', 'CTA', 'TMA', 'CTR'), 'prd': ('P', 'R', 'D')}
+SPACE_COUNTED = {'airspace': ('UIR', 'FRA'), 'prd': ('TRA', 'TSA', 'MOA', 'W', 'A')}      # comptées quand un cas les prouve, jamais manquantes (la colonne Lecteur)
 PRD_OTHER = ('SUR', 'PRN', 'CBA', 'MTR', 'FBZ', 'PJE')      # les autres zones d'ENR 5 (survol interdit, parcs, zones temporaires, routes militaires, parachutage) : comptées dans `other` de « prd »
 # La source d'un espace de la base (`src`) → la source OFFICIELLE qu'elle désigne, ou le repli. « geojson » ne dit pas de quel éditeur (FAA, NAV CANADA, UK Mil) : la zone le dit (limite acceptée par l'ergonome).
 OFFICIAL_SRC = {'sia': 'sia', 'dircam': 'dircam', 'dfs': 'dfs'}

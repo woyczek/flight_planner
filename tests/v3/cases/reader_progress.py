@@ -199,3 +199,50 @@ def k799(c):
     c.eq({z: (v['done'], v['n']) for z, v in states.items() if z in ('fr', 'gb', 'us', 'be', 'pt')}, {'fr': (3, 3), 'gb': (3, 3), 'us': (3, 3), 'be': (1, 2), 'pt': (0, 3)}, 'the degrees: « {read} kinds read of {n} known »', what='degrees')
     private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'password', 'token', 'deposit', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
     c.eq(private, [], 'nothing private: codes, kinds, counts, the id of an entry of the register', what='public')
+
+
+@case('K1247', 'Reader progress, SOG-0782 (c) (1): the layers « Spaces » and « P R D zones » from the register of the official space readers and the table of the references — the owed kinds (FIR, CTA, TMA, CTR; P, R, D) are the same for every State and are a CAPACITY proved by a case; UIR, free route, TRA, TSA, MOA, W and A enter the degree when proved and are never missing; `up-to-date` / `to-resume` (kinds-unread) with a reader; without one, `to-do` only where the table of the references knows the State, no line otherwise',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0782 (c) (the ergonomist, 3 Dec 2026): two types, the same owed kinds for every State, a proved kind is a capacity of the reader; « to do » is not every State')
+def k1247(c):
+    _tools()
+    from aip import progress as P
+    reg = [{'id': 'all', 'zones': ('xa',), 'reader': 'r1', 'publisher': 'A', 'proofs': {k: 'K0' for k in ('FIR', 'CTA', 'TMA', 'CTR', 'UIR', 'P', 'R', 'D', 'MOA')}},
+           {'id': 'part', 'zones': ('xb',), 'reader': 'r2', 'publisher': 'B', 'proofs': {'CTR': 'K0', 'FRA': 'K0', 'R': 'K0'}},
+           {'id': 'a', 'zones': ('xc',), 'reader': 'r3', 'publisher': 'C', 'proofs': {'FIR': 'K0', 'CTA': 'K0'}}, {'id': 'b', 'zones': ('xc',), 'reader': 'r4', 'publisher': 'D', 'proofs': {'TMA': 'K0', 'CTR': 'K0'}},
+           {'id': 'prdonly', 'zones': ('xd',), 'reader': 'r5', 'publisher': 'E', 'proofs': {'P': 'K0'}}, {'id': 'counted', 'zones': ('xe',), 'reader': 'r6', 'publisher': 'F', 'proofs': {'UIR': 'K0'}},
+           {'id': 'junk', 'zones': 7, 'proofs': []}, 'junk']
+    refs = {'xa': {'documents': []}, 'xb': {}, 'xf': {'documents': []}, 'xd': {'procedures': {'SID': 1}}, 'xg': [1], 5: {}}
+    air, prd = P.derive_spaces(reg, 'airspace', refs), P.derive_spaces(reg, 'prd', refs)
+    brief = lambda r: (r['state'], r['cause'], r['done'], r['n'], r['read'], r['unread'])
+    c.eq(brief(air['xa']), ('up-to-date', 'all-read', 5, 5, ['FIR', 'CTA', 'TMA', 'CTR', 'UIR'], []), 'every owed kind proved, UIR counted because proved: up to date, 5 of 5', what='up to date')
+    c.eq((brief(air['xb']), brief(air['xc'])), (('to-resume', 'kinds-unread', 2, 5, ['CTR', 'FRA'], ['FIR', 'CTA', 'TMA']), ('up-to-date', 'all-read', 4, 4, ['FIR', 'CTA', 'TMA', 'CTR'], [])),
+         'a reader that misses owed kinds is to resume and a proved free route enters the degree; two readers of one State add their proofs', what='resume and union')
+    c.eq((brief(prd['xa']), brief(prd['xb']), brief(prd['xd'])), (('up-to-date', 'all-read', 4, 4, ['P', 'R', 'D', 'MOA'], []), ('to-resume', 'kinds-unread', 1, 3, ['R'], ['P', 'D']), ('to-resume', 'kinds-unread', 1, 3, ['P'], ['R', 'D'])),
+         'the same rules for the zones P R D', what='prd')
+    c.eq((brief(air['xd']), brief(air['xe']), brief(air['xf'])), (('to-do', 'reader-to-write', 0, 4, [], ['FIR', 'CTA', 'TMA', 'CTR']), ('to-resume', 'kinds-unread', 1, 5, ['UIR'], ['FIR', 'CTA', 'TMA', 'CTR']), ('to-do', 'reader-to-write', 0, 4, [], ['FIR', 'CTA', 'TMA', 'CTR'])),
+         'a State that the references know and no reader of the type: to do; a counted kind alone still leaves the owed ones to read', what='to do')
+    c.eq((sorted(air), sorted(prd), 'xg' in air, 'xa' in air and air['xa']['referenced'], air['xc']['referenced'], air['xc']['source'], air['xc']['reads']), (['xa', 'xb', 'xc', 'xd', 'xe', 'xf'], ['xa', 'xb', 'xd', 'xf'], False, True, False, 'a', 'sorts'),
+         'no line where nothing is (a State neither known nor read, a junk reference); a reader says its State even outside the references', what='lines')
+
+
+@case('K1248', 'Reader progress, SOG-0782 (c) (2): the register of the official space readers cites a case that exists for every kind it claims, claims only the kinds of the two types, and the COMMITTED layers of frame/aerodb/reader_progress.json say France, the United Kingdom and Spain complete, Germany and the United States to resume for the spaces of ENR 2; openAIP and X-Plane are in no layer',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0782 (c): a kind of a reader is proved by a case on invented data, official readers only')
+def k1248(c):
+    _tools()
+    import re
+    import scope_rows
+    import space_register
+    ids = set()
+    for path in sorted((ROOT / 'tests' / 'v3' / 'cases').glob('*.py')):
+        ids |= set(re.findall(r"^@case\('(\w+)'", path.read_text(encoding='utf-8'), re.M))
+    allowed = {k for t in scope_rows.SPACE_TYPES for k in scope_rows.SPACE_OWED[t] + scope_rows.SPACE_COUNTED[t]}
+    missing = [(e['id'], k, v) for e in space_register.READERS for k, v in e['proofs'].items() if v not in ids]
+    c.eq((missing, [(e['id'], k) for e in space_register.READERS for k in e['proofs'] if k not in allowed]), ([], []), 'every proof is a case of the repository and every kind is of the two types', what='proofs')
+    c.eq(sorted(e['id'] for e in space_register.READERS), ['dfs', 'enaire', 'faa', 'nats', 'navcan', 'sia', 'ukmil'], 'the official readers only: no openAIP, no X-Plane', what='official')
+    table = json.loads((ROOT / 'frame' / 'aerodb' / 'reader_progress.json').read_text(encoding='utf-8'))
+    got = {t: {z: (r['state'], r['done'], r['n']) for z, r in table[t]['states'].items() if r['reads']} for t in scope_rows.SPACE_TYPES}
+    c.eq(got['airspace'], {'de': ('to-resume', 2, 4), 'es': ('up-to-date', 5, 5), 'fr': ('up-to-date', 6, 6), 'gb': ('up-to-date', 6, 6), 'us': ('to-resume', 2, 4)}, 'the spaces of ENR 2 of the States with a reader', what='airspace layer')
+    c.eq(got['prd'], {'ca': ('to-resume', 4, 5), 'de': ('to-resume', 2, 3), 'es': ('up-to-date', 6, 6), 'fr': ('up-to-date', 4, 4), 'gb': ('up-to-date', 7, 7), 'us': ('up-to-date', 6, 6)}, 'the zones P R D of the States with a reader', what='prd layer')
+    c.eq((table['airspace']['sections'], table['prd']['sections'], table['schema']), (['FIR', 'CTA', 'TMA', 'CTR', 'UIR', 'FRA'], ['P', 'R', 'D', 'TRA', 'TSA', 'MOA', 'W', 'A'], 1), 'the closed lists of kinds of the two layers', what='sections')
