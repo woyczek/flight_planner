@@ -334,13 +334,43 @@
       }
       return c;
     };
+    /** Cadre d'un anneau [[lat, lon]…]. */
+    const ringBox = ring => ring.reduce((b, [la, lo]) => ({ s: Math.min(b.s, la), n: Math.max(b.n, la), w: Math.min(b.w, lo), e: Math.max(b.e, lo) }),
+      { s: Infinity, n: -Infinity, w: Infinity, e: -Infinity });
+    /** Vrai si le côté (y0, x0) → (y1, x1) entre dans la boîte, bords compris (découpage de Liang-Barsky). */
+    const sideEnters = (y0, x0, y1, x1) => {
+      let t0 = 0,
+        t1 = 1;
+      const clip = (p, q) => { // le long du côté, p·t <= q
+        if (!p) return q >= 0;
+        if (p < 0) t0 = Math.max(t0, q / p);
+        else t1 = Math.min(t1, q / p);
+        return t0 <= t1;
+      };
+      return clip(x0 - x1, x0 - box.w) && clip(x1 - x0, box.e - x0) && clip(y0 - y1, y0 - box.s) && clip(y1 - y0, box.n - y0);
+    };
+    /** L'anneau devant la boîte de la route (SOG-0800 : un grand espace autour d'une route courte n'y a AUCUN sommet) : '' hors d'elle ; 'part', un de ses côtés
+     *  y entre ; 'all', il la contient entière — tous les échantillons y sont, aucun à tester. Son cadre d'abord, les côtés seulement si les cadres se touchent.
+     *  Un anneau de plus de 180° de longitude passe l'antiméridien (ses côtés lus en degrés droits feraient le tour du monde) : retenu par un sommet seulement. */
+    const ringOnBox = ring => {
+      const b = ringBox(ring);
+      if (b.n < box.s || b.s > box.n || b.e < box.w || b.w > box.e) return '';
+      if (b.e - b.w > 180) return ring.some(([la, lo]) => la > box.s && la < box.n && lo > box.w && lo < box.e) ? 'part' : '';
+      const enters = ring.some(([la, lo], i) => {
+        const [pa, po] = ring[i ? i - 1 : ring.length - 1];
+        return sideEnters(pa, po, la, lo);
+      });
+      return enters ? 'part' : inRing(box.s, box.w, ring) ? 'all' : '';
+    };
     const crossed = [];
     for (const a of airspaces) {
-      const rings = (a.rings || []).filter(r => r.length >= 3 && r.some(([la, lo]) => la > box.s && la < box.n && lo > box.w && lo < box.e));
-      if (!rings.length) continue;
+      const found = (a.rings || []).filter(r => r.length >= 3).map(r => [r, ringOnBox(r)]).filter(x => x[1]);
+      if (!found.length) continue;
+      const whole = found.some(x => x[1] === 'all'),
+        rings = found.map(x => x[0]);
       let start = -1;
       for (let i = 0; i <= n + 1; i++) {
-        const inside = i <= n && rings.some(r => inRing(samples[i].lat, samples[i].lon, r));
+        const inside = i <= n && (whole || rings.some(r => inRing(samples[i].lat, samples[i].lon, r)));
         if (inside && start < 0) start = i;
         if (!inside && start >= 0) {
           crossed.push({

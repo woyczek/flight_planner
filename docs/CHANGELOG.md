@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Studio: the vertical profile keeps a large airspace around a short route** (SOG-0800, case D358; `shared/carto/vertical_profile.js`, the copy the V2 screens still load: map studio, map planner, flight and performance planner, performance sheets) — a space was looked at only when one of its corners lay near the route: a space whose outline crosses the box of the route, or holds it, was missing from the cut. Its frame is compared first, then its sides; a space that holds the whole box is drawn from end to end without testing each sample; an outline across the date line is read as before.
 - Add an unregistered pure VFR source-vector geometry component: preserve curves and subpath breaks, anchor only explicit published reporting points, retain intermediate vertices and warn on incomplete interpretation. Invented cases cover coordinates, refusal and exact bounds. No acquisition wiring or country capability is added.
 - **Test: the source of an airspace from an older base, down to its sheet** (AeroDB; case K1319): a base built before parser 35 is read, then the sheet of Maps is written: an SIA space says « Source : SIA », a GeoJSON one « Source non nommée ».
 - **Serial coding tables: the answer of the bounded child is read by the one reader of untrusted JSON** (AeroDB; case K469): `tools/proc_serial_read.py` no longer writes its own guard; `tools/safe_json.py` refuses `NaN`, `Infinity` and a text nested too deep.
