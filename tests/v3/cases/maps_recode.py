@@ -4217,8 +4217,8 @@ def _open_space_from_profile(c, cond, what):
 def d131(c):
     ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
     zones = [{'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL115', 'azba': True, 'act': 'AZBA', 'admin': 'CCER Bordeaux',
-              'info': 'BORDEAUX ESSAIS 122.9', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
-             {'type': 'P', 'cls': '', 'name': '9', 'key': 'LFP9', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'rings': [ring(44.6, 45.4, 1.9, 2.4)]}]
+              'info': 'BORDEAUX ESSAIS 122.9', 'src': 'sia', 'publisher': 'SIA', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {'type': 'P', 'cls': '', 'name': '9', 'key': 'LFP9', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'publisher': 'SIA', 'rings': [ring(44.6, 45.4, 1.9, 2.4)]}]
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
