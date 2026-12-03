@@ -17,6 +17,7 @@ Bibliothèque standard seulement. Appelé par tools/aero_fetch.py (fournisseur �
 import datetime
 import html as htmllib
 import json
+import math
 import os
 import re
 import sys
@@ -87,7 +88,7 @@ def parse_enr44(page):
 _TOK = re.compile(
     r'<table[^>]*\bid="(?P<route>[A-Z]{1,2}\d{1,4}[A-Z]?)"[^>]*class="ENR-table'
     r'|class="Significant-point-description">(?P<name>[^<]{0,400})</span></td><td colspan="3">(?:\s*(?P<lat>\d+(?:\.\d+)?[NS])\s*(?P<lon>\d+(?:\.\d+)?[EW]))?'
-    r'|class="Route-segment-length">(?P<nm>[\d.]+)\s*NM'
+    r'|class="Route-segment-length">(?P<nm>[\d.]+)\s*NM\s*<'
     r'|class="Route-segment-upper">(?P<up>[^<]*)<'
     r'|class="Route-segment-lower">(?P<lo>[^<]*)<'
     r'|class="Route-segment-mag-track">(?P<trk>\d*)<'
@@ -152,6 +153,8 @@ def parse_enr33(page, *, navaid_page=None, datum=None, datum_reference=None):
             la, lo = dms(m.group('lat') or ''), dms(m.group('lon') or '')
             pt = {**point_label(m.group('name')), 'lat': la, 'lon': lo} if la is not None and lo is not None and route else None
             if pt and prev and pend:
+                if 'nm' not in pend or not math.isfinite(pend['nm']) or pend['nm']<=0:
+                    raise ValueError('ENR 3.3 leg requires a finite positive printed NM distance')
                 lower, upper = level_ft(pend.get('lo')), level_ft(pend.get('up'))
                 facts={k:v for k,v in direction.items() if k not in ('_endpoints','_verticalBounds')}
                 if facts.get('dir') and direction.get('_endpoints')!=[{k:p[k] for k in ('id','lat','lon')} for p in (prev,pt)]:
