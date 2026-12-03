@@ -4391,6 +4391,29 @@ def d134(c):
     c.until("() => window.__mp.S.dpanel === 'lv'", timeout=6000, what='the button opens the sheet')
 
 
+@case('F386', 'Profile: the axis writes a flight level as the list and the label of the chosen space do, « FL100 », never « FL 100 »', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=True,
+      rule='the ergonomist 3 Dec 2026 (SOG-0785, through the relay): « Un niveau de vol s\'écrit « FL100 » partout »')
+def f386(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [{'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL100', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]}]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000, what='the profile crosses the R')
+    c.wait(700)
+    c.js(_TEXTS_JS)   # the texts of the canvases from here: choosing the block draws the profile again
+    c.js("() => { window.__want = 'R'; return true }")
+    _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(_SPACE_CLICK_JS, 5000)), "() => !!document.querySelector('.mp-spsel [data-spfiche]')", 'the block is chosen')
+    c.wait(400)
+    label = c.js("() => document.querySelector('.mp-spsel span').textContent")
+    c.eq(label, 'R 61 SFC → FL100', 'the label of the chosen space writes its ceiling « FL100 »', what='label')
+    fl = sorted({t for t in c.js("() => window.__mpTexts") if re.fullmatch(r'FL\s*\d+', t)})
+    c.ok('FL100' in fl and not [t for t in fl if ' ' in t], str(fl), 'the axis of the profile writes the same level as the label, « FL100 » (red before: « FL 100 »)')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot('F386_standard_390_fr_axis.png')
+
+
 @case('D135', 'Ground panel: a failed reading says why and offers « Try again », which reads the ground alone; « reading… » while it runs; the taxiways are drawn once it is read', 'D',
       tags=('maps',), designs=('standard',), night=False, phone=False, langs4=True,
       rule='SOG-0046 / 0135 refused (« rien »): the launcher started the ground reading and wrote nothing, the failure was swallowed; AeroDb.groundStatus(icao) { state: none | reading | ok | failed, reason, message } and on(change, { ground, groundFailed }): the panel says « Ground not read: <reason> » with the launcher’s message and a « Try again » that calls AeroDb.fetchGround (the ground only, not the procedures); none keeps the sentence and the link to the procedures')

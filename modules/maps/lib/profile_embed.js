@@ -7,6 +7,7 @@
 
 /** Les bibliothèques du profil (scripts classiques, une fois par page) : [variable globale, fichier du dossier du module], dans l'ordre. */
 const LIBS = [
+  ['SogVlimit', '../../../frame/lib/vlimit.js'], // SOG-0785 : l'axe du profil écrit ses niveaux par l'écrivain unique
   ['SiaAero', '../lib/aero_symbols.js'],
   ['MapsRender', '../render.js'],
   ['SiaProfile', '../lib/vertical_profile.js'],
