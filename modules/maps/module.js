@@ -163,8 +163,8 @@ ${ctx.query?.tune ? '<section class="mp-tune f-card" aria-live="off"></section>'
 </div>
 <div class="mp-follow" hidden></div></div>
 <div class="mp-data f-sheet-panel" hidden><div class="mp-dhead f-sheet-head"><div class="mp-chips mp-chips-l">${chip('data-mp="layers"', 'layers', TX.layers, false).replace('class="mp-chip"', 'class="mp-lchip"')}</div><span class="mp-mslot" data-mchip></span><span class="mp-unsaved" data-mp-unsaved hidden title="${T(TX.unsaved)}">${svg('alert', { size: 16 })}<span>${T(TX.unsaved)}</span></span><button type="button" class="mp-grip f-sheet-grip" aria-expanded="true" aria-label="${T(TX.sheetSize)}"><b class="mp-dtitle f-sheet-title"></b></button><div class="mp-chips" role="group" aria-label="${T(TX.segLabel)}"><button type="button" class="mp-whole" hidden title="${T(TX.winWholeHelp)}" aria-label="${T(TX.winWholeHelp)}">${T(TX.winWhole)}</button>${chip('data-view="profile"', 'chart', TX.dataProfile, true)}${chip('data-view="weather" disabled aria-disabled="true"', 'cloud', TX.wxTitle, false)}${chip('data-legend disabled aria-disabled="true"', 'info', TX.legend, false)}</div><button type="button" class="mp-dclose f-sheet-close" data-dclose hidden aria-label="${T(TX.close)}" title="${T(TX.close)}">✕</button></div><div class="mp-legend" role="region" hidden aria-label="${T(TX.legend)}"></div>
-<div class="mp-dprof"><p class="mp-gapnote" hidden role="status"></p><div class="mp-prof" hidden role="img" aria-label="${T(TX.profileLabel)}"><canvas class="mp-pc"></canvas><canvas class="mp-pcur"></canvas>
-<div class="mp-tip f-card" hidden role="tooltip"></div><div class="mp-spsel f-card" hidden></div></div>
+<div class="mp-dprof"><p class="mp-gapnote" hidden role="status"></p><div class="mp-spsel f-card" hidden></div><div class="mp-prof" hidden role="img" aria-label="${T(TX.profileLabel)}"><canvas class="mp-pc"></canvas><canvas class="mp-pcur"></canvas>
+<div class="mp-tip f-card" hidden role="tooltip"></div></div>
 <div class="mp-strip" aria-live="polite"></div></div>
 <div class="mp-dbody f-sheet-body" hidden role="region" tabindex="-1"></div>
 <div class="mp-notes f-muted" aria-live="polite"></div></div>`;

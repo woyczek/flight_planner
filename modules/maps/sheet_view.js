@@ -185,10 +185,15 @@ export function sheetFit() {
       0
     )); // la liste des espaces sur un téléphone : sa dernière ligne ne touche pas le bord (bordures de la feuille et de la liste, SOG-0364)
   }
-  let def = Math.min(Math.round(Math.max(tokLen(S.sheetTok?.def || '30%', vh), tokLen(S.sheetTok?.min || '170px', vh))), exp);
+  // le bandeau de l'espace choisi (SOG-0790), une ligne au-dessus du tracé : la feuille grandit d'autant, la carte cède la hauteur ;
+  // à la moitié de la vue (le plafond), c'est le tracé qui cède sa ligne
+  const band = drawingShown() === 'profile' && S.selEl && !S.selEl.hidden ? S.selEl.offsetHeight + (parseFloat(getComputedStyle(S.selEl)
+    .marginBottom) || 0) : 0;
+  if (band && !S.dpanel) exp = Math.min(half, exp + band);
+  let def = Math.min(Math.round(Math.max(tokLen(S.sheetTok?.def || '30%', vh), tokLen(S.sheetTok?.min || '170px', vh))) + band, exp);
   // un téléphone : le dessin (le profil, la coupe) garde 180 px de hauteur lisible, sinon il ne s'ouvre pas (SOG-0363) — la carte garde sa moitié, la place du dessin est ce qui reste
   if (innerWidth < 1000 && innerHeight > innerWidth && drawingShown()) { // un téléphone en portrait (en paysage la feuille est une colonne)
-    const need = S.dheadEl.offsetHeight + 184; // 180 px de dessin, et les bordures
+    const need = S.dheadEl.offsetHeight + 184 + band; // 180 px de dessin, et les bordures (et le bandeau de l'espace choisi)
     if (exp >= need) def = Math.max(def, need);
     else if (S.sh.pos !== 'collapsed' && !userKept()) queueMicrotask(() => S?.sh.pos !== 'collapsed' && !userKept() && S.sh.set(
       'collapsed', true)); // le geste du pilote l'emporte

@@ -156,11 +156,15 @@ export function stay(k) {
 }
 /** Vrai pour un événement souris qui suit un toucher (compatibilité) : ce n'est pas un survol. */
 export const fromTouch = e => !!e?.sourceCapabilities?.firesTouchEvents || performance.now() - keep.touchAt < 1000;
-/** Infobulles et carte d'un point fermées (un mouvement de la carte, un toucher ailleurs). */
-export function hideTips() {
+/** Infobulles et carte d'un point fermées (un mouvement de la carte, un toucher ailleurs). mapOnly : celles de la carte seulement —
+ *  la carte remise à taille par le module (la feuille qui grandit du bandeau de l'espace choisi, SOG-0790) : le tracé n'a pas bougé,
+ *  sa bulle reste. */
+export function hideTips(mapOnly = false) {
   if (S?.cardEl && !S.cardEl.hidden) S.cardEl.hidden = true;
-  for (const k of ['map', 'prof']) stay(k);
+  stay('map');
   if (S?.tipEl) S.tipEl.hidden = true;
+  if (mapOnly) return;
+  stay('prof');
   if (S?.ptipEl) S.ptipEl.hidden = true;
 }
 
