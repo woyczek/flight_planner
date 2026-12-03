@@ -13870,3 +13870,164 @@ def a422(c):
         c.eq(c.doc('cache/data/scope.json'), scope, f"a {mode} load of a backup that carries a table leaves this device's table as it was", what=f'table after {mode}')
     c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'the coverage of the backup was taken by the replace load (a file of cache/data/ stays in a backup)', what='coverage taken')
     c.check_errors()
+
+
+_RD_LONG = 'tools/lecteur_invente_au_nom_tres_long_sans_aucune_espace_qui_depasserait_un_telephone_b.py'
+
+
+def _rd_org(org):
+    """An INVENTED organisation folder for the readers to fix: nothing of any workstation. Q-0901 to Q-0903 are the three states, Q-0904 is closed, Q-0905 has no remark, Q-0906 is an ordinary
+    point to decide, Q-0907 has a file that is not a text and a control character."""
+    two = ['Pris en compte', 'Relivré']
+    q = lambda **kw: {'since': '2026-12-01', 'options': two, 'section': 'lecteurs', **kw}
+    questions = {
+        'Q-0901': q(question='Un lecteur inventé coupe un nom de point en deux.', file='tools/lecteur_invente_a.py', closes='un cas sur un document inventé'),
+        'Q-0902': q(question='Un second lecteur inventé perd une altitude.', file=_RD_LONG, closes='la même altitude lue deux fois', blocks='le terrain inventé ZZZZ'),
+        'Q-0903': q(question='<img src=x onerror=window.__pwn=1>', file='<b>f</b>', closes='x' * 700),
+        'Q-0904': q(question='Une remarque fermée.', file='f', closes='c', closed=True, closedNote='résolue'),
+        'Q-0905': q(file='tools/sans_remarque.py'),
+        'Q-0906': {'since': '2026-12-01', 'question': 'Un point à trancher ordinaire ?', 'options': ['Oui', 'Non']},
+        'Q-0907': q(question='Une remarque\x07 sans fichier.', file=5, closes='c', autre='un champ que le constructeur ne copie pas')}
+    org.mkdir(exist_ok=True)
+    (org / 'BACKLOG.md').write_text('# Backlog\n', encoding='utf-8')
+    (org / 'DECISIONS_A_PRENDRE.json').write_text(json.dumps({'questions': questions}), encoding='utf-8')
+    answers = {'Q-0902': {'choice': 0, 'text': 'vu, mot d’avant', 'at': '2026-12-02T08:00:00Z'}, 'Q-0903': {'choice': 1, 'text': '', 'at': '2026-12-02T09:00:00Z'}}
+    (org / 'DECISIONS_REPONSES.json').write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': '2026-12-02T09:00:00Z', 'items': answers}), encoding='utf-8')
+
+
+def _rd_builder():
+    import importlib
+    import sys
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    return importlib.import_module('recette_build')
+
+
+@case('K1281', 'The readers to fix in tools/recette_build.py: an entry « section: lecteurs » of DECISIONS_A_PRENDRE.json goes to `readers`, never to `decisions`, with the three states read from the answer; closed or without a remark an entry is not listed', 'K',
+      static=True, rule="the user, 3 Dec 2026 (« lecteurs à corriger … qu'elles ne disparaissent pas sous une pile de messages. J'ACK quand je prend en compte, je résoud quand c'est relivré ») framed by the ergonomist: a list, not a ticket tool, a third section and never among the points to decide; no new writing path: the answers of recette/decision; no answer = todo, choice 0 = taken, choice 1 = redelivered; `closed` leaves the list; the same bounds and cleaning as the points to decide")
+def k1281(c):
+    import tempfile
+    from pathlib import Path
+    RB = _rd_builder()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        org = Path(td) / 'organisation'
+        _rd_org(org)
+        doc = RB.build(str(org))
+        got = doc.get('readers') or []
+        c.eq([x['id'] for x in doc['decisions']], ['Q-0906'], 'only the ordinary point stays a point to decide', what='decisions')
+        c.eq([(x['id'], x['state']) for x in got], [('Q-0901', 'todo'), ('Q-0902', 'taken'), ('Q-0903', 'redelivered'), ('Q-0907', 'todo')], 'the readers in the order of their identifiers, with the state the answer says; the closed one and the one without a remark are not listed', what='readers')
+        by = {x['id']: x for x in got}
+        c.eq(sorted(by.get('Q-0901', {})), ['closes', 'file', 'id', 'question', 'state'], 'a remark without an answer and without « blocks » carries nothing else', what='fields')
+        c.eq(sorted(by.get('Q-0907', {})), ['closes', 'file', 'id', 'question', 'state'], 'a field the builder does not name is not copied', what='unnamed field')
+        two = by.get('Q-0902', {})
+        c.eq((two.get('blocks'), two.get('choice'), two.get('text'), two.get('at')), ('le terrain inventé ZZZZ', 0, 'vu, mot d’avant', '2026-12-02T08:00:00Z'), 'what it blocks, the choice, the words and the time of the answer are kept', what='answer')
+        c.eq((len(by.get('Q-0903', {}).get('closes', '')), by.get('Q-0907', {}).get('file'), '\x07' in by.get('Q-0907', {}).get('question', '\x07')), (600, '', False), 'bounded and cleaned: a long closing sentence is cut, a file that is not a text is empty, no control character', what='bounds')
+        (org / 'DECISIONS_REPONSES.json').write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': '2026-12-02T09:00:00Z', 'items': {'Q-0901': {'choice': 7, 'text': 'plus tard'}, 'Q-0902': {'choice': True, 'text': ''}}}), encoding='utf-8')
+        by = {x['id']: x for x in RB.build(str(org)).get('readers') or []}
+        c.eq((by.get('Q-0901', {}).get('state'), by.get('Q-0901', {}).get('choice'), by.get('Q-0901', {}).get('text'), by.get('Q-0902', {}).get('state')), ('todo', None, 'plus tard', 'todo'), 'a choice that is neither 0 nor 1 changes no state, the words are kept', what='other choice')
+
+
+@case('A423', 'The Recette screen, « Lecteurs à corriger »: a tab with one line per remark on a reader (file, remark, « Attendu », « Bloque » only when there is one, the state, « Pris en compte » and « Relivré »); a gesture writes the very record of an answer to a point to decide', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule="the user, 3 Dec 2026, framed by the ergonomist: a LIST, not a ticket tool (no priority, no owner, no thread, no card number); no new writing path: recette/decision writes organisation/DECISIONS_REPONSES.json, choice 0 « Pris en compte », choice 1 « Relivré »; the same escaping as the points to decide; a gesture that changes nothing writes nothing; without a launcher the answer stays on the device, « not sent »")
+def a423(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    tab = ['Lecteurs à corriger ({n})', 'Readers to fix ({n})', 'Zu korrigierende Leser ({n})', 'Lectores por corregir ({n})'][i]
+    closed_by = ['Attendu : ', 'Expected: ', 'Erwartet: ', 'Se espera: '][i]
+    blocks = ['Bloque : ', 'Blocks: ', 'Blockiert: ', 'Bloquea: '][i]
+    states = {'todo': ['À prendre', 'To take up', 'Offen', 'Por tomar'][i], 'taken': ['Pris en compte', 'Taken into account', 'Berücksichtigt', 'Tenido en cuenta'][i],
+              'redelivered': ['Relivré', 'Delivered again', 'Neu geliefert', 'Entregado de nuevo'][i]}
+    RB = _rd_builder()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        org = root / 'organisation'
+        _rd_org(org)
+        built = RB.build(str(org))
+        fx = _rc_fixture()
+        fx['decisions'], fx['readers'] = built['decisions'], built.get('readers') or []
+        c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+        f = org / 'DECISIONS_REPONSES.json'
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        def wait_for(test, what):
+            for _ in range(60):
+                if test(written()):
+                    return written()
+                c.wait(250)
+            c.ok(False, str(written())[:300], what)
+        st = _prio_launcher(c, root, verb=('recette', 'decision'))
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-tabs] [data-tab=readers]')", timeout=15000, what='the tab of the readers')
+        names = lambda: c.js("[...document.querySelectorAll('[data-tabs] [data-tab]')].map(b => b.dataset.tab)")
+        c.eq(names(), ['tests', 'decisions', 'readers'], 'the tests, the points to decide, then the readers to fix', what='tabs')
+        asks = [['À essayer', 'To try', 'Zu testen', 'Por probar'][i], ['À décider', 'To decide', 'Zu entscheiden', 'Por decidir'][i], ['À corriger', 'To fix', 'Zu korrigieren', 'Por corregir'][i]]
+        said = lambda: [c.count('[data-ask]'), norm(c.text('[data-ask]') or '')]
+        c.eq([said()[0], said()[1].startswith(norm(asks[0]))], [1, True], 'the section of the tests says in one line what it asks: to try', what='ask tests')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-decisions]')", what='the points to decide')
+        c.eq([said()[0], said()[1].startswith(norm(asks[1])), c.count('[data-decisions] li[data-q]')], [1, True, 1], 'the section of the points says to decide, and holds no remark on a reader', what='ask decisions')
+        c.eq(c.js("document.querySelector('[data-q=Q-0906]').textContent.split('Q-0906').length - 1"), 1, 'a point without a card shows its identifier once, on the button that copies it', what='one id')
+        label = lambda: norm(c.text('[data-tabs] [data-tab=readers]'))
+        c.eq(label(), norm(tab.replace('{n}', '3')), 'the tab counts the remarks not delivered again', what='count')
+        c.tap('[data-tab=readers]')
+        c.until("!!document.querySelector('[data-readers] li[data-q]')", what='the lines')
+        c.eq([said()[0], said()[1].startswith(norm(asks[2]))], [1, True], 'the section of the readers says at its head what it asks: to fix', what='ask readers')
+        if lang == 'fr':
+            c.eq([said()[1], norm(c.text('[data-how]'))], [norm('À corriger : « Pris en compte » quand vous commencez, « Relivré » quand c’est livré.'), norm('Une remarque par ligne. Elle sort d’ici une fois la livraison constatée.')], "the head of the readers, the ergonomist's words: one bold sentence, a grey line under it", what='head words')
+        c.eq([norm(b) in said()[1] for b in c.js("[...document.querySelectorAll('[data-q=Q-0901] button')].map(b => b.textContent)")], [True, True], 'the head names the two gestures with the words of the buttons', what='head names')
+        if c.width <= 400:
+            box = c.js("""(() => { const r = e => e.getBoundingClientRect(), all = s => [...document.querySelectorAll(s)];
+              return { wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                file: all('[data-readers] code[data-file]').every(e => [...e.getClientRects()].every(x => x.right <= r(e.closest('li')).right + 0.5)),
+                pairs: all('[data-readers] li').map(l => { const [a, b] = [...l.querySelectorAll('button')].map(r); return Math.abs(a.top - b.top) < 1 && b.left >= a.right && a.height >= 43.5 && b.height >= 43.5 }),
+                rows: new Set(all('[data-tabs] button').map(e => Math.round(r(e).top))).size } })()""")
+            c.eq((box['wide'], box['file']), (0, True), 'a long file name without a space stays inside its line, nothing overflows the phone', what='long name')
+            c.eq(all(box['pairs']), True, 'the two gestures are side by side, 44 px high', what='gestures 44')
+            c.eq(box['rows'], 1, 'the three tabs are on one row', what='one row')
+        lines = lambda: c.js("[...document.querySelectorAll('[data-readers] li[data-q]')].map(l => [l.dataset.q, l.dataset.reader])")
+        c.eq(lines(), [['Q-0901', 'todo'], ['Q-0902', 'taken'], ['Q-0903', 'redelivered'], ['Q-0907', 'todo']], 'one line per remark, in a stable order, with its state', what='lines')
+        c.eq([norm(c.text('[data-q=Q-0901] [data-file]')), norm(c.text('[data-q=Q-0901] [data-closes]')), c.count('[data-q=Q-0901] [data-blocks]'), norm(c.text('[data-q=Q-0902] [data-blocks]'))],
+             [norm('tools/lecteur_invente_a.py'), norm(closed_by + 'un cas sur un document inventé'), 0, norm(blocks + 'le terrain inventé ZZZZ')], 'the file, what closes it, and what it blocks only when the remark says it', what='line')
+        c.eq([norm(c.text(f'[data-q={q}] [data-rstate]')) for q in ('Q-0901', 'Q-0902', 'Q-0903')], [norm(states[s]) for s in ('todo', 'taken', 'redelivered')], 'the state is said in words', what='state words')
+        c.eq(c.js("[...document.querySelectorAll('[data-readers] li[data-q]')].map(l => [l.querySelectorAll('button').length, l.querySelectorAll('input, textarea, select').length, /Q-\\d{4}|SOG-\\d{4}/.test(l.innerText)])"),
+             [[2, 0, False]] * 4, 'two gestures and nothing else: no field, no identifier, no card number', what='nothing else')
+        c.ok(c.count('[data-readers] img') == 0 and c.count('[data-readers] b b') == 0 and c.js('window.__pwn === undefined'), 'img', 'a hostile remark and a hostile file are text')
+        c.eq(c.js("[...document.querySelectorAll('[data-q=Q-0902] button')].map(b => b.getAttribute('aria-pressed'))"), ['true', 'false'], 'the state in force is the pressed gesture', what='pressed')
+        c.shot(f'A423_readers_{c.width}_{lang}.png')
+        # « Pris en compte » writes the record of an answer: choice 0
+        c.tap('[data-rtake="Q-0901"]')
+        c.until("document.querySelector('[data-q=Q-0901]')?.dataset.reader === 'taken'", what='taken')
+        one = wait_for(lambda w: 'Q-0901' in w, 'the launcher writes the answer')['Q-0901']
+        c.eq((one['choice'], one['text'], sorted(one)), (0, '', ['at', 'choice', 'text']), 'choice 0, in organisation/DECISIONS_REPONSES.json', what='record')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0906]')", what='the ordinary point')
+        c.eq(c.count('[data-decisions] li[data-q]'), 1, 'the remarks on readers are not among the points to decide', what='points')
+        c.page.check('[data-q=Q-0906] input[value="0"]')
+        c.tap('[data-dok=Q-0906]')
+        point = wait_for(lambda w: 'Q-0906' in w, 'the launcher writes the answer to the point')['Q-0906']
+        c.eq(sorted(point), sorted(one), 'the very record of an answer to a point to decide: no new field, no new file, no new verb', what='same record')
+        c.eq(sorted({(p.get('set'), p.get('verb')) for p in st['posts'] if (p.get('args') or {}).get('action') == 'set'}), [('recette', 'decision')], 'the gestures write through one verb of the launcher, recette/decision', what='verb')
+        # the same state asked again writes nothing
+        c.tap('[data-tab=readers]')
+        c.until("!!document.querySelector('[data-rtake=\"Q-0901\"]')", what='the lines again')
+        n = len(st['posts'])
+        c.tap('[data-rtake="Q-0901"]')
+        c.wait(700)
+        c.eq((len(st['posts']), written()['Q-0901']['at']), (n, one['at']), 'a gesture that changes nothing writes nothing', what='no echo')
+        # « Relivré » writes choice 1 and keeps the words of the answer of before
+        c.tap('[data-rdone="Q-0902"]')
+        c.until("document.querySelector('[data-q=Q-0902]')?.dataset.reader === 'redelivered'", what='delivered again')
+        two = wait_for(lambda w: w.get('Q-0902', {}).get('choice') == 1, 'choice 1 is written')['Q-0902']
+        c.eq(two['text'], 'vu, mot d’avant', 'the words of an answer of before are kept', what='words')
+        c.eq((label(), lines()[1]), (norm(tab.replace('{n}', '2')), ['Q-0902', 'redelivered']), 'the count goes down, the line stays where it was', what='after')
+        c.page.reload()
+        c.until("!!document.querySelector('[data-readers] li[data-q=Q-0902]')", timeout=15000, what='the tab of the readers again after a reload')
+        c.until("document.querySelector('[data-q=Q-0901]')?.dataset.reader === 'taken' && document.querySelector('[data-q=Q-0902]')?.dataset.reader === 'redelivered'", timeout=15000, what='the states are read back from the launcher')
+        st['up'] = False
+        c.tap('[data-rdone="Q-0907"]')
+        c.until("!!document.querySelector('[data-q=Q-0907] [data-unsent]') && !!document.querySelector('[data-dbanner]')", timeout=15000, what='not sent, said on the line and at the head of the tab')
+        c.eq('Q-0907' in written(), False, 'and nothing is written', what='not written')
+    c.check_errors()

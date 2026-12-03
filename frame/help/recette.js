@@ -195,10 +195,10 @@
   // ---- l'onglet « À trancher » (SOG-0241) : les points que l'ergonome soumet à l'utilisateur, en QCM et choix libre ; même boucle que les verdicts (recette/decision → organisation/DECISIONS_REPONSES.json)
   T.tabTests = ['Tests', 'Tests', 'Tests', 'Pruebas'];
   T.tabDecide = ['À trancher ({n})', 'To decide ({n})', 'Zu entscheiden ({n})', 'Por decidir ({n})'];
-  T.dIntro = ['Les points à trancher, un par carte : cochez une réponse, ou écrivez la vôtre. L’ergonome lit vos réponses à chaque tour.',
-    'The points to decide, one per card: tick an answer, or write your own. The ergonomist reads your answers every round.',
-    'Die zu entscheidenden Punkte, einer je Karte: Kreuzen Sie eine Antwort an oder schreiben Sie Ihre eigene. Die Ergonomie liest Ihre Antworten in jeder Runde.',
-    'Los puntos por decidir, uno por tarjeta: marque una respuesta o escriba la suya. La ergonomía lee sus respuestas en cada ronda.'
+  T.dIntro = ['Un point par carte. L’ergonome lit vos réponses à chaque tour.',
+    'One point per card. The ergonomist reads your answers every round.',
+    'Ein Punkt je Karte. Die Ergonomie liest Ihre Antworten in jeder Runde.',
+    'Un punto por tarjeta. La ergonomía lee sus respuestas en cada ronda.'
   ];
   T.dProposed = ['proposé par l’ergonome', 'proposed by the ergonomist', 'von der Ergonomie vorgeschlagen', 'propuesta por la ergonomía'];
   T.dFree = ['Votre réponse libre (facultatif)', 'Your own answer (optional)', 'Ihre eigene Antwort (optional)',
@@ -239,6 +239,33 @@
     'Der Launcher konnte die Antworten nicht schreiben: Sie bleiben auf diesem Gerät.',
     'El lanzador no pudo escribir las respuestas: se quedan en este dispositivo.'
   ];
+  // ---- « Lecteurs à corriger » (l'utilisateur, 3 déc. 2026) : une LISTE des remarques sur les lecteurs, qui ne disparaissent pas sous les messages ; deux gestes, écrits comme la réponse
+  // d'un point à trancher (recette/decision → organisation/DECISIONS_REPONSES.json : choix 0 « Pris en compte », choix 1 « Relivré »), aucune écriture de plus ; l'ergonome ferme l'entrée
+  T.tabReaders = ['Lecteurs à corriger ({n})', 'Readers to fix ({n})', 'Zu korrigierende Leser ({n})', 'Lectores por corregir ({n})'];
+  // ce que chaque section demande, en une ligne, en tête (l'utilisateur, 3 déc. 2026) : essayer, décider, corriger ; « résolu » n'est pas un geste : le relais ferme la ligne, qui sort de la liste
+  T.askTests = ['À essayer : jouez le test, puis donnez votre verdict.', 'To try: play the test, then give your verdict.',
+    'Zu testen: Test durchführen, dann urteilen.', 'Por probar: haga la prueba y dé su veredicto.'
+  ];
+  T.askDecide = ['À décider : cochez une réponse, ou écrivez la vôtre.', 'To decide: tick an answer, or write your own.',
+    'Zu entscheiden: Antwort ankreuzen oder eigene schreiben.', 'Por decidir: marque una respuesta o escriba la suya.'
+  ];
+  // les lecteurs, mot pour mot de l'ergonome (3 déc. 2026) : la phrase en gras nomme les deux gestes avec les lignes de texte des boutons, la ligne grise dessous
+  T.askReaders = ['À corriger : « {a} » quand vous commencez, « {b} » quand c’est livré.',
+    'To fix: “{a}” when you start, “{b}” when it is delivered.',
+    'Zu korrigieren: „{a}“, wenn Sie beginnen, „{b}“, wenn geliefert ist.',
+    'Por corregir: «{a}» cuando empiece, «{b}» cuando esté entregado.'
+  ];
+  T.rHow = ['Une remarque par ligne. Elle sort d’ici une fois la livraison constatée.',
+    'One remark per line. It leaves this list once the delivery has been seen.',
+    'Eine Anmerkung je Zeile. Sie verschwindet, sobald die Lieferung festgestellt ist.',
+    'Una observación por línea. Sale de aquí una vez comprobada la entrega.'
+  ];
+  T.rClosedBy = ['Attendu : {x}', 'Expected: {x}', 'Erwartet: {x}', 'Se espera: {x}'];
+  T.rBlocks = ['Bloque : {x}', 'Blocks: {x}', 'Blockiert: {x}', 'Bloquea: {x}'];
+  T.rTodo = ['À prendre', 'To take up', 'Offen', 'Por tomar'];
+  T.rTaken = ['Pris en compte', 'Taken into account', 'Berücksichtigt', 'Tenido en cuenta'];
+  T.rDone = ['Relivré', 'Delivered again', 'Neu geliefert', 'Entregado de nuevo'];
+  T.rGestures = ['État de la remarque', 'State of the remark', 'Stand der Anmerkung', 'Estado de la observación'];
   // ---- les chemins de test (frame/lib/recette_paths.js ; décision de l'ergonome, Q4 du 21 nov. 2026) : quelques parcours qui valident beaucoup de fiches d'un coup, avant les essais isolés
   T.pathsTitle = ['Chemins de test', 'Test paths', 'Testpfade', 'Rutas de prueba'];
   T.majorsTitle = ['À voir en premier', 'To see first', 'Zuerst ansehen', 'Para ver primero'];
@@ -426,6 +453,21 @@
         }) : null
       };
     }).filter(q => q.question && q.options.length >= 2);
+  /** Les remarques sur les lecteurs (non fiable) : identifiant Q-nnnn, textes bornés (tools/recette_build.py dit les mêmes bornes), une remarque au moins, 200 au plus. */
+  const readersOf = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object' && QID.test(r.id)).slice(0, MAX_Q)
+    .map(r => ({
+      id: r.id,
+      file: text(r.file, 300),
+      question: text(r.question, MAX_QUESTION),
+      closes: text(r.closes, MAX_OPT),
+      blocks: text(r.blocks, MAX_OPT),
+      gen: r.state === 'taken' || r.state === 'redelivered' ? answerOf({
+        choice: r.choice,
+        text: r.text,
+        at: r.at
+      }) : null
+    })).filter(r => r.question);
+  const TABS = ['tests', 'decisions', 'readers'];
   /** Le magasin des réponses (même fichier device/recette.json) : { dpending (id → réponse, ou null : à retirer), dunsent, tab }. */
   const readStoreD = async c => {
     let s = null;
@@ -444,7 +486,7 @@
     return {
       dpending,
       dunsent: (Array.isArray(s?.dunsent) ? s.dunsent : []).filter(k => typeof k === 'string' && Object.hasOwn(dpending, k)),
-      tab: s?.tab === 'decisions' ? 'decisions' : 'tests'
+      tab: TABS.includes(s?.tab) ? s.tab : 'tests'
     };
   };
   let docP = null;
@@ -850,6 +892,9 @@
     };
     // ---- l'onglet « À trancher » : une carte par question, les non répondues d'abord
     const questions = questionsOf(d.decisions);
+    const readers = readersOf(d.readers);
+    const answered = () => questions.length || readers.length; // ce qui se lit et s'écrit par recette/decision
+    const tabNow = () => ui.tab === 'decisions' && questions.length || ui.tab === 'readers' && readers.length ? ui.tab : 'tests';
     // SOG-0497 : la réponse du fichier du lanceur et celle de la liste générée se départagent par l'heure (la plus récente) ; la liste n'est recompilée qu'à l'intégration
     const answerNow = q => Object.hasOwn(ui.dlocal, q.id) ? ui.dlocal[q.id] : R.latest(ui.dfileRead ? ui.dfile[q.id] : null, q.gen) ||
       null;
@@ -857,7 +902,7 @@
     const decisionItem = q => {
       const a = answerNow(q),
         editing = !a || ui.dedit.has(q.id),
-        head = `<p><button type="button" class="f-rm-id" data-copy="${esc(q.fiche || q.id)}" title="${esc(t(T.dCopy))}">${esc(q.fiche || q.id)}</button> <small class="f-muted">${esc(q.id)}${q.app ? ` · ${esc(appName(q.app))}` : ''}</small>${Object.hasOwn(ui.dlocal, q.id) ? ` <small class="f-warn" data-unsent>${esc(t(ui.dwhy === 'unknown' ? T.dUnknown : T.unsent))}</small>` : ''}</p>
+        head = `<p><button type="button" class="f-rm-id" data-copy="${esc(q.fiche || q.id)}" title="${esc(t(T.dCopy))}">${esc(q.fiche || q.id)}</button> <small class="f-muted">${esc([q.fiche ? q.id : '', q.app ? appName(q.app) : ''].filter(Boolean).join(' · '))}</small>${Object.hasOwn(ui.dlocal, q.id) ? ` <small class="f-warn" data-unsent>${esc(t(ui.dwhy === 'unknown' ? T.dUnknown : T.unsent))}</small>` : ''}</p>
         <p><b>${rich(q.question)}</b></p>${q.context ? `<p class="f-muted" data-context>${rich(q.context)}</p>` : ''}`;
       if (!editing) return `<li class="f-rc-item" data-q="${esc(q.id)}" data-state="answered">${head}<p data-answer><b>${esc(t(T.dYours))}</b> : ${a.choice !== null && q.options[a.choice] ? rich(q.options[a.choice]) : ''}${a.choice !== null && a.text ? ' · ' : ''}${esc(a.text)}${a.at ? ` <small class="f-muted">${esc(a.at.slice(0, 10))}</small>` : ''}</p>
         <div class="f-row"><button type="button" data-dmod="${esc(q.id)}">${esc(t(T.dModify))}</button></div></li>`;
@@ -871,12 +916,29 @@
         ${ui.dneed === q.id ? `<p class="f-warn" data-need>${esc(t(T.dNeed))}</p>` : ''}
         <div class="f-row"><button type="button" class="primary" data-dok="${esc(q.id)}">${esc(t(T.dAnswer))}</button></div></li>`;
     };
+    /** L'état d'une remarque sur un lecteur : le choix de la réponse (0 « pris en compte », 1 « relivré »), sinon « à prendre ». */
+    const readerState = r => ['taken', 'redelivered'][answerNow(r)?.choice] || 'todo';
+    const unsentOf = list => list.filter(x => ui.dlocal[x.id]).length;
+    /** Le bandeau des réponses gardées sur l'appareil, en tête d'un onglet qui en attend. */
+    const keptBanner = list => unsentOf(list) ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: unsentOf(list) }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'offline' ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
+    const readerItem = r => {
+      const st = readerState(r),
+        look = {
+          todo: 'todo',
+          taken: 'known',
+          redelivered: 'ok'
+        } [st], // le filet de gauche des cartes de la page
+        gesture = (n, label, k) => `<button type="button" class="f-rm-btn" data-r${k}="${esc(r.id)}" aria-pressed="${answerNow(r)?.choice === n}">${esc(t(label))}</button>`;
+      return `<li class="f-rc-item" data-q="${esc(r.id)}" data-state="${look}" data-reader="${st}">${r.file ? `<p><code data-file>${esc(r.file)}</code></p>` : ''}<p><b>${rich(r.question)}</b></p>${r.closes ? `<p class="f-muted" data-closes>${esc(t(T.rClosedBy)).replace('{x}', () => rich(r.closes))}</p>` : ''}${r.blocks ? `<p class="f-muted" data-blocks>${esc(t(T.rBlocks)).replace('{x}', () => rich(r.blocks))}</p>` : ''}
+        <p><b data-rstate>${esc(t({ todo: T.rTodo, taken: T.rTaken, redelivered: T.rDone }[st]))}</b>${Object.hasOwn(ui.dlocal, r.id) ? ` <small class="f-warn" data-unsent>${esc(t(ui.dwhy === 'unknown' ? T.dUnknown : T.unsent))}</small>` : ''}</p>
+        <div class="f-rm-bar" role="group" aria-label="${esc(t(T.rGestures))}">${gesture(0, T.rTaken, 'take')}${gesture(1, T.rDone, 'done')}</div></li>`;
+    };
+    const ask = (line, values) => `<p data-ask><b>${esc(t(line, values))}</b></p>`;
+    const readersPanel = () => `${keptBanner(readers)}${ask(T.askReaders, { a: t(T.rTaken), b: t(T.rDone) })}<p class="f-muted" data-how>${esc(t(T.rHow))}</p><ul class="f-rc-list" data-readers>${readers.map(readerItem).join('')}</ul>`;
     const decisionsPanel = () => {
       const sorted = [...questions].sort((a, b) => (answerNow(a) ? 1 : 0) - (answerNow(b) ? 1 : 0) || (b.since || '').localeCompare(a
         .since || '') || a.id.localeCompare(b.id));
-      const kept = Object.values(ui.dlocal).filter(Boolean).length,
-        banner = kept ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: kept }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'offline' ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
-      return `${banner}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `<ul class="f-rc-list" data-decisions>${sorted.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
+      return `${keptBanner(questions)}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `<ul class="f-rc-list" data-decisions>${sorted.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
     };
     const draw = focus => {
       // un redessin (réponse du lanceur, retour du lanceur…) ne coupe pas la frappe : le champ où l'on écrit reprend le focus et la position du curseur (SOG-0241)
@@ -901,8 +963,14 @@
       ]));
       const pathsPart = !withPaths ? '' : `${P.paths.length ? `<section class="f-rc-paths" data-paths><h2>${esc(t(T.pathsTitle))}</h2>${P.preamble ? `<p class="f-muted" lang="fr" data-preamble>${esc(P.preamble)}</p>` : ''}${P.paths.map(pathHtml).join('')}</section>` : ''}${majors.length || SECTIONS.some(k => shown[k].length) ? `<h2 class="f-rc-rest" data-rest>${esc(t(T.restTitle))}</h2>` : ''}${majors.length ? `<section class="f-rc-sec" data-majors><h3>${esc(t(T.majorsTitle))} <span class="f-muted" data-count>(${majors.length})</span></h3><ul class="f-rc-list">${majors.map(x => item(x)).join('')}</ul></section>` : ''}`;
       const noTestPart = withPaths && P.noTest.length ? `<details class="f-rc-sec f-rc-covered" data-covered="notest"${ui.copen.notest ? ' open' : ''}><summary><b>${esc(t(T.noTestTitle))} <span class="f-muted" data-count>(${P.noTest.length})</span></b></summary><ul class="f-rc-list">${P.noTest.map(n => `<li class="f-rc-item" data-id="${esc(n.id)}" data-state="notest"><p><span class="f-rm-id">${esc(n.id)}</span> <b>${esc(t(row(n.title)))}</b></p><p class="f-muted" lang="fr">${esc(n.reason)}</p></li>`).join('')}</ul></details>` : '';
-      const tabs = questions.length ? `<div class="f-rm-bar" role="tablist" data-tabs>${['tests', 'decisions'].map(k => `<button type="button" class="f-rm-btn" data-tab="${k}" aria-pressed="${ui.tab === k}">${esc(k === 'tests' ? t(T.tabTests) : t(T.tabDecide, { n: undecided() }))}</button>`).join('')}</div>` : '';
-      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${ui.tab === 'decisions' && questions.length ? decisionsPanel() : `        <p class="f-muted">${esc(t(T.intro))}</p>
+      const shownTab = tabNow(),
+        tabLabel = k => k === 'tests' ? t(T.tabTests) : k === 'decisions' ? t(T.tabDecide, {
+          n: undecided()
+        }) : t(T.tabReaders, {
+          n: readers.filter(r => readerState(r) !== 'redelivered').length
+        });
+      const tabs = answered() ? `<div class="f-rm-bar" role="tablist" data-tabs>${TABS.filter(k => k === 'tests' || (k === 'decisions' ? questions : readers).length).map(k => `<button type="button" class="f-rm-btn" data-tab="${k}" aria-pressed="${shownTab === k}">${esc(tabLabel(k))}</button>`).join('')}</div>` : '';
+      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
         <p data-summary>${esc([sumPart(t, 'todo', n('today') + n('older')), sumPart(t, 'ok', verdictN('ok') + verdictN('reserve')) + (verdictN('reserve') ? ` (${t(T.withReserves, { r: verdictN('reserve') })})` : ''), sumPart(t, 'ko', verdictN('ko')), sumPart(t, 'known', n('known'))].join(' · '))}</p>
         <div class="f-rm-bar" data-apps>${[''].concat(apps).map(a => `<button type="button" class="f-rm-btn" data-app="${esc(a)}" aria-pressed="${ui.app === a}">${esc(a ? appName(a) : t(T.all))}</button>`).join('')}</div>
         ${pathsPart}${mine.length ? SECTIONS.map(k => sectionHtml(k, shown[k])).join('') : !pathsPart ? `<p class="f-muted" data-nothing>${esc(t(T.nothing))}</p>` : ''}${noTestPart}`}`;
@@ -1088,7 +1156,7 @@
     let healT = 0,
       healN = 0;
     const transient = w => w === 'busy' || w === 'offline';
-    const owed = () => !ui.fileRead || (questions.length && !ui.dfileRead) || Object.keys(ui.local).length || Object.keys(ui.dlocal)
+    const owed = () => !ui.fileRead || (answered() && !ui.dfileRead) || Object.keys(ui.local).length || Object.keys(ui.dlocal)
       .length;
 
     function heal() {
@@ -1104,7 +1172,7 @@
     async function resync() {
       if (!launcher()) return;
       if (!ui.fileRead) await (pulling = pulling.then(pullRec));
-      if (questions.length && !ui.dfileRead) await syncDec();
+      if (answered() && !ui.dfileRead) await syncDec();
       else if (Object.keys(ui.dlocal).length && await sendDec(true)) draw();
       if (Object.keys(ui.local).length && await send(true)) draw();
     }
@@ -1271,7 +1339,7 @@
     });
     /** Lit les réponses du fichier du lanceur, puis envoie celles que cet appareil garde : à l'ouverture, et au retour du lanceur (le verbe peut être connu depuis un redémarrage). */
     const syncDec = () => {
-      dpulling = !questions.length ? Promise.resolve() : (async () => { // pas de question : le lanceur n'est pas interrogé
+      dpulling = !answered() ? Promise.resolve() : (async () => { // ni question ni remarque : le lanceur n'est pas interrogé
         const r = await callDec({
           action: 'get'
         });
@@ -1344,7 +1412,7 @@
       // un toucher ailleurs (une réponse cochée, un champ) clôt la rafale du geste (SOG-0497)
       if (!b || !view.contains(b)) return void(ui.lastGesture = '');
       if (b.dataset.tab) {
-        ui.tab = b.dataset.tab === 'decisions' ? 'decisions' : 'tests';
+        ui.tab = TABS.includes(b.dataset.tab) ? b.dataset.tab : 'tests';
         saveStore(c, {
           tab: ui.tab
         });
@@ -1354,9 +1422,24 @@
       // SOG-0497 (« Je valide SOG-0474. les deux sont validées d'un seul coup ») : un geste redessine la liste, la fiche quitte sa place et la suivante (SOG-0475) remonte SOUS le
       // pointeur ; le second clic d'un double clic tombait sur son « Validé ». Un geste = un verdict : le clic suivant d'une même rafale (detail > 1) qui tombe sur une AUTRE fiche que
       // celle du geste n'en fait pas un second (un second toucher sur le même bouton, après un refus sans commentaire par exemple, reste un geste)
-      const target = b.dataset.ok || b.dataset.ko || b.dataset.reserve || b.dataset.redo || b.dataset.dok;
+      const target = b.dataset.ok || b.dataset.ko || b.dataset.reserve || b.dataset.redo || b.dataset.dok || b.dataset.rtake || b
+        .dataset.rdone;
       if (target && e.detail > 1 && ui.lastGesture && ui.lastGesture !== target) return;
       if (target) ui.lastGesture = '';
+      const remark = readers.find(x => x.id === (b.dataset.rtake || b.dataset.rdone));
+      if (
+        remark
+      ) { // « Pris en compte » (choix 0) ou « Relivré » (choix 1) : la réponse d'un point à trancher ; le même état redemandé n'écrit rien ; les mots d'une réponse d'avant sont gardés
+        const choice = b.dataset.rdone ? 1 : 0,
+          was = answerNow(remark);
+        if (was?.choice === choice) return;
+        ui.lastGesture = remark.id;
+        return commitDec(remark.id, answerOf({
+          choice,
+          text: was?.text || '',
+          at: now()
+        }));
+      }
       if (b.dataset.dmod && QID.test(b.dataset.dmod)) {
         ui.dedit.add(b.dataset.dmod);
         return draw(`[data-dtext="${CSS.escape(b.dataset.dmod)}"]`);
