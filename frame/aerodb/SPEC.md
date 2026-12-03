@@ -219,6 +219,9 @@ the suite root) and has no listing.
     ceiling (piston 12,000 ft, single turbine 16,000, twin turbine 20,000; Airframe DB's ceiling only when lower — it
     gave 27,926 ft for an H145) and `ecoFt: 3000`, the low economical cruise level fuel takes for a helicopter; without
     a named type, fuel flow and speed by maximum mass (1.5, 3, 4, 7.5, 12 t bands). Other aircraft get `category` too.
+- **The findings of the route check** (`tools/route_engine`, SOG-0532, SOG-0787, SOG-0788): a finding is said to a screen by a stable `code` and closed `values`; `text` stays the engine's French sentence (journals,
+  report, search) and nothing decides the words from it. A new finding that counts for the verdict, marks a leg or limits the coverage is born with its code. The table of codes and values: INTEGRATION.md,
+  « Route check: the codes of the findings ».
 
 ## 5. API
 

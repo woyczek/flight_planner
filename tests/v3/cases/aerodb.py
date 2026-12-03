@@ -20018,7 +20018,7 @@ def k501(c):
     c.eq(('une archive en contient un par cycle : le cycle en vigueur et le suivant, deux au plus' in upload, 'une archive en porte un par cycle' in upload), (True, False), 'the refusal of an archive with too many FRA books says « une archive en contient un par cycle : le cycle en vigueur et le suivant, deux au plus » (red before: « porte »)', what='upload')
 
 
-@case('K502', 'Route engine, « no route at this level » as a CODE: the failure of a search without a route at the filed level carries `error_code: no_route_at_level` (screen answer: `issues[0].code`, `values: {}`; `route/levels`: `reason_code` on the row of that level, None on the others) — the screens say it in their language; the French text stays as the fallback of a screen that does not know the code, and `level_matters` reads the code first',
+@case('K502', 'Route engine, « no route at this level » as a CODE: the failure of a search without a route at the filed level carries `error_code: no_route_at_level` (screen answer: `issues[0].code`, `values: { level_free }`; `route/levels`: `reason_code` on the row of that level, None on the others) — the screens say it in their language; the French text stays as the fallback of a screen that does not know the code, and `level_matters` reads the code first',
       'K', static=True,
       rule='the « no-route-at-level » lot of the relay, 21 Nov (the relay, the ergonomist\'s sentence: « Aucune route trouvée à ce niveau. Choisissez un autre niveau. » is written by Fuel in four languages; the engine gives a reason CODE of the same form as the other reasons: `code`, `values`). Readers of the French sentence listed: plan.level_matters (« à ce niveau »), plan.level_summary (`reason`, first sentence), view.to_view (error issue), cases K497 / K103 / K106 / the 12955-12957 series. Invented bench of SOG-0532, lane UH1 with a ceiling of 22 000 ft: FL150 has a route, FL250 has none',
       )
@@ -20035,7 +20035,7 @@ def k502(c):
         levels = P.levels(template, [150, 250], data, rad, None)
     primary = res['primary']
     c.eq((primary['ok'], primary.get('error_code'), primary['error'].startswith('Aucune route trouvée sur le réseau disponible à ce niveau')), (False, 'no_route_at_level', True), 'FL250 above the ceiling of the lane: no route, with the CODE no_route_at_level (red before: no `error_code`), and the French sentence kept as the fallback', what='primary')
-    c.eq((screen['ok'], screen['issues'][0]['level'], screen['issues'][0].get('code'), screen['issues'][0].get('values')), (True, 'error', 'no_route_at_level', {}), 'the screen answer (the call is ok, the issue is an error) says it as the other reasons: `code` and `values`', what='screen')
+    c.eq((screen['ok'], screen['issues'][0]['level'], screen['issues'][0].get('code'), screen['issues'][0].get('values')), (True, 'error', 'no_route_at_level', {'level_free': False}), 'the screen answer (the call is ok, the issue is an error) says it as the other reasons: `code` and `values`, `level_free` false: the level is held (SOG-0788)', what='screen')
     rows = {r['fl']: r.get('reason_code') for r in levels['levels']}
     c.eq(rows, {150: None, 250: 'no_route_at_level'}, 'route/levels: the row of the level with no route carries `reason_code`, the row of a level with a route None', what='levels')
     c.eq((P.level_matters({'ok': False, 'error': 'x', 'error_code': 'no_route_at_level', 'issues': []}, None)[0], P.level_matters({'ok': False, 'error': 'x', 'issues': []}, None)[0]), (True, False), '`level_matters` reads the code first: a failure with the code is a matter of level whatever its text; without the code or a word of level, it is not', what='level matters')
@@ -23795,6 +23795,8 @@ def k668(c):
             res = P.compute(V.to_request(dict(ask, via=['OFF'], proposals=True)), data, rad, None)
         p = res['primary']
         c.eq((p.get('ok'), p.get('error_code'), p.get('level_free')), (False, 'no_route_at_level', True), 'a mandatory point on no airway: no route, and the cause is not the level', what='off network')
+        said = V.to_view(res, V.to_request(dict(ask, via=['OFF'], proposals=True)))['issues'][0]
+        c.eq((said.get('code'), said.get('values')), ('no_route_at_level', {'level_free': True}), 'the screen receives `level_free`: its other sentence (SOG-0788)', what='level_free said')
         c.eq((res['level_retry']['tried'], res['level_retry']['matters']), (False, False), 'no retry at other levels (six useless retries, 5.3 s, for the VOR of Saverne): the answer goes at once with its reason', what='no retry')
         c.ok(calls and all(w == engine.RECOVERY_WORK for w in calls), str(calls), 'every search of the fallback proposals has its budget of work')
         res_on = P.compute(V.to_request(dict(ask, fl=350, via=['P2'], proposals=True)), data, rad, None)
@@ -26991,3 +26993,156 @@ def k1056(c):
         c.eq(run(data, 'cycle', asked), asked, 'a verb outside the four is not touched by the guard', what='other verb')
     c.eq(run(None, 'build', asked), [], 'no data folder: nothing is certified, the list is emptied', what='no data')
     c.eq(PU.guard({'zones': ['ie']}, '/nowhere'), {'zones': ['ie']}, 'arguments without `personal` are returned as they came', what='untouched')
+
+
+def _sog0788_bounds(c, reasons, what):
+    # the bounds of the screen (modules/fuel/route_engine.js, reasonsOf / valuesOf): a code or a value outside them is dropped without a word
+    import re
+    bad = []
+    for x in reasons:
+        values = x.get('values') or {}
+        if not re.fullmatch(r'[a-z][a-z_]{0,39}', str(x.get('code'))) or len(values) > 16:
+            bad.append((x.get('code'), len(values)))
+        for k, v in values.items():
+            if not re.fullmatch(r'[a-z][a-z_]{0,23}', k) or (isinstance(v, str) and len(v) > 80) or (isinstance(v, list) and (len(v) > 12 or any(isinstance(s, str) and len(s) > 24 for s in v))):
+                bad.append((x.get('code'), k))
+    c.eq(bad, [], 'every code and value fits the bounds of the screen', what=what)
+
+
+@case('K1313', 'Route engine, SOG-0788 (families A and C): every finding of the check that breaks the verdict carries a code and its values — the reading of the route text, the six refusals of a point, the one-way and the missing airway, the profile, the legs outside the band or above the free route floor, the RNAV refusals, the imposed point — with the engine\'s French text unchanged', 'K', static=True,
+      rule='SOG-0788 (the ergonomist, 3 Dec 2026: a finding has ONE sentence, composed by the screen in four languages; INTEGRATION « Route check: the codes of the findings »). Before: these findings reached the screen as bare French, `code: other` in the verdict')
+def k1313(c):
+    import ast
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import engine as E, findings, flight_profile, fra_floor, plan as P, view as V
+    ask = {'action': 'check', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 250, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False}
+
+    def errors(r):
+        return [(i.get('code'), i.get('values')) for i in r['issues'] if i['level'] == 'ERREUR' and i.get('code') != 'level_above_ceiling']
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _sog532_bench(td, lanes=[('UH1', ['A0', 'P1', 'P2', 'P3', 'P4', 'B0'], 5000, 22000)])
+        kept, said = {}, []
+        real = E.assess
+
+        def spy(request, nav, rad_, *a, **k):
+            kept.update(request=request, nav=nav, rad=rad_)
+            return real(request, nav, rad_, *a, **k)
+
+        def check(route, **more):
+            req = V.to_request(dict(ask, route=route, **more))
+            res = P.compute(req, data, rad, None)
+            view = V.to_view(res, req)
+            said.extend(res['primary']['violations'])
+            said.extend(x for s in view['segments'] for x in s['reasons'] if x['code'] != 'other')
+            return res['primary']
+
+        p = check('N0450F300 A0 UH1/F200 B0')
+        c.eq(errors(p), [('level_prefix_mismatch', {'route_fl': 300, 'fl': 250}), ('level_group_on_airway', {'via': 'UH1', 'fl': 200})], 'the level of the prefix and a level written on an airway', what='A1 A5')
+        c.eq([x['code'] for x in p['violations'] if x['code'] == 'other'], [], 'no broken finding is left without a code', what='verdict')
+        c.ok(any(i['text'] == 'Le préfixe annonce FL300, mais le champ niveau vaut FL250.' for i in p['issues']), str([i['text'] for i in p['issues']][:3]), 'the French text of the engine is unchanged')
+        c.eq(errors(check('A0/F005 P1 P1 UH1 B0')), [('level_group_bounds', {'word': 'A0/F005'}), ('point_repeated', {'point': 'P1'})], 'a level out of bounds and a point written twice', what='A2 A9')
+        p = check('A0 UH1 QQQQQ DCT B0')
+        c.eq(errors(p), [('point_unknown', {'point': 'QQQQQ'})] * 2, 'an unknown point is refused by the two readings: two errors as before, the same code and values', what='A6a twice')
+        c.eq(errors(check('A0 DCT DCT P1 UH1 B0')), [('point_missing', {'word': 'DCT'})], 'a point is missing', what='A8')
+        c.eq(errors(check('A0 UH1 ZZBB')), [('airway_discontinuity', {'via': 'UH1', 'from': 'A0', 'to': 'ZZBB'})], 'two points that do not follow each other on the airway', what='A12')
+        c.eq(errors(check('A0 UH1 B0', require_fra=True)), [('fra_required_none', {})], 'free route asked and none flown', what='A22')
+        got = errors(check('A0 UH1 B0', unable_rnav=True))
+        c.eq([(code, v['via'], v['from'], v['to'], v['kind']) for code, v in got[:2]], [('rnav_unproven', 'DCT', 'ZZAA', 'A0', 'direct'), ('rnav_unproven', 'UH1', 'A0', 'P1', 'airway')], 'nothing says the leg can be flown without RNAV, and what the leg is', what='A21b')
+        c.eq([findings.rnav(True, {'kind': k, 'route': 'X1'}, 'X1', 'AA', 'BB')['code'] + ' ' + findings.rnav(True, {'kind': k, 'route': 'X1'}, 'X1', 'AA', 'BB')['kind'] for k in ('SID', 'FRA', 'AIRWAY')],
+             ['rnav_required procedure', 'rnav_required free_route', 'rnav_required airway'], 'a leg that IS RNAV is another code', what='A21a')
+        with patch.object(E, 'assess', spy):
+            check('A0 UH1 B0')
+        r = real(dict(kept['request'], via=['N1']), kept['nav'], kept['rad'])
+        c.eq([x for x in errors(r) if x[0] == 'imposed_point_missed'], [('imposed_point_missed', {'point': 'N1'})], 'an imposed point that the route does not cross', what='A23')
+        with patch.object(E, 'MAX_BAND_ISSUES', 0):
+            r = real(kept['request'], kept['nav'], kept['rad'])
+        c.eq([(x['code'], x['values']) for x in r['violations']], [('level_band_more', {'legs': 4, 'runs': 1, 'fl': 250, 'vias': ['UH1']})], 'the runs outside the band that are not detailed', what='A18')
+        with patch.object(fra_floor, 'floors', lambda _r: {'xx': 195}), patch.dict(fra_floor.COUNTRIES, {'xx': 'XX'}):
+            p = check('A0 UH1 B0', fl=210)
+            req = V.to_request(dict(ask, route='A0 UH1 B0', fl=210))
+            view = V.to_view(P.compute(req, data, rad, None), req)
+            with patch.object(fra_floor, 'MAX_ISSUES', 0):
+                r = real(dict(kept['request'], fl=210), kept['nav'], kept['rad'])
+        want = {'chain': ['A0', 'P1', 'P2', 'P3', 'P4', 'B0'], 'via': 'UH1', 'fl': 210, 'floor': 195, 'state': 'XX'}
+        c.eq(errors(p), [('airway_above_fra_floor', want)], 'an airway flown above the free route floor of its State', what='A19')
+        c.eq([(x['code'], x['values']) for s in view['segments'] for x in s['reasons']][:1], [('airway_above_fra_floor', want)], 'the leg says the SAME reason: one sentence for the rule and the leg', what='C1')
+        c.eq(errors(r), [('fra_floor_more', {'legs': 5})], 'the legs above the floor that are not detailed', what='A20')
+        _sog0788_bounds(c, said, 'bounds')
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _sog532_bench(td)
+        path = Path(data, 'sia', 'base', 'xx', '2026-10-29', 'airways.json')
+        doc = json.loads(path.read_text(encoding='utf-8'))
+        for w in doc['data']:
+            w['dir'] = 'F'
+        path.write_text(json.dumps(doc), encoding='utf-8')
+        res = P.compute(V.to_request(dict(ask, route='B0 UH1 A0')), data, rad, None)
+        c.eq([(i.get('code'), i.get('values')) for i in res['primary']['issues'] if i['level'] == 'ERREUR'][:1], [('airway_one_way', {'via': 'UH1', 'from': 'B0', 'to': 'A0'})], 'a one-way airway flown against its direction', what='A11')
+
+    nav = object.__new__(E.Nav)      # the refusals of the reading of a point, on a few invented positions
+    nav.nodes = {'s': dict(id='SSS', lat=50.0, lon=0.0), 'e': dict(id='EEE', lat=50.0, lon=10.0), 'a': dict(id='DUP', lat=50.9, lon=5.0), 'b': dict(id='DUP', lat=49.3, lon=5.0), 'far': dict(id='FAR', lat=30.0, lon=-70.0)}
+    nav.ids = {'DUP': ['a', 'b'], 'SSS': ['s'], 'EEE': ['e'], 'FAR': ['far']}
+    nav.edges = []
+
+    def refusal(call):
+        try:
+            call()
+        except ValueError as e:
+            return findings.args(e)
+        return None
+
+    c.eq(refusal(lambda: nav.resolve('NOPE')), {'code': 'point_unknown', 'point': 'NOPE'}, 'a point missing from the base', what='A6a')
+    c.eq(refusal(lambda: nav.resolve('DUP')), {'code': 'point_ambiguous', 'point': 'DUP', 'n': 2}, 'two points of the name', what='A6b')
+    c.eq(refusal(lambda: nav.check_detour(['far'], 's', 'e')), {'code': 'point_detour', 'point': 'FAR', 'extra': 6600, 'direct': 386, 'lat': 30.0, 'lon': -70.0}, 'a point far from the route', what='A6c')
+    c.eq(refusal(lambda: nav.resolve_sequence(['DUP'], 's', 'e')), {'code': 'route_ambiguous'}, 'two readings of the route with close paths', what='A6d')
+    nav.graph, nav.path = (lambda *a, **k: {}), (lambda *a: None)
+    c.eq(refusal(lambda: nav.resolve_context('DUP', 's', 'UH1')), {'code': 'point_off_airway', 'point': 'DUP'}, 'no point of the name on the airway', what='A6e')
+    nav.path = lambda *a: []
+    c.eq(refusal(lambda: nav.resolve_context('DUP', 's', 'UH1')), {'code': 'point_still_ambiguous', 'point': 'DUP', 'n': 2}, 'two points of the name remain', what='A6f')
+    c.eq(findings.args(ValueError('x')), {}, 'a refusal without a code gives none', what='plain')
+
+    for kind, code in (('SID', 'profile_descends_on_departure'), ('STAR', 'profile_climbs_on_arrival')):
+        leg = dict(start={'id': 'AA'}, end={'id': 'BB'}, via='P1X', kind=kind, nm=150.0)
+        flight_profile.build([leg], 100, 100, 250)
+        c.eq([(x['code'], x['values']['via'], x['values']['from'], x['values']['to']) for x in V.segment(leg)['reasons']], [(code, 'P1X', 'AA', 'BB')], 'the reason of the profile, on the leg', what=kind)
+    leg = dict(start={'id': 'AA'}, end={'id': 'BB'}, via='SIDX', kind='SID', nm=20.0, node_constraints={'end_min': 12000})
+    other = dict(start={'id': 'BB'}, end={'id': 'CC'}, via='UH1', kind='AIRWAY', nm=100.0, node_constraints={'end_max': 3000})
+    flight_profile.build([leg, other, dict(start={'id': 'CC'}, end={'id': 'DD'}, via='STARX', kind='STAR', nm=30.0)], 100, 100, 250)
+    c.eq([(w['code'], w['values']['point'], w['values']['ft'], w['values']['limit']) for x in (leg, other) for w in x['vertical_whys']],
+         [('below_procedure_minimum', 'BB', 5433, 12000), ('above_procedure_maximum', 'CC', 8100, 3000)], 'the constraint of a point, below and above', what='A15 A16')
+    c.eq([len(x['vertical_whys']) for x in (leg, other)], [len(x['vertical_errors']) for x in (leg, other)], 'one why per reason', what='aligned')
+
+    tree = ast.parse((ROOT / 'tools' / 'route_engine' / 'engine.py').read_text(encoding='utf-8'))
+    bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'issue' and n.args and getattr(n.args[0], 'value', None) == 'ERREUR'
+            and len(n.args) < 3 and not any(k.arg is None for k in n.keywords)]
+    c.eq(bare, [], 'every error that the engine writes is born with a code (lines of engine.py without one)', what='born with a code')
+
+
+@case('K1314', 'Route engine, SOG-0788 (family B and the failure of a calculation): « what the check does not cover » and the limitation carry codes; a calculation that fails on the reading of a point says its code to the screen and to each level', 'K', static=True,
+      rule='SOG-0788 (the ergonomist, 3 Dec 2026: B1 has two sentences, the list of free route points read or not; INTEGRATION « Route check: the codes of the findings »). Before: names and sentences in French only')
+def k1314(c):
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import findings, plan as P, view as V
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _sog532_bench(td)
+        req = V.to_request({'action': 'check', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 250, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False, 'route': 'A0 UH1 B0'})
+        view = V.to_view(P.compute(req, data, rad, None), req)
+        failing = V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 150, 'date': '2026-11-09T12:00', 'via': ['QQQQQ'], 'enable_fra': False, 'alternatives': False, 'proposals': False})
+        said = V.to_view(P.compute(failing, data, rad, None), failing)
+        levels = P.levels(failing, [150, 200], data, rad, None)
+    c.eq([(g['code'], g.get('values')) for g in view['gaps']], [('coverage_free_route', {'listed': False}), ('direction', None), ('coverage_speed_limits', {}), ('coverage_rad', {}), ('coverage_procedures', {})],
+         'each entry of « what the check does not cover » has its code, the structured direction one in its place', what='gaps')
+    c.eq([g['name'] for g in view['gaps'] if g['code'] != 'direction' and g['name'] and g['reason']], ['FRA : géométrie et NPZ', 'Vitesses limites', 'RAD complet', 'Procédures et environnement'],
+         'the French name and sentence stay beside the code (the report, and a screen that does not know it)', what='french')
+    c.eq([(g['values'], g['reason'].startswith('Points FRA')) for g in findings.coverage(True, [])][:1], [({'listed': True}, True)], 'the list of free route points read: the other sentence', what='listed')
+    c.eq((view['limitation_code'], view['limitation'].startswith('Précontrôle de simulation')), ('simulation_check', True), 'the limitation has a code, its string unchanged', what='limitation')
+    c.eq((said['issues'][0].get('code'), said['issues'][0].get('values'), said['issues'][0]['text']), ('point_unknown', {'point': 'QQQQQ'}, 'Point inconnu dans AeroDB : QQQQQ'), 'a calculation that fails on a point says the code and its values', what='failure')
+    c.eq([(x['fl'], x.get('reason_code')) for x in levels['levels']], [(150, 'point_unknown'), (200, 'point_unknown')], 'and each level says that code', what='levels')

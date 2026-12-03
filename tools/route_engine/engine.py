@@ -11,7 +11,7 @@ from . import nav_data
 from . import nat_layer     # SOG-0263
 from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
-from . import fra_floor, leg_alerts      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
+from . import fra_floor, findings, leg_alerts      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
 from . import dct_limits    # SOG-0401 (lot 3) : la limite des directs au raccord d'un terrain (RAD, annexe 3A « Conditions »)
 from . import xplane_fill      # SOG-0748 : le sens et les limites que le repli X-Plane donne à un État officiel sans sens, et le fait « sens des voies » en trois listes (fonctions pures)
 from . import space_dct;from . import official as official_net      # SOG-0513 lot C : la limite d'un direct dans un espace (RAD, annexe 3B FRA LIM : EGTTNFRA)
@@ -329,8 +329,8 @@ class Nav:
 
     def resolve(self,ident):
         candidates=self.keys_of(ident)
-        if not candidates: raise ValueError('Point inconnu dans AeroDB : '+ident)
-        if len(candidates)>1: raise ValueError('Identifiant géographiquement ambigu : '+ident+' ('+str(len(candidates))+' positions).')
+        if not candidates: raise findings.Refused('Point inconnu dans AeroDB : '+ident,'point_unknown',point=ident)
+        if len(candidates)>1: raise findings.Refused('Identifiant géographiquement ambigu : '+ident+' ('+str(len(candidates))+' positions).','point_ambiguous',point=ident,n=len(candidates))
         return candidates[0]
 
     def check_detour(self,keys,start=None,end=None):
@@ -343,7 +343,7 @@ class Nav:
         if direct<50 or total<=2*direct+400:return
         worst=max(range(1,len(pts)-1),key=lambda i:nm(pts[i-1],pts[i])+nm(pts[i],pts[i+1])-nm(pts[i-1],pts[i+1]))
         extra=nm(pts[worst-1],pts[worst])+nm(pts[worst],pts[worst+1])-nm(pts[worst-1],pts[worst+1])
-        raise ValueError(f"Point loin de la route : {pts[worst]['id']} ajoute {extra:.0f} NM à une route directe de {direct:.0f} NM (position {pts[worst]['lat']:.2f}, {pts[worst]['lon']:.2f}) ; aucun homonyme plus proche dans la base : point inconnu à proximité.")
+        raise findings.Refused(f"Point loin de la route : {pts[worst]['id']} ajoute {extra:.0f} NM à une route directe de {direct:.0f} NM (position {pts[worst]['lat']:.2f}, {pts[worst]['lon']:.2f}) ; aucun homonyme plus proche dans la base : point inconnu à proximité.",'point_detour',point=pts[worst]['id'],extra=round(extra),direct=round(direct),lat=round(pts[worst]['lat'],2),lon=round(pts[worst]['lon'],2))
 
     def same_place(self,key):
         """SOG-0576 lot D : les clés de MÊME NOM à moins de SAME_PLACE_NM NM de celle-ci, elle comprise : un même point que deux sources placent à quelques centaines de mètres l'un de l'autre (CIV : le point d'une liste et celui des voies ; un point de SID ajouté à la base) n'est pas un homonyme."""
@@ -358,7 +358,7 @@ class Nav:
         paths=[(0.,start,[])]
         for ident in names:
             ident=str(ident).strip().upper();keys=self.keys_of(ident)
-            if not keys:raise ValueError('Point inconnu dans AeroDB : '+ident)
+            if not keys:raise findings.Refused('Point inconnu dans AeroDB : '+ident,'point_unknown',point=ident)
             next_paths=[]
             for key in keys:
                 choices=sorted((cost+(nm(self.nodes[previous],self.nodes[key]) if previous else 0),key,[*chosen,key]) for cost,previous,chosen in paths)
@@ -368,7 +368,7 @@ class Nav:
         best=ranked[0]
         self.check_detour(best[1],start,end)
         if len(ranked)>1 and ranked[1][0]-best[0]<max(1,best[0]*.005) and not all(b in self.same_place(a) for a,b in zip(best[1],ranked[1][1])):      # SOG-0576 lot D : deux lectures qui ne diffèrent que par un même point placé à deux endroits voisins ne sont pas une ambiguïté
-            raise ValueError('Route géographiquement ambiguë : plusieurs positions de points donnent des trajets comparables. Préciser un point voisin.')
+            raise findings.Refused('Route géographiquement ambiguë : plusieurs positions de points donnent des trajets comparables. Préciser un point voisin.','route_ambiguous')
         return best[1]
 
     def resolve_context(self,ident,previous=None,via='DCT',following=()):
@@ -381,8 +381,8 @@ class Nav:
             g=self.graph(None,following[0]); ends=self.keys_of(following[1])
             candidates=[k for k in candidates if any(self.path(g,k,end) is not None for end in ends)]
         if len(candidates)==1: return candidates[0]
-        if not candidates: raise ValueError('Aucune position de '+ident+' reliée à l’airway indiquée')
-        raise ValueError('Identifiant géographiquement ambigu : '+ident+' ('+str(len(candidates))+' positions encore possibles).')
+        if not candidates: raise findings.Refused('Aucune position de '+ident+' reliée à l’airway indiquée','point_off_airway',point=ident)
+        raise findings.Refused('Identifiant géographiquement ambigu : '+ident+' ('+str(len(candidates))+' positions encore possibles).','point_still_ambiguous',point=ident,n=len(candidates))
 
     def positions(self,ident):
         """SOG-0561 lot 1 : les positions { lat, lon } des points de ce nom dans la base (une liste : plusieurs points d'un même nom) ; vide si le nom est inconnu."""
@@ -1126,7 +1126,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     if words and re.fullmatch(r'[NK]\d{4}F\d{3}',words[0]):
         issue('REVUE','Vitesse initiale ignorée. Le niveau de la route doit correspondre au FL saisi.')
         route_fl=int(words[0][-3:])
-        if route_fl!=fl: issue('ERREUR',f'Le préfixe annonce FL{route_fl:03d}, mais le champ niveau vaut FL{fl:03d}.')
+        if route_fl!=fl: issue('ERREUR',f'Le préfixe annonce FL{route_fl:03d}, mais le champ niveau vaut FL{fl:03d}.','level_prefix_mismatch',route_fl=route_fl,fl=fl)
         words=words[1:]
     marks={}      # SOG-0401 : les groupes de niveau « POINT/Fnnn » de la route lue : { indice du mot : niveau en centaines de pieds } ; le mot ne garde que son identifiant (la résolution des points est inchangée) ; le niveau ne sert qu'à juger la bande des voies (`leg_levels`)
     for n,w in enumerate(words):
@@ -1134,51 +1134,51 @@ def assess(request,_nav=None,_rad=None,_path=None):
         if level is None:continue
         words[n]=ident
         if 10<=level<=660:marks[n]=level
-        else:issue('ERREUR',f'Groupe de niveau {w} : le niveau doit être compris entre F010 et F660.')
+        else:issue('ERREUR',f'Groupe de niveau {w} : le niveau doit être compris entre F010 et F660.','level_group_bounds',word=w)
     if not words or words[0]!=dep:
         words.insert(0,dep); marks={n+1:l for n,l in marks.items()}
     if words[-1]!=arr: words.append(arr)
     marks={n:l for n,l in marks.items() if 0<n<len(words)-1}
     jump=yoyo([(None,fl)]+[(words[n],marks[n]) for n in sorted(marks)]) if marks else None
     if jump:issue('ERREUR',f'Yoyo de niveau : descente au FL{jump["down_fl"]:03d} à {jump["down_point"]}, puis remontée au FL{jump["up_fl"]:03d} à {jump["up_point"]} (Eurocontrol : PROF326) ; le niveau déposé est FL{fl:03d}.','level_yoyo',filed_fl=fl,**jump)      # SOG-0532 lot 2 bis : les DEUX points (la descente, puis la remontée)      # le départ et l'arrivée ne portent jamais de groupe (le niveau déposé est celui du champ niveau)
-    if dep not in nav.ads: issue('ERREUR','AD de départ inconnu : '+dep)
-    if arr not in nav.ads: issue('ERREUR','AD d’arrivée inconnu : '+arr)
+    if dep not in nav.ads: issue('ERREUR','AD de départ inconnu : '+dep,'departure_unknown',ad=dep)
+    if arr not in nav.ads: issue('ERREUR','AD d’arrivée inconnu : '+arr,'arrival_unknown',ad=arr)
     airways={e['route'] for e in nav.edges}; procedure_names={p['token'] for p in nav.procedures.items}; connectors=airways|procedure_names|{w for w in words if route_connector(w,nav,airways,procedure_names)}; parsed=[]; active_fra=set()
     for n in [n for n in marks if words[n] in connectors]:
-        issue('ERREUR',f'Groupe de niveau sur une voie : {words[n]}/F{marks[n]:03d} (il se pose sur un point).'); del marks[n]
+        issue('ERREUR',f'Groupe de niveau sur une voie : {words[n]}/F{marks[n]:03d} (il se pose sur un point).','level_group_on_airway',via=words[n],fl=marks[n]); del marks[n]
     route=' '.join(w+(f'/F{marks[n]:03d}' if n in marks else '') for n,w in enumerate(words))      # la route lue est rendue avec ses groupes
     resolved_by_word={}; ambiguity=None
     if not path:
         point_indices=[i for i,w in enumerate(words) if w not in connectors]
         try:resolved_by_word=dict(zip(point_indices,nav.resolve_sequence([words[i] for i in point_indices])))
         except ValueError as e:
-            if 'ambiguë' in str(e):ambiguity=str(e)      # SOG-0576 lot D : des positions voisines donnent des trajets comparables : chaque point est alors lu AVEC sa voisine (la voie qui le suit ou le précède : `resolve_context`) ; l'ambiguïté n'est DITE que si cette lecture n'a pas tout levé
-            else:issue('ERREUR',str(e))
+            if 'ambiguë' in str(e):ambiguity=e      # SOG-0576 lot D : des positions voisines donnent des trajets comparables : chaque point est alors lu AVEC sa voisine (la voie qui le suit ou le précède : `resolve_context`) ; l'ambiguïté n'est DITE que si cette lecture n'a pas tout levé
+            else:issue('ERREUR',str(e),**findings.args(e))
     preferred={e.get('procedure_id') for a,b,e in path if e.get('procedure_id')}
     # An airway name must sit between two points. Adjacent points mean implicit DCT.
     i=0
     try:
         current=resolved_by_word[0] if 0 in resolved_by_word else nav.resolve(words[0]); i=1
     except ValueError as e:
-        issue('ERREUR',str(e)); current=None; i=1
+        issue('ERREUR',str(e),**findings.args(e)); current=None; i=1
     while not path and i<len(words):
         via='DCT'
         if words[i]=='DCT' or words[i] in connectors:
             via=words[i]; i+=1
-            if i>=len(words): issue('ERREUR','Route incomplète après '+via); break
+            if i>=len(words): issue('ERREUR','Route incomplète après '+via,'route_ends_on_airway',via=via); break
         word=words[i]; i+=1
         if word=='DCT' or word in connectors:
-            issue('ERREUR','Point manquant avant '+word); current=None; continue
+            issue('ERREUR','Point manquant avant '+word,'point_missing',word=word); current=None; continue
         try: target=resolved_by_word[i-1] if i-1 in resolved_by_word else nav.resolve_context(word,current,via,words[i:])
         except ValueError as e:
-            issue('ERREUR',str(e)+' — ce point ne peut pas être localisé sans ambiguïté dans la couverture chargée.')
+            issue('ERREUR',str(e)+' — ce point ne peut pas être localisé sans ambiguïté dans la couverture chargée.',**findings.args(e))
             current=None; continue
         if current is None: current=target; continue
         if current==target:
-            issue('ERREUR','Point répété sans déplacement : '+word); continue
+            issue('ERREUR','Point répété sans déplacement : '+word,'point_repeated',point=word); continue
         if via in procedure_names:
             part=nav.procedures.expand(via,current,target,dep,arr,request.get('dep_runway',''),request.get('arr_runway',''),float(request.get('terminal_speed_kt',220)),preferred)
-            if part is None:issue('ERREUR','Procédure non reliée aux points indiqués ou piste incompatible : '+via)
+            if part is None:issue('ERREUR','Procédure non reliée aux points indiqués ou piste incompatible : '+via,'procedure_not_joined',procedure=via)
             else:parsed.extend(part)
             active_fra=set()
         elif via=='DCT':
@@ -1199,10 +1199,10 @@ def assess(request,_nav=None,_rad=None,_path=None):
                 alt=next(((c,t,q) for c in nav.same_place(current) for t in nav.same_place(target) if (c,t)!=(current,target) for q in [nav.path(nav.graph(None,via,preferred_fl=next((marks[k] for k in sorted(marks,reverse=True) if k<i-1),fl)),c,t)] if q is not None),None)
                 if alt:current,target,p=alt
             if p is None and nav.path(nav.graph(None,via,directed=False),current,target) is not None:   # SOG-0078 : le chemin existe à contre-sens d'un segment à sens unique
-                issue('ERREUR',f'Sens interdit : {via} est à sens unique et {nav.nodes[current]["id"]} → {word} le parcourt à contre-sens.')
+                issue('ERREUR',f'Sens interdit : {via} est à sens unique et {nav.nodes[current]["id"]} → {word} le parcourt à contre-sens.','airway_one_way',via=via,to=word,**{'from':nav.nodes[current]['id']})
             elif p is None:
                 if nav.nodes[current]['id'] in nav.ads or word in nav.ads:
-                    issue('ERREUR',f'Continuité absente dans AeroDB : {nav.nodes[current]["id"]} {via} {word}.')
+                    issue('ERREUR',f'Continuité absente dans AeroDB : {nav.nodes[current]["id"]} {via} {word}.','airway_discontinuity',via=via,to=word,**{'from':nav.nodes[current]['id']})
                 else:
                     reason=(f'Airway {via} absente des segments chargés' if via not in airways else f'Portion {via} non couverte entre ces points')
                     reason+=f" : {nav.nodes[current]['id']} → {word}. Tracé géométrique indicatif ; continuité et limites non vérifiables."
@@ -1210,7 +1210,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
                     parsed.append((current,target,dict(route=via,kind='UNRESOLVED_AIRWAY',nm=nm(nav.nodes[current],nav.nodes[target]),data_gap=reason)))
             else: parsed.extend(p)
         current=target
-    if ambiguity and any(x['level']=='ERREUR' and ('Identifiant géographiquement ambigu' in x['text'] or 'ne peut pas être localisé' in x['text']) for x in issues):issues.insert(0,dict(level='ERREUR',text=ambiguity))      # le point resté ambigu après la lecture par ses voisines : l'ambiguïté d'origine est dite
+    if ambiguity and any(x['level']=='ERREUR' and ('Identifiant géographiquement ambigu' in x['text'] or 'ne peut pas être localisé' in x['text']) for x in issues):issue('ERREUR',str(ambiguity),**findings.args(ambiguity));issues.insert(0,issues.pop())      # le point resté ambigu après la lecture par ses voisines : l'ambiguïté d'origine est dite
     if path:parsed=[(a,b,e) for a,b,e in path if e.get('kind')!='FRA_GATE']
     for ident in mandatory:
         if ident in nav.ads and ident not in [dep,arr]:issue('REVUE',f'{ident} est survolé à l’altitude du profil, sans atterrissage. Raccords DCT AD–réseau de simulation, autorisation non vérifiée.')
@@ -1242,7 +1242,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
         level_warnings,level_open,level_notes,level_stats=level_rule.check(legs,nav.ads,level_table)
         for x in level_warnings+level_open+level_notes:issue('REVUE',x['text'],x['code'],False,**x['values'])      # l'ergonome : un doute sur le niveau (route proche d'une coupure, variation inconnue) est une ligne du groupe d'AVERTISSEMENT, jamais un non-vérifiable : aucune de ces raisons ne change le verdict
     if legs and not profile['feasible'] and not any(l['vertical_errors'] for l in legs):
-        issue('ERREUR','Profil vertical impossible avec les altitudes AD et les taux de montée/descente saisis.')
+        issue('ERREUR','Profil vertical impossible avec les altitudes AD et les taux de montée/descente saisis.','profile_impossible')
     # SOG-0401 (4) : le profil adapté ramène en silence au plafond d'une voie un tronçon de croisière dont la bande est sous le niveau déposé : c'est DIT. Une route SAISIE (ni générée, ni relue d'un chemin de la recherche) : ERREUR par suite de tronçons (au plus MAX_BAND_ISSUES,
     # puis une phrase de total) ; une route de la RECHERCHE (palier adapté voulu, `Nav.generate` en `adapt`) : une REVUE, la recherche ne change pas (une ERREUR la ferait refuser) ; les changements de palier sont rendus dans tous les cas (`profile_changes`)
     # SOG-0401 (retouche j) : le texte d'une route de la RECHERCHE porte les changements de palier (`profile_changes`) : « POINT/Fnnn » (le nouveau niveau, en centaines de pieds) sur le point où chaque changement COMMENCE ; une route sans changement garde son texte,
@@ -1274,7 +1274,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             issue('ERREUR',r['text'],r['code'],False,**r['values'])      # SOG-0779 : le code (level_above_ceiling | level_below_floor) et les valeurs de la suite de tronçons
         if len(band_runs)>MAX_BAND_ISSUES:
             more=band_runs[MAX_BAND_ISSUES:]
-            issue('ERREUR',f'{sum(len(r["legs"]) for r in more)} autres tronçons de croisière hors de la bande du niveau FL{fl:03d} ({len(more)} suites, voies {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in more))[:8])}), non détaillés.')
+            issue('ERREUR',f'{sum(len(r["legs"]) for r in more)} autres tronçons de croisière hors de la bande du niveau FL{fl:03d} ({len(more)} suites, voies {", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in more))[:8])}), non détaillés.','level_band_more',legs=sum(len(r["legs"]) for r in more),runs=len(more),fl=fl,vias=list(dict.fromkeys(r["legs"][0]["via"] for r in more))[:8])
         for r in band_runs:
             for l in r['legs']:
                 leg_alerts.add(l,r['short'],r); l['compatible']=False
@@ -1284,14 +1284,14 @@ def assess(request,_nav=None,_rad=None,_path=None):
     if floor_runs and (generated or _path is not None):
         issue('REVUE',f'Voies au-dessus du plancher de la route libre : {sum(len(r["legs"]) for r in floor_runs)} tronçon(s) de voie ({", ".join(list(dict.fromkeys(r["legs"][0]["via"] for r in floor_runs))[:6])}) dans un espace de route libre (RAD, annexe 3B FRA LIM) : la voie n’y existe pas, Eurocontrol répondrait PROF407 ; à remplacer par des directs entre points de route libre (non calculé).')
     elif floor_runs:
-        for r in floor_runs[:fra_floor.MAX_ISSUES]:issue('ERREUR',r['text'])
-        if len(floor_runs)>fra_floor.MAX_ISSUES:issue('ERREUR',f'{sum(len(r["legs"]) for r in floor_runs[fra_floor.MAX_ISSUES:])} autres tronçons de voie volés dans un espace de route libre, non détaillés.')
+        for r in floor_runs[:fra_floor.MAX_ISSUES]:issue('ERREUR',r['text'],r['code'],False,**r['values'])
+        if len(floor_runs)>fra_floor.MAX_ISSUES:issue('ERREUR',f'{sum(len(r["legs"]) for r in floor_runs[fra_floor.MAX_ISSUES:])} autres tronçons de voie volés dans un espace de route libre, non détaillés.','fra_floor_more',legs=sum(len(r["legs"]) for r in floor_runs[fra_floor.MAX_ISSUES:]))
     if floor_unknown:issue('REVUE',f'{floor_unknown} tronçon(s) de voie d’un pays à plancher de route libre dont le profil ne donne pas l’altitude : à examiner.')
     unread_fra=fra_floor.unread_issue(legs)      # SOG-0501 (c) : la route libre des États dont la base n'a ni contours ni niveaux : dite, jamais passée sous silence
     if unread_fra:issue('REVUE',unread_fra)
     for r in floor_runs:
         for l in r['legs']:
-            l['alerts'].append(r['short'])
+            leg_alerts.add(l,r['short'],r)
             if not (generated or _path is not None):l['compatible']=False
     nat_legs=[l['nat'] for l in legs if l.get('nat') and not l.get('nat_link') and (l['via'].startswith('NAT') or l['nat'].get('out_of_window') or l['nat'].get('partial'))]   # SOG-0263 : les tracks du jour sont prises même périmées, et dites
     seen_partial=set()
@@ -1343,8 +1343,8 @@ def assess(request,_nav=None,_rad=None,_path=None):
             elif e['route']=='DCT':required=None
             else:required=planning.rnav_edge(nav,a,b,e)['required']
             if required is not False:
-                issue('ERREUR',f'Unable RNAV : {e["route"]} {nav.nodes[a]["id"]}–{nav.nodes[b]["id"]} : '+('RNAV requise.' if required else 'compatibilité conventionnelle non documentée.'))
-    if request.get('require_fra') and not any(l.get('kind')=='FRA' for l in legs):issue('ERREUR','FRA imposé : aucun tronçon FRA reconnu dans la route contrôlée.')
+                issue('ERREUR',f'Unable RNAV : {e["route"]} {nav.nodes[a]["id"]}–{nav.nodes[b]["id"]} : '+('RNAV requise.' if required else 'compatibilité conventionnelle non documentée.'),**findings.rnav(required,e,e['route'],nav.nodes[a]['id'],nav.nodes[b]['id']))
+    if request.get('require_fra') and not any(l.get('kind')=='FRA' for l in legs):issue('ERREUR','FRA imposé : aucun tronçon FRA reconnu dans la route contrôlée.','fra_required_none')
     ordered=[nav.nodes[parsed[0][0]]['id']] if parsed else []
     ordered.extend(nav.nodes[b]['id'] for a,b,e in parsed)
     cursor=0; via_checks=[]
@@ -1352,7 +1352,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
         try:
             cursor=ordered.index(point,cursor)+1; via_checks.append(dict(point=point,passed=True))
         except ValueError:
-            via_checks.append(dict(point=point,passed=False)); issue('ERREUR','Point imposé non traversé dans l’ordre demandé : '+point)
+            via_checks.append(dict(point=point,passed=False)); issue('ERREUR','Point imposé non traversé dans l’ordre demandé : '+point,'imposed_point_missed',point=point)
     violations=[]
     for block in rad.blocks(dep,arr,None):
         affected=[l for l in legs if block_hit(block,l['start']['id'],l['end']['id'],l['via']) and
@@ -1399,11 +1399,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     for z,name in unknown_dir[:MAX_BAND_ISSUES]:issue('REVUE',f'Sens de {name} inconnu en {state_of(z)}.','direction_unknown',True,via=name,state=state_of(z))      # SOG-0669 : un point NON VÉRIFIÉ, nommé : le sens de cette voie n'est pas dans la base (la recherche la prend dans les deux sens)
     if len(unknown_dir)>MAX_BAND_ISSUES:issue('REVUE',f'{len(unknown_dir)-MAX_BAND_ISSUES} autre(s) voie(s) dont le sens est inconnu.','direction_unknown_more',False,count=len(unknown_dir)-MAX_BAND_ISSUES)
     direction=xplane_fill.direction_fact(flown_dir,dir_known,state_of)      # SOG-0669 : le fait, STRUCTURÉ, sans phrase (l'écran la compose) : les États que la route traverse par des voies, en trois listes (SOG-0748) : `known` (la base a le sens), `fallback` (le sens vient du repli X-Plane, personnel) et `unknown` (ni l'un ni l'autre) ; par État le pire état de ses zones l'emporte
-    gaps=[dict(name='FRA : géométrie et NPZ',reason='Points FRA, rôles E/X/I/A/D, niveaux numériques et horaires simples utilisés. Volumes des FRA, NPZ et règles complexes non fournis par la liste de points : les liaisons sont des candidates à contrôler.' if fra_loaded else 'Aucune liste FRA ne couvre cette date. Les DCT ne sont pas des autorisations FRA.'),
-          *direction,
-          dict(name='Vitesses limites',reason='Limites de vitesse absentes des fichiers airways ; vitesse sol saisie utilisée pour le profil.'),
-          dict(name='RAD complet',reason='Le vol entier, SID/STAR développées comprises, est le périmètre du contrôle. Seules les formes de conditions explicitement prises en charge sont décidées. Conditions complexes, doublons ambigus, plafonnements conditionnels et géométrie des espaces restent à interpréter.'),
-          dict(name='Procédures et environnement',reason='SID/STAR complètes sélectionnées depuis AeroDB, selon la piste. Tracé entre points codés, sans modèle de virage ni certification ARINC. Approche finale, IAS, parité, QNH, vent, performances, relief, NOTAM et activations EAUP/EUUP non évalués.')]
+    gaps=findings.coverage(fra_loaded,direction)
     if not rad.book: issue('REVUE','Aucun RAD fourni ne couvre cette date : contrôle RAD indisponible.')
     usedcycles={}      # SOG-0411 : (zone, cycle) → les tronçons qui en viennent (la remarque dit CE qui est périmé, pas seulement la zone)
     for u,v,e in parsed:
@@ -1441,7 +1437,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
         procedure_coverage={ad:nav.procedures.stats.get(ad,{}) for ad in [dep,arr]},
         checked=['Identifiants et continuité des airways couvertes ; données manquantes signalées','Profil vertical contre plancher/plafond de chaque segment','RAD sur tout le vol : tous les points et segments SID / route / STAR, conditions simples prises en charge'],
         counts=dict(aerodromes=len(nav.ads),segments=len(nav.edges),points=len(nav.nodes)),
-        limitation='Précontrôle de simulation, jamais une validation IFPS. Les mentions RAD sont des pistes à examiner, pas des infractions établies.')
+        limitation=findings.LIMITATION,limitation_code=findings.LIMITATION_CODE)
     planning.metrics(result,request)
     result['report']=report(result)
     if _nav is None:nav.release_graph_caches()

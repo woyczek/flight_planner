@@ -95,6 +95,14 @@ def issue_kind(text):
     return reason_of(text)['kind'] if re.search(r'[Ss]ens interdit|[Cc]ontinuité|RAD|plancher|plafond|FRA', text) else None
 
 
+def failure_values(p):
+    """Les valeurs du code d'un calcul qui échoue : celles du refus (SOG-0788) ; « aucune route à ce niveau » dit aussi `level_free` (un passage imposé n'est sur aucune voie : un autre niveau ne change rien, l'écran a deux phrases)."""
+    values = dict(p.get('error_values') or {})
+    if p.get('error_code') == 'no_route_at_level':
+        values['level_free'] = bool(p.get('level_free'))
+    return values
+
+
 def level_of(text):
     return 'error' if text == 'ERREUR' else 'review'
 
@@ -197,7 +205,7 @@ def to_view(plan_result, request, include_raw=False):
     p = plan_result['primary']
     fl = request.get('fl')
     if not p.get('ok'):
-        issues = [dict({'level': 'error', 'text': p.get('error') or p.get('status') or 'Calcul impossible'}, **({'code': p['error_code'], 'values': {}} if isinstance(p.get('error_code'), str) else {}))]      # le code de la raison, comme les autres (`code`, `values`)
+        issues = [dict({'level': 'error', 'text': p.get('error') or p.get('status') or 'Calcul impossible'}, **({'code': p['error_code'], 'values': failure_values(p)} if isinstance(p.get('error_code'), str) else {}))]      # le code de la raison, comme les autres (`code`, `values`)
         alts = []
     else:
         issues = [dict({'level': level_of(x['level']), 'text': x['text']}, **({'kind': issue_kind(x['text'])} if issue_kind(x['text']) else {}), **({'code': x['code'], 'values': x.get('values') or {}} if x.get('code') else {})) for x in p.get('issues') or []]      # SOG-0532 / SOG-0531 : le code et les valeurs d'une raison (l'écran compose la phrase dans la langue)
@@ -223,6 +231,6 @@ def to_view(plan_result, request, include_raw=False):
     message = f"Aucune route calculée{(' : ' + why[:160].rstrip('. ')) if why else ''}. Propositions de repli à examiner : routes partielles, une part n’est pas contrôlée." if status == 'proposal' else plan_result.get('alternative_message', '')
     changes = (p.get('profile_changes') or [])[:MAX_CHANGES] if p.get('ok') else []
     return {'ok': True, 'request': bounded_request(request), 'alternatives': alts, 'segments': alts[0]['segments'] if alts else [], 'issues': issues[:300], 'not_verified': p.get('not_verified') or [], 'rad': rad_view(p), 'base': plan_result.get('base'), 'dct_limits': p.get('dct_limits') if p.get('ok') else None, 'fra_floors': p.get('fra_floors') if p.get('ok') else None,
-            'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, 'report': p.get('report', ''), 'message': message, 'status': status, 'budget': plan_result.get('budget'), 'timing': plan_result.get('timing'), 'sections': plan_result.get('sections'), 'gaps': p.get('gaps') or [], 'limitation': p.get('limitation', ''),
+            'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, 'report': p.get('report', ''), 'message': message, 'status': status, 'budget': plan_result.get('budget'), 'timing': plan_result.get('timing'), 'sections': plan_result.get('sections'), 'gaps': p.get('gaps') or [], 'limitation': p.get('limitation', ''), 'limitation_code': p.get('limitation_code'),
             'profile_changes': changes, 'profile_changes_total': p.get('profile_changes_total', len(changes)) if p.get('ok') else 0,       # SOG-0401 : de la route de tête seulement
             **({'plan': plan_result} if include_raw else {})}
