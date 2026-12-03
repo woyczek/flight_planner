@@ -370,8 +370,8 @@ def zone_states(data, zones, personal, ctx):
             # celui qui ne tient QU'À de telles sources n'est pas une relecture possible : il attend la coche (`waitsTick`, le même libellé), sans geste de relecture
             unread = lambda rel: bool(S and (fs := S.file_source(rel)) and fs['source'] in aero_cycles.PERSONAL_CYCLED and fs['source'] not in personal)
             kept = [rel for rel in mine if not unread(rel)]
-            gains = {**base_gains.pending(z, version, {x for x in srcs if x not in aero_cycles.PERSONAL_CYCLED or x in personal}, lambda g: piece_present(data, g), has_inputs=bool(kept)), 'waitsTick': []}
-            held = base_gains.pending(z, version, srcs, lambda g: piece_present(data, g), has_inputs=bool(mine))['redo']
+            gains = {**base_gains.pending(z, version, {x for x in srcs if x not in aero_cycles.PERSONAL_CYCLED or x in personal}, lambda g: piece_present(data, g), has_inputs=bool(kept), files=kept), 'waitsTick': []}
+            held = base_gains.pending(z, version, srcs, lambda g: piece_present(data, g), has_inputs=bool(mine), files=mine)['redo']
             waits = [g for g in held if g['id'] not in {x['id'] for x in gains['redo']}]
             gains['update'] = [g for g in gains['update'] if 'source' in g or g['id'] not in {x['id'] for x in waits}]      # sans fichier lisible, un gain de relecture ne devient pas une « mise à jour » : il attend la coche
             gains['waitsTick'] = waits

@@ -5,7 +5,8 @@ publisher. What is proved is the READING; not that the publisher fills the field
 Why: the line of version 29 announced the remarks of the areas of the United States and Canada for five versions while no reading ever brought them, and no case turned red.
 
 Rules covered
-  * K1282 the guard: every line that offers something, and each country or source of its scope, has its proof, written for the words the line has today;
+  * K1282 the guard: every line that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a re-reading line is carried by `sources`;
+  * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
   * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two pieces of Ireland in K1291).
 """
 import contextlib
@@ -580,7 +581,14 @@ def _gaps(gains, proofs):
     out += [f'{i}: a proof without a line' for i in sorted(set(proofs) - set(lines))]
     for i in sorted(set(lines) & set(proofs)):
         words, scope, _proof = proofs[i]
-        wanted = tuple(sorted(lines[i].get('zones') or lines[i].get('sources') or (lines[i].get('source'),)))
+        if not lines[i].get('sources' if 'since' in lines[i] else 'source'):
+            out.append(f'{i}: the line is not carried by a source (`sources` for a re-reading, `source` for a piece); `zones` only restricts')
+        if 'since' in lines[i]:
+            files, whole, named = lines[i].get('files') or {}, lines[i].get('whole') or {}, lines[i].get('sources') or ()
+            out += [f'{i}: {s}: the line says neither the file that brings the gain (`files`) nor why every file of the source does (`whole`), or says both'
+                    for s in named if bool(files.get(s)) == bool(str(whole.get(s) or '').strip())]
+            out += [f'{i}: {s}: `files` or `whole` names a source that the line does not have' for s in sorted((set(files) | set(whole)) - set(named))]
+        wanted = tuple(sorted(lines[i].get('sources') or lines[i].get('zones') or (lines[i].get('source'),)))
         if wanted != tuple(sorted(scope)):
             out.append(f'{i}: the scope of the line {wanted} is not the scope proved {tuple(sorted(scope))}')
         if lines[i]['label'][0] != words:
@@ -591,13 +599,13 @@ def _gaps(gains, proofs):
 def _proofs():
     """line → (its French words, the countries or sources proved, the case that proves)."""
     return {
-        'v29-fr-usual-names': ('noms usuels des zones R, D et P (absents aujourd’hui)', ('fr',), k1283),
-        'v29-us-ca-hours': ('horaires des zones mieux lus', ('us', 'ca'), k1284),
+        'v29-fr-usual-names': ('noms usuels des zones R, D et P (absents aujourd’hui)', ('sia',), k1283),
+        'v29-us-ca-hours': ('horaires des zones mieux lus', ('faa', 'navcan'), k1284),
         'v29-openaip-hours': ('horaires des zones mieux lus', ('openaip',), k1285),
-        'v30-de-airspaces': ('espaces contrôlés et zones (CTR, TMA, R, D, RMZ, TMZ, ATZ) mieux lus', ('de',), k1286),
-        'v31-gb-uir-fra': ('UIR de Londres et zones de route libre (absentes aujourd’hui)', ('gb',), k1287),
+        'v30-de-airspaces': ('espaces contrôlés et zones (CTR, TMA, R, D, RMZ, TMZ, ATZ) mieux lus', ('dfs',), k1286),
+        'v31-gb-uir-fra': ('UIR de Londres et zones de route libre (absentes aujourd’hui)', ('nats',), k1287),
         'v32-airway-level-series': ('niveaux des voies publiés par sens (absents aujourd’hui)', tuple(V32), k1288),
-        'v33-fr-volume-limits': ('limites verticales et horaires des FIR, UIR et zones de route libre (absents aujourd’hui)', ('fr',), k1289),
+        'v33-fr-volume-limits': ('limites verticales et horaires des FIR, UIR et zones de route libre (absents aujourd’hui)', ('sia',), k1289),
         'v34-navcan-remarks': ('remarques des zones (absentes aujourd’hui)', ('navcan',), k1290),
         'v34-ukmil-remarks': ('remarques des espaces militaires (absentes aujourd’hui)', ('ukmil',), k1290),
         'ie-airway-direction': ('sens des voies (absent aujourd’hui)', ('airnav',), k1291),
@@ -606,16 +614,99 @@ def _proofs():
     }
 
 
-@case('K1282', 'Gains, the guard: every line of the table that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a line or a source added without one, or words changed, is red',
+@case('K1282', 'Gains, the guard: every line of the table that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a line or a source added without one, or words changed, is red; so is a re-reading line not carried by `sources` (SOG-0791); so is a source of a re-reading line that says neither its file nor why every file of it brings the gain',
       'K', static=True, tags=('gains',), rule=RULE)
 def k1282(c):
     _tools()
     import base_gains as G
     proofs = _proofs()
     c.eq(_gaps(G.GAINS, proofs), [], 'the table and the proofs agree', what='gaps')
-    new = {'id': 'v99-invented', 'since': 99, 'kind': 'absent', 'zones': ('zz',), 'label': ['mots inventés', 'a', 'b', 'c']}
+    new = {'id': 'v99-invented', 'since': 99, 'kind': 'absent', 'sources': ('zz',), 'label': ['mots inventés', 'a', 'b', 'c']}
     c.eq(_gaps(tuple(G.GAINS) + (new,), proofs), ['v99-invented: a line that offers something and has no proof'], 'a line added without a proof is seen', what='counter: line')
     wider = tuple({**g, 'sources': g['sources'] + ('zz',)} if g['id'] == 'v32-airway-level-series' else g for g in G.GAINS)
     c.eq([x.split(':')[0] for x in _gaps(wider, proofs)], ['v32-airway-level-series'], 'a source added to a line without its proof is seen', what='counter: source')
     other = tuple({**g, 'label': ['d’autres mots', *g['label'][1:]]} if g['id'] == 'v29-us-ca-hours' else g for g in G.GAINS)
     c.eq(_gaps(other, proofs), ['v29-us-ca-hours: the words of the line are not those the proof was written for'], 'words changed without the proof are seen', what='counter: words')
+    by_country = tuple({**{k: v for k, v in g.items() if k != 'sources'}, 'zones': ('de',)} if g['id'] == 'v30-de-airspaces' else g for g in G.GAINS)
+    c.eq([x.split(';')[0] for x in _gaps(by_country, proofs)][:1], ['v30-de-airspaces: the line is not carried by a source (`sources` for a re-reading, `source` for a piece)'],
+         'SOG-0791: a re-reading line scoped by country alone is seen', what='counter: country')
+    unsaid = tuple({k: v for k, v in g.items() if k != 'files'} if g['id'] == 'v31-gb-uir-fra' else g for g in G.GAINS)
+    one = tuple({**g, 'whole': {k: v for k, v in g['whole'].items() if k != 'enav'}} if g['id'] == 'v32-airway-level-series' else g for g in G.GAINS)
+    stray = tuple({**g, 'files': {**g['files'], 'openaip': ('x',)}} if g['id'] == 'v30-de-airspaces' else g for g in G.GAINS)
+    c.eq([[x.split(':')[:2] for x in _gaps(t, proofs)] for t in (unsaid, one, stray)],
+         [[['v31-gb-uir-fra', ' nats']], [['v32-airway-level-series', ' enav']], [['v30-de-airspaces', ' openaip']]],
+         'SOG-0791: a source of a re-reading line without its file and without the reason, and a file named for a source the line does not have, are seen', what='counter: file')
+
+
+# ---------------------------------------------------------------- the scope of a line (SOG-0791): the source that brings the gain, never the country alone
+_SCOPE_RULE = ('the ergonomist, 3 Dec 2026 (SOG-0791): a line of gain is carried by what BRINGS the gain: the SOURCE and, when the source has several files and only one brings it, that FILE; it is offered only to a '
+               'station that holds it for that country. Five lines scoped by country were offered to countries built on another source; a country can also hold a file of the source that brings nothing (a deposit by hand)')
+
+
+def _offered(line, countries, personal=()):
+    """countries: { label: (zone, the reader that built it, its raw files under data/sia, `{cycle}` / `{ymd}` = the cycle) } → { label: (state, is the line a relecture) }, as `base/status` says it,
+    each country built on its own invented data folder, with the record that `base/build` writes."""
+    import importlib
+    import types
+    from cases.base_sources import _built_with_record, _mods
+    RJ, _BS, _AF, _DS = _mods()
+    cur = importlib.import_module('aero_cycles').airac_start()
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check = RJ.REGISTRY[('base', 'status')]
+    out = {}
+    for label, (zone, version, files) in countries.items():
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            data.mkdir()
+            _built_with_record(data, ST, BA, SB, cur, zone, version, [f.replace('{cycle}', cur).replace('{ymd}', cur.replace('-', '')) for f in files], personal)
+            z = status(RJ.Job('base', 'status', {}), check({'zones': [zone], 'personal': list(personal)}), {'data': str(data), 'downloads': lambda: []})['zones'][zone]
+            out[label] = (z['state'], line in [g['id'] for g in z['gains']['redo']])
+    return out
+
+
+_SEEN, _NOT = ('up-to-date', True), ('up-to-date', False)
+
+
+@case('K1305', 'Gain scoped by source (v29, France): a France built on the XML_SIA of the SIA is offered the usual names; the same France built on openAIP alone, or on the AIXM file alone, is not', 'K', static=True, tags=('gains',), rule=_SCOPE_RULE)
+def k1305(c):
+    _tools()
+    got = _offered('v29-fr-usual-names', {'sia': ('fr', 28, ['XML_SIA_{cycle}.xml']), 'openaip': ('fr', 28, ['openaip/fr_asp.geojson']), 'aixm alone': ('fr', 28, ['AIXM4.5_all_FR_OM_{cycle}.xml'])})
+    c.eq(got, {'sia': _SEEN, 'openaip': _NOT, 'aixm alone': _NOT}, 'offered with the XML_SIA of the SIA only: the AIXM file of the same source has no usual name', what='scope')
+
+
+@case('K1306', 'Gain scoped by source and file (v29, hours): offered to a country built on the airspace file of the FAA, of NAV CANADA or of openAIP; not to one built on another source or on another file of the source alone (NASR, openAIP airports)', 'K', static=True, tags=('gains',), rule=_SCOPE_RULE)
+def k1306(c):
+    _tools()
+    got = _offered('v29-us-ca-hours', {'faa': ('us', 28, ['geojson/faa_sua.geojson']), 'us openaip': ('us', 28, ['openaip/us_asp.geojson']), 'nasr alone': ('us', 28, ['geojson/faa_nasr.geojson']),
+                                       'navcan': ('ca', 28, ['zones/ca/navcan_dah.geojson']), 'ca openaip': ('ca', 28, ['openaip/ca_asp.geojson'])})
+    c.eq(got, {'faa': _SEEN, 'us openaip': _NOT, 'nasr alone': _NOT, 'navcan': _SEEN, 'ca openaip': _NOT},
+         'offered with the airspace file of the FAA or of NAV CANADA only: the United States with the NASR file alone (points and airways, no hours) do not see the line', what='scope')
+    got = _offered('v29-openaip-hours', {'airspaces': ('us', 28, ['openaip/us_asp.geojson']), 'airports alone': ('us', 28, ['openaip/us_apt.geojson'])})
+    c.eq(got, {'airspaces': _SEEN, 'airports alone': _NOT}, 'the hours of openAIP are in its airspace layer', what='openaip layer')
+
+
+@case('K1307', 'Gain scoped by source (v30, Germany): the controlled airspaces are offered to a Germany built on the airspace set of the DFS; the same Germany built on openAIP alone, or on the routes of the DFS alone, is not', 'K', static=True, tags=('gains',), rule=_SCOPE_RULE)
+def k1307(c):
+    _tools()
+    got = _offered('v30-de-airspaces', {'dfs': ('de', 29, ['zones/de/dfs_ED_Airspace.xml']), 'openaip': ('de', 29, ['openaip/de_asp.geojson']), 'routes alone': ('de', 29, ['zones/de/dfs_ED_Routes.xml'])})
+    c.eq(got, {'dfs': _SEEN, 'openaip': _NOT, 'routes alone': _NOT}, 'offered with the airspace set of the DFS only', what='scope')
+
+
+@case('K1308', 'Gain scoped by source (v31, United Kingdom): the London UIR is offered to a United Kingdom built on the AIP dataset of NATS; the same country built on openAIP alone, on the UK Military AIP, or on the obstacle dataset of NATS alone, is not', 'K', static=True, tags=('gains', 'personal-use'), rule=_SCOPE_RULE)
+def k1308(c):
+    _tools()
+    got = _offered('v31-gb-uir-fra', {'nats': ('gb', 30, ['zones/gb/EG_AIP_DS_FULL_{ymd}.xml']), 'openaip': ('gb', 30, ['openaip/gb_asp.geojson']),
+                                      'ukmil': ('gb', 30, ['zones/gb/ukmil_enr52.geojson']), 'obstacles alone': ('gb', 30, ['zones/gb/EG_OBS_DS_FULL_{ymd}.xml'])}, personal=('nats',))
+    c.eq(got, {'nats': _SEEN, 'openaip': _NOT, 'ukmil': _NOT, 'obstacles alone': _NOT}, 'offered with the AIP dataset of NATS only', what='scope')
+
+
+@case('K1309', 'Gain scoped by source (v33, France): the limits and hours of the FIRs, UIRs and free-route areas are offered to a France built on the AIXM file of the SIA and a file of contours; not to one with only one of the two, nor on openAIP alone', 'K', static=True, tags=('gains',), rule=_SCOPE_RULE)
+def k1309(c):
+    _tools()
+    got = _offered('v33-fr-volume-limits', {'sia': ('fr', 32, ['XML_SIA_{cycle}.xml', 'AIXM4.5_all_FR_OM_{cycle}.xml']), 'openaip': ('fr', 32, ['openaip/fr_asp.geojson']),
+                                            'old contours': ('fr', 32, ['sia-airspaces-{cycle}.xml', 'AIXM4.5_all_FR_OM_{cycle}.xml']),
+                                            'xml alone': ('fr', 32, ['XML_SIA_{cycle}.xml']), 'aixm alone': ('fr', 32, ['AIXM4.5_all_FR_OM_{cycle}.xml'])})
+    c.eq(got, {'sia': _SEEN, 'openaip': _NOT, 'old contours': _SEEN, 'xml alone': _NOT, 'aixm alone': _NOT},
+         'offered with the AIXM file (the limits and hours) AND a file of contours (the FIRs that receive them): neither alone', what='scope')

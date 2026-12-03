@@ -10,7 +10,11 @@ LA RÈGLE DURABLE (décision de l'ergonome, 23 nov. 2026) — toute évolution d
   · pas de montée de version du lecteur sans sa ligne (le cas K523 compare la dernière version de la table à VERSION et PARSER_VERSION) ;
   · une version sans effet pour le pilote a sa ligne marquée `nogain` (elle ne fait PAS passer un pays en « relecture possible ») ;
   · `kind` : 'absent' (une pièce qui manque aujourd'hui) ou 'better' (une lecture mieux faite) — jamais autre chose ;
-  · la portée : `zones` (les pays nommés) ou `sources` (les pays dont le poste détient un fichier de l'une de ces sources) ; sans l'un ni l'autre, tous ;
+  · la portée : une ligne de gain est portée par ce qui APPORTE le gain, jamais par une liste de pays (SOG-0791) : la SOURCE (`sources` : les pays dont le poste détient un fichier de l'une d'elles ; une ligne `piece`
+    se porte par sa `source`, la page à télécharger) et, quand la source a plusieurs fichiers dont un seul apporte le gain, CE fichier (`files` : { source: motifs du chemin sous data/sia, chacun à trouver parmi les
+    fichiers du pays }) ; quand tout fichier de la source l'apporte, la ligne dit pourquoi (`whole` : { source: raison }). Pour chaque source d'une relecture, l'un des deux (K1282). `files`, comme `zones`, ne fait
+    que RESTREINDRE : aucun des deux n'ouvre un gain. Avant, cinq lignes étaient offertes à un pays construit sur une autre source (openAIP seul, par exemple) ou sur le seul fichier de sa source qui n'apporte rien
+    (des États-Unis avec les points et les voies du NASR) ;
   · `label` : UNE PHRASE ENTIÈRE par langue [fr, en, de, es], écrite ici, sans accord automatique ; elle ne redit ni le pays ni la source ;
   · UNE CONVERSION FAITE AU TÉLÉCHARGEMENT EST UNE LECTURE (l'ergonome, 2 déc. 2026, SOG-0777) : quand elle change les données compilées (le sens des voies d'Irlande, lu quand le fichier est écrit), elle déclare son gain comme une évolution du lecteur ;
     le fichier déjà sur le poste n'a pas été lu ainsi, et c'est une MISE À JOUR (une ligne `piece`), jamais une relecture : la relecture relit ce que le poste détient, et ce qu'il détient est l'ancienne lecture ;
@@ -20,39 +24,52 @@ L'écran compare la version qui a lu le pays à la version courante et n'affiche
 country »).
 """
 
+import re
+
+_XML_SIA, _AIXM_SIA, _SIA_CONTOURS = r'^XML_SIA_', r'^AIXM4\.5_all_FR_OM_', r'^(?:XML_SIA_|sia-airspaces-)'      # les fichiers du SIA, à la racine de data/sia
+_NAVCAN, _UKMIL = r'^zones/ca/navcan_dah\.geojson\Z', r'^zones/gb/ukmil_enr52\.geojson\Z'      # les fichiers d'espaces de NAV CANADA et de l'UK Military AIP
+_ENR3 = ('anscr', 'austrocontrol', 'avinor', 'eans', 'enav', 'fintraffic', 'lgs', 'lps', 'lvnl', 'naviair', 'skyguide', 'sloveniacontrol')
+
 GAINS = (
-    {'id': 'v29-fr-usual-names', 'since': 29, 'kind': 'absent', 'zones': ('fr',),
+    {'id': 'v29-fr-usual-names', 'since': 29, 'kind': 'absent', 'sources': ('sia',),
+     'files': {'sia': (_XML_SIA,)},      # NomUsuel n'est que dans le XML_SIA
      'label': ['noms usuels des zones R, D et P (absents aujourd’hui)',
                'usual names of the R, D and P areas (not there today)',
                'Gebrauchsnamen der R-, D- und P-Gebiete (heute nicht vorhanden)',
                'nombres de uso de las zonas R, D y P (hoy ausentes)']},
     # SOG-0783 : les remarques ne sont plus promises (elles n'arrivaient pas) ; une base d'avant la version 29 montrait déjà le texte des horaires dans la fenêtre de la carte : « mieux lus », aux mots de la ligne d'openAIP
-    {'id': 'v29-us-ca-hours', 'since': 29, 'kind': 'better', 'zones': ('us', 'ca'),
+    {'id': 'v29-us-ca-hours', 'since': 29, 'kind': 'better', 'sources': ('faa', 'navcan'),
+     'files': {'faa': (r'^geojson/faa_sua',), 'navcan': (_NAVCAN,)},      # les horaires sont dans les espaces à statut spécial ; ni les routes MTR ni le NASR n'en portent
      'label': ['horaires des zones mieux lus',
                'hours of the areas better read',
                'Zeiten der Gebiete besser gelesen',
                'horarios de las zonas mejor leídos']},
     {'id': 'v29-openaip-hours', 'since': 29, 'kind': 'better', 'sources': ('openaip',),
+     'files': {'openaip': (r'^openaip/[a-z]{2}_asp',)},      # la couche des espaces
      'label': ['horaires des zones mieux lus',
                'hours of the areas better read',
                'Zeiten der Gebiete besser gelesen',
                'horarios de las zonas mejor leídos']},
-    {'id': 'v30-de-airspaces', 'since': 30, 'kind': 'better', 'zones': ('de',),
+    {'id': 'v30-de-airspaces', 'since': 30, 'kind': 'better', 'sources': ('dfs',),
+     'files': {'dfs': (r'^zones/de/dfs_ED_Airspace',)},      # le jeu des espaces
      'label': ['espaces contrôlés et zones (CTR, TMA, R, D, RMZ, TMZ, ATZ) mieux lus',
                'controlled airspaces and areas (CTR, TMA, R, D, RMZ, TMZ, ATZ) better read',
                'Kontrollräume und Gebiete (CTR, TMA, R, D, RMZ, TMZ, ATZ) besser gelesen',
                'espacios controlados y zonas (CTR, TMA, R, D, RMZ, TMZ, ATZ) mejor leídos']},
-    {'id': 'v31-gb-uir-fra', 'since': 31, 'kind': 'absent', 'zones': ('gb',),
+    {'id': 'v31-gb-uir-fra', 'since': 31, 'kind': 'absent', 'sources': ('nats',),
+     'files': {'nats': (r'^zones/gb/EG_AIP_',)},      # le jeu AIP (ni celui des obstacles ni celui des zones de drones)
      'label': ['UIR de Londres et zones de route libre (absentes aujourd’hui)',
                'London UIR and free-route areas (not there today)',
                'UIR London und Gebiete mit freier Streckenführung (heute nicht vorhanden)',
                'UIR de Londres y zonas de ruta libre (hoy ausentes)']},
-    {'id': 'v32-airway-level-series', 'since': 32, 'kind': 'absent', 'sources': ('anscr', 'austrocontrol', 'avinor', 'eans', 'enav', 'fintraffic', 'lgs', 'lps', 'lvnl', 'naviair', 'skyguide', 'sloveniacontrol'),
+    {'id': 'v32-airway-level-series', 'since': 32, 'kind': 'absent', 'sources': _ENR3,
+     'whole': dict.fromkeys(_ENR3, 'every file of the source is a set of its airways of ENR 3'),
      'label': ['niveaux des voies publiés par sens (absents aujourd’hui)',
                'airway levels published by direction (not there today)',
                'Flugflächen der Strecken je Richtung veröffentlicht (heute nicht vorhanden)',
                'niveles de las aerovías publicados por sentido (hoy ausentes)']},
-    {'id': 'v33-fr-volume-limits', 'since': 33, 'kind': 'absent', 'zones': ('fr',),
+    {'id': 'v33-fr-volume-limits', 'since': 33, 'kind': 'absent', 'sources': ('sia',),
+     'files': {'sia': (_AIXM_SIA, _SIA_CONTOURS)},      # LES DEUX : les limites et les horaires sont dans l'AIXM, les FIR, UIR et zones qui les reçoivent dans les contours (SiaBase joinCodes)
      'label': ['limites verticales et horaires des FIR, UIR et zones de route libre (absents aujourd’hui)',
                'vertical limits and hours of the FIRs, UIRs and free-route areas (not there today)',
                'Höhengrenzen und Zeiten der FIR, UIR und Gebiete mit freier Streckenführung (heute nicht vorhanden)',
@@ -61,11 +78,13 @@ GAINS = (
     {'id': 'v33-airspace-codes', 'since': 33, 'kind': 'absent', 'nogain': True},
     # SOG-0783 : les remarques des espaces lus en GeoJSON (la version 29 les annonçait pour us et ca avec les horaires : elles n'arrivaient pas) ; la portée est la SOURCE du fichier, jamais une liste de pays
     {'id': 'v34-navcan-remarks', 'since': 34, 'kind': 'absent', 'sources': ('navcan',),
+     'files': {'navcan': (_NAVCAN,)},
      'label': ['remarques des zones (absentes aujourd’hui)',
                'remarks of the areas (not there today)',
                'Hinweise der Gebiete (heute nicht vorhanden)',
                'observaciones de las zonas (hoy ausentes)']},
     {'id': 'v34-ukmil-remarks', 'since': 34, 'kind': 'absent', 'sources': ('ukmil',),
+     'files': {'ukmil': (_UKMIL,)},      # les espaces de l'ENR 5.2 ; les tracks AARA n'ont pas de remarques d'espace
      'label': ['remarques des espaces militaires (absentes aujourd’hui)',
                'remarks of the military airspaces (not there today)',
                'Hinweise der militärischen Lufträume (heute nicht vorhanden)',
@@ -111,14 +130,20 @@ def pages_of(source):
         return None
 
 
-def in_scope(g, zone, sources):
-    """Le gain `g` concerne-t-il ce pays ? `sources` : les sources dont le poste détient un fichier pour lui."""
-    if 'zones' in g:
-        return zone in g['zones']
+def brings(g, source, files):
+    """Les fichiers du pays portent-ils ce qui, de `source`, apporte le gain `g` ? Sans `files` pour cette source, tout fichier d'elle l'apporte."""
+    return all(any(re.search(pattern, rel, re.I | re.A) for rel in files) for pattern in (g.get('files') or {}).get(source, ()))
+
+
+def in_scope(g, zone, sources, files=()):
+    """Le gain `g` concerne-t-il ce pays ? `sources` : les sources dont le poste détient un fichier pour lui ; `files` : les chemins de ces fichiers sous data/sia (« / »). `zones` et `files` de la ligne, s'il y en a,
+    restreignent ; aucun n'ouvre un gain à lui seul."""
+    if 'zones' in g and zone not in g['zones']:
+        return False
     if 'piece' in g and isinstance(g['piece'], dict):      # SOG-0777 : le pays de la source, lu de son profil (frame/aerodb/sources/<source>.json)
         return zone == source_zone(g['source'])
     if 'sources' in g:
-        return bool(set(g['sources']) & set(sources or ()))
+        return any(s in (sources or ()) and brings(g, s, files) for s in g['sources'])
     return True
 
 
@@ -132,14 +157,14 @@ def public(g):
     return out
 
 
-def pending(zone, built, sources, piece_ok, has_inputs=True):
+def pending(zone, built, sources, piece_ok, has_inputs=True, files=()):
     """Les gains qui manquent à un pays construit : { redo: [..], update: [..] }.
     `built` : la version du lecteur qui l'a lu (entier) ; `sources` : les sources dont le poste détient un fichier pour lui ; `piece_ok(g)` : la pièce
     du gain est-elle lue ? ; `has_inputs` : le poste détient-il de quoi relire (sans fichier, une relecture n'a rien à lire : le gain devient une
-    mise à jour). Une ligne `nogain` n'apporte rien."""
+    mise à jour) ; `files` : les chemins sous data/sia des fichiers du pays que la construction lirait (une ligne restreinte à un fichier n'est offerte qu'avec lui). Une ligne `nogain` n'apporte rien."""
     redo, update = [], []
     for g in GAINS:
-        if g.get('nogain') or not in_scope(g, zone, sources):
+        if g.get('nogain') or not in_scope(g, zone, sources, files):
             continue
         if 'piece' in g:
             if not piece_ok(g):
