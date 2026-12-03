@@ -480,6 +480,16 @@ both ways.
   extraction only), LFBO (WH-WF-WD, EN-EA-EB), lower case, invalid code and missing file. The engine's own tests:
   `tools/report-vfr/tests_vfr.py` (needs `pypdf`).
 
+### Source-vector VFR traces (`tools/vfr_source_traces.py`)
+
+`read(native, point_bindings, selections, calibration)` is a pure geometry component, not a chart classifier or a registered country reader. It returns exactly `{ points, routes, warnings }` for the common VFR compilation shape. Its caller supplies validated native PDF vectors, explicitly qualified `published-vfr-trace` object selections with a reference, and published reporting-point bindings `{code, pdfXY, coordinates, role: 'reporting_point', origin: 'published'}`. Neither paint colour nor nearby points identify a route. Raster pages are unsupported by this component.
+
+Calibration supplies two explicit longitude and latitude controls, PDF-point origin units, WGS84 and its source reference. The component never extrapolates beyond those controls. Reporting-point coordinates must agree within 0.25 NM, a consistency check that does not certify projection or survey accuracy. Source curves are sampled at 0.25 PDF point; distinct subpaths remain separate and only an explicit source closure closes a trace. An endpoint anchors only to a unique published reporting point within 2 PDF points. A subpath without any such anchor is omitted with a warning; an unanchored opposite endpoint is kept as an intermediate source vertex, never as a reporting point or airport centre.
+
+Routes retain GeoJSON LineString geometry, unknown direction, unknown runways and conditions, and `geometryPartial: true` with the remaining georeferencing and operational interpretation warning. Points alone return no routes and a warning. A source-family reader and its source qualification are still required; accepting the common JSON shape for an ICAO prefix proves no national layout coverage. No source registration, acquisition caller or installation is added by this component.
+
+Inputs are bounded to 4,000,000 compact JSON characters, 300 reporting-point bindings and 64 selected objects. Returned points including generated vertices are limited to 300, routes to 400, vertices per route to 2,000 and total sampled vertices to 20,000; compact serialized output is limited to 1,000,000 characters, charged while building. Invalid or over-limit inputs refuse by `ValueError`. Invented positive/negative cases verify coordinates, curves, breaks, ambiguous anchors, unsupported inputs and exact limits, including one over each bound.
+
 ## 5 quinquies. Procedures (SID, STAR, approaches): `proc/`, `proc-seen/`, `proc/local/`
 
 - **Principle**: procedures enter the suite through aerodb only, consolidated into one schema whatever the source. A module

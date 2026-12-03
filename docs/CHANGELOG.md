@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Add an unregistered pure VFR source-vector geometry component: preserve curves and subpath breaks, anchor only explicit published reporting points, retain intermediate vertices and warn on incomplete interpretation. Invented cases cover coordinates, refusal and exact bounds. No acquisition wiring or country capability is added.
 - **Test: the source of an airspace from an older base, down to its sheet** (AeroDB; case K1319): a base built before parser 35 is read, then the sheet of Maps is written: an SIA space says « Source : SIA », a GeoJSON one « Source non nommée ».
 - **Serial coding tables: the answer of the bounded child is read by the one reader of untrusted JSON** (AeroDB; case K469): `tools/proc_serial_read.py` no longer writes its own guard; `tools/safe_json.py` refuses `NaN`, `Infinity` and a text nested too deep.
 - **Tests: D272 reads the date of the text in German as the suite writes it** (« 13.11.2026 », SOG-0789) — b896afa71 waited for « 13/11/2026 » in every language. Nothing changes on screen.
