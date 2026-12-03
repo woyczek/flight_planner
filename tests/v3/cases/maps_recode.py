@@ -10292,8 +10292,8 @@ def f390(c):
             what='the tooltip of the profile names the space')
     tip = c.js("() => document.querySelector('.mp-prof .mp-tip').textContent")
     c.ok('OTHER' not in tip, tip, 'the tooltip of the profile: no « OTHER »')
-    c.ok('AQUITAINE TEST 3 SFC|FL065 classe D' in tip and 'R 12 SFC|FL115' in tip, tip,
-         'the tooltip: the space without type writes « classe D » (red before: « … SFC|FL065 D »); the R unchanged')
+    c.ok('AQUITAINE TEST 3 SFC → FL065 classe D' in tip and 'R 12 SFC → FL115' in tip, tip,
+         'the tooltip: the space without type writes « classe D » (red before: « … SFC → FL065 D »); the R unchanged')
     if c.width == 390:
         c.shot('F390_standard_390_fr_tip.png')
     # chosen (a first tap on its block): its label over the profile, without « OTHER »
@@ -10301,7 +10301,7 @@ def f390(c):
                 'the block of the space of unknown type is chosen')
     c.wait(600)
     sel = c.js("() => document.querySelector('.mp-spsel span').textContent")
-    c.eq(sel, 'AQUITAINE TEST 3 SFC|FL065 classe D', 'the label of the chosen space: its name, no « OTHER », « classe D » (red before: « D »)',
+    c.eq(sel, 'AQUITAINE TEST 3 SFC → FL065 classe D', 'the label of the chosen space: its name, no « OTHER », « classe D » (red before: « D »)',
          what='label')
     if c.width == 390:
         c.shot('F390_standard_390_fr_label.png')
@@ -10310,8 +10310,8 @@ def f390(c):
     c.until("() => !!document.querySelector('.mp-lv-list li[data-i]')", timeout=6000, what='the list of the spaces at the cursor')
     c.wait(800)
     t = c.js("""() => ({ li: [...document.querySelectorAll('.mp-lv-list li')].map(x => [x.querySelector('.mp-lv-name')?.textContent, x.querySelector('.mp-lv-lim')?.textContent]) })""")
-    c.ok(['AQUITAINE TEST 3', 'SFC|FL065 · classe D'] in t['li'], str(t['li']), 'the list: a space without type writes « classe D » (red before: « · D »)')
-    c.ok(['R 12', 'SFC|FL115'] in t['li'], str(t['li']), 'a line with a type does not change')
+    c.ok(['AQUITAINE TEST 3', 'SFC → FL065 · classe D'] in t['li'], str(t['li']), 'the list: a space without type writes « classe D » (red before: « · D »)')
+    c.ok(['R 12', 'SFC → FL115'] in t['li'], str(t['li']), 'a line with a type does not change')
     if c.width == 390:
         c.shot('F390_standard_390_fr_list.png')
 
