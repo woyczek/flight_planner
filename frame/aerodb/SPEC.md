@@ -1548,6 +1548,10 @@ Invented departure pages must succeed at both input limits together (10000 rows 
 
 Departure enrichment returns exactly kind/tables/warnings with contract-only legs; it creates no record status, ICAO binding, doubt or completeness flag. The bilingual excerpt is retained once, not repeated in departureConstraints or at result root. Explicit typed clauses remain route-scoped, conditional/unmatched prose remains unread with warnings, and no path or position is invented. Input is bounded to 10000 rows/1000000 characters and 128 tables; structured facts and the full result are independently charged against 1000000 JSON characters. Invalid input raises ValueError. Invented tests cover exact shape, unknown positions, clauses, units and exact output limits.
 
+### Required printed distance in the AirNav ENR leg reader
+
+`airnav_eaip.parse_enr33` renders a constructed leg only with its finite, strictly positive distance printed in NM. The unit must terminate the visible distance cell value; a numeric prefix of an unsupported unit or annotation is not a distance. If two readable endpoints and segment fields would otherwise construct a leg with an absent, zero, overflowing or unsupported distance, the call refuses by `ValueError`, returning no partial list. A geodesic distance is never substituted for the printed value. This guard establishes distance presence and numeric validity; it does not by itself establish geometric agreement, source completeness or application coverage. Invented cases cover successful preservation of direction and bounds, each refusal, failure after a valid route, and the existing 1,000,000-character input limit.
+
 ### Narrative STAR context bound (`proc_narrative_star`)
 
 C1: at most eight headings per context label across the supplied pages, counted before scanning or parsing any values. The ninth heading raises ValueError. Invented positive/negative tests prove the exact bound and that no value parser runs on the refused input.
