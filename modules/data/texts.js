@@ -4104,11 +4104,11 @@ export const TX = {
     netWait: ['Lecture du réseau X-Plane après l’opération en cours…', 'Reading the X-Plane network after the current operation…',
       'X-Plane-Netz wird nach dem laufenden Vorgang gelesen…', 'La red de X-Plane se leerá al terminar la operación en curso…'
     ],
-    netDone: ['Réseau lu — cycle {c}, {n} tronçon(s)', 'Network read — cycle {c}, {n} segment(s)',
-      'Netz gelesen — Zyklus {c}, {n} Abschnitt(e)',
+    netDone: ['Réseau lu — cycle {c}, {n} tronçon(s)', 'Network read — cycle {c}, {n} leg(s)',
+      'Netz gelesen — Zyklus {c}, {n} Teilstück(e)',
       'Red leída — ciclo {c}, {n} tramo(s)'
     ],
-    netDoneNoCycle: ['Réseau lu — {n} tronçon(s)', 'Network read — {n} segment(s)', 'Netz gelesen — {n} Abschnitt(e)',
+    netDoneNoCycle: ['Réseau lu — {n} tronçon(s)', 'Network read — {n} leg(s)', 'Netz gelesen — {n} Teilstück(e)',
       'Red leída — {n} tramo(s)'
     ],
     netFail: {

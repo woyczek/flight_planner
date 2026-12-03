@@ -10716,7 +10716,7 @@ def l161(c):
     c.until("!!document.querySelector('[data-xplane]')", timeout=10000, what='the line of the X-Plane folder')
     where = lambda: c.js(_XP_WHERE_JS)
     gone = lambda what: c.ok('Sentinel' not in where() and 'Sentinel' not in ' '.join(msgs) and 'Sentinel' not in ' '.join(c.note_log()), what, f'the path is on no surface of the page, notifications included ({what})')
-    done = _xp_net_text(c, 'netDone', 12)
+    done = norm(('Réseau lu — cycle 2610, 12 tronçons', 'Network read — cycle 2610, 12 legs', 'Netz gelesen — Zyklus 2610, 12 Teilstücke', 'Red leída — ciclo 2610, 12 tramos')[['fr', 'en', 'de', 'es'].index(lang)])  # written in clear: the unit is the one of the other places of the page (leg, Teilstück)
     c.eq(norm(c.text('[data-xplane-state]')), norm(_trow('okCycle', lang, after='  xp: {').replace('{c}', '2610')), 'before the save: the folder is only « Enregistré », nothing is read by itself', what='before')
     c.eq(len(_XP_JOBS(st)), 0, 'opening the screen reads no network', what='no job at the opening')
     # ---- « Enregistrer »: the job, exactly once, with no argument; the line says the result
@@ -10864,7 +10864,7 @@ def l163(c):
     counts = {'de': {'points': 1, 'airways': 10 ** 12}, 'at': {'points': 1, 'airways': -5}, 'fr': {'airways': 4}, '__proto__': {'airways': 2}, 'Bad Key': {'airways': 50}, 'x': {'airways': 50}, 'ab': 'text', 'cd': None, 'ef': {'airways': 1.5}}
     counts.update({f'k{i:03d}': {'airways': 1} for i in range(120)})   # the first 100 keys count: 9 above (4 + 2 valid), then 91 of 1
     save({'ok': True, 'zones': 130, 'cycle': '2611', 'counts': counts, 'message': _XP_SENT}, _xp_net_text(c, 'netDone', 97, '2611'), 'hostile counts', note=False)
-    save({'ok': True, 'zones': 1, 'cycle': '<b>9</b>', 'counts': {'de': {'airways': 1}}}, _xp_net_text(c, 'netDoneNoCycle', 1), 'a cycle that is not four digits, one segment', note=False)
+    save({'ok': True, 'zones': 1, 'cycle': '<b>9</b>', 'counts': {'de': {'airways': 1}}}, norm(('Réseau lu — 1 tronçon', 'Network read — 1 leg', 'Netz gelesen — 1 Teilstück', 'Red leída — 1 tramo')[['fr', 'en', 'de', 'es'].index(c.lang)]), 'a cycle that is not four digits, one segment', note=False)
     save({'ok': True, 'cycle': None, 'counts': 'x'}, _xp_net_text(c, 'netDoneNoCycle', 0), 'counts that are not a table', note=False)
     c.eq(c.note_log(), [], 'a success says nothing in a notification', what='no note on success')
     # ---- the model, on fixtures
@@ -14440,6 +14440,11 @@ def l214(c):
     c.tap('[data-rd-leg="4"]')
     c.until("!document.querySelector('[data-rd-leg-list]')", timeout=5000, what='the list folds')
     c.eq(c.count('[data-rd-summary] button:not([data-act=rd-row])') + c.count('[data-act=copy], [data-rd-copy]'), 0, 'no « Copier » button', what='no copy')
+    # the sign of unfolding stays hung to the end of the text: on the line of the last word, right after it, never alone on a line nor thrown to the right edge
+    hung = """[...document.querySelectorAll('[data-rd-summary] button[data-act=rd-row]')].map(b => { const r = document.createRange(); r.selectNodeContents(b.firstChild); const t = [...r.getClientRects()].pop();
+      const s = b.querySelector('.d-rdchev'); if (!s) return [b.dataset.type, 'no sign']; const k = s.getBoundingClientRect();
+      return [b.dataset.type, k.width > 0 && k.top < t.bottom - 2 && k.bottom > t.top + 2 && Math.abs(k.left - t.right) <= 2 && s.getClientRects().length === 1]; }).filter(x => x[1] !== true)"""
+    c.eq(c.js(hung), [], 'every line of the summary that unfolds: its sign right after the last word, on the same line', what='sign hung')
     # a line unfolds (44 px) and names the States begun, then to write; the finished ones are not named
     c.eq(c.js("document.querySelector('[data-rd-row=route] button').getBoundingClientRect().height >= 44"), True, 'the line is 44 px high at least', what='touch height')
     c.tap('[data-rd-row=route] button')
@@ -14453,6 +14458,7 @@ def l214(c):
         c.js("document.querySelector('[data-rd-summary]').scrollIntoView({ block: 'start' })")
         c.wait(300)
         c.shot(f'L214_summary_{c.width}_{lang}{"" if (c.design, c.tone) == ("standard", "day") else f"_{c.design}_{c.tone}"}.png')
+    c.eq(c.js(hung), [], 'unfolded, the other sign hangs the same way', what='sign hung, unfolded')
     c.tap('[data-rd-row=route] button')
     c.until("!document.querySelector('[data-rd-row=route] [data-rd-more]')", timeout=5000, what='the line folds')
     # ---- the families filter the map AND the summary

@@ -1746,8 +1746,9 @@ export const CW_STYLE = `
 [data-module="data"] .d-rdlist{list-style:none;margin:0;padding:0}
 [data-module="data"] .d-rdrow{border-top:1px solid var(--sog-border)}
 [data-module="data"] .d-rdhead{display:block;width:100%;min-height:44px;padding:10px 0;text-align:left;border:0;background:none;color:inherit;font:inherit}
-[data-module="data"] button.d-rdhead::after{content:"▸";float:right;margin-left:8px}
-[data-module="data"] button.d-rdhead[aria-expanded="true"]::after{content:"▾"}
+/* le signe de dépliage du résumé suit le DERNIER mot : une espace insécable en tête du pseudo-élément le colle à lui, jamais seul sur une ligne */
+[data-module="data"] .d-rdchev::before{content:"\\00a0▸";margin-left:2px}
+[data-module="data"] button.d-rdhead[aria-expanded="true"] .d-rdchev::before{content:"\\00a0▾"}
 [data-module="data"] .d-rdmore{padding:0 0 10px 12px}
 [data-module="data"] .d-rdmore p{margin:2px 0}
 [data-module="data"] .d-rdsheet{margin:8px 0}
