@@ -960,6 +960,68 @@ The user's local page « Sources et cartes lues » (`tools/source_atlas.py`, `to
 
 The closed list of sections of the layer is written once (`SECTIONS`: ENR 3.1, 3.2, 3.3, 4.4). `n` = the sections of the list that the reference has for the State OR that its reader reads; `done` = those that the reader reads. A reader reads what its profile says: the names of its `members` and its `layout.parts`, nothing else; a reader of an AIXM DATASET (the families `sia` and `aixm5`) counts for the four sections (it gives every route segment and every designated point of the State) and the line says `reads: 'dataset'`. States: `up-to-date` (every section read), `to-resume` (a section is not read, or the degree cannot be said: `reader-undescribed`), `to-do` (the State is in the reference and no profile reads it); « no source » is the ABSENCE of a line. A profile may DECLARE a gap (`gaps`: codes of the family « the reader does not know yet » of the closed table `aip.common.REFUSAL_FAMILY` — `GAP_CODES` —, never a refusal « the package is not the right one », each with the edition of the publisher where it was found; no text, no count): « up to date » means every section read AND no declared gap, otherwise `to-resume` with the cause `gap-declared` (the degree unchanged, the gaps listed in the line); a gap is withdrawn only when a case proves that the corrected reader reads what it refused (SOG-0765). A State that a reader reads and the reference does not have keeps its state with `referenced: false` (a debt of the reference, listed by the generator). « Taken from elsewhere » and « declared gap » are not states.
 
+### Writing a reader: where to start (the tool of an author reads this)
+
+**One path: reader → JSON → AeroDB.** AeroDB is the local base: a reader compiles a document into data that AeroDB can interpret. There is no second base: no coordinator, module or builder consumes a reading kept beside AeroDB; a development tool may write evidence under `data/local/`, and a rebuild calls the reader again on the kept original.
+
+- **A reader is pure** (« What a reader never does » above holds for every lane): standard library, no file, network, process or write; nothing invented or bridged (coordinate, datum, unit, course, runway, leg); what it does not understand is counted or refused.
+- **Routes and points**: the contract above (`TABLE`, `identify` / `read`, the model reader).
+- **Procedures**: a layout of the ordered list `tools/proc_layouts.py`, its analyser in a module of its own (below), and an entry of the register `tools/proc_readers.py`. Its reading returns exactly `{ kind, tables: [{ title, kind: 'SID' | 'STAR' | 'APP', name, runways, transition, legs }], warnings }`, a leg being `{ id, leg, lat, lon, alt, kt, crs, over, remark }` and, when printed, `true`, `nm`, `turn`, `vpa`, `phase: 'missed'`, `gap`, `speed`; `lat` / `lon` are `None` when not printed, `alt` is the constraint of the point schema (§ 5 quinquies). What was not read is said in `warnings`, never with a text of a library. The reader sets **no status** and makes no record: `proc_records` builds them and the one check of `proc_geometry` says `check` or `doubt` with its code (§ 5 quinquies, « Guards »).
+
+### Who writes what
+
+- **The AUTHOR of a reader delivers**: the module of the reader (a new file; for a route family also the profile of the State and the case file, as in « What a State adds »), its invented pages, its tests, and the registration lines allowed: for routes and points, one line in `TABLE` and one in `CASE_FILES`; for procedures, the lines of « Where the analyser of a procedure layout lives ». It changes nothing else in an existing file: neither `tools/aip/common.py` nor a coordinator, a builder or a screen.
+- **AeroDB writes**: the coordinator; the capture of the grid pages in the common part; the wiring to the profile; the proof case of the register (and the wrapping of the author's test files); the parser version and the line of gain.
+
+### Where the analyser of a procedure layout lives
+
+**The analyser of a new layout is a MODULE OF ITS OWN** (`tools/proc_<name>.py`, as `tools/proc_se.py`). `tools/proc_layouts.py` receives ONE import and ONE entry of `LAYOUTS` (its place in the order says what it is detected before), `tools/proc_readers.py` ONE entry, which enters with the commit that proves it. Nothing else changes in an existing file; what a layout needs from the builder or the coordinator is asked, and written by AeroDB.
+
+### The grid input (stated 3 December 2026; not built)
+
+A **grid reader** is given the physical page that a guarded child of `pdf_guard` produced and a pure validator accepted, never the file: the ruled tables and their cell boxes (`{ schema: 1, page, width, height, tables: [{ bbox, rows, boxes }], context: [{ text, box }] }`; its child and validator are not on the branch yet) or the boxes of the characters (`{ schema: 1, chars }`, `tools/pdf_charboxes_child.py`). A missing cell is not an empty printed cell.
+
+- **A procedure grid is a layout of `proc_layouts`, not a family of `TABLE`.** The layout detects its page from the text lines; the coordinator, written by AeroDB, asks the guarded child for that page and hands the validated page to the reader, which returns the shape of a procedure layout above, and nothing else.
+- **An ENR grid (ENR 4.4, route tables) is a family of `TABLE`** under the contract `v1`, extended as `native=` was for the positioned words (SOG-0742): `read(texts, profile, *, native=None)`, `native` being the validated grid pages, asked for by a key of the layout of the profile; `identify` stays on the texts. It returns exactly `{ points, segments, extra, stats }`; a conditional FRA or usage text stays a remark, never a role. For the first grid family AeroDB writes the capture of the grid pages in the common part (bounded, its cache validated before use), reviewed by the security session; the author changes no file of the common part.
+- **A reading ledger** (every table consumed or not, branches, evidence) **is not a return value** of either: a development tool may ask it from a separate function. A reading that returns the ledger instead of the shape is not yet a reader of the suite.
+
+### The datum of a position (ruling of 3 December 2026; asked to the user, Q-0179; not built)
+
+Three places count, in this order: printed on the table; printed in the document of the aerodrome; declared by the AIP in GEN 2.1.3, which enters by the PROFILE of the source as a declared fact with its reference (section, edition). Never from a file name nor from a general rule. A table that prints another datum than the profile's is refused. Without any of the three the position stays unknown and the record is a doubt.
+
+### Where the output of a reader lands
+
+- **Procedures read on a workstation** (`tools/regen/proc.py`, jobs `eaip-fetch` and `ead-fetch`, installation by `proc_manual.install`): `data/proc/manual/<ICAO>.json` and `proc/manual/index.json`. The key is the aerodrome; the cycle is on each procedure (`source.cycle`); there is no cycle folder (§ 5 quinquies).
+- **Procedures of a publisher rebuilt as a whole** (`proc_sia.py`, `proc_cifp.py`, command line): `data/proc/<cycle>/<ICAO>.json` and `proc/<cycle>/index.json`.
+- **Routes and points**: `aip.common.convert` and the writer of the deposits put the dated set in `data/sia/zones/<zone>/` under the name of `profile['file']`; `base/build` (`tools/regen/base.py`, `shared/sia_base.js`) then writes the base of the zone, `data/sia/base/<zone>/<cycle>/points.json` and `airways.json`, listed in `sia/base/index.json`.
+- **Airspaces and P, R, D zones**: the reader of the source, then `base/build`: `data/sia/base/<zone>/<cycle>/airspaces.json` (P, R and D are types of it). There is **no drop-in contract for a space reader** yet: it is a change of the builders and an entry of `tools/space_register.py`, to be asked first.
+
+### « Done », tests, and what never enters the repository
+
+- **Done is a capability proved both ways**: a case reads the kind or the section on an invented page and shows that what must not be read is not. A kind enters the register only in the commit that proves it, with its positions (a table whose positions come from an annex is done only when the annex is read). The register and the generated `reader_progress.json` say capability; what a workstation holds is shown elsewhere and proves nothing about a reader.
+- **Tests**: invented data only. Test files written with `unittest` are taken as they are, wrapped by AeroDB, one case per file; case numbers come from the relay; the sessions of the repository do not edit the author's test files without asking. A case that needs an optional library skips without it. The paths of a reader are added to `tests/v3/domains.py`.
+- **Nothing of the author's workstation or documents** enters the repository: no retained original, path, hash, private name, count, inventory or witness figure, in code, documents, `DECISIONS.md`, commits or cases.
+- **A commit that changes a contract** (a reader, an output, a bound, a closed table) changes this SPEC in the same commit.
+
+### Bounds required by the security review
+
+**Every PDF child**: started only by `pdf_guard` (`read_text(..., child=...)`: isolated interpreter, time and memory limits, output of 4,000,000 bytes, a body over 200,000 characters is cut: split, never rely on it); it opens only a path that `pdf_guard.safe_pdf` allows; it judges each optional library against `tools/requirements-optional.txt` before importing it; it installs nothing and uses no network; it refuses a batch of pages beyond its own bound and bounds the inputs of a page before any expensive call; totals returned are bounded, not only each item. **Every caller of a child** (arguments, bounds, number of pages per aerodrome or document, fixed sentences) is reviewed by the security session before it is pushed.
+
+Required of a delivery before the file named is wired (some files are not on the branch yet). A bound marked « proposed » is the author's to confirm with the security review.
+
+| Ref. | File | Bound |
+|---|---|---|
+| S1 | `tools/proc_transition_grid.py` (`_transition`) | an empty name of a summary row or a missing cell is a refusal (`ValueError`), never an `IndexError` or `AttributeError`; a case red before |
+| S2 | `tools/aip_html_note_inventory.py` (`read`) | a ceiling on the TOTAL of the notes returned (135 KB of input gave a peak of 10 MB); proposed: 1,000,000 characters, refused beyond |
+| S3, C3 | `tools/vfr_coordinate_blocks.py` (`read`) | the quadratic pairing is bounded (about 3 s at 5,000 words of the shape of a coordinate); proposed: more than 500 such words refuse the page; counted in the time limit of the caller |
+| S4 | every caller of `tools/pdf_grid_child.py` | at most 4 pages a call, and the `max_chars` of `read_text` kept |
+| C1 | `tools/proc_narrative_star.py` (`_context`) | at most 8 headings per label, refused beyond; a case |
+| C2 | `tools/pdf_ocr_words_child.py` | the child refuses a rendered page of more than 7,000,000 pixels (today 12,100,000): the child refuses, not the guard |
+| C4 | each wiring of a child | its caller is reviewed (above) |
+| C6 | `tools/pdf_vfr_glyphs_child.py` | a replay on an invented PDF (it has none) |
+| C10 | `tools/pdf_grid_child.py` | the inputs are bounded BEFORE `find_tables()` (the tables cannot be counted before it): the edges, 100,000 today, lowered on a measure; a case of a page refused before the call |
+| `--out` | `tools/eaip_grid_replay.py` | the report never replaces another `.json` of `data/local`: a new file, or a report of this tool for the same original, else refused |
+
 ## 6. Invariants
 
 1. aerodb's reader never writes the base. The builders (`frame/aerodb/build/` and the tools `tools/proc_*.py`) produce the
