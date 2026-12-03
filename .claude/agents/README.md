@@ -60,7 +60,7 @@ référence (dernier commit de la session ergonomie), une ligne par décision, c
    l'utilisateur, par la session ergonomie (procédure : manuel d'exploitation § 6, puis `develop` ramené sur `master`).
 3. **`apps/aide/docs_bundle.js` ne se résout jamais à la main** : en cas de conflit, `python tools/build_docs_bundle.py`,
    `git add`, et le rebase continue.
-4. **Avant chaque push** : marqueurs de conflit absents (`git grep -l -E "^(<<<<<<<|>>>>>>>) "` vide), `?v=0` partout,
+4. **Avant chaque push** : marqueurs de conflit absents (`git grep -l -E "^(<<<<<<<|\|{7}|>>>>>>>) "` vide), `?v=0` partout,
    pages touchées rechargées sans erreur, `tools/format_sources.py` passé, CHANGELOG en anglais sous « Unreleased ».
 5. **Un lot = un commit**, la documentation dedans (manuels ×4, tutoriels, CHANGELOG, paquet de l'aide régénéré).
 6. **Compte rendu de fin de lot** : message à la session ergonomie, première ligne « prêt » + SHA (le push n'a lieu que quand le lot est prêt), puis ce qui a été
