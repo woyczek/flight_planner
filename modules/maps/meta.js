@@ -50,6 +50,7 @@ export const meta = {
     '../../frame/lib/precision.js?v=0', // SOG-0516 : importé par missions/drawers.js
     '../../frame/lib/mission.js?v=0', '../../frame/lib/mission_events.js?v=0',
     'weather.js?v=0', 'wx_run.js?v=0',
+    '../../frame/lib/vlimit.js?v=0', // SOG-0785 : chargé par screen.js (LIBS) avant render_airspace.js
     'render.js?v=0', 'render_airspace.js?v=0', 'render_route.js?v=0', 'profile.js?v=0', 'mission.js?v=0', 'contours.js?v=0',
     'lib/aero_symbols.js?v=0', 'lib/vertical_profile.js?v=0',
     'lib/profiles.js?v=0', 'lib/map_base.js?v=0', 'lib/axis_window.js?v=0', 'lib/profile_embed.js?v=0',

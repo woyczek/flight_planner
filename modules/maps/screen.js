@@ -79,6 +79,7 @@ import {
 
 /** Bibliothèques du dossier du module (scripts classiques, une fois par page) : [variable globale (chemin pointé), fichier]. */
 const LIBS = [
+  ['SogVlimit', '../../frame/lib/vlimit.js'], // SOG-0785 : l'écrivain unique des limites verticales, avant les scripts qui le lisent
   ['SiaAero', 'lib/aero_symbols.js'],
   ['SiaProfile', 'lib/vertical_profile.js'],
   ['MapsRender', 'render.js'],

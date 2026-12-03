@@ -85,7 +85,8 @@ const textOf = v => text(v, 800);
 export function spaceCardHtml(a) {
   const type = String(a.type || ''),
     live = ['R', 'D', 'TSA', 'TRA'].includes(type), // les espaces dont l'activité varie
-    lim = a.lower == null && a.upper == null ? '' : `${MapsRender.siaLimit(a.lower)} → ${MapsRender.siaLimit(a.upper)}`,
+    // SOG-0785 : l'écrivain unique des limites (frame/lib/vlimit.js), la paire du bandeau
+    lim = a.lower == null && a.upper == null ? '' : MapsRender.siaPair(a.lower, a.upper),
     act = String(a.act || '').toUpperCase(),
     hours = linesOf(a.hours ?? a.sched),
     rem = linesOf(a.rem ?? a.remarks),
@@ -266,9 +267,10 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     // beaucoup d'espaces sont lus sur un corps étroit (13 espaces sur 300 px : 60 % ne laissent que 10 px à chaque colonne).
     floorW = L + 6 + rows.length * 14,
     // entre 14 et 22 px par colonne, la colonne la plus large qui laisse à la liste la place des niveaux de l'espace le plus long sur la
-    // ligne sous son nom (sinon « 800 ASFC|1800 ASFC » serait rogné) ; jamais sous 14 px
+    // ligne sous son nom (sinon « 800 ft ASFC → 1800 ft ASFC » serait rogné) ; jamais sous 14 px
     fs = (el && parseFloat(getComputedStyle(el).fontSize)) || 14,
-    tailPx = Math.max(0, ...list.map(a => a.lower == null && a.upper == null ? 0 : `${MapsRender.siaLimit(a.lower)}|${MapsRender.siaLimit(a.upper)}`.length + (a.cls ? 4 : 0))) * fs * .95 * .92 *
+    tailPx = Math.max(0, ...list.map(a => a.lower == null && a.upper == null ? 0 : MapsRender.siaPair(a.lower, a.upper).length + (a.cls ?
+      4 : 0))) * fs * .95 * .92 *
     .6,
     pitch = Math.max(14, Math.min(22, (bw - 12 - (fs * .95 * 2.4 + tailPx + 4) - L - 6) / Math.max(1, rows.length))),
     W = Math.min(bw, Math.round(Math.max(floorW, narrow ? Math.min(bw * .6, L + 6 + rows.length * pitch) : Math.min(400, bw * (bw < 600 ?
@@ -302,12 +304,12 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
       `<text class="mp-lv-unk" x="${(x + colW / 2).toFixed(1)}" y="${(y0 + 20).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${r.col}" font-weight="700">?</text>`;
   });
   const items = rows.map((r, i) => {
-    // une ligne par espace : « 1 · TMA NANTES 4 · FL055|FL065 · D » ; faute de place, la ligne passe sur deux (le nom, puis les niveaux
+    // une ligne par espace : « 1 · TMA NANTES 4 · FL055 → FL065 · D » (SOG-0785) ; faute de place, la ligne passe sur deux (le nom, puis les niveaux
     // et la classe sous lui) : le nom ne cède à l'ellipse qu'au-delà d'une ligne pleine, jamais à moins de 8 caractères ;
     // l'activation et les informations, quand il y en a, vont dans l'infobulle
     const x = r.a,
       name = [x.type, x.name].filter(Boolean).join(' '),
-      lim = x.lower == null && x.upper == null ? '' : `${MapsRender.siaLimit(x.lower)}|${MapsRender.siaLimit(x.upper)}`,
+      lim = x.lower == null && x.upper == null ? '' : MapsRender.siaPair(x.lower, x.upper),
       // « plafond déduit » : dit dans la fiche (un toucher), jamais sur la coupe (la valeur vient d'aerodb, qui plafonne la classe E sous la A)
       deduced = x.capped === 'classA' ? tt(TX.ceilingDeduced) : '',
       tail = [lim, x.cls, deduced].filter(Boolean).join(' · '),

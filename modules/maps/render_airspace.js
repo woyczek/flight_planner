@@ -637,22 +637,14 @@
     }
     ctx.restore();
   }
-  /** Notation SIA d'un espace : « TMA AQUITAINE 8 2000|FL145 D » — type, nom, plancher | plafond (ft AMSL sans
-   *  unité, ASFC précisé, SFC, FL, UNL), classe ; activation et informations sur une seconde ligne si elles sont
-   *  connues. Rend [ligne principale, ligne secondaire]. */
-  function siaLimit(v) {
-    const t = String(v ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
-    if (!t || /^(SFC|GND)$/.test(t)) return 'SFC';
-    if (/UNL/.test(t) || /^FL\s*999/.test(t)) return 'UNL';
-    let m = /^FL\s*(\d+)/.exec(t);
-    if (m) return `FL${m[1].padStart(3, '0')}`;
-    m = /^(\d+)\s*(FT|M)?\s*(AMSL|MSL|ASFC|AGL|SFC)?/.exec(t);
-    if (m) return m[3] && /ASFC|AGL|SFC/.test(m[3]) ? `${m[1]} ASFC` : m[1];
-    return t;
-  }
+  /** Notation d'un espace : « TMA AQUITAINE 8 2000 ft AMSL → FL145 D » — type, nom, plancher → plafond, classe ; activation et
+   *  informations sur une seconde ligne si elles sont connues. Rend [ligne principale, ligne secondaire]. SOG-0785 : une limite
+   *  s'écrit par l'écrivain unique de la suite (frame/lib/vlimit.js, window.SogVlimit, chargé avant ce script) : « FL145 »,
+   *  « 2000 ft ASFC », « 2000 ft AMSL », « 600 m AMSL », « SFC », « UNL » ; la paire avec une flèche, jamais la barre. */
+  const siaLimit = v => window.SogVlimit.limitText(v);
   const sia = a => [
-    // limites omises quand l'espace n'en porte aucune (FIR, UTA de la base : rien plutôt que « SFC|SFC »)
-    typed(a) + (a.lower == null && a.upper == null ? '' : ` ${siaLimit(a.lower)}|${siaLimit(a.upper)}`) +
+    // limites omises quand l'espace n'en porte aucune (FIR, UTA de la base : rien plutôt que « SFC → SFC »)
+    typed(a) + (a.lower == null && a.upper == null ? '' : ` ${window.SogVlimit.pair(a.lower, a.upper)}`) +
     (a.cls ? ` ${a.cls}` : ''),
     [a.act, a.info].filter(Boolean).join(' · ')
   ];
@@ -751,6 +743,7 @@
     selectAirspaces,
     sia,
     siaLimit,
+    siaPair: (lo, up) => window.SogVlimit.pair(lo, up), // SOG-0785 : « plancher → plafond », celle de la fiche et du bandeau
     airspacesAt,
     airspacesAround,
     sortAirspacesTopDown,
