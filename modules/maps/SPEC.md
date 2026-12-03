@@ -234,11 +234,14 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   **A write refused by the storage** (full, out of order; SOG-0608, rule of SOG-0607) is not lost: `saveRoute` keeps `{ base, mine }` in `keep.refused` (path → edit) and the cross of a flight's mission window keeps its path in `keep.refusedLeave`, IN MEMORY only (no other storage), outliving the unmount; leaving the Map for Réglages is NOT asked about; the write is tried again at each gesture and, at the mount after the flight is read OR when the address becomes the Map's again (Réglages is a screen of the frame laid over the Map, which stays mounted: `hashchange` → `retryHeld()` in module.js), by `retryRefused()` / `retryLeave()` (`setRoute` applies the edit on the flight read again: what another module wrote meanwhile stays); the failure note is raised at the FIRST failure only (with a key: `maps:routeRefused`, `maps:leaveRefused`; the confirmed write dismisses it with `ctx.dismissNote`, as the missions workshop does) (raised again after a confirmed write followed by a new failure); the Map adds nothing to its screen (the frame shows the state, SOG-0608 lot B; the declaration to the frame's mechanism waits for its push, with the two `{quoi}`: « route de la carte », « carte du vol »). Only the most recent write sets or clears the state.
   In Edit mode the dragged point and its ring stay above everything (the screen draws them last). Segment ends after them
   (`drawFixes`: a triangle and the id; a navaid at the same place is drawn with its own symbol instead).
-- **AIP notation** (`sia(airspace)` → [main line, activation · information]; `siaLimit`, `siaPair`): "TMA 8 AQUITAINE 2000 ft AMSL → FL145 D".
+- **AIP notation** (`sia(airspace, word)` → [main line, activation · information]; `siaLimit`, `siaPair`): "TMA 8 AQUITAINE 2000 ft AMSL → FL145 D".
   A limit is written by the suite's ONE writer, `frame/lib/vlimit.js` (SOG-0785, `window.SogVlimit`, first in `LIBS`): FL### (FL999 → UNL),
   SFC, « 2000 ft ASFC », « 2000 ft AMSL » (the reference always written), « 600 m AMSL » (the published unit kept); the pair with an arrow.
   The axis of the airspaces graph (`lv.js` `axisText`) is written by the same file (`boundText`): « FL060 » from the airline's transition
-  altitude (5,000 ft otherwise), « 4000 ft » under it, never a thousands separator; the title of a column says the pair. Airways: `awLimit(ft)` (FL from 5,000 ft, UNL from 66,000 ft).
+  altitude (5,000 ft otherwise), « 4000 ft » under it, never a thousands separator; the title of a column says the pair. The class is written by `shownClass(airspace, word)`: the letter
+  after a written type; without a written type (« OTHER »), `word(cls)`, the word of the language (`classWord` of `lv.js`: « classe D »).
+  Called without `word`, `sia` and `shownClass` give the letter alone (« AQUITAINE 3 SFC → FL065 D »): every caller on a screen passes
+  it. Airways: `awLimit(ft)` (FL from 5,000 ft, UNL from 66,000 ft).
 - `airspacesAround(list, lat, lon, more)` → `{ shown, also }` and `airspacesAt` (its `.shown`), `airwaysAt(hits, x, y)`:
   what is under a point (§ 10).
 - `sortAirspacesTopDown(list)`, `vrpCode(id)`, `vrpRotary(v)`, `vrpColor(v)`, `dedupeVrp(list)`, `effectiveZoom`,
