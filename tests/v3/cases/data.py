@@ -14819,6 +14819,28 @@ def l217(c):
         c.js("document.querySelector('[data-sheet=fr]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy({ top: -80, behavior: 'instant' })")
         c.wait(300)
         c.shot(f'L217_datasheet_{c.width}_{lang}.png')
+    # ---- the SAME table, folded under « Ce poste : … » (the foldable title): closed at the opening, a touch of 44 px opens it, the cells are those of the sheet from « Lecteurs »; the text under the table follows it
+    btn = '[data-sheet=fr] [data-dn-head] button'
+    c.eq([c.count('[data-sheet=fr] [data-rd-table]'), c.count('[data-sheet=fr] [data-rd-equal]'), c.attr(btn, 'aria-expanded'), c.count(btn + ' .d-chev')], [0, 0, 'false', 1], 'from « Données » the table is there but FOLDED under the sentence, with the unfold sign of the other rows', what='folded')
+    c.ge(c.js(f"document.querySelector('{btn}').getBoundingClientRect().height"), 44, 'a target of 44 px under the finger', what='target')
+    if c.width == 390:
+        bottoms = c.js("(() => { const b = e => { const n = document.querySelector(e); if (!n) return null; n.scrollIntoView && null; return n.getBoundingClientRect().bottom - document.querySelector('[data-sheet=fr]').getBoundingClientRect().top }; return [b('[data-sheet=fr] [data-sheet-state]'), b('[data-sheet=fr] [data-act=sheet-update]'), innerHeight] })()")
+        c.ok(bottoms[0] is not None and bottoms[1] is not None and bottoms[0] < bottoms[2] and bottoms[1] < bottoms[2], bottoms, 'the state and « Mettre à jour ce pays » stay on the first screen of the sheet (the folded table takes one line)')
+    c.tap(btn)
+    c.until("!!document.querySelector('[data-sheet=fr] [data-dn-body] [data-rd-table] [data-po-type=route]')", timeout=15000, what='the table unfolded')
+    cells3 = c.js("""Object.fromEntries([...document.querySelectorAll('[data-sheet=fr] [data-po-type]:not([data-po-unmeasured])')].map(td => [td.dataset.poType, [(td.querySelector('[data-cell-word]') || {}).textContent || '', (td.querySelector('[data-cell-n]') || {}).textContent || '']]))""")
+    c.eq({k: [norm(v[0]), norm(v[1])] for k, v in cells3.items()},
+         {'route': [norm(w['old']), norm(seg)], 'sid': [norm(w['cur']), norm(apt(40))], 'star': [norm(w['part']), norm(apt(3))], 'app': [norm(w['idle']), ''], 'vac': [norm(w['cur']), norm(apt(120))], 'ground': ['', '']},
+         'unfolded: the SAME table as the one of the sheet from « Lecteurs », cell for cell', what='same cells')
+    c.eq([c.attr(btn, 'aria-expanded'), c.count('[data-sheet=fr] [data-dn-body] [data-rd-equal]'), c.count('[data-sheet=fr] [data-sheet-readers]'), txt('[data-sheet=fr] [data-rd-table] thead th:last-child')],
+         ['true', 1, 0, norm(col)], 'unfolded: the sentence of the equal shares follows the table; no block of « Lecteurs »', what='unfolded')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=fr]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy({ top: -80, behavior: 'instant' })")
+        c.wait(300)
+        c.shot(f'L217_datasheet_open_{c.width}_{lang}.png')
+    c.tap(btn)
+    c.until("!document.querySelector('[data-sheet=fr] [data-rd-table]')", timeout=5000, what='folded again')
+    c.eq(c.attr(btn, 'aria-expanded'), 'false', 'a second touch folds it', what='refold')
     c.check_errors()
 
 

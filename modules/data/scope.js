@@ -306,16 +306,19 @@ const sourceName = (s, sort) => {
   const key = (sort === 'airspace' || sort === 'prd') && s === 'xplane' ? 'xplaneSpaces' : s;
   return Object.hasOwn(TX.sc.source, key) ? tt(TX.sc.source[key]) : '';
 };
-/** La phrase de tête de la fiche, côté poste : « Ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » ; '' sans table pour cet État. `lead` : la fiche vient du calque « Données » : la phrase du calque d'où l'on
- *  vient est en tête, en gras (dans la fiche ouverte depuis « Lecteurs », c'est celle des lecteurs qui l'est, et celle-ci suit). */
-export function scopeHeadHtml(id, lead = false) {
+/** La phrase de tête de la fiche, côté poste, échappée : « Ce poste : 4 types présents sur 6 mesurés, dont 1 à refaire. » ; '' sans table pour cet État. */
+export function scopeHeadText(id) {
   const s = summary(id);
   if (!s) return '';
-  const text = esc(tt(TX.sc.head, {
+  return esc(tt(TX.sc.head, {
     p: s.present,
     k: measured().length
   }) + (s.old ? tt(TX.sc.headOld, {
     r: s.old
   }) : tt(TX.sc.headEnd)));
-  return `<p data-dn-head>${lead ? `<b>${text}</b>` : text}</p>`;
 }
+/** La même phrase sous celle des lecteurs, dans la fiche ouverte depuis « Lecteurs ». */
+export const scopeHeadHtml = id => {
+  const text = scopeHeadText(id);
+  return text ? `<p data-dn-head>${text}</p>` : '';
+};
