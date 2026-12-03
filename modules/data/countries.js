@@ -49,6 +49,7 @@ import {
   bigHtml
 } from './zoneop.js';
 import {
+  dataSheetHtml,
   countLineHtml,
   familiesHtml,
   layerRadioHtml,
@@ -66,7 +67,6 @@ import {
 import {
   forgetScope,
   scopeCountHtml,
-  scopeHeadHtml,
   scopeLegendHtml,
   scopeMoreHtml,
   scopeOn,
@@ -1180,7 +1180,7 @@ function sheetHtml() {
         tn));
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(T.sheetLabel, { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
-    ${readersOn() ? readersSheetHtml(id) : scopeHeadHtml(id, true)}
+    ${readersOn() ? readersSheetHtml(id) : dataSheetHtml(id)}
     ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(T.notInCoverage, { c: name }))}</p>`}
     ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
     ${S.cw.proc?.state === 'ready' && !off ? `<p class="f-muted" data-sheet-proc${procs ? '' : ` data-proc-reader="${esc(S.cw.proc.readers?.[id] || '')}"`}>${esc(procs ? tt(T.procYes, { s: procs.map(procName).join(', ') }) : tt(procReasonOf(S.cw.proc.readers?.[id])))}</p>` : ''}
@@ -1752,6 +1752,9 @@ export const CW_STYLE = `
 [data-module="data"] .d-rdmore p{margin:2px 0}
 [data-module="data"] .d-rdsheet{margin:8px 0}
 [data-module="data"] .d-rdtable{width:100%;border-collapse:collapse;margin:8px 0}
+[data-module="data"] .d-dnt{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+[data-module="data"] .d-dnt .d-chev{flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px 0 2px}
+[data-module="data"] .d-dnt[aria-expanded=true] .d-chev{transform:rotate(45deg)}
 [data-module="data"] .d-rdtable th,[data-module="data"] .d-rdtable td{padding:6px 4px;border-top:1px solid var(--sog-border);text-align:left;vertical-align:top}
 [data-module="data"] .d-rdtable .d-rdst{text-align:right;white-space:nowrap}
 [data-module="data"] .d-now{margin:10px 0 4px;padding:8px 10px;border-left:4px solid var(--sog-accent);background:var(--d-acc-bg)}

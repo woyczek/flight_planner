@@ -77,6 +77,7 @@ import {
 import {
   setFamily,
   setLayer,
+  toggleDataTable,
   toggleLegendStep,
   toggleRow
 } from './readers.js'; // SOG-0754 : le calque « Lecteurs »
@@ -326,10 +327,11 @@ function onClick(e) {
   if (e.target.closest?.('[data-act="focus-states"]'))
     return focusStates(); // « Cochez au moins un État » (un geste grisé) : le lien qui mène aux États des procédures
   const rl = e.target.closest?.(
-    '[data-act="layer"], [data-act="rd-fam"], [data-act="rd-row"], [data-act="rd-leg"]'
+    '[data-act="layer"], [data-act="rd-fam"], [data-act="rd-row"], [data-act="rd-leg"], [data-act="dn-table"]'
   ); // SOG-0754 : le radio « Données | Lecteurs », les pastilles de famille, une ligne du résumé par type
   if (rl) return rl.dataset.act === 'layer' ? setLayer(rl.dataset.layer) : rl.dataset.act === 'rd-fam' ? setFamily(rl.dataset.fam) :
-    rl.dataset.act === 'rd-leg' ? toggleLegendStep(rl.dataset.step) : toggleRow(rl.dataset.type);
+    rl.dataset.act === 'rd-leg' ? toggleLegendStep(rl.dataset.step) : rl.dataset.act === 'dn-table' ? toggleDataTable(rl.dataset.zone) :
+    toggleRow(rl.dataset.type);
   if (e.target.closest?.('[data-act="legend-more"]')) return toggleLegend();
   if (e.target.closest?.('[data-act="todo-done"]'))
     return toggleDone(); // le pli « Déjà faits » : son état est retenu (le toggle natif suit)

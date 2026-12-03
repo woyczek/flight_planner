@@ -28,6 +28,7 @@ import {
 import {
   scopeCell,
   scopeHeadHtml,
+  scopeHeadText,
   scopeOn,
   scopeRow
 } from './scope.js';
@@ -208,17 +209,13 @@ export function summaryHtml() {
 const sortsLines = s => s ? ['read', 'unread'].filter(k => s[k].length).map(k => `<br><span class="f-muted d-rdsorts" data-rd-sorts="${k}">${esc(tt(TX.rd.sheet[k], {
   s: s[k].join(', ')
 }))}</span>`).join('') : '';
-export function sheetHtml(id) {
+/** Le tableau « Lecteur | Ce poste » d'un État, et la phrase des parts égales qui le suit : UN composant, le même dans la fiche ouverte depuis « Lecteurs » (ouvert) et depuis « Données » (replié sous « Ce poste : … ») ; '' sans
+ *  entrée du relevé pour l'État. */
+export function tableHtml(id) {
   const rd = rdOf(),
     t = R.tipOf(rd, id, 'all'),
-    e = Object.hasOwn(rd.zones, id) ? rd.zones[id] : null,
-    head = t.none ? tt(TX.rd.sheet.none) : tt(TX.rd.sheet
-      .head, { // la phrase de tête de la fiche : sans le nom du pays (déjà dans son titre ; le nom reste dans l'infobulle), en gras
-        f: t.done,
-        n: t.known,
-        pc: pct(t.pct)
-      });
-  if (!e || t.none) return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p></div>`;
+    e = Object.hasOwn(rd.zones, id) ? rd.zones[id] : null;
+  if (!e || t.none) return '';
   // SOG-0754 lot 2 : la colonne « Ce poste » (l'état de ce poste, type par type : un mot, puis un nombre avec son unité) s'ajoute à « Lecteur » dès que la table de base/scope est là ; les deux colonnes sont indépendantes
   const poste = scopeOn() && !!scopeRow(id),
     cols = poste ? 3 : 2,
@@ -238,9 +235,40 @@ export function sheetHtml(id) {
       return `<tr data-rd-type="${x}" data-rd-undescribed><td class="f-muted">${esc(typeName(x))}</td><td class="d-rdst f-muted">${esc(tt(TX.rd.sheet.undescribed))}</td>${poste ? po === null ? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : po : ''}</tr>`;
     }).join('')}` : '';
   }).join('');
-  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p>${poste ? scopeHeadHtml(id) : ''}<table class="d-rdtable" data-rd-table><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th>${poste ? `<th scope="col" class="d-rdst">${esc(tt(TX.sc.col))}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table><p class="f-muted" data-rd-equal>${esc(tt(TX.rd.sheet.equal, {
+  return `<table class="d-rdtable" data-rd-table><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th>${poste ? `<th scope="col" class="d-rdst">${esc(tt(TX.sc.col))}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table><p class="f-muted" data-rd-equal>${esc(tt(TX.rd.sheet.equal, {
     n: t.known
-  }))}</p></div>`;
+  }))}</p>`;
+}
+export function sheetHtml(id) {
+  const rd = rdOf(),
+    t = R.tipOf(rd, id, 'all'),
+    head = t.none ? tt(TX.rd.sheet.none) : tt(TX.rd.sheet
+      .head, { // la phrase de tête de la fiche : sans le nom du pays (déjà dans son titre ; le nom reste dans l'infobulle), en gras
+        f: t.done,
+        n: t.known,
+        pc: pct(t.pct)
+      }),
+    table = tableHtml(id);
+  return `<div class="d-rdsheet" data-sheet-readers><p><b data-rd-head>${esc(head)}</b></p>${table ? scopeHeadHtml(id) + table : ''}</div>`;
+}
+/** La fiche ouverte depuis « Données » : « Ce poste : … » en gras est le titre dépliable (replié à l'ouverture, 44 px au doigt, le signe de dépliage des autres lignes de l'écran), le MÊME tableau dessous ; le fichier des
+ *  lecteurs n'est lu qu'au premier dépliage (un écran ne charge pas ce qu'il ne montre pas) ; '' sans ligne de la table de l'état du poste pour l'État. */
+export function dataSheetHtml(id) {
+  const text = scopeHeadText(id);
+  if (!text) return '';
+  const open = !!S.cw.dnOpen?.has(id),
+    ready = readersReady();
+  return `<div class="d-rdsheet d-dnfold" data-dn-head><button type="button" class="d-dnt" data-act="dn-table" data-zone="${esc(id)}" aria-expanded="${open}"><i class="d-chev" aria-hidden="true"></i><b>${text}</b></button>${open ? `<div data-dn-body${S.cw.rd?.state === 'loading' ? ' aria-busy="true"' : ''}>${ready ? tableHtml(id) || `<p class="f-muted">${esc(tt(TX.rd.sheet.none))}</p>` : ''}</div>` : ''}</div>`;
+}
+/** Un toucher sur « Ce poste : … » : le tableau s'ouvre ou se replie ; le premier dépliage lit le relevé des lecteurs. */
+export function toggleDataTable(id) {
+  const open = S.cw.dnOpen || (S.cw.dnOpen = new Set());
+  if (open.has(id)) open.delete(id);
+  else {
+    open.add(id);
+    loadReaders();
+  }
+  renderBuild();
 }
 /** « Données » ou « Lecteurs » : le calque de la carte. */
 export function setLayer(layer) {
