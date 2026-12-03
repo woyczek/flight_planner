@@ -12003,12 +12003,24 @@ def f329(c):
 @case('F330', 'Level: the CEILING said is the one the sheet declares — at a level under it but above the limit the performance model '
       'computes, the line says « Au-dessus de la limite de montée calculée du C30J (FLxxx) ; plafond déclaré : FL600. », never « plafond » for '
       'the computed limit, and the card of a route at that level « au-dessus de la limite de montée calculée (FLxxx) »; above the declared '
-      'ceiling, « Au-dessus du plafond du C30J (FL600). »', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      'ceiling, « Au-dessus du plafond du C30J (FL600). »; the four languages (SOG-0680)', 'F', tags=('fuel',), designs=('standard',),
+      screens=False, langs4=True,
       rule='SOG-0674 (the user, 25 Nov, a Concorde: « FL 530 Alt de référence : 550. plafond : 600. pourtant […] il considère FL547 comme '
-      'plafond. »; the ergonomist, 26 Nov: the ceiling said is the declared one, a computed limit is named for what it is); French only '
-      '(SOG-0680); an invented sheet declaring 60 000 ft, far above what its model can climb to, a fake launcher')
+      'plafond. »; the ergonomist, 26 Nov: the ceiling said is the declared one, a computed limit is named for what it is); the four '
+      'languages, the ergonomist\'s words of 3 Dec 2026 (SOG-0680: never « ceiling », « Dienstgipfelhöhe », « techo » for the computed '
+      'limit); an invented sheet declaring 60 000 ft, far above what its model can climb to, a fake launcher')
 def f330(c):
     import re as _re
+    # the words of the screen, written here (never read from the texts): the line under Level, the card, the declared ceiling, and the word
+    # that never names the computed limit (red before in en, de, es: the French alone)
+    W = {'fr': (r'Au-dessus de la limite de montée calculée du C30J \(FL(\d{3})\) ; plafond déclaré : FL600\.',
+                r'au-dessus de la limite de montée calculée \(FL\d{3}\)', 'Au-dessus du plafond du C30J (FL600).', 'plafond'),
+         'en': (r'Above the calculated climb limit of the C30J \(FL(\d{3})\); declared ceiling: FL600\.',
+                r'above the calculated climb limit \(FL\d{3}\)', 'Above the ceiling of the C30J (FL600).', 'ceiling'),
+         'de': (r'Über der berechneten Steiggrenze der C30J \(FL(\d{3})\); angegebene Dienstgipfelhöhe: FL600\.',
+                r'über der berechneten Steiggrenze \(FL\d{3}\)', 'Über der Dienstgipfelhöhe der C30J (FL600).', 'Dienstgipfelhöhe'),
+         'es': (r'Por encima del límite de ascenso calculado del C30J \(FL(\d{3})\); techo declarado: FL600\.',
+                r'por encima del límite de ascenso calculado \(FL\d{3}\)', 'Por encima del techo del C30J (FL600).', 'techo')}[c.lang]
     st = _route_launcher(c, ['route/compute'])
     segs = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
     st['alts'] = [dict(_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML', 370, 590, segs), verdict='conform', violations=[],
@@ -12031,25 +12043,23 @@ def f330(c):
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
     line = norm(c.text(f'{FUEL} [data-lvlceil]') or '')
-    m = _re.fullmatch(r'Au-dessus de la limite de montée calculée du C30J \(FL(\d{3})\) ; plafond déclaré : FL600\.', line)
+    m = _re.fullmatch(W[0], line)
     c.ok(bool(m) and int(m.group(1)) < 590, line, 'the computed limit named for what it is, the declared ceiling said (red before: '
-         '« Au-dessus du plafond du C30J (FLxxx). » with the computed value)')
-    c.ok('plafond du' not in line, line, 'never « plafond » for the computed limit')
+         '« Au-dessus du plafond du C30J (FLxxx). » with the computed value; in en, de, es: the French)')
+    c.ok(W[3] not in line.split(';')[0], line, f'never « {W[3]} » for the computed limit')
     to_step(c, 1)
     _compute_now(c, st)
     A = f'{FUEL} [data-altlist]'
     c.until(f"document.querySelectorAll('{A} [data-alt]').length === 1", timeout=10000, what='the route')
     card = norm(c.text(f'{A} [data-alt] [data-ceil]') or '')
-    c.ok(bool(_re.fullmatch(r'au-dessus de la limite de montée calculée \(FL\d{3}\)', card)), card,
-         'on the card: the computed limit, never « plafond »')
+    c.ok(bool(_re.fullmatch(W[1], card)), card, f'on the card: the computed limit, never « {W[3]} »')
     c.shot(f'F330_{c.design}_390_{c.lang}.png')
     # FL610: above the declared ceiling — the ceiling of the sheet
     c.open('fuel', docs=docs_at(61000), airfields=True)
     wait_quote(c)
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
-    c.eq(norm(c.text(f'{FUEL} [data-lvlceil]') or ''), 'Au-dessus du plafond du C30J (FL600).', 'above the declared ceiling: the '
-         'ceiling the sheet declares', what='declared')
+    c.eq(norm(c.text(f'{FUEL} [data-lvlceil]') or ''), W[2], 'above the declared ceiling: the ceiling the sheet declares', what='declared')
 
 
 @case('F331', 'Load my OFP: an ERROR answer of SimBrief is read and its cause said in French — « aucun plan », « utilisateur inconnu », '
