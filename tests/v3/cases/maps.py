@@ -786,6 +786,19 @@ def d26(c):
     if c.width == 390 and c.lang == 'fr':
         c.shot(f'D26_{c.design}_390_fr_axis.png')
     c.eq(c.js("[...document.querySelectorAll('.mp-lv-list li')].filter(l => /ASFC/.test(l.textContent)).length"), 2, 'the list keeps the SIA notation (800 ASFC|1800 ASFC)', what='list entries with ASFC')
+    # SOG-0790 (A, the ergonomist, 3 Dec 2026): a rule under the sticky stack, the design's border token, always there (no shadow,
+    # nothing computed on scrolling): what scrolls under the graph is cut by it (red before: no border). Only in the column layout
+    # (data-wide="0"): side by side, nothing passes under the graph and a rule under it alone would cut nothing
+    rule = c.js("""(() => { const s = document.querySelector('.mp-lv-stack'), cs = getComputedStyle(s), p = document.createElement('i');
+        p.style.color = 'var(--sog-border)'; s.parentNode.append(p); const want = getComputedStyle(p).color; p.remove();
+        return [s.closest('.mp-lv-wrap').dataset.wide, cs.borderBottomStyle, cs.borderBottomWidth, cs.borderBottomColor === want,
+            cs.borderTopStyle] })()""")
+    if rule[0] == '0':
+        c.eq(rule[1:], ['solid', '1px', True, 'none'], 'a rule of 1 px under the stack, in the design\'s border colour', what='stack rule')
+    else:
+        c.eq(rule[1:3], ['none', '0px'], 'side by side, no rule under the graph alone', what='stack rule (wide)')
+    if c.lang == 'fr' and (c.width == 390 or c.design == 'aqua'):   # the captures read by the ergonomist (Aqua: a computer only)
+        c.shot(f'D26_{c.design}_{c.width}_fr_rule.png')
     d26_order(c)
     d26_profile(c)
     d26_many(c)
