@@ -974,8 +974,8 @@ The closed list of sections of the layer is written once (`SECTIONS`: ENR 3.1, 3
 
 ### Who writes what
 
-- **The AUTHOR of a reader delivers NEW files only**: the module of the reader (for a route family also the profile of the State and its case file, as in « What a State adds »), its invented pages and its tests; and the section of this SPEC that states the contract of the module, with its CHANGELOG line and the regenerated help bundle. **The author registers nothing**: no import, no entry of `LAYOUTS`, no line of `TABLE` or of `CASE_FILES`, no entry of a register, no line in any other existing file of code, of cases or of tables.
-- **AeroDB writes** every line in an existing file (the lines of « Where the analyser of a procedure layout lives », `TABLE`, `CASE_FILES`), the coordinator, the capture of the grid pages in the common part, the wiring to the profile, the proof case of the register, the wrapping of the author's test files, the case domains, the generated tables, the parser version and the line of gain.
+- **The AUTHOR of a reader delivers NEW files, plus the section of this SPEC that states the contract of the module and its CHANGELOG line under the current title; no generated file and no line of registration.** The new files are the module of the reader (for a route family also the profile of the State and its case file, as in « What a State adds »), its invented pages and its tests. A generated file is never delivered: the help bundle `apps/aide/docs_bundle.js` is one, and it would conflict at every rebase (AeroDB regenerates it when the files are taken in). **The author registers nothing**: no import, no entry of `LAYOUTS`, no line of `TABLE` or of `CASE_FILES`, no entry of a register, no line in any other existing file of code, of cases or of tables.
+- **AeroDB writes** every line in an existing file (the lines of « Where the analyser of a procedure layout lives », `TABLE`, `CASE_FILES`), the coordinator, the capture of the grid pages in the common part, the wiring to the profile, the proof case of the register, the wrapping of the author's test files, the case domains, the generated tables and files (the help bundle among them), the parser version and the line of gain.
 
 ### Intake without a second reading: the five points
 
@@ -983,8 +983,8 @@ A module of an author is taken into the branch without a review of its substance
 
 1. **returns exactly the shape of its contract**, nothing more;
 2. **bounds what it takes AND what it returns**, each with a case at the limit;
-3. **is proved both ways on invented pages, positions included**;
-4. **adds new files only** (the SPEC section of the module, its CHANGELOG line and the help bundle apart);
+3. **is proved both ways on invented pages, positions included**; « both ways » includes that nothing printed disappears without a warning (a printed cell that the reader does not turn into a value leaves the value unknown AND says so in `warnings`);
+4. **adds new files only** (the SPEC section of the module and its CHANGELOG line apart; no generated file);
 5. **comes with a SPEC section that states a durable rule**, not the history of a delivery (the history goes to `DECISIONS.md`).
 
 A module that does not hold the five yet stays on the author's side: it is not refused, it enters when it holds them. A module taken in is not yet a capability: registering and wiring are AeroDB's, and the register says capability only for what is proved, with positions. The review of the security session for every change of `tools/` is not replaced by these points.
@@ -1027,7 +1027,7 @@ Three places count, in this order: printed on the table; printed in the document
 
 **Positions**: only when WGS84 is declared on the coordinate table, or else in a line of the same page, the table first. Otherwise `lat` / `lon` are `None` and a warning says it; another datum is never transformed; an identifier with an unread, invalid or contradictory coordinate row has no position anywhere. The module takes no datum declared by a profile.
 
-**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; and enter the register only with the commit that proves it, positions included. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
+**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered as the module stands**: a printed altitude without a sign (« 5000 ») comes out empty and no warning says it. The author’s next delivery leaves such a cell (a speed too) unknown AND adds a warning, proved both ways (« +6400 » is read; « 5000 » stays unknown, with its warning); the security session reads the changed file again. The caller does not make up for it: two readings of one cell end up contradicting each other. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
 
 ### Bounds required by the security review
 
@@ -1046,6 +1046,7 @@ Required of a delivery before the file named is wired (some files are not on the
 | C4 | each wiring of a child | its caller is reviewed (above) |
 | C6 | `tools/pdf_vfr_glyphs_child.py` | a replay on an invented PDF (it has none) |
 | C10 | `tools/pdf_grid_child.py` | BEFORE `find_tables()` (the tables cannot be counted before it), BOTH: at most 20,000 edges (`p.edges`); AND the number of distinct positions of the horizontal edges multiplied by that of the vertical ones, rounded to 1 pt, at most 10,000. The bound of 100,000 edges of today does not protect (a grid of 200 × 200, 400 edges, takes 38 s). A case of a page refused before the call |
+| C11 (done, case K1278 and K1279) | `tools/proc_it_es.py` (`parse_es_prose`), `tools/proc_pdf.py` (`rows_from_pdf`) | BOTH: the reader of the Spanish SID descriptions reads every run of spaces of a row as ONE space before any search (3,000 spaces after « SALIDA » answered in under 1 s: the cost of the header search was cubic); the lines of a PDF page carry no unreadable character, DEL included, whatever branch decoded the fragment (DEL is not a space to `str.split`, and `pdf_guard` turns it into one afterwards, which hands every reader a long run of spaces) |
 | `--out` | `tools/eaip_grid_replay.py` | the report never replaces another `.json` of `data/local`: a new file, or a report of this tool for the same original, else refused |
 
 ## 6. Invariants

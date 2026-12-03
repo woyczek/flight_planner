@@ -100,6 +100,7 @@ def parse_es_prose(rows):
     unread, using the same one-point partial contract as the conventional UK SIDs.
     """
     from proc_layouts import PATH_TERMINATORS, TAB_NOMATCH, _tab_alt, _tab_value      # the helpers of the tables stay in proc_layouts (which imports this module: the import is made at the call, never at the load)
+    rows = [' '.join(r.split()) for r in rows]      # C11 : une longue suite d'espaces rendait cubique la recherche de l'en-tête « SALIDA »
     headers = []
     runway = None
     for i, row in enumerate(rows):

@@ -62,6 +62,9 @@ def _glyphs(text):
     return GLYPH.sub(one, text)
 
 
+UNREADABLE = re.compile(r'[\x00-\x1f\x7f-]')      # contrôle, DEL, zone privée ; DEL (C11) : str.split le garde, pdf_guard le change ENSUITE en espace, et les lecteurs recevaient de longues suites d'espaces
+
+
 MT_GLYPH = re.compile(r'/MT(\d{1,3})(?!\d)')
 
 
@@ -114,7 +117,7 @@ def rows_from_pdf(path, page=0, reader=None):
             frags.append((r, c, len(frags), text))
     page.extract_text(visitor_text=visit)
     # caractères de police illisibles (contrôle, zone privée): effacés
-    frags = [(r, c, i, _glyphs(t[1]) if GLYPH.search(t[1]) else re.sub(r'[\x00-\x1f-]', ' ', _unshift(t[1]) if (t[0] in fonts or _shifted(t[1])) else t[1])) for r, c, i, t in frags]
+    frags = [(r, c, i, UNREADABLE.sub(' ', _glyphs(t[1]) if GLYPH.search(t[1]) else _unshift(t[1]) if (t[0] in fonts or _shifted(t[1])) else t[1])) for r, c, i, t in frags]
     rows = []
     for y, x, i, t in sorted(frags, key=lambda f: (f[0], f[1], f[2])):
         if rows and abs(rows[-1][0] - y) <= 2.5:
