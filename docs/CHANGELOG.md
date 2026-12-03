@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - **Tests: D272 reads the date of the text in German as the suite writes it** (« 13.11.2026 », SOG-0789) — b896afa71 waited for « 13/11/2026 » in every language. Nothing changes on screen.
+- **Map: a space of unknown type is named without its code** (case F389) — a space published without kind (openAIP type 0, « OTHER ») reads « <name> · espace aérien » in its sheet, and « <name> » in the list of the point and the tooltips, instead of « OTHER <name> ».
 - **Tests: D131 gives its spaces their publisher** (SOG-0789) — the line « Source : SIA » of the sheet reads `publisher` since c2e3883c3, never `src`; the case's invented spaces now name it (red at c2e3883c3: « Source non nommée »). Nothing changes on screen.
 - **Map: the sheet of a space names its publisher** (SOG-0789, cases D279, F388) — « Source : SIA », « Source : openAIP (communautaire) », « Source : X-Plane »; a space whose publisher is not named by the base says « Source non nommée » and the date, never the format of its file (« GEOJSON »). Needs the AeroDB base of parser 35; an older base says « Source non nommée » until the next cycle.
 - **Tests: three cases read the screen as it is written now** (D271, D272: the date of the text « 13/11/2026 », SOG-0789; F295: « Engine text, in French: … » with a capital where the mention opens the line, SOG-0788) — nothing changes on the screen.

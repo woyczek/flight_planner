@@ -94,7 +94,7 @@ export function spaceCardHtml(a) {
     nat = textOf(a.nat),
     auth = textOf(a.auth),
     L = [];
-  L.push(`<b>${esc([type, a.name].filter(Boolean).join(' '))}</b>${uname ? ` — ${esc(uname)}` : ''} · ${esc(tt(TX.spTypes[type] || TX.spTypes.other))}${type === 'P' ? ` — <b class="mp-sp-no">${esc(tt(TX.spProhibited))}</b>` : ''}`);
+  L.push(`<b>${esc([MapsRender.shownType(a), a.name].filter(Boolean).join(' '))}</b>${uname ? ` — ${esc(uname)}` : ''} · ${esc(tt(TX.spTypes[type] || TX.spTypes.other))}${type === 'P' ? ` — <b class="mp-sp-no">${esc(tt(TX.spProhibited))}</b>` : ''}`);
   if (lim || a.cls) L.push(`${esc(tt(TX.spLimits))} : ${esc([lim, a.cls ? tt(TX.spClass, {
     c: a.cls
   }) : ''].filter(Boolean).join(' · '))}`);
@@ -314,7 +314,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
       y1 = y(r.lo),
       ft = r.unl ? 'UNL' : r.unk ? '?' : Math.round(r.up);
     svg +=
-      `<rect class="mp-lv-col${S.lvOpen === r.a ? ' mp-lv-sel' : ''}" data-i="${i}" data-lo="${Math.round(r.lo)}" data-up="${ft}" x="${(x + gap / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${(colW - gap).toFixed(1)}" height="${Math.max(2, y1 - y0).toFixed(1)}" fill="${r.col}" fill-opacity="${S.lvOpen === r.a ? '.4' : r.unk ? '.07' : '.18'}" stroke="${r.col}"${S.lvOpen === r.a ? ' stroke-width="2.5"' : ''}${r.unk ? ' stroke-dasharray="3 2"' : ''}><title>${esc([r.a.type, r.a.name].filter(Boolean).join(' '))} ${esc(MapsRender.siaPair(r.a.lower, r.a.upper))}</title></rect>`;
+      `<rect class="mp-lv-col${S.lvOpen === r.a ? ' mp-lv-sel' : ''}" data-i="${i}" data-lo="${Math.round(r.lo)}" data-up="${ft}" x="${(x + gap / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${(colW - gap).toFixed(1)}" height="${Math.max(2, y1 - y0).toFixed(1)}" fill="${r.col}" fill-opacity="${S.lvOpen === r.a ? '.4' : r.unk ? '.07' : '.18'}" stroke="${r.col}"${S.lvOpen === r.a ? ' stroke-width="2.5"' : ''}${r.unk ? ' stroke-dasharray="3 2"' : ''}><title>${esc([MapsRender.shownType(r.a), r.a.name].filter(Boolean).join(' '))} ${esc(MapsRender.siaPair(r.a.lower, r.a.upper))}</title></rect>`;
     if (colW >= 10) svg +=
       `<text x="${(x + colW / 2).toFixed(1)}" y="${Math.min(B - 4, Math.max(T, y0 + 9)).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${r.col}" font-weight="700">${i + 1}</text>`;
     if (r.unk && colW >= 10 && y1 - y0 > 24) svg +=
@@ -325,7 +325,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     // et la classe sous lui) : le nom ne cède à l'ellipse qu'au-delà d'une ligne pleine, jamais à moins de 8 caractères ;
     // l'activation et les informations, quand il y en a, vont dans l'infobulle
     const x = r.a,
-      name = [x.type, x.name].filter(Boolean).join(' '),
+      name = [MapsRender.shownType(x), x.name].filter(Boolean).join(' '), // un type inconnu ne s'écrit pas
       lim = x.lower == null && x.upper == null ? '' : MapsRender.siaPair(x.lower, x.upper),
       // « plafond déduit » : dit dans la fiche (un toucher), jamais sur la coupe (la valeur vient d'aerodb, qui plafonne la classe E sous la A)
       deduced = x.capped === 'classA' ? tt(TX.ceilingDeduced) : '',

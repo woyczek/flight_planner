@@ -1213,7 +1213,9 @@ cursor until all fingers are up.
   sheet's greatest height, half of the view, the map keeps its half and the plot yields that line; the map resized by the module
   does not close the profile's tooltip, `hideTips(true)`; the strip under the profile is hidden unless the sheet is expanded) — and a second tap on the chosen block, or the button, opens the list of the spaces crossed at the cursor; a tap outside any block chooses nothing; the profile is never replaced without an explicit gesture), opens
   under the chart `spaceCardHtml(a)` (`lv.js`) — a click, not a hover: no hover on a finger, and conditions run to several lines. Lines:
-  name and type (a **P says « prohibited »**), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
+  name and type (a **P says « prohibited »**; a type code the base does not know, « OTHER » — a space published without kind, openAIP
+  type 0, geojson reader 36 — is not written: « AQUITAINE 3 · espace aérien », and the same in the list of the point, the tooltips and the
+  label of the profile: `MapsRender.shownType`, the one writer), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
   `sched`, when the base carries them: else no line: a field the record does not carry writes none, SOG-0462), AIP conditions and
   remarks (`rem` / `remarks`) as published, unit and frequency (`admin` · `info`), source and the base's cycle date (SOG-0789: « Source : » and AeroDB's `publisher`, closed list,
   « openAIP (communautaire) » for openAIP; absent or outside the list « Source non nommée »; never `src`, a reader's family that can be a format), and for R, D,

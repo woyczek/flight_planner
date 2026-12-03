@@ -25,9 +25,15 @@
   } = R.kit;
 
   // ---------------------------------------------------------------- choix des espaces le long de la route
+  /** Le type écrit d'un espace : son code, sauf un code inconnu (« OTHER » : un espace publié sans genre, openAIP type 0, le
+   *  lecteur geojson 36) qui ne s'écrit pas (l'ergonome, 03/12) ; un seul écrivain pour la fiche, la liste, la bulle et l'étiquette. */
+  const shownType = a => {
+    const t = String(a?.type || '');
+    return t.toUpperCase() === 'OTHER' ? '' : t;
+  };
   // « TMA LYON », « TMA BARCELONA AREA 1 » : le type une fois, même quand le nom le porte déjà (bases étrangères)
   const typed = a => {
-    const t = String(a.type || ''),
+    const t = shownType(a),
       n = String(a.name || '');
     return t && !n.toUpperCase().startsWith(`${t.toUpperCase()} `) ? [t, n].filter(Boolean).join(' ') : n || t;
   };
@@ -741,6 +747,7 @@
   });
   Object.assign(R, {
     selectAirspaces,
+    shownType,
     sia,
     siaLimit,
     siaPair: (lo, up) => window.SogVlimit.pair(lo, up), // SOG-0785 : « plancher → plafond », celle de la fiche et du bandeau

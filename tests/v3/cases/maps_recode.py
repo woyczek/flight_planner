@@ -10173,6 +10173,50 @@ def f388(c):
         c.wait(400)
 
 
+@case('F389', 'A space of unknown type (« OTHER », openAIP type 0) is named without its code: sheet, list of the point, tooltip of the map', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='The ergonomist (3 Dec 2026, with the geojson reader v36): a code of type unknown is not written; sheet « <name> · espace aérien », then the limits and the class')
+def f389(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [{'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-13',
+              'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {'type': 'OTHER', 'cls': 'D', 'name': 'AQUITAINE TEST 3', 'key': 'XXOTH3', 'lower': 'SFC', 'upper': 'FL065', 'src': 'openaip',
+              'publisher': 'openAIP', 'ed': '2026-11-13', 'rings': [ring(44.5, 45.5, 0.3, 1.3)]}]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {'auto': {'asOther': True}}}, 'cache']], flight=False,
+           airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof)", timeout=15000, what='the profile')
+    c.wait(1200)
+    # « Autres espaces » are drawn from zoom 8 (layers.js): the map closer, at the point
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [.8, 44.65], zoom: 9 }); return true }")
+    c.wait(2500)
+    # the list of the point (a tap on the map where both spaces are), then the line of the space of unknown type
+    _held_click(c, lambda: xy(c, 44.65, .8), "() => (window.__mp.S.lvList || []).some(a => a.type === 'OTHER') && !!document.querySelector('.mp-lv-list li[data-i]')",
+                'the list of the spaces at this point, the space of unknown type in it')
+    c.wait(1000)
+    i = c.js("() => window.__mp.S.lvList.findIndex(a => a.type === 'OTHER')")
+    c.tap(f'.mp-lv-list li[data-i="{i}"]')
+    c.until("() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && !!k.querySelector('.mp-sp-lines p') }", timeout=6000,
+            what='the sheet of the space of unknown type')
+    c.wait(600)
+    t = c.js("""() => { const k = document.querySelector('.mp-sp-card'), p = [...k.querySelectorAll('.mp-sp-lines p')].map(x => x.textContent.replace(/\\s+/g, ' ').trim()),
+      li = [...document.querySelectorAll('.mp-lv-list li')].map(x => [x.querySelector('.mp-lv-n')?.textContent, x.querySelector('.mp-lv-name')?.textContent,
+        x.getAttribute('aria-label')]), col = [...document.querySelectorAll('.mp-lv-col title')].map(x => x.textContent),
+      a = window.__mp.S.lvList.find(x => x.type === 'OTHER');
+      return { p, li, col, tip: MapsRender.sia(a)[0], all: document.querySelector('.mp-lv-wrap').textContent } }""")
+    c.eq(t['p'][:2], ['AQUITAINE TEST 3 · espace aérien', 'Limites : SFC → FL065 · classe D'],
+         'the sheet: « <name> · espace aérien », then the limits and the class (red before: « OTHER AQUITAINE TEST 3 »)', what='sheet')
+    c.ok(any(n == 'AQUITAINE TEST 3' and (a or '').startswith('AQUITAINE TEST 3 —') for _, n, a in t['li']), str(t['li']),
+         'the list of the point: « n · AQUITAINE TEST 3 · … », the code not written')
+    c.ok(not t['col'] or 'AQUITAINE TEST 3 SFC|FL065' in t['col'], str(t['col']), 'the block of the stack, its title the same')
+    c.eq(t['tip'], 'AQUITAINE TEST 3 SFC|FL065 D', 'the tooltip (the map, the profile and the label of a chosen space: one writer): the same', what='tooltip')
+    c.ok('OTHER' not in t['all'], t['all'][:300], 'the code « OTHER » is written nowhere in the sheet')
+    if c.width == 390:
+        c.shot('F389_standard_390_fr_other.png')
+
+
 @case('D280', 'The embedded profile says the clearance of the planned level over the relief (profile_embed.js, SOG-0464): { minFt, atNm, below }; none without relief or without a level', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='SOG-0464 (Mission creation asks: a cruise under the relief must be said): drawProfile gives, beside { ok, terrain, nm }, `clear`: the smallest margin in feet between the planned altitude and the relief of the corridor, where it is (NM from the start) and whether it is negative; null when the relief is not read or no level is given; the Map itself says nothing about it (nothing changes there)')
