@@ -202,7 +202,7 @@ only and Settings > Administration leads to it, also on a phone; **L4** a failin
 | Id | Case | Expected | Rule |
 |---|---|---|---|
 | I1 | Neutral fingerprints | No `?v=<hash>` other than `?v=0` in `*.html`, `*.js`, `*.css` tracked files (`git grep`) | CLAUDE.md before-commit 2 |
-| I2 | No conflict markers | `git grep -l -E "^(<<<<<<<|>>>>>>>) "` is empty | CLAUDE.md 5 |
+| I2 | No conflict markers | `git grep -l -E "^(<<<<<<<\|[\|]{7}\|>>>>>>>) "` is empty | CLAUDE.md 5 |
 | I3 | Four languages | Every `TX`-style table in `modules/*/module.js`, `modules/*/texts.js`, `frame/app.js` has four entries per key (a static scan of arrays of strings inside the translation objects: report keys with ≠ 4) | CLAUDE.md four languages |
 | I4 | Help bundle fresh | `python3 tools/build_docs_bundle.py` run in a temporary copy produces a byte-identical `apps/aide/docs_bundle.js`; `python3 frame/help/build_help.py` writes 0 files | CLAUDE.md doc in the same commit |
 | I5 | Format | `python3 tools/format_sources.py --check <touched js/css>` (or run it on a copy and diff): no change | CLAUDE.md 1 |

@@ -47,7 +47,7 @@ Lues par toutes les sessions qui travaillent sur ce dépôt. Elles priment sur l
      seulement si une empreinte réelle s'est glissée ;
   3. pages modifiées rechargées, sans erreur JavaScript ;
   4. entrée au CHANGELOG, en anglais, rubrique « Unreleased » ;
-  5. aucune marque de conflit : `git grep -l -E "^(<<<<<<<|>>>>>>>) "` vide ;
+  5. aucune marque de conflit, ligne du milieu du style `diff3` comprise (sept barres verticales) : `git grep -l -E "^(<<<<<<<|\|{7}|>>>>>>>) "` vide ;
   6. **V3 : la noreg** (le contrôle de non-régression `tests/v3/`, décision de l'utilisateur du 24 octobre 2026 ; on dit
      « noreg verte / rouge », « noreg 141/142 », jamais « la porte ») :
      avant de dire qu'un lot est bon, `python3 tests/v3/run.py --changed` (les zones et les parcours des fichiers
