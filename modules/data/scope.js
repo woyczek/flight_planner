@@ -255,14 +255,18 @@ export function scopeMoreHtml() {
 }
 /** La légende des forces : { dnSw : la pastille des quatre verts du pâle au foncé (ce que la rangée de la légende pose devant « à jour »), mix : l'entrée de la hachure vert / orange (« en partie à refaire »), dite dans le « ? » } ; '' sans table. */
 export function scopeLegendHtml(ids) {
+  const reserve = scopeState() !==
+    'off'; // la place de la pastille des quatre verts est tenue DÈS L'OUVERTURE (une pastille pleine de la même largeur) : l'entrée d'« à jour » ne s'élargit pas à l'arrivée de la table, la rangée de la légende ne passe à aucune rangée de plus (au téléphone en anglais elle en prenait une troisième)
   if (!scopeOn()) return {
     dnSw: '',
-    mix: ''
+    mix: '',
+    reserve
   };
   const withStep = ids.filter(id => scopeStep(id)),
     mixed = ids.filter(scopeMixed);
   return {
     dnSw: withStep.length ? `<span class="d-sw4">${[1, 2, 3, 4].map(k => `<span class="d-sw" data-dn="${k}"></span>`).join('')}</span>` : '',
+    reserve,
     mix: mixed.length ? `<span class="d-lgi" data-mix-legend><span class="d-sw" data-mix></span>${esc(tt(TX.sc.legend.mix))}</span>` : ''
   };
 }
