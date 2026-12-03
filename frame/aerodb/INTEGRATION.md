@@ -1566,7 +1566,7 @@ The page says nothing of the secret: it is read by the launcher (`regen_jobs._ea
 | A11 | `airway_one_way` | `via`, `from`, `to` |
 | A12 | `airway_discontinuity` | `via`, `from`, `to` |
 | A13 / A14 (= C2) | `profile_descends_on_departure` / `profile_climbs_on_arrival` | `via`, `from`, `to`, `cycle`, `zone` |
-| A15 / A16 (= C2) | `below_procedure_minimum` / `above_procedure_maximum` | `point`, `ft`, `limit` (each `null` when it is not a finite number, which only corrupt procedure data can give), and `via`, `from`, `to`, `cycle`, `zone` |
+| A15 / A16 (= C2) | `below_procedure_minimum` / `above_procedure_maximum` | `point`, `ft`, `limit` (each `null` when it is not a finite number; a damaged constraint of `data/proc` no longer reaches the profile: its procedure is incomplete and not used, K1322), and `via`, `from`, `to`, `cycle`, `zone` |
 | A17 | `profile_impossible` | none |
 | A18 | `level_band_more` | `legs`, `runs`, `fl`, `vias` (at most 8) |
 | A19 (= C1) | `airway_above_fra_floor` | `chain` (a LIST of point identifiers, at most 8, « … » among them where it is cut: join with « – »), `via`, `fl` (flown), `floor`, `state` (the ICAO prefix, as `state` of `direction_unknown`: the `{country}` of the words) |
