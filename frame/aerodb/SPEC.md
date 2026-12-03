@@ -71,7 +71,7 @@ removed (§ 5 quinquies); the raw sources never are.
 - In both formats airspace rings are `[[lat, lon], …]`; points carry `lat`, `lon`, `id` (aerodromes `icao`), airways
   carry `a` and `b` ends and, since parser version 22 (SOG-0078), `dir`: `F` (flown from `a` to `b` only), `B` (from `b` to `a` only), `FB` (both ways, as the source says), absent when the source does not say (AirNav, an older build). Zone ids are those of `AERODB_ZONES`, plus `nat` (oceanic).
 - **Same-family overlaps (build statistics, parser version 19).** An airspace record is { `src`, `type`, `cls`, `name`, `key`,
-  `lower`, `upper`, `azba`, `admin`, `act`, `info`, `rings`, and, when flagged, `ovl`, `capped` }. At publication, once a zone's
+  `lower`, `upper`, `azba`, `admin`, `act`, `info`, `rings`, `publisher` when the name of its file designates it (parser version 35), and, when flagged, `ovl`, `capped` }. At publication, once a zone's
   airspaces are final (after the merge of the sources), `SiaBase.sameFamilyOverlaps` (`shared/sia_base.js`) looks for
   sectors of one **family** that **overlap with different floors**. The family is (`src`, `type`, `cls`, the name without its
   trailing sector number or letters: « DUBLIN CTA 3 » → « DUBLIN CTA », the rule of the point sheet's note in
@@ -92,6 +92,18 @@ removed (§ 5 quinquies); the raw sources never are.
   - on each airspace involved, **`ovl`**: the family name (« DUBLIN CTA »), a string; absent otherwise. A reader that wants
     « sectors of one family overlap here » tests `a.ovl`; two airspaces with the same `ovl` (and the same `type`, `cls`,
     `src`) are the family. It is data of the source, not an error of the base: the Map says so, it does not cut.
+- **The publisher of an airspace (parser version 35)** (SOG-0789, 3 Dec 2026; cases K1310–K1312). A record of `airspaces.json` (and of the
+  page's own base) may carry **`publisher`**: the short proper name of the publisher of the file it was read from, the same in the
+  four languages, never a format, a country or an identifier. **Closed list** (the field `publisher` of a source in
+  `shared/aero_zones.js`): `SIA`, `NATS`, `ENAIRE`, `DFS`, `FAA`, `NAV CANADA`, `UK Military AIP`, `openAIP`, `X-Plane`.
+  **Present only when the name of the file designates the source** (`AeroZones.publisherOf(path under data/sia)`): the export
+  files of the SIA at the root (all their airspaces, the AZBA areas of `src: 'dircam'` included); `openaip/<two letters>_…`;
+  `aixm5/LE_…`; `geojson/faa_…`; `zones/<zone>/<source>_…` for a source of that zone; `zones/gb/EG_AIP_…`, the AIP dataset
+  under the name NATS gives it; and the files read from the X-Plane folder. **Absent for every other file**: never the fallback
+  source of its zone (`fileSource` still attributes an unknown file of `zones/gb/` to `nats`, for the settings of the zone), never
+  guessed from a format or from the content. `src` is unchanged: it is the family of the reader (it can be a format, `geojson`,
+  `aixm5`) and is not a name to show. A reader shows `publisher`, and says that the source is not named when it is absent. A base
+  built before 35 has no `publisher`: it arrives with the next cycle (line of gain `nogain`).
 - **Aircraft types**: `AircraftDB/aircraft_db.json` and `aircraft_perf.json`; when absent, the V2 files
   `aircraft_db.js` and `aircraft_perf.js` (`window.AIRCRAFT_DB = {…};`) read as a JSON literal — never executed.
 - **VFR reporting points of the VAC charts** (§ 5 quater): `sia/vfr/<ICAO>.json`, one file per aerodrome, and

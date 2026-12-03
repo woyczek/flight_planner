@@ -2,6 +2,7 @@
 
 No reader is changed by these cases. The pairs that a case of the repository already proves are not repeated here: the SIA R, D, P (K124, K350, K353) and FIR, UIR, FRA (K730); AIXM 5.1 FIR (K130), UIR by projection
 and FRA (K393), CTR, CTA, R, P, A (K113, the path of any AIXM 5.1 file); the DFS CTR, TMA, R, D, RMZ, TMZ, ATZ (K113); the FAA R (K350) and the class E cap (K66); openAIP FIR, UIR, CTA, CTR (K130)."""
+import json
 import sys
 
 from lib import ROOT, case
@@ -351,3 +352,84 @@ def k1302(c):
     c.eq([redo('ca', 33, ['navcan']), redo('gb', 33, ['ukmil', 'nats']), redo('gb', 33, ['nats']), redo('ca', 33, ['openaip']), redo('us', 33, ['faa', 'faaclass']), redo('ca', 34, ['navcan'])],
          [['v34-navcan-remarks'], ['v34-ukmil-remarks'], [], [], [], []], 'offered by the source held, once; never to a country without it', what='offered')
     c.eq(redo('gb', 33, ['ukmil'], ['zones/gb/ukmil_aara-tracks.xml']), [], 'SOG-0791: the tracks of the same source carry no airspace remark', what='other file')
+
+
+# ---------------------------------------------------------------- the publisher of an airspace (SOG-0789)
+_PUBLISHERS = ['DFS', 'ENAIRE', 'FAA', 'NATS', 'NAV CANADA', 'SIA', 'UK Military AIP', 'X-Plane', 'openAIP']
+_PUB_RULE = ('SOG-0789 (the ergonomist, 3 Dec 2026): the line of a space says the PUBLISHER, never a format; the build keeps it only when the name of the file designates the source; an unknown file gets NO name, '
+             'never the fallback « nats »; one short proper name per source, the same in the four languages')
+
+
+@case('K1310', 'Space publisher: the table of the zones names a publisher only for a file whose name designates its source (an unknown file of zones/gb/ is not « NATS »), and each name is one that the catalogue or the table already writes', 'K',
+      tags=('aerodb',), phone=False, rule=_PUB_RULE)
+def k1310(c):
+    import re as _re
+    c.page.goto(f'{c.base}/frame/aerodb/test/vrp_sources.html', wait_until='load')
+    c.page.add_script_tag(url=f'{c.base}/shared/carto/aero_zones_geo.js')
+    c.page.add_script_tag(url=f'{c.base}/shared/aero_zones.js')
+    named = {'XML_SIA_2026-11-26.xml': 'SIA', 'AIXM4.5_all_FR_OM_2026-11-26.xml': 'SIA', 'sia-airspaces-2026-11-26.xml': 'SIA', 'openaip/gb_asp.geojson': 'openAIP',
+             'aixm5/LE_invented_AIP_DS_FULL_Airspace.xml': 'ENAIRE', 'geojson/faa_sua.geojson': 'FAA', 'geojson/faa_class.geojson': 'FAA', 'zones/ca/navcan_dah.geojson': 'NAV CANADA',
+             'zones/gb/ukmil_enr52.geojson': 'UK Military AIP', 'zones/gb/EG_AIP_DS_FULL_20261126.xml': 'NATS', 'zones/de/dfs_ED_Airspace.xml': 'DFS'}
+    unknown = ['zones/gb/invented.geojson', 'zones/gb/gb_asp.geojson', 'zones/gb/navcan_invented.geojson', 'zones/gb/EG_invented_DS.xml', 'zones/ca/EG_AIP_invented.xml', 'zones/ca/invented.geojson',
+               'zones/de/invented.xml', 'geojson/invented.geojson', 'aixm5/invented.xml', 'openaip/invented.geojson', 'invented.xml']
+    got = c.js("""(paths) => { const A = window.AeroZones, S = A.SOURCES;
+      return { of: paths.map(p => A.publisherOf(p)), names: [...new Set(Object.values(S).map(s => s.publisher).filter(Boolean))], xplane: S.xplane.label,
+               silent: Object.keys(S).filter(id => (S[id].content || []).includes('airspace') && !S[id].publisher) }; }""", [*named, *unknown])
+    c.eq(list(zip(named, got['of'][:len(named)])), list(named.items()), 'a file whose name designates its source has the name of its publisher', what='named')
+    c.eq(list(zip(unknown, got['of'][len(named):])), [(p, '') for p in unknown], 'a file whose name designates no source has no publisher, never the fallback of its zone', what='unknown')
+    c.eq(sorted(got['names']), sorted(_PUBLISHERS), 'the short names of the table', what='names')
+    written = _re.findall(r"\bpub: '([^']+)'", (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')) + got['xplane']
+    c.eq([n for n in got['names'] if not any(w.startswith(n) for w in written)], [], 'each name begins a publisher that the catalogue writes (X-Plane: the label of its source)', what='verified')
+    c.eq(got['silent'], ['enr51'], 'every source that gives airspaces has a name; the ENR 5.1 only completes spaces already read', what='sources')
+
+
+def _geo(kind, name, lat, lon):
+    ring = [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat + 1], [lon, lat]]
+    return {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'type': kind, 'name': name, 'lower': 'SFC', 'upper': 'FL100'}, 'geometry': {'type': 'Polygon', 'coordinates': [ring]}}]}
+
+
+def _aixm5_text(name, designator, lat):
+    value = lambda side, v: f'<aixm:{side}Limit uom="{v[1]}">{v[0]}</aixm:{side}Limit><aixm:{side}LimitReference>{v[2]}</aixm:{side}LimitReference>'
+    return ('<message:AIXMBasicMessage xmlns:message="urn:message" xmlns:aixm="http://www.aixm.aero/schema/5.1" xmlns:gml="http://www.opengis.net/gml/3.2"><message:hasMember><aixm:Airspace gml:id="invented"><aixm:timeSlice><aixm:AirspaceTimeSlice>'
+            f'<aixm:type>R</aixm:type><aixm:name>{name}</aixm:name><aixm:designator>{designator}</aixm:designator>'
+            + '<aixm:geometryComponent><aixm:AirspaceGeometryComponent><aixm:theAirspaceVolume><aixm:AirspaceVolume>' + value('upper', ('100', 'FL', 'STD')) + value('lower', ('0', 'FT', 'SFC'))
+            + f'<aixm:horizontalProjection><aixm:Surface><gml:patches><gml:PolygonPatch><gml:exterior><gml:Ring><gml:curveMember><gml:LineString><gml:segments><gml:LineStringSegment><gml:posList>{lat} 1 {lat} 2 {lat + 1} 2 {lat + 1} 1 {lat} 1</gml:posList>'
+            + '</gml:LineStringSegment></gml:segments></gml:LineString></gml:curveMember></gml:Ring></gml:exterior></gml:PolygonPatch></gml:patches></aixm:Surface></aixm:horizontalProjection></aixm:AirspaceVolume></aixm:theAirspaceVolume></aixm:AirspaceGeometryComponent></aixm:geometryComponent>'
+            + '</aixm:AirspaceTimeSlice></aixm:timeSlice></aixm:Airspace></message:hasMember></message:AIXMBasicMessage>')
+
+
+@case('K1311', 'Space publisher: the zones built as the page publishes them carry `publisher` on each airspace read from a file whose name designates its source (SIA, NATS, ENAIRE, FAA, NAV CANADA, UK Military AIP, openAIP, X-Plane); '
+      'a file dropped by hand under zones/gb/ with another name gives a space with no publisher, and `src` is unchanged', 'K', tags=('aerodb',), phone=False, rule=_PUB_RULE)
+def k1311(c):
+    ring = ''.join(f'<Avx><codeType>GRC</codeType><geoLat>{a:02d}0000N</geoLat><geoLong>{b:03d}0000E</geoLong></Avx>' for a, b in [(45, 1), (45, 2), (46, 2), (46, 1)])
+    sia = ('<?xml version="1.0"?><AIXM-Snapshot><Ase><AseUid mid="1"><codeType>CTR</codeType><codeId>LFXXCTR</codeId></AseUid><txtName>INVENTED SIA</txtName>'
+           + _limit('Lower', 'HEI', '0', 'FT') + _limit('Upper', 'ALT', '2500', 'FT') + f'</Ase><Abd><AbdUid><AseUid mid="1"/></AbdUid>{ring}</Abd></AIXM-Snapshot>')
+    air = 'AC R\nAN INVENTED XP\nAL SFC\nAH FL100\nDP 46:00:00 N 003:00:00 E\nDP 46:00:00 N 004:00:00 E\nDP 47:00:00 N 004:00:00 E\nDP 46:00:00 N 003:00:00 E\n'
+    extra = {'aixm5': [['zones/ca/navcan_dah.geojson', json.dumps(_geo('R', 'INVENTED CA', 50, -100))], ['zones/gb/ukmil_enr52.geojson', json.dumps(_geo('MOA', 'INVENTED MIL', 52, -2))],
+                       ['zones/gb/invented.geojson', json.dumps(_geo('D', 'INVENTED HAND', 54, -2))], ['zones/gb/EG_AIP_DS_FULL_20261126.xml', _aixm5_text('INVENTED NATS', 'EGR001', 52)],
+                       ['aixm5/LE_invented_AIP_DS_FULL_Airspace.xml', _aixm5_text('INVENTED LE', 'LER001', 39)]],
+             'geojson': [['geojson/faa_sua.geojson', json.dumps(_geo('R', 'INVENTED FAA', 40, -100))]],
+             'openaip': [['openaip/gb_asp.geojson', json.dumps(_geo('R', 'INVENTED OA', 55, -3))]],
+             'xplane': [['airspace.txt', air]]}
+    got = _read(c, """
+      const out = {}, extra = {};
+      for (const [k, list] of Object.entries(arg.extra))
+        extra[k] = list.map(([rel, text]) => { const f = new w.File([text], rel.split('/').pop()); if (k !== 'xplane') f.__rel = rel; return f; });
+      await w.SiaBase.buildZones([new w.File([arg.sia], 'AIXM4.5_all_FR_OM_2026-11-26.xml', { type: 'text/xml' })], { zones: ['fr', 'ca', 'es', 'gb', 'us'], cycle: '2026-11-26',
+        personal: ['enaire', 'nats', 'xplane'], extra, onZone: (zone, texts) => { for (const a of JSON.parse(texts['airspaces.json']).data) out[a.name] = ['publisher' in a ? a.publisher : null, a.src]; } });
+      return out;
+    """, {'sia': sia, 'extra': extra})
+    c.eq(got, {'INVENTED SIA': ['SIA', 'sia'], 'INVENTED CA': ['NAV CANADA', 'geojson'], 'INVENTED MIL': ['UK Military AIP', 'geojson'], 'INVENTED HAND': [None, 'geojson'],
+               'INVENTED NATS': ['NATS', 'aixm5'], 'INVENTED LE': ['ENAIRE', 'aixm5'], 'INVENTED FAA': ['FAA', 'geojson'], 'INVENTED OA': ['openAIP', 'openaip'], 'INVENTED XP': ['X-Plane', 'xplane']},
+         'each space of the published zones: its publisher (none for the unknown file) and its src, unchanged', what='published')
+
+
+@case('K1312', 'Gains of version 35 (SOG-0789): the publisher arrives with the next cycle; the version has its line, marked `nogain`: no country is offered a re-reading or a download for it', 'K', static=True, tags=('gains',),
+      rule='SOG-0789, point 4 (the ergonomist, 3 Dec 2026): « La ligne de gain est nogain : le nom arrive de lui-même au cycle suivant. Elle existe quand même »')
+def k1312(c):
+    _tools()
+    import base_gains as BG
+    c.eq([g for g in BG.GAINS if g.get('since') == 35], [{'id': 'v35-airspace-publisher', 'since': 35, 'kind': 'absent', 'nogain': True}], 'one line, nogain', what='line')
+    held = ['zones/ca/navcan_dah.geojson', 'zones/gb/ukmil_enr52.geojson', 'zones/gb/EG_AIP_DS_FULL_20261001.xml']
+    c.eq([BG.pending(z, 34, s, lambda g: True, files=held) for z, s in (('ca', ['navcan']), ('gb', ['ukmil', 'nats']))],
+         [{'redo': [], 'update': []}] * 2, 'a country built by 34 on these sources is offered nothing', what='offered')

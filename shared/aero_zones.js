@@ -17,6 +17,7 @@
    *  toutes les zones, découpée à leurs contours). readable : la suite lit ses fichiers. */
   const SOURCES = {
     sia: {
+      publisher: 'SIA',
       kind: 'manual',
       readable: true,
       label: L4('SIA France — AIXM 4.5 et XML_SIA (cycle AIRAC)', 'SIA France — AIXM 4.5 and XML_SIA (AIRAC cycle)',
@@ -59,6 +60,7 @@
       age: 'file'
     },
     openaip: {
+      publisher: 'openAIP',
       kind: 'download',
       readable: true,
       provider: 'openaip',
@@ -75,6 +77,7 @@
       age: 'file'
     },
     enaire: {
+      publisher: 'ENAIRE',
       kind: 'download',
       readable: true,
       provider: 'enaire',
@@ -500,6 +503,7 @@
       age: 'file'
     },
     faa: {
+      publisher: 'FAA',
       kind: 'download',
       readable: true,
       provider: 'faa',
@@ -518,6 +522,7 @@
       age: 'file'
     },
     faaclass: {
+      publisher: 'FAA',
       kind: 'download',
       readable: true,
       provider: 'faa',
@@ -535,6 +540,7 @@
       off: true
     },
     nats: {
+      publisher: 'NATS',
       kind: 'manual',
       readable: true,
       label: L4('NATS — AIP Royaume-Uni (AIXM 5.1)', 'NATS — UK AIP (AIXM 5.1)', 'NATS — AIP Vereinigtes Königreich (AIXM 5.1)',
@@ -561,6 +567,7 @@
     // ENR 5.2 de la MILAIP britannique (adresse fixe, texte) : téléchargé et lu par le lanceur (tools/aero_fetch.py
     // ukmil → tools/ukmil_aip.py) ; zones/gb/ukmil_enr52.geojson (LFA, VATA, TVAA), ukmil_aara-tracks.xml (AARA)
     ukmil: {
+      publisher: 'UK Military AIP',
       kind: 'download',
       provider: 'ukmil',
       args: [],
@@ -626,6 +633,7 @@
     // (tools/aero_fetch.py dfs), somme SHA-512 de chaque jeu vérifiée ; zones/de/dfs_ED_Routes.xml, dfs_ED_Waypoints.xml, dfs_ED_Navaids.xml, dfs_ED_Airspace.xml, dfs_ED_AirportHeliport.xml, dfs_ED_Runway.xml (lus par AeroSources.aixm5 :
     // les extrémités des tronçons sont nommées par la référence, les points ICAO et les balises les placent, les espaces ont leur table de types, les terrains à indicatif OACI et leurs pistes viennent de deux fichiers lus l'un après l'autre) ; pas les SID/STAR (ED Procedure : travail du lanceur à part)
     dfs: {
+      publisher: 'DFS',
       kind: 'download',
       provider: 'dfs',
       args: [],
@@ -660,6 +668,7 @@
     // Designated Airspace Handbook (TP 1820, tous les 56 jours, nom daté lu sur la page des guides) : téléchargé et lu par
     // le lanceur (tools/aero_fetch.py navcan → tools/navcan_dah.py) ; zones/ca/navcan_dah.geojson (CYD, CYR, CYA)
     navcan: {
+      publisher: 'NAV CANADA',
       kind: 'download',
       provider: 'navcan',
       args: [],
@@ -717,6 +726,7 @@
       age: 'nat'
     },
     xplane: {
+      publisher: 'X-Plane',
       kind: 'local',
       global: true,
       readable: true,
@@ -947,6 +957,23 @@
     };
     return null;
   }
+  // SOG-0789 : l'éditeur d'un espace. Son nom court est le champ `publisher` d'une source (le nom propre, sans format ni pays, le même dans les quatre langues ;
+  // vérifié sur le catalogue). Il ne se donne qu'à un fichier dont le NOM désigne la source : jamais par le repli de fileSource (un fichier inconnu de
+  // zones/gb/ n'est pas « NATS »), ni d'après son format.
+  const NATS_DATASET = /^EG_AIP_/i; // le jeu « UK ICAO AIP Dataset » sous le nom que NATS lui donne
+  /** Source que le nom du fichier désigne (chemin relatif au dossier SIA) ; '' si le nom n'en désigne aucune. */
+  function namedSource(rel) {
+    const p = String(rel).replace(/\\/g, '/'),
+      name = p.split('/').pop();
+    if (!p.includes('/')) return SIA_ROOT.test(name) ? 'sia' : '';
+    const [dir, sub] = p.split('/');
+    if (dir !== 'zones') return fileSource(p)?.source || ''; // aixm5/, geojson/, openaip/ : fileSource n'y a pas de repli
+    if (sub === 'gb' && NATS_DATASET.test(name)) return 'nats';
+    const pre = /^([a-z][a-z0-9]*)[_-]/i.exec(name)?.[1]?.toLowerCase();
+    return pre && byIdOf(sub).sources.includes(pre) ? pre : '';
+  }
+  /** Nom court de l'éditeur d'un fichier ; '' quand son nom n'en désigne aucun. */
+  const publisherOf = rel => SOURCES[namedSource(rel)]?.publisher || '';
   /** Vrai si le fichier entre dans la base : sa zone est active et sa source y est cochée. */
   function fileWanted(rel, s = settings()) {
     const fs = fileSource(rel);
@@ -1090,6 +1117,7 @@
     setZone,
     setSource,
     fileSource,
+    publisherOf,
     fileWanted,
     inZones,
     zoneBox,

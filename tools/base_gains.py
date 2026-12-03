@@ -89,6 +89,8 @@ GAINS = (
                'remarks of the military airspaces (not there today)',
                'Hinweise der militärischen Lufträume (heute nicht vorhanden)',
                'observaciones de los espacios militares (hoy ausentes)']},
+    # SOG-0789 : l'éditeur d'un espace (`publisher`), écrit quand le nom du fichier le désigne : il arrive au cycle suivant, aucun pays n'est offert à la relecture pour lui
+    {'id': 'v35-airspace-publisher', 'since': 35, 'kind': 'absent', 'nogain': True},
     # hors version : une pièce que le code attend, dont la présence est un fichier de la SOURCE qui porte une clé (`piece: {key}`) : la portée (le pays) se lit du PROFIL de la source, jamais d'une liste recopiée ici (SOG-0777)
     {'id': 'ie-airway-direction', 'piece': {'key': 'directionAudit'}, 'source': 'airnav', 'kind': 'absent',
      'label': ['sens des voies (absent aujourd’hui)',
