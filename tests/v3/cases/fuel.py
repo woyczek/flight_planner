@@ -13940,6 +13940,89 @@ def f379(c):
     c.shot(f'F379_{c.design}_390_{c.lang}_state2_copied.png')
 
 
+@case('F381', 'A known rule broken is the RED of the error everywhere on the route step, the unverifiable stays AMBER: the group « Règles '
+      'connues enfreintes » (its title and its lines) and « … Eurocontrol refusera ce plan » in red; the folded title « N écart(s) aux '
+      'règles » takes the most serious of what it holds — red with a deviation, amber with an incomplete check only; « Non vérifiable » '
+      'amber; the line of a verdict kept with a route red when it says deviations, muted otherwise; the error token of the frame, in the '
+      'day and night tones',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0787 (the ergonomist\'s A, 3 Dec 2026, on the argument that the engine classes the deviation ERREUR and the screen says « '
+      'Eurocontrol refusera ce plan »: the colour says what the sentence says; amber keeps one meaning, unverifiable or to look at); no word '
+      'changes; a fake launcher, invented routes and rules')
+def f381(c):
+    # A. the line of a verdict kept with a route (copy_said.js keptPaint, a pure module): red when it says deviations
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const CS = await import('/modules/fuel/copy_said.js'),
+        tt = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+        R = (o = {}) => ({ text: 'XQAA1 XQPNT XQAA2', from: 'engine', checkN: 0, incomplete: false, violations: 0,
+          checked: { on: '2031-03-04', rad: '2031-02-20', reading: 1 }, ...o }),
+        now = { rad: '2031-02-20', reading: 1 },
+        paint = r => { const el = document.createElement('p'); el.className = 'f-row f-muted fu-rage';
+          el.innerHTML = '<span data-rkepttext></span><button data-rkeptgo></button>';
+          CS.keptPaint(el, CS.keptState(r, null, now, '', 'fr'), tt, true);
+          return [el.classList.contains('f-err'), el.classList.contains('f-muted')]; };
+      return [paint(R({ checkN: 2, violations: 2 })), paint(R()), paint(R({ incomplete: true })), paint(R({ checked: undefined }))];
+    }""")
+    c.eq(got, [[True, False], [False, True], [False, True], [False, True]], 'the kept verdict that says deviations: red (red before: muted); '
+         'no deviation, « non vérifiable », or « à refaire »: muted', what='kept line')
+    # B. the box of « Contrôler » at 390, in the day then the night tone
+    st = _route_launcher(c, ['route/compute'])
+    lim = {'code': 'connector_limit', 'values': {'ad': 'LFML', 'end': 'arr', 'nm': 48, 'limit_nm': 30, 'rule': 'XX9999', 'point': 'NEPIX'},
+           'text': 'Raccord LFML'}
+    gap = {'code': 'network_gap', 'values': {'from_point': 'LUGEN', 'to_point': 'NEPIX', 'nm': 12}, 'text': 'Trou du réseau'}
+    faulty = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX', {'kind': 'RAD', 'text':
+                  'Interdiction RAD XX9999', 'ruleId': 'XX9999'}), _seg('NEPIX', 'LFML')], sid=False), faulty=True, verdict='violates',
+                  violations=[lim], unverifiable=[gap])
+    incomplete = dict(_alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')],
+                      sid=False), incomplete=True, verdict='unverifiable', unverifiable=[gap])
+    B = f'{FUEL} [data-routealts]'
+    color = lambda sel: c.js(f"(() => {{ const e = document.querySelector('{sel}'); return e ? getComputedStyle(e).color : '' }})()")
+    token = lambda cls: c.js(f"""(() => {{ const s = document.createElement('span'); s.className = '{cls}';
+        document.querySelector('{FUEL}').append(s); const v = getComputedStyle(s).color; s.remove(); return v }})()""")
+
+    def check(answer):
+        st['check'], st['issues'] = answer, []
+        n0 = len(st['posts'])
+        c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]:not([disabled])')", timeout=10000, what='« Contrôler »')
+        c.tap(f'{FUEL} [data-do="rcheck"]')
+        c.until(f"!!document.querySelector('{B} [data-faults]')", timeout=10000, what='the fold of the check')
+        return n0
+
+    for tone in ('day', 'night'):
+        c.page.set_viewport_size({'width': 390, 'height': c.height})
+        c.open('fuel', docs=proc_docs() + proc_flight(), airfields=True, tone=tone)
+        to_step(c, 1)
+        ERR, WARN = token('f-err'), token('f-warn')
+        c.ok(ERR != WARN, [ERR, WARN], f'{tone}: the two tokens of the frame differ')
+        check(faulty)
+        V = f'{B} details[data-reasons=violates]'
+        c.until(f"!!document.querySelector('{V}')", timeout=10000, what='the group « Règles connues enfreintes »')
+        c.js(f"document.querySelectorAll('{B} details').forEach(d => d.open = true)")
+        c.eq([color(f'{B} [data-faults] > summary'), color(f'{V} > summary'), color(f'{V} li'),
+              color(f'{B} details[data-reasons=unverifiable] > summary')], [ERR, ERR, ERR, WARN],
+             f'{tone}: a deviation — the folded title, the group « Règles connues enfreintes » and its lines in the red of the error (red '
+             'before: amber); « Non vérifiable » amber', what=f'{tone} colours')
+        c.until(f"!!document.querySelector('{FUEL} [data-fplviolations]')", timeout=10000, what='« … Eurocontrol refusera ce plan »')
+        c.eq(color(f'{FUEL} [data-fplviolations]'), ERR, f'{tone}: « … Eurocontrol refusera ce plan » in the red of the error', what=f'{tone} refused')
+        if tone == 'day':
+            c.js(f"(() => {{ const e = document.querySelector('{B}'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
+            c.wait(400)
+            c.shot(f'F381_{c.design}_390_{c.lang}_list_day.png')
+            c.js(f"document.querySelector('{FUEL} [data-fplviolations]').scrollIntoView({{block: 'center'}})")
+            c.wait(400)
+            c.shot(f'F381_{c.design}_390_{c.lang}_refused_day.png')
+            # an incomplete check only: the folded title stays amber
+            check(incomplete)
+            c.until(f"!document.querySelector('{B} details[data-reasons=violates]')", timeout=10000, what='the new check drawn')
+            c.eq(color(f'{B} [data-faults] > summary'), WARN, 'an incomplete check without deviation: the folded title amber', what='incomplete')
+        else:
+            c.js(f"(() => {{ const e = document.querySelector('{B}'); e.style.scrollMarginTop = '120px'; e.scrollIntoView({{block: 'start'}}) }})()")
+            c.wait(400)
+            c.shot(f'F381_{c.design}_390_{c.lang}_list_night.png')
+    c.check_errors()
+
+
 @case('F376', 'A direct too long in a space that excludes others says them: « … limite 0 NM dans LFFFACC hors LFFRAC et LFFRASW '
       '(LF9999) » (never « dans LFFFACC », the whole FIR); a limit without exclusion nor rule (the two spaces of London) keeps its sentence',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
