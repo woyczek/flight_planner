@@ -1,5 +1,1127 @@
 {
+ "airspace": {
+  "layer": "airspace",
+  "sections": [
+   "FIR",
+   "CTA",
+   "TMA",
+   "CTR",
+   "UIR",
+   "FRA"
+  ],
+  "states": {
+   "at": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "be": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "ch": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "cz": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "de": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "aixm5",
+    "n": 4,
+    "publisher": "DFS",
+    "read": [
+     "TMA",
+     "CTR"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "dfs",
+    "state": "to-resume",
+    "unread": [
+     "FIR",
+     "CTA"
+    ]
+   },
+   "dk": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "ee": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "es": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 5,
+    "edition": null,
+    "family": "aixm5",
+    "n": 5,
+    "publisher": "ENAIRE",
+    "read": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR",
+     "UIR"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "enaire",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "fi": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "fr": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 6,
+    "edition": null,
+    "family": "sia",
+    "n": 6,
+    "publisher": "SIA",
+    "read": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR",
+     "UIR",
+     "FRA"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "sia",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "gb": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 6,
+    "edition": null,
+    "family": "aixm5",
+    "n": 6,
+    "publisher": "NATS",
+    "read": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR",
+     "UIR",
+     "FRA"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "nats",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "ge": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "gr": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "hr": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "hu": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "ie": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "is": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "it": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "lt": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "lv": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "nl": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "no": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "pt": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "se": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "si": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "sk": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
+   "us": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "geojson",
+    "n": 4,
+    "publisher": "FAA",
+    "read": [
+     "CTA",
+     "CTR"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "faa",
+    "state": "to-resume",
+    "unread": [
+     "FIR",
+     "TMA"
+    ]
+   }
+  }
+ },
  "layer": "routes-points",
+ "prd": {
+  "layer": "prd",
+  "sections": [
+   "P",
+   "R",
+   "D",
+   "TRA",
+   "TSA",
+   "MOA",
+   "W",
+   "A"
+  ],
+  "states": {
+   "at": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "be": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "ca": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 4,
+    "edition": null,
+    "family": "navcan_dah",
+    "n": 5,
+    "publisher": "NAV CANADA",
+    "read": [
+     "R",
+     "D",
+     "MOA",
+     "A"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "navcan",
+    "state": "to-resume",
+    "unread": [
+     "P"
+    ]
+   },
+   "ch": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "cz": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "de": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "aixm5",
+    "n": 3,
+    "publisher": "DFS",
+    "read": [
+     "R",
+     "D"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "dfs",
+    "state": "to-resume",
+    "unread": [
+     "P"
+    ]
+   },
+   "dk": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "ee": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "es": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 6,
+    "edition": null,
+    "family": "aixm5",
+    "n": 6,
+    "publisher": "ENAIRE",
+    "read": [
+     "P",
+     "R",
+     "D",
+     "TRA",
+     "TSA",
+     "A"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "enaire",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "fi": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "fr": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 4,
+    "edition": null,
+    "family": "sia",
+    "n": 4,
+    "publisher": "SIA",
+    "read": [
+     "P",
+     "R",
+     "D",
+     "TRA"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "sia",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "gb": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 7,
+    "edition": null,
+    "family": "aixm5",
+    "n": 7,
+    "publisher": "NATS",
+    "read": [
+     "P",
+     "R",
+     "D",
+     "TRA",
+     "TSA",
+     "MOA",
+     "A"
+    ],
+    "reads": "sorts",
+    "referenced": true,
+    "source": "nats",
+    "state": "up-to-date",
+    "unread": []
+   },
+   "ge": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "gr": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "hr": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "hu": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "ie": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "is": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "it": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "lt": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "lv": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "nl": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "no": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "pt": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "se": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "si": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "sk": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "us": {
+    "cause": "all-read",
+    "documents": 0,
+    "done": 6,
+    "edition": null,
+    "family": "geojson",
+    "n": 6,
+    "publisher": "FAA",
+    "read": [
+     "P",
+     "R",
+     "D",
+     "MOA",
+     "W",
+     "A"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "faa",
+    "state": "up-to-date",
+    "unread": []
+   }
+  }
+ },
  "procedures": {
   "layer": "procedures",
   "sections": [

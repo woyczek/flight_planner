@@ -23,13 +23,18 @@ REFERENCES = os.path.join(ROOT, 'frame', 'aerodb', 'source_references.json')
 MAX_REFERENCES = 8 * 1024 * 1024
 
 
-def build(profiles, references, registry=None):
+def build(profiles, references, registry=None, spaces=None):
     """The table (a dict) from the profiles, the `states` of the table of the references and the register of the procedure readers: the layer « Voies et points » (`layer`, `sections`, `states`) and the layer « Procédures » (`procedures`: `layer`, `sections`, `states`)."""
     if registry is None:
         import proc_readers
         registry = proc_readers.READERS
+    if spaces is None:
+        import space_register
+        spaces = space_register.READERS
+    import scope_rows
     return {'schema': 1, 'layer': progress.LAYER, 'sections': list(progress.SECTIONS), 'states': progress.derive(profiles, references),
-            'procedures': {'layer': 'procedures', 'sections': list(progress.PROC_KINDS), 'states': progress.derive_procedures(registry, references)}}
+            'procedures': {'layer': 'procedures', 'sections': list(progress.PROC_KINDS), 'states': progress.derive_procedures(registry, references)},
+            **{k: {'layer': k, 'sections': list(scope_rows.SPACE_OWED[k] + scope_rows.SPACE_COUNTED[k]), 'states': progress.derive_spaces(spaces, k, references)} for k in scope_rows.SPACE_TYPES}}
 
 
 def text(table):
