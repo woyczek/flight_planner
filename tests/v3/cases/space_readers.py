@@ -369,7 +369,7 @@ def k1310(c):
     c.page.add_script_tag(url=f'{c.base}/shared/aero_zones.js')
     named = {'XML_SIA_2026-11-26.xml': 'SIA', 'AIXM4.5_all_FR_OM_2026-11-26.xml': 'SIA', 'sia-airspaces-2026-11-26.xml': 'SIA', 'openaip/gb_asp.geojson': 'openAIP',
              'aixm5/LE_invented_AIP_DS_FULL_Airspace.xml': 'ENAIRE', 'geojson/faa_sua.geojson': 'FAA', 'geojson/faa_class.geojson': 'FAA', 'zones/ca/navcan_dah.geojson': 'NAV CANADA',
-             'zones/gb/ukmil_enr52.geojson': 'UK Military AIP', 'zones/gb/EG_AIP_DS_FULL_20261126.xml': 'NATS', 'zones/de/dfs_ED_Airspace.xml': 'DFS'}
+             'zones/gb/ukmil_enr52.geojson': 'UK Military AIP', 'zones/gb/EG_AIP_DS_FULL_20261126.xml': 'NATS', 'zones/gb/nats_invented.xml': 'NATS', 'zones/de/dfs_ED_Airspace.xml': 'DFS'}
     unknown = ['zones/gb/invented.geojson', 'zones/gb/gb_asp.geojson', 'zones/gb/navcan_invented.geojson', 'zones/gb/EG_invented_DS.xml', 'zones/ca/EG_AIP_invented.xml', 'zones/ca/invented.geojson',
                'zones/de/invented.xml', 'geojson/invented.geojson', 'aixm5/invented.xml', 'openaip/invented.geojson', 'invented.xml']
     got = c.js("""(paths) => { const A = window.AeroZones, S = A.SOURCES;

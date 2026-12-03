@@ -98,8 +98,9 @@ removed (§ 5 quinquies); the raw sources never are.
   `shared/aero_zones.js`): `SIA`, `NATS`, `ENAIRE`, `DFS`, `FAA`, `NAV CANADA`, `UK Military AIP`, `openAIP`, `X-Plane`.
   **Present only when the name of the file designates the source** (`AeroZones.publisherOf(path under data/sia)`): the export
   files of the SIA at the root (all their airspaces, the AZBA areas of `src: 'dircam'` included); `openaip/<two letters>_…`;
-  `aixm5/LE_…`; `geojson/faa_…`; `zones/<zone>/<source>_…` for a source of that zone; `zones/gb/EG_AIP_…`, the AIP dataset
-  under the name NATS gives it; and the files read from the X-Plane folder. **Absent for every other file**: never the fallback
+  `aixm5/LE_…`; `geojson/faa_…`; `zones/<zone>/<source>_…` for a source of that zone; NATS is named by two forms only,
+  `zones/gb/nats_…` (that rule) and `zones/gb/EG_AIP_…` (the AIP dataset under the name NATS gives it): no other file says
+  « NATS »; and the files read from the X-Plane folder. **Absent for every other file**: never the fallback
   source of its zone (`fileSource` still attributes an unknown file of `zones/gb/` to `nats`, for the settings of the zone), never
   guessed from a format or from the content. `src` is unchanged: it is the family of the reader (it can be a format, `geojson`,
   `aixm5`) and is not a name to show. A reader shows `publisher`, and says that the source is not named when it is absent. A base
