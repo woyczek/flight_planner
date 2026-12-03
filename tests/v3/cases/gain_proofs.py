@@ -623,8 +623,11 @@ def k1282(c):
     c.eq(_gaps(G.GAINS, proofs), [], 'the table and the proofs agree', what='gaps')
     new = {'id': 'v99-invented', 'since': 99, 'kind': 'absent', 'sources': ('zz',), 'label': ['mots inventés', 'a', 'b', 'c']}
     c.eq(_gaps(tuple(G.GAINS) + (new,), proofs), ['v99-invented: a line that offers something and has no proof'], 'a line added without a proof is seen', what='counter: line')
-    wider = tuple({**g, 'sources': g['sources'] + ('zz',)} if g['id'] == 'v32-airway-level-series' else g for g in G.GAINS)
-    c.eq([x.split(':')[0] for x in _gaps(wider, proofs)], ['v32-airway-level-series'], 'a source added to a line without its proof is seen', what='counter: source')
+    bare = tuple({**g, 'sources': g['sources'] + ('zz',)} if g['id'] == 'v32-airway-level-series' else g for g in G.GAINS)
+    wider = tuple({**g, 'whole': {**g['whole'], 'zz': 'invented: every file of this source'}} if g['id'] == 'v32-airway-level-series' else g for g in bare)
+    c.eq([x.split(' (')[0] for x in _gaps(wider, proofs)], ['v32-airway-level-series: the scope of the line'], 'a source added to a line without its proof is seen, also when the line says why its files bring the gain', what='counter: source')
+    c.eq([x.split(' (')[0].split(' the line says neither')[0] for x in _gaps(bare, proofs)], ['v32-airway-level-series: zz:', 'v32-airway-level-series: the scope of the line'],
+         'SOG-0791: a source added with neither its file nor its reason is seen for that too: both gaps are said', what='counter: bare source')
     other = tuple({**g, 'label': ['d’autres mots', *g['label'][1:]]} if g['id'] == 'v29-us-ca-hours' else g for g in G.GAINS)
     c.eq(_gaps(other, proofs), ['v29-us-ca-hours: the words of the line are not those the proof was written for'], 'words changed without the proof are seen', what='counter: words')
     by_country = tuple({**{k: v for k, v in g.items() if k != 'sources'}, 'zones': ('de',)} if g['id'] == 'v30-de-airspaces' else g for g in G.GAINS)
