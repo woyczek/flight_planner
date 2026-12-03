@@ -509,6 +509,8 @@ export const TX = {
   lgMora: ['MORA : altitude minimale de sécurité des cases traversées', 'MORA: minimum safe altitude of the squares crossed',
     'MORA: Mindestsicherheitshöhe der durchflogenen Felder', 'MORA: altitud mínima de seguridad de las casillas atravesadas'
   ],
+  // SOG-0797 (l'ergonome) : la ligne de légende d'un espace contrôlé sans type, couleur d'une CTA, jamais le mot « CTA »
+  lgControlled: ['espace contrôlé', 'controlled airspace', 'kontrollierter Luftraum', 'espacio controlado'],
   lgZone: ['espace traversé (plancher – plafond)', 'airspace crossed (floor – ceiling)',
     'durchflogener Luftraum (Untergrenze – Obergrenze)',
     'espacio atravesado (suelo – techo)'

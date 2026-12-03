@@ -844,6 +844,17 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
   families), `otherZones`, `corridorNm`. `otherZones` (the layer « Autres espaces »): the types present outside the three families
   are added to `zones` by ONE function, `withOtherZones` (`data.js`), used by the map and by the profile: the profile follows the layer
   as the map does; the layer off, neither changes.
+- **A controlled space without type** (SOG-0797, the ergonomist, 3 Dec 2026; geojson reader 36): a space without type (« OTHER »,
+  openAIP type 0) of class A, B, C or D is a controlled space; class E (or no class) without type stays in « Autres espaces ».
+  - When the FAMILY decides — the choice of the spaces (`selectAirspaces`), the zoom threshold (`zoneKey` of `render.js`), the
+    colours of the map, the profile and the stack (and the numbers of the list of a point) — it is `MapsRender.familyType(a)`, the
+    one writer: « CTA » for such a space (the family « Espaces TMA / CTR », on by default; a CTA's threshold and colour), else its type.
+    The map's colours already follow the class (B, C, D: the band of a controlled space).
+  - When a WORD is written, it is `shownType` and `typed`: « CTA » is never written for these spaces (sheet, list, tooltip, label,
+    legend). The sheet keeps « espace aérien » and « classe D ». The legend of the profile, which names its colours by type, says
+    « espace contrôlé » / « controlled airspace » / « kontrollierter Luftraum » / « espacio controlado » (`lgControlled`; the drawer's
+    options `zoneFamily` and `zoneKey`, `lib/vertical_profile.js`, no effect by default).
+  - The layer « Autres espaces » on: the space of class E appears; a space of class A to D is read once, never drawn twice.
 - The content is one element the module keeps (the boxes keep their focus between two writes).
 
 ### 6.8 Live view

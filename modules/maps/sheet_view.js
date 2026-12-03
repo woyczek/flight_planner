@@ -294,7 +294,9 @@ function legendOf(view) {
   if (d.tocTod) rows.push([sw('diamond', P.plan), esc(tt(TX.lgToc))]);
   if (d.terrain) rows.push([sw('relief', P.terrain), esc(tt(TX.lgTerrain))]);
   if (d.mora) rows.push([sw('dash', P.mora), esc(tt(TX.lgMora))]);
-  for (const [type, col] of d.zones) rows.push([sw('band', col), `<b>${esc(type)}</b> ${esc(tt(TX.lgZone))}`]);
+  // SOG-0797 : « #ctl », un espace contrôlé sans type (jamais « CTA ») ; un type non écrit (« OTHER »), la ligne sans mot de type
+  for (const [type, col] of d.zones) rows.push([sw('band', col), type === '#ctl' ? esc(tt(TX.lgControlled)) : `${type ? `<b>${esc(type)}</b> ` : ''}${esc(
+    tt(TX.lgZone))}`]);
   if (d.marks) rows.push([sw('vdash', S.theme?.fg), esc(tt(TX.lgPoints))]);
   if ((S.marks || []).length) rows.push([sw('tick', P.nm), esc(tt(TX.lgNm))]);
   if (S.lgFixes) rows.push([sw('tri', S.theme?.fg), esc(tt(TX.lgFixes))]);

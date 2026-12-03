@@ -3527,3 +3527,14 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   before the colon in every language (« Source : SIA » in English); now « Source: SIA », « Quelle: SIA », « Fuente: SIA », French
   keeping its narrow no-break space. Cases F388 (now in four languages, captures 390 and 1280 fr), D279 and D271 expect the words in
   clear (red before: « Source : openAIP (communautaire) », « Source : SIA » in en, de, es).
+- **4 Dec 2026 — SOG-0797, a space without type of class A to D is a controlled space** (the ergonomist, through the relay, 3 Dec
+  2026, on the captures of a prototype on a dense invented case: stacked spaces without type of classes C and D). With the geojson
+  reader 36, openAIP's spaces without type reach the base; of class A to D they were in « Autres espaces », off by default: a pilot
+  did not see the controlled spaces of a foreign State. They now rank with « Espaces TMA / CTR », as a CTA: one rule,
+  `MapsRender.familyType`, for the choice, the zoom threshold and the colours. His two choices: (a) the colour of the family on the
+  profile, the stack and the numbers of the list (one object, one colour; the brown of an unknown type before), (b) a CTA's zoom
+  threshold. The words stay those of a space without type (`shownType`, `typed`): never « CTA »; the legend of the profile says
+  « espace contrôlé ». The user's complaint of 29 Oct (« la pollution par les CTA ») is answered by the existing rule of the profile:
+  only the spaces the planned path enters are drawn there. Case F394 (red before: the layer off, no space without type on the
+  profile); captures F394_standard_{390,1280}_fr_{profile_legend,list,other_layer}.png. The block « GARONNE TEST » on the profile is
+  the existing rule of the families of names (`families`, `profile.js`), not this lot.

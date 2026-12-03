@@ -262,7 +262,8 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
         up: unl || unkUp ? null : u.ft,
         unl,
         unk: unkUp || !l.ok,
-        col: ZONE_COL[String(a.type || '').toUpperCase()] || '#6d4c41'
+        // SOG-0797 : la couleur de la famille (familyType), celle de la coupe
+        col: ZONE_COL[String(MapsRender.familyType(a)).toUpperCase()] || '#6d4c41'
       };
     }),
     unl = rows.some(r => r.unl),

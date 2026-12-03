@@ -10251,6 +10251,89 @@ def f388(c):
         c.wait(400)
 
 
+# ------------------------------------------------------------------------------------------------------ F394
+def _f394_ring(la0, la1, lo0, lo1):
+    return [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+
+
+# invented: stacked spaces without type (openAIP type 0, « OTHER ») of classes C and D along the route of _awy_flight (45°N), one of
+# class E, a TMA and an R; the vertices stay within 0.5° of the route's latitude (the profile reads a ring from its vertices)
+_F394_O = {'type': 'OTHER', 'src': 'openaip', 'publisher': 'openAIP', 'ed': '2026-11-26'}
+_F394_ZONES = [
+    {**_F394_O, 'cls': 'D', 'name': 'AQUITAINE TEST 1', 'key': 'XXQ1', 'lower': 'SFC', 'upper': 'FL065', 'rings': [_f394_ring(44.6, 45.4, 0.3, 1.6)]},
+    {**_F394_O, 'cls': 'C', 'name': 'AQUITAINE TEST 2', 'key': 'XXQ2', 'lower': '5500', 'upper': 'FL105', 'rings': [_f394_ring(44.56, 45.44, 0.2, 1.9)]},
+    {**_F394_O, 'cls': 'C', 'name': 'AQUITAINE TEST 3', 'key': 'XXQ3', 'lower': 'FL105', 'upper': 'FL175', 'rings': [_f394_ring(44.52, 45.48, 0.1, 2.3)]},
+    {**_F394_O, 'cls': 'D', 'name': 'GARONNE TEST 1', 'key': 'XXG1', 'lower': '2500', 'upper': 'FL065', 'rings': [_f394_ring(44.7, 45.3, 1.7, 2.6)]},
+    {**_F394_O, 'cls': 'C', 'name': 'GARONNE TEST 2', 'key': 'XXG2', 'lower': 'FL065', 'upper': 'FL145', 'rings': [_f394_ring(44.6, 45.4, 1.6, 2.9)]},
+    {**_F394_O, 'cls': 'D', 'name': 'GARONNE TEST 3', 'key': 'XXG3', 'lower': '1500', 'upper': '4500', 'rings': [_f394_ring(44.8, 45.2, 2.3, 2.8)]},
+    {**_F394_O, 'cls': 'E', 'name': 'AQUITAINE TEST 5', 'key': 'XXQ5', 'lower': 'FL065', 'upper': 'FL115', 'rings': [_f394_ring(44.54, 45.46, 0.6, 2.1)]},
+    {'type': 'TMA', 'cls': 'D', 'name': 'TESTVILLE 1', 'key': 'XXT1', 'lower': '1500', 'upper': 'FL065', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-26',
+     'rings': [_f394_ring(44.75, 45.25, 0.9, 1.4)]},
+    {'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'lower': 'SFC', 'upper': 'FL095', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-26',
+     'rings': [_f394_ring(44.85, 45.15, 2.0, 2.4)]}]
+_F394_STATE = """async () => { const S = window.__mp.S, V = await import('/modules/maps/sheet_view.js'), oth = a => a.type === 'OTHER';
+  S.legend = true; V.legendSync();
+  return { map: (S.data.data.airspaces || []).filter(oth).map(a => a.name).sort(), keys: (S.data.data.airspaces || []).map(a => a.key),
+    prof: S.prof.crossed.filter(x => oth(x.a)).map(x => x.a.cls), zones: S.geo.drawn.zones,
+    legend: S.legendEl.textContent.replace(/\\s+/g, ' ').trim() } }"""
+
+
+@case('F394', 'A space without type of class A to D ranks with the controlled spaces: drawn with « Espaces TMA / CTR », the colour of a CTA on the profile, the stack and the list, never named « CTA »; class E stays in « Autres espaces »', 'D',
+      tags=('maps', 'profile', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='SOG-0797 (the ergonomist, 3 Dec 2026, on the captures of the prototype): with the geojson reader 36 a space without type of class A, B, C or D is a controlled space — its family is that of a CTA (choice of the spaces, zoom threshold, colours of the profile, the stack and the numbers of the list: MapsRender.familyType, one writer); its words stay those of a space without type (shownType, typed: « espace aérien », « classe D », never « CTA »); the legend of the profile says « espace contrôlé »; class E without type stays in « Autres espaces » (off by default)')
+def f394(c):
+    cta = '#3949ab'  # the colour of a CTA on the profile and in the stack (lv.js ZONE_COL, lib/vertical_profile.js COLORS)
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False,
+           airspaces=_F394_ZONES, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.data && window.__mp.S.geo && window.__mp.S.prof.crossed.some(x => x.a.type === 'OTHER'))",
+            timeout=15000, what='the profile crosses a space without type (red before: never, the layer « Autres espaces » off)')
+    c.wait(800)
+    st = c.js(_F394_STATE)
+    c.eq(st['map'], ['AQUITAINE TEST 1', 'AQUITAINE TEST 2', 'AQUITAINE TEST 3', 'GARONNE TEST 1', 'GARONNE TEST 2', 'GARONNE TEST 3'],
+         'the layer « Autres espaces » off (the default): the spaces without type of classes C and D are drawn, the one of class E is not', what='map')
+    c.ok(st['prof'] and set(st['prof']) <= {'C', 'D'}, str(st['prof']), 'on the profile: the classes C and D crossed by the flight, never E')
+    c.ok([['#ctl', cta]] == [z for z in st['zones'] if z[0] == '#ctl'] and not any(z[0] in ('OTHER', 'CTA', '') for z in st['zones']), str(st['zones']),
+         'the profile draws them in the colour of a CTA, one legend line « controlled airspace »')
+    c.ok('espace contrôlé' in st['legend'] and 'CTA' not in st['legend'] and 'OTHER' not in st['legend'], st['legend'],
+         'the legend of the profile says « espace contrôlé », never « CTA » nor « OTHER »')
+    fam = c.js("() => [['OTHER', 'A'], ['OTHER', 'b'], ['OTHER', 'C'], ['OTHER', 'D'], ['OTHER', 'E'], ['OTHER', ''], ['TMA', 'D'], ['R', '']]"
+               ".map(([type, cls]) => window.MapsRender.familyType({ type, cls }))")
+    c.eq(fam, ['CTA', 'CTA', 'CTA', 'CTA', 'OTHER', 'OTHER', 'TMA', 'R'], 'one rule, familyType: A to D without type ranks as a CTA, E and no class do not, '
+         'a typed space keeps its type', what='familyType')
+    if c.width == 390:
+        c.shot('F394_standard_390_fr_profile_legend.png')
+    else:
+        c.shot('F394_standard_1280_fr_profile_legend.png')
+    # the list of a point, on the stack: the colour of a CTA, the words of a space without type
+    c.js("async () => { const S = window.__mp.S, V = await import('/modules/maps/sheet_view.js'); S.legend = false; V.legendSync(); window.__want = 'OTHER'; return true }")
+    _open_space_from_profile(c, "() => !!document.querySelector('.mp-lv-list li[data-i]')", 'the list of the spaces at the point')
+    c.wait(800)
+    t = c.js("""() => [...document.querySelectorAll('.mp-lv-list li')].map(li => { const i = li.dataset.i, r = document.querySelector(`.mp-lv-col[data-i="${i}"]`);
+      return [li.querySelector('.mp-lv-name')?.textContent || '', li.querySelector('.mp-lv-lim')?.textContent || '', (li.querySelector('.mp-lv-n')?.getAttribute('style') || '').toLowerCase(),
+        r ? (r.getAttribute('fill') || '').toLowerCase() : null] })""")
+    oth = [r for r in t if r[0].startswith(('AQUITAINE', 'GARONNE'))]
+    c.ok(oth and all(cta in r[2] and r[3] in (cta, None) for r in oth), str(t), 'the number of the line and the block of the stack: the colour of a CTA, never the brown')
+    c.ok(all(not r[0].startswith('CTA') and 'CTA' not in r[1] and ('classe C' in r[1] or 'classe D' in r[1]) for r in oth), str(oth),
+         'the words: the name without « CTA », « classe C » or « classe D »')
+    card = c.js("() => (document.querySelector('.mp-sp-card') || {}).textContent || ''")
+    c.ok('CTA' not in card, card[:200], 'the sheet never says « CTA »')
+    c.shot(f'F394_standard_{c.width}_fr_list.png')
+    # the layer « Autres espaces » on: the space of class E appears, no space of class A to D is drawn twice
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {'auto': {'asOther': True}}}, 'cache']], flight=False,
+           airspaces=_F394_ZONES, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.data && (window.__mp.S.data.data.airspaces || []).some(a => a.name === 'AQUITAINE TEST 5'))", timeout=15000,
+            what='layer « Autres espaces » on: the space of class E is read')
+    c.wait(800)
+    st = c.js(_F394_STATE)
+    c.eq(st['map'], ['AQUITAINE TEST 1', 'AQUITAINE TEST 2', 'AQUITAINE TEST 3', 'AQUITAINE TEST 5', 'GARONNE TEST 1', 'GARONNE TEST 2', 'GARONNE TEST 3'],
+         'layer on: the space of class E as well', what='map, layer on')
+    c.eq(len(st['keys']), len(set(st['keys'])), 'no space drawn twice', what='keys')
+    c.shot(f'F394_standard_{c.width}_fr_other_layer.png')
+
 @case('F389', 'A space of unknown type (« OTHER », openAIP type 0) is named without its code: sheet, list of the point, tooltip of the map', 'D',
       tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
       rule='The ergonomist (3 Dec 2026, with the geojson reader v36): a code of type unknown is not written; sheet « <name> · espace aérien », then the limits and the class')
@@ -10298,27 +10381,32 @@ def f389(c):
 
 @case('F390', 'The profile follows the layer « Autres espaces » as the map does; a space without type writes « classe D » in the list of the point', 'D',
       tags=('maps', 'profile', 'sheet'), designs=('standard',), night=False, screens=True,
-      rule='The ergonomist (3 Dec 2026, lot A on 213ab57b4): the types the layer adds to the map reach the profile (the same choice, data.js); layer off, nothing changes; a space without type: « classe D » (TX.spClass), never « · D » alone')
+      rule='The ergonomist (3 Dec 2026, lot A on 213ab57b4): the types the layer adds to the map reach the profile (the same choice, data.js); layer off, nothing changes; a space without type: « classe D » (TX.spClass), never « · D » alone. SOG-0797 (4 Dec 2026): a space without type of class A to D is a controlled space, on the profile layer off; the layer decides for class E')
 def f390(c):
     ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
     zones = [{'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-13',
               'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
              {'type': 'OTHER', 'cls': 'D', 'name': 'AQUITAINE TEST 3', 'key': 'XXOTH3', 'lower': 'SFC', 'upper': 'FL065', 'src': 'openaip',
-              'publisher': 'openAIP', 'ed': '2026-11-13', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]}]
-    has = "() => !!(window.__mp.S && window.__mp.S.prof) && window.__mp.S.prof.crossed.some(x => x.a.type === 'OTHER')"
-    # the layer off: the space of unknown type is not on the profile (nothing changes)
+              'publisher': 'openAIP', 'ed': '2026-11-13', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             # SOG-0797: class E without type, the one the layer « Autres espaces » decides (class D is a controlled space)
+             {'type': 'OTHER', 'cls': 'E', 'name': 'AQUITAINE TEST 7', 'key': 'XXOTH7', 'lower': 'FL065', 'upper': 'FL115', 'src': 'openaip',
+              'publisher': 'openAIP', 'ed': '2026-11-13', 'rings': [ring(44.6, 45.4, 1.0, 1.5)]}]
+    has = "() => !!(window.__mp.S && window.__mp.S.prof) && window.__mp.S.prof.crossed.some(x => x.a.type === 'OTHER' && x.a.cls === 'E')"
+    # the layer off: the space of unknown type and class E is not on the profile (nothing changes); the one of class D is (SOG-0797)
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000, what='the profile (layer off)')
     c.wait(1500)
-    c.eq(c.js(has), False, 'layer « Autres espaces » off: the space of unknown type is not on the profile', what='layer off')
+    c.eq(c.js(has), False, 'layer « Autres espaces » off: the space of unknown type and class E is not on the profile', what='layer off')
+    c.eq(c.js("() => window.__mp.S.prof.crossed.some(x => x.a.type === 'OTHER' && x.a.cls === 'D')"), True,
+         'layer off: the space without type of class D is, a controlled space (SOG-0797)', what='class D, layer off')
     # the layer on: on the profile, as on the map (red before: never)
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {'auto': {'asOther': True}}}, 'cache']], flight=False,
            airspaces=zones, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
-    c.until(has, timeout=15000, what='layer « Autres espaces » on: the space of unknown type is on the profile')
+    c.until(has, timeout=15000, what='layer « Autres espaces » on: the space of unknown type and class E is on the profile')
     c.wait(800)
     # its tooltip: the pointer over its block, without « OTHER »
     c.js("() => { window.__want = 'OTHER'; return true }")
