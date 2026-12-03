@@ -108,7 +108,7 @@ def _candidate(leg, floor_of):
 
 def findings(legs, floor_of):
     """Les tronçons de voie que le PROFIL met au-dessus du plancher de route libre de leur pays (le plus haut des deux bouts du tronçon : un tronçon qui monte à travers le plancher en fait partie, un tronçon en montée qui reste dessous n'en est pas) :
-    une suite { legs, text, short } par suite de tronçons consécutifs d'une même voie et d'un même pays."""
+    une suite { legs, code, values, text, short } par suite de tronçons consécutifs d'une même voie et d'un même pays."""
     if not floor_of:
         return []
     found = []
@@ -137,7 +137,7 @@ def findings(legs, floor_of):
         label = f'Tronçon {via} {chain[0]}–{chain[-1]}' if len(members) == 1 else f'Tronçons {via} {"–".join(chain)}'
         fl = f'FL{round(run["level"] / 100):03d}'
         low = f'FL{floor_of[zone]:03d}'
-        out.append(dict(legs=members, text=f'{label} : voie dans l’espace de route libre ({COUNTRIES[zone]}**, plancher {low}, RAD annexe 3B FRA LIM) volée à {fl}, au-dessus du plancher : la voie n’y existe pas (PROF407 d’Eurocontrol)',
+        out.append(dict(legs=members, code='airway_above_fra_floor', values=dict(chain=chain, via=via, fl=round(run['level'] / 100), floor=floor_of[zone], state=COUNTRIES[zone]), text=f'{label} : voie dans l’espace de route libre ({COUNTRIES[zone]}**, plancher {low}, RAD annexe 3B FRA LIM) volée à {fl}, au-dessus du plancher : la voie n’y existe pas (PROF407 d’Eurocontrol)',
                         short=f'Voie volée à {fl} dans la route libre au-dessus de {low} (RAD annexe 3B).'))
     return out
 

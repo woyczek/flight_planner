@@ -222,19 +222,19 @@ def build(legs,departure_ft,arrival_ft,cruise_fl,speed_kt=450,climb_fps=2000/60,
     for n,(leg,(a,b)) in enumerate(zip(legs,ranges)):
         heights=altitudes[a:b+1]; min_h=min(heights); max_h=max(heights); reasons=[]
         natural=[nominal(t) for t in elapsed[a:b+1]]      # SOG-0513 (A) : le profil NATUREL du niveau déposé sur ce tronçon (montée, croisière, descente), quelle que soit la stratégie : c'est celui que l'IFPS juge ; `altitude_*` est celui de la stratégie (adapté aux plafonds)
-        lower=leg.get('lower'); upper=leg.get('upper'); whys=[]      # SOG-0779 : `whys` suit `reasons` : le code et les valeurs fermées d'une borne franchie (None pour les autres raisons)
+        lower=leg.get('lower'); upper=leg.get('upper'); whys=[]      # SOG-0779, SOG-0788 : `whys` suit `reasons`, une pour une : le code et les valeurs fermées de chaque raison
         band=dict(low=_bound(leg.get('lower'),leg.get('lower_kind'),True),high=_bound(upper,leg.get('upper_kind')))      # SOG-0779 : la BANDE entière dans les deux codes, chaque borne avec son unité publiée (`sfc` pour un plancher au sol) ; None quand la voie n'a pas cette borne
         where=lambda **extra:dict(via=leg['via'],**{'from':leg['start']['id'],'to':leg['end']['id']},**extra,cycle=leg.get('source_cycle'),zone=leg.get('source_zone'))
         if isinstance(lower,(int,float)) and lower==0:lower=ground
         if number(lower) and min_h<lower-.1: reasons.append(f'Profil minimum {min_h:.0f} ft sous le plancher {lower:g} ft (écart {lower-min_h:.0f} ft).');whys.append(dict(code='level_below_floor',values=where(fl=_fl(min_h),**band,gap_ft=round(lower-min_h),note=bool(leg.get('lower_from_note')))))
         if number(upper) and max_h>upper+.1: reasons.append(f'Profil maximum {max_h:.0f} ft au-dessus du plafond {upper:g} ft (écart {max_h-upper:.0f} ft).');whys.append(dict(code='level_above_ceiling',values=where(fl=_fl(max_h),**band,gap_ft=round(max_h-upper),note=bool(leg.get('upper_from_note')))))
-        if leg.get('kind')=='SID' and any(v<u-.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil redescend sur une SID : incompatible avec la phase de départ choisie.')
-        if leg.get('kind') in ['STAR','APPROACH_LINK'] and any(v>u+.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil remonte pendant la phase d’arrivée : profil à corriger.')
+        if leg.get('kind')=='SID' and any(v<u-.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil redescend sur une SID : incompatible avec la phase de départ choisie.');whys.append(dict(code='profile_descends_on_departure',values=where()))
+        if leg.get('kind') in ['STAR','APPROACH_LINK'] and any(v>u+.1 for u,v in zip(heights,heights[1:])):reasons.append('Le profil remonte pendant la phase d’arrivée : profil à corriger.');whys.append(dict(code='profile_climbs_on_arrival',values=where()))
         constraint=leg.get('node_constraints') or {}
         for side,index,point in [('start',a,leg['start']['id']),('end',b,leg['end']['id'])]:
             low_c=constraint.get(side+'_min');high_c=constraint.get(side+'_max');h=altitudes[index]
-            if low_c is not None and h<low_c-.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft sous la contrainte procédure {low_c:g} ft minimum.')
-            if high_c is not None and h>high_c+.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft au-dessus de la contrainte procédure {high_c:g} ft maximum.')
+            if low_c is not None and h<low_c-.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft sous la contrainte procédure {low_c:g} ft minimum.');whys.append(dict(code='below_procedure_minimum',values=where(point=point,ft=round(h),limit=low_c)))
+            if high_c is not None and h>high_c+.1:reasons.append(f'{point} : altitude prévue {h:.0f} ft au-dessus de la contrainte procédure {high_c:g} ft maximum.');whys.append(dict(code='above_procedure_maximum',values=where(point=point,ft=round(h),limit=high_c)))
         delta=altitudes[b]-altitudes[a]
         phase='montée' if delta>1 else 'descente' if delta<-1 else 'palier'
         if max_h-min_h>1 and abs(delta)<1: phase='montée / descente'
@@ -242,7 +242,7 @@ def build(legs,departure_ft,arrival_ft,cruise_fl,speed_kt=450,climb_fps=2000/60,
             altitude_start_ft=round(altitudes[a],1),altitude_end_ft=round(altitudes[b],1),altitude_min_ft=round(min_h,1),altitude_max_ft=round(max_h,1),
             natural_start_ft=round(natural[0],1),natural_end_ft=round(natural[-1],1),natural_max_ft=round(max(natural),1),
             phase=phase,speed_kt=speeds[n],speed_limit=None,compatible=not reasons if leg.get('kind')!='APPROACH_LINK' and (leg['via']!='DCT' or leg.get('kind')=='FRA') else None,
-            vertical_errors=reasons,vertical_whys=whys+[None]*(len(reasons)-len(whys)),alerts=list(reasons),alert_why=leg_alerts.known(reasons,whys),source_cycle=leg.get('source_cycle'))
+            vertical_errors=reasons,vertical_whys=whys,alerts=list(reasons),alert_why=leg_alerts.known(reasons,whys),source_cycle=leg.get('source_cycle'))
     if abs(altitudes[0]-departure_ft)>.1 or abs(altitudes[-1]-arrival_ft)>.1: feasible=False
     holds=[h for h in holds if h['end_nm']-h['start_nm']>.5 and abs(h['altitude_ft']/100-round(h['altitude_ft']/100))<.001]
     return dict(strategy=strategy,points=points,holds=holds,feasible=feasible,duration_min=round(total_seconds/60,2),max_altitude_ft=round(max(altitudes),1),

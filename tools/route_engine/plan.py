@@ -440,7 +440,7 @@ def plan(request, root):
         primary = dict(ok=False, status='CALCUL INTERROMPU', error=str(e), route=request.get('route', ''), legs=[], issues=[])
     except ValueError as e:
         hint = nat_layer.hint(nav, str(request.get('dep', '')).upper(), str(request.get('arr', '')).upper()) if request.get('mode', 'calculate') == 'calculate' else ''      # SOG-0263 : traversée sans track dans le sens du vol
-        primary = dict(ok=False, status='CALCUL IMPOSSIBLE', error=str(e) + (' ' + hint if hint else ''), route=request.get('route', ''), legs=[], issues=[], **({'error_code': e.code} if isinstance(getattr(e, 'code', None), str) else {}), **({'level_free': True} if getattr(e, 'level_free', False) else {}))      # le CODE de la raison d'un échec qui en a un (« no_route_at_level ») : l'écran le dit dans sa langue
+        primary = dict(ok=False, status='CALCUL IMPOSSIBLE', error=str(e) + (' ' + hint if hint else ''), route=request.get('route', ''), legs=[], issues=[], **({'error_code': e.code, 'error_values': dict(getattr(e, 'values', None) or {})} if isinstance(getattr(e, 'code', None), str) else {}), **({'level_free': True} if getattr(e, 'level_free', False) else {}))      # le CODE de la raison d'un échec qui en a un (« no_route_at_level ») : l'écran le dit dans sa langue
     rad_retries = []
     avoids = []
     head_nm = primary.get('distance_nm')
