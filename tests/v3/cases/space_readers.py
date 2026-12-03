@@ -433,3 +433,34 @@ def k1312(c):
     held = ['zones/ca/navcan_dah.geojson', 'zones/gb/ukmil_enr52.geojson', 'zones/gb/EG_AIP_DS_FULL_20261001.xml']
     c.eq([BG.pending(z, 34, s, lambda g: True, files=held) for z, s in (('ca', ['navcan']), ('gb', ['ukmil', 'nats']))],
          [{'redo': [], 'update': []}] * 2, 'a country built by 34 on these sources is offered nothing', what='offered')
+
+
+@case('K1316', 'Space publisher read from an older base (SOG-0789): a file written before reader 35 has no `publisher`; the reader of aerodb says it when `src` alone names the publisher (sia and dircam: SIA; openaip; dfs; '
+      'xplane), never for a format (geojson, aixm5, openair); a publisher already written is kept; a file of reader 35 that says none gets none; the base is served frozen, as on the device, and nothing is written into it', 'K', tags=('aerodb',), phone=False,
+      rule='the ergonomist, 3 Dec 2026, through the relay: a base built before reader 35 must not say « Source non nommée » for data of the SIA; deduced at the READING, in one place, when `src` alone names the publisher, never '
+           'for a `src` that names nobody')
+def k1316(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    got = c.js("""async () => {
+      const C = '2026-10-29', space = (name, x, src, more) => ({ type: 'R', name, key: name, ...(src === undefined ? {} : { src }), rings: [[[45, x], [45, x + 0.5], [45.5, x + 0.5], [45, x]]], ...more });
+      const before = [space('SIA', 1, 'sia'), space('AZBA', 2, 'dircam', { azba: true }), space('OPENAIP', 3, 'openaip'), space('DFS', 4, 'dfs'), space('XPLANE', 5, 'xplane'), space('GEOJSON', 6, 'geojson'),
+        space('AIXM5', 7, 'aixm5'), space('OPENAIR', 8, 'openair'), space('NO SRC', 9), space('HELD', 10, 'sia', { publisher: 'NATS' }), space('ODD', 11, 'constructor')];
+      const files = { ['sia/base/fr/' + C + '/meta.json']: { data: {} }, ['sia/base/fr/' + C + '/airspaces.json']: { parserVersion: 34, data: before },
+        ['sia/base/gb/' + C + '/meta.json']: { data: {} }, ['sia/base/gb/' + C + '/airspaces.json']: { parserVersion: 35, data: [space('OF 35', 12, 'openaip')] },
+        ['sia/base/es/' + C + '.json']: { parserVersion: 33, airspaces: [space('WHOLE', 13, 'sia')], aero: {} },
+        ['sia/base/it/' + C + '/meta.json']: { data: {} }, ['sia/base/it/' + C + '/airspaces.json']: { data: [space('UNDATED', 14, 'sia')] } };
+      files['sia/base/index.json'] = { zones: Object.fromEntries(['fr', 'gb', 'es', 'it'].map(z => [z, { cycle: C, prefixes: [], kb: {}, cells: { '45': [[0, 16]] } }])) };
+      const freeze = v => { if (v && typeof v === 'object') { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
+      freeze(files);   // as the frame serves a base on the device (frame/store/frame_data.js): deep frozen, the same value to every reader
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-14T12:00:00Z') });
+      const list = await db.airspaces({ bbox: [0, 44, 16, 46] });
+      const held = Object.values(files).flatMap(f => Array.isArray(f.data) ? f.data : f.airspaces || []).filter(a => 'publisher' in a).map(a => a.name);
+      return { read: Object.fromEntries(list.map(a => [a.name, [a.publisher ?? null, a.src ?? null]])), held, loose: list.filter(a => !Object.isFrozen(a)).map(a => a.name) };
+    }""")
+    c.eq(got['read'], {'SIA': ['SIA', 'sia'], 'AZBA': ['SIA', 'dircam'], 'OPENAIP': ['openAIP', 'openaip'], 'DFS': ['DFS', 'dfs'], 'XPLANE': ['X-Plane', 'xplane'], 'GEOJSON': [None, 'geojson'], 'AIXM5': [None, 'aixm5'],
+               'OPENAIR': [None, 'openair'], 'NO SRC': [None, None], 'HELD': ['NATS', 'sia'], 'ODD': [None, 'constructor'], 'OF 35': [None, 'openaip'], 'WHOLE': ['SIA', 'sia'], 'UNDATED': ['SIA', 'sia']},
+         'each space as aerodb reads it: [publisher, src]; split files of 34, of 35 and without a version, and a whole zone file of 33', what='read')
+    c.eq((got['held'], got['loose']), (['HELD'], []), 'the files still carry only the publisher they were written with; every space answered is frozen, the copy that received a name included', what='frozen')
+
+
