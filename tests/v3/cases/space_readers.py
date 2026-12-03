@@ -1,0 +1,285 @@
+"""The space readers, kind by kind and reader by reader (SOG-0782: the register « Espaces » and « P R D »): for each pair a case on INVENTED data says the kind that the reader gives and the SHAPE written in the base.
+
+No reader is changed by these cases. The pairs that a case of the repository already proves are not repeated here: the SIA R, D, P (K124, K350, K353) and FIR, UIR, FRA (K730); AIXM 5.1 FIR (K130), UIR by projection
+and FRA (K393), CTR, CTA, R, P, A (K113, the path of any AIXM 5.1 file); the DFS CTR, TMA, R, D, RMZ, TMZ, ATZ (K113); the FAA R (K350) and the class E cap (K66); openAIP FIR, UIR, CTA, CTR (K130)."""
+import sys
+
+from lib import ROOT, case
+
+
+def _tools():
+    path = str(ROOT / 'tools')
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+
+def _read(c, body, arg=None):
+    """The readers of the page (shared/sia_base.js, shared/aero_sources.js) in a fresh frame; `body` is the JavaScript that reads `arg` and returns the answer."""
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    return c.js("""async (arg) => {
+      const fr = document.createElement('iframe'); document.body.appendChild(fr); const w = fr.contentWindow;
+      const load = src => new Promise((ok, no) => { const s = w.document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); w.document.head.appendChild(s); });
+      await load('/shared/sia_base.js'); await load('/shared/aero_sources.js');
+    """ + body + "}", arg)
+
+
+def _pick(space, keys):
+    return {k: space.get(k) for k in keys}
+
+
+# ---------------------------------------------------------------- SIA (AIXM 4.5): the base as the build writes it
+def _limit(side, code, value, unit):
+    return f'<codeDistVer{side}>{code}</codeDistVer{side}><valDistVer{side}>{value}</valDistVer{side}><uomDistVer{side}>{unit}</uomDistVer{side}>'
+
+
+def _sia(c, kind, ident, name, cls, lower, upper, lat):
+    ring = [(lat, 1), (lat, 2), (lat + 1, 2), (lat + 1, 1)]
+    vertices = ''.join(f'<Avx><codeType>GRC</codeType><geoLat>{a:02d}0000N</geoLat><geoLong>{b:03d}0000E</geoLong></Avx>' for a, b in ring)
+    xml = (f'<?xml version="1.0"?><AIXM-Snapshot><Ase><AseUid mid="1"><codeType>{kind}</codeType><codeId>{ident}</codeId></AseUid><txtName>{name}</txtName>'
+           + (f'<codeClass>{cls}</codeClass>' if cls else '') + _limit('Lower', *lower) + _limit('Upper', *upper) + f'</Ase><Abd><AbdUid><AseUid mid="1"/></AbdUid>{vertices}</Abd></AIXM-Snapshot>')
+    got = _read(c, """
+      const file = new w.File([arg], 'AIXM4.5_all_FR_OM_2026-11-26.xml', { type: 'text/xml' });
+      const built = await w.SiaBase.build([file]);
+      return built.base.airspaces;
+    """, xml)
+    return got, [list(p) for p in ring]
+
+
+def _sia_case(c, kind, ident, name, cls, lower, upper, lat, wanted_lower, wanted_upper):
+    got, ring = _sia(c, kind, ident, name, cls, lower, upper, lat)
+    c.eq(len(got), 1, 'one space in the base', what='count')
+    c.eq(_pick(got[0], ('type', 'cls', 'name', 'key', 'lower', 'upper', 'rings', 'src')),
+         {'type': kind, 'cls': cls, 'name': name, 'key': ident, 'lower': wanted_lower, 'upper': wanted_upper, 'rings': [ring], 'src': 'sia'},
+         f'the SIA reader gives the kind {kind} with its class, name, identifier, published limits and outline, from the source sia', what=f'sia {kind}')
+
+
+@case('K1222', 'Space readers, SIA (AIXM 4.5): a CTR is written in the base as type CTR with its class, identifier, published limits (SFC, feet AMSL) and outline', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a)): a proof case for each kind and each reader, on invented data, the kind and the shape written in the base')
+def k1222(c):
+    _sia_case(c, 'CTR', 'LFXXCTR', 'INVENTED CTR', 'D', ('HEI', '0', 'FT'), ('ALT', '2500', 'FT'), 45, 'SFC', '2500 ft AMSL')
+
+
+@case('K1223', 'Space readers, SIA (AIXM 4.5): a TMA is written as type TMA with its class and limits (feet AMSL, a flight level of the standard pressure)', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1223(c):
+    _sia_case(c, 'TMA', 'LFXXTMA', 'INVENTED TMA 1', 'C', ('ALT', '2500', 'FT'), ('STD', '195', 'FL'), 46, '2500 ft AMSL', 'FL 195')
+
+
+@case('K1224', 'Space readers, SIA (AIXM 4.5): a CTA is written as type CTA with its class and its two flight levels', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1224(c):
+    _sia_case(c, 'CTA', 'LFXXCTA', 'INVENTED CTA', 'E', ('STD', '115', 'FL'), ('STD', '195', 'FL'), 47, 'FL 115', 'FL 195')
+
+
+@case('K1225', 'Space readers, SIA (AIXM 4.5): a TRA with no class is written as type TRA, a floor at the surface and a ceiling above the ground (ASFC)', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1225(c):
+    _sia_case(c, 'TRA', 'LFTRA99', 'INVENTED TRA', '', ('HEI', '0', 'FT'), ('HEI', '3000', 'FT'), 48, 'SFC', '3000 ft ASFC')
+
+
+# ---------------------------------------------------------------- AIXM 5.1 (any file: NATS, ENAIRE)
+def _aixm5(c, kind, name, designator, cls, lower, upper, lat):
+    value = lambda side, v: f'<aixm:{side}Limit uom="{v[1]}">{v[0]}</aixm:{side}Limit><aixm:{side}LimitReference>{v[2]}</aixm:{side}LimitReference>'
+    xml = ('<message:AIXMBasicMessage xmlns:message="urn:message" xmlns:aixm="http://www.aixm.aero/schema/5.1" xmlns:gml="http://www.opengis.net/gml/3.2"><message:hasMember><aixm:Airspace gml:id="invented"><aixm:timeSlice><aixm:AirspaceTimeSlice>'
+           f'<aixm:type>{kind}</aixm:type><aixm:name>{name}</aixm:name><aixm:designator>{designator}</aixm:designator>' + (f'<aixm:classification>{cls}</aixm:classification>' if cls else '')
+           + '<aixm:geometryComponent><aixm:AirspaceGeometryComponent><aixm:theAirspaceVolume><aixm:AirspaceVolume>' + value('upper', upper) + value('lower', lower)
+           + f'<aixm:horizontalProjection><aixm:Surface><gml:patches><gml:PolygonPatch><gml:exterior><gml:Ring><gml:curveMember><gml:LineString><gml:segments><gml:LineStringSegment><gml:posList>{lat} 1 {lat} 2 {lat + 1} 2 {lat + 1} 1 {lat} 1</gml:posList>'
+           + '</gml:LineStringSegment></gml:segments></gml:LineString></gml:curveMember></gml:Ring></gml:exterior></gml:PolygonPatch></gml:patches></aixm:Surface></aixm:horizontalProjection></aixm:AirspaceVolume></aixm:theAirspaceVolume></aixm:AirspaceGeometryComponent></aixm:geometryComponent>'
+           + '</aixm:AirspaceTimeSlice></aixm:timeSlice></aixm:Airspace></message:hasMember></message:AIXMBasicMessage>')
+    return _read(c, 'return w.AeroSources.aixm5(arg).airspaces;', xml)
+
+
+def _aixm5_case(c, source_kind, kind, name, designator, cls, lower, upper, lat, wanted_lower, wanted_upper):
+    got = _aixm5(c, source_kind, name, designator, cls, lower, upper, lat)
+    c.eq(len(got), 1, 'one space read', what='count')
+    c.eq(_pick(got[0], ('type', 'cls', 'name', 'key', 'code', 'lower', 'upper', 'src')) | {'points': len(got[0]['rings'][0]), 'first': got[0]['rings'][0][0]},
+         {'type': kind, 'cls': cls, 'name': name, 'key': designator, 'code': designator, 'lower': wanted_lower, 'upper': wanted_upper, 'src': 'aixm5', 'points': 5, 'first': [lat, 1]},
+         f'the AIXM 5.1 reader gives the kind {kind} with its class, name, designator, published limits and outline', what=f'aixm5 {source_kind}')
+
+
+@case('K1226', 'Space readers, AIXM 5.1: a TMA is read as type TMA, and the part type TMA_P is read as TMA too', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1226(c):
+    _aixm5_case(c, 'TMA', 'TMA', 'INVENTED TMA', 'XXTMA1', 'C', ('2500', 'FT', 'MSL'), ('195', 'FL', 'STD'), 45, '2500 ft AMSL', 'FL 195')
+    _aixm5_case(c, 'TMA_P', 'TMA', 'INVENTED TMA PART', 'XXTMA2', 'D', ('3000', 'FT', 'MSL'), ('100', 'FL', 'STD'), 50, '3000 ft AMSL', 'FL 100')
+
+
+@case('K1227', 'Space readers, AIXM 5.1: a D (danger area) with no class is read as type D, floor at the surface, ceiling in feet AMSL', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1227(c):
+    _aixm5_case(c, 'D', 'D', 'INVENTED DANGER', 'XXD1', '', ('0', 'FT', 'SFC'), ('5000', 'FT', 'MSL'), 46, 'SFC', '5000 ft AMSL')
+
+
+@case('K1228', 'Space readers, AIXM 5.1: a TRA is read as type TRA between its two flight levels', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1228(c):
+    _aixm5_case(c, 'TRA', 'TRA', 'INVENTED TRA', 'XXTRA1', '', ('100', 'FL', 'STD'), ('200', 'FL', 'STD'), 47, 'FL 100', 'FL 200')
+
+
+@case('K1229', 'Space readers, AIXM 5.1: a TSA is read as type TSA, from the surface to a height above the ground (ASFC)', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1229(c):
+    _aixm5_case(c, 'TSA', 'TSA', 'INVENTED TSA', 'XXTSA1', '', ('0', 'FT', 'SFC'), ('3000', 'FT', 'SFC'), 48, 'SFC', '3000 ft ASFC')
+
+
+@case('K1230', 'Space readers, AIXM 5.1: an ATZ is read as type ATZ with its class, from the surface to a height above the ground', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1230(c):
+    _aixm5_case(c, 'ATZ', 'ATZ', 'INVENTED ATZ', 'XXATZ1', 'G', ('0', 'FT', 'SFC'), ('2000', 'FT', 'SFC'), 49, 'SFC', '2000 ft ASFC')
+
+
+# ---------------------------------------------------------------- FAA ADDS (GeoJSON): Special Use Airspace, Class Airspace, military training routes
+def _square(lat):
+    return {'type': 'Polygon', 'coordinates': [[[-90, lat], [-89, lat], [-89, lat + 1], [-90, lat + 1], [-90, lat]]]}
+
+
+def _faa(c, feature):
+    return _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: [arg] }, 'faa_sua.geojson').airspaces;", feature)
+
+
+def _sua_case(c, code, lat):
+    name = f'INVENTED {code}'
+    got = _faa(c, {'type': 'Feature', 'geometry': _square(lat), 'properties': {'TYPE_CODE': code, 'NAME': name, 'IDENT': f'X{code}1', 'UPPER_VAL': '180', 'UPPER_UOM': 'FL', 'UPPER_CODE': 'STD',
+                                                                               'LOWER_VAL': '500', 'LOWER_UOM': 'FT', 'LOWER_CODE': 'SFC', 'TIMESOFUSE': 'BY NOTAM', 'CONT_AGENT': 'INVENTED CENTER'}})
+    c.eq(len(got), 1, 'one space read', what='count')
+    c.eq(_pick(got[0], ('type', 'name', 'key', 'lower', 'upper', 'act', 'admin', 'hours')) | {'points': len(got[0]['rings'][0])},
+         {'type': code, 'name': name, 'key': f'X{code}1', 'lower': '500 ft ASFC', 'upper': 'FL 180', 'act': 'NOTAM', 'admin': 'INVENTED CENTER', 'hours': ['BY NOTAM'], 'points': 5},
+         f'the Special Use Airspace of the FAA of TYPE_CODE {code}: the kind, name, identifier, limits (above the ground, flight level), BY NOTAM, the controlling agency and the hours as published', what=f'faa {code}')
+
+
+@case('K1231', 'Space readers, FAA Special Use Airspace: TYPE_CODE D is a danger area D in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1231(c):
+    _sua_case(c, 'D', 30)
+
+
+@case('K1232', 'Space readers, FAA Special Use Airspace: TYPE_CODE P is a prohibited area P in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1232(c):
+    _sua_case(c, 'P', 31)
+
+
+@case('K1233', 'Space readers, FAA Special Use Airspace: TYPE_CODE W is a warning area W in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1233(c):
+    _sua_case(c, 'W', 32)
+
+
+@case('K1234', 'Space readers, FAA Special Use Airspace: TYPE_CODE A is an alert area A in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1234(c):
+    _sua_case(c, 'A', 33)
+
+
+@case('K1235', 'Space readers, FAA Special Use Airspace: TYPE_CODE MOA is a military operations area MOA in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1235(c):
+    _sua_case(c, 'MOA', 34)
+
+
+def _class_case(c, cls, local, kind, upper, lat):
+    got = _faa(c, {'type': 'Feature', 'geometry': _square(lat), 'properties': {'CLASS': cls, 'LOCAL_TYPE': local, 'NAME': f'INVENTED CLASS {cls}', 'IDENT': f'XC{cls}', 'UPPER_VAL': '100', 'UPPER_UOM': 'FL', 'UPPER_CODE': 'STD',
+                                                                               'LOWER_VAL': '0', 'LOWER_UOM': 'FT', 'LOWER_CODE': 'SFC'}})
+    c.eq(len(got), 1, 'one space read', what='count')
+    c.eq(_pick(got[0], ('type', 'cls', 'name', 'key', 'lower', 'upper')) | {'points': len(got[0]['rings'][0])},
+         {'type': kind, 'cls': cls, 'name': f'INVENTED CLASS {cls}', 'key': f'XC{cls}', 'lower': 'SFC', 'upper': upper, 'points': 5},
+         f'the Class Airspace of the FAA of class {cls} ({local}) is the kind {kind} with its class and limits', what=f'faa class {cls}')
+
+
+@case('K1236', 'Space readers, FAA Class Airspace: a class D (LOCAL_TYPE CLASS_D) is a CTR of class D in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1236(c):
+    _class_case(c, 'D', 'CLASS_D', 'CTR', 'FL 100', 35)
+
+
+@case('K1237', 'Space readers, FAA Class Airspace: a class E (LOCAL_TYPE CLASS_E2) under the class A floor is a CTA of class E in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1237(c):
+    _class_case(c, 'E', 'CLASS_E2', 'CTA', 'FL 100', 36)
+
+
+@case('K1238', 'Space readers, FAA military training routes: a route segment (IDENT, MTR_TYPE, widths) is a corridor of kind MTR named IR, VR or SR and its number, with its limits', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1238(c):
+    got = _faa(c, {'type': 'Feature', 'geometry': {'type': 'LineString', 'coordinates': [[-90, 40], [-89, 40]]},
+                   'properties': {'IDENT': '999', 'MTR_TYPE': 0, 'WIDTHLEFT': 4, 'WIDTHRIGHT': 4, 'UPPER_VAL': '60', 'UPPER_UOM': 'FL', 'UPPER_CODE': 'ALT', 'LOWER_VAL': '100', 'LOWER_UOM': 'FT', 'LOWER_CODE': 'HEI'}})
+    c.eq(len(got), 1, 'one corridor read', what='count')
+    ring = got[0]['rings'][0]
+    c.eq(_pick(got[0], ('type', 'name', 'lower', 'upper', 'act')) | {'closed': ring[0] == ring[-1], 'area': min(p[0] for p in ring) < 40 < max(p[0] for p in ring)},
+         {'type': 'MTR', 'name': 'IR999', 'lower': '100 ft ASFC', 'upper': 'FL 60', 'act': 'activable', 'closed': True, 'area': True}, 'the kind, name, limits and a closed corridor around the segment', what='faa MTR')
+
+
+# ---------------------------------------------------------------- NAV CANADA (Designated Airspace Handbook): the converter of the launcher, then the reader of the page
+def _dah():
+    _tools()
+    import navcan_dah as NC
+    at = lambda lat, lon: f'N{lat}°00\'00" W{lon:03d}°00\'00"'
+    triangle = lambda lat: f'a line beginning at {at(lat, 75)} to {at(lat, 74)} to {at(lat + 1, 74)} to point of beginning'
+    disc = lambda lat, nm: f'a circle of {nm} nautical miles radius centred on {at(lat, 75)}'
+    lines = ['5.1 DANGER AREAS', 'CYD999 INVENTED RANGE, XX', f'The airspace within the area bounded by {disc(45, 5)}', 'Designated Altitude – Surface to 5000´', 'Time of Designation – Continuous', 'Controlling Agency – INVENTED CENTRE',
+             '5.2 RESTRICTED AREAS', 'CYR998 INVENTED TEST, XX', f'The airspace within the area bounded by {triangle(46)}', 'Designated Altitude – FL230 to FL600', 'Time of Designation – 1300-2100 weekdays', 'User/Controlling Agency – INVENTED USER',
+             '5.3 ADVISORY AREAS', 'CYA997(M) INVENTED MILITARY, XX', f'A military operations airspace within the area bounded by {triangle(48)}', 'Designated Altitude – 7000´ to below 18,000´', 'Time of Designation – By NOTAM', 'Controlling Agency – INVENTED CENTRE',
+             'CYA996(P) INVENTED PARACHUTE, XX', f'The airspace within the area bounded by {disc(50, 3)}', 'Designated Altitude – Surface to 12,500´', 'Time of Designation – Day', 'Controlling Agency – INVENTED CENTRE',
+             '6. DESIGNATION OF CONTROLLED AIRSPACE']
+    return NC.geojson(NC.areas(lines))
+
+
+def _navcan_case(c, designator, kind, name, lower, upper, act, admin, hours, points):
+    collection = _dah()
+    feature = [f for f in collection['features'] if f['properties']['designator'] == designator]
+    c.eq((len(collection['features']), len(feature), feature[0]['properties']['type'] if feature else None), (4, 1, kind), 'the converter reads the four fiches and gives this one the kind', what='converter')
+    got = _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: arg }, 'navcan_dah.geojson').airspaces;", feature)
+    c.eq(len(got), 1, 'one space read', what='count')
+    c.eq(_pick(got[0], ('type', 'name', 'key', 'lower', 'upper', 'act', 'admin', 'hours')) | {'points': len(got[0]['rings'][0])},
+         {'type': kind, 'name': name, 'key': designator, 'lower': lower, 'upper': upper, 'act': act, 'admin': admin, 'hours': [hours], 'points': points},
+         'the shape in the base: kind, name, designator, limits as published, activation, agency, hours, outline', what=f'navcan {kind}')
+
+
+@case('K1239', 'Space readers, NAV CANADA: a CYD fiche (a circle) is a danger area D in the base, surface to feet AMSL', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1239(c):
+    _navcan_case(c, 'CYD999', 'D', 'CYD999 INVENTED RANGE, XX', 'SFC', '5000 ft AMSL', 'activable', 'INVENTED CENTRE', 'Continuous', 73)
+
+
+@case('K1240', 'Space readers, NAV CANADA: a CYR fiche (a polygon) is a restricted area R in the base, between two flight levels', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1240(c):
+    _navcan_case(c, 'CYR998', 'R', 'CYR998 INVENTED TEST, XX', 'FL 230', 'FL 600', 'activable', 'INVENTED USER', '1300-2100 weekdays', 4)
+
+
+@case('K1241', 'Space readers, NAV CANADA: a CYA fiche flagged (M) is a military operations area MOA in the base, activated by NOTAM', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1241(c):
+    _navcan_case(c, 'CYA997(M)', 'MOA', 'CYA997(M) INVENTED MILITARY, XX', '7000 ft AMSL', '18000 ft AMSL', 'NOTAM', 'INVENTED CENTRE', 'By NOTAM', 4)
+
+
+@case('K1242', 'Space readers, NAV CANADA: a CYA fiche flagged (P) is an alert / advisory area A in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1242(c):
+    _navcan_case(c, 'CYA996(P)', 'A', 'CYA996(P) INVENTED PARACHUTE, XX', 'SFC', '12500 ft AMSL', 'activable', 'INVENTED CENTRE', 'Day', 73)
+
+
+# ---------------------------------------------------------------- UK Military AIP (ENR 5.2.7): the converter of the launcher, then the reader of the page
+def _ukmil():
+    _tools()
+    import ukmil_aip as U
+    triangle = lambda lat, a, b: f'{lat}0000N {a} - {lat}0000N {b} - {lat + 1}0000N {b} - {lat}0000N {a}'
+    text = ('GENERAL TEXT 5.2.7 MILITARY EXERCISE AND TRAINING AREAS '
+            f'LOW FLYING AREA - 99T {triangle(52, "0020000W", "0010000W")} SFC-2000FT AGL By NOTAM '
+            f'VALLEY AERIAL TACTICS AREA (VATA) - NORTH {triangle(53, "0040000W", "0030000W")} FL100-FL285 By NOTAM '
+            f'LOW FLYING AREA - TVAA {triangle(51, "0010000W", "0003000W")} SFC-2000FT AGL Activated H24')
+    return U.geojson(U.areas(text))
+
+
+def _ukmil_case(c, name, kind, lower, upper):
+    collection = _ukmil()
+    feature = [f for f in collection['features'] if f['properties']['name'] == name]
+    c.eq((len(collection['features']), len(feature), feature[0]['properties']['type'] if feature else None), (3, 1, kind), 'the converter reads the three areas and gives this one the kind', what='converter')
+    got = _read(c, "return w.AeroSources.geojson({ type: 'FeatureCollection', features: arg }, 'ukmil_enr52.geojson').airspaces;", feature)
+    c.eq(len(got), 1, 'one space read', what='count')
+    c.eq(_pick(got[0], ('type', 'name', 'key', 'lower', 'upper')) | {'points': len(got[0]['rings'][0])},
+         {'type': kind, 'name': name, 'key': name, 'lower': lower, 'upper': upper, 'points': 4}, 'the kind, name, identifier, limits as published and outline in the base', what=f'ukmil {kind}')
+
+
+@case('K1243', 'Space readers, UK Military AIP: a Low Flying Area is a MOA in the base, from the surface to 2000 feet above the ground', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1243(c):
+    _ukmil_case(c, 'LFA 99T', 'MOA', 'SFC', '2000 FT AGL')
+
+
+@case('K1244', 'Space readers, UK Military AIP: a Valley Aerial Tactics Area is a TRA in the base, between two flight levels', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1244(c):
+    _ukmil_case(c, 'VATA NORTH', 'TRA', 'FL100', 'FL285')
+
+
+@case('K1245', 'Space readers, UK Military AIP: the Thames Valley Avoidance Area is an area to avoid R in the base', 'K', tags=('aerodb',), phone=False, rule='SOG-0782 (the ergonomist, 3 Dec 2026, (a))')
+def k1245(c):
+    _ukmil_case(c, 'TVAA (Thames Valley Avoidance Area)', 'R', 'SFC', '2000 FT AGL')
