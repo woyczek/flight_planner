@@ -10252,8 +10252,8 @@ def f389(c):
          'the sheet: « <name> · espace aérien », then the limits and the class (red before: « OTHER AQUITAINE TEST 3 »)', what='sheet')
     c.ok(any(n == 'AQUITAINE TEST 3' and (a or '').startswith('AQUITAINE TEST 3 —') for _, n, a in t['li']), str(t['li']),
          'the list of the point: « n · AQUITAINE TEST 3 · … », the code not written')
-    c.ok(not t['col'] or 'AQUITAINE TEST 3 SFC|FL065' in t['col'], str(t['col']), 'the block of the stack, its title the same')
-    c.eq(t['tip'], 'AQUITAINE TEST 3 SFC|FL065 classe D', 'the tooltip (the map, the profile and the label of a chosen space: one writer): the same, '
+    c.ok(not t['col'] or 'AQUITAINE TEST 3 SFC → FL065' in t['col'], str(t['col']), 'the block of the stack, its title the same')
+    c.eq(t['tip'], 'AQUITAINE TEST 3 SFC → FL065 classe D', 'the tooltip (the map, the profile and the label of a chosen space: one writer): the same, '
          '« classe D » (lot A)', what='tooltip')
     c.ok('OTHER' not in t['all'], t['all'][:300], 'the code « OTHER » is written nowhere in the sheet')
     if c.width == 390:
