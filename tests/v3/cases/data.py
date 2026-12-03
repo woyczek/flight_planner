@@ -15128,3 +15128,24 @@ def l223(c):
     c.until("!!document.querySelector('[data-sheet=fr] [data-dn-body] [data-dn-rdhead]')", timeout=15000, what='the file read again')
     c.eq([len(asked), c.count('[data-sheet=fr] [data-rd-noreader]'), c.count('[data-sheet=fr] [data-dn-body] [data-rd-equal]')], [2, 0, 1], 'a second unfolding reads the file again (two requests in all): the whole table, its sentences', what='retry')
     c.check_errors()
+
+@case('K1304', 'Données: two gains of a country that say the SAME words are said once (SOG-0783): a country that holds both the line of the hours of the United States and Canada and the line of the hours of openAIP reads « horaires des zones mieux lus » one time in « Une relecture apporte : … », beside its other gains',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0783 (the ergonomist, 3 Dec 2026: the line of version 29 for the United States and Canada takes, word for word, the words of its neighbour of openAIP); both apply to a country built before 29 with a file of openAIP')
+def k1304(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    hours = ['horaires des zones mieux lus', 'hours of the areas better read', 'Zeiten der Gebiete besser gelesen', 'horarios de las zonas mejor leídos']
+    names = ['noms usuels des zones R, D et P (absents aujourd’hui)', 'usual names of the R, D and P areas (not there today)', 'Gebrauchsnamen der R-, D- und P-Gebiete (heute nicht vorhanden)', 'nombres de uso de las zonas R, D y P (hoy ausentes)']
+    said = ['Une relecture apporte : {}.', 'A reread brings: {}.', 'Ein erneutes Einlesen bringt: {}.', 'Una relectura aporta: {}.']
+    redo = [{'id': 'v29-fr-usual-names', 'kind': 'absent', 'label': names}, {'id': 'v29-us-ca-hours', 'kind': 'better', 'label': hours}, {'id': 'v29-openaip-hours', 'kind': 'better', 'label': hours}]
+
+    def tweak(world):
+        world['zs']['fr'] = {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'gains': {'redo': redo, 'update': [], 'waitsTick': []}}
+
+    _l102_open(c, world_tweak=tweak, today=_WORLD_DAY)
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=fr] [data-gain=redo]')", timeout=15000, what='the sheet of the country, its line of reread')
+    got = norm(c.text('[data-sheet=fr] [data-gain=redo] p'))
+    c.eq(got, norm(said[i4].format(names[i4] + ', ' + hours[i4])), 'the words of the two lines of the hours once, the other gain beside them', what='line')
+    c.check_errors()

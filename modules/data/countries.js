@@ -1019,7 +1019,9 @@ function gainsBlockHtml(id) {
   const unread = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id].personalUnread || [] :
 []; // SOG-0773 : les sources personnelles dont le fichier est sur le poste, non lues faute de coche
   if (!g || !(g.redo.length || g.update.length || g.waitsTick.length || unread.length)) return '';
-  const list = a => a.map(x => x.label[li()]).join(', ');
+  // deux gains aux mêmes mots (les horaires des zones, v29, aux États-Unis et au Canada avec un fichier openAIP) : la phrase le dit une fois
+  const said = a => new Set(a.map(x => x.label[li()])),
+    list = a => [...said(a)].join(', ');
   // SOG-0777 : les pages que la mise à jour reprend (celles que le lanceur COMPTE, une pour une ligne qui n'en dit rien) ; à partir de deux : « Avec téléchargement de {n} pages. », et la lecture actuelle est REMPLACÉE (les données d'avant ne sont pas « gardées »)
   // les pages se comptent par SOURCE distincte, une fois : le maximum des lignes qui la nomment, jamais leur somme (deux lignes d'une même source : « 2 pages », pas quatre) ; une ligne sans source se compte seule
   const bySource = new Map();
