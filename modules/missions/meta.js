@@ -39,6 +39,7 @@ export const meta = {
     // qu'il charge (render.js est déjà ci-dessus)
     '../maps/lib/profile_embed.js?v=0', '../maps/lib/aero_symbols.js?v=0', '../maps/lib/vertical_profile.js?v=0',
     '../maps/profile.js?v=0',
+    '../../frame/lib/vlimit.js?v=0', // SOG-0785 : chargé par profile_embed.js (LIBS, script classique) ; l'axe du profil écrit « FL100 »
     '../../frame/lib/js-yaml.min.js',
     '../../frame/lib/mission_categories.js',
     '../../frame/lib/mission_themes.js', '../../frame/lib/airline.js', '../report/vocab.js'
