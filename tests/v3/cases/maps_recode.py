@@ -4416,7 +4416,9 @@ def f386(c):
 
 _F387_TIP_JS = """() => { const S = window.__mp.S, t = S.ptipEl, g = S.geo, r = S.profBox.getBoundingClientRect(), b = t.getBoundingClientRect();
   return { hidden: t.hidden, text: t.hidden ? '' : t.innerText.replace(/\\s+/g, ' ').trim(), cut: !t.hidden && [...t.children].some(d => d.scrollWidth > d.clientWidth + 1),
-    bottom: Math.round(b.bottom - r.top), ground: Math.round(g.H - g.padB), left: Math.round(b.left - r.left), axis: Math.round(g.padL) } }"""
+    bottom: Math.round(b.bottom - r.top), ground: Math.round(g.H - g.padB - (g.ticks && g.ticks.length ? 18 : 0)), left: Math.round(b.left - r.left), axis: Math.round(g.padL),
+    bg: (() => { const p = document.createElement('i'); p.style.color = 'var(--sog-surface)'; t.parentNode.append(p); const want = getComputedStyle(p).color; p.remove();
+      const got = getComputedStyle(t).backgroundColor; return [got === want, got] })() } }"""
 _F387_CROSSED_JS = "() => window.__mp.S.prof.crossed.map(x => `${x.a.type} ${x.a.name}`)"
 _F387_LONG = 'AQUITAINE PARTIE OUEST DE TEST POUR UNE LIGNE LONGUE 8'
 
@@ -4455,6 +4457,11 @@ def f387(c):
     t = hover(5000)
     c.ok(not t['hidden'] and 'R 61' in t['text'] and 'AQUITAINE' in t['text'], str(t), '(c) nothing chosen: the tip names the spaces of the point')
     c.ok(not t['cut'], str(t), '(c) its lines wrap, none is cut')
+    # the ergonomist (3 Dec 2026, on f9941c7ac): the same rule of place in the three states, and an opaque background (red before: the
+    # tip from the left edge over « 4000 ft », a background at 65 %)
+    c.ge(t['left'], t['axis'], '(c) right of the vertical axis, as when a space is chosen', what='tip left (c)')
+    c.le(t['bottom'], t['ground'], '(c) above the ground line and its distance marks (25, 50, 75 …)', what='tip bottom (c)')
+    c.ok(t['bg'][0], str(t['bg']), '(c) an opaque background, the surface of the design: the line of the profile does not cross the text')
     if c.width == 390 and c.lang == 'fr':
         c.shot('F387_standard_390_fr_c.png')
     # (b) the R chosen, the D at the same point: the tip says the D only, above the ground line even with the pointer near the ground
@@ -4463,8 +4470,9 @@ def f387(c):
     c.ok(not t['hidden'] and 'R 61' not in t['text'] and 'AQUITAINE' in t['text'], str(t), '(b) the R chosen: the tip says only the other space, the D')
     t = hover(300, 3)
     c.ok(not t['hidden'] and 'R 61' not in t['text'] and not t['cut'], str(t), '(b) near the ground: the D only, its line wrapped')
-    c.le(t['bottom'], t['ground'], '(b) the tip stays above the ground line (the marks of the axis are under it)', what='tip bottom')
+    c.le(t['bottom'], t['ground'], '(b) the tip stays above the ground line and its distance marks', what='tip bottom')
     c.ge(t['left'], t['axis'], '(b) and right of the vertical axis: its marks (« 2000 ft ») stay readable', what='tip left')
+    c.ok(t['bg'][0], str(t['bg']), '(b) an opaque background, the surface of the design')
     if c.width == 390 and c.lang == 'fr':
         c.shot('F387_standard_390_fr_b.png')
     # (a) the chosen space alone under the pointer: it is named once, by the label (« Fiche »), no tip (red before: the tip said it again)

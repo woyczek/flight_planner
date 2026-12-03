@@ -72,8 +72,8 @@ import {
 export const tipHtml = t => t.list ? `<div><b>${esc(t[0])}</b></div>${t.slice(1).map(r => `<div class="mp-row">${esc(r)}</div>`).join('')}` : hoverHtml(t[0], t[1], t[2]);
 export const hoverHtml = (a, b, c) => `<div><b>${esc(a)}</b></div>${b ? `<div>${esc(b)}</div>` : ''}${c ? `<div class="mp-also">${esc(c)}</div>` : ''}`;
 /** Infobulle légère qui suit le pointeur : à 12 px, jamais dessous, retenue dans le cadre (carte ou profil) ; écritures
- *  seulement quand la valeur change. room : { left, bottom }, la place permise (px dans le cadre ; le profil, un espace choisi : à
- *  droite de l'axe vertical et au-dessus de la ligne du sol, SOG-0790) ; sans room, tout le cadre. */
+ *  seulement quand la valeur change. room : { left, bottom }, la place permise (px dans le cadre ; le profil : à droite de l'axe
+ *  vertical et au-dessus de la ligne du sol, SOG-0790) ; sans room, tout le cadre. */
 export function followTip(tip, box, x, y, html, room = null) {
   if (tip.innerHTML !== html) tip.innerHTML = html;
   if (!tip.classList.contains('mp-hover')) tip.classList.add('mp-hover');
