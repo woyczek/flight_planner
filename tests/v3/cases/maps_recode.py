@@ -9921,6 +9921,9 @@ def d279(c):
       const lbl = { nat: w('spNature'), auth: w('spAuth'), hours: w('spHours'), rem: w('spRemarks') };
       const count = (h, t) => h.split(t).length - 1;
       return { full, few, bare, lbl, n: { hours: count(full, lbl.hours), rem: count(full, lbl.rem), nat: count(full, lbl.nat), auth: count(full, lbl.auth) } } }""")
+    # the title of the remarks, true for every source (the ergonomist, 3 Dec 2026: not « … de l'AIP », false for NAV CANADA and openAIP)
+    c.eq(r['lbl']['rem'], {'fr': 'Conditions et remarques publiées', 'en': 'Published conditions and remarks', 'de': 'Veröffentlichte Bedingungen '
+         'und Hinweise', 'es': 'Condiciones y observaciones publicadas'}[c.lang], 'one title for the remarks, whatever the source', what='spRemarks')
     c.eq(r['n'], {'hours': 2, 'rem': 2, 'nat': 1, 'auth': 1}, 'each heading is written once in the visible part and once more over what is folded: never once per line', what=str(r['n']))
     f = r['few']
     c.eq([f.count(r['lbl']['hours']), f.count(r['lbl']['rem']), f.count('<li>')], [1, 1, 3], 'two hours and one remark: one label each, three lines in lists, nothing folded', what=f[:400])
