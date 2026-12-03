@@ -43,6 +43,7 @@ import {
   corridorBoxes,
   readOnce,
   FAILED,
+  withOtherZones,
   xpNames
 } from './data.js';
 import {
@@ -117,7 +118,7 @@ export async function buildProfile() {
     if (!S) return; // la Carte a été quittée pendant la lecture
     const p = S.vprofProfile || S.profile;
     airspaces = MapsRender.selectAirspaces(list, {
-      ...p,
+      ...withOtherZones(p, list), // la couche « Autres espaces » : le choix de la carte (data.js)
       corridorNm: 0,
       elements: {
         ...p.elements,

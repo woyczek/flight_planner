@@ -329,7 +329,10 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
       lim = x.lower == null && x.upper == null ? '' : MapsRender.siaPair(x.lower, x.upper),
       // « plafond déduit » : dit dans la fiche (un toucher), jamais sur la coupe (la valeur vient d'aerodb, qui plafonne la classe E sous la A)
       deduced = x.capped === 'classA' ? tt(TX.ceilingDeduced) : '',
-      tail = [lim, x.cls, deduced].filter(Boolean).join(' · '),
+      // un espace sans type écrit : « classe D », jamais « D » seul, qui se lit « zone dangereuse » (l'ergonome, 03/12)
+      tail = [lim, x.cls && !MapsRender.shownType(x) ? tt(TX.spClass, {
+        c: x.cls
+      }) : x.cls, deduced].filter(Boolean).join(' · '),
       note = [x.act, x.info, deduced].filter(Boolean).join(' · ');
     return `<li data-i="${i}" data-open="${S.lvOpen && S.lvOpen === x ? 1 : 0}" tabindex="0" role="button" aria-label="${esc(`${name} — ${tt(TX.spOpen)}`)}"${note ? ` title="${esc(note)}"` : ''}><span class="mp-lv-n" style="color:${r.col}">${i + 1}</span><span class="mp-lv-txt"><b class="mp-lv-name">${esc(name)}</b>${tail ? `<span class="mp-lv-lim f-muted">${esc(tail)}</span>` : ''}</span></li>`;
   }).join('');

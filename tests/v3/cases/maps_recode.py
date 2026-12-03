@@ -10217,6 +10217,59 @@ def f389(c):
         c.shot('F389_standard_390_fr_other.png')
 
 
+@case('F390', 'The profile follows the layer « Autres espaces » as the map does; a space without type writes « classe D » in the list of the point', 'D',
+      tags=('maps', 'profile', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='The ergonomist (3 Dec 2026, lot A on 213ab57b4): the types the layer adds to the map reach the profile (the same choice, data.js); layer off, nothing changes; a space without type: « classe D » (TX.spClass), never « · D » alone')
+def f390(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [{'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'publisher': 'SIA', 'ed': '2026-11-13',
+              'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {'type': 'OTHER', 'cls': 'D', 'name': 'AQUITAINE TEST 3', 'key': 'XXOTH3', 'lower': 'SFC', 'upper': 'FL065', 'src': 'openaip',
+              'publisher': 'openAIP', 'ed': '2026-11-13', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]}]
+    has = "() => !!(window.__mp.S && window.__mp.S.prof) && window.__mp.S.prof.crossed.some(x => x.a.type === 'OTHER')"
+    # the layer off: the space of unknown type is not on the profile (nothing changes)
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000, what='the profile (layer off)')
+    c.wait(1500)
+    c.eq(c.js(has), False, 'layer « Autres espaces » off: the space of unknown type is not on the profile', what='layer off')
+    # the layer on: on the profile, as on the map (red before: never)
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {'auto': {'asOther': True}}}, 'cache']], flight=False,
+           airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until(has, timeout=15000, what='layer « Autres espaces » on: the space of unknown type is on the profile')
+    c.wait(800)
+    # its tooltip: the pointer over its block, without « OTHER »
+    c.js("() => { window.__want = 'OTHER'; return true }")
+    pt = c.js(_SPACE_CLICK_JS, 3000)
+    c.page.mouse.move(pt['x'], pt['y'])
+    c.until("() => { const t = document.querySelector('.mp-prof .mp-tip'); return !!t && !t.hidden && /AQUITAINE TEST 3/.test(t.textContent) }", timeout=6000,
+            what='the tooltip of the profile names the space')
+    tip = c.js("() => document.querySelector('.mp-prof .mp-tip').textContent")
+    c.ok('OTHER' not in tip, tip, 'the tooltip of the profile: no « OTHER »')
+    if c.width == 390:
+        c.shot('F390_standard_390_fr_tip.png')
+    # chosen (a first tap on its block): its label over the profile, without « OTHER »
+    _held_click(c, lambda: (lambda q: (q['x'], q['y']))(c.js(_SPACE_CLICK_JS, 3000)), "() => !!document.querySelector('.mp-spsel [data-spfiche]')",
+                'the block of the space of unknown type is chosen')
+    c.wait(600)
+    sel = c.js("() => document.querySelector('.mp-spsel span').textContent")
+    c.ok('AQUITAINE TEST 3' in sel and 'OTHER' not in sel, sel, 'the label of the chosen space: its name, no « OTHER »')
+    if c.width == 390:
+        c.shot('F390_standard_390_fr_label.png')
+    # then its list (« Fiche »): the line « classe D »
+    c.tap('.mp-spsel [data-spfiche]')
+    c.until("() => !!document.querySelector('.mp-lv-list li[data-i]')", timeout=6000, what='the list of the spaces at the cursor')
+    c.wait(800)
+    t = c.js("""() => ({ li: [...document.querySelectorAll('.mp-lv-list li')].map(x => [x.querySelector('.mp-lv-name')?.textContent, x.querySelector('.mp-lv-lim')?.textContent]) })""")
+    c.ok(['AQUITAINE TEST 3', 'SFC|FL065 · classe D'] in t['li'], str(t['li']), 'the list: a space without type writes « classe D » (red before: « · D »)')
+    c.ok(['R 12', 'SFC|FL115'] in t['li'], str(t['li']), 'a line with a type does not change')
+    if c.width == 390:
+        c.shot('F390_standard_390_fr_list.png')
+
+
 @case('D280', 'The embedded profile says the clearance of the planned level over the relief (profile_embed.js, SOG-0464): { minFt, atNm, below }; none without relief or without a level', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='SOG-0464 (Mission creation asks: a cruise under the relief must be said): drawProfile gives, beside { ok, terrain, nm }, `clear`: the smallest margin in feet between the planned altitude and the relief of the corridor, where it is (NM from the start) and whether it is negative; null when the relief is not read or no level is given; the Map itself says nothing about it (nothing changes there)')

@@ -838,7 +838,9 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
   view is read (complexity filters by class and size, never by place), except a view wider than `WORLD_NM` = 3 000 NM where
   the corridor is imposed (`corridorFor`, said in the chip).
 - The effective profile (`effectiveProfile()`) is the mode's with the layers applied: elements, `zones` (whole
-  families), `otherZones`, `corridorNm`.
+  families), `otherZones`, `corridorNm`. `otherZones` (the layer « Autres espaces »): the types present outside the three families
+  are added to `zones` by ONE function, `withOtherZones` (`data.js`), used by the map and by the profile: the profile follows the layer
+  as the map does; the layer off, neither changes.
 - The content is one element the module keeps (the boxes keep their focus between two writes).
 
 ### 6.8 Live view
@@ -1193,7 +1195,8 @@ cursor until all fingers are up.
   to the top marked "?", never the UNL column. Columns are 14 px at least, 22 px at most; the graph takes the width its
   columns ask for, at most 60 % of the body, except when the 14 px floor needs more (the floor wins). It stays at the top
   while the list scrolls.
-- **The list**: one entry per airspace, "1 · TMA NANTES 4 · FL055 → FL065 · D" (the pair of the sheet, `siaPair`), at 0.95 of the body size; when the line is
+- **The list**: one entry per airspace, "1 · TMA NANTES 4 · FL055 → FL065 · D" (the pair of the sheet, `siaPair`; a space without
+  written type, « OTHER »: « classe D », `spClass`, never « D » alone, read « danger area »), at 0.95 of the body size; when the line is
   too short the entry takes two lines (the name, then the levels and the class under it); a name keeps at least 8
   characters by wrapping, never by narrowing the graph; when 8 characters do not fit beside the graph the list goes under
   it at full width. Activation and information in the tooltip.
