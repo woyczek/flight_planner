@@ -5262,7 +5262,7 @@ function faultsHtml(lines, plan = null) {
   const li = l => `<li data-fault>${[l.seg ? `<b>${esc(l.seg)}</b>` : '<b>—</b>', l.ruleId || l.kind ? `<span class="fu-faultrule">${esc(l.ruleId || tt(TX.rKinds[l.kind] || TX.rKinds.altitude))}</span>` : '', l.text ? esc(l.text) : ''].filter(Boolean).join(' · ')}</li>`;
   // SOG-0081 : un contrôle incomplet le dit en titre et en première ligne, avec ses raisons « revue » quand il en a
   const inc = plan?.incomplete ? `<li data-incomplete><b>${esc(tt(TX.rIncomplete))}</b> · ${esc(plan.reviews?.length ? plan.reviews.join(' · ') : tt(TX.rIncompleteWhy))}</li>` : '';
-  return `${fold({ cls: 'fu-rfaults', attrs: { 'data-faults': true, 'data-rcheck': true }, title: [lines.length ? tt(TX.rCheckN, { n: lines.length }) : '', plan?.incomplete ? tt(TX.rIncomplete) : ''].filter(Boolean).join(' · '), sumCls: 'f-warn', body: `<ul class="fu-faultlist">${inc}${lines.slice(0, 7).map(li).join('')}</ul>${lines.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-faultmore': true }, title: tt(TX.rMore, { n: lines.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist">${lines.slice(7).map(li).join('')}</ul>` }) : ''}` })}`;
+  return `${fold({ cls: 'fu-rfaults', attrs: { 'data-faults': true, 'data-rcheck': true }, title: [lines.length ? tt(TX.rCheckN, { n: lines.length }) : '', plan?.incomplete ? tt(TX.rIncomplete) : ''].filter(Boolean).join(' · '), sumCls: lines.length || plan?.faulty ? 'f-err' : 'f-warn', body: `<ul class="fu-faultlist">${inc}${lines.slice(0, 7).map(li).join('')}</ul>${lines.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-faultmore': true }, title: tt(TX.rMore, { n: lines.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist">${lines.slice(7).map(li).join('')}</ul>` }) : ''}` })}`;
 }
 /** Le partage d'un itinéraire (SOG-0161) : « contrôlé 22 % · incomplet 65 % · repli 14 % » (l'erreur si elle a une part) ; « contrôlé »
  *  seul seulement à 100 % ; '' sans contrôle. */
@@ -5426,7 +5426,7 @@ function fplDraw(C, textOnly = false) {
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-warn" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button>${iv.btn}</div>${iv.line}${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-err" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button>${iv.btn}</div>${iv.line}${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
@@ -6650,7 +6650,7 @@ function routeTake(i) {
   routeAltsDraw();
   if (a.faulty) S.ctx.notify(tt(TX.rTakenFaulty, {
     n: a.violations
-  }), 'warn'); // SOG-0532 (3) : une route fautive n'est jamais confirmée « contrôlé » en vert
+  }), 'err'); // SOG-0532 (3) : jamais « contrôlé » en vert ; SOG-0787 : « Eurocontrol refusera ce plan », la note de l'erreur
   else if (a.proposal) S.ctx.notify(tt(TX.rTakenProposal, {
     share: shareText(a.control, true) || tt(TX.rIncomplete)
   }), 'warn'); // une proposition d'un plan impossible : non validée, à vérifier
@@ -6900,7 +6900,7 @@ function verdictsHtml(a, open = false) {
       if (!it.length && r.code === 'connector_limit') return `<li data-reason="${esc(r.code)}">${text}${noProcHtml(r.values)}</li>`;
       return it.length ? `<li data-reason="${esc(r.code)}">${fold({ cls: 'fu-faultmore', attrs: { 'data-staterules': true }, head: text, body: `<ul class="fu-faultlist">${it.slice(0, 7).map(li).join('')}</ul>${it.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-rulesmore': true }, title: tt(RR.ROWS.more, { n: it.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist">${it.slice(7).map(li).join('')}</ul>` }) : ''}` })}</li>` : `<li data-reason="${esc(r.code)}">${text}</li>`;
     },
-    group = (list, kind, title, cls) => list.length ? `${fold({ cls: 'fu-rverdicts', attrs: { 'data-reasons': kind }, open, title, sumCls: cls, body: `<ul class="fu-faultlist">${list.slice(0, 7).map(line).join('')}</ul>${list.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-reasonsmore': true }, title: tt(RR.ROWS.more, { n: list.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist">${list.slice(7).map(line).join('')}</ul>` }) : ''}` })}` : '',
+    group = (list, kind, title, cls) => list.length ? `${fold({ cls: 'fu-rverdicts', attrs: { 'data-reasons': kind }, open, title, sumCls: cls, body: `<ul class="fu-faultlist${cls === 'f-err' ? ' f-err' : ''}">${list.slice(0, 7).map(line).join('')}</ul>${list.length > 7 ? fold({ cls: 'fu-faultmore', attrs: { 'data-reasonsmore': true }, title: tt(RR.ROWS.more, { n: list.length - 7 }), sumCls: 'f-muted', body: `<ul class="fu-faultlist${cls === 'f-err' ? ' f-err' : ''}">${list.slice(7).map(line).join('')}</ul>` }) : ''}` })}` : '',
     R0 = a.reasons || {
       violates: [],
       unverifiable: []
@@ -6924,7 +6924,7 @@ function verdictsHtml(a, open = false) {
     levelNote = lr.note ? `<p class="f-muted" data-levelnote="${esc(lr.note)}">${esc(tt(lr.note === 'table_missing' ? RR.ROWS.levelTableMissing : RR.ROWS.levelAbroad))}</p>` : '';
   // SOG-0554 : sur une carte, le verdict est dit en gras au-dessus — le pli dit ce qu'il ouvre ; dans la boîte « Contrôler » (open, sans
   // ligne de verdict), le titre du pli EST le verdict
-  return group(R.violates, 'violates', tt(RR.ROWS.groupViolates), 'f-warn') + group(R.unverifiable, 'unverifiable', open ? unverifTitle(R
+  return group(R.violates, 'violates', tt(RR.ROWS.groupViolates), 'f-err') + group(R.unverifiable, 'unverifiable', open ? unverifTitle(R
     .unverifiable) : tt(TX.rSeeWhy), 'f-warn') + level + levelNote + note;
 }
 /** SOG-0532 (4) : le nombre des règles connues que la route du vol enfreint (copy_said.js violationsOf ; SOG-0771 : au présent seulement). */

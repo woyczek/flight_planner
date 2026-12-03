@@ -36,7 +36,8 @@
 //   restamp(rcheck, n) → ce qu'un contrôle de la séance réécrit sur une route prise : checkN, incomplete, violations, checked (le jour
 //     du résultat : celui du cache du poste quand la réponse en vient, sinon aujourd'hui).
 //   keptPaint(el, k, tt, canCheck) → la ligne de l'écran ([data-rkept] : son texte [data-rkepttext], « Contrôler » [data-rkeptgo] à
-//     côté dans l'état 3 seulement, quand le contrôle est possible ; sinon la cause en place le dit) ; cachée dans l'état 1 ou sans route.
+//     côté dans l'état 3 seulement, quand le contrôle est possible ; sinon la cause en place le dit) ; cachée dans l'état 1 ou sans route ;
+//     SOG-0787 (l'ergonome, A) : au rouge de l'erreur (f-err) quand elle dit des écarts (une règle connue enfreinte), discrète sinon.
 
 export const TX = {
   // l'ergonome (30/11, à la lecture du diff) : l'écran dit « écart », pas « erreur » ; un contrôle incomplet ne dit jamais « aucun écart »
@@ -228,6 +229,8 @@ export function keptPaint(el, k, tt, canCheck) {
     go = el.querySelector('[data-rkeptgo]'),
     t = el.querySelector('[data-rkepttext]');
   el.hidden = !line;
+  const vio = k?.state === 2 && k.out?.n > 0 && !k.out.incomplete; // SOG-0787 : des règles connues enfreintes, dites datées
+  el.classList.toggle('f-err', vio), el.classList.toggle('f-muted', !vio);
   if (t) t.textContent = line;
   if (go) go.hidden = !(k?.state === 3 && canCheck);
 }
