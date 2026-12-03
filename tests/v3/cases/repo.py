@@ -43,10 +43,11 @@ def i1(c):
 
 @case('I2', 'No conflict markers', 'I', static=True, rule='CLAUDE.md before commit 5')
 def i2(c):
-    rc, out, err = c.git('grep', '-l', '-E', '^(<<<<<<<|>>>>>>>) ')
+    # the middle line of the diff3 style (seven vertical bars) too: a conflict resolved by dropping the two outer markers leaves it
+    rc, out, err = c.git('grep', '-l', '-E', r'^(<<<<<<<|\|{7}|>>>>>>>) ')
     if rc not in (0, 1):
         raise Fail(f'git grep failed: {err.strip()[:200]}', 'git grep runs')
-    c.ok(rc == 1 and not out.strip(), f'conflict markers in: {out.split()[:5]}', 'git grep -l -E "^(<<<<<<<|>>>>>>>) " is empty')
+    c.ok(rc == 1 and not out.strip(), f'conflict markers in: {out.split()[:5]}', r'git grep -l -E "^(<<<<<<<|\|{7}|>>>>>>>) " is empty')
 
 
 def translation_rows(path):
