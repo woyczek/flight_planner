@@ -416,9 +416,9 @@ class Asserts:
         elif measured != expected:
             raise Fail(f'{pre}{measured!r}', f'{expected!r}', rule)
 
-    def ok(self, cond, measured, expected, rule=''):
+    def ok(self, cond, measured, expected, rule='', what=''):
         if not cond:
-            raise Fail(measured, expected, rule)
+            raise Fail(f'{what}: {measured}' if what else measured, expected, rule)
 
     def le(self, measured, limit, rule='', what=''):
         if measured > limit:
