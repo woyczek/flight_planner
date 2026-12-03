@@ -9640,11 +9640,11 @@ def l129(c):
 def l130(c):
     lang = c.lang
     li, rest, dropped = _l129_open(c, drop=(10, 11, 12, 13))
-    W = lambda k: _trow(k, lang, after='    word: {')
+    unread = ('état non lu', 'state not read', 'Zustand nicht gelesen', 'estado sin leer')[['fr', 'en', 'de', 'es'].index(lang)]
     tones = c.js("(() => { const o = {}; document.querySelectorAll('[data-wmap] path[data-zone]').forEach(p => { if (p.dataset.tone !== 'muted') o[p.dataset.tone] = (o[p.dataset.tone] || 0) + 1 }); return o })()")
     c.eq(tones, {'ok': 72, 'warn': 8, 'unread': 4}, 'the four zones the launcher did not answer for are neutral, not amber (the eight real ones stay amber)', what='tones')
     tip = c.js("(p => p.querySelector('title').textContent)(document.querySelector('[data-wmap] path[data-zone=' + %r + ']'))" % dropped[0])
-    c.ok(norm(W('unread')) in norm(tip), tip, 'its tooltip says « état non lu »')
+    c.ok(norm(unread) in norm(tip), tip, 'its tooltip says « état non lu »')
     look = c.js("(p => { const s = getComputedStyle(p); return [s.strokeDasharray, parseFloat(s.fillOpacity)] })(document.querySelector('[data-wmap] path[data-zone=' + %r + ']'))" % dropped[0])
     c.ok(look[0] not in ('none', '') and look[1] < .3, look, 'neutral to the eye: a dashed outline, a pale fill')
     line = c.js("(e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : null)(document.querySelector('[data-state-names=unknown]'))")
