@@ -2,7 +2,7 @@
 `base/coverage` (K540) reste ce qu'il était (1,3 s, 36 Ko : il est appelé à l'ouverture de l'écran).
 
 `base/scope` {} ou { zones: [identifiants connus, 1 à 60] } (lecture seule, rien n'est écrit, aucun réseau ; avec `zones`, seules ces zones sont calculées et rendues : environ 0,3 s pour une, contre 3 s pour toutes) → { ok, scope: { layers, states, causes, gestures, sorts, kindStates }, zones: { <zone>: { layers: { spaces, airways, procedures, ground_vfr : { state, cause, sources, reader, cycle, read, known, gesture } }, kinds: { <sorte> : { state, held, … gesture } }, other: { obstacles, mora, cities } } } } :
-  · `kinds` (lot 2 Périmètre) : l'état PAR SORTE de ce poste (`sorts` : airways = voies et points, sid, star, approach, vfr, ground ; les sortes à venir s'y ajoutent) : `state` de `kindStates` (read, partial, reader-idle, none), `held` (voies : tronçons ; procédures : terrains qui en détiennent ; vfr, ground : terrains), `sense`, `cycle`, `fallback` (voies), `items`, `flagged`, `known` (procédures : éléments, terrains signalés, terrains connus), `partialBy` (`station` | `reader`, seulement pour `partial`), `sources` (identifiants), `gesture` ; `fallback` (voies) : `xplane` | `xplane-frozen` ; la ligne que la table de périmètre dérive déjà, rien de plus lu ;
+  · `kinds` (lot 2 Périmètre) : l'état PAR SORTE de ce poste (`sorts` : airways = voies et points, sid, star, approach, vfr, ground ; les sortes à venir s'y ajoutent) : `state` de `kindStates` (read, partial, reader-idle, none), `held` (voies : tronçons ; procédures : terrains qui en détiennent ; vfr, ground : terrains ; airspace, prd : espaces d'une source officielle), `sorts` (airspace et prd : les comptes par sorte, clés fermées), `sense`, `cycle`, `fallback` (voies), `items`, `flagged`, `known` (procédures : éléments, terrains signalés, terrains connus), `partialBy` (`station` | `reader`, seulement pour `partial`), `sources` (identifiants), `gesture` ; `fallback` (voies : `xplane` | `xplane-frozen` ; airspace, prd : `openaip` | `xplane`) ; la ligne que la table de périmètre dérive déjà, rien de plus lu ;
   · QUATRE couches (`spaces` : les espaces ; `airways` : les voies et les points ; `procedures` : les départs, les arrivées et les approches ; `ground_vfr` : le sol et les cartes à vue) ; « parseur autonome ou repli » n'est pas une couche : c'est l'état `fallback` de chacune ;
   · CINQ états (`current` : à jour ; `redo` : à reprendre ; `not-done` : pas faites ; `fallback` : repli ; `none` : inexistantes), le plus défavorable l'emporte quand plusieurs sources se mêlent ;
   · une CAUSE par état (liste close) : `old-cycle`, `old-reader`, `partial` pour redo ; `never-read` pour not-done ; `no-reader` pour none ; l'identifiant de la source de repli (openaip, xplane, legacy…) pour fallback ; null pour current ;
@@ -19,7 +19,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 
-KIND_FIELDS = ('state', 'held', 'sense', 'items', 'flagged', 'known', 'cycle', 'fallback', 'partialBy', 'sources', 'gesture')      # lot 2 Périmètre : les champs FERMÉS d'une sorte (nombres, identifiants de source, états et gestes des listes closes) ; jamais un chemin ni un nom de fichier
+KIND_FIELDS = ('state', 'held', 'sense', 'items', 'flagged', 'known', 'sorts', 'cycle', 'fallback', 'partialBy', 'sources', 'gesture')      # lot 2 Périmètre : les champs FERMÉS d'une sorte (nombres, identifiants de source, états et gestes des listes closes) ; jamais un chemin ni un nom de fichier
 
 
 def kinds_of(rows, layers=None):

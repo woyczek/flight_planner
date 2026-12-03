@@ -43,7 +43,8 @@ VFR_READER_ZONES = ('fr',)      # le verbe `vfr/build` du lanceur (tools/regen/v
 CYCLE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 ICAO = re.compile(r'^[A-Z0-9]{4}$')
 PREFIX = re.compile(r'^[A-Z0-9]{1,4}$')
-LABEL = {'airways': 'Voies', 'sid': 'SID', 'star': 'STAR', 'approach': 'Approches', 'vfr': 'Cartes à vue', 'ground': 'Sol'}
+LABEL = {'airways': 'Voies', 'sid': 'SID', 'star': 'STAR', 'approach': 'Approches', 'vfr': 'Cartes à vue', 'ground': 'Sol', 'airspace': 'Espaces', 'prd': 'Zones P R D'}
+SPACE_CAPABLE = {'faaclass': ('airspace',), 'ukmil': ('prd',)}      # une source officielle qui ne donne qu'un des deux types (les autres donnent les deux) ; enr51 annote les P R D, il n'en donne pas
 STATE_FR = {'read': 'lu', 'partial': 'lu en partie', 'reader-idle': 'lecteur sans lecture sur ce poste', 'none': 'aucun lecteur'}
 GESTURE_FR = {'none': '—', 'read-procedures': 'Lire les procédures', 'deposit-file': 'déposer un fichier', 'rebuild': 'reconstruire la zone', 'tick-personal': 'cocher l’usage personnel'}
 
@@ -121,19 +122,33 @@ def airways_of(data, zone):
     return 0, 0, None
 
 
-def airspaces_of(data, zone):
-    """(espaces, cycle) du dernier cycle de la zone dont le fichier des espaces n'est pas vide (une liste déjà lue par base/coverage pour le cycle en vigueur n'est pas relue) ; (0, None) sans fichier."""
+def space_items(data, zone):
+    """(les espaces, le cycle) du dernier cycle de la zone dont le fichier des espaces n'est pas vide (une liste déjà lue par base/coverage pour le cycle en vigueur n'est pas relue) ; ([], None) sans fichier."""
     folder = os.path.join(data, 'sia', 'base', zone)
     try:
         cycles = sorted((c for c in os.listdir(folder) if CYCLE.fullmatch(c) and os.path.isdir(os.path.join(folder, c))), reverse=True)
     except OSError:
-        return 0, None
+        return [], None
     for c in cycles:
         doc = _json(os.path.join(folder, c, 'airspaces.json'))
         items = doc.get('data') if isinstance(doc, dict) else None
         if isinstance(items, list) and items:
-            return len(items), c
-    return 0, None
+            return items, c
+    return [], None
+
+
+def airspaces_of(data, zone):
+    """(nombre d'espaces, cycle) : voir `space_items`."""
+    items, cycle = space_items(data, zone)
+    return len(items), cycle
+
+
+def space_declared(zone, kind):
+    """Les sources officielles déclarées de la zone qui peuvent donner le type `kind` : [{ id, personal, hand }] (SOG-0782) ; NAV CANADA (zone `ca`) donne des zones P R D sans que le catalogue des sources le dise."""
+    out = [{k: s[k] for k in ('id', 'personal', 'hand')} for s in space_sources(zone) if s['rank'] == 'primary' and s['id'] != 'enr51' and kind in SPACE_CAPABLE.get(s['id'], scope_rows.SPACE_TYPES)]
+    if zone == 'ca' and kind == 'prd':
+        out.append({'id': 'navcan', 'personal': bool(BS.SOURCES.get('navcan', {}).get('personal')), 'hand': BS.HANDS.get('navcan', 'none')})
+    return out
 
 
 def legacy_airways(data, zone):
@@ -357,11 +372,14 @@ def _build(data, root, readers, unreadable, only=None):
         wired, _none = scope_rows.wired_readers(z, readers)
         mine = by_zone.get(z, {})
         count, sense, cycle = airways_of(data, z)
-        spaces, spaces_cycle = airspaces_of(data, z)
+        items, spaces_cycle = space_items(data, z)
+        spaces = len(items)
+        by_type = scope_rows.space_facts(items, z)      # SOG-0782 : les deux types d'espaces, des MÊMES données lues (aucune lecture de plus)
+        space_types = {k: {**v, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'declared': space_declared(z, k)} for k, v in by_type.items()}
         legacy = legacy_airways(data, z) if not count else (0, None)
         facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones},
                  'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': points_of(data, z),
-                 'old_reader': old_reader(data, z, e.get('cycle'), parser),
+                 'old_reader': old_reader(data, z, e.get('cycle'), parser), 'space_types': space_types,
                  'legacy': {'held': legacy[0], 'cycle': legacy[1]}, 'region': z in region,
                  'airports': mine, 'readers': wired, 'record_sources': record_sources(data, [a for a, v in mine.items() if v['SID'] or v['STAR'] or v['APP']]),
                  'vfr': {'airports': [a for a in vfr if owner.get(a) == z], 'reader': z in VFR_READER_ZONES, 'sources': ['sia'] if z in VFR_READER_ZONES else []},
