@@ -118,7 +118,9 @@ def d3(c):
     c.ok(norm(c.grip()).startswith(norm(tx(M, 'dataProfile', c.lang))), 'the profile did not come back (the bare head is not named after it)', 'back to the profile')
 
 
-@case('D4', 'Profile / Weather chips', 'D', tags=('sheet', 'maps'), screens=False, langs4=True, rule='maps lot point 4')
+@case('D4', 'Profile / Weather chips', 'D', tags=('sheet', 'maps'), screens=True, langs4=True,
+      rule='maps lot point 4; SOG-0793: 844 x 390 at the mouse is a computer (246a7ae77, frame/SPEC § 3, INTEGRATION § 9.1, A42), a landscape '
+      'column with a finger only')
 def d4(c):
     c.open('maps', flight=True, forecast=True)
     c.page.add_style_tag(content='#fNotes{display:none!important}')      # the "data access not set" toast covers the foot of the sheet: this case measures the sheet
@@ -471,14 +473,32 @@ def sheet_body_checks(c):
          'the weather cut alone at the default position')
     c.page.set_viewport_size({'width': 844, 'height': 390})
     c.settle()
-    titled_head(c, 'weather landscape column')
-    drawing_fits(c, 'weather landscape 844 x 390', True)
-    chips_layout(c, False, True, 'weather landscape')
+    # SOG-0793 (246a7ae77, the user's wish of 30 Oct; frame/SPEC § 3, INTEGRATION § 9.1, case A42): 844 x 390 is a landscape phone with a
+    # FINGER only — the column at the right, its head titled (44 px); at the MOUSE it is a computer (html.f-desk, no f-land): the sheet
+    # stays under the map, its head bare (28 px) at the default position. The run's context says which: a finger at 390, the mouse at
+    # 1280 (lib: has_touch under 760 px). Red before at 1280: the titled head of the column expected at the mouse.
+    finger = c.width <= 760
+    html = c.js("() => ({ land: document.documentElement.classList.contains('f-land'), desk: document.documentElement.classList.contains('f-desk') })")
+    if finger:
+        c.ok(html['land'], f'html {html}', 'with a finger, 844 x 390 is a phone turned: the landscape column (html.f-land)')
+        titled_head(c, 'weather landscape column')
+        drawing_fits(c, 'weather landscape 844 x 390', True)
+        chips_layout(c, False, True, 'weather landscape')
+    else:
+        c.ok(html['desk'] and not html['land'], f'html {html}', 'at the mouse, 844 x 390 is a computer: html.f-desk without f-land')
+        bare_head(c, 'weather 844 x 390 at the mouse')
+        drawing_fits(c, 'weather 844 x 390 at the mouse', True)
+        chips_layout(c, True, True, 'weather 844 x 390 at the mouse')
     c.tap('.mp-chip[data-view="profile"]')
     c.wait(500)
-    titled_head(c, 'profile landscape column')
-    drawing_fits(c, 'profile landscape 844 x 390', False)
-    chips_layout(c, False, False, 'profile landscape')
+    if finger:
+        titled_head(c, 'profile landscape column')
+        drawing_fits(c, 'profile landscape 844 x 390', False)
+        chips_layout(c, False, False, 'profile landscape')
+    else:
+        bare_head(c, 'profile 844 x 390 at the mouse')
+        drawing_fits(c, 'profile 844 x 390 at the mouse', False)
+        chips_layout(c, True, False, 'profile 844 x 390 at the mouse')
     c.tap('.mp-chip[data-view="weather"]')
     # a short phone window (a small screen, the keyboard up): the default panel keeps its 170 px floor, so the body is 142 px: the cut fits it
     c.page.set_viewport_size({'width': 390, 'height': 520})
