@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Procedure readers: how a reader says what it did not keep** (SPEC § 5 octies; documentation only) — a partial table (`partial`, the label `cells` asks for a doubt « unread »), a refused route (`refused`, a bounded list of names; its page is not counted as read) and a page warning (marks nothing); a leg of a reader carries no order number, the builder numbers the points. The doubt and `refused` are not built yet.
 - **Tests: a State said done must read its procedures on its invented pages through detection** (case K1280) — a layout placed earlier in the list that takes the page of a State is now seen; nothing changes in the readers.
 - **Procedure readers: rules for the author of a reader corrected** (SPEC § 5 octies) — an author delivers new files, the SPEC section of the module and one CHANGELOG line, no generated file; nothing printed may disappear without a warning; the non-serial RNP STAR reader is not registered before its next delivery.
 - **Security: a hostile PDF page could hold the reader of the Spanish departures without end** (C11, SOG-0784; `tools/proc_it_es.py`, `tools/proc_pdf.py`; cases K1278, K1279) — the search for a « SALIDA » header cost the cube of the length of a run of spaces, and the DEL character passed the PDF reading to become such a run afterwards: runs of spaces are now read as one, and the lines of a page carry no unreadable character, whatever branch decoded them.
