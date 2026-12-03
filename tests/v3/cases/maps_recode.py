@@ -3498,13 +3498,13 @@ _VP_JS = r"""async (cfg) => {
     airspaces.push({ type: 'CTA', name: 'S' + k, lower: 'FL195', upper: 'FL460', rings: [ring], rings2: [] });
   }
   const points = cfg.points.map(p => ({ ...p })), el = async () => 0;
-  // the reference: the algorithm as it was before SOG-0063 (every sample against every vertex of every ring of the airspaces with a vertex in the box)
+  // the reference: every sample against every vertex of every ring, no prefilter (SOG-0800: the old « a vertex in the box » prefilter,
+  // kept here before, was the defect — a big space around a short route has no vertex near it)
   const ref = (data) => {
-    const box = { s: Math.min(...points.map(p => p.lat)) - .5, n: Math.max(...points.map(p => p.lat)) + .5, w: Math.min(...points.map(p => p.lon)) - .7, e: Math.max(...points.map(p => p.lon)) + .7 };
     const inRing = (lat, lon, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [yi, xi] = ring[i], [yj, xj] = ring[j]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c } return c };
     const out = [], n = data.samples.length - 1;
     for (const a of airspaces) {
-      const rings = (a.rings || []).filter(r => r.length >= 3 && r.some(([la, lo]) => la > box.s && la < box.n && lo > box.w && lo < box.e));
+      const rings = (a.rings || []).filter(r => r.length >= 3);
       if (!rings.length) continue;
       let start = -1;
       for (let i = 0; i <= n + 1; i++) {
@@ -10333,6 +10333,32 @@ def f394(c):
          'layer on: the space of class E as well', what='map, layer on')
     c.eq(len(st['keys']), len(set(st['keys'])), 'no space drawn twice', what='keys')
     c.shot(f'F394_standard_{c.width}_fr_other_layer.png')
+
+# ------------------------------------------------------------------------------------------------------ F395
+@case('F395', 'The profile keeps a big space around a short route: its contour has no vertex near the route, it covers it', 'D',
+      tags=('maps', 'profile'), designs=('standard',), night=False, screens=True,
+      rule='SOG-0800 (found on the dense case of SOG-0797, the relay 4 Dec 2026): the profile kept a ring only when one of its VERTICES lay in the box of the route (± 0.5° of latitude, ± 0.7° of longitude): a big space around a short route vanished from the profile. A ring is kept as soon as its contour cuts the box of the route or contains it (its bounding box first, then the exact test); modules/maps/lib/vertical_profile.js, the copy the Map loads')
+def f395(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    # invented: a big CTA (43°N … 47°N, 3°W … 6°E) around the route of _awy_flight (45°N, 0.5°W … 3.5°E), no vertex within 0.5° of it;
+    # a small one beside, of the same class and limits, whose vertices are near the route (the rule before: kept); a far one, never crossed
+    zones = [{'type': 'CTA', 'cls': 'C', 'name': 'GRANDE TEST', 'key': 'XXBIG', 'lower': 'FL065', 'upper': 'FL195', 'src': 'sia', 'publisher': 'SIA',
+              'rings': [ring(43.0, 47.0, -3.0, 6.0)]},
+             {'type': 'R', 'cls': '', 'name': '12', 'key': 'LFR12', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'publisher': 'SIA',
+              'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
+             {'type': 'CTA', 'cls': 'C', 'name': 'LOIN TEST', 'key': 'XXFAR', 'lower': 'FL065', 'upper': 'FL195', 'src': 'sia', 'publisher': 'SIA',
+              'rings': [ring(48.0, 49.0, 0.0, 2.0)]}]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000, what='the profile')
+    c.wait(800)
+    got = c.js("() => window.__mp.S.prof.crossed.filter(x => x.a.type === 'CTA').map(x => [x.a.name, x.i0, x.i1, window.__mp.S.prof.samples.length - 1])")
+    names = [g[0] for g in got]
+    c.eq(names, ['GRANDE TEST'], 'the big CTA around the route is on the profile (red before: absent, no vertex near the route); the far one is not',
+         what='crossed')
+    c.eq([got[0][1], got[0][2]] if got else None, [0, got[0][3]] if got else 0, 'it covers the whole route, from the first sample to the last', what='extent')
+    c.shot(f'F395_standard_{c.width}_fr_big_space.png')
 
 @case('F389', 'A space of unknown type (« OTHER », openAIP type 0) is named without its code: sheet, list of the point, tooltip of the map', 'D',
       tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,

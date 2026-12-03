@@ -3538,3 +3538,11 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   only the spaces the planned path enters are drawn there. Case F394 (red before: the layer off, no space without type on the
   profile); captures F394_standard_{390,1280}_fr_{profile_legend,list,other_layer}.png. The block « GARONNE TEST » on the profile is
   the existing rule of the families of names (`families`, `profile.js`), not this lot.
+- **4 Dec 2026 — SOG-0800, a big space around a short route is on the profile** (found on the dense case of SOG-0797; the relay
+  gave the Map's copy to Features, `shared/carto` to BUGS). `crossings` (`lib/vertical_profile.js`, the copy the Map loads) read a
+  ring only when one of its VERTICES lay in the box of the route: a CTA of 4° × 9° around a route of 4° had none, and was missing
+  from the profile and the list of a point. Now BUGS's method, so that both copies keep a space the same way: `ringOnBox` → '' /
+  'part' / 'all' (bounding box, a side entering the box by Liang-Barsky clipping, else the box inside the ring); across the
+  antimeridian, the old rule. The shortcut 'all' (every sample inside) is taken only when every sample IS in the box: the Map's
+  samples follow the rhumb line (`rhumbAt`), which can leave it near the antimeridian. Case F395 (red before); D116's reference
+  reproduced the defect (it read only the rings with a vertex in the box): it now reads every ring, no prefilter.
