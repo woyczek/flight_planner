@@ -776,6 +776,15 @@ def d26(c):
     c.ok(cta['top'] == min(tops.values()), f'tops {tops}', 'the UNL column alone reaches the top of the graph')
     c.ok(d8['up'] == '?' and d8['dash'], f'unreadable ceiling column: up={d8["up"]}, dash={d8["dash"]}', 'dotted outline and a "?" mark, not a full UNL column')
     c.eq(c.js("[...document.querySelectorAll('svg.mp-lv text.mp-lv-unk')].map(t => t.textContent)"), ['?'], 'one "?" mark, on the unreadable column', what='"?" marks')
+    # SOG-0785 (the ergonomist, 3 Dec 2026): the axis and the title of a column are written by the one writer of vertical limits
+    # (frame/lib/vlimit.js): no thousands separator in an altitude, the pair with the arrow (red before: « 2 000 ft », the bar)
+    ax = c.js("[...document.querySelectorAll('svg.mp-lv > text[text-anchor=\"end\"]')].map(t => t.textContent)")
+    c.ok(ax and all(re.fullmatch(r'SFC|UNL|FL\d{3}|\d{1,5} ft', t) for t in ax) and any(re.fullmatch(r'\d{4,5} ft', t) for t in ax), str(ax),
+         'the axis writes « SFC », « 2000 ft », « FL060 », « UNL »: no separator in an altitude')
+    c.eq(c.js("[...document.querySelectorAll('svg.mp-lv rect.mp-lv-col title')].map(t => t.textContent).filter(t => /R 57/.test(t))"),
+         ['R R 57 TEST 800 ft ASFC → 1800 ft ASFC'], 'the title of a column says the pair with the arrow, as the list', what='column title')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot(f'D26_{c.design}_390_fr_axis.png')
     c.eq(c.js("[...document.querySelectorAll('.mp-lv-list li')].filter(l => /ASFC/.test(l.textContent)).length"), 2, 'the list keeps the SIA notation (800 ASFC|1800 ASFC)', what='list entries with ASFC')
     d26_order(c)
     d26_profile(c)
