@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Add an unregistered pure reader for named RNP coding with its same-page DMS appendix. Join only explicit WGS84 coordinates, invalidate every conflicting identifier, preserve unread-cell warnings and bound both input and exact serialized output. Invented tests cover joined geometry, missing datum, contradictions and exact limits. No production wiring or generated file changes.
 - **The procedure readers of the author, group 1, enter, nothing registered** (AeroDB): serial STAR coding, named RNP approaches, RNAV/ILS segments, significant-point STAR rows and departure prose constraints, as their author wrote them, with invented pages and tests; production layouts, country readers and the register do not change. The contract says how an author maintains their readers (SPEC § 5 octies, « Who writes what »).
 - **Hungary: the document of its ENR 4.4.1 is in the table of the public references** (AeroDB, cases K789, K787 and K114): a numbered part of a section is filed under it.
 - **Test of the EAD in « Mettre à jour »: Hungary among the countries read with the EAD** (case L208; `tests/v3/cases/data.py`). The expected list of the zones of the plan now has Hungary, whose source is read with the EAD since the same series of changes; the case was failing without it.
