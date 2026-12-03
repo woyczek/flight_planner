@@ -7550,6 +7550,20 @@
    "state": "todo"
   },
   {
+   "id": "Q-0197",
+   "fiche": "",
+   "app": "",
+   "question": "L'édition irlandaise en vigueur se convertit-elle avec tes deux corrections de airnav_eaip (b8371d89f, 801b1a0c6) et l'ENR 4.1 ?",
+   "context": "Un essai sur ton original, pas un avis. À avoir sous la main : les pages ENR 3.3 et ENR 4.4 de l'édition irlandaise en vigueur, et sa page ENR 4.1 (balises), que la prise actuelle ne télécharge pas. Pourquoi : avec tes corrections, un point sans coordonnées ou une distance illisible fait refuser la conversion ENTIÈRE ; sans l'ENR 4.1, tout point de balise sans coordonnées la refuse. Si l'édition en vigueur en a un seul, la prise irlandaise échoue (le fichier en place reste). Personne d'autre n'a la page réelle. La prise de l'ENR 4.1 sera ajoutée de notre côté, dans le même train que tes corrections.",
+   "options": [
+    "Oui, elle se convertit",
+    "Non, refusée",
+    "Je n'ai pas pu l'essayer"
+   ],
+   "since": "2026-12-03",
+   "state": "todo"
+  },
+  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
@@ -7827,10 +7841,10 @@
   {
    "id": "Q-0186",
    "file": "tools/proc_serial_coding.py",
-   "question": "Brouillon (aide commune de proc_named_rnp et proc_ils_rnav_segments) : aucun essai à lui, taille non bornée, pas de cas de temps ; une altitude sans signe et une vitesse « @ » ou « + » ressortent vides sans avertissement ; les lignes après « HOLDING », « LIST » ou « REMARK » sont sautées sans avertissement.",
-   "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont « rien d'imprimé ne disparaît sans avertissement ».",
+   "question": "Brouillon (aide commune de proc_named_rnp et proc_ils_rnav_segments) : aucun essai à lui, taille non bornée, pas de cas de temps ; une altitude sans signe et une vitesse « @ » ou « + » ressortent vides sans avertissement ; une ligne « Remark » ou « Waypoint Holding » au milieu du codage coupe la procédure sans un mot (2 jambes deviennent 1) : une procédure donnée pour entière qui ne l'est pas.",
+   "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont « rien d'imprimé ne disparaît sans avertissement » : un essai dans les deux sens pour la coupure (une ligne de codage après « Remark » ou « Waypoint Holding » : avertissement et branche refusée), dans un fichier d'essais à lui.",
    "state": "todo",
-   "blocks": "proc_named_rnp et proc_ils_rnav_segments, qui l'importent."
+   "blocks": "proc_named_rnp et proc_ils_rnav_segments, qui l'importent, et le branchement des trois lecteurs d'Italie qui s'en servent (proc_named_rnp_annex, proc_ils_segments_annex, proc_rnp_metric_rows)."
   },
   {
    "id": "Q-0187",
@@ -7910,6 +7924,14 @@
    "question": "Borne --out due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne --out de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
    "state": "todo"
+  },
+  {
+   "id": "Q-0198",
+   "file": "tools/proc_named_rnp_annex.py, tools/proc_ils_segments_annex.py, tools/proc_rnp_metric_rows.py",
+   "question": "La forme rendue ne suit pas la SPEC : chaque jambe porte `seq` (une jambe n'a pas de numéro d'ordre) ; `partial.unread` ne dit jamais `cells` quand une cellule imprimée (altitude, vitesse, distance, virage) reste non lue ; une branche reconnue et non rendue n'est pas nommée dans `refused`, si bien que rien ne dit qu'une route manque sur la page. Et dans proc_rnp_metric_rows seul : une ligne « Waypoint Holding » au milieu du codage coupe la branche sans un mot (3 jambes deviennent 2).",
+   "closes": "La forme exacte de frame/aerodb/SPEC.md : « Writing a reader », alinéa « Procedures » (les clés d'une jambe, sans `seq`) ; la section « What a procedure reader did not keep: a partial table, a refused route, a page warning » (`partial` avec `cells`, `refused` borné). Pour proc_rnp_metric_rows : si une ligne de codage suit « Waypoint Holding », un avertissement et la branche dans `refused`. Un essai dans les deux sens pour chacun des trois.",
+   "state": "todo",
+   "blocks": "L'entrée des trois lecteurs d'Italie, un par train : named_rnp, puis ils_segments, puis metric. Ils attendent aussi Q-0186 (tous trois, par import), Q-0184 (named_rnp et metric) et Q-0185 (ils_segments)."
   }
  ],
  "paths": {
