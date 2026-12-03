@@ -1,7 +1,7 @@
 """L'état de la base par zone et la mise à jour incrémentale (jeu « base » du lanceur ; V3 § 10.44, SOG-0071) — chargé par regen_jobs.load_verbs(). Bibliothèque standard seulement.
 
   · `base/status` { zones?: [identifiants], personal?: [sources] } : UN appel, l'état de chaque zone demandée (par défaut, celles que la base publie et celles que le poste a construites), avec la ou les RAISONS en code et paramètres
-    (la page les dit dans les quatre langues : frame/aerodb/INTEGRATION.md « The state per zone »). Rend { ok, current, parserVersion, zones: { <zone>: { state, reason, reasons, buildable, builtCycle, expectedCycle, parserVersion } }, counts }.
+    (la page les dit dans les quatre langues : frame/aerodb/INTEGRATION.md « The state per zone »). Rend { ok, current, parserVersion, scopeSorts: [sortes de base/scope], zones: { <zone>: { state, reason, reasons, buildable, builtCycle, expectedCycle, parserVersion } }, counts }.
     state : 'up-to-date' | 'stale' | 'never-built' | 'failed' ('building' est celui de la page : un travail en cours occupe le lanceur, ce verbe est alors refusé (409) et la page lit les zones du travail).
     personalUnread (SOG-0773) : [source] les sources sous licence personnelle dont le fichier est sur le poste pour la zone et que la construction en place n'a pas lues faute de coche (identifiants seulement ; toujours présent, [] par défaut) ;
     la raison `inputs-changed` porte `modified` (les vraies modifications) et `firstRead` ([source] : premier fichier lu d'une source que la coche vient de déclarer).
@@ -30,6 +30,7 @@ if TOOLS not in sys.path:
 import aero_cycles  # noqa: E402
 import base_gains  # noqa: E402  (SOG-0568 : ce qu'une relecture ou une mise à jour apporte à un pays)
 import safe_json  # noqa: E402
+import scope_rows  # noqa: E402  (SOG-0782 : la liste fermée des sortes mesurées, dite par base/status ; aucune entrée-sortie)
 import regen_jobs  # noqa: E402
 import zone_publish  # noqa: E402  (l'état de publication de chaque zone, SOG-0258)
 
@@ -441,7 +442,7 @@ def status(job, args, ctx):
     counts = {}
     for v in states.values():
         counts[v['state']] = counts.get(v['state'], 0) + 1
-    return {'ok': True, 'current': aero_cycles.airac_start(ctx.get('today')), 'parserVersion': parser_version(), 'zones': states, 'counts': counts,
+    return {'ok': True, 'current': aero_cycles.airac_start(ctx.get('today')), 'parserVersion': parser_version(), 'zones': states, 'counts': counts, 'scopeSorts': list(scope_rows.SORTS),      # SOG-0782 : les sortes mesurées, le MÊME tableau que `scope.sorts` de base/scope, une constante (aucune lecture de plus) : la page écrit son compte dès l'ouverture
             'excluded': [{'source': p, 'why': 'local-only', 'message': f'{p} : lu sur ce poste seulement'} for p in dict.fromkeys(args.get('personal') or []) if p in _ns(('base', 'build')).LOCAL_ONLY]}
 
 

@@ -4577,7 +4577,7 @@ def k1219(c):
     c.eq((kinds['ca']['sid']['state'], kinds['ca']['star']['state'], kinds['ca']['star']['held'], kinds['ca']['star']['items'], kinds['ca']['approach']['state']), ('none', 'read', 1, 2, 'none'), 'Canada: the register reads STARs, not SID nor approaches: `none` for the two, `read` for the STAR (the type is not « missing »)', what='Canada')
     c.eq((kinds['fr']['sid']['partialBy'], kinds['ie']['airways']['state'], kinds['ie']['airways']['partialBy'], [k for zn, ks in kinds.items() for k, v in ks.items() if 'partialBy' in v and v['state'] != 'partial']), ('reader', 'partial', 'station', []), 'a partial says where it comes from: the procedures flagged by their own reading are `reader`; a few airways with a source that a gesture can bring (rebuild) are `station`; `partialBy` only on a `partial`', what='partialBy')
     c.eq((kinds['am']['airways']['state'], kinds['am']['airways']['fallback'], kinds['ca']['airways']['state'], kinds['ca']['airways']['fallback'], kinds['fr']['airways']['fallback']), ('none', 'xplane-frozen', 'none', 'xplane', ''), 'a `none` with a fallback gives its source as a closed identifier: the frozen whole file (`xplane-frozen`) for a State with no official source of airways, the live network of the workstation (`xplane`) for Canada; none for a zone read', what='fallback')
-    bad = [(zn, k, f) for zn, ks in kinds.items() for k, v in ks.items() for f in v if f not in ('state', 'held', 'sense', 'items', 'flagged', 'known', 'cycle', 'fallback', 'partialBy', 'sources', 'gesture')]
+    bad = [(zn, k, f) for zn, ks in kinds.items() for k, v in ks.items() for f in v if f not in ('state', 'held', 'sense', 'items', 'flagged', 'known', 'sorts', 'cycle', 'fallback', 'partialBy', 'sources', 'gesture')]
     states = [(zn, k) for zn, ks in kinds.items() for k, v in ks.items() if v['state'] not in R.STATES or v['gesture'] not in R.GESTURES]
     c.eq((bad, states, [s for s in strings if '/' in s or chr(92) in s or s.endswith('.json')]), ([], [], []), 'only the closed fields; every state and gesture of the closed lists; no value is a path nor a file name', what='closed')
     derived = ('partialBy', 'fallback')      # the two facts derived from the same rows and layers
@@ -4622,3 +4622,85 @@ def k1221(c):
     big = [f'z{n:02d}' for n in range(61)]
     c.eq((check({'zones': ['fr', 'ie']}), check({'zones': []}), check({'zones': ['zz-unknown']}), check({'zones': 'fr'}), check({'zones': ['fr'], 'personal': []}), check({'zones': ['fr'], 'x': 1}), check({'zones': big}), check({}), check(None)),
          ({'zones': ['fr', 'ie']}, None, None, None, None, None, None, {}, {}), 'the argument is a closed list of known identifiers (1 to 60) and nothing else; no argument: all the zones, as before', what='the argument')
+
+
+@case('K1246', 'Scope of the maps, the two types of airspaces PER KIND of this workstation (SOG-0782 (b)): `base/scope` gives `kinds.airspace` (ENR 2: FIR, UIR, CTA, TMA, CTR, free route; the rest under `other`) and `kinds.prd` (ENR 5: P, R, D; TRA, TSA, MOA, W, A; the rest under `other`), counted from the spaces of an OFFICIAL source only (a `geojson` space is official in the zones us, ca and gb): `read` at the cycle in force, `partial` / `station` for an older cycle, `none` with the fallback `openaip` where only openAIP gives them, `reader-idle` where an official source is declared and nothing is held; the Readers column changes nothing here',
+      'K', static=True,
+      rule='SOG-0782 (b), the ergonomist (3 Dec 2026): two types, the same owed sorts for every State; on this workstation: official spaces at the cycle in force = read, an older cycle = partial (station), none with openAIP = none with the fallback; the proof of a kind is the Readers column and changes nothing here')
+def k1246(c):
+    RJ, _B, _AF, _DS = _mods()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import scope_rows as R
+    import scope_table as T
+    fn, _check = RJ.REGISTRY[('base', 'scope')]
+
+    def w(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+    sp = lambda t, src: {'type': t, 'src': src, 'name': f'INVENTED {t}'}
+    zones = {
+        'fr': ('2026-11-26', [sp('FIR', 'sia'), sp('UIR', 'sia'), sp('CTA', 'sia'), sp('TMA', 'sia'), sp('TMA', 'sia'), sp('CTR', 'sia'), sp('FRA', 'sia'), sp('RMZ', 'sia'), sp('SIV', 'sia'),
+                              sp('P', 'sia'), sp('R', 'sia'), sp('R', 'dircam'), sp('D', 'sia'), sp('TRA', 'sia'), sp('SUR', 'sia'), sp('CTR', 'openaip'), 'not a space', {'type': 5, 'src': 'sia'}]),
+        'gb': ('2026-11-26', [sp('FIR', 'aixm5'), sp('CTA', 'aixm5'), sp('R', 'aixm5'), sp('MOA', 'geojson'), sp('TRA', 'geojson')]),
+        'ca': ('2026-11-26', [sp('R', 'geojson'), sp('D', 'geojson'), sp('CTR', 'openaip')]),
+        'de': ('2026-11-26', [sp('CTR', 'openaip'), sp('D', 'openaip'), sp('W', 'openaip')]),
+        'es': ('2026-10-29', [sp('TMA', 'aixm5'), sp('P', 'aixm5')]),
+        'it': ('2026-11-26', [sp('CTR', 'geojson'), sp('D', 'xplane')]),
+        'us': ('2026-11-26', []),
+    }
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        for z, (cycle, spaces) in zones.items():
+            w(os.path.join(data, 'sia', 'base', z, cycle, 'airspaces.json'), {'schema': 2, 'data': spaces})
+        w(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'zones': {z: {'cycle': '2026-11-26', 'prefixes': [z.upper()]} for z in zones}})
+        answer = fn(RJ.Job('base', 'scope', {}), {}, {'data': data})
+    k = {z: {t: answer['zones'][z]['kinds'][t] for t in R.SPACE_TYPES} for z in zones}
+    fr, prd = k['fr']['airspace'], k['fr']['prd']
+    c.eq((answer['scope']['sorts'][-2:], list(answer['zones']['fr']['kinds'])[-2:]), (['airspace', 'prd'], ['airspace', 'prd']), 'the two types are two more sorts of the table', what='sorts')
+    c.eq((fr['state'], fr['held'], fr['sorts'], fr['sources'], fr['cycle'], fr['gesture'], 'partialBy' in fr),
+         ('read', 9, {'FIR': 1, 'UIR': 1, 'CTA': 1, 'TMA': 2, 'CTR': 1, 'FRA': 1, 'other': 2}, ['sia'], '2026-11-26', 'none', False),
+         'France, spaces of ENR 2: the counts by kind from the official spaces only (the openAIP CTR, a line that is no space and a type that is no text count nothing); read at the cycle in force', what='airspace')
+    c.eq((prd['state'], prd['held'], prd['sorts'], prd['sources']), ('read', 6, {'P': 1, 'R': 2, 'D': 1, 'TRA': 1, 'TSA': 0, 'MOA': 0, 'W': 0, 'A': 0, 'other': 1}, ['dircam', 'sia']),
+         'the zones P R D: the DIRCAM zone is official, SUR goes to `other` of prd', what='prd')
+    c.eq((k['gb']['airspace']['sources'], k['gb']['prd']['sources'], k['gb']['prd']['sorts']['MOA'], k['ca']['prd']['state'], k['ca']['prd']['sources'], k['ca']['airspace']['state'], k['ca']['airspace']['fallback']),
+         (['nats'], ['nats', 'ukmil'], 1, 'read', ['navcan'], 'none', 'openaip'), 'the source of a space is said by `src` and, for aixm5 and geojson, by the zone: nats and ukmil for the United Kingdom, navcan for Canada, whose spaces of ENR 2 come from openAIP only', what='sources')
+    es = k['es']['airspace']
+    c.eq((es['state'], es['partialBy'], es['gesture'], es['cycle'], es['sorts']['TMA']), ('partial', 'station', 'rebuild', '2026-10-29', 1), 'an older cycle: partial, of the workstation (to rebuild), the official spaces still counted', what='older cycle')
+    de, it, us = k['de'], k['it']['airspace'], k['us']
+    c.eq((de['airspace']['state'], de['airspace']['fallback'], de['airspace']['held'], de['airspace']['sources'], de['airspace']['gesture'] != 'none', de['prd']['fallback']),
+         ('none', 'openaip', 0, ['dfs'], True, 'openaip'), 'only openAIP: none with the fallback; the official source declared (dfs) stays said with its gesture', what='fallback')
+    c.eq((it['state'], it['fallback'], k['it']['prd']['fallback'], us['airspace']['state'], us['airspace']['sources'], us['prd']['state']),
+         ('none', '', 'xplane', 'reader-idle', ['faa', 'faaclass'], 'reader-idle'), 'a geojson of a zone with no official converter is nothing official; the spaces of X-Plane are a fallback; a zone with an official source and no space: a reader idle', what='unofficial and idle')
+    flat = [x for z in k.values() for t in z.values() for v in t.values() for x in (v if isinstance(v, list) else v.values() if isinstance(v, dict) else [v])]
+    c.eq(([x for x in flat if isinstance(x, str) and ('/' in x or chr(92) in x or x.endswith('.json'))], sorted({t['fallback'] for z in k.values() for t in z.values()})), ([], ['', 'openaip', 'xplane']), 'no path nor file name; the fallbacks of a closed list', what='closed')
+    c.eq((R.space_sort('TMA'), R.space_sort('SUR'), R.space_sort('GLD'), R.space_sort(None), R.space_sort('other'), R.SPACE_OWED),
+         (('airspace', 'TMA'), ('prd', 'other'), ('airspace', 'other'), None, ('airspace', 'other'), {'airspace': ('FIR', 'CTA', 'TMA', 'CTR'), 'prd': ('P', 'R', 'D')}), 'the boundary between the two types, and the owed sorts', what='boundary')
+
+
+@case('K1249', 'base/status carries `scopeSorts`, the list of the sorts that are measured (SOG-0782, asked by the screen): the very array of `scope.sorts` of `base/scope` (`scope_rows.SORTS`), a constant that is there in every successful answer, without a zone, without a base and when the table of the scope cannot be computed — no reading of a file more',
+      'K', static=True,
+      rule='SOG-0782 (the ergonomics relay and BUGS, 3 Dec 2026): the page writes its count line, its title and its quarters at the opening, before base/scope answers and even if it fails, and reads its kept table again when the list grows')
+def k1249(c):
+    RJ, BS, _AF, DS = _mods()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import scope_rows as R
+    import scope_table as T
+    scope, _check = RJ.REGISTRY[('base', 'scope')]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(os.path.join(data, 'sia', 'base'))
+        ctx = _ctx(DS, data)
+        _view, empty = _run(RJ, BS, 'status', {}, ctx)
+        _view, one = _run(RJ, BS, 'status', {'zones': ['fr']}, ctx)
+        listed = scope(RJ.Job('base', 'scope', {}), {}, {'data': data})['scope']['sorts']
+        real = T.build
+        T.build = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom'))
+        try:
+            _view, broken = _run(RJ, BS, 'status', {'zones': ['fr']}, ctx)
+            failed = scope(RJ.Job('base', 'scope', {}), {}, {'data': data})
+        finally:
+            T.build = real
+    c.eq((empty['ok'], empty['scopeSorts'], one['scopeSorts'], broken['scopeSorts']), (True, list(R.SORTS), list(R.SORTS), list(R.SORTS)), 'in every successful answer: no zone asked, one zone asked, and when the table of the scope fails', what='always there')
+    c.eq((listed, empty['scopeSorts'] == listed, failed['ok']), (list(R.SORTS), True, False), 'the very list of `scope.sorts`; a closed list of the sorts of the table (eight today, the two types of airspaces last)', what='same as base/scope')
+    c.eq((empty['scopeSorts'][-2:], empty['scopeSorts'] is R.SORTS, all(isinstance(x, str) for x in empty['scopeSorts'])), (['airspace', 'prd'], False, True), 'a copy of identifiers', what='closed')

@@ -7,7 +7,7 @@ Quatre états d'une sorte : `read` (lue sur ce poste), `partial` (lue en partie)
 """
 
 MIN_OFFICIAL = 20       # le seuil du moteur (engine.XPLANE_MIN_OFFICIAL, regen/xplane.MIN_OFFICIAL) : un État dont la base a moins de tronçons de voie n'a pas de réseau officiel
-SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground')
+SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground', 'airspace', 'prd')
 STATES = ('read', 'partial', 'reader-idle', 'none')
 GESTURES = ('none', 'read-procedures', 'deposit-file', 'rebuild', 'tick-personal', 'give-xplane-folder')      # SOG-0738 : `give-xplane-folder` : donner le dossier d'X-Plane (Données › X-Plane), seulement pour une zone de la RÉGION du repli dont les voies sont le jeu figé
 PROCEDURE_KINDS = (('sid', 'SID'), ('star', 'STAR'), ('approach', 'APP'))
@@ -50,13 +50,86 @@ def listed_row(airports, reader, gesture_if_idle, sources):
     return {'state': state, 'held': len(airports), 'sources': list(sources) if state != 'none' else [], 'gesture': gesture_if_idle if state == 'reader-idle' else 'none'}
 
 
+# ---- les deux types d'ESPACES (SOG-0782 (b), décision de l'ergonome du 3 déc. 2026) : « Espaces » = ENR 2 ; « Zones P R D » = ENR 5. Les sortes DUES sont les mêmes pour tout État (elles servent la colonne Lecteur, pas ce poste).
+SPACE_TYPES = ('airspace', 'prd')
+SPACE_SORTS = {'airspace': ('FIR', 'UIR', 'CTA', 'TMA', 'CTR', 'FRA', 'other'), 'prd': ('P', 'R', 'D', 'TRA', 'TSA', 'MOA', 'W', 'A', 'other')}      # les clés FERMÉES des comptes ; `other` : le reste du type (airspace : RMZ, TMZ, ATZ, SIV…)
+SPACE_OWED = {'airspace': ('FIR', 'CTA', 'TMA', 'CTR'), 'prd': ('P', 'R', 'D')}
+PRD_OTHER = ('SUR', 'PRN', 'CBA', 'MTR', 'FBZ', 'PJE')      # les autres zones d'ENR 5 (survol interdit, parcs, zones temporaires, routes militaires, parachutage) : comptées dans `other` de « prd »
+# La source d'un espace de la base (`src`) → la source OFFICIELLE qu'elle désigne, ou le repli. « geojson » ne dit pas de quel éditeur (FAA, NAV CANADA, UK Mil) : la zone le dit (limite acceptée par l'ergonome).
+OFFICIAL_SRC = {'sia': 'sia', 'dircam': 'dircam', 'dfs': 'dfs'}
+OFFICIAL_BY_ZONE = {'aixm5': {'gb': 'nats', 'es': 'enaire'}, 'geojson': {'us': 'faa', 'ca': 'navcan', 'gb': 'ukmil'}}
+SPACE_FALLBACKS = ('openaip', 'xplane')      # dans cet ordre de préférence
+
+
+def space_sort(raw):
+    """(type, sorte) d'un genre d'espace de la base (« TMA » → ('airspace', 'TMA') ; « SUR » → ('prd', 'other') ; « RMZ » → ('airspace', 'other')) ; None pour ce qui n'est pas un texte."""
+    if not isinstance(raw, str):
+        return None
+    for kind in SPACE_TYPES:
+        if raw in SPACE_SORTS[kind] and raw != 'other':
+            return kind, raw
+    return ('prd', 'other') if raw in PRD_OTHER else ('airspace', 'other')
+
+
+def space_source(src, zone):
+    """(source officielle | None, repli | None) d'un `src` d'espace de la base dans la zone `zone`."""
+    if not isinstance(src, str):
+        return None, None
+    if src in OFFICIAL_SRC:
+        return OFFICIAL_SRC[src], None
+    if src in OFFICIAL_BY_ZONE:
+        return OFFICIAL_BY_ZONE[src].get(zone), None
+    return None, src if src in SPACE_FALLBACKS else None
+
+
+def space_facts(items, zone):
+    """Les faits des espaces d'une zone (`items` : les données de airspaces.json, NON FIABLES) : { type: { sorts: { sorte: n d'espaces d'une source officielle }, sources: [identifiants officiels], fallback: 'openaip' | 'xplane' | '' } }."""
+    out = {k: {'sorts': {s: 0 for s in SPACE_SORTS[k]}, 'sources': set(), 'fallbacks': set()} for k in SPACE_TYPES}
+    for a in items if isinstance(items, list) else ():
+        if not isinstance(a, dict):
+            continue
+        got = space_sort(a.get('type'))
+        if got is None:
+            continue
+        kind, sort = got
+        official, fallback = space_source(a.get('src'), zone)
+        if official:
+            out[kind]['sorts'][sort] += 1
+            out[kind]['sources'].add(official)
+        elif fallback:
+            out[kind]['fallbacks'].add(fallback)
+    return {k: {'sorts': v['sorts'], 'sources': sorted(v['sources']), 'fallback': next((x for x in SPACE_FALLBACKS if x in v['fallbacks']), '')} for k, v in out.items()}
+
+
+def space_row(kind, f):
+    """Une sorte d'espaces, CE POSTE (la colonne Lecteur est indépendante : une sorte non prouvée côté lecteur n'y change rien) : `f` : { sorts, sources, fallback (voir space_facts), cycle, current, declared ([{ id, personal, hand }] : les sources officielles déclarées qui peuvent donner ce type) }.
+    `read` : des espaces d'une source officielle au cycle en vigueur ; `partial` : d'un cycle ancien (reconstruire : `station`) ; `none` avec repli : aucun officiel, des espaces d'un repli ; `reader-idle` : rien, une source officielle déclarée ; `none` sinon."""
+    sorts = f.get('sorts') or {s: 0 for s in SPACE_SORTS[kind]}
+    held = sum(sorts.values())
+    declared = f.get('declared') or []
+    cycle, current = f.get('cycle'), f.get('current')
+    wanted = 'tick-personal' if any(s.get('personal') for s in declared) else 'deposit-file' if any(s.get('hand') in ('only', 'fallback') for s in declared) else 'rebuild'
+    fallback = ''
+    if held:
+        old = bool(cycle and current and cycle < current)
+        state, gesture = ('partial', 'rebuild') if old else ('read', 'none')
+    else:
+        cycle = None
+        fallback = f.get('fallback') or ''
+        state = 'none' if fallback or not declared else 'reader-idle'
+        gesture = wanted if declared else 'none'
+    return {'state': state, 'held': held, 'sorts': dict(sorts), 'cycle': cycle, 'sources': list(f.get('sources') or []) if held else [s['id'] for s in declared], 'fallback': fallback, 'gesture': gesture}
+
+
 def zone_rows(f):
-    """Les six sortes d'une zone. `f` : { airways: { … voir airways_row }, airports, readers, record_sources (voir procedure_row), vfr: { airports, reader }, ground: { airports } }."""
+    """Les huit sortes d'une zone. `f` : { airways: { … voir airways_row }, airports, readers, record_sources (voir procedure_row), vfr: { airports, reader }, ground: { airports } }."""
     rows = {'airways': airways_row(f['airways'])}
     for key, kind in PROCEDURE_KINDS:
         rows[key] = procedure_row(kind, f)
     rows['vfr'] = listed_row(f['vfr']['airports'], f['vfr']['reader'], 'rebuild', f['vfr'].get('sources') or [])
     rows['ground'] = listed_row(f['ground']['airports'], False, 'none', f['ground'].get('sources') or [])      # la couche sol est lue par un outil du poste (proc_readers « aip-ground », sans zone) : jamais un geste du lanceur
+    for kind in SPACE_TYPES:
+        rows[kind] = space_row(kind, (f.get('space_types') or {}).get(kind) or {})
     return rows
 
 
