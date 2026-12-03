@@ -8333,7 +8333,7 @@ def _l102_compare(shots):
 
 
 @case('L102', 'Données: the screen has the FORM of the validated mockup (SOG-0262, lot D2) — a cycle header with its bar, small-caps headings with their help on the line, the map on the left with its legend in pastilles on one line, groups in a two-column grid with the open one framed in blue and its countries as tiles, the country sheet a sticky card on the right with a block per source, cells for the steps and buttons at the bottom, « À faire » folded as a framed block, « Publier » framed, the three folds with their counts',
-      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, screens4=True, night=False,
       rule='SOG-0262 D2 (the user refused the form of the lot A-D1 captures: « les captures ne reflètent pas ce que tu m\'avais vendu »): modules/data/maquette/liste_cycle.html and its three PNGs are the visual contract; the capture uses the real outlines, names, packs and catalogue of the repository with invented states')
 def l102(c):
     lang = c.lang
