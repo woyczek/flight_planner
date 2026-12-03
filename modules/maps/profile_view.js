@@ -580,8 +580,9 @@ export function profileEvents() {
   };
   /** La bulle du profil au point du curseur (x, y : px dans le profil). SOG-0790 (l'ergonome, 03/12) : un espace choisi est déjà nommé sur
    *  le profil (.mp-spsel, avec « Fiche ») : la bulle ne dit que les AUTRES espaces du point, pas de bulle s'il n'y en a pas, et elle reste
-   *  dans le tracé : à droite de l'axe vertical, au-dessus de la ligne du sol (les repères des axes restent lisibles) ; sans espace
-   *  choisi, elle est où elle était. */
+   *  dans le tracé : à droite de l'axe vertical, au-dessus du sol et de ses repères de distance (les repères restent lisibles) ; la même règle de
+   *  place sans espace choisi (l'ergonome, 03/12). */
+  const TICKS_PX = 18; // la rangée des repères de distance (police de 9 px posée à 7 px au-dessus du sol) : la bulle reste au-dessus
   const profTip = (x, y) => {
     const zones = MapsProfile.at(S.prof, S.cursor).zones,
       shown = S.selSpace ? zones.filter(z => z.a !== S.selSpace) : zones;
@@ -594,10 +595,10 @@ export function profileEvents() {
     const l = shown.map(z => MapsRender.sia(z)[0]);
     followTip(S.ptipEl, S.profBox, x, y, hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
       n: l.length - 2
-    })}` : l[1] || ''), S.selSpace ? {
+    })}` : l[1] || ''), {
       left: S.geo.padL,
-      bottom: S.geo.H - S.geo.padB
-    } : null);
+      bottom: S.geo.H - S.geo.padB - (S.geo.ticks?.length ? TICKS_PX : 0)
+    });
   };
   S.profBox.addEventListener('pointerleave', e => {
     pointSay(null);
