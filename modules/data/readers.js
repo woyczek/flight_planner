@@ -190,7 +190,7 @@ export function summaryHtml() {
         f: r.done,
         c: r.part.length,
         a: r.none.length
-      }))}</button>${on ? `<div class="d-rdmore" data-rd-more>${names.length ? `<p data-rd-begun>${esc(tt(TX.rd.sum.begun, {
+      }))}<span class="d-rdchev" aria-hidden="true"></span></button>${on ? `<div class="d-rdmore" data-rd-more>${names.length ? `<p data-rd-begun>${esc(tt(TX.rd.sum.begun, {
         s: names.join(', ')
       }))}</p>` : ''}${todo.length ? `<p data-rd-towrite>${esc(tt(TX.rd.sum.toWrite, {
         s: todo.join(', ')
