@@ -4,7 +4,7 @@
   "tool": "tools/recette_build.py",
   "at": "2026-12-03",
   "tests": 525,
-  "verdicts": 313
+  "verdicts": 315
  },
  "apps": [
   "pilote",
@@ -4998,10 +4998,16 @@
    },
    "test": "Après la relance du lanceur : Carburant, un vol de Londres Luton (EGGW) à Sarajevo (LQSA) au FL350, calcul de route. Attendu : plus de « calcul impossible » ; le statut « CONTRÔLE PARTIEL », la route jusqu'au dernier point connu (LATLO) puis un direct vers LQSA, et dans la revue une ligne en clair qui dit que la base n'a pas le réseau de cet État et d'où part le direct. Un vol habituel (par exemple EDDF → LFMN) donne la même route qu'avant.",
    "since": "2026-11-18",
-   "state": "reserve",
+   "state": "ok",
    "delivered": "2026-11-18T12:14:45Z",
-   "comment": "oui, mais refusé eurocontrol.",
-   "at": "2026-11-18T16:27:25Z"
+   "at": "2026-12-03T14:18:20Z",
+   "history": [
+    {
+     "verdict": "reserve",
+     "comment": "oui, mais refusé eurocontrol.",
+     "at": "2026-11-18T16:27:25Z"
+    }
+   ]
   },
   {
    "id": "SOG-0475",
@@ -5030,10 +5036,16 @@
    },
    "test": "Après la relance du lanceur : Carburant, vol EGLL → BIKF (Keflavik) au FL350, calcul de route. Attendu : une route en quelques secondes (et non « calcul impossible » après 15 s), environ 1 060 NM, avec dans la revue une ligne qui dit en clair qu'un direct d'environ 270 NM relie deux points sans liaison dans la base, au statut « contrôle partiel ».",
    "since": "2026-11-18",
-   "state": "ko",
+   "state": "ok",
    "delivered": "2026-11-18T20:15:10Z",
-   "comment": "« 1 écart aux règles » et « aucune variante connue. sanction immédiate. PROF204: RS: TRAFFIC VIA EGGXOCA IS ON FORBIDDEN ROUTE REF:[EUROEGGX1A] HF RADIO MANDATORY    PROF205: RS: TRAFFIC VIA BIRDFIR IS OFF MANDATORY ROUTE REF:[BI2022A] BIRDFIR NOT AVAILABLE    PROF204: RS: TRAFFIC VIA BIRDFIR IS ON FORBIDDEN ROUTE REF:[BI2023A] ANX2B BIRDFIR    ROUTE135: THE SID LIMIT IS EXCEEDED FOR AERODROME EGLL [EGLL5D] CONNECTING TO BIKF.    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:000:105. MAXIMUM IS 100 NM [EG1A]    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:105:245. MAXIMUM IS 0 NM [EG2A]    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:245:999. MAXIMUM IS 0 NM [EG3A]    ROUTE52: THE DCT SEGMENT EGLL (NOT AN ALLOWED FRA POINT BORDER BETWEEN EGTTNFRA:255:999 AND EGPXFRA RESTRICTION:EGEGPX500A)..BIKF (NOT AN ALLOWED FRA POINT BORDER BETWEEN EGPXFRA AND EGGXOCA:255:999 RESTRICTION:EGPXGX500A) IS FORBIDDEN. RESTRICTION: EGPX100A   ---- (FPL-CHECK01-IG -BE9L/L-SDGRWY/S -EGLL1835 -N0215F270 DCT -BIKF0442 BIBD -PBN/B2D2 DOF/261121 REG/FGLRZ)",
-   "at": "2026-11-21T18:34:29Z"
+   "at": "2026-12-03T14:18:20Z",
+   "history": [
+    {
+     "verdict": "ko",
+     "comment": "« 1 écart aux règles » et « aucune variante connue. sanction immédiate. PROF204: RS: TRAFFIC VIA EGGXOCA IS ON FORBIDDEN ROUTE REF:[EUROEGGX1A] HF RADIO MANDATORY    PROF205: RS: TRAFFIC VIA BIRDFIR IS OFF MANDATORY ROUTE REF:[BI2022A] BIRDFIR NOT AVAILABLE    PROF204: RS: TRAFFIC VIA BIRDFIR IS ON FORBIDDEN ROUTE REF:[BI2023A] ANX2B BIRDFIR    ROUTE135: THE SID LIMIT IS EXCEEDED FOR AERODROME EGLL [EGLL5D] CONNECTING TO BIKF.    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:000:105. MAXIMUM IS 100 NM [EG1A]    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:105:245. MAXIMUM IS 0 NM [EG2A]    ROUTE165: THE DCT SEGMENT EGLL..BIKF (1022 NM) IS TOO LONG FOR EGTTNFRA:245:999. MAXIMUM IS 0 NM [EG3A]    ROUTE52: THE DCT SEGMENT EGLL (NOT AN ALLOWED FRA POINT BORDER BETWEEN EGTTNFRA:255:999 AND EGPXFRA RESTRICTION:EGEGPX500A)..BIKF (NOT AN ALLOWED FRA POINT BORDER BETWEEN EGPXFRA AND EGGXOCA:255:999 RESTRICTION:EGPXGX500A) IS FORBIDDEN. RESTRICTION: EGPX100A   ---- (FPL-CHECK01-IG -BE9L/L-SDGRWY/S -EGLL1835 -N0215F270 DCT -BIKF0442 BIBD -PBN/B2D2 DOF/261121 REG/FGLRZ)",
+     "at": "2026-11-21T18:34:29Z"
+    }
+   ]
   },
   {
    "id": "SOG-0477",
@@ -6342,8 +6354,9 @@
    },
    "test": "Calcule une route qui traverse la Suisse au-dessus du plancher de la route libre : elle passe en route libre, au niveau demandé, sans palier inséré.",
    "since": "2026-11-26",
-   "state": "todo",
-   "delivered": "2026-11-26T21:29:47Z"
+   "state": "ok",
+   "delivered": "2026-11-26T21:29:47Z",
+   "at": "2026-12-03T14:18:20Z"
   },
   {
    "id": "SOG-0611",
@@ -6684,8 +6697,9 @@
    },
    "test": "Calcule plusieurs routes : aucun texte ne contient deux fois le même point de suite.",
    "since": "2026-11-26",
-   "state": "todo",
-   "delivered": "2026-11-26T21:29:47Z"
+   "state": "ok",
+   "delivered": "2026-11-26T21:29:47Z",
+   "at": "2026-12-03T14:18:20Z"
   },
   {
    "id": "SOG-0669",
