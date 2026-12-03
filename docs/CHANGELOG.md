@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Tests: D272 reads the date of the text in German as the suite writes it** (« 13.11.2026 », SOG-0789) — b896afa71 waited for « 13/11/2026 » in every language. Nothing changes on screen.
 - **Tests: three cases read the screen as it is written now** (D271, D272: the date of the text « 13/11/2026 », SOG-0789; F295: « Engine text, in French: … » with a capital where the mention opens the line, SOG-0788) — nothing changes on the screen.
 - **Map: the dates of the source of an airspace's sheet in the writing of the suite** (SOG-0789, time 1; case D279; `modules/maps/lv.js` `dayText`) — « texte du cycle 2026-11-27 (2026-11-26) » is now « texte du cycle 27/11/2026 (26/11/2026) ».
 - **Map: one title for the published remarks of an airspace, true for every source** (the ergonomist, 3 Dec 2026; case D279; `modules/maps/texts.js` `spRemarks`) — « Conditions et remarques de l'AIP » was false on the sheets of NAV CANADA, UK Mil and openAIP; it is now « Conditions et remarques publiées » (×4), the line « Source : … » below says where the text comes from.
