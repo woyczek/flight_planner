@@ -727,7 +727,14 @@
       ctx.moveTo(padL, y);
       ctx.lineTo(W - padR, y);
       ctx.stroke();
-      ctx.fillText(a >= 10000 && a % 1000 === 0 ? `FL ${a / 100}` : `${a} ft`, padL - 6 * scale, y);
+      // SOG-0785 (l'ergonome, 03/12) : « Un niveau de vol s'écrit « FL100 » partout » — par l'écrivain unique des limites (frame/lib/vlimit.js)
+      ctx.fillText(window.SogVlimit.boundText(a >= 10000 && a % 1000 === 0 ? {
+        kind: 'fl',
+        value: a / 100
+      } : {
+        kind: 'ft',
+        value: a
+      }), padL - 6 * scale, y);
     }
     // SOG-0694, SOG-0722 (l'ergonome, 28/11) : le plafond de l'aéronef (la fiche) est un trait SEUL, sans texte, à SA hauteur quand il tombe dans l'échelle (jamais un trait à une hauteur fausse), d'un gris plus soutenu
     // que la grille, DERRIÈRE tout le reste (le trait du vol, les étiquettes TOC / TOD) ; ses mots ont une seule place, le bord haut hors du cadre (plus bas, après le cadre)
