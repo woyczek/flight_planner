@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - **Tests: D272 reads the date of the text in German as the suite writes it** (« 13.11.2026 », SOG-0789) — b896afa71 waited for « 13/11/2026 » in every language. Nothing changes on screen.
+- **Map: the type of a space is written once** (SOG-0794, case F393) — the sheet of a space, the list of the point and the stack of the levels no longer write « TMA TMA 6 TEST » when the name carries the type.
 - **Fuel: the computed climb limit said in the four languages** (SOG-0680, case F330) — the line under Level and the card of a route no longer show the French on an English, German or Spanish screen; « ceiling » stays for the declared ceiling.
 - **Docs: the contract of `sia(airspace, word)` in the SPEC of the Map** — what a call without the word gives (the letter alone).
 - **Map: « classe D » in the tooltips and the label of a space without type too** (case F390) — the tooltips of the map and of the profile and the label of the chosen space write « AQUITAINE 3 SFC|FL065 classe D » instead of « … D », read as a danger area; spaces with a type are unchanged.

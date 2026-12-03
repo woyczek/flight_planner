@@ -1222,7 +1222,9 @@ cursor until all fingers are up.
   under the chart `spaceCardHtml(a)` (`lv.js`) — a click, not a hover: no hover on a finger, and conditions run to several lines. Lines:
   name and type (a **P says « prohibited »**; a type code the base does not know, « OTHER » — a space published without kind, openAIP
   type 0, geojson reader 36 — is not written: « AQUITAINE 3 · espace aérien », and the same in the list of the point, the tooltips and the
-  label of the profile: `MapsRender.shownType`, the one writer), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
+  label of the profile: `MapsRender.shownType`, the one writer; the name with its type is written by `MapsRender.typed` alone — the
+  type once, never « TMA TMA 6 TEST » when the name carries it, SOG-0794 — in the sheet, the list of the point, the title of a block of
+  the stack, « Aussi ici » and the tooltips), limits and class, the activation published (`act`: AZBA, NOTAM; `azba`), the hours (`hours` /
   `sched`, when the base carries them: else no line: a field the record does not carry writes none, SOG-0462), AIP conditions and
   remarks (`rem` / `remarks`) as published, unit and frequency (`admin` · `info`), source and the base's cycle date (SOG-0789: « Source : » and AeroDB's `publisher`, closed list,
   « openAIP (communautaire) » for openAIP; absent or outside the list « Source non nommée »; never `src`, a reader's family that can be a format), and for R, D,
