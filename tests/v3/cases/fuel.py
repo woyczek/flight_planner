@@ -9531,7 +9531,8 @@ def f295(c):
         'en': {'v': 'breaks 4 known rules', 'u': 'Cannot be verified: 9 points', 'c': 'No violation found',
                'gv': 'Known rules broken', 'gu': 'See why', 'more': 'and 2 others',
                'lines': ['LUGEN–NEPIX: RAD rule not met (XX9001)', 'Route prohibited by the RAD (XX9002)',
-                         'Arrival at LFML: direct of 48.5 NM from NEPIX, limit 30 NM (RAD XX9003)', 'engine text, in French: ' + _F295_YOYO,
+                         'Arrival at LFML: direct of 48.5 NM from NEPIX, limit 30 NM (RAD XX9003)',
+                         'Engine text, in French: ' + _F295_YOYO,   # SOG-0788: the mention opens the line, a capital (d9c6df0af)
                          'Departure from LFRS: direct of 12 NM — RAD limit not read for this aerodrome',
                          'No airway in the base between LUGEN and NEPIX: direct of 61 NM']},
         'de': {'v': 'verletzt 4 bekannte Regeln', 'u': 'Nicht prüfbar: 9 Punkte', 'c': 'Keine Verstöße gefunden',
@@ -9544,7 +9545,7 @@ def f295(c):
         'es': {'v': 'infringe 4 reglas conocidas', 'u': 'No verificable: 9 puntos', 'c': 'No se encontró ninguna infracción',
                'gv': 'Reglas conocidas infringidas', 'gu': 'Ver por qué', 'more': 'y 2 otros',
                'lines': ['LUGEN–NEPIX: regla del RAD no respetada (XX9001)', 'Ruta prohibida por el RAD (XX9002)',
-                         'Llegada a LFML: directo de 48,5 NM desde NEPIX, límite 30 NM (RAD XX9003)', 'texto del motor, en francés: ' + _F295_YOYO,
+                         'Llegada a LFML: directo de 48,5 NM desde NEPIX, límite 30 NM (RAD XX9003)', 'Texto del motor, en francés: ' + _F295_YOYO,
                          'Salida de LFRS: directo de 12 NM — límite del RAD no leído para este aeródromo',
                          'Ninguna aerovía en la base entre LUGEN y NEPIX: directo de 61 NM']}}[c.lang]
     zero = {'fr': '0 écart contrôlé', 'en': '0 checked deviations', 'de': '0 geprüfte Abweichungen', 'es': '0 desviaciones controladas'}[c.lang]

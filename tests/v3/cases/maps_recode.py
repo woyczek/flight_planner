@@ -9612,7 +9612,8 @@ def d271(c):
     c.ok('LFR12' in txt(fr) and 'MONT SAINT MICHEL' in txt(fr) and re.search(r'LFR12\s*</b>\s*—\s*MONT SAINT MICHEL|R LFR12.{0,20}MONT SAINT MICHEL', fr) , fr[:260], 'the usual name is beside the code, as published')
     c.ok('Tir à munitions réelles. / Live firing.' in fr and 'CDC TOURS tel 02 47 00 00 00. / Contact before entering.' in fr, fr[:300], 'the nature of the danger and the authority are shown as the SIA words them (French then English, in the same cell)')
     c.ok(all(isinstance(v, list) and len(v) == 4 and all(v) for v in r['labels'].values()), str(r['labels']), 'the three new words exist in the four languages')
-    c.ok('2026-11-13' in fr, fr[:200], 'the cycle of the text (ed) is in the source line')
+    c.ok({'de': '13.11.2026'}.get(c.lang, '13/11/2026') in fr, fr[:200], 'the cycle of the text (ed) is in the source line, in the writing of '
+         'the suite (SOG-0789)')
     c.ok('<script' not in r['evil'] and '<img' not in r['evil'] and '<b>bold' not in r['evil'] and ('&amp;' in r['evil'] or '&#38;' in r['evil']) and not re.search(r'<[^>]*onerror', r['evil']), r['evil'][:300], 'every external text is cleaned then escaped: no tag survives from uname, nat or auth, the ampersand and the quotes are escaped')
     oth = r['other']
     c.ok(('communautaire' in oth or 'community' in oth or 'Gemeinschaft' in oth or 'comunidad' in oth) and not re.search(r'undefined|null', oth), oth[:260], 'openAIP is said community-maintained; nothing is invented for the fields the record does not carry')
@@ -9648,7 +9649,7 @@ def d272(c):
         _open_space_from_profile(c, f"() => {{ const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && k.textContent.includes({check!r}) }}", f'the window of the {name} zone opens')
         t = c.js("() => document.querySelector('.mp-sp-card').textContent")
         if want == 'R':
-            c.ok('MONT SAINT MICHEL' in t and 'Tir à munitions réelles' in t and 'CCER BORDEAUX' in t and '0700-1600' in t and '2026-11-13' in t, t, 'the France zone: usual name, nature of the danger, authority, hours, the cycle')
+            c.ok('MONT SAINT MICHEL' in t and 'Tir à munitions réelles' in t and 'CCER BORDEAUX' in t and '0700-1600' in t and '13/11/2026' in t, t, 'the France zone: usual name, nature of the danger, authority, hours, the cycle')
         else:
             c.ok('ENAIRE' in t and 'Actividad aérea' in t and not re.search(r'undefined|null', t), t, 'the other State: the manager and the remarks it carries, nothing invented')
         c.shot(f'D272_{name}_{c.width}.png')
