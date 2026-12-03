@@ -4433,6 +4433,12 @@ def f386(c):
         c.shot('F386_standard_390_fr_axis.png')
 
 
+# the texts drawn on the canvas of the profile only (`.mp-pc`), from the page's start (an init script): window.__pt
+_PROF_TEXTS_INIT = """(() => { const o = CanvasRenderingContext2D.prototype.fillText; window.__pt = [];
+  CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { if (this.canvas && this.canvas.classList && this.canvas.classList.contains('mp-pc')) {
+    if (window.__pt.length > 3000) window.__pt.splice(0, 1500); window.__pt.push(String(t)) } return o.call(this, t, x, y, w) } })()"""
+
+
 _F391_GEO_JS = """() => { const S = window.__mp.S, q = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] },
   b = document.querySelector('.mp-spsel'), sp = b && b.querySelector('span'), btn = b && b.querySelector('[data-spfiche]');
   return { prof: q(S.profBox), head: q(S.dheadEl), panel: q(S.dataEl), map: q(S.box), shown: !!b && !b.hidden, band: b && !b.hidden ? q(b) : null,
@@ -4449,6 +4455,7 @@ def f391(c):
     zones = [{'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]},
              {'type': 'D', 'cls': '', 'name': _F387_LONG, 'key': 'LFD8', 'lower': 'FL055', 'upper': 'FL095', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.6, 1.0)]}]
     w = c.width
+    c.page.add_init_script(_PROF_TEXTS_INIT)
 
     def open_():
         c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
@@ -4468,7 +4475,13 @@ def f391(c):
     a = c.js(_F391_GEO_JS)
     c.eq(a['shown'], False, 'nothing chosen: no band', what='band before')
     c.shot(f'F391_standard_{w}_fr_before.png')
+    c.js("() => { window.__pt = []; return true }")
     b = choose('the D (long name) is chosen')
+    drawn = c.js("() => window.__pt.slice()")
+    # the ergonomist (3 Dec 2026, on 35eb0a0cc): the chosen space has no label in the plot, its band names it (red before: its label drawn)
+    c.ok(drawn and not any('AQUITAINE' in t for t in drawn), str([t for t in drawn if 'AQUITAINE' in t or '61' in t][:6]),
+         'the chosen space: no label in the plot (the band names it, the thick outline designates it)')
+    c.ok(any('61' in t for t in drawn), str(drawn[:40]), 'a space not chosen keeps its label (« R 61 »)')
     c.ok(b['shown'] and not b['inPlot'], str(b), 'the band is a line of its own, out of the plot (red before: laid over its top)')
     c.ok(b['band'][1] >= b['head'][3] - 1 and b['band'][3] <= b['prof'][1] + 1, str(b), 'between the toolbar and the plot')
     c.ok(_F387_LONG in b['name'] and not b['cut'], str(b), 'the name is whole: it wraps, no « … »')
@@ -4511,6 +4524,7 @@ _F387_LONG = 'AQUITAINE PARTIE OUEST DE TEST POUR UNE LIGNE LONGUE 8'
       rule='the ergonomist 3 Dec 2026 (SOG-0790, through the relay): the name of the chosen space was said twice (the label with « Fiche » and '
            'the tip), the tip covered the marks of the axis and cut the limits (« SFC|2000 A… »)')
 def f387(c):
+    c.page.add_init_script(_PROF_TEXTS_INIT)
     ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
     r61 = {'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]}
     d8 = {'type': 'D', 'cls': '', 'name': _F387_LONG, 'key': 'LFD8', 'lower': 'FL055', 'upper': 'FL095', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.6, 1.0)]}
@@ -4537,6 +4551,13 @@ def f387(c):
     open_([r61, d8])
     crossed = c.js(_F387_CROSSED_JS)
     c.ok(any('AQUITAINE' in x for x in crossed), str(crossed), 'the profile crosses the R and the D')
+    # the label of a space not chosen: a landmark never wider than its box — the long name cut by « … » (red before: the whole name, wider
+    # than the band); the number of the R as it is
+    drawn = c.js("() => window.__pt.slice()")
+    lab = [t for t in drawn if t.endswith('…') and _F387_LONG.startswith(t[:-1])]
+    c.ok(lab and not any(_F387_LONG in t for t in drawn), str(lab[:4] or [t for t in drawn if 'AQUITAINE' in t][:2]),
+         '(c) the long name cut by « … » at the width of its box, never whole')
+    c.ok(any(t in ('R 61', '61') for t in drawn), str([t for t in drawn if '61' in t][:4]), '(c) « R 61 » unchanged')
     t = hover(5000)
     c.ok(not t['hidden'] and 'R 61' in t['text'] and 'AQUITAINE' in t['text'], str(t), '(c) nothing chosen: the tip names the spaces of the point')
     c.ok(not t['cut'], str(t), '(c) its lines wrap, none is cut')
