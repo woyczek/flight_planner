@@ -1085,7 +1085,7 @@ Three places count, in this order: printed on the table; printed in the document
 
 `tools/proc_rnp_star_rows.py` accepts normalized text rows of fixed STAR/RNP
 coding columns and their same-page DMS appendix. `detect(rows)` recognises the
-headings; `read(rows)` returns exactly `{kind, tables, warnings}` with STAR tables
+headings; `read(rows)` returns `{kind, tables, warnings}`, plus optional bounded `refused`, with STAR tables
 of `{title, kind, name, runways, transition, legs}`. Legs use only the common
 contract fields; list order supplies their sequence, without an extra `seq` key.
 The module does not set a
@@ -1113,6 +1113,10 @@ common integration, never to this reader; the reader emits neither `status` nor
 `doubt`. A warning surviving the record-builder boundary alone does not prove
 that this policy is implemented.
 
+Structured unread cells and refused routes follow the common procedure contract. A kept table with at least one printed altitude or speed cell that remains untyped carries `partial: {read: ['coded-legs', 'printed-fields'], unread: ['cells']}`. Its scoped warnings are unchanged; another unaffected table receives no flag. An empty/dash cell or a page-level missing-datum warning does not set `cells`. The reader emits no status/doubt and does not change the accepted signed constraint semantics.
+
+A recognised route whose units, branch or point/leg counts cannot be read is not returned as a table: its whitespace-normalized printed name enters `refused`, including an explicitly printed ATC qualifier, and its warnings survive. If a valid family title is recognised but the heading units fail, recognised route names before the appendix/holding boundary are still reported as refused. An unrelated page does not invent refused names. At most 128 names of at most 64 characters are returned; limits are refused, not truncated. Exact serialized-output accounting includes the empty envelope, optional key, separators, partial tables, warnings and refused names.
+
 Input is bounded to 10,000 rows and 1,000,000 characters, with at most 128 route
 identities and 256 legs per route. Returned compact JSON (ensure_ascii=False) is
 bounded to 1,000,000 characters. Warning text is charged on append and table JSON
@@ -1132,7 +1136,7 @@ the fabrication rules and sources.json references of the procedure-fixture
 README. They are not registered capability proofs. Runtime registration,
 assigned wrappers, domain mapping and warning-to-doubt policy belong to AeroDB.
 
-**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered yet.** A printed cell that the module does not turn into a value stays unknown and is said in a warning (the section above). A branching still needs: the module to say it by the fields of « What a procedure reader did not keep » (`partial` with `cells`; `refused`), which this delivery does not return; and the caller that sets the doubt and reads `refused`, with a case red before. The caller makes up for none of it by reading the column a second time. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
+**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered yet.** A printed cell that the module does not turn into a value stays unknown and is said in a warning (the section above). A branching still needs: the module to say it by the fields of « What a procedure reader did not keep » (`partial` with `cells`; `refused`), and the caller that sets the doubt and reads `refused`, with a case red before. The caller makes up for none of it by reading the column a second time. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
 
 ### Controlled openAIP polygons with an unspecified kind
 
