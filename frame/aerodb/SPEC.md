@@ -992,7 +992,8 @@ Three different things, each said its own way. **The caller never reads the text
 
 ### Who writes what
 
-- **The AUTHOR of a reader delivers NEW files, plus the section of this SPEC that states the contract of the module and its CHANGELOG line under the current title; no generated file and no line of registration.** The new files are the module of the reader (for a route family also the profile of the State and its case file, as in « What a State adds »), its invented pages and its tests. A generated file is never delivered: the help bundle `apps/aide/docs_bundle.js` is one, and it would conflict at every rebase (AeroDB regenerates it when the files are taken in). **The author registers nothing**: no import, no entry of `LAYOUTS`, no line of `TABLE` or of `CASE_FILES`, no entry of a register, no line in any other existing file of code, of cases or of tables.
+- **The AUTHOR of a reader delivers NEW files, or the correction of a module that is theirs, made from its version on `v3`; plus the section of this SPEC that states the contract of the module and its CHANGELOG line under the current title; no generated file and no line of registration.** The new files are the module of the reader (for a route family also the profile of the State and its case file, as in « What a State adds »), its invented pages and its tests. A generated file is never delivered: the help bundle `apps/aide/docs_bundle.js` is one, and it would conflict at every rebase (AeroDB regenerates it when the files are taken in). **The author registers nothing**: no import, no entry of `LAYOUTS`, no line of `TABLE` or of `CASE_FILES`, no entry of a register, no line in any other existing file of code, of cases or of tables.
+- **In this SPEC the section of a module is its author’s** (what it reads, the printed constraints, its bounds, its positions) and takes the place of what AeroDB had written of the module at its intake; the common shape of a procedure layout (`partial`, `refused`), the conditions of a branching and the doubt are AeroDB’s.
 - **AeroDB writes** every line in an existing file (the lines of « Where the analyser of a procedure layout lives », `TABLE`, `CASE_FILES`), the coordinator, the capture of the grid pages in the common part, the wiring to the profile, the proof case of the register, the wrapping of the author's test files, the case domains, the generated tables and files (the help bundle among them), the parser version and the line of gain.
 
 ### Intake without a second reading: the five points
@@ -1002,7 +1003,7 @@ A module of an author is taken into the branch without a review of its substance
 1. **returns exactly the shape of its contract**, nothing more;
 2. **bounds what it takes AND what it returns**, each with a case at the limit;
 3. **is proved both ways on invented pages, positions included**; « both ways » includes that nothing printed disappears without a warning (a printed cell that the reader does not turn into a value leaves the value unknown AND says so in `warnings`);
-4. **adds new files only** (the SPEC section of the module and its CHANGELOG line apart; no generated file);
+4. **adds new files only, or corrects a module of the same author from its version on `v3`** (the SPEC section of the module and its CHANGELOG line apart; no generated file);
 5. **comes with a SPEC section that states a durable rule**, not the history of a delivery (the history goes to `DECISIONS.md`).
 
 A module that does not hold the five yet stays on the author's side: it is not refused, it enters when it holds them. A module taken in is not yet a capability: registering and wiring are AeroDB's, and the register says capability only for what is proved, with positions. The review of the security session for every change of `tools/` is not replaced by these points.
@@ -1038,15 +1039,58 @@ Three places count, in this order: printed on the table; printed in the document
 - **Nothing of the author's workstation or documents** enters the repository: no retained original, path, hash, private name, count, inventory or witness figure, in code, documents, `DECISIONS.md`, commits or cases.
 - **A commit that changes a contract** (a reader, an output, a bound, a closed table) changes this SPEC in the same commit.
 
-### The non-serial RNP STAR rows (`tools/proc_rnp_star_rows.py`; taken in, nothing registers it)
+### Non-serial RNP STAR rows and coordinate appendix
 
-`detect(rows)` recognises one STAR RNP 1 runway title and the fixed headings of the coding columns with their units; `read(rows)` returns `{ kind: 'STAR', tables, warnings }`, a table being exactly `{ title, kind, name, runways, transition, legs }` and a leg `{ id, leg, lat, lon, alt, kt, crs, true, nm, turn, over, remark }` (this delivery also numbers its legs `seq`, outside the shape: nothing reads it). It reads the coded branches that carry no serial number and the DMS appendix of the same page. An empty fly-over cell stays unknown; a printed availability condition (ATC discretion) stays in `remark` and is said in a warning; a branch with an unread row is left out and named, the others are kept.
+`tools/proc_rnp_star_rows.py` accepts normalized text rows of fixed STAR/RNP
+coding columns and their same-page DMS appendix. `detect(rows)` recognises the
+headings; `read(rows)` returns exactly `{kind, tables, warnings}` with STAR tables
+of `{title, kind, name, runways, transition, legs}`. Legs use only the common
+contract fields; list order supplies their sequence, without an extra `seq` key.
+The module does not set a
+record status, register a layout, write a file or implement geometry policy.
 
-**Bounds**: input of at most 10,000 rows and 1,000,000 characters, 128 route identities, 256 legs per route; returned JSON of at most 1,000,000 characters (`ensure_ascii=False`, compact separators), warnings and tables counted while they are built; a case near the input bound ends in 5 seconds. It refuses only by `ValueError` (a bound, a route identity printed twice, two datums declared at the same level). No optional library, no child.
+**Printed constraints.** Altitudes with an explicit `+`, `-` or `@` operator are
+respectively a minimum, maximum or exact value in feet (`FL` is multiplied by
+100). An unsigned altitude, including an unsigned flight level, has no
+interpreted relation: `alt` stays None. No relation is inferred from a number
+alone. The speed form `-n` is a maximum in the printed kt column and supplies
+`kt=n`; unsigned, `+n` and `@n` speed forms are not interpreted by this reader
+and leave `kt` None. A dash alone means no printed constraint.
 
-**Positions**: only when WGS84 is declared on the coordinate table, or else in a line of the same page, the table first. Otherwise `lat` / `lon` are `None` and a warning says it; another datum is never transformed; an identifier with an unread, invalid or contradictory coordinate row has no position anywhere. The module takes no datum declared by a profile.
+Every non-dash altitude or speed cell that is not transformed into a typed value
+produces a warning with the route, point identifier, field and exact normalized
+cell. It must not be silently treated as an absent constraint. The leg and its
+other readable fields, including position, are retained. The stable warning form
+is `ROUTE: POINT unread altitude cell: CELL` or `ROUTE: POINT unread speed cell: CELL`.
+Warnings use the normal output budget. A malformed or out-of-range coding row
+reports an unread branch instead of bridging it. Missing fly-over flags stay
+unknown; applicability qualifiers stay warnings, not unconditional availability.
 
-**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered as the module stands**: a printed altitude without a sign (« 5000 ») comes out empty and no warning says it. The author’s next delivery leaves such a cell (a speed too) unknown AND adds a warning, proved both ways (« +6400 » is read; « 5000 » stays unknown, with its warning); the security session reads the changed file again. The caller does not make up for it: two readings of one cell end up contradicting each other. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
+Warning-to-record policy belongs to the
+common integration, never to this reader; the reader emits neither `status` nor
+`doubt`. A warning surviving the record-builder boundary alone does not prove
+that this policy is implemented.
+
+Input is bounded to 10,000 rows and 1,000,000 characters, with at most 128 route
+identities and 256 legs per route. Returned compact JSON (ensure_ascii=False) is
+bounded to 1,000,000 characters. Warning text is charged on append and table JSON
+before retention; overflow raises ValueError. Invented tests cover exact input
+limits and one over, the output bound, both constraint interpretations and
+unknowns, positions and a 5-second near-limit budget. No optional library or child
+call is required.
+
+WGS84 positions require an explicit table or same-page document declaration,
+with the table taking precedence. Otherwise lat/lon remain None with a warning;
+other datums are not transformed. Conflicting positions or unread coordinate
+rows invalidate every occurrence of the identifier. Any profile datum context
+must be provided and checked by the coordinator before it can be used.
+
+Unregistered author fixtures remain under tests/fixtures/procedure_authors with
+the fabrication rules and sources.json references of the procedure-fixture
+README. They are not registered capability proofs. Runtime registration,
+assigned wrappers, domain mapping and warning-to-doubt policy belong to AeroDB.
+
+**A branching of this module** must (each condition held by a case that is red before the branching): place its entry before `icao-tab`, which reads the same page, with `positions: 'required'`; catch its `ValueError` page by page, so that one page never drops an aerodrome; say that `ValueError` as a refusal of the page; never fill from a coordinate list a position that this module refused (another datum, a contradiction): the suite never shows a position that the reader judges false; cut the unread rows that the module quotes in its warnings (the caller bounds what it keeps and shows); and enter the register only with the commit that proves it both ways, positions included (datum printed, positions; datum absent, none). **It is not registered yet.** A printed cell that the module does not turn into a value stays unknown and is said in a warning (the section above). A branching still needs: the module to say it by the fields of « What a procedure reader did not keep » (`partial` with `cells`; `refused`), which this delivery does not return; and the caller that sets the doubt and reads `refused`, with a case red before. The caller makes up for none of it by reading the column a second time. Until the datum declared by the AIP is built (« The datum of a position »), a page that declares none gives no position.
 
 ### Bounds required by the security review
 

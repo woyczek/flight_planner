@@ -3,6 +3,8 @@
 Input <= 10000 rows / 1000000 characters; <=128 routes and <=256 legs/route.
 Returned JSON <=1000000 characters, charged before each table is retained.
 No IO, State dispatch, status setting or independent geometry policy.
+A printed constraint that cannot be typed stays None with a scoped warning;
+its missing operator is never guessed from the column heading.
 """
 import json
 import re
@@ -15,7 +17,7 @@ MAX_OUTPUT_CHARS=1000000
 _TITLE=re.compile(r'^STAR RNP\s*1 RWY\s*((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?)\s*[-–]\s*[^\r\n]{1,120}$')
 _NAME=re.compile(r'^([A-Z][A-Z0-9]{1,5}) ([0-9][A-Z])(?: \((ATC Discretion)\))?$')
 _NUM=r'[0-9]{1,3}(?:[.][0-9]{1,3})?'
-_LEG=re.compile(r'^(IF|TF|CF|DF) ([A-Z][A-Z0-9]{1,6}) (?:(Y|N|-) )?(-|'+_NUM+r'\s*\('+_NUM+r'\)) (-) (-|'+_NUM+r') (L|R|-) ([+@-]?(?:FL\s*[0-9]{2,3}|[0-9]{2,5})|-) (-|[0-9]{2,3}|-[0-9]{2,3}) RNP 1$')
+_LEG=re.compile(r'^(IF|TF|CF|DF) ([A-Z][A-Z0-9]{1,6}) (?:(Y|N|-) )?(-|'+_NUM+r'\s*\('+_NUM+r'\)) (-) (-|'+_NUM+r') (L|R|-) ([+@-]?(?:FL\s*[0-9]{2,3}|[0-9]{2,5})|-) (-|[+@-]?[0-9]{2,3}) RNP 1$')
 _PAIR=re.compile(r'^([A-Z][A-Z0-9]{1,6}) ([0-9]{2})°\s*([0-9]{2})[’\'′]([0-9]{2}(?:[.][0-9]{1,4})?)[”"″]([NS])\s*[-–]?\s*([0-9]{3})°\s*([0-9]{2})[’\'′]([0-9]{2}(?:[.][0-9]{1,4})?)[”"″]([EW])$')
 
 
@@ -101,10 +103,15 @@ def read(rows):
                 a=re.fullmatch(r'([+@-]?)(FL)?\s*([0-9]{2,5})',alt);value=int(a[3])*(100 if a[2] else 1)
                 if not 0<value<=100000:bad=True;break
                 if a[1]:altitude={'type':{'+':'min','-':'max','@':'at'}[a[1]],'ft':value}
-            kt=None if speed=='-' else int(speed.lstrip('-'))
-            if kt is not None and not 30<=kt<=600:bad=True;break
+                else:warn(name[0]+': '+ident+' unread altitude cell: '+alt)
+            kt=None
+            if speed!='-':
+                value=int(speed.lstrip('+@-'))
+                if not 30<=value<=600:bad=True;break
+                if speed.startswith('-'):kt=value
+                else:warn(name[0]+': '+ident+' unread speed cell: '+speed)
             pos=points.get(ident) if datum=='WGS84' else None
-            legs.append({'seq':len(legs)+1,'id':ident,'leg':term,'lat':pos[0] if pos else None,'lon':pos[1] if pos else None,
+            legs.append({'id':ident,'leg':term,'lat':pos[0] if pos else None,'lon':pos[1] if pos else None,
                          'alt':altitude,'kt':kt,'crs':crs,'true':true,'nm':distance,'turn':turn if turn!='-' else None,'over':True if fly=='Y' else None,'remark':name[3] or ''})
             if len(legs)>MAX_LEGS:raise ValueError('STAR leg bound')
         if bad or len(legs)<2:warn(name[0]+': unread STAR row or counts');continue
