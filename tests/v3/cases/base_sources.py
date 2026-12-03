@@ -4006,7 +4006,7 @@ def k522(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         data.mkdir()
-        _gain_zone(data, ST, BA, 'fr', 28, cur, [f'zones/fr/enr51_fr_{cur}.json'])      # the French sources there, read by the reader 28
+        _gain_zone(data, ST, BA, 'fr', 28, cur, [f'XML_SIA_{cur}.xml', f'AIXM4.5_all_FR_OM_{cur}.xml', f'zones/fr/enr51_fr_{cur}.json'])      # the French sources there (the SIA, SOG-0791: its lines of gain are carried by its files), read by the reader 28
         _gain_zone(data, ST, BA, 'gb', 30, cur, ['zones/gb/EG_AIP_DS_FULL_20261001.xml'])
         _gain_zone(data, ST, BA, 'it', 30, cur, ['openaip/it_apt.geojson'])             # a country no line of the table names
         _gain_zone(data, ST, BA, 'se', 28, cur, ['openaip/se_asp.geojson'])             # openAIP airspaces, read by the reader 28
@@ -4068,7 +4068,7 @@ def k1111(c):
             SB.write_record(str(data), zone, cycle=cur, builtAt='2026-12-02T10:00:00Z', parserVersion=version, personal=list(personal), inputs=SB.signature(SB.inputs_of(str(data), zone, list(personal)), None))
         built('cz', 31, ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'])      # a file of ANSCR only (personal licence)
         built('sk', 31, ['zones/sk/lps_sk_enr_2026-11-26_2026-12-01.geojson', 'openaip/sk_asp.geojson'])      # LPS (personal) AND openAIP (not): the gain of version 32 rests on LPS only
-        built('fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])      # a source that is not personal
+        built('fr', 28, [f'XML_SIA_{cur}.xml', f'AIXM4.5_all_FR_OM_{cur}.xml', f'zones/fr/enr51_fr_{cur}.json'])      # sources that are not personal
         ctx = {'data': str(data), 'downloads': lambda: []}
 
         def read(personal, zones=('cz', 'sk', 'fr')):
@@ -4331,7 +4331,8 @@ def k523(c):
     c.eq(sorted({g['kind'] for g in BG.GAINS if not g.get('nogain')} - set(BG.KINDS)), [], 'two kinds only: « absent » (a piece missing today) and « better »', what='kinds')
     c.eq(len({g['id'] for g in BG.GAINS}), len(BG.GAINS), 'unique ids', what='ids')
     c.eq([g['id'] for g in BG.GAINS if 'piece' in g and ('source' not in g or 'since' in g)], [], 'a piece gain names the source to download and carries no version', what='pieces')
-    redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True)['redo']]
+    sia = ['XML_SIA_2026-10-29.xml', 'AIXM4.5_all_FR_OM_2026-10-29.xml']      # SOG-0791: a line of the SIA is carried by its files
+    redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True, files=sia)['redo']]
     c.eq(redo('cz', 31, ['anscr']), ['v32-airway-level-series'], 'a held eAIP airway source that publishes its levels by direction gets the gain of version 32 (its scope is proved by K1051)', what='v32 scope')
     c.eq(redo('cz', 32, ['anscr']), [], 'a source already read by parser 32 is not offered that gain again', what='v32 read')
     c.eq(redo('fr', 32, ['sia']), ['v33-fr-volume-limits'], 'France read by 32 is offered the limits and hours of its FIR, UIR and free-route areas', what='v33 fr')

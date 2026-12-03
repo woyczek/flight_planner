@@ -344,6 +344,10 @@ def k1302(c):
             writers[module.stem] = {'navcan_dah': 'zones/ca/navcan_dah.geojson', 'ukmil_aip': 'zones/gb/ukmil_enr52.geojson'}.get(module.stem)
     c.eq(sorted(writers), ['navcan_dah', 'ukmil_aip'], 'the airspace readers that write remarks (a new one is to be added to the table of gains)', what='readers')
     c.eq(sorted(BS.file_source(rel)['source'] for rel in writers.values()), sorted(s for g in lines for s in g['sources']), 'the sources of the two lines are the sources of the files of those readers', what='scope')
-    redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True)['redo'] if g['id'].startswith('v34')]
+    c.eq([bool(_re.search(g['files'][s][0], rel)) for g, s, rel in zip(lines, ('navcan', 'ukmil'), (writers['navcan_dah'], writers['ukmil_aip']))], [True, True],
+         'SOG-0791: the file that each line names is the file its reader writes', what='files')
+    held = [*writers.values(), 'zones/gb/EG_AIP_DS_FULL_20261001.xml']
+    redo = lambda zone, built, sources, files=held: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True, files=files)['redo'] if g['id'].startswith('v34')]
     c.eq([redo('ca', 33, ['navcan']), redo('gb', 33, ['ukmil', 'nats']), redo('gb', 33, ['nats']), redo('ca', 33, ['openaip']), redo('us', 33, ['faa', 'faaclass']), redo('ca', 34, ['navcan'])],
          [['v34-navcan-remarks'], ['v34-ukmil-remarks'], [], [], [], []], 'offered by the source held, once; never to a country without it', what='offered')
+    c.eq(redo('gb', 33, ['ukmil'], ['zones/gb/ukmil_aara-tracks.xml']), [], 'SOG-0791: the tracks of the same source carry no airspace remark', what='other file')
