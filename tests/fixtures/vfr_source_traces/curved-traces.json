@@ -1,0 +1,185 @@
+{
+  "native": {
+    "schema": 1,
+    "sizePt": [
+      200,
+      200
+    ],
+    "paths": [
+      {
+        "object": 11,
+        "stroke": true,
+        "fillRule": 0,
+        "stroke_rgba": [
+          0,
+          0,
+          180,
+          255
+        ],
+        "fill_rgba": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "widthPt": 1,
+        "dashPt": [
+          3,
+          2
+        ],
+        "commands": [
+          [
+            "m",
+            [
+              20,
+              20
+            ]
+          ],
+          [
+            "c",
+            [
+              20,
+              80
+            ],
+            [
+              80,
+              80
+            ],
+            [
+              80,
+              20
+            ]
+          ],
+          [
+            "m",
+            [
+              20,
+              120
+            ]
+          ],
+          [
+            "l",
+            [
+              80,
+              120
+            ]
+          ]
+        ]
+      },
+      {
+        "object": 12,
+        "stroke": true,
+        "fillRule": 0,
+        "stroke_rgba": [
+          0,
+          0,
+          0,
+          255
+        ],
+        "fill_rgba": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "widthPt": 1,
+        "dashPt": [],
+        "commands": [
+          [
+            "m",
+            [
+              100,
+              100
+            ]
+          ],
+          [
+            "l",
+            [
+              150,
+              150
+            ]
+          ]
+        ]
+      }
+    ],
+    "labels": []
+  },
+  "point_bindings": [
+    {
+      "code": "A",
+      "pdfXY": [
+        20,
+        20
+      ],
+      "coordinates": [
+        10.02,
+        50.02
+      ],
+      "role": "reporting_point",
+      "origin": "published"
+    },
+    {
+      "code": "B",
+      "pdfXY": [
+        80,
+        20
+      ],
+      "coordinates": [
+        10.08,
+        50.02
+      ],
+      "role": "reporting_point",
+      "origin": "published"
+    },
+    {
+      "code": "C",
+      "pdfXY": [
+        20,
+        120
+      ],
+      "coordinates": [
+        10.02,
+        50.12
+      ],
+      "role": "reporting_point",
+      "origin": "published"
+    },
+    {
+      "code": "D",
+      "pdfXY": [
+        80,
+        120
+      ],
+      "coordinates": [
+        10.08,
+        50.12
+      ],
+      "role": "reporting_point",
+      "origin": "published"
+    }
+  ],
+  "selections": [
+    {
+      "object": 11,
+      "reference": "Invented VAC: selected drawn reporting route",
+      "role": "published-vfr-trace"
+    }
+  ],
+  "calibration": {
+    "longitude": [
+      0,
+      10,
+      200,
+      10.2
+    ],
+    "latitude": [
+      0,
+      50,
+      200,
+      50.2
+    ],
+    "coordinateUnits": "PDF points, origin bottom-left",
+    "datum": "WGS84",
+    "reference": "Invented chart: printed graticule and WGS84 declaration"
+  }
+}

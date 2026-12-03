@@ -10,10 +10,14 @@ Rules covered
     `tests/fixtures/procedure_authors/`;
   * K1271 to K1277 the author's files on readers that the branch already holds (their rules are also written as cases of their own, ported test by test; these
     cases take the author's files as he wrote them, and what he adds to them later).
+  * K1315 the source vector traces of a VFR chart (`tools/vfr_source_traces.py`, nothing registers it) and the reference line of its invented page.
 """
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from lib import ROOT, case
 
@@ -87,3 +91,16 @@ def ka8(c):
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Non-serial RNP STAR rows and coordinate appendix », « Printed constraints »; invented pages only')
 def ka9(c):
     run(c, 'test_proc_rnp_star_rows_unread.py', 10)
+
+
+@case('K1315', 'Author tests, as written: the source vector traces of a VFR chart (not registered: no capability)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 quater, « Source-vector VFR traces »; § 5 octies, « Intake without a second reading »; invented geometry only')
+def ka10(c):
+    run(c, 'test_vfr_source_traces.py', 31)
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import proc_readers
+    with tempfile.TemporaryDirectory() as tree:
+        shutil.copytree(ROOT / 'tests' / 'fixtures' / 'vfr_source_traces', Path(tree) / 'vfr_source_traces')
+        c.eq(proc_readers.fixture_problems(tree, readers=[{'fixtures': ('vfr_source_traces',)}]), [], 'every invented page has its reference line, every line its page', what='references')
