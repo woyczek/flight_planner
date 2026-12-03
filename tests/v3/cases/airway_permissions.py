@@ -3,7 +3,7 @@
 The series (`levelDirections`), the floors (`directionFloors`) and the bands (`directionBands`) that the readers keep in the data (SOG-0742) are now READ by the engine: F and B refer to the order of the points of the source, never to the magnetic track; a band is intersected with the original bounds (an exclusive bound is moved inward by one foot); records with different permissions are not merged; a malformed field closes the permission and the check of a written route says « unverifiable »; a record with no such field keeps the legacy behaviour. The cases are the user's offline witnesses, kept as they were written (the same invented published base and the same expected values), moved from `tests/test_airway_permissions.py` to the frame of the suite: every airport, point and airway is INVENTED (`ZZAA`, `ZZBB`, `ABCDE`, `FGHIJ`, `A1`, `B1`).
 
 Rules covered
-  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not.
+  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there.
 """
 import copy
 import gzip
@@ -12,7 +12,7 @@ import re
 import sys
 import tempfile
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,32 +33,32 @@ FACTS = {'dir': 'FB', 'levelDirections': {'F': ['odd'], 'B': ['even']},
 
 
 @contextmanager
-def published(facts=None, alternatives=(), meta=None, column=None, near=False, patch_text=None):
+def published(facts=None, alternatives=(), meta=None, column=None, near=False, patch_text=None, ends=('ZZAA', 'ZZBB'), cycle='2026-11-26'):
     A, E, fra, level_rule, plan = _tools()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         root = Path(temp)
-        folder = root / 'sia/base/zz/2026-11-26'
+        folder = root / 'sia/base/zz' / cycle
         folder.mkdir(parents=True)
         nodes = {'ABCDE': {'id': 'ABCDE', 'lat': 0, 'lon': 3}, 'FGHIJ': {'id': 'FGHIJ', 'lat': 0, 'lon': 7}}
         way = dict(route='A1', a=nodes['ABCDE'], b=nodes['FGHIJ'], **dict({'lower': 10000, 'upper': 66000}, **(column or {})), **copy.deepcopy(FACTS if facts is None else facts))
         files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'],
-                               'rows': [['ZZAA', 'INVENTED A', 0, 2.5 if near else 0, 100, 0, 0], ['ZZBB', 'INVENTED B', 0, 7.5 if near else 10, 100, 0, 0]]},
+                               'rows': [[ends[0], 'INVENTED A', 0, 2.5 if near else 0, 100, 0, 0], [ends[1], 'INVENTED B', 0, 7.5 if near else 10, 100, 0, 0]]},
                  'points': list(nodes.values()), 'navaids': [], 'vrp': [],
                  'airways': [way, *[dict(way, **copy.deepcopy(f)) for f in alternatives]]}
         for kind, data in files.items():
-            text = json.dumps({'schema': 2, 'zone': 'zz', 'cycle': '2026-11-26', 'kind': kind, 'data': data})
+            text = json.dumps({'schema': 2, 'zone': 'zz', 'cycle': cycle, 'kind': kind, 'data': data})
             (folder / (kind + '.json')).write_text(patch_text(kind, text) if patch_text else text, encoding='utf-8')
         if meta is not None:
             (folder / 'meta.json').write_bytes(meta if isinstance(meta, bytes) else json.dumps(meta).encode('utf-8'))
         (root / 'route').mkdir()
         rad_file, fra_file = root / 'route/rad.json.gz', root / 'route/fra.json.gz'
-        book = {'file': 'invented.xlsx', 'title': 'INVENTED RAD', 'start': '2026-11-26', 'end_exclusive': '2026-12-24', 'sha256': '0' * 64,
+        book = {'file': 'invented.xlsx', 'title': 'INVENTED RAD', 'start': cycle, 'end_exclusive': (date.fromisoformat(cycle) + timedelta(days=28)).isoformat(), 'sha256': '0' * 64,
                 'sheets': {name: [] for name in ('Annex 1', 'Annex 2B', 'Annex 3A Conditions', 'Annex 3B DCT', 'Annex 3B FRA LIM')}}
         for target, content in ((rad_file, [book]), (fra_file, [])):
             with gzip.open(target, 'wt', encoding='utf-8') as stream:
                 json.dump(content, stream)
         with patch.object(E, 'DATA_DIR', str(root)), patch.object(fra, 'FRA_FILE', str(fra_file)):
-            nav = E.Nav(root, date(2026, 12, 1))
+            nav = E.Nav(root, date.fromisoformat(cycle) + timedelta(days=5))
         yield root, nav, rad_file, fra_file
 
 
@@ -438,3 +438,79 @@ def k1220(c):
         profile, raised = None, type(exc).__name__
     c.eq((raised, FP._fl(float('inf')), FP._fl(10 ** 400), FP._fl(float('nan')), FP._fl(24000), FP._bound(float('inf'), None), FP._bound(10 ** 400, 'fl', True), FP._bound(0, None, True), FP._bound(11000, 'ft'), FP._bound(float('-inf'), None, True), FP._bound(float('nan'), 'fl'), FP._bound(True, None), FP._bound(10_000_001, None)),
          (None, None, None, None, 240, None, None, {'kind': 'sfc', 'value': 0}, {'kind': 'ft', 'value': 11000}, None, None, None, None), 'the profile called with a ceiling of infinity does not raise; `_fl` and `_bound` give null for what is no finite number of ±10,000,000 ft (inf, -inf, NaN, a giant integer, a boolean)', what='profile and helpers')
+
+_SAID_1303 = {'fr': 'ABCDE → FGHIJ, A1, FL280 : un niveau impair est publié dans ce sens',
+              'en': 'ABCDE → FGHIJ, A1, FL280: an odd level is published in this direction',
+              'de': 'ABCDE → FGHIJ, A1, FL280: eine ungerade Flugfläche ist in dieser Richtung veröffentlicht',
+              'es': 'ABCDE → FGHIJ, A1, FL280: se publica un nivel impar en este sentido'}
+
+
+@case('K1303', 'Airway permissions, END TO END: on an invented base whose airway publishes the ODD series in the direction flown, « Contrôler » in Fuel runs the REAL engine job `route/compute` of the launcher — at FL270 no segment is faulty; at FL280 the segment of the airway is red and the DISPLAYED broken rule says « un niveau impair est publié dans ce sens », with the points, the airway and the level',
+      'K', tags=('fuel', 'airway-permissions'), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0770 (the ergonomist, 1 Dec 2026, train 32): one case from end to end on invented data — K1026–K1033 cover the engine and K1035 the text, each on its side')
+def k1303(c):
+    from cases import fuel as F
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from regen import route as R
+    cycle = F._in_force()                                      # the invented base and RAD are the ones in force on the day of the run
+
+    class Job:
+        def step(self, *a, **k):
+            pass
+
+    with published(ends=('LFRS', 'LFML'), cycle=cycle) as (root, _nav, _rad, _fra):      # the aerodromes of the seeded flight, at INVENTED places
+        asked, answers = [], []
+
+        def engine(route):
+            req = route.request
+            if req.url.split('?')[0].endswith('/cancel'):
+                return route.fallback()
+            if req.method == 'POST':
+                job = json.loads(req.post_data or '{}')
+                if (job.get('set'), job.get('verb')) != ('route', 'compute'):
+                    return route.fallback()
+                args = R.check_compute(job.get('args'))         # the door of the launcher: the closed request
+                asked.append(job.get('args'))
+                answers.append(R.compute(Job(), args, {'data': str(root)}) if args else {'ok': False, 'reason': 'invalid', 'message': 'refused at the door'})
+                return route.fulfill(status=200, content_type='application/json', body=json.dumps({'job': 'j%d' % len(answers)}))
+            if not answers:
+                return route.fallback()
+            return route.fulfill(status=200, content_type='application/json',
+                                 body=json.dumps({'id': 'j%d' % len(answers), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': answers[-1]}))
+
+        F._route_launcher(c, ['route/compute'])                 # the rest of the launcher (status, verbs, folders), invented
+        c.context.route(re.compile(r'/__setup/regen/job'), engine)      # registered later: it takes the job first
+        F.open_proc(c, aero_extra={'points': [{'id': 'ABCDE', 'lat': 46.4, 'lon': -0.5, 'type': 'RNAV'}, {'id': 'FGHIJ', 'lat': 44.6, 'lon': 3.2, 'type': 'RNAV'}]})
+        F._route_typed(c, 'LFRS DCT ABCDE A1 FGHIJ DCT LFML')
+        check = f'{F.FUEL} [data-do="rcheck"]'
+        c.until(f"!!document.querySelector('{F.FUEL} [data-reng]:not([hidden]) [data-do=rcheck]')", timeout=10000, what='the button « Contrôler »')
+        red = f"[...document.querySelectorAll('{F.FUEL} [data-segerr]')].map(e => e.dataset.segerr)"
+        # FL270, the seeded level: odd, admitted
+        c.tap(check)
+        c.until(f"!!document.querySelector('{F.FUEL} [data-routealts] [data-rlimits]')", timeout=20000, what='the answer of the engine at FL270')
+        c.settle()
+        first = answers[-1]
+        c.eq((first.get('ok'), asked[-1]['action'], asked[-1]['fl'], [x for x in first.get('issues') or [] if x.get('code') == 'airway_published_series'], c.js(red)), (True, 'check', 270, [], []),
+             'FL270 on the odd series: the real engine answers, no published series is broken, no segment is red', what='FL270')
+        # FL280: even, refused
+        F.to_step(c, 0)
+        fl = f'{F.FUEL} input[data-k="fl"]'
+        c.page.fill(fl, '280')
+        c.page.locator(fl).blur()
+        F.cf_doc(c, lambda d: (d.get('level') or {}).get('ft') == 28000, 'the level written in the flight')
+        F.to_step(c, 1)
+        n = len(answers)
+        c.tap(check)
+        c.until(f"document.querySelectorAll('{F.FUEL} [data-segerr]').length > 0", timeout=20000, what='a faulty segment at FL280')
+        c.settle()
+        c.eq((len(answers) > n, asked[-1]['fl'], [x['code'] for x in answers[-1].get('issues') or [] if x.get('code') == 'airway_published_series']), (True, 280, ['airway_published_series']),
+             'the level of the flight is asked, the real engine finds the published series broken', what='FL280 engine')
+        c.eq(c.js(red), ['ABCDE-FGHIJ'], 'one faulty segment, the leg of the airway', what='segment')
+        said = f'{F.FUEL} [data-routealts] [data-reasons=violates] [data-reason=airway_published_series]'
+        c.until(f"window.__t.shown(document.querySelector('{said}'))", what='the broken rule is on screen without a gesture')
+        got = c.js(f"[...document.querySelectorAll('{said}')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+        c.eq(got, [_SAID_1303[c.lang]], 'the DISPLAYED reason, in the language of the run: the points, the airway, the level, « un niveau impair est publié »', what='reason on screen')
+        c.js(f"document.querySelector('{said}').scrollIntoView({{block: 'center'}})")
+        c.shot(f'K1303_{c.design}_{c.width}_{c.lang}.png')
