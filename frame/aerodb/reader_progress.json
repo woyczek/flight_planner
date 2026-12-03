@@ -1426,21 +1426,21 @@
     ]
    },
    "hr": {
-    "cause": "reader-to-write",
+    "cause": "all-read",
     "documents": 1,
-    "done": 0,
+    "done": 1,
     "edition": null,
-    "family": null,
+    "family": "proc_layouts",
     "n": 1,
     "publisher": null,
-    "read": [],
-    "reads": null,
-    "referenced": true,
-    "source": null,
-    "state": "to-do",
-    "unread": [
+    "read": [
      "STAR"
-    ]
+    ],
+    "reads": "kinds",
+    "referenced": true,
+    "source": "ead-hr",
+    "state": "up-to-date",
+    "unread": []
    },
    "hu": {
     "cause": "reader-to-write",

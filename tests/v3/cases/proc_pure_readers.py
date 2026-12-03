@@ -1,6 +1,6 @@
 """Area K - four PURE readers of procedure and VFR documents, on INVENTED rows (`tools/proc_inline_tab.py`, `tools/proc_serial_positions.py`, `tools/proc_point_table.py`, `tools/vfr_report_labels.py`; the user's branch v3-eaip-resume, 2 December 2026).
 
-Each reader takes bounded text rows (or the boxes of the characters of one page) and returns what is PRINTED — nothing is inferred: a doubtful row refuses its whole table, an unread cell stays unread, a position is never made up. None is called by the launcher or by a page yet: they are dead code until a coordinator, with its profiles, calls them (a lot of its own); the cases are the contract of the readers.
+Each reader takes bounded text rows (or the boxes of the characters of one page) and returns what is PRINTED — nothing is inferred: a doubtful row refuses its whole table, an unread cell stays unread, a position is never made up. The serial table, its positions and the coordinate tables are wired by `tools/proc_serial_read.py` (cases K1260-K1264); the VFR labels are not yet wired. These cases are the contract of the readers.
 
 Rules covered
   * K1079–K1086 the serial coding table whose first IF row carries the procedure designator (`proc_inline_tab.parse`): exact cells, empty cells displaced by the glyph order, a bad row refuses its whole procedure, the kind is not invented, blocks are independent, bounds, no course is inferred.

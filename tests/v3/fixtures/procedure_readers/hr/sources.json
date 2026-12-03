@@ -1,0 +1,14 @@
+[
+ {
+  "fixture": "hr_star.rows.txt",
+  "reference": "Page inventée, sur le modèle de l'AIP de la Croatie, AD 2, tableaux de codage d'arrivées normalisées (STAR), lignes de texte de la page. Aucune valeur n'est réelle."
+ },
+ {
+  "fixture": "hr_star.cells.json",
+  "reference": "Page inventée, sur le modèle de l'AIP de la Croatie, AD 2, tableaux de codage d'arrivées normalisées (STAR), les treize cellules de chaque ligne. Aucune valeur n'est réelle."
+ },
+ {
+  "fixture": "hr_points.rows.txt",
+  "reference": "Page inventée, sur le modèle de l'AIP de la Croatie, AD 2, annexe des coordonnées des points de cheminement. Aucune valeur n'est réelle."
+ }
+]

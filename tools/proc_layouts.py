@@ -10,6 +10,7 @@ import datetime
 import hashlib
 import re
 from proc_se import detect as detect_se_coding, parse as parse_se_coding
+from proc_inline_tab import detect as detect_serial_inline, parse as parse_serial_inline
 from collections import namedtuple
 
 
@@ -1409,6 +1410,7 @@ LAYOUTS = [
     Layout('ei-coding', _detect_ei_coding, parse_ei_coding, frozenset(), None, True, known_names=True),
     Layout('it-app', lambda rows: any('TABULAR' in r.replace(' ', '').upper() for r in rows[:3]) and any(re.search(r'(?i)^(?:ILS|LOC).*RWY\s*\d{2}', r) for r in rows[:5]), parse_it_app, frozenset(), None, False),
     Layout('es-prose', lambda rows: any('ESPAÑA' in r.upper() for r in rows[:6]) and any(r.startswith('SALIDA ') for r in rows), parse_es_prose, frozenset(), None, False),
+    Layout('serial-inline', detect_serial_inline, parse_serial_inline, frozenset(), None, False, kind_hint=True, positions='required'),      # avant icao-tab, qui la reconnaîtrait aussi ; build_pdf_dir la lit par ses CELLULES (proc_serial_read)
     Layout('icao-tab', _detect_icao_tab, parse_icao_tab, frozenset(), None, False, kind_hint=True),
     Layout('de-route', _detect_de_route, parse_de_route, frozenset(), None, False, 'magnetic'),
     # empreintes des en-têtes vus (cycle AIRAC 2026-10-01, pages de LFBD, LFAV, LFBO et LFPO ; cycle 2026-10-29, LFPG : colonne « Nav Spec » des SID 08 / 09, identifiant de procédure vide, pages INA et FNA à cellules espacées, toutes lues ; mêmes colonnes, une faute (« Identifcation »), des mots coupés (« V er ti ca l ») ou une colonne « NAV Spec »)

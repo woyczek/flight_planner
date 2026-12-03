@@ -188,7 +188,7 @@ def parse_cells(rows, kind, runways=()):
         if not legs or legs[0]['leg'] != 'IF' or [l['seq'] for l in legs] != list(range(10, len(legs) * 10 + 1, 10)):
             block['bad'].append('missing or reordered serial row')
         if block['bad']:
-            warnings.append(block['name'] + ': NON retained; ' + str(len(block['bad'])) + ' native cell condition(s)')
+            warnings.append(block['name'][:60] + ': NON retained; ' + str(len(block['bad'])) + ' native cell condition(s)')
         else:
             tables.append({'title': block['name'], 'name': block['name'], 'kind': kind,
                            'runways': list(runways), 'transition': None, 'legs': legs,

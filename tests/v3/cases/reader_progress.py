@@ -182,7 +182,7 @@ def k798(c):
     c.eq(sorted(P.derive_procedures(registry, {'xa': {'procedures': 'x'}})), ['xa', 'xb', 'xc', 'xd', 'xe', 'xf', 'xg'], 'a register alone gives a line for each State that it names (a reference that is not a table adds none)', what='register alone')
 
 
-@case('K799', 'Reader progress, SOG-0754 lot G3 (2): the COMMITTED layer « Procédures » of frame/aerodb/reader_progress.json — the States that the register proves (Armenia, Austria, France, Germany, Ireland, Italy, Spain, the United Kingdom, the United States), the States with a reader and no proved kind (Georgia) or a missing kind (Belgium), the States without a reader (to do), the degrees, and nothing private (K796 compares the whole file to the function: it is fresh)',
+@case('K799', 'Reader progress, SOG-0754 lot G3 (2): the COMMITTED layer « Procédures » of frame/aerodb/reader_progress.json — the States that the register proves (Armenia, Austria, Croatia, France, Germany, Ireland, Italy, Spain, the United Kingdom, the United States), the States with a reader and no proved kind (Georgia) or a missing kind (Belgium), the States without a reader (to do), the degrees, and nothing private (K796 compares the whole file to the function: it is fresh)',
       'K', static=True, tags=('source-atlas',),
       rule='SOG-0754 (the ergonomist, 1 Dec 2026): « reader_progress.json porte la couche ; la ligne fixe sur la faiblesse de la référence est un texte d\'écran (BUGS) » — read on the committed files')
 def k799(c):
@@ -193,10 +193,10 @@ def k799(c):
     states = layer['states']
     c.eq((layer['layer'], layer['sections'], list(states) == sorted(states)), ('procedures', ['SID', 'STAR', 'IAC'], True), 'the layer names itself and its closed list of kinds; the States are sorted', what='head')
     by = lambda state, cause=None: sorted(z for z, v in states.items() if v['state'] == state and (cause is None or v['cause'] == cause))
-    c.eq((by('up-to-date'), by('to-resume', 'kinds-unproved'), by('to-resume', 'kinds-unread')), (['am', 'at', 'de', 'es', 'fr', 'gb', 'it', 'us'], ['ge'], ['be', 'ie']), 'the States that the register proves on every kind that they have (the kinds are proved on invented pages read with no warning: K797), the readers with no proved kind (Georgia), the readers that miss a kind (Belgium: the approaches only; Ireland: the approaches, whose invented pages all carry a warning)', what='readers')
+    c.eq((by('up-to-date'), by('to-resume', 'kinds-unproved'), by('to-resume', 'kinds-unread')), (['am', 'at', 'de', 'es', 'fr', 'gb', 'hr', 'it', 'us'], ['ge'], ['be', 'ie']), 'the States that the register proves on every kind that they have (the kinds are proved on invented pages read with no warning: K797), the readers with no proved kind (Georgia), the readers that miss a kind (Belgium: the approaches only; Ireland: the approaches, whose invented pages all carry a warning)', what='readers')
     declared = {z for e in proc_readers.READERS if e['reader'] is None for z in e['zones']}
     c.eq((sorted(declared), sorted(z for z in by('to-do') if z in declared)), (['ca', 'dk', 'fo', 'gl', 'se'], ['ca', 'dk', 'fo', 'gl', 'se']), 'the States that the register declares with no reader are to do, with or without a chart', what='declared none')
-    c.eq({z: (v['done'], v['n']) for z, v in states.items() if z in ('fr', 'gb', 'us', 'be', 'pt')}, {'fr': (3, 3), 'gb': (3, 3), 'us': (3, 3), 'be': (1, 2), 'pt': (0, 3)}, 'the degrees: « {read} kinds read of {n} known »', what='degrees')
+    c.eq({z: (v['done'], v['n']) for z, v in states.items() if z in ('fr', 'gb', 'us', 'be', 'pt', 'hr')}, {'fr': (3, 3), 'gb': (3, 3), 'us': (3, 3), 'be': (1, 2), 'pt': (0, 3), 'hr': (1, 1)}, 'the degrees: « {read} kinds read of {n} known »', what='degrees')
     private = [w for w in ('sha256', 'bytes', 'root', 'workstation', '/original/', 'password', 'token', 'deposit', 'http') if w in text] + re.findall(r'[0-9a-f]{32,}', text)
     c.eq(private, [], 'nothing private: codes, kinds, counts, the id of an entry of the register', what='public')
 

@@ -35,6 +35,7 @@ import re
 SOURCES_MD = 'frame/aerodb/test/fixtures/SOURCES.md'
 EAD_MD = 'frame/aerodb/EAD_BASIC.md'
 KINDS = ('SID', 'STAR', 'IAC')      # the kinds of procedures (SOG-0754, layer « Procédures »): SID, STAR and approaches (IAC in the files, « APP » on the screen)
+ANNEXES = ('proc_point_table',)     # the readers of an annex that a table without positions may need
 STATE_COPYRIGHT = {'name': "copyright of the State's AIP (nothing written that allows redistribution)", 'redistribution': None, 'written_in': EAD_MD}
 EAD = {'name': "AIP of the State, a copy read through EAD Basic (EUROCONTROL)", 'id': 'ead-basic'}
 
@@ -63,6 +64,8 @@ READERS = (
     _ead('ead-it', ('it-app',), ('it',), ('LI',), 'Italy', ('it',), ('IAC',)),
     _ead('ead-es', ('es-prose',), ('es',), ('LE', 'GC', 'GE'), 'Spain', ('es',), ('SID',)),
     _ead('ead-de', ('de-route',), ('de',), ('ED',), 'Germany', ('de',), ('STAR',)),
+    # a PAIR: the coding table prints no position, the coordinate table of the aerodrome gives them (proc_serial_read); without the reader of that annex the kinds are « started »
+    dict(_ead('ead-hr', ('serial-inline',), ('hr',), ('LD',), 'Croatia', ('hr',), ('STAR',)), positions='annex', annex='proc_point_table'),
     _ead('ead-icao-tab', ('icao-tab',), (), (), 'several States (an ICAO table printed without coordinates: the layout is not tied to one State)'),
     {'id': 'lfv-local', 'reader': 'proc_se', 'layouts': ('se-coding',), 'kinds': ('SID', 'STAR'), 'zones': (), 'prefixes': ('ES',), 'state': 'Sweden (the coding tables of a local archive of the LFV package: read on the workstation, not wired in the launcher: `none-lfv` below stays)',
      'source': {'name': 'LFV AIP package, a local archive read on the workstation (proc_local_corpus)', 'id': 'lfv-local'}, 'licence': {'name': None, 'redistribution': None, 'written_in': None},
@@ -99,9 +102,14 @@ def status(zone, held, readers=None):
     return 'readable' if held > 0 else 'none' if zone in no_reader_zones(readers) else 'unchecked'
 
 
+def whole(entry):
+    """False for a reader whose table prints no position (`positions: annex`) while the register attaches no reader of that annex: its kinds are then only started."""
+    return entry.get('positions') != 'annex' or entry.get('annex') in ANNEXES
+
+
 def kinds_of(zone, readers=None):
     """The kinds of procedures (closed list `KINDS`) that the register PROVES for a State: the union of the `kinds` of the entries with a reader that name the zone. A kind is declared only where a case of the repository reads invented pages of that kind through the reader (K797): a kind without a case is not read."""
-    return tuple(k for k in KINDS if any(k in e.get('kinds', ()) for e in (READERS if readers is None else readers) if e.get('reader') is not None and zone in e.get('zones', ())))
+    return tuple(k for k in KINDS if any(k in e.get('kinds', ()) and whole(e) for e in (READERS if readers is None else readers) if e.get('reader') is not None and zone in e.get('zones', ())))
 
 
 def register_problems(readers=None):
@@ -120,6 +128,8 @@ def register_problems(readers=None):
             out.append('kinds-not-closed:' + str(e.get('id')))
         elif k and e.get('reader') is None:
             out.append('kinds-without-reader:' + str(e.get('id')))
+        if e.get('annex') is not None and e.get('annex') not in ANNEXES:
+            out.append('annex-unknown:' + str(e.get('id')))
     return sorted(out)
 
 
