@@ -392,12 +392,25 @@ export function mergeStale(list) {
   return all.filter(r => !st.includes(r) || r === st[0]).map(r => r === st[0] ? one : r);
 }
 
+/** SOG-0788 : un texte du moteur montré SANS code (une raison `other`, la `limitation`, un `gap`, la ligne d'un tronçon fautif, une
+ *  raison « revue ») : hors du français, précédé de « texte du moteur, en français : » — jamais une phrase française nue dans un écran
+ *  d'une autre langue ; '' sans texte. La règle de la liste des règles, une seule fonction pour tout l'écran ; engineMention : la mention
+ *  seule ('' en français), pour un texte composé (un domaine et sa raison). `opens` (l'ergonome, 03/12) : la mention OUVRE la ligne,
+ *  elle prend une capitale (« Engine text, in French: … ») ; après un « · », faux, elle reste telle qu'écrite (minuscule ; un nom
+ *  allemand garde la sienne). */
+export const engineMention = (t, lang = 'fr', opens = true) => {
+  const m = lang !== 'fr' ? t(ROWS.engineFr) : '';
+  return opens && m ? m.charAt(0).toLocaleUpperCase(lang) + m.slice(1) : m;
+};
+export const engineText = (raw, t, lang = 'fr', opens = true) => {
+  const s = String(raw ?? '');
+  return s && lang !== 'fr' ? `${engineMention(t, lang, opens)} ${s}` : s;
+};
+
 export function compose(reason, t, lang = 'fr', ctx = {}) {
   const c = reason?.code,
     v = reason?.values || {},
-    raw = String(reason?.text || ''),
-    // le texte du moteur, faute de mieux : jamais une phrase française nue dans un écran d'une autre langue
-    fallback = raw && lang !== 'fr' ? `${t(ROWS.engineFr)} ${raw}` : raw;
+    fallback = engineText(reason?.text, t, lang); // le texte du moteur, faute de mieux (SOG-0788)
   switch (c) {
     case 'rad_block':
     case 'rad_rule':
