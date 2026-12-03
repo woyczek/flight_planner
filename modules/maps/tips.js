@@ -72,8 +72,9 @@ import {
 export const tipHtml = t => t.list ? `<div><b>${esc(t[0])}</b></div>${t.slice(1).map(r => `<div class="mp-row">${esc(r)}</div>`).join('')}` : hoverHtml(t[0], t[1], t[2]);
 export const hoverHtml = (a, b, c) => `<div><b>${esc(a)}</b></div>${b ? `<div>${esc(b)}</div>` : ''}${c ? `<div class="mp-also">${esc(c)}</div>` : ''}`;
 /** Infobulle légère qui suit le pointeur : à 12 px, jamais dessous, retenue dans le cadre (carte ou profil) ; écritures
- *  seulement quand la valeur change. */
-export function followTip(tip, box, x, y, html) {
+ *  seulement quand la valeur change. room : { left, bottom }, la place permise (px dans le cadre ; le profil, un espace choisi : à
+ *  droite de l'axe vertical et au-dessus de la ligne du sol, SOG-0790) ; sans room, tout le cadre. */
+export function followTip(tip, box, x, y, html, room = null) {
   if (tip.innerHTML !== html) tip.innerHTML = html;
   if (!tip.classList.contains('mp-hover')) tip.classList.add('mp-hover');
   if (tip.hidden) tip.hidden = false;
@@ -84,9 +85,11 @@ export function followTip(tip, box, x, y, html) {
   let left = x + G,
     top = y + G;
   if (left + w > r.width - 4) left = x - G - w;
-  if (top + h > r.height - 4) top = y - G - h;
-  left = `${Math.round(Math.max(4, Math.min(r.width - w - 4, left)))}px`;
-  top = `${Math.round(Math.max(4, Math.min(r.height - h - 4, top)))}px`;
+  const bot = Math.min(r.height, room?.bottom ?? Infinity),
+    lo = Math.max(4, room?.left ?? 0);
+  if (top + h > bot - 4) top = y - G - h;
+  left = `${Math.round(Math.max(lo, Math.min(r.width - w - 4, left)))}px`;
+  top = `${Math.round(Math.max(4, Math.min(bot - h - 4, top)))}px`;
   if (tip.style.left !== left) tip.style.left = left;
   if (tip.style.top !== top) tip.style.top = top;
 }

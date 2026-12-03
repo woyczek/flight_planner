@@ -576,13 +576,28 @@ export function profileEvents() {
       x = e.clientX - r.left;
     setCursor(MapsProfile.sOf(S.geo, x));
     pointSay(markAt(x));
-    const zones = MapsProfile.at(S.prof, S.cursor).zones;
+    profTip(x, e.clientY - r.top);
+  };
+  /** La bulle du profil au point du curseur (x, y : px dans le profil). SOG-0790 (l'ergonome, 03/12) : un espace choisi est déjà nommé sur
+   *  le profil (.mp-spsel, avec « Fiche ») : la bulle ne dit que les AUTRES espaces du point, pas de bulle s'il n'y en a pas, et elle reste
+   *  dans le tracé : à droite de l'axe vertical, au-dessus de la ligne du sol (les repères des axes restent lisibles) ; sans espace
+   *  choisi, elle est où elle était. */
+  const profTip = (x, y) => {
+    const zones = MapsProfile.at(S.prof, S.cursor).zones,
+      shown = S.selSpace ? zones.filter(z => z.a !== S.selSpace) : zones;
     if (!zones.length) return linger('prof');
     stay('prof');
-    const l = zones.map(z => MapsRender.sia(z)[0]);
-    followTip(S.ptipEl, S.profBox, x, e.clientY - r.top, hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
+    if (!shown.length) {
+      S.ptipEl.hidden = true;
+      return;
+    }
+    const l = shown.map(z => MapsRender.sia(z)[0]);
+    followTip(S.ptipEl, S.profBox, x, y, hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
       n: l.length - 2
-    })}` : l[1] || ''));
+    })}` : l[1] || ''), S.selSpace ? {
+      left: S.geo.padL,
+      bottom: S.geo.H - S.geo.padB
+    } : null);
   };
   S.profBox.addEventListener('pointerleave', e => {
     pointSay(null);
@@ -626,6 +641,7 @@ export function profileEvents() {
     S.selSpace = hit.a; // le premier le choisit : surligné, son nom et ses limites et le bouton « Fiche » sur le profil
     drawProfile();
     selFill();
+    profTip(e.clientX - r.left, e.clientY - r.top); // la bulle ne le redit pas (SOG-0790)
   });
   S.selEl?.addEventListener('click', e => {
     if (e.target.closest?.('[data-spfiche]') && S.selSpace) openSelected(S.selList?.length ? S.selList : S.prof ? MapsProfile.at(S.prof,

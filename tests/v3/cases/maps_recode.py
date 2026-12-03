@@ -4414,6 +4414,70 @@ def f386(c):
         c.shot('F386_standard_390_fr_axis.png')
 
 
+_F387_TIP_JS = """() => { const S = window.__mp.S, t = S.ptipEl, g = S.geo, r = S.profBox.getBoundingClientRect(), b = t.getBoundingClientRect();
+  return { hidden: t.hidden, text: t.hidden ? '' : t.innerText.replace(/\\s+/g, ' ').trim(), cut: !t.hidden && [...t.children].some(d => d.scrollWidth > d.clientWidth + 1),
+    bottom: Math.round(b.bottom - r.top), ground: Math.round(g.H - g.padB), left: Math.round(b.left - r.left), axis: Math.round(g.padL) } }"""
+_F387_CROSSED_JS = "() => window.__mp.S.prof.crossed.map(x => `${x.a.type} ${x.a.name}`)"
+_F387_LONG = 'AQUITAINE PARTIE OUEST DE TEST POUR UNE LIGNE LONGUE 8'
+
+
+@case('F387', 'Profile, a chosen space: the tip says only the OTHER spaces of the point (none: no tip), above the ground line; its lines wrap, never cut', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=True,
+      rule='the ergonomist 3 Dec 2026 (SOG-0790, through the relay): the name of the chosen space was said twice (the label with « Fiche » and '
+           'the tip), the tip covered the marks of the axis and cut the limits (« SFC|2000 A… »)')
+def f387(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    r61 = {'type': 'R', 'cls': '', 'name': '61', 'key': 'LFR61', 'lower': 'SFC', 'upper': 'FL115', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.4, 1.2)]}
+    d8 = {'type': 'D', 'cls': '', 'name': _F387_LONG, 'key': 'LFD8', 'lower': 'FL055', 'upper': 'FL095', 'src': 'sia', 'rings': [ring(44.6, 45.4, 0.6, 1.0)]}
+
+    def open_(zones):
+        c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000, what='the profile crosses the R')
+        c.wait(700)
+        c.js("() => { window.__want = 'R'; return true }")
+
+    def choose():
+        _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(_SPACE_CLICK_JS, 5000)), "() => !!document.querySelector('.mp-spsel [data-spfiche]')", 'the block is chosen')
+        c.wait(300)
+
+    def hover(ft, dx=0):
+        pt = c.js(_SPACE_CLICK_JS, ft)
+        c.page.mouse.move(pt['x'] + dx, pt['y'])
+        c.wait(300)
+        return c.js(_F387_TIP_JS)
+
+    # (c) no space chosen, two spaces at the point: the tip as before (the same place), its long line wrapped, never cut (red before: « … »)
+    open_([r61, d8])
+    crossed = c.js(_F387_CROSSED_JS)
+    c.ok(any('AQUITAINE' in x for x in crossed), str(crossed), 'the profile crosses the R and the D')
+    t = hover(5000)
+    c.ok(not t['hidden'] and 'R 61' in t['text'] and 'AQUITAINE' in t['text'], str(t), '(c) nothing chosen: the tip names the spaces of the point')
+    c.ok(not t['cut'], str(t), '(c) its lines wrap, none is cut')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot('F387_standard_390_fr_c.png')
+    # (b) the R chosen, the D at the same point: the tip says the D only, above the ground line even with the pointer near the ground
+    choose()
+    t = c.js(_F387_TIP_JS)
+    c.ok(not t['hidden'] and 'R 61' not in t['text'] and 'AQUITAINE' in t['text'], str(t), '(b) the R chosen: the tip says only the other space, the D')
+    t = hover(300, 3)
+    c.ok(not t['hidden'] and 'R 61' not in t['text'] and not t['cut'], str(t), '(b) near the ground: the D only, its line wrapped')
+    c.le(t['bottom'], t['ground'], '(b) the tip stays above the ground line (the marks of the axis are under it)', what='tip bottom')
+    c.ge(t['left'], t['axis'], '(b) and right of the vertical axis: its marks (« 2000 ft ») stay readable', what='tip left')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot('F387_standard_390_fr_b.png')
+    # (a) the chosen space alone under the pointer: it is named once, by the label (« Fiche »), no tip (red before: the tip said it again)
+    open_([r61])
+    choose()
+    t = c.js(_F387_TIP_JS)
+    c.ok(t['hidden'], str(t), '(a) the chosen space alone: no tip, the label over the profile names it')
+    t = hover(3000, 3)
+    c.ok(t['hidden'], str(t), '(a) moving on the chosen block: still no tip')
+    if c.width == 390 and c.lang == 'fr':
+        c.shot('F387_standard_390_fr_a.png')
+
+
 @case('D135', 'Ground panel: a failed reading says why and offers « Try again », which reads the ground alone; « reading… » while it runs; the taxiways are drawn once it is read', 'D',
       tags=('maps',), designs=('standard',), night=False, phone=False, langs4=True,
       rule='SOG-0046 / 0135 refused (« rien »): the launcher started the ground reading and wrote nothing, the failure was swallowed; AeroDb.groundStatus(icao) { state: none | reading | ok | failed, reason, message } and on(change, { ground, groundFailed }): the panel says « Ground not read: <reason> » with the launcher’s message and a « Try again » that calls AeroDb.fetchGround (the ground only, not the procedures); none keeps the sentence and the link to the procedures')
