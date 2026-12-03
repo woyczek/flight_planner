@@ -143,6 +143,32 @@ export const ROWS = {
   more: ['et {n} autre(s)', 'and {n} other(s)', 'und {n} weitere', 'y {n} otro(s)'],
   engineFr: ['', 'engine text, in French:', 'Text der Routenberechnung, auf Französisch:', 'texto del motor, en francés:'],
   // 1, 2 : le RAD ; {target} = l'élément de la route qui a déclenché la règle (sans lui : la phrase sans endroit)
+  // SOG-0788 (G, l'ergonome, 03/12) : les quatre constats de la route libre (tools/route_engine/fra.py), l'endroit d'abord ; {parity} =
+  // levelOdd / levelEven ; la référence (les points FRA d'Eurocontrol) à la fin
+  fra_entry_orientation: [
+    '{point}, entrée de la route libre {area}, FL{fl} : cette entrée n’est ouverte qu’à un niveau {parity} (points FRA d’Eurocontrol)',
+    '{point}, entry of free route area {area}, FL{fl}: this entry is open at an {parity} level only (Eurocontrol FRA points)',
+    '{point}, Einflug in das Gebiet freier Streckenführung {area}, FL{fl}: dieser Einflug ist nur offen, wenn die Flugfläche {parity} ist (FRA-Punkte von Eurocontrol)',
+    '{point}, entrada del área de ruta libre {area}, FL{fl}: esta entrada solo está abierta a un nivel {parity} (puntos FRA de Eurocontrol)'
+  ],
+  fra_exit_orientation: [
+    '{point}, sortie de la route libre {area}, FL{fl} : cette sortie n’est ouverte qu’à un niveau {parity} (points FRA d’Eurocontrol)',
+    '{point}, exit of free route area {area}, FL{fl}: this exit is open at an {parity} level only (Eurocontrol FRA points)',
+    '{point}, Ausflug aus dem Gebiet freier Streckenführung {area}, FL{fl}: dieser Ausflug ist nur offen, wenn die Flugfläche {parity} ist (FRA-Punkte von Eurocontrol)',
+    '{point}, salida del área de ruta libre {area}, FL{fl}: esta salida solo está abierta a un nivel {parity} (puntos FRA de Eurocontrol)'
+  ],
+  fra_exit_band: [
+    '{point}, sortie de la route libre {area}, FL{fl} : cette sortie n’existe qu’entre FL{lower_fl} et FL{upper_fl} (points FRA d’Eurocontrol)',
+    '{point}, exit of free route area {area}, FL{fl}: this exit exists between FL{lower_fl} and FL{upper_fl} only (Eurocontrol FRA points)',
+    '{point}, Ausflug aus dem Gebiet freier Streckenführung {area}, FL{fl}: diesen Ausflug gibt es nur zwischen FL{lower_fl} und FL{upper_fl} (FRA-Punkte von Eurocontrol)',
+    '{point}, salida del área de ruta libre {area}, FL{fl}: esta salida solo existe entre FL{lower_fl} y FL{upper_fl} (puntos FRA de Eurocontrol)'
+  ],
+  fra_exit_role: [
+    '{point} : la route quitte la route libre {area} par un point qui n’en est pas une sortie publiée (points FRA d’Eurocontrol)',
+    '{point}: the route leaves free route area {area} at a point that is not a published exit (Eurocontrol FRA points)',
+    '{point}: die Route verlässt das Gebiet freier Streckenführung {area} an einem Punkt, der kein veröffentlichter Ausflugpunkt ist (FRA-Punkte von Eurocontrol)',
+    '{point}: la ruta sale del área de ruta libre {area} por un punto que no es una salida publicada (puntos FRA de Eurocontrol)'
+  ],
   rad_block: ['{target} : route interdite par le RAD ({id})', '{target}: route prohibited by the RAD ({id})',
     '{target}: Route durch das RAD verboten ({id})', '{target}: ruta prohibida por el RAD ({id})'
   ],
@@ -421,6 +447,25 @@ export function compose(reason, t, lang = 'fr', ctx = {}) {
     v = reason?.values || {},
     fallback = engineText(reason?.text, t, lang, ctx?.opens !== false); // le texte du moteur, faute de mieux (SOG-0788)
   switch (c) {
+    // SOG-0788 (G) : la route libre ; une valeur manque ou sort de sa forme → le texte du moteur et sa mention (jamais une phrase trouée)
+    case 'fra_entry_orientation':
+    case 'fra_exit_orientation':
+    case 'fra_exit_band':
+    case 'fra_exit_role': {
+      const par = String(v.parity ?? '').toUpperCase(),
+        lvl = x => Number.isInteger(x) && x >= 1 && x <= 999;
+      if (!has(v.point) || !has(v.area) || c !== 'fra_exit_role' && !lvl(v.fl)) return fallback;
+      if (c.endsWith('orientation') && !['ODD', 'EVEN'].includes(par)) return fallback;
+      if (c === 'fra_exit_band' && !(lvl(v.lower_fl) && lvl(v.upper_fl))) return fallback;
+      return t(ROWS[c], {
+        point: v.point,
+        area: v.area,
+        fl: lvl(v.fl) ? flOf(v.fl) : '',
+        parity: par ? t(par === 'ODD' ? ROWS.levelOdd : ROWS.levelEven) : '',
+        lower_fl: lvl(v.lower_fl) ? flOf(v.lower_fl) : '',
+        upper_fl: lvl(v.upper_fl) ? flOf(v.upper_fl) : ''
+      });
+    }
     case 'rad_block':
     case 'rad_rule':
       if (!has(v.id)) return fallback;
