@@ -14013,10 +14013,22 @@ def a423(c):
         # the same state asked again writes nothing
         c.tap('[data-tab=readers]')
         c.until("!!document.querySelector('[data-rtake=\"Q-0901\"]')", what='the lines again')
-        n = len(st['posts'])
+        sets = lambda: len([p for p in st['posts'] if (p.get('args') or {}).get('action') == 'set'])
+
+        def quiet():
+            # the writes owed by the gestures before are over (an earlier send may still be queued): none for 800 ms
+            n, still = sets(), 0
+            for _ in range(60):
+                c.wait(200)
+                still = still + 1 if sets() == n else 0
+                n = sets()
+                if still >= 4:
+                    break
+            return n
+        n = quiet()
         c.tap('[data-rtake="Q-0901"]')
         c.wait(700)
-        c.eq((len(st['posts']), written()['Q-0901']['at']), (n, one['at']), 'a gesture that changes nothing writes nothing', what='no echo')
+        c.eq((sets(), written()['Q-0901']['at']), (n, one['at']), 'a gesture that changes nothing writes nothing', what='no echo')
         # « Relivré » writes choice 1 and keeps the words of the answer of before
         c.tap('[data-rdone="Q-0902"]')
         c.until("document.querySelector('[data-q=Q-0902]')?.dataset.reader === 'redelivered'", what='delivered again')
@@ -14026,6 +14038,11 @@ def a423(c):
         c.page.reload()
         c.until("!!document.querySelector('[data-readers] li[data-q=Q-0902]')", timeout=15000, what='the tab of the readers again after a reload')
         c.until("document.querySelector('[data-q=Q-0901]')?.dataset.reader === 'taken' && document.querySelector('[data-q=Q-0902]')?.dataset.reader === 'redelivered'", timeout=15000, what='the states are read back from the launcher')
+        # two gestures before the first send leaves: it carries both, the second send finds nothing left and writes nothing
+        n = quiet()
+        c.js("(() => { const a = document.querySelector('[data-rtake=\"Q-0903\"]'), b = document.querySelector('[data-rdone=\"Q-0901\"]'); a.click(); b.click() })()")
+        wait_for(lambda w: (w.get('Q-0903', {}).get('choice'), w.get('Q-0901', {}).get('choice')) == (0, 1), 'both gestures are written')
+        c.eq(quiet() - n, 1, 'two gestures sent together make one write, never a second one that repeats the file', what='one write')
         st['up'] = False
         c.tap('[data-rdone="Q-0907"]')
         c.until("!!document.querySelector('[data-q=Q-0907] [data-unsent]') && !!document.querySelector('[data-dbanner]')", timeout=15000, what='not sent, said on the line and at the head of the tab')
