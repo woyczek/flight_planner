@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - **Test: the source of an airspace from an older base, down to its sheet** (AeroDB; case K1319): a base built before parser 35 is read, then the sheet of Maps is written: an SIA space says « Source : SIA », a GeoJSON one « Source non nommée ».
+- **Serial coding tables: the answer of the bounded child is read by the one reader of untrusted JSON** (AeroDB; case K469): `tools/proc_serial_read.py` no longer writes its own guard; `tools/safe_json.py` refuses `NaN`, `Infinity` and a text nested too deep.
 - **Tests: D272 reads the date of the text in German as the suite writes it** (« 13.11.2026 », SOG-0789) — b896afa71 waited for « 13/11/2026 » in every language. Nothing changes on screen.
 - **Map: the type of a space is written once** (SOG-0794, case F393) — the sheet of a space, the list of the point and the stack of the levels no longer write « TMA TMA 6 TEST » when the name carries the type.
 - **Fuel: the computed climb limit said in the four languages** (SOG-0680, case F330) — the line under Level and the card of a route no longer show the French on an English, German or Spanish screen; « ceiling » stays for the declared ceiling.

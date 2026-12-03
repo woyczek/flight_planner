@@ -8,7 +8,6 @@
     layout requires positions (proc_geometry), so its procedure is kept « doubt, unresolved » and is never presented as complete.
 
 Standard library only; the PDF is opened by the bounded child alone."""
-import json
 import os
 import re
 import shutil
@@ -16,6 +15,7 @@ import tempfile
 
 import proc_point_table
 import proc_serial_positions
+import safe_json
 from proc_inline_tab import parse_cells
 
 MAX_CELL_PAGES = 40                         # the coding pages of ONE aerodrome read through the child (one process a page)
@@ -32,22 +32,18 @@ class CellsError(ValueError):
     """A page whose cells are not read; the message is one of the FIXED sentences above, never a text of the document or of a library."""
 
 
-def _nonfinite(_name):
-    raise ValueError('non-finite number')
-
-
 def payload_of(result):
     """The answer of pdf_guard for ONE page of the child (its bodies, in order) → the payload of schema 1 of that page; CellsError when a body is not the expected JSON."""
     chars = []
     try:
         for body in result['texts']:
-            part = json.loads(body, parse_constant=_nonfinite)
+            part = safe_json.loads(body)[0]      # None for what is not strict JSON (NaN and Infinity included) or is nested too deep: refused below
             if not isinstance(part, dict) or set(part) != {'schema', 'chars'} or type(part['schema']) is not int or part['schema'] != 1 or not isinstance(part['chars'], list):
                 raise ValueError('body')
             chars += part['chars']
             if len(chars) > MAX_CHARS_NATIVE:
                 raise ValueError('bound')
-    except (ValueError, KeyError, TypeError, RecursionError):
+    except (ValueError, KeyError, TypeError):
         raise CellsError(NO_CELLS) from None
     if not chars:
         raise CellsError(NO_CELLS)
