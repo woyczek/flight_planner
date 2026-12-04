@@ -1,0 +1,638 @@
+{
+  "texts": [
+    "AIP XLAND ENR 3.1 - 1\nModel AIS, CH-0000 INVENTED\nENR 3 ATS ROUTES\nENR 3.1\nNIL\nREISSUE AMDT 001 2026\n01 JAN 2026\n01 JAN 2026",
+    "AIP XLAND\nMODEL AIS\nENR 3.2 - 1\nZ801\n(RNAV 1)\nR ABCDE\n45 00 00 N 010 00 00 E\n000°\n180° 1.0 NM\nFL200\nFL100\nMEA = 11000 ft\nMOCA = 10000 ft\nC FGHIJ\n45 01 00 N 010 00 00 E\n12 NOV 2026\nAMDT 005 2026",
+    "AIP XLAND\nModel AIS\nENR 3.3 - 1\nENR 3.3 OTHER ROUTES\n1. Low Flight Network (LFN) ATS Routes\nUse subject to prior written clearance.\nOnly the printed aircraft class may enter.\n2. Index of ENR 3.3 Route Tables - Low Flight Network (LFN) ATS Routes\nRoute Designator\nPage\nZ800\nENR 3.3 - 2\nAIRAC AMDT 001 2030\nAIRAC 01 JAN 2030",
+    "AIP XLAND\nModel AIS\nENR 3.3 - 2\nRoute Designator\nRoute Remarks (Optional)\nName of significant points\nSignificant point geographical coordinates\nSignificant Point Remarks\nRoute Segment Navigation, RCP/RSP specification\nTrack MAG\nGeodesic Dist (COP)\nUpper and Lower limits MEA\nLateral limits MOCA\nDirection of cruising levels\nNavigation accuracy requirement\nRemarks Controlling unit, operating channel, and logon address Navigation, RCP/RSP specification(s) limitations {Airspace Classification}\n↓ — ↑\nF\nB\nZ800\nPublished access note\nR\nZ00000\n45 00 00.0 N 010 00 00.0 E\n000°\n1.0 NM\nFL190\n3500 ft\nMEA = 4000 ft\nMOCA = 3200 ft\nForwards Odd\n± 0.3 NM\nMODEL CONTROL\n{E}\nR\nZ00001\n45 01 00.0 N 010 00 00.0 E\nAIRAC AMDT 001 2030\nAIRAC 01 JAN 2030"
+  ],
+  "profile": {
+    "id": "modelais",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points",
+      "airways"
+    ],
+    "rank": "primary",
+    "cadence": "airac",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelais_xx_enr_{effective}_{deposit}.geojson",
+    "reader": "spaced_rnav",
+    "cases": [
+      "K800"
+    ],
+    "layout": {
+      "parts": [
+        "3.2",
+        "3.3"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "directionMode": "series-by-direction",
+      "directionLabels": [
+        "F",
+        "B"
+      ],
+      "directionColumns": [
+        280,
+        320,
+        320,
+        360
+      ],
+      "directionHeader": "Odd",
+      "directionAnchor": [
+        30000,
+        70,
+        150
+      ],
+      "pointWindow": [
+        80,
+        180
+      ],
+      "routeWindow": [
+        80,
+        180
+      ],
+      "tableStyle": "spaced",
+      "nilParts": [
+        "3.1"
+      ],
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1, invented edition 2030-01-01"
+    }
+  },
+  "native": {
+    "ordinary": [
+      {
+        "page": 2,
+        "width": 600,
+        "height": 800,
+        "words": [
+          {
+            "text": "Odd",
+            "font": "ModelSymbol",
+            "x0": 295,
+            "x1": 305,
+            "top": 100,
+            "bottom": 108
+          },
+          {
+            "text": "Z801",
+            "font": "ModelSymbol",
+            "x0": 95,
+            "x1": 105,
+            "top": 160,
+            "bottom": 168
+          },
+          {
+            "text": "ABCDE",
+            "font": "ModelSymbol",
+            "x0": 95,
+            "x1": 105,
+            "top": 200,
+            "bottom": 208
+          },
+          {
+            "text": "450000N",
+            "font": "ModelSymbol",
+            "x0": 115,
+            "x1": 125,
+            "top": 211,
+            "bottom": 219
+          },
+          {
+            "text": "0100000E",
+            "font": "ModelSymbol",
+            "x0": 155,
+            "x1": 165,
+            "top": 211,
+            "bottom": 219
+          },
+          {
+            "text": "FGHIJ",
+            "font": "ModelSymbol",
+            "x0": 95,
+            "x1": 105,
+            "top": 300,
+            "bottom": 308
+          },
+          {
+            "text": "450100N",
+            "font": "ModelSymbol",
+            "x0": 115,
+            "x1": 125,
+            "top": 311,
+            "bottom": 319
+          },
+          {
+            "text": "0100000E",
+            "font": "ModelSymbol",
+            "x0": 155,
+            "x1": 165,
+            "top": 311,
+            "bottom": 319
+          },
+          {
+            "text": "Odd",
+            "font": "ModelSymbol",
+            "x0": 295,
+            "x1": 305,
+            "top": 250,
+            "bottom": 258
+          },
+          {
+            "text": "Even",
+            "font": "ModelSymbol",
+            "x0": 335,
+            "x1": 345,
+            "top": 250,
+            "bottom": 258
+          }
+        ],
+        "rules": [
+          {
+            "x0": 270,
+            "x1": 370,
+            "top": 230
+          },
+          {
+            "x0": 270,
+            "x1": 370,
+            "top": 280
+          }
+        ]
+      }
+    ],
+    "restricted": [
+      {
+        "schema": 1,
+        "page": 3,
+        "width": 800,
+        "height": 4000,
+        "tables": [
+          {
+            "bbox": [
+              0,
+              50,
+              120,
+              82
+            ],
+            "rows": [
+              [
+                "Route Designator",
+                "Page"
+              ],
+              [
+                "Z800",
+                "ENR 3.3 - 2"
+              ]
+            ],
+            "boxes": [
+              [
+                [
+                  0,
+                  50,
+                  60,
+                  66
+                ],
+                [
+                  60,
+                  50,
+                  120,
+                  66
+                ]
+              ],
+              [
+                [
+                  0,
+                  66,
+                  60,
+                  82
+                ],
+                [
+                  60,
+                  66,
+                  120,
+                  82
+                ]
+              ]
+            ]
+          }
+        ],
+        "context": []
+      },
+      {
+        "schema": 1,
+        "page": 4,
+        "width": 800,
+        "height": 4000,
+        "tables": [
+          {
+            "bbox": [
+              0,
+              50,
+              600,
+              178
+            ],
+            "rows": [
+              [
+                "Route Designator",
+                null,
+                "Route Remarks (Optional)",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                "Name of significant points",
+                null,
+                "Significant point geographical coordinates",
+                null,
+                null,
+                null,
+                "",
+                null,
+                null,
+                "Significant Point Remarks"
+              ],
+              [
+                "Route Segment Navigation, RCP/RSP specification",
+                null,
+                "Track MAG",
+                "Geodesic Dist (COP)",
+                "Upper and Lower limits MEA",
+                "Lateral limits MOCA",
+                "Direction of cruising levels",
+                null,
+                "Navigation accuracy requirement",
+                "Remarks Controlling unit, operating channel, and logon address Navigation, RCP/RSP specification(s) limitations {Airspace Classification}"
+              ],
+              [
+                null,
+                null,
+                "↓ — ↑",
+                null,
+                null,
+                null,
+                "F",
+                "B",
+                null,
+                null
+              ],
+              [
+                "Z800",
+                null,
+                "Published access note",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                "R",
+                "Z00000",
+                "45 00 00.0 N 010 00 00.0 E",
+                null,
+                null,
+                null,
+                "",
+                null,
+                null,
+                ""
+              ],
+              [
+                "",
+                null,
+                "000°",
+                "1.0 NM",
+                "FL190\n3500 ft\nMEA = 4000 ft",
+                "MOCA = 3200 ft",
+                "Forwards Odd",
+                "",
+                "± 0.3 NM",
+                "MODEL CONTROL\n{E}"
+              ],
+              [
+                "R",
+                "Z00001",
+                "45 01 00.0 N 010 00 00.0 E",
+                null,
+                null,
+                null,
+                "",
+                null,
+                null,
+                ""
+              ]
+            ],
+            "boxes": [
+              [
+                [
+                  0,
+                  50,
+                  120,
+                  66
+                ],
+                null,
+                [
+                  120,
+                  50,
+                  600,
+                  66
+                ],
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                [
+                  0,
+                  66,
+                  120,
+                  82
+                ],
+                null,
+                [
+                  120,
+                  66,
+                  360,
+                  82
+                ],
+                null,
+                null,
+                null,
+                [
+                  360,
+                  66,
+                  540,
+                  82
+                ],
+                null,
+                null,
+                [
+                  540,
+                  66,
+                  600,
+                  82
+                ]
+              ],
+              [
+                [
+                  0,
+                  82,
+                  120,
+                  114
+                ],
+                null,
+                [
+                  120,
+                  82,
+                  180,
+                  98
+                ],
+                [
+                  180,
+                  82,
+                  240,
+                  114
+                ],
+                [
+                  240,
+                  82,
+                  300,
+                  114
+                ],
+                [
+                  300,
+                  82,
+                  360,
+                  114
+                ],
+                [
+                  360,
+                  82,
+                  480,
+                  98
+                ],
+                null,
+                [
+                  480,
+                  82,
+                  540,
+                  114
+                ],
+                [
+                  540,
+                  82,
+                  600,
+                  114
+                ]
+              ],
+              [
+                null,
+                null,
+                [
+                  120,
+                  98,
+                  180,
+                  114
+                ],
+                null,
+                null,
+                null,
+                [
+                  360,
+                  98,
+                  420,
+                  114
+                ],
+                [
+                  420,
+                  98,
+                  480,
+                  114
+                ],
+                null,
+                null
+              ],
+              [
+                [
+                  0,
+                  114,
+                  120,
+                  130
+                ],
+                null,
+                [
+                  120,
+                  114,
+                  600,
+                  130
+                ],
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                [
+                  0,
+                  130,
+                  60,
+                  146
+                ],
+                [
+                  60,
+                  130,
+                  120,
+                  146
+                ],
+                [
+                  120,
+                  130,
+                  360,
+                  146
+                ],
+                null,
+                null,
+                null,
+                [
+                  360,
+                  130,
+                  540,
+                  146
+                ],
+                null,
+                null,
+                [
+                  540,
+                  130,
+                  600,
+                  146
+                ]
+              ],
+              [
+                [
+                  0,
+                  146,
+                  120,
+                  162
+                ],
+                null,
+                [
+                  120,
+                  146,
+                  180,
+                  162
+                ],
+                [
+                  180,
+                  146,
+                  240,
+                  162
+                ],
+                [
+                  240,
+                  146,
+                  300,
+                  162
+                ],
+                [
+                  300,
+                  146,
+                  360,
+                  162
+                ],
+                [
+                  360,
+                  146,
+                  420,
+                  162
+                ],
+                [
+                  420,
+                  146,
+                  480,
+                  162
+                ],
+                [
+                  480,
+                  146,
+                  540,
+                  162
+                ],
+                [
+                  540,
+                  146,
+                  600,
+                  162
+                ]
+              ],
+              [
+                [
+                  0,
+                  162,
+                  60,
+                  178
+                ],
+                [
+                  60,
+                  162,
+                  120,
+                  178
+                ],
+                [
+                  120,
+                  162,
+                  360,
+                  178
+                ],
+                null,
+                null,
+                null,
+                [
+                  360,
+                  162,
+                  540,
+                  178
+                ],
+                null,
+                null,
+                [
+                  540,
+                  162,
+                  600,
+                  178
+                ]
+              ]
+            ]
+          }
+        ],
+        "context": []
+      }
+    ]
+  }
+}
