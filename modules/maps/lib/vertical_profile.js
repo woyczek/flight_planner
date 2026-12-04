@@ -869,7 +869,8 @@
         // un nom qui porte déjà son type (« TMA BARCELONA AREA 1 ») s'écrit comme un nom français : le type une fois
         text: a.airway ? String(a.name) : (n => abbrev ? n : `${a.type} ${n}`)(String(a.name ?? '').toUpperCase().startsWith(`${String(a.type ?? '').toUpperCase()} `) ?
           String(a.name).slice(String(a.type).length + 1) : a.name),
-        sub: limits ? `${a.lower || 'SFC'} – ${a.upper || 'UNL'}` : '',
+        // SOG-0801 : les limites par l'écrivain unique (frame/lib/vlimit.js) — un plafond non publié s'écrit « ? », jamais « UNL »
+        sub: limits ? window.SogVlimit.pair(a.lower, a.upper) : '',
         // V3 maps (SOG-0790) : l'étiquette d'un espace ne dépasse pas sa boîte (« … ») ; une voie garde sa largeur (SOG-0760 d)
         fit: !a.airway,
         xa,
