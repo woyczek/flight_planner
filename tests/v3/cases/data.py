@@ -15836,19 +15836,22 @@ def l232(c):
         world['zs']['ie'] = {**_zst('up-to-date'), 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'download': dl}   # never built here: the published base
         world['zs']['es'] = {**_zst('stale', {**_NEWER, 'source': 'enaire'}), 'builtAt': '2026-10-29T10:00:00Z', 'download': dl}     # will download
         world['zs']['nl'] = _s823_built(download=dl)                                                                                # built here, without this source
+        world['zs']['pt'] = _s823_built(download=dl)                                                                                # built here, without a source the pilot takes by hand
 
     def wrap(answer):
         def go(args):
             res = answer(args)
             it = _l89_item('openaip', 'auto', {'state': 'missing'}, (1, 0), (0, 0, 1), list(zones), 'not-downloaded', None, ['openAIP'] * 4)
-            res['items'] = [i for i in res.get('items') or [] if i['id'] != 'openaip'] + [it]
+            # Portugal's disc: the launcher lists it as a download (« not-downloaded »), the catalogue says its file is taken by hand (fetch.pick)
+            pick = {**_l89_item('navpt', 'auto', {'state': 'missing'}, (1, 0), (0, 0, 1), ['pt'], 'not-downloaded', None, ['NAV Portugal'] * 4), 'handMode': 'only', 'rank': 'primary'}
+            res['items'] = [i for i in res.get('items') or [] if i['id'] not in ('openaip', 'navpt')] + [it, pick]
             z = args.get('zone')
-            if z in zones:
-                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            if z in zones or z == 'pt':
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [pick if z == 'pt' else it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
             return res
         return go
 
-    _l102_open(c, wrap=wrap, world_tweak=tweak, today=_WORLD_DAY)
+    _l102_open(c, wrap=wrap, world_tweak=tweak, today=_WORLD_DAY, tweak=lambda cfg: cfg.update(navpt='pick'))
 
     def cell(z):
         _s823_sheet(c, z, '[data-sheet-source=openaip] [data-tick=download]')
@@ -15872,6 +15875,10 @@ def l232(c):
     if c.width == 390:
         c.js("() => document.querySelector('[data-sheet-source=openaip]').scrollIntoView({ block: 'center' })")
         _s823_shot(c, 'L232_construite')
+    # a source the pilot takes by hand, absent from a country built and up to date: the gesture is the pilot's, the cell keeps calling for it
+    _s823_sheet(c, 'pt', '[data-sheet-source=navpt] [data-tick=download]')
+    got = c.js("() => { const b = document.querySelector('[data-sheet=pt] [data-sheet-source=navpt]'), li = b.querySelector('[data-tick=download]'), q = s => li.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() || ''; return [li.dataset.ok, q('.d-tk'), q('[data-tick-word]'), q('[data-tick-text]'), b.dataset.srcTone] }")
+    c.eq(got, [todo[0], todo[1], norm(todo[2]), norm(todo[3]), 'warn'], 'a source taken by hand, absent from a country built and up to date: still « (à faire) », with the edge that calls', what='taken by hand')
 
 
 @case('L233', 'Données, a sheet with nothing to do whose built cycle is not the cycle in force: « Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle. », no longer « cycle en cours » under « cycle en vigueur 2612 » ; built at the cycle in force, the sentence of today stays', 'L',

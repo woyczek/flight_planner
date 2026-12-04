@@ -690,6 +690,8 @@ export function downloadTick(id, item, z) {
 /** SOG-0823 (B1) : une source que le lanceur prend, absente du poste, sur un pays à jour où rien ne la prendrait (« Mettre à jour » saute un pays à jour ; aucun gain ne la nomme) : sa case dit qu'elle n'est pas là et pourquoi
  *  (le poste lit la base publiée, ou le pays est construit sans elle), jamais « (à faire) », et le bord de son bloc est neutre. */
 function absentUnused(id, item, z) {
+  if (regimeOf(id, item) !== 'auto')
+    return false; // une source à la main, en paquet ou à l'EAD : le geste revient au pilote, sa case l'appelle toujours
   if (z?.state !== 'up-to-date' || (z.gains?.update || []).some(g => !g.source || g.source === id) || id === BE_SOURCE &&
     beTick(item)) return false;
   const d = item?.download;
