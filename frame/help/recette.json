@@ -6829,7 +6829,8 @@
    },
    "test": "Signaler : colle une capture (Ctrl+V ou Maj+Inser) ; elle rejoint la liste des captures, avec vignette, nom et « × » ; choisis aussi un fichier : il s'ajoute à la liste sans remplacer la capture collée ; une grande capture est envoyée réduite. Signaler : joins une photo démesurée (plus de 30 000 points d'un côté) : elle est refusée et nommée comme trop grande, sans figer la page ; une photo de téléphone ordinaire (48 mégapixels, ou HEIC) passe comme avant.",
    "since": "2026-12-01",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-12-01T13:34:58Z"
   },
   {
    "id": "SOG-0694",
