@@ -1105,6 +1105,58 @@ def d360(c):
     c.eq((r2['also'], r2['chosen'], r2['n']), (True, r['chosen'], r['n']), '« Aussi ici » still unfolded and the same line chosen after the screen turns',
          what=f'after the turn ({r2})')
 
+
+# invented: two lines with short names; a dense list of eleven whose two long names differ by their last sign only
+D361_TWO = [{'type': 'TMA', 'cls': 'D', 'name': 'TMA TEST NORD 1', 'lower': 'FL065', 'upper': 'FL115', 'rings': [_BIG]},
+            {'type': 'CTA', 'cls': 'C', 'name': 'CTA TEST SUD 2', 'lower': 'FL115', 'upper': 'FL195', 'rings': [_BIG]}]
+D361_LONG = ('TMA TEST VALLEE DE LA GARONNE SECTEUR OUEST 3', 'TMA TEST VALLEE DE LA GARONNE SECTEUR OUEST 4')
+D361_DENSE = [{'type': 'TMA' if i % 2 else 'CTA', 'cls': 'D', 'name': f'{"TMA" if i % 2 else "CTA"} V{i} TEST', 'lower': f'FL{20 + 10 * i:03d}',
+               'upper': f'FL{60 + 10 * i:03d}', 'rings': [_BIG]} for i in range(9)] + [
+    {'type': 'TMA', 'cls': 'D', 'name': n, 'lower': 'FL045', 'upper': f'FL{105 + 10 * k:03d}', 'rings': [_BIG]} for k, n in enumerate(D361_LONG)]
+# each line: its name whole or not (no overflow, sideways nor downwards), where its levels are, its column
+_D361_JS = """() => { const rows = [...document.querySelectorAll('.mp-lv-list li')].map(li => { const n = li.querySelector('.mp-lv-name'),
+    m = li.querySelector('.mp-lv-lim'), nb = n.getBoundingClientRect(), mb = m ? m.getBoundingClientRect() : null, k = li.querySelector('.mp-lv-n').getBoundingClientRect();
+    return { name: n.textContent, whole: n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1, nTop: nb.top, nBottom: nb.bottom,
+             lTop: mb ? mb.top : null, left: Math.round(li.getBoundingClientRect().left), kTop: k.top } });
+  return { rows, cols: new Set(rows.map(r => r.left)).size } }"""
+
+
+def _d361_open(c, spaces):
+    c.open('maps', flight=True, docs=[['cache/maps/ui.json', {'preset': 'low', 'layers': {}}, 'cache']], airspaces=spaces)
+    c.wait(1500)
+    tap_airspaces(c)
+    c.wait(500)
+    return c.js(_D361_JS)
+
+
+@case('D361', 'The list of the spaces of a point: a name is never cut — the levels go under it first, a longer name goes to the line whole, '
+      'never « … »; never more columns than lines', 'D', tags=('sheet', 'maps'), designs=('standard',),
+      rule='SOG-0799 (the ergonomist, 3 Dec 2026: since SOG-0794 the type opens the name, and what tells two spaces apart is at its END — '
+           '« TMA BORDEAUX 3 » and « TMA BORDEAUX 4 » cut gave « TMA BORDEA… » twice)')
+def d361(c):
+    r = _d361_open(c, D361_DENSE)
+    names = [x['name'] for x in r['rows']]
+    c.eq(len(names), 11, 'the eleven spaces listed', what='list lines')
+    cut = [x['name'] for x in r['rows'] if not x['whole']]
+    c.eq(cut, [], 'every name is whole: none cut nor ended by « … » (red before: the two long names cut)', what='names cut')
+    c.ok(set(D361_LONG) <= set(names), f'listed: {names}', 'the two long names are written whole, so they differ by their last sign')
+    c.ok(r['cols'] <= len(names), f'{r["cols"]} columns for {len(names)} lines', 'never more columns than lines')
+    longs = [x for x in r['rows'] if x['name'] in D361_LONG]
+    if c.width == 390:
+        # on a phone a long name does not hold on one line with its levels: the levels under it, the number on its first line
+        c.ok(all(x['lTop'] is not None and x['lTop'] >= x['nBottom'] - 2 for x in longs), f'{longs}', 'the levels of a long name are under it')
+        c.ok(all(abs(x['kTop'] - x['nTop']) < 4 for x in longs), f'{longs}', 'the number is on the first line of the name')
+        c.shot('D361_standard_390_fr_long_names.png')
+        return
+    c.shot('D361_standard_1280_fr_dense.png')
+    # two lines at 1280: the name whole and the levels on the same line; two columns at most
+    r = _d361_open(c, D361_TWO)
+    c.eq([x['name'] for x in r['rows']], ['CTA TEST SUD 2', 'TMA TEST NORD 1'], 'the two spaces, the highest ceiling first', what='list lines')
+    c.ok(all(x['whole'] and x['lTop'] is not None and abs(x['lTop'] - x['nTop']) < 4 for x in r['rows']), f'{r["rows"]}',
+         'with room, the name whole and its levels on the same line')
+    c.ok(r['cols'] <= 2, f'{r["cols"]} columns for two lines', 'never more columns than lines')
+    c.shot('D361_standard_1280_fr_two.png')
+
 @case('D12', 'Profile canvas: one level, no dots', 'D', tags=('maps',), screens=False,
       rule='L3: the profile drew two levels and green / orange dots at a step (24 Oct)')
 def d12(c):
