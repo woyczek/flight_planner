@@ -1432,3 +1432,7 @@ Bounds: 604 collated pages, with at most 600 inherited symbol route pages or 200
 Integration remains with AeroDB: review the closed layout vocabulary/schema, register the family and proof wrappers, declare required original members, supply bound globally numbered native pages and prove the normal intake and base publication. Neither this module nor its tests edit a registry, coordinator, generated index or active base. Non-NIL ENR 3.3 connecting routes and specialised networks require their own layout and applicability proof.
 
 **At intake (AeroDB, 4 Dec 2026)**: the family has its line in `TABLE` and **no profile names it**. « Unregistered » above is the delivery as its author made it; its wiring is a lot of its own (the same two needs as for `marked_sections`).
+
+### Serial coding helpers (`proc_serial_coding`)
+
+Serial coding is bounded to 10000 rows, 1000000 input/output characters and 256 legs. A coding row after Remark or a holding/list terminator refuses the whole branch, never returns a truncated path. Untyped printed altitude/speed cells remain unknown with scoped warnings and partial.unread cells. Legs carry no seq; source serial evidence stays in chart_data. Pure Result budgeting bounds exact JSON and optional refused names (128 names, 64 characters each); only fixed reader-owned messages are returned. Invented helper tests prove both directions and input/output/time bounds.
