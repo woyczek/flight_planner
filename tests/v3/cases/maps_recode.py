@@ -3066,21 +3066,31 @@ def _awy_rows():
 
 @case('D102', 'Airways on the profile: the route’s airway is a named block, hidden under a class D space, not under a class F one', 'D',
       tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False,
-      rule='user (SOG-0001, 4–5 Nov 2026), SPEC § 8.2: each leg of the route whose two points are the ends of an airway segment is a block of that airway (name, floor, ceiling), neighbouring legs of one airway in one block; at each abscissa the most restrictive space wins — where a space of a higher class (A to D, zones R, P, D) covers the airway vertically it is not drawn, a class F space covers nothing')
+      rule='user (SOG-0001, 4–5 Nov 2026), SPEC § 8.2: each leg of the route whose two points are the ends of an airway segment is a block of that airway (name, floor, ceiling), neighbouring legs of one airway in one block; at each abscissa the most restrictive space wins — where a space of a higher class (A to D, zones R, P, D) covers the airway vertically it is not drawn, a class F space covers nothing; '
+           'SOG-0801: an R from the surface to the ceiling is such a space')
 def d102(c):
     zones, segs = _awy_rows()
+    # SOG-0801 (train 47): the common base gives R 99 TEST (SFC → UNL, 2.0°E … 2.8°E) across this route; an R covers the airway from
+    # end to end, so it hides it like the class D space. The class F space is moved out of it (3.0°E … 3.3°E, here only: the
+    # other cases of _awy_rows keep theirs), so that « F cuts nothing » is still read where no other space covers the airway.
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [dict(z, rings=[ring(44.6, 45.4, 3.0, 3.3)]) if z['name'] == 'FREE TMA 2' else z for z in zones]
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones, airways=segs, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.airway))", timeout=15000, what='the profile with the airway’s blocks')
-    r = c.js("""() => { const cr = window.__mp.S.prof.crossed, tma = cr.find(x => /COVER TMA/.test(x.a.name)), fr = cr.find(x => /FREE TMA/.test(x.a.name));
-      return { awy: cr.filter(x => x.a.airway).map(x => ({ n: x.a.name, i0: x.i0, i1: x.i1, lo: x.a.lower, up: x.a.upper })), tma: tma && [tma.i0, tma.i1], free: fr && [fr.i0, fr.i1] } }""")
-    c.ok(r['tma'] is not None, f'{r}', 'the class D space is drawn')
-    c.eq([a['n'] for a in r['awy']], ['AW1', 'AW1'], 'the airway is two blocks, named: before and after the class D space (the F space cuts nothing)', what=f'{r}')
-    a, b = r['awy'][0], r['awy'][1]
+    r = c.js("""() => { const cr = window.__mp.S.prof.crossed, at = re => { const x = cr.find(y => re.test(y.a.name)); return x ? [x.i0, x.i1] : null };
+      return { awy: cr.filter(x => x.a.airway).map(x => ({ n: x.a.name, i0: x.i0, i1: x.i1, lo: x.a.lower, up: x.a.upper })),
+               tma: at(/COVER TMA/), r99: at(/^R 99 TEST$/), free: at(/FREE TMA/) } }""")
+    c.ok(r['tma'] is not None and r['r99'] is not None, f'{r}', 'the class D space and the R from the surface to the ceiling (R 99 TEST, SOG-0801) are drawn')
+    c.eq([a['n'] for a in r['awy']], ['AW1', 'AW1', 'AW1'], 'the airway is three blocks, named: before the class D space, between it and the R, '
+         'after the R (the F space cuts nothing; two blocks before SOG-0801, when the R from SFC to UNL was left out of the profile)', what=f'{r}')
+    a, b, d = r['awy']
     c.ok(a['i1'] < r['tma'][0] and b['i0'] > r['tma'][1], f'{r}', 'no airway block under the class D space, whose abscissae it does not use')
-    c.ok(r['free'] is not None and b['i0'] <= r['free'][0] and b['i1'] >= r['free'][1], f'{r}', 'the class F space does not interrupt the airway')
+    c.ok(b['i1'] < r['r99'][0] and d['i0'] > r['r99'][1], f'{r}', 'no airway block under the R, whose abscissae it does not use')
+    c.ok(r['free'] is not None and d['i0'] <= r['free'][0] and d['i1'] >= r['free'][1], f'{r}', 'the class F space does not interrupt the airway')
     c.eq((a['lo'], a['up']), ('FL065', 'FL195'), 'floor and ceiling are the segment’s', what=f'{a}')
+    c.shot(f'D102_standard_{c.width}_fr_profile.png')
 
 
 # ------------------------------------------------------------------------------------------------------ D103
