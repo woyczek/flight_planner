@@ -1540,7 +1540,9 @@ A button that goes through the launcher must not test `ctx.launcher` and silentl
   restarted), `'none'` (none serves this page: a site, a file opened by hand, a launcher started after the page) or `'lan'`
   (a paired device: its routes are refused). The window event `frame-launcher` (`detail.state`) says it when it changes
   (`down`, then `up` again; `none` → `up` when `Retry` finds one). The frame learns it from what it already does: a call of
-  the launcher client that fails by the network, the data transport's last error; a launcher that is gone is looked for every
+  the launcher client that fails by the network, the data transport's last error, and its own look every minute and at the
+  return to the foreground **when that request fails by the network** (SOG-0692, 4 Dec 2026, case A428: no request added, the
+  minute not shortened; an answer, even a bad one, says the launcher is there); a launcher that is gone is looked for every
   8 s, and a call that answers finds it again. **A launcher started again is taken as it is** (SOG-0215): its survey (version stamp, `data`, `dataGit`, `lan`) replaces the page's, so the
   « Old version · Reload » cartouche appears by itself when it serves a newer version; one restarted between two passes is seen at the next return to the foreground and every minute. Never Shift + F5.
 - `ctx.needLauncher({ retry })`, **synchronous**: gives the module's `ctx.launcher` when it can be used (state `up`, `meta.launcher`
