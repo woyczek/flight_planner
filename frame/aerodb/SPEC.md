@@ -1531,6 +1531,10 @@ Transition grids require twelve physical columns and a nonempty printed summary 
 
 The unregistered development note inventory retains physical note scope without installing availability or military permissions. Every returned string value, including each repeated note, source cell, classified text and footer definition, is charged before retention against one million characters. Returned notes have a separate 20,000-item limit, including unresolved references with empty definitions. Either overflow raises ValueError while building, never an empty success report.
 
+### OCR coordinate-label blocks (vfr_coordinate_blocks)
+
+The unregistered OCR coordinate evidence reader counts words having at least one typed coordinate-shaped reading before identity geometry or any coordinate/name pairing. Five hundred candidate words are admitted; a 501st raises ValueError for the entire page. OCR alternatives must agree, no digit repair or datum is inferred, and retained JSON is limited to four million characters. Chart coordinate evidence does not establish a VFR route or installed capability.
+
 That refusal alone ends the child with the fixed exit code 23, which `pdf_guard` turns into the fixed phrase « page trop grande pour la lecture optique » (reason `failed`, the closed list of
 reasons is unchanged). Any other stop keeps the general phrase, and nothing that the child writes is read for it. An A3 page stays refused. No screen shows the phrase yet (the child has no
 caller): its translation comes with the branching (case K1332).
