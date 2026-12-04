@@ -668,7 +668,7 @@
       'der Speicher dieses Geräts ist voll. Schaffen Sie Platz unter Einstellungen › Offline-Daten.',
       'el almacenamiento de este dispositivo está lleno. Libere espacio en Ajustes › Datos sin conexión.'
     ],
-    causeUnknown: ['cause inconnue. Le détail est dans le diagnostic.', 'unknown cause. The detail is in the diagnostic.',
+    causeUnknown: ['cause inconnue. Le détail est dans le diagnostic.', 'unknown cause. The detail is in Diagnostics.',
       'Ursache unbekannt. Die Einzelheiten stehen in der Diagnose.', 'causa desconocida. El detalle está en el diagnóstico.'
     ],
     causeJoin: ['{head} : {cause}', '{head}: {cause}', '{head}: {cause}', '{head}: {cause}'],
@@ -1167,6 +1167,22 @@
       file
     }).text
   });
+  // SOG-0828 : une lecture en échec (page collée, fichier gardé illisible) — le détail (le texte de l'erreur peut citer ce qui a été lu) reste EN MÉMOIRE, dix au plus, 200 signes. Il se
+  // lit à l'écran du diagnostic et « Copier » l'emporte (le pilote peut nous le transmettre) ; jamais joint d'office à un signalement, jamais dans un fichier ni dans le dépôt des
+  // données, jamais dans ctx.diagnostic().
+  const readFails = [];
+
+  function readFailure(e, o = {}) {
+    const name = String(e?.name || ''),
+      msg = String(e?.message ?? (name ? '' : e ?? ''));
+    readFails.push({
+      at: new Date().toISOString(),
+      head: String(o.head ?? '').slice(0, WRITE_HEAD_MAX),
+      raw: `${name}${name && msg ? ': ' : ''}${msg}`.slice(0, WRITE_RAW_MAX),
+      file: String(o.file ?? '').slice(0, 120)
+    });
+    if (readFails.length > WRITE_FAIL_MAX) readFails.shift();
+  }
   // SOG-0607 : un module DÉCLARE un « travail tenu en mémoire seulement » (un brouillon qui n'a pas pu être écrit) et le RELÂCHE dès qu'une écriture est confirmée. Tant qu'une déclaration tient,
   // l'avertissement du NAVIGATEUR (beforeunload, le même gestionnaire que celui de ctx.unsaved, plus bas) est armé à la fermeture et au rechargement ; sans déclaration, il ne l'est jamais. Le cadre ne pose aucune question au changement de module
   // (celui qui va aux Réglages libérer de la place ne doit rien voir) et le démontage d'un module ne relâche rien : c'est le module qui relâche. `quoi` : { fr, en, de, es } ou les quatre textes.
@@ -4915,6 +4931,7 @@
       askText,
       writeFailure, // SOG-0606 : la cause d'une écriture refusée ({ code: 'full' | 'unknown', raw, text }) ; raw va au diagnostic, jamais dans une phrase
       writeFailText, // SOG-0606 : « {tête} : {cause} » — le propriétaire donne sa tête (+ le nom du fichier refusé), le cadre écrit la cause et la range au diagnostic
+      readFailure, // SOG-0828 : le détail d'une lecture en échec, pour le diagnostic des Réglages
       memoryOnly, // SOG-0607 : déclare un travail tenu en mémoire seulement ({ fr, en, de, es }), rend la fonction qui le relâche ; l'avertissement du navigateur est armé tant qu'il en tient un
       net,
       weather,
@@ -5215,6 +5232,10 @@
       // SOG-0430 (A2) : le profil de la page pendant un gel — son état et son interrupteur (Réglages › À propos › Diagnostic)
       profiler: () => profilerState(),
       setProfiler: on => setProfiler(on),
+      // SOG-0828 : les lectures en échec, pour les Réglages seuls (peintes au diagnostic, prises par « Copier ») ; elles ne sont pas dans diagnostic()
+      readFailures: () => readFails.map(f => ({
+        ...f
+      })),
       async diagnostic() {
         const d = await FD.diagnostic(),
           a = await aerodb?.status?.().catch(e => ({

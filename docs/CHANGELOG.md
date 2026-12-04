@@ -10,6 +10,11 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Website: a page that cannot be read is said in a sentence of its own, in four languages, instead of the browser's text; a log or a
+  fleet already saved that cannot be read is said before any merge and is read bounded. The detail is on Settings › About ›
+  Diagnostics, line « Failed reads », and « Copy » takes it; it is never attached to a report nor written to a file or to the data
+  repository (SOG-0828; case A435). On the diagnostic, each failed read and each refused write is a block of its own, 6 px apart; the
+  English sentences name the block, « The detail is in Diagnostics. », the older one of an unknown write failure too.
 - **Atmosphere: small radii follow the design** (SOG-0117, commit 2; `modules/atmosphere/style.js`): the ramps of the Layers panel, the time cover bar, the badges of the Details table (icing, inversions) and the flight categories read `--sog-radius-s` instead of 2 px or 4 px: square in field, cabinet, metro and swiss, 3 px in standard, 6 px in cupertino. The white text of the categories and the legend colours stay.
 - **Atmosphere: its styles read the design's tokens** (SOG-0117; `modules/atmosphere/style.js`): the 44 px targets read `--sog-touch`, the small notes `--sog-size-s`, the altitude chip's shadow `--sog-shadow-float`, the pressed layer chip `--sog-accent-tint`; the dead fallbacks of `--sog-touch` and `--sog-warn` (both set in every design) are gone. Nothing changes on screen (36 captures, profile, layers and details, standard, field and cupertino, 390 / 1280, day / night, identical).
 - **Aircraft: the swatches of the curves legend take the design's small radius** (SOG-0117, B4; `modules/aircraft/sheets.js`): `border-radius: 2px` becomes `var(--sog-radius-s)`: square in field, cabinet, metro and swiss (0), 3 px in standard, round in cupertino (6 px on a 12 px swatch). The "measured" swatch stays square.

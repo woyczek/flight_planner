@@ -89,7 +89,9 @@
       ],
       aeroError: ['Base aéro : erreur', 'Aero base: error', 'Luftfahrtbasis: Fehler', 'Base aeronáutica: error'],
       // SOG-0606 : les écritures que le navigateur a refusées (en mémoire chez le cadre, vidées au rechargement)
-      writeFailures: ['Écritures refusées', 'Refused writes', 'Abgelehnte Schreibvorgänge', 'Escrituras rechazadas']
+      writeFailures: ['Écritures refusées', 'Refused writes', 'Abgelehnte Schreibvorgänge', 'Escrituras rechazadas'],
+      // SOG-0828 : les lectures en échec — peintes ici et prises par « Copier » ; hors de diagnostic()
+      readFailures: ['Lectures en échec', 'Failed reads', 'Fehlgeschlagene Lesevorgänge', 'Lecturas fallidas']
     },
     yes: ['oui', 'yes', 'ja', 'sí'],
     no: ['non', 'no', 'nein', 'no'],
@@ -106,7 +108,7 @@
   });
 
   /** Lignes lisibles du diagnostic du cadre (libellés traduits, valeurs brutes) ; absent : « — ». */
-  function paintDiag(dl, d, t) {
+  function paintDiag(dl, d, t, reads = []) {
     if (!dl) return;
     /** Valeur brute lisible : tiret si vide, liste jointe, objet en JSON. */
     const raw = v => v == null || v === '' ? '—' : Array.isArray(v) ? (v.length ? v.join(', ') : '—') : typeof v === 'object' ? JSON
@@ -149,8 +151,20 @@
       return isNaN(x) ? '' : [x.getHours(), x.getMinutes(), x.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
     };
     const fails = (Array.isArray(pg.writeFailures) ? pg.writeFailures : []).slice(-10);
-    if (fails.length) rows.push(['writeFailures', fails.map(f => `<span data-wf>${[hhmmss(f?.at), String(f?.head ?? '').slice(0, 80), String(f?.raw ?? '').slice(0, 200), String(f?.file ?? '').slice(0, 120)].filter(Boolean).map(x => esc(x)).join(' · ')}</span>`).join('<br>'), true]);
+    const unread = (Array.isArray(reads) ? reads : []).slice(-10);
+    // ses lignes sont posées plus bas, par textContent (le texte d'une erreur peut citer ce qui a été lu)
+    if (unread.length) rows.push(['readFailures', '', true]);
+    if (fails.length) rows.push(['writeFailures', fails.map(f => `<span class="f-entry" data-wf>${[hhmmss(f?.at), String(f?.head ?? '').slice(0, 80), String(f?.raw ?? '').slice(0, 200), String(f?.file ?? '').slice(0, 120)].filter(Boolean).map(x => esc(x)).join(' · ')}</span>`).join(''), true]);
     dl.innerHTML = rows.map(([k, v, html]) => `<dt data-dg="${k}">${esc(t(T.dg[k]))}</dt><dd data-dg="${k}">${html ? v : esc(raw(v))}</dd>`).join('');
+    const box = dl.querySelector('dd[data-dg="readFailures"]');
+    unread.forEach(f => {
+      const line = document.createElement('span');
+      line.className = 'f-entry';
+      line.dataset.rf = '';
+      const cut = (v, n) => String(v ?? '').slice(0, n);
+      line.textContent = [hhmmss(f?.at), cut(f?.head, 80), cut(f?.raw, 200), cut(f?.file, 120)].filter(Boolean).join(' · ');
+      box?.append(line);
+    });
   }
 
   /** Carte À propos : liens vers l'aide et la feuille de route, puis le diagnostic replié et « Copier ». */
@@ -186,6 +200,7 @@
       at: now(),
       app: 'pilot',
       ...dg,
+      readFailures: c.readFailures?.() || [], // SOG-0828 : « Copier » les emporte ; diagnostic() ne les porte pas
       usages: c.usages(),
       launcher: c.launcher(),
       github: gh ? {
@@ -201,7 +216,7 @@
       online: navigator.onLine,
       agent: navigator.userAgent
     }, null, 1);
-    paintDiag(view.querySelector('[data-diag]'), dg, t);
+    paintDiag(view.querySelector('[data-diag]'), dg, t, c.readFailures?.() || []);
   }
   /** Actions : copier le diagnostic ; l'ouvrir depuis la carte Administration. */
   async function run(env, act, b, e) {

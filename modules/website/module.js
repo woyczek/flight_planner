@@ -76,6 +76,39 @@ const TX = {
   nothing: ['Rien de lisible : copiez la page entière du site.', 'Nothing readable: copy the whole page of the website.',
     'Nichts lesbar: die ganze Seite der Website kopieren.', 'Nada legible: copie la página entera del sitio.'
   ],
+  // SOG-0828 : une lecture en échec est dite par son code, jamais par le texte du navigateur (il va au diagnostic)
+  readColumns: [
+    'Journal non lu : ce texte n’a pas les colonnes d’un journal des vols. Copiez la page entière du site. Rien n’a été modifié.',
+    'Log not read: this text does not have the columns of a flight log. Copy the whole page of the website. Nothing was changed.',
+    'Flugbuch nicht gelesen: Dieser Text hat nicht die Spalten eines Flugbuchs. Die ganze Seite der Website kopieren. Nichts wurde geändert.',
+    'Diario no leído: este texto no tiene las columnas de un diario de vuelos. Copie la página entera del sitio. No se modificó nada.'
+  ],
+  readFailed: {
+    log: ['La lecture du journal a échoué. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'Reading the log failed. Nothing was changed. The detail is in Diagnostics.',
+      'Das Lesen des Flugbuchs ist fehlgeschlagen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'La lectura del diario ha fallado. No se modificó nada. El detalle está en el diagnóstico.'
+    ],
+    fleet: ['La lecture de la flotte a échoué. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'Reading the fleet failed. Nothing was changed. The detail is in Diagnostics.',
+      'Das Lesen der Flotte ist fehlgeschlagen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'La lectura de la flota ha fallado. No se modificó nada. El detalle está en el diagnóstico.'
+    ]
+  },
+  readKept: {
+    log: [
+      'Le journal déjà enregistré est illisible : la page collée n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'The log already saved cannot be read: the pasted page is not read. Nothing was changed. The detail is in Diagnostics.',
+      'Das bereits gespeicherte Flugbuch ist unlesbar: Die eingefügte Seite wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'El diario ya guardado es ilegible: la página pegada no se lee. No se modificó nada. El detalle está en el diagnóstico.'
+    ],
+    fleet: [
+      'La flotte déjà enregistrée est illisible : la page collée n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'The fleet already saved cannot be read: the pasted page is not read. Nothing was changed. The detail is in Diagnostics.',
+      'Die bereits gespeicherte Flotte ist unlesbar: Die eingefügte Seite wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'La flota ya guardada es ilegible: la página pegada no se lee. No se modificó nada. El detalle está en el diagnóstico.'
+    ]
+  },
   noTrigram: ['Trigramme à régler (⚙) : il choisit vos lignes du journal.', 'Trigram to set (⚙): it picks your rows of the log.',
     'Trigramm einstellen (⚙): es wählt Ihre Zeilen im Flugbuch.', 'Trigrama por ajustar (⚙): elige sus filas del diario.'
   ],
@@ -145,12 +178,10 @@ function pasteCard(kind) {
   const isLog = kind === 'log',
     url = W.pageUrl(S.airline, isLog ? 'log' : 'fleet'),
     doc = isLog ? S.logDoc : S.fleetDoc,
-    kept = isLog ? tt(TX.kept, {
-      n: doc?.entries?.length || 0,
-      d: when(doc?.updated_at)
-    }) : tt(TX.keptFleet, {
-      n: doc?.aircraft?.length || 0,
-      d: when(doc?.updated_at)
+    list = isLog ? doc?.entries : doc?.aircraft, // SOG-0828 : un fichier gardé illisible ne casse pas la carte
+    kept = tt(isLog ? TX.kept : TX.keptFleet, {
+      n: Array.isArray(list) ? list.length : 0,
+      d: when(typeof doc?.updated_at === 'string' ? doc.updated_at : '')
     }),
     pv = S.preview?.kind === kind ? S.preview : null;
   return `<div class="f-card" data-kind="${kind}"><h2>${esc(tt(isLog ? TX.log : TX.fleet))}</h2>
@@ -250,7 +281,7 @@ function read(kind) {
       if (!tri()) return S.ctx.notify(tt(TX.noTrigram), 'warn');
       const rows = W.parseLog(src);
       if (!rows.length) return S.ctx.notify(tt(TX.nothing), 'warn');
-      const m = W.mergeLog(S.logDoc?.entries, rows, tri());
+      const m = W.mergeLog(W.keptLog(S.logDoc), rows, tri());
       S.preview = {
         kind,
         result: m,
@@ -267,8 +298,9 @@ function read(kind) {
     } else {
       const page = W.parseFleet(src);
       if (!page.length) return S.ctx.notify(tt(TX.nothing), 'warn');
-      const m = W.mergeFleet(S.fleetDoc?.aircraft, page),
-        old = new Set((S.fleetDoc?.aircraft || []).map(a => a.registration));
+      const before = W.keptFleet(S.fleetDoc),
+        m = W.mergeFleet(before, page),
+        old = new Set(before.map(a => a.registration));
       S.preview = {
         kind,
         result: m,
@@ -285,9 +317,19 @@ function read(kind) {
       };
     }
   } catch (e) {
-    return S.ctx.notify(String(e.message || e), 'err');
+    return sayReadFailure(kind, e);
   }
   render();
+}
+/** SOG-0828 : une lecture en échec — la phrase de son code ; hors « colonnes », le détail va au diagnostic (ctx.readFailure). */
+function sayReadFailure(kind, e) {
+  if (e?.code === 'columns') return S.ctx.notify(tt(TX.readColumns), 'err');
+  const kept = e?.code === 'kept';
+  S.ctx.readFailure?.(e, {
+    head: tt(kind === 'log' ? TX.log : TX.fleet),
+    file: kept ? kind === 'log' ? logPath() : FLEET : ''
+  });
+  S.ctx.notify(tt((kept ? TX.readKept : TX.readFailed)[kind]), 'err');
 }
 /** Écrit ce que l'aperçu montre : mon journal (pilot/<trigramme>/site_log.json) ou la flotte (airline/fleet.json). */
 async function apply() {

@@ -62,3 +62,7 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   properties of null (setting 'onAirline') »): `mount` keeps its own state object and, after each read, stops if it is no longer the
   current one (unmount set it to null, or another mount replaced it); nothing is set on an unmounted module, no listener added after
   the unmount. G11 (the Site's reads slowed, the page left three times during them); red before with the same error.
+- **4 Dec 2026 — a read that fails is said by its code** (SOG-0828, the ergonomist; case A435): `read()` showed the browser's text
+  (`String(e.message)`: « columns: date, duration, … », « Unexpected token … »). Four sentences by code: `columns`; any other failure
+  (log, fleet); `kept`, the file already saved that cannot be read, found by `keptLog` / `keptFleet` before the merge. « Nothing
+  readable » is unchanged. A saved file that is damaged no longer breaks the « kept » line of its card.

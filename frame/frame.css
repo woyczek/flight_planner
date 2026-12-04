@@ -2748,3 +2748,13 @@ html.f-limited .f-view {
 .f-rm-origin {
   font-style: italic
 }
+
+/* SOG-0828 : au diagnostic, une entrée d'une liste de pannes (écritures refusées, lectures en échec) est un bloc, un écart la sépare de la
+   suivante : le texte d'une erreur est libre (il peut citer une heure), il ne sépare rien */
+.f-entry {
+  display: block
+}
+
+.f-entry+.f-entry {
+  margin-top: 6px
+}

@@ -93,12 +93,48 @@ export function parseLog(text) {
     cells = line => line.split(sep).map(v => v.replace(/^"|"$/g, '').replace(/""/g, '"')),
     head = cells(lines.shift()),
     order = COLUMNS.map(k => head.findIndex(h => HEADERS[k].test(h.trim())));
-  if (order.some(i => i < 0)) throw new Error(`columns: ${COLUMNS.join(', ')}`);
+  if (order.some(i => i < 0)) throw Object.assign(new Error(`columns: ${COLUMNS.join(', ')}`), {
+    code: 'columns' // SOG-0828 : le texte n'a pas les colonnes d'un journal (l'écran le dit par ce code)
+  });
   return lines.map(l => {
     const c = cells(l);
     return record(order.map(i => c[i]));
   }).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date));
 }
+// ---------------------------------------------------------------- ce qui est déjà gardé (SOG-0828)
+// pilot/<trigramme>/site_log.json et airline/fleet.json sont écrits par tout pilote du dépôt : lus bornés avant la fusion. Seuls les
+// champs que la fusion et l'écran lisent sont jugés ; les autres sont gardés tels quels.
+const KEPT_MAX = 50000,
+  KEPT_TEXT_MAX = 2000,
+  KEPT_LIST_MAX = 100;
+const scalar = v => v == null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string' && v.length <= KEPT_TEXT_MAX;
+const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** La liste gardée d'un document : [] sans document ou sans liste ; lève { code: 'kept' } quand elle est illisible. */
+function keptList(doc, key, fields, lists = []) {
+  if (doc == null) return [];
+  const bad = why => Object.assign(new Error(`${key}: ${why}`), {
+    code: 'kept'
+  });
+  if (!object(doc)) throw bad('the file is not an object');
+  const list = doc[key];
+  if (list == null) return [];
+  if (!Array.isArray(list)) throw bad('not a list');
+  if (list.length > KEPT_MAX) throw bad(`more than ${KEPT_MAX} entries`);
+  list.forEach((r, i) => {
+    if (!object(r)) throw bad(`entry ${i} is not an object`);
+    for (const f of fields)
+      if (!scalar(r[f])) throw bad(`entry ${i}: ${f}`);
+    for (const f of lists)
+      if (!scalar(r[f]) && !(Array.isArray(r[f]) && r[f].length <= KEPT_LIST_MAX && r[f].every(scalar))) throw bad(`entry ${i}: ${f}`);
+  });
+  return list;
+}
+/** Les lignes gardées de mon journal du site (document pilot/<trigramme>/site_log.json). */
+export const keptLog = doc => keptList(doc, 'entries', ['date', 'time', 'trigram', 'callsign', 'registration', 'dep', 'arr', 'mission']);
+/** Les appareils gardés de la flotte (document airline/fleet.json). */
+export const keptFleet = doc => keptList(doc, 'aircraft', ['registration', 'type', 'operator', 'base', 'location', 'locationAt'], [
+  'callsigns'
+]);
 /** Clé d'une ligne du journal (V2 recordKey, sans les champs qui peuvent être corrigés sur le site) : date, heure,
  *  indicatif, immatriculation, trigramme. */
 export const logKey = r => [r.date, r.time, up(r.callsign).replace(/[^A-Z0-9]/g, ''), up(r.registration).replace(/[^A-Z0-9]/g, ''), r
