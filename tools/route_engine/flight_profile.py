@@ -15,7 +15,7 @@ def elevation(icao, value):
         return 0.0
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):      # SOG-0805 : float() d'un entier géant lève avant toute borne ; il est refusé comme le reste
         v = float('nan')
     if not math.isfinite(v) or not ELEV_MIN_FT <= v <= ELEV_MAX_FT:
         raise ValueError(f'Élévation de {str(icao)[:8]} : {repr(value)[:24]} ft refusée (de {ELEV_MIN_FT:,.0f} à {ELEV_MAX_FT:,.0f} ft).'.replace(',', ' '))

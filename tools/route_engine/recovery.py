@@ -19,7 +19,9 @@ def terminal_gaps(request,nav):
         else:
             speed=float(request.get('speed_kt',450));rate=float(request.get('climb_fpm' if kind=='SID' else 'descent_fpm',2000))
             nearby=[(r,engine.nm(airport,nav.nodes[r['key']])) for r in gateways if engine.nm(airport,nav.nodes[r['key']])<=radius]
-            if nearby and all(isinstance(r['lower'],(int,float)) and r['lower']>(airport.get('elev') or 0)+d/speed*60*rate+.1 for r,d in nearby):
+            try:ground=engine.flight_profile.elevation(ad,airport.get('elev'))
+            except ValueError:ground=None      # SOG-0805 : une élévation refusée (le contrôle la refuse et la dit) ne prouve rien sur les portes ; elle n'entre dans aucun calcul
+            if ground is not None and nearby and all(isinstance(r['lower'],(int,float)) and r['lower']>ground+d/speed*60*rate+.1 for r,d in nearby):
                 floor=min(r['lower'] for r,d in nearby)
                 gaps.append(f'{ad} : portes FRA proches au plancher minimal FL{floor/100:g}, non atteignable par les raccords directs disponibles à {rate:g} ft/min et {speed:g} kt sol. Aucune {kind} complète ne fournit le temps de montée/descente supplémentaire dans les données chargées. Les replis restent proposés séparément.')
     return gaps
