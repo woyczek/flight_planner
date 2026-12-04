@@ -332,6 +332,22 @@
     asDrp: Object.freeze(['R', 'D', 'P', 'TRA', 'TSA', 'CBA', 'PJE', 'TRVL', 'TRPVL', 'ZIT']),
     asFir: Object.freeze(['FIR', 'UIR', 'UTA', 'LTA', 'OCA', 'FRA'])
   });
+  /** Le type écrit d'un espace : son code, sauf un code inconnu (« OTHER » : un espace publié sans genre, openAIP type 0, le
+   *  lecteur geojson 36) qui ne s'écrit pas (l'ergonome, 03/12). Défini ici, dans le script que charge toute coupe (SOG-0813, comme
+   *  LAYER_GROUPS pour SOG-0801) : la fiche, la liste, la bulle, l'étiquette de la carte ET celle de la coupe le lisent ; MapsRender
+   *  (render_airspace.js) le rend tel quel. */
+  const shownType = a => {
+    const t = String(a?.type || '');
+    return t.toUpperCase() === 'OTHER' ? '' : t;
+  };
+  /** Le nom écrit d'un espace : « TMA LYON », « TMA BARCELONA AREA 1 » — le type une fois, même quand le nom le porte déjà (bases
+   *  étrangères) ; le seul écrivain du nom d'un espace (bulles, étiquette, fiche, liste du point, titre d'un bloc de la pile, « Aussi
+   *  ici » : SOG-0794 ; étiquette de la coupe : SOG-0813). Une voie ne passe pas par lui : elle garde son nom (jamais « AWY »). */
+  const typed = a => {
+    const t = shownType(a),
+      n = String(a.name || '');
+    return t && !n.toUpperCase().startsWith(`${t.toUpperCase()} `) ? [t, n].filter(Boolean).join(' ') : n || t;
+  };
 
   function surfaceToCeiling(a) {
     const t = String(a?.type || '').toUpperCase();
@@ -1606,6 +1622,8 @@
     limitRead,
     surfaceToCeiling,
     LAYER_GROUPS,
+    shownType,
+    typed,
     chartLimit,
     drawAirspaces,
     drawSites,

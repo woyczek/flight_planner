@@ -866,9 +866,14 @@
         x: zoomed ? (xa + xb) / 2 : X(data.samples[mid].s),
         y0: Y(hi(mid)),
         y1: Y(lo(mid)),
-        // un nom qui porte déjà son type (« TMA BARCELONA AREA 1 ») s'écrit comme un nom français : le type une fois
-        text: a.airway ? String(a.name) : (n => abbrev ? n : `${a.type} ${n}`)(String(a.name ?? '').toUpperCase().startsWith(`${String(a.type ?? '').toUpperCase()} `) ?
+        // SOG-0813 (l'ergonome) : l'étiquette d'un espace sort de l'écrivain de la liste (SiaAero.typed : « R 99 TEST », « TMA NANTES 4 ») ;
+        // une voie garde son nom (jamais « AWY ») ; bare : la chaîne d'avant, le nom sans son type, qui sert quand le bloc est étroit
+        text: a.airway ? String(a.name) : window.SiaAero.typed(a),
+        bare: a.airway ? String(a.name) : (n => abbrev ? n : `${a.type} ${n}`)(String(a.name ?? '').toUpperCase().startsWith(`${String(a.type ?? '').toUpperCase()} `) ?
           String(a.name).slice(String(a.type).length + 1) : a.name),
+        // la famille « Zones D / R / P » (lue là où elle est définie) garde sa lettre : elle dit interdite, réglementée ou dangereuse
+        drp: !a.airway && window.SiaAero.LAYER_GROUPS.asDrp.includes(String(a.type || '').toUpperCase()),
+        keep: a.airway ? 0 : window.SiaAero.shownType(a).length, // la lettre (« R ») : jamais coupée
         // SOG-0801 : les limites par l'écrivain unique (frame/lib/vlimit.js) — un plafond non publié s'écrit « ? », jamais « UNL »
         sub: limits ? window.SogVlimit.pair(a.lower, a.upper) : '',
         // V3 maps (SOG-0790) : l'étiquette d'un espace ne dépasse pas sa boîte (« … ») ; une voie garde sa largeur (SOG-0760 d)
@@ -967,6 +972,17 @@
       while (n > 1 && ctx.measureText(`${t.slice(0, n).trimEnd()}…`).width > max) n--;
       return `${t.slice(0, n).trimEnd()}…`;
     };
+    /** SOG-0813 (l'ergonome ; règle de coupe de SOG-0792 : ce qui se lit ailleurs part en premier) : l'étiquette d'un espace dans un bloc
+     *  trop étroit — 1. le type tombe d'abord (le nom seul, la chaîne d'avant, puis son « … » de SOG-0790) ; 2. sauf la famille « Zones
+     *  D / R / P » : la lettre reste et c'est le nom qui est coupé (« R 99 TE… ») ; 3. ensuite seulement le « … ». */
+    const fitLabel = (l, max) => {
+      const t = String(l.text || '');
+      if (t.length <= 4 || ctx.measureText(t).width <= max) return t;
+      if (!l.drp) return fitText(l.bare, max);
+      let n = t.length - 1;
+      while (n > l.keep && ctx.measureText(`${t.slice(0, n).trimEnd()}…`).width > max) n--;
+      return `${t.slice(0, n).trimEnd()}…`;
+    };
     const iL = padL,
       iR = W - padR,
       iT = padT,
@@ -997,7 +1013,7 @@
     // les classes non réglementées en dernier : leurs étiquettes passent après celles des espaces à respecter
     for (const l of labels.sort((a, b) => (a.soft - b.soft) || (strictLabels ? (b.entered - a.entered) || (b.w - a.w) : b.w - a.w))) {
       if (l.fit) {
-        l.text = fitText(l.text, l.w - 8 * scale);
+        l.text = fitLabel(l, l.w - 8 * scale);
         l.sub = fitText(l.sub, l.w - 8 * scale);
       }
       const w = Math.max(ctx.measureText(l.text).width, ctx.measureText(l.sub).width) + 8 * scale,

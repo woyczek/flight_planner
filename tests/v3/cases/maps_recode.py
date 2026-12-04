@@ -3093,6 +3093,57 @@ def d102(c):
     c.shot(f'D102_standard_{c.width}_fr_profile.png')
 
 
+# ------------------------------------------------------------------------------------------------------ D362
+def _d362_rows():
+    """Invented, along 45°N (the route of _awy_flight, lon −0.5 … 3.5): a wide TMA, a narrow TMA, a narrow R, a D, a P; the airway AW1."""
+    ring = lambda lo0, lo1: [[44.7, lo0], [44.7, lo1], [45.3, lo1], [45.3, lo0], [44.7, lo0]]
+    zones = [{'type': 'TMA', 'cls': 'D', 'name': 'TMA NANTES 4', 'lower': '2000 ft AMSL', 'upper': 'FL065', 'rings': [ring(-0.4, 0.9)]},
+             {'type': 'TMA', 'cls': 'D', 'name': 'TMA RENNES 2', 'lower': '2000 ft AMSL', 'upper': 'FL095', 'rings': [ring(1.0, 1.5)]},
+             {'type': 'R', 'name': 'R 98 TEST', 'lower': 'SFC', 'upper': 'FL095', 'rings': [ring(1.7, 2.05)]},
+             {'type': 'D', 'name': 'D 97 TEST', 'lower': 'SFC', 'upper': 'FL095', 'rings': [ring(2.3, 2.9)]},
+             {'type': 'P', 'name': 'P 96 TEST', 'lower': 'SFC', 'upper': 'FL095', 'rings': [ring(2.95, 3.45)]}]
+    return zones
+
+
+# the profile of the Map drawn on a canvas of a fixed size (600 × 300, scale 1: the same widths on every screen), with the options of
+# profile.js (abbrev, strict labels); the texts written on it
+_D362_JS = """async ([zones, segs]) => { const pts = [{ id: 'P1', lat: 45, lon: -0.5 }, { id: 'P2', lat: 45, lon: 0.833 }, { id: 'P3', lat: 45, lon: 2.167 }, { id: 'P4', lat: 45, lon: 3.5 }];
+  const d = await window.MapsProfile.build(pts, { levelFt: 8000, airspaces: zones, airways: segs, elevation: null });
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 300;
+  const ctx = cv.getContext('2d'), got = [], o = ctx.fillText.bind(ctx);
+  ctx.fillText = (t, x, y, w) => { got.push(String(t)); return w == null ? o(t, x, y) : o(t, x, y, w) };
+  window.SiaProfile.draw(ctx, d, { W: 600, H: 300, scale: 1, limitFt: window.SiaAero.limitFt, abbrev: true, limits: false, strictLabels: true,
+    maxLabels: 7, reserveBottom: 18, zoneFamily: a => window.MapsRender.familyType(a), zoneKey: a => window.MapsRender.shownType(a) });
+  return { got, crossed: d.crossed.map(x => x.a.name) } }"""
+
+
+@case('D362', 'The label of a space on the profile is the name of the list (« R 98 TEST », « TMA NANTES 4 »); in a narrow block the type '
+      'drops first, except for an R, D or P which keeps its letter; then « … »; an airway never « AWY »', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False,
+      rule='SOG-0813 (the ergonomist, 4 Dec 2026, option 1): the label of a space on the profile comes from the writer of the list '
+           '(SiaAero.typed), every family; an airway keeps its name; a block too narrow cuts in this order — the type first (the bare '
+           'name, as before), except the family of the layer « Zones D / R / P » whose letter stays and whose name is cut, then the « … » '
+           'of SOG-0790 (the cut rule of SOG-0792: what is read elsewhere goes first)')
+def d362(c):
+    # the airway on its first leg only (one block, AW1): six labels, under the seven of the Map (maxLabels)
+    zones, segs = _d362_rows(), _awy_rows()[1][:1]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones,
+           airways=segs, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.airway))", timeout=15000, what='the profile with the airway')
+    r = c.js(_D362_JS, [zones, segs])
+    got = r['got']
+    c.ok('TMA NANTES 4' in got, f'texts {got}, crossed {r["crossed"]}', 'a wide TMA writes the name of the list, « TMA NANTES 4 » (red before: « NANTES 4 »)')
+    c.ok('RENNES 2' in got and not [t for t in got if t.startswith('TMA RENNES') or t.startswith('RENNES …') or t.startswith('RENNE…')], f'texts {got}',
+         'a TMA narrow writes the string of before, whole: « RENNES 2 » (the type drops first, the « … » does not come sooner)')
+    r98 = [t for t in got if '98' in t]
+    c.ok(r98 and all(t.startswith('R 98') for t in r98), f'texts {got}', 'a narrow R keeps its letter: « R 98 … » (red before: « 98 TEST »)')
+    c.ok('D 97 TEST' in got and 'P 96 TEST' in got, f'texts {got}', 'a D and a P write their letter (red before: « 97 TEST », « 96 TEST »)')
+    c.ok('AW1' in got and not [t for t in got if 'AWY' in t], f'texts {got}', 'the airway keeps its name, never « AWY »')
+    c.wait(500)
+    c.shot(f'D362_standard_{c.width}_fr_profile.png')
+
 # ------------------------------------------------------------------------------------------------------ D103
 _PROF_PASS = """() => { const A = window.SiaAero; if (!A.__d103) { const o = A.pass; A.__d103 = 1;
   A.pass = function (ctx, run, rankOf) { const got = [];
@@ -4712,10 +4763,11 @@ def f387(c):
     # the label of a space not chosen: a landmark never wider than its box — the long name cut by « … » (red before: the whole name, wider
     # than the band); the number of the R as it is
     drawn = c.js("() => window.__pt.slice()")
-    lab = [t for t in drawn if t.endswith('…') and _F387_LONG.startswith(t[:-1])]
+    # SOG-0813: the label is the name of the list, « D AQUITAINE … »; a D keeps its letter in a narrow box, its name is cut
+    lab = [t for t in drawn if t.endswith('…') and t.startswith('D ') and f'D {_F387_LONG}'.startswith(t[:-1])]
     c.ok(lab and not any(_F387_LONG in t for t in drawn), str(lab[:4] or [t for t in drawn if 'AQUITAINE' in t][:2]),
-         '(c) the long name cut by « … » at the width of its box, never whole')
-    c.ok(any(t in ('R 61', '61') for t in drawn), str([t for t in drawn if '61' in t][:4]), '(c) « R 61 » unchanged')
+         '(c) the long name cut by « … » at the width of its box, never whole; the letter « D » kept (SOG-0813)')
+    c.ok('R 61' in drawn, str([t for t in drawn if '61' in t][:4]), '(c) « R 61 », with its letter (SOG-0813; « 61 » before)')
     t = hover(5000)
     c.ok(not t['hidden'] and 'R 61' in t['text'] and 'AQUITAINE' in t['text'], str(t), '(c) nothing chosen: the tip names the spaces of the point')
     c.ok(not t['cut'], str(t), '(c) its lines wrap, none is cut')
