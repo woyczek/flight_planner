@@ -1518,3 +1518,7 @@ C1: at most eight headings per context label across the supplied pages, counted 
 ### OCR rendered-pixel bound (`pdf_ocr_words_child`)
 
 C2: the OCR child itself refuses more than 7000000 rendered pixels, both before rendering the predicted dimensions and after receiving the actual image, before OCR array/inference. It does not silently lower the existing source scale. Entry-point counterexamples prove acceptance at the ceiling and refusal of a formerly accepted nine-million-pixel page; optional libraries are stubbed for this lightweight bound test. No guard or acquisition caller changes.
+
+### Embedded visual-holding glyph child (pdf_vfr_glyphs_child)
+
+Embedded-symbol capture is proved by running the actual pdf_guard child on an invented PDF containing its own invented TrueType outlines, a printed legend and a distinct map viewport. Tests verify embedded outlines, physical character placement and the pure holding reader, and refusal when the legend is removed without replacing the child or PDF libraries. This proves source graphic capture, not geographic registration, flight centerlines or installed VFR coverage. Optional dependencies remain subject to the declared version gate; nothing is installed by the test.
