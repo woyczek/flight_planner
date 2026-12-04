@@ -105,10 +105,10 @@ def read(texts,profile,*,native=None):
     for ident in conflicts:pool.pop(ident,None)
     stats={**got['stats'],**{'point_'+k:v for k,v in pts['stats'].items()},'cross_document_conflicts':len(cross),'inherited_point_conflicts':len(inherited),'conflict_segments':0}
     out={'points':[],'segments':[],'extra':got['extra'],'stats':stats};used=len(dump(out))
-    for p in pool.values():
-        cost=len(dump(p))+bool(out['points'])
+    for point in pool.values():
+        cost=len(dump(point))+bool(out['points'])
         if used+cost>MAX_OUTPUT_CHARS:fail('too-many-objects','collated reading bound')
-        used+=cost;out['points'].append(p)
+        used+=cost;out['points'].append(point)
     for s in got['segments']:
         if s['a']['id'] in conflicts or s['b']['id'] in conflicts:stats['conflict_segments']+=1;stats['unjoined']+=1;continue
         s=_remap(s,ri);cost=segment_size(s)+bool(out['segments'])

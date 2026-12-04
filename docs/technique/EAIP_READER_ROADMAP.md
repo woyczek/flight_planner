@@ -54,7 +54,7 @@ The AIXM author readers are not wired and require renewed security review before
 | LFN page context | Author fix delivered: one copied context per page; 1000-leg accepted and 1000-leg/10000-word output-refusal cases finish within two seconds, with unchanged cumulative charges. |
 | Common coding fixture provenance | Fixture replaced with independent synthetic geometry, including a new centre, RF radius/sweep and TF branch. No source coordinate is reused; shared geometry tests prove coherence. |
 | HTML attributes without values | Pending: navaid join and series must not raise TypeError/AttributeError. |
-| Point local names | Pending: preserve point/other explicit names instead of p/profile around point identities in both composed readers. |
+| Point local names | Author rename fix delivered in both composed readers; AST comparison proves only local names changed. A guard and existing invented composition cases prevent profile-dispatch ambiguity. |
 | AirNav ENR 4.4 and ENR 4.1 | Pending: bound malformed-row scanning, retain three PAGES and make the development main consume ENR 4.1. |
 | Hungarian reference regeneration | Pending: regenerate from the retained atlas and prove ENR 4.4.1 remains; never rely only on a hand-added profile reference. |
 
