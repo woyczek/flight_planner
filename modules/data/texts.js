@@ -3749,7 +3749,7 @@ export const TX = {
     twTodo: ['à faire', 'to do', 'zu tun', 'por hacer'],
     twNo: ['en échec', 'failed', 'fehlgeschlagen', 'fallido'],
     twNa: ['sans objet', 'not applicable', 'nicht zutreffend', 'no aplicable'],
-    twAbsent: ['absent du poste', 'not on this workstation', 'nicht auf diesem Rechner', 'ausente del puesto'],
+    twAbsent: ['absent du poste', 'not on this workstation', 'nicht auf diesem Rechner', 'ausente de este equipo'],
     twTake: ['à prendre', 'to take', 'zu übernehmen', 'por tomar'],
     twDeposit: ['déposé', 'deposited', 'hinterlegt', 'depositado'],
     pubWaitBuild: ['pas encore possible : ce pays n’est pas construit', 'not possible yet: this country is not built',

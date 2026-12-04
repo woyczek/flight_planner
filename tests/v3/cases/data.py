@@ -15860,14 +15860,19 @@ def l232(c):
         _s823_sheet(c, z, '[data-sheet-source=openaip] [data-tick=download]')
         return c.js("z => { const li = document.querySelector(`[data-sheet=\"${z}\"] [data-sheet-source=openaip] [data-tick=download]`), q = s => li.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim() || ''; return [li.dataset.ok, q('.d-tk'), q('[data-tick-word]'), q('[data-tick-text]')] }", z)
     todo = ['todo', '○', W('(à faire)', '(to do)', '(zu tun)', '(por hacer)'), W('pas encore téléchargé', 'not downloaded yet', 'noch nicht heruntergeladen', 'aún no descargado')]
-    here = ['na', '–', W('(absent du poste)', '(not on this workstation)', '(nicht auf diesem Rechner)', '(ausente del puesto)'),
+    here = ['na', '–', W('(absent du poste)', '(not on this workstation)', '(nicht auf diesem Rechner)', '(ausente de este equipo)'),
             W('ce poste lit la base publiée', 'this workstation reads the published base', 'dieser Rechner liest die veröffentlichte Basis', 'este equipo lee la base publicada')]
+    # the left edge of the block says the state of its source: neutral under « Rien à faire », never the amber that calls
+    edge = lambda z: c.js("z => document.querySelector(`[data-sheet=\"${z}\"] [data-sheet-source=openaip]`).dataset.srcTone", z)
     c.eq(cell('ie'), [here[0], here[1], norm(here[2]), norm(here[3])], 'nothing to do, the published base read: the source is not on this workstation, nothing calls for it', what='published base')
+    c.eq(edge('ie'), 'muted', 'and the block of the source keeps the neutral edge: nothing contrary to « Rien à faire », colour included', what='edge, published base')
     if c.width == 390:
         c.js("() => document.querySelector('[data-sheet-source=openaip]').scrollIntoView({ block: 'center' })")
         _s823_shot(c, 'L232_publiee')
     c.eq(cell('es'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a sheet that will download keeps the call', what='will download')
+    c.eq(edge('es'), 'warn', 'its block keeps the edge that calls', what='edge, will download')
     c.eq(cell('nl'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a country built on this workstation does not read the published base: unchanged', what='built here')
+    c.eq(edge('nl'), 'warn', 'built here: its edge unchanged', what='edge, built here')
 
 
 @case('L233', 'Données, a sheet with nothing to do whose built cycle is not the cycle in force: « Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle. », no longer « cycle en cours » under « cycle en vigueur 2612 » ; built at the cycle in force, the sentence of today stays', 'L',
