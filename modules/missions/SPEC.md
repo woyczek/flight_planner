@@ -273,8 +273,14 @@ commit of the code, and this section reaches v3 with it. Missions owns `assigned
   - **What Fuel says.** One fixed sentence: « Appareil, départ et heure repris de votre affectation. », or for a stand-by line without
     a take-off « Appareil et départ repris de votre affectation. ».
   - **What the flight keeps of the line.** The mission's id and the kind, so that the report knows a flight is the ferry flight of that
-    mission. Features says here whether an existing field of `current_flight.json` is enough (`flight.mission` exists, § 4). No new field
-    without showing it to the ergonomist first.
+    mission. The id is `flight.mission`, which already exists (§ 4). The kind is `flight.missionAs`, the one new field, validated by the
+    ergonomist (04/12):
+    - its values are a closed list, `'mission'` | `'convoyage'` | `'ferry'`;
+    - Fuel writes it in the same gesture as `flight.mission`;
+    - absent or out of the list, it reads `'mission'`;
+    - it never leaves the suite (not in a flight plan, an export or a message).
+
+    No other new field.
 - **The list, same lot** (ergonomist, 04/12).
   - `mine()` gains the stand-by, the ferry leg and the convoy order (`for_pilot`, `destination`).
   - The crew mates are ALWAYS in the order (the reader), never in the list. They are bounded to eight, with « et {n} autres » beyond,
