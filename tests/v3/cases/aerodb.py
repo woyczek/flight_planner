@@ -2387,8 +2387,8 @@ def k24(c):
     # 13. the ILS final: IF -> threshold (straight, synthetic) -> missed approach; the leg that « See chart » hides is not coded
     ils = next(p for p in d06['procedures'] if 'ILS' in p['name'])
     c.eq([(q['id'], q['leg'], q.get('phase'), q.get('synthetic'), q.get('gap')) for q in ils['points']],
-         [('IPO06', 'IF', None, None, None), ('FAF06', 'CF', None, 'faf', None), ('RW06', 'CF', None, 'threshold', None), ('PO412', 'TF', 'missed', None, True), ('MLN', 'TF', 'missed', None, None), ('MOLBA', 'TF', 'missed', None, None)],
-         'LFPO ILS 06: IPO06 (IF), FAF06 (the FAF LOC of the DATA page, synthetic), RW06 (synthetic threshold), then PO412, MLN, MOLBA as the missed approach, `gap` kept on the first missed leg', what='ILS 06 points')
+         [('IPO06', 'IF', None, None, None), ('FAF06', 'CF', None, 'faf', True), ('RW06', 'CF', None, 'threshold', True), ('PO412', 'TF', 'missed', None, True), ('MLN', 'TF', 'missed', None, None), ('MOLBA', 'TF', 'missed', None, None)],
+         'LFPO ILS 06: IPO06 (IF), FAF06 (the FAF LOC of the DATA page, synthetic), RW06 (synthetic threshold), then PO412, MLN, MOLBA as the missed approach; no table codes the legs to the added points, which carry `gap`, as the first missed leg does', what='ILS 06 points')
     c.eq(({k: ils['points'][2][k] for k in ('lat', 'lon', 'alt')}, ils['points'][0]['lat']), ({'lat': 48.721247, 'lon': 2.320514, 'alt': None}, 48.602972),
          'the threshold carries its position; the IF its own', what='ILS 06 positions')
     faf = ils['points'][1]
@@ -6098,10 +6098,11 @@ def k69(c):
     ils = next(p for p in d['procedures'] if p['runways'] == ['07'] and 'ILS' in p['name'])
     pts = ils['points']
     c.eq([(q['id'], q['leg'], q.get('synthetic'), q.get('phase'), q.get('gap')) for q in pts],
-         [('IF07', 'IF', 'if', None, None), ('FAF07', 'CF', 'faf', None, None), ('RW07', 'CF', 'threshold', None, None), ('PO412', 'TF', None, 'missed', True), ('MLN', 'TF', None, 'missed', None), ('MOLBA', 'TF', None, 'missed', None)],
+         [('IF07', 'IF', 'if', None, True), ('FAF07', 'CF', 'faf', None, True), ('RW07', 'CF', 'threshold', None, True), ('PO412', 'TF', None, 'missed', True), ('MLN', 'TF', None, 'missed', None), ('MOLBA', 'TF', None, 'missed', None)],
          'LFPO ILS 07: IF07 (the DATA page prints « IF ILS/LOC RWY 07 » with a position), FAF07, the threshold, then the missed approach', what='ILS 07 points')
     c.eq(((pts[0]['lat'], pts[0]['lon']), (pts[1]['lat'], pts[1]['lon'])), ((48.668083, 2.082889), (48.681667, 2.1555)),
          "the positions are the DATA page's (48°40'05.1'' N 002°04'58.4'' E and 48°40'54.0'' N 002°09'19.8'' E), no altitude printed", what='ILS 07 positions')
+    c.eq((ils['chart_data']['scope'], 'point-track' in ils['partial']['read']), ('coding-with-iac-gap', False), 'a page « See chart » whose points are all added reads no leg: it does not say that it holds a track (SOG-0822)', what='ILS 07 no track')
     rnp = next(p for p in d['procedures'] if p['runways'] == ['07'] and p['name'].startswith('RNP'))
     fpo = next(q for q in rnp['points'] if q['id'] == 'FPO07')
     c.eq((fpo['lat'], fpo['lon']), (pts[1]['lat'], pts[1]['lon']), 'the FAF of the ILS is the point FPO07 of the RNP page of the same runway (same place, two names): the data agree', what='FPO07')
@@ -6111,6 +6112,7 @@ def k69(c):
     # ILS 06 is unchanged: its initial fix is named in the table (IPO06), the DATA page has « REF IPO06 », no second initial fix
     i6 = next(p for p in d['procedures'] if p['runways'] == ['06'] and 'ILS' in p['name'])
     c.eq([q['id'] for q in i6['points']][:3], ['IPO06', 'FAF06', 'RW06'], 'ILS 06 unchanged: the initial fix of the table, then FAF06, the threshold', what='ILS 06')
+    c.eq((i6['chart_data']['scope'], 'point-track' in i6['partial']['read']), ('coding-with-iac-gap', True), 'a page « See chart » that reads one point, its initial fix, before the added ones says that it holds a track (SOG-0822)', what='ILS 06 track')
     # the initial fix is added only when it is on the final: a position 60 degrees off the runway is not added, and said
     legs = [{'id': 'PO412', 'leg': 'TF', 'alt': None, 'over': None, 'gap': True}]
     w = []
@@ -27194,3 +27196,170 @@ def k1314(c):
     c.eq((view['limitation_code'], view['limitation'].startswith('Précontrôle de simulation')), ('simulation_check', True), 'the limitation has a code, its string unchanged', what='limitation')
     c.eq((said['issues'][0].get('code'), said['issues'][0].get('values'), said['issues'][0]['text']), ('point_unknown', {'point': 'QQQQQ'}, 'Point inconnu dans AeroDB : QQQQQ'), 'a calculation that fails on a point says the code and its values', what='failure')
     c.eq([(x['fl'], x.get('reason_code')) for x in levels['levels']], [(150, 'point_unknown'), (200, 'point_unknown')], 'and each level says that code', what='levels')
+
+
+@case('K1361', 'A record read in part takes point-track only when its form is in the closed list, one point of its track is read on the page and every leg is read or marked gap between published positions, record by record (SOG-0822)', 'K', static=True,
+      tags=('procedure-readers',), rule='SOG-0822 (the ergonomist, 4 December 2026): the solid line draws only what is read; a point that the builder adds enters the track when its position is published, every leg that touches it marked gap; a computed position does '
+      'not enter it; a CLOSED list of named forms and nothing else, a future reader included; at least two points on the track, one of them read on the coding page, and no unread path. Invented records')
+def k1361(c):
+    import copy
+    R = _reader_modules()[0]
+    two = [{'id': 'ZENAA'}, {'id': 'ZENAB'}]
+    shared = {'read': ['localizer'], 'unread': ['final-path']}
+
+    def read(form, points=two, partial=shared):
+        record = {'runways': ['09'], 'points': copy.deepcopy(points), 'partial': partial}
+        R.mark_track(record, form)
+        return record['partial']['read']
+    c.eq(sorted(R.TRACK_FORMS), ['fr-published-axis', 'ie-completed', 'ils-segments-annex', 'it-app', 'named-rnp-annex', 'rnp-metric', 'se-coding', 'sia-iac-gap', 'sia-initial', 'uk-coding'], 'the closed list: a form enters it here and in SPEC', what='list')
+    c.eq(read('uk-coding'), ['localizer', 'point-track'], 'a form of the list, two points read: the label follows the words of the reader', what='in the list')
+    c.eq([read(form) for form in ('future-reader', 'ei-coding', 'uk-iac', 'significant-star', None)], [['localizer']] * 5,
+         'a form that is not in the list does not take the code, whatever its record says: a reader to come among them', what='outside the list')
+    added = [*two, {'id': 'RW09', 'synthetic': 'threshold', 'gap': True}]
+    solid = [*two, {'id': 'RW09', 'synthetic': 'threshold'}]
+    between = [*two, {'id': 'FAF09', 'synthetic': 'faf', 'gap': True}, {'id': 'ZENAC'}]
+    c.eq([read('sia-initial', added), read('sia-initial', solid), read('sia-initial', between)], [['localizer', 'point-track'], ['localizer'], ['localizer']],
+         'a point that the builder adds enters the track when every leg that touches it is marked gap: never when one of them would be drawn as read', what='added point')
+    broken = [two[0], {'id': 'ZENAB', 'gap': True}]
+    short = [two[0], {'id': 'ZENAC', 'phase': 'missed'}, {'id': 'ZENAD', 'phase': 'missed'}]
+    c.eq([read('sia-initial', broken), read('sia-initial', short), read('sia-initial', partial={'read': ['exit'], 'unread': ['path']})], [['localizer'], ['localizer'], ['exit']],
+         'no code with a gap that no added point explains, with one point outside the missed approach, or with the path unread', what='not one track')
+    ends = [{'id': 'IF09', 'synthetic': 'if', 'gap': True}, {'id': 'FAF09', 'synthetic': 'faf', 'gap': True}, {'id': 'RW09', 'synthetic': 'threshold', 'gap': True}]
+    one_read = [two[0], *ends[1:]]
+    c.eq([read('sia-iac-gap', ends), read('sia-iac-gap', one_read)], [['localizer'], ['localizer', 'point-track']],
+         'one point read is enough, none is not: a page « See chart » whose points are all added takes no code, one that reads a single point before them does', what='one point read')
+    record = {'runways': ['09'], 'points': [{'id': 'ZENAA'}, {'id': 'ZENAB', 'gap': True}, {'id': 'ZENAC', 'gap': True}], 'partial': shared}
+    R.mark_track(record, 'ie-completed', record['points'][1:])
+    c.eq(record['partial']['read'], ['localizer', 'point-track'], 'the same for an Irish approach of one coded point followed by the fixes of its final', what='one point read, appended')
+    record = {'runways': ['09'], 'points': [{'id': 'ZENAA', 'gap': True}, {'id': 'ZENAB', 'gap': True}], 'partial': shared}
+    R.mark_track(record, 'ie-completed', record['points'])
+    c.eq(record['partial']['read'], ['localizer'], 'and none when every point comes from the table of the final', what='all appended')
+    off = {'id': 'IF09', 'synthetic': 'if', 'off_track': True, 'gap': True}
+    passed = [off, {'id': 'ZENAA', 'gap': True}, {'id': 'ZENAB'}]
+    inside = [two[0], off, {'id': 'ZENAB', 'gap': True}]
+    c.eq([read('fr-published-axis', passed), read('fr-published-axis', inside), read('fr-published-axis', [two[0], off, two[1]]), read('fr-published-axis', [off, two[0]]), read('fr-published-axis', [two[0], two[1], off])],
+         [['localizer', 'point-track'], ['localizer', 'point-track'], ['localizer'], ['localizer'], ['localizer']],
+         'a point off the track is passed over by a gap and counts for nothing; no code when the leg over it would be drawn as read, with one point left, or when it ends the track after the last coded point', what='off the track')
+    outside = [{'id': 'ZENAA', 'gap': True}, {'id': 'ZENAB'}, {'id': 'ZENAC', 'phase': 'missed', 'gap': True}, {'id': 'RW09', 'phase': 'missed', 'synthetic': 'threshold'}]
+    c.eq(read('sia-initial', outside), ['localizer', 'point-track'], 'a gap before the first point, and the points of the missed approach, say nothing of the track', what='around the track')
+    c.eq([read('rnp-metric'), read('named-rnp-annex'), read('sia-iac-gap'), read('rnp-metric', [*two, {'id': 'RW27'}]), read('rnp-metric', [*two, {'id': 'RW09'}]), read('sia-iac-gap', added)],
+         [['localizer'], ['localizer'], ['localizer'], ['localizer'], ['localizer', 'point-track'], ['localizer', 'point-track']],
+         'after « See chart », and in the two annex layouts whose reader does not set the missed approach apart: the code only with the point of the runway of the record', what='runway ended')
+    def table(lost):
+        legs = [{'id': ident, 'leg': leg, 'alt': None, 'over': None} for ident, leg in (('ZENAA', 'IF'), ('ZENAB', 'TF'))]
+        made = {'kind': 'APP', 'title': 'RNP RWY 09', 'runways': ['09'], 'warnings': [], 'groups': [{'label': 'INA ZENAA', 'legs': legs, 'lost': lost}]}
+        records, _ = R.records('ZZZZ', made, {'ZENAA': (45.0, 5.0), 'ZENAB': (45.1, 5.1)}, 'fixture', '2026-11-26')
+        return [(r['chart_data']['scope'], 'point-track' in r['partial']['read']) for r in records]
+    c.eq([table(0), table(1)], [[('coded-initial-only', True)], [('coded-initial-only', False)]], 'a table of the eAIP: the code, and none when a row of the record was lost, which is a leg that nobody read', what='lost row')
+    whole = {'runways': ['09'], 'points': two}
+    R.mark_track(whole, 'sia-initial')
+    c.eq((shared['read'], whole), (['localizer'], {'runways': ['09'], 'points': two}), 'a partial that another object shares is replaced, never changed; a record read in full gets none', what='untouched')
+
+
+@case('K1362', 'Through the builders: which records of the invented pages take point-track, and which do not (SOG-0822)', 'K', static=True,
+      tags=('procedure-readers', 'fr-ils', 'uk-ie'), rule='SOG-0822 (the ergonomist, 4 December 2026): the coding tables of the listed forms, the French final axis with a published FAF, the ILS pages of the eAIP and the joined Irish approaches that read a point and whose added points have a '
+      'published position take the code, the added legs marked gap and a computed point off the track; the British profile samples and chart record, the French derived and DATA axes, the other Irish tables and the departures reduced to a point do not. Invented pages')
+def k1362(c):
+    import json
+    R, _, U, I = _reader_modules()
+    import proc_sia as S
+    from proc_uk_sid import read_conventional
+
+    def built(name, change=lambda row: row):
+        rows = [change(row) for row in _reader_fixture(name).splitlines()]
+        return [r for r in R.build_pdf_dir('ZZZZ', [name.rsplit('/', 1)[-1]], lambda n: [rows], '2026-11-26', say=lambda line: None)['procedures'] if r.get('partial')]
+
+    def marked(records):
+        got = ['point-track' in r['partial']['read'] for r in records]
+        return bool(got), all(got), any(got)
+    listed = ('it/it_liza.rows.txt', 'it/it_lizb.rows.txt', 'it/it_ils_segments_annex.rows.txt', 'se/ESZY-GAFOV-3M.rows.txt', 'se/ESZY-XUTIV-5L.rows.txt', 'uk/metro/EGYC-6-18.rows.txt', 'uk/metro/EGYD-6-5.rows.txt')
+    c.eq([name for name in listed if marked(built(name)) != (True, True, True)], [], 'every record read in part of these pages is a track of a listed form', what='listed forms')
+    unlisted = ('es/es_gcza.rows.txt', 'ie/metro/EIZA-27.1-p2.rows.txt', 'it/it_named_rnp_annex.rows.txt', 'it/it_rnp_metric.rows.txt')
+    c.eq([name for name in unlisted if marked(built(name)) != (True, False, False)], [],
+         'departures reduced to a point, Irish tables, and approach tables of an annex without the point of the runway: no code', what='no code')
+    irish = []
+    for n in ('27.1', '30.1', '33.1', '36.1'):
+        name = f'EIZA-{n}-p2.rows.txt'
+        rows = _reader_fixture('ie/metro/' + name).splitlines()
+        irish += R.build_pdf_dir('EIZA', [name], lambda x: [rows], '2026-11-26', say=lambda line: None)['procedures']
+    final = [r for r in irish if (r.get('chart_data') or {}).get('scope') == 'ie-published-final-and-coded-missed']
+    joined = [r for r in final if 'initial-to-final-join' not in r['partial']['unread']]
+    c.eq((len(final), len(joined), [r['id'] for r in irish if r.get('partial') and 'point-track' in r['partial']['read']] == [r['id'] for r in joined]), (12, 6, True),
+         'of the Irish approaches completed from the published fixes of their final, those whose coded legs end on its initial fix take the code, and they alone', what='Irish completed')
+    added = [[bool(q.get('gap')) for q in r['points'] if q.get('phase') != 'missed' and q.get('chart_role')] for r in joined]
+    coded = [any(q.get('gap') for q in r['points'] if q.get('phase') != 'missed' and not q.get('chart_role')) for r in joined]
+    c.ok(all(legs and all(legs) for legs in added) and not any(coded), str((added, coded)), 'every leg to a fix of the table of the final is marked gap; the coded transitions are not', what='Irish gaps')
+    ended = built('it/it_named_rnp_annex.rows.txt', lambda row: row.replace('ZENAC', 'RW35'))
+    c.eq([r['partial']['read'] for r in ended], [['coded-legs', 'printed-course-distance-constraints', 'point-track']], 'the same annex table that ends on the runway takes it', what='annex ended on the runway')
+
+    def french(icao, names, **more):
+        files = {n: _reader_fixture('fr/' + n + '.rows.txt').splitlines() for n in names}
+        doc = S.build_aerodrome(icao, sorted(files), lambda n: files[n], 'fixture', '2026-11-26', **more)
+        return [r for r in doc['procedures'] if r.get('partial')]
+    coded = french('LFZA', ('AD_2_LFZA_DATA_01.pdf', 'AD_2_LFZA_DATA_RWY27_ILS_Z_CODE.pdf'))
+    c.eq((len(coded), [r['id'] for r in coded if 'point-track' in r['partial']['read'] or any(q.get('id') == 'RW27' for q in r['points'])]), (5, []),
+         'after « See chart » with no published threshold: no published point after the last coded leg, no code', what='no threshold')
+    initial = french('LFZE', sorted(f.name[:-len('.rows.txt')] for f in (ROOT / 'tests/v3/fixtures/procedure_readers/fr').glob('AD_2_LFZE_*.rows.txt')))
+    c.eq(sorted((sum(q.get('phase') != 'missed' for q in r['points']) >= 2, 'point-track' in r['partial']['read']) for r in initial), [(False, False)] + [(True, True)] * 3,
+         'a table of the eAIP with its initial legs alone: the records that hold two points take it', what='initial tables')
+    code, data, chart = 'AD_2_LFZL_DATA_RWY13_ILS_LOC_CODE.pdf', 'AD_2_LFZL_DATA_01.pdf', 'AD_2_LFZL_IAC_RWY13_ILS_LOC.pdf'
+    source = {code: _reader_fixture('fr/national/LFZL-ILS-CODE.rows.txt').splitlines(), data: _reader_fixture('fr/national/LFZL-DATA.rows.txt').splitlines()}
+    rows = _reader_fixture('fr/national/LFZL-IAC.rows.txt').splitlines()
+    doc = S.build_aerodrome('LFZL', [code, data, chart], lambda n: source.get(n, []), 'fixture', '2026-11-26', ad2=json.loads(_reader_fixture('fr/national/LFZL-runways.json')), iac_pages_of=lambda n: [rows])
+    ils = [r for r in doc['procedures'] if r['source']['file'] == code]
+    legs = [[(q.get('synthetic'), q.get('gap'), q.get('lat') is not None) for q in r['points'] if q.get('phase') != 'missed' and q.get('synthetic')] + [next(q for q in r['points'] if q.get('phase') == 'missed').get('gap')] for r in ils]
+    solid = [r['id'] for r in ils if any(q.get('gap') for q in r['points'] if q.get('phase') != 'missed' and not q.get('synthetic'))]
+    reads = sorted(sum(q.get('phase') != 'missed' and not q.get('synthetic') for q in r['points']) for r in ils)
+    c.eq((len(ils), reads[0], reads[1] >= 2, ['point-track' in r['partial']['read'] for r in ils], legs, solid), (4, 1, True, [True] * 4, [[('threshold', True, True), True]] * 4, []),
+         'the ILS page of the eAIP: the threshold that the builder adds has a published position and the record takes the code, with a gap on the leg to it and on the leg after it; the coded transitions stay solid, and the record that reads a single point before the threshold takes it too', what='added threshold')
+
+    F, profile_rows, file = _fr_iac_fixture('LFZI')
+    context = json.loads(_reader_fixture('fr/iac/LFZI-geometry.json'))
+    data_file = 'AD_2_LFZI_DATA_01.pdf'
+    data_rows = _reader_fixture('fr/iac/LFZI-DATA.rows.txt').splitlines()
+
+    def axis(icao, names, runways, chart_rows):
+        got = S.build_aerodrome(icao, names, lambda n: data_rows if n == data_file else [], 'fixture', '2026-11-26', ad2=runways, iac_pages_of=lambda n: [chart_rows])
+        return [(r['chart_data']['scope'], [(q.get('synthetic'), q.get('off_track'), q.get('gap')) for q in r['points'] if q.get('phase') != 'missed'], 'point-track' in r['partial']['read']) for r in got['procedures']]
+    solid = (None, None, None)
+    c.eq(axis('LFZI', [data_file, file], context['runways'], profile_rows), [('published-final-axis', [solid, solid], True)], 'the final axis whose FAF is published, read with its approach chart, takes it, solid', what='published axis')
+    c.eq(axis('LFZI', [data_file, file], context['runways'], _reader_fixture('fr/iac/LFZI-positioned.rows.txt').splitlines()), [('published-final-axis', [('if', True, True), (None, None, True), solid], True)],
+         'the same axis with an initial point placed from a rounded distance of the chart: that point is off the track, a gap leads to the published FAF, and the final stays solid', what='computed point')
+    _, derived_rows, derived_file = _fr_iac_fixture('LFZJ')
+    c.eq(axis('LFZJ', [derived_file], json.loads(_reader_fixture('fr/iac/LFZJ-geometry.json'))['runways'], derived_rows), [('derived-final-axis', [('if', None, None), ('faf', None, None), ('threshold', None, None)], False)],
+         'the axis computed from rounded chart distances takes none', what='derived axis')
+    alone, _ = R.final_only_record('ZZZZ', '09', {'faf': {'09': (45.0, 4.9)}, 'if': {}, 'true': {'09': 90.0}}, {'RW09': (45.0, 5.0)}, 'fixture', '2026-11-26')
+    c.eq((len(alone['points']), 'point-track' in alone['partial']['read']), (2, False), 'the axis of the DATA pages alone, whose leg no page codes, takes none', what='DATA axis')
+
+    departures = read_conventional(_reader_fixture('uk/conventional/EGYB-6-2.rows.txt'), json.loads(_reader_fixture('uk/conventional/source.json'))['title'], 'EGYB')[0]
+    runways = U.runways(_reader_fixture('uk/metro/EGYB-AD2-12.html.txt'), 'EGYB')
+    chart_rows = _reader_fixture('uk/metro/EGYB-8-1.rows.txt').splitlines()
+    british = [I.profile_record(I.read_profile(chart_rows, 'EGYB', 'fixture.pdf', '2026-10-29'), runways),
+               I.read_chart(_reader_fixture('uk/uk_ils25.rows.txt').splitlines(), 'EGYA', U.runways(_reader_fixture('uk/runways.html'), 'EGYA'), 'fixture.pdf', '2026-10-29')]
+    c.eq((len(departures), [bool(r) for r in british], [r['id'] for r in departures + [r for r in british if r] if 'point-track' in r['partial']['read']]), (4, [True, True], []),
+         'the British departures reduced to a point, the samples of a recommended profile and the ILS placed from the chart DME take none', what='British forms')
+
+
+@case('K1363', 'Only the builder of a listed form says point-track: the installer and a reading of recognised text add it to nothing (SOG-0822)', 'K', static=True,
+      tags=('procedure-readers',), rule='SOG-0822 (the ergonomist, 4 December 2026): the list of the forms that take the code is closed; a record assembled elsewhere is not one of them. Invented records')
+def k1363(c):
+    import copy
+    import json
+    import tempfile
+    from pathlib import Path
+    R, L = _reader_modules()[:2]
+    import proc_manual as M
+    two = [{'id': 'ZENAA'}, {'id': 'ZENAB'}]
+
+    def record(ident, read):
+        return {'id': ident, 'icao': 'ZZZZ', 'kind': 'APP', 'name': ident, 'runways': ['09'], 'status': 'check', 'source': {'kind': 'ukpkg', 'ref': 'ukpkg', 'cycle': '2026-10-29'},
+                'points': copy.deepcopy(two), 'partial': {'read': read, 'unread': ['final-path']}}
+    given = [record('ZZZZ.APP.ZENAA.RW09', ['coded-initial-path']), record('ZZZZ.APP.ZENAB.RW09', ['coded-legs', 'point-track'])]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as out:
+        M.install({'schema': 1, 'icao': 'ZZZZ', 'cycle': '2026-10-29', 'procedures': copy.deepcopy(given), 'formats': [], 'warnings': []}, out)
+        written = json.loads((Path(out) / 'manual' / 'ZZZZ.json').read_text(encoding='utf-8'))
+    c.eq([r['partial'] for r in written['procedures']], [r['partial'] for r in given], 'the installer writes the label as the record brings it: it adds none to a reading by hand', what='installer')
+    rows = _reader_fixture('uk/metro/EGYC-6-18.rows.txt').splitlines()
+    plain, _ = R.records_uk_app('EGYC', L.read_page('uk-coding', rows), 'fixture.pdf', '2026-10-29', layout='uk-coding')
+    page = [r['partial'] for r in plain if r.get('partial')]
+    c.ok(page and not any('point-track' in p['read'] for p in page), str(page), 'the function that makes the records of a reading of recognised text adds none: the builder of the pages says it', what='recognised text')

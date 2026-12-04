@@ -29,7 +29,7 @@ import outbound  # le User-Agent du lanceur, chaque échec dit en console
 import proc_geometry as G
 from proc_layouts import BY_NAME, alt_constraint, alt_ft, amdt_number, DASHES, detect_layout, dms, fingerprint, FIXLESS, _is_leg_row, KNOWN_FINGERPRINTS, MONTHS, page_date, PATH_TERMINATORS
 from proc_pdf import PDF_NAME, all_pages_rows, iac_pages_rows, first_page_rows, safe_path, pdf_pages, PdfTimeout, scan_pdf, show_page
-from proc_records import build_pdf_dir, final_only_record, page_reason, records
+from proc_records import build_pdf_dir, final_only_record, mark_track, page_reason, records
 
 
 ICAO_RE = re.compile(r'^[A-Z0-9]{4}$')
@@ -1105,6 +1105,8 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
                     profile['geometry_record'] = final['id']
                     final['chart_data']['iac_profiles'] = [profile]
                     formats[-1]['scope'] = final['chart_data']['scope']
+                    if final['chart_data']['scope'] == 'published-final-axis':
+                        mark_track(final, 'fr-published-axis')      # the derived axis is computed from rounded distances: its form is not in the list
                     procs.append(final)
                     warnings += [f'{name}: {message}' for message in G.review(final, basis=BY_NAME['sia-code'].tolerances)]
                     if final['chart_data']['scope'] == 'derived-final-axis':

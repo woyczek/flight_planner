@@ -111,14 +111,15 @@ def enrich(doc, rows, file, cycle, page=1, known=None):
         if final[0]['role'] == 'IF' and not connected:
             continue
         todo = final[1:] if connected else final
-        for n, fix in enumerate(todo):
+        coded = list(points)
+        for fix in todo:
             point = {k: v for k, v in fix.items() if k != 'role'}
             point.update(seq=len(points)+1, leg='CF', alt=None, coords_from='same-document published final fix table', chart_role=fix['role'])
-            if n == 0 and not connected:
-                point['gap'] = True
+            point['gap'] = True      # no table codes the leg to a fix added from the table of the final (SOG-0822)
             if fix['role'] == 'MAPT':
                 point['vpa'] = -profile['glide_path_deg']
             points.append(point)
+        appended = points[len(coded):]
         missed = profile['missed']
         tp = next((p for p in profile['fixes'] if p['role'] == 'TP'), None)
         if tp and missed and not same(tp, missed[0]):
@@ -137,6 +138,10 @@ def enrich(doc, rows, file, cycle, page=1, known=None):
                                        + ([] if connected else ['initial-to-final-join']),
                              'note': 'Published fixes retained; unencoded connections remain gaps'}
         record['chart_data'] = {'scope': 'ie-published-final-and-coded-missed', 'profile': profile}
+        # the track only when the coded legs end on the initial fix of the final, named once and with nothing missed before it: a table without a runway point does not otherwise say where they end
+        if connected and not any(p.get('phase') == 'missed' for p in coded) and sum(p['id'] == final[0]['id'] for p in coded) == 1:
+            from proc_records import mark_track
+            mark_track(record, 'ie-completed', appended)
         doc.setdefault('warnings', []).extend(review(record))
         count += 1
     if count and profile['missed']:
