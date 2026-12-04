@@ -132,7 +132,7 @@ export function spaceCardHtml(a) {
       p: pub
     }),
     ed = dayText(a.ed); // SOG-0789
-  return `<div class="mp-sp-lines">${L.map(x => `<p>${x}</p>`).join('')}${kept}</div>${rest ? `<details><summary>${esc(tt(TX.spMore, {
+  return `<div class="mp-sp-lines">${L.map(x => `<p>${x}</p>`).join('')}${kept}</div>${rest ? `<details data-keep="more:${esc(a.key || a.name || '')}"><summary>${esc(tt(TX.spMore, {
     n: rest
   }))}</summary>${folded.map(r => section(r[0], r[1].slice(SECTION_LINES))).join('')}</details>` : ''}<p class="mp-sp-src">${esc(src)}${ed ? ` · ${esc(tt(TX.spEd, {
     c: ed
@@ -359,7 +359,7 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
 }
 /** Ligne repliée sous la liste : les espaces écartés du point (FIR, UIR, SIV, secteurs, surface au plafond), par leur nom, sans
  *  colonne ni compte dans le titre (règle 21 amendée). Rien quand il n'y en a pas ; repliée à chaque écriture. */
-const alsoHtml = also => also?.length ? `<details class="f-card mp-lv-also"><summary>${esc(tt(TX.levelsAlso, {
+const alsoHtml = also => also?.length ? `<details class="f-card mp-lv-also" data-keep="also"><summary>${esc(tt(TX.levelsAlso, {
   n: also.length
 }))}</summary><p class="f-muted">${esc(also.join(' · '))}</p></details>` : '';
 /** Liste des espaces fermée (écrit seulement si elle est ouverte) : un toucher sur un endroit vide de la carte, ✕ et Échap
@@ -374,7 +374,9 @@ export function showLv() {
     also = S.lvAlso || [];
   if (!list?.length) return;
   releaseAd();
-  openData('lv', `lv:${list.map(a => a.id || a.name || '').join('|')}#${also.join('|')}@${S.lvOpen ? S.lvOpen.key || S.lvOpen.name || '' : ''}`, list.length === 1 ? tt(TX.levelsTitle1) : tt(
+  // la clé est le point (sa liste et son « Aussi ici ») : l'espace ouvert est un état de ce contenu, pas un autre contenu — une ligne touchée
+  // ne vide plus la feuille quand elle s'agrandit, et ce que le pilote a déplié reste déplié (SOG-0804)
+  openData('lv', `lv:${list.map(a => a.id || a.name || '').join('|')}#${also.join('|')}`, list.length === 1 ? tt(TX.levelsTitle1) : tt(
     TX.levelsTitle, {
       n: list.length
     }), (w, h, el) => levelsHtml(list, w, bodyRoom() || h, also,

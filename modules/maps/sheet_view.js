@@ -408,8 +408,9 @@ export function dataHead() {
   winSync();
 }
 /** Ouvre ou remplace le contenu de la feuille (SPEC § 7.4) : une autre clé ouvre un contenu neuf (en haut), la même le
- *  redessine (défilement gardé) ; build(w, h, el) rend le HTML (écrit seulement s'il change) ou dessine dans el. Un contenu
- *  neuf ouvre une feuille repliée à sa position par défaut, sans glissement. */
+ *  redessine (défilement gardé, et ce que le pilote a déplié : un bloc `details` portant `data-keep="nom"`, ouvert, le reste, SOG-0804) ;
+ *  build(w, h, el) rend le HTML (écrit seulement s'il change) ou dessine dans el. Un contenu neuf ouvre une feuille repliée à
+ *  sa position par défaut, sans glissement. */
 export function openData(kind, key, title, build, label = title) {
   const fresh = S.dkey !== key;
   if (fresh) hideTips(); // un contenu neuf prend la place de l'infobulle de la carte (SOG-0192)
@@ -433,8 +434,14 @@ export function openData(kind, key, title, build, label = title) {
       const html = build(w, h, S.dbodyEl);
       if (typeof html !== 'string') S.dhtml = null; // le constructeur a dessiné lui-même dans la zone
       else if (S.dhtml !== html) {
+        // SOG-0804 (l'ergonome) : le même contenu réécrit (une autre taille, l'écran tourné) garde ce que le pilote a déplié — un
+        // repli sans geste du pilote est un état perdu ; un contenu neuf part replié
+        const open = fresh ? null : new Set([...S.dbodyEl.querySelectorAll('details[data-keep][open]')].map(d => d.dataset.keep));
         S.dhtml = html;
         S.dbodyEl.innerHTML = html;
+        if (open?.size)
+          for (const d of S.dbodyEl.querySelectorAll('details[data-keep]'))
+            if (open.has(d.dataset.keep)) d.open = true;
       }
     };
   put(w0, h0);

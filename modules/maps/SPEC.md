@@ -1006,8 +1006,11 @@ to its size. A new content replaces the open one; opening the airspaces list rel
 ### 7.4 Contents API
 
 `openData(kind, key, title, build, label = title)`, `closeData()`, `endData(kind)` (INTEGRATION § 6): `kind` `layers`,
-`lv` (airspaces), `ad` (aerodrome), `weather`; a new key opens fresh (scrolled to the top), the same key redraws and
-keeps the scroll; `build(w, h, el)` returns HTML (written only if changed) or draws into `el`.
+`lv` (airspaces), `ad` (aerodrome), `weather`; a new key opens fresh (scrolled to the top, everything folded), the same key
+redraws and keeps the scroll and what the pilot unfolded: a `<details data-keep="name">` open before the rewrite is open
+after it (SOG-0804; « Aussi ici » is `also`, the « n more » of a space's card `more:<space>`); `build(w, h, el)` returns HTML
+(written only if changed) or draws into `el`. The key of the list of a point is the point (its list and its « Aussi ici »),
+never the space whose card is open: a line tapped is a state of the same content.
 
 ### 7.5 The map follows, once
 

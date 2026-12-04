@@ -3608,3 +3608,16 @@ room; the row is placed just under the stack and tapped with the mouse. Red befo
 
 Seen while measuring, not changed here: when the sheet grows after the tap, the list is written again for its new size and an unfolded
 « Aussi ici » folds back. Proposed to the relay as a separate sheet.
+
+### What the pilot unfolded stays unfolded when the list is written again (SOG-0804, 4 Dec)
+
+Found while measuring SOG-0803: on a phone, « Aussi ici » unfolded, then a line tapped, folded back about 150 ms later.
+
+Two causes, both needed for the defect, both shown by counter-tests:
+
+- **The key of the content held the open space.** `showLv` keyed the content `lv:<list>#<also>@<open space>`. A tapped line changed the key, so the settle of the growing sheet (`onSheetSettled` → `showLv`) opened a *new* content: body emptied, scroll at the top, every `<details>` folded. The key is now the point only; the open space is a state of the same content.
+- **A rewrite at another size lost the open state.** `openData`'s `put` writes the HTML again when it changes, at another width or height (the sheet growing, the screen turning), and a `<details>` comes back folded. Before a rewrite of the same key, the `data-keep` names of the open `<details>` are read and set open again after it. A new content starts folded.
+
+Named for keeping: « Aussi ici » (`also`) and the « n more » of a space's card (`more:<space key or name>`, so another space's card does not inherit it). A `<details>` without `data-keep` is not kept, which is the old behaviour.
+
+Case D360 (390): D26's spaces. The pilot unfolds « Aussi ici » with a tap on its summary, taps the last line, waits for the settle, then turns the screen (844 × 390). « Aussi ici » stays unfolded and the same line stays chosen. Red before: folded after the tap. Each half of the fix undone alone gives the same red. No capture: a state, not an appearance.
