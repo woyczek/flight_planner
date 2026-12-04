@@ -540,10 +540,11 @@ view fits the procedures (`frameFlight`). Closing the pane from there with nothi
 / "Source APP" when both have one); any other address is never a link. A record without a public page (EAD, OCR, manual) has
 none, its document's name (`source.file`, else `ref`, `name`) in the row's `title`.
 
-**What the chart of the chosen approach prints** (SOG-0821, the ergonomist): on the arrival line, after the approach's label, « ·
-condition radar sur la carte » when `chart_data.radar_condition_printed` is true and « · conditions d’exploitation sur la carte » when
-`chart_data.operating_conditions_printed` is (AeroDB, SOG-0818; read in full or in part), `TX.apRadarCond` / `TX.apOpCond`, word for
-word Fuel's notes on the source line of the same approach. Noreg D367.
+**What the published chart of the chosen approach prints** (SOG-0821, the ergonomist): on the arrival line, after the approach's
+label, ONE segment « · à lire sur la carte publiée : condition radar, conditions d’exploitation » — the head once, then the facts that
+are true (`chart_data.radar_condition_printed`, `chart_data.operating_conditions_printed`, AeroDB SOG-0818; read in full or in part);
+one fact, the head and it; none, nothing. « La carte publiée »: in this module « la carte » is the screen. The words and the test are
+written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source line of the same approach too. Noreg D367, D368.
 
 - **What is read**: `aerodb.procedures(icao)` (the published records; never a doubt record: `PR.isDoubt`, status `doubt`, no
   name or `NONAME`, the rule of Fuel's lists), `aerodb.runways(icao)`, `aerodb.aerodromes({ icao })` (the axis, when nothing else

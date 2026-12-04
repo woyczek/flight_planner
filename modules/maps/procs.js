@@ -23,6 +23,7 @@ import {
   displayName,
   isDoubt
 } from '../../frame/lib/procedures.js';
+import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
 import {
   TX
 } from './texts.js';
@@ -837,11 +838,9 @@ function sideText(side, kinds) {
     const id = side?.[key];
     if (!id) continue;
     const r = P[rec];
-    // SOG-0821 : l'approche choisie dit les conditions que sa carte imprime (chart_data, vrais seulement), comme sa ligne dans Carburant
-    const notes = kind === 'APP' && r ? [r.chart_data?.radar_condition_printed === true ? tt(TX.apRadarCond) : '', r.chart_data
-      ?.operating_conditions_printed === true ? tt(TX.apOpCond) : ''
-    ].filter(Boolean) : [];
-    out.push(r ? [procLabel(kind, r, id), ...notes].join(' · ') : tt(TX.adProcLost, {
+    // SOG-0821 : l'approche choisie dit ce que sa carte publiée imprime, comme sa ligne dans Carburant (l'écrivain commun)
+    const note = kind === 'APP' && r ? CN.chartNote(r, tt) : '';
+    out.push(r ? [procLabel(kind, r, id), note].filter(Boolean).join(' · ') : tt(TX.adProcLost, {
       id: `${kind} ${nameOf(null, id) || id}`
     }));
     const tid = side?.[tkey];

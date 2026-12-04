@@ -59,6 +59,7 @@ export const meta = {
     '../../frame/lib/route_legend.js?v=0', '../../frame/lib/route_alts.js?v=0', '../../frame/lib/fms.js?v=0',
     '../../frame/lib/flight_time.js?v=0', '../../frame/lib/flight_path.js?v=0',
     '../../frame/lib/procedures.js?v=0',
+    '../../frame/lib/chart_notes.js?v=0', // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
     '../../frame/lib/trail.js?v=0',
     '../../frame/lib/adnames.js?v=0',
     '../../frame/lib/time.js?v=0',

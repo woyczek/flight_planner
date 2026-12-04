@@ -43,6 +43,7 @@ import {
   fold as foldHtml
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite (renommé : createProcedures a SA fonction fold(side), le pli de la carte, qui masquerait l'import)
 import * as PR from '../../frame/lib/procedures.js';
+import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec la Carte)
 import * as AT from './app_trans.js'; // SOG-0751 : la transition d'approche qui commence au dernier point connu de l'arrivée
 import * as RT from '../../frame/lib/route_text.js';
 import {
@@ -294,11 +295,6 @@ export function createProcedures(host) {
    *  distance : voir la carte » pour toute autre fiche lue en partie (une STAR, un ILS, une IAC). */
   const partialText = rec => isPartial(rec) ? tt(isExitOnly(rec) ? TX.procPartial : TX.procPartialRest) : '';
   const srcLine = rec => [srcLabel(rec), partialText(rec), cycleUnknown(rec) ? tt(TX.procCycleUnknown) : ''].filter(Boolean).join(' · ');
-  /** SOG-0821 : les notes d'une approche dont la carte imprime une condition (chart_data d'aerodb, SOG-0818 : radar_condition_printed,
-   *  operating_conditions_printed, vrais seulement) — lue en entier ou en partie ; [] sans fait. */
-  const chartNotes = rec => [rec?.chart_data?.radar_condition_printed === true ? tt(TX.procRadarCond) : '', rec?.chart_data
-    ?.operating_conditions_printed === true ? tt(TX.procOpCond) : ''
-  ].filter(Boolean);
 
   function procLabel(rec, o) {
     const name = rec.name || nameOfId(rec.id),
@@ -1271,8 +1267,8 @@ export function createProcedures(host) {
       'STAR'
     ]) : '');
     // SOG-0817 : la ligne de l'approche dit aussi qu'elle est lue en partie (srcLine), comme celle de la STAR
-    // SOG-0821 : puis les conditions que sa carte imprime, après ce qu'elle écrit déjà
-    if (side === 'arr') src('app', appRec ? [srcLine(appRec), ...chartNotes(appRec)].filter(Boolean).join(' · ') : o.app === undefined ?
+    // SOG-0821 : puis ce que sa carte publiée imprime, un segment après ce qu'elle écrit déjà (l'écrivain commun, chart_notes.js)
+    if (side === 'arr') src('app', appRec ? [srcLine(appRec), CN.chartNote(appRec, tt)].filter(Boolean).join(' · ') : o.app === undefined ?
       listLnm(['APP']) : '');
     val('app', v.app === null ? tt(TX.procNone) : v.app);
     const tr = el.querySelector('[data-r="v-terrain"]');
