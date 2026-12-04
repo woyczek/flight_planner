@@ -1116,8 +1116,12 @@ D361_DENSE = [{'type': 'TMA' if i % 2 else 'CTA', 'cls': 'D', 'name': f'{"TMA" i
 # each line: its name whole or not (no overflow, sideways nor downwards), where its levels are, its column
 _D361_JS = """() => { const rows = [...document.querySelectorAll('.mp-lv-list li')].map(li => { const n = li.querySelector('.mp-lv-name'),
     m = li.querySelector('.mp-lv-lim'), nb = n.getBoundingClientRect(), mb = m ? m.getBoundingClientRect() : null, k = li.querySelector('.mp-lv-n').getBoundingClientRect();
+    // the width of each line of the name (its text's boxes grouped by their top)
+    const rg = document.createRange(); rg.selectNodeContents(n); const by = {};
+    for (const b of rg.getClientRects()) if (b.width > 0) { const t = Math.round(b.top); by[t] = (by[t] || 0) + b.width }
     return { name: n.textContent, whole: n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1, nTop: nb.top, nBottom: nb.bottom,
-             lTop: mb ? mb.top : null, left: Math.round(li.getBoundingClientRect().left), kTop: k.top } });
+             lTop: mb ? mb.top : null, left: Math.round(li.getBoundingClientRect().left), kTop: k.top,
+             lines: Object.keys(by).sort((a, b) => a - b).map(t => Math.round(by[t])) } });
   return { rows, cols: new Set(rows.map(r => r.left)).size } }"""
 
 
@@ -1146,6 +1150,11 @@ def d361(c):
         # on a phone a long name does not hold on one line with its levels: the levels under it, the number on its first line
         c.ok(all(x['lTop'] is not None and x['lTop'] >= x['nBottom'] - 2 for x in longs), f'{longs}', 'the levels of a long name are under it')
         c.ok(all(abs(x['kTop'] - x['nTop']) < 4 for x in longs), f'{longs}', 'the number is on the first line of the name')
+        # SOG-0799 follow-up (the ergonomist, in the lot of SOG-0813): a name that goes to the line is balanced — its lines of
+        # nearly equal width, not a full line and a last word alone (text-wrap: balance)
+        wrapped = [(x['name'][-2:], x['lines']) for x in longs if len(x['lines']) > 1]
+        c.ok(wrapped and all(min(l) >= .7 * max(l) for _, l in wrapped), f'line widths {wrapped}',
+             'a wrapped name is balanced: its shortest line at least 70 % of its longest (red before: the last line short)')
         c.shot('D361_standard_390_fr_long_names.png')
         return
     c.shot('D361_standard_1280_fr_dense.png')
