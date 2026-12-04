@@ -135,9 +135,9 @@ def kb4(c):
         return _build({'a.pdf': [_page('ONE')]}, lambda rows: _reading(*tables, warnings=warnings, refused=refused))
     doc = run(['ZULU 1A', 'ZULU 2A'], _table('ALPHA'))
     c.eq(([p['name'] for p in doc['procedures']], _states(doc)), (['ALPHA'], [('a.pdf', 1, False, 'refused')]), 'the other table is kept, the page is not counted as read', what='one table kept')
-    c.ok(f'a.pdf p.1: 2 route(s) reconnue(s) non rendue(s) : {NOT_READ}' in doc['warnings'], str(doc['warnings']), 'a warning counts the routes not returned', what='warning')
+    c.ok(f'a.pdf p.1: routes reconnues non rendues : 2 ({NOT_READ})' in doc['warnings'], str(doc['warnings']), 'a warning counts the routes not returned', what='warning')
     doc = run(['ZULU 1A'], warnings=['table NON retenue : invented'])
-    c.eq((doc['procedures'], _states(doc), doc['formats'][0]['problems'][0]), ([], [('a.pdf', 1, False, 'refused')], f'1 route(s) reconnue(s) non rendue(s) : {NOT_READ}'),
+    c.eq((doc['procedures'], _states(doc), doc['formats'][0]['problems'][0]), ([], [('a.pdf', 1, False, 'refused')], f'routes reconnues non rendues : 1 ({NOT_READ})'),
          'a page with no table, whatever else failed on it, carries the code « refused »', what='no table')
     doc = run([], _table('ALPHA'))
     c.eq(_states(doc), [('a.pdf', 1, True, None)], 'an empty list changes nothing', what='empty')
@@ -169,7 +169,7 @@ def kb5(c):
     c.eq([(p['name'], p['status'], p.get('doubt')) for p in doc['procedures']], [('ALPHA', 'doubt', 'unread'), ('BRAVO', 'check', None), ('CHARLIE', 'check', None)],
          'only the table that says `cells` is in doubt; another label makes no doubt', what='records')
     c.eq((doc['procedures'][0]['partial'], _states(doc)), (cells, [('a.pdf', 1, True, None)]), 'the labels stay on the record; the page is read', what='kept')
-    marked = [w for w in doc['warnings'] if 'À VÉRIFIER, valeur(s) de la table non lue(s)' in w]
+    marked = [w for w in doc['warnings'] if 'À VÉRIFIER, valeurs de la table non lues' in w]
     c.eq((len(marked), 'a.pdf p.1: ALPHA: ZZBBB unread altitude cell: 5000' in doc['warnings']), (1, True), 'one line for the record in doubt, beside the warning of the reader', what='warnings')
 
 

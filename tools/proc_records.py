@@ -7,6 +7,7 @@ juge les fiches complétées. `stats_of` compte la lecture. Bibliothèque standa
 """
 import os
 import re
+import sys
 from datetime import datetime, timezone
 
 import proc_arc
@@ -17,13 +18,46 @@ from proc_pdf import PdfTimeout, waypoint_coords
 
 UNRELIABLE = 'lecture non fiable, refusée'      # the page code « refused »: the whole page, or a route that its reader recognised and did not return
 MAX_REFUSED, MAX_REFUSED_NAME = 128, 64         # the bounds of `refused` (SPEC § 5 octies)
+MAX_NOTES, MAX_NOTE, NOTE_END = 40, 200, 40     # what one page may leave in the file of its aerodrome: lines of one list, characters of one line, those kept at its end
+# What a record publishes of the `chart_data` of its table (SPEC § 5 octies): a CLOSED list of the facts that were read, never a row or a passage of the page (an AIP may be for
+# personal use only: publishing its rows would publish the document again). True: a number, a yes or no, a word or a cell of at most MAX_FACT characters, or a list of them. A
+# dict: the keys kept inside that value, or inside each item of that list. What is not named here is not published; the reading of the reader keeps it.
+MAX_FACT = 64
+_VERTICAL = dict.fromkeys(('angle', 'tch', 'tchUnit', 'published', 'continuation', 'signedVpaInterpreted'), True)
+_CELL = {**dict.fromkeys(('seq', 'publishedAltitude', 'publishedSpeed', 'publishedVariation', 'magneticVariation'), True), 'vpaTch': _VERTICAL}
+_CODING = {'codingCells': _CELL}
+CHART_FACTS = {'scope': True, 'runway_binding': True, 'unsigned_speed_points': True, 'uncodedFinal': dict.fromkeys(('betweenSegments', 'geometryRead'), True), **_CODING,
+               'initialCoding': _CODING, 'missedCoding': _CODING}
 
 
-def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None):
+def _fact(value):
+    return value is None or isinstance(value, (bool, int, float)) or isinstance(value, str) and len(value) <= MAX_FACT
+
+
+def chart_facts(data, allowed, left, path=''):
+    """`data` reduced to what `allowed` names (CHART_FACTS); the name of every key left out, or whose value is not of the allowed kind, is added to `left`."""
+    kept = {}
+    for key, value in data.items():
+        rule, name = allowed.get(key), f'{path}{key}'
+        if rule is True and (_fact(value) or isinstance(value, list) and all(map(_fact, value))):
+            kept[key] = value
+        elif isinstance(rule, dict) and value is None:
+            kept[key] = None
+        elif isinstance(rule, dict) and isinstance(value, dict):
+            kept[key] = chart_facts(value, rule, left, name + '.')
+        elif isinstance(rule, dict) and isinstance(value, list) and all(isinstance(x, dict) for x in value):
+            kept[key] = [chart_facts(x, rule, left, name + '.') for x in value]
+        else:
+            left.add(name)
+    return kept
+
+
+def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None, left=None):
     """Procédures du schéma commun d'une page UK « Instrument Approach Procedure Coding Tables » ; statut « check », source ead-basic/UK. Le cap vrai imprimé est gardé (`trk`) :
     proc_geometry.review contrôle ensuite la procédure construite, à la tolérance du cap vrai ; une procédure qui échoue est GARDÉE, statut « doubt » et le code « geometry » (jamais
     écartée : la table n'est pas perdue pour une procédure). `layout` : la disposition de la page (proc_layouts.LAYOUTS) ; sa tolérance sert de repli à un tronçon qui n'imprime qu'une
-    distance, et si elle exige les positions (`positions: required`, la carte belge) un point resté sans position après les listes des autres documents est un doute « unresolved »."""
+    distance, et si elle exige les positions (`positions: required`, la carte belge) un point resté sans position après les listes des autres documents est un doute « unresolved ».
+    Of the `chart_data` of a table the record publishes the facts of CHART_FACTS alone; `left`, a set given by the caller, receives the names of the keys left out."""
     entry = BY_NAME.get(layout)
     basis, positions = (entry.tolerances, entry.positions) if entry else (None, G.DEFERRED)
     out, warnings = [], list(parsed['warnings'])
@@ -68,11 +102,12 @@ def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None
                     'source': {'kind': 'ead-basic', 'ref': f'ead-basic/{state}/{source}', 'file': os.path.basename(str(source)), 'cycle': cycle, 'at': at}, 'status': 'check'})
         if t.get('partial'):
             out[-1]['partial'] = t['partial']
-        if t.get('chart_data'):
-            out[-1]['chart_data'] = t['chart_data']
+        facts = chart_facts(t.get('chart_data') or {}, CHART_FACTS, set() if left is None else left)
+        if facts:
+            out[-1]['chart_data'] = facts
         warnings += G.review(out[-1], positions, basis)
         if 'cells' in ((t.get('partial') or {}).get('unread') or ()):       # a cell printed in this table was not turned into a value: this record, and it alone, is in doubt
-            line = G.mark(out[-1], 'unread', 'valeur(s) de la table non lue(s)')
+            line = G.mark(out[-1], 'unread', 'valeurs de la table non lues')
             warnings += [line] if line else []
     return out, warnings
 
@@ -88,7 +123,14 @@ def refused_of(parsed):
     return len(names)
 
 
-def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
+def bounded(lines):
+    """What the file of the aerodrome keeps of the lines of one page: a reader quotes rows of the page, as many and as long as the page prints them. At most MAX_NOTES lines, then
+    one that counts the others; a line longer than MAX_NOTE characters is cut in its middle, so that its beginning and its end stay."""
+    kept = [x if len(x) <= MAX_NOTE else f'{x[:MAX_NOTE - NOTE_END - 1]}…{x[-NOTE_END:]}' for x in lines[:MAX_NOTES]]
+    return kept + ([f'autres lignes de cette page non gardées : {len(lines) - MAX_NOTES}'] if len(lines) > MAX_NOTES else [])
+
+
+def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None, say=None):
     """Fichier d'un terrain d'après des PDF d'AIP déjà téléchargés à la main ou par la sonde EAD (dossier de PDF) : CHAQUE page de chaque PDF passe par la détection de disposition
     (le tableau de codage est souvent à la page 2 ou plus, la première étant une carte) ; une disposition connue est lue, une inconnue est signalée (rien de deviné) ; chaque
     table est contrôlée par la géométrie (caps et coordonnées). Les points sans coordonnées sont complétés par les listes de coordonnées de TOUS les PDF du terrain
@@ -97,8 +139,9 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
     `cells_of(nom, page depuis 0)` : les caractères d'une page (proc_serial_read.reader), pour la disposition `serial-inline` seule, dont le tableau se lit dans les cellules
     et les positions dans les tables de coordonnées (proc_point_table) du terrain, jamais dans la liste libre ; sans lui, ses pages sont dites non lues.
     What the caller does with a reading (SPEC § 5 octies): a reader that refuses a page (ValueError) refuses that page alone; a route that it names in `refused` leaves the
-    page not counted as read; `cells` in the `partial.unread` of a table puts its record in doubt; a layout with `own_positions` never takes a point from the free list."""
-    procs, warnings, formats = [], [], []
+    page not counted as read; `cells` in the `partial.unread` of a table puts its record in doubt; a layout with `own_positions` never takes a point from the free list.
+    `say(line)` is the journal of the caller (stderr without it): it is told once which keys of `chart_data` were not published."""
+    procs, warnings, formats, left = [], [], [], set()
     pages_of, failed = {}, {}
     for f in sorted(pdfs):
         try:
@@ -157,16 +200,17 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
                     if lg.get('lat') is None and lg['id'] in source_list:
                         lg['lat'], lg['lon'] = source_list[lg['id']]
                         lg['coords_from'] = 'liste'
-            recs, w = records_uk_app(icao, parsed, f, cycle, page_date(rows), icao[:2], layout)
-            lacking = [f'{refused} route(s) reconnue(s) non rendue(s) : {UNRELIABLE}'] if refused else []
+            recs, w = records_uk_app(icao, parsed, f, cycle, page_date(rows), icao[:2], layout, left)
+            own = len(parsed['warnings'])         # the lines of the reader come first in `w`, those of the builder follow
+            lacking = [f'routes reconnues non rendues : {refused} ({UNRELIABLE})'] if refused else []
             w += lacking
             ok = bool(recs) and len(recs) == len(parsed['tables']) and not refused and not any('NON retenue' in x for x in w)
-            problems = lacking + [x for x in w if 'NON retenue' in x] + ([] if recs or refused else ['aucune table lue'])
+            problems = lacking + bounded([x for x in w if 'NON retenue' in x]) + ([] if recs or refused else ['aucune table lue'])
             if fp not in KNOWN_FINGERPRINTS[layout]:
                 problems.append(f'info: en-tête inconnu (empreinte {fp}): format changé depuis les pages vues ?')
             formats.append({'file': f, 'page': n, 'layout': layout, 'fingerprint': fp, 'ok': ok, 'problems': problems, **({} if ok else {'reason': page_reason(problems)})})
             procs += recs
-            warnings += [f'{f} p.{n}: {x}' for x in w]
+            warnings += [f'{f} p.{n}: {x}' for x in bounded(w[:own]) + w[own:]]
         if f in failed:
             formats.append({'file': f, 'pages': 0, 'layout': None, 'fingerprint': None, 'ok': False, 'reason': 'timeout', 'problems': [failed[f]]})
             warnings.append(f'{f}: NON lu, {failed[f]}')
@@ -185,6 +229,9 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
             formats.append({'file': f, 'pages': len(pages_of[f]), 'layout': detect_layout(first), 'fingerprint': fingerprint(first), 'ok': False, 'reason': 'no-table' if drawn else 'layout',
                             'problems': ['disposition non reconnue' + (' (très peu de texte ou aucun en-tête de table de codage: carte sans table, tableau dessiné en vecteurs ou image ? ' + str(most) + ' ligne(s))' if drawn else '')]})
             warnings.append(f'{f}: {len(pages_of[f])} page(s) NON lue(s), disposition non reconnue' + (' (carte sans table: aucun en-tête de table de codage lisible)' if drawn else ''))
+    if left:
+        line = f'chart_data, clés non publiées : {", ".join(sorted(left))}'[:1000]
+        say(line) if say else print(line, file=sys.stderr)
     doc = {'schema': 1, 'icao': icao, 'cycle': cycle, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'procedures': procs, 'formats': formats,
            'warnings': warnings, 'notice': ead_notice(icao)}
     if icao.startswith('EI'):
