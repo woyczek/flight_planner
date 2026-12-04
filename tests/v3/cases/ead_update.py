@@ -4,14 +4,21 @@
 
 Rules covered
   * K1044 the stamp of a source (three closed keys, read as UNTRUSTED) and the file of the connection refused (24 h); K1045 the plan: decided WITHOUT any request, `no-account`, `already`, `blocked`, `over` (« {m} others will wait »), the numbers (36 requests for the eight countries, a boolean `configured`); K1046 the sub-phase: ONE session, a country that fails stops nobody, one attempt by source and by cycle, nothing taken when there is nothing to take (the library is not opened); K1047 what stops the WHOLE sub-phase (the connection refused, the host, SystemExit, the bound, the deadline, the cancellation) and what it leaves (24 h without a new connection, the rest `not-tried`); K1048 the requests counted by the code and the refusals of the host seen by the session; K1049 no request without an account, none by a route of reading or by a timer; K1050 `base/update` runs the sub-phase only with the downloads.
+  * K1364 and K1365 (SOG-0825) the ONE DOOR: the gesture of a card and the reading of the procedures of an aerodrome obey the same suspension, stop, bounds and « Stop », over a made-up transport.
 """
+import contextlib
 import datetime
+import importlib
+import io
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 import types
+import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 
@@ -224,7 +231,7 @@ def k1047(c):
     def go(td, Lib, **kw):
         data, secrets = env(td) if not Path(td, 'data').exists() else (str(Path(td) / 'data'), str(Path(td) / 'secrets'))
         with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
-            return data, ead_run.run(data, zones, secrets, TODAY, kw.pop('now', NOW), Lib, install=fake_install(names), profiles=profiles, **kw)
+            return data, ead_run.run(data, zones, secrets, TODAY, kw.pop('now', NOW), Lib, install=kw.pop('install', None) or fake_install(names), profiles=profiles, **kw)
     # the connection is refused
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, out = go(td, library(docs, refuse_open=True))
@@ -259,9 +266,21 @@ def k1047(c):
         data, out = go(td, library(docs), clock=lambda: next(ticks))
         c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'not-tried', 'p2': 'not-tried'}, 'deadline'), 'above 5 minutes the sub-phase stops BETWEEN two documents: the rest is « to take again », never silent', what='deadline')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        asked = []
-        data, out = go(td, library(docs), cancelled=lambda: len(asked) > 0 or asked.append(1) or False)
-        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped']), ({'p0': 'read', 'p1': 'not-tried', 'p2': 'not-tried'}, 'cancelled'), 'the cancellation is looked at between two documents', what='cancelled')
+        installed, take = [], fake_install(names)
+
+        def then_stop(data, source, secrets, today=None, session=None):
+            got = take(data, source, secrets, today=today, session=session)
+            installed.append(source)
+            return got
+        Lib = library(docs)
+        data, out = go(td, Lib, install=then_stop, cancelled=lambda: bool(installed))
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped'], installed, [x[1] for x in Lib.calls if isinstance(x, tuple) and x[0] == 'fetch'], ead_run.read_block(data, NOW)),
+             ({'p0': 'read', 'p1': 'not-tried', 'p2': 'not-tried'}, 'cancelled', ['p0'], ['AA_ENR_3_2_en.pdf'], 0), 'the cancellation is looked at between two sources: « Stop » once the first country is installed, the others are not tried, nothing more is asked of them and nothing is suspended', what='cancelled')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        stop = []
+        Lib = library(docs, behave=lambda lib, kind, name: stop.append(1) if kind == 'fetch' and name.startswith('AB') else None)
+        data, out = go(td, Lib, cancelled=lambda: bool(stop))
+        c.eq(({r['source']: r['state'] for r in out['results']}, out['stopped'], ead_run.read_block(data, NOW)), ({'p0': 'read', 'p1': 'failed', 'p2': 'not-tried'}, 'cancelled', 0), '« Stop » while the second country is read: it is not installed, the rest is not tried, and a « Stop » suspends nothing', what='cancelled during')
 
 
 @case('K1048', 'EAD update (5): the requests are COUNTED by the code (`proc_ead.Session`: one by call, a hard bound that raises `RequestBudget`, the refusals of the host — 403, 429, a protection page behind a 5xx — seen and kept), the session of an update has the bound of 60, and the session is closed (the secret and the cookies dropped) whatever happens',
@@ -316,14 +335,14 @@ def k1048(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, secrets = env(td)
         with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
-            with ead_take.EadSession(secrets, Lib) as session:
+            with ead_take.EadSession(secrets, Lib, data=data) as session:
                 limit, user = Lib.made[0].s.limit, session.user
-                session.fetch('AA_ENR_3_2_en.pdf', all_pages=False)
+                session.fetch('AA_ENR_3_2_en.pdf')
         c.eq((limit, ead_take.BUDGET, user, session.user, session.password, session.lib, session.requests), (60, 60, SECRET[0], '', '', None, 6 + 1 + 2), 'the session of an update is bounded to 60 requests; at its end the secret and the library are dropped', what='session')
     c.eq(ead_take.__dict__['BUDGET'] >= 47, True, 'the bound is above the 47 requests that the nine countries expect', what='47')
 
 
-@case('K1049', 'EAD update (6): NO request without an account, none by a route of reading or by a timer — the sub-phase is started by `base_state.update` only (a job that the pilot started), `base/ead-plan` is a read and never opens the library, the other verbs of reading do not know the EAD, and the launcher has no timer that starts it',
+@case('K1049', 'EAD update (6): NO request without an account, none by a route of reading or by a timer — the sub-phase is started by `base_state.update` only (a job that the pilot started), `base/ead-plan` is a read and never opens the library, the other verbs of reading do not know the EAD, the launcher has no timer that starts it, and nobody but `proc_ead` and the door (`ead_take`) makes the library (SOG-0825)',
       'K', static=True, tags=('ead-update',),
       rule='SOG-0772 (Sécurisation 6, the ergonomist): « jamais de requête EAD sans une mise à jour lancée par le pilote : ouvrir une fiche ou la carte ne fait rien ; sans compte, AUCUNE requête (cas statique) ; aucun déclenchement par une route de lecture ni par un minuteur (comme K769) »')
 def k1049(c):
@@ -352,11 +371,11 @@ def k1049(c):
         if '__pycache__' in path.parts or 'report-vfr' in path.parts:
             continue
         text = path.read_text(encoding='utf-8', errors='replace')
-        hit = [n for n in ('ead_run.run', 'ead_install(', 'EadSession(') if n in text]
+        hit = [n for n in ('ead_run.run', 'ead_install(', 'EadSession(', 'read_aerodrome(', 'EadLibrary(') if n in text and (n != 'read_aerodrome(' or 'ead_take' in text)]
         if hit:
             users[str(path.relative_to(ROOT)).replace(chr(92), '/')] = hit
-    allowed = {'tools/aip/ead_run.py': ['EadSession('], 'tools/aip/ead_take.py': ['EadSession('], 'tools/base_upload.py': ['ead_install('], 'tools/regen/base_ead.py': ['ead_install(', 'ead_run.run']}
-    c.eq({k: v for k, v in users.items() if k not in allowed or any(x not in allowed[k] for x in v)}, {}, 'only the sub-phase (`base_ead.phase`, called by `base_state.update`), the gesture of the card (`base/ead`) and the library of the session name the taking: no other tool, no verb of reading, no route', what='who takes')
+    allowed = {'tools/aip/ead_run.py': ['EadSession('], 'tools/aip/ead_take.py': ['EadSession(', 'read_aerodrome(', 'EadLibrary('], 'tools/proc_ead.py': ['EadLibrary('], 'tools/base_upload.py': ['ead_install('], 'tools/regen/base_ead.py': ['ead_install(', 'ead_run.run'], 'tools/regen/proc.py': ['read_aerodrome(']}
+    c.eq({k: v for k, v in users.items() if k not in allowed or any(x not in allowed[k] for x in v)}, {}, 'only the sub-phase (`base_ead.phase`, called by `base_state.update`), the gesture of the card (`base/ead`) and the library of the session name the taking: no other tool, no verb of reading, no route; and no other file than `proc_ead` and the door makes the library (`EadLibrary(`): no door beside the door', what='who takes')
     update = (ROOT / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
     launcher = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.eq((update.count("E.phase(job, args, ctx)"), 'ead_run' in launcher or 'base_ead' in launcher, 'Timer(' in update or 'threading' in update), (1, False, False), 'the sub-phase is called ONCE, by `update`; the launcher does not name it and there is no timer in `update`', what='by update only')
@@ -641,3 +660,245 @@ def k1331(c):
          'the button of the sheet of a country has these four labels: the ones the how-to copies', what='button of Data')
     app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
     c.ok("label: ['Données', 'Data', 'Daten', 'Datos']" in app, 'label of the module', 'the screen has these four names: the ones the how-to copies', what='name of Data')
+
+
+# ------------------------------------------------------------------------------------------------ SOG-0825: the one door to the EAD, the two gestures
+class Wire:
+    """A made-up EAD at the TRANSPORT of `proc_ead.Session` (no socket): the real library and the real session run over it; every request is noted with its time. `refuse(n, url, form)` gives the HTTP code that the n-th request meets (0: none); `login` is the answer of the login form; `during(n)` runs while the n-th request is out; `count` is the number of results that a search announces (None: the rows given)."""
+
+    def __init__(self, refuse=None, login='{"loggedIn": true}', during=None, count=None):
+        self.asked, self.refuse, self.login, self.during, self.count = [], refuse, login, during, count
+
+    def opener(self, *handlers, **kw):
+        return types.SimpleNamespace(open=self.open)
+
+    def open(self, req, timeout=60):
+        url, form = req.full_url, urllib.parse.parse_qs((req.data or b'').decode())
+        self.asked.append((time.monotonic(), url, form))
+        n = len(self.asked)
+        if self.during:
+            self.during(n)
+        code = self.refuse(n, url, form) if self.refuse else 0
+        if code:
+            raise urllib.error.HTTPError(url, code, 'refused', {}, io.BytesIO(b'forbidden'))
+        body = self.page(url, req.data is not None, form)
+
+        class Reply:
+            status = 200
+
+            def read(self):
+                return body
+
+            def geturl(self):
+                return url
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        return Reply()
+
+    def page(self, url, posted, q):
+        if '/cms-eadbasic/' in url:
+            return b'<form id="ajaxLoginForm"></form>'
+        if url.endswith('ajax_security_check.jspx'):
+            return self.login.encode()
+        if url.endswith('home.faces'):
+            return b'<a href="/fwf-eadbasic/secure/aip.faces">AIP Library</a>'
+        if '/doc/' in url:
+            return b'%PDF-1.4 invented ' + url.rsplit('/', 1)[-1].encode()
+        if not posted:
+            return ('<form id="mainForm" action="/fwf-eadbasic/secure/aip.faces" method="post"><input type="hidden" name="javax.faces.ViewState" value="x"/>'
+                    '<select name="mainForm:AuthorityCode"><option value="1">Lithuania (EY)</option><option value="2">United Kingdom (EG)</option></select>'
+                    '<select name="mainForm:AipPart"><option value="a">AD</option><option value="e">ENR</option></select>'
+                    '<select name="mainForm:AipType"><option value="p">AIP</option><option value="c">Charts</option></select>'
+                    '<input type="checkbox" id="mainForm:enableAdvancedSearch_input" name="mainForm:enableAdvancedSearch_input"/>'
+                    '<button id="mainForm:search" name="mainForm:search" type="submit">Search</button></form>').encode()
+        head, tail = '<?xml version="1.0"?><partial-response><changes>', '</changes></partial-response>'
+        source = q.get('javax.faces.source', [''])[0]
+        if source == 'mainForm:enableAdvancedSearch':
+            return (head + '<update id="mainForm:adv"><![CDATA[<label for="mainForm:docName">Document Name</label><input id="mainForm:docName" name="mainForm:docName" type="text"/>'
+                    '<label for="mainForm:docHead">Document Heading</label><input id="mainForm:docHead" name="mainForm:docHead" type="text"/>]]></update>' + tail).encode()
+        if source == 'mainForm:AuthorityCode':
+            return (head + tail).encode()
+        wanted = q.get('mainForm:docName', [''])[0]
+        names = [wanted + '.pdf'] if wanted.startswith('EY_') else [f'EG_AD_2_EGXX_{k}.pdf' for k in range(1, 4)] if wanted else []
+        rows = ''.join(f'<tr data-ri="{i}"><td>2026-11-26</td><td><a href="/doc/{n}">{n}</a></td><td>Invented title</td></tr>' for i, n in enumerate(names))
+        return (head + '<update id="mainForm:results"><![CDATA[<table><tbody id="mainForm:searchResults_data">' + rows + '</tbody></table>'
+                f'<div>Number of search results: {len(names) if self.count is None else self.count}</div>]]></update>' + tail).encode()
+
+
+@contextlib.contextmanager
+def wired(wire, delay=0.0):
+    """The real library over the made-up transport, its pause lowered; the EAD variables of the workstation emptied."""
+    _tools()
+    import proc_ead
+    with patch.object(proc_ead.outbound, 'opener', wire.opener), patch.object(proc_ead, 'MIN_DELAY', delay), patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+        yield proc_ead
+
+
+def kept(data):
+    """The code of the suspension written in `connection.json`, or ''."""
+    path = Path(data) / 'local' / 'ead' / 'connection.json'
+    return json.loads(path.read_text(encoding='utf-8'))['code'] if path.is_file() else ''
+
+
+def written(data, *folders):
+    return sorted(p.relative_to(data).as_posix() for f in folders for p in Path(data, f).rglob('*') if p.is_file())
+
+
+class GestureJob:
+    def __init__(self, stop=None):
+        self.stop = stop or (lambda: False)
+
+    def step(self, *a):
+        pass
+
+    def log(self, *a):
+        pass
+
+    def cancelled(self):
+        return bool(self.stop())
+
+
+@case('K1364', 'EAD, the one door (1): the gesture of a card (`base/ead` take) goes through the same door as the update — during a suspension no session, no request and the secret not even read (`connection-refused-recently`, with `until`); a refusal of the host writes the suspension and nothing more is asked, whether it comes at the first request or at a document; « the EAD did not accept these credentials » is said apart from a library that does not answer; « Stop » asks nothing more and installs nothing; one page by search, 60 requests, one second at least between two requests, the opening included; the attempt of the cycle is noted as soon as a session has been tried',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0825 (Sécurisation, the ergonomist, 4 Dec 2026): « lire la suspension avant le secret ; l\'écrire après tout arrêt, quel que soit le geste ; après le premier refus plus aucune requête ; budget=None supprimé : 60 requêtes, une page par recherche, 5 min ; annulation avant chaque document, rien de posé après Arrêter ; le tampon du cycle dès qu\'une session a été tentée ; l\'EAD n\'a pas accepté ces identifiants »')
+def k1364(c):
+    _tools()
+    import regen_jobs
+    from aip import ead_run, ead_take
+    V = importlib.import_module('regen.base_ead')
+    take = {'source': 'anslt', 'action': 'take'}
+
+    def go(wire, job=None, before=None, delay=0.0):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+            if before:
+                before(data)
+            read = []
+            real = regen_jobs._ead_credentials
+            with wired(wire, delay), patch('regen_jobs._ead_credentials', side_effect=lambda f: (read.append(1), real(f))[1]):
+                res = V.run(job or GestureJob(), take, {'data': data, 'secrets': secrets, 'today': TODAY})
+            return res, len(wire.asked), len(read), kept(data), ead_run.read_stamp(data, 'anslt') is not None, written(data, 'sia', 'local/upload')
+
+    since = int(time.time()) - 3600
+    res, asked, read, block, stamp, files = go(Wire(), before=lambda d: ead_run.write_block(d, 'host-refused', since))
+    c.eq((res.get('ok'), res.get('code'), res.get('until'), asked, read, stamp, files), (False, 'connection-refused-recently', since + 24 * 3600, 0, 0, False, []),
+         'during the suspension: no session, no request, the secret not read, the end of the suspension given, no attempt noted', what='suspended')
+    res, asked, read, block, stamp, files = go(Wire(refuse=lambda n, url, q: 403))
+    c.eq((res.get('code'), asked, block, stamp, files), ('host-refused', 1, 'host-refused', True, []), 'a 403 at the first request of the opening: ONE request, the suspension written, the attempt noted', what='403 at the opening')
+    res, asked, read, block, stamp, files = go(Wire(refuse=lambda n, url, q: 429 if '/doc/' in url else 0))
+    c.eq((res.get('code'), asked, block, files), ('host-refused', 11, 'host-refused', []), 'a 429 at the first document: it is the last request (11: 5 to open, 1 for the authority, 4 searches, that one)', what='429 at a document')
+    res, asked, read, block, stamp, files = go(Wire(login='{"loggedIn": false, "errorMessage": "x"}'))
+    c.eq((res.get('code'), asked, block, stamp), ('credentials-refused', 2, 'credentials-refused', True), 'the EAD answers « not logged in »: the credentials are not accepted; the suspension is written', what='credentials')
+    res, asked, read, block, stamp, files = go(Wire(login='<html>maintenance</html>'))
+    c.eq((res.get('code'), asked, block), ('library-unavailable', 2, 'library-unavailable'), 'an answer that is not that of the login form: a library that does not answer, as before', what='library')
+    stop = []
+    res, asked, read, block, stamp, files = go(Wire(during=lambda n: stop.append(1) if n == 11 else None), job=GestureJob(lambda: stop))
+    c.eq((res.get('ok'), res.get('code'), asked, block, stamp, files), (False, 'cancelled', 11, '', True, []), '« Stop » while the first document comes: nothing more is asked, nothing is installed or kept, nothing is suspended', what='stop')
+    wire = Wire(count=20)
+    res, asked, read, block, stamp, files = go(wire)
+    c.eq((res.get('code'), [q for _, _, q in wire.asked if 'mainForm:searchResults_pagination' in q]), ('missing-or-ambiguous-documents', []), 'a list of more than one page is incomplete: no further page is asked for a card', what='one page')
+    wire = Wire(refuse=lambda n, url, q: 403 if '/doc/' in url else 0)
+    go(wire, delay=0.05)
+    gaps = [b[0] - a[0] for a, b in zip(wire.asked, wire.asked[1:])]
+    c.ok(len(gaps) == 10 and min(gaps) >= 0.045, str([round(g, 3) for g in gaps]), 'between two requests, the pause of the library at least, the requests that open it included', what='spacing')
+    seen = {}
+
+    def note(lib):
+        seen.update(limit=lib.s.limit, documents=None)
+        return True
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        with wired(Wire()):
+            with ead_take.EadSession(secrets, data=data) as session:
+                session.use(note)
+                try:
+                    session.fetch_all([(str(i), f'EY_ENR_{i}_en.pdf') for i in range(17)])
+                    over = ''
+                except ead_take.EadError as e:
+                    over = e.state
+    c.eq((seen['limit'], ead_take.SESSION_DOCUMENTS, over, ead_take.MAX_SECONDS), (60, 16, 'budget', 300), '60 requests, 16 documents, 5 minutes: the bounds of the session of a card as of an update', what='bounds')
+
+    class Leaky:
+        def __init__(self, user, password, say=print, **kw):
+            raise OSError('cannot reach the library as ' + user + ' with ' + password)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            try:
+                with ead_take.EadSession(secrets, Leaky, data=data):
+                    said = ('', '')
+            except ead_take.EadError as e:
+                said = (e.state, e.message)
+    c.eq((said[0], SECRET[0] in said[1] or SECRET[1] in said[1]), ('failed', False), 'a library that fails at its making with the secret in its words: the message is cleaned of it', what='secret at the opening')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, secrets = env(td)
+        clock = iter([0.0, 301.0, 301.0, 301.0])
+        wire = Wire()
+        with wired(wire):
+            try:
+                with ead_take.EadSession(secrets, data=data, clock=lambda: next(clock)):
+                    late = ''
+            except ead_take.EadError as e:
+                late = e.state
+        suspended = kept(data)
+    c.eq((late, len(wire.asked), suspended), ('deadline', 0, ''), 'after 5 minutes nothing more is asked; a deadline suspends nothing', what='deadline')
+
+
+@case('K1365', 'EAD, the one door (2): the reading of the procedures of an aerodrome (`proc/ead-fetch`) goes through the same door — the suspension read before the secret and written after a refusal, one gesture suspending the other; after the first refusal of the host no further request (a permanent 403: ONE request); « Stop » asks nothing more and installs nothing; 100 requests at most (and the 60 documents of an aerodrome); one second at least between two requests',
+      'K', static=True, tags=('ead-update',),
+      rule='SOG-0825 (Sécurisation, the ergonomist, 4 Dec 2026): « proc/ead-fetch : même suspension, même arrêt au premier refus, annulation, 5 min de réseau, son plafond de 60 documents, et une borne neuve de 100 requêtes »')
+def k1365(c):
+    _tools()
+    import regen_jobs
+    from aip import ead_run, ead_take
+    if ('proc', 'ead-fetch') not in regen_jobs.REGISTRY:
+        c.eq(regen_jobs.load_verbs(), [], 'the launcher loads the verbs', what='verbs')
+    fn = regen_jobs.REGISTRY[('proc', 'ead-fetch')][0]
+
+    def go(wire, job=None, before=None, delay=0.0, fetch=None):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+            if before:
+                before(data)
+            read = []
+            real = regen_jobs._ead_credentials
+            with wired(wire, delay) as E, patch('regen_jobs._ead_credentials', side_effect=lambda f: (read.append(1), real(f))[1]), patch.object(E, 'fetch_ad', fetch or E.fetch_ad):
+                res = fn(job or GestureJob(), {'icao': 'EGXX'}, {'data': data, 'secrets': secrets})
+            return res, len(wire.asked), len(read), kept(data), written(data, 'proc')
+
+    since = int(time.time()) - 3600
+    res, asked, read, block, files = go(Wire(), before=lambda d: ead_run.write_block(d, 'credentials-refused', since))
+    c.eq((res.get('ok'), res.get('reason'), res.get('until'), asked, read, files), (False, 'connection-refused-recently', since + 24 * 3600, 0, 0, []),
+         'during a suspension (written by whatever gesture): no session, no request, the secret not read, the end given', what='suspended')
+    res, asked, read, block, files = go(Wire(refuse=lambda n, url, q: 403))
+    c.eq((res.get('reason'), asked, block, files), ('host-refused', 1, 'host-refused', []), 'a permanent 403: ONE request, the suspension written', what='permanent 403')
+    wire = Wire(refuse=lambda n, url, q: 403 if '/doc/' in url else 0)
+    res, asked, read, block, files = go(wire)
+    c.eq((res.get('reason'), asked, ['/doc/' in u for _, u, _ in wire.asked].count(True), block, files), ('host-refused', 11, 1, 'host-refused', []), 'a 403 at the first of three documents: the two others are not asked', what='403 at a document')
+    stop = []
+    wire = Wire(during=lambda n: stop.append(1) if n == 11 else None)
+    res, asked, read, block, files = go(wire, job=GestureJob(lambda: stop))
+    c.eq((res, asked, block, files), ({'ok': False, 'reason': 'cancelled'}, 11, '', []), '« Stop » while the first document comes: nothing more is asked, nothing installed, nothing suspended', what='stop')
+    stop = []
+    wire = Wire(during=lambda n: stop.append(1) if n == 13 else None)
+    res, asked, read, block, files = go(wire, job=GestureJob(lambda: stop))
+    c.eq((res, asked, block, files), ({'ok': False, 'reason': 'cancelled'}, 13, '', []), '« Stop » while the last document comes, with nothing left to ask: nothing installed all the same', what='stop at the last')
+    res, asked, read, block, files = go(Wire(login='{"loggedIn": false}'))
+    c.eq((res.get('reason'), asked, block), ('credentials-refused', 2, 'credentials-refused'), 'the credentials not accepted: said apart, the suspension written', what='credentials')
+
+    def endless(lib, icao, out, say=print, step=None):
+        while True:
+            lib.s.call(lib.url)
+    wire = Wire()
+    res, asked, read, block, files = go(wire, fetch=endless)
+    c.eq((res.get('ok'), asked, ead_take.AERODROME_BUDGET, block, files), (False, 100, 100, '', []), 'a reading that would never end stops at 100 requests, the opening included', what='bound')
+    wire = Wire(refuse=lambda n, url, q: 403 if '/doc/' in url else 0)
+    go(wire, delay=0.05)
+    gaps = [b[0] - a[0] for a, b in zip(wire.asked, wire.asked[1:])]
+    c.ok(len(gaps) == 10 and min(gaps) >= 0.045, str([round(g, 3) for g in gaps]), 'between two requests, the pause of the library at least, the requests that open it included', what='spacing')
+    import proc_ead
+    c.eq(proc_ead.MAX_DOCS, 60, 'the cap of documents of an aerodrome stays 60', what='documents')

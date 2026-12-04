@@ -1809,8 +1809,9 @@ def k22(c):
                  str(r), "another source's file is never overwritten: failed with the reason")
             seen['open'] = False
             r = run(ctx)
-            c.ok(r['ok'] is False and r['reason'] == 'failed' and r['message'] == 'login refused', str(r), 'a refused login is failed, with its message')
+            c.ok(r['ok'] is False and r['reason'] == 'library-unavailable' and r['message'] == 'the EAD library does not open', str(r), 'a library that does not open says so, through the door (SOG-0825)')
             seen['open'] = True
+            (data / 'local' / 'ead' / 'connection.json').unlink()      # the suspension that it wrote (case K1365): lifted for the rest of this case
             bad = doc_of()
             bad['procedures'][0]['points'][2]['nm'] += 2.0
             seen['doc'] = bad
@@ -11141,6 +11142,24 @@ def k382(c):
     c.eq(r['badReason']['reasons'], [['geometry', 2]], 'a reason outside the closed list is thrown away', what='reasons')
     c.eq((r['none']['code'], r['none']['counts'], r['none']['reasons']), ('none-read', {'docs': 9, 'read': 0, 'pages': 9}, [['layout', 9]]), '« none-read » unchanged: no `refused` in its counts', what='none-read')
     c.eq((r['other']['code'], r['other']['counts'], r['other']['reasons']), (None, None, None), 'another code: nothing of the three', what='other')
+
+
+@case('K1366', 'aerodb.fetchProcedures: the refusals of the door to the EAD (SOG-0825) reach the caller as reasons — `host-refused`, `connection-refused-recently` with `until` (the end of the suspension, a bounded integer, with that reason only), `credentials-refused`; any other state stays `failed` with its message', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0825 (the ergonomist, 4 Dec 2026): « ajoute les trois codes à la liste fermée de procJobEnd ; la date de fin, transmise jusqu’à Carburant » ; the launcher answer is an untrusted input.')
+def k1366(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const mk = answer => AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false, launcher: { info: () => ({ data: true, lan: false }), request: async () => null, job: async () => ({ status: 200, result: answer }) }, now: () => Date.parse('2026-12-04T12:00:00Z') });
+      const ask = async answer => { const v = await mk(Object.assign({ ok: false, message: 'm' }, answer)).fetchProcedures('EGXX', { ground: false }); return [v.ok, v.reason, v.message, v.until === undefined ? null : v.until]; };
+      return {
+        reasons: [await ask({ reason: 'host-refused' }), await ask({ reason: 'connection-refused-recently', until: 1796500000 }), await ask({ reason: 'credentials-refused' }), await ask({ reason: 'library-unavailable' })],
+        until: [await ask({ reason: 'host-refused', until: 1796500000 }), await ask({ reason: 'connection-refused-recently', until: '1796500000' }), await ask({ reason: 'connection-refused-recently', until: 1e12 }),
+                await ask({ reason: 'connection-refused-recently', until: -5 }), await ask({ reason: 'connection-refused-recently', until: 1.5 })].map(x => x[3]),
+      };
+    }""")
+    c.eq(r['reasons'], [[False, 'host-refused', 'm', None], [False, 'connection-refused-recently', 'm', 1796500000], [False, 'credentials-refused', 'm', None], [False, 'failed', 'm', None]],
+         'the three refusals of the door keep their reason; the end of the suspension comes with it; another state stays « failed » (red before: every one « failed »)', what='reasons')
+    c.eq(r['until'], [None] * 5, 'the end of the suspension: with its reason only, and only a bounded integer', what='until')
 
 
 @case('K362', 'UK SID charts of the conventional and RNAV1 form (SOG-0499, EGGW): the SID blocks of a chart are read by their PATTERN — identifier at a line head (a name cut over two lines re-joined), runway at the head of the next line, exit point at the end of the sentence, level at the exit, position from the WAYPOINTS section (decimal seconds) or the labels of the drawing, else none — the same partial record as the EGLL SIDs; noise lines, doubled print, an interlaced restriction and an amendment line are not read; the 6-1 context chart gives nothing; the EGLL template still reads', 'K', static=True,

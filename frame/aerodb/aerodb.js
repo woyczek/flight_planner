@@ -589,9 +589,16 @@
         if (r.status === 403) return no('paired');
         if (r.state === 'cancelled') return no('cancelled');
         const why = res?.ok === false && typeof res.reason === 'string' ? res.reason : 'failed';
-        return no(['no-credentials', 'no-tables', 'no-package', 'not-personal', 'cancelled', 'failed'].includes(why) ? why :
+        return no(['no-credentials', 'no-tables', 'no-package', 'not-personal', 'cancelled', 'failed', 'host-refused',
+            'connection-refused-recently', 'credentials-refused' // SOG-0825 : les refus de la porte EAD (aip/ead_take.py)
+          ].includes(why) ? why :
           'failed', {
             message: String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
+            // SOG-0825 : la fin de la suspension de l'EAD (secondes depuis 1970, UTC), avec ce seul motif ; une entrée non fiable : un
+            // entier borné, sinon rien
+            ...(why === 'connection-refused-recently' && Number.isInteger(res.until) && res.until > 0 && res.until < 1e11 ? {
+              until: res.until
+            } : {}),
             ...(Array.isArray(res?.warnings) ? {
               warnings: res.warnings
             } : {}),

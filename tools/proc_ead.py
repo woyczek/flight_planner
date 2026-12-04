@@ -215,6 +215,22 @@ class RequestBudget(Exception):
     """SOG-0772 : la borne DURE de requêtes d'une session est atteinte : rien de plus n'est demandé (la borne est comptée ICI, par le code, jamais par la page)."""
 
 
+class HostRefused(Exception):
+    """SOG-0825: the host has refused a request of this session (403, 429, a protection page): nothing more is asked of it."""
+
+
+class Stopped(Exception):
+    """SOG-0825: the session is told to ask nothing more; `why`: 'cancelled' (the « Stop » of the user) or 'deadline'."""
+
+    def __init__(self, why):
+        super().__init__(why)
+        self.why = why
+
+
+class Outside(SystemExit):
+    """SOG-0825: an address or a redirect outside the EAD (a SystemExit, as before: the command line leaves)."""
+
+
 PROTECTION = re.compile(r'captcha|cloudflare|access denied|just a moment|incapsula|akamai|attention required|request blocked', re.I)
 
 
@@ -240,13 +256,32 @@ class Session:
         self.secrets = secrets
         self.n = 0      # les requêtes faites (SOG-0772 : comptées ici, une par appel)
         self.limit = None      # la borne dure d'une session (None : sans borne, les anciens appels) ; au-delà : RequestBudget
-        self.blocked = ''      # le dernier refus de l'hôte vu (code ou « protection ») : vide si aucun
+        self.blocked = ''      # le dernier refus de l'hôte vu (code ou « protection ») : vide si aucun ; une fois posé, plus aucune requête (SOG-0825)
+        self.gap = 0.0         # SOG-0825: the seconds at least between the end of a request and the next one (the library sets its delay)
+        self.guard = None      # SOG-0825: a function that says why nothing more may be asked ('cancelled', 'deadline'), or ''
+        self.deadline = None   # SOG-0825: the time (time.monotonic) after which no answer is waited for
+        self._last = None
+
+    def _allowed(self):
+        if self.blocked:
+            raise HostRefused(f'refus de l’hôte déjà reçu ({self.blocked}) : plus aucune requête')
+        why = self.guard() if self.guard else ''
+        if why:
+            raise Stopped(why)
 
     def call(self, url, data=None, headers=None, timeout=60, raw=False):
         if not url.startswith(HOST + '/'):
-            raise SystemExit('adresse hors de www.ead.eurocontrol.int refusée: ' + sanitize(url, self.secrets))
+            raise Outside('adresse hors de www.ead.eurocontrol.int refusée: ' + sanitize(url, self.secrets))
+        self._allowed()
         if self.limit is not None and self.n >= self.limit:
             raise RequestBudget(f'borne de {self.limit} requêtes atteinte')
+        if self.gap and self._last is not None:
+            wait = self._last + self.gap - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+                self._allowed()      # a « Stop » that came during the pause
+        if self.deadline is not None:
+            timeout = min(timeout, max(1.0, self.deadline - time.monotonic()))
         self.n += 1
         h = {'User-Agent': UA, 'Accept-Language': 'en'}
         h.update(headers or {})
@@ -261,7 +296,9 @@ class Session:
                 self.blocked = str(e.code)
             return e.code, url, b if raw else b.decode('utf-8', 'replace')
         except OffHost as e:
-            raise SystemExit('redirection hors de www.ead.eurocontrol.int refusée: ' + sanitize(str(e), self.secrets)) from None
+            raise Outside('redirection hors de www.ead.eurocontrol.int refusée: ' + sanitize(str(e), self.secrets)) from None
+        finally:
+            self._last = time.monotonic()
 
 
 # ---------------------------------------------------------------------------------------------------------- bibliothèque AIP : relevé des États et récupération d'un terrain
@@ -300,13 +337,11 @@ class EadLibrary:
     def __init__(self, user, password, say=print, keep=None, delay=0.0):
         self.s = Session([user, password])
         self.say, self.keep, self.delay = say, keep or (lambda n, b: None), max(MIN_DELAY, float(delay or 0))
+        self.s.gap = self.delay      # SOG-0825: spaced by the session, the requests that open the library included
+        self.credentials_refused = False      # SOG-0825: the login form answered « not logged in » (see `open`)
         self.data, self.sel, self.opts, self.f = {}, {}, {}, {}
         self.shape, self.url, self.action, self.src = 0, '', '', ''
         self.last_sent, self._page_diag = {}, False
-
-    def _wait(self):
-        if self.delay:
-            time.sleep(self.delay)
 
     def open(self):
         """Connexion, page d'accueil, bibliothèque AIP, recherche avancée ouverte. Rend True si la bibliothèque est prête."""
@@ -316,6 +351,8 @@ class EadLibrary:
         ok, msg = login_result(body)
         say('connexion:', 'OUI' if ok else 'NON', msg[:120] if not ok else '')
         if not ok:
+            answer = login_json(body)      # SOG-0825: the EAD says « not logged in » in its own words: the credentials are not accepted (a wrong password or a closed account: it does not say which); anything else is a library that does not answer
+            self.credentials_refused = not s.blocked and isinstance(answer, dict) and answer.get('loggedIn') is False
             return False
         j = login_json(body) or {}
         code, url, body = s.call(urllib.parse.urljoin(HOST, j.get('redirect') or '/fwf-eadbasic/public/static/home.faces'))
@@ -361,7 +398,6 @@ class EadLibrary:
         return bool(self.f.get('name'))
 
     def _ajax(self, extra, tag, source, event=None, execute='mainForm', render='mainForm'):
-        self._wait()
         d = dict(self.data)
         d.update(extra)
         d.update({'javax.faces.partial.ajax': 'true', 'javax.faces.source': source, 'javax.faces.partial.execute': execute, 'javax.faces.partial.render': render})
@@ -453,7 +489,6 @@ class EadLibrary:
     def fetch(self, row):
         """Octets du document d'une ligne de résultats (lien direct, sinon bouton ▶ de la ligne), ou None."""
         target = next((h for l, h in row['links'] if h), None)
-        self._wait()
         if target:
             code, _, raw = self.s.call(urllib.parse.urljoin(self.url, target), headers={'Referer': self.url}, raw=True)
         elif row['buttons']:

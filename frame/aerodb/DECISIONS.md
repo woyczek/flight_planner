@@ -5130,3 +5130,24 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   rows they are facts, about 1.7 thousand characters per copy on the invented pages (2.3 before). No screen reads them; removing the copies changes the shape of the file and would be an item of its own,
   opened by a measured fact that their weight hampers a device.
 - **Compiled files** keep their rows until their aerodrome is read again, as accepted for K1357.
+
+## 4 December 2026 — one door to the EAD (SOG-0825; cases K1364 to K1366; K22 and K1047 to K1049, K774, K1038 and K1039 changed)
+
+- **The fact first** (Sécurisation, a made-up EAD, no network). The gesture of a card (`base/ead` take) had no bound at all, neither read nor wrote the 24 hour suspension, and « Stop » stopped nothing.
+  The reading of the procedures of an aerodrome (`proc/ead-fetch`) was a second door with no bound of requests and no suspension: against a permanent 403 it sent 62 requests. Even the bounded update sent
+  4 more requests after the first 403.
+- **The door does it, not each caller**: `aip/ead_take.EadSession` reads the suspension before the secret, writes it after every stop of `BLOCK_CODES`, looks at the « Stop » and the deadline before each
+  document and, through the session of the library, before each request; `proc_ead.Session` asks nothing more after the first refusal and spaces its requests by one second at least, the requests that
+  open the library included. A reading of an aerodrome enters by `read_aerodrome`.
+- **Bounds.** Update and card: 60 requests, 16 documents, 5 minutes; the card's own session lost `budget=None` and reads one page of results by search. Aerodrome: 5 minutes, the cap of 60 documents
+  unchanged, and a **new bound of 100 requests**: the opening takes up to 6, the authority up to 2, then come four searches (the first may try three shapes of request) with their pages, and the 60
+  documents, about 86 at worst. 100 is the smallest round bound that lets the 60 documents live (ergonomist agreed). No existing bound is raised or loosened.
+- **« The EAD did not accept these credentials »** (`credentials-refused`, ergonomist) is said apart from a library that does not answer, and is true of a wrong password as of a closed account. **Reservation**:
+  the shape of a refused login (`loggedIn: false`) was only seen on the probe. No trial on the real network was made: that decision is the user's. If the real answer has another shape, the reason falls
+  back to `library-unavailable` and the suspension is written all the same.
+- **The 24 hours are kept, on the button of the card too** (ergonomist). A refusal during them carries `until`, so that a screen can say when.
+- **One attempt by source and by cycle does not hold the gesture**; the stamp of the cycle is written in a `finally` as soon as a session has been tried, not only after a success. A suspension refusal tries
+  no session and writes none. Existing cases that said « nothing written » now expect that stamp (K774, K1038, K1039).
+- **Found on the way and corrected**: the messages of a session were cleaned of the secret after the session had been closed and the secret emptied. The cleaner now keeps what it must remove for as long
+  as it lives.
+- **Not covered**: the calls of the two verbs are the writer's of the launcher modules (`tools/regen/`), in the same train: until they are, `proc/ead-fetch` is not behind the door.
