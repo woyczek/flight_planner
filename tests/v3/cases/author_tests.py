@@ -18,6 +18,8 @@ Rules covered
   * K1333 to K1352 the author's files of the procedure readers of group 1 (serial coding, named RNP, RNAV/ILS segments, metric RNP, significant-point STAR,
     departure prose constraints, the datum of an appendix, the delivery contract); when taken in, nothing registered these readers (the three Italian forms with an appendix are branched since, case K1357). K1333, K1334 and K1352 hold the bounds and
     what is NOT wired.
+  * K1367 to K1372 the author's files of the fixes of 4 December 2026 to readers that the branch already holds and nothing calls: the unlimited limit of the two table families with NIL
+    sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
 """
 import re
 import shutil
@@ -37,6 +39,21 @@ def run(c, name, at_least):
     ran = re.search(r'^Ran (\d+) tests?', r.stderr, re.M)
     c.ge(int(ran[1]) if ran else 0, at_least, 'the tests of the file run', what=name)
     c.ok(r.returncode == 0, r.stderr[-1500:], 'OK', 'the file is green as its author wrote it', what=name)
+
+
+def run_on_pdf(c, name, at_least, pdf, libraries=()):
+    """A file of the author that reads an invented PDF kept in Git LFS: red, and said, when only the pointer is there; skipped without the optional libraries it cannot start without."""
+    c.eq((ROOT / pdf).read_bytes()[:40].startswith(b'version https://git-lfs'), False, 'the invented PDF itself, not its pointer (objet LFS absent)', what=pdf)
+    if libraries:
+        tools = str(ROOT / 'tools')
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import pdf_guard
+        have = pdf_guard.versions(list(libraries))
+        lacking = [n for n in libraries if pdf_guard.judge(n, have.get(n)) != 'ok']
+        if lacking:
+            return c.skip('optional libraries not installed: ' + ', '.join(lacking))
+    run(c, name, at_least)
 
 
 @case('K1270', 'Author tests, as written: the non-serial RNP STAR rows and their DMS appendix (not registered: no capability)', 'K', static=True,
@@ -255,3 +272,39 @@ def ka_departure_review(c):
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Intake without a second reading » and « Who writes what »; invented pages only')
 def ka_delivery_contract(c):
     run(c, 'test_procedure_delivery_contract.py', 6)
+
+
+@case('K1367', 'Author tests, as written: a published UNL limit of the RNAV pages with NIL sections stays unlimited through the conversion (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Marked RNAV tables with explicit NIL supplements »; the author’s unittest file is taken as it is; invented data only')
+def ka_marked_unlimited(c):
+    run(c, 'test_marked_sections_unlimited.py', 2)
+
+
+@case('K1368', 'Author tests, as written: the unlimited bands of the compact, symbol and spaced tables with NIL sections (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Compact, symbol and spaced tables with explicit NIL supplements »; the author’s unittest file is taken as it is; invented data only')
+def ka_table_unlimited(c):
+    run(c, 'test_table_sections_unlimited.py', 1)
+
+
+@case('K1369', 'Author tests, as written: two printed datums that contradict each other refuse the point cells (nothing registers them)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Spaced point cells and referenced datum qualification »; the author’s unittest file is taken as it is; invented data only')
+def ka_point_datum_conflict(c):
+    run(c, 'test_spaced_point_datum_conflict.py', 1)
+
+
+@case('K1370', 'Author tests, as written: at most eight headings of one context label in the narrative STAR, counted before any value is read (not wired)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Narrative STAR context bound »; the author’s unittest file is taken as it is; invented data only')
+def ka_narrative_context(c):
+    run(c, 'test_proc_narrative_context_bound.py', 2)
+
+
+@case('K1371', 'Author tests, as written: the OCR child itself refuses a page of more than seven million rendered pixels (nothing calls it)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « OCR rendered-pixel bound »; the author’s unittest file is taken as it is; invented data only')
+def ka_ocr_pixels(c):
+    run(c, 'test_pdf_ocr_pixels.py', 2)
+
+
+@case('K1372', 'Author tests, as written: the embedded-symbol child through the guard on an invented PDF (nothing calls it); skipped without the optional libraries', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Embedded visual-holding glyph child »; the author’s unittest file is taken as it is; invented data only')
+def ka_glyph_child(c):
+    run_on_pdf(c, 'test_pdf_vfr_glyphs_child.py', 2, 'tests/fixtures/vfr_glyph_child/invented-holds.pdf', ('pypdf', 'pypdfium2'))

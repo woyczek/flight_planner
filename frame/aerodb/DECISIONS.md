@@ -5194,3 +5194,14 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   expectation (the new exception is a `ValueError` with the same message).
 - **Not done**: no caller, no screen; the phrase is French as the other phrases of the guard, and is translated with the branching of the child.
 
+## 4 December 2026 — the author's delivery `ed1ced3d4`, group 1: fixes of readers that the branch holds, taken without branching
+
+- **Taken** (the ergonomist's « yes » to the direction, through the relay): six commits of the author's branch `v3-eaip-resume`, each as a commit of its own, `tools/` and `tests/` byte for byte, their
+  paragraphs in the SPEC and their changelog lines under V3: the unlimited limit in `marked_sections` and `table_sections` (new helper `tools/aip/reading_json.py`), the datum conflict of
+  `spaced_point_cells`, the context headings of `proc_narrative_star`, the pixel bound of `pdf_ocr_words_child`, the replay of `pdf_vfr_glyphs_child` on an invented PDF.
+- **None of them is branched**: `marked_sections` and `table_sections` are keys of the table of the readers that no source profile names; the four others are imported by no caller. No base to read
+  again, no line of gain.
+- **`reading_json.py` belongs to the path reader → JSON** (AeroDB): it measures a leg as the common writer will note it (`UNL` for an unlimited lower or upper limit, `eaip_annexe15.to_geojson`);
+  it writes nothing. The notation then lives in two places: a change of the writer must reach it.
+- **The two fixes of the wired Irish reader** (`airnav_eaip`) are not in this group's branch: they wait for the intake of the ENR 4.1 and of the datum (ruling kept).
+- **The invented PDF of the glyph child is a Git LFS object**: it goes with the push; K1372 fails with « objet LFS absent » when only the pointer is there.
