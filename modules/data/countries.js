@@ -943,6 +943,8 @@ function nowOf(id, seenAny, rename = '') {
     k: 'update'
   };
 }
+/** SOG-0820 : la ligne du plan EAD qu'une suspension en cours retient pour ce pays (des documents à lire avec l'EAD) ; null sinon. */
+const eadHeldRow = id => eadBlocked() && !offCountry(id) ? eadZonePlan(id).rows.find(r => r.state === 'blocked') || null : null;
 /** La phrase de tête de la fiche d'un pays : UNE chose à faire maintenant (prendre le fichier vu, déposer le fichier attendu, cocher, mettre à jour, rien) ; '' sans lanceur ou sans état lu. */
 function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], avail = []) {
   if (
@@ -972,6 +974,8 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
   if (left.length) return `<p class="d-now" data-sheet-now data-now="ead-access"><b>${esc(tt(TX.now.eadAccess, { s: left.map(s => eadName(s)).join(', ') }))}</b></p>`;
   if (n?.k === 'gain' || n?.k === 'waits-tick')
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
+  if (n?.k === 'update' && eadHeldRow(id))
+    return ''; // SOG-0820 : pendant une suspension, « fait le reste » serait faux ; rien à la place : la ligne sous le bouton dit ce qui n'est pas lu, le bloc offre le dépôt
   return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : TX.now[n.k], { n: rename }))}</b></p>` : '';
 }
 /** Le geste « Mettre à jour ce pays » : TOUJOURS le bouton principal de la fiche quand il est actif (SOG-0509), posé sous la phrase d'état. Le même chemin que le bouton du haut et celui d'un paquet, pour CE pays seul : il prend le fichier vu dans Téléchargements, télécharge ce qui manque, puis construit le pays, sans question ; la ligne dessous dit ce qu'il va faire ;
@@ -1026,7 +1030,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
     });
   }
   // SOG-0820 : pendant une suspension, toute fiche qui a des documents EAD à lire le dit, bouton allumé ou éteint (éteint par elle : la phrase est déjà sa cause, dite une fois)
-  const held = eadBlocked() && why?.[0] !== 'waits-ead' && !offCountry(id) ? eadZonePlan(id).rows.find(r => r.state === 'blocked') : null;
+  const held = why?.[0] !== 'waits-ead' ? eadHeldRow(id) : null;
   return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${held ? `<p class="f-muted" data-sheet-ead-suspended>${esc(eadSuspendedLine(held.source))}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
 }
 /** Ce qu'une relecture et une mise à jour apporteraient à un pays à jour (SOG-0568) : une ligne par geste, chacune avec son verbe — « Relire ce pays » (sans téléchargement : le lecteur de la suite relit les sources déjà sur le
