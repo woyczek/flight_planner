@@ -125,6 +125,10 @@ def _blank(texts,profile,number):
     if markers!=1:fail('not-routes','one final blank-page declaration required')
 
 
+def _page_context(page):
+    return [{'text':word['text'],'box':list(word['box'])} for word in page['context']]
+
+
 def _decode(texts,profile,native):
     """Source numbers only: the public read gate supplies datum qualification."""
     info,usage=_meta(texts,profile);pages=_native(native,texts);first=pages[0]['tables']
@@ -147,6 +151,7 @@ def _decode(texts,profile,native):
         table=tables[0];rows=table['rows']
         if len(rows)<5 or [[clean(v) for v in row] for row in rows[:4]]!=_HEADERS:fail('not-routes','unsupported physical route headings')
         body=rows[4:]
+        page_context=_page_context(page)
         if number in starts:
             if pending:unjoined+=1
             route=starts[number];previous=None;pending=None
@@ -172,7 +177,7 @@ def _decode(texts,profile,native):
                     if previous is None or point is None or leg is None or not fields.valid_leg(previous,point,leg):unjoined+=1
                     else:
                         if len(segments)>=MAX_LEGS:fail('too-many-objects','leg count bound')
-                        item={**leg,'route':route,'a':previous,'b':point,'page':origin_page,'publishedUsage':{'requiresReview':True,'document':usage,'route':route_note,'segmentCells':source,'fromPointRemarks':previous['remarks'],'toPointRemarks':point['remarks'],'legPageContext':origin_context,'startPage':previous_page,'pageContext':[{'text':w['text'],'box':list(w['box'])} for w in page['context']],'fromPointMarker':previous_marker,'toPointMarker':row[0],'endPage':number}}
+                        item={**leg,'route':route,'a':previous,'b':point,'page':origin_page,'publishedUsage':{'requiresReview':True,'document':usage,'route':route_note,'segmentCells':source,'fromPointRemarks':previous['remarks'],'toPointRemarks':point['remarks'],'legPageContext':origin_context,'startPage':previous_page,'pageContext':page_context,'fromPointMarker':previous_marker,'toPointMarker':row[0],'endPage':number}}
                         used+=segment_size(item)
                         if used>MAX_OUTPUT_CHARS:fail('too-many-objects','restricted output bound')
                         segments.append(item)
@@ -180,7 +185,7 @@ def _decode(texts,profile,native):
             elif row[0]=='' and row[1] is None:
                 if pending:fail('bad-values','two segment cells without a point')
                 if any(not isinstance(row[c],str) for c in range(2,10)):fail('bad-values','missing physical segment cell')
-                pending=(_leg(row),list(row[2:]),number,[{'text':w['text'],'box':list(w['box'])} for w in page['context']])
+                pending=(_leg(row),list(row[2:]),number,page_context)
             else:fail('bad-values','unclassified printed route row')
     if pending:unjoined+=1
     unjoined+=sum(not any(e['route']==r for e in segments) for r in index)

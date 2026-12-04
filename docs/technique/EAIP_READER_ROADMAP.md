@@ -51,7 +51,7 @@ The AIXM author readers are not wired and require renewed security review before
 | AIXM finite-JSON interception | Author fix delivered: the shared pure encoder has no JSON reader; the budget has no local recursion interception. Exact facts/encoding and deep refusal are proved. Await security re-review. |
 | Procedure delivery-contract test | Author test-policy fix delivered: explicit Spanish/Polish/Italian allowances and forbidden substitutions are proved. No runtime entry is changed. |
 | Departure header preflight | Author fix delivered: valid normalized runway-scoped headers are counted first; 129 and 9999 headers refuse without invoking the builder. Exact 128 still passes. |
-| LFN page context | Pending: build context once per page; prove a large invented page's time bound. |
+| LFN page context | Author fix delivered: one copied context per page; 1000-leg accepted and 1000-leg/10000-word output-refusal cases finish within two seconds, with unchanged cumulative charges. |
 | Common coding fixture provenance | Pending: verify synthetic geometry and remove the misleading real-coordinate rotation claim. |
 | HTML attributes without values | Pending: navaid join and series must not raise TypeError/AttributeError. |
 | Point local names | Pending: preserve point/other explicit names instead of p/profile around point identities in both composed readers. |
