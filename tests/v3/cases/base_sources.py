@@ -4024,7 +4024,8 @@ def k522(c):
         c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table']), 'France read by 28: the usual names and the limits and hours of its FIR, UIR and free-route areas (a relecture), and the levels table never read (an update)', what='fr')
         c.eq((ids('gb', 'redo'), ids('gb', 'update'), ids('gb', 'waitsTick')), ([], [], ['v31-gb-uir-fra']), 'the United Kingdom read by 30, its only file being NATS (the personal licence) and the box not ticked: the London UIR is not a relecture, it waits for the tick', what='gb')
         c.eq((ids('it', 'redo'), ids('it', 'update')), ([], []), 'a country no line names: nothing to offer, plain green', what='it')
-        c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours'], []), 'by source: the openAIP airspaces on the workstation, read by 28', what='se')
+        # 4 Dec 2026, reader 36: the same airspace file now also brings the class A to E areas published without a type; a relecture, no download (the line is scoped like that of 29)
+        c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours', 'v36-openaip-untyped'], []), 'by source: the openAIP airspaces on the workstation, read by 28: the hours of the areas, and the areas of class A to E published without a type', what='se')
         c.eq((ids('no', 'redo'), ids('no', 'update')), ([], []), 'no gain for a country the scope does not reach', what='no')
         c.eq((z['nl']['gains'], z['dk']['gains']), ({'redo': [], 'update': [], 'waitsTick': []}, {'redo': [], 'update': [], 'waitsTick': []}), 'a zone to rebuild offers no relecture', what='stale')
         g = z['fr']['gains']['redo'][0]
@@ -4075,9 +4076,12 @@ def k1111(c):
             z = status(RJ.Job('base', 'status', {}), check_s({'zones': list(zones), 'personal': personal}), ctx)['zones']
             return {k: (z[k]['state'], [r['code'] for r in z[k]['reasons']], tuple([g['id'] for g in z[k]['gains'][key]] for key in ('redo', 'update', 'waitsTick'))) for k in zones}
         none, wait = ([], [], []), ([], [], ['v32-airway-level-series'])
+        # 4 Dec 2026, reader 36: Slovakia also holds the airspace file of openAIP, which is not of the personal licence; a relecture reads it without any tick and brings the line of 36
+        beside = (['v36-openaip-untyped'], [], ['v32-airway-level-series'])
+        c.eq(sorted(SB.inputs_of(str(data), 'sk', [])), ['openaip/sk_asp.geojson'], 'box not ticked: what a build of Slovakia reads is the openAIP file, never that of LPS', what='what a reread reads')
         got = read([])
-        c.eq((got['cz'], got['sk']), (('up-to-date', [], wait), ('up-to-date', [], wait)),
-             'box not ticked: the Czech and the Slovak files are of the personal licence — the gain of version 32 waits for the tick, it is NOT a relecture (not even an update); the other file of Slovakia does not change that (the gain rests on LPS)', what='no tick')
+        c.eq((got['cz'], got['sk']), (('up-to-date', [], wait), ('up-to-date', [], beside)),
+             'box not ticked: the Czech and the Slovak files are of the personal licence — the gain of version 32 waits for the tick, it is NOT a relecture (not even an update); in Slovakia the other file, openAIP, does not change that (the gain of 32 rests on LPS) and offers its own relecture, that of version 36', what='no tick')
         c.eq(got['fr'], ('up-to-date', [], (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table'], [])), 'France, a source that is not personal: a relecture and an update without any tick', what='not personal')
         got = read(['anscr', 'lps'])
         c.eq((got['cz'], got['sk']), ((('stale', ['inputs-changed'], none)), (('stale', ['inputs-changed'], none))),
