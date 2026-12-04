@@ -2916,7 +2916,7 @@ def k31(c):
     c.eq(((ei['status'], ei.get('doubt')), de['status'], none['status']), (('doubt', 'geometry'), 'check', 'check'),
          'records_uk_app: the Irish layout (true) judges a distance-only leg tightly, the German one (magnetic) and no layout as before', what='records_uk_app')
     # unresolved: only the layouts that require positions
-    c.eq({e.name: e.positions for e in L.LAYOUTS if e.positions != 'deferred'}, {'se-coding': 'required', 'be-coding': 'required', 'serial-inline': 'required'}, 'only the Belgian list, the Swedish tables and the inline serial tables (positions come from a list or an annex, never from the table) require positions', what='positions')
+    c.eq({e.name: e.positions for e in L.LAYOUTS if e.positions != 'deferred'}, {'se-coding': 'required', 'be-coding': 'required', 'serial-inline': 'required', 'named-rnp-annex': 'required', 'ils-segments-annex': 'required', 'rnp-metric': 'required'}, 'only the Belgian list, the Swedish tables, the inline serial tables and the three Italian approach forms with their coordinate appendix (positions come from a list or an annex, never from the table) require positions', what='positions')
     miss = {'tables': [{**tbl, 'legs': [tbl['legs'][0], {**tbl['legs'][1], 'lat': None, 'lon': None, 'true': 90.0, 'nm': None}]}], 'warnings': []}
     be = P.records_uk_app('EBXX', miss, 'f.pdf', '2026-10-29', None, 'EB', 'be-coding')
     ea = P.records_uk_app('EIXX', miss, 'f.pdf', '2026-10-29', None, 'EI', 'ei-coding')
