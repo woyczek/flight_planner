@@ -10,6 +10,10 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Design: tokens and primitives for what the modules wrote by hand** (SOG-0117, lot 0; `frame/design/tokens.css`,
+  `primitives.css`; design SPEC § 2 and § 4, DECISIONS): `--sog-accent-wash`, `--sog-accent-tint`, `--sog-shadow-float`,
+  `--sog-row-on-bg`, `--sog-row-on-mark`, `.f-ellip`, `.f-bare`, each equal to the value by hand in every design, day and
+  night. Nothing changes on screen; the modules move to them one by one.
 - **Author readers: the grid replay writes its report with the shared encoder** (AeroDB, case K1407) — a development tool, nothing calls it.
 - Fix eaip_grid_replay: reuse the finite-JSON encoder, keeping safe_json as its input reader and removing the local recursion-guard conflict. Invalid/deep reports still refuse before opening output; overwrite and byte-budget rules are unchanged.
 - **Author readers: a bound on the attributes of the AIXM files, and one layout policy for the procedure tests** (AeroDB, cases K1335, K1339 and K1399) — nothing is branched.
