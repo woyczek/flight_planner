@@ -551,7 +551,7 @@
         y0: Y(hi(mid)),
         y1: Y(lo(mid)),
         text: abbrev ? a.name : `${a.type} ${a.name}`,
-        sub: limits ? `${a.lower || 'SFC'} – ${a.upper || 'UNL'}` : '',
+        sub: limits ? `${a.lower || 'SFC'} – ${a.upper || '?'}` : '', // an empty ceiling is not an unlimited one (SOG-0802): « ? », « UNL » only when the base writes it
         xa: X(data.samples[c.i0].s),
         xb: X(data.samples[c.i1].s),
         w: X(data.samples[c.i1].s) - X(data.samples[c.i0].s)
