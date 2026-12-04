@@ -7861,7 +7861,7 @@
    "fiche": "",
    "app": "",
    "question": "L'édition irlandaise en vigueur se convertit-elle avec tes deux corrections de airnav_eaip (b8371d89f, 801b1a0c6) et l'ENR 4.1 ?",
-   "context": "Un essai sur ton original, pas un avis. À avoir sous la main : les pages ENR 3.3 et ENR 4.4 de l'édition irlandaise en vigueur, et sa page ENR 4.1 (balises), que la prise actuelle ne télécharge pas. Pourquoi : avec tes corrections, un point sans coordonnées ou une distance illisible fait refuser la conversion ENTIÈRE ; sans l'ENR 4.1, tout point de balise sans coordonnées la refuse. Si l'édition en vigueur en a un seul, la prise irlandaise échoue (le fichier en place reste). Personne d'autre n'a la page réelle. La prise de l'ENR 4.1 sera ajoutée de notre côté, dans le même train que tes corrections. Un fait de plus à regarder dans le même essai : la correction plafonne désormais les pages ENR 3.3 et 4.1 à 1 000 000 de caractères (avant : 8 000 000). Une page plus longue est refusée en entier. Dis aussi si la page réelle dépasse ce plafond.",
+   "context": "Un essai sur ton original, pas un avis. À avoir sous la main : les pages ENR 3.3 et ENR 4.4 de l'édition irlandaise en vigueur, et sa page ENR 4.1 (balises), que la prise actuelle ne télécharge pas. Pourquoi : avec tes corrections, un point sans coordonnées ou une distance illisible fait refuser la conversion ENTIÈRE ; sans l'ENR 4.1, tout point de balise sans coordonnées la refuse. Si l'édition en vigueur en a un seul, la prise irlandaise échoue (le fichier en place reste). Personne d'autre n'a la page réelle. La prise de l'ENR 4.1 sera ajoutée de notre côté, dans le même train que tes corrections. Un fait de plus à regarder dans le même essai : la correction plafonne désormais les pages ENR 3.3 et 4.1 à 1 000 000 de caractères (avant : 8 000 000). Une page plus longue est refusée en entier. Dis aussi si la page réelle dépasse ce plafond. Ajout du 04/12 : vérifie aussi que l'édition réelle passe les nouveaux refus de 189740450 (une ligne de plus de 64 000 signes, un <tr> imbriqué).",
    "options": [
     "Oui, elle se convertit",
     "Non, refusée",
@@ -7994,6 +7994,22 @@
    "closes": "Un commit fix : ces deux essais suivent la règle de test_procedure_delivery_contract.py (les mises en page prévues peuvent être inscrites), sans perdre ce qu'ils vérifient du lecteur.",
    "state": "todo",
    "blocks": "Rien aujourd'hui. Le jour où named-rnp ou ils-rnav-segments sera branché, ces deux essais (cas K1335 et K1339 de la suite) passeront au rouge malgré ton nouveau contrat."
+  },
+  {
+   "id": "Q-0221",
+   "file": "tools/airnav_eaip.py (parse_enr44)",
+   "question": "Ta correction a levé le pire cas des lignes jamais fermées, mais la lecture reste quadratique DANS une ligne : un libellé SP-…-LAT répété sans « < » prend 5 s pour 8 lignes de 63 000 signes, environ 40 s pour une page de 4 Mo (page inventée).",
+   "closes": "Un commit fix qui borne la valeur lue (par exemple [^<]{0,64}), avec un essai qui mesure le pire cas.",
+   "state": "todo",
+   "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
+  },
+  {
+   "id": "Q-0222",
+   "file": "tools/airnav_eaip.py (main)",
+   "question": "Le main() de développement suit une redirection vers un autre hôte (urlopen), et son manifeste garde l'adresse demandée, pas celle qui a servi.",
+   "closes": "Un commit fix : main() passe par outbound.opener, comme les autres prises.",
+   "state": "todo",
+   "blocks": "Rien : le lanceur n'appelle pas main()."
   }
  ],
  "paths": {
