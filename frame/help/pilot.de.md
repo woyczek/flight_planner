@@ -30,7 +30,7 @@ Computer, mit oder ohne Netz.
   10.000 pro Tag erlaubt), das Ende des AIRAC-Zyklus, wenn die veröffentlichte Luftfahrtdatenbank oder die Verfahren hinter
   dem gültigen Zyklus zurückliegen, und
   auf einem Telefon die Quelle der Position während eines Flugs. Auf einem Telefon besteht die Kopfzeile nur aus Name,
-  Schaltfläche ? und Schaltfläche ⚙.
+  Schaltfläche ? und Schaltfläche ⚙. Verschwindet der Starter des Arbeitsplatzes, während die Seite offen ist, sagt es eine Meldung einmal („Starter antwortet nicht“), und bei seiner Rückkehr „Der Starter antwortet wieder.“.
 - **Vollbild.** Auf der Karte (Werkzeuge mit fester Ansicht) blendet eine runde Schaltfläche am Ende der Schaltflächenspalte
   über der Karte die Kopfzeile und die untere Leiste aus, damit die Karte den ganzen Platz hat; dieselbe Schaltfläche oder Esc bringen sie zurück.
 - **Telefon im Querformat.** Seitlich gedreht, legt das Telefon die untere Leiste als Symbolleiste an den linken Rand (dieselben
