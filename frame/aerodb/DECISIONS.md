@@ -5312,3 +5312,12 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **The encoder turns an unwritable report into a `ValueError`** (checked by AeroDB on invented values: a set, a key that is not text, a number that is not finite, a list that holds itself, twenty
   thousand levels, an integer too long to write), which the replay says as « invalid report JSON ».
 - His two status documents are not changed here: they follow commits that sit on the Irish branch; one documentation commit aligns them when the lots are stacked.
+
+## 4 December 2026 — the development run of the FAA NASR tool keeps the host (the form of Q-0222; case K131)
+
+- `tools/faa_nasr.py`, `main()` (a development run, which the launcher does not call): every request goes through `outbound.opener`, so another host and a downgrade to http are refused before the second
+  request. Each answer is bounded (the page by `PAGE_MAX`, a CSV set by `INNER_MAX`).
+- It had **no manifest**: `faa_nasr.manifest.json` is now written beside the GeoJSON, with, for each answer, the address asked (`requestedUrl`), the one that served (`url`), its name, digest and size.
+  The answers themselves are not kept. A refused reading writes nothing.
+- **K131 is tightened** (no new number): invented answers replace both web handlers of the opener, and the ways of reaching a host raise, so the case cannot send a request even if the tool regressed.
+- The launcher’s own reading of the NASR is unchanged. **Not measured**: no request was sent; the publisher’s redirects, if any, were not seen.

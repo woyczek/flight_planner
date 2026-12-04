@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **FAA NASR tool, development run: it goes through the shared opener, bounds each answer and writes a manifest of the addresses that served** (AeroDB, case K131) — nothing changes in the launcher.
 - **Launcher: the indicated airspeed is read from X-Plane** (SOG-0048; case I77). The simulator position now carries `iasKt`, the
   indicated airspeed in whole knots, read from one dataref more (`sim/flightmodel/position/indicated_airspeed`, taken as knots: unit not confirmed, see `modules/data/DECISIONS.md`)
   in the same pass as the position. Unknown is `null`, never 0: an X-Plane that does not know the dataref, or a value that is not a

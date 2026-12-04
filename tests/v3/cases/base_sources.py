@@ -1763,7 +1763,79 @@ def k127(c):
          'the catalogue entry (with the licence line in four languages) and the JS mirror exist, personal-use')
 
 
-@case('K131', 'FAA NASR as a source of points and airways for the zone us (SOG-0153 d): the three CSV sets (FIX, AWY, NAV) of the cycle in force are read and written as the GeoJSON the build reads, the addresses computed, the gaps and unknown points dropped, the limits filled by family', 'K', static=True,
+def _nasr_development_run(c, N, zips):
+    """`main()` of tools/faa_nasr.py (4 Dec 2026, the form of Q-0222): the shared opener, a bounded body, a manifest that keeps the address that served. NOTHING can leave the machine: the two web handlers
+    of the opener are replaced by invented answers, and the two ways of reaching a host raise (and are counted) if anything else tried."""
+    import contextlib
+    import hashlib
+    import io
+    import urllib.request
+    import urllib.response
+    from email.message import Message
+    from unittest.mock import patch
+    import outbound
+    real = outbound.opener
+    subscription = b'<p>Current Subscription effective <b>October 29, 2026</b></p>'
+    asked = [N.url(kind, '2026-10-29') for kind in N.KINDS]
+    sets = dict(zip(asked, zips))
+
+    def run(moved=None):
+        calls, tried = [], []
+
+        def answer(request):
+            u = request.full_url
+            calls.append(u)
+            headers, code, body = Message(), 200, sets.get(u, subscription)
+            if u == N.PAGE and moved:
+                headers['Location'], code, body = moved, 302, b''
+            r = urllib.response.addinfourl(io.BytesIO(body), headers, u, code)
+            r.msg = 'OK' if code == 200 else 'Found'
+            return r
+
+        class Https(urllib.request.HTTPSHandler):
+            def https_open(self, request):
+                return answer(request)
+
+        class Http(urllib.request.HTTPHandler):
+            def http_open(self, request):
+                return answer(request)
+
+        def closed(*a, **k):
+            tried.append(str(a[:1]))
+            raise OSError('no network in a case')
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            with patch('outbound.opener', side_effect=lambda *h, **k: real(Https(), Http(), *h, **k)), patch('outbound.log'), patch('socket.create_connection', closed), patch('socket.getaddrinfo', closed), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    N.main([td])
+                    said = ''
+                except Exception as e:      # the kind of the refusal is compared below
+                    said = type(e).__name__
+            written = sorted(p.name for p in Path(td).iterdir())
+            manifest = json.loads((Path(td) / 'faa_nasr.manifest.json').read_text(encoding='utf-8')) if 'faa_nasr.manifest.json' in written else None
+        return said, calls, written, manifest, tried
+
+    both = ['faa_nasr.geojson', 'faa_nasr.manifest.json']
+    said, calls, written, manifest, tried = run()
+    c.eq((said, calls, written, tried), ('', [N.PAGE, *asked], both, []), 'the page then the three sets, through the shared opener; the GeoJSON and its manifest are written', what='run')
+    bodies = [subscription, *zips]
+    c.eq((manifest or {}).get('files') and [(f['url'], f['requestedUrl'], f['sha256'], f['bytes']) for f in manifest['files']],
+         [(u, u, hashlib.sha256(b).hexdigest(), len(b)) for u, b in zip([N.PAGE, *asked], bodies)], 'the manifest keeps, for each answer, the address asked, the one that served, its digest and its size', what='manifest')
+    moved = 'https://www.faa.gov/invented-subscription'
+    said, calls, written, manifest, tried = run(moved)
+    first = ((manifest or {}).get('files') or [{}])[0]
+    c.eq((said, calls[:2], first.get('url'), first.get('requestedUrl'), tried), ('', [N.PAGE, moved], moved, N.PAGE, []), 'a redirect on the same host is followed: the manifest keeps the address that served', what='same host')
+    for target in ('https://elsewhere.invalid/capture', 'http://www.faa.gov/capture'):
+        said, calls, written, manifest, tried = run(target)
+        c.eq((said, calls, written, tried), ('HTTPError', [N.PAGE], [], []), 'a redirect to another host or down to http is refused before the second request; nothing is written', what=target)
+    with patch.object(N, 'PAGE_MAX', 10, create=True):
+        said, calls, written, manifest, tried = run()
+    c.eq((said, calls, written, tried), ('ValueError', [N.PAGE], [], []), 'an answer over its bound is refused; nothing is written', what='bound')
+    c.eq((c.root / 'tools' / 'faa_nasr.py').read_text(encoding='utf-8').count('urlopen('), 0, 'the tool opens no address by itself', what='bare urlopen')
+
+
+@case('K131', 'FAA NASR as a source of points and airways for the zone us (SOG-0153 d): the three CSV sets (FIX, AWY, NAV) of the cycle in force are read and written as the GeoJSON the build reads, the addresses computed, the gaps and unknown points dropped, the limits filled by family; its development run reads through the shared opener, keeps the address that served in a manifest and never leaves the host or https', 'K', static=True,
       rule='SOG-0153 (d) (10 Nov 2026, the user: « FAA : free of use and redistribute »): the zone us had no point and no airway; the NASR (public domain) gives 10 936 points and 17 624 segments for the cycle of 29 Oct (read on the real files: 0.4 s, 4.9 MB of GeoJSON): V (8 575), T, J, Q, colour airways; the route engine refuses a segment with no limits, so the missing ones are filled by the airway’s family (V, T: 0 to 17 999 ft, J, Q: 18 000 to 60 000 ft)')
 def k131(c):
     import importlib
@@ -1799,6 +1871,7 @@ def k131(c):
         got = 'FIX_BASE' in str(e)
     c.eq(got, True, 'a zip that is not the one expected: said (FIX_BASE.csv absent), nothing written', what='wrong zip')
     c.eq((BS.file_source('geojson/faa_nasr.geojson'), 'nasr' in BS.SOURCES['faa']['args']), ({'zone': 'us', 'source': 'faa'}, True), 'the file is of zone us, source faa; the source asks for the nasr layer', what='mirror')
+    _nasr_development_run(c, N, (fix, awy, nav))
 
 
 @case('K139', 'base/pickup with `build: true` chains the build of the zones whose file it took (SOG-0180: « prendre le fichier lance de lui-même la construction de cette zone »): one gesture, the result carries what was built, a failure of the build is said, a dry run builds nothing', 'K', static=True,
