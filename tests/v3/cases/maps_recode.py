@@ -3706,6 +3706,85 @@ def d119(c):
     c.ok(line('AW4') and 'sens' not in line('AW4'), f'{got.get("AW4")}', 'no dir: the hover is as before, no word about the sense')
 
 
+
+# ------------------------------------------------------------------------------------------------------ D363
+# invented segments, one per column of the bench (x = (lon − 1) × 400): straddling FL195, capped AT FL195, a U name without levels,
+# a U name with low levels, a high one
+_D363_JS = """() => { const PA = MapsRender.parts.airspace, pl = SiaAero.placer(), cv = document.createElement('canvas'); cv.width = 800; cv.height = 800;
+  const toC = (lat, lon) => ({ x: (lon - 1) * 400, y: (47.5 - lat) * 400 }),
+    seg = (route, lon, lower, upper) => ({ route, nm: 30, lower, upper, a: { id: route + 'A', lat: 47.4, lon }, b: { id: route + 'B', lat: 46.6, lon } }),
+    list = [seg('AW9', 1.2, 6500, 31500), seg('AW8', 1.5, 6500, 19500), seg('UX7', 1.8, null, null), seg('UY5', 2.1, 3000, 15000), seg('AW6', 2.4, 24500, 46000)],
+    env = { theme: MapsRender.tokens(), pal: MapsRender.palette(false), placer: pl },
+    run = (lo, hi) => { const ctx = cv.getContext('2d'), got = [], mv = ctx.moveTo, st = ctx.stroke; let x = null;
+      ctx.clearRect(0, 0, 800, 800);
+      ctx.moveTo = function (a, b) { x = a; return mv.apply(this, arguments) };
+      ctx.stroke = function () { const g = list.find(g => Math.abs(toC(0, g.a.lon).x - x) < 1); if (g) got.push(`${g.route} ${this.getLineDash().length ? 'dashed' : 'solid'}`); return st.apply(this, arguments) };
+      PA.drawAirways(ctx, list, toC, 1, { s: 46, n: 48, w: 0, e: 3 }, pl, { elements: { airwaysLow: lo, airwaysHigh: hi, awLabels: false } }, 'near', new Set(), env);
+      delete ctx.moveTo; delete ctx.stroke; return got.sort() };
+  const B = MapsRender.awBands, band = (lower, upper, route = 'AW1') => B ? (b => (b.low ? 'L' : '') + (b.high ? 'H' : ''))(B({ route, lower, upper })) : null;
+  return { high: run(false, true), low: run(true, false), both: run(true, true),
+    bands: { capped: band(6500, 19500), straddle: band(6500, 31500), floor195: band(19500, 46000), ceil0: band(5000, 0), noFloor: band(null, 15000),
+      noFloorHigh: band(null, 31500), u: band(null, null, 'UN1'), uLow: band(3000, 15000, 'UN2'), none: band(null, null), unl: band(24500, 66000) } } }"""
+
+
+@case('D363', 'The band of an airway segment is read from its levels: low under FL195, high above it, a segment across FL195 is in both, '
+      'drawn once; a U name decides only when no level is read; the hover says « voie basse et haute »', 'D',
+      tags=('maps',), designs=('standard',), night=False, phone=False,
+      rule='SOG-0814 (the relay, 4 Dec 2026): LOW = the floor is read and is under FL195; HIGH = the ceiling is read and is above FL195, or the '
+           'floor is read and is at FL195 or higher (a ceiling AT FL195 is not high); a level not read is never read as 0 nor as unlimited '
+           '(a ceiling of 0 or missing is not read; 66 000 ft and more is UNL, read); the U name decides only when neither level is read; '
+           'one rule (MapsRender.awBands) for the drawing, the light drawing of a gesture and the hover; a segment in both bands is drawn '
+           'once, low style when the low layer is on, high style when only the high layer is')
+def d363(c):
+    c.open('maps', docs=fdocs(flight()), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!(window.MapsRender && window.MapsRender.parts && window.MapsRender.parts.airspace && window.SiaAero)", timeout=10000,
+            what='the render parts')
+    r = c.js(_D363_JS)
+    c.eq(r['high'], ['AW6 dashed', 'AW9 dashed', 'UX7 dashed'], 'upper airways only: the segment across FL195 (6500–31500) is drawn, dashed; '
+         'the one capped AT FL195 is not; the U name without levels is; a U name with low levels is not (red before: no AW9, UY5 drawn)',
+         what='strokes, upper only')
+    c.eq(r['low'], ['AW8 solid', 'AW9 solid', 'UY5 solid'], 'lower airways only: the segment across FL195, the capped one and the U name '
+         'with low levels (3000–15000), solid', what='strokes, lower only')
+    c.eq(r['both'], ['AW6 dashed', 'AW8 solid', 'AW9 solid', 'UX7 dashed', 'UY5 solid'], 'both layers: every segment once, the one across '
+         'FL195 in the low style (never two lines on top of each other)', what='strokes, both')
+    c.eq(r['bands'], {'capped': 'L', 'straddle': 'LH', 'floor195': 'H', 'ceil0': 'L', 'noFloor': 'L', 'noFloorHigh': 'H', 'u': 'H',
+                      'uLow': 'L', 'none': 'L', 'unl': 'H'},
+         'the rule, written once (MapsRender.awBands): a ceiling of 0 is not read (5000–0: low by its floor); no floor and a ceiling '
+         'under FL195: low; no level: the name decides', what='bands')
+    # the real Map, upper airways only (« IFR haut »): the straddling segment is drawn and its hover names both bands
+    f = _awy_flight()
+    lon = lambda k: -0.5 + k * 1.333
+    segs = [{'route': rt, 'a': {'id': f'P{i + 1}', 'lat': 45.0, 'lon': lon(i)}, 'b': {'id': f'P{i + 2}', 'lat': 45.0, 'lon': lon(i + 1)},
+             'nm': 56.0, **lv} for i, (rt, lv) in enumerate([('AW9', {'lower': 6500, 'upper': 31500}), ('UX7', {}),
+                                                             ('AW8', {'lower': 6500, 'upper': 19500})])]
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'high', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           airways=segs, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("async () => { window.__tips = await import('/modules/maps/tips.js'); return true }")
+    hook_map(c)
+    got = {}
+    for route, k in (('AW8', 2), ('UX7', 1), ('AW9', 0)):
+        c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.0], zoom: 8.4 }); return true }", lon(k) + 0.667)
+        c.wait(900)
+        got[route] = c.js("""(r) => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === r); return h ? window.__tips.tipAt(h.x, h.y) : null }""", route)
+    line = lambda r: ' | '.join(got[r]) if got.get(r) else ''
+    c.ok(got['AW9'] and 'voie basse et haute' in line('AW9'), f'{got}', 'upper airways only: the segment 6500–31500 is drawn and its hover says '
+         '« voie basse et haute » (red before: not drawn)')
+    c.ok('FL065|FL315' in line('AW9'), line('AW9'), 'its levels as before, FL065|FL315')
+    c.ok(got['UX7'] and 'voie haute' in line('UX7') and 'SFC' not in line('UX7'), f'{got.get("UX7")}',
+         'the U name without levels: an upper airway, and its hover writes no level (never « SFC|SFC »: a level not read is not 0)')
+    c.ok(not got['AW8'], f'{got.get("AW8")}', 'the segment capped AT FL195 is not drawn with the upper airways only')
+    # the capture: the straddling segment, its hover open
+    p = c.js("""() => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === 'AW9'), r = window.__mp.S.box.getBoundingClientRect();
+      return h ? [r.left + h.x, r.top + h.y] : null }""")
+    if p:
+        c.page.mouse.move(p[0] + 30, p[1] + 30)
+        c.page.mouse.move(p[0], p[1], steps=4)
+    c.wait(700)
+    c.shot(f'D363_standard_{c.width}_fr_upper_airways.png')
+
 @case('D120', 'Ground panel: no button to read OpenStreetMap; without a file it says to read the aerodrome’s procedures (with the link), with a file it says when it was read', 'D',
       tags=('maps',), designs=('standard',), night=False, phone=False,
       rule='V3 spec 10.40 (SOG-0135): the ground is read with the procedures (AeroDB’s lot), not by a button of the Map; the panel of an aerodrome without a file says « Read the procedures to get the ground » with a link to Fuel’s procedures (dep / arr), the panel of one with a file says « Ground read with the procedures of <date> »')

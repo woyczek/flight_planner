@@ -805,6 +805,30 @@
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   };
   const deg3 = d => `${String(Math.round(d) % 360).padStart(3, '0')}°`;
+  /** SOG-0814 : les bandes d'un tronçon de voie, { low, high } — la seule règle, lue par le dessin (render_airspace.js), le dessin
+   *  léger d'un geste (draw, light) et la bulle (tips.js). Le FL195 est la limite française entre les voies basses et hautes.
+   *  BASSE : le plancher se lit et est sous le FL195. HAUTE : le plafond se lit et est au-dessus du FL195, ou le plancher se lit et
+   *  est au FL195 ou plus haut (un plafond AU FL195 n'est pas haut). Un tronçon à cheval est dans les deux. Un niveau illisible
+   *  n'est jamais lu comme 0 ni comme illimité : plancher absent ou non numérique ; plafond absent, non numérique ou 0 (66 000 ft et
+   *  plus : UNL, lisible et haut). Plancher illisible, plafond lisible au FL195 ou dessous : basse (tout le tronçon est dessous).
+   *  Le nom en U (UN482) ne décide que si aucun des deux niveaux ne se lit. */
+  const AW_FL195 = 19500;
+  const awLevel = (v, ceil) => v == null || v === '' || !Number.isFinite(+v) || +v < 0 || ceil && +v === 0 ? null : +v;
+  const awBands = g => {
+    const lo = awLevel(g?.lower, false),
+      up = awLevel(g?.upper, true);
+    if (lo == null && up == null) {
+      const u = /^U/.test(String(g?.route || ''));
+      return {
+        low: !u,
+        high: u
+      };
+    }
+    return {
+      low: lo != null ? lo < AW_FL195 : up <= AW_FL195,
+      high: up != null && up > AW_FL195 || lo != null && lo >= AW_FL195
+    };
+  };
 
   function drawFixes(ctx, fixes, toC, W, H, scale, pl) {
     const f = 8 * PT * scale * .85,
@@ -1796,8 +1820,9 @@
           airspaces: shown.airspaces || [],
           // les voies que ce dessin a réellement tracées : les mêmes seuils pendant, après et hors geste (SOG-0173 : en zoom arrière le dessin léger
           // d'un déplacement faisait apparaître toutes les voies basses chargées, que le repos ne trace pas)
-          airways: (shown.airways || []).filter(g => (+g.lower || 0) >= 19500 || /^U/.test(g.route) ? on(profile, 'airwaysHigh') : on(
-            profile, 'airwaysLow')),
+          // SOG-0814 : la bande d'un tronçon par la règle unique (awBands) ; un tronçon à cheval sur le FL195 suit l'une ou l'autre couche
+          airways: (shown.airways || []).filter(g => (b => b.low && on(profile, 'airwaysLow') || b.high && on(profile, 'airwaysHigh'))(
+            awBands(g))),
           aerodromes: pts.drawn || [],
           navaids: (pts.navs || []).map(h => h.n)
         },
@@ -1856,6 +1881,9 @@
     /** Profil d'affichage dont l'ancien airwayLabels est rendu en awLabels (§ 10.29 g). */
     migrated,
     deg3,
+    awBands,
+    /** SOG-0814 : un niveau de voie lu (pieds) ou null s'il ne se lit pas (ceil : un plafond de 0 ne se lit pas) ; la règle de awBands. */
+    awLevel,
     tierOf,
     trackOf,
     tokens,

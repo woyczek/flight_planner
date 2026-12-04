@@ -1111,6 +1111,8 @@ export const TX = {
   ],
   awHigh: ['voie haute', 'upper airway', 'oberer Flugweg', 'aerovía superior'],
   awLow: ['voie basse', 'lower airway', 'unterer Flugweg', 'aerovía inferior'],
+  // SOG-0814 : un tronçon à cheval sur le FL195 (plancher dessous, plafond dessus) est des deux bandes
+  awLowHigh: ['voie basse et haute', 'lower and upper airway', 'unterer und oberer Flugweg', 'aerovía inferior y superior'],
   awOne: ['sens unique {a} → {b}', 'one way {a} → {b}', 'Einbahn {a} → {b}', 'sentido único {a} → {b}'],
   awBoth: ['double sens', 'both ways', 'beide Richtungen', 'doble sentido'],
   credit: ['SIA : base publiée, non certifiée', 'SIA: published database, not certified',

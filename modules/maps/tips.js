@@ -180,14 +180,15 @@ function awWay(g) {
     b: y?.id || '…'
   });
 }
-/** Deux lignes d'une voie : « UN482 LMG → NEPIX », puis distance, routes vraies aller et retour, plancher|plafond, basse ou
- *  haute. */
+/** Deux lignes d'une voie : « UN482 LMG → NEPIX », puis distance, routes vraies aller et retour, plancher|plafond, basse, haute ou
+ *  les deux (SOG-0814 : la bande par la règle unique MapsRender.awBands ; aucun niveau lisible : pas de « SFC|SFC », rien). */
 function airwayLines(g) {
   const R = MapsRender,
-    high = (+g.lower || 0) >= 19500 || /^U/.test(g.route);
+    b = R.awBands(g),
+    read = R.awLevel(g.lower, false) != null || R.awLevel(g.upper, true) != null;
   return [`${g.route} ${g.a?.id || ''} → ${g.b?.id || ''}`, [Number.isFinite(+g.nm) ? `${Math.round(+g.nm)} NM` : '', g.a && g.b ?
-    `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', `${R.awLimit(g.lower)}|${R.awLimit(g.upper)}`, tt(high ?
-      TX.awHigh : TX.awLow), awWay(g)
+    `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', read ? `${R.awLimit(g.lower)}|${R.awLimit(g.upper)}` : '',
+    tt(b.low && b.high ? TX.awLowHigh : b.high ? TX.awHigh : TX.awLow), awWay(g)
   ].filter(Boolean).join(' · ')];
 }
 /** Balise en une ligne : « VOR BZH 114.50 », « ILS 26 BG 110.30 », « DME CLI CH 32X ». */
