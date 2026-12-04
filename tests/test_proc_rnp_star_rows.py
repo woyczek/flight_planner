@@ -29,8 +29,9 @@ class NonserialStar(unittest.TestCase):
         r=R.read([row.replace('Coordinates (WGS84)','Coordinates (ED50)') for row in fixture()]);self.assertTrue(all(p['lat'] is None for t in r['tables'] for p in t['legs']))
     def test_document_datum_can_supply_missing_table_datum(self):
         rows=[row.replace('Coordinates (WGS84)','Coordinates') for row in fixture()];rows.insert(1,'Datum WGS84');self.assertIsNotNone(R.read(rows)['tables'][0]['legs'][1]['lat'])
-    def test_table_datum_has_priority_over_document_declaration(self):
-        rows=fixture();rows.insert(1,'Datum ED50');self.assertIsNotNone(R.read(rows)['tables'][0]['legs'][1]['lat'])
+    def test_table_document_contradiction_is_refused(self):
+        rows=fixture();rows.insert(1,'Datum ED50')
+        with self.assertRaises(ValueError):R.read(rows)
     def test_conflicting_same_level_datum_is_refused(self):
         rows=fixture()+['Coordinates (ED50)']
         with self.assertRaises(ValueError):R.read(rows)

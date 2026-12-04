@@ -1083,6 +1083,8 @@ Three places count, in this order: printed on the table; printed in the document
 
 ### Non-serial RNP STAR rows and coordinate appendix
 
+A bare Coordinates heading establishes no datum. Explicit document/table ED50/WGS84 contradictions refuse the reading, not a silent choice of WGS84. Invented tests prove the bare heading yields no positions and that both contradiction directions refuse.
+
 The unread-cell proof accepts and requires table-local partial.unread cells while preserving scoped altitude/speed warnings; the exact table shape includes this optional common-contract field. No typing or accepted constraint semantics change.
 
 `tools/proc_rnp_star_rows.py` accepts normalized text rows of fixed STAR/RNP
@@ -1128,7 +1130,7 @@ unknowns, positions and a 5-second near-limit budget. No optional library or chi
 call is required.
 
 WGS84 positions require an explicit table or same-page document declaration,
-with the table taking precedence. Otherwise lat/lon remain None with a warning;
+with agreement required when both are printed. A contradiction raises ValueError. Otherwise lat/lon remain None with a warning;
 other datums are not transformed. Conflicting positions or unread coordinate
 rows invalidate every occurrence of the identifier. Any profile datum context
 must be provided and checked by the coordinator before it can be used.
