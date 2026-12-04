@@ -3621,3 +3621,18 @@ Two causes, both needed for the defect, both shown by counter-tests:
 Named for keeping: « Aussi ici » (`also`) and the « n more » of a space's card (`more:<space key or name>`, so another space's card does not inherit it). A `<details>` without `data-keep` is not kept, which is the old behaviour.
 
 Case D360 (390): D26's spaces. The pilot unfolds « Aussi ici » with a tap on its summary, taps the last line, waits for the settle, then turns the screen (844 × 390). « Aussi ici » stays unfolded and the same line stays chosen. Red before: folded after the tap. Each half of the fix undone alone gives the same red. No capture: a state, not an appearance.
+
+### The name of a line of the list is never cut (SOG-0799, 4 Dec)
+
+The ergonomist's rule of 3 Dec: since SOG-0794 the type opens the name, so what tells two spaces apart is at its end. Two long names that differ by their last sign were both cut to « TMA TEST VALLEE DE LA … ».
+
+The cause was in style.js. The name had a flex basis of 10ch and shrank with an ellipsis before the levels went under it, so on a full line the name was cut and the levels stayed beside it. Now the name's basis is its own length (`flex: 0 1 auto`, at most 100 % of its line). `.mp-lv-txt` wraps the levels under the name before the name is narrowed. A name wider than its column breaks between words (`white-space: normal`, `overflow-wrap: anywhere` for a single long token) and is never ended by « … ». The levels, put back under the name, stay aligned with it, as in SOG-0790.
+
+Columns: the list keeps `column-width: 19em`. Measured, the lines fill the columns in order and a list never shows more columns than lines; two lines at 1280 lie in two columns. Accepted limit (the ergonomist): a dense list gains height when its names are long.
+
+Case D361 (390 and 1280; the five designs at 390), all invented:
+- eleven lines with two long names that differ only by their last sign: every name whole, no overflow sideways or downwards;
+- at 390, a long name has its levels under it and its number on its first line;
+- at 1280, two short lines keep their levels on the same line as the name, in no more than two columns.
+
+Red before: the two long names cut, at both widths. Captures: D361_standard_1280_fr_two.png, D361_standard_1280_fr_dense.png, D361_standard_390_fr_long_names.png.

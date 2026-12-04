@@ -240,10 +240,12 @@ export const STYLE = `
 [data-module="maps"] .mp-lv{display:block;font:600 9.5px Arial,sans-serif;fill:currentColor;color:var(--sog-fg)}
 [data-module="maps"] .mp-lv-list{flex:1 1 calc(2.5em + 9ch);min-width:0;margin:0;padding:0;list-style:none;column-width:19em;column-gap:16px;font-size:.95em;line-height:1.25}
 [data-module="maps"] .mp-lv-list li{display:flex;gap:6px;align-items:baseline;break-inside:avoid;margin-bottom:2px;min-width:0;white-space:nowrap}
-/* le texte d'une ligne : le nom, puis les niveaux et la classe ; la base du nom (10ch) décide du retour à la ligne, le nom s'étend jusqu'à
-   sa longueur (jamais au-delà) et ne se rogne que sur une ligne pleine, donc jamais sous 10ch ; les niveaux, repassés sous le nom, y sont alignés */
+/* le texte d'une ligne : le nom, puis les niveaux et la classe (SOG-0799, l'ergonome : ce qui distingue deux espaces est à la FIN du nom,
+   « TMA BORDEAUX 3 » et « TMA BORDEAUX 4 ») — 1. le nom s'écrit entier tant qu'il tient dans sa colonne : sa base est sa longueur, et les
+   niveaux passent dessous AVANT toute coupe du nom ; 2. un nom plus large que la colonne revient à la ligne, entier, jamais « … » ; les
+   niveaux, repassés sous le nom, y sont alignés */
 [data-module="maps"] .mp-lv-txt{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;column-gap:10px;align-items:baseline;overflow:hidden}
-[data-module="maps"] .mp-lv-name{flex:1 1 10ch;max-width:max-content;min-width:0;overflow:hidden;text-overflow:ellipsis}
+[data-module="maps"] .mp-lv-name{flex:0 1 auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 [data-module="maps"] .mp-lv-lim{flex:none;position:relative;font-size:.92em}
 [data-module="maps"] .mp-lv-n::after{content:" ·";font-weight:400}
 /* le point qui sépare le nom des niveaux est posé dans l'écart avant eux : en début de seconde ligne il sort du texte (rogné) */

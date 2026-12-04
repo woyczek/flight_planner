@@ -1244,7 +1244,10 @@ cursor until all fingers are up.
 - **The list**: one entry per airspace, "1 · TMA NANTES 4 · FL055 → FL065 · D" (the pair of the sheet, `siaPair`; a space without
   written type, « OTHER »: « classe D », `spClass`, never « D » alone, read « danger area »; the same in the tooltips and the label of the chosen space: one writer,
   `MapsRender.shownClass(a, classWord)`, beside `shownType`), at 0.95 of the body size; when the line is
-  too short the entry takes two lines (the name, then the levels and the class under it); a name keeps at least 8
+  too short the entry takes two lines (the name, then the levels and the class under it). The name is NEVER cut (SOG-0799: what
+  tells two spaces apart is at its end, « TMA BORDEAUX 3 » / « 4 »): it is written whole while it fits its column, the levels go under it
+  before any cut, and a name wider than its column goes to the line whole — never « … » in the list; never more columns than
+  lines (noreg D361). A name keeps at least 8
   characters by wrapping, never by narrowing the graph; when 8 characters do not fit beside the graph the list goes under
   it at full width. Activation and information in the tooltip.
 - **"Aussi ici"**: every space on the point that `surfaceToCeiling` leaves out is named, never drawn (never an R, D or P since
