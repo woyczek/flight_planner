@@ -1629,9 +1629,15 @@ Bounds per read: 32000000 XML characters, 400000 nodes, depth 40 and 5000 featur
 
 `aip_fact_budget.Budget` charges retained finite JSON subtrees cumulatively during construction, including facts later discarded, up to 16000000 characters. A charged child attaches once to a parent of the same budget; reuse/cross-budget credit is refused. Input containers are frozen into retained JSON, so later caller mutation cannot amplify an already charged value. A separate exact final JSON limit includes all counters and the envelope. Neither helper uses source-defined code or performs IO. Invented tests cover exact return shapes, independent endpoint positions, both direction floors, conditional/scheduled evidence, explicit/unread units, nil/UNL, literal level definitions, identity/snapshot/schema refusal, all collection limits at the actual bound and one beyond, cumulative expansion and exact input/output budgets. Shared scan tests prove the general XML complexity limits. Normal AeroDB intake and any operational consumption need their own owner review.
 
+### Shared finite JSON encoding
+
 Finite JSON encoding of author facts is shared by the pure `aip_fact_encoding.encoded` helper. Its fixed encoding-error translation has no JSON reader. `aip_fact_budget` re-exports that encoder and only clones JSON it just encoded itself; it has no independent recursion exception guard. This is not a new untrusted-file reader: external JSON files remain under the common safe_json policy. The compact serialization, returned facts, freeze semantics and budgets are unchanged; invented tests prove exact serialization, deep-encoding refusal and separation of the guards.
 
+### Author procedure integration policy
+
 Author delivery tests distinguish examples that need no registry from planned owner integration. Their policy permits es-prose to retain its legacy reader or use proc_departure_constraints, and permits significant-star, named-rnp and ils-rnav-segments in layouts/registries. It still rejects unrelated Spanish replacements and author layouts without a planned integration, checks fixture/register consistency and prohibits a parallel base writer. Testing that allowance does not register any reader or approve a first caller.
+
+### Restricted-route page context budget
 
 Restricted-grid page context is copied once per decoded route page, including fresh bounding-box lists. Leg-start and endpoint-page evidence refer to that page fact, not a reconstruction per row. Serialized output still charges every occurrence of context; sharing an in-memory object never waives the final or incremental output budget. Invented large-page tests prove a 1000-leg accepted page, input independence and bounded refusal of a 1000-leg/10000-word page whose repeated output exceeds capacity.
 
@@ -1695,4 +1701,10 @@ Bounds: 420 collated pages, 200,000 characters per page, 400 per raw line and 16
 
 Integration remains AeroDB's work: select/register the family and assigned cases, reconcile source-profile members and declared datum facts with their official references, bind/collate native evidence and prove the normal intake and base build. These modules supply no generated register/index, acquisition coordinator, general profile-datum transport or active data. VFR tables, mixed ENR 3.3 connecting routes and operational applicability remain distinct debts, never silently promoted to unrestricted airways.
 
+### Shared author registration-test policy
+
 Author procedure tests share the same planned/unapproved layout policy. Named-RNP and ILS/RNAV fixture-provenance checks require a valid register and fixture references, not the absence of their explicitly planned layouts. Adding a valid planned registration must not contradict a different author test; other unapproved registrations remain guarded centrally.
+
+### Grid replay encoding and input guards
+
+The development grid replay uses the same finite-JSON encoder for report output; it keeps safe_json for reading untrusted captures and existing reports. Output encoding has no local recursion guard beside those reads. Deep/invalid report encoding refuses before an output is opened, while the existing same-original overwrite and exact byte bounds still apply.
