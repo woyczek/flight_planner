@@ -1224,7 +1224,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             direction=({'F':'sens unique','B':'sens unique','FB':'double sens'}.get(e.get('dir'),'inconnue') if e['route']!='DCT' else 'non vérifiée'),
             nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src','published_series','source_flow','permission_error') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
     dep_elev=nav.ads.get(dep,{}).get('elev'); arr_elev=nav.ads.get(arr,{}).get('elev')
-    flight_profile.elevation(dep,dep_elev); flight_profile.elevation(arr,arr_elev)      # SOG-0354 L5 (4) : une élévation hors de -1 500 à 30 000 ft est refusée, dite
+    dep_ft=flight_profile.elevation(dep,dep_elev); arr_ft=flight_profile.elevation(arr,arr_elev)      # SOG-0354 L5 (4) : une élévation hors de -1 500 à 30 000 ft est refusée, dite ; SOG-0805 : le profil reçoit ces nombres, jamais la valeur du fichier
     if dep_elev is None or arr_elev is None: issue('REVUE','Élévation AD absente : 0 ft utilisé pour le modèle vertical de simulation.')
     # SOG-0371 (aller-retour) : une route que le moteur a ÉCRITE est relue sans refus. Son raccord DCT depuis (vers) un aérodrome sans SID (STAR) lue est libre au contrôle comme à la recherche (la montée n'y est pas tenue au plancher de l'airway suivante) ;
     # un aérodrome qui a des procédures lues garde la rigueur du contrôle (une route saisie « LFPG DCT … » doit prendre sa SID)
@@ -1233,7 +1233,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     level_table=level_rule.load(nav.data_dir/'route'/'levels_fr.json')      # SOG-0530 lot B : le tableau des niveaux de la France (lu par le lanceur), une fois pour la route
     for l,cap_ft in zip(legs,level_rule.caps(legs,nav.ads,level_table,fl*100)):      # SOG-0530 lot C : le palier au plafond d'une voie de France prend le plus haut niveau conforme sous ce plafond
         if cap_ft is not None:l['semicircular_cap_ft']=cap_ft
-    profile=flight_profile.build(legs,dep_elev or 0,arr_elev or 0,fl,**options,strategy=strategy,**free)
+    profile=flight_profile.build(legs,dep_ft,arr_ft,fl,**options,strategy=strategy,**free)
     for l in legs:
         if l.get('data_gap'):l['compatible']=None
         for text,why in zip(l['vertical_errors'],l.get('vertical_whys') or [None]*len(l['vertical_errors'])):
