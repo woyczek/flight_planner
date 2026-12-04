@@ -5304,3 +5304,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Procedure tests**: the files of K1335 and K1339 now read the same policy as the delivery contract and no longer ask that `named-rnp` and `ils-rnav-segments` be absent from the layouts and
   the register. The titles of the two cases say so. Nothing is registered; K29 still pins the list of the layouts that have a reader, so a branching there changes a case of ours.
 - Nothing is called or branched: nothing changes for the pilot.
+
+## 4 December 2026 — the grid replay writes with the shared encoder (`e1590bc68`)
+
+- **Taken** byte for byte. The replay had a recursion guard of its own beside a call to the common JSON reader: K469, which counts such files in `tools/`, would have refused it since the tools were
+  delivered again. AeroDB had announced K469 green after the AIXM fix without seeing this file.
+- **The encoder turns an unwritable report into a `ValueError`** (checked by AeroDB on invented values: a set, a key that is not text, a number that is not finite, a list that holds itself, twenty
+  thousand levels, an integer too long to write), which the replay says as « invalid report JSON ».
+- His two status documents are not changed here: they follow commits that sit on the Irish branch; one documentation commit aligns them when the lots are stacked.
