@@ -30,6 +30,10 @@ HOST = 'https://www.airnav.ie'
 AIM = HOST + '/air-traffic-management/aeronautical-information-management'
 ISSUE_PATH = re.compile(r'^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/html/index\.html$')      # /AIRAC/2026-10-29-AIRAC/html/index.html, /AIRAC_MAY_2026/2026-05-14-AIRAC/html/index.html
 PAGES = ('EI-ENR-4.4-en-IE.html', 'EI-ENR-3.3-en-IE.html', 'EI-ENR-4.1-en-IE.html')
+MAX_ENR44_CHARS = 4000000
+MAX_ENR44_ROW_CHARS = 64000
+_ENR44_ROW_START = re.compile(r'<tr id="SP-([A-Z0-9]{2,8})"')
+DEV_CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'local', 'airnav-eaip')
 MONTHS = core.MONTHS
 NAME = 'airnav_ie_enr'
 OUT_RE = re.compile(r'^airnav_ie_enr_(\d{8})\.geojson\Z')
@@ -72,8 +76,14 @@ dms = core.dms          # « 523012N » → degrés décimaux (tools/eaip_annexe
 def parse_enr44(page):
     """Les points désignés de l'ENR 4.4 : [{ id, lat, lon, remarks }] dans l'ordre de la page. Une ligne est `<tr id="SP-ID">` avec `SP-ID-LAT` et `SP-ID-LONG`."""
     out = []
-    for m in re.finditer(r'<tr id="SP-([A-Z0-9]{2,8})"[^>]*>(.*?)</tr>', page, re.S):
-        pid, row = m.group(1), m.group(2)
+    if not isinstance(page,str) or len(page)>MAX_ENR44_CHARS:raise ValueError('ENR 4.4 page bound or type')
+    for m in _ENR44_ROW_START.finditer(page):
+        opening=page.find('>',m.end(),m.end()+2049)
+        if opening<0 or '<' in page[m.end():opening]:raise ValueError('ENR 4.4 row opening bound')
+        start=opening+1;end=page.find('</tr>',start,start+MAX_ENR44_ROW_CHARS+5)
+        if end<0:raise ValueError('unfinished or oversized ENR 4.4 row')
+        pid,row=m.group(1),page[start:end]
+        if re.search(r'<tr\b',row):raise ValueError('unfinished ENR 4.4 row')
         lat = re.search(r'id="SP-%s-LAT">([^<]*)<' % pid, row)
         lon = re.search(r'id="SP-%s-LONG">([^<]*)<' % pid, row)
         la, lo = dms(lat.group(1)) if lat else None, dms(lon.group(1)) if lon else None
@@ -221,20 +231,45 @@ def out_name(issue):
 
 
 def main(argv=None):
-    """Essai : lit l'édition en vigueur sur le réseau et écrit le GeoJSON dans le dossier donné (défaut : le dossier courant)."""
+    """Development replay/capture; originals stay local, refresh is explicit."""
+    import argparse
+    import hashlib
     import urllib.request
-    argv = list(sys.argv[1:] if argv is None else argv)
-    folder = argv[0] if argv else '.'
-    get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SOG-launcher-test'}), timeout=60).read().decode('utf-8', 'replace')
-    cur = current_issue(get(AIM))
-    if not cur:
-        sys.exit('édition en vigueur introuvable sur la page AIM')
-    url, issue = cur
-    g, n, m = convert(get(page_url(url, PAGES[0])), get(page_url(url, PAGES[1])), issue)
-    path = os.path.join(folder, out_name(issue))
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(g, f, ensure_ascii=False)
-    print(f'{path} : {n} points, {m} tronçons (édition du {issue})')
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder',nargs='?',default=os.path.join(DEV_CACHE,'replay'))
+    parser.add_argument('--refresh',action='store_true')
+    parser.add_argument('--datum',choices=('WGS84',))
+    parser.add_argument('--datum-reference')
+    args=parser.parse_args(sys.argv[1:] if argv is None else argv)
+    os.makedirs(DEV_CACHE,exist_ok=True)
+    def get(url):
+        parsed=urllib.parse.urlsplit(url)
+        if parsed.scheme!='https' or parsed.netloc!=urllib.parse.urlsplit(HOST).netloc:
+            raise ValueError('unsupported development source host')
+        key=hashlib.sha256(url.encode()).hexdigest();path=os.path.join(DEV_CACHE,key+'.html')
+        if os.path.isfile(path) and not args.refresh:
+            with open(path,'rb') as f:raw=f.read(MAX_ENR44_CHARS+1)
+        else:
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'SOG-launcher-test'}),timeout=60) as response:
+                raw=response.read(MAX_ENR44_CHARS+1)
+            if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
+            digest=hashlib.sha256(raw).hexdigest();originals=os.path.join(DEV_CACHE,'originals');os.makedirs(originals,exist_ok=True)
+            original=os.path.join(originals,digest+'.html')
+            if not os.path.exists(original):
+                with open(original,'wb') as f:f.write(raw)
+            with open(path,'wb') as f:f.write(raw)
+            with open(os.path.join(DEV_CACHE,key+'-'+digest+'.manifest.json'),'w',encoding='utf-8') as f:
+                json.dump({'files':[{'url':url,'name':os.path.basename(parsed.path),'sha256':digest,'bytes':len(raw),'file':os.path.relpath(original,DEV_CACHE)}]},f)
+        if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
+        return raw.decode('utf-8','replace')
+    cur=current_issue(get(AIM))
+    if not cur:raise ValueError('publisher edition absent from retained AIM page')
+    url,issue=cur
+    pages=[get(page_url(url,name)) for name in PAGES]
+    g,n,m=convert(pages[0],pages[1],issue,navaid_page=pages[2],datum=args.datum,datum_reference=args.datum_reference)
+    os.makedirs(args.folder,exist_ok=True);path=os.path.join(args.folder,out_name(issue))
+    with open(path,'w',encoding='utf-8') as f:json.dump(g,f,ensure_ascii=False)
+    print(f'{path} : {n} points, {m} segments (publisher edition {issue})')
 
 
 if __name__ == '__main__':
