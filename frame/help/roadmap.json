@@ -10951,16 +10951,17 @@
     {
      "id": "SOG-0774",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
      "en": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
      "de": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
-     "es": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base"
+     "es": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
+     "test": true
     },
     {
      "id": "SOG-0775",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
      "en": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
      "de": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
@@ -10969,11 +10970,12 @@
     {
      "id": "SOG-0776",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
      "en": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
      "de": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
-     "es": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte"
+     "es": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
+     "test": true
     },
     {
      "id": "SOG-0780",
@@ -10996,7 +10998,7 @@
     {
      "id": "SOG-0808",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
      "en": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
      "de": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
@@ -11005,7 +11007,7 @@
     {
      "id": "SOG-0811",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
      "en": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
      "de": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
@@ -11014,7 +11016,7 @@
     {
      "id": "SOG-0812",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
      "en": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
      "de": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
