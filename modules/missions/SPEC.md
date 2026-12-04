@@ -240,15 +240,16 @@ commit of the code, and this section reaches v3 with it. Missions owns `assigned
 
   The address names a choice and never carries data. Fuel finds the line itself, among MY lines only. A forged `as` therefore picks
   another of my flights for that mission, or none. A forged `mission` picks none.
-- **Several flights for one mission.** Each row of « Mes missions affectées » has its own « Préparer ce vol » with its `as`, and the
-  short line of a ferry flight has its own too. Two V2 lines of the same role (written before the merge rule): the first one by take-off,
-  the order `mine()` already gives.
+- **Several flights for one mission.** Each row of « Mes missions affectées » has its own « Préparer ce vol » with its `as`: one item
+  of the list, one gesture. The ferry flight I fly before my mission is taken by its own button in the READER (the order opened), never
+  in the list. Two V2 lines of the same role (written before the merge rule): the first one by take-off, the order `mine()` already gives.
 - **No line found.** That is: no index, no trigram, not mine, `annulée`, a take-off more than 12 h past, or `as=ferry` on a line without
   a ferry flown by me. Fuel then opens exactly as today, from the mission alone (`missionFlight(mission)`), and says nothing more.
 - **One reading function, Création's file.** `lineFor(doc, trigram, missionId, kind, now) → { kind, role, mission, registration, type,
   departure, destination, takeoff } | null` lives in `modules/missions/assigned.js`, which is already in Fuel's `meta.files`. So
   `frame/lib/mission.js` is not touched, and no other writer is involved. For `ferry`, `departure`, `destination` and `takeoff` are the
-  ferry's `from`, `to` and `takeoff`. Its bounds are those of `mine()`, tightened:
+  ferry's `from`, `to` and `takeoff`. `mine()` and `lineFor()` read a line through ONE line reader of `assigned.js`: the same bounds,
+  never two copies. Its bounds are those of today's `mine()`, tightened:
   - every key is read by `own()` (an inherited `pilot`, a `__proto__` line: no line);
   - 5 000 lines at most;
   - `registration` matches `/^[A-Z0-9-]{2,10}$/` (else ''), `type` matches TYPE, `departure` and `destination` match ICAO;
@@ -269,13 +270,19 @@ commit of the code, and this section reaches v3 with it. Missions owns `assigned
     registration. When neither the fleet nor the sheets know it, Fuel says its existing sentence and blocks nothing. Features quotes
     that sentence here: « … ».
   - **A stand-by line without a take-off.** It pre-fills the aircraft and the departure, never a time.
+  - **What Fuel says.** One fixed sentence: « Appareil, départ et heure repris de votre affectation. », or for a stand-by line without
+    a take-off « Appareil et départ repris de votre affectation. ».
   - **What the flight keeps of the line.** The mission's id and the kind, so that the report knows a flight is the ferry flight of that
     mission. Features says here whether an existing field of `current_flight.json` is enough (`flight.mission` exists, § 4). No new field
     without showing it to the ergonomist first.
 - **The list, same lot** (ergonomist, 04/12).
   - `mine()` gains the stand-by, the ferry leg and the convoy order (`for_pilot`, `destination`).
-  - Its crew mates are bounded to eight, with « et {n} autres » beyond, never a silent cut.
-  - The list has no state line. It marks « non lu », the word of T3's envelope.
+  - The crew mates are ALWAYS in the order (the reader), never in the list. They are bounded to eight, with « et {n} autres » beyond,
+    never a silent cut.
+  - The list has no state line. It marks « ordre non lu », the word of T3's envelope, in four languages; the mark leaves on reading.
+  - **Changed since read.** An order whose `updated_at` is later than my `read_at` is unread again, said « ordre modifié depuis votre
+    lecture ». An `updated_at` in the future, or unreadable, is not a change. Only the envelope closes again: nothing else of the reader
+    is reset.
   - Nothing is ever written in the assignment.
 
 ## 7. Out of scope here
