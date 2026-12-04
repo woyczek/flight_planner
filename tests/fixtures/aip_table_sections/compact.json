@@ -1,0 +1,169 @@
+{
+  "profile": {
+    "id": "modelais",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points",
+      "airways"
+    ],
+    "rank": "primary",
+    "cadence": "airac",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelais_xx_enr_{effective}_{deposit}.geojson",
+    "reader": "compact_rnav",
+    "cases": [
+      "K800"
+    ],
+    "layout": {
+      "parts": [
+        "3.2"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "directionMode": "arrows-by-series",
+      "directionLabels": [
+        "odd",
+        "even"
+      ],
+      "directionColumns": [
+        280,
+        320,
+        320,
+        360
+      ],
+      "directionHeader": "Odd",
+      "directionAnchor": [
+        30000,
+        70,
+        150
+      ],
+      "pointWindow": [
+        80,
+        180
+      ],
+      "routeWindow": [
+        80,
+        180
+      ],
+      "tableStyle": "compact",
+      "nilParts": [
+        "3.1"
+      ]
+    }
+  },
+  "texts": [
+    "AIP XLAND\nModel AIS\nENR 3.1 - 1\nENR 3 ATS ROUTES\nENR 3.1 Conventional Navigation Routes\nRoute designation Significant points Name and PSN Track MAG and/or VOR RDL Geodesic distance NM Upper limit Lower limit Airspace classifica- tion Lateral limits Minimum obstacle clearance altitudes Direction of cruising levels Remarks Odd Even 12 3 4 5 6\nNIL\n01 JAN 26\nAIRAC AMDT 01/26",
+    "AIP XLAND\nMODEL AIS\nENR 3.2 - 1\nZ801\n(RNAV 1)\nABCDE\n450000N 0100000E\nFGHIJ\n450100N 0100000E\n000°/180°\n1.0\nFL 200\nFL 100\nClass C\nTotal DIST:\n1.0 NM\n12 NOV 26\nAIRAC AMDT 05/26"
+  ],
+  "native": [
+    {
+      "page": 2,
+      "width": 600,
+      "height": 800,
+      "words": [
+        {
+          "text": "Odd",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 100,
+          "bottom": 108
+        },
+        {
+          "text": "Z801",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 160,
+          "bottom": 168
+        },
+        {
+          "text": "ABCDE",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 200,
+          "bottom": 208
+        },
+        {
+          "text": "450000N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "FGHIJ",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 300,
+          "bottom": 308
+        },
+        {
+          "text": "450100N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "↓",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "↑",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 250,
+          "bottom": 258
+        }
+      ],
+      "rules": [
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 230
+        },
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 280
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "compact.json",
+    "reference": "Page inventée, sur le modèle de tables RNAV et de suppléments NIL des AIP danois, italien et suisse. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "symbol.json",
+    "reference": "Page inventée, sur le modèle de tables RNAV et de suppléments NIL des AIP danois, italien et suisse. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "spaced.json",
+    "reference": "Page inventée, sur le modèle de tables RNAV et de suppléments NIL des AIP danois, italien et suisse. Aucune valeur n'est réelle."
+  }
+]
