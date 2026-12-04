@@ -28,7 +28,7 @@ Rules covered
     names them).
   * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
     levels, the cumulative budget of facts; nothing registers or calls them).
-  * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent.
+  * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
   * K1401 the author's file of the preflight of the departure prose constraints (`tools/proc_departure_constraints.py`, nothing registers it): the headers are counted before any table is built.
@@ -283,7 +283,7 @@ def ka_departure_review(c):
 @case('K1352', 'Author tests, as written: the delivery contract of the procedure readers: reviewable through the common records; the planned registrations are allowed and the other layouts of the author refused; the Spanish reader may stay or take the planned enrichment', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Intake without a second reading » and « Who writes what »; invented pages only')
 def ka_delivery_contract(c):
-    run(c, 'test_procedure_delivery_contract.py', 6)
+    run(c, 'test_procedure_delivery_contract.py', 8)
 
 
 @case('K1367', 'Author tests, as written: a published UNL limit of the RNAV pages with NIL sections stays unlimited through the conversion (no profile names the family)', 'K', static=True,
