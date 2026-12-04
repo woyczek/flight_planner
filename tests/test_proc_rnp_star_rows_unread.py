@@ -33,7 +33,7 @@ class UnreadCells(unittest.TestCase):
     def test_dash_is_absence_not_an_unread_printed_value(self):
         value=R.read(changed('+6400 -190','- -'));self.assertIsNone(target(value)['alt']);self.assertIsNone(target(value)['kt']);self.assertEqual(value['warnings'],[])
     def test_both_unread_cells_are_preserved_without_changing_return_shape(self):
-        value=R.read(changed('+6400 -190','5000 190'));self.assertEqual(set(value),{'kind','tables','warnings'});self.assertEqual(set(value['tables'][0]),{'title','kind','name','runways','transition','legs'});self.assertEqual(len(value['warnings']),2);self.assertIsNone(target(value)['alt']);self.assertIsNone(target(value)['kt']);self.assertFalse(any('status' in t or 'doubt' in t for t in value['tables']))
+        value=R.read(changed('+6400 -190','5000 190'));self.assertEqual(set(value),{'kind','tables','warnings'});self.assertEqual(set(value['tables'][0]),{'title','kind','name','runways','transition','legs','partial'});self.assertEqual(value['tables'][0]['partial']['unread'],['cells']);self.assertEqual(len(value['warnings']),2);self.assertIsNone(target(value)['alt']);self.assertIsNone(target(value)['kt']);self.assertFalse(any('status' in t or 'doubt' in t for t in value['tables']))
     def test_leg_shape_has_only_contract_fields(self):
         expected={'id','leg','lat','lon','alt','kt','crs','over','remark','true','nm','turn'}
         for value in (R.read(rows()),R.read(changed('+6400 -190','5000 190'))):

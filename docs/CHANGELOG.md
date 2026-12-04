@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- The unread-cell proof accepts and requires table-local partial.unread cells while preserving scoped altitude/speed warnings; the exact table shape includes this optional common-contract field. No typing or accepted constraint semantics change.
 - Fix proc_rnp_star_rows from current v3: add table-local structured unread-cell information and bounded printed names for recognised refused routes, preserving warnings and the accepted altitude/speed semantics. Charge exact serialized output including optional keys. Twelve new invented cases supplement the existing reader tests; common record/doubt integration remains pending.
 - Add an unregistered pure reader for RNP tables with inline magnetic/true course pairs and explicitly metric TCH columns. Preserve metre TCH evidence without inventing a signed VPA, resolve explicit same-page coordinates, retain unread-cell warnings and refuse malformed branches without bridging them. Invented tests cover geometry, units, contradictions and exact input/output limits; no runtime or generated-file changes.
 - Add an unregistered RNAV/ILS-segment reader with same-page DMS positions and a bounded pure appendix helper. Keep the uncoded final as an explicit gap, warn on unread cells and preserve missing/conflicting positions as unknown. Invented tests cover independent segment geometry and exact input/output limits; no runtime or generated-file changes.

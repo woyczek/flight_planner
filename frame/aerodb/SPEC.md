@@ -1083,6 +1083,8 @@ Three places count, in this order: printed on the table; printed in the document
 
 ### Non-serial RNP STAR rows and coordinate appendix
 
+The unread-cell proof accepts and requires table-local partial.unread cells while preserving scoped altitude/speed warnings; the exact table shape includes this optional common-contract field. No typing or accepted constraint semantics change.
+
 `tools/proc_rnp_star_rows.py` accepts normalized text rows of fixed STAR/RNP
 coding columns and their same-page DMS appendix. `detect(rows)` recognises the
 headings; `read(rows)` returns `{kind, tables, warnings}`, plus optional bounded `refused`, with STAR tables
