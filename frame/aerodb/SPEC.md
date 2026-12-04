@@ -1265,8 +1265,9 @@ to the preceding branch. Detection is separate from semantic row validation.
 
 The return is exactly `{kind:'APP',tables,warnings}`. Tables carry
 `{title,kind,name,runways,transition,legs,chart_data,partial}`. Legs carry only
-`{seq,id,leg,lat,lon,alt,kt,crs,true,nm,turn,over,remark}`. `seq` follows the printed
-serial sequence, which starts at 010 and advances by ten; only the printed
+`{id,leg,lat,lon,alt,kt,crs,true,nm,turn,over,remark}`. List order supplies the
+sequence; legs carry no `seq` key. Printed serials start at 010 and advance by
+ten; they are checked and retained only in `chart_data` source evidence. Only the printed
 IF/TF/CF/DF/CA/VA/FM/VM terminators are admitted. IF/TF/CF/DF require their
 printed fix identifier. A second IF, wrong serial,
 unsupported terminator or malformed cell refuses the branch with a warning and
