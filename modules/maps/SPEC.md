@@ -233,7 +233,8 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   under, no (a ceiling AT FL195 is not high); otherwise the name. A segment across FL195 is in both. A level not read is never read
   as 0 nor as unlimited: missing, not a number or 0, floor as ceiling (66 000 ft and more is UNL, read). A segment is drawn once: low style when the
   low layer takes it, dashed high style when only the high layer does. Its hover says « voie basse et haute » for both bands
-  and writes no level when none is read. The name in a
+  and writes no level when none is read; one level read beside one not read writes the one not read « ? », the mark of the
+  common writer (`SogVlimit.UNREAD`, SOG-0815): « FL065|? », « ?|FL315 », never « SFC » nor « UNL ». The name in a
   filled box laid on the segment (readable left to right), at its middle; when that place is taken (the route's labels are
   placed first by rank) the box slides along the segment, never beside it, and is left out if no place is free; a segment shorter
   than its box asks for nothing. The box of an
@@ -1110,7 +1111,9 @@ relative to the ground are raised by the terrain of each sample.
   same positions within 0.02°, either direction; the airway read from aerodb for the corridor, `A.airways`) is a block of that
   airway: type `AWY`, class E by convention, the segment's floor and ceiling (`FL065`, `4500 ft AMSL`, `UNL`), named by the
   airway alone (« UN460 »); neighbouring legs of the same airway with the same limits are one block (`airwayBlocks`,
-  `profile.js`). A leg flown as a direct (`DCT`) is not an airway leg. No airway block on a mission map.
+  `profile.js`). A leg flown as a direct (`DCT`) is not an airway leg. No airway block on a mission map. **A segment has a block
+  only if both its levels are read** (SOG-0815; `MapsRender.awLevel`: missing, not a number or 0 is not read): a level not read is
+  neither the surface nor unlimited, and the block would draw a height the base does not give. Noreg D366.
 - **The most restrictive space wins at each abscissa** (a rule, not a list): the airway is cut out of the abscissae where a space
   of a higher class than E (A, B, C, D) or a zone R, P, D (valued as a class C) covers it vertically — the cut shows that space, not
   the airway; a class F or G space covers nothing, a class E one neither. The covering spaces are all those of the route, before

@@ -3734,3 +3734,27 @@ Case D364 (390, 1280):
 - **Expected:** « R 98 TEST », « D 97 TEST », « P 96 TEST », never their bare names; « RENNES 2 » for the TMA.
 - **Red before:** « 98 TEST », « 97 TEST », « 96 TEST » at both widths.
 - **Captures:** `D364_standard_{390,1280}_fr_drp_labels.png`, the map and the profile together.
+
+### An airway's level not read is neither the surface nor unlimited (SOG-0815, 4 Dec)
+
+The ergonomist's rule, with the rework of SOG-0814: a level not read is never written as a level.
+- **Profile.** `airwayBlocks` (`profile.js`) keeps only the segments whose floor AND ceiling are read (`MapsRender.awLevel`, the reader of
+  SOG-0814: missing, not a number or 0 is not read). Before, a floor not read became 0 (SFC) and a ceiling not read Infinity (UNL): an
+  airway without levels was a block from the surface to unlimited, one with its floor only went up to UNL.
+- **Tooltip.** One level read beside one not read writes the one not read with the mark of the common writer, `SogVlimit.UNREAD`
+  (« ? »), added to `frame/lib/vlimit.js` and used by `limitText` for an empty ceiling: « FL065|? », « ?|FL315 ». No level read: no level
+  written (SOG-0814, unchanged). `frame/lib/vlimit.js` is owned by maps and reviewed by the frame (frame/SPEC.md): the export is new,
+  nothing else changes there.
+- **Stacked on SOG-0814.** The tooltip line and `awLevel` come from SOG-0814 (not on v3 yet): the branch carries its two commits under
+  this one.
+
+Not changed, seen on the capture: the tooltip separates floor and ceiling with « | », the common writer's pair uses « → ». Asked to the
+relay, not decided here.
+
+Case D366 (1280; invented):
+- **Setup:** a route P1 → P4 along 45°N, 0.5°W … 0.83°E (no space of the common base covers an airway there, measured), level 8000 ft;
+  its legs follow AW1 (6500 – 19500 ft), UX7 (no level), AW2 (floor 6500 ft only); off the route, AW4 (floor 6500 ft only) and AW5
+  (ceiling FL315 only), « IFR bas ».
+- **Expected:** one airway block on the profile, AW1; the tooltips « FL065|? » and « ?|FL315 », never « SFC » nor « UNL ».
+- **Red before:** blocks AW1, AW2, UX7; with the profile fixed and the tooltip not, « FL065|SFC » and « SFC|FL315 ».
+- **Captures:** `D366_standard_1280_fr_profile_levels_read.png`, `D366_standard_1280_fr_one_level_tip.png`.

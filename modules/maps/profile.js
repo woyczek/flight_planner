@@ -292,9 +292,11 @@
         a = idOf(pa),
         b = idOf(pb);
       if (!a || !b) continue;
-      const segs = airways.filter(s => s?.a && s?.b && (s.a.id === a && s.b.id === b && near(s.a, pa) && near(s.b, pb) || s.a.id === b &&
-        s.b.id === a &&
-        near(s.a, pb) && near(s.b, pa)));
+      // SOG-0815 : un segment n'a de bloc que si ses DEUX niveaux se lisent (MapsRender.awLevel : vide, 0 ou illisible ne se lit pas) ;
+      // un niveau non lu n'est ni la surface ni l'illimité, et le bloc dessinerait une hauteur que la base ne donne pas
+      const lv = window.MapsRender.awLevel,
+        segs = airways.filter(s => s?.a && s?.b && (s.a.id === a && s.b.id === b && near(s.a, pa) && near(s.b, pb) || s.a.id === b &&
+          s.b.id === a && near(s.a, pb) && near(s.b, pa)) && lv(s.lower) != null && lv(s.upper) != null);
       if (!segs.length) continue;
       // des voies superposées sur le même tronçon : la plus étendue en hauteur
       const lo = Math.min(...segs.map(s => Number.isFinite(+s.lower) ? +s.lower : 0)),
