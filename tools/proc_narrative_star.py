@@ -149,13 +149,14 @@ def _procedure(p,points,title,unit):
 
 def _context(pages,label,parse):
     values=[];evidence=[]
-    for p in pages:
-        for header in [w for w in p['words'] if _has(w,label)]:
-            height=header['bottom']-header['top']
-            body=sorted([w for w in p['words'] if header['bottom']<_cy(w)<header['bottom']+3*height
-                         and header['x0']<_cx(w)<header['x1']],key=lambda w:(w['top'],w['x0']))
-            value,_=_one(body,parse);values.append(value)
-            evidence.append({'page':p['page'],'header':copy.deepcopy(header),'words':copy.deepcopy(body)})
+    headers=[(p,w) for p in pages for w in p['words'] if _has(w,label)]
+    if len(headers)>8:raise ValueError('OCR context heading bound')
+    for p,header in headers:
+        height=header['bottom']-header['top']
+        body=sorted([w for w in p['words'] if header['bottom']<_cy(w)<header['bottom']+3*height
+                     and header['x0']<_cx(w)<header['x1']],key=lambda w:(w['top'],w['x0']))
+        value,_=_one(body,parse);values.append(value)
+        evidence.append({'page':p['page'],'header':copy.deepcopy(header),'words':copy.deepcopy(body)})
     if not values:return None,[]
     if len(set(values))!=1:raise ValueError('conflicting '+label+' context')
     return values[0],evidence

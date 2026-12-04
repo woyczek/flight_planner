@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- C1: at most eight headings per context label across the supplied pages, counted before scanning or parsing any values. The ninth heading raises ValueError. Invented positive/negative tests prove the exact bound and that no value parser runs on the refused input.
 - An explicit document/table datum contradiction refuses the source before qualification or conversion. Priority selects a declaration only when the other source is absent or agrees; it never erases a conflicting ED50/WGS84 declaration.
 - Fix table_sections: preserve published UNL bands through sizing and common conversion for compact, symbol and spaced tables. The JSON-bound helper accepts unlimited lower/upper only; other nonfinite values remain refused. Invented cases cover all three styles.
 - Fix marked_sections: size published UNL bounds using the common writer's JSON notation, preserving valid unlimited levels through conversion while refusing other nonfinite leg values. Invented positive/negative cases cover the inherited reading and finite GeoJSON.
