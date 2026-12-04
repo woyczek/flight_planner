@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Aircraft: the title of an aircraft read its size from a token that did not exist** (SOG-0117, B1; `modules/aircraft/module.js`): `var(--sog-size-l, 1.25rem)` always fell back to 1.25rem; it now reads `--sog-h2`, the size of a section title in each design (1rem in standard).
 - **Aircraft: its styles read the design's tokens** (SOG-0117; `modules/aircraft/module.js`): the 44 px targets read `--sog-touch`, the chosen suggestion `--sog-row-on-bg` / `--sog-row-on-mark`. Nothing changes on screen (48 captures, standard, field and cupertino, 390 / 1280, day / night, identical).
 - **Report: « PDF / Imprimer »** (SOG-0827, case G23; `modules/report/module.js`) — the browser's print of the report alone: the three
   steps with their filled fields, A4 portrait, black on white in every design, nothing downloaded. The heading says the company
