@@ -24,7 +24,7 @@ class NamedRnp(unittest.TestCase):
         r=R.read(rows);self.assertEqual(r['warnings'],[]);self.assertEqual(len(r['tables']),1);return r['tables'][0]
     def test_author_layout_and_fields(self):
         rows=fixture();before=copy.deepcopy(rows);self.assertTrue(R.detect(rows));t=self.one(rows);self.assertEqual(rows,before)
-        self.assertEqual((t['kind'],t['name'],t['runways']),('APP','RNP Z RWY 36',['36']));self.assertEqual([p['seq'] for p in t['legs']],[1,2,3,4]);a,b,c,d=t['legs'];self.assertEqual(b['true'],0);self.assertEqual(b['crs'],2);self.assertEqual(b['nm'],1);self.assertEqual(a['alt'],dict(type='min',ft=4800));self.assertEqual(b['kt'],180);self.assertTrue(c['over']);self.assertIsNone(a['lat'])
+        self.assertEqual((t['kind'],t['name'],t['runways']),('APP','RNP Z RWY 36',['36']));self.assertTrue(all('seq' not in p for p in t['legs']));a,b,c,d=t['legs'];self.assertEqual(b['true'],0);self.assertEqual(b['crs'],2);self.assertEqual(b['nm'],1);self.assertEqual(a['alt'],dict(type='min',ft=4800));self.assertEqual(b['kt'],180);self.assertTrue(c['over']);self.assertIsNone(a['lat'])
     def test_split_tch_and_true_course_are_kept_without_vertical_sign_guess(self):
         t=self.one(fixture());v=t['chart_data']['codingCells'][2]['vpaTch'];self.assertEqual((v['angle'],v['tch'],v['tchUnit']),(3.1,48,'FT'));self.assertFalse(v['signedVpaInterpreted']);self.assertNotIn('vpa',t['legs'][2])
     def test_common_schema_and_missed_phase_after_runway(self):
@@ -48,7 +48,7 @@ class NamedRnp(unittest.TestCase):
             else:rows=[r.replace('(00 0 . 0 )','('+('9'*400)+')') for r in rows]
             self.assertEqual(R.read(rows)['tables'],[],change)
     def test_unqualified_altitude_and_exact_speed_are_not_maximum_guesses(self):
-        rows=[r.replace('+3200','3200').replace('180 - RNP','@180 - RNP') for r in fixture()];t=self.one(rows);self.assertIsNone(t['legs'][1]['alt']);self.assertIsNone(t['legs'][1]['kt']);self.assertEqual(t['chart_data']['codingCells'][1]['publishedAltitude'],'3200');self.assertEqual(t['chart_data']['codingCells'][1]['publishedSpeed'],'@180')
+        rows=[r.replace('+3200','3200').replace('180 - RNP','@180 - RNP') for r in fixture()];v=R.read(rows);t=v['tables'][0];self.assertEqual(len(v['warnings']),2);self.assertIn('cells',t['partial']['unread']);self.assertIsNone(t['legs'][1]['alt']);self.assertIsNone(t['legs'][1]['kt']);self.assertEqual(t['chart_data']['codingCells'][1]['publishedAltitude'],'3200');self.assertEqual(t['chart_data']['codingCells'][1]['publishedSpeed'],'@180')
     def test_missing_true_course_stays_unread(self):
         rows=[r for r in fixture() if r!='(00 0 . 0 )'];t=self.one(rows);self.assertIsNone(t['legs'][1]['true']);self.assertIn('true-course-cells',t['partial']['unread'])
     def test_no_invented_runway_or_terminator_for_arc(self):
@@ -74,7 +74,9 @@ class NamedRnp(unittest.TestCase):
     def test_registry_and_fixture_provenance(self):
         self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertFalse(any('named-rnp' in e['layouts'] for e in B.READERS));self.assertNotIn('named-rnp',[e.name for e in L.LAYOUTS])
     def test_invalid_input_is_bounded_and_not_a_country_dispatch(self):
-        for rows in (None,{},[None],['x']*10001,['x'*1000001]):self.assertFalse(R.detect(rows));self.assertEqual(R.read(rows)['tables'],[])
+        for rows in (None,{},[None],['x']*10001,['x'*1000001]):
+            self.assertFalse(R.detect(rows))
+            with self.assertRaises(ValueError):R.read(rows)
         self.assertFalse(R.detect(['country=it','filename=RNP-Z-RWY36.pdf']))
 
 
