@@ -131,6 +131,10 @@
     ],
     shotPasted: ['capture collée {n}', 'pasted screenshot {n}', 'eingefügter Screenshot {n}', 'captura pegada {n}'],
     shotRemove: ['Retirer {name}', 'Remove {name}', '{name} entfernen', 'Quitar {name}'],
+    // SOG-0689 : la vignette ouvre l'image en grand
+    bigOpen: ['Agrandir la photo', 'Enlarge the photo', 'Foto vergrößern', 'Ampliar la foto'],
+    bigClose: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
+    photoName: ['photo {n}', 'photo {n}', 'Foto {n}', 'foto {n}'],
     shotShrunk: ['La capture collée pesait {from} Mo : elle part réduite à {to} Ko (jpeg), pour tenir dans 1,5 Mo.',
       'The pasted screenshot weighed {from} MB: it goes reduced to {to} KB (jpeg), to fit in 1.5 MB.',
       'Der eingefügte Screenshot wog {from} MB: Er wird auf {to} KB (jpeg) verkleinert gesendet, um in 1,5 MB zu passen.',
@@ -1078,12 +1082,18 @@
           sl.dataset.key = key;
           sl.replaceChildren(...ui.shots.map((f, i) => {
             const chip = document.createElement('span'),
+              big = document.createElement('button'),
               img = document.createElement('img'),
               rm = document.createElement('button');
             chip.className = 'f-sg-shot';
             img.src = thumbOf(f);
             img.alt = '';
-            chip.append(img, `${names[i]} `);
+            big.type = 'button';
+            big.className = 'f-sg-big';
+            big.dataset.big = names[i];
+            big.setAttribute('aria-label', t(T.bigOpen));
+            big.append(img);
+            chip.append(big, `${names[i]} `);
             rm.type = 'button';
             rm.className = 'f-sg-shotrm';
             rm.dataset.shotRm = String(i);
@@ -1258,7 +1268,7 @@
       const p = ui.pilots;
       box.hidden = false;
       const left = p.items.filter(i => i.report && !i.taken).length + p.more;
-      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span><div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${i.images?.length ? `<div class="f-sg-imgs" data-pimgs><small class="f-muted">${esc(t(T.photosOf))}</small><div>${i.images.map(m => `<img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}">`).join('')}</div></div>` : ''}${i.refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : ''}${i.taken ? `<span class="f-sg-state">${esc(t(T.taken))}</span>` : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
+      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span><div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${i.images?.length ? `<div class="f-sg-imgs" data-pimgs><small class="f-muted">${esc(t(T.photosOf))}</small><div>${i.images.map(m => `<button type="button" class="f-sg-big" data-big="${esc(t(T.photoName, { n: m.n }))}" aria-label="${esc(t(T.bigOpen))}"><img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}"></button>`).join('')}</div></div>` : ''}${i.refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : ''}${i.taken ? `<span class="f-sg-state">${esc(t(T.taken))}</span>` : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
     }
     /** Les signalements de pilotes du dépôt de données (poste de l'ergonome) : chemins sous pilot/<tri>/signalements/, bornés, relus par les règles du verbe ; la liste des déjà repris vient du fichier. */
     const blobs = new Set(); // les adresses d'images des signalements de pilotes : rendues quand l'écran est quitté
@@ -1879,7 +1889,35 @@
       e.preventDefault();
       submit();
     });
+    /** SOG-0689 : l'image d'une vignette, en grand dans la fenêtre du cadre ; « × », Échap ou un toucher à côté la ferment, jamais un nouvel onglet.
+     *  L'écran quitté la ferme : un autre écran du cadre ne démonte pas celui-ci, c'est l'adresse qui le dit ; un nouveau montage aussi. */
+    const showBig = opener => {
+      const src = opener.querySelector('img')?.src;
+      if (!src) return;
+      const gone = new AbortController(); // la fenêtre fermée : les deux écoutes ci-dessous partent avec elle
+      void c.modal?.(
+        `<button type="button" class="f-sg-x" data-x aria-label="${esc(t(T.bigClose))}">×</button><img src="${esc(src)}" alt="${esc(opener.dataset.big)}">`,
+        (m, close) => {
+          const shut = () => close(null);
+          m.querySelector('[data-x]').onclick = shut;
+          m.addEventListener('click', e => {
+            if (e.target === m) shut();
+          });
+          window.addEventListener('hashchange', shut, {
+            signal: gone.signal
+          });
+          mount.signal.addEventListener('abort', shut, {
+            signal: gone.signal
+          });
+          m.querySelector('[data-x]').focus();
+        }, 'f-picture').then(() => {
+        gone.abort();
+        if (opener.isConnected) opener.focus();
+      });
+    };
     on('click', e => {
+      const big = e.target.closest('[data-big]');
+      if (big) return showBig(big);
       if (e.target.closest('[data-shotspick]')) $('[data-shots]').click();
       const rmShot = e.target.closest('[data-shot-rm]');
       if (rmShot && ui.ch ===

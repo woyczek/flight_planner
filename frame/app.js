@@ -5048,6 +5048,7 @@
     own,
     root: ROOT,
     notify,
+    modal, // SOG-0689 : la fenêtre du cadre, pour l'image d'un signalement en grand
     unsentRow: r => void(unsentRow = r) || paintStatus(), // SOG-0717 : Signaler dit ce qui attend, le bloc d'état le montre
     // le lanceur du poste pour la feuille de route (roadmap/priorities, regen/job) ; null sans lanceur ou sur un appareil appairé
     launcher: () => (launcherHere && !launcherHere.lan ? launcherClient()?.forModule({
