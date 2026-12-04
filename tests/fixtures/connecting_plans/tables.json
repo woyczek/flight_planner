@@ -1,0 +1,11 @@
+{
+  "texts": [
+    "AIP MODEL STATE\nMODEL AIS\nENR 3.3 - 1\nENR 3.3 Other Routes\nENR 3.3.1 FRA Connecting routes\nInvented access restrictions stay unresolved.\nZAAA SID Final\nWaypoint\nZAAA FRA Departure Connecting Point Flight Plan\nZENAA (only during invented trial) ZENAB ZENAA-Z801-ZENAB-DCT\nZENAC ZENAA-DCT-ZENAC-DCT\nZENAD ZENAD ZENAD\n03 JAN 30\nAIRAC AMDT 003/30",
+    "AIP MODEL STATE\nMODEL AIS\nENR 3.3 - 2\n03 JAN 30\nAIRAC AMDT 003/30\nZAAB Arrival\nConnecting\nPoint\nZAAB STAR Initial Waypoint Flight Plan\nZENAE ZENAF DCT to ZENAE-Z802-ZENAF\nZENAG DCT to ZENAG-Z803-ZENAF\n(An invented multi-line restriction\ncontinues on this line.)",
+    "AIP MODEL STATE\nMODEL AIS\nENR 3.3 - 3\nZAAC Arrival Connecting Point Flight Plan\nZAA DCT ZAA\nZENAH DCT ZENAH\n03 JAN 30\nAIRAC AMDT 003/30"
+  ],
+  "profile": {
+    "country": "MODEL STATE",
+    "publisher": "MODEL AIS"
+  }
+}
