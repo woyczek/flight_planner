@@ -7580,6 +7580,20 @@
    "state": "todo"
   },
   {
+   "id": "Q-0224",
+   "fiche": "",
+   "app": "",
+   "question": "L'édition irlandaise en vigueur se convertit-elle encore avec tes corrections de ce soir de airnav_eaip (lignes de plus de 64 000 signes et <tr> imbriqué refusés) ?",
+   "context": "Un essai sur ton original, comme celui de 10 h 26 (« Oui, elle se convertit »), mais sur ta branche actuelle : tes corrections du soir ajoutent deux refus. Si l'édition réelle en contient un, la prise irlandaise est refusée entière et le fichier en place reste. La lecture irlandaise ne monte dans un train qu'après cette réponse.",
+   "options": [
+    "Oui, elle se convertit",
+    "Non, refusée",
+    "Je n'ai pas pu l'essayer"
+   ],
+   "since": "2026-12-04",
+   "state": "todo"
+  },
+  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
@@ -7894,24 +7908,33 @@
    "file": "tests/test_procedure_delivery_contract.py",
    "question": "Ton essai de contrat interdit les branchements prévus : l'essai sur le lecteur espagnol de production refuse qu'es-prose lise par proc_departure_constraints (branchement de l'Espagne) ; la liste AUTHOR_LAYOUTS refuse le nom significant-star dans LAYOUTS ou au registre (branchement de la Pologne) ; elle nomme aussi les formes d'approche sans annexe (Italie).",
    "closes": "Ton essai accepte ces trois branchements, et refuse toujours ce qu'il protège d'autre.",
-   "state": "todo",
-   "blocks": "Les branchements de l'Espagne et de la Pologne (pas l'entrée de tes lecteurs dans v3)."
+   "state": "taken",
+   "blocks": "Les branchements de l'Espagne et de la Pologne (pas l'entrée de tes lecteurs dans v3).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T21:03:04Z"
   },
   {
    "id": "Q-0204",
    "file": "tools/proc_departure_constraints.py",
    "question": "Le lecteur construit toutes les tables avant d'appliquer son plafond : 9 999 en-têtes « SALIDA » prennent 3,8 s avant le refus. Réserve de Sécurisation.",
    "closes": "Les en-têtes sont comptés d'abord ; au-delà du plafond, le refus vient avant toute construction, avec un essai.",
-   "state": "todo",
-   "blocks": "Le branchement de l'Espagne (premier appelant de ce lecteur)."
+   "state": "taken",
+   "blocks": "Le branchement de l'Espagne (premier appelant de ce lecteur).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T21:03:05Z"
   },
   {
    "id": "Q-0205",
    "file": "frame/aerodb/sources/hungarocontrol.json",
    "question": "frame/aerodb/sources/hungarocontrol.json : le profil lit LH_ENR_4_4_1_en.pdf, que la table des références ne nommait pas. La ligne a été ajoutée d'après le profil. Si l'atlas des sources ne nomme pas cet original, sa prochaine régénération la retire et un cas redevient rouge.",
    "closes": "Une régénération de ta main garde la ligne de LH_ENR_4_4_1_en.pdf dans la table des références.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui ; ta prochaine régénération de la table des références."
+   "state": "taken",
+   "blocks": "Rien aujourd'hui ; ta prochaine régénération de la table des références.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T21:03:06Z"
   },
   {
    "id": "Q-0207",
