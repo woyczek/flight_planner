@@ -180,16 +180,22 @@ function markSel(body) {
   });
 }
 /** Fait défiler le corps de la feuille, et lui seul, pour montrer el : jamais `scrollIntoView`, qui fait défiler tous les ancêtres défilables (la page,
- *  le volet de la vue double) et pousse la feuille hors de l'écran — « sizing vertical non recalculé », refus de recette de SOG-0163. */
-function showIn(body, el) {
+ *  le volet de la vue double) et pousse la feuille hors de l'écran — « sizing vertical non recalculé », refus de recette de SOG-0163.
+ *  keep : la ligne choisie, qui reste entière sous la pile collée — le défilement s'arrête à son haut, la fiche se lit dessous en
+ *  faisant défiler (SOG-0803, l'ergonome : la ligne choisie passait sous la pile quand sa fiche était plus haute que la place). */
+function showIn(body, el, keep) {
   if (!body || !el) return;
   const b = body.getBoundingClientRect(),
     r = el.getBoundingClientRect(),
     st = body.querySelector(
       '.mp-lv-wrap[data-wide="0"] .mp-lv-stack'), // au téléphone la pile reste collée en haut : la fiche se lit dessous
     top = b.top + (st ? st.getBoundingClientRect().height + 6 : 0);
-  if (r.height > b.bottom - top || r.top < top) body.scrollTop += r.top - top; // le haut de la fiche sous la pile
-  else if (r.bottom > b.bottom) body.scrollTop += r.bottom - b.bottom;
+  let d = 0;
+  if (r.height > b.bottom - top || r.top < top) d = r.top - top; // le haut de la fiche sous la pile
+  else if (r.bottom > b.bottom) d = r.bottom - b.bottom;
+  if (keep) d = Math.min(d, Math.floor(keep.getBoundingClientRect().top -
+    top)); // jamais au-delà du haut de la ligne choisie (pixel entier, vers le bas)
+  if (d) body.scrollTop += d;
 }
 /** La fiche écrite (et la date de la base, quand AeroDB la donne). */
 /** Une fiche d'espace ouverte sur un téléphone : les notes de la carte sous le volet se replient (elles coupaient la fiche), elles reviennent à sa fermeture (SOG-0364). */
@@ -203,7 +209,9 @@ function fillCard(card, a) {
   const html = spaceCardHtml(a);
   if (card.innerHTML !== html) card.innerHTML = html; // écrite seulement si elle change (un second passage ne la fait pas clignoter)
   card.hidden = false;
-  showIn(S.dbodyEl, card); // la fiche sous le graphique : le corps de la feuille la montre
+  showIn(S.dbodyEl, card, S.dbodyEl?.querySelector(
+    '.mp-lv-list li[data-open="1"]'
+  )); // la fiche sous le graphique : le corps de la feuille la montre, sa ligne entière au-dessus (SOG-0803)
   if (innerWidth < 1000 && innerHeight > innerWidth && S.sh && S.sh.pos ===
     'default'
   ) { // un téléphone : la fiche ouverte, la feuille prend la hauteur de son contenu ; si elle déborde encore, la position agrandie (la moitié de la vue au plus, SOG-0364)
