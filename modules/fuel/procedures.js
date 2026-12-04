@@ -1542,10 +1542,14 @@ export function createProcedures(host) {
     });
   }
   /** Clé de ce que montrent les lignes : choix, terrains, vol démarré ; changée, sync redessine. */
-  // SOG-0822 : ce que le chemin fait des fiches (host.uses) — connu après la lecture des procédures du vol, la ligne de source le suit
-  const rowsKey = () => JSON.stringify([host.key(), !!host.flight().started?.at, icaoOfSide('dep'), icaoOfSide('arr'), host.uses?.() ||
-    null
-  ]);
+  const rowsKey = () => JSON.stringify([host.key(), !!host.flight().started?.at, icaoOfSide('dep'), icaoOfSide('arr')]);
+  /** SOG-0822 : ce que le chemin fait des fiches (host.uses), connu après la lecture des procédures du vol : changé seul, il ne change que
+   *  les mots des lignes (la source d'une fiche lue en partie, procNoLink) — les deux côtés sont repeints de leurs derniers modèles, rien
+   *  n'est redemandé à aerodb (SOG-0377 c, F234 : un choix de SID ne relit pas le terrain d'arrivée). */
+  const usesKey = () => JSON.stringify(host.uses?.() || null);
+  let usesDrawn = '';
+  /** render(KEPT) : les deux côtés de leurs derniers modèles (keptModels), sans rien demander à aerodb ; un côté jamais lu l'est. */
+  const KEPT = 'kept';
   /** Dessine la carte : à Route avant le départ, à Départ une fois le vol démarré (rien n'est verrouillé : départ et arrivée restent
    *  modifiables). Asynchrone (aerodb) ; la dernière demande seule est dessinée. SOG-0377 (c) : `only` ('dep' | 'arr') — un choix sur ce
    *  côté : l'autre reprend son dernier modèle (keptModels), sans rien redemander à aerodb sur son terrain. */
@@ -1566,6 +1570,7 @@ export function createProcedures(host) {
       delete other.dataset.struct;
     }
     key = rowsKey();
+    usesDrawn = usesKey();
     drawnWind = windKey(); // SOG-0377 (b) : le vent de chaque côté à ce dessin
     if (!box) return;
     // SOG-0345 (photo du 14/11 : le bloc réduit à son titre au téléphone) : chaque côté se peint dès que SON modèle est là ; ce que
@@ -1631,6 +1636,7 @@ export function createProcedures(host) {
   function sync() {
     adoptOnce();
     if (key !== rowsKey()) render();
+    else if (usesDrawn !== usesKey()) render(KEPT);
   }
   /** SOG-0438 : une fois par couple de terrains du vol (la page rouverte), la lecture de procédures que le lanceur fait encore pour le
    *  départ ou l'arrivée est retrouvée (aerodb.adoptProcRead) et suivie comme une lecture lancée ici : le paquet du Royaume-Uni par
