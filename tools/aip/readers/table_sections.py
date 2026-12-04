@@ -4,6 +4,7 @@ from aip.common import Refusal,lines_of
 from aip import pdf_tables as base
 from aip.readers.marked_sections import _page
 from aip.native_columns import _validated
+from aip.reading_json import segment_size
 
 FAMILY='table_sections'
 MAX_PAGES=604
@@ -166,7 +167,7 @@ def read(texts,profile,*,native=None):
                         if field in e:e[field]=_page(e[field],indices)
                     for cell in e.get('columns',[]):cell['page']=_page(cell['page'],indices)
                     for origin in e.get('minimumOrigins',{}).values():origin['page']=_page(origin['page'],indices)
-            used+=len(dump(v))+bool(i)
+            used+=(segment_size(v) if key=='segments' else len(dump(v)))+bool(i)
             if used>MAX_OUTPUT_CHARS:fail('too-many-objects','reading output bound')
     if used>MAX_OUTPUT_CHARS:fail('too-many-objects','reading output bound')
     return got
