@@ -14752,3 +14752,78 @@ def a435(c):
     c.eq([m for m in marks if m in everything], [], 'no document of the device and nothing in localStorage carries them: nothing to a file or to the data repository', what='device')
     c.eq([u for u, body in bodies if any(m in body for m in marks)], [], 'no request carries them', what='requests')
     c.check_errors()
+
+
+_A436 = {
+    'what': {'log': ['Mon journal des vols', 'My flight log', 'Mein Flugbuch', 'Mi diario de vuelos'],
+             'fleet': ['Flotte de la compagnie', 'Airline fleet', 'Flotte der Fluggesellschaft', 'Flota de la aerolínea'],
+             'airline': ['Compagnie', 'Airline', 'Fluggesellschaft', 'Aerolínea']},
+    'say': {'fr': 'Travail non gardé : {w}. Il sera perdu si la page se ferme. Le stockage de cet appareil est plein. Libérez de la place dans Réglages › Données hors ligne.',
+            'en': 'Work not kept: {w}. It will be lost if the page closes. This device’s storage is full. Free up space in Settings › Offline data.',
+            'de': 'Arbeit nicht gesichert: {w}. Sie geht verloren, wenn die Seite geschlossen wird. Der Speicher dieses Geräts ist voll. Schaffen Sie Platz unter Einstellungen › Offline-Daten.',
+            'es': 'Trabajo no guardado: {w}. Se perderá si se cierra la página. El almacenamiento de este dispositivo está lleno. Libere espacio en Ajustes › Datos sin conexión.'},
+}
+
+
+@case('A436', "The website's pages (SOG-0828): a « Save » that the browser refuses (journal, fleet, airline) is said at once with the « work not kept » sentence; the preview or the fields stay, also after leaving the page, until a write succeeds or they are given up", 'A',
+      tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0828 (the ergonomist, 4 Dec 2026): « Enregistrer » without a catch (journal, fleet, airline): said with the existing sentences of SOG-0606 lot B (« Non gardé »), no new word; a fabricated refused write must be said on screen')
+def a436(c):
+    lang = c.lang
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    said = lambda kind: norm(_A436['say'][lang].format(w=_A436['what'][kind][i]))
+    # the refusal is invented: the browser's store throws « full » for the three documents of the module while the flag is set
+    c.context.add_init_script("""const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, ...a) {
+        if (window.__refuse && /site_log\\.json|airline\\/fleet\\.json|airline\\/settings\\.json/.test(JSON.stringify([v, a]))) throw new DOMException('invented refusal', 'QuotaExceededError'); return put.call(this, v, ...a) }""")
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.open('website', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-kind=\"log\"] textarea')", timeout=20000, what='the cards')
+    held = lambda: [norm(x) for x in c.js('window.SogFrame.memoryOnlyList()')]
+    press = lambda sel: c.js("s => document.querySelector(s).click()", sel)
+
+    def preview(kind, text):
+        c.page.fill(f'[data-kind="{kind}"] textarea', text)
+        press(f'[data-kind="{kind}"] [data-do="read"]')
+        c.until(f"!!document.querySelector('[data-kind=\"{kind}\"] [data-do=\"apply\"]')", timeout=10000, what=f'the preview ({kind})')
+
+    def refused(sel, kind):
+        c.js("() => { window.__notes.length = 0; window.__refuse = true }")
+        press(sel)
+        c.until("window.__notes.length > 0", timeout=10000, what=f'the refusal is said ({kind})')
+        c.wait(300)
+        c.eq([norm(x) for x in c.js('window.__notes')], [said(kind)], 'one note: the « work not kept » sentence, no text of the browser', what=f'said {kind}')
+        c.eq(held(), [_A436['what'][kind][i]], 'the frame holds it as a work not kept', what=f'held {kind}')
+
+    preview('log', _A435_LOG)
+    kept = c.text('[data-kind="log"]')
+    refused('[data-kind="log"] [data-do="apply"]', 'log')
+    c.ok(c.count('[data-kind="log"] [data-do="apply"]') == 1 and not c.doc('pilot/ABC/site_log.json'), '', 'the preview stays, nothing was written', what='stays')
+    if lang == 'fr':
+        c.shot(f'A436_{c.width}_fr_refuse.png')
+    c.page.evaluate("location.hash = '#flightlog'")
+    c.until("!document.querySelector('[data-kind=\"log\"]')", timeout=15000, what='the page left')
+    c.page.evaluate("location.hash = '#website'")
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=20000, what='the preview comes back with the page')
+    c.js("() => { window.__refuse = false; document.querySelectorAll('.f-note button').forEach(b => b.click()) }")
+    press('[data-kind="log"] [data-do="apply"]')
+    got = c.until_doc('pilot/ABC/site_log.json', lambda d: bool(d and d.get('entries')), what='written once the browser accepts', timeout=10000)
+    c.eq(len(got['entries']), 1, 'the row of the preview', what='written')
+    c.until("window.SogFrame.memoryOnlyList().length === 0", timeout=5000, what='released by the confirmed write')
+    c.eq(c.count('[data-kind="log"] [data-do="apply"]'), 0, 'the preview is gone', what='gone')
+    # the fleet, then given up
+    preview('fleet', _A435_FLEET)
+    refused('[data-kind="fleet"] [data-do="apply"]', 'fleet')
+    press('[data-kind="fleet"] [data-do="cancel"]')
+    c.eq(held(), [], '« Cancel » gives it up: nothing is held any more', what='given up')
+    # the airline (edited on a computer screen)
+    c.js("() => { window.__refuse = false }")
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.until("!!document.querySelector('[data-a=\"name\"]')", timeout=10000, what='the airline card as a form')
+    c.page.fill('[data-a="name"]', 'Compagnie inventée')
+    refused('[data-do="airline"]', 'airline')
+    c.eq(c.js("document.querySelector('[data-a=\"name\"]').value"), 'Compagnie inventée', 'the fields keep what was typed', what='fields')
+    c.js("() => { window.__refuse = false }")
+    press('[data-do="airline"]')
+    got = c.until_doc('airline/settings.json', lambda d: bool(d and d.get('name') == 'Compagnie inventée'), what='the airline written', timeout=10000)
+    c.until("window.SogFrame.memoryOnlyList().length === 0", timeout=5000, what='released')
+    c.check_errors()

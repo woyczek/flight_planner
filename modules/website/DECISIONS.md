@@ -66,3 +66,6 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   (`String(e.message)`: « columns: date, duration, … », « Unexpected token … »). Four sentences by code: `columns`; any other failure
   (log, fleet); `kept`, the file already saved that cannot be read, found by `keptLog` / `keptFleet` before the merge. « Nothing
   readable » is unchanged. A saved file that is damaged no longer breaks the « kept » line of its card.
+- **4 Dec 2026 — a refused « Save » is said** (SOG-0828, second commit, the ergonomist; case A436): `apply()` and `saveAirline()` had no
+  `catch`: nothing on screen, and the « kept » line already showed what was not written. The sentences are SOG-0606's (« Travail non
+  gardé »), named after the card's title; no new word. The record is replaced only after a confirmed write.

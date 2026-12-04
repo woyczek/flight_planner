@@ -1187,8 +1187,9 @@
   // l'avertissement du NAVIGATEUR (beforeunload, le même gestionnaire que celui de ctx.unsaved, plus bas) est armé à la fermeture et au rechargement ; sans déclaration, il ne l'est jamais. Le cadre ne pose aucune question au changement de module
   // (celui qui va aux Réglages libérer de la place ne doit rien voir) et le démontage d'un module ne relâche rien : c'est le module qui relâche. `quoi` : { fr, en, de, es } ou les quatre textes.
   const memoryHeld = new Set();
+  let memorySaid = 0;
 
-  function memoryOnly(what, e) {
+  function memoryOnly(what, e, o = {}) {
     const row = Array.isArray(what) ? what : what && typeof what === 'object' ? [what.fr, what.en, what.de, what.es] : [what, what, what,
         what
       ],
@@ -1199,11 +1200,17 @@
       };
     memoryHeld.add(item);
     paintStatus(); // la ligne, le point du ⚙ et la pastille : tout de suite, sans rechargement
+    // SOG-0828 : `say` — le geste du pilote vient d'être refusé (« Enregistrer ») : la phrase de la pastille est dite tout de suite, elle part avec le relâchement
+    const said = o.say ? `unsaved-${++memorySaid}` : '';
+    if (said) notify(unsavedNote(item), 'err', {
+      key: said
+    });
     let done = false;
     return () => {
       if (done) return;
       done = true;
       memoryHeld.delete(item);
+      if (said) dismissNote(said);
       paintStatus(); // le signe part dès que tout est écrit, sans rechargement
     };
   }
