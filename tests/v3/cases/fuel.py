@@ -6297,8 +6297,8 @@ _F398_STUB = """(() => { let real; Object.defineProperty(window, 'AeroDB', { con
         stats: { pages: 2, rejected: 1, dropped: 1, reasons: [['no-text', 1]] } }); } catch (e) {}
       return db } } } }) })()"""
 # the sentences, written in clear (never read from the texts)
-_F398_REST = {'fr': 'lue en partie : le reste se lit sur la carte', 'en': 'read in part: the rest is read on the chart',
-              'de': 'teilweise gelesen: der Rest steht auf der Karte', 'es': 'leída en parte: el resto se lee en la carta'}
+_F398_REST = {'fr': 'lue en partie, non comptée dans la distance : voir la carte', 'en': 'read in part, not counted in the distance: see the chart',
+              'de': 'teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte', 'es': 'leída en parte, no contada en la distancia: ver la carta'}
 _F398_LONG = {'fr': 'lue en partie : point de sortie et niveaux ; tracé non lu, voir la carte',
               'en': 'read in part: exit point and levels; path not read, see the chart',
               'de': 'teilweise gelesen: Ausflugpunkt und Höhen; Verlauf nicht gelesen, siehe Karte',
@@ -6335,12 +6335,12 @@ def _f398_docs():
             star['id'], app['id'], sids[0]['id'], sids[1]['id'])
 
 
-@case('F398', 'A record read in part that is not a British departure says « lue en partie : le reste se lit sur la carte » (STAR and '
+@case('F398', 'A record read in part that is not a British departure says « lue en partie, non comptée dans la distance : voir la carte » (STAR and '
       'approach lines), never « point de sortie et niveaux »; the counts of a reading agree with their number, never « 1 procédures »', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0817 (the relay, 4 Dec 2026): procPartial (« point de sortie et niveaux ; tracé non lu, voir la carte ») is true only of the '
            'departure read in part in the British form, recognised on `partial` (read: exit and level; unread: path), never on the '
-           'country; every other record read in part writes « lue en partie : le reste se lit sur la carte »; « en partie » in the list '
+           'country; every other record read in part writes « lue en partie, non comptée dans la distance : voir la carte »; « en partie » in the list '
            'does not change; « 1 procédures lues sur 2 pages. 1 pages non lues » agrees by the mechanism of the frame')
 def f398(c):
     c.page.add_init_script(_F398_STUB)

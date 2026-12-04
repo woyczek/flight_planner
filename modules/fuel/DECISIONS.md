@@ -2822,7 +2822,7 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   - a British departure whose level was not read, since the long one would lie about the levels;
   - a conventional one with `radial-intercepts` or `turn-geometry` not read.
 
-  **Every other record read in part** writes `procPartialRest`: « lue en partie : le reste se lit sur la carte » (the relay's four sentences). It is written on the SID / STAR line and now also on the approach's line. The approach line wrote only its source before (`srcLabel`), so an approach read in part said nothing there. « en partie » in the list is unchanged (`procLabel`, SID and STAR; the approaches keep the frame's `labelOf`).
+  **Every other record read in part** writes `procPartialRest`: « lue en partie, non comptée dans la distance : voir la carte » (the ergonomist's four sentences, second rework below). It is written on the SID / STAR line and now also on the approach's line. The approach line wrote only its source before (`srcLabel`), so an approach read in part said nothing there. « en partie » in the list is unchanged (`procLabel`, SID and STAR; the approaches keep the frame's `labelOf`).
 
   **The counts of a reading** (procFetched, procFetchedPages, procRejected, procDropped) agree with their number by the frame's mechanism (`frame/lib/plural.js` `agree`, through `ctx.t`): marks in the template, never « (s) » on screen. « 1 procédures lues sur 2 pages. 1 pages non lues » is now « 1 procédure lue sur 2 pages. 1 page non lue ».
 
@@ -2835,3 +2835,5 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   - (b) `unread` path and source-instructions: the long sentence kept. It is green before and after, so it holds the order of the two lots.
 
   **Capture:** `F398_standard_390_fr_app_partial.png`, the STAR and the ILS of LIXT (invented) with their lines.
+
+  **Second rework (the ergonomist, 4 Dec 2026):** the short sentence said « le reste se lit sur la carte » and kept silent on the fact above: the record is not counted in the distance. It now says « lue en partie, non comptée dans la distance : voir la carte » / « read in part, not counted in the distance: see the chart » / « teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte » / « leída en parte, no contada en la distancia: ver la carta ». The word for the distance is the one Carburant already writes for that number (`TX.distance`, `rnone`): in German « Entfernung », not « Strecke » as first proposed. The long sentence of the British departure does not change. F398's expectations follow, written in clear.
