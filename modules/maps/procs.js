@@ -837,7 +837,11 @@ function sideText(side, kinds) {
     const id = side?.[key];
     if (!id) continue;
     const r = P[rec];
-    out.push(r ? procLabel(kind, r, id) : tt(TX.adProcLost, {
+    // SOG-0821 : l'approche choisie dit les conditions que sa carte imprime (chart_data, vrais seulement), comme sa ligne dans Carburant
+    const notes = kind === 'APP' && r ? [r.chart_data?.radar_condition_printed === true ? tt(TX.apRadarCond) : '', r.chart_data
+      ?.operating_conditions_printed === true ? tt(TX.apOpCond) : ''
+    ].filter(Boolean) : [];
+    out.push(r ? [procLabel(kind, r, id), ...notes].join(' · ') : tt(TX.adProcLost, {
       id: `${kind} ${nameOf(null, id) || id}`
     }));
     const tid = side?.[tkey];

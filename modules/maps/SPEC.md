@@ -540,6 +540,11 @@ view fits the procedures (`frameFlight`). Closing the pane from there with nothi
 / "Source APP" when both have one); any other address is never a link. A record without a public page (EAD, OCR, manual) has
 none, its document's name (`source.file`, else `ref`, `name`) in the row's `title`.
 
+**What the chart of the chosen approach prints** (SOG-0821, the ergonomist): on the arrival line, after the approach's label, « ·
+condition radar sur la carte » when `chart_data.radar_condition_printed` is true and « · conditions d’exploitation sur la carte » when
+`chart_data.operating_conditions_printed` is (AeroDB, SOG-0818; read in full or in part), `TX.apRadarCond` / `TX.apOpCond`, word for
+word Fuel's notes on the source line of the same approach. Noreg D367.
+
 - **What is read**: `aerodb.procedures(icao)` (the published records; never a doubt record: `PR.isDoubt`, status `doubt`, no
   name or `NONAME`, the rule of Fuel's lists), `aerodb.runways(icao)`, `aerodb.aerodromes({ icao })` (the axis, when nothing else
   names a runway), the flight's `route.procedures` through `proceduresOf`, and the aerodrome's METAR already known to the suite
