@@ -13,7 +13,8 @@ Rules covered
   * K1315 the source vector traces of a VFR chart (`tools/vfr_source_traces.py`, nothing registers it) and the reference line of its invented page.
   * K1327 the Hungarian profile of FRA points (`frame/aerodb/sources/hungarocontrol.json`) on its invented pages.
   * K1328 the RNAV pages with explicit NIL sections (`tools/aip/readers/marked_sections.py`, no profile names it); K1329 the raw cells of the points of an
-    ENR 4.4 (`tools/aip/spaced_point_cells.py`, nothing registers it).
+    ENR 4.4 (`tools/aip/spaced_point_cells.py`, nothing registers it). K1330 the compact, symbol and spaced tables with explicit NIL sections
+    (`tools/aip/readers/table_sections.py`, no profile names it).
 """
 import re
 import shutil
@@ -125,3 +126,9 @@ def ka_marked_sections(c):
       tags=('airways-readers', 'author-tests'), rule='SPEC § 5 octies, « Spaced point cells and referenced datum qualification »; invented pages only')
 def ka_point_cells(c):
     run(c, 'test_spaced_point_cells.py', 30)
+
+
+@case('K1330', 'Author tests, as written: compact, symbol and spaced RNAV tables with explicit NIL supplements (no profile names the family)', 'K', static=True,
+      tags=('airways-readers', 'author-tests'), rule='SPEC § 5 octies, « Compact, symbol and spaced tables with explicit NIL supplements »; invented pages only')
+def ka_table_sections(c):
+    run(c, 'test_table_sections.py', 37)

@@ -1,0 +1,185 @@
+{
+  "profile": {
+    "id": "modelais",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points",
+      "airways"
+    ],
+    "rank": "primary",
+    "cadence": "airac",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelais_xx_enr_{effective}_{deposit}.geojson",
+    "reader": "symbol_rnav",
+    "cases": [
+      "K800"
+    ],
+    "layout": {
+      "parts": [
+        "3.2"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "directionMode": "minimum-by-direction",
+      "directionLabels": [
+        "F",
+        "B"
+      ],
+      "directionColumns": [
+        280,
+        320,
+        320,
+        360
+      ],
+      "directionHeader": "Odd",
+      "directionAnchor": [
+        30000,
+        70,
+        150
+      ],
+      "pointWindow": [
+        80,
+        180
+      ],
+      "routeWindow": [
+        80,
+        180
+      ],
+      "tableStyle": "symbol",
+      "nilParts": [
+        "3.1"
+      ]
+    }
+  },
+  "texts": [
+    "AIP - XLAND\nENR 3.1 - 1\nAIRAC effective date 01 JAN 2026\nModel AIS - Test (A01/26)\nENR 3.1 ROTTE CONVENZIONALI ENR 3.1 CONVENTIONAL NAVIGATION ROUTES\nNIL NIL",
+    "AIP XLAND\nENR 3.2 Z801 - 1\nAIRAC effective date 12 NOV 2026\nModel AIS (A05/26)\n1 2 3 4 5 6\nZ801\n(RNAV 1)\n▲ ABCDE\n45°00'00''N 010°00'00''E\n000/180\n1.0\nFL 200\nFL 100\n▲ FGHIJ\n45°01'00''N 010°00'00''E"
+  ],
+  "native": [
+    {
+      "page": 2,
+      "width": 600,
+      "height": 800,
+      "words": [
+        {
+          "text": "Odd",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 100,
+          "bottom": 108
+        },
+        {
+          "text": "Z801",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 160,
+          "bottom": 168
+        },
+        {
+          "text": "ABCDE",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 200,
+          "bottom": 208
+        },
+        {
+          "text": "450000N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "FGHIJ",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 300,
+          "bottom": 308
+        },
+        {
+          "text": "450100N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "↓",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "FL110",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "↑",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "FL120",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 250,
+          "bottom": 258
+        }
+      ],
+      "rules": [
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 230
+        },
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 280
+        }
+      ]
+    }
+  ]
+}
