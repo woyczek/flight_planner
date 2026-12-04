@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Map, the spaces of a point: what the pilot unfolded stays unfolded** (SOG-0804, case D360) — « Aussi ici » opened, then a line tapped: the sheet grew, the list was written again as a new content and « Aussi ici » folded back. It now stays unfolded when the sheet changes size or the screen turns, and so does the « n more » of a space's card.
 - **Map, the spaces of a point: the chosen row stays whole under the graph when its card opens** (SOG-0803, case D359) — on a phone, a row tapped low in a long list, with a tall card (a D zone with its hours and remarks), went up under the sticky graph; the sheet now scrolls to show the card but never past the top of the chosen row, and the rest of the card is read by scrolling.
 - **The files of the Danish, Italian and Swiss NIL supplements are taken in** (AeroDB; cases K739, K1330): the reader has its line in the table of readers; no source profile changes family.
 - Add an unregistered compact/symbol/spaced RNAV supplement family reusing the existing route interpreters. Retain explicit NIL section evidence for the Danish, Italian and Swiss layouts without changing published leg direction/level facts or discarding mixed FRA prose. Thirty-seven invented tests prove common conversion, positions, continuations, provenance and input/output bounds. Source-profile switches, layout/schema registration and active publication remain separate.

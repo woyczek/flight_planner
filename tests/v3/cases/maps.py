@@ -1064,6 +1064,47 @@ def d359(c):
     if c.lang == 'fr':
         c.shot(f'D359_{c.design}_{c.width}_fr_last_line.png')
 
+
+# the state of « Aussi ici » and of the chosen line, read in the body of the sheet
+_D360_JS = """() => { const d = document.querySelector('.mp-lv-also'), li = document.querySelector('.mp-lv-list li[data-open="1"]');
+  return { also: d ? d.open : null, chosen: li ? (li.querySelector('.mp-lv-name') || li).textContent : null, n: document.querySelectorAll('.mp-lv-list li').length } }"""
+
+
+@case('D360', 'The list of the spaces of a point: « Aussi ici » unfolded by the pilot stays unfolded when the list is written again for the same point '
+      '(a line tapped and the sheet growing, the screen turned)', 'D', tags=('sheet', 'maps'), designs=('standard',), screens=False,
+      rule='SOG-0804 (the ergonomist, 4 Dec 2026): what the pilot unfolded stays unfolded when the list is written again for the same point, '
+           'whether the sheet changes size or the screen turns; an « Aussi ici » that folds without a gesture of the pilot is a lost state')
+def d360(c):
+    c.open('maps', flight=True, docs=[['cache/maps/ui.json', {'preset': 'low', 'layers': {}}, 'cache']], airspaces=D26_AS + D26_FLAT)
+    c.wait(1500)
+    tap_airspaces(c)
+    # the pilot unfolds « Aussi ici » (a tap on its summary)
+    xy = c.js("""() => { const s = document.querySelector('.mp-lv-also summary'); if (!s) return null; s.scrollIntoView({block: 'nearest'});
+        const b = s.getBoundingClientRect(); return [b.left + 40, b.top + b.height / 2] }""")
+    if not xy:
+        raise Fail('no « Aussi ici » in the list (the SIV, the FIR and the sector of D26_FLAT)', 'an « Aussi ici » to unfold')
+    c.page.mouse.click(xy[0], xy[1])
+    c.wait(400)
+    c.eq(c.js(_D360_JS)['also'], True, 'a tap on « Aussi ici » unfolds it', what='« Aussi ici » after the tap')
+    # then taps the last line of the list: its card opens, the sheet grows, the list is written again for its new size
+    xy = c.js("""() => { const body = document.querySelector('.mp-dbody'), li = [...document.querySelectorAll('.mp-lv-list li')].pop(),
+        st = document.querySelector('.mp-lv-wrap[data-wide="0"] .mp-lv-stack');
+        body.scrollTop += li.getBoundingClientRect().top - (st ? st.getBoundingClientRect().bottom : body.getBoundingClientRect().top) - 4;
+        const b = li.getBoundingClientRect(); return [b.left + 30, b.top + b.height / 2] }""")
+    c.page.mouse.click(xy[0], xy[1])
+    c.until("(() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden })()", what='the card of the tapped line')
+    c.wait(1500)                                                  # the sheet settles at its larger position (SOG-0364)
+    r = c.js(_D360_JS)
+    c.ok(r['chosen'], f'{r}', 'a line is chosen')
+    c.eq(r['also'], True, '« Aussi ici » is still unfolded after a line is tapped and the sheet grows (red before: folded by the list written again)',
+         what=f'« Aussi ici » after the tap on a line ({r})')
+    # the screen turns: the list is written again at the size of the landscape view, for the same point
+    c.page.set_viewport_size({'width': 844, 'height': 390})
+    c.wait(1500)
+    r2 = c.js(_D360_JS)
+    c.eq((r2['also'], r2['chosen'], r2['n']), (True, r['chosen'], r['n']), '« Aussi ici » still unfolded and the same line chosen after the screen turns',
+         what=f'after the turn ({r2})')
+
 @case('D12', 'Profile canvas: one level, no dots', 'D', tags=('maps',), screens=False,
       rule='L3: the profile drew two levels and green / orange dots at a step (24 Oct)')
 def d12(c):

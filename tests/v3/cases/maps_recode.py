@@ -4288,12 +4288,13 @@ def d131(c):
     # a heading keeps three lines, the rest is folded under « n more » (SOG-0462: one label per heading)
     many = c.js("""async () => { const L = await import('/modules/maps/lv.js'); return L.spaceCardHtml({ type: 'R', name: '61', lower: 'SFC', upper: 'FL115', act: 'AZBA', admin: 'CCER', info: '122.9', src: 'sia',
       hours: ['H24', 'MON-FRI 0700-1700', 'SAT 0800-1200'], rem: ['Remark one', 'Remark two', 'Remark three'] }) }""")
-    c.ok('<details>' not in many and 'MON-FRI 0700-1700' in many and 'Remark two' in many and many.count('<li>') >= 7, many[:300], 'hours and remarks as published, three lines or fewer under each heading: nothing is folded (SOG-0462, one label per heading)')
+    # the folded part is read by its tag, « <details » (SOG-0804: it carries data-keep="more:…", kept unfolded through a rewrite)
+    c.ok('<details' not in many and 'MON-FRI 0700-1700' in many and 'Remark two' in many and many.count('<li>') >= 7, many[:300], 'hours and remarks as published, three lines or fewer under each heading: nothing is folded (SOG-0462, one label per heading)')
     # AeroDB gives up to twelve lines of hours and twelve of remarks: the frank line and the activation stay in the seven lines shown
     big = c.js("""async () => { const L = await import('/modules/maps/lv.js'); return L.spaceCardHtml({ type: 'R', name: '61', lower: 'SFC', upper: 'FL115', act: 'AZBA', admin: 'CCER', info: '122.9', src: 'sia',
       hours: Array.from({ length: 12 }, (_, i) => 'HOURS ' + i), rem: Array.from({ length: 12 }, (_, i) => 'REM ' + i) }) }""")
-    shown = big.split('<details>')[0]
-    c.ok(re.search(r'(not known|non connue|unbekannt|no conocida)', shown) and 'AZBA' in shown and 'HOURS 0' in shown and '<details>' in big, shown[:300], 'with twelve lines of hours and of remarks the frank line, the activation and the first hours stay in the part shown (three lines per heading, the rest folded)')
+    shown = big.split('<details')[0]
+    c.ok(re.search(r'(not known|non connue|unbekannt|no conocida)', shown) and 'AZBA' in shown and 'HOURS 0' in shown and '<details data-keep="more:61">' in big, shown[:300], 'with twelve lines of hours and of remarks the frank line, the activation and the first hours stay in the part shown (three lines per heading, the rest folded)')
 
 
 _CLASSES_JS = """() => { const m = document.querySelector('[data-module="maps"] .mp-map'), k = m && m.dataset.kept ? JSON.parse(m.dataset.kept) : null;
@@ -10191,13 +10192,14 @@ def d279(c):
     c.eq(r['n'], {'hours': 2, 'rem': 2, 'nat': 1, 'auth': 1}, 'each heading is written once in the visible part and once more over what is folded: never once per line', what=str(r['n']))
     f = r['few']
     c.eq([f.count(r['lbl']['hours']), f.count(r['lbl']['rem']), f.count('<li>')], [1, 1, 3], 'two hours and one remark: one label each, three lines in lists, nothing folded', what=f[:400])
-    c.ok('<details>' not in f, f[:300], 'nothing is folded when each heading has three lines or fewer')
+    # the folded part is read by its tag, « <details » (SOG-0804: it carries data-keep="more:…")
+    c.ok('<details' not in f, f[:300], 'nothing is folded when each heading has three lines or fewer')
     h = r['full']
     pos = [h.index(r['lbl'][k]) for k in ('nat', 'auth', 'hours', 'rem')]
     c.ok(pos == sorted(pos), str(pos), 'the order: nature of the hazard, authority and conditions, hours, remarks')
-    vis = h.split('<details>')[0]
+    vis = h.split('<details')[0]
     c.ok('H1' in vis and 'H3' in vis and 'H4' not in vis and 'R3' in vis and 'R4' not in vis, vis[:500], 'three lines of a heading are shown, the others are folded')
-    c.ok('H4' in h.split('<details>')[1] and 'R6' in h.split('<details>')[1], h[-400:], 'the folded lines are under « n more », in the order of their headings')
+    c.ok('H4' in h.split('<details')[1] and 'R6' in h.split('<details')[1], h[-400:], 'the folded lines are under « n more », in the order of their headings')
     c.ok('<b>x</b>' not in h and '&lt;' not in h.replace('&lt;', '&lt;') or '<b>x</b>' not in h, h[:200], 'a tag in a line is not kept')
     c.ok(not re.search(r'undefined|null', r['bare']) and r['lbl']['hours'] not in r['bare'] and r['lbl']['rem'] not in r['bare'], r['bare'][:200], 'a record with no heading writes none')
     # SOG-0789 (time 1, the ergonomist): the dates of the line « Source : … » (the text's, the base's cycle) in the writing of the suite,
