@@ -485,10 +485,14 @@ def k778(c):
     class Job:
         def __init__(self):
             self.steps = []
+            self.lines = []
             self.cancelled = lambda: False
 
         def step(self, *a):
             self.steps.append(a)
+
+        def log(self, line):      # as regen_jobs.Job: « take » hands its journal to the door of the EAD (SOG-0825)
+            self.lines.append(str(line))
     ctx = lambda secrets, data: {'data': data, 'secrets': secrets, 'today': datetime.date(2026, 11, 30)}
     st = _ead_run(c, call=lambda d, s: V.run(Job(), good, ctx(s, d)))
     c.eq((st[0]['ok'], st[0]['n'], st[0]['zone'], len(st[0]['documents']), st[2], [n for n in st[1] if n.startswith('sia/') or n.startswith('local/')]), (True, 4, 'lt', 4, [], []), '« status »: four documents, nothing asked of the EAD (no library built), nothing written', what='status')
