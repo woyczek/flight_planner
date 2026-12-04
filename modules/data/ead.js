@@ -80,6 +80,12 @@ const routesLine = item => {
     unread: unread.join(', ')
   });
 };
+/** La phrase datée d'une suspension en cours. */
+const suspendedLine = () => tt(TX.ead.suspended, untilOf(eadBlocked()));
+/** SOG-0820 : pendant une suspension, le compte ne promet rien : ce qu'il y a à lire (un jeu installé : ce qu'une nouvelle lecture reprendra), puis la phrase de la suspension telle qu'elle se dit ailleurs. */
+const suspendedCount = (n, inst) => [tt(n === 1 ? (inst ? TX.ead.againOne : TX.ead.toReadOne) : (inst ? TX.ead.again : TX.ead.toRead), {
+  n
+}), suspendedLine()].join(' ');
 /** Le bloc de la fiche : l'état du jeu installé, le compte avant le geste, le bouton (ou son avancement), ce que le dernier geste a dit. */
 export function eadHtml(id, zone, item) {
   const e = E(),
@@ -96,13 +102,14 @@ export function eadHtml(id, zone, item) {
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
     <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
-    <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
+    <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : eadBlocked() ? suspendedCount(n, inst) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : !noAccess && eadBlocked() ? `
+    <p class="f-muted" data-ead-count>${esc(suspendedLine())}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
 ${tick ? `
     <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}" disabled>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>
     <p class="f-muted" data-ead-notpersonal>${esc(tt(TX.xp.reason.notPersonal))}</p>` : ''}${noAccess ? `
-    <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : eadBlocked() || tick ? '' : `
-    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle ? '' : ' disabled'}>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>`}`}${msg ? `
+    <p data-ead-noaccess><a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a></p>` : tick ? '' : `
+    <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}"${idle && !eadBlocked() ? '' : ' disabled'}>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>`}`}${msg ? `
     <div class="f-muted d-zmsg" data-ead-msg data-level="${esc(msg.level)}">${msg.lines.map(l => `<p data-line>${l}</p>`).join('')}</div>` : ''}</div>`;
 }
 /** Une phrase du dernier geste (déjà échappée : une ligne peut porter le lien du panneau des clés). */
@@ -255,12 +262,14 @@ function planOf(r) {
 /** Les zones de la couverture dont une source se lit avec l'EAD (l'index généré le dit). */
 const eadZones = () => [...new Set(sourcesIndex().filter(x => x.intake[0] === 'ead' && (S.d?.cov?.ids || []).includes(x.zone)).map(x => x
   .zone))].slice(0, 60);
+/** SOG-0820 : le plan disait « suspendu » et le moment est passé : il se relit (lu une fois par montage, la fiche d'une page restée ouverte disait « suspendu » pour toujours). */
+const suspensionOver = u => !!u && u.blockedSeconds > 0 && Date.now() >= u.at + u.blockedSeconds * 1000;
 /** Lit le plan de l'EAD une fois par montage (et après une lecture) : le compte est-il configuré, que lirait « Mettre à jour » ; rien n'est demandé sans lanceur, sans zone EAD ou quand le poste est occupé. */
 export async function wantEadPlan(force = false) {
   const me = S,
     zones = eadZones(),
     e = E();
-  if (!S.ctx.launcher || !zones.length || busyNow() || (e.updAsked && !force)) return;
+  if (!S.ctx.launcher || !zones.length || busyNow() || (e.updAsked && !force && !suspensionOver(S.ead.upd))) return;
   e.updAsked = true;
   let final = null;
   try {
@@ -281,6 +290,8 @@ export async function wantEadPlan(force = false) {
   const pl = final?.state === 'done' ? planOf(final.result) : null;
   if (!pl) return void(e.updAsked = false); // rien de lisible (poste occupé, verbe absent) : on redemandera
   S.ead.upd = pl;
+  if (pl.configured && pl.blockedSeconds > 0) setTimeout(() => S === me && wantEadPlan(), Math.min(pl.blockedSeconds, 86400) * 1000 +
+    500); // à la fin de la suspension, même sans geste
   renderBuild();
 }
 /** Le compte EAD est-il configuré ? true / false ; null tant que le plan n'est pas lu. */

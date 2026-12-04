@@ -357,6 +357,9 @@ export const TX = {
       'Documentos leídos con el EAD el {dep}. Última enmienda leída: {amd}.'
     ],
     reread: ['Relire avec l’EAD', 'Read again with the EAD', 'Erneut mit dem EAD lesen', 'Releer con el EAD'],
+    // SOG-0820 : pendant une suspension, les documents à lire (la phrase `suspended` suit)
+    toRead: ['{n} documents à lire.', '{n} documents to read.', '{n} Dokumente zu lesen.', '{n} documentos por leer.'],
+    toReadOne: ['1 document à lire.', '1 document to read.', '1 Dokument zu lesen.', '1 documento por leer.'],
     again: ['Une nouvelle lecture reprendra les {n} documents.', 'A new reading will read the {n} documents again.',
       'Eine neue Lesung liest die {n} Dokumente erneut.', 'Una nueva lectura volverá a leer los {n} documentos.'
     ],

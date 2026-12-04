@@ -13704,7 +13704,7 @@ def l208(c):
               'Das EAD-Lesen dieser Aktualisierung hat seine Grenze erreicht: der Rest wartet auf die nächste Aktualisierung.', 'La lectura del EAD de esta actualización ha alcanzado su límite: el resto esperará a la próxima actualización.')
     c.eq([[norm(x) for x in out['lines']], out['level'], out['stopped']], [[norm(limit), norm(res_lines[1]), norm(W(f'Non tenté : {CZ}.', f'Not tried: {CZ}.', f'Nicht versucht: {CZ}.', f'No intentado: {CZ}.'))], 'warn', ''], 'a limit of the sub-phase says the rest waits for the next update, and not the refusal of the host (no 24 h)', what='limit')
     plan['budget'] = False
-    # ---- the suspension after a refusal of the host (`blockedSeconds`): the plan and the card say until when, no gesture is offered
+    # ---- the suspension after a refusal of the host (`blockedSeconds`): the plan and the card say until when; the gesture of the update is off, the one of the block drawn off (SOG-0820)
     c.js("(t) => { window.__now = Date.now; Date.now = () => t * 1000 }", t0)
     plan['blocked'] = 5 * 3600
     plan_now()
@@ -13712,7 +13712,7 @@ def l208(c):
     c.eq(txt('[data-ead-plan]'), norm(suspended + ' ' + unread2), 'the plan says « Accès EAD suspendu jusqu\'au {jour} à {heure} après un refus. Non lu : … » while the launcher keeps the refusal, and no connection sentence', what='suspended plan')
     c.js("() => { const q = document.querySelector('[data-sheet] [data-act=back], [data-sheet] [data-back]'); q && q.click() }")
     open_sheet('lt')
-    c.eq([txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])'), c.count('[data-sheet] [data-act=ead-take]')], [norm(suspended_src), 0, 0], 'the card says the access is suspended until when, offers neither « Mettre à jour ce pays » nor « Lire avec l\'EAD »', what='suspended card')
+    c.eq([txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])'), c.count('[data-sheet] [data-act=ead-take]:not([disabled])'), c.count('[data-sheet] [data-act=ead-take][disabled]')], [norm(suspended_src), 0, 0, 1], 'the card says the access is suspended until when, offers neither « Mettre à jour ce pays » nor « Lire avec l\'EAD », drawn off', what='suspended card')
     c.js("() => { Date.now = window.__now }")
     plan['blocked'] = 0
     # ---- no account: the regime, the line under the button, the link of the keys, the plan
@@ -15466,3 +15466,155 @@ def l228(c):
     said, got = gesture('[data-act=sheet-update]', told)
     c.ok(norm(_L227_ZONE[c.lang]['build']) in said, said[-400:], 'while it builds: « Construction de la zone… »')
     _l227_says(c, got, ('title', 'thread'), 'after the update')
+
+
+@case('L229', 'Données, a country read with the EAD while the access is suspended after a refusal: the block of its source says the documents there are to read and until when the access is suspended '
+      '(« 4 documents à lire. Accès EAD suspendu jusqu’au {jour} à {heure} après un refus. », and the singular), never that they will be read; the access readable, it keeps « seront lus ». '
+      'A set already installed keeps « Une nouvelle lecture reprendra les {n} documents. » followed by the same sentence. In both states of the block the gesture (« Lire » or « Relire avec l’EAD ») is drawn off, the sentence just above it; the end of the suspension brings back the button, '
+      'and rereads only the local plan of the launcher. A country never built keeps « Mettre à jour ce pays » on, with « {source} : accès EAD suspendu jusqu’au … après un refus, non lu. » under its line', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0820 (ii) (the ergonomist, 4 Dec 2026): « Accès suspendu 24 h : le bloc ne dit plus « seront lus » ; il dit les documents à lire et jusqu’à quand l’accès est suspendu, avec les mots que la suspension emploie déjà ailleurs dans Données »')
+def l229(c):
+    # THE WORLD OF THIS CASE IS INVENTED: the outlines, names and packs are those of the repository; every state of the launcher (zones, sources, installed set, plan, suspension, tick) is made up here.
+    # Nothing is read from data/ nor asked of any host. The states mounted are ones the launcher produces (tools/regen/base_state.py): « source-missing » only on a zone that IS built (without points).
+    import datetime
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    plan = {'blocked': 0}
+    srcs = (('anslt', 'lt', 'Oro navigacija (ANS Lituanie)', 4), ('anscr', 'cz', 'ANS CR (AIP Tchéquie)', 1), ('enav', 'it', 'ENAV (AIP Italie)', 2))
+    laid = {'effective': '2026-10-01', 'deposited': '2026-10-02', 'cycle': '2026-10-01', 'state': 'in-force', 'expires': None, 'name': 'enav_it_enr_20261001_20261002.geojson'}   # the set of Italy, installed before
+    built = {'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+
+    def ead_plan(args):
+        ok = not plan['blocked']
+        return {'ok': True, 'configured': True, 'blockedSeconds': plan['blocked'], 'current': '2026-11-26', 'sources': [{'source': s, 'zone': z, 'documents': ['d'] * n, 'state': 'to-read' if ok else 'blocked'} for s, z, _nm, n in srcs],
+                'documents': 7 if ok else 0, 'zones': 3 if ok else 0, 'requests': 15 if ok else 0, 'seconds': 29 if ok else 0, 'over': 0, 'overSources': []}
+
+    def tweak(world):
+        for s, z, _nm, _n in srcs:      # built on this workstation without points: the source is still to be read; Italy is built with its installed set
+            world['zs'][z] = {**(_zst('up-to-date') if z == 'it' else _zst('stale', {'code': 'source-missing', 'source': s}, buildable=False)), **built}
+        world['zs']['cz'] = {**_zst('never-built', {'code': 'never-built'}, buildable=True), 'builtCycle': None, 'builtAt': None}   # Czechia has never been built: the button builds what needs no EAD
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = {z: _l89_item(s, 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), [z], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for s, z, nm, _n in srcs}
+            its['it'] = _l89_item('enav', 'hand', {'state': 'done', 'cycle': '2026-10-01', 'at': '2026-10-02T09:00:00Z'}, (1, 1), (0, 0, 1), ['it'], None, {'link': '', 'expected': [], 'inDownloads': []}, ['ENAV (AIP Italie)'] * 4)
+            its['it']['set'] = {'inForce': laid, 'next': None}
+            res['items'] = [i for i in res['items'] if i['id'] not in {x[0] for x in srcs}] + list(its.values())   # one item per source: the invented one
+            z = args.get('zone')
+            if z in its:
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [its[z]], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
+    st['ead_plan'] = ead_plan
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': {s: z for s, z, _nm, _n in srcs}[a['source']], 'n': {s: n for s, _z, _nm, n in srcs}[a['source']], 'documents': ['a.pdf']}
+    plan_now = lambda: c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+    txt = lambda sel: norm(c.text(sel))
+    block = lambda s: f'[data-sheet] [data-ead={s}] [data-ead-count]'
+
+    def open_sheet(zone, s):
+        c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        whole = " && !!document.querySelector('[data-sheet] [data-ead=enav] [data-ead-installed]')" if zone == 'it' else " && !!document.querySelector('[data-sheet] [data-sheet-update]')"   # Italy is up to date: no update button; its installed set tells its sheet is read
+        c.until(f"!!document.querySelector('{block(s)}')" + whole, timeout=20000, what=f'the sheet of {zone} with the count of its source')
+        c.wait(600)
+
+    def shot(name):
+        if c.width in (390, 1280):
+            c.js("() => document.querySelector('[data-sheet-update]')?.scrollIntoView({ block: 'start' })")
+            c.shot(f'L229_{name}_{c.width}_{c.lang}.png')
+
+    # the end of the suspension: the day and the hour of the post, from a clock set at a chosen instant (it keeps running: a frozen one stalls the reading of a sheet)
+    t0 = 1796126400   # 1 Dec 2026, 12:00 UTC
+    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600)
+    day = until.strftime('%d.%m.%Y' if c.lang == 'de' else '%d/%m/%Y')
+    hh = until.strftime('%H:%M')
+    susp = W(f'Accès EAD suspendu jusqu’au {day} à {hh} après un refus.', f'EAD access suspended until {day} at {hh} after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung.',
+             f'Acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo.')
+    four = W('4 documents seront lus avec votre accès EAD.', '4 documents will be read with your EAD access.', '4 Dokumente werden mit Ihrem EAD-Zugang gelesen.', '4 documentos se leerán con su acceso EAD.')
+    four_s = W('4 documents à lire.', '4 documents to read.', '4 Dokumente zu lesen.', '4 documentos por leer.') + ' ' + susp
+    one_s = W('1 document à lire.', '1 document to read.', '1 Dokument zu lesen.', '1 documento por leer.') + ' ' + susp
+    again = W('Une nouvelle lecture reprendra les 2 documents.', 'A new reading will read the 2 documents again.', 'Eine neue Lesung liest die 2 Dokumente erneut.', 'Una nueva lectura volverá a leer los 2 documentos.')
+    reread = W('Relire avec l’EAD', 'Read again with the EAD', 'Erneut mit dem EAD lesen', 'Releer con el EAD')
+    first = W('Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD')
+    # the gesture of a block: [drawn, off, its word, the sentence of the count is the paragraph just above it]
+    def gesture(s):
+        q = f'[data-sheet] [data-ead={s}] [data-act=ead-take]'
+        above = c.js("(q) => { const b = document.querySelector(q), p = b && b.closest('p').previousElementSibling; return !!p && p.matches('[data-ead-count]') }", q)
+        return [c.count(q), c.count(q + '[disabled]'), txt(q) if c.count(q) else '', above]
+    take = '[data-sheet] [data-ead=enav] [data-act=ead-take]'
+    installed = lambda: [txt(block('enav')), c.count(take), c.count(take + '[disabled]'), txt(take)]
+    note = '[data-sheet] [data-sheet-ead-suspended]'
+    on = '[data-sheet] [data-act=sheet-update]:not([disabled])'
+    note_cz = W(f'ANS CR : accès EAD suspendu jusqu’au {day} à {hh} après un refus, non lu.', f'ANS CR: EAD access suspended until {day} at {hh} after a refusal, not read.',
+                f'ANS CR: EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung, nicht gelesen.', f'ANS CR: acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo, sin leer.')
+    plan_now()
+    c.wait(1500)
+    open_sheet('lt', 'anslt')
+    c.eq(txt(block('anslt')), norm(four), 'the access readable: the block says the documents will be read', what='readable')
+    c.eq(gesture('anslt'), [1, 0, norm(first), True], 'the access readable: « Lire avec l’EAD » on, under the count', what='gesture, readable')
+    shot('lisible')
+    open_sheet('it', 'enav')
+    c.eq(installed(), [norm(again), 1, 0, norm(reread)], 'a set installed, the access readable: what a new reading takes again, « Relire avec l’EAD » on', what='installed, readable')
+    open_sheet('cz', 'anscr')
+    c.eq([c.count(on), c.count(note)], [1, 0], 'never built, the access readable: the button on, no sentence of a suspension', what='never built, readable')
+    set_clock = lambda t: c.js("(t) => { const real = window.__now || (window.__now = Date.now.bind(Date)), d = t * 1000 - real(); Date.now = () => real() + d }", t)
+    set_clock(t0)
+    plan['blocked'] = 5 * 3600
+    plan_now()
+    c.wait(1200)
+    open_sheet('lt', 'anslt')
+    c.eq(txt(block('anslt')), norm(four_s), 'suspended: the documents to read, then until when the access is suspended', what='suspended, four')
+    c.eq(gesture('anslt'), [1, 1, norm(first), True], 'suspended, a set not installed: « Lire avec l’EAD » drawn, off, the sentence of the suspension just above', what='gesture, suspended')
+    c.eq([c.count('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count(note)], [1, 0], 'the line under the button off keeps its own sentence of the suspension, said once', what='line under the button')
+    c.until("!!document.querySelector('[data-sheet] [data-sheet-source=anslt] [data-tick=download]')", timeout=20000, what='the whole sheet of Lithuania')
+    c.wait(1500)
+    shot('suspendu')
+    open_sheet('cz', 'anscr')
+    c.eq(txt(block('anscr')), norm(one_s), 'suspended, one document: the singular', what='suspended, one')
+    c.eq(gesture('anscr'), [1, 1, norm(first), True], 'suspended, a country never built: the gesture of the block off too', what='gesture, never built')
+    c.eq([c.count(on), c.count(note) and txt(note), c.count('[data-sheet] [data-sheet-update-reason=waits-ead]')], [1, norm(note_cz), 0],
+         'never built, suspended: the button stays on, and under its line the sheet says the source is not read, until when', what='never built, suspended')
+    c.until("() => { const s = document.querySelector('[data-sheet] [data-sheet-source=anscr]'); return !!s && !!s.querySelector('[data-tick=download]') && !/Lecture de Téléchargements|Reading Downloads|Downloads wird gelesen|Leyendo Descargas/.test(s.innerText) }", timeout=20000, what='the whole sheet of Czechia')
+    c.wait(600)
+    shot('jamais')
+    open_sheet('it', 'enav')
+    c.wait(1500)
+    c.eq(installed(), [norm(again + ' ' + susp), 1, 1, norm(reread)], 'suspended, a set installed: the same sentence of the set, then the suspension; « Relire avec l’EAD » off', what='installed, suspended')
+    c.eq(c.count('[data-sheet] [data-ead=enav] [data-ead-installed]'), 1, 'the line of the installed set stays', what='installed line')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet] [data-ead=enav]').scrollIntoView({ block: 'center' })")
+        c.shot(f'L229_installe_{c.width}_{c.lang}.png')
+    asked = lambda: [(p.get('verb'), (p.get('args') or {}).get('action')) for p in st['posts'] if p.get('set') == 'base']
+    before = len(asked())
+    # the end of the suspension passes on a page that stays open: the plan is read again, nothing keeps saying « suspendu »
+    # 1) at the next sheet drawn (the clock past the end, the launcher no longer holding the refusal)
+    set_clock(t0 + 5 * 3600 + 60)
+    plan['blocked'] = 0
+    open_sheet('lt', 'anslt')
+    c.wait(1500)
+    c.eq([txt(block('anslt')), c.count('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(four), 0, 1],
+         'the end passed: the sheet opened says the documents will be read again, no line of a suspension, the button on', what='over at the next sheet')
+    c.eq(gesture('anslt'), [1, 0, norm(first), True], 'the end passed: « Lire avec l’EAD » on again', what='gesture, over')
+    open_sheet('it', 'enav')
+    c.eq(installed(), [norm(again), 1, 0, norm(reread)], 'the end passed, a set installed: « Relire avec l’EAD » on again, no sentence of a suspension', what='installed, over')
+    open_sheet('cz', 'anscr')
+    c.eq([c.count(on), c.count(note)], [1, 0], 'the end passed, never built: no sentence of a suspension left', what='never built, over')
+    open_sheet('lt', 'anslt')
+    # 2) with no gesture at all: a short suspension on the real clock
+    c.js("() => { Date.now = window.__now }")
+    plan['blocked'] = 4
+    plan_now()
+    c.wait(1000)
+    c.ok(txt(block('anslt')).startswith(norm(four_s[:four_s.index('.') + 1])), txt(block('anslt')), 'a short suspension: the block says the documents to read')
+    plan['blocked'] = 0
+    c.wait(6000)
+    c.eq([txt(block('anslt')), c.count('[data-sheet] [data-sheet-update-reason=waits-ead]')], [norm(four), 0], 'its end passes with no gesture: the sheet that stays open says it again', what='over with no gesture')
+    c.eq(gesture('anslt'), [1, 0, norm(first), True], 'and « Lire avec l’EAD » lights up by itself', what='gesture, over with no gesture')
+    since = asked()[before:]
+    c.ok(sum(1 for v, _a in since if v == 'ead-plan') >= 2, since, 'the end of a suspension rereads the local plan of the launcher')
+    c.eq([(v, a) for v, a in asked() if v in ('ead-update', 'fetch', 'build') or (v == 'ead' and a == 'take')], [], 'and never asks anything of the EAD: no base/ead-update, no take, no fetch nor build', what='no request')
