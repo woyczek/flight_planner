@@ -10,6 +10,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Bench: the fake job of case K778 has a journal** (`tests/v3/cases/aip_fra_points.py`): since « take » hands the job's `log` to the
+  door of the EAD (SOG-0825), the fake of the case must have it, as the real job does. No expectation is changed.
 - **Bench: case L181 waits for the job a gesture posts** (`tests/v3/cases/data.py`): under load « Relire ce pays » posted its build just after the fixed 2.5 s of the case; the expectation is unchanged (`modules/data/DECISIONS.md`).
 - **Bench: the relay trial asks no public name** (`tests/v3/relay_trial.py`, case I13): the launcher started for the trial checks its invented public host through a closed door of the workstation, and a witness turns the case red if that name is asked of the resolver.
 - **The current flight can say in which capacity it follows its mission** (SOG-0442, case A431; `frame/lib/current_flight.js`): a new field of Fuel's, `missionAs` (`mission`, `convoyage` or `ferry`; absent or unknown reads `mission`), read by `missionAsOf`; it never leaves the suite.
