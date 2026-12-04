@@ -3535,7 +3535,7 @@ def a91(c):
 
 @case('A92', 'Conflicts: « Mark all as seen (n) » clears the old ones in one click; the Synchronisation card’s count falls to zero', 'A', tags=('data',),
       designs=('standard',), screens=False, night=False, langs4=True,
-      rule='SOG-0043 (frame/app.js renderConflicts, V3 Frame): a button with the count of the unseen conflicts marks them all seen (conflictSeen on each); absent when there is none; the count of the Synchronisation card falls to zero at once; « Seen » of each conflict and « Take this version back » unchanged')
+      rule='SOG-0043 (frame/lib/conflicts_screen.js, V3 Frame): a button with the count of the unseen conflicts marks them all seen (conflictSeen on each); absent when there is none; the count of the Synchronisation card falls to zero at once; « Seen » of each conflict and « Take this version back » unchanged')
 def a92(c):
     c.open('settings')
     c.js("""async () => { for (let i = 0; i < 8; i++) await FrameData.noteConflict({ path: `pilot/ABC/old/${i}.json`, kept: '{"v":"kept"}', lost: '{"v":"lost"}', side: 'remote' }) }""")
@@ -4455,10 +4455,10 @@ def a106(c):
 
 @case('A111', 'Conflicts screen: an entry shows what differs between the two versions (the real diff); a blank version says « (empty) », never a blank block', 'A', tags=('data',),
       designs=('standard',), screens=False, night=False, langs4=True,
-      rule='SOG-0136 (frame/app.js renderConflicts): « What differs (− set aside, + kept) » lists the lines that differ; two versions that say the same thing say so; an empty version is written « (empty) »')
+      rule='SOG-0136 (frame/lib/conflicts_screen.js): « What differs (− set aside, + kept) » lists the lines that differ; two versions that say the same thing say so; an empty version is written « (empty) »')
 def a111(c):
     lang = c.lang
-    C = lambda k: tx('frame/app.js', k, lang, after='const C = {')
+    C = lambda k: tx('frame/lib/conflicts_screen.js', k, lang, after='const C = {')
     kept = '{\n "route": "LFLL BUSIL LFPO",\n "level": 180\n}\n'
     lost = '{\n "route": "LFLL LFPO",\n "level": 180\n}\n'
     c.open('settings')

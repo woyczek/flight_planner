@@ -336,6 +336,9 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
 
 ### 3.1 Navigation
 
+- **The screen of the conflicts** (`#conflicts`) is `frame/lib/conflicts_screen.js`, loaded at its first opening like the Settings and
+  kept offline (4 Dec 2026, I65).
+
 - **« Anciennes pages (V2) »** (10 Nov 2026, § 7.1 rule 23, SOG-0166): the last entry of the column of every application (a hairline above, a
   muted tint; on a phone the last row of the application menu), opening the frame screen `#legacy` (`frame/legacy.js`) that lists the V2
   pages by group, each in a new tab. No V2 page is among the V3 entries.

@@ -2526,7 +2526,7 @@ route) → 4 (the route table read by the frame and I10) → 2 (one pairing modu
   (a8132a34d). An unreadable stamp no longer orders as text: it counts as the oldest. Noreg A53 (the store bench: five merge scenarios
   and the instants) and A91 (the migration), red on e902fe003. No atomic `update(path, fn)`: no case showed the need.
 - **6 Nov 2026 — « Mark all as seen (n) » on the conflicts screen** (SOG-0043; Simplification, on the user's word: eight old conflicts on
-  the workstation, only the single « Seen » existed; V3 Frame): a button above the list of `renderConflicts` (`app.js`), `n` = every
+  the workstation, only the single « Seen » existed; V3 Frame): a button above the list of `renderConflicts` (`app.js`; since SOG-0678's rule, `lib/conflicts_screen.js`), `n` = every
   unseen conflict (not only the listed ones: the same count as the status), that calls `conflictSeen` on each (no new data-layer call:
   nothing is deleted, the conflicts stay behind « Also show conflicts already seen », « Take this version back » still works on them).
   Absent when none is unseen. Help ×4 (the `intro` sources, `pilot.*` regenerated). Noreg A92 (eight conflicts → one click → 0, the
@@ -3525,3 +3525,13 @@ Data will keep, between two openings, a table of the state of this workstation b
 - **Unknown is null, never 0**: only a fix of source `xplane` can carry a value; Little Navmap, the GPS of the device, IVAO and VATSIM are
   written null by the frame itself, and so is an answer without the key or with something that is not a number. A 0 read from X-Plane is a
   reading and stays 0.
+
+## 4 December 2026 — the conflicts screen leaves `app.js` (I65, SOG-0678)
+
+- **Why**: `frame/app.js` stands at its ceiling; a lot that adds lines needs room first, and an extraction is a commit of its own.
+- **What moved**: the screen `#conflicts` (its texts in four languages, the diff of two versions, the buttons) is
+  `frame/lib/conflicts_screen.js`, a classic script (`window.SogConflicts`) loaded at the first opening of the screen like the Settings,
+  and kept offline by the service worker. `app.js` keeps the door (`renderConflicts`): load, give the data layer, the translation, the
+  escape, the device date and the notifications, and say nothing if the screen was left meanwhile.
+- **Behaviour unchanged**: same page, same texts, same writes (`restore`, `conflictSeen`). Cases A92 and A111.
+

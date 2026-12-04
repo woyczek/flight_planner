@@ -10,6 +10,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Frame: the conflicts screen leaves `frame/app.js` for `frame/lib/conflicts_screen.js`, loaded at its first opening and kept offline;
+  behaviour unchanged (the ceiling of I65, SOG-0678).
 - Frame: the live position of a started flight carries the indicated airspeed, `iasKt` (`ctx.live.last`, `progress.actual`): knots from
   X-Plane through the launcher, null when unknown (never 0 by default) and null from Little Navmap, the GPS and the network (SOG-0048;
   case A434; the unit of the X-Plane dataref is still to be confirmed).
