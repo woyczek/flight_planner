@@ -4714,3 +4714,51 @@ def k1249(c):
     c.eq((empty['ok'], empty['scopeSorts'], one['scopeSorts'], broken['scopeSorts']), (True, list(R.SORTS), list(R.SORTS), list(R.SORTS)), 'in every successful answer: no zone asked, one zone asked, and when the table of the scope fails', what='always there')
     c.eq((listed, empty['scopeSorts'] == listed, failed['ok']), (list(R.SORTS), True, False), 'the very list of `scope.sorts`; a closed list of the sorts of the table (eight today, the two types of airspaces last)', what='same as base/scope')
     c.eq((empty['scopeSorts'][-2:], empty['scopeSorts'] is R.SORTS, all(isinstance(x, str) for x in empty['scopeSorts'])), (['airspace', 'prd'], False, True), 'a copy of identifiers', what='closed')
+
+
+# what the V2 maintenance panel offers for the sources of five countries: the list of the remaining actions, then the card of a zone
+_K1360_CARD = r"""src => { const s = document.querySelector(`#mtAeroPanel [data-zone-src="${src}"]`), li = s && s.closest('li'); if (!li) return null;
+  const b = li.querySelector('[data-aero-drop]'), e = li.querySelector('[data-aero-elsewhere]');
+  return { button: b ? b.textContent.trim() : null, line: e ? e.textContent.trim() : null, text: li.textContent.replace(/\s+/g, ' '),
+    how: [...li.querySelectorAll('p.mt-small')].filter(p => !p.querySelector('button, a')).map(p => p.textContent.trim()).filter(Boolean) }; }"""
+_K1360_LINE = {'fr': 'Cette source se lit dans Données.', 'en': 'This source is read in Data.', 'de': 'Diese Quelle wird in Daten gelesen.', 'es': 'Esta fuente se lee en Datos.'}
+# SOG-0808, in clear: the module the line names, what no card sent there may ask for, and a part of the instructions NATS keeps
+_K1360_MODULE = {'fr': 'Données', 'en': 'Data', 'de': 'Daten', 'es': 'Datos'}
+_K1360_CHOOSE = ('Choisir le fichier', 'Choose the file', 'Datei wählen', 'Elegir el archivo')
+
+
+@case('K1360', 'The V2 maintenance panel draws « Déposer les fichiers… » only for a source whose drop it reads, an XML one (NATS); every other source a file is provided for (PDF, EAD, the offline eAIP '
+      'packages) says « Cette source se lit dans Données. » in its place, on the card of the zone and in the list of the remaining actions, and its card writes no instructions of its own: no '
+      '« Choisir le fichier », no second mention of Données; the Swedish card takes nothing from Downloads; NATS keeps its button and its instructions', 'K',
+      designs=('standard',), night=False, screens=False, tags=('maintenance',),
+      rule='SOG-0808 (the ergonomist, 4 Dec 2026): « Le panneau V2 ne dessine « Déposer les fichiers… » que pour une source dont il sait lire le dépôt, c’est-à-dire un XML » ; the panel kept only the XML '
+           'files of a drop and answered a PDF, and the Swedish AIP_OFFLINE.zip, with « aucun XML complet »; then « pour une source envoyée à Données, le panneau V2 n’écrit plus le mode d’emploi »')
+def k1360(c):
+    c.page.add_init_script("""try { localStorage.setItem('suiteLevel:v1', '4');
+      localStorage.setItem('aeroZones:v1', JSON.stringify({ on: { gb: true, lt: true, cz: true, se: true, nl: true }, src: {} })); } catch (e) {}""")
+    asked = []                                                          # what the page asks of the Downloads folder: answered here, with nothing
+    c.page.route(re.compile(r'/__setup/downloads'), lambda r: (asked.append(r.request.url.split('/__setup/')[1]), r.fulfill(status=200, content_type='application/json', body='{"files": []}')))
+    c.page.goto(f'{c.base}/apps/settings/maintenance.html#mt-aero-base', wait_until='load')
+    c.until("() => !!document.querySelector('#mtAeroTodo li') && !!document.querySelector('#mtAeroTable tbody tr')", what='the list of the actions and the table of the sources', timeout=30000)
+    todo = c.js("() => [...document.querySelectorAll('#mtAeroTodo [data-todo-src], #mtAeroTodo [data-aero-elsewhere]')].map(e => [e.dataset.todoSrc || e.dataset.aeroElsewhere, e.dataset.todoSrc ? 'button' : 'line', e.textContent.trim()])")
+    got = {src: (kind, text) for src, kind, text in todo}
+    line = _K1360_LINE[c.lang]
+    drop = {'fr': 'Prendre les derniers ZIP', 'en': 'Take the latest ZIPs', 'de': 'Neueste ZIPs übernehmen', 'es': 'Tomar los últimos ZIP'}[c.lang]
+    c.eq({s: got.get(s) for s in ('nats', 'anslt', 'anscr', 'lfv', 'lvnl')},
+         {'nats': ('button', drop), 'anslt': ('line', line), 'anscr': ('line', line), 'lfv': ('line', line), 'lvnl': ('line', line)},
+         'the list of the actions: the XML source keeps its button, the PDF, EAD and eAIP-package ones have the line in its place', what=str(got))
+    cards = {}
+    for zone, src, label in (('lt', 'anslt', 'Oro navigacija'), ('cz', 'anscr', 'AIP CZECH REPUBLIC'), ('se', 'lfv', 'LFV'), ('gb', 'nats', 'NATS')):
+        c.js("label => [...document.querySelectorAll('#mtAeroTable tbody tr')].find(tr => tr.textContent.includes(label)).querySelector('td').click()", label)   # the row of the table opens the card of its zone
+        c.until(f"() => !!document.querySelector('#mtAeroPanel [data-zone-src=\"{src}\"]')", what=f'the card of {zone}', timeout=15000)
+        c.wait(300)
+        cards[src] = c.js(_K1360_CARD, src)
+    c.eq({s: (v['button'] is not None, v['line']) for s, v in cards.items()}, {'anslt': (False, line), 'anscr': (False, line), 'lfv': (False, line), 'nats': (True, None)},
+         'the card of the zone: the same rule, at the place of the button', what=str({s: (v['button'], v['line']) for s, v in cards.items()}))
+    said = {s: (v['how'], [w for w in _K1360_CHOOSE if w in v['text']], len(re.findall(rf'\b{_K1360_MODULE[c.lang]}\b', v['text']))) for s, v in cards.items() if s != 'nats'}
+    c.eq(said, {s: ([], [], 1) for s in ('anslt', 'anscr', 'lfv')}, 'a card sent to Data: no instructions of its own, nothing to choose, the module named once, by the line',
+         what=str({s: v['text'][:300] for s, v in cards.items() if s != 'nats'}))
+    c.ok(len(cards['nats']['how']) == 1 and 'AIXM 5.1' in cards['nats']['how'][0], str(cards['nats']['how'])[:300], 'NATS keeps its instructions')
+    c.ok(not [a for a in asked if 'AIP_OFFLINE' in a], str(asked)[:300], 'the Swedish card takes nothing from Downloads (the panel kept only XML files of that archive, which has none)')
+    if c.lang == 'fr':
+        c.shot(f'K1360_{c.width}_fr_carte.png')
