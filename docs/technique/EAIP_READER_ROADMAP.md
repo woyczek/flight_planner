@@ -48,7 +48,7 @@ The AIXM author readers are not wired and require renewed security review before
 | Item | Status / next action |
 |---|---|
 | AIXM close drain, namespace expansion, cross-feed tails | Author fix delivered with 14 new invented cases; 157 focused tests pass. Raw-name preflight precedes expansion; all close events are drained. Await security re-review. |
-| AIXM finite-JSON interception | Pending: keep facts unchanged and remove the budget file's independent recursion interception beside json.loads. |
+| AIXM finite-JSON interception | Author fix delivered: the shared pure encoder has no JSON reader; the budget has no local recursion interception. Exact facts/encoding and deep refusal are proved. Await security re-review. |
 | Procedure delivery-contract test | Pending: allow the explicitly planned Spanish, Polish and Italian registrations while retaining other guards; do not wire them here. |
 | Departure header preflight | Pending: reject over-capacity headers before the prose builder is called. |
 | LFN page context | Pending: build context once per page; prove a large invented page's time bound. |
