@@ -28,7 +28,7 @@ mes vols, passage au site de la compagnie. Elle marche sur un téléphone comme 
   lanceur, « Hors ligne » quand il n'y a pas de réseau, le nombre d'appels météo du jour (prévisions
   Open-Meteo, 10 000 permis par jour), la fin de cycle AIRAC quand la base aéronautique ou les procédures publiées sont
   en retard sur le cycle en vigueur, et, sur un téléphone, la source de la position pendant un vol. Sur
-  un téléphone, l'en-tête se réduit au nom, au bouton ? et au bouton ⚙.
+  un téléphone, l'en-tête se réduit au nom, au bouton ? et au bouton ⚙. Si le lanceur du poste disparaît pendant que la page est ouverte, une notification le dit une fois (« Lanceur injoignable »), puis « Le lanceur répond de nouveau. » à son retour.
 - **Plein écran.** Sur la carte (outils à vue fixe), un bouton rond en bas de la colonne de boutons, sur la carte, masque
   l'en-tête et la barre du bas pour laisser toute la place à la carte ; le même bouton ou Échap reviennent.
 - **Téléphone en paysage.** Tourné sur le côté, le téléphone range la barre du bas en un rail d'icônes à gauche (les mêmes

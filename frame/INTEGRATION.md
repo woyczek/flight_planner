@@ -1543,7 +1543,9 @@ A button that goes through the launcher must not test `ctx.launcher` and silentl
   the launcher client that fails by the network, the data transport's last error, and its own look every minute and at the
   return to the foreground **when that request fails by the network** (SOG-0692, 4 Dec 2026, case A428: no request added, the
   minute not shortened; an answer, even a bad one, says the launcher is there); a launcher that is gone is looked for every
-  8 s, and a call that answers finds it again. **A launcher started again is taken as it is** (SOG-0215): its survey (version stamp, `data`, `dataGit`, `lan`) replaces the page's, so the
+  8 s, and a call that answers finds it again. On a phone (760 px and less), where the header has only the dot of ⚙, each
+  departure is also said by one note « Launcher not answering » and the return by « The launcher is answering again. »;
+  `ctx.needLauncher`'s own note (reason and « Retry ») takes the departure's place. **A launcher started again is taken as it is** (SOG-0215): its survey (version stamp, `data`, `dataGit`, `lan`) replaces the page's, so the
   « Old version · Reload » cartouche appears by itself when it serves a newer version; one restarted between two passes is seen at the next return to the foreground and every minute. Never Shift + F5.
 - `ctx.needLauncher({ retry })`, **synchronous**: gives the module's `ctx.launcher` when it can be used (state `up`, `meta.launcher`
   declared); otherwise **null, after one notification, the same for every module**, in the four languages, that says why:

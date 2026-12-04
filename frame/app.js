@@ -1554,6 +1554,7 @@
   function setLauncherDown(v) {
     if (!launcherHere || v === launcherDown) return;
     launcherDown = v;
+    sayGone(v); // avant l'événement : un module qui répond par needLauncher remplace la note du départ par la sienne
     if (v) launcherWatch ||= setInterval(() => void recheckLauncher(), LAUNCHER_PROBE_MS);
     else {
       clearInterval(launcherWatch);
@@ -1566,6 +1567,25 @@
     }));
     if (lastStatus) paintSync(lastStatus);
     else paintStatus();
+  }
+  /** SOG-0692 : le départ du lanceur, dit en mots là où l'en-tête ne les porte pas (téléphone : le bouton de synchronisation n'y est pas, le ⚙ n'a qu'un
+   *  point) : une note au départ, une par départ — jamais à chaque recherche des 8 s ; au retour, « Le lanceur répond de nouveau. » si le départ a été dit.
+   *  L'état qui dure reste le point du ⚙. Sur un écran, le bouton de synchronisation le dit déjà : rien de plus. */
+  let goneSaid = false;
+
+  function sayGone(gone) {
+    if (gone) {
+      goneSaid = matchMedia('(max-width: 760px)').matches;
+      if (goneSaid) notify(t(T.sync.launcherLost), 'warn', {
+        key: 'launcher-gone'
+      });
+    } else if (goneSaid) {
+      goneSaid = false;
+      dismissNote('launcher-gone');
+      notify(t(T.need.back), 'ok', {
+        key: 'launcher-need'
+      });
+    }
   }
   /** Cherche le lanceur de nouveau (« Réessayer », la veille d'un lanceur parti, un lanceur lancé après la page) : vrai s'il répond ; un lanceur
    *  trouvé alors qu'aucun n'était connu rebranche le transport, comme au démarrage. */
@@ -4843,6 +4863,7 @@
    *  avec son « Réessayer ». */
   function sayLauncher(why, retry) {
     const again = why === 'none' || why === 'down';
+    if (why === 'down') dismissNote('launcher-gone'); // la raison, avec « Réessayer », dit déjà le départ : une seule note (SOG-0692)
     notify(t(T.need[why]), 'warn', {
       key: 'launcher-need',
       ...(again ? {

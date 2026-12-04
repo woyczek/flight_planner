@@ -3549,3 +3549,11 @@ Data will keep, between two openings, a table of the state of this workstation b
 - **Fact**: the window of the frame (`modal`: questions, inputs) closed on Escape without taking the key. The frame's own listener, which comes after,
   found no window any more and left the screen under it: a question over Settings closed Settings too.
 - **Decision** (the ergonomist, 4 Dec: a separate commit with its own case): the window takes the key (`preventDefault`).
+
+## 4 December 2026 — on a phone, a launcher that disappears is said in words, once (SOG-0692, the second point, the ergonomist; case A428)
+- **Fact**: at 390 nothing says « Launcher not answering » in words; the synchronisation button is not in the phone header, the ⚙ only gets a dot.
+- **Refused**: the header cartouche (it cut the title of the screen).
+- **Decision**: at the moment the launcher is declared gone, ONE floating note with the existing words (« Lanceur injoignable »), not one per 8 s look;
+  at its return « Le lanceur répond de nouveau. » (existing words) if the departure was said; the lasting state stays the dot of ⚙; a wide screen
+  (761 px and more) adds nothing: its synchronisation button says it. A gesture that needs the launcher shows its own note (reason and « Retry »),
+  which takes the place of the departure's: never two notes for the same launcher.

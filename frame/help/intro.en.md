@@ -25,7 +25,7 @@ hand-off to the airline website. It works on a phone as on a computer, with or w
   10,000 allowed a day), the end of the AIRAC cycle when the published aeronautical database or procedures are behind the
   cycle in force and,
   on a phone, the source of the position during a flight. On a phone the header is reduced to the name, the ? button and the
-  ⚙ button.
+  ⚙ button. If the workstation's launcher disappears while the page is open, a notification says it once (“Launcher not answering”), then “The launcher is answering again.” when it is back.
 - **Full screen.** On the map (the fixed-view tools), a round button at the bottom of the column of buttons over the map hides
   the header and the bottom bar to give the map all the room; the same button or Escape bring them back.
 - **Phone in landscape.** Turned on its side, the phone puts the bottom bar as a rail of icons at the left (the same five

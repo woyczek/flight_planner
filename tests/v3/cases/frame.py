@@ -14391,9 +14391,11 @@ def a434(c):
 
 @case('A428', 'A launcher that disappears while the page is open is said within a minute, without any gesture: the watch of the frame declares « Launcher not answering » when its look fails by the NETWORK, never when the launcher answers, even badly (SOG-0692)', 'A',
       designs=('standard',), screens=False, night=False, langs4=True,
-      rule='SOG-0692 (the user, 27 Nov 2026: « lanceur éteint — à quel moment l’appli m’en informe ? »): the one-minute watch and the return to the foreground only FOUND a launcher; one stopped while nothing called it stayed « up » until a gesture or a data pass. A failure by the network of that look marks it; an answer, even a bad one, says it is there. No new text, no new block.')
+      rule='SOG-0692 (the user, 27 Nov 2026: « lanceur éteint — à quel moment l’appli m’en informe ? »): the one-minute watch and the return to the foreground only FOUND a launcher; one stopped while nothing called it stayed « up » until a gesture or a data pass. A failure by the network of that look marks it; an answer, even a bad one, says it is there. Second point (the ergonomist, 4 Dec): on a phone, where the header has only the dot of ⚙, one note « Launcher not answering » at the departure, never at each look, « The launcher is answering again. » at its return; a wide screen adds nothing. Existing words only.')
 def a428(c):
     L = LAUNCHER_TEXTS
+    phone = c.width <= 760
+    said = lambda k: c.js('(w) => window.__notes.filter(t => t.replace(/\\s+/g, " ").includes(w)).length', L[k][c.lang])      # noqa: E731
     live = {'mode': 'up', 'asked': 0}                                              # asked: the surveys of the launcher (/__setup/status)
 
     def launcher(route):
@@ -14423,14 +14425,28 @@ def a428(c):
     c.eq((state(), live['asked']), (['down', ['down']], 1), 'said once, on the survey of the minute alone: no request is added to confirm it', what='down')
     label = norm(c.js("document.querySelector('#fSync .f-lbl').textContent"))
     c.ok(norm(L['label'][c.lang]) in label, label, 'by the blocks that exist: the sync button says « launcher not answering »')
-    c.eq(c.js(LAUNCHER_NOTES), [], 'and no notification is added', what='no note')
+    got = [[norm(t), a] for t, a in c.js(LAUNCHER_NOTES)]
+    c.eq(got, [[norm(L['label'][c.lang]), None]] if phone else [], 'on a phone, one note says it in words, without a button; a wide screen adds nothing (its header says it)', what='note')
+    if phone:
+        c.shot(f'A428_{c.width}_{c.lang}_departure.png')
+    for _ in range(3):                                                             # still gone: the 8 s looks say nothing more
+        c.page.clock.run_for(9000)
+        c.wait(400)
+    c.eq((state()[0], said('label')), ('down', 1 if phone else 0), 'said once for this departure, not at each look', what='once')
     live['mode'] = 'up'                                                            # it comes back: the 8 s watch finds it
     c.page.clock.run_for(9000)
     c.until("window.__ctx.launcherState() === 'up'", timeout=8000, what='found again')
+    c.wait(300)
+    c.eq(said('back'), 1 if phone else 0, 'its return is said where its departure was', what='back')
     live.update(mode='gone', asked=0)                                              # the return to the foreground says it at once
     c.js("() => document.dispatchEvent(new Event('visibilitychange'))")
     c.until("window.__ctx.launcherState() === 'down'", timeout=8000, what='said at the return to the foreground')
     c.eq((state(), live['asked']), (['down', ['down', 'up', 'down']], 1), 'down, up, down: each change once, one survey for this one', what='events')
+    c.wait(300)
+    c.eq(said('label'), 2 if phone else 0, 'a new departure is said again', what='second departure')
+    c.js('() => { window.__ctx.needLauncher({}) }')                                # a gesture that needs it: its note (reason, « Retry ») takes the place of the departure's
+    c.wait(300)
+    c.eq([[norm(t), norm(a or '')] for t, a in c.js(LAUNCHER_NOTES)], [[norm(L['down'][c.lang]), norm(L['retry'][c.lang])]], 'never two notes for the same launcher: the reason with « Retry » alone', what='one note')
     c.check_errors()
 
 
