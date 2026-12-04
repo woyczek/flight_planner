@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- C2: the OCR child itself refuses more than 7000000 rendered pixels, both before rendering the predicted dimensions and after receiving the actual image, before OCR array/inference. It does not silently lower the existing source scale. Entry-point counterexamples prove acceptance at the ceiling and refusal of a formerly accepted nine-million-pixel page; optional libraries are stubbed for this lightweight bound test. No guard or acquisition caller changes.
 - C1: at most eight headings per context label across the supplied pages, counted before scanning or parsing any values. The ninth heading raises ValueError. Invented positive/negative tests prove the exact bound and that no value parser runs on the refused input.
 - An explicit document/table datum contradiction refuses the source before qualification or conversion. Priority selects a declaration only when the other source is absent or agrees; it never erases a conflicting ED50/WGS84 declaration.
 - Fix table_sections: preserve published UNL bands through sizing and common conversion for compact, symbol and spaced tables. The JSON-bound helper accepts unlimited lower/upper only; other nonfinite values remain refused. Invented cases cover all three styles.
