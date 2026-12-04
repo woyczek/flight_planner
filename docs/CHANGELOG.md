@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Test: two cases follow the line of gain of version 36** (K522, K1111): a country that holds the airspace file of openAIP and was read before 36 is offered that relecture, without any tick, since openAIP is not of the personal licence; a gain that rests on a personal source alone still waits for the tick, and K1111 now also shows that a build without the tick reads no personal file.
 - **Test: the line of gain of version 36 is tied to the layers of the Map** (case K1325): besides the words of the four languages, the line now holds only while the Map files an airspace published without a type of class A to D with « Espaces TMA / CTR » and one of class E in « Autres espaces »; two wrong filings are seen.
 - **A ceiling that is not published is written « ? »** (SOG-0801, case A424; `frame/lib/vlimit.js`, the one writer of vertical limits): a space whose limits are not published read « SFC → SFC »; it now reads « SFC → ? ». An unpublished floor stays « SFC », a text the writer cannot read is still shown as it is.
 - **VFR source traces: a hostile drawing is refused at once** (AeroDB; case K1323): the bound of vertices of a path now limits the work of the sampler, not only its answer; a drawing of many curved subpaths is refused in the one that crosses the bound, instead of after all of them were computed. What was accepted is accepted as before. No page calls these readers yet.
