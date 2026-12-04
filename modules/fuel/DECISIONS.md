@@ -2812,7 +2812,15 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 
 - **4 Dec 2026 — « lue en partie » says only what is true** (SOG-0817, the relay; case F398). Every record carrying `partial` wrote procPartial: « lue en partie : point de sortie et niveaux ; tracé non lu, voir la carte ». That sentence is true only of the British departures read in part (SOG-0374); on an Italian STAR, an ILS or an Irish IAC it was false.
 
-  **The British form.** It is recognised on `partial` alone, never on the country: `read` holds `exit` AND `level`, and `unread` holds `path` (`isExitOnly`, procedures.js). These are the records of `tools/proc_uk_sid.py`, and the departures of `tools/proc_it_es.py` written in the same form, for which the sentence is just as true. A British departure whose level was not read does not take the long sentence, since it would lie about the levels.
+  **The British form.** It is recognised on `partial` alone, never on the country (`isExitOnly`, procedures.js). The test is closed, as the ergonomist asked in his rework before the push:
+  - `read` holds `exit` AND `level`;
+  - `unread` holds `path`, and NOTHING else than the codes of `EXIT_ONLY_UNREAD`, written once beside it: `path` and `source-instructions`.
+
+  The long sentence lists what is missing, so with any other code not read it would let it be read that the rest is read. `source-instructions` is admitted because it is read today and will not be read after SOG-0818 at AeroDB, and the long sentence already covers the instructions in prose. So the two lots do not depend on their order.
+
+  These are the records of `tools/proc_uk_sid.py`, and the departures in the same form (Spanish departures in prose, `tools/proc_it_es.py`), for which the sentence is just as true; that is wanted. Two kinds of departure take the short sentence:
+  - a British departure whose level was not read, since the long one would lie about the levels;
+  - a conventional one with `radial-intercepts` or `turn-geometry` not read.
 
   **Every other record read in part** writes `procPartialRest`: « lue en partie : le reste se lit sur la carte » (the relay's four sentences). It is written on the SID / STAR line and now also on the approach's line. The approach line wrote only its source before (`srcLabel`), so an approach read in part said nothing there. « en partie » in the list is unchanged (`procLabel`, SID and STAR; the approaches keep the frame's `labelOf`).
 
@@ -2821,5 +2829,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   **Fact (the relay asked for it, nothing is decided here):** an approach read in part is neither drawn on the Map nor counted in the distance. `expandedPath` (`frame/lib/flight_path.js:263`, `ofIcao`) drops every record that carries `partial`, whatever its kind. The Map draws that path, and Carburant's « d'après la route, procédures comprises » is its length (`fpNow`), so the path goes from the route, through the STAR if one is drawn, to the aerodrome. `status: 'check'` changes nothing there.
 
   **Red before:** the STAR line wrote « point de sortie et niveaux », and the notification read « LIXT : 1 procédures lues sur 2 pages. 1 pages non lues ».
+
+  **The rework** adds two departures of LFRS to F398:
+  - (a) `unread` path and turn-geometry: the short sentence. It was red on the first delivery (bb9f17e98), which tested inclusion.
+  - (b) `unread` path and source-instructions: the long sentence kept. It is green before and after, so it holds the order of the two lots.
 
   **Capture:** `F398_standard_390_fr_app_partial.png`, the STAR and the ILS of LIXT (invented) with their lines.
