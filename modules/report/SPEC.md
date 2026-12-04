@@ -75,10 +75,17 @@ what is missing is said in the Result step, never blocking.
 - "PDF / Print" (the suite's words, `shared/mission_core`; « PDF / Imprimer », « PDF / Drucken », « PDF / Imprimir ») is a gesture of
   the top row, at every width, the phone's included. It opens **the browser's print** (which also offers the PDF): nothing is
   downloaded or sent, no library, no host.
-- The click lays a **sheet** in the module (`.rp-sheet`, removed after printing): the title, the report number and its company,
-  then the three steps in their order with the **filled fields only** — those of the folds included —, named as on screen (« (Z) »
-  for a time of the timeline), a list's value by its label, a collection as a table. Nothing else of the screen: no prefill, no
-  sources, no measures to choose, no bar.
+- The click lays a **sheet** in the module (`.rp-sheet`): « Compte rendu pour {a} » as the screen says the company (the module's
+  title alone without one), the report number below it (« Brouillon » / « Draft » / « Entwurf » / « Borrador » without one), then the
+  three steps in their order with the **filled fields only** — those of the folds included —, named as on screen (« (Z) » for a time
+  of the timeline), a list's value by its label, a collection as a table. « Famille » and « Série » side by side. Nothing else of the
+  screen: no prefill, no sources, no measures to choose, no bar.
+- Values as the sheet writes them: the date by the frame's writer (`fmtDateZ` in the language, without the time, « 04/12/2026 »;
+  an unreadable date as written); the fuel and the freight **followed by their unit** (« FOB départ 12 000 kg »; thousands by
+  `toLocaleString` of the language; no « Unité » line; without a unit, the number alone); the other numbers as written. One label
+  width for the whole sheet (32 mm): the values of the left column and of the full rows on one vertical.
+- The sheet stays until the **first gesture on the page** after printing (pointer or key), not until `afterprint`: Android sends
+  it before its preview is drawn. Hidden on screen meanwhile; the next « PDF / Imprimer » replaces it.
 - While the sheet is laid, print media shows **it alone**: whatever neither contains it nor is in it is not drawn (bars, navigation,
   buttons, notes, the form, another pane). A4 portrait; **black on white** whatever the design, by day and by night; a step that
   fits on one page is not cut.
