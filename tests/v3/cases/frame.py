@@ -3061,6 +3061,11 @@ def a81(c):
 _A389_LABEL = {'fr': 'Écritures refusées', 'en': 'Refused writes', 'de': 'Abgelehnte Schreibvorgänge', 'es': 'Escrituras rechazadas'}
 
 
+# the space between two entries of a list of the diagnostic (rounded px), every fold above them opened
+_ENTRY_GAPS = """(sel) => { const e = [...document.querySelectorAll(sel)]; for (let x = e[0]; x; x = x.parentElement) if (x.tagName === 'DETAILS') x.open = true
+      return e.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - e[i].getBoundingClientRect().bottom)) }"""
+
+
 @case('A389', 'Settings › About › Diagnostic: a write the browser refused is one readable line « Refused writes » (the time, the head of the module, the raw text of the browser ESCAPED, the name of the file); no refused write, no line; the copied diagnostic carries it', 'A',
       langs4=True, designs=('standard',), screens=False, night=False,
       rule='SOG-0606 (the ergonomist, 24 Nov): the browser\'s raw text is never shown to the pilot in a note; the frame keeps it in the diagnostic (page.writeFailures, memory only); the line says it, ten at most, the text is not trusted (escaped), the name of the file yes and its content never; the label in four languages; the line is absent when there is nothing to say')
@@ -3092,6 +3097,8 @@ def a389(c):
     c.eq(len(lines), 2, 'one line per refused write', what='count')
     c.ok(re.match(r'^\d\d:\d\d:\d\d · Mission non enregistrée · QuotaExceededError: <b id="evil">full</b> <img src=x onerror=window\.__pwned=1> · pilot/handoff\.json$', lines[0]) is not None, lines[0], 'time · head · the raw text of the browser as TEXT · the file')
     c.ok(re.match(r'^\d\d:\d\d:\d\d · Error: boom$', lines[1]) is not None, lines[1], 'no head, no file: the time and the raw text only')
+    gaps = c.js(_ENTRY_GAPS, '[data-diag] [data-wf]')
+    c.eq(gaps, [6], 'one entry is one block, 6 px before the next (SOG-0828: the same rule as the failed reads)', what='gap')
     c.eq([c.count('[data-diag] #evil'), c.count('[data-diag] img'), c.js('window.__pwned || 0')], [0, 0, 0], 'the text of the browser is escaped: no element, nothing run', what='escaped')
     if lang == 'fr':
         c.js("document.querySelector('[data-diag] dd[data-dg=\"writeFailures\"]').scrollIntoView({block: 'center'})")
@@ -14632,4 +14639,116 @@ def a433(c):
         after = c.js(state)
         c.eq([after[0], after[1], norm(after[2]), after[3]], [1, '', _sgt('taken', L), True], 'taken over: neutral, said once', what='taken')
         c.shot(f'A433_{c.width}_{c.lang}_taken.png')
+    c.check_errors()
+
+
+_A435 = {
+    'columns': {'fr': 'Journal non lu : ce texte n’a pas les colonnes d’un journal des vols. Copiez la page entière du site. Rien n’a été modifié.',
+                'en': 'Log not read: this text does not have the columns of a flight log. Copy the whole page of the website. Nothing was changed.',
+                'de': 'Flugbuch nicht gelesen: Dieser Text hat nicht die Spalten eines Flugbuchs. Die ganze Seite der Website kopieren. Nichts wurde geändert.',
+                'es': 'Diario no leído: este texto no tiene las columnas de un diario de vuelos. Copie la página entera del sitio. No se modificó nada.'},
+    'failed-log': {'fr': 'La lecture du journal a échoué. Rien n’a été modifié. Le détail est dans le diagnostic.',
+                   'en': 'Reading the log failed. Nothing was changed. The detail is in Diagnostics.',
+                   'de': 'Das Lesen des Flugbuchs ist fehlgeschlagen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+                   'es': 'La lectura del diario ha fallado. No se modificó nada. El detalle está en el diagnóstico.'},
+    'failed-fleet': {'fr': 'La lecture de la flotte a échoué. Rien n’a été modifié. Le détail est dans le diagnostic.',
+                     'en': 'Reading the fleet failed. Nothing was changed. The detail is in Diagnostics.',
+                     'de': 'Das Lesen der Flotte ist fehlgeschlagen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+                     'es': 'La lectura de la flota ha fallado. No se modificó nada. El detalle está en el diagnóstico.'},
+    'kept-log': {'fr': 'Le journal déjà enregistré est illisible : la page collée n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+                 'en': 'The log already saved cannot be read: the pasted page is not read. Nothing was changed. The detail is in Diagnostics.',
+                 'de': 'Das bereits gespeicherte Flugbuch ist unlesbar: Die eingefügte Seite wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+                 'es': 'El diario ya guardado es ilegible: la página pegada no se lee. No se modificó nada. El detalle está en el diagnóstico.'},
+    'kept-fleet': {'fr': 'La flotte déjà enregistrée est illisible : la page collée n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+                   'en': 'The fleet already saved cannot be read: the pasted page is not read. Nothing was changed. The detail is in Diagnostics.',
+                   'de': 'Die bereits gespeicherte Flotte ist unlesbar: Die eingefügte Seite wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+                   'es': 'La flota ya guardada es ilegible: la página pegada no se lee. No se modificó nada. El detalle está en el diagnóstico.'},
+    'row': {'fr': 'Lectures en échec', 'en': 'Failed reads', 'de': 'Fehlgeschlagene Lesevorgänge', 'es': 'Lecturas fallidas'},
+}
+
+
+_A435_LOG = '2026-01-02 10:00\t1:00\tABC\tCOTAM 1\tF-RAAA\tRFAL B\tLFOA\tLFBM\tENTRAINEMENT'
+
+
+_A435_FLEET = 'Rafale B\tF-UHAA\t-\t301\t-\tLFSI\tLFSI\t12\tOui'
+# every document of the device, as text (the frame's store and the browser's localStorage)
+
+
+_A435_EVERYTHING = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => {
+  const names = [...r.result.objectStoreNames], out = [JSON.stringify(Object.entries(localStorage))]; let left = names.length;
+  for (const n of names) { const t = r.result.transaction(n).objectStore(n), k = t.getAllKeys(), v = t.getAll(); v.onsuccess = () => { out.push(JSON.stringify([n, k.result, v.result])); if (!--left) res(out.join('\\n')) } } } })"""
+
+
+@case('A435', "The website's pages (SOG-0828): a read that fails is said in a sentence of its own, never in the browser's text; a log or a fleet already saved that cannot be read stops the read before the merge; the detail is on the diagnostic, « Copy » takes it, and it goes nowhere by itself", 'A',
+      tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0828 (the ergonomist, 4 Dec 2026): a: a text without the columns of a flight log; b, c: any other failure of the log, of the fleet; d: the log or the fleet already saved is damaged (a file that any pilot writes: read bounded). The detail goes to « Failed reads » of the diagnostic: ten entries, 200 characters, in memory, painted by textContent; « Copy » takes them (so that the pilot can pass them on); never attached to a report by themselves, never in a file or in the data repository, never in ctx.diagnostic()')
+def a435(c):
+    lang = c.lang
+    t = lambda k: norm(_A435[k][lang])
+    c.context.add_init_script("""window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async s => { window.__copied.push(String(s)) } } }) } catch (e) {}""")
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    bodies = []
+    c.context.on('request', lambda q: bodies.append((q.url, q.post_data or '')) if q.method != 'GET' else None)
+    damaged_log = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'website', 'entries': [None]}
+    damaged_fleet = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'ZZZ', 'aircraft': [{'registration': {'toString': 1}}]}
+    c.open('website', docs=LEVEL3 + [['pilot/ABC/site_log.json', damaged_log, 'document'], ['airline/fleet.json', damaged_fleet, 'document']])
+    c.until("!!document.querySelector('[data-kind=\"log\"] textarea') && !!document.querySelector('[data-kind=\"fleet\"] textarea')", timeout=20000, what='the two cards, although the saved files are damaged')
+
+    def read(kind, text):
+        c.js("() => { window.__notes.length = 0; document.querySelectorAll('.f-note button').forEach(b => b.click()) }")
+        c.page.fill(f'[data-kind="{kind}"] textarea', text)
+        c.js("k => document.querySelector(`[data-kind=\"${k}\"] [data-do=\"read\"]`).click()", kind)
+        c.until("window.__notes.length > 0", timeout=10000, what=f'a note after reading ({kind})')
+        c.wait(200)
+        return [norm(x) for x in c.js('window.__notes')]
+
+    c.eq(read('log', 'Bonjour, voici mon journal'), [t('columns')], 'a text without the columns: its sentence', what='columns')
+    c.eq(read('log', '{abc'), [t('failed-log')], 'any other failure of the log: its sentence, no text of the browser', what='failed log')
+    c.eq(read('log', _A435_LOG), [t('kept-log')], 'the log already saved is damaged: said, before any merge', what='kept log')
+    if lang == 'fr':
+        c.ok('\u202f:' in c.js('window.__notes[0]'), c.js('window.__notes[0]'), 'the French narrow space before the colon', what='narrow space')
+    c.eq(read('fleet', _A435_FLEET), [t('kept-fleet')], 'the fleet already saved is damaged: said, before any merge', what='kept fleet')
+    c.js("() => { DOMParser.prototype.parseFromString = () => { throw new Error('SOG828-SECRET <img id=evil src=x> ' + 'x'.repeat(400)) } }")
+    c.eq(read('fleet', '<table><tr><td>x</td></tr></table>'), [t('failed-fleet')], 'any other failure of the fleet: its sentence', what='failed fleet')
+    c.eq(c.count('[data-do="apply"]'), 0, 'no preview, nothing to save', what='no preview')
+    c.eq((c.doc('pilot/ABC/site_log.json'), c.doc('airline/fleet.json')), (damaged_log, damaged_fleet), 'the saved files are as they were', what='unchanged')
+    # the pure readers: what is damaged, what is not
+    r = c.js("""async () => { const W = await import('/modules/website/model.js'); const code = f => { try { return f().length } catch (e) { return e.code || e.name } };
+      return [code(() => W.keptLog(null)), code(() => W.keptLog({})), code(() => W.keptLog({ entries: [{ date: '2026-01-01', extra: { deep: 1 } }] })), code(() => W.keptLog('x')), code(() => W.keptLog({ entries: { a: 1 } })),
+        code(() => W.keptLog({ entries: [[]] })), code(() => W.keptLog({ entries: [{ date: { toString: 1 } }] })), code(() => W.keptLog({ entries: [{ callsign: 'x'.repeat(2001) }] })), code(() => W.keptLog({ entries: Array(50001).fill({}) })),
+        code(() => W.keptFleet({ aircraft: [{ registration: 'F-UHAA', callsigns: ['A', 'B'] }] })), code(() => W.keptFleet({ aircraft: [{ callsigns: [{}] }] })), code(() => W.keptFleet({ aircraft: [{ callsigns: Array(101).fill('A') }] }))] }""")
+    c.eq(r, [0, 0, 1, 'kept', 'kept', 'kept', 'kept', 'kept', 'kept', 1, 'kept', 'kept'], 'no file, no list: nothing; a field the merge does not read is left alone; a file, a list, an entry or a field that cannot be read: refused, bounded', what='bounds')
+    # the diagnostic screen shows them
+    c.page.evaluate("location.hash = '#settings'")
+    c.js("() => { const d = document.querySelector('[data-diagbox]'); if (d) { d.open = true; d.closest('details.f-group')?.setAttribute('open', '') } }")
+    c.until("!!document.querySelector('[data-diag] [data-rf]')", timeout=20000, what='the failed reads on the diagnostic screen')
+    c.eq(norm(c.text('[data-diag] dt[data-dg="readFailures"]')), t('row'), 'the label of the line', what='label')
+    lines = c.js("[...document.querySelectorAll('[data-diag] [data-rf]')].map(e => e.textContent)")
+    c.eq(len(lines), 4, 'four failures with a detail (the text without columns is not one)', what='count')
+    c.ok('pilot/ABC/site_log.json' in lines[1] and 'airline/fleet.json' in lines[2] and 'SOG828-SECRET' in lines[3], lines, 'the file of a damaged document, the text of the error', what='detail')
+    c.ok(max(len(x) for x in lines) < 330, [len(x) for x in lines], 'the raw text is cut at 200 characters', what='cut')
+    c.eq((c.count('[data-diag] #evil'), '<img id=evil' in lines[3]), (0, True), 'painted as text: markup in an error stays text', what='as text')
+    c.eq(c.js(_ENTRY_GAPS, '[data-diag] [data-rf]'), [6, 6, 6], 'one entry is one block, 6 px before the next, whatever the text of the error', what='gap')
+    if lang == 'fr':
+        c.js("() => document.querySelector('[data-diag] dd[data-dg=\"readFailures\"]').scrollIntoView({block: 'center'})")
+        c.shot(f'A435_{c.width}_fr_lectures.png')
+    # « Copy » takes them; nothing else does: no document of the device, no report sent afterwards without pasting, no request
+    marks = ('SOG828-SECRET', 'readFailures', 'is not an object')
+    c.js("() => document.querySelector('[data-diagbox] [data-act=\"copy\"]').click()")
+    c.until("(window.__copied || []).length > 0", timeout=10000, what='the diagnostic copied')
+    copied = json.loads(c.js('window.__copied.at(-1)'))
+    c.eq((len(copied.get('readFailures') or []), 'SOG828-SECRET' in json.dumps(copied.get('readFailures'))), (4, True), '« Copy » takes the four entries', what='copy')
+    rest = json.dumps({k: v for k, v in copied.items() if k != 'readFailures'})
+    c.eq([m for m in marks if m in rest], [], 'nothing of them in what ctx.diagnostic() gives', what='not in diagnostic()')
+    c.page.evaluate("location.hash = '#signaler'")
+    c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report form')
+    c.page.fill('[data-title]', 'La lecture ne passe pas')
+    c.page.fill('[data-text]', 'La page collée est refusée.')
+    c.tap('[data-send]')
+    c.until("document.querySelectorAll('[data-mine] li[data-id]').length >= 1", timeout=15000, what='the report is sent')
+    c.wait(800)
+    everything = c.js(_A435_EVERYTHING)
+    c.ok('La lecture ne passe pas' in everything, '', 'the scan of the device sees the report', what='control')
+    c.eq([m for m in marks if m in everything], [], 'no document of the device and nothing in localStorage carries them: nothing to a file or to the data repository', what='device')
+    c.eq([u for u, body in bodies if any(m in body for m in marks)], [], 'no request carries them', what='requests')
     c.check_errors()

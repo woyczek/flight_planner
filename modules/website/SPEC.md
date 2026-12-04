@@ -66,3 +66,9 @@ gives it to every module as `ctx.airline` (re-read when it changes). The log and
 2. No address in the code: the airline setting only.
 3. Nothing is written without its preview being accepted.
 4. Pasted pages are data: parsed by pure functions, never executed.
+5. A read that fails is said in a sentence of the module, never in the browser's text (SOG-0828): a text without the columns of a
+   flight log; any other failure of the log or of the fleet; a log or a fleet **already saved** that cannot be read, which stops the
+   read before any merge. Those two files are written by any pilot of the data repository: they are read bounded (an object; its list,
+   50,000 entries at most, each an object; the fields the merge and the screen read are plain values, 2,000 characters at most; 100
+   call signs at most); a field the merge does not read is left as it is. The detail goes to `ctx.readFailure` (the frame's
+   diagnostic).

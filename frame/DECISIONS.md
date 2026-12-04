@@ -3557,3 +3557,18 @@ Data will keep, between two openings, a table of the state of this workstation b
   at its return « Le lanceur répond de nouveau. » (existing words) if the departure was said; the lasting state stays the dot of ⚙; a wide screen
   (761 px and more) adds nothing: its synchronisation button says it. A gesture that needs the launcher shows its own note (reason and « Retry »),
   which takes the place of the departure's: never two notes for the same launcher.
+
+## 4 December 2026 — the detail of a failed read is read on the diagnostic and leaves by « Copy » only (SOG-0828, the ergonomist; case A435)
+
+- **The need**: a pasted page or a saved file that cannot be read says « the detail is in the diagnostic ». That detail is the text of an
+  error, which may quote what was read (a pasted page, a file that any pilot writes).
+- **The rule** (the ergonomist): ten entries, 200 characters, memory only, painted by `textContent`; « Copy » takes them, otherwise the
+  pilot could not pass them on; they are never attached to a report by themselves, never written to a file or to the data repository,
+  and they are not in `ctx.diagnostic()`. (A first version kept them out of « Copy » too; the ergonomist changed that the same day.)
+- **Done**: `ctx.readFailure(e, { head, file })`, a list of its own in `frame/app.js`; Settings reads it through `readFailures()`, paints
+  the line « Failed reads » and adds `readFailures` to the copied text. The refused writes (SOG-0606) are kept as before.
+- **One entry, one block** (the ergonomist, reading the capture, 5 Dec 2026): the time at the head of an entry does not separate two of
+  them, since the text of an error is free (it may carry a time or line breaks). One rule, `.f-entry` in `frame.css`, for the failed
+  reads and the refused writes: a block each, 6 px apart.
+- **English names the block**: « The detail is in Diagnostics. », in the new sentences and in the older one of an unknown write failure
+  (`causeUnknown`). German (« Diagnose ») and Spanish (« diagnóstico ») already use the word of the block's title; French is unchanged.
