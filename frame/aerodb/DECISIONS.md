@@ -5217,3 +5217,14 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Before any branching** (later, one family at a time, on the ergonomist's word): the count on the sets of the repository and the sentence of gain; the datum and the positions of the real pages;
   the consumer of the RF evidence.
 - **One invented PDF in Git LFS** goes with `ed1ced3d4`. The wrapper of its tests (K1379) comes with group 2: the last test of the file starts the grid child that group 2 delivers.
+
+## 4 December 2026 — the author's delivery `ed1ced3d4`, group 2: the tools delivered again, taken without branching
+
+- **Taken** byte for byte (`8fc8e7587`, `123717a18`, `55a00755e`, `1742a1931`, `6e8a18bcb`): the grid child, the native grid and the RNAV transitions, the inventory of the ENR notes, the OCR
+  coordinate blocks, the offline replay; with their tests and invented pages. They stand on group 3 (the transitions and the replay import its readers).
+- **Nothing is registered or called**: nothing changes for the pilot. They close the conditions that Sécurisation had set on these modules before any caller (crossings bounded before the search of a
+  table, missing cells refused, two budgets for the notes, coordinate words bounded before pairing, the replay cannot replace another file). The caller of each child is still to be reviewed with its
+  branching.
+- **K1379** (symbols of the STAR grid, group 3's invented PDF in Git LFS) is written here: it fails with « objet LFS absent » when only the pointer is there, and its last test writes a temporary
+  copy under `data/local/upload/` of the tree under test and removes it.
+- **The delivery contract changes by one assertion** (the replay tool may exist). It still forbids replacing the Spanish reader and registering the names of the author's own layouts.
