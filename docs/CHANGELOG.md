@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_aixm_snapshot (Q-0217): reject more than 64 raw attributes, namespace declarations included, before constructing the namespace-expanding parser. Prove the exact joint limit and refusal of many prefixed attributes on invented XML.
 - **Author readers: the common coding grid is held by its own tests** (AeroDB, cases K1375 and K1378) — its test page is invented anew; nothing calls the reader.
 - **Author readers, restricted-route and collating grids: his fixes and their tests** (AeroDB, cases K1403 and K1404) — nothing calls them.
 - Fix rnav_point_sections and guarded_rnav_sections: retain explicit point local names for identity handling, distinct from profile/source dispatch variables. AST comparison proves a local rename only; invented composition tests retain the same facts.
