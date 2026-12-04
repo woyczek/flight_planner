@@ -1254,6 +1254,8 @@ never opens a file, consumes a profile or writes a base.
 
 ### Inline-course RNP coding with metric TCH (`proc_rnp_metric_rows`)
 
+Metric coding has no leg seq. Printed untyped altitude, speed, distance, turn or variation cells retain scoped warnings and table-local partial.unread cells. Recognised rejected branches, including coding resumed after Remark or Waypoint Holding, enter the bounded refused list. Optional refused keys and warnings are charged in the exact output bound. A final holding section alone is partial, not a reason to truncate earlier coding. Invented tests prove both paths and positions.
+
 `tools/proc_rnp_metric_rows.py` exposes pure `detect(rows)` and `read(rows)` for
 named RNP coding with two explicit column headings: VPA (degrees), TCH (m),
 altitude (ft), distance (NM), speed limit (kt) and magnetic/true courses. It needs

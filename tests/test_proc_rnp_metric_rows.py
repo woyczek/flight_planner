@@ -18,7 +18,7 @@ def size(v):return len(H.dump(v))
 
 class MetricCoding(unittest.TestCase):
     def test_exact_return_pure_input_and_printed_units(self):
-        page=rows();before=copy.deepcopy(page);v=R.read(page);self.assertEqual(page,before);self.assertEqual(set(v),{'kind','tables','warnings'});t=v['tables'][0];self.assertEqual(set(t),{'title','kind','name','runways','transition','legs','chart_data','partial'});self.assertEqual((t['kind'],t['name'],t['runways']),('APP','RNP Z RWY 35',['35']));self.assertNotIn('status',t);self.assertEqual(set(t['legs'][0]),{'seq','id','leg','lat','lon','alt','kt','crs','true','nm','turn','over','remark'})
+        page=rows();before=copy.deepcopy(page);v=R.read(page);self.assertEqual(page,before);self.assertEqual(set(v),{'kind','tables','warnings'});t=v['tables'][0];self.assertEqual(set(t),{'title','kind','name','runways','transition','legs','chart_data','partial'});self.assertEqual((t['kind'],t['name'],t['runways']),('APP','RNP Z RWY 35',['35']));self.assertNotIn('status',t);self.assertEqual(set(t['legs'][0]),{'id','leg','lat','lon','alt','kt','crs','true','nm','turn','over','remark'})
     def test_inline_true_course_and_joined_geometry(self):
         t=R.read(rows())['tables'][0];self.assertTrue(all(p['lat'] is not None for p in t['legs']));self.assertEqual((t['legs'][1]['crs'],t['legs'][1]['true'],t['legs'][1]['nm']),(306,310,7));check=G.check_legs(G.legs_of(t['legs']));self.assertEqual(check['compared'],1);self.assertEqual(check['gaps'],[])
     def test_metres_are_kept_without_signed_path_inference(self):
