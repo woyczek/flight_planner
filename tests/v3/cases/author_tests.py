@@ -28,6 +28,7 @@ Rules covered
     names them).
   * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
     levels, the cumulative budget of facts; nothing registers or calls them).
+  * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
 """
 import re
 import shutil
@@ -430,3 +431,55 @@ def ka_aixm_route_facts(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
 def ka_fact_budget(c):
     run(c, 'test_aip_fact_budget.py', 8)
+
+
+@case('K1398', 'The shared AIXM scan gives a whole reading or a ValueError, never a part; an over-long namespace address is refused; the bound on the tail of a node holds wherever the 64 KiB feed boundary falls', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Shared bounded AIXM scan » (no result until the entire scan succeeds; node text and tail at most 4,000) and the refusal of Sécurisation of 4 December 2026 (D1: the events that the closing of the parser gives are not read; D2: no bound on the length of an xmlns address). Our case, not the author’s: written before his two fixes, which answer it. Red before them, seen by direct calls (Python 3.14.7, expat 2.8.2): a long comment before the members gave a reading of NO member without an error, 200,000 signs of namespace address passed, a tail of 5,000 signs across the feed boundary passed. It never reads the words of a refusal. Invented text built in memory.')
+def ka_aixm_scan_whole(c):
+    for folder in ('tools', 'tests'):
+        if str(ROOT / folder) not in sys.path:
+            sys.path.insert(0, str(ROOT / folder))
+    import aip_aixm_points as P
+    import aip_aixm_snapshot as S
+    from aixm_snapshot_fixtures import document, feature
+
+    def whole(text, members):
+        """'refused' (a ValueError), 'whole' (every member given to the reader and counted), or what is in between."""
+        seen = []
+        try:
+            count = S.scan(text, lambda ns, element: seen.append(1))
+        except ValueError:
+            return 'refused'
+        return 'whole' if (count, len(seen)) == (members, members) else f'partial: {len(seen)} of {members} members consumed, {count} returned'
+
+    c.eq(whole(document(), 1), 'whole', 'control: an ordinary message is read', what='control')
+    # D1: a long token delays the last events of the parser until it is closed
+    long = '<!--' + 'x' * 200000 + '-->'
+
+    def members(n):
+        return ''.join(feature(i) for i in range(n))
+
+    for label, text, total in (('a long comment before the members', document(metadata=long, members=members(3)), 3),
+                               ('a long comment before the last member', document(members=members(3) + long + feature(3)), 4),
+                               ('forty members, a long comment, one more', document(members=members(40) + long + feature(40)), 41)):
+        said = whole(text, total)
+        c.ok(said in ('whole', 'refused'), said, 'whole or refused', 'D1: never a part of the message', what=label)
+        try:
+            read = P.read(text)
+            held = len(read['points']) + len(read['rejected'])
+        except ValueError:
+            held = total
+        c.eq(held, total, 'D1 through the point reader: every identity is answered, or the message is refused', what=label)
+    # D2: the address of a namespace is not an attribute of the tree, it needs its own bound
+    address = ' xmlns:z="' + 'z' * 100000 + '"'
+    for label, text in (('on the root', document().replace('<m:AIXMBasicMessage ', '<m:AIXMBasicMessage' + address + ' ', 1)),
+                        ('on the metadata', document(metadata='<a:messageMetadata' + address + '/>'))):
+        c.eq(whole(text, 1), 'refused', 'D2: a namespace address of 100,000 signs is refused', what=label)
+
+    # the tail of a node: the same bound inside the first block fed to the parser and across its end
+    def tail(pad, n):
+        return document(metadata='<a:messageMetadata><!--' + 'x' * pad + '--><a:note/>' + 'v' * n + '</a:messageMetadata>')
+
+    across = 65536 - (tail(0, 0).index('<a:note/>') + len('<a:note/>')) - 10
+    c.eq((whole(tail(0, 4000), 1), whole(tail(0, 4001), 1), whole(tail(across, 4000), 1)), ('whole', 'refused', 'whole'), 'controls: the bound inside the first block, and the exact bound across its end', what='tail controls')
+    c.eq(whole(tail(across, 5000), 1), 'refused', 'a tail over the bound is refused across the end of a block too', what='tail across')

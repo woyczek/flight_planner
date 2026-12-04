@@ -5256,3 +5256,8 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   bound of length. Both are for the author. Seen by AeroDB too, also for the author: the 4,000 bound on the tail of a node depends on where the 64 KiB feed boundary falls, and the guard written in
   `aip_fact_budget` is one that the static case of the JSON guards of `tools/` counts. Nothing is corrected in the author's files, and no case is loosened.
 - **Before any branching**: the owner's review of each use that SPEC asks for (positions against published distances, every condition kept through generation, the operational gate).
+- **K1398, ours, says what the two refusals and the tail ask**: a whole reading or a `ValueError`, a long namespace address refused, the same tail bound on both sides of a feed boundary. It reads no
+  refusal text. It was written red on the four commits.
+- **The two fixes of the author are taken on top** (`4d8bc2b24`: an Expat preflight bounds the namespace addresses and the character data before any name is expanded, and the events given by the
+  closing are read; `1aea90889`: the finite JSON encoding moves to `tools/aip_fact_encoding.py`, so the budget holds no guard of its own). K1398 joins the stack with its expectations as written.
+  By reading, the tail across a feed boundary is covered by the preflight. The hold on the delivery is then Sécurisation’s and Essais’ to lift.
