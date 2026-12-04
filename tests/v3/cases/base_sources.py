@@ -4738,8 +4738,13 @@ def k1360(c):
       localStorage.setItem('aeroZones:v1', JSON.stringify({ on: { gb: true, lt: true, cz: true, se: true, nl: true }, src: {} })); } catch (e) {}""")
     asked = []                                                          # what the page asks of the Downloads folder: answered here, with nothing
     c.page.route(re.compile(r'/__setup/downloads'), lambda r: (asked.append(r.request.url.split('/__setup/')[1]), r.fulfill(status=200, content_type='application/json', body='{"files": []}')))
+    # three files the page asks for belong to a post and git holds none of them (data/data_tree.js, the two aircraft bases of AircraftDB/): answered here with an empty script, as an installation
+    # without a data folder (the marker unset: the page reads examples/). The case depends on no file of the post, on a clean checkout as on a station that holds them
+    c.page.route(re.compile(r'^https?://[^/]+/(data/data_tree\.js|AircraftDB/aircraft_(db|perf)\.js)(\?|$)'),
+                 lambda r: r.fulfill(status=200, content_type='application/javascript', body='/* invented by K1360: nothing of a post */\n'))
     c.page.goto(f'{c.base}/apps/settings/maintenance.html#mt-aero-base', wait_until='load')
     c.until("() => !!document.querySelector('#mtAeroTodo li') && !!document.querySelector('#mtAeroTable tbody tr')", what='the list of the actions and the table of the sources', timeout=30000)
+    c.eq(c.js("() => window.DataFiles.base()"), 'examples/', 'the panel does without a data folder: it reads the examples of the repository')
     todo = c.js("() => [...document.querySelectorAll('#mtAeroTodo [data-todo-src], #mtAeroTodo [data-aero-elsewhere]')].map(e => [e.dataset.todoSrc || e.dataset.aeroElsewhere, e.dataset.todoSrc ? 'button' : 'line', e.textContent.trim()])")
     got = {src: (kind, text) for src, kind, text in todo}
     line = _K1360_LINE[c.lang]
