@@ -5239,3 +5239,10 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   variable is named `point`; nothing else changes. The case is not loosened; the author should keep `p` and `profile` for profiles.
 - **Conditions of a later branching**, written by the author in the SPEC and kept: the datum fact verified against its official reference by the coordinator; the published usage of a restricted leg
   carried through the conversion AND the build of the base, and a gate before any operational use. A restricted leg is never an ordinary leg.
+
+## 4 December 2026 — the offline grid replay no longer keeps a recursion guard of its own (K469)
+
+- `tools/eaip_grid_replay.py` caught `RecursionError` around a writing, in a file that also reads JSON: K469 counts that as a new guard of its own. The author’s fix is taken alone, two files byte for byte:
+  the replay and `tools/aip_fact_encoding.py`, the shared finite encoding it now writes through (it raises `ValueError` for every value that cannot be written).
+- The expectation of K469 is unchanged. His test file of this fix and its case stay with the rest of his delivery.
+- Nothing calls the replay: nothing changes for the pilot.
