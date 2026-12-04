@@ -400,6 +400,11 @@ export const TX = {
     ],
     other: ['Lecture de {icao} refusée ({r}).{c}', 'Reading {icao} refused ({r}).{c}', 'Lesen von {icao} abgelehnt ({r}).{c}',
       'Lectura de {icao} rechazada ({r}).{c}'
+    ],
+    // SOG-0825 (l'ergonome, 4 Dec 2026) : quand la phrase datée de la suspension s'écrit ({c}), c'est elle le motif : la forme de
+    // `other` sans sa parenthèse
+    refusedUntil: ['Lecture de {icao} refusée.{c}', 'Reading {icao} refused.{c}', 'Lesen von {icao} abgelehnt.{c}',
+      'Lectura de {icao} rechazada.{c}'
     ]
   },
   // ligne discrète sous le titre d'un côté : « 3 non lues » (la phrase entière en infobulle : procUnread1 / procUnread)

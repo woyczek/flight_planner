@@ -1859,14 +1859,15 @@ export function createProcedures(host) {
       // SOG-0688 (l'ergonome) : « unknown-aerodrome », la phrase choisie par ce que la page sait du code (la base a répondu, ou pas encore)
       // SOG-0825 : un refus de la porte EAD dit son motif dans la forme de procReasons.other (« Lecture de {icao} refusée ({r}). »), les
       // mots de frame/lib/ead_reasons.js (un seul écrivain, avec Données) ; pendant une suspension, la phrase datée suit (`until` borné
-      // par aerodb.js, relu par untilParts). Un code inconnu de ce fichier : '' — la page dit ce qu'elle disait
+      // par aerodb.js, relu par untilParts). Un code inconnu de ce fichier : '' — la page dit ce qu'elle disait. La phrase datée écrite,
+      // c'est elle le motif (l'ergonome) : procReasons.refusedUntil, sans la parenthèse
       const ua = res?.reason === 'unknown-aerodrome' ? host.adState?.(icao) : null,
         ead = EAD.reasonText(res?.reason, ctx.t),
+        until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '',
         row = ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ? TX.procAdPending : noneReadOld(res) ? TX.procReasons[
-          'none-read'] : ead ? TX.procReasons.other :
+          'none-read'] : until ? TX.procReasons.refusedUntil : ead ? TX.procReasons.other :
         TX.procReasons[res?.reason] || TX.procReasons.other,
-        st = res?.stats,
-        until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '';
+        st = res?.stats;
       say(row, {
         icao,
         r: ead || res?.reason || '?',
