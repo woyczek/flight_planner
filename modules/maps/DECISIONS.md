@@ -3671,3 +3671,26 @@ Seen and not changed:
 - `awLimit` writes « SFC » for one level that is not read when the other is.
 
 Both were proposed to the relay.
+
+**Rework (the ergonomist's NO on 5f1ca8173, 4 Dec).** The first delivery let the U name decide only when NEITHER level was read. With only one level read, the name was ignored, and segments left a layer they were in before:
+- no floor, ceiling FL460, no U: upper only;
+- U, a low floor, no ceiling: lower only.
+
+The ergonomist's rule (BACKLOG, SOG-0814): each band is decided by the levels when they suffice, and the name says what they do not (U: high, otherwise low).
+- **LOW:** a floor read under FL195, yes. A floor read at FL195 or higher, no. No floor read: yes if the ceiling read is at FL195 or under (my precision, kept); otherwise the name.
+- **HIGH:** a ceiling read above FL195, or a floor read at FL195 or higher, yes. A ceiling read at FL195 or under, no. Otherwise the name.
+- **Floor of 0:** not read, like a ceiling of 0.
+
+Only a U segment whose two read levels are low leaves a layer compared with before (V2 and the first V3), and that is wanted.
+
+D363's table now holds fifteen pairs, commented line by line in the case. Three are red on 5f1ca8173:
+- no floor and FL460 without U: was H, now LH;
+- UN4 5000 ft without ceiling: was L, now LH;
+- UN6 floor 0 and FL315: was LH, now H.
+
+The others asked for keep the answer of 5f1ca8173 under the new rule:
+- no floor and FL460 with U: H;
+- 5000 ft without ceiling, no U: L;
+- floor 0 and 15 000 ft: L.
+
+The capture is taken again with the three segments 18 NM north of the route, so the dashed line is seen on its own.

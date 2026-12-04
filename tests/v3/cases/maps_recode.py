@@ -3722,9 +3722,12 @@ _D363_JS = """() => { const PA = MapsRender.parts.airspace, pl = SiaAero.placer(
       PA.drawAirways(ctx, list, toC, 1, { s: 46, n: 48, w: 0, e: 3 }, pl, { elements: { airwaysLow: lo, airwaysHigh: hi, awLabels: false } }, 'near', new Set(), env);
       delete ctx.moveTo; delete ctx.stroke; return got.sort() };
   const B = MapsRender.awBands, band = (lower, upper, route = 'AW1') => B ? (b => (b.low ? 'L' : '') + (b.high ? 'H' : ''))(B({ route, lower, upper })) : null;
-  return { high: run(false, true), low: run(true, false), both: run(true, true),
-    bands: { capped: band(6500, 19500), straddle: band(6500, 31500), floor195: band(19500, 46000), ceil0: band(5000, 0), noFloor: band(null, 15000),
-      noFloorHigh: band(null, 31500), u: band(null, null, 'UN1'), uLow: band(3000, 15000, 'UN2'), none: band(null, null), unl: band(24500, 66000) } } }"""
+  // the table of the rule (SOG-0814 rework, the ergonomist reads it in the diff): floor, ceiling, name → bands (L low, H high)
+  const T = [['capped', 6500, 19500], ['straddle', 6500, 31500], ['floor195', 19500, 46000], ['unl', 24500, 66000], ['ceil0', 5000, 0],
+    ['noFloorLow', null, 15000], ['uLow', 3000, 15000, 'UN2'], ['u', null, null, 'UN1'], ['none', null, null],
+    ['noFloorHigh', null, 46000], ['noFloorHighU', null, 46000, 'UN3'], ['lowNoCeil', 5000, null], ['lowNoCeilU', 5000, null, 'UN4'],
+    ['floor0', 0, 15000], ['floor0HighU', 0, 31500, 'UN6']];
+  return { high: run(false, true), low: run(true, false), both: run(true, true), bands: Object.fromEntries(T.map(([k, lo, up, rt]) => [k, band(lo, up, rt)])) } }"""
 
 
 @case('D363', 'The band of an airway segment is read from its levels: low under FL195, high above it, a segment across FL195 is in both, '
@@ -3748,14 +3751,31 @@ def d363(c):
          'with low levels (3000–15000), solid', what='strokes, lower only')
     c.eq(r['both'], ['AW6 dashed', 'AW8 solid', 'AW9 solid', 'UX7 dashed', 'UY5 solid'], 'both layers: every segment once, the one across '
          'FL195 in the low style (never two lines on top of each other)', what='strokes, both')
-    c.eq(r['bands'], {'capped': 'L', 'straddle': 'LH', 'floor195': 'H', 'ceil0': 'L', 'noFloor': 'L', 'noFloorHigh': 'H', 'u': 'H',
-                      'uLow': 'L', 'none': 'L', 'unl': 'H'},
-         'the rule, written once (MapsRender.awBands): a ceiling of 0 is not read (5000–0: low by its floor); no floor and a ceiling '
-         'under FL195: low; no level: the name decides', what='bands')
-    # the real Map, upper airways only (« IFR haut »): the straddling segment is drawn and its hover names both bands
+    # floor, ceiling (ft; None: not read), name → bands. Each band is decided by the levels when they suffice; what they do not say,
+    # the name says (U: high, otherwise low). Red on 5f1ca8173 (the first delivery): noFloorHigh (H), lowNoCeilU (L), floor0HighU (LH)
+    c.eq(r['bands'], {
+        'capped': 'L',         # 6500–19500: a ceiling AT FL195 is not high
+        'straddle': 'LH',      # 6500–31500: across FL195, both
+        'floor195': 'H',       # 19500–46000: a floor at FL195 is high, not low
+        'unl': 'H',            # 24500–66000: UNL is read
+        'ceil0': 'L',          # 5000–0: a ceiling of 0 is not read; low by the floor, high by the name (no U: no)
+        'noFloorLow': 'L',     # none–15000: a ceiling under FL195 says low and not high
+        'uLow': 'L',           # UN2 3000–15000: both levels low, the U does not decide (the only change of a layer since before, wanted)
+        'u': 'H',              # UN1, no level: the name, high
+        'none': 'L',           # no level, no U: the name, low
+        'noFloorHigh': 'LH',   # none–46000: high by the ceiling; low not said by the levels, the name (no U) says low
+        'noFloorHighU': 'H',   # UN3 none–46000: high by the ceiling; low by the name: U, no
+        'lowNoCeil': 'L',      # 5000–none: low by the floor; high by the name (no U): no
+        'lowNoCeilU': 'LH',    # UN4 5000–none: low by the floor; high by the name: U, yes
+        'floor0': 'L',         # 0–15000: a floor of 0 is not read; the ceiling under FL195 says low
+        'floor0HighU': 'H'},   # UN6 0–31500: the floor 0 not read; high by the ceiling, low by the name: U, no
+        'the rule, written once (MapsRender.awBands): the levels decide each band when they suffice, the name what they do not say; '
+        'a floor or a ceiling of 0 is not read', what='bands')
+    # the real Map, upper airways only (« IFR haut »): the straddling segment is drawn and its hover names both bands. The three
+    # segments lie OFF the route (18 NM north of it, the route along 45°N), so that the dashed line is seen on its own
     f = _awy_flight()
     lon = lambda k: -0.5 + k * 1.333
-    segs = [{'route': rt, 'a': {'id': f'P{i + 1}', 'lat': 45.0, 'lon': lon(i)}, 'b': {'id': f'P{i + 2}', 'lat': 45.0, 'lon': lon(i + 1)},
+    segs = [{'route': rt, 'a': {'id': f'Q{i + 1}', 'lat': 45.3, 'lon': lon(i)}, 'b': {'id': f'Q{i + 2}', 'lat': 45.3, 'lon': lon(i + 1)},
              'nm': 56.0, **lv} for i, (rt, lv) in enumerate([('AW9', {'lower': 6500, 'upper': 31500}), ('UX7', {}),
                                                              ('AW8', {'lower': 6500, 'upper': 19500})])]
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'high', 'layers': {}}, 'cache']], flight=False, airfields=True,
@@ -3766,7 +3786,7 @@ def d363(c):
     hook_map(c)
     got = {}
     for route, k in (('AW8', 2), ('UX7', 1), ('AW9', 0)):
-        c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.0], zoom: 8.4 }); return true }", lon(k) + 0.667)
+        c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.15], zoom: 8.4 }); return true }", lon(k) + 0.667)
         c.wait(900)
         got[route] = c.js("""(r) => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === r); return h ? window.__tips.tipAt(h.x, h.y) : null }""", route)
     line = lambda r: ' | '.join(got[r]) if got.get(r) else ''
