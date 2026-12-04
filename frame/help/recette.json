@@ -7566,6 +7566,20 @@
    "state": "todo"
   },
   {
+   "id": "Q-0223",
+   "fiche": "SOG-0048",
+   "app": "pilote",
+   "question": "En vol, dans Carburant, la case de direction de la ligne d'instruments : que voulez-vous y lire ?",
+   "context": "Une ligne de quatre cases s'affichera pendant un vol démarré : vitesse sol, Badin, direction, altitude. Le réseau (IVAO, VATSIM) et le GPS de l'appareil donnent la route suivie, pas le cap ; seul X-Plane donne un cap, et c'est un cap vrai. En attendant votre réponse, la case affiche la route vraie.",
+   "options": [
+    "La route suivie, à comparer à celle du plan (toutes les sources la donnent)",
+    "Le cap magnétique de mon compas (X-Plane seul ; éteint sur le réseau)",
+    "Les deux ne me servent pas : trois cases"
+   ],
+   "since": "2026-12-04",
+   "state": "todo"
+  },
+  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
