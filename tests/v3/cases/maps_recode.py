@@ -10383,6 +10383,25 @@ def f396(c):
     c.ok('99' not in also, also, 'never on the line « Aussi ici »')
     c.shot(f'F396_standard_{c.width}_fr_list.png')
 
+# ------------------------------------------------------------------------------------------------------ F397
+@case('F397', 'The rule « no space from the surface to the ceiling » keeps an R from SFC to UNL in a profile OUTSIDE the Map too (lib/profile_embed.js, the profile of the missions workshop: no layers.js on the page)', 'D',
+      tags=('maps', 'profile'), designs=('standard',), screens=False, night=False,
+      rule='SOG-0801 (the ergonomist, 4 Dec 2026: « Partout où layers.js n\'est pas chargé, la liste est vide, et une zone R de SFC à UNL est de nouveau écartée, en silence »): the family « Zones D / R / P » is defined in lib/aero_symbols.js (SiaAero.LAYER_GROUPS), the script every profile loads; layers.js reads it there')
+def f397(c):
+    c.page.goto(f'{c.base}/modules/maps/lib/test/profile_embed.html', wait_until='load')
+    c.until("() => window.__pe && window.__pe.ready", timeout=30000, what='the bench is ready')
+    # invented: across the route, an R and a TMA from SFC to UNL, and a FIR; the profile of the bench loads its libraries itself
+    r = c.js("""async () => { const P = window.__pe, ring = [[44.8, 1.2], [44.8, 2.2], [45.3, 2.2], [45.3, 1.2], [44.8, 1.2]],
+        pts = [{ lat: 45.0, lon: 1.0, id: 'A' }, { lat: 45.1, lon: 2.4, id: 'B' }];
+      await P.drawProfile(P.canvas, pts, {});
+      const as = [{ type: 'R', name: 'R 98 TEST', lower: 'SFC', upper: 'UNL', rings: [ring] }, { type: 'TMA', name: 'TMA 97 TEST', lower: 'SFC', upper: 'UNL', cls: 'D', rings: [ring] },
+        { type: 'FIR', name: 'FIR TEST', lower: 'SFC', upper: 'UNL', rings: [ring] }];
+      const d = await window.MapsProfile.build(pts, { levelFt: 5000, airspaces: as, elevation: null });
+      return { crossed: d.crossed.map(x => x.a.name).sort(), map: !!document.querySelector('[data-module="maps"]') } }""")
+    c.eq(r['map'], False, 'a page without the screen of the Map', what='the Map on the page')
+    c.eq(r['crossed'], ['R 98 TEST'], 'the R from SFC to UNL is on the profile (red before: left out — the types were read in layers.js, absent from '
+         'this page); the TMA from SFC to UNL and the FIR stay out', what='crossed')
+
 # ------------------------------------------------------------------------------------------------------ F395
 @case('F395', 'The profile keeps a big space around a short route: its contour has no vertex near the route, it covers it', 'D',
       tags=('maps', 'profile'), designs=('standard',), night=False, screens=True,

@@ -3572,3 +3572,15 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   the top (rule 3), only the word changes; the subtitle's dash « – » became the arrow « → » of every pair. The Map's own profile
   draws no subtitle (`limits: false`); the embedded profile and the Studio do. D26 checks the subtitle (red before: « SFC – UNL »),
   the line « D 91 FLAT · SFC → ? » and its sheet « Limites : SFC → ? »; D28 the line.
+- **4 Dec 2026 — SOG-0801 (3), the families of the layers where every profile finds them** (the ergonomist: « Partout où
+  layers.js n'est pas chargé, la liste est vide, et une zone R de SFC à UNL est de nouveau écartée, en silence »). The rule read
+  `window.MapsLayerGroups?.asDrp || []`, set by `layers.js`: the embedded profile (`lib/profile_embed.js`, the missions workshop)
+  loads `aero_symbols.js` and `profile.js` but not `layers.js` (it imports the Map's state), so an R from SFC to UNL was left out
+  again there — confirmed by case F397 (red: crossed []). Callers of `surfaceToCeiling`: `profile.js` (`MapsProfile.build`: the
+  Map, its sheet in Fuel and in a mission, the embedded profile), `data.js` (`flat`, « Aussi ici ») and `render_airspace.js`
+  (`airspacesAround`), all three after `aero_symbols.js`. The three families are now defined ONCE in `aero_symbols.js`
+  (`SiaAero.LAYER_GROUPS`, frozen) and the rule reads them directly: no global, no fallback to an empty list; `layers.js` reads
+  them at use (`asGroups()`; its functions already run after the Map's libraries, like `MapsRender`). The Studio and the CPCO parser
+  draw with `shared/carto` (BUGS's copy), which has no `surfaceToCeiling` and still writes `a.upper || 'UNL'` in its subtitles:
+  not this lot. D29's tolerance written as validated: whole to less than a pixel (the scroll moves by whole pixels, the layout by
+  quarters of a pixel). Capture D26_standard_390_fr_profile_subtitles.png: « SFC → FL065 » and « SFC → ? » in the drawing's font.

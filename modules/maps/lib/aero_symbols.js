@@ -321,13 +321,22 @@
    *  cela). Une seule fonction pour la coupe (profile.js) et la liste (render.js, airspacesAt). La carte ne s'en sert pas.
    *  SOG-0801 (l'ergonome, 4 décembre 2026 : une information de sécurité que la coupe taisait) : un espace de la famille de la
    *  couche « Zones D / R / P » n'est jamais écarté pour ses limites — une R de SFC à UNL ou aux limites illisibles est sur la coupe
-   *  et sur une ligne numérotée de la liste ; les types se lisent là où la couche est définie (layers.js, MapsLayerGroups.asDrp). */
+   *  et sur une ligne numérotée de la liste ; les types sont ceux de LAYER_GROUPS.asDrp, définis ICI (plus bas) pour que toute coupe
+   *  qui appelle cette fonction les trouve, la Carte comme la coupe intégrée (lib/profile_embed.js, sans layers.js). */
   const FLAT_TYPES = new Set(['SIV', 'FIR', 'UIR', 'CTL']);
+  /** Familles d'espaces des couches de la Carte (SPEC § 6.7) ; « autres » : tout type hors de ces trois listes. Définies ici, dans le
+   *  script que charge toute coupe (SOG-0801) : la règle « de la surface au plafond » les lit sans dépendre de la page ; layers.js, les
+   *  couches de la Carte, les lit de SiaAero.LAYER_GROUPS — une seule définition. */
+  const LAYER_GROUPS = Object.freeze({
+    asTma: Object.freeze(['TMA', 'CTR', 'CTA', 'TMZ', 'RMZ', 'RMZ-TMZ']),
+    asDrp: Object.freeze(['R', 'D', 'P', 'TRA', 'TSA', 'CBA', 'PJE', 'TRVL', 'TRPVL', 'ZIT']),
+    asFir: Object.freeze(['FIR', 'UIR', 'UTA', 'LTA', 'OCA', 'FRA'])
+  });
 
   function surfaceToCeiling(a) {
     const t = String(a?.type || '').toUpperCase();
     if (FLAT_TYPES.has(t)) return true;
-    if ((window.MapsLayerGroups?.asDrp || []).includes(t)) return false;
+    if (LAYER_GROUPS.asDrp.includes(t)) return false;
     const lo = limitRead(a?.lower, false),
       up = limitRead(a?.upper, true);
     return (!lo.ok || lo.ft <= 0) && (!up.ok || up.unl);
@@ -1596,6 +1605,7 @@
     limitFt,
     limitRead,
     surfaceToCeiling,
+    LAYER_GROUPS,
     chartLimit,
     drawAirspaces,
     drawSites,
