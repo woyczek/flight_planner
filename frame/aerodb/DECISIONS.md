@@ -5548,3 +5548,21 @@ Carried by the relay.
   update would stop and the file in place (read by the old reader, which could join two points over an unread one) would stay.
 - **What remains before they are mounted** (ruling of the ergonomist already given for the intake): the ENR 4.1 fetched from the same host, the datum and its reference given to `convert`, a new key
   that `airnav_has_direction` requires so that the file in place is read again, the line of gain in four languages, all or nothing.
+
+## 4 December 2026 — the Irish update takes the ENR 4.1; a refused reading says one sentence
+
+- **Mounted only with the two fixes of the author on the Irish reader, and only once the user has closed Q-0197** (does the edition in force convert with both fixes and the ENR 4.1?). The new cap of
+  1,000,000 characters on each page is part of that question.
+- **Intake** (ruling of the ergonomist): the ENR 4.1 from the same host (no new host), the datum and its reference given to the reader, the mark `navaidJoin` that makes the file in place read again, a
+  line of gain `better`, an update with download whose three documents are counted on the profile, all or nothing.
+- **The datum is declared, not fetched**: `aero_fetch.AIRNAV_DATUM` and its reference, in the words of the ergonomist (WGS-84, ICAO Annex 15, stated in the AIP of Ireland, GEN 2.1). The page is not
+  fetched: a change of the declaration would not be seen. Checking GEN 2.1 on the edition in force is a gesture of the user. No field of a source profile holds a datum, and none is invented.
+- **One writer per file**: `tools/airnav_eaip.py` is kept by its author. The intake changes its `PAGES` line only; the datum and the mark `navaidJoin` are in `aero_fetch.airnav`. The trial `main()`
+  of the reader gives no ENR 4.1.
+- **Each page asked to AirNav is bounded** (4 MB, asked by Sécurisation); a page over it stops the download and the file in place stays.
+- **A refused conversion says ONE fixed French sentence**; the exception, which can hold an identifier read on the page, goes to the console of the launcher, bounded. No sentence in four languages: the
+  download sentences of the launcher are French for every source (existing debt, SOG-0680).
+- **Beyond the words of the ruling** (`ValueError`): `TypeError` and `AttributeError` take the same way. The ENR 4.1 is a new input of the launcher and a tag with an attribute without a value there
+  raised past the download (Q-0209, for the author).
+- **The page ENR 4.1 is not kept on the workstation**, like the two others: only the compiled file is written. The author's paragraph speaks of keeping it under `data/local/`: not done here.
+

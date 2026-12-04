@@ -29,7 +29,7 @@ import eaip_annexe15 as core  # noqa: E402  (le noyau commun : dms, level_ft, Ge
 HOST = 'https://www.airnav.ie'
 AIM = HOST + '/air-traffic-management/aeronautical-information-management'
 ISSUE_PATH = re.compile(r'^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/html/index\.html$')      # /AIRAC/2026-10-29-AIRAC/html/index.html, /AIRAC_MAY_2026/2026-05-14-AIRAC/html/index.html
-PAGES = ('EI-ENR-4.4-en-IE.html', 'EI-ENR-3.3-en-IE.html')
+PAGES = ('EI-ENR-4.4-en-IE.html', 'EI-ENR-3.3-en-IE.html', 'EI-ENR-4.1-en-IE.html')
 MONTHS = core.MONTHS
 NAME = 'airnav_ie_enr'
 OUT_RE = re.compile(r'^airnav_ie_enr_(\d{8})\.geojson\Z')

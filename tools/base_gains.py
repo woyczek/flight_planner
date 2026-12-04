@@ -108,6 +108,12 @@ GAINS = (
                'airway ceilings and minimum altitudes published by leg (not there today)',
                'Obergrenzen und Mindesthöhen der Strecken je Teilstück veröffentlicht (heute nicht vorhanden)',
                'techos y altitudes mínimas de las aerovías publicados por tramo (hoy ausentes)']},
+    # 4 déc. 2026 : les points de route nommés par une balise seule sont lus de l'ENR 4.1 et un tronçon ne saute plus un point non lu : le fichier lu sans l'ENR 4.1 n'a pas la marque `navaidJoin`
+    {'id': 'ie-airway-navaids', 'piece': {'key': 'navaidJoin'}, 'source': 'airnav', 'kind': 'better',
+     'label': ['voies mieux lues (tronçons faux retirés, points de balise positionnés)',
+               'airways better read (false legs removed, navaid points positioned)',
+               'Strecken besser gelesen (falsche Teilstücke entfernt, Funkfeuerpunkte positioniert)',
+               'aerovías mejor leídas (tramos falsos retirados, puntos de radioayuda situados)']},
     # hors version : une pièce que le code attend (SOG-0530 : la table des niveaux de croisière de l'ENR 1.7, lue pour la règle semi-circulaire)
     {'id': 'fr-levels-table', 'piece': ('route', 'levels_fr.json'), 'source': 'enr51', 'kind': 'absent', 'zones': ('fr',),
      'label': ['règle semi-circulaire (absente aujourd’hui)',

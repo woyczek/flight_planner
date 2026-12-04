@@ -7,7 +7,7 @@ Why: the line of version 29 announced the remarks of the areas of the United Sta
 Rules covered
   * K1282 the guard: every line that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a re-reading line is carried by `sources`;
   * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
-  * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two pieces of Ireland in K1291), and K1320 for version 36;
+  * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two first pieces of Ireland in K1291), K1320 for version 36, and K1391 for the third piece of Ireland (the ENR 4.1);
   * K1321 the merge of the openAIP areas published without a kind (version 36): never a double of a named controlled airspace, never a tier lost;
   * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages, and holds only while the Map
     files an area without a type of class A to D with the TMA / CTR and one of class E in « Autres espaces ».
@@ -315,7 +315,7 @@ def k1291(c):
     from regen import base_state as ST
     fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
     routes = {'aeronautical-information-management': (fx / 'aim-extract.html').read_bytes(), 'EI-ENR-4.4-en-IE.html': (fx / 'EI-ENR-4.4-extract.html').read_bytes(),
-              'EI-ENR-3.3-en-IE.html': with_mea('5000 FT').encode('utf-8')}
+              'EI-ENR-3.3-en-IE.html': with_mea('5000 FT').encode('utf-8'), 'EI-ENR-4.1-en-IE.html': (ROOT / 'tests' / 'fixtures' / 'enr_navaid_join' / 'navaids.html').read_bytes()}
     lines = [g for g in G.GAINS if g['id'] in ('ie-airway-direction', 'ie-airway-ceilings')]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
@@ -337,6 +337,57 @@ def k1291(c):
     c.eq([(x['route'], x.get('dir'), x.get('levelDirections'), x.get('directionBands'), x.get('directionFloors')) for x in got],
          [('Z999', 'F', {'F': ['odd']}, {'F': {'upper': 24000, 'upperExclusive': False}}, {'F': 5000})],
          'in the airways of the base file: the direction, the ceiling of the leg and its minimum altitude', what='legs')
+
+
+@case('K1391', 'Piece proved (Ireland, the ENR 4.1): the download takes the ENR 4.1 with the two other sections and gives the reader the declared datum — a route point that the ENR 3.3 names by its navaid alone gets the position of that navaid, and the two true legs go through it where the older reading jumped over it; the file carries the mark of the join, which the line « airways better read » looks for, with three documents; an ENR 4.1 that the host refuses, and a page over the bound of the request, leave the file in place',
+      'K', static=True, tags=('airnav', 'gains'),
+      rule='the ergonomist, 4 Dec 2026 (through the relay): the two fixes of the Irish reader enter with the intake of the ENR 4.1 and of the datum; same host; a line of gain « better », an update with download, the documents counted by the code; all or nothing')
+def k1391(c):
+    _tools()
+    from cases.base_sources import _Net, _mods
+    _RJ, BS, AF, _DS = _mods()
+    import io
+    from unittest.mock import patch
+    import base_gains as G
+    from regen import base_state as ST
+    fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
+    nav = ROOT / 'tests' / 'fixtures' / 'enr_navaid_join'
+    point = lambda name, place: f'<tr class="Table-row-type-2 "><td></td><td><span class="Significant-point-description">{name}</span></td><td colspan="3">{place}</td></tr>'
+    leg = lambda nm: f'<tr class="Table-row-type-3 "><td><span class="Route-segment-length">{nm}<br/></span></td></tr>'
+    route = ('<table id="Z1" class="ENR-table">' + point('AAAAA', '510000N 0070000W') + leg('57.0 NM') + point('TEST DVOR/DME (TSD)', ' ') + leg('33.0 NM')
+             + point('CCCCC', '523000N 0070000W') + '</table>')      # invented: the middle point is named by its navaid, no position printed
+    pages = {'aeronautical-information-management': (fx / 'aim-extract.html').read_bytes(), 'EI-ENR-4.4-en-IE.html': (fx / 'EI-ENR-4.4-extract.html').read_bytes(),
+             'EI-ENR-3.3-en-IE.html': route.encode('utf-8'), 'EI-ENR-4.1-en-IE.html': (nav / 'navaids.html').read_bytes()}
+    line = [g for g in G.GAINS if g['id'] == 'ie-airway-navaids']
+    c.eq((len(line), line[0]['kind'], line[0]['source'], G.public(line[0]).get('pages')), (1, 'better', 'airnav', 3), 'one line, better, a piece of the source airnav: three documents, counted on the profile', what='line')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        (data / 'sia' / 'zones' / 'ie').mkdir(parents=True)
+        path = data / 'sia' / 'zones' / 'ie' / 'airnav_ie_enr_20261029.geojson'
+        old = json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}, 'levelNotes': {'ceilings': 0, 'minima': 0}}).encode('utf-8')      # read without the ENR 4.1
+        path.write_bytes(old)
+        c.eq((AF.airnav_has_direction(str(path)), ST.piece_present(str(data), line[0])), (False, False), 'a file read without the ENR 4.1 lacks the mark: it is read again, the piece is absent', what='before')
+        with _Net(AF, {**pages, 'EI-ENR-4.1-en-IE.html': ('http', 503)}):
+            out, err = AF.airnav(str(data))
+        c.eq((out, [BS.classify(e)['error'] for e in err], path.read_bytes() == old), ([], ['http'], True), 'the host refuses the ENR 4.1: said, nothing is written, the file in place is the same bytes', what='all or nothing')
+        # a page over the bound, through the real get() of the launcher (only the opening of the request is replaced): the download stops, the file stays
+        class Answer(io.BytesIO):
+            headers = {}
+        for big in pages:
+            served = {**pages, big: pages[big] + b' ' * AF.AIRNAV_PAGE_BYTES}
+            with patch.object(AF, '_open', lambda req, timeout, quiet, served=served: Answer(next(v for k, v in served.items() if req.full_url.endswith(k)))):
+                out, err = AF.airnav(str(data))
+            c.eq((out, len(err), 'téléchargement arrêté' in ''.join(err), path.read_bytes() == old), ([], 1, True, True), 'a page over the bound: the download stops, nothing is written, the file in place is the same bytes', what='too long ' + big)
+        with _Net(AF, pages) as net:
+            out, err = AF.airnav(str(data))
+        c.eq((err, [f['unchanged'] for f in out], [u.rsplit('/', 1)[-1] for u, _ in net.calls]),
+             ([], [False], ['aeronautical-information-management', 'EI-ENR-4.4-en-IE.html', 'EI-ENR-3.3-en-IE.html', 'EI-ENR-4.1-en-IE.html']), 'the AIM page and three sections', what='requests')
+        c.eq([u for u, _ in net.calls if not u.startswith('https://www.airnav.ie/')], [], 'no other host', what='host')
+        got = json.loads(path.read_text(encoding='utf-8'))
+        legs = [(f['properties']['a'], f['properties']['b'], f['geometry']['coordinates']) for f in got['features'] if f['properties'].get('sog') == 'airway']
+        c.eq(legs, [('AAAAA', 'TSD', [[-7.0, 51.0], [-7.0, 51.95]]), ('TSD', 'CCCCC', [[-7.0, 51.95], [-7.0, 52.5]])], 'the two legs go through the navaid at the position that the ENR 4.1 prints; no leg from AAAAA to CCCCC', what='legs')
+        declared = 'WGS-84: ICAO Annex 15 horizontal reference system, stated in the AIP of Ireland, GEN 2.1; declared in the code, not read at each edition'      # the words of the ergonomist, to the letter
+        c.eq((got.get('navaidJoin'), len(declared) < 200, AF.airnav_has_direction(str(path)), ST.piece_present(str(data), line[0])), ({'datum': 'WGS84', 'reference': declared}, True, True, True), 'the mark of the join, with the declared datum and its reference; the piece is there', what='mark')
 
 
 @case('K1292', 'Piece proved (France): the download of the ENR 1.7.5 writes the table of the cruising levels, and with it the engine applies the semicircular rule that it did not apply without it',
@@ -700,6 +751,7 @@ def _proofs():
         'v36-openaip-untyped': ('espaces de classe A à E publiés sans type (absents aujourd’hui ; classe E : couche « Autres espaces » de la Carte)', ('openaip',), k1320),
         'ie-airway-direction': ('sens des voies (absent aujourd’hui)', ('airnav',), k1291),
         'ie-airway-ceilings': ('plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)', ('airnav',), k1291),
+        'ie-airway-navaids': ('voies mieux lues (tronçons faux retirés, points de balise positionnés)', ('airnav',), k1391),
         'fr-levels-table': ('règle semi-circulaire (absente aujourd’hui)', ('fr',), k1292),
     }
 
