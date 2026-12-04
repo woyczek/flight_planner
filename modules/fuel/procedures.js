@@ -275,11 +275,17 @@ export function createProcedures(host) {
   }
   /** SOG-0374 : une fiche lue EN PARTIE (`partial`, l'objet d'aerodb : ce qui est lu, ce qui ne l'est pas). */
   const isPartial = r => !!r?.partial && typeof r.partial === 'object';
+  /** SOG-0817 (reprise de l'ergonome) : les seuls codes non lus qu'admet la phrase longue — le tracé, et la consigne en prose
+   *  (source-instructions : lue aujourd'hui, non lue après SOG-0818 chez AeroDB ; la phrase longue la couvre). Écrits une seule fois. */
+  const EXIT_ONLY_UNREAD = Object.freeze(['path', 'source-instructions']);
   /** SOG-0817 : le départ lu en partie à la forme britannique (SOG-0374), reconnu sur `partial` seul, jamais sur le pays : le point de
-   *  sortie ET le niveau lus (read : exit, level), le tracé non lu (unread : path) — ce que dit la phrase longue, et rien d'autre. */
+   *  sortie ET le niveau lus (read : exit, level), le tracé non lu (unread : path), et RIEN d'autre de non lu hors EXIT_ONLY_UNREAD (un
+   *  test fermé : la phrase longue énumère ce qui manque, elle laisserait entendre que le reste est lu). */
   const isExitOnly = r => {
-    const has = (k, w) => Array.isArray(r?.partial?.[k]) && r.partial[k].includes(w);
-    return isPartial(r) && has('read', 'exit') && has('read', 'level') && has('unread', 'path');
+    const read = Array.isArray(r?.partial?.read) ? r.partial.read : [],
+      unread = Array.isArray(r?.partial?.unread) ? r.partial.unread : [];
+    const onlyAdmitted = unread.every(k => EXIT_ONLY_UNREAD.includes(k));
+    return isPartial(r) && read.includes('exit') && read.includes('level') && unread.includes('path') && onlyAdmitted;
   };
   /** SOG-0374 : un cycle que la lecture n'a pas su dater (source.cycle_unknown, écrit « 1970-01-01 ») : dit « cycle inconnu », jamais 1970. */
   const cycleUnknown = r => r?.source?.cycle_unknown === true || /^1970-01-01/.test(String(r?.source?.cycle ?? ''));

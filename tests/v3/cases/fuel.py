@@ -6299,6 +6299,10 @@ _F398_STUB = """(() => { let real; Object.defineProperty(window, 'AeroDB', { con
 # the sentences, written in clear (never read from the texts)
 _F398_REST = {'fr': 'lue en partie : le reste se lit sur la carte', 'en': 'read in part: the rest is read on the chart',
               'de': 'teilweise gelesen: der Rest steht auf der Karte', 'es': 'leída en parte: el resto se lee en la carta'}
+_F398_LONG = {'fr': 'lue en partie : point de sortie et niveaux ; tracé non lu, voir la carte',
+              'en': 'read in part: exit point and levels; path not read, see the chart',
+              'de': 'teilweise gelesen: Ausflugpunkt und Höhen; Verlauf nicht gelesen, siehe Karte',
+              'es': 'leída en parte: punto de salida y niveles; trazado no leído, ver la carta'}
 _F398_COUNTS = {'fr': ('LIXT : 1 procédure lue sur 2 pages.', '1 page non lue', '1 procédure écartée'),
                 'en': ('LIXT: 1 procedure read from 2 pages.', '1 page not read', '1 procedure dropped'),
                 'de': ('LIXT: 1 Verfahren aus 2 Seiten gelesen.', '1 Seite nicht gelesen', '1 Verfahren von'),
@@ -6320,7 +6324,15 @@ def _f398_docs():
     app = _prec('LIXT', 'APP', 'I16L', ['16L'], [_ppt(1, 'TX010', 42.1, 12.1, {'type': 'at', 'ft': 3000}), _ppt(2, 'RW16L', 41.92, 12.28)],
                 status='check')
     app['partial'] = {'read': ['localizer', 'glide-rdh'], 'unread': ['initial-path', 'missed-path', 'minima']}
-    return docs + [[f'proc/{_PCY}/LIXT.json', _pfile('LIXT', [star, app]), 'reference']], star['id'], app['id']
+    # SOG-0817 rework (the ergonomist): two departures of LFRS in the British form, one with a code more in `unread` (the long sentence
+    # would let it be read that the rest is read), one with the instructions in prose not read (SOG-0818 at AeroDB: admitted)
+    sids = []
+    for name, unread in (('TST1A', ['path', 'turn-geometry']), ('TST2B', ['path', 'source-instructions'])):
+        r = _prec('LFRS', 'SID', name, ['03'], [_ppt(1, f'TS{name[3]}01', 47.4, -1.2, {'type': 'min', 'ft': 6000})], status='check')
+        r['partial'] = {'read': ['exit', 'runway', 'level'], 'unread': unread}
+        sids.append(r)
+    return (docs + [[f'proc/{_PCY}/LIXT.json', _pfile('LIXT', [star, app]), 'reference'], [f'proc/{_PCY}/LFRS.json', _pfile('LFRS', sids), 'reference']],
+            star['id'], app['id'], sids[0]['id'], sids[1]['id'])
 
 
 @case('F398', 'A record read in part that is not a British departure says « lue en partie : le reste se lit sur la carte » (STAR and '
@@ -6332,9 +6344,20 @@ def _f398_docs():
            'does not change; « 1 procédures lues sur 2 pages. 1 pages non lues » agrees by the mechanism of the frame')
 def f398(c):
     c.page.add_init_script(_F398_STUB)
-    docs, star, app = _f398_docs()
-    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LIXT', 'name': 'LIXT TEST', 'lat': 41.9, 'lon': 12.3, 'elev': 10}]})
+    docs, star, app, sid_more, sid_prose = _f398_docs()
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LIXT', 'name': 'LIXT TEST', 'lat': 41.9, 'lon': 12.3, 'elev': 10},
+                                                         {'icao': 'LFRS', 'name': 'LFRS TEST', 'lat': 47.15, 'lon': -1.61, 'elev': 90}]})
     to_step(c, 1)
+    # the departures: the long sentence only when `unread` holds nothing but path and source-instructions (a closed test)
+    D = f'{FUEL} [data-proc="dep"]'
+    wait_rows(c, 'dep')
+    for sid, want, why in ((sid_more, _F398_REST, 'a code more in `unread` (turn-geometry): the short sentence (red before: the long one)'),
+                           (sid_prose, _F398_LONG, 'source-instructions not read (SOG-0818): the long sentence kept')):
+        pick_proc(c, 'p-dep-sid', sid)
+        c.until(f"(w) => (document.querySelector('{D} [data-r=src-main]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)",
+                want[c.lang], timeout=8000, what=f'{sid}: {why}')
+        got = norm(c.text(f'{D} [data-r=src-main]'))
+        c.ok(want[c.lang] in got and (want is _F398_LONG or 'sortie' not in got), got, why)
     wait_rows(c, 'arr')
     A = f'{FUEL} [data-proc="arr"]'
     rest = _F398_REST[c.lang]
