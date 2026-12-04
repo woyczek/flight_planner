@@ -61,7 +61,7 @@ Writing rule (the user's choice): **selection rules**, not lists; closed lists o
 ```text fr
 PROFIL DE PERFORMANCES — {{TYPE}} ({{MODELE}})
 
-Tu compiles le profil de performances d'un appareil pour un logiciel de préparation des vols en simulation. Appareil : {{MODELE}}, code OACI {{TYPE}}{{VARIANTE}}. Motorisation connue : {{MOTORISATION}}.
+Tu compiles le profil de performances d'un aéronef pour un logiciel de préparation des vols en simulation. Appareil : {{MODELE}}, code OACI {{TYPE}}{{VARIANTE}}. Motorisation connue : {{MOTORISATION}}.
 
 Ce que le logiciel sait déjà. Ne le répète pas sans raison : complète ce qui manque, et ne corrige une valeur que si une source meilleure la contredit (dis-le alors dans "notes").
 {{CONNU}}
@@ -163,7 +163,7 @@ model: `{"sheets": [{"id": …, <the empty fields only>, "estimated": [], "sourc
 ```text fr-missing
 CHAMPS MANQUANTS — {{NOMBRE}} FICHE(S) DE PERFORMANCES
 
-Tu complètes des fiches de performances d'appareils pour un logiciel de préparation des vols en simulation. Pour chaque fiche, le logiciel donne ce qu'il sait déjà et les champs vides à renseigner. Ne renseigne que ces champs ; ne corrige rien d'autre.
+Tu complètes des fiches de performances d'aéronefs pour un logiciel de préparation des vols en simulation. Pour chaque fiche, le logiciel donne ce qu'il sait déjà et les champs vides à renseigner. Ne renseigne que ces champs ; ne corrige rien d'autre.
 
 {{FICHES}}
 

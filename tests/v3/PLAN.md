@@ -208,6 +208,7 @@ only and Settings > Administration leads to it, also on a phone; **L4** a failin
 | I5 | Format | `python3 tools/format_sources.py --check <touched js/css>` (or run it on a copy and diff): no change | CLAUDE.md 1 |
 | I6 | Module documents | Each `modules/<m>/` has `SPEC.md`, `INTEGRATION.md`, `DECISIONS.md`; `frame/` has its three | CLAUDE.md roles |
 | I7 | CHANGELOG | `docs/CHANGELOG.md` has a `## [Unreleased]` section with a `### V3` heading | CLAUDE.md 4 |
+| I76 | Generated files follow their source | `tools/build_perf_prompt.py` and `tools/build_mission_prompt.py` run in a temporary copy give the committed `modules/aircraft/perf_prompt.js` and `apps/cpco/mission_prompt.js` (line endings aside); the release block of `repository_tree` equals that of `config/repository_tree` | the ergonomics relay, 4 Dec 2026 |
 
 ## J. Known failures the suite must carry (not hide)
 
