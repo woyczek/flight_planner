@@ -12100,7 +12100,8 @@ def l181(c):
         w['zs']['nl'] = ok([_L181_GAINS['hours']])                                                    # a reread only
         w['zs']['es'] = ok()                                                                          # nothing to receive: plain green
         w['zs']['ie'] = ok([], [_L181_GAINS['levels']])                                               # only a piece to download: « à jour · complément possible », the update alone
-    st = _l102_open(c, world_tweak=tweak)
+    # the day of the WORLD of the bench: its countries are built on 29/10, the cycle 2611 ; on a later day of the real clock the sheet of a country with nothing to do is one of an earlier cycle (SOG-0823, L233)
+    st = _l102_open(c, world_tweak=tweak, today=_WORLD_DAY)
     group = '[data-group-body]'
 
     def open_sheet(zone, grp='europe-west'):
@@ -15305,25 +15306,21 @@ def l226(c):
 
 # SOG-0819, in clear: what a sheet says of a zone that is no country (the North Atlantic, NAT), and what it keeps saying of a country
 _L227_ZONE = {
-    'fr': {'label': 'Fiche de la zone : ', 'reread': 'Relecture de la zone…', 'build': 'Construction de la zone…', 'unread': 'Terminé ; l’état de la zone n’a pas pu être relu.', 'nostate': 'L’état de la zone n’a pas pu être lu : rien n’est parti.',
+    'fr': {'label': 'Fiche de la zone : ', 'build': 'Construction de la zone…', 'unread': 'Terminé ; l’état de la zone n’a pas pu être relu.', 'nostate': 'L’état de la zone n’a pas pu être lu : rien n’est parti.',
            'title': 'Sources de cette zone', 'out': 'Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
            'ask': 'Ajouter cette zone demandera :', 'add': 'Ajouter cette zone', 'note': 'Ajouter ne télécharge rien : la zone passe parmi celles à faire.', 'none': 'Aucune source de fichier n’est connue pour cette zone.',
-           'tick': 'Cette zone attend la coche d’usage personnel : cochez-la d’abord.', 'redo': 'Relire cette zone',
            'thread': 'Dernière opération de cette zone', 'ok': 'Cette zone est à jour.', 'stale': 'Terminé, mais cette zone n’est toujours pas à jour : ', 'remove': 'Retirer cette zone'},
-    'en': {'label': 'Zone sheet: ', 'reread': 'Rereading the zone…', 'build': 'Building the zone…', 'unread': 'Finished; the state of the zone could not be read again.', 'nostate': 'The state of the zone could not be read: nothing started.',
+    'en': {'label': 'Zone sheet: ', 'build': 'Building the zone…', 'unread': 'Finished; the state of the zone could not be read again.', 'nostate': 'The state of the zone could not be read: nothing started.',
            'title': 'Sources of this zone', 'out': 'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
            'ask': 'Adding this zone will ask you to:', 'add': 'Add this zone', 'note': 'Adding downloads nothing: the zone moves to the ones still to do.', 'none': 'No file source is known for this zone.',
-           'tick': 'This zone waits for the personal-use tick: tick it first.', 'redo': 'Reread this zone',
            'thread': 'Last operation of this zone', 'ok': 'This zone is up to date.', 'stale': 'Finished, but this zone is still not up to date: ', 'remove': 'Remove this zone'},
-    'de': {'label': 'Zonenblatt: ', 'reread': 'Die Zone wird erneut eingelesen…', 'build': 'Die Zone wird erstellt…', 'unread': 'Beendet; der Zustand der Zone konnte nicht erneut gelesen werden.', 'nostate': 'Der Zustand der Zone konnte nicht gelesen werden: nichts wurde gestartet.',
+    'de': {'label': 'Zonenblatt: ', 'build': 'Die Zone wird erstellt…', 'unread': 'Beendet; der Zustand der Zone konnte nicht erneut gelesen werden.', 'nostate': 'Der Zustand der Zone konnte nicht gelesen werden: nichts wurde gestartet.',
            'title': 'Quellen dieser Zone', 'out': 'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
            'ask': 'Diese Zone hinzuzufügen verlangt:', 'add': 'Zone hinzufügen', 'note': 'Hinzufügen lädt nichts herunter: die Zone gehört dann zu denen, die noch zu tun sind.', 'none': 'Für diese Zone ist keine Dateiquelle bekannt.',
-           'tick': 'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'redo': 'Diese Zone erneut einlesen',
            'thread': 'Letzter Vorgang dieser Zone', 'ok': 'Diese Zone ist aktuell.', 'stale': 'Beendet, aber diese Zone ist noch immer nicht aktuell: ', 'remove': 'Zone entfernen'},
-    'es': {'label': 'Ficha de la zona: ', 'reread': 'Releyendo la zona…', 'build': 'Construyendo la zona…', 'unread': 'Terminado; no se pudo volver a leer el estado de la zona.', 'nostate': 'No se pudo leer el estado de la zona: no se inició nada.',
+    'es': {'label': 'Ficha de la zona: ', 'build': 'Construyendo la zona…', 'unread': 'Terminado; no se pudo volver a leer el estado de la zona.', 'nostate': 'No se pudo leer el estado de la zona: no se inició nada.',
            'title': 'Fuentes de esta zona', 'out': 'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.',
            'ask': 'Añadir esta zona pedirá:', 'add': 'Añadir esta zona', 'note': 'Añadir no descarga nada: la zona pasa a las que quedan por hacer.', 'none': 'No se conoce ninguna fuente de archivos para esta zona.',
-           'tick': 'Esta zona espera la casilla de uso personal: márquela primero.', 'redo': 'Releer esta zona',
            'thread': 'Última operación de esta zona', 'ok': 'Esta zona está al día.', 'stale': 'Terminado, pero esta zona sigue sin estar al día: ', 'remove': 'Quitar esta zona'}}
 _L227_COUNTRY = {'fr': {'title': 'Sources de ce pays', 'ask': 'Ajouter ce pays demandera :', 'add': 'Ajouter ce pays'},
                  'en': {'title': 'Sources of this country', 'ask': 'Adding this country will ask you to:', 'add': 'Add this country'},
@@ -15393,16 +15390,17 @@ def l227(c):
 
 
 @case('L228', 'Données, the sheet of the North Atlantic (NAT) once among the defined countries: « Dernière opération de cette zone » and its bilan (« Terminé, mais cette zone n’est toujours pas à jour : … », '
-      '« Cette zone est à jour. »), « Cette zone attend la coche d’usage personnel », « Relire cette zone », « Retirer cette zone » ; its progress (« Relecture de la zone… », « Construction de la zone… »), '
+      '« Cette zone est à jour. »), « Retirer cette zone » ; its progress (« Construction de la zone… »), '
       '« Terminé ; l’état de la zone n’a pas pu être relu. » and « L’état de la zone n’a pas pu être lu : rien n’est parti. » ; no word of the sheet, progress included, says « pays »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
-      rule='SOG-0819 (the ergonomist, 4 Dec 2026): every sentence of the sheet of a zone that is no country says « cette zone », defined or not')
+      rule='SOG-0819 (the ergonomist, 4 Dec 2026): every sentence of the sheet of a zone that is no country says « cette zone », defined or not. SOG-0823 (the ergonomist, 4 Dec 2026): a sentence of the zone that no state of the launcher writes '
+           'for the North Atlantic leaves with its step (the file, the personal-use tick, the reread and its progress): a written decision, modules/data/DECISIONS.md')
 def l228(c):
     box = {}
     last = {'ok': True, 'results': {'base/build': _l103_entry({'ok': True, 'built': ['nat'], 'failed': [], 'commits': []}, 30, zones=('nat',))}}
 
     def tweak(world):
         box['world'] = world
-        world['zs']['nat'] = _zst('never-built', {'code': 'personal-undeclared', 'source': 'nat'}, buildable=False)
+        world['zs']['nat'] = _zst('never-built', {'code': 'never-built'})
 
     st = _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak, tweak=lambda cfg: cfg.update(nat={'state': _S823_NAT['valid']}))     # today's tracks are read: the badge signals nothing
     told = st['status']
@@ -15418,15 +15416,13 @@ def l228(c):
         c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
 
     got = _l227_sheet(c, 'nat', '[data-thread-bilan]')                    # the journal is read after the state: the thread is the last to arrive
-    c.ok(norm(got['tick'] or '').startswith(norm(_L227_ZONE[c.lang]['tick'])), str(got['tick']), 'defined, the personal-use tick is waited for: this zone')
-    _l227_says(c, got, ('title', 'thread', 'remove'), 'defined, the tick is waited for')
+    _l227_says(c, got, ('title', 'thread', 'remove'), 'defined, never built')
     c.ok(norm(got['bilan'] or '').startswith(norm(_L227_ZONE[c.lang]['stale'])), str(got['bilan']), 'the bilan of the last operation: this zone is still not up to date, and why')
     if c.lang == 'fr':
-        c.shot(f'L228_{c.width}_fr_nat_definie_coche.png')
-    label = ['une lecture plus complète', 'a fuller reading', 'eine vollständigere Lesung', 'una lectura más completa']
-    again({**_zst('up-to-date'), 'gains': {'redo': [{'id': 'g1', 'kind': 'better', 'label': label, 'source': ''}], 'update': [], 'waitsTick': []}})
+        c.shot(f'L228_{c.width}_fr_nat_definie_jamais.png')
+    again(_zst('up-to-date'))
     got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
-    _l227_says(c, got, ('title', 'redo', 'thread', 'remove'), 'defined, up to date')
+    _l227_says(c, got, ('title', 'thread', 'remove'), 'defined, up to date')
     c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['ok']), 'the bilan of the last operation: this zone is up to date', what='bilan ok')
     if c.lang == 'fr':
         c.shot(f'L228_{c.width}_fr_nat_definie_a_jour.png')
@@ -15447,15 +15443,11 @@ def l228(c):
         c.eq(sorted({w for s in said for w in _l227_countries(c, s)}), [], f'{selector}: nothing the sheet writes during the gesture calls the zone a country', what=f'{selector}, no country word on the way')
         return ' '.join(norm(s) for s in said), c.js(_L227_SHEET, 'nat')
 
-    st['posts'].clear()
-    said, got = gesture('[data-act=sheet-reread]', told)
-    c.ok(norm(_L227_ZONE[c.lang]['reread']) in said, said[-400:], 'while it rereads: « Relecture de la zone… »')
-    _l227_says(c, got, ('title', 'thread'), 'after the reread')
     again(None)                                                         # the journal names the zone, the state says nothing of it
     got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
     c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['unread']), 'the state of the zone could not be read again', what='bilan unread')
     _l227_says(c, got, ('thread',), 'defined, the state says nothing of the zone')
-    newer = _zst('stale', {'code': 'source-newer', 'source': 'nat', 'cycle': '2026-11-26', 'built': '2026-10-29'})
+    newer = _zst('stale', {'code': 'inputs-changed', 'count': 1, 'names': ['nat_tracks.json']})     # the files of the zone changed since it was built
     again(newer)
     _l227_sheet(c, 'nat', '[data-thread-bilan]')
     said, got = gesture('[data-act=sheet-update]', lambda args: {'ok': False})
@@ -15805,20 +15797,22 @@ def l231(c):
     got = _s823_sheet(c, 'nat', '[data-thread-bilan]')
     c.eq([got['bilan'], got['level']], [norm(_L227_ZONE[c.lang]['ok']), 'ok'], 'the tracks of the day read: the badge signals nothing, « Cette zone est à jour. »', what='valid')
     # an operation ends with the sheet open: the validity of the tracks is read again, the badge and the bilan follow together
-    box['world']['zs']['nat'] = _s823_built(gains={'redo': [{'id': 'g1', 'kind': 'better', 'label': ['une lecture plus complète', 'a fuller reading', 'eine vollständigere Lesung', 'una lectura más completa'], 'source': ''}], 'update': [], 'waitsTick': []})
+    box['world']['zs']['nat'] = _zst('stale', {'code': 'inputs-changed', 'count': 1, 'names': ['nat_tracks.json']})
     c.page.reload(wait_until='load')
     _head(c)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
     c.js("s => { window.__stub.nat.state = s }", _S823_NAT['valid'])
-    got = _s823_sheet(c, 'nat', '[data-sheet-badge]')
-    c.until("!!document.querySelector('[data-sheet=nat] [data-act=sheet-reread]') && !!document.querySelector('[data-sheet=nat] [data-thread-bilan]')", timeout=20000, what='the reread gesture')
-    st['views'], st['i'], st['start'] = [_l97_build('running', zone='nat'), _l97_build('done', zone='nat')], 0, (200, {'job': 'j1'})
+    _s823_sheet(c, 'nat', '[data-thread-bilan]')
+    c.until("!!document.querySelector('[data-sheet=nat] [data-act=sheet-update]:not([disabled])')", timeout=20000, what='the gesture of the sheet')
+    st['views'], st['i'], st['start'] = [_l97_build('running', zone='nat'), _l97_build('running', zone='nat'), _l97_build('done', zone='nat')], 0, (200, {'job': 'j1'})
     before = c.js("document.querySelector('[data-sheet=nat] [data-sheet-thread]').textContent")
     c.js(_L97_MODAL)
     c.js("s => { window.__stub.nat.state = s }", _S823_NAT['expired'])
-    c.tap('[data-sheet=nat] [data-act=sheet-reread]')
+    c.tap('[data-sheet=nat] [data-act=sheet-update]')
+    c.until("!!document.querySelector('[data-sheet=nat] [data-sheet-progress][data-phase=build]')", timeout=20000, what='the build under way')
+    box['world']['zs']['nat'] = _s823_built()      # built when the operation ends
     c.until("(b => { const t = document.querySelector('[data-sheet=nat] [data-sheet-thread]'); return !!t && !document.querySelector('[data-sheet=nat] [data-sheet-progress]') && !!t.querySelector('[data-thread-bilan]') && t.textContent !== b })", before,
-            timeout=30000, what='the thread of the reread')
+            timeout=30000, what='the thread of the update')
     c.wait(2000)
     got = c.js(_S823_BADGE, 'nat')
     c.eq([got['badge'], got['bilan']], [norm(expired), norm(stale + expired)], 'the operation ended, the sheet stayed open: the tracks are read again, badge and bilan together', what='after an operation')
@@ -15830,7 +15824,7 @@ def l231(c):
 
 
 @case('L232', 'Données, a sheet with nothing to do on a workstation that reads the published base: the « téléchargé » cell of a source not downloaded no longer calls for it (« ○ (à faire) pas encore téléchargé ») but says « – (absent du poste) ce poste lit la base publiée ». '
-      'A sheet that will download keeps « ○ (à faire) pas encore téléchargé », and so does a country built on this workstation', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      'A sheet that will download keeps « ○ (à faire) pas encore téléchargé ». A country built here without the source, nothing to do, says the same mark and « ce pays est construit sans cette source »', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule='SOG-0823 B1 (the ergonomist, 4 Dec 2026): « fiche sans rien à faire : la cellule « téléchargé » prend la marque « – » et le mot « (absent du poste) ». Détail : « ce poste lit la base publiée ». Une fiche qui téléchargera cette source garde « ○ (à faire) pas encore téléchargé » »')
 def l232(c):
     i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
@@ -15871,8 +15865,13 @@ def l232(c):
         _s823_shot(c, 'L232_publiee')
     c.eq(cell('es'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a sheet that will download keeps the call', what='will download')
     c.eq(edge('es'), 'warn', 'its block keeps the edge that calls', what='edge, will download')
-    c.eq(cell('nl'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a country built on this workstation does not read the published base: unchanged', what='built here')
-    c.eq(edge('nl'), 'warn', 'built here: its edge unchanged', what='edge, built here')
+    # built here without this source: « Mettre à jour » would not take it (an up-to-date country is skipped): under « Rien à faire » it never says « (à faire) »
+    without = W('ce pays est construit sans cette source', 'this country is built without this source', 'dieses Land ist ohne diese Quelle gebaut', 'este país está construido sin esta fuente')
+    c.eq(cell('nl'), [here[0], here[1], norm(here[2]), norm(without)], 'a country built on this workstation, nothing to do: the source is not here, and the cell says why', what='built here')
+    c.eq([edge('nl'), c.count('[data-sheet=nl] [data-sheet-now][data-now=fresh]')], ['muted', 1], 'under « Rien à faire », the neutral edge', what='edge, built here')
+    if c.width == 390:
+        c.js("() => document.querySelector('[data-sheet-source=openaip]').scrollIntoView({ block: 'center' })")
+        _s823_shot(c, 'L232_construite')
 
 
 @case('L233', 'Données, a sheet with nothing to do whose built cycle is not the cycle in force: « Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle. », no longer « cycle en cours » under « cycle en vigueur 2612 » ; built at the cycle in force, the sentence of today stays', 'L',

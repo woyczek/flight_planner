@@ -1569,7 +1569,10 @@ export const TX = {
     dlNone: ['rien à télécharger', 'nothing to download', 'nichts herunterzuladen', 'nada que descargar'],
     dlUnread: ['non lu', 'not read', 'nicht gelesen', 'sin leer'],
     dlNot: ['pas encore téléchargé', 'not downloaded yet', 'noch nicht heruntergeladen', 'aún no descargado'],
-    // SOG-0823 (B1) : un poste qui lit la base publiée, rien à faire : la source absente le dit, sans appel (le mot : zx.twAbsent)
+    // SOG-0823 (B1) : sous « Rien à faire », une source absente le dit sans appel (le mot : zx.twAbsent) et pourquoi : le pays est construit sans elle, ou le poste lit la base publiée
+    dlBuiltWithout: ['ce pays est construit sans cette source', 'this country is built without this source',
+      'dieses Land ist ohne diese Quelle gebaut', 'este país está construido sin esta fuente'
+    ],
     dlPublished: ['ce poste lit la base publiée', 'this workstation reads the published base',
       'dieser Rechner liest die veröffentlichte Basis', 'este equipo lee la base publicada'
     ],
@@ -3279,22 +3282,12 @@ export const TX = {
       'Los datos anteriores se conservan.'
     ],
     btnRedo: ['Relire ce pays', 'Reread this country', 'Dieses Land erneut einlesen', 'Releer este país'],
-    btnRedoZone: ['Relire cette zone',
-      'Reread this zone',
-      'Diese Zone erneut einlesen',
-      'Releer esta zona'
-    ],
     rereadAll: ['Relire tous les pays ({n})', 'Reread all countries ({n})', 'Alle Länder erneut einlesen ({n})',
       'Releer todos los países ({n})'
     ],
     run: ['Relecture', 'Reread', 'Erneutes Einlesen', 'Relectura'],
     runStep: ['Sans téléchargement', 'No download', 'Ohne Download', 'Sin descarga'],
     pgReread: ['Relecture du pays…', 'Rereading the country…', 'Das Land wird erneut eingelesen…', 'Releyendo el país…'],
-    pgRereadZone: ['Relecture de la zone…',
-      'Rereading the zone…',
-      'Die Zone wird erneut eingelesen…',
-      'Releyendo la zona…'
-    ],
     thReread: ['relu à {t}', 'reread at {t}', 'um {t} erneut eingelesen', 'releído a las {t}'],
     word: ['relecture', 'reread', 'erneutes Einlesen', 'relectura']
   },
@@ -3344,11 +3337,6 @@ export const TX = {
       'This country waits for the personal-use tick: tick it first.',
       'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
       'Este país espera la casilla de uso personal: márquela primero.'
-    ],
-    waitsTickZone: ['Cette zone attend la coche d’usage personnel : cochez-la d’abord.',
-      'This zone waits for the personal-use tick: tick it first.',
-      'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
-      'Esta zona espera la casilla de uso personal: márquela primero.'
     ],
     // les gestes d'un fichier pris à la main
     seenLine: ['Un fichier de cette source attend dans Téléchargements.', 'A file of this source waits in Downloads.',
