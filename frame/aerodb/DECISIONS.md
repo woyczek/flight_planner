@@ -5151,3 +5151,37 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Found on the way and corrected**: the messages of a session were cleaned of the secret after the session had been closed and the secret emptied. The cleaner now keeps what it must remove for as long
   as it lives.
 - **Not covered**: the calls of the two verbs are the writer's of the launcher modules (`tools/regen/`), in the same train: until they are, `proc/ead-fetch` is not behind the door.
+
+## 4 December 2026 — a record read in part says whether it holds a track: `point-track`, a closed list of forms, dashed where nothing is coded (SOG-0822; cases K69, K1361 to K1363)
+
+- **The fact first.** `ofIcao` (`frame/lib/flight_path.js`) drops every record that carries `partial`: written for a British SID reduced to its exit point, it also dropped coded tracks. No label of
+  `partial.read` said « a track »: each reader has its own words, and the same word covers records with and without positions.
+- **Decided by the ergonomist**, in three steps the same day. A record read in part that holds a positioned track is drawn on the Map and counted in the distance; the part of AeroDB is one common label,
+  `point-track` (not `coded-track`: a published axis is not coded). Then: not the samples of a British profile (an approximate position drawn solid would pass for a read one), not the STAR of significant points
+  (its reader reads neither position nor leg), and the list closed: the named forms and nothing else. Then, on the measure that the strict form left out the ILS pages of the SIA eAIP, which are the ILS of France:
+  an added point enters the track when its position is published, every leg that touches it marked `gap`; a position computed from rounded distances does not enter it, and the dashed line goes straight to the
+  next published point; with no published point after the last coded leg, no code. The solid line draws only what is read.
+- **Said on the points.** `gap` already meant « not coded » and is what the screens draw dashed. A new field, `off_track`, says the computed point that stays in the record but not in its track; it carries `gap`
+  too, so that a screen which did not know the field would draw it dashed and never solid. The point is not removed: the record keeps what the chart gives, marked.
+- **« After the last coded leg »** is read on the eAIP ILS page as: the points of the record include the runway. A page « See chart » whose threshold has no published position (no AD 2.12, or several runways
+  named) keeps its coded transitions without the code (accepted by the ergonomist; reopened only if a count on the pages of the repository shows that the case is not rare). A table with initial legs alone (no
+  final announced) adds nothing and is as it was.
+- **At least one point read** (answer of the ergonomist): a record whose points are all added by the builder takes no code and counts as not read, as the axis of the DATA pages alone does. One point read on
+  the coding page is enough; the solid line stays between two points read that a read leg joins. A first answer asked for one leg read; it was withdrawn on a count over the eAIP page sets of the repository
+  (six French aerodromes): of their 17 records « See chart », 16 read the initial fix alone before « See chart » and would have been left out. As decided, 16 of the 17 take the code, and the one whose
+  points are all added (LFPO ILS 07) does not.
+- **The losses accepted**: the records entirely added, and the pages « See chart » whose threshold has no published position (none of the 17 lacks it).
+- **Confirmed by the ergonomist**: the initial fixes and FAF of the DATA pages count as published (the position counts, not the name); the Irish rule; no code for an eAIP record with a lost row; `off_track`
+  written in SPEC.
+- **The points of the DATA pages are published positions.** The FAF and the initial fix of an ILS are printed there with a position and no name; the identifier of the record is composed by the builder.
+- **The Irish records** (left to AeroDB): in when the coded legs end on the initial fix of the table of the final, each fix added from that table linked by a `gap`; out otherwise, since the coding table whose
+  approach has not exactly one runway point marks no leg as missed (measured on an invented page with its runway point renamed), and only that join shows where its coded legs end.
+- **Out, form by form** (the list is in SPEC § 5 octies): the French derived axis and the British ILS chart record, whose positions are placed from distances that the chart rounds, on a runway axis whose
+  agreement with the localizer is not verified; the French axis of the DATA pages alone; the British profile records; the departures reduced to a point; the STAR of significant points. The loss is accepted.
+- **The two annex RNP layouts** take it only with the runway point, since their reader does not set the missed approach apart (the invented pages of both hold tables without it, which take nothing).
+- **An eAIP record with a row of its table unread** keeps its other legs and is put in doubt; its track would pass over the lost leg. It takes no code.
+- **Where**: where a record is built. Not in `proc_manual.install` nor in the optical reading: a reading assembled elsewhere is not a listed form. The installer is not touched, and reads nothing more of the
+  records that a file already holds.
+- **Measured on the invented pages and the eAIP page sets of the repository**: apart from `gap`, `off_track` and the label, the records, their statuses and the warnings are those of before.
+- **No position is asked by the label**: some points are placed when the record is read, from published positions. Frame asks for two positioned points beside the label.
+- **Compiled files** carry no label and no new `gap` until their aerodrome is read again: until then such a record keeps being dropped, as today.

@@ -321,9 +321,10 @@ def published_final_record(profile, runways, data_context):
         position = destination((lat, lon), outbound, initial['threshold_nm'])
         point = {'seq': 1, 'id': 'IF' + rw, 'leg': 'IF', 'lat': round(position[0], 7), 'lon': round(position[1], 7),
                  'alt': None, 'synthetic': 'if', 'coords_from': 'IAC threshold distance along published final endpoints',
-                 'distance_resolution_nm': 0.1, 'distance_rounding_uncertainty_nm': 0.05}
+                 'distance_resolution_nm': 0.1, 'distance_rounding_uncertainty_nm': 0.05,
+                 'off_track': True, 'gap': True}      # a position computed from a rounded distance does not enter the track (SOG-0822); `gap` for a screen that would not know `off_track`
         track, _ = bearing_nm(position, faf)
-        points[0].update(leg='CF', nm=round(initial['threshold_nm'] - matching[0], 3), trk=round(track, 3),
+        points[0].update(leg='CF', gap=True, nm=round(initial['threshold_nm'] - matching[0], 3), trk=round(track, 3),
                          trk_from='derived IF and published FAF endpoints', crs=course)
         points.insert(0, point)
         for sequence, existing in enumerate(points, 1):

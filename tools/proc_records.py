@@ -130,6 +130,45 @@ def bounded(lines):
     return kept + ([f'autres lignes de cette page non gardées : {len(lines) - MAX_NOTES}'] if len(lines) > MAX_NOTES else [])
 
 
+TRACK_CODE = 'point-track'      # partial.read: the record holds a track with at least one point read, every leg read or marked `gap`, between published positions (SOG-0822)
+# The CLOSED list of the forms that may take it (SPEC § 5 octies): the coding tables of the eAIP of the SIA without a final (`sia-initial`) or with « See chart » (`sia-iac-gap`), the French final
+# axis with a published FAF, the Irish record completed from the final fixes joined to its coded legs (`ie-completed`), and these layouts of proc_layouts. A form that is not here never takes it,
+# whatever its labels say: a new reader enters this list and SPEC only once its positions and its legs have been examined.
+TRACK_FORMS = frozenset({'sia-initial', 'sia-iac-gap', 'fr-published-axis', 'ie-completed', 'uk-coding', 'se-coding', 'it-app', 'ils-segments-annex', 'named-rnp-annex', 'rnp-metric'})
+# the point of the runway must be among the points: after « See chart » it is the published point where the track ends; the two annex readers do not set the missed approach apart
+RUNWAY_ENDED = frozenset({'sia-iac-gap', 'named-rnp-annex', 'rnp-metric'})
+
+
+def mark_track(record, form, added=()):
+    """Adds TRACK_CODE to `partial.read` of a record of a form of TRACK_FORMS that holds a track: the points outside the missed approach, without those that are `off_track` (a computed
+    position), at least two of them, AT LEAST ONE OF THEM READ on the coding page, not added by the builder (a page « See chart » whose points are all added has none), `path` not in
+    `partial.unread`; and a leg of the track carries `gap` exactly when it touches a point that the builder added (`synthetic`, or one of
+    `added`) or passes over a point left off: nothing else may be unread, and none of those may pass for read. No code either when a point left off ends the track with no added point after
+    the last coded one. For a form of RUNWAY_ENDED, the point of the runway of the record among its points. Another form or record is left as it is. It is called where a record is built, on
+    that record alone: the installer and the optical reading add the label to nothing. `partial` is replaced, never changed in place (a table may share it)."""
+    part, points = record.get('partial'), record.get('points') or []
+    if form not in TRACK_FORMS or not part or 'path' in (part.get('unread') or ()):
+        return
+    if form in RUNWAY_ENDED and not {p['id'] for p in points} & {'RW' + r for r in record['runways']}:
+        return
+
+    def is_added(point):
+        return bool(point.get('synthetic')) or any(point is other for other in added)
+    track, left = [], False      # left: a point left off the track follows the last point of the track
+    for point in points:
+        if point.get('phase') == 'missed':
+            continue
+        if point.get('off_track'):
+            left = True
+            continue
+        if track and bool(point.get('gap')) != (left or is_added(track[-1]) or is_added(point)):
+            return
+        track.append(point)
+        left = False
+    if len(track) >= 2 and not all(map(is_added, track)) and not (left and not is_added(track[-1])):
+        record['partial'] = {**part, 'read': [*(part.get('read') or ()), TRACK_CODE]}
+
+
 def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None, say=None):
     """Fichier d'un terrain d'après des PDF d'AIP déjà téléchargés à la main ou par la sonde EAD (dossier de PDF) : CHAQUE page de chaque PDF passe par la détection de disposition
     (le tableau de codage est souvent à la page 2 ou plus, la première étant une carte) ; une disposition connue est lue, une inconnue est signalée (rien de deviné) ; chaque
@@ -201,6 +240,8 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None, say=None):
                         lg['lat'], lg['lon'] = source_list[lg['id']]
                         lg['coords_from'] = 'liste'
             recs, w = records_uk_app(icao, parsed, f, cycle, page_date(rows), icao[:2], layout, left)
+            for record in recs:
+                mark_track(record, layout)
             own = len(parsed['warnings'])         # the lines of the reader come first in `w`, those of the builder follow
             lacking = [f'routes reconnues non rendues : {refused} ({UNRELIABLE})'] if refused else []
             w += lacking
@@ -309,8 +350,8 @@ def with_threshold(legs, runways, coords, warnings, ils=None):
     """Page ILS : la table code le point initial (IF), puis « See chart » (le dernier tronçon, l'alignement sur le radioalignement de piste, n'est PAS codé), puis l'approche interrompue (premier
     tronçon marqué `gap`). Insère entre les deux le seuil de la piste, { id: 'RWnn', leg: 'CF', synthetic: 'threshold' } : une approche ILS devient IF (/FAF) → seuil → interrompue, tracée droit.
     Le seuil vient de `coords` (page AD 2.12, voir build_aerodrome) ; sans position, ou si la page ne nomme pas une seule piste, rien n'est inséré (avertissement). Une approche sans point initial lu
-    (la page commence par l'approche interrompue) reçoit quand même le seuil, en tête, avec un avertissement. Le premier tronçon interrompu garde son drapeau `gap` (le contrôle de géométrie
-    ne le compare pas au seuil).
+    (la page commence par l'approche interrompue) reçoit quand même le seuil, en tête, avec un avertissement. Aucune table ne code les tronçons qui touchent un point ajouté (SOG-0822) : chaque
+    point ajouté porte `gap`, et le premier tronçon interrompu garde le sien ; ils se dessinent en tireté, et le contrôle de géométrie ne les compare pas.
     Le point initial sans nom (SOG-0022, 5 nov. 2026) : quand la table n'en code aucun (la page commence par « See chart » : LFPO RWY 07) et que les pages DATA en impriment la position
     (« IF ILS/LOC RWY 07  48°40'05.1'' N … », `ils['if']`), le point `{ id: 'IF' + piste, leg: 'IF', alt: None, synthetic: 'if', pos }` est inséré en tête, seulement s'il est BIEN sur la finale
     (relèvement point → seuil à 10° au plus du cap vrai de la piste) ; il sert alors de point initial au FAF. Le nom que la carte (IAC) lui donne n'est pas dans les données : jamais inventé.
@@ -333,11 +374,11 @@ def with_threshold(legs, runways, coords, warnings, ils=None):
     if not any(l['id'] for l in head):
         first = _if_leg(runways[0], pos, ils, warnings)
         if first:
-            head = [first]
+            head = [{**first, 'gap': True}]
         else:
             warnings.append(f'page ILS: aucun point initial lu avant « See chart » (IF absent), la procédure commence au seuil {rw}')
     faf = _faf_leg(head, runways[0], pos, coords, ils, warnings)
-    return head + ([faf] if faf else []) + [{'id': rw, 'leg': 'CF', 'alt': None, 'over': None, 'synthetic': 'threshold'}] + legs[at:]
+    return head + ([{**faf, 'gap': True}] if faf else []) + [{'id': rw, 'leg': 'CF', 'alt': None, 'over': None, 'synthetic': 'threshold', 'gap': True}] + legs[at:]
 
 
 FAF_AXIS = 10        # degrés : le relèvement FAF → seuil s'écarte au plus ainsi du cap vrai de la piste
@@ -460,6 +501,8 @@ def records(icao, table, coords, source, cycle, ils=None):
             lost = sum(x.get('lost', 0) for x in ([final] if final else []) + ([g] if g else []))
             if lost:
                 warnings.append(G.mark(out[-1], 'unread', f'{lost} ligne(s) de la table non lue(s)'))
+            else:
+                mark_track(out[-1], 'sia-initial' if final is None else 'sia-iac-gap')      # never with a row of the table unread: the track would pass over a leg that nobody read
     return out, warnings
 
 
