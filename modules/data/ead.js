@@ -419,12 +419,9 @@ export function eadResultOf(r) {
       z: zonesText(list.map(x => x.zone))
     }) : '';
   const lines = [
-    // sans phrase de cause à elle (les identifiants refusés, SOG-0825) : la forme existante du refus et son motif
-    !stopped ? '' : Object.hasOwn(TX.ead.resCause, stopped) ? tt(TX.ead.resStoppedLine, {
+    stopped ? tt(TX.ead.resStoppedLine, {
       c: tt(TX.ead.resCause[stopped])
-    }) : tt(TX.ead.refused, {
-      r: whyText(stopped)
-    }),
+    }) : '',
     limit ? tt(TX.ead.resLimit) : '',
     said('rowRead', by('read')),
     said('rowUnchanged', by('unchanged')),

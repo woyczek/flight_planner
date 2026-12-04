@@ -15652,7 +15652,8 @@ def l230(c):
         if a.get('action') != 'take':
             return {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf']}
         code = take['code']
-        plan['blocked'] = end - t0      # the door has written (or already holds) the suspension
+        # the door has written the suspension (24 h from the refusal this gesture got) or already holds an older one
+        plan['blocked'] = (end if code == 'connection-refused-recently' else t0 + 86400) - t0
         return {'ok': False, 'reason': 'unrecognised', 'code': code, 'message': 'invented', **({'until': end} if code == 'connection-refused-recently' else {})}
 
     def tweak(world):
@@ -15671,21 +15672,27 @@ def l230(c):
     st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
     st['ead_plan'] = ead_plan
     st['ead'] = ead
-    c.js("(t) => { const real = Date.now.bind(Date), d = t * 1000 - real(); Date.now = () => real() + d }", t0)
+    c.js("() => { window.__real = Date.now.bind(Date) }")
+    clock = lambda: c.js("(t) => { const d = t * 1000 - window.__real(); Date.now = () => window.__real() + d }", t0)
+    clock()
     txt = lambda sel: norm(c.text(sel))
     box = '[data-sheet] [data-ead=anslt]'
     btn = f'{box} [data-act=ead-take]'
     count = W('4 documents seront lus avec votre accès EAD.', '4 documents will be read with your EAD access.', '4 Dokumente werden mit Ihrem EAD-Zugang gelesen.', '4 documentos se leerán con su acceso EAD.')
-    until = W(f'Accès EAD suspendu jusqu’au {day} à 23:30Z après un refus.', f'EAD access suspended until {day} at 23:30Z after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um 23:30Z nach einer Ablehnung.',
-              f'Acceso EAD suspendido hasta el {day} a las 23:30Z tras un rechazo.')
-    held = W('4 documents à lire.', '4 documents to read.', '4 Dokumente zu lesen.', '4 documentos por leer.') + ' ' + until
-    line = W(f'Oro navigacija : accès EAD suspendu jusqu’au {day} à 23:30Z après un refus, non lu.', f'Oro navigacija: EAD access suspended until {day} at 23:30Z after a refusal, not read.',
-             f'Oro navigacija: EAD-Zugang ausgesetzt bis {day} um 23:30Z nach einer Ablehnung, nicht gelesen.', f'Oro navigacija: acceso EAD suspendido hasta el {day} a las 23:30Z tras un rechazo, sin leer.')
+    next_day = W('02/12/2026', '02/12/2026', '02.12.2026', '02/12/2026')
+
+    def said_until(d, h):
+        """The sentence of the block and the line under the button, for a suspension ending the day d at h."""
+        until = W(f'Accès EAD suspendu jusqu’au {d} à {h} après un refus.', f'EAD access suspended until {d} at {h} after a refusal.', f'EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung.',
+                  f'Acceso EAD suspendido hasta el {d} a las {h} tras un rechazo.')
+        line = W(f'Oro navigacija : accès EAD suspendu jusqu’au {d} à {h} après un refus, non lu.', f'Oro navigacija: EAD access suspended until {d} at {h} after a refusal, not read.',
+                 f'Oro navigacija: EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung, nicht gelesen.', f'Oro navigacija: acceso EAD suspendido hasta el {d} a las {h} tras un rechazo, sin leer.')
+        return W('4 documents à lire.', '4 documents to read.', '4 Dokumente zu lesen.', '4 documentos por leer.') + ' ' + until, line
     said = lambda r: W(f'Lecture avec l’EAD refusée : {r[0]}.', f'Reading with the EAD was refused — {r[1]}.', f'Lesen mit dem EAD abgelehnt: {r[2]}.', f'Lectura con el EAD rechazada: {r[3]}.')
     motives = {
         'connection-refused-recently': ('accès suspendu après un refus', 'access suspended after a refusal', 'Zugang nach einer Ablehnung ausgesetzt', 'acceso suspendido tras un rechazo'),
-        'host-refused': ('l’EAD n’accepte pas la connexion', 'the EAD does not accept the connection', 'der EAD nimmt die Verbindung nicht an', 'el EAD no acepta la conexión'),
-        'credentials-refused': ('l’EAD n’a pas accepté ces identifiants', 'the EAD did not accept these credentials', 'der EAD hat diese Zugangsdaten nicht angenommen', 'el EAD no aceptó estas credenciales')}
+        'host-refused': ('l’EAD n’accepte pas la connexion', 'the EAD does not accept the connection', 'das EAD nimmt die Verbindung nicht an', 'el EAD no acepta la conexión'),
+        'credentials-refused': ('l’EAD n’a pas accepté ces identifiants', 'the EAD did not accept these credentials', 'das EAD hat diese Zugangsdaten nicht angenommen', 'el EAD no aceptó estas credenciales')}
 
     def readable():
         plan['blocked'] = 0
@@ -15705,6 +15712,9 @@ def l230(c):
     c.until(f"!!document.querySelector('{box} [data-ead-count]') && !!document.querySelector('{btn}')", timeout=20000, what='the block of the source')
     c.wait(600)
     for code, name in (('connection-refused-recently', 'suspendu'), ('host-refused', 'refus'), ('credentials-refused', 'identifiants')):
+        clock()     # each gesture at 12:00Z
+        # an older refusal the page did not know ends today at 23:30Z; a refusal received by this gesture, 24 h later
+        held, line = said_until(day, '23:30Z') if code == 'connection-refused-recently' else said_until(next_day, '12:00Z')
         readable()
         c.eq(txt(f'{box} [data-ead-count]'), norm(count), 'readable: the documents will be read', what=f'readable before {code}')
         take['code'] = code
@@ -15738,8 +15748,10 @@ def l230(c):
         const t = (row, v = {}) => Object.entries(v).reduce((s, [k, x]) => s.replace('{' + k + '}', x), row[0]);
         return { lines: out && out.lines, bad: [NaN, -1, 0, '5', Infinity, null, undefined, 1e20].map(x => R.suspendedText(x, t, 'fr')), good: R.suspendedText(end, t, 'fr'), none: [R.reasonText('wat', t), R.reasonText('toString', t)] };
     })""", end)
-    c.eq([norm(x) for x in r['lines']], [norm(said(motives['credentials-refused'])), norm(W('Non tenté : Lituanie.', 'Not tried: Lithuania.', 'Nicht versucht: Litauen.', 'No intentado: Lituania.')),
+    cause = W('L’EAD a refusé ces identifiants : la lecture EAD de cette mise à jour est arrêtée, le reste continue.', 'The EAD refused these credentials: the EAD reading of this update is stopped, the rest goes on.',
+              'Das EAD hat diese Zugangsdaten abgelehnt: das EAD-Lesen dieser Aktualisierung ist beendet, der Rest läuft weiter.', 'El EAD rechazó estas credenciales: la lectura del EAD de esta actualización se detiene, el resto continúa.')
+    c.eq([norm(x) for x in r['lines']], [norm(cause), norm(W('Non tenté : Lituanie.', 'Not tried: Lithuania.', 'Nicht versucht: Litauen.', 'No intentado: Lituania.')),
                                         norm(W('Aucune nouvelle connexion à l’EAD avant 24 h.', 'No new connection to the EAD before 24 h.', 'Keine neue Verbindung zum EAD vor 24 h.', 'Ninguna nueva conexión al EAD antes de 24 h.'))],
-         'an update that the credentials stopped says the motive, the zones not tried and the 24 hours', what='update result')
+         'an update that the credentials stopped says its cause in the form of the other causes, the zones not tried and the 24 hours', what='update result')
     c.eq([r['bad'], norm(r['good']), r['none']], [[''] * 8, norm('Accès EAD suspendu jusqu’au 01/12/2026 à 23:30Z après un refus.'), ['', '']],
          'only a finite positive end writes the sentence; an unknown motive writes nothing', what='untrusted')

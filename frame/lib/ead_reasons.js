@@ -16,13 +16,13 @@ import {
 export const TX = Object.freeze({
   why: Object.freeze({
     'host-refused': ['l’EAD n’accepte pas la connexion', 'the EAD does not accept the connection',
-      'der EAD nimmt die Verbindung nicht an', 'el EAD no acepta la conexión'
+      'das EAD nimmt die Verbindung nicht an', 'el EAD no acepta la conexión'
     ],
     'connection-refused-recently': ['accès suspendu après un refus', 'access suspended after a refusal',
       'Zugang nach einer Ablehnung ausgesetzt', 'acceso suspendido tras un rechazo'
     ],
     'credentials-refused': ['l’EAD n’a pas accepté ces identifiants', 'the EAD did not accept these credentials',
-      'der EAD hat diese Zugangsdaten nicht angenommen', 'el EAD no aceptó estas credenciales'
+      'das EAD hat diese Zugangsdaten nicht angenommen', 'el EAD no aceptó estas credenciales'
     ]
   }),
   until: ['Accès EAD suspendu jusqu’au {d} à {h} après un refus.', 'EAD access suspended until {d} at {h} after a refusal.',
