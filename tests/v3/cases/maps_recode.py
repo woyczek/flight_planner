@@ -1587,15 +1587,22 @@ def d63(c):
 
 
 # ------------------------------------------------------------------------------------------------------ D367
-@case('D367', 'The arrival line of the aerodrome card adds what the chart of the chosen approach prints (« condition radar sur la carte »,'
-      ' « conditions d’exploitation sur la carte »), the words of Fuel', 'D', tags=('maps',), screens=False, designs=('standard',),
-      night=False, langs4=True,
-      rule='SOG-0821 (the ergonomist, 4 Dec 2026): the Map\'s line equivalent to Fuel\'s source line of the chosen approach is the arrival '
-           'line of the aerodrome card; the same note (chart_data.radar_condition_printed / operating_conditions_printed, AeroDB SOG-0818)')
-def d367(c):
+# the note, written in clear (never read from the texts): the head once, then the list; one fact, two facts
+_CHART_NOTE = {'fr': ('à lire sur la carte publiée : condition radar', 'à lire sur la carte publiée : conditions d’exploitation',
+                      'à lire sur la carte publiée : condition radar, conditions d’exploitation'),
+               'en': ('to read on the published chart: radar condition', 'to read on the published chart: operating conditions',
+                      'to read on the published chart: radar condition, operating conditions'),
+               'de': ('auf der veröffentlichten Karte zu lesen: Radarbedingung', 'auf der veröffentlichten Karte zu lesen: Betriebsbedingungen',
+                      'auf der veröffentlichten Karte zu lesen: Radarbedingung, Betriebsbedingungen'),
+               'es': ('leer en la carta publicada: condición radar', 'leer en la carta publicada: condiciones de operación',
+                      'leer en la carta publicada: condición radar, condiciones de operación')}
+
+
+def _d367_open(c, facts):
+    """The Map with the chosen procedures of _proc_flight, the approach of LFML carrying `facts` (chart_data), the arrival's card open."""
     lfml = json.loads(json.dumps(_LFML_FILE))
     app = next(r for r in lfml['procedures'] if r['kind'] == 'APP')
-    app['chart_data'] = {'radar_condition_printed': True, 'operating_conditions_printed': True}
+    app['chart_data'] = facts
     c.open('maps', docs=fdocs(_proc_flight()) + [['proc/manual/LFRS.json', _LFRS_FILE, 'reference'], ['proc/local/LFML.json', lfml, 'reference']],
            flight=False, airfields=True, wait=False)
     c.ready('maps', sheet=True)
@@ -1603,13 +1610,39 @@ def d367(c):
     c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.app)", timeout=12000, what='the chosen approach is read')
     c.js(_COV_PIN, ['LFML', 43.4367, 5.215])
     c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=arr]')", timeout=10000, what='the card of the arrival')
-    radar, oper = {'fr': ('condition radar sur la carte', 'conditions d’exploitation sur la carte'),
-                   'en': ('radar condition on the chart', 'operating conditions on the chart'),
-                   'de': ('Radarbedingung auf der Karte', 'Betriebsbedingungen auf der Karte'),
-                   'es': ('condición radar en la carta', 'condiciones de operación en la carta')}[c.lang]
-    got = norm(c.text('.mp-ad-proc[data-proc=arr] > span'))
-    c.ok(f'· {radar} · {oper}' in got, got, f'the approach of the arrival line says « {radar} » and « {oper} » after its name (red before: '
-         'nothing)')
+    return norm(c.text('.mp-ad-proc[data-proc=arr] > span'))
+
+
+@case('D367', 'The arrival line of the aerodrome card adds what the published chart of the chosen approach prints, one segment, the '
+      'words of Fuel: « à lire sur la carte publiée : condition radar, conditions d’exploitation »', 'D', tags=('maps',), screens=False,
+      designs=('standard',), night=False, langs4=True,
+      rule='SOG-0821 (the ergonomist, 4 Dec 2026, rework): the Map\'s line equivalent to Fuel\'s source line of the chosen approach is the '
+           'arrival line of the aerodrome card; the same note by the same writer (frame/lib/chart_notes.js)')
+def d367(c):
+    got = _d367_open(c, {'radar_condition_printed': True, 'operating_conditions_printed': True})
+    both = _CHART_NOTE[c.lang][2]
+    c.ok(got.endswith(f'· {both}'), got, f'two facts: the arrival line ends with « · {both} », after the approach (red before: nothing)')
+    if c.lang == 'fr':
+        # the capture: the arrival line whole, from its start, with its note, « Choisir sur la carte » under it
+        c.js("() => { document.querySelector('.mp-ad-proc[data-proc=arr]').scrollIntoView({ block: 'start' }); return true }")
+        c.wait(300)
+        c.ok(c.js("() => { const b = document.querySelector('.mp-ad-proc[data-proc=arr] [data-choose=arr]'); if (!b) return false; "
+                  "const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }"), 'the button',
+             '« Choisir sur la carte » is visible under the line')
+        c.shot(f'D367_{c.design}_390_{c.lang}_arrival_chart_note.png')
+
+
+@case('D368', 'The arrival line of the aerodrome card with one fact of the published chart: the head and that fact alone; no fact (or '
+      'not true): nothing', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
+      rule='SOG-0821 (the ergonomist, 4 Dec 2026, rework): one true fact, the head and that element only; no fact, nothing; only `true` '
+           'says a fact')
+def d368(c):
+    got = _d367_open(c, {'radar_condition_printed': 'yes', 'operating_conditions_printed': True})
+    radar, oper, _ = _CHART_NOTE[c.lang]
+    head = oper.split(':')[0].strip()
+    c.ok(got.endswith(f'· {oper}') and got.count(head) == 1, got,
+         f'one fact (operating conditions; « yes » is not true): « · {oper} », the head once (red before: nothing)')
+
 
 # ------------------------------------------------------------------------------------------------------ D64
 # aerodb as the user's device gives it: the data layer deep-freezes the published base (shared references, 802e6856f); the

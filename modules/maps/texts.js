@@ -559,14 +559,6 @@ export const TX = {
   adProcArr: ['Arrivée', 'Arrival', 'Ankunft', 'Llegada'],
   adProcRwy: ['piste {r}', 'runway {r}', 'Piste {r}', 'pista {r}'],
   adProcTrans: ['transition {t}', 'transition {t}', 'Übergang {t}', 'transición {t}'],
-  // SOG-0821 (l'ergonome) : ce que la carte de l'approche choisie imprime (chart_data d'aerodb, SOG-0818) ; les mots de Carburant
-  // (modules/fuel/procedures_texts.js procRadarCond, procOpCond), mot pour mot
-  apRadarCond: ['condition radar sur la carte', 'radar condition on the chart', 'Radarbedingung auf der Karte',
-    'condición radar en la carta'
-  ],
-  apOpCond: ['conditions d’exploitation sur la carte', 'operating conditions on the chart', 'Betriebsbedingungen auf der Karte',
-    'condiciones de operación en la carta'
-  ],
   adProcNone: ['aucune procédure', 'no procedure', 'kein Verfahren', 'sin procedimiento'],
   adProcUnset: ['pas encore choisi', 'not chosen yet', 'noch nicht gewählt', 'aún sin elegir'],
   adProcLost: ['{id} (introuvable dans les données)', '{id} (not found in the data)', '{id} (in den Daten nicht gefunden)',
