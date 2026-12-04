@@ -331,6 +331,8 @@
     ],
     take: ['Reprendre dans mes signalements', 'Take over into my reports', 'In meine Meldungen übernehmen', 'Retomar en mis informes'],
     taken: ['repris', 'taken over', 'übernommen', 'retomado'],
+    // SOG-0699 : le badge d'un signalement de pilote pas encore repris
+    toCheck: ['à vérifier', 'to check', 'zu prüfen', 'por comprobar'],
     invalid: ['signalement invalide (ignoré)', 'invalid report (ignored)', 'ungültige Meldung (ignoriert)',
       'informe no válido (ignorado)'
     ],
@@ -817,7 +819,15 @@
         n: m.pending
       }) : t(T.state.sent);
     };
-    /** L'état d'un signalement en couleur ET en mots : sans fiche (jaune), fiche prévue, en cours ou plus tard (bleu), faite (vert), refusée (rouge). */
+    /** « non envoyé » (SOG-0699) : jaune quand il faut un geste — écrit par le lanceur du poste (via 'poste'), il ne repart qu'à l'ouverture de cet écran ; par le
+     *  dépôt des données ('pilote'), il repart de lui-même (flushUnsent) : neutre. */
+    const unsentPill = via => ({
+      k: via === 'pilote' ? '' : 'warn',
+      w: t(T.state.unsent),
+      unsent: via !== 'pilote'
+    });
+    /** L'état d'un signalement en mots, avec une teinte quand il dit quelque chose (SOG-0699) : sans fiche (neutre), fiche prévue, en cours ou plus tard (bleu),
+     *  faite (vert), refusée (rouge). */
     const pillOf = (rep, rm) => {
       const cd = rep.fiche ? rm?.cards.get(rep.fiche) : null;
       if (rep.refused || cd?.state === 'refused') return {
@@ -825,7 +835,7 @@
         w: t(T.stRefused)
       };
       if (!rep.fiche) return {
-        k: 'warn',
+        k: '',
         w: t(T.stNone)
       };
       return cd?.state === 'done' ? {
@@ -863,6 +873,7 @@
       kindLabel,
       stateLine,
       pillOf,
+      unsentPill,
       when,
       screenName,
       prioText,
@@ -1135,11 +1146,7 @@
         at: m.at,
         fiche: rep?.fiche || '',
         answer: rep?.answer || '',
-        pill: rep ? K.pillOf(rep, ui.rm) : m.unsent ? {
-          k: 'warn',
-          w: t(T.state.unsent),
-          unsent: true
-        } : {
+        pill: rep ? K.pillOf(rep, ui.rm) : m.unsent ? K.unsentPill(m.via) : {
           k: '',
           w: stateLine(m)
         }
@@ -1268,7 +1275,7 @@
       const p = ui.pilots;
       box.hidden = false;
       const left = p.items.filter(i => i.report && !i.taken).length + p.more;
-      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span><div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${i.images?.length ? `<div class="f-sg-imgs" data-pimgs><small class="f-muted">${esc(t(T.photosOf))}</small><div>${i.images.map(m => `<button type="button" class="f-sg-big" data-big="${esc(t(T.photoName, { n: m.n }))}" aria-label="${esc(t(T.bigOpen))}"><img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}"></button>`).join('')}</div></div>` : ''}${i.refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : ''}${i.taken ? `<span class="f-sg-state">${esc(t(T.taken))}</span>` : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
+      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span> ${K.badge(i.taken ? { k: '', w: t(T.taken) } : { k: 'warn', w: t(T.toCheck) })}<div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${i.images?.length ? `<div class="f-sg-imgs" data-pimgs><small class="f-muted">${esc(t(T.photosOf))}</small><div>${i.images.map(m => `<button type="button" class="f-sg-big" data-big="${esc(t(T.photoName, { n: m.n }))}" aria-label="${esc(t(T.bigOpen))}"><img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}"></button>`).join('')}</div></div>` : ''}${i.refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : ''}${i.taken ? '' : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
     }
     /** Les signalements de pilotes du dépôt de données (poste de l'ergonome) : chemins sous pilot/<tri>/signalements/, bornés, relus par les règles du verbe ; la liste des déjà repris vient du fichier. */
     const blobs = new Set(); // les adresses d'images des signalements de pilotes : rendues quand l'écran est quitté
@@ -2019,11 +2026,7 @@
         fiche: rep?.fiche || '',
         answer: rep?.answer || '',
         refused: rep?.refused === true,
-        pill: rep ? K.pillOf(rep, rm) : m.unsent ? {
-          k: 'warn',
-          w: t(T.state.unsent),
-          unsent: true
-        } : {
+        pill: rep ? K.pillOf(rep, rm) : m.unsent ? K.unsentPill(m.via) : {
           k: '',
           w: K.stateLine(m)
         }

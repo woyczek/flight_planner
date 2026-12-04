@@ -11063,7 +11063,7 @@ def a267(c):
     # the four states: colour AND words
     s = c.js("""Object.fromEntries(['SIG-1000000003', 'SIG-1000000001', 'SIG-1000000005', 'SIG-1000000002'].map(i => { const b = document.querySelector(`[data-mine] li[data-id="${i}"] [data-st]`);
       return [i, [b.dataset.kind || '', b.textContent.trim(), getComputedStyle(b).color]] }))""")
-    c.eq([s[i][0] for i in ('SIG-1000000003', 'SIG-1000000001', 'SIG-1000000005', 'SIG-1000000002')], ['warn', 'accent', 'ok', 'err'], 'no card: yellow; a card being done: blue; a card done: green; refused: red', what='colours')
+    c.eq([s[i][0] for i in ('SIG-1000000003', 'SIG-1000000001', 'SIG-1000000005', 'SIG-1000000002')], ['', 'accent', 'ok', 'err'], 'no card: neutral (SOG-0699); a card being done: blue; a card done: green; refused: red', what='colours')
     c.eq(len({s[i][2] for i in s}), 4, 'four different colours on screen', what='computed colours')
     c.eq([norm(s[i][1]) for i in ('SIG-1000000003', 'SIG-1000000001', 'SIG-1000000005', 'SIG-1000000002')],
          [_sgt('stNone', L), _sgt('stCard', L, f='SOG-0368'), _sgt('stDone', L, f='SOG-0409'), _sgt('stRefused', L)], 'and the state in words', what='words')
@@ -14571,4 +14571,65 @@ def a429(c):
         c.js("() => { location.hash = '#settings' }")
         c.until(gone, what='the window leaves with its screen')
         c.eq(len(pages), 0, 'never a new tab', what='tabs')
+    c.check_errors()
+
+
+@case('A432', 'The states of a report are words, tinted only when they say something (SOG-0699): « sent » neutral, « not sent » yellow only where it waits for a gesture, a card blue, refused red', 'A',
+      tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0699 (the mock-up the ergonomist validated, 4 Dec 2026): four hues at most plus neutral, always the word with the hue; yellow goes to « à vérifier »; « Sans fiche » neutral; « non envoyé » neutral when the report leaves by itself (the data repository, SOG-0717), yellow when a gesture is needed (the workstation’s launcher: it leaves when the screen is opened again). Invented data.')
+def a432(c):
+    import tempfile
+    L = c.lang
+    word = lambda k: norm(_sgt(k, L))                                              # noqa: E731
+    rows = [{'id': 'SIG-a0000000c%d' % n, 'kind': 'bug', 'title': t, 'text': 'x', 'screen': 'maps', 'at': '2026-11-1%dT09:00:00Z' % n, 'via': 'pilote'}
+            for n, t in ((4, 'Avec fiche'), (3, 'Envoye'), (2, 'Refuse'))]
+    waiting = [{'id': 'SIG-a0000000d1', 'kind': 'bug', 'title': 'Pilote retenu', 'text': 'x', 'screen': 'maps', 'at': '2026-11-18T09:00:00Z', 'via': 'pilote'},
+               {'id': 'SIG-a0000000d2', 'kind': 'bug', 'title': 'Poste retenu', 'text': 'x', 'screen': 'maps', 'at': '2026-11-17T09:00:00Z', 'via': 'poste'}]
+    docs = [['device/signaler.json', {'poste': False, 'unsent': waiting, 'mine': rows, 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']]
+    reports = {'SIG-a0000000c4': {'fiche': 'SOG-0368'}, 'SIG-a0000000c2': {'fiche': 'SOG-0447', 'refused': True}}
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap(reports))))
+    # a data write that is refused keeps the pilot's report « not sent » for as long as the case reads it
+    c.page.add_init_script("""const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, ...a) {
+      if (JSON.stringify(v)?.includes('sog-signalement/1')) throw new DOMException('invented refusal', 'QuotaExceededError'); return put.call(this, v, ...a) }""")
+    c.open('signaler', docs=LEVEL3 + docs)
+    c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 5 && document.querySelector('[data-mine] li[data-id=\"SIG-a0000000c2\"] [data-st]').dataset.kind === 'err'", timeout=25000, what='the reports and their states')
+    read = """() => Object.fromEntries([...document.querySelectorAll('[data-mine] li[data-id] [data-st]')].map(b => [b.closest('li').dataset.id.slice(-2),
+      [b.dataset.kind || '', b.classList.contains('f-warn'), b.textContent.trim(), getComputedStyle(b).color, b.classList.contains('f-badge')]]))"""
+    got = c.js(read)
+    c.eq({k: v[:2] for k, v in got.items()}, {'d1': ['', False], 'd2': ['warn', True], 'c4': ['accent', False], 'c3': ['', False], 'c2': ['err', False]},
+         'not sent through the repository: neutral; not sent from the workstation: yellow; a card: blue; sent: neutral; refused: red', what='hues')
+    unsent, sent = _sgt('unsent', L, after='state: {'), _sgt('sent', L, after='state: {')
+    c.eq({k: norm(v[2]) for k, v in got.items()}, {'d1': unsent, 'd2': unsent, 'c4': _sgt('stCard', L, f='SOG-0368'), 'c3': sent, 'c2': word('stRefused')}, 'the word stays with every state', what='words')
+    c.eq((all(v[4] for v in got.values()), len({got[k][3] for k in ('d1', 'c3')}), len({got[k][3] for k in ('c3', 'd2', 'c4', 'c2')})), (True, 1, 4),
+         'badges all; one neutral colour; yellow, blue and red differ from it and from each other', what='colours')
+    _sg_no_hscroll(c)
+    c.shot(f'A432_{c.width}_{c.lang}_pilot.png')
+    c.check_errors()
+
+
+@case('A433', '« Bugs to check » on the ergonomist’s workstation (SOG-0699): a pilot’s report says « to check » in yellow until taken over, then « taken over », neutral; one badge, with its word', 'A',
+      tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0699 (the mock-up the ergonomist validated, 4 Dec 2026): yellow goes to « à vérifier », a new badge; « repris » is neutral. Invented data.')
+def a433(c):
+    import tempfile
+    L = c.lang
+    report = {'schema': 'sog-signalement/1', 'id': 'SIG-0123456789', 'kind': 'bug', 'title': 'La carte', 'text': 'Elle ne se redessine pas.', 'screen': 'maps', 'at': '2026-11-13T10:00:00Z'}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir(parents=True)
+        _sg_launcher(c, root, data=False)
+        c.page.add_init_script("localStorage.setItem('sog.launcher.seen', %s)" % json.dumps(json.dumps({'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []})))
+        c.open('signaler', docs=LEVEL3 + [['pilot/XYZ/signalements/SIG-0123456789.json', report, 'document']])
+        row = '[data-p="XYZ/SIG-0123456789"]'
+        c.until(f"!!document.querySelector('{row} [data-take]')", timeout=25000, what='the pilot’s report on the workstation')
+        state = f"(() => {{ const all = document.querySelectorAll('{row} .f-sg-state'), b = all[0]; return [all.length, b?.dataset.kind || '', b?.textContent.trim() || '', !!b?.classList.contains('f-badge')] }})()"
+        before = c.js(state)
+        c.eq([before[0], before[1], norm(before[2]), before[3]], [1, 'warn', _sgt('toCheck', L), True], 'to check: a yellow badge with its word', what='to check')
+        c.js(f"() => document.querySelector('{row}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'A433_{c.width}_{c.lang}_to_check.png')
+        c.tap(f'{row} [data-take]')
+        c.until(f"!document.querySelector('{row} [data-take]')", timeout=20000, what='taken over')
+        after = c.js(state)
+        c.eq([after[0], after[1], norm(after[2]), after[3]], [1, '', _sgt('taken', L), True], 'taken over: neutral, said once', what='taken')
+        c.shot(f'A433_{c.width}_{c.lang}_taken.png')
     c.check_errors()

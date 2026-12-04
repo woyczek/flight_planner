@@ -393,3 +393,12 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **After the first reading** (the ergonomist, 4 Dec): the thumbnail is a real button of the suite (its thin border and background, the hand under the
   mouse, the focus ring at the keyboard, no icon), named « Agrandir la photo » for a screen reader (four languages); the picture is never shown larger than
   its real size: smaller than the window it keeps its size, centred; larger, it fits. The large view reads nothing new: it takes the thumbnail's address.
+
+## 4 December 2026 — the hues of the states of a report (SOG-0699, the ergonomist's validated mock-up; case A432)
+
+- **Rule**: every state is a word in a badge; four hues at most plus neutral, never a hue without its word. Yellow goes to « à vérifier » (a new badge of
+  « Bugs à vérifier »; « repris » is neutral); « Sans fiche » becomes neutral; « Fiche » blue, « Fait » green, « Refusé » red are unchanged; « envoyé », « écrit »,
+  « lu par l’ergonome » and « dans n min » are neutral.
+- **« non envoyé »**, by the fact: through the data repository the frame sends it again by itself (`flushUnsent`, back to the foreground and after a
+  successful pass): neutral. Written through the workstation's launcher it leaves only when this screen is opened again: it keeps the yellow.
+- **Not in this lot**: « drop » (a question open to the user, Q-0219).
