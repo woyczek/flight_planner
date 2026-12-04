@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- An explicit document/table datum contradiction refuses the source before qualification or conversion. Priority selects a declaration only when the other source is absent or agrees; it never erases a conflicting ED50/WGS84 declaration.
 - Fix table_sections: preserve published UNL bands through sizing and common conversion for compact, symbol and spaced tables. The JSON-bound helper accepts unlimited lower/upper only; other nonfinite values remain refused. Invented cases cover all three styles.
 - Fix marked_sections: size published UNL bounds using the common writer's JSON notation, preserving valid unlimited levels through conversion while refusing other nonfinite leg values. Invented positive/negative cases cover the inherited reading and finite GeoJSON.
 - **Help bundle: the handover notes of the readers’ session are left out** (`tools/build_docs_bundle.py`): `docs/technique/EAIP_READER_ROADMAP.md`, `EAIP_READER_COUNTRY_STATUS.md` and `EAIP_NATIVE_GRID_READERS.md` stay in the repository and are not product documentation.
