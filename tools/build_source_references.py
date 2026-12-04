@@ -25,6 +25,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, 'frame', 'aerodb', 'source_references.json')
 MAX_ATLAS = 64 * 1024 * 1024
 SECTIONS = ('ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4')      # the documents that the readers read
+PART = re.compile(r'(ENR [0-9]\.[0-9])\.[0-9]\Z')      # a numbered part of a section
 PROC_SECTIONS = ('SID', 'STAR', 'IAC')      # the layer « Procédures » (SOG-0754): the sections of the atlas that are charts of procedures; only their COUNTS leave this tool (thousands of charts of aerodromes: never a name, never an address)
 MAX_ORIGINALS = 50000
 MAX_DOCUMENTS = 300      # per State
@@ -58,6 +59,15 @@ def _state_of(o):
         return 'fr'
     state = o.get('country')
     return state.lower() if isinstance(state, str) else ''
+
+
+def _section_of(value):
+    """The section of the table for the section of an original: itself, or the one of which it is a numbered part (the atlas says `ENR 4.4.1` of the original of that part, which
+    a profile may read by itself; its name says the part)."""
+    if not isinstance(value, str):
+        return None
+    part = PART.match(value)
+    return part[1] if part else value
 
 
 def _publisher_dates(names):
@@ -94,16 +104,17 @@ def build(atlas):
             if STATE.match(place) and isinstance(o.get('id'), str):
                 procs.setdefault(place, {}).setdefault(o['section'], set()).add(o['id'])      # an original once, whatever its copies
             continue
-        if not isinstance(o, dict) or o.get('section') not in SECTIONS:
+        section = _section_of(o.get('section')) if isinstance(o, dict) else None
+        if section not in SECTIONS:
             continue
         state, name = _state_of(o), o.get('name')
         if not STATE.match(state) or not isinstance(name, str) or not NAME.match(name) or HEX.search(name):
             continue
-        doc = {'name': name, 'section': o['section']}
+        doc = {'name': name, 'section': section}
         url = _clean_url(o.get('publisherUrl'))
         if url:
             doc['address'] = url
-        originals.setdefault(state, {})[(name, o['section'], url or '')] = doc
+        originals.setdefault(state, {})[(name, section, url or '')] = doc
         if isinstance(o.get('id'), str):
             by_id[o['id']] = (state, doc)
     names = {}
