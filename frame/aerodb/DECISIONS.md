@@ -5246,3 +5246,13 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   the replay and `tools/aip_fact_encoding.py`, the shared finite encoding it now writes through (it raises `ValueError` for every value that cannot be written).
 - The expectation of K469 is unchanged. His test file of this fix and its case stay with the rest of his delivery.
 - Nothing calls the replay: nothing changes for the pilot.
+
+## 4 December 2026 — the author's AIXM delivery (`f9559c218` to `cf6e4f05d`): taken locally, NOT to be mounted before two fixes of the shared scan
+
+- **Taken** byte for byte, four commits, with their invented files, tests, SPEC paragraphs and working notes: `aip_aixm_points`, `aip_aixm_snapshot`, `aip_aixm_cells`, `aip_aixm_indications`,
+  `aip_aixm_route_facts`, `aip_fact_budget`.
+- **Nothing is registered or called**: no source profile, no reader table, no module of the suite imports them. No zone, no base, no capability, no line of gain.
+- **Held** (Sécurisation, through the relay): `scan` never reads the events that the closing of the parser gives, so a reading can be partial without an error, and the address of an `xmlns` has no
+  bound of length. Both are for the author. Seen by AeroDB too, also for the author: the 4,000 bound on the tail of a node depends on where the 64 KiB feed boundary falls, and the guard written in
+  `aip_fact_budget` is one that the static case of the JSON guards of `tools/` counts. Nothing is corrected in the author's files, and no case is loosened.
+- **Before any branching**: the owner's review of each use that SPEC asks for (positions against published distances, every condition kept through generation, the operational gate).
