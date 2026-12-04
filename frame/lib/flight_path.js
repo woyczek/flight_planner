@@ -82,8 +82,9 @@ export async function loadProcedures(aerodb, f) {
     r = f?.route || {},
     get = (id, q) => typeof id === 'string' && id && aerodb?.procedure ? Promise.resolve().then(() => aerodb.procedure(id, q)).catch(() =>
       null) : null,
-    // une approche choisie À LA MAIN, même de lecture douteuse (listée « à vérifier », SOG-0232), est celle du vol : demandée avec
-    // { doubt: true } ; un choix automatique n'en prend jamais (Carburant, PR.isDoubt)
+    // une fiche choisie À LA MAIN (SID, STAR, approche et leurs transitions), même de lecture douteuse (listée « à vérifier », SOG-0232 ;
+    // SOG-0816 pour la SID et la STAR), est celle du vol : demandée avec { doubt: true } ; un choix automatique n'en prend jamais
+    // (Carburant, PR.isDoubt)
     asked = {
       doubt: true
     },
@@ -93,9 +94,10 @@ export async function loadProcedures(aerodb, f) {
       const list = await Promise.resolve().then(() => aerodb.runways(String(icao).toUpperCase())).catch(() => []);
       return (list || []).find(x => rwKey(x?.id) === rwKey(id)) || null;
     };
-  const [sid, sidTrans, star, starTrans, app, appTrans, depRwy, arrRwy] = await Promise.all([get(d.sid), get(d.trans), get(a.star), get(
-    a.trans), get(a.app, asked), get(a.appTrans, asked), rw(r.dep || r.points?.[0]?.id, d.rwy), rw(r.arr || r.points?.at?.(-1)?.id,
-    a.rwy)]);
+  const ask = id => get(id, asked);
+  const [sid, sidTrans, star, starTrans, app, appTrans, depRwy, arrRwy] = await Promise.all([ask(d.sid), ask(d.trans), ask(a.star),
+    ask(a.trans), ask(a.app), ask(a.appTrans), rw(r.dep || r.points?.[0]?.id, d.rwy), rw(r.arr || r.points?.at?.(-1)?.id, a.rwy)
+  ]);
   return dedupProcs({
     sid: sid || null,
     sidTrans: sidTrans || null,

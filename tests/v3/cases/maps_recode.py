@@ -1644,6 +1644,37 @@ def d368(c):
          f'one fact (operating conditions; « yes » is not true): « · {oper} », the head once (red before: nothing)')
 
 
+# ------------------------------------------------------------------------------------------------------ D369
+@case('D369', 'A STAR read in doubt chosen in Fuel is drawn on the Map, dotted like the doubtful approach, its label tagged; the sure approach '
+      'after it stays solid', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0816 (the ergonomist, choice a, 4 Dec 2026): loadProcedures asks { doubt: true } for the SID and the STAR too (an identifier '
+           'chosen by hand, from an OFP or an earlier choice, is the flight\'s); the Map dots a doubtful SID or STAR like the approach (SOG-0232); '
+           'invented values')
+def d369(c):
+    from fixtures.procedures import PROC_CYCLE
+    # a reader's file of the cycle in force: AeroDB stamps status 'xplane' on every record of proc/local/, over its 'doubt'
+    lfml = {**json.loads(json.dumps(_LFML_FILE)), 'cycle': PROC_CYCLE}
+    for r in lfml['procedures']:
+        if r['id'] == _CHOSEN['arr']['star']:
+            r['status'], r['doubt'] = 'doubt', 'geometry'
+    c.open('maps?view=3.3,43.2,5.6,44.2', docs=fdocs(_proc_flight()) + [['proc/manual/LFRS.json', _LFRS_FILE, 'reference'],
+                                                                         [f'proc/{PROC_CYCLE}/LFML.json', lfml, 'reference']],
+           flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.app)", timeout=12000, what='the chosen approach is read')
+    c.until("() => !!(window.__mp.S.procs.star && window.__mp.S.route.path.some(p => p.origin === 'star'))", timeout=8000,
+            what='the STAR in doubt is read and in the path (red before: aerodb.procedure without { doubt: true } gave null)')
+    L = c.js(_LAYOUT_JS)
+    star = [g for g in L['legs'] if g['o'] == 'star']
+    app = [g for g in L['legs'] if g['o'] == 'app' and g['ph'] != 'missed']
+    c.ok(star and all(g['dash'] for g in star), str(star), 'every leg of the STAR in doubt is dotted')
+    c.ok(app and not any(g['dash'] for g in app), str(app), 'the sure approach after it stays solid')
+    lab = c.js("() => window.__pr.procLabel('STAR', window.__mp.S.procs.star, window.__mp.S.procs.star.id)")
+    c.ok('à vérifier' in lab, lab, 'its label carries « à vérifier »')
+    c.shot(f'D369_{c.design}_390_{c.lang}_doubt_star_dotted.png')
+
+
 # ------------------------------------------------------------------------------------------------------ D64
 # aerodb as the user's device gives it: the data layer deep-freezes the published base (shared references, 802e6856f); the
 # seeded test base is not frozen (no revision), so the case freezes every answer of aerodb itself

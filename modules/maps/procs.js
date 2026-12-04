@@ -367,11 +367,17 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
   const P = S.procs || {},
     f = proceduresOf(S.route.flight),
     names = [];
-  // une approche en doute (choisie à la main, jamais d'office) est tracée en pointillé, comme l'approche interrompue : on ne la prend pas pour une procédure publiée sûre (SOG-0232)
-  if ((P.app && isDoubt(P.app)) || (!P.app && P.appTrans && isDoubt(P.appTrans))) {
-    for (const s of segs)
-      if (s.o === 'app') s.dash = true;
-  }
+  // une fiche en doute (choisie à la main, jamais d'office) est tracée en pointillé, comme l'approche interrompue : on ne la prend pas
+  // pour une procédure publiée sûre (SOG-0232 ; SOG-0816 : la SID et la STAR comme l'approche, une seule règle)
+  for (const [o, main, tr] of [
+      ['sid', P.sid, P.sidTrans],
+      ['star', P.star, P.starTrans],
+      ['app', P.app, P.appTrans]
+    ])
+    if ((main && isDoubt(main)) || (!main && tr && isDoubt(tr))) {
+      for (const s of segs)
+        if (s.o === o) s.dash = true;
+    }
   roundTurns(segs, toC); // les virages de plus de 45° à rayon constant (SOG-0093)
   // les places du nom le long de la trace (SPEC § 3, rang procédure) : le milieu du plus long tronçon, puis glissé sur lui et sur
   // les autres tronçons, du plus long au plus court ; sans place nulle part, le premier (le nom n'est jamais perdu)

@@ -1052,15 +1052,18 @@ def f30(c):
             what='LFRS → LUGEN (38 NM, in the climb to FL270) takes the low airway LZ1, open at the altitude of the climb')
 
 
-@case('F31', 'Lists: compatible first, doubtful never listed and counted, runways led by the chosen approach', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
-      langs4=True, rule='V3 spec 10.23 / 10.26: the entries compatible with the choice come first, then the warnings; a record without a name or with status doubt is not in the lists; a line counts the procedures not read')
+@case('F31', 'Lists: compatible first, a nameless record never listed and counted, a doubtful one listed « ⚑ à vérifier », runways led by the chosen approach', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      langs4=True, rule='V3 spec 10.23 / 10.26: the entries compatible with the choice come first, then the warnings; a record without a name is not in the lists; a line counts the procedures not read; '
+      'SOG-0816 (the ergonomist, choice a, 4 Dec 2026): a STAR of status doubt WITH a name is listed like the doubtful approach, « ⚑ à vérifier », never with a sure record of its name')
 def f31(c):
     open_proc(c)
     wait_rows(c, 'arr')
     set_icao(c, 'arr', 'LFVD')
     c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-star\"] option')].some(o => /ORD1A/.test(o.textContent))", what='the row of LFVD is drawn')
-    # the nameless STAR (runway 14) and the doubtful one are in no list, and their runway is not offered
-    c.eq([lab for v, lab in sel_opts(c, 'p-arr-star') if v not in ('', '__none')], ['ORD1A · 07', 'ORD2B · 25'], 'only the two named STARs are listed (no nameless one, no doubtful one)', what='STAR options')
+    # the nameless STAR (runway 14) is in no list, and its runway is not offered; SOG-0816: the doubtful one, named, is listed with its tag
+    tag = _DOUBT_TAG[c.lang]
+    c.eq([lab for v, lab in sel_opts(c, 'p-arr-star') if v not in ('', '__none')], [f'GHOST1 · 07 · ⚑ {tag}', 'ORD1A · 07', 'ORD2B · 25'],
+         'the two named STARs and the doubtful one, marked (red before: no doubtful one); never a nameless one', what='STAR options')
     c.eq([v for v, _ in sel_opts(c, 'p-arr-rwy')], ['', '07', '25'], 'and runway 14, named by the nameless record only, is not offered', what='runways')
     # the count of what was not read
     # aerodb itself leaves the status doubt record out; the nameless one is Fuel's own safety belt and is counted
@@ -1072,7 +1075,8 @@ def f31(c):
     # compatible first: runway 25 chosen, the STAR and the approach of 25 lead, those of 07 follow marked
     pick_proc(c, 'p-arr-rwy', '25')
     c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-star\"] option')].some(o => /ORD1A.*⚠/.test(o.textContent))", what='the STAR of 07 is marked')
-    c.eq([lab for v, lab in sel_opts(c, 'p-arr-star') if v not in ('', '__none')], ['ORD2B', 'ORD1A ⚠'], 'the compatible STAR first, the warning after (a runway is chosen: no runway in the labels)', what='STAR options')
+    c.eq([lab for v, lab in sel_opts(c, 'p-arr-star') if v not in ('', '__none')], ['ORD2B', f'GHOST1 · ⚑ {tag}', 'ORD1A ⚠'],
+         'the compatible STAR first, the others after (a runway is chosen: no runway in the labels); the doubtful one carries its one tag, never « ⚠ »', what='STAR options')
     c.eq([lab for v, lab in sel_opts(c, 'p-arr-app') if v not in ('', '__none')], ['ILS25', 'ILS07 ⚠'], 'and the approaches the same way', what='approach options')
     # the runway list is led by the runway of the chosen approach
     c.eq([v for v, _ in sel_opts(c, 'p-arr-rwy')], ['', '07', '25'], 'without a chosen SID or approach the runways are in natural order', what='runways')
@@ -6500,6 +6504,85 @@ def f399(c):
         c.js(f"document.querySelector('{A} [data-r=src-app]').scrollIntoView({{block: 'center'}})")
         c.wait(300)
         c.shot(f'F399_{c.design}_390_{c.lang}_app_chart_notes.png')
+
+
+# ------------------------------------------------------------------------------------------------------ F400
+# the tag of a record read in doubt and the reasons used here, written in clear (never read from the texts)
+_DOUBT_TAG = {'fr': 'à vérifier', 'en': 'to check', 'de': 'zu prüfen', 'es': 'a comprobar'}
+_DOUBT_GEOMETRY = {'fr': 'cap ou distance imprimés en désaccord avec les positions', 'en': 'printed course or distance at odds with the positions',
+                   'de': 'gedruckter Kurs oder Abstand passt nicht zu den Positionen', 'es': 'rumbo o distancia impresos en desacuerdo con las posiciones'}
+_DOUBT_ZIGZAG = {'fr': 'tracé en zigzag', 'en': 'zigzag track', 'de': 'Zickzack-Verlauf', 'es': 'trazado en zigzag'}
+
+
+def _f400_docs():
+    """The seeded procedures plus, read in doubt (invented): a STAR of LFML (MEN3C, 13R, reason geometry), a SID of LFRS (NTS3C, 03, reason
+    zigzag), and a doubtful STAR without a name (never listed)."""
+    from fixtures.procedures import pt, rec
+    docs = proc_docs()
+    star = rec('LFML', 'STAR', 'MEN3C', ['13R'], [pt(1, 'MEN31', 44.1, 3.8, {'type': 'min', 'ft': 7000}), pt(2, 'MEN32', 43.7, 4.7),
+                                                   pt(3, 'MEN03', 43.55, 4.95, {'type': 'at', 'ft': 3000})], status='doubt')
+    star['doubt'] = 'geometry'
+    sid = rec('LFRS', 'SID', 'NTS3C', ['03'], [pt(1, 'RW03', 47.138, -1.62), pt(2, 'NT301', 47.05, -1.45), pt(3, 'NT302', 46.9, -1.3)],
+              status='doubt')
+    sid['doubt'] = 'zigzag'
+    nameless = rec('LFML', 'STAR', 'X', ['13R'], [pt(1, 'MEN41', 44.0, 3.9), pt(2, 'MEN03', 43.55, 4.95)], status='doubt')
+    nameless.update(id='LFML.STAR.NONAME.RW13R.NONE', name=None, doubt='name')
+    for d in docs:
+        if not d[0].startswith('proc/') or '/manual/' in d[0] or '/local/' in d[0]:
+            continue
+        if d[0].endswith('/LFML.json'):
+            d[1] = {**d[1], 'procedures': [*d[1]['procedures'], star, nameless]}
+        elif d[0].endswith('/LFRS.json'):
+            d[1] = {**d[1], 'procedures': [*d[1]['procedures'], sid]}
+    return docs, star['id'], sid['id'], nameless['id']
+
+
+@case('F400', 'A STAR or a SID read in doubt is listed and chosen like the doubtful approach: « ⚑ à vérifier » in its option, its reason, the '
+      'line « ⚑ à vérifier : <reasons> » under its list, the folded summary marked; never taken by itself, never by an address; a record '
+      'without a name never listed', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0816 (the ergonomist, choice a, 4 Dec 2026): one rule for the three kinds, the existing words of the approach (SOG-0232); '
+           'aerodb.procedures(icao, { doubt: true }) on both sides; an identifier from an OFP or an earlier choice is the flight\'s; invented values')
+def f400(c):
+    docs, star, sid, nameless = _f400_docs()
+    tag, geo, zig = _DOUBT_TAG[c.lang], _DOUBT_GEOMETRY[c.lang], _DOUBT_ZIGZAG[c.lang]
+    c.open('fuel', docs=docs + proc_flight(V2_PROCS), airfields=True)
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    opts = c.js(f"[...document.querySelectorAll('{FUEL} select[data-k=\"p-arr-star\"] option')].map(o => [o.value, o.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), o.className, o.title])")
+    mine = [o for o in opts if o[0] == star]
+    c.ok(mine and mine[0][1].endswith(f'· ⚑ {tag}') and 'doubt' in mine[0][2] and '⚠' not in mine[0][1], opts,
+         f'the STAR in doubt is listed « MEN3C … · ⚑ {tag} », class doubt, no « ⚠ » (red before: not listed)')
+    c.ok(geo in norm(mine[0][3]) if mine else False, mine, f'its reason in its tooltip: « {geo} »')
+    c.ok(not [o for o in opts if o[0] == nameless or 'NONAME' in o[0]], opts, 'a doubtful record without a name is never listed')
+    c.eq(procs_of(c.doc('pilot/ABC/current_flight.json'), 'arr').get('star'), 'LFML.STAR.MEN1A.RW13R.NONE', 'the STAR of the flight unchanged (nothing taken by itself)', what='kept')
+    # chosen by hand: the flight's; its reason under its list, the summary marked
+    pick_proc(c, 'p-arr-star', star)
+    cf_doc(c, lambda d: (procs_of(d, 'arr') or {}).get('star') == star, 'chosen by hand, it is the flight\'s', timeout=8000)
+    c.until(f"!!document.querySelector('{FUEL} [data-proc=arr] [data-doubtmain]:not([hidden])')", timeout=8000, what='the line under the STAR list')
+    line = norm(c.text(f'{FUEL} [data-proc="arr"] [data-doubtmain]') or '')
+    c.eq(line, f'⚑ {tag} : {geo}', f'« ⚑ {tag} : {geo} » under the STAR list', what='doubt line')
+    c.ok(c.js(f"document.querySelector('{FUEL} [data-proc=arr] [data-doubtline]').hidden"), 'shown', 'the approach is sure: its own line stays hidden')
+    summ = c.text(f'{FUEL} [data-proc="arr"] .fu-procsum') or ''
+    c.ok('MEN3C ⚑' in norm(summ), summ, 'the folded summary carries the panonceau after the STAR')
+    if c.lang == 'fr':
+        show_list(c, 'p-arr-star')
+        c.js(f"document.querySelector('{FUEL} [data-proc=arr] [data-doubtmain]').scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'F400_{c.design}_390_{c.lang}_doubt_star.png')
+    # the departure: the SID in doubt listed the same way
+    wait_rows(c, 'dep')
+    opts = sel_opts(c, 'p-dep-sid')
+    c.ok([o for o in opts if o[0] == sid and o[1].endswith(f'· ⚑ {tag}')], opts, f'the SID in doubt is listed « NTS3C … · ⚑ {tag} » (red before: not listed)')
+    pick_proc(c, 'p-dep-sid', sid)
+    cf_doc(c, lambda d: (procs_of(d, 'dep') or {}).get('sid') == sid, 'the SID chosen by hand is the flight\'s', timeout=8000)
+    c.until(f"!!document.querySelector('{FUEL} [data-proc=dep] [data-doubtmain]:not([hidden])')", timeout=8000, what='the line under the SID list')
+    c.eq(norm(c.text(f'{FUEL} [data-proc="dep"] [data-doubtmain]') or ''), f'⚑ {tag} : {zig}', f'« ⚑ {tag} : {zig} » under the SID list', what='SID line')
+    # never by a proposal of an address (the Map's « choix » mode): ignored, the flight keeps its STAR
+    c.open('fuel?focus=arr&star=' + star, docs=docs + proc_flight(V2_PROCS), airfields=True)
+    wait_rows(c, 'arr')
+    c.settle()
+    c.wait(800)
+    c.eq(procs_of(c.doc('pilot/ABC/current_flight.json'), 'arr').get('star'), 'LFML.STAR.MEN1A.RW13R.NONE', 'an address cannot propose a STAR in doubt', what='proposal')
 
 
 @case('F231', 'Procedures, departure from an aerodrome of the United Kingdom with the workstation\'s launcher: in « Source et cartes », the '
