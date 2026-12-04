@@ -59,9 +59,11 @@ export const TX = {
     'teilweise gelesen: Ausflugpunkt und Höhen; Verlauf nicht gelesen, siehe Karte',
     'leída en parte: punto de salida y niveles; trazado no leído, ver la carta'
   ],
-  // SOG-0817 : toute autre fiche lue en partie (une STAR, un ILS, une IAC : procPartial ne vaut que pour le départ britannique)
-  procPartialRest: ['lue en partie : le reste se lit sur la carte', 'read in part: the rest is read on the chart',
-    'teilweise gelesen: der Rest steht auf der Karte', 'leída en parte: el resto se lee en la carta'
+  // SOG-0817 : toute autre fiche lue en partie (une STAR, un ILS, une IAC : procPartial ne vaut que pour le départ britannique) ;
+  // elle n'est pas comptée dans la distance (expandedPath, ofIcao), la phrase le dit — « distance » : le mot de Carburant (TX.distance)
+  procPartialRest: ['lue en partie, non comptée dans la distance : voir la carte',
+    'read in part, not counted in the distance: see the chart',
+    'teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte', 'leída en parte, no contada en la distancia: ver la carta'
   ],
   procPartialShort: ['en partie', 'in part', 'teilweise', 'en parte'],
   procCycleUnknown: ['cycle inconnu', 'cycle unknown', 'Zyklus unbekannt', 'ciclo desconocido'],

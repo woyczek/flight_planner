@@ -290,8 +290,8 @@ export function createProcedures(host) {
   /** SOG-0374 : un cycle que la lecture n'a pas su dater (source.cycle_unknown, écrit « 1970-01-01 ») : dit « cycle inconnu », jamais 1970. */
   const cycleUnknown = r => r?.source?.cycle_unknown === true || /^1970-01-01/.test(String(r?.source?.cycle ?? ''));
   /** La source d'une fiche choisie, sur sa ligne : celle du poste (srcLabel), puis « lue en partie : … » et « cycle inconnu » (SOG-0374) ;
-   *  SOG-0817 : « point de sortie et niveaux ; tracé non lu » pour le seul départ britannique (isExitOnly), « le reste se lit sur la
-   *  carte » pour toute autre fiche lue en partie (une STAR, un ILS, une IAC). */
+   *  SOG-0817 : « point de sortie et niveaux ; tracé non lu » pour le seul départ britannique (isExitOnly), « non comptée dans la
+   *  distance : voir la carte » pour toute autre fiche lue en partie (une STAR, un ILS, une IAC). */
   const partialText = rec => isPartial(rec) ? tt(isExitOnly(rec) ? TX.procPartial : TX.procPartialRest) : '';
   const srcLine = rec => [srcLabel(rec), partialText(rec), cycleUnknown(rec) ? tt(TX.procCycleUnknown) : ''].filter(Boolean).join(' · ');
 
