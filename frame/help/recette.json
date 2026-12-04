@@ -7917,8 +7917,8 @@
   {
    "id": "Q-0221",
    "file": "tools/airnav_eaip.py (parse_enr44)",
-   "question": "Ta correction a levé le pire cas des lignes jamais fermées, mais la lecture reste quadratique DANS une ligne : un libellé SP-…-LAT répété sans « < » prend 5 s pour 8 lignes de 63 000 signes, environ 40 s pour une page de 4 Mo (page inventée).",
-   "closes": "Un commit fix qui borne la valeur lue (par exemple [^<]{0,64}), avec un essai qui mesure le pire cas.",
+   "question": "Ta correction f8723d6d7 borne LAT et LONG. Il reste le libellé de remarque de parse_enr44 (ligne 92) : quand chaque class=\"Designated-point\" est suivi de « > » sans « < » dans la ligne, la lecture prend 0,36 s par ligne de 63 900 signes, 21,8 s mesurées sur une page de 4 Mo (page inventée).",
+   "closes": "Un commit fix qui borne aussi ce libellé, par exemple [^>]{0,256}>([^<]{0,400})< (0,3 s sur la même page), ou qui refuse une remarque trop longue plutôt que de la perdre : à toi de choisir.",
    "state": "todo",
    "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
   },
