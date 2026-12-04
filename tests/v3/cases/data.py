@@ -15297,3 +15297,117 @@ def l226(c):
     if c.lang == 'fr':
         c.js("document.querySelector('[data-sheet=rs] [data-contents]').scrollIntoView({ block: 'center' })")
         c.shot(f'L226_{c.width}_fr_puces.png')
+
+
+# SOG-0819, in clear: what a sheet says of a zone that is no country (the North Atlantic, NAT), and what it keeps saying of a country
+_L227_ZONE = {
+    'fr': {'title': 'Sources de cette zone', 'out': 'Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
+           'ask': 'Ajouter cette zone demandera :', 'add': 'Ajouter cette zone', 'note': 'Ajouter ne télécharge rien : la zone passe parmi celles à faire.', 'none': 'Aucune source de fichier n’est connue pour cette zone.',
+           'file': 'Cette zone attend un fichier : prenez-le d’abord.', 'tick': 'Cette zone attend la coche d’usage personnel : cochez-la d’abord.', 'redo': 'Relire cette zone',
+           'thread': 'Dernière opération de cette zone', 'ok': 'Cette zone est à jour.', 'stale': 'Terminé, mais cette zone n’est toujours pas à jour : ', 'remove': 'Retirer cette zone'},
+    'en': {'title': 'Sources of this zone', 'out': 'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
+           'ask': 'Adding this zone will ask you to:', 'add': 'Add this zone', 'note': 'Adding downloads nothing: the zone moves to the ones still to do.', 'none': 'No file source is known for this zone.',
+           'file': 'This zone waits for a file: take it first.', 'tick': 'This zone waits for the personal-use tick: tick it first.', 'redo': 'Reread this zone',
+           'thread': 'Last operation of this zone', 'ok': 'This zone is up to date.', 'stale': 'Finished, but this zone is still not up to date: ', 'remove': 'Remove this zone'},
+    'de': {'title': 'Quellen dieser Zone', 'out': 'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
+           'ask': 'Diese Zone hinzuzufügen verlangt:', 'add': 'Zone hinzufügen', 'note': 'Hinzufügen lädt nichts herunter: die Zone gehört dann zu denen, die noch zu tun sind.', 'none': 'Für diese Zone ist keine Dateiquelle bekannt.',
+           'file': 'Diese Zone wartet auf eine Datei: holen Sie sie zuerst.', 'tick': 'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'redo': 'Diese Zone erneut einlesen',
+           'thread': 'Letzter Vorgang dieser Zone', 'ok': 'Diese Zone ist aktuell.', 'stale': 'Beendet, aber diese Zone ist noch immer nicht aktuell: ', 'remove': 'Zone entfernen'},
+    'es': {'title': 'Fuentes de esta zona', 'out': 'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.',
+           'ask': 'Añadir esta zona pedirá:', 'add': 'Añadir esta zona', 'note': 'Añadir no descarga nada: la zona pasa a las que quedan por hacer.', 'none': 'No se conoce ninguna fuente de archivos para esta zona.',
+           'file': 'Esta zona espera un archivo: tómelo primero.', 'tick': 'Esta zona espera la casilla de uso personal: márquela primero.', 'redo': 'Releer esta zona',
+           'thread': 'Última operación de esta zona', 'ok': 'Esta zona está al día.', 'stale': 'Terminado, pero esta zona sigue sin estar al día: ', 'remove': 'Quitar esta zona'}}
+_L227_COUNTRY = {'fr': {'title': 'Sources de ce pays', 'ask': 'Ajouter ce pays demandera :', 'add': 'Ajouter ce pays'},
+                 'en': {'title': 'Sources of this country', 'ask': 'Adding this country will ask you to:', 'add': 'Add this country'},
+                 'de': {'title': 'Quellen dieses Landes', 'ask': 'Dieses Land hinzuzufügen verlangt:', 'add': 'Land hinzufügen'},
+                 'es': {'title': 'Fuentes de este país', 'ask': 'Añadir este país pedirá:', 'add': 'Añadir este país'}}
+# no sentence of a zone's sheet calls it a country (« vos pays définis », the name of the list, stays)
+_L227_COUNTRY_WORDS = {'fr': r'\b(ce|le|du|au) pays\b', 'en': r'\b(this|the) country\b', 'de': r'\b(dieses|diesem|das|des) Land(es)?\b', 'es': r'\b(este|el|del) país\b'}
+_L227_SHEET = """z => { const s = document.querySelector(`[data-sheet="${z}"]`); const t = q => { const e = s.querySelector(q); return e ? e.textContent.trim() : null; };
+  return { title: t('h4.d-sh'), out: t('[data-sheet-out]'), ask: t('[data-add-ask] > p > b'), add: t('[data-act=add-country]'), note: t('[data-add-ask] > p.f-muted'), none: t('[data-sheet-nosource]'),
+    file: t('[data-sheet-update-reason=waits-file]'), tick: t('[data-sheet-update-reason=waits-tick]'), redo: t('[data-act=sheet-reread]'), thread: t('[data-sheet-thread] .d-thr-h'), bilan: t('[data-thread-bilan]'),
+    remove: t('[data-sheet-remove] button'), all: s.innerText }; }"""
+
+
+def _l227_sheet(c, zone, ready):
+    c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
+    c.js("z => document.querySelector(`[data-wmap] path[data-zone=\"${z}\"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }))", zone)
+    c.until(f"() => !!document.querySelector('[data-sheet=\"{zone}\"] {ready}')", timeout=20000, what=f'the sheet of {zone}')
+    c.wait(900)
+    return c.js(_L227_SHEET, zone)
+
+
+def _l227_says(c, got, keys, where):
+    want = _L227_ZONE[c.lang]
+    c.eq({k: norm(got[k] or '') for k in keys}, {k: norm(want[k]) for k in keys}, f'{where}: the sheet of the zone says a zone', what=where)
+    found = re.findall(_L227_COUNTRY_WORDS[c.lang], norm(got['all']), re.I)
+    c.eq(found, [], f'{where}: no sentence of the sheet calls the zone a country', what=f'{where}, no country word')
+
+
+def _l227_wrap(answer):
+    """The list of the cycle: what adding NAT, or Brazil, would ask (nothing more), outside the defined countries."""
+    def go(args):
+        res = answer(args)
+        zone = args.get('zone')
+        if zone in ('nat', 'br'):
+            res['zoneView'] = {'zone': zone, 'known': True, 'inCoverage': False, 'sources': [], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+        return res
+    return go
+
+
+@case('L227', 'Données, the sheet of a zone that is no country (North Atlantic, NAT) outside the defined countries: heading, first sentence, « Ajouter cette zone demandera : », the button, the note under it and « Aucune source de fichier '
+      'n’est connue pour cette zone. » all say a zone; the sheet of a country keeps its words; without the launcher and with it', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0819 (the ergonomist, 4 Dec 2026): « Sur la fiche d’une zone (NAT), Données dit « ce pays » » ; every sentence of the sheet says « cette zone » ; « vos pays définis », the name of the list, does not change ; the criterion is '
+           'the one the screen already uses to tell a zone from a country')
+def l227(c):
+    c.open('data', docs=LEVEL3, wait=False, app='maintenance')          # served files only: no launcher
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn')
+    c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 150", timeout=30000, what='the world map')
+    _l227_says(c, _l227_sheet(c, 'nat', 'h4.d-sh'), ('title', 'out'), 'without the launcher')
+    if c.lang == 'fr':
+        c.shot(f'L227_{c.width}_fr_nat_sans_lanceur.png')
+    _l102_open(c, wrap=_l227_wrap)                                      # the same screen with the launcher, NAT not among the defined countries
+    _l227_says(c, _l227_sheet(c, 'nat', '[data-add-ask]'), ('title', 'out', 'ask', 'add', 'note', 'none'), 'with the launcher')
+    if c.lang == 'fr':
+        c.shot(f'L227_{c.width}_fr_nat_avec_lanceur.png')
+    got = _l227_sheet(c, 'br', '[data-add-ask]')
+    want = _L227_COUNTRY[c.lang]
+    c.eq({k: norm(got[k] or '') for k in want}, {k: norm(v) for k, v in want.items()}, 'a country keeps its words', what='a country')
+
+
+@case('L228', 'Données, the sheet of the North Atlantic (NAT) once among the defined countries: « Cette zone attend un fichier », « Dernière opération de cette zone » and its bilan (« Terminé, mais cette zone n’est toujours pas à jour : … », '
+      '« Cette zone est à jour. »), « Cette zone attend la coche d’usage personnel », « Relire cette zone », « Retirer cette zone »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0819 (the ergonomist, 4 Dec 2026): every sentence of the sheet of a zone that is no country says « cette zone », defined or not')
+def l228(c):
+    box = {}
+    last = {'ok': True, 'results': {'base/build': _l103_entry({'ok': True, 'built': ['nat'], 'failed': [], 'commits': []}, 30, zones=('nat',))}}
+
+    def tweak(world):
+        box['world'] = world
+        world['zs']['nat'] = _zst('stale', {'code': 'pickup-waiting', 'source': 'nat', 'zip': 'x.zip'}, buildable=False)
+
+    _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak)
+
+    def again(state):
+        box['world']['zs']['nat'] = state
+        c.page.reload(wait_until='load')
+        _head(c)
+        c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
+
+    got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
+    _l227_says(c, got, ('title', 'file', 'thread', 'remove'), 'defined, a file waits')
+    c.ok(norm(got['bilan'] or '').startswith(norm(_L227_ZONE[c.lang]['stale'])), str(got['bilan']), 'the bilan of the last operation: this zone is still not up to date, and why')
+    if c.lang == 'fr':
+        c.shot(f'L228_{c.width}_fr_nat_definie_fichier.png')
+    again(_zst('never-built', {'code': 'personal-undeclared', 'source': 'nat'}, buildable=False))
+    got = _l227_sheet(c, 'nat', '[data-thread-bilan]')                    # the journal is read after the state: the thread is the last to arrive
+    c.ok(norm(got['tick'] or '').startswith(norm(_L227_ZONE[c.lang]['tick'])), str(got['tick']), 'defined, the personal-use tick is waited for: this zone')
+    _l227_says(c, got, ('title', 'thread'), 'defined, the tick is waited for')
+    label = ['une lecture plus complète', 'a fuller reading', 'eine vollständigere Lesung', 'una lectura más completa']
+    again({**_zst('up-to-date'), 'gains': {'redo': [{'id': 'g1', 'kind': 'better', 'label': label, 'source': ''}], 'update': [], 'waitsTick': []}})
+    got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
+    _l227_says(c, got, ('title', 'redo', 'thread', 'remove'), 'defined, up to date')
+    c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['ok']), 'the bilan of the last operation: this zone is up to date', what='bilan ok')
+    if c.lang == 'fr':
+        c.shot(f'L228_{c.width}_fr_nat_definie_a_jour.png')

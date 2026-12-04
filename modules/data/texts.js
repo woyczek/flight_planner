@@ -1452,6 +1452,12 @@ export const TX = {
       '{c} ist nicht in Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
       '{c} no está en sus países definidos: no se descarga ni se construye nada para él en este equipo.'
     ],
+    // SOG-0819 : la même phrase pour une zone qui n'est pas un pays (offCountry) ; « vos pays définis » reste le nom de la liste
+    notInCoverageZone: ['Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
+      'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
+      'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
+      'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.'
+    ],
     procYes: ['Procédures : oui ({s})', 'Procedures: yes ({s})', 'Verfahren: ja ({s})', 'Procedimientos: sí ({s})'],
     procNo: ['Procédures : non', 'Procedures: no', 'Verfahren: nein', 'Procedimientos: no'],
     // SOG-0615 : « non » dit POURQUOI (la raison vient du lanceur : procReader)
@@ -1483,6 +1489,11 @@ export const TX = {
     sourcesZone: ['Sources de cette zone', 'Sources of this zone', 'Quellen dieser Zone', 'Fuentes de esta zona'],
     noSources: ['Aucune source de fichier n’est connue pour ce pays.', 'No file source is known for this country.',
       'Für dieses Land ist keine Dateiquelle bekannt.', 'No se conoce ninguna fuente de archivos para este país.'
+    ],
+    noSourcesZone: ['Aucune source de fichier n’est connue pour cette zone.',
+      'No file source is known for this zone.',
+      'Für diese Zone ist keine Dateiquelle bekannt.',
+      'No se conoce ninguna fuente de archivos para esta zona.'
     ],
     // SOG-0811: without the launcher the screen does not know them all; « poste » and « lanceur » as in greyReason['no-launcher']
     sourcesAtPost: ['Ces sources se lisent sur le poste, avec le lanceur.',
@@ -3247,6 +3258,11 @@ export const TX = {
       'Los datos anteriores se conservan.'
     ],
     btnRedo: ['Relire ce pays', 'Reread this country', 'Dieses Land erneut einlesen', 'Releer este país'],
+    btnRedoZone: ['Relire cette zone',
+      'Reread this zone',
+      'Diese Zone erneut einlesen',
+      'Releer esta zona'
+    ],
     rereadAll: ['Relire tous les pays ({n})', 'Reread all countries ({n})', 'Alle Länder erneut einlesen ({n})',
       'Releer todos los países ({n})'
     ],
@@ -3282,6 +3298,11 @@ export const TX = {
     waitsFile: ['Ce pays attend un fichier : prenez-le d’abord.', 'This country waits for a file: take it first.',
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
+    waitsFileZone: ['Cette zone attend un fichier : prenez-le d’abord.',
+      'This zone waits for a file: take it first.',
+      'Diese Zone wartet auf eine Datei: holen Sie sie zuerst.',
+      'Esta zona espera un archivo: tómelo primero.'
+    ],
     // SOG-0745 : un pays dont la source se lit par le geste EAD : la mise à jour ne la lit jamais ; le geste est plus bas, sur la fiche
     // SOG-0746 : un pays dont le paquet se prend au geste de la fiche : la mise à jour n'y prend jamais rien ; le geste est plus bas, sur la fiche
     waitsPkg: ['La prise du paquet est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
@@ -3302,6 +3323,11 @@ export const TX = {
       'This country waits for the personal-use tick: tick it first.',
       'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
       'Este país espera la casilla de uso personal: márquela primero.'
+    ],
+    waitsTickZone: ['Cette zone attend la coche d’usage personnel : cochez-la d’abord.',
+      'This zone waits for the personal-use tick: tick it first.',
+      'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.',
+      'Esta zona espera la casilla de uso personal: márquela primero.'
     ],
     // les gestes d'un fichier pris à la main
     seenLine: ['Un fichier de cette source attend dans Téléchargements.', 'A file of this source waits in Downloads.',
@@ -3627,6 +3653,11 @@ export const TX = {
     addTitle: ['Ajouter ce pays demandera :', 'Adding this country will ask you to:', 'Dieses Land hinzuzufügen verlangt:',
       'Añadir este país pedirá:'
     ],
+    addTitleZone: ['Ajouter cette zone demandera :',
+      'Adding this zone will ask you to:',
+      'Diese Zone hinzuzufügen verlangt:',
+      'Añadir esta zona pedirá:'
+    ],
     addAuto: ['télécharger {s} (le lanceur le fait seul)', 'download {s} (the launcher does it by itself)',
       '{s} herunterladen (der Starter macht das selbst)', 'descargar {s} (el lanzador lo hace solo)'
     ],
@@ -3645,11 +3676,26 @@ export const TX = {
       'Es wird gelesen, was dieses Land verlangt…',
       'Leyendo lo que pedirá este país…'
     ],
+    addReadingZone: ['Lecture de ce que cette zone demandera…',
+      'Reading what this zone will ask…',
+      'Es wird gelesen, was diese Zone verlangt…',
+      'Leyendo lo que pedirá esta zona…'
+    ],
     addBtn: ['Ajouter ce pays', 'Add this country', 'Land hinzufügen', 'Añadir este país'],
+    addBtnZone: ['Ajouter cette zone',
+      'Add this zone',
+      'Zone hinzufügen',
+      'Añadir esta zona'
+    ],
     addNote: ['Ajouter ne télécharge rien : le pays passe parmi ceux à faire.',
       'Adding downloads nothing: the country moves to the ones still to do.',
       'Hinzufügen lädt nichts herunter: das Land gehört dann zu denen, die noch zu tun sind.',
       'Añadir no descarga nada: el país pasa a los que quedan por hacer.'
+    ],
+    addNoteZone: ['Ajouter ne télécharge rien : la zone passe parmi celles à faire.',
+      'Adding downloads nothing: the zone moves to the ones still to do.',
+      'Hinzufügen lädt nichts herunter: die Zone gehört dann zu denen, die noch zu tun sind.',
+      'Añadir no descarga nada: la zona pasa a las que quedan por hacer.'
     ],
     added: ['{c} est dans vos pays définis.', '{c} is in your defined countries.', '{c} ist in Ihren festgelegten Ländern.',
       '{c} está en sus países definidos.'
@@ -3703,6 +3749,11 @@ export const TX = {
     thTitle: ['Dernière opération de ce pays', 'Last operation of this country', 'Letzter Vorgang dieses Landes',
       'Última operación de este país'
     ],
+    thTitleZone: ['Dernière opération de cette zone',
+      'Last operation of this zone',
+      'Letzter Vorgang dieser Zone',
+      'Última operación de esta zona'
+    ],
     thPick: ['pris à {t}', 'taken at {t}', 'um {t} geholt', 'tomado a las {t}'],
     thDl: ['téléchargé à {t}', 'downloaded at {t}', 'um {t} heruntergeladen', 'descargado a las {t}'],
     thDlSame: ['téléchargé à {t} : rien de nouveau', 'downloaded at {t}: nothing new', 'um {t} heruntergeladen: nichts Neues',
@@ -3730,13 +3781,28 @@ export const TX = {
       'erstellt: vorerst nichts zu erstellen', 'construido: nada que construir por ahora'
     ],
     thOk: ['Ce pays est à jour.', 'This country is up to date.', 'Dieses Land ist aktuell.', 'Este país está al día.'],
+    thOkZone: ['Cette zone est à jour.',
+      'This zone is up to date.',
+      'Diese Zone ist aktuell.',
+      'Esta zona está al día.'
+    ],
     thStale: ['Terminé, mais ce pays n’est toujours pas à jour : {r}', 'Finished, but this country is still not up to date: {r}',
       'Beendet, aber dieses Land ist noch immer nicht aktuell: {r}', 'Terminado, pero este país sigue sin estar al día: {r}'
+    ],
+    thStaleZone: ['Terminé, mais cette zone n’est toujours pas à jour : {r}',
+      'Finished, but this zone is still not up to date: {r}',
+      'Beendet, aber diese Zone ist noch immer nicht aktuell: {r}',
+      'Terminado, pero esta zona sigue sin estar al día: {r}'
     ],
     thStaleBare: ['Terminé, mais ce pays n’est toujours pas à jour (état : {s}).',
       'Finished, but this country is still not up to date (state: {s}).',
       'Beendet, aber dieses Land ist noch immer nicht aktuell (Zustand: {s}).',
       'Terminado, pero este país sigue sin estar al día (estado: {s}).'
+    ],
+    thStaleBareZone: ['Terminé, mais cette zone n’est toujours pas à jour (état : {s}).',
+      'Finished, but this zone is still not up to date (state: {s}).',
+      'Beendet, aber diese Zone ist noch immer nicht aktuell (Zustand: {s}).',
+      'Terminado, pero esta zona sigue sin estar al día (estado: {s}).'
     ],
     thFailed: ['Arrêté à l’étape {w} : {r}', 'Stopped at the step {w}: {r}', 'Bei Schritt {w} angehalten: {r}',
       'Detenido en el paso {w}: {r}'
@@ -3749,6 +3815,11 @@ export const TX = {
       'Nothing to do: this country waits for a file or is already up to date.',
       'Nichts zu tun: dieses Land wartet auf eine Datei oder ist schon aktuell.',
       'Nada que hacer: este país espera un archivo o ya está al día.'
+    ],
+    thNothingZone: ['Rien à faire : cette zone attend un fichier ou est déjà à jour.',
+      'Nothing to do: this zone waits for a file or is already up to date.',
+      'Nichts zu tun: diese Zone wartet auf eine Datei oder ist schon aktuell.',
+      'Nada que hacer: esta zona espera un archivo o ya está al día.'
     ],
     thRefused: ['refusé : une autre opération est en cours', 'refused: another operation is running',
       'abgelehnt: ein anderer Vorgang läuft', 'rechazado: hay otra operación en curso'
