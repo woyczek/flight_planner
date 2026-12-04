@@ -5566,3 +5566,8 @@ Carried by the relay.
   raised past the download (Q-0209, for the author).
 - **The page ENR 4.1 is not kept on the workstation**, like the two others: only the compiled file is written. The author's paragraph speaks of keeping it under `data/local/`: not done here.
 
+## 4 December 2026 — an HTML attribute without a value no longer stops the two HTML readers (`7227ec5d7`)
+
+- **It goes with the Irish intake**: `aip_html_navaid_join` exists only there, so the commit is stacked on it, with K1405. The half that touches `aip_html_series`, read by the wired Irish reader,
+  is not split off: the fixes of that reader enter with the intake of the ENR 4.1 (ruling kept).
+- A page that carries such an attribute was stopping on a TypeError or an AttributeError; it is now read as if the attribute were absent. Pages whose attributes all have a value are read as before.
