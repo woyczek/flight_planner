@@ -650,9 +650,7 @@ export function downloadTick(id, item, z) {
   // l'ENR 3.2 de Belgique : le lanceur dit les jeux déposés (en vigueur, publié à l'avance), la ligne les juge à la date du jour (SOG-0541)
   const be = id === BE_SOURCE ? beTick(item) : null;
   if (be) return tickHtml('download', be.sign, be.text);
-  // SOG-0823 (B1) : un poste qui n'a rien construit et lit la base publiée, sans rien à faire sur la fiche : une source absente ne l'appelle pas ; une fiche qui la téléchargera garde « (à faire) »
-  const published = z?.state === 'up-to-date' && !z.builtAt && !(z.gains?.update || []).some(g => !g.source || g.source === id),
-    absent = () => tickHtml('download', 'na', tt(T.dlPublished), 'twAbsent', SIGN_OF.muted);
+  if (absentOnPublished(id, item, z)) return tickHtml('download', 'na', tt(T.dlPublished), 'twAbsent', SIGN_OF.muted);
   // un dépôt à la main n'a pas d'édition : « déposé le …, édition non connue », jamais « fait » ni « à jour » (SOG-0368)
   if (d?.datedBy === 'file') return tickHtml('download', 'todo', tt(T.depositedUnknown, {
     d: dateOf(d.deposited || d.at)
@@ -678,16 +676,25 @@ export function downloadTick(id, item, z) {
       .dlTakenNewer, { // « édition prise le 11/11/2026 · une plus récente attend dans Téléchargements » : une seule phrase (SOG-0370)
         d: dateOf(taken.at)
       }), 'twTake'); // un fichier est VU dans Téléchargements : « (à prendre) », pas « (à faire) »
-    if (published && d.state === 'missing' && item.why === 'not-downloaded') return absent();
     return tickHtml('download', d.state === 'failed' ? 'no' : 'todo', tt(d.state === 'waiting' ? T.dlWaiting : M.own(T.why, item.why) || T
       .dlMissing), d.state === 'waiting' ? 'twTake' : '');
   }
   const auto = z?.download?.list?.[id];
   if (auto) return auto.present ? tickHtml('download', 'yes', auto.at ? tt(T.on, {
     d: dateOf(auto.at)
-  }) : '—') : published ? absent() : tickHtml('download', 'todo', tt(T.dlNot));
+  }) : '—') : tickHtml('download', 'todo', tt(T.dlNot));
   // « non lu » ne se dit que si l'état n'a PAS été lu (base/status absent ou en échec : S.status vide) ; un état lu qui ne dit rien de cette source (prise seule par le lanceur) : pas de case « téléchargé », jamais « non lu » à côté de « À jour » (SOG-0741)
   return S.status ? '' : tickHtml('download', 'na', tt(T.dlUnread));
+}
+/** SOG-0823 (B1) : une source absente d'un poste qui n'a rien construit et lit la base publiée, sans rien à faire sur la fiche : elle ne l'appelle pas (sa case le dit, le bord de son bloc est neutre) ; une fiche qui la
+ *  téléchargera garde « (à faire) ». */
+function absentOnPublished(id, item, z) {
+  if (z?.state !== 'up-to-date' || z.builtAt || (z.gains?.update || []).some(g => !g.source || g.source === id) || id === BE_SOURCE &&
+    beTick(item)) return false;
+  const d = item?.download;
+  if (d?.state) return d.datedBy !== 'file' && d.state === 'missing' && item.why === 'not-downloaded';
+  const auto = z.download?.list?.[id];
+  return !d?.datedBy && !!auto && !auto.present;
 }
 /** La liste des coches « téléchargé » d'une source ; rien quand il n'y a pas de coche à dire. */
 const tickList = (id, item, z) => {
@@ -929,7 +936,8 @@ function sourceHtml(id, zone, z, inCov, msg) {
     false, // SOG-0772 R3 : avec un compte configuré, l'EAD d'abord, le dépôt à la main ensuite
     handUi = reg === 'hand' || reg === 'package' || (reg === 'ead' && M.isEadDeposit(id)) || (fb && (!!failOf(zone, id) || ds !==
       'done')), // un repli ne s'ouvre qu'après un échec, ou tant qu'aucune prise n'a réussi
-    tone = item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds === 'done' ? item?.download?.datedBy ===
+    tone = absentOnPublished(id, item, z) ? 'muted' : item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds ===
+    'done' ? item?.download?.datedBy ===
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
