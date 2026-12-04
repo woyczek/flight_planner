@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **The current flight can say in which capacity it follows its mission** (SOG-0442, case A431; `frame/lib/current_flight.js`): a new field of Fuel's, `missionAs` (`mission`, `convoyage` or `ferry`; absent or unknown reads `mission`), read by `missionAsOf`; it never leaves the suite.
 - Reader handoff: record Q-0187/Q-0188 boundary proofs and the France upper-airway investigation. The local source/base/query and loaded French U routes are confirmed. An invented spanning-band case reproduces the map filter defect: a non-U airway crossing FL195 is excluded from upper-only view by floor/prefix classification. The consumer fix and live-view check remain pending. No active data or AeroDB wiring changed.
 - eAIP readers: shapes, bounds, unread cells, refused branches and contradictory datums fixed one by one; the bounded evidence tools delivered again without any AeroDB wiring. Roadmap and per-country ledger updated; targeted tests green, non-regression suite not run.
 - Add a country-by-country reader completion ledger with separate stage/evidence states per family, rework and watch items, and a mandatory update rule at each delivery. Distinguish unassessed sources, partial readers, integration dependencies and reproduced blockers.
