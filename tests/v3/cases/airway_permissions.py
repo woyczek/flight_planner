@@ -599,3 +599,57 @@ def k1324(c):
     witness = check()
     c.ok('A1' in witness[1], str(witness), 'the written route is checked on its airway (the case is not vacuous)')
     c.eq(check(patch_text=spoiled), witness, 'a spoiled point, airway and aerodrome row in the base: the same answer as without them', what='base')
+
+
+@case('K1326', 'Route engine (SOG-0805): an aerodrome elevation that is a giant whole number is refused like any elevation out of bounds — the check and the calculation of a route answer and name the aerodrome — and no '
+      'refused elevation enters the search for connection gaps', 'K', static=True, tags=('airway-permissions',),
+      rule='SOG-0805, from the reservations of Security, validated by the ergonomist, ordered by the relay on 4 Dec 2026: a giant `elev` in the aerodrome index raised OverflowError and the whole check of a route was lost')
+def k1326(c):
+    A, E, fra, level_rule, plan = _tools()
+    from route_engine import flight_profile, recovery
+    huge = 10 ** 400
+
+    def said(value):
+        try:
+            return flight_profile.elevation('ZZAA', value)
+        except ValueError:
+            return 'refused'
+        except Exception as e:
+            return type(e).__name__
+
+    c.eq([said(v) for v in (None, -10, '1200', 30000, 30001, float('nan'), '1e400', huge, -huge, 10 ** 4000)], [0.0, -10.0, 1200.0, 30000.0] + ['refused'] * 6,
+         'absent is 0, a number or its text within the bounds is read; everything else is refused, whatever its size', what='elevation')
+
+    def check(mode, elevations):
+        def spoiled(kind, text):
+            doc = json.loads(text)
+            if kind == 'aeroindex':
+                for row in doc['data']['rows']:
+                    row[4] = elevations.get(row[0], row[4])
+            return json.dumps(doc)
+
+        try:
+            with published(near=True, patch_text=spoiled) as (root, _nav, rad_file, fra_file):
+                answer = plan.compute(dict(request(fl=250), mode=mode), str(root), str(rad_file), str(fra_file))['primary']
+        except Exception as e:
+            return type(e).__name__
+        error = str(answer.get('error', ''))
+        return bool(answer['legs']), next((icao for icao in ('ZZAA', 'ZZBB') if error.startswith(f'Élévation de {icao} : ')), error)
+
+    for mode in ('validate', 'calculate'):
+        c.eq(check(mode, {}), (True, ''), f'{mode}: with readable elevations the route has its legs (the case is not vacuous)', what=mode + ' witness')
+        c.eq((check(mode, {'ZZAA': huge}), check(mode, {'ZZBB': -huge})), ((False, 'ZZAA'), (False, 'ZZBB')),
+             f'{mode}: a giant elevation of the departure or of the arrival: the engine answers, with no leg, and names the aerodrome', what=mode + ' giant')
+
+    def gaps(value):
+        with published() as (_root, nav, _rad, _fra):      # the aerodromes are far from the airway: only an invented FRA gateway is near the departure
+            nav.nodes['gate'] = {'id': 'ZZGAT', 'lat': 0, 'lon': 0.2}
+            nav.fra.records = [{'key': 'gate', 'enroute': 'E', 'terminal': '', 'dep': 'ZZAA', 'arr': '', 'lower': 30000}]
+            nav.ads['ZZAA']['elev'] = value
+            try:
+                return sum(g.startswith('ZZAA : portes FRA proches au plancher minimal FL300') for g in recovery.terminal_gaps({'dep': 'ZZAA', 'arr': 'ZZBB'}, nav))
+            except Exception as e:
+                return type(e).__name__
+
+    c.eq([gaps(v) for v in (None, 100, '100')], [1, 1, 1], 'a gateway whose floor cannot be reached from the ground is said, the elevation absent, a number or its text', what='gaps witness')
+    c.eq([gaps(v) for v in (huge, -huge, -1000000, 'high')], [0, 0, 0, 0], 'a refused elevation proves nothing about the gateways: nothing is said of their floor, and nothing is raised', what='gaps refused')
