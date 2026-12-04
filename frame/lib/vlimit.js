@@ -48,8 +48,11 @@
     return t.slice(0, RAW);
   }
 
+  /** SOG-0815 : deux limites DÉJÀ écrites, jointes comme l'écrivain joint une paire (« FL065 → ? ») ; le séparateur n'est écrit qu'ici. */
+  const joined = (lo, up) => `${lo} → ${up}`;
+
   /** Un plancher et son plafond : « SFC → 2000 ft ASFC ». */
-  const pair = (lo, up) => `${limitText(lo)} → ${limitText(up, true)}`;
+  const pair = (lo, up) => joined(limitText(lo), limitText(up, true));
 
   /** Une borne déjà lue par le moteur de route (SOG-0779 : { kind: 'sfc' | 'ft' | 'fl' | 'col', value }) ; upper : vrai pour un
    *  plafond. ft → « 11000 ft », SANS référence : le moteur n'en connaît pas (AeroDB, 03/12 : aucun lecteur ne la garde, et le lecteur
@@ -70,6 +73,7 @@
   globalThis.SogVlimit = Object.freeze({
     UNREAD,
     limitText,
+    joined,
     pair,
     boundText
   });

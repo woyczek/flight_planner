@@ -3758,3 +3758,18 @@ Case D366 (1280; invented):
 - **Expected:** one airway block on the profile, AW1; the tooltips « FL065|? » and « ?|FL315 », never « SFC » nor « UNL ».
 - **Red before:** blocks AW1, AW2, UX7; with the profile fixed and the tooltip not, « FL065|SFC » and « SFC|FL315 ».
 - **Captures:** `D366_standard_1280_fr_profile_levels_read.png`, `D366_standard_1280_fr_one_level_tip.png`.
+
+**Second commit (the ergonomist's choice c, same day): the pair of the common writer, one writer of an airway's level.**
+- **The pair.** The tooltip joined floor and ceiling with « | », while the common writer joins a pair with « → » and never the bar.
+  `SogVlimit.pair` does not fit as is: it reads two texts of the base, and an empty floor there is « SFC ». `frame/lib/vlimit.js` now
+  exports `joined(lo, up)`, which joins two limits ALREADY written; `pair` goes through it, so the separator is written once. The
+  tooltip writes « FL065 → ? », « ? → FL315 », « FL065 → FL195 »; no arrow is typed in `tips.js`.
+- **One writer of an airway's level**, `MapsRender.awLimit` (render.js, beside its reader `awLevel`; render.js is loaded wherever the
+  profile is, `render_airspace.js` is not), used by the tooltip and by the profile's blocks. It writes a read level through the common
+  writer (`SogVlimit.limitText`): « 4500 ft AMSL » under 5000 ft, « FL065 », « UNL » from 66 000 ft; a level not read is `UNREAD`.
+  Its two copies go: `render_airspace.js` wrote « 4500 » bare under 5000 ft and « SFC » for a level not read; `profile.js` wrote
+  « 4500 ft AMSL », and its « SFC » / « UNL » fallbacks were dead since a block needs both levels read.
+- **Cases.** D366 expects « FL065 → ? », « ? → FL315 », and a third airway off the route, AW6 (4500 – 19500 ft), « 4500 ft AMSL →
+  FL195 »; red before: « FL065|? », « ?|FL315 », « 4500|FL195 ». D363 (SOG-0814) follows: « FL065 → FL315 ».
+- **Capture:** `D366_standard_1280_fr_one_level_tip.png`, the tooltip of AW4 « 19 NM · 090° / 270° · FL065 → ? · voie basse ».
+- Not changed: the airway's box on the map writes its floor only (« 19 · F065 »), by design (the ergonomist).

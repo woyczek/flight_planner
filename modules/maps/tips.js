@@ -183,14 +183,14 @@ function awWay(g) {
 /** Deux lignes d'une voie : « UN482 LMG → NEPIX », puis distance, routes vraies aller et retour, plancher|plafond, basse, haute ou
  *  les deux (SOG-0814 : la bande par la règle unique MapsRender.awBands ; aucun niveau lisible : pas de « SFC|SFC », rien).
  *  SOG-0815 : un niveau non lu à côté d'un niveau lu s'écrit avec la marque de l'écrivain commun (SogVlimit.UNREAD, « ? »), jamais
- *  « SFC » ni « UNL ». */
+ *  « SFC » ni « UNL » ; la paire se joint comme l'écrivain commun en joint une (SogVlimit.joined : « FL065 → ? »), chaque niveau par
+ *  l'écrivain unique d'un niveau de voie (MapsRender.awLimit : « 4500 ft AMSL », « FL065 », « UNL »). */
 function airwayLines(g) {
   const R = MapsRender,
     b = R.awBands(g),
-    read = R.awLevel(g.lower) != null || R.awLevel(g.upper) != null,
-    lvl = v => R.awLevel(v) != null ? R.awLimit(v) : window.SogVlimit.UNREAD;
+    read = R.awLevel(g.lower) != null || R.awLevel(g.upper) != null;
   return [`${g.route} ${g.a?.id || ''} → ${g.b?.id || ''}`, [Number.isFinite(+g.nm) ? `${Math.round(+g.nm)} NM` : '', g.a && g.b ?
-    `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', read ? `${lvl(g.lower)}|${lvl(g.upper)}` : '',
+    `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', read ? window.SogVlimit.joined(R.awLimit(g.lower), R.awLimit(g.upper)) : '',
     tt(b.low && b.high ? TX.awLowHigh : b.high ? TX.awHigh : TX.awLow), awWay(g)
   ].filter(Boolean).join(' · ')];
 }

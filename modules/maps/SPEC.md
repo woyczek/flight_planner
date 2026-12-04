@@ -234,7 +234,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   as 0 nor as unlimited: missing, not a number or 0, floor as ceiling (66 000 ft and more is UNL, read). A segment is drawn once: low style when the
   low layer takes it, dashed high style when only the high layer does. Its hover says « voie basse et haute » for both bands
   and writes no level when none is read; one level read beside one not read writes the one not read « ? », the mark of the
-  common writer (`SogVlimit.UNREAD`, SOG-0815): « FL065|? », « ?|FL315 », never « SFC » nor « UNL ». The name in a
+  common writer (`SogVlimit.UNREAD`, SOG-0815): « FL065 → ? », « ? → FL315 », never « SFC » nor « UNL ». The pair is joined as the
+  common writer joins one (`SogVlimit.joined`), each level by the one writer of an airway's level, `MapsRender.awLimit` (render.js),
+  which the profile's blocks use too: « 4500 ft AMSL » under 5000 ft, « FL065 », « UNL » from 66 000 ft. The name in a
   filled box laid on the segment (readable left to right), at its middle; when that place is taken (the route's labels are
   placed first by rank) the box slides along the segment, never beside it, and is left out if no place is free; a segment shorter
   than its box asks for nothing. The box of an
