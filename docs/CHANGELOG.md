@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Help bundle: the handover notes of the readers’ session are left out** (`tools/build_docs_bundle.py`): `docs/technique/EAIP_READER_ROADMAP.md`, `EAIP_READER_COUNTRY_STATUS.md` and `EAIP_NATIVE_GRID_READERS.md` stay in the repository and are not product documentation.
 - **A procedure read in part now says when it holds a track** (AeroDB, SOG-0822; cases K69, K1361 to K1363): for a closed list of forms, and only when at least one point is read on the coding page, the record builder adds `point-track`; every leg that no table codes, those to the added runway threshold, FAF or initial fix included, is marked as a gap, and a point placed from a rounded chart distance is left off the track. Files compiled before say it once their aerodrome is read again.
 - **Map: the sheet of a space writes « Limits: », « Published activity: » and « Frequency or contact: » the way each language does**
   (SOG-0680, case F404; `modules/maps/lv.js`, `texts.js`) — the three lines were « label : value » in every language (« Limits : SFC → FL115 »

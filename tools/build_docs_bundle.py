@@ -15,7 +15,10 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 DOCS = os.path.join(ROOT, 'docs')
 OUT = os.path.join(ROOT, 'apps', 'aide', 'docs_bundle.js')
 # Préfixes (relatifs à docs/) des documents laissés hors du paquet.
-EXCLUDE = ('technique/V3_JOURNAL_', 'technique/V3_DECISIONS_RELAIS_')
+# The three EAIP documents are the handover notes of the readers' author: kept in the repository, not product documentation.
+EXCLUDE = ('technique/V3_JOURNAL_', 'technique/V3_DECISIONS_RELAIS_',
+           'technique/EAIP_READER_ROADMAP.md', 'technique/EAIP_READER_COUNTRY_STATUS.md',
+           'technique/EAIP_NATIVE_GRID_READERS.md')
 
 
 def build(verbose=True):
