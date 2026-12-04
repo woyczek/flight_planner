@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-03",
+  "at": "2026-12-04",
   "tests": 525,
   "verdicts": 315
  },
@@ -7522,34 +7522,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0179",
-   "fiche": "SOG-0754",
-   "app": "pilote",
-   "question": "Datum d'une table qui ne l'imprime pas : prendre celui que l'AIP déclare en GEN 2.1.3, noté dans le profil avec sa référence ?",
-   "context": "Ton lecteur italien (031aed68b) rend le datum inconnu : sans datum, pas de position ni de tracé. Trois endroits comptent, dans cet ordre : imprimé sur la table ; imprimé dans le document du terrain ; déclaré par l'AIP lui-même en GEN 2.1.3, une phrase de la même publication, notée dans le profil de la source avec sa référence (rubrique, édition). Une table qui imprime un autre datum que celui du profil est refusée. C'est une retouche de ton principe « aucun datum fourni par une autre page ». L'ergonome recommande oui ; si c'est non, l'Italie attend un datum imprimé.",
-   "options": [
-    "Oui, et l'AIP Italie dit WGS-84 (recommandé)",
-    "Oui, mais je n'ai pas vérifié l'Italie",
-    "Non : seulement ce qu'imprime la table ou le document du terrain"
-   ],
-   "since": "2026-12-03",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0182",
-   "fiche": "SOG-0754",
-   "app": "pilote",
-   "question": "La page STAR RNP de l'AIP Italie imprime-t-elle « Coordinates (WGS84) » au-dessus de sa liste de points ?",
-   "context": "Question NON bloquante, pour fermer un doute. Ton lecteur proc_rnp_star_rows ne prend le datum que de ce que la page imprime. Ta page inventée imprime « Coordinates (WGS84) » ; l'ergonome la prend comme modèle de la vraie (la règle de toutes les pages inventées : la structure est celle de l'original), et l'Italie se branche au train qui suit la reprise. Si la vraie page ne l'imprime pas, rien de faux n'est tracé : la STAR reste « à vérifier », sans position, et c'est la page inventée qu'on corrige. Q-0179 (le datum déclaré en GEN 2.1.3) reste ouverte à part, pour les pages qui n'impriment rien.",
-   "options": [
-    "Oui",
-    "Non",
-    "Je ne sais pas"
-   ],
-   "since": "2026-12-03",
-   "state": "todo"
-  },
-  {
    "id": "Q-0197",
    "fiche": "",
    "app": "",
@@ -7789,6 +7761,23 @@
    "at": "2026-12-01T15:36:00Z"
   },
   {
+   "id": "Q-0179",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "Datum d'une table qui ne l'imprime pas : prendre celui que l'AIP déclare en GEN 2.1.3, noté dans le profil avec sa référence ?",
+   "context": "Ton lecteur italien (031aed68b) rend le datum inconnu : sans datum, pas de position ni de tracé. Trois endroits comptent, dans cet ordre : imprimé sur la table ; imprimé dans le document du terrain ; déclaré par l'AIP lui-même en GEN 2.1.3, une phrase de la même publication, notée dans le profil de la source avec sa référence (rubrique, édition). Une table qui imprime un autre datum que celui du profil est refusée. C'est une retouche de ton principe « aucun datum fourni par une autre page ». L'ergonome recommande oui ; si c'est non, l'Italie attend un datum imprimé.",
+   "options": [
+    "Oui, et l'AIP Italie dit WGS-84 (recommandé)",
+    "Oui, mais je n'ai pas vérifié l'Italie",
+    "Non : seulement ce qu'imprime la table ou le document du terrain"
+   ],
+   "since": "2026-12-03",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:15:04Z"
+  },
+  {
    "id": "Q-0180",
    "fiche": "SOG-0754",
    "app": "pilote",
@@ -7819,119 +7808,202 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-03T11:33:17Z"
+  },
+  {
+   "id": "Q-0182",
+   "fiche": "SOG-0754",
+   "app": "pilote",
+   "question": "La page STAR RNP de l'AIP Italie imprime-t-elle « Coordinates (WGS84) » au-dessus de sa liste de points ?",
+   "context": "Question NON bloquante, pour fermer un doute. Ton lecteur proc_rnp_star_rows ne prend le datum que de ce que la page imprime. Ta page inventée imprime « Coordinates (WGS84) » ; l'ergonome la prend comme modèle de la vraie (la règle de toutes les pages inventées : la structure est celle de l'original), et l'Italie se branche au train qui suit la reprise. Si la vraie page ne l'imprime pas, rien de faux n'est tracé : la STAR reste « à vérifier », sans position, et c'est la page inventée qu'on corrige. Q-0179 (le datum déclaré en GEN 2.1.3) reste ouverte à part, pour les pages qui n'impriment rien.",
+   "options": [
+    "Oui",
+    "Non",
+    "Je ne sais pas"
+   ],
+   "since": "2026-12-03",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-04T07:15:14Z"
   }
  ],
  "readers": [
+  {
+   "id": "Q-0183",
+   "file": "tools/proc_rnp_star_rows.py",
+   "question": "Ta première relivraison (2334f01c9, altitude sans signe) était bonne : elle reste résolue. Fait neuf, sur la suite (partial, refused) livrée en 3b06c60f3 : ton essai tests/test_proc_rnp_star_rows_unread.py attend encore une table sans `partial` et passe à 9 sur 10 ; le cas K1268 qui l'enveloppe serait rouge.",
+   "closes": "L'essai mis à jour pour `partial` (une ligne), 10 sur 10 vert, relivré avec le correctif.",
+   "state": "todo",
+   "blocks": "La reprise de 3b06c60f3. Rien ne presse : `partial` et `refused` ne sont pas encore lus."
+  },
   {
    "id": "Q-0184",
    "file": "tools/proc_named_rnp.py",
    "question": "Brouillon : la taille rendue n'est pas bornée ; un refus met dans les avertissements le texte de l'exception (même d'une bibliothèque) au lieu d'un ValueError ou d'une phrase à lui ; la preuve des positions manque.",
    "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
-   "state": "todo",
-   "blocks": "Les approches RNP nommées (Italie)."
+   "state": "taken",
+   "blocks": "Les approches RNP nommées (Italie).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:39Z"
   },
   {
    "id": "Q-0185",
    "file": "tools/proc_ils_rnav_segments.py",
    "question": "Brouillon : la taille rendue n'est pas bornée (les lignes de la page sont recopiées plusieurs fois) ; même défaut de refus que proc_named_rnp ; la preuve des positions manque.",
    "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
-   "state": "todo",
-   "blocks": "Les segments RNAV vers l'ILS (Italie)."
+   "state": "taken",
+   "blocks": "Les segments RNAV vers l'ILS (Italie).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:42Z"
   },
   {
    "id": "Q-0186",
    "file": "tools/proc_serial_coding.py",
    "question": "Brouillon (aide commune de proc_named_rnp et proc_ils_rnav_segments) : aucun essai à lui, taille non bornée, pas de cas de temps ; une altitude sans signe et une vitesse « @ » ou « + » ressortent vides sans avertissement ; une ligne « Remark » ou « Waypoint Holding » au milieu du codage coupe la procédure sans un mot (2 jambes deviennent 1) : une procédure donnée pour entière qui ne l'est pas.",
    "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont « rien d'imprimé ne disparaît sans avertissement » : un essai dans les deux sens pour la coupure (une ligne de codage après « Remark » ou « Waypoint Holding » : avertissement et branche refusée), dans un fichier d'essais à lui.",
-   "state": "todo",
-   "blocks": "proc_named_rnp et proc_ils_rnav_segments, qui l'importent, et le branchement des trois lecteurs d'Italie qui s'en servent (proc_named_rnp_annex, proc_ils_segments_annex, proc_rnp_metric_rows)."
+   "state": "taken",
+   "blocks": "proc_named_rnp et proc_ils_rnav_segments, qui l'importent, et le branchement des trois lecteurs d'Italie qui s'en servent (proc_named_rnp_annex, proc_ils_segments_annex, proc_rnp_metric_rows).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:43Z"
   },
   {
    "id": "Q-0187",
    "file": "tools/proc_significant_star.py",
    "question": "Brouillon : son détecteur prend des pages de la disposition de-route (cas K15) ; pas de fichier d'essais à lui ; deux clés hors contrat (publishedLevel, reportingSymbol) ; un niveau sans signe ressort vide sans avertissement ; taille non bornée.",
    "closes": "Les cinq points de la SPEC (« les yeux fermés »), dont un essai où une page de-route est refusée, et une section de SPEC.",
-   "state": "todo",
-   "blocks": "Les STAR de Pologne."
+   "state": "taken",
+   "blocks": "Les STAR de Pologne.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:56Z"
   },
   {
    "id": "Q-0188",
    "file": "tools/proc_departure_constraints.py",
    "question": "Brouillon : il rend complete et sourceRows en plus de la forme, et par table icao, status, doubt et complete ; une entrée refusée rend un dictionnaire sans kind au lieu d'un ValueError ; l'extrait est écrit deux fois ; taille non bornée.",
    "closes": "Les cinq points de la SPEC (« les yeux fermés »), et une section de SPEC pour son contrat.",
-   "state": "todo",
-   "blocks": "Les contraintes des départs d'Espagne (le lecteur actuel reste en place)."
+   "state": "taken",
+   "blocks": "Les contraintes des départs d'Espagne (le lecteur actuel reste en place).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:55Z"
   },
   {
    "id": "Q-0189",
    "file": "tools/proc_transition_grid.py",
    "question": "Borne S1 due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne S1 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "Les transitions et attentes RNAV d'Autriche."
+   "state": "taken",
+   "blocks": "Les transitions et attentes RNAV d'Autriche.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:54Z"
   },
   {
    "id": "Q-0190",
    "file": "tools/aip_html_note_inventory.py",
    "question": "Borne S2 due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne S2 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "Les conditions notées des voies HTML d'Irlande (militaire, CDR)."
+   "state": "taken",
+   "blocks": "Les conditions notées des voies HTML d'Irlande (militaire, CDR).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:54Z"
   },
   {
    "id": "Q-0191",
    "file": "tools/vfr_coordinate_blocks.py",
    "question": "Bornes S3 et C3 dues. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne S3, C3 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "Les blocs de coordonnées lus par OCR sur les cartes VFR (Lettonie)."
+   "state": "taken",
+   "blocks": "Les blocs de coordonnées lus par OCR sur les cartes VFR (Lettonie).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:53Z"
   },
   {
    "id": "Q-0192",
    "file": "tools/proc_narrative_star.py",
    "question": "Borne C1 due (le fichier est sur v3).",
    "closes": "la borne C1 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "La STAR de Hongrie par OCR."
+   "state": "taken",
+   "blocks": "La STAR de Hongrie par OCR.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:50Z"
   },
   {
    "id": "Q-0193",
    "file": "tools/pdf_ocr_words_child.py",
    "question": "Borne C2 due (le fichier est sur v3).",
    "closes": "la borne C2 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "La STAR de Hongrie par OCR, et les blocs de coordonnées VFR (même enfant OCR)."
+   "state": "taken",
+   "blocks": "La STAR de Hongrie par OCR, et les blocs de coordonnées VFR (même enfant OCR).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:50Z"
   },
   {
    "id": "Q-0194",
    "file": "tools/pdf_vfr_glyphs_child.py",
    "question": "Borne C6 due : aucun rejeu sur un PDF inventé (le fichier est sur v3).",
    "closes": "la borne C6 de la table « Writing a reader » de frame/aerodb/SPEC.md.",
-   "state": "todo",
-   "blocks": "Les attentes dessinées des cartes VFR."
+   "state": "taken",
+   "blocks": "Les attentes dessinées des cartes VFR.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:51Z"
   },
   {
    "id": "Q-0195",
    "file": "tools/pdf_grid_child.py",
    "question": "Borne C10 due : le code admet 100 000 arêtes, sans borne sur le produit des positions. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne C10 de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo",
-   "blocks": "Tous les lecteurs en grille : approches, branches numérotées, transitions (Autriche), STAR en prose (Norvège), points ENR 4.4."
+   "state": "taken",
+   "blocks": "Tous les lecteurs en grille : approches, branches numérotées, transitions (Autriche), STAR en prose (Norvège), points ENR 4.4. Aussi les grilles d'Allemagne (218c1c93e), qui ne se branchent pas sans lui.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:48Z"
   },
   {
    "id": "Q-0196",
    "file": "tools/eaip_grid_replay.py",
    "question": "Borne --out due. Ce fichier était dans ta livraison 8dfb61df6, plus dans 965704e86 : la fermer suppose de le relivrer.",
    "closes": "la borne --out de la table « Writing a reader » de frame/aerodb/SPEC.md, avec un essai rouge avant.",
-   "state": "todo"
+   "state": "taken",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:47Z"
   },
   {
    "id": "Q-0198",
    "file": "tools/proc_named_rnp_annex.py, tools/proc_ils_segments_annex.py, tools/proc_rnp_metric_rows.py",
    "question": "La forme rendue ne suit pas la SPEC : chaque jambe porte `seq` (une jambe n'a pas de numéro d'ordre) ; `partial.unread` ne dit jamais `cells` quand une cellule imprimée (altitude, vitesse, distance, virage) reste non lue ; une branche reconnue et non rendue n'est pas nommée dans `refused`, si bien que rien ne dit qu'une route manque sur la page. Et dans proc_rnp_metric_rows seul : une ligne « Waypoint Holding » au milieu du codage coupe la branche sans un mot (3 jambes deviennent 2).",
    "closes": "La forme exacte de frame/aerodb/SPEC.md : « Writing a reader », alinéa « Procedures » (les clés d'une jambe, sans `seq`) ; la section « What a procedure reader did not keep: a partial table, a refused route, a page warning » (`partial` avec `cells`, `refused` borné). Pour proc_rnp_metric_rows : si une ligne de codage suit « Waypoint Holding », un avertissement et la branche dans `refused`. Un essai dans les deux sens pour chacun des trois.",
+   "state": "taken",
+   "blocks": "L'entrée des trois lecteurs d'Italie, un par train : named_rnp, puis ils_segments, puis metric. Ils attendent aussi Q-0186 (tous trois, par import), Q-0184 (named_rnp et metric) et Q-0185 (ils_segments).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-04T07:17:47Z"
+  },
+  {
+   "id": "Q-0199",
+   "file": "tools/proc_star_route_grid.py",
+   "question": "Dans la colonne « MNM IFR Cruising Level », un nombre de deux ou trois chiffres sans unité est lu en pieds sans un mot (« 100 » rend 100 ft).",
+   "closes": "Cellule non lue et avertissement ; un essai dans les deux sens.",
    "state": "todo",
-   "blocks": "L'entrée des trois lecteurs d'Italie, un par train : named_rnp, puis ils_segments, puis metric. Ils attendent aussi Q-0186 (tous trois, par import), Q-0184 (named_rnp et metric) et Q-0185 (ils_segments)."
+   "blocks": "Les STAR en grille d'Allemagne."
+  },
+  {
+   "id": "Q-0200",
+   "file": "tools/proc_common_coding_grid.py, tools/aip/spaced_point_cells.py",
+   "question": "Quand la page imprime un datum et la table un autre (« Datum ED50 », « Coordinates (WGS84) »), les positions sortent sous celui de la table sans avertissement.",
+   "closes": "Positions inconnues et avertissement ; un essai dans les deux sens.",
+   "state": "todo",
+   "blocks": "Le codage Common d'Allemagne, les points ENR 4.4 d'Autriche."
   }
  ],
  "paths": {
