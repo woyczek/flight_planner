@@ -6,7 +6,7 @@ export const STYLE = `
 [data-module="atmosphere"]{--at-computed:var(--sog-chart-1);--at-planned:var(--sog-chart-4);--at-requested:var(--sog-chart-3);--at-inv:var(--sog-chart-2);--at-ice:var(--sog-chart-5);--at-terrain:color-mix(in srgb,var(--sog-chart-6) 55%,var(--sog-chart-bg))}
 [data-module="atmosphere"] .at-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 [data-module="atmosphere"] .at-box{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:var(--sog-chart-grid);isolation:isolate}
-[data-module="atmosphere"]~.f-overlay .at-lvl{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;height:44px;box-sizing:border-box;padding:0 12px 0 14px;border:1px solid var(--sog-border);border-radius:min(22px,calc(var(--sog-radius) * 22));background:color-mix(in srgb,var(--sog-surface) 92%,transparent);color:var(--sog-fg);box-shadow:0 2px 8px #0000002e;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+[data-module="atmosphere"]~.f-overlay .at-lvl{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:var(--sog-touch);height:var(--sog-touch);box-sizing:border-box;padding:0 12px 0 14px;border:1px solid var(--sog-border);border-radius:min(22px,calc(var(--sog-radius) * 22));background:color-mix(in srgb,var(--sog-surface) 92%,transparent);color:var(--sog-fg);box-shadow:var(--sog-shadow-float);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:auto;touch-action:manipulation;cursor:pointer}
 [data-module="atmosphere"]~.f-overlay .at-lvl[hidden]{display:none}
 [data-module="atmosphere"]~.f-overlay .at-lvl>span[aria-hidden]{font-size:10px;color:var(--sog-muted)}
 [data-module="atmosphere"]~.f-overlay .at-lvl select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;margin:0}
@@ -34,13 +34,13 @@ export const STYLE = `
 [data-module="atmosphere"] .at-layers label{display:flex;gap:8px;align-items:center;min-height:36px}
 [data-module="atmosphere"] .at-layers .at-key{width:22px;flex:none;display:inline-block;height:0;border-top:2px solid currentColor}
 [data-module="atmosphere"] .at-layers .at-ramp{width:22px;height:9px;border-radius:2px;flex:none;display:inline-block}
-[data-module="atmosphere"] .at-layers>p{grid-column:1/-1;margin:6px 0 0;font-size:.9em;color:var(--sog-muted)}
+[data-module="atmosphere"] .at-layers>p{grid-column:1/-1;margin:6px 0 0;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-module="atmosphere"] .at-layers>p.at-mapnote{margin:0 0 4px;color:var(--sog-fg)}
-[data-module="atmosphere"] .at-layers p.at-zone{display:flex;gap:8px;align-items:center;margin:4px 0 0;font-size:.9em;color:var(--sog-muted)}
+[data-module="atmosphere"] .at-layers p.at-zone{display:flex;gap:8px;align-items:center;margin:4px 0 0;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-module="atmosphere"] .at-layers p.at-zone .at-key{box-sizing:border-box}
 [data-module="atmosphere"] .at-maptip{position:absolute;z-index:6;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:5px 7px;font-size:12px;line-height:1.35;box-shadow:var(--sog-shadow);white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
 [data-module="atmosphere"] .f-sheet-panel{container-type:inline-size}
-[data-module="atmosphere"] .f-sheet-head>button:not(.f-sheet-grip):not(.f-sheet-close){flex:none;min-height:0;height:100%;min-width:var(--sog-touch,44px);padding:0 8px;border:0;border-radius:0;background:none}
+[data-module="atmosphere"] .f-sheet-head>button:not(.f-sheet-grip):not(.f-sheet-close){flex:none;min-height:0;height:100%;min-width:var(--sog-touch);padding:0 8px;border:0;border-radius:0;background:none}
 [data-module="atmosphere"] .f-sheet-body.at-dbody{position:relative}
 /* puces du dessin, ◀ ▶ des tranches et « i » (§ 7.1.13, 4e affinement, et 14) : toujours dans la ligne de la poignée, à droite,
    avant ✕ ; nue, la primitive du cadre leur donne 28 px et une zone de toucher de 44 ; leur nombre ne change pas (une puce sans
@@ -51,13 +51,13 @@ export const STYLE = `
 [data-module="atmosphere"] .f-sheet-head-bare .at-chips-l .at-lchip{width:28px;height:28px}
 [data-module="atmosphere"] .at-chips-l .at-lchip .f-icon{width:20px;height:20px}
 [data-module="atmosphere"] .f-sheet-head-bare .at-chips-l .at-lchip .f-icon{width:18px;height:18px}
-[data-module="atmosphere"] .at-chips-l .at-lchip[aria-pressed=true]{color:var(--sog-accent);border-color:var(--sog-accent);background:color-mix(in srgb,var(--sog-accent) 16%,var(--sog-surface))}
+[data-module="atmosphere"] .at-chips-l .at-lchip[aria-pressed=true]{color:var(--sog-accent);border-color:var(--sog-accent);background:var(--sog-accent-tint)}
 [data-module="atmosphere"] .at-chips{flex:none;display:flex;align-items:center;gap:4px;height:100%}
 [data-module="atmosphere"] .at-chips[hidden]{display:none}
 [data-module="atmosphere"] .f-sheet-head:not(.f-sheet-head-bare)>.at-chips{gap:0}
-[data-module="atmosphere"] .f-sheet-head:not(.f-sheet-head-bare)>.at-chips>button{width:var(--sog-touch,44px);height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+[data-module="atmosphere"] .f-sheet-head:not(.f-sheet-head-bare)>.at-chips>button{width:var(--sog-touch);height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
 [data-module="atmosphere"] .at-chips>button:disabled{opacity:.35;cursor:default}
-[data-module="atmosphere"] .f-sheet-head>.at-whole{flex:none;box-sizing:border-box;min-height:0;height:100%;min-width:44px;margin:0;padding:0 8px;border:0;border-radius:var(--sog-radius);background:none;color:var(--sog-accent);font:600 var(--sog-size-xs,12px)/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+[data-module="atmosphere"] .f-sheet-head>.at-whole{flex:none;box-sizing:border-box;min-height:0;height:100%;min-width:var(--sog-touch);margin:0;padding:0 8px;border:0;border-radius:var(--sog-radius);background:none;color:var(--sog-accent);font:600 var(--sog-size-xs,12px)/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation}
 [data-module="atmosphere"] .f-sheet-head>.at-whole[hidden]{display:none}
 /* la coupe : deux doigts sont la fenêtre (pincement, glisser), un doigt le toucher ; pas de défilement de page sous le dessin */
 [data-module="atmosphere"] .f-sheet-body.at-dbody.at-plot{touch-action:none}
@@ -77,7 +77,7 @@ export const STYLE = `
 /* heures du curseur couvertes par la prévision lue (montrée seulement quand une partie ne l'est pas) */
 [data-module="atmosphere"] .at-cover{position:absolute;bottom:7px;height:3px;border-radius:2px;background:var(--sog-accent);opacity:.45;pointer-events:none;left:calc(8px + (100% - 16px) * var(--a,0));width:calc((100% - 16px) * (var(--b,1) - var(--a,0)))}
 [data-module="atmosphere"] .at-cover[hidden]{display:none}
-[data-module="atmosphere"] .at-when output.at-out{color:var(--sog-warn,#b26a00)}
+[data-module="atmosphere"] .at-when output.at-out{color:var(--sog-warn)}
 [data-module="atmosphere"] .f-sheet-body.at-dbody.at-plot{overflow-x:hidden;overflow-y:auto}
 [data-module="atmosphere"] .at-tip{position:absolute;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:6px 8px;font-size:12px;line-height:1.4;box-shadow:var(--sog-shadow);white-space:nowrap;z-index:5;display:none;font-variant-numeric:tabular-nums}
 [data-module="atmosphere"] .at-tip .m,[data-module="atmosphere"] .at-maptip .m{color:var(--sog-muted)}

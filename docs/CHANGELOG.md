@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Atmosphere: its styles read the design's tokens** (SOG-0117; `modules/atmosphere/style.js`): the 44 px targets read `--sog-touch`, the small notes `--sog-size-s`, the altitude chip's shadow `--sog-shadow-float`, the pressed layer chip `--sog-accent-tint`; the dead fallbacks of `--sog-touch` and `--sog-warn` (both set in every design) are gone. Nothing changes on screen (36 captures, profile, layers and details, standard, field and cupertino, 390 / 1280, day / night, identical).
 - **Aircraft: the swatches of the curves legend take the design's small radius** (SOG-0117, B4; `modules/aircraft/sheets.js`): `border-radius: 2px` becomes `var(--sog-radius-s)`: square in field, cabinet, metro and swiss (0), 3 px in standard, round in cupertino (6 px on a 12 px swatch). The "measured" swatch stays square.
 - **Aircraft: the title of an aircraft read its size from a token that did not exist** (SOG-0117, B1; `modules/aircraft/module.js`): `var(--sog-size-l, 1.25rem)` always fell back to 1.25rem; it now reads `--sog-h2`, the size of a section title in each design (1rem in standard).
 - **Aircraft: its styles read the design's tokens** (SOG-0117; `modules/aircraft/module.js`): the 44 px targets read `--sog-touch`, the chosen suggestion `--sog-row-on-bg` / `--sog-row-on-mark`. Nothing changes on screen (48 captures, standard, field and cupertino, 390 / 1280, day / night, identical).
