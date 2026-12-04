@@ -271,6 +271,12 @@
       'Das sind die Zugangsdaten Ihres EAD-Basic-Kontos: ein persönliches Konto, das Sie selbst auf der Website von EUROCONTROL anlegen, kein Schlüssel der Fluggesellschaft. Einmalig dem Starter dieses Rechners übergeben (Ordner secrets/), nie wieder angezeigt, nie in den Daten.',
       'Son las credenciales de su cuenta EAD Basic: una cuenta personal, que usted crea en el sitio de EUROCONTROL, no una clave de la aerolínea. Se entregan una sola vez al lanzador de este equipo (carpeta secrets/), no se vuelven a mostrar, nunca están en los datos.'
     ],
+    // SOG-0825 (les mots de l'ergonome) : ce que coûte un refus. Vraie avec la porte unique vers l'EAD seulement (condition de Sécurisation)
+    eadRefused: ['Un identifiant ou un mot de passe refusé suspend l’accès EAD pendant 24 h : vérifiez-les avant d’enregistrer.',
+      'A refused login or password suspends the EAD access for 24 h: check them before saving.',
+      'Eine abgelehnte Kennung oder ein abgelehntes Passwort setzt den EAD-Zugang 24 Std. aus: Prüfen Sie beides vor dem Speichern.',
+      'Un identificador o una contraseña rechazados suspenden el acceso EAD durante 24 h: compruébelos antes de guardar.'
+    ],
     // leurs usages : les noms des gestes sont ceux des tables des modules qui les portent (jamais retraduits ici), posés par eadNames() ; {proc} « Lire les procédures de … » (Carburant, Carte), {data} le nom du module, {upd} « Mettre à jour », {read} « Lire avec l’EAD »
     eadUse: [
       'Ils servent à « {proc} » (un terrain par geste) et, dans {data}, à « {upd} » et à « {read} ».',
@@ -656,7 +662,7 @@
     } = env;
     return `<div data-card="keys"><p>${esc(t(T.pair, { k: t(T.ivaoKey) }))} <b data-key>…</b></p>${fld('ivaoKey', T.keyNew, '', { type: 'password' })}<p class="f-msg" data-msg></p>
       <div class="f-row"><button type="button" class="primary" data-act="keySave">${esc(t(T.save))}</button><button type="button" data-act="keyTest">${esc(t(T.test))}</button><button type="button" data-act="keyErase">${esc(t(T.erase))}</button></div>
-      <div data-card="ead"><h3>${esc(t(T.eadTitle))}</h3><p class="f-msg" data-kind="warn">${esc(t(T.eadNotice))}</p><p class="f-muted" data-eadhint>${esc(t(T.eadHint))}</p>
+      <div data-card="ead"><h3>${esc(t(T.eadTitle))}</h3><p class="f-msg" data-kind="warn">${esc(t(T.eadNotice))}</p><p class="f-muted" data-eadhint>${esc(t(T.eadHint))}</p><p class="f-muted" data-eadrefused>${esc(t(T.eadRefused))}</p>
         <p><b data-ead>…</b></p>${fld('eadUser', T.eadUser, '')}${fld('eadPassword', T.eadPassword, '', { type: 'password' })}<p class="f-msg" data-msg></p>
         <div class="f-row"><button type="button" class="primary" data-act="eadSave">${esc(t(T.save))}</button><button type="button" data-act="eadErase">${esc(t(T.erase))}</button></div></div>
       <p><a href="#settings?card=ivaoapp" data-ivaoapp-link>${esc(t(T.ivaoAppSteps))}</a></p></div>`;

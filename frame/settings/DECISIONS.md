@@ -924,3 +924,10 @@ Read-only survey of the workstation's `data/` (E:\DEFA\data, shared by E:\DEFA a
 - **No secret code moved**: only `T.eadHint`, `T.eadUse` and the paragraph that shows them (`data-eadhint`); the Security session reads the text (it is its card).
 - **Case A421** (four languages): the block's text, word for word, with the names of the gestures; no « free », no link. A32 (the credentials, given once) unchanged and green.
 - **Left over**: the fingerprints `<!-- fr: … -->` of `frame/settings/help/{en,de,es}.md` were already stale before this change (« à retraduire » of `build_help.py`): not touched here.
+
+## 4 December 2026 — the EAD Basic block says what a refused login costs (SOG-0825, the ergonomist; case A427)
+
+- Under the sentence of the account, in the four languages and in the ergonomist's words: a refused user name or password suspends the EAD access
+  for 24 h, check them before saving. The help of the settings says the same.
+- **Condition of Security**: the sentence is true only with the single door to the EAD (SOG-0825, AeroDB and BUGS): the save of this card suspends
+  nothing today. It ships in the same train or after it, never before.
