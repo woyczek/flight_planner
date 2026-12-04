@@ -950,3 +950,87 @@ def g22(c):
     c.wait(800)
     c.eq(c.count(COL), 0, 'a landing before the flight started is not this flight\'s: no precision landing', what='earlier flight')
     c.check_errors()
+
+
+# SOG-0827: « PDF / Imprimer » of the report — the words of the suite (shared/mission_core) in the four languages; the steps' titles
+_G23_WORDS = {'fr': 'PDF / Imprimer', 'en': 'PDF / Print', 'de': 'PDF / Drucken', 'es': 'PDF / Imprimir'}
+_G23_STEPS = {'fr': ['Vol', 'Mission', 'Résultat'], 'en': ['Flight', 'Mission', 'Result'], 'de': ['Flug', 'Einsatz', 'Ergebnis'],
+              'es': ['Vuelo', 'Misión', 'Resultado']}
+_G23_SUCCESS = {'fr': 'Succès', 'en': 'Success', 'de': 'Erfolgreich', 'es': 'Éxito'}
+_G23_TYPE = {'fr': 'Type (OACI)', 'en': 'Type (ICAO)', 'de': 'Muster (ICAO)', 'es': 'Tipo (OACI)'}
+# a third-party text (a report reopened is a file any pilot writes): tags and an ampersand stay text on the sheet
+_G23_HOSTILE = '<b>Note</b> & <img src=x onerror="window.__g23=1">essai'
+# what print media shows: the elements drawn outside the sheet (neither in it nor containing it), the sheet's sections and fields,
+# the colours of the sheet and of everything in it, the page rule of the module
+_G23_MEASURE = """(() => {
+  const on = e => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0,
+    sheet = document.querySelector('[data-module=report] .rp-sheet'),
+    all = sheet ? [sheet, ...sheet.querySelectorAll('*')] : [],
+    pages = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules] } catch (e) { return [] } })
+      .flatMap(r => r.cssRules ? [r, ...r.cssRules] : [r]).filter(r => r.type === CSSRule.PAGE_RULE).map(r => r.style.size);
+  return {
+    others: [...document.body.querySelectorAll('*')].filter(e => !e.closest('.rp-sheet') && !e.querySelector('.rp-sheet') && on(e))
+      .map(e => e.tagName + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '')).slice(0, 8),
+    sheet: on(sheet),
+    h2: [...document.querySelectorAll('.rp-sheet h2')].map(e => e.textContent.trim()),
+    dt: [...document.querySelectorAll('.rp-sheet dt')].map(e => e.textContent.trim()),
+    dd: [...document.querySelectorAll('.rp-sheet dd')].map(e => e.textContent),
+    tags: document.querySelectorAll('.rp-sheet b, .rp-sheet img').length,
+    color: [...new Set(all.map(e => getComputedStyle(e).color))],
+    bg: [...new Set(all.map(e => getComputedStyle(e).backgroundColor).filter(b => b !== 'rgba(0, 0, 0, 0)'))],
+    page: [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor,
+      getComputedStyle(document.body).backgroundImage],
+    avoid: [...document.querySelectorAll('.rp-sheet section')].map(e => getComputedStyle(e).breakInside),
+    pages
+  };
+})()"""
+
+
+@case('G23', 'Report: « PDF / Imprimer » prints the report alone (SOG-0827) — the browser\'s print, nothing downloaded; in print media '
+      'no bar, navigation, button or note, the three steps with their filled fields only, black on white whatever the design, by day '
+      'and by night, A4 portrait, a step not cut across two pages; a third-party text stays text', 'G', tags=('report',),
+      langs4=True, rule='SOG-0827 criteria 1 to 6; modules/report/SPEC')
+def g23(c):
+    c.open('report')
+    c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
+    # invented values, set as typed (input then change), whatever step is shown
+    for path, v in (('aircraft.0.registration', 'F-ZXYZ'), ('navigation.dep', 'LFXA'), ('navigation.arr', 'LFXB'),
+                    ('remarks.observations', _G23_HOSTILE), ('results.outcome', 'SUCCESS')):
+        c.page.locator(f'[data-module="report"] [data-path="{path}"]').evaluate(
+            "(e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }", v)
+    c.wait(300)
+    btn = '[data-module="report"] button[data-do="print"]'
+    b = c.box(btn)
+    c.ok(b and b['shown'], 'no print gesture', f'« {_G23_WORDS[c.lang]} » among the gestures of the report', what='print button')
+    c.eq(c.js(f"document.querySelector('{btn}').textContent.trim()"), _G23_WORDS[c.lang], 'the words of the suite', what='button words')
+    if c.phone:
+        c.ge(round(b['h']), 44, 'a gesture of the phone is at least 44 px high', what='print button height')
+    # the browser's print, counted instead of opened; nothing else is asked (no download, no request)
+    c.js("() => { window.__prints = 0; window.print = () => { window.__prints++ } }")
+    c.tap(btn)
+    c.until("window.__prints === 1", what='the browser\'s print asked once')
+    c.page.emulate_media(media='print')
+    try:
+        for tone in ('day', 'night'):
+            if tone == 'night':
+                c.js("document.documentElement.dataset.tone = 'dark'")
+                c.wait(200)
+            m = c.js(_G23_MEASURE)
+            c.eq(m['others'], [], 'only the report is printed: no bar, navigation, button, note or form', what=f'{tone}: drawn outside the sheet')
+            c.ok(m['sheet'], 'the sheet is hidden', 'the sheet printed', what=tone)
+            c.eq(m['h2'], _G23_STEPS[c.lang], 'the three steps of the report, in their order', what=f'{tone}: sections')
+            c.ok(_G23_TYPE[c.lang] not in m['dt'], m['dt'], 'an empty field is not printed', what=f'{tone}: fields')
+            for want in ('F-ZXYZ', 'LFXA', 'LFXB', _G23_HOSTILE, _G23_SUCCESS[c.lang]):
+                c.ok(want in m['dd'], m['dd'], f'« {want} » printed as it reads', what=f'{tone}: values')
+            c.eq(m['tags'], 0, 'a third-party text is never markup', what=f'{tone}: elements made of the text')
+            c.eq(m['color'], ['rgb(0, 0, 0)'], 'black ink whatever the design', what=f'{tone}: ink')
+            c.ok(all(x == 'rgb(255, 255, 255)' for x in m['bg']), m['bg'], 'white paper whatever the design', what=f'{tone}: sheet')
+            c.eq(m['page'], ['rgb(255, 255, 255)', 'rgb(255, 255, 255)', 'none'], 'a white page', what=f'{tone}: page')
+            c.eq(set(m['avoid']), {'avoid'}, 'a step that fits on one page is not cut', what=f'{tone}: sections')
+            # written « A4 portrait », given back « a4 » by Chrome (portrait is the default): A4, never landscape
+            c.ok(any(p.lower().split()[:1] == ['a4'] and 'landscape' not in p.lower() for p in m['pages']), m['pages'], 'A4 portrait',
+                 what='page rule')
+        c.eq(c.js("window.__g23 || 0"), 0, 'nothing of a third-party text runs', what='script of the text')
+    finally:
+        c.page.emulate_media(media='screen')
+    c.check_errors()
