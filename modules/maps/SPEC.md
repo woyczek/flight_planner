@@ -1135,8 +1135,12 @@ follow the relief, so the crossings change with it.
 - `SiaProfile.draw`: axes in ft / FL, airspace bands and labels, terrain, points with their distances, trajectory with
   TOC / TOD and the cruise level; scale 0.78 under 500 px. Labels use `strictLabels`: the airspaces the trajectory enters
   first (then the widest), each label against its own band only, never over another label, TOC / TOD or the bottom 18 px;
-  a label without room is not drawn and counts in "+n" at the top right. The label of an airspace is never wider than its box
-  (SOG-0790): a name too long is cut by « … » at that width (a short text, a number « 61 », as it is; the whole name stays in the
+  a label without room is not drawn and counts in "+n" at the top right. The label of an airspace is the name of the list
+  (SOG-0813: `SiaAero.typed`, « R 98 TEST », « TMA NANTES 4 », every family; an airway keeps its name, never « AWY »). It is never
+  wider than its box; a box too narrow cuts in this order (the cut rule of SOG-0792: what is read elsewhere goes first): 1. the type
+  drops (the bare name, « NANTES 4 »); 2. except the family of « Zones D / R / P » (`SiaAero.LAYER_GROUPS.asDrp`), whose letter stays
+  and whose name is cut (« R 98… »: the letter says prohibited, restricted or danger, the colour alone does not); 3. then
+  (SOG-0790) a name too long is cut by « … » at that width (a short text, a number « 61 », as it is; the whole name stays in the
   tooltip and the line under the plot); airways, SID and STAR keep their width (SOG-0760 d). The CHOSEN space (`select`) has no
   label in the plot: its band names it, its thick outline designates it. Then the NM marks of the map as ticks at the
   bottom, the airway points and beacons within 3 NM of the route (small triangle and id, at least 30 px apart, skipped

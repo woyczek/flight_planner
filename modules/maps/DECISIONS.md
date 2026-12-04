@@ -3694,3 +3694,22 @@ The others asked for keep the answer of 5f1ca8173 under the new rule:
 - floor 0 and 15 000 ft: L.
 
 The capture is taken again with the three segments 18 NM north of the route, so the dashed line is seen on its own.
+
+### The label of a space on the profile is the name of the list (SOG-0813, 4 Dec)
+
+The ergonomist's finding, on the captures of D102 in train 47: the profile wrote « 99 TEST » where the list wrote « R 99 TEST ». Two writers named the same space, and on a red band the letter is what says prohibited, restricted or danger.
+
+Measured before coding: in abbreviated mode (`profile.js`, `abbrev: true`) the profile took the type off EVERY family (« NANTES 4 », « 23 » for P 23). `typed` writes the type once at the head, skips OTHER and never doubles a name that starts with its type. An airway through `typed` would read « AWY AW1 ».
+
+The ergonomist chose option 1, with a cut rule:
+- **The writer.** The label of a space comes from `typed` for every family, and an airway keeps its name.
+- **The cut order** (the SOG-0792 rule: what is read elsewhere goes first): the type drops first, back to the bare name of before, then that name's « … »; for the D / R / P family the letter stays and the name is cut (`fitLabel`, `keep` = the length of the written type).
+- **One writer that every profile finds.** `typed` and `shownType` move to `lib/aero_symbols.js` (`SiaAero.typed`, `SiaAero.shownType`), where `LAYER_GROUPS` already is: `lib/profile_embed.js` loads `render.js` but not `render_airspace.js`, so a `MapsRender.typed` would be missing there (the trap of SOG-0801 (3)). `MapsRender.shownType` and `MapsRender.typed` now return SiaAero's, with no copy. `vertical_profile.js` calls `window.SiaAero.typed` without a fallback: a missing writer fails loudly.
+
+Case D362 (390, 1280):
+- **Setup:** the profile of the Map drawn on a 600 × 300 canvas (the same widths on every screen) with the options of profile.js; its texts are read.
+- **Expected:** a wide TMA « TMA NANTES 4 »; a narrow TMA « RENNES 2 » exactly, the string of before, red if the « … » came sooner (« TMA RENNES 2 » takes 74 px at 10 px, the box less); a narrow R starts with « R 98 »; « D 97 TEST », « P 96 TEST »; « AW1 », never « AWY ».
+- **Red before:** « NANTES 4 », « 98 T… », « 97 TEST », « 96 TEST ». After: « TMA NANTES 4 », « RENNES 2 », « R 98… », « D 97 TEST », « P 96 TEST », « AW1 ».
+- **Captures:** the real Map at 390 and 1280 (`D362_standard_{w}_fr_profile.png`).
+
+Seen and not changed: the map's own labels of R, D and P zones (`aero_symbols.js`, `zoneTitle` with `abbrevNames`) also drop the letter (« 98 TEST » on the map). Proposed to the relay as a separate sheet.

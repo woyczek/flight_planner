@@ -25,23 +25,15 @@
   } = R.kit;
 
   // ---------------------------------------------------------------- choix des espaces le long de la route
-  /** Le type écrit d'un espace : son code, sauf un code inconnu (« OTHER » : un espace publié sans genre, openAIP type 0, le
-   *  lecteur geojson 36) qui ne s'écrit pas (l'ergonome, 03/12) ; un seul écrivain pour la fiche, la liste, la bulle et l'étiquette. */
-  const shownType = a => {
-    const t = String(a?.type || '');
-    return t.toUpperCase() === 'OTHER' ? '' : t;
-  };
+  /** Le type écrit d'un espace : l'écrivain unique est SiaAero.shownType (lib/aero_symbols.js, que toute coupe charge : SOG-0813) ;
+   *  MapsRender.shownType le rend tel quel pour la fiche, la liste, la bulle et l'étiquette. */
+  const shownType = a => window.SiaAero.shownType(a);
   /** La classe écrite d'un espace : la lettre seule après un type écrit (« TMA NANTES … D ») ; sans type écrit, en toutes lettres
    *  par word, le mot de la langue (« classe D ») : une lettre seule se lirait « zone dangereuse » (l'ergonome, 03/12) ; le seul
    *  écrivain de cette règle (liste du point, bulles, étiquette de l'espace choisi). Sans word, la lettre. */
   const shownClass = (a, word = null) => !a?.cls ? '' : shownType(a) || !word ? String(a.cls) : word(String(a.cls));
-  // « TMA LYON », « TMA BARCELONA AREA 1 » : le type une fois, même quand le nom le porte déjà (bases étrangères) ; le seul écrivain
-  // du nom d'un espace (bulles, étiquette, fiche, liste du point, titre d'un bloc de la pile, « Aussi ici » : SOG-0794)
-  const typed = a => {
-    const t = shownType(a),
-      n = String(a.name || '');
-    return t && !n.toUpperCase().startsWith(`${t.toUpperCase()} `) ? [t, n].filter(Boolean).join(' ') : n || t;
-  };
+  // « TMA LYON » : le nom écrit d'un espace, par l'écrivain unique SiaAero.typed (lib/aero_symbols.js : la coupe le lit aussi, SOG-0813)
+  const typed = a => window.SiaAero.typed(a);
   /** Le type de rangement d'un espace (SOG-0797, l'ergonome 03/12) : un espace sans type (« OTHER ») de classe A, B, C ou D est un
    *  espace contrôlé, rangé et seuillé comme une CTA (famille « Espaces TMA / CTR ») ; la classe E (ou sans classe) sans type reste
    *  dans « Autres espaces » ; tout autre espace, son type. Le seul écrivain de cette règle (choix des espaces, seuils de zoom,
