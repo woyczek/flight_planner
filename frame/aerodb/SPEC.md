@@ -1458,3 +1458,7 @@ RNAV/ILS segment reading returns the exact procedure shape without seq, status o
 ### Same-page procedure coordinate appendices (`proc_appendix_positions`)
 
 The pure appendix helper returns only positions and warnings, with its existing 2000-row/200000-character input and 400000-character output bounds. Explicit table and document datum declarations must agree; contradiction refuses before any positions escape. Missing datum yields unknown positions with a warning. A printed WGS84 header is a positive proof only when it is actually printed; the bare Coordinates heading is not.
+
+### Significant-point STAR rows (`proc_significant_star`)
+
+Detection requires the altitude-restriction heading and a complete marker row; generic de-route descriptions alone are not this layout. Reading is bounded to 10000 rows/1000000 input/output characters, 128 routes and 256 legs. Only contract leg keys are emitted; published level and reporting symbol are chart evidence, not leg fields. Unsigned levels remain unknown with scoped warnings and cells; named rejected branches enter refused. Positions and coded path remain explicitly unread rather than invented. Invented tests cover exact shape, signed/unsigned cells, de-route rejection and exact output limits.
