@@ -15,8 +15,8 @@ import proc_departure_constraints as D
 from proc_it_es import parse_es_prose
 
 AUTHOR_FIXTURES=ROOT/'tests/fixtures/procedure_authors'
-AUTHOR_LAYOUTS=('inline-serial','rnp-star-rows')
-PLANNED_LAYOUTS=('significant-star','named-rnp','ils-rnav-segments')
+sys.path.insert(0,str(ROOT/'tests'))
+from procedure_delivery_policy import UNAPPROVED_LAYOUTS as AUTHOR_LAYOUTS, PLANNED_LAYOUTS
 
 class DeliveryContract(unittest.TestCase):
     def rows(self,relative):return (AUTHOR_FIXTURES/relative).read_text(encoding='utf-8').splitlines()
