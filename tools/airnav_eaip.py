@@ -84,8 +84,8 @@ def parse_enr44(page):
         if end<0:raise ValueError('unfinished or oversized ENR 4.4 row')
         pid,row=m.group(1),page[start:end]
         if re.search(r'<tr\b',row):raise ValueError('unfinished ENR 4.4 row')
-        lat = re.search(r'id="SP-%s-LAT">([^<]*)<' % pid, row)
-        lon = re.search(r'id="SP-%s-LONG">([^<]*)<' % pid, row)
+        lat = re.search(r'id="SP-%s-LAT">([^<]{0,64})<' % pid, row)
+        lon = re.search(r'id="SP-%s-LONG">([^<]{0,64})<' % pid, row)
         la, lo = dms(lat.group(1)) if lat else None, dms(lon.group(1)) if lon else None
         if la is None or lo is None:
             continue
@@ -235,6 +235,8 @@ def main(argv=None):
     import argparse
     import hashlib
     import urllib.request
+    import outbound
+    network=outbound.opener(what='AirNav development capture')
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder',nargs='?',default=os.path.join(DEV_CACHE,'replay'))
     parser.add_argument('--refresh',action='store_true')
@@ -250,7 +252,8 @@ def main(argv=None):
         if os.path.isfile(path) and not args.refresh:
             with open(path,'rb') as f:raw=f.read(MAX_ENR44_CHARS+1)
         else:
-            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'SOG-launcher-test'}),timeout=60) as response:
+            with network.open(urllib.request.Request(url),timeout=60) as response:
+                actual_url=response.geturl()
                 raw=response.read(MAX_ENR44_CHARS+1)
             if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
             digest=hashlib.sha256(raw).hexdigest();originals=os.path.join(DEV_CACHE,'originals');os.makedirs(originals,exist_ok=True)
@@ -259,7 +262,7 @@ def main(argv=None):
                 with open(original,'wb') as f:f.write(raw)
             with open(path,'wb') as f:f.write(raw)
             with open(os.path.join(DEV_CACHE,key+'-'+digest+'.manifest.json'),'w',encoding='utf-8') as f:
-                json.dump({'files':[{'url':url,'name':os.path.basename(parsed.path),'sha256':digest,'bytes':len(raw),'file':os.path.relpath(original,DEV_CACHE)}]},f)
+                json.dump({'files':[{'url':actual_url,'requestedUrl':url,'name':os.path.basename(parsed.path),'sha256':digest,'bytes':len(raw),'file':os.path.relpath(original,DEV_CACHE)}]},f)
         if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
         return raw.decode('utf-8','replace')
     cur=current_issue(get(AIM))
