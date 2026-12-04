@@ -7444,7 +7444,8 @@
    },
    "test": "Données, après « Tout mettre à jour » terminé en partie (un pays en échec) : au-dessus de la phrase de fin, une étiquette grise « DERNIÈRE OPÉRATION le {jour} à {heure} », à l'heure de ton poste ; la phrase de fin est en texte normal, avec son conseil. Recharge la page : la même fin revient, datée. Après une mise à jour entièrement réussie, recharge la page : aucune ligne de fin ; l'état des zones suffit. Une fin où rien n'a tourné (« Rien à télécharger… ») ne revient jamais au rechargement.",
    "since": "2026-12-02",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-12-02T14:22:00Z"
   },
   {
    "id": "SOG-0776",
@@ -7454,7 +7455,8 @@
    },
    "test": "Données : après une mise à jour où un pays échoue, la phrase dit « 1 en échec (Royaume-Uni) », avec le nom du pays et non son code. Recharge la page : la fin partielle ne liste plus que le pays en échec ; le compte (« 25 zones ») dit le reste. Pendant la mise à jour, toutes les lignes restent. Quand toutes tes zones sont à jour, la ligne verte dit « Toutes les zones sont à jour. », même s'il reste des choses à faire dans le mois. Au téléphone, l'en-tête « Votre base : … » ne laisse plus de « · » seul en fin de ligne.",
    "since": "2026-12-02",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-12-02T19:47:02Z"
   },
   {
    "id": "SOG-0777",
@@ -7546,6 +7548,19 @@
     "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
     "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
     "Les deux"
+   ],
+   "since": "2026-12-04",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0220",
+   "fiche": "SOG-0826",
+   "app": "compagnie",
+   "question": "Déclarer ses disponibilités de la semaine depuis l'appli Pilote V3 : maintenant ?",
+   "context": "Vous aviez rangé les disponibilités avec le Centre, pour l'application CPCO plus tard. Il s'agit ici de la seule saisie du pilote, écrite dans le même fichier que la V2, que le Centre V2 continue de lire.",
+   "options": [
+    "Oui, la saisie du pilote maintenant",
+    "Non, avec l'application CPCO, plus tard"
    ],
    "since": "2026-12-04",
    "state": "todo"
