@@ -161,7 +161,7 @@ def k1045(c):
         Path(data, 'local', 'personal_use.json').write_text('{"certified": true, "at": "2026-12-01T00:00:00Z"}\n', encoding='utf-8')      # the box « personal use » is ticked: the states below are those of the plan WITHOUT the licence rule (K1055)
         p = ead_run.plan(data, zones, True, TODAY, NOW, real)
         c.eq((sorted(zones), p['documents'], p['zones'], p['requests'], p['seconds'], p['over'], {r['state'] for r in p['sources']}, p['configured'], p['current']),
-             (['at', 'be', 'ch', 'cz', 'dk', 'it', 'lt', 'sk'], 11, 8, 36, 36, 0, {'to-read'}, True, CYCLE), 'the eight countries: 11 documents (7 ENR 3.2 and the 4 of Lithuania), 36 requests (6 + 8 authorities + 2 by document), at least 36 seconds', what='the real profiles')
+             (['at', 'be', 'ch', 'cz', 'dk', 'hu', 'it', 'lt', 'sk'], 16, 9, 47, 47, 0, {'to-read'}, True, CYCLE), 'the nine countries: 16 documents (7 ENR 3.2, the 4 of Lithuania and the 5 of Hungary: the bound of an update is reached, nothing waits), 47 requests (6 + 9 authorities + 2 by document), at least 47 seconds', what='the real profiles')
         q = ead_run.plan(data, zones, False, TODAY, NOW, real)
         c.eq(({r['state'] for r in q['sources']}, q['documents'], q['requests'], q['configured']), ({'no-account'}, 0, 0, False), 'no account: nothing to read, no request, `configured` false', what='no account')
         only = ead_run.plan(data, {'cz'}, True, TODAY, NOW, real)
@@ -320,7 +320,7 @@ def k1048(c):
                 limit, user = Lib.made[0].s.limit, session.user
                 session.fetch('AA_ENR_3_2_en.pdf', all_pages=False)
         c.eq((limit, ead_take.BUDGET, user, session.user, session.password, session.lib, session.requests), (60, 60, SECRET[0], '', '', None, 6 + 1 + 2), 'the session of an update is bounded to 60 requests; at its end the secret and the library are dropped', what='session')
-    c.eq(ead_take.__dict__['BUDGET'] >= 36, True, 'the bound is above the 36 requests that the eight countries expect', what='36')
+    c.eq(ead_take.__dict__['BUDGET'] >= 47, True, 'the bound is above the 47 requests that the nine countries expect', what='47')
 
 
 @case('K1049', 'EAD update (6): NO request without an account, none by a route of reading or by a timer — the sub-phase is started by `base_state.update` only (a job that the pilot started), `base/ead-plan` is a read and never opens the library, the other verbs of reading do not know the EAD, and the launcher has no timer that starts it',
@@ -526,7 +526,7 @@ def k1054(c):
          'the sub-phase is called twice in all the tools: by `base/update` and by `base/ead-update`; the launcher does not name the verb (the table loads it) and no verb of reading calls it', what='who calls')
 
 
-@case('K1055', 'EAD update (11): a source under the PERSONAL licence (the eight sources that take the EAD, Lithuania included) is neither read nor ASKED of the EAD while the box « personal use » of the launcher is not ticked — whatever the way: the plan says `undeclared` (no request), the sub-phase of « Mettre à jour » and `base/ead-update` open no library and write no stamp (cause `personal-undeclared`), the gesture `base/ead` take is refused before any session, `base/ead` status says it; ticked, all runs as before',
+@case('K1055', 'EAD update (11): a source under the PERSONAL licence (the nine sources that take the EAD, Lithuania and Hungary included) is neither read nor ASKED of the EAD while the box « personal use » of the launcher is not ticked — whatever the way: the plan says `undeclared` (no request), the sub-phase of « Mettre à jour » and `base/ead-update` open no library and write no stamp (cause `personal-undeclared`), the gesture `base/ead` take is refused before any session, `base/ead` status says it; ticked, all runs as before',
       'K', static=True, tags=('ead-update',),
       rule='SOG-0772 (the ergonomist and Sécurisation, 1 Dec 2026): « l\'EAD ne change RIEN à la coche : une source personal n\'est ni LUE ni DEMANDÉE à l\'EAD sans la déclaration » — the box is the launcher\'s (`personal_use.certified`), never what the page says')
 def k1055(c):
@@ -539,11 +539,11 @@ def k1055(c):
     c.ok(failed == [], str(failed), 'the launcher loads the verbs')
     real = sources.load()
     ead = sorted(p['id'] for p in real.values() if p['intake'][0] == 'ead')
-    c.eq((ead, all(real[i]['licence'] == 'personal' for i in ead)), (['aimbe', 'anscr', 'anslt', 'austrocontrol', 'enav', 'lps', 'naviair', 'skyguide'], True), 'the sources that take the EAD first are the eight of the catalogue, ALL under the personal licence (Lithuania included)', what='sources')
+    c.eq((ead, all(real[i]['licence'] == 'personal' for i in ead)), (['aimbe', 'anscr', 'anslt', 'austrocontrol', 'enav', 'hungarocontrol', 'lps', 'naviair', 'skyguide'], True), 'the sources that take the EAD first are the nine of the catalogue, ALL under the personal licence (Lithuania and Hungary included)', what='sources')
     zones = {real[i]['zone'] for i in ead}
     names = {'anscr': 'LK_ENR_3_2_en.pdf', 'lps': 'LZ_ENR_3_2_en.pdf'}
     docs = {'LK_ENR_3_2_en.pdf': b'%PDF-1.4 invented LK', 'LZ_ENR_3_2_en.pdf': b'%PDF-1.4 invented LZ'}
-    # (1) the plan: `undeclared` for the eight, nothing to read, no request, the box said
+    # (1) the plan: `undeclared` for the nine, nothing to read, no request, the box said
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, secrets = env(td, certified=False)
         p = ead_run.plan(data, zones, True, TODAY, NOW, real)
@@ -575,8 +575,8 @@ def k1055(c):
         data, secrets = env(td, certified=False)
         with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch('base_upload.ead_install', new=fake_install(names)):
             out = ead_run.run(data, zones, secrets, TODAY, NOW, Lib)
-        c.eq((len(Lib.made), out['requests'], {r['code'] for r in out['results']}, {r['state'] for r in out['results']}, len(out['results']), os.path.exists(Path(data) / 'local' / 'ead')), (0, 0, {'personal-undeclared'}, {'not-tried'}, 8, False),
-             'the eight real sources, box not ticked: no library built, no request, the cause is the same for each, no stamp and no folder', what='run all')
+        c.eq((len(Lib.made), out['requests'], {r['code'] for r in out['results']}, {r['state'] for r in out['results']}, len(out['results']), os.path.exists(Path(data) / 'local' / 'ead')), (0, 0, {'personal-undeclared'}, {'not-tried'}, 9, False),
+             'the nine real sources, box not ticked: no library built, no request, the cause is the same for each, no stamp and no folder', what='run all')
     # (3) the writer refuses BEFORE any session, any secret, any request (a second guard, for every caller)
     for sid in ('anscr', 'anslt', 'enav'):
         Lib = library(docs)
@@ -625,3 +625,19 @@ def k1055(c):
     # (5) the decision is the launcher's: nothing in the verbs reads a `personal` that the page would send
     text = (ROOT / 'tools' / 'regen' / 'base_ead.py').read_text(encoding='utf-8') + (ROOT / 'tools' / 'aip' / 'ead_run.py').read_text(encoding='utf-8')
     c.eq(("args.get('personal')" in text, "args['personal']" in text), (False, False), "the arguments of the EAD verbs have no `personal`: the box is the launcher's, not the page's", what='no page word')
+
+
+@case('K1331', 'The how-to of Hungary names the screen and the button of Data: in the four languages, the name of the module and the label of the button are the ones of the texts of Data, copied', 'K', static=True, tags=('ead-update',),
+      rule='the ergonomist through the relay, 4 Dec 2026: « le howto nomme l’écran et le bouton exact » ; in the other languages the name of the module and the label of the button are copied from the texts of Data, not translated again ; the case writes the expected text in clear')
+def k1331(c):
+    page = (ROOT / 'shared' / 'aero_zones.js').read_text(encoding='utf-8')
+    want = ['Les documents de la Hongrie se lisent avec votre accès EAD : dans Données, « Mettre à jour ce pays ». Vérifiez l’édition auprès du fournisseur.',
+            'The documents of Hungary are read with your EAD access: in Data, “Update this country”. Check the edition with the publisher.',
+            'Die Dokumente Ungarns werden mit Ihrem EAD-Zugang gelesen: in Daten, „Dieses Land aktualisieren“. Prüfen Sie die Ausgabe beim Herausgeber.',
+            'Los documentos de Hungría se leen con su acceso EAD: en Datos, «Actualizar este país». Compruebe la edición con el editor.']
+    c.eq([page.count(f"'{t}'") for t in want], [1, 1, 1, 1], 'the four sentences of the how-to are written as expected, each once', what='how-to')
+    button = (ROOT / 'modules' / 'data' / 'texts.js').read_text(encoding='utf-8')
+    c.eq(button.count("update: ['Mettre à jour ce pays', 'Update this country', 'Dieses Land aktualisieren', 'Actualizar este país']"), 1,
+         'the button of the sheet of a country has these four labels: the ones the how-to copies', what='button of Data')
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok("label: ['Données', 'Data', 'Daten', 'Datos']" in app, 'label of the module', 'the screen has these four names: the ones the how-to copies', what='name of Data')

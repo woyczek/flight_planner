@@ -1784,24 +1784,24 @@
    "unread": []
   },
   "hu": {
-   "cause": "reader-to-write",
+   "cause": "all-read",
    "documents": 4,
-   "done": 0,
+   "done": 4,
    "edition": null,
-   "family": null,
+   "family": "fra_points",
    "n": 4,
-   "publisher": null,
-   "read": [],
-   "reads": null,
-   "referenced": true,
-   "source": null,
-   "state": "to-do",
-   "unread": [
+   "publisher": "HungaroControl",
+   "read": [
     "ENR 3.1",
     "ENR 3.2",
     "ENR 3.3",
     "ENR 4.4"
-   ]
+   ],
+   "reads": "sections",
+   "referenced": true,
+   "source": "hungarocontrol",
+   "state": "up-to-date",
+   "unread": []
   },
   "ie": {
    "cause": "all-read",

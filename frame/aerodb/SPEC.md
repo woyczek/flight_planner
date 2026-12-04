@@ -1248,3 +1248,9 @@ official whole-AIP packages, then national sections, then explicit EAD fallback.
 Personal argument bounds for
 the normal jobs derive from registered licensed sources plus X-Plane (minimum10),
 so adding a country never makes the complete valid personal selection too long.
+
+### Headed NIL/FRA source profile (`hungarocontrol`)
+
+The `hungarocontrol` ENR profile reuses the registered `fra_points` family, `sectionStyle: headed`, with `pointsPart: 4.4.1`; no country-specific parsing algorithm is added. Its named EAD members are the three ENR 3 route sections, the separately published ENR 4.4 NIL document and the ENR 4.4.1 FRA-point document. All are required. The source is points-only: explicit publication of NIL in every route section proves absence of fixed-route segments in this reading; it does not fabricate an airway or establish FRA route validity.
+
+The existing family checks publisher/country, printed section/page sequence and each page's date/amendment. A dated English blank page may only be the final page. ENR 4.4 cannot silently stand in for 4.4.1. FRA relevance is retained exactly as printed, including an explicit empty/Nil relevance; coordinates and conflicting identities follow the same family's bounds and refusal rules. Scope and output are the existing package-reader contract `{points, segments, extra, stats}` and common conversion, not a second base. Existing family case K899 proves the headed subsection variant; additional invented profile tests prove common conversion, the required documents, published NIL, positions/relevance, refusals and exact page/count limits. Acquisition, reference/index generation and active publication are not supplied by the profile delivery.

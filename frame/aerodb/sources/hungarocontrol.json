@@ -1,0 +1,41 @@
+{
+  "id": "hungarocontrol",
+  "zone": "hu",
+  "kind": "enr",
+  "contents": [
+    "points"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "ead"
+  ],
+  "publisher": "HungaroControl",
+  "country": "HUNGARY",
+  "members": {
+    "enr31": "LH_ENR_3_1_en.pdf",
+    "enr32": "LH_ENR_3_2_en.pdf",
+    "enr33": "LH_ENR_3_3_en.pdf",
+    "enr44nil": "LH_ENR_4_4_en.pdf",
+    "enr44": "LH_ENR_4_4_1_en.pdf"
+  },
+  "file": "hungarocontrol_hu_enr_{amendment}_{deposit}.geojson",
+  "reader": "fra_points",
+  "layout": {
+    "bounds": [
+      45,
+      49,
+      15,
+      24
+    ],
+    "sectionStyle": "headed",
+    "pointsPart": "4.4.1"
+  },
+  "cases": [
+    "K771",
+    "K772",
+    "K773",
+    "K899"
+  ]
+}

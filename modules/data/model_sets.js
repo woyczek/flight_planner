@@ -76,6 +76,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['lt']
   },
+  hungarocontrol: {
+    kind: 'licence',
+    zones: ['hu']
+  },
   anscr: {
     kind: 'licence',
     zones: ['cz']
