@@ -1247,6 +1247,54 @@ def f38(c):
     c.ok('no procedure could be read' not in note, f'{note!r}', 'with counts, the launcher\'s English message is not repeated')
 
 
+# SOG-0825: the refusal of the EAD gate the case serves (window.__ead = { reason, until }), the reading asked from the arrival foot
+_EAD_REFUSAL = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+    real = v && { ...v, create: (...a) => { const db = v.create(...a);
+      try { db.fetchProcedures = async () => ({ ok: false, ...window.__ead, message: 'EAD gate: refused' }) } catch (e) {}
+      return db } } } }) })()"""
+
+
+@case('F403', 'A reading refused by the EAD gate says its reason in the words of frame/lib/ead_reasons.js (the form « Lecture de LFML '
+      'refusée (…). »), and, during a suspension, its end in UTC: « Accès EAD suspendu jusqu’au … à …Z après un refus. »; a code that '
+      'file does not know says what it said', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0825 (the ergonomist, 4 Dec 2026: one writer of these words and of this date, BUGS, read by Data and Fuel; the reasons Fuel '
+      'already said stay with it); `until` in Unix seconds UTC, bounded by aerodb.js; French only (SOG-0680); an invented end')
+def f403(c):
+    c.page.add_init_script(_EAD_REFUSAL)
+    open_proc(c)
+    wait_rows(c, 'arr')
+    open_foot(c, 'arr')
+    note = "(w) => (window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w)"
+    again = f'{FUEL} [data-proc="arr"] [data-do="procfetch"][data-again]'
+    # 1. a suspension with its end (3 Dec 2026, 12:30 UTC, invented): the reason, then the dated sentence
+    c.js("window.__ead = { reason: 'connection-refused-recently', until: 1796301000 }")
+    c.tap(again)
+    want = 'Lecture de LFML refusée (accès suspendu après un refus). Accès EAD suspendu jusqu’au 03/12/2026 à 12:30Z après un refus.'
+    c.until(note, want, timeout=8000,
+            what='the reason and the end of the suspension (red before: « Lecture de LFML refusée (connection-refused-recently). »)')
+    # the capture shows the refusal itself: on a phone the notes take their turn, the one of the start of the reading first (SOG-0131)
+    shown = ("(w) => [...document.querySelectorAll('#fNotes .f-note span')].some(n => "
+             "n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w)")
+    c.until(shown, want, timeout=20000, what='the refusal is the note on screen')
+    c.shot(f'F403_{c.design}_390_{c.lang}_suspended.png')
+    # 2. the gate refuses the host, then the credentials: the reason alone, no date
+    for code, why in (('host-refused', 'l’EAD n’accepte pas la connexion'),
+                      ('credentials-refused', 'l’EAD n’a pas accepté ces identifiants')):
+        c.js(f"window.__ead = {{ reason: '{code}' }}")
+        c.until(f"!!document.querySelector('{again}:not([disabled])')", timeout=8000, what='the reading offered again')
+        c.tap(again)
+        c.until(note, f'Lecture de LFML refusée ({why}).', timeout=8000, what=f'« {code} » said in words, alone')
+    # 3. a suspension whose end is not a number aerodb.js would pass on: the reason alone
+    c.js("window.__ead = { reason: 'connection-refused-recently', until: 'soon' }")
+    c.until(f"!!document.querySelector('{again}:not([disabled])')", timeout=8000, what='the reading offered again')
+    c.tap(again)
+    c.until(note, 'Lecture de LFML refusée (accès suspendu après un refus).', timeout=8000, what='no end that can be read: no date')
+    # 4. a code the common file does not know: Fuel says what it said (procReasons.other, the code)
+    c.js("window.__ead = { reason: 'gate-zz' }")
+    c.until(f"!!document.querySelector('{again}:not([disabled])')", timeout=8000, what='the reading offered again')
+    c.tap(again)
+    c.until(note, 'Lecture de LFML refusée (gate-zz).', timeout=8000, what='an unknown code: the sentence of before')
+
 @case('F258', 'A reading that read nothing, said in the screen\'s language from the launcher\'s code (« none-read »), counts and coded reasons — '
       'never the launcher\'s English sentence', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0433 (the user: « no procedure could be read for this aerodrome: 9 document(s), 0 of 9 page(s) read » shown in English); '

@@ -2862,3 +2862,11 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   Map) go. (3) The Map's proof: a named capture of the arrival line with its note and « Choisir sur la carte » under it.
   Red before (on aae767250): the two lines wrote « condition radar sur la carte » and « conditions d’exploitation sur la carte » as two
   segments. Captures: `F399_standard_390_fr_app_chart_notes.png`, `D367_standard_390_fr_arrival_chart_note.png`.
+- **4 Dec 2026 — a refusal of the EAD gate says its reason, and its end during a suspension** (SOG-0825, the relay; case F403). The words
+  and the date are BUGS's (`frame/lib/ead_reasons.js`, read by Data and Fuel, like `chart_notes.js`): Fuel imports `reasonText` and
+  `suspendedText` and copies nothing into `procedures_texts.js`; the reasons Fuel already said (`no-credentials`, `too-soon`, `no-tables`,
+  `released`, …) stay where they are. The form is the one of `procReasons.other` (« Lecture de {icao} refusée ({r}). »): `{r}` is the
+  reason in words instead of the code; during a suspension the dated sentence follows in `{c}` (after the counts, when there are some). A
+  code the file does not know keeps the sentence of before (`reasonText` gives ''). `until` stays untrusted even bounded by aerodb.js:
+  `untilParts` reads only a finite positive number, anything else gives no date. Red before (on 32a94bc17): « Lecture de LFML refusée
+  (connection-refused-recently). », the raw code and no end. Capture: `F403_standard_390_fr_suspended.png`.

@@ -44,6 +44,8 @@ import {
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite (renommé : createProcedures a SA fonction fold(side), le pli de la carte, qui masquerait l'import)
 import * as PR from '../../frame/lib/procedures.js';
 import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec la Carte)
+// SOG-0825 : le motif d'un refus de la porte EAD et la fin d'une suspension (avec Données)
+import * as EAD from '../../frame/lib/ead_reasons.js';
 import * as AT from './app_trans.js'; // SOG-0751 : la transition d'approche qui commence au dernier point connu de l'arrivée
 import * as RT from '../../frame/lib/route_text.js';
 import {
@@ -1855,20 +1857,25 @@ export function createProcedures(host) {
       }, 'warn');
     } else {
       // SOG-0688 (l'ergonome) : « unknown-aerodrome », la phrase choisie par ce que la page sait du code (la base a répondu, ou pas encore)
+      // SOG-0825 : un refus de la porte EAD dit son motif dans la forme de procReasons.other (« Lecture de {icao} refusée ({r}). »), les
+      // mots de frame/lib/ead_reasons.js (un seul écrivain, avec Données) ; pendant une suspension, la phrase datée suit (`until` borné
+      // par aerodb.js, relu par untilParts). Un code inconnu de ce fichier : '' — la page dit ce qu'elle disait
       const ua = res?.reason === 'unknown-aerodrome' ? host.adState?.(icao) : null,
+        ead = EAD.reasonText(res?.reason, ctx.t),
         row = ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ? TX.procAdPending : noneReadOld(res) ? TX.procReasons[
-          'none-read'] :
+          'none-read'] : ead ? TX.procReasons.other :
         TX.procReasons[res?.reason] || TX.procReasons.other,
-        st = res?.stats;
+        st = res?.stats,
+        until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '';
       say(row, {
         icao,
-        r: res?.reason || '?',
+        r: ead || res?.reason || '?',
         m: res?.message && !(st && +st.pages > 0) ? ` (${res.message})` : '', // la cause du poste, seulement sans comptes traduits
-        c: st && +st.pages > 0 ? ctx.t(+st.read > 1 ? TX.procCountRead : TX
+        c: (st && +st.pages > 0 ? ctx.t(+st.read > 1 ? TX.procCountRead : TX
           .procCountRead1, { // les comptes de la lecture, après la raison
             read: +st.read || 0,
             pages: +st.pages
-          }) : '',
+          }) : '') + (until ? ` ${until}` : ''),
         wn,
         w: Math.max(1, Math.ceil(+res?.wait || 30)), // too-soon : secondes avant la lecture suivante (EAD Basic, 30 s entre deux)
         s: res?.reason === 'no-tables' && Array.isArray(res.state) && res.state.length === 4 ? ctx.t(TX.procState, {
