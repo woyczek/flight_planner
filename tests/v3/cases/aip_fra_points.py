@@ -239,9 +239,9 @@ def k774(c):
     c.eq(calls, [('new',), ('open',), ('authority', 'EY'), ('choose', 'type', 'AIP'), ('choose', 'part', 'ENR'), ('search', 'EY_ENR_3_1_en'), ('search', 'EY_ENR_3_2_en'), ('search', 'EY_ENR_3_3_en'), ('search', 'EY_ENR_4_4_en'),
                       ('fetch', 'EY_ENR_3_1_en.pdf'), ('fetch', 'EY_ENR_3_2_en.pdf'), ('fetch', 'EY_ENR_3_3_en.pdf'), ('fetch', 'EY_ENR_4_4_en.pdf')],
          'one session, the authority of the documents, one search and one fetch for each document, in the order of the profile', what='calls')
-    names = sorted(files)
-    c.eq((len(names), all(n.startswith('local/upload/anslt-lt-') and n.endswith('.pdf') for n in names), all(n.split('-')[-1][:-4] == __import__('hashlib').sha256(files[n]).hexdigest() for n in names)),
-         (4, True, True), 'the four originals are kept under local/upload, the name carries the hash of the content, and nothing else is written', what='retained')
+    names = sorted(n for n in files if n != 'local/ead/anslt.json')
+    c.eq((len(names), all(n.startswith('local/upload/anslt-lt-') and n.endswith('.pdf') for n in names), all(n.split('-')[-1][:-4] == __import__('hashlib').sha256(files[n]).hexdigest() for n in names), 'local/ead/anslt.json' in files),
+         (4, True, True, True), 'the four originals are kept under local/upload, the name carries the hash of the content; beside them only the stamp of the cycle of a session that was tried (SOG-0825), and nothing else is written', what='retained')
     leaked = [n for n, b in files.items() if SECRET[1].encode() in b or SECRET[0].encode() in b]
     c.eq((leaked, any(SECRET[1] in x or SECRET[0] in x for x in said), SECRET[1] in str(g) or SECRET[0] in str(g)), ([], False, False), 'the secret reaches no file, no line that the library says (the case gives one that says it), and not the set', what='no secret')
     gone = _ead(c, {'no_secret': True})

@@ -2,6 +2,8 @@
 
 Decision of the ergonomist (1 Dec 2026): ONE function reads the secret, the one of today (`regen_jobs._ead_credentials`): this module reads no folder of secrets of its own, adds no field, and the secret passes through no journal, no argument, no address and no message of error (everything that is said goes through `proc_ead.sanitize`, which knows the secret). No new host: the library is the one of `proc_ead` (a redirect leaves it → refused). The number of documents is bounded and KNOWN before the gesture (`plan`: the documents that the profile names, nothing is asked of the EAD to say it); the originals are kept (content-addressed, under `local/upload/`, for the replay) and the set is written like every set of a profile.
 
+SOG-0825: `EadSession` is THE ONE DOOR to the EAD, for every gesture (the card, the update of the sources, the procedures of an aerodrome: `read_aerodrome`).
+
 `take(profile, data, secrets, library_factory, today)` opens the library (ONE session, requests spaced by the library), chooses the authority named by the documents of the profile (`EY_ENR_3_1_en.pdf`: `EY`), looks for each document BY ITS NAME (exactly one row each, or the capture stops: `missing-or-ambiguous`), takes it (a PDF, 32 MB at most), reads the text of its pages by the bounded child of `pdf_guard`, and gives the four documents to the reader of the family (`common.convert_package`). Nothing is read from the EAD but the listing and the documents of the profile.
 """
 import datetime
@@ -10,6 +12,7 @@ import os
 import re
 import secrets as token
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from aip import common, readers, sets  # noqa: E402
@@ -20,11 +23,11 @@ MAX_PAGES = 40
 
 
 class EadError(Exception):
-    """A capture that stops, and why: `state` is `no-credentials`, `library-unavailable`, `country-or-section-unavailable`, `missing-or-ambiguous-documents`, `document-unavailable-or-invalid`, `failed`; `message` is said to the user (never a secret)."""
+    """A capture that stops, and why: `state` is `no-credentials`, `connection-refused-recently` (with `until`, the end of the suspension in seconds since 1970, UTC), `credentials-refused`, `library-unavailable`, `host-refused`, `outside-ead`, `cancelled`, `deadline`, `budget`, `country-or-section-unavailable`, `missing-or-ambiguous-documents`, `document-unavailable-or-invalid`, `failed`; `message` is said to the user (never a secret)."""
 
-    def __init__(self, state, message, stop=False):
+    def __init__(self, state, message, stop=False, until=None):
         super().__init__(message)
-        self.state, self.message, self.stop = state, message, stop      # `stop`: the whole sub-phase of an update stops (a refusal of the host, SystemExit, the bound)
+        self.state, self.message, self.stop, self.until = state, message, stop, until      # `stop`: the whole sub-phase of an update stops (a refusal of the host, SystemExit, a bound)
 
 
 def _names(profile):
@@ -43,49 +46,110 @@ def plan(profile):
     return {'n': len(items), 'documents': [name for _, name in items]}
 
 
-BUDGET = 60      # SOG-0772 (Sécurisation): the HARD bound of requests of ONE session of an update, counted by the code (`proc_ead.Session`); 36 are expected for the eight countries
+BUDGET = 60      # SOG-0772 (Sécurisation): the HARD bound of requests of ONE session, counted by the code (`proc_ead.Session`): an update, the gesture of a card
+AERODROME_BUDGET = 100      # SOG-0825: the bound of requests of the reading of ONE aerodrome, whose cap is 60 documents (`proc_ead.MAX_DOCS`): the opening, the authority, four searches and their pages come on top
+SESSION_DOCUMENTS = 16      # SOG-0825: the documents of one session of an update or of a card (`ead_run.MAX_DOCUMENTS`)
+MAX_SECONDS = 300      # SOG-0825: after 5 minutes a session asks nothing more
+STOPS = {'cancelled': 'stopped by the user: nothing more is asked of the EAD, nothing is installed', 'deadline': 'the 5 minutes of a session are over: nothing more is asked of the EAD'}
+
+
+def unstopped(cancelled):
+    """SOG-0825: after a « Stop » nothing is installed: EadError `cancelled`."""
+    if cancelled and cancelled():
+        raise EadError('cancelled', STOPS['cancelled'], stop=True)
 
 
 class EadSession:
-    """SOG-0772: ONE session of the EAD library, created and CLOSED by the job that uses it (`with EadSession(...) as session:`), never global; the secret is read ONCE by THE function (`regen_jobs._ead_credentials`) and lives only as long as the session; one request at a time (MIN_DELAY of the library); `budget` is the hard bound of requests (`proc_ead.Session.limit`); whatever the library or the network says leaves cleaned of the secret (`clean`). `fetch(name)` gives the bytes of ONE document searched BY ITS EXACT NAME; the authority is changed only when the prefix of the document changes. EadError stops the capture (`stop`: the whole sub-phase of an update stops: a refusal of the HOST, a SystemExit of `proc_ead`, the bound reached)."""
+    """SOG-0772, SOG-0825: THE ONE DOOR to the EAD. ONE session of the library, created and CLOSED by the job that uses it (`with EadSession(..., data=…) as session:`), never global. Whatever the gesture:
+    the suspension of 24 hours (`ead_run.read_block`) is read BEFORE the secret, and a session is refused during it (`connection-refused-recently`, `until`); a stop of `ead_run.BLOCK_CODES` writes it; after the first refusal of the host nothing more is asked (`proc_ead.Session`, and before each document here); a « Stop » of the user (`cancelled()`) and the deadline are looked at before each document and, in the library, before each request; the requests (`budget`) and the documents (`documents`, None: the reader has its own cap) are bounded; one request at a time, spaced by the library; `attempt` = (source, day) notes the attempt of the cycle of that source when the session closes, as soon as a session has been tried.
+    The secret is read ONCE by THE function (`regen_jobs._ead_credentials`) and lives only as long as the session; whatever the library or the network says leaves cleaned of it. `fetch(name)` gives the bytes of ONE document searched BY ITS EXACT NAME; `use(work)` runs `work(library)` under the same rules. EadError stops the capture."""
 
-    def __init__(self, secrets_folder, library_factory=None, say=None, budget=BUDGET):
-        import regen_jobs
-        self.user, self.password = regen_jobs._ead_credentials(str(secrets_folder))      # THE function that reads the secret: no other here
-        self.factory, self.budget, self.lib, self.prefix = library_factory, budget, None, None
-        said = say or (lambda text: None)
-        self._said = said
-        self.requests = 0
+    def __init__(self, secrets_folder, library_factory=None, say=None, budget=BUDGET, *, data, cancelled=None, documents=SESSION_DOCUMENTS, seconds=MAX_SECONDS, now=None, clock=time.monotonic, attempt=None):
+        self.secrets_folder, self.data = secrets_folder, str(data) if data else ''
+        self.factory, self.budget, self.documents, self.seconds = library_factory, budget, documents, seconds
+        self.cancelled, self.now, self.clock, self.attempt = cancelled, now, clock, attempt
+        self.lib, self.prefix, self.started, self.tried = None, None, None, False
+        self.user = self.password = ''
+        self._said = say or (lambda text: None)
+        self.requests = self.taken = 0
+
+    def cleaner(self):
+        """A function that removes the secret from a text, still good once the session is closed."""
+        import proc_ead as ead
+        secrets = [self.user, self.password]
+        return lambda text, n=300: ead.sanitize(str(text), secrets)[:n]
 
     def clean(self, text):
-        import proc_ead as ead
-        return ead.sanitize(str(text), [self.user, self.password])[:300]
+        return self.cleaner()(text)
 
     def _say(self, *parts):
-        self._said(self.clean(' '.join(map(str, parts))))
+        self._said(self.cleaner()(' '.join(map(str, parts)), 10000))
+
+    def _epoch(self):
+        return int(time.time() if self.now is None else self.now)
+
+    def error(self, state, message, stop=True):
+        """An EadError of the door; a state of `ead_run.BLOCK_CODES` writes the suspension, whatever the gesture."""
+        from aip import ead_run
+        if state in ead_run.BLOCK_CODES:
+            ead_run.write_block(self.data, state, self._epoch())
+        return EadError(state, message, stop=stop)
+
+    def _blocked(self):
+        return str(getattr(getattr(self.lib, 's', None), 'blocked', '') or '')
+
+    def _refused(self):
+        if self._blocked():
+            raise self.error('host-refused', f'the EAD refused the request ({self._blocked()})') from None
+
+    def _why_stop(self):
+        if self.cancelled and self.cancelled():
+            return 'cancelled'
+        return 'deadline' if self.started is not None and self.clock() - self.started > self.seconds else ''
+
+    def check(self):
+        """Before the session and before each document: nothing more after a refusal of the host, a « Stop » or the deadline."""
+        self._refused()
+        why = self._why_stop()
+        if why:
+            raise self.error(why, STOPS[why])
 
     def __enter__(self):
         import proc_ead as ead
+        from aip import ead_run
+        if not self.data:
+            raise EadError('failed', 'no data folder: the EAD is not opened', stop=True)
+        at = self._epoch()
+        left = ead_run.read_block(self.data, at)
+        if left:      # BEFORE the secret is read
+            raise EadError('connection-refused-recently', 'the EAD refused a connection less than 24 hours ago: nothing is asked of it', stop=True, until=at + left)
+        self.check()
+        import regen_jobs
+        self.user, self.password = regen_jobs._ead_credentials(str(self.secrets_folder))      # THE function that reads the secret: no other here
         if not self.user or not self.password:
             raise EadError('no-credentials', 'no access to the EAD is declared')
         try:
-            self.lib = (self.factory or ead.EadLibrary)(self.user, self.password, say=self._say)
-            if getattr(self.lib, 's', None) is not None and hasattr(self.lib.s, 'limit'):
-                self.lib.s.limit = self.budget
-            if not self.lib.open():
-                raise EadError('host-refused' if self._blocked() else 'library-unavailable', 'the EAD library does not open', stop=True)
-        except EadError:
+            self.tried, self.started = True, self.clock()
+            try:
+                self.lib = (self.factory or ead.EadLibrary)(self.user, self.password, say=self._say)
+            except (Exception, SystemExit) as e:
+                raise self.error('failed', self.clean(e)) from None
+            s = getattr(self.lib, 's', None)      # the bounds are given to the session of the library, which counts and refuses at each request
+            if s is not None:
+                if hasattr(s, 'limit'):
+                    s.limit = self.budget
+                s.guard, s.deadline = self._why_stop, time.monotonic() + self.seconds
+            if not self.use(lambda lib: lib.open()):
+                if getattr(self.lib, 'credentials_refused', False):
+                    raise self.error('credentials-refused', 'the EAD did not accept these credentials')
+                raise self.error('library-unavailable', 'the EAD library does not open')
+        except EadError as e:
+            e.stop = True
             self._close()
             raise
-        except ead.RequestBudget:
+        except BaseException:      # a « Stop » raised by the job while the library speaks
             self._close()
-            raise EadError('budget', 'the bound of requests is reached', stop=True) from None
-        except SystemExit as e:      # an address or a redirect outside the EAD: the connection is refused for 24 hours as a refusal of the host is (ead_run.BLOCK_CODES)
-            self._close()
-            raise EadError('outside-ead', self.clean(e), stop=True) from None
-        except Exception as e:
-            self._close()
-            raise EadError('failed', self.clean(e), stop=True) from None
+            raise
         return self
 
     def __exit__(self, *exc):
@@ -93,33 +157,66 @@ class EadSession:
         return False
 
     def _close(self):
-        """The session is closed (the cookies, the secret and the library are dropped) whatever happens."""
-        lib, self.lib = self.lib, None
-        try:
-            s = getattr(lib, 's', None)
-            self.requests = getattr(s, 'n', self.requests)
-            if s is not None and hasattr(s, 'jar'):
-                s.jar.clear()
-        except Exception:
-            pass
+        """The session is closed (the cookies, the secret and the library are dropped) whatever happens; a refusal of the host is kept even when the way out is not an EadError; the attempt of the cycle is noted."""
+        from aip import ead_run
+        if self.lib is not None:
+            if self._blocked():
+                ead_run.write_block(self.data, 'host-refused', self._epoch())
+            try:
+                s = getattr(self.lib, 's', None)
+                self.requests = getattr(s, 'n', self.requests)
+                if s is not None and hasattr(s, 'jar'):
+                    s.jar.clear()
+            except Exception:
+                pass
+            self.lib = None
+        attempt, self.attempt = self.attempt, None
+        if attempt and self.tried:
+            import aero_cycles
+            source, day = attempt
+            ead_run.write_stamp(self.data, source, aero_cycles.airac_start(day), day.isoformat())
         self.user = self.password = ''
 
-    def _blocked(self):
-        return str(getattr(getattr(self.lib, 's', None), 'blocked', '') or '')
-
-    def fetch(self, name, all_pages=True):
-        """The bytes of the document `name` (`XX_….pdf`)."""
-        return self.fetch_all([('doc', name)], all_pages)['doc']
-
-    def fetch_all(self, items, all_pages=True):
-        """`{role: bytes}` for the documents `items` (`[(role, name)]`): the rows of ALL of them are searched first (ONE authority, the type AIP and the part ENR, ONE row of exactly that name each), then each is fetched (a PDF within the bound); EadError stops the capture."""
+    def use(self, work):
+        """`work(library)` under the rules of the door: whatever stops it leaves as an EadError (cleaned of the secret), and a refusal of the host met on the way, even by a call whose answer the library swallowed, stops the whole."""
         import proc_ead as ead
         if self.lib is None:
             raise EadError('failed', 'the session is closed', stop=True)
-        lib = self.lib
         try:
+            out = work(self.lib)
+        except EadError:
+            self._refused()
+            raise
+        except ead.HostRefused as e:
+            self._refused()
+            raise self.error('host-refused', self.clean(e)) from None
+        except ead.RequestBudget:
+            self._refused()
+            raise self.error('budget', 'the bound of requests is reached') from None
+        except ead.Stopped as e:
+            raise self.error(e.why, STOPS[e.why]) from None
+        except SystemExit as e:      # `proc_ead` stops with SystemExit on an address or a redirect outside the EAD: the whole stops and no new connection for 24 hours (`outside-ead`)
+            raise self.error('outside-ead', self.clean(e)) from None
+        except Exception as e:
+            self._refused()
+            raise self.error('failed', self.clean(e), stop=False) from None
+        self._refused()
+        return out
+
+    def fetch(self, name):
+        """The bytes of the document `name` (`XX_….pdf`)."""
+        return self.fetch_all([('doc', name)])['doc']
+
+    def fetch_all(self, items, all_pages=False):
+        """`{role: bytes}` for the documents `items` (`[(role, name)]`): the rows of ALL of them are searched first (ONE authority, the type AIP and the part ENR, ONE page of results, ONE row of exactly that name each), then each is fetched (a PDF within the bound); EadError stops the capture."""
+        import proc_ead as ead
+
+        def work(lib):
+            if self.documents is not None and self.taken + len(items) > self.documents:
+                raise self.error('budget', 'the bound of documents of a session is reached')
             rows = {}
             for role, name in items:
+                self.check()
                 prefix = name[:2]
                 if prefix != self.prefix:
                     if not lib.authority(prefix) or lib.choose('type', 'AIP') is None or lib.choose('part', 'ENR') is None:
@@ -134,54 +231,69 @@ class EadSession:
                 rows[role] = found[0]
             bodies = {}
             for role, name in items:
+                self.check()
+                self.taken += 1
                 body = lib.fetch(rows[role])
                 if not isinstance(body, bytes) or not body.startswith(b'%PDF-') or len(body) > MAX_BYTES:
                     raise EadError('document-unavailable-or-invalid', f'{name}: the EAD does not give a PDF within the bound')
                 bodies[role] = body
+            self.check()
             return bodies
-        except EadError:
-            if self._blocked():
-                raise EadError('host-refused', f'the EAD refused the request ({self._blocked()})', stop=True) from None
-            raise
-        except ead.RequestBudget:
-            raise EadError('budget', 'the bound of requests is reached', stop=True) from None
-        except SystemExit as e:      # `proc_ead` stops with SystemExit on an address or a redirect outside the EAD: the WHOLE sub-phase stops and no new connection for 24 hours (`outside-ead`)
-            raise EadError('outside-ead', self.clean(e), stop=True) from None
-        except Exception as e:
-            if self._blocked():
-                raise EadError('host-refused', f'the EAD refused the request ({self._blocked()})', stop=True) from None
-            raise EadError('failed', self.clean(e)) from None
+        return self.use(work)
 
 
-def _download(items, secrets_folder, library_factory, say, session=None):
-    """`({role: bytes}, clean)`: the documents `items` (`[(role, name)]`, one authority) of ONE session of the library — the `session` that the caller gives (an update: ONE session for all the countries), else its own, opened and CLOSED here; the secret is read by THE function (`regen_jobs._ead_credentials`, in `EadSession`, no other here); each document is searched BY ITS EXACT NAME (exactly one row) and fetched (a PDF within the bound); EadError stops the capture. Shared by `take` (the pages are read in the texts) and `take_pdf` (the bytes of ONE PDF go to the writer of the deposit)."""
+def read_aerodrome(data, secrets_folder, icao, out, say=None, step=None, cancelled=None, library_factory=None, now=None):
+    """SOG-0825: the procedure documents of ONE aerodrome (`proc_ead.fetch_ad`, its cache in `out`) through THE door: the same suspension, the same stop at the first refusal, the « Stop » before each request, 5 minutes, AERODROME_BUDGET requests (and the cap of documents of `fetch_ad`). Gives `(document, clean)`, `clean(text)` removing the secret from what the job says next. EadError stops it; whatever `say` or `step` raise passes."""
+    import proc_ead as ead
+    with EadSession(secrets_folder, library_factory, say, AERODROME_BUDGET, data=data, cancelled=cancelled, documents=None, now=now) as session:
+        def told(text, *numbers):
+            if step:
+                step(session.cleaner()(text, 10000), *numbers)
+
+        def work(lib):
+            try:
+                return ead.fetch_ad(lib, icao, out, session._say, step=told)
+            except ead.Outside:
+                raise
+            except SystemExit as e:      # an aerodrome that the library does not offer, more documents than the cap: not an address outside the EAD, no suspension
+                raise EadError('failed', session.clean(e)) from None
+        doc = session.use(work)
+        unstopped(cancelled)      # a « Stop » during the last document or while the pages are read: nothing is installed
+        return doc, session.cleaner()
+
+
+def _download(items, secrets_folder, library_factory, say, session=None, **door):
+    """`({role: bytes}, clean)`: the documents `items` (`[(role, name)]`, one authority) of ONE session of the library — the `session` that the caller gives (an update: ONE session for all the countries), else its own, the gesture of a card, opened and CLOSED here behind the same door (`door`: data, cancelled, now, attempt); each document is searched BY ITS EXACT NAME (exactly one row) and fetched (a PDF within the bound); EadError stops the capture. Shared by `take` (the pages are read in the texts) and `take_pdf` (the bytes of ONE PDF go to the writer of the deposit)."""
     if session is not None:
-        return session.fetch_all(items, all_pages=False), session.clean
-    with EadSession(secrets_folder, library_factory, say, budget=None) as own:      # the gesture of a card: its own session, no bound of an update
-        return own.fetch_all(items), own.clean
+        return session.fetch_all(items), session.cleaner()
+    with EadSession(secrets_folder, library_factory, say, **door) as own:
+        return own.fetch_all(items), own.cleaner()
 
 
-def take_pdf(profile, secrets_folder, library_factory=None, say=None, session=None):
+def take_pdf(profile, secrets_folder, library_factory=None, say=None, session=None, *, data=None, today=None, cancelled=None, now=None):
     """SOG-0772: the bytes of the ONE PDF that a profile of a reader of the contract v1 reads (its `members.enr32`, the ENR 3.2): a document that the library does not have is a said refusal (`missing-or-ambiguous-documents`), never guessed, and the deposit by hand stays. The caller (`base_upload.ead_install_pdf`) gives the bytes to the writer of the deposit: the same recognition, the same bounds, the same writer. EadError stops the capture."""
     items = _names(profile)
     if len(items) != 1 or items[0][0] != 'enr32':
         raise EadError('failed', 'the profile does not name ONE document, its ENR 3.2')
-    bodies, _clean = _download(items, secrets_folder, library_factory, say, session)
+    bodies, _clean = _download(items, secrets_folder, library_factory, say, session, data=data, cancelled=cancelled, now=now, attempt=(profile.get('id'), today or datetime.date.today()))
     return bodies['enr32'], items[0][1]
 
 
-def take(profile, data, secrets_folder, library_factory=None, today=None, say=None, session=None):
+def take(profile, data, secrets_folder, library_factory=None, today=None, say=None, session=None, *, cancelled=None, now=None):
     """`(GeoJSON, points, legs, identity, (effective day, deposit day), provenance)`; EadError stops the capture, Refusal is the reader's. `library_factory(user, password, say=...)`: the library of `proc_ead` (the cases give a made-up one); the secret is read by `_download`, the ONE function that opens a session."""
     import pdf_guard
     items = _names(profile)
     day = today or datetime.date.today()
     base = os.path.realpath(str(data))
     folder = os.path.join(base, 'local', 'upload')
-    bodies, clean = _download(items, secrets_folder, library_factory, say, session)
+    bodies, clean = _download(items, secrets_folder, library_factory, say, session, data=base, cancelled=cancelled, now=now, attempt=(profile.get('id'), day))
+    cancelled = session.cancelled if session is not None else cancelled
     try:
         members, files = {}, []
+        unstopped(cancelled)
         os.makedirs(folder, exist_ok=True)
         for role, name in items:
+            unstopped(cancelled)
             body = bodies[role]
             digest = hashlib.sha256(body).hexdigest()
             path = os.path.join(folder, f'{profile["id"]}-{profile["zone"]}-{digest}.pdf')

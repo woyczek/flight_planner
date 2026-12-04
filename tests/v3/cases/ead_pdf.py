@@ -138,14 +138,14 @@ def k1037(c):
              f'{sid}: one session, the document by its exact name, the original kept under the name of the deposit, the set written by the writer of the deposit', what=sid)
 
 
-@case('K1038', 'EAD PDF, SOG-0772 (3): a document that the library does not have, or twice, is a SAID refusal (`missing-or-ambiguous-documents`), never guessed (another document of the same State is not taken), and NOTHING is written — the deposit by hand stays',
+@case('K1038', 'EAD PDF, SOG-0772 (3): a document that the library does not have, or twice, is a SAID refusal (`missing-or-ambiguous-documents`), never guessed (another document of the same State is not taken), and nothing of the document is written (only the stamp of the cycle of a session that was tried, SOG-0825) — the deposit by hand stays',
       'K', static=True, tags=('ead-pdf',),
       rule='SOG-0772 (the relay): « un document absent de la bibliothèque est un refus dit, jamais deviné ; le dépôt à la main reste »')
 def k1038(c):
     out, files, lib, said = _run('anscr', {'LK_ENR_3_3_en.pdf': _pdf(3), 'LK_ENR_3_2_en_old.pdf': _pdf(4)})
-    c.eq((out[:2], files, [x for x in lib.calls if x[0] == 'fetch']), (('refused', 'missing-or-ambiguous-documents'), {}, []), 'no document of that exact name: refused, no fetch, nothing written', what='absent')
+    c.eq((out[:2], sorted(files), [x for x in lib.calls if x[0] == 'fetch']), (('refused', 'missing-or-ambiguous-documents'), ['local/ead/anscr.json'], []), 'no document of that exact name: refused, no fetch, nothing written but the stamp of the cycle', what='absent')
     out, files, lib, said = _run('anscr', {'LK_ENR_3_2_en.pdf': _pdf(3)}, fail=True)
-    c.eq((out[:2], any(SECRET[1] in str(x) or SECRET[0] in str(x) for x in (out, said)), files), (('refused', 'failed'), False, {}), 'a library that fails says its secret: the answer and the sentences are cleaned of it', what='failure')
+    c.eq((out[:2], any(SECRET[1] in str(x) or SECRET[0] in str(x) for x in (out, said)), sorted(files)), (('refused', 'failed'), False, ['local/ead/anscr.json']), 'a library that fails says its secret: the answer and the sentences are cleaned of it', what='failure')
 
 
 @case('K1039', 'EAD PDF, SOG-0772 (4): a document above 32 MiB, or that is not a PDF, is refused (`document-unavailable-or-invalid`) before anything is written',
@@ -156,8 +156,8 @@ def k1039(c):
     got = []
     for body in (big, not_pdf, b''):
         out, files, lib, said = _run('lps', {'LZ_ENR_3_2_en.pdf': body})
-        got.append((out[:2], files))
-    c.eq(got, [(('refused', 'document-unavailable-or-invalid'), {})] * 3, 'too big, not a PDF, empty: refused, nothing written', what='bounds')
+        got.append((out[:2], sorted(files)))
+    c.eq(got, [(('refused', 'document-unavailable-or-invalid'), ['local/ead/lps.json'])] * 3, 'too big, not a PDF, empty: refused, nothing written but the stamp of the cycle (SOG-0825)', what='bounds')
 
 
 @case('K1040', 'EAD PDF, SOG-0772 (5): a refusal of the writer (a direction that is not read) is SAID with its code, noted as the last refusal of the source, and nothing of the refused deposit is kept (the copy laid down by this gesture is erased, no set is installed)',

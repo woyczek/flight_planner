@@ -755,8 +755,8 @@ def ead_plan(source, data=None):
         raise Refused('unrecognised', e.message, [], code=e.state) from None
 
 
-def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None, session=None):
-    """SOG-0745 (D): the capture of a profile through the EAD (`aip.ead_take`), installed by the ordinary writer (`_write_pdf_enr`: the atomic write, the two sets kept). A WRITE: the caller (the launcher verb `base/ead`) has tested that no merge waits in data/. The secret is read by ONE function (`regen_jobs._ead_credentials`, called by `ead_take`) and goes into nothing that is returned or written; every message is already cleaned. The originals kept under local/upload are the ones of THIS capture only: those of an older capture of the same source are removed once the set is installed. Returns the result of the writer with `via: 'ead'` and `documents`; Refused (`code`: the refusal of the reader, or the state of the capture: no-credentials, library-unavailable, missing-or-ambiguous-documents…)."""
+def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None, session=None, *, cancelled=None):
+    """SOG-0745 (D): the capture of a profile through the EAD (`aip.ead_take`), installed by the ordinary writer (`_write_pdf_enr`: the atomic write, the two sets kept). A WRITE: the caller (the launcher verb `base/ead`) has tested that no merge waits in data/. The secret is read by ONE function (`regen_jobs._ead_credentials`, called by `ead_take`) and goes into nothing that is returned or written; every message is already cleaned. The originals kept under local/upload are the ones of THIS capture only: those of an older capture of the same source are removed once the set is installed. Returns the result of the writer with `via: 'ead'` and `documents`; Refused (`code`: the refusal of the reader, or the state of the capture: no-credentials, connection-refused-recently (with `until`), credentials-refused, library-unavailable, host-refused, cancelled, missing-or-ambiguous-documents…). SOG-0825: without a `session` the gesture opens its own behind the same door; `cancelled()` is the « Stop » of the job: nothing is installed after it; the attempt of the cycle is noted as soon as a session has been tried."""
     from aip import common, ead_take, sets, sources
     base = os.path.realpath(data)
     p = sources.load().get(source if isinstance(source, str) else '')
@@ -767,10 +767,11 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
         raise Refused('unrecognised', 'la licence d’usage personnel n’est pas déclarée : rien n’est demandé à l’EAD', [], code='personal-undeclared')
     from aip import readers
     if readers.contract_of(p['reader']) in ('v1', 'legacy'):      # SOG-0772 : un lecteur qui lit le PDF lui-même (le contrat v1, et le lecteur belge, ancien contrat, que `recognise` reconnaît par son titre) : l'EAD donne les OCTETS du PDF, l'écrivain du dépôt fait le reste
-        return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session)
+        return _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session, today, cancelled)
     day = today or datetime.date.today()
     try:
-        g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say, session)
+        g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say, session, cancelled=cancelled)
+        ead_take.unstopped(session.cancelled if session is not None else cancelled)
     except ead_take.EadError as e:
         raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
     except common.Refusal as r:
@@ -793,16 +794,18 @@ def ead_install(data, source, secrets_dir, today=None, library_factory=None, say
 
 
 def _stopping(refused, error):
-    """SOG-0772: the refusal says that the WHOLE sub-phase of an update stops (a refusal of the host, a SystemExit of the library, the bound of requests)."""
+    """SOG-0772: the refusal says that the WHOLE sub-phase of an update stops (a refusal of the host, a SystemExit of the library, a bound); SOG-0825: and until when the EAD is suspended."""
     refused.stop = bool(getattr(error, 'stop', False))
+    refused.until = getattr(error, 'until', None)
     return refused
 
 
-def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session=None):
+def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session=None, today=None, cancelled=None):
     """SOG-0772: the ENR 3.2 PDF of a profile of the contract v1 taken through the EAD (`ead_take.take_pdf`: ONE document by its exact name, the secret read by the ONE function) and given, as BYTES, to the writer of the deposit by hand (`receive`: the same recognition by the content, the same bounds, the same writer, the same last refusal); a document that another source owns is refused (`wrong-source`). A WRITE, called by the verb `base/ead`, which has already refused while a merge waits."""
     from aip import ead_take
     try:
-        body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say, session)
+        body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say, session, data=base, today=today, cancelled=cancelled)
+        ead_take.unstopped(session.cancelled if session is not None else cancelled)
     except ead_take.EadError as e:
         raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
     import io
