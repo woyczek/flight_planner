@@ -3,6 +3,7 @@
 « La preuve est un CAS du dépôt, sorte par sorte, sur des données FABRIQUÉES. Jamais une mesure sur ses fichiers ou sur son poste. Une sorte sans cas n'est pas lue. » (the ergonomist, through the relay): the register `tools/proc_readers.py` says, for each reader with a reader, the kinds (`SID`, `STAR`, `IAC`: the approaches) that it reads — and this case READS the invented pages of the repository through each reader and compares: a kind that no page proves is not declared, a kind that a reader produces and the register does not say is red.
 
 Rules covered
+  * K1357 Italy: the three approach forms with their coordinate appendix are branched (detection, positions from the appendix only, a refused page, the register).
   * K797 the register and its proofs: the closed list of kinds, every entry says exactly the kinds that the invented pages of its reader give (the State pages of `tests/v3/fixtures/procedure_readers/`, and the public-domain subset of the CIFP of the FAA), the readers that no page proves (Georgia, the table ICAO) say none, the charts of the French overseas aerodromes (FM, TF, NT, NW) are read by the SIA reader as France, `kinds_of(zone)` is the union for a State, and the register refuses a kind outside the list or claimed by an entry with no reader.
 """
 import sys
@@ -88,3 +89,32 @@ def k797(c):
     c.eq(R.register_problems(), [], 'the register has no problem', what='register')
     bad = [dict(R.READERS[0], kinds=('SID', 'XYZ')), dict(R.READERS[1], kinds=('SID', 'SID')), dict(R.READERS[2], kinds='SID'), dict(next(e for e in R.READERS if e['reader'] is None), kinds=('SID',))]
     c.eq(R.register_problems(bad), sorted(['kinds-not-closed:' + bad[0]['id'], 'kinds-not-closed:' + bad[1]['id'], 'kinds-not-closed:' + bad[2]['id'], 'kinds-without-reader:' + bad[3]['id']]), 'a kind outside the closed list, a kind said twice, kinds that are not a list, and kinds claimed by an entry with no reader are refused', what='refused')
+
+
+FORMS = {'it/it_named_rnp_annex.rows.txt': ('named-rnp-annex', 2), 'it/it_ils_segments_annex.rows.txt': ('ils-segments-annex', 4), 'it/it_rnp_metric.rows.txt': ('rnp-metric', 2)}
+
+
+@case('K1357', 'Italy, the three approach forms with their coordinate appendix, BRANCHED: through detection each gives an approach to check whose points are placed by an appendix that prints WGS84 only, never by the free list; a contradiction of datum refuses the page', 'K', static=True,
+      tags=('procedure-readers', 'source-atlas'), rule='SPEC § 5 octies, « Branched: the Italian approach forms »; the invented pages of the author, copied in tests/v3/fixtures/procedure_readers/it/')
+def kb1(c):
+    _tools()
+    import proc_readers as R
+    import proc_records as P
+    free = ['%s 43 00 00.0N 005 00 00.0E' % name for name in ('ZENAA', 'ZENAB', 'ZENAC', 'ZENAD')]      # another document of the aerodrome that prints a list of coordinates, with no datum
+    c.eq(len(P.waypoint_coords(free)), 4, 'the witness: the free list would place the four points', what='free list')
+    for file, (layout, points) in FORMS.items():
+        rows = _rows(file)
+
+        def build(page):
+            doc = P.build_pdf_dir('LIZZ', ['a.pdf', 'list.pdf'], lambda name: [page if name == 'a.pdf' else free], '2026-11-26')
+            return doc['procedures'], [(f['layout'], f['ok'], f.get('reason')) for f in doc['formats'] if f['file'] == 'a.pdf']
+        records, pages = build(rows)
+        c.eq((pages, [(r['kind'], r['status'], len(r['points'])) for r in records]), ([(layout, True, None)], [('APP', 'check', points)]), 'detection takes the page and gives an approach to check', what=layout)
+        c.ok(all(p['lat'] is not None and p.get('coords_from') is None for p in records[0]['points']) and bool(records[0]['partial']['unread']), str(records[0]['points']),
+             'every point from the appendix of the page; what is not interpreted stays said on the record', what=layout + ' positions')
+        records, pages = build([row.replace('Coordinates (WGS84)', 'Coordinates') for row in rows])
+        c.eq(([(p['lat'], p.get('coords_from')) for p in records[0]['points']], records[0]['status'], records[0].get('doubt')), ([(None, None)] * points, 'doubt', 'unresolved'),
+             'the datum words removed: no position, from the appendix or from the list, and the record says it', what=layout + ' no datum')
+        c.eq(build(['Datum ED50', *rows]), ([], [(layout, False, 'refused')]), 'two datums that contradict: the page is refused', what=layout + ' two datums')
+    entry = next(e for e in R.READERS if e['id'] == 'ead-it')
+    c.eq((entry['layouts'], R.kinds_of('it')), (('it-app', *[layout for layout, _ in FORMS.values()]), ('IAC',)), 'the register of Italy names them; the kinds of the State do not change', what='register')
