@@ -59,6 +59,7 @@ export const meta = {
     '../missions/reader.js', '../missions/reader_view.js', '../missions/planned.js',
     '../../frame/lib/route_text.js', '../../frame/lib/current_flight.js', '../../frame/lib/flight_time.js',
     '../../frame/lib/flight_path.js', '../../frame/lib/procedures.js', '../../frame/lib/chart_notes.js', '../../frame/lib/routing.js',
+    '../../frame/lib/ead_reasons.js', // SOG-0825 : importé par procedures.js
     '../../frame/lib/fms.js',
     '../../frame/lib/route_alts.js',
     '../../frame/lib/external_links.js', '../../frame/lib/icons.js', '../../frame/lib/dom.js', '../../frame/lib/clipboard.js',
