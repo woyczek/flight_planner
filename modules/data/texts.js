@@ -338,6 +338,16 @@ export const TX = {
       '1 Dokument wird mit Ihrem EAD-Zugang gelesen.',
       '1 documento se leerá con su acceso EAD.'
     ],
+    // SOG-0812 : sans accès configuré, le compte ne promet rien : « à lire, une fois… »
+    countNoAccess: ['{n} documents à lire, une fois votre accès EAD configuré.',
+      '{n} documents to read, once your EAD access is configured.',
+      '{n} Dokumente zu lesen, sobald Ihr EAD-Zugang eingerichtet ist.',
+      '{n} documentos por leer, cuando su acceso EAD esté configurado.'
+    ],
+    countNoAccessOne: ['1 document à lire, une fois votre accès EAD configuré.',
+      '1 document to read, once your EAD access is configured.',
+      '1 Dokument zu lesen, sobald Ihr EAD-Zugang eingerichtet ist.', '1 documento por leer, cuando su acceso EAD esté configurado.'
+    ],
     read: ['Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD'],
     running: ['Lecture avec l’EAD en cours…', 'Reading with the EAD…', 'Lesen mit dem EAD läuft…', 'Leyendo con el EAD…'],
     // SOG-0764 : un seul mot pour ce qui est pris — « documents » (jamais « fichier » ni « pages ») ; après une lecture le geste devient « Relire avec l'EAD »
@@ -1601,6 +1611,9 @@ export const TX = {
       missing: ['pas encore pris', 'not taken yet', 'noch nicht übernommen', 'aún no tomado']
     },
     contentLine: ['{c} : {w} ({s})', '{c}: {w} ({s})', '{c}: {w} ({s})', '{c}: {w} ({s})'],
+    // SOG-0812 : quand la liste ne nomme aucune source — la ligne sans parenthèse ; « source secondaire » tient la place du nom dans « … seulement »
+    contentBare: ['{c} : {w}', '{c}: {w}', '{c}: {w}', '{c}: {w}'],
+    contentSecondary: ['source secondaire', 'secondary source', 'Sekundärquelle', 'fuente secundaria'],
     depositedUnknown: ['le {d}, édition non connue', 'on {d}, edition not known', 'am {d}, Ausgabe unbekannt',
       'el {d}, edición desconocida'
     ],
@@ -4054,6 +4067,12 @@ export const TX = {
     update: ['Rien à déposer : « Mettre à jour ce pays » fait le reste.', 'Nothing to deposit: “Update this country” does the rest.',
       'Nichts zu hinterlegen: „Dieses Land aktualisieren“ erledigt den Rest.',
       'Nada que depositar: «Actualizar este país» hace el resto.'
+    ],
+    // SOG-0812 : à la place de « fait le reste » quand une source du pays ne se lit qu'avec l'EAD et qu'aucun accès n'est configuré ; {s} : le nom de la source, pris à la fiche
+    eadAccess: ['Accès EAD à configurer : sans lui, « Mettre à jour ce pays » ne lit pas {s}.',
+      'EAD access to configure: without it, “Update this country” does not read {s}.',
+      'EAD-Zugang einzurichten: Ohne ihn liest „Dieses Land aktualisieren“ {s} nicht.',
+      'Acceso EAD por configurar: sin él, «Actualizar este país» no lee {s}.'
     ],
     fresh: ['Rien à faire : cycle en cours, lu par la version actuelle.', 'Nothing to do: cycle in force, read by the current version.',
       'Nichts zu tun: gültiger Zyklus, von der aktuellen Version gelesen.',

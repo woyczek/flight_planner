@@ -15189,3 +15189,111 @@ def l224(c):
     _l102_open(c)                                                      # the same screen with the launcher
     got = _l224_sheet(c, 'fr')
     c.eq((got['bare'], got['more'], got['sources'] > 0), ([], [], True), 'with the launcher neither line is written', what=str(got))
+
+
+@case('L225', 'Données, a country with a source the EAD alone gives (Hungary, Lithuania), no EAD access configured: the sheet says it where it promised — at its top, that « Mettre à jour ce pays » does not read that source, '
+      'in the block of the source, that the documents are to read once the access is configured; the button stays on when it has something else to read; with the access (an invented state of the bench) the usual sentences', 'L',
+      tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0812 (the ergonomist, 4 Dec 2026): « quand le préalable d’une source du pays n’est pas levé, la fiche le dit là où elle promet » ; « 5 documents à lire, une fois votre accès EAD configuré. » ; '
+           '« Accès EAD à configurer : sans lui, « Mettre à jour ce pays » ne lit pas HungaroControl. »')
+def l225(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda *four: four[i4]
+    zones = (('hu', 'hungarocontrol', 'HungaroControl', 5), ('lt', 'anslt', 'Oro navigacija', 4))
+    plan = {'cfg': False}
+
+    def ead_plan(args):
+        ok = plan['cfg']
+        return {'ok': True, 'configured': ok, 'blockedSeconds': 0, 'current': '2026-11-26', 'documents': 9 if ok else 0, 'zones': 2 if ok else 0, 'requests': 20 if ok else 0, 'seconds': 40 if ok else 0, 'over': 0, 'overSources': [],
+                'sources': [{'source': s, 'zone': z, 'documents': [f'd{i}' for i in range(n)], 'state': 'to-read' if ok else 'no-account'} for z, s, _, n in zones]}
+
+    def tweak(world):
+        for z, s, _, _ in zones:                       # never built, but there is something else to read: the zone can be built
+            world['zs'][z] = _zst('never-built', {'code': 'never-built'}, buildable=True)
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = [_l89_item(s, 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), [z], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for z, s, nm, _ in zones]
+            res['items'] = list(res['items']) + its
+            for it in its:
+                if args.get('zone') == it['zones'][0]:
+                    res['zoneView'] = {'zone': args['zone'], 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
+    st['ead_plan'] = ead_plan
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': {s: z for z, s, _, _ in zones}[a['source']], 'n': {s: n for _, s, _, n in zones}[a['source']], 'documents': ['a.pdf']}
+    c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
+    now_usual = W('Rien à déposer : « Mettre à jour ce pays » fait le reste.', 'Nothing to deposit: “Update this country” does the rest.', 'Nichts zu hinterlegen: „Dieses Land aktualisieren“ erledigt den Rest.',
+                  'Nada que depositar: «Actualizar este país» hace el resto.')
+    now_none = lambda s: W(f'Accès EAD à configurer : sans lui, « Mettre à jour ce pays » ne lit pas {s}.', f'EAD access to configure: without it, “Update this country” does not read {s}.',
+                           f'EAD-Zugang einzurichten: Ohne ihn liest „Dieses Land aktualisieren“ {s} nicht.', f'Acceso EAD por configurar: sin él, «Actualizar este país» no lee {s}.')
+    count_usual = lambda n: W(f'{n} documents seront lus avec votre accès EAD.', f'{n} documents will be read with your EAD access.', f'{n} Dokumente werden mit Ihrem EAD-Zugang gelesen.', f'{n} documentos se leerán con su acceso EAD.')
+    count_none = lambda n: W(f'{n} documents à lire, une fois votre accès EAD configuré.', f'{n} documents to read, once your EAD access is configured.', f'{n} Dokumente zu lesen, sobald Ihr EAD-Zugang eingerichtet ist.',
+                             f'{n} documentos por leer, cuando su acceso EAD esté configurado.')
+    for cfg in (False, True):
+        plan['cfg'] = cfg
+        c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+        c.wait(1500)
+        for z, s, name, n in zones:
+            c.js(f"document.querySelector('[data-wmap] path[data-zone={z}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+            c.until(f"!!document.querySelector('[data-sheet={z}] [data-ead={s}] [data-ead-count]') && !!document.querySelector('[data-sheet={z}] [data-sheet-now]')", timeout=20000, what=f'the sheet of {z}, its count and its first sentence')
+            c.wait(900)
+            got = [norm(c.text(f'[data-sheet={z}] [data-sheet-now]')), norm(c.text(f'[data-sheet={z}] [data-ead={s}] [data-ead-count]')), c.count(f'[data-sheet={z}] [data-act=sheet-update]:not([disabled])')]
+            want = [norm(now_usual if cfg else now_none(name)), norm((count_usual if cfg else count_none)(n)), 1]
+            c.eq(got, want, f'{z}, ' + ('the access configured (a state of the bench): the usual sentences' if cfg else 'no access: both promises say it') + '; the button is on', what=str(got))
+            if c.lang == 'fr':
+                c.shot(f'L225_{c.width}_fr_{z}_{"avec" if cfg else "sans"}_acces.png')
+
+
+# SOG-0812: the three secondary sources as the launcher lists them (tools/regen/base_sources.py: COMMON, SOURCE_FACTS and labels), none of their files taken; the names the page gives them, in clear
+_L226_SECONDARY = (('openaip', 'auto', ['airspace', 'aerodromes', 'navaids', 'vfr_points'], ['openAIP — export du pays', 'openAIP — country export', 'openAIP — Länderexport', 'openAIP — exportación del país']),
+                   ('mora', 'local', ['mora'], ['MORA calculée (relief, sommets OpenStreetMap, obstacles)', 'Computed MORA (terrain, OpenStreetMap peaks, obstacles)', 'Berechnete MORA (Relief, OSM-Gipfel, Hindernisse)',
+                                                'MORA calculada (relieve, cumbres OSM, obstáculos)']),
+                   ('xplane', 'local', ['airspace', 'navaids', 'points', 'airways', 'mora'], ['X-Plane — données de navigation du simulateur', 'X-Plane — simulator navigation data', 'X-Plane — Navigationsdaten des Simulators',
+                                                                                           'X-Plane — datos de navegación del simulador']))
+_L226_RELIEF = ('Relief', 'Elevation', 'Relief', 'Relieve')
+_L226_XPLANE = ('X-Plane — données de navigation du simulateur', 'X-Plane — simulator navigation data', 'X-Plane — Navigationsdaten des Simulators', 'X-Plane — datos de navegación del simulador')
+_L226_SIX = ('aerodromes', 'airspace', 'airways', 'mora', 'navaids', 'vfr_points')
+
+
+@case('L226', 'Données, the contents that only a secondary source gives, none of its files taken: each of the six lines of the sheet (aerodromes, airspaces, airways, MORA, navaids, VFR points) names the secondary sources '
+      'that give it, never « ? »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0812, point 2 (the ergonomist, 4 Dec 2026): « un « ? » n’est jamais écrit au pilote à la place d’un nom de source » ; « Si oui, la puce la nomme (« aérodromes : openAIP seulement ») »')
+def l226(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            if args.get('zone') == 'rs':
+                its = []
+                for sid, reg, content, label in _L226_SECONDARY:
+                    it = _l89_item(sid, reg, {'state': 'missing'}, (1, 0), (0, 0, 1), ['rs'], 'not-downloaded', None, label)
+                    it.update({'rank': 'secondary', 'rhythm': 'none', 'content': content})
+                    its.append(it)
+                res['items'] = [i for i in res['items'] if i.get('id') not in ('openaip', 'xplane', 'mora')] + its
+                res['zoneView'] = {'zone': 'rs', 'known': True, 'inCoverage': True, 'sources': its, 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []},
+                                   'contents': [{'id': k, 'state': 'secondary-only', 'by': [], 'secondary': []} for k in _L226_SIX]}
+            return res
+        return f
+
+    _l102_open(c, wrap=wrap)
+    c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=rs]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=rs] [data-contents] li')", timeout=20000, what='the sheet of Serbia and its contents')
+    c.wait(900)
+    got = [norm(x) for x in c.js("[...document.querySelectorAll('[data-sheet=rs] [data-contents] li')].map(l => l.textContent)")]
+    openaip, xplane, relief = 'openAIP', _L226_XPLANE[i4], _L226_RELIEF[i4]
+    line = ('{c} : {s} seulement', '{c}: {s} only', '{c}: nur {s}', '{c}: solo {s}')[i4]
+    names = (('aérodromes', 'aerodromes', 'Flugplätze', 'aeródromos'), ('espaces', 'airspaces', 'Lufträume', 'espacios aéreos'), ('voies aériennes', 'airways', 'Luftstraßen', 'aerovías'), ('MORA', 'MORA', 'MORA', 'MORA'),
+             ('aides radio', 'navaids', 'Funknavigationsanlagen', 'radioayudas'), ('points VFR', 'VFR points', 'VFR-Punkte', 'puntos VFR'))
+    who = (openaip, f'{openaip}, {xplane}', xplane, f'{relief}, {xplane}', f'{openaip}, {xplane}', openaip)
+    want = [norm(line.format(c=n[i4], s=s)) for n, s in zip(names, who)]
+    c.eq(got, want, 'six lines, each names the secondary sources that give the content', what=str(got))
+    c.ok(not any('?' in x for x in got), str(got), 'never a « ? »')
+    if c.lang == 'fr':
+        c.js("document.querySelector('[data-sheet=rs] [data-contents]').scrollIntoView({ block: 'center' })")
+        c.shot(f'L226_{c.width}_fr_puces.png')
