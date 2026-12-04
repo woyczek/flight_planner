@@ -7,6 +7,8 @@ MAX_ROWS=10000
 MAX_CHARS=1000000
 MAX_OUTPUT_CHARS=1000000
 MAX_TABLES=128
+_HEADER=re.compile(r'^SALIDA\s+[A-ZÁÉÍÓÚÑ ]+\s+\(([A-Z]{3,5})(\d[A-Z])\)')
+_RUNWAY=re.compile(r'\bPISTA\s+(\d{2}[LRC]?)\b')
 
 
 def _level(unit,value):
@@ -18,6 +20,13 @@ def _level(unit,value):
 def read(rows):
     if not isinstance(rows,(list,tuple)) or len(rows)>MAX_ROWS or any(not isinstance(r,str) for r in rows) or sum(map(len,rows))>MAX_CHARS:
         raise ValueError('departure input bound or type')
+    has_runway=False;headers=0
+    for raw in rows:
+        row=' '.join(raw.split())
+        if _RUNWAY.search(row):has_runway=True
+        if has_runway and _HEADER.match(row):
+            headers+=1
+            if headers>MAX_TABLES:raise ValueError('departure table bound')
     parsed=parse_es_prose(rows);budget=Result('SID',MAX_OUTPUT_CHARS)
     if len(parsed['tables'])>MAX_TABLES:raise ValueError('departure table bound')
     for warning in parsed['warnings']:budget.warn(warning)

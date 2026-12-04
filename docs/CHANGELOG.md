@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix proc_departure_constraints: preflight valid runway-scoped departure headers before building tables; retain the exact 128-table capacity and reject the next header without invoking the prose builder. Invented tests cover normalized headings and a 9999-header page.
 - **Author readers: the delivery contract allows the planned branchings** (AeroDB, case K1352) — nothing is branched and no base is read again.
 - Fix test_procedure_delivery_contract: allow planned Spanish enrichment, Polish significant-point STAR and Italian approach layouts while retaining other registration, geometry, fixture and parallel-base guards. Prove allowed and forbidden substitutions without production wiring.
 - **Author readers, AIXM delivery: the tests of the two fixes run as written** (AeroDB, cases K1399 and K1400).
