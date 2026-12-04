@@ -7921,14 +7921,6 @@
    "closes": "Un commit fix qui borne aussi ce libellé, par exemple [^>]{0,256}>([^<]{0,400})< (0,3 s sur la même page), ou qui refuse une remarque trop longue plutôt que de la perdre : à toi de choisir.",
    "state": "todo",
    "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
-  },
-  {
-   "id": "Q-0222",
-   "file": "tools/airnav_eaip.py (main)",
-   "question": "Le main() de développement suit une redirection vers un autre hôte (urlopen), et son manifeste garde l'adresse demandée, pas celle qui a servi.",
-   "closes": "Un commit fix : main() passe par outbound.opener, comme les autres prises.",
-   "state": "todo",
-   "blocks": "Rien : le lanceur n'appelle pas main()."
   }
  ],
  "paths": {
