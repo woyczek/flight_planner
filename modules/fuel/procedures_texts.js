@@ -59,6 +59,10 @@ export const TX = {
     'teilweise gelesen: Ausflugpunkt und Höhen; Verlauf nicht gelesen, siehe Karte',
     'leída en parte: punto de salida y niveles; trazado no leído, ver la carta'
   ],
+  // SOG-0817 : toute autre fiche lue en partie (une STAR, un ILS, une IAC : procPartial ne vaut que pour le départ britannique)
+  procPartialRest: ['lue en partie : le reste se lit sur la carte', 'read in part: the rest is read on the chart',
+    'teilweise gelesen: der Rest steht auf der Karte', 'leída en parte: el resto se lee en la carta'
+  ],
   procPartialShort: ['en partie', 'in part', 'teilweise', 'en parte'],
   procCycleUnknown: ['cycle inconnu', 'cycle unknown', 'Zyklus unbekannt', 'ciclo desconocido'],
   // SOG-0210 : une fiche lue dans la base de Little Navmap du poste (en mémoire de la page seulement, jamais écrite ni exportée)
@@ -302,18 +306,21 @@ export const TX = {
   procLnm: [' Little Navmap a une base sur ce poste.', ' Little Navmap has a database on this workstation.',
     ' Little Navmap hat eine Datenbank auf diesem Arbeitsplatz.', ' Little Navmap tiene una base en este puesto.'
   ],
-  // lecture réussie avec les comptes du travail (aerodb stats : pages, rejected, dropped, reasons) ; jamais « 0 procédures » seul
-  procFetchedPages: ['{icao} : {n} procédures lues sur {p} pages.{rej}{drop}', '{icao}: {n} procedures read from {p} pages.{rej}{drop}',
-    '{icao}: {n} Verfahren aus {p} Seiten gelesen.{rej}{drop}', '{icao}: {n} procedimientos leídos en {p} páginas.{rej}{drop}'
+  // lecture réussie avec les comptes du travail (aerodb stats : pages, rejected, dropped, reasons) ; jamais « 0 procédures » seul.
+  // SOG-0817 : chaque compte s'accorde avec son nombre par le mécanisme du cadre (frame/lib/plural.js agree : les marques « (s) (n) » du
+  // gabarit, résolues d'après le nombre qui les précède ; jamais à l'écran) — « 1 procédure lue sur 2 pages. 1 page non lue »
+  procFetchedPages: ['{icao} : {n} procédure(s) lue(s) sur {p} page(s).{rej}{drop}',
+    '{icao}: {n} procedure(s) read from {p} page(s).{rej}{drop}',
+    '{icao}: {n} Verfahren aus {p} Seite(n) gelesen.{rej}{drop}', '{icao}: {n} procedimiento(s) leído(s) en {p} página(s).{rej}{drop}'
   ],
-  procRejected: [' {r} pages non lues (motif le plus fréquent : {why}).', ' {r} pages not read (most frequent reason: {why}).',
-    ' {r} Seiten nicht gelesen (häufigster Grund: {why}).', ' {r} páginas no leídas (motivo más frecuente: {why}).'
+  procRejected: [' {r} page(s) non lue(s) (motif le plus fréquent : {why}).', ' {r} page(s) not read (most frequent reason: {why}).',
+    ' {r} Seite(n) nicht gelesen (häufigster Grund: {why}).', ' {r} página(s) no leída(s) (motivo más frecuente: {why}).'
   ],
-  procDropped: [' {d} procédures écartées par le contrôle de géométrie.', ' {d} procedures dropped by the geometry check.',
-    ' {d} Verfahren von der Geometrieprüfung verworfen.', ' {d} procedimientos descartados por el control de geometría.'
+  procDropped: [' {d} procédure(s) écartée(s) par le contrôle de géométrie.', ' {d} procedure(s) dropped by the geometry check.',
+    ' {d} Verfahren von der Geometrieprüfung verworfen.', ' {d} procedimiento(s) descartado(s) por el control de geometría.'
   ],
-  procFetched: ['{icao} : {n} procédures lues.', '{icao}: {n} procedures read.', '{icao}: {n} Verfahren gelesen.',
-    '{icao}: {n} procedimientos leídos.'
+  procFetched: ['{icao} : {n} procédure(s) lue(s).', '{icao}: {n} procedure(s) read.', '{icao}: {n} Verfahren gelesen.',
+    '{icao}: {n} procedimiento(s) leído(s).'
   ],
   procKinds: {
     rwy: ['piste', 'runway', 'Piste', 'pista'],
