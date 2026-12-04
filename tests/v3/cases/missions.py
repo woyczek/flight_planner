@@ -18074,7 +18074,8 @@ def n304(c):
     tc = norm(c.text(row('X-906A', 'convoyage')))
     c.ok(norm('pour QUA, vers LFRN') in tc and norm('Préparer ce convoyage') in tc, tc, 'the convoy order: for whom, where to, its gesture')
     c.ok(c.doc(BOOK).get('read_at') == read_before, c.doc(BOOK), 'the list writes nothing')
-    c.js(f"document.querySelector('{G}').scrollIntoView({{block: 'start'}})")
+    # the head of the first card under the frame's sticky header (its mark « ordre modifié » in the capture)
+    c.js(f"(() => {{ document.querySelector('{G}').scrollIntoView({{block: 'start'}}); scrollBy(0, -96) }})()")
     c.shot(f'N304_{c.design}_{c.width}_{c.lang}_list.png')
     # (3) the sheet: ONLY the envelope closes again, with its sentence; opening it writes a new « lu »
     c.tap(f'{M} [data-list] [data-id="X-905A"]')
