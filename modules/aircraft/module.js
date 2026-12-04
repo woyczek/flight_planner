@@ -182,14 +182,14 @@ const TX = {
 const REG_DATA_HREF = '?app=maintenance#data?registry=1';
 const STYLE = `[data-module="aircraft"] .ac-head{align-items:center;gap:8px}
 [data-module="aircraft"] .ac-head{flex-wrap:wrap} /* « Ajouter » suit l'en-tête dans son flux, jamais seul à droite (SOG-0190) */
-[data-module="aircraft"] .ac-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;min-height:44px;text-align:left}
+[data-module="aircraft"] .ac-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;min-height:var(--sog-touch);text-align:left}
 [data-module="aircraft"] .ac-group{position:relative;border:0;padding:0;margin:0 0 12px;display:grid;gap:4px}
 [data-module="aircraft"] .ac-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} /* SOG-0490 : hauteur réservée, même vide */
 [data-module="aircraft"] .ac-sug[hidden]{display:none} /* SOG-0313 : fermée, la liste ne laisse ni cadre ni ombre sous le champ */
 [data-module="aircraft"] .ac-sug{position:absolute;left:0;right:0;max-width:26em;z-index:30;display:grid;gap:0;margin:0;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius);box-shadow:var(--sog-shadow)}
-[data-module="aircraft"] .fu-sugitem{display:block;width:100%;min-height:44px;text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
+[data-module="aircraft"] .fu-sugitem{display:block;width:100%;min-height:var(--sog-touch);text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
 [data-module="aircraft"] .fu-sugitem:last-child{border-bottom-width:0}
-[data-module="aircraft"] .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
+[data-module="aircraft"] .fu-sugitem[aria-selected="true"]{background:var(--sog-row-on-bg);box-shadow:var(--sog-row-on-mark)}
 [data-module="aircraft"] .ac-group>legend{font-weight:600;padding:0;margin-bottom:4px}
 /* SOG-0635 : la fiche en lecture — le titre (le nom, l'immatriculation, le code plus petit), puis ce que le formulaire sait, libellé au-dessus de sa valeur */
 [data-module="aircraft"] .ac-title{margin:0 0 8px;font-size:var(--sog-size-l,1.25rem)}
