@@ -10334,6 +10334,55 @@ def f394(c):
     c.eq(len(st['keys']), len(set(st['keys'])), 'no space drawn twice', what='keys')
     c.shot(f'F394_standard_{c.width}_fr_other_layer.png')
 
+# ------------------------------------------------------------------------------------------------------ F396
+# the profile of the sheet drawn again on a canvas of its own (the drawer of the Map), the rows tinted red on the column of the middle of
+# the R (the outline and the pale fill of an R: red above green, green = blue; the route is purple, the other spaces blue)
+_F396_JS = """() => { const S = window.__mp.S, d = S.prof, c = d.crossed.find(x => x.a.name === 'R 99 TEST'); if (!c) return null;
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
+  const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 400);
+  const g = MapsProfile.draw(ctx, d, { W: 600, H: 400, scale: 1 }), n = d.samples.length - 1, mid = (c.i0 + c.i1) / 2;
+  const x = Math.round(g.padL + (600 - g.padL - g.padR) * mid / n), rows = [];
+  for (let y = 0; y < 400; y++) { const p = ctx.getImageData(x, y, 1, 1).data; if (p[0] - p[1] >= 10 && Math.abs(p[1] - p[2]) <= 6) rows.push(y) }
+  const Y = ft => g.padT + (400 - g.padT - g.padB) * (1 - (Math.min(Math.max(ft, g.bottom), g.top) - g.bottom) / (g.top - g.bottom));
+  return { lon0: d.samples[c.i0].lon, lon1: d.samples[c.i1].lon, rows: rows.length ? [Math.min(...rows), Math.max(...rows)] : null,
+    ytop: Y(g.top), y0: Y(Math.max(0, g.bottom)), lower: c.a.lower, upper: c.a.upper } }"""
+
+
+@case('F396', 'An R from the surface to the ceiling (R 99 TEST of the common base, SFC → UNL) is on the profile over its whole height and a numbered line of the list of a point, never « Aussi ici »', 'D',
+      tags=('maps', 'profile', 'sheet'), designs=('standard',), night=False, screens=True,
+      rule='SOG-0801 (the ergonomist, 4 Dec 2026, choice (a): a safety information the profile kept silent): the rule of 25 Oct « pas d\'espace de la surface au plafond » (SiaAero.surfaceToCeiling) keeps setting aside the SIV, the FIR, the UIR, the control sectors and any other space from SFC to UNL, EXCEPT the family of the layer « Zones D / R / P » (its types read in layers.js, never copied): such an R, D or P is on the profile over the whole height and on a numbered line of the list')
+def f396(c):
+    # the common base (lib.aero_docs): R 99 TEST, SFC → UNL, 44.6°N … 45.2°N, 2.0°E … 2.8°E, across the route of _awy_flight (45°N); and an
+    # invented TMA east of the middle of the R (the measure of its height stays on the R alone), so that the point tapped holds two spaces: the list, not the sheet of a lone space
+    tma = {'type': 'TMA', 'cls': 'D', 'name': 'TESTVILLE 4', 'key': 'XXT4', 'lower': '1500', 'upper': 'FL065', 'src': 'sia', 'publisher': 'SIA',
+           'rings': [[[44.5, 2.5], [44.5, 2.9], [45.1, 2.9], [45.1, 2.5], [44.5, 2.5]]]}
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=[tma], wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && (window.__mp.S.profAirspaces || []).some(a => a.name === 'R 99 TEST'))", timeout=15000,
+            what='the profile has read the common base')
+    c.wait(800)
+    r = c.js(_F396_JS)
+    c.ok(r is not None, 'crossed: ' + str(c.js("() => window.__mp.S.prof.crossed.map(x => x.a.name)")),
+         'R 99 TEST (SFC → UNL) is on the profile (red before: left out by the rule « de la surface au plafond »)')
+    c.ok(1.9 <= r['lon0'] <= 2.1 and 2.7 <= r['lon1'] <= 2.9, f'from {r["lon0"]:.2f}° to {r["lon1"]:.2f}°', 'its band covers the route from 2°00\'E to 2°48\'E')
+    c.eq([r['lower'], r['upper']], ['SFC', 'UNL'], 'its limits as published', what='limits')
+    c.ok(r['rows'] and r['rows'][0] <= r['ytop'] + 3 and r['rows'][1] >= r['y0'] - 3,
+         f'red rows {r["rows"]}, top of the scale {r["ytop"]:.0f}, ground {r["y0"]:.0f}', 'drawn over the whole height of the profile, from the ground to the top')
+    c.shot(f'F396_standard_{c.width}_fr_profile.png')
+    # the list of a point inside it, far enough from the route for a finger (a tap near the route is a tap on the route): a numbered line « R 99 TEST · SFC → UNL », nothing on « Aussi ici »
+    _held_click(c, lambda: xy(c, 44.65, 2.6), "() => document.querySelectorAll('.mp-lv-list li[data-i]').length >= 2", 'the list of the two spaces at this point')
+    c.wait(600)
+    li = c.js("""() => [...document.querySelectorAll('.mp-lv-list li')].map(l => [(l.querySelector('.mp-lv-n') || {}).textContent || '',
+      (l.querySelector('.mp-lv-name') || {}).textContent || '', ((l.querySelector('.mp-lv-lim') || {}).textContent || '').replace(/\\s+/g, ' ').trim()])""")
+    row = [x for x in li if x[1] == 'R 99 TEST']
+    c.ok(row and row[0][0].strip().isdigit(), str(li), 'R 99 TEST is a numbered line of the list')
+    c.eq(row[0][2] if row else None, 'SFC → UNL', 'its levels, written by the one writer', what='levels')
+    also = c.js("() => (document.querySelector('details.mp-lv-also') || {}).textContent || ''")
+    c.ok('99' not in also, also, 'never on the line « Aussi ici »')
+    c.shot(f'F396_standard_{c.width}_fr_list.png')
+
 # ------------------------------------------------------------------------------------------------------ F395
 @case('F395', 'The profile keeps a big space around a short route: its contour has no vertex near the route, it covers it', 'D',
       tags=('maps', 'profile'), designs=('standard',), night=False, screens=True,
