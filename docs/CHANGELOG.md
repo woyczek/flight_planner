@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Vertical profile of the V2 screens: an empty floor is written « ? » too** (SOG-0802, case D362; `shared/carto/vertical_profile.js`). A floor the base does not carry was written « SFC »; « SFC » now appears only when the base writes it, and a space without any limit reads « ? – ? ». Its band is drawn as before.
 - **Cases K1333 to K1352** (AeroDB): the test files of the procedure readers of the author, group 1, run in the suite of the repository, one case per file, as their author wrote them; the map of the case domains names the new modules.
 - Invented departure pages must succeed at both input limits together (10000 rows and 1000000 characters) and refuse one extra row or character. The real 128-table capacity must retain 128 distinct procedures and their scoped unread-prose warnings, then refuse the 129th table. These cases use the actual constants and preserve the reader-only envelope without manufacturing positions or a path.
 - Route and per-route leg capacities are independent: invented pages must succeed with exactly 128 distinct routes, and separately with 256 retained legs in one route, then raise ValueError on the 129th route or 257th leg. These proofs use the actual limits, not patched smaller constants; positions stay unknown when no coordinates are printed. The exact input-size boundary and one beyond remain independently proved.

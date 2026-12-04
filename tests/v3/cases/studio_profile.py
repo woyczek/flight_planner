@@ -2,7 +2,7 @@
 
 Rules covered
   * D358 a space is in the cut when its outline touches the box of the route or holds it, with or without a corner near the route (SOG-0800).
-  * D362 the cut leaves no space out for going from the surface to unlimited, and an empty ceiling is written « ? », never « UNL » (SOG-0802).
+  * D362 the cut leaves no space out for going from the surface to unlimited, and an empty limit is written « ? »: never « UNL » for a ceiling, never « SFC » for a floor (SOG-0802).
 The Map of the V3 has its own copy (modules/maps/lib/vertical_profile.js) and its own cases.
 """
 from lib import case
@@ -66,17 +66,20 @@ _LABELS_JS = r"""async (arg) => {
 }"""
 
 
-@case('D362', 'The cut of the studio keeps a space that goes from the surface to unlimited, of any type its display profile ticks, and writes an empty ceiling « ? », never « UNL »; a written limit '
-      'is copied as it is, an empty floor stays « SFC », and nothing is written when the profile hides the limits', 'D', tags=('maps',), designs=('standard',), night=False, screens=False,
-      rule='SOG-0802 (4 Dec 2026): the V2 copy of the profile leaves no space out for its pair of limits; « Un plafond vide s’écrit « ? », jamais « UNL » »')
+@case('D362', 'The cut of the studio keeps a space that goes from the surface to unlimited, of any type its display profile ticks, and writes an empty limit « ? », never « UNL » for a ceiling nor '
+      '« SFC » for a floor; a written limit, « SFC » and « UNL » included, is copied as it is, and nothing is written when the profile hides the limits', 'D', tags=('maps',), designs=('standard',),
+      night=False, screens=False,
+      rule='SOG-0802 (4 Dec 2026): the V2 copy of the profile leaves no space out for its pair of limits; « Un plafond vide s’écrit « ? », jamais « UNL » »; then (the ergonomist) an empty floor « ? » '
+           'as well, « SFC » only when the base writes it')
 def d362(c):
-    # five spaces side by side along an invented route, each over its own stretch so that no label hides another
-    sets = [('CTA', 'OPEN', 'SFC', 'UNL'), ('D', 'ROOF', 'SFC', 'UNL'), ('SIV', 'NOTOP', '1500 ft AMSL', ''), ('CTR', 'NONE', '', ''), ('R', 'PLAIN', '800 ASFC', 'FL 195')]
+    # six spaces side by side along an invented route, each over its own stretch so that no label hides another
+    sets = [('CTA', 'OPEN', 'SFC', 'UNL'), ('D', 'ROOF', 'SFC', 'UNL'), ('SIV', 'NOTOP', '1500 ft AMSL', ''), ('CTR', 'NONE', '', ''), ('R', 'PLAIN', '800 ASFC', 'FL 195'),
+            ('D', 'NOBASE', '', 'FL 100')]
     spaces = [{'type': ty, 'name': name, 'lower': lo, 'upper': up, 'rings': [_box(44.9, 45.1, 2.02 + k * .2, 2.18 + k * .2)]} for k, (ty, name, lo, up) in enumerate(sets)]
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
-    got = c.js(_LABELS_JS, {'route': [{'lat': 45.0, 'lon': 2.0, 'name': 'AAA'}, {'lat': 45.0, 'lon': 3.0, 'name': 'BBB'}], 'airspaces': spaces, 'types': ['CTA', 'D', 'SIV', 'CTR', 'R']})
-    every = ['NONE', 'NOTOP', 'OPEN', 'PLAIN', 'ROOF']
+    got = c.js(_LABELS_JS, {'route': [{'lat': 45.0, 'lon': 2.0, 'name': 'AAA'}, {'lat': 45.0, 'lon': 3.2, 'name': 'BBB'}], 'airspaces': spaces, 'types': ['CTA', 'D', 'SIV', 'CTR', 'R']})
+    every = ['NOBASE', 'NONE', 'NOTOP', 'OPEN', 'PLAIN', 'ROOF']
     c.eq((got['chosen'], got['crossed']), (every, every), 'no space is left out, neither by the choice of the profile nor by the cut, surface to unlimited and without any limit included', what=str(got['crossed']))
-    c.eq(got['under'], {'OPEN': 'SFC – UNL', 'ROOF': 'SFC – UNL', 'NOTOP': '1500 ft AMSL – ?', 'NONE': 'SFC – ?', 'PLAIN': '800 ASFC – FL 195'},
-         'under each name: the written limits as they are, an empty ceiling « ? »', what=str(got['under']))
+    c.eq(got['under'], {'OPEN': 'SFC – UNL', 'ROOF': 'SFC – UNL', 'NOTOP': '1500 ft AMSL – ?', 'NONE': '? – ?', 'PLAIN': '800 ASFC – FL 195', 'NOBASE': '? – FL 100'},
+         'under each name: the written limits as they are, an empty one « ? »', what=str(got['under']))
     c.eq(got['bare'], [], 'limits hidden by the profile: no pair of limits is written', what=str(got['bare']))
