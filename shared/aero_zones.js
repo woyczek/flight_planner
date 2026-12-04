@@ -362,10 +362,10 @@
         'benannte Punkte der ENR 4.4; als NIL veröffentlichte Strecken (ENR 3.1, 3.2, 3.3)',
         'puntos designados de la ENR 4.4; rutas publicadas NIL (ENR 3.1, 3.2, 3.3)'),
       howto: L4(
-        'Les documents de la Lituanie se lisent avec votre accès EAD, à votre geste ; le bouton viendra avec l’écran des sources. Vérifiez l’édition auprès du fournisseur.',
-        'The documents of Lithuania are read with your EAD access, by your gesture; the button comes with the screen of the sources. Check the edition with the publisher.',
-        'Die Dokumente Litauens werden mit Ihrem EAD-Zugang auf Ihre Geste hin gelesen; die Schaltfläche kommt mit dem Bildschirm der Quellen. Prüfen Sie die Ausgabe beim Herausgeber.',
-        'Los documentos de Lituania se leen con su acceso EAD, por su gesto; el botón llegará con la pantalla de las fuentes. Compruebe la edición con el editor.'
+        'Les documents de la Lituanie se lisent avec votre accès EAD : dans Données, « Mettre à jour ce pays ». Vérifiez l’édition auprès du fournisseur.',
+        'The documents of Lithuania are read with your EAD access: in Data, “Update this country”. Check the edition with the publisher.',
+        'Die Dokumente Litauens werden mit Ihrem EAD-Zugang gelesen: in Daten, „Dieses Land aktualisieren“. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Los documentos de Lituania se leen con su acceso EAD: en Datos, «Actualizar este país». Compruebe la edición con el editor.'
       ),
       licence: 'Oro navigacija (usage personnel)',
       personal: 'licence',
@@ -575,6 +575,7 @@
       src: 'natsData',
       link: 'https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/',
       downloads: 'EG_*_DS_*_XML.zip', // ZIP NATS (AIP, obstacles, zones drones) pris dans Téléchargements par « Déposer les fichiers… »
+      drop: 'xml', // SOG-0808: the V2 maintenance panel keeps only the XML files of a drop; it draws its drop button for a source that says so here, and sends every other one to Data
       howto: L4(
         'Inscription gratuite sur le site de NATS, puis télécharger le « UK ICAO AIP Dataset » (AIXM 5.1) et le déposer dans data/sia/zones/gb/. À refaire à chaque cycle AIRAC.',
         'Free registration on the NATS website, then download the “UK ICAO AIP Dataset” (AIXM 5.1) and drop it into data/sia/zones/gb/. To redo at each AIRAC cycle.',
