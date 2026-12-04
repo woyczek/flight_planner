@@ -1,7 +1,7 @@
 // V3 frame/lib (propriétaire : maps, Features SOG ; relu par V3 Frame) — l'ÉCRIVAIN UNIQUE d'une limite verticale à l'écran
 // (SOG-0785, l'ergonome le 03/12/2026). Une limite s'écrit d'une seule façon dans toute la suite : « FL100 », « 2000 ft ASFC »,
-// « 2000 ft AMSL » (la référence est toujours écrite), « 600 m AMSL » (l'unité publiée est gardée), « SFC », « UNL » ; aucun
-// séparateur de milliers. Un plancher et son plafond s'écrivent avec une flèche : « SFC → 2000 ft ASFC » (jamais la barre « | »).
+// « 2000 ft AMSL » (la référence est toujours écrite), « 600 m AMSL » (l'unité publiée est gardée), « SFC », « UNL », « ? » (un
+// plafond non publié) ; aucun séparateur de milliers. Un plancher et son plafond s'écrivent avec une flèche : « SFC → 2000 ft ASFC » (jamais la barre « | »).
 // On corrige l'écran, jamais la base : la valeur lue reste celle d'AeroDB (lecture des hauteurs : modules/maps/lib/aero_symbols.js).
 // Script classique sans dépendance (la Carte le charge avant ses scripts classiques render*.js, et ses bancs de test par une balise) :
 // il pose window.SogVlimit ; un module ES le lit après `import '…/frame/lib/vlimit.js'`. Code pur : ni page, ni stockage.
@@ -23,15 +23,18 @@
   const flOf = v => `FL${String(Math.round(+v)).padStart(3, '0')}`;
 
   /** Une limite de la base (une chaîne du SIA : « 1500 ft ASFC », « 800 ASFC », « FL 95 », « 2000 », « 300 M », « SFC », « UNL »…)
-   *  écrite à l'écran. Vide, SFC ou GND → « SFC » ; UNL ou FL999 → « UNL » ; un texte qu'elle ne sait pas lire est rendu tel quel
+   *  écrite à l'écran ; upper : vrai (et lui seul) pour un plafond. SFC ou GND → « SFC » ; vide → « SFC » pour un plancher, « ? » pour un
+   *  plafond : non publié, ce n'est pas la surface (SOG-0801, l'ergonome, 04/12 : « D 91 FLAT · SFC → SFC » pour une zone sans limites
+   *  publiées) ; UNL ou FL999 → « UNL » ; un texte qu'elle ne sait pas lire est rendu tel quel
    *  (en capitales, espaces réduits, RAW signes au plus), jamais inventé. La lecture va jusqu'à la FIN du texte (V3 Frame, 03/12) :
    *  « 1000 FT ABOVE GND », « 3000 FT STD », « 1 000 FT AMSL » ne sont pas lus en entier, ils sont rendus tels quels — jamais une
    *  référence supposée. */
   const RAW = 40;
 
-  function limitText(v) {
+  function limitText(v, upper) {
     const t = String(v ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
-    if (!t || /^(SFC|GND)$/.test(t)) return 'SFC';
+    if (!t) return upper === true ? '?' : 'SFC';
+    if (/^(SFC|GND)$/.test(t)) return 'SFC';
     if (/^(UNL|UNLTD|UNLIMITED)$/.test(t) || /^FL\s*999$/.test(t)) return 'UNL';
     let m = /^FL\s*(\d{1,3})$/.exec(t);
     if (m) return flOf(m[1]);
@@ -43,7 +46,7 @@
   }
 
   /** Un plancher et son plafond : « SFC → 2000 ft ASFC ». */
-  const pair = (lo, up) => `${limitText(lo)} → ${limitText(up)}`;
+  const pair = (lo, up) => `${limitText(lo)} → ${limitText(up, true)}`;
 
   /** Une borne déjà lue par le moteur de route (SOG-0779 : { kind: 'sfc' | 'ft' | 'fl' | 'col', value }) ; upper : vrai pour un
    *  plafond. ft → « 11000 ft », SANS référence : le moteur n'en connaît pas (AeroDB, 03/12 : aucun lecteur ne la garde, et le lecteur
