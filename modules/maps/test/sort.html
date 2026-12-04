@@ -73,10 +73,21 @@
       lower: 'SFC',
       upper: 'UNL'
     }));
-    ck('surfaceToCeiling : plancher illisible, plafond vide', A.surfaceToCeiling({
+    // SOG-0801 : hors de la famille D / R / P, des limites illisibles écartent l'espace ; une R aux limites illisibles est gardée
+    ck('surfaceToCeiling : plancher illisible, plafond vide (CTA)', A.surfaceToCeiling({
+      type: 'CTA',
+      lower: '',
+      upper: ''
+    }));
+    ck('surfaceToCeiling : R aux limites illisibles gardée (SOG-0801)', !A.surfaceToCeiling({
       type: 'R',
       lower: '',
       upper: ''
+    }));
+    ck('surfaceToCeiling : R de SFC à UNL gardée (SOG-0801)', !A.surfaceToCeiling({
+      type: 'R',
+      lower: 'SFC',
+      upper: 'UNL'
     }));
     ck('surfaceToCeiling : TMA SFC à FL065 gardée', !A.surfaceToCeiling({
       type: 'TMA',
