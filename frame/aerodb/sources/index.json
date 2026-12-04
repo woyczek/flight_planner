@@ -274,6 +274,29 @@
    "hand": "fallback"
   },
   {
+   "id": "hungarocontrol",
+   "zone": "hu",
+   "kind": "enr",
+   "publisher": "HungaroControl",
+   "country": "HUNGARY",
+   "state": [
+    "Hongrie",
+    "Hungary",
+    "Ungarn",
+    "Hungría"
+   ],
+   "contents": [
+    "points"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "ead"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "lfv",
    "zone": "se",
    "kind": "enr",

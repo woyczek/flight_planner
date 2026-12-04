@@ -375,6 +375,31 @@
       content: ['points'],
       age: 'file'
     },
+    // Hungary (the documents of the EAD library, read with the EAD access of the user by a gesture): the FRA points of ENR 4.4.1; the route sections 3.1, 3.2 and 3.3 and ENR 4.4 are read as published NIL; the set stays local, never published.
+    hungarocontrol: {
+      kind: 'manual',
+      readable: true,
+      label: L4('HungaroControl - AIP HUNGARY', 'HungaroControl - AIP HUNGARY', 'HungaroControl - AIP HUNGARY',
+        'HungaroControl - AIP HUNGARY'),
+      gives: L4(
+        'points FRA de l’ENR 4.4.1 ; publiés NIL : les routes (ENR 3.1, 3.2, 3.3) et les points désignés de l’ENR 4.4',
+        'FRA points of ENR 4.4.1; published NIL: the routes (ENR 3.1, 3.2, 3.3) and the designated points of ENR 4.4',
+        'FRA-Punkte der ENR 4.4.1; als NIL veröffentlicht: die Strecken (ENR 3.1, 3.2, 3.3) und die benannten Punkte der ENR 4.4',
+        'puntos FRA de la ENR 4.4.1; publicados NIL: las rutas (ENR 3.1, 3.2, 3.3) y los puntos designados de la ENR 4.4'),
+      howto: L4(
+        'Les documents de la Hongrie se lisent avec votre accès EAD : dans Données, « Mettre à jour ce pays ». Vérifiez l’édition auprès du fournisseur.',
+        'The documents of Hungary are read with your EAD access: in Data, “Update this country”. Check the edition with the publisher.',
+        'Die Dokumente Ungarns werden mit Ihrem EAD-Zugang gelesen: in Daten, „Dieses Land aktualisieren“. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Los documentos de Hungría se leen con su acceso EAD: en Datos, «Actualizar este país». Compruebe la edición con el editor.'
+      ),
+      licence: 'HungaroControl (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points'],
+      age: 'file'
+    },
     // Czech Republic and Slovakia (the ENR 3.2 PDF dropped by hand, the family interleaved_rnav; the part of the branch of the user v3-central-enr, SOG-0745)
     anscr: {
       kind: 'manual',
@@ -797,6 +822,7 @@
     cz: ['anscr'],
     sk: ['lps'],
     si: ['sloveniacontrol'],
+    hu: ['hungarocontrol'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']
   };

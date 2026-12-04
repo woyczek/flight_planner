@@ -1241,6 +1241,41 @@
       'Uso personal: el conjunto se queda en este equipo, nunca se publica.'
     ]
   }, {
+    id: 'hungarocontrol',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of anslt: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: false,
+    no: null,
+    status: 'used',
+    n: ['HungaroControl (AIP Hongrie)', 'HungaroControl (Hungary AIP)', 'HungaroControl (AIP Ungarn)',
+      'HungaroControl (AIP Hungría)'
+    ],
+    url: 'https://www.ead.eurocontrol.int/',
+    gives: [
+      'Les points FRA de l’ENR 4.4.1 de la Hongrie ; ses routes (ENR 3.1, 3.2, 3.3) et les points désignés de son ENR 4.4 sont publiés NIL. Lus avec votre accès EAD, à votre geste.',
+      'The FRA points of ENR 4.4.1 of Hungary; its routes (ENR 3.1, 3.2, 3.3) and the designated points of its ENR 4.4 are published NIL. Read with your EAD access, by your gesture.',
+      'Die FRA-Punkte der ENR 4.4.1 Ungarns; seine Strecken (ENR 3.1, 3.2, 3.3) und die benannten Punkte seiner ENR 4.4 sind als NIL veröffentlicht. Mit Ihrem EAD-Zugang auf Ihre Geste hin gelesen.',
+      'Los puntos FRA de la ENR 4.4.1 de Hungría; sus rutas (ENR 3.1, 3.2, 3.3) y los puntos designados de su ENR 4.4 están publicados NIL. Leídos con su acceso EAD, por su gesto.'
+    ],
+    pub: 'HungaroControl',
+    credit: ['Source : HungaroControl (AIP Hongrie, EAD)', 'Source: HungaroControl (AIP Hungary, EAD)',
+      'Quelle: HungaroControl (AIP Ungarn, EAD)', 'Fuente: HungaroControl (AIP Hungría, EAD)'
+    ],
+    localOnly: true,
+    lic: ['Usage personnel : le jeu reste sur ce poste, jamais publié.',
+      'Personal use: the set stays on this workstation, never published.',
+      'Persönliche Nutzung: der Datensatz bleibt auf diesem Rechner, nie veröffentlicht.',
+      'Uso personal: el conjunto se queda en este equipo, nunca se publica.'
+    ]
+  }, {
     id: 'anscr',
     rhythm: 'editions',
     group: 'base',

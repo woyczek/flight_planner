@@ -11,6 +11,7 @@ Rules covered
   * K1271 to K1277 the author's files on readers that the branch already holds (their rules are also written as cases of their own, ported test by test; these
     cases take the author's files as he wrote them, and what he adds to them later).
   * K1315 the source vector traces of a VFR chart (`tools/vfr_source_traces.py`, nothing registers it) and the reference line of its invented page.
+  * K1327 the Hungarian profile of FRA points (`frame/aerodb/sources/hungarocontrol.json`) on its invented pages.
 """
 import re
 import shutil
@@ -104,3 +105,9 @@ def ka10(c):
     with tempfile.TemporaryDirectory() as tree:
         shutil.copytree(ROOT / 'tests' / 'fixtures' / 'vfr_source_traces', Path(tree) / 'vfr_source_traces')
         c.eq(proc_readers.fixture_problems(tree, readers=[{'fixtures': ('vfr_source_traces',)}]), [], 'every invented page has its reference line, every line its page', what='references')
+
+
+@case('K1327', 'Author tests, as written: the Hungarian profile of FRA points through the registered family of the headed packages (five documents, the route sections published NIL)', 'K', static=True,
+      tags=('airways-readers', 'author-tests'), rule='SPEC, « Headed NIL/FRA source profile (hungarocontrol) »; § 5 octies, « Tests »; invented pages only: the reading of the real edition stays the user\'s gesture')
+def ka11(c):
+    run(c, 'test_hungarocontrol_profile.py', 12)
