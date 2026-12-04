@@ -302,6 +302,7 @@ RULES = [
     ('tools/regen_jobs.py', ['I8', 'I'], "the launcher's jobs base (Data module)"),
     ('tools/launch.py', ['I8', 'A12', 'A29', 'I'], 'the launcher: its routes, Settings, the client of the frame'),
     ('tools/pdf_guard.py', ['K', 'I'], 'The guard of every PDF read by a bounded child: shared by the wired readers (ENR deposits and EAD, procedures, VAC)'),
+    ('tools/faa_nasr.py', ['K54', 'K131', 'K153', 'K166', 'K184', 'K286', 'K501', 'K717', 'I'], 'the FAA NASR tool: the cases that import it'),
     ('tools/**', ['I'], 'tooling'),
     ('tests/**', ['I'], 'tooling'),
     ('.github/**', ['I'], 'tooling'),

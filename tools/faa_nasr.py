@@ -9,7 +9,7 @@ Les limites : l'altitude minimale en route (MEA) est la limite basse, l'altitude
 voie par voie, pas en un champ simple ; non lu.
 
 Licence : domaine public (publication de la FAA : « free of use and redistribute », décision de l'utilisateur du 10 nov. 2026). Les adresses des jeux sont CALCULÉES ici (nfdc.faa.gov, https, chemin fixe) et jamais prises de la page ; la date du cycle en vigueur est lue sur la page de l'abonnement
-(« Current Subscription effective … »). Bibliothèque standard seulement. Appelé par tools/aero_fetch.py (fournisseur « faa », couche « nasr »). Essai : python tools/faa_nasr.py [dossier de sortie].
+(« Current Subscription effective … »). Bibliothèque standard seulement. Appelé par tools/aero_fetch.py (fournisseur « faa », couche « nasr »). Essai : python tools/faa_nasr.py [dossier de sortie] (le GeoJSON et son manifeste).
 """
 import csv
 import datetime
@@ -32,6 +32,7 @@ INNER_MEMBER = re.compile(r'CSV_Data/\d{2}_[A-Z][a-z]{2}_\d{4}_CSV\.zip\Z', re.A
 INNER_MAX = 128 * 1024 * 1024        # ce zip fait 20 Mo aujourd'hui
 MEMBER_MAX = 64 * 1024 * 1024        # un fichier CSV décompressé : 11 Mo aujourd'hui (FIX_BASE)
 MAX_FEATURES = 400_000
+PAGE_MAX = 4 * 1024 * 1024           # la page de l’abonnement, lue par l’essai (main) ; un jeu CSV y est plafonné par INNER_MAX
 NAME = 'faa_nasr'
 
 
@@ -239,17 +240,35 @@ def convert(fix_zip, awy_zip, nav_zip, issue):
 
 
 def main(argv=None):
-    """Essai : lit l'abonnement en vigueur sur le réseau et écrit le GeoJSON dans le dossier donné (défaut : le dossier courant)."""
+    """Essai : lit l'abonnement en vigueur sur le réseau et écrit le GeoJSON dans le dossier donné (défaut : le dossier courant), avec son manifeste (faa_nasr.manifest.json) : pour chaque réponse,
+    l'adresse demandée, celle qui a servi, l'empreinte et la taille. Les requêtes passent par outbound.opener : une redirection n'est suivie que sur le même hôte et jamais vers http ; chaque
+    réponse est plafonnée ; une lecture refusée n'écrit rien."""
+    import hashlib
     import urllib.request
+    import outbound
+    network = outbound.opener(what='FAA NASR development run')
     argv = list(sys.argv[1:] if argv is None else argv)
-    get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SOG-launcher-test'}), timeout=120).read()
-    issue = current_cycle(get(PAGE).decode('utf-8', 'replace'))
+    served = []
+
+    def get(asked, limit):
+        with network.open(urllib.request.Request(asked), timeout=120) as response:
+            actual = response.geturl()
+            raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError('réponse plus grosse qu’attendu : lecture refusée')
+        served.append({'url': actual, 'requestedUrl': asked, 'name': asked.rstrip('/').rsplit('/', 1)[-1], 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)})
+        return raw
+
+    issue = current_cycle(get(PAGE, PAGE_MAX).decode('utf-8', 'replace'))
     if not issue:
         sys.exit('cycle en vigueur introuvable sur la page du NASR')
-    g, n, m = convert(get(url('FIX', issue)), get(url('AWY', issue)), get(url('NAV', issue)), issue)
-    path = os.path.join(argv[0] if argv else '.', NAME + '.geojson')
+    g, n, m = convert(*[get(url(kind, issue), INNER_MAX) for kind in KINDS], issue)
+    folder = argv[0] if argv else '.'
+    path = os.path.join(folder, NAME + '.geojson')
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(g, f, separators=(',', ':'))
+    with open(os.path.join(folder, NAME + '.manifest.json'), 'w', encoding='utf-8') as f:
+        json.dump({'issue': issue, 'files': served}, f, indent=1)
     print(f'{path} : {n} points, {m} tronçons (cycle du {issue})')
 
 
