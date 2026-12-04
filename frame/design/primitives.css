@@ -524,6 +524,19 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]):has(> .f-sortbtn) {
   box-shadow: 0 3px 0 0 var(--sog-accent)
 }
 
+/* ---- ligne tronquée (.f-ellip : une ligne, points de suspension) et liste sans puces (.f-bare) (SOG-0117) : les trois déclarations
+   que les modules recopiaient ; ce qui varie d'un usage à l'autre (display, min-width, hauteur) reste au module */
+.f-ellip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+.f-bare {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+
 /* ---- tuiles de chiffres */
 .f-tiles {
   display: grid;
@@ -902,7 +915,7 @@ html.f-land .f-sheet[data-sheet="expanded"] .f-sheet-head .f-sheet-grip::after {
   border-radius: min(50%, calc(var(--sog-radius) * 22));
   background: color-mix(in srgb, var(--sog-surface) 92%, transparent);
   color: var(--sog-fg);
-  box-shadow: 0 2px 8px #0000002e;
+  box-shadow: var(--sog-shadow-float);
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation

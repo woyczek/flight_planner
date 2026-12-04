@@ -41,6 +41,23 @@
   --sog-proc-8: #c62828
 }
 
+/* ---- jetons dérivés (SOG-0117) : la même expression que celle que les modules écrivaient en dur, recalculée là où un design
+   est posé (sur <html> ou sur un bloc de démonstration), pour suivre l'accent et la surface de ce design. Valeur calculée égale
+   à la valeur en dur dans les huit designs, de jour et de nuit (mesuré).
+   --sog-accent-wash : lavis de l'accent sur ce qui est dessous (survol, ligne marquée) ;
+   --sog-accent-tint : accent mêlé à la surface (bouton enfoncé posé sur une carte) ;
+   --sog-shadow-float : ombre d'un bouton flottant sur une carte (la même dans tous les designs : la carte demande la
+     séparation, même où --sog-shadow vaut none) ;
+   --sog-row-on-bg, --sog-row-on-mark : ligne choisie d'une liste (fond, et trait d'accent à gauche en ombre intérieure). */
+:root,
+[data-design] {
+  --sog-accent-wash: color-mix(in srgb, var(--sog-accent) 12%, transparent);
+  --sog-accent-tint: color-mix(in srgb, var(--sog-accent) 16%, var(--sog-surface));
+  --sog-shadow-float: 0 2px 8px #0000002e;
+  --sog-row-on-bg: var(--sog-surface-2);
+  --sog-row-on-mark: inset 3px 0 0 var(--sog-accent)
+}
+
 /* ---- leurs valeurs de nuit, à l'écran seulement (forcée, ou demandée par le système sauf data-tone="day") */
 @media screen {
   [data-tone="night"] {

@@ -429,3 +429,17 @@ The user, on SOG-0287: « attention au clignottement de la colonne de droite (3 
 ## 13 November 2026 — the rail's icons are centred in their box in Metro and Swiss (SOG-0334)
 The user, Metro: « les icônes actives non centrées. peut-être même les inactives. du moins, un peu plus à gauche ». **Measured** (Company, the rail at 900 px, a 43 px box, 20 px icons, active and inactive alike): in **Metro** the centre of the icon sat **9 px to the right** of the centre of its box (the 8 px rule of the module colour is a left border and `padding-left: 10px` with nothing on the right, over the rail's `padding: 0` of `frame.css`); in **Swiss** **6 px** (a 4 px border and `padding-left: 8px`); standard, cabinet, field, cupertino and material: 0 px. At 1 280 px (the whole bar, icon then label) nothing is changed. **Decision**: in the rail tier (761 to 1099 px) `metro.css` and `swiss.css` give the entry a padding equal to its left border on the other side (`padding: 0 8px 0 0`, `0 4px 0 0`): the icon is centred in the whole box, rule included (Metro: 3.5 px from the rule, 11.5 px from the right edge). If the user prefers it centred in the area right of the rule (5 px from the box centre in Metro), it is `padding: 0` — said to the ergonomist. Noreg A195 (the centre of each icon within 1 px of the centre of its box, the current entry and the others, in the eight designs; red before: Metro 9 px, Swiss 6 px).
 
+- **4 Dec 2026 — Values written by hand in the modules (SOG-0117, lot 0)** (ergonomist's yes, relayed): survey of `581493cf6`
+  in `docs/technique/RELEVE_SOG-0117.md` (kept out of the tree). The criterion is "no change on screen", so only a token whose
+  value is the same in every design may replace a value: `--sog-gap` and `--sog-radius` vary by design and are left out
+  (B2 postponed, B4 a separate, visible lot).
+  - New tokens, each the expression the modules wrote: `--sog-accent-wash`, `--sog-accent-tint`, `--sog-shadow-float` (also
+    read by `.f-ov-btn`, which wrote the same shadow), `--sog-row-on-bg`, `--sog-row-on-mark`. They are set on `:root` **and**
+    on `[data-design]`: a derived custom property is computed where it is declared, so on `:root` alone a thumbnail carrying
+    its own design would get the page's accent.
+  - New primitives `.f-ellip`, `.f-bare`: the three declarations the modules copied; what varies stays with the module.
+  - **Not done, A10 (the link button)**: a primitive in `primitives.css` loses to the designs' own button rules (cupertino
+    `[data-design] :is(button, .f-btn)` weighs two classes and comes later), where the module's rule `[data-module] .x` wins
+    today by coming last. Moving it would change cupertino, metro and swiss. It stays in the modules.
+  - Measured (a probe, not a case): the computed value of each new or reused token (`--sog-touch`, `--sog-size-s`,
+    `--sog-size-xs` too) against the value by hand, on the page and on a block of another design, 8 designs × day / night.
