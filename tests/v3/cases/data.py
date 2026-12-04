@@ -15301,19 +15301,23 @@ def l226(c):
 
 # SOG-0819, in clear: what a sheet says of a zone that is no country (the North Atlantic, NAT), and what it keeps saying of a country
 _L227_ZONE = {
-    'fr': {'title': 'Sources de cette zone', 'out': 'Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
+    'fr': {'label': 'Fiche de la zone : ', 'reread': 'Relecture de la zone…', 'build': 'Construction de la zone…', 'unread': 'Terminé ; l’état de la zone n’a pas pu être relu.', 'nostate': 'L’état de la zone n’a pas pu être lu : rien n’est parti.',
+           'title': 'Sources de cette zone', 'out': 'Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
            'ask': 'Ajouter cette zone demandera :', 'add': 'Ajouter cette zone', 'note': 'Ajouter ne télécharge rien : la zone passe parmi celles à faire.', 'none': 'Aucune source de fichier n’est connue pour cette zone.',
            'file': 'Cette zone attend un fichier : prenez-le d’abord.', 'tick': 'Cette zone attend la coche d’usage personnel : cochez-la d’abord.', 'redo': 'Relire cette zone',
            'thread': 'Dernière opération de cette zone', 'ok': 'Cette zone est à jour.', 'stale': 'Terminé, mais cette zone n’est toujours pas à jour : ', 'remove': 'Retirer cette zone'},
-    'en': {'title': 'Sources of this zone', 'out': 'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
+    'en': {'label': 'Zone sheet: ', 'reread': 'Rereading the zone…', 'build': 'Building the zone…', 'unread': 'Finished; the state of the zone could not be read again.', 'nostate': 'The state of the zone could not be read: nothing started.',
+           'title': 'Sources of this zone', 'out': 'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
            'ask': 'Adding this zone will ask you to:', 'add': 'Add this zone', 'note': 'Adding downloads nothing: the zone moves to the ones still to do.', 'none': 'No file source is known for this zone.',
            'file': 'This zone waits for a file: take it first.', 'tick': 'This zone waits for the personal-use tick: tick it first.', 'redo': 'Reread this zone',
            'thread': 'Last operation of this zone', 'ok': 'This zone is up to date.', 'stale': 'Finished, but this zone is still not up to date: ', 'remove': 'Remove this zone'},
-    'de': {'title': 'Quellen dieser Zone', 'out': 'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
+    'de': {'label': 'Zonenblatt: ', 'reread': 'Die Zone wird erneut eingelesen…', 'build': 'Die Zone wird erstellt…', 'unread': 'Beendet; der Zustand der Zone konnte nicht erneut gelesen werden.', 'nostate': 'Der Zustand der Zone konnte nicht gelesen werden: nichts wurde gestartet.',
+           'title': 'Quellen dieser Zone', 'out': 'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
            'ask': 'Diese Zone hinzuzufügen verlangt:', 'add': 'Zone hinzufügen', 'note': 'Hinzufügen lädt nichts herunter: die Zone gehört dann zu denen, die noch zu tun sind.', 'none': 'Für diese Zone ist keine Dateiquelle bekannt.',
            'file': 'Diese Zone wartet auf eine Datei: holen Sie sie zuerst.', 'tick': 'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'redo': 'Diese Zone erneut einlesen',
            'thread': 'Letzter Vorgang dieser Zone', 'ok': 'Diese Zone ist aktuell.', 'stale': 'Beendet, aber diese Zone ist noch immer nicht aktuell: ', 'remove': 'Zone entfernen'},
-    'es': {'title': 'Fuentes de esta zona', 'out': 'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.',
+    'es': {'label': 'Ficha de la zona: ', 'reread': 'Releyendo la zona…', 'build': 'Construyendo la zona…', 'unread': 'Terminado; no se pudo volver a leer el estado de la zona.', 'nostate': 'No se pudo leer el estado de la zona: no se inició nada.',
+           'title': 'Fuentes de esta zona', 'out': 'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.',
            'ask': 'Añadir esta zona pedirá:', 'add': 'Añadir esta zona', 'note': 'Añadir no descarga nada: la zona pasa a las que quedan por hacer.', 'none': 'No se conoce ninguna fuente de archivos para esta zona.',
            'file': 'Esta zona espera un archivo: tómelo primero.', 'tick': 'Esta zona espera la casilla de uso personal: márquela primero.', 'redo': 'Releer esta zona',
            'thread': 'Última operación de esta zona', 'ok': 'Esta zona está al día.', 'stale': 'Terminado, pero esta zona sigue sin estar al día: ', 'remove': 'Quitar esta zona'}}
@@ -15321,12 +15325,16 @@ _L227_COUNTRY = {'fr': {'title': 'Sources de ce pays', 'ask': 'Ajouter ce pays d
                  'en': {'title': 'Sources of this country', 'ask': 'Adding this country will ask you to:', 'add': 'Add this country'},
                  'de': {'title': 'Quellen dieses Landes', 'ask': 'Dieses Land hinzuzufügen verlangt:', 'add': 'Land hinzufügen'},
                  'es': {'title': 'Fuentes de este país', 'ask': 'Añadir este país pedirá:', 'add': 'Añadir este país'}}
-# no sentence of a zone's sheet calls it a country (« vos pays définis », the name of the list, stays)
-_L227_COUNTRY_WORDS = {'fr': r'\b(ce|le|du|au) pays\b', 'en': r'\b(this|the) country\b', 'de': r'\b(dieses|diesem|das|des) Land(es)?\b', 'es': r'\b(este|el|del) país\b'}
+# no word of a zone's sheet says « country » : the whole text and the names a screen reader says ; only « vos pays définis », the name of the list, stays
+_L227_LIST = {'fr': 'pays définis', 'en': 'defined countries', 'de': 'festgelegten Ländern', 'es': 'países definidos'}
+_L227_COUNTRY_WORDS = {'fr': r'\bpays\b', 'en': r'\bcountr(?:y|ies)\b', 'de': r'\b(?:Land(?:es|e)?\b|Länder\w*)', 'es': r'\bpaís(?:es)?\b'}
+_L227_WORDS = """s => { const w = []; const k = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); while (k.nextNode()) w.push(k.currentNode.nodeValue);
+  for (const e of [s, ...s.querySelectorAll('[aria-label],[title],[alt],[placeholder]')]) for (const a of ['aria-label', 'title', 'alt', 'placeholder']) if (e.hasAttribute(a)) w.push(e.getAttribute(a));
+  return w.join(' '); }"""
 _L227_SHEET = """z => { const s = document.querySelector(`[data-sheet="${z}"]`); const t = q => { const e = s.querySelector(q); return e ? e.textContent.trim() : null; };
   return { title: t('h4.d-sh'), out: t('[data-sheet-out]'), ask: t('[data-add-ask] > p > b'), add: t('[data-act=add-country]'), note: t('[data-add-ask] > p.f-muted'), none: t('[data-sheet-nosource]'),
     file: t('[data-sheet-update-reason=waits-file]'), tick: t('[data-sheet-update-reason=waits-tick]'), redo: t('[data-act=sheet-reread]'), thread: t('[data-sheet-thread] .d-thr-h'), bilan: t('[data-thread-bilan]'),
-    remove: t('[data-sheet-remove] button'), all: s.innerText }; }"""
+    remove: t('[data-sheet-remove] button'), label: s.getAttribute('aria-label'), all: (""" + _L227_WORDS + """)(s) }; }"""
 
 
 def _l227_sheet(c, zone, ready):
@@ -15337,11 +15345,15 @@ def _l227_sheet(c, zone, ready):
     return c.js(_L227_SHEET, zone)
 
 
+def _l227_countries(c, words):
+    return re.findall(_L227_COUNTRY_WORDS[c.lang], norm(words).replace(norm(_L227_LIST[c.lang]), ''))
+
+
 def _l227_says(c, got, keys, where):
     want = _L227_ZONE[c.lang]
+    c.ok(norm(got['label'] or '').startswith(norm(want['label'])), str(got['label']), f'{where}: the name a screen reader says is the one of a zone')
     c.eq({k: norm(got[k] or '') for k in keys}, {k: norm(want[k]) for k in keys}, f'{where}: the sheet of the zone says a zone', what=where)
-    found = re.findall(_L227_COUNTRY_WORDS[c.lang], norm(got['all']), re.I)
-    c.eq(found, [], f'{where}: no sentence of the sheet calls the zone a country', what=f'{where}, no country word')
+    c.eq(_l227_countries(c, got['all']), [], f'{where}: no word of the sheet calls the zone a country', what=f'{where}, no country word')
 
 
 def _l227_wrap(answer):
@@ -15377,7 +15389,8 @@ def l227(c):
 
 
 @case('L228', 'Données, the sheet of the North Atlantic (NAT) once among the defined countries: « Cette zone attend un fichier », « Dernière opération de cette zone » and its bilan (« Terminé, mais cette zone n’est toujours pas à jour : … », '
-      '« Cette zone est à jour. »), « Cette zone attend la coche d’usage personnel », « Relire cette zone », « Retirer cette zone »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      '« Cette zone est à jour. »), « Cette zone attend la coche d’usage personnel », « Relire cette zone », « Retirer cette zone » ; its progress (« Relecture de la zone… », « Construction de la zone… »), '
+      '« Terminé ; l’état de la zone n’a pas pu être relu. » and « L’état de la zone n’a pas pu être lu : rien n’est parti. » ; no word of the sheet, progress included, says « pays »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
       rule='SOG-0819 (the ergonomist, 4 Dec 2026): every sentence of the sheet of a zone that is no country says « cette zone », defined or not')
 def l228(c):
     box = {}
@@ -15387,10 +15400,15 @@ def l228(c):
         box['world'] = world
         world['zs']['nat'] = _zst('stale', {'code': 'pickup-waiting', 'source': 'nat', 'zip': 'x.zip'}, buildable=False)
 
-    _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak)
+    st = _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak)
+    told = st['status']
 
     def again(state):
-        box['world']['zs']['nat'] = state
+        if state is None:
+            box['world']['zs'].pop('nat', None)
+        else:
+            box['world']['zs']['nat'] = state
+        st['status'], st['current'] = told, None
         c.page.reload(wait_until='load')
         _head(c)
         c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
@@ -15411,3 +15429,39 @@ def l228(c):
     c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['ok']), 'the bilan of the last operation: this zone is up to date', what='bilan ok')
     if c.lang == 'fr':
         c.shot(f'L228_{c.width}_fr_nat_definie_a_jour.png')
+
+    def gesture(selector, status):
+        """Taps a gesture of the sheet and keeps every word the sheet writes until the bilan of the thread is there."""
+        c.js("() => { window.__said = []; const words = " + _L227_WORDS + "; new MutationObserver(() => { const s = document.querySelector('[data-sheet=nat]'); if (s) window.__said.push(words(s)); })"
+             ".observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true }); }")
+        st['views'], st['i'], st['start'] = [_l97_build('running', zone='nat'), _l97_build('running', zone='nat'), _l97_build('done', zone='nat')], 0, (200, {'job': 'j1'})
+        st['status'] = status
+        before = c.js("document.querySelector('[data-sheet=nat] [data-sheet-thread]').textContent")
+        c.js(_L97_MODAL)
+        c.tap(f'[data-sheet=nat] {selector}')
+        c.until("(b => { const t = document.querySelector('[data-sheet=nat] [data-sheet-thread]'); return !!t && !document.querySelector('[data-sheet=nat] [data-sheet-progress]') && !!t.querySelector('[data-thread-bilan]') && t.textContent !== b })", before,
+                timeout=30000, what='the thread of the gesture')
+        c.wait(900)
+        said = c.js('window.__said')
+        c.eq(sorted({w for s in said for w in _l227_countries(c, s)}), [], f'{selector}: nothing the sheet writes during the gesture calls the zone a country', what=f'{selector}, no country word on the way')
+        return ' '.join(norm(s) for s in said), c.js(_L227_SHEET, 'nat')
+
+    st['posts'].clear()
+    said, got = gesture('[data-act=sheet-reread]', told)
+    c.ok(norm(_L227_ZONE[c.lang]['reread']) in said, said[-400:], 'while it rereads: « Relecture de la zone… »')
+    _l227_says(c, got, ('title', 'thread'), 'after the reread')
+    again(None)                                                         # the journal names the zone, the state says nothing of it
+    got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
+    c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['unread']), 'the state of the zone could not be read again', what='bilan unread')
+    _l227_says(c, got, ('thread',), 'defined, the state says nothing of the zone')
+    newer = _zst('stale', {'code': 'source-newer', 'source': 'nat', 'cycle': '2026-11-26', 'built': '2026-10-29'})
+    again(newer)
+    _l227_sheet(c, 'nat', '[data-thread-bilan]')
+    said, got = gesture('[data-act=sheet-update]', lambda args: {'ok': False})
+    c.eq(norm(got['bilan'] or ''), norm(_L227_ZONE[c.lang]['nostate']), 'the state of the zone could not be read: nothing started', what='bilan no state')
+    again(newer)
+    _l227_sheet(c, 'nat', '[data-thread-bilan]')
+    st['posts'].clear()
+    said, got = gesture('[data-act=sheet-update]', told)
+    c.ok(norm(_L227_ZONE[c.lang]['build']) in said, said[-400:], 'while it builds: « Construction de la zone… »')
+    _l227_says(c, got, ('title', 'thread'), 'after the update')

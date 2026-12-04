@@ -201,7 +201,7 @@ function bilanOf(t) {
   const st = S.status?.zones && Object.hasOwn(S.status.zones, t.zone) ? zoneState(t.zone) : null;
   if (!st) return {
     level: 'warn',
-    text: tt(T.thUnread)
+    text: tt(byZone(t.zone, T.thUnread, T.thUnreadZone))
   };
   if (st === 'up-to-date') return {
     level: 'ok',
@@ -252,11 +252,12 @@ export function progressHtml(zone) {
       },
       part = p.total > 0 ? p.done / p.total : 0,
       sp = M.stepProgress(t.steps, part);
-    step = (phase === 'status' ? tt(T.pgStatus) : phase === 'again' ? tt(T.pgAgain) : tt({
+    step = (phase === 'status' ? tt(byZone(zone, T.pgStatus, T.pgStatusZone)) : phase === 'again' ? tt(byZone(zone, T.pgAgain, T
+      .pgAgainZone)) : tt({
       pick: T.pgPick,
       download: T.pgDl,
-      build: z.reread ? TX.gn.pgReread : T.pgBuild
-    } [phase] || T.pgStatus)) + (z.reread ? '' :
+      build: z.reread ? byZone(zone, TX.gn.pgReread, TX.gn.pgRereadZone) : byZone(zone, T.pgBuild, T.pgBuildZone)
+    } [phase] || byZone(zone, T.pgStatus, T.pgStatusZone))) + (z.reread ? '' :
       view); // la relecture ne reprend pas l'étape « Construction » du lanceur : elle dit son mot
     m = t.steps.length;
     n = m ? Math.min(sp.done + 1, m) : 0;
@@ -269,9 +270,9 @@ export function progressHtml(zone) {
     };
     step = (S.view?.step ? String(S.view.step) : tt({
       fetch: T.pgDl,
-      build: T.pgBuild,
+      build: byZone(zone, T.pgBuild, T.pgBuildZone),
       pickup: T.pgPick
-    } [S.run?.verb] || T.pgBuild));
+    } [S.run?.verb] || byZone(zone, T.pgBuild, T.pgBuildZone)));
     n = p.done;
     m = p.total;
     pct = p.pct ?? 0;
@@ -349,7 +350,7 @@ export async function zoneUpdate(zone, opts = {}) {
       else S.cw.thread.delete(zone);
     } else t.fixed = {
       level: 'err',
-      text: tt(TX.zx.thNoState)
+      text: tt(byZone(zone, TX.zx.thNoState, TX.zx.thNoStateZone))
     };
     return end(me);
   }

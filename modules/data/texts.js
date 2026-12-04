@@ -1439,6 +1439,11 @@ export const TX = {
     openSheet: ['Ouvrir la fiche : {c}', 'Open the sheet: {c}', 'Blatt öffnen: {c}', 'Abrir la ficha: {c}'],
     back: ['← Retour', '← Back', '← Zurück', '← Atrás'],
     sheetLabel: ['Fiche du pays : {c}', 'Country sheet: {c}', 'Länderblatt: {c}', 'Ficha del país: {c}'],
+    sheetLabelZone: ['Fiche de la zone : {c}',
+      'Zone sheet: {c}',
+      'Zonenblatt: {c}',
+      'Ficha de la zona: {c}'
+    ],
     builtCycleAt: ['Construit au cycle {c}, le {d}', 'Built at cycle {c}, on {d}', 'Erstellt im Zyklus {c}, am {d}',
       'Construido en el ciclo {c}, el {d}'
     ],
@@ -3269,6 +3274,11 @@ export const TX = {
     run: ['Relecture', 'Reread', 'Erneutes Einlesen', 'Relectura'],
     runStep: ['Sans téléchargement', 'No download', 'Ohne Download', 'Sin descarga'],
     pgReread: ['Relecture du pays…', 'Rereading the country…', 'Das Land wird erneut eingelesen…', 'Releyendo el país…'],
+    pgRereadZone: ['Relecture de la zone…',
+      'Rereading the zone…',
+      'Die Zone wird erneut eingelesen…',
+      'Releyendo la zona…'
+    ],
     thReread: ['relu à {t}', 'reread at {t}', 'um {t} erneut eingelesen', 'releído a las {t}'],
     word: ['relecture', 'reread', 'erneutes Einlesen', 'relectura']
   },
@@ -3737,13 +3747,28 @@ export const TX = {
     pgStatus: ['Lecture de l’état du pays…', 'Reading the state of the country…', 'Der Zustand des Landes wird gelesen…',
       'Leyendo el estado del país…'
     ],
+    pgStatusZone: ['Lecture de l’état de la zone…',
+      'Reading the state of the zone…',
+      'Der Zustand der Zone wird gelesen…',
+      'Leyendo el estado de la zona…'
+    ],
     pgPick: ['Prise du fichier téléchargé…', 'Taking the downloaded file…', 'Die heruntergeladene Datei wird geholt…',
       'Tomando el archivo descargado…'
     ],
     pgDl: ['Téléchargement…', 'Downloading…', 'Herunterladen…', 'Descargando…'],
     pgBuild: ['Construction du pays…', 'Building the country…', 'Das Land wird erstellt…', 'Construyendo el país…'],
+    pgBuildZone: ['Construction de la zone…',
+      'Building the zone…',
+      'Die Zone wird erstellt…',
+      'Construyendo la zona…'
+    ],
     pgAgain: ['Relecture de l’état du pays…', 'Reading the state of the country again…', 'Der Zustand des Landes wird erneut gelesen…',
       'Leyendo de nuevo el estado del país…'
+    ],
+    pgAgainZone: ['Relecture de l’état de la zone…',
+      'Reading the state of the zone again…',
+      'Der Zustand der Zone wird erneut gelesen…',
+      'Leyendo de nuevo el estado de la zona…'
     ],
     // le fil de la dernière opération de CE pays
     thTitle: ['Dernière opération de ce pays', 'Last operation of this country', 'Letzter Vorgang dieses Landes',
@@ -3811,6 +3836,11 @@ export const TX = {
     thUnread: ['Terminé ; l’état du pays n’a pas pu être relu.', 'Finished; the state of the country could not be read again.',
       'Beendet; der Zustand des Landes konnte nicht erneut gelesen werden.', 'Terminado; no se pudo volver a leer el estado del país.'
     ],
+    thUnreadZone: ['Terminé ; l’état de la zone n’a pas pu être relu.',
+      'Finished; the state of the zone could not be read again.',
+      'Beendet; der Zustand der Zone konnte nicht erneut gelesen werden.',
+      'Terminado; no se pudo volver a leer el estado de la zona.'
+    ],
     thNothing: ['Rien à faire : ce pays attend un fichier ou est déjà à jour.',
       'Nothing to do: this country waits for a file or is already up to date.',
       'Nichts zu tun: dieses Land wartet auf eine Datei oder ist schon aktuell.',
@@ -3827,6 +3857,11 @@ export const TX = {
     thNoState: ['L’état du pays n’a pas pu être lu : rien n’est parti.', 'The state of the country could not be read: nothing started.',
       'Der Zustand des Landes konnte nicht gelesen werden: nichts wurde gestartet.',
       'No se pudo leer el estado del país: no se inició nada.'
+    ],
+    thNoStateZone: ['L’état de la zone n’a pas pu être lu : rien n’est parti.',
+      'The state of the zone could not be read: nothing started.',
+      'Der Zustand der Zone konnte nicht gelesen werden: nichts wurde gestartet.',
+      'No se pudo leer el estado de la zona: no se inició nada.'
     ],
     stWhy: ['Pourquoi pas à jour : {r}', 'Why not up to date: {r}', 'Warum nicht aktuell: {r}', 'Por qué no está al día: {r}'],
     // SOG-0696 : la phrase NOMME l'opération et le lien mène à l'endroit où son avancement se lit
