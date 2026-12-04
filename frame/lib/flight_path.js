@@ -194,7 +194,9 @@ function chainOf(parts) {
     let from = 0,
       direct = false,
       shared = false, // les deux fiches ont un point commun : le raccord est lu
-      carried = false; // un trou porté par le point commun d'une transition lue en partie, que le point de la finale remplace
+      carried = false, // un trou porté par le point commun d'une transition lue en partie, que le point de la finale remplace
+      carriedOf = null,
+      blind = false; // SOG-0822 (R3) : un point de la fiche sans position ni cap vient d'être sauté
     const open = procedureUse(rec) === 'traced', // SOG-0822 : lue en partie, avec un tracé
       nopath = open && pathUnread(rec),
       // SOG-0822 : un point calculé (off_track) n'est ni dessiné ni mesuré
@@ -212,6 +214,7 @@ function chainOf(parts) {
           }
       if (hit) {
         carried = !!(out[hit[0]].p_open && out[hit[0]].p_gap);
+        carriedOf = out[hit[0]].gk_ ?? out[hit[0]].rk_; // SOG-0822 (relecture de Frame, R2 b) : le trou est celui de la fiche remplacée
         out.length = hit[0];
         from = hit[1];
         shared = true;
@@ -232,8 +235,10 @@ function chainOf(parts) {
     // SOG-0822 : entre deux fiches dont l'une est lue en partie et sans point commun, rien n'a été lu : le premier point positionné de la
     // seconde porte un trou (le trait plein ne trace que ce qui a été lu)
     let loose = !shared && out.length > 0 && !!first && (open || !!out.at(-1).p_open) && !samePoint(out.at(-1), first);
-    // le trou d'une jonction appartient à la fiche lue en partie (celle-ci, sinon la précédente) : procedureUses le lit
-    const looseOf = open ? key : out.at(-1)?.rk_;
+    // le trou d'une jonction appartient à la fiche lue en partie (celle-ci, sinon la précédente ; aux deux quand les deux le sont : R2 a) :
+    // procedureUses le lit
+    const prevOpen = !!out.at(-1)?.p_open,
+      looseOf = open && prevOpen ? [out.at(-1).rk_, key] : open ? key : out.at(-1)?.rk_;
     for (const p of own.slice(from)) {
       const q = procPoint(p, origin, phase),
         last = out.at(-1);
@@ -242,7 +247,16 @@ function chainOf(parts) {
       if (nopath) q.p_nopath = true;
       if (carried) {
         q.p_gap = true;
+        q.gk_ = carriedOf;
         carried = false;
+      }
+      // R3 (la règle 5 : plein seulement entre deux points lus reliés par une jambe lue) : dans une fiche tracée, un point sans position
+      // ni cap n'est pas dessiné ; le tronçon qui le contourne n'a pas été lu, le premier point positionné qui le suit porte un trou
+      if (open && q.origin !== 'missed' && !isPlaced(q) && q.p_crs === undefined) blind = true;
+      else if (blind && q.origin !== 'missed' && isPlaced(q)) {
+        q.p_gap = true;
+        q.gk_ = key;
+        blind = false;
       }
       if (loose && q.origin !== 'missed' && isPlaced(q)) {
         q.p_gap = true;
@@ -256,7 +270,11 @@ function chainOf(parts) {
       if (last && last.origin !== 'missed' && q.origin !== 'missed' && samePoint(last, q)) {
         out[out.length - 1] = {
           ...last,
-          ...q
+          ...q,
+          // le tronçon qui arrive au point commun est celui de la fiche précédente : son trou reste le sien (R2 b)
+          ...(last.p_gap && !q.p_gap ? {
+            gk_: last.gk_ ?? last.rk_
+          } : {})
         };
         continue;
       }
@@ -324,13 +342,14 @@ export function procedureUses(f, procs = {}) {
     if (!rec?.id) continue;
     const use = procedureUse(rec),
       mine = path.filter(p => p.rk_ === key && p.origin !== 'missed');
-    out[rec.id] = use !== 'traced' ? use : !mine.length ? 'dropped' : path.some(p => p.origin !== 'missed' && p.join === 'gap' && (p
-      .gk_ ?? p.rk_) === key) ? 'gap' : 'traced';
+    out[rec.id] = use !== 'traced' ? use : !mine.length ? 'dropped' : path.some(p => p.origin !== 'missed' && (p.join === 'gap' || p
+      .gap) && [].concat(p.gk_ ?? p.rk_).includes(key)) ? 'gap' : 'traced';
   }
   return out;
 }
 
-/** expandedPath, ses points portant rk_ (la clé de leur fiche dans procs) et gk_ (la fiche d'un trou qui n'est pas la leur). */
+/** expandedPath, ses points portant rk_ (la clé de leur fiche dans procs) et gk_ (la fiche d'un trou qui n'est pas la leur, ou les
+ *  deux fiches d'une jonction lues en partie). */
 function expand(f, procs, whole) {
   const R = (f?.route?.points || []).filter(p => coord(p?.lat) !== null && coord(p?.lon) !== null).map(p => ({
       ...p,
@@ -370,17 +389,21 @@ function expand(f, procs, whole) {
   // SOG-0822 : d'une fiche lue en partie, le tronçon entre la piste et son premier (au départ) ou son dernier (à l'arrivée) point
   // positionné n'a pas été lu, sauf si ce point est le seuil et que le chemin de la fiche est lu (pas de « final-path » / « path » non
   // lu) ; le seuil après une transition d'approche dont la finale n'est pas dans le chemin non plus (une transition INA sans finale)
-  const dep1 = depChain.find(isPlaced),
+  // au seuil : le point « RWnn », ou un point d'un autre nom à sa place (un MAPt ; relecture de Frame, mineure 1)
+  const atRunway = (p, th) => isRunwayId(p) || !!th && samePoint(th, p),
+    dep1 = depChain.find(isPlaced),
     arr1 = [...arrChain].reverse().find(isPlaced),
-    lone = noFinal && arr1?.origin === 'app' && arr1.phase === 'trans',
-    shortOfRunway = !!arr1?.p_open && !isRunwayId(arr1) || lone;
-  if (dep1?.p_open && !isRunwayId(dep1)) dep1.p_gap = true;
+    // R1 : le dernier point vient de la transition d'approche — par sa fiche, jamais par sa phase (AeroDB sert les points d'une
+    // transition d'approche en phase 'main' : seules les SID et les STAR portent 'trans')
+    lone = noFinal && arr1?.rk_ === 'appTrans',
+    shortOfRunway = !!arr1?.p_open && !atRunway(arr1, th1) || lone;
+  if (dep1?.p_open && !atRunway(dep1, th0)) dep1.p_gap = true;
   else if (dep1?.p_nopath) {
     // le seuil est le premier point de la fiche : c'est le tronçon qui en part qui n'est pas lu
     const next = depChain.slice(depChain.indexOf(dep1) + 1).find(isPlaced);
     if (next) next.p_gap = true;
   }
-  if (arr1?.p_nopath && isRunwayId(arr1)) arr1.p_gap = true; // le tronçon qui arrive au seuil, quand la fiche le porte
+  if (arr1?.p_nopath && atRunway(arr1, th1)) arr1.p_gap = true; // le tronçon qui arrive au seuil, quand la fiche le porte
   if (th0 && !samePoint(th0, depChain[0])) depChain.unshift(th0);
   if (th1 && !samePoint(th1, arrChain.at(-1))) arrChain.push(shortOfRunway ? {
     ...th1,
