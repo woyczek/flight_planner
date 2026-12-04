@@ -29,6 +29,7 @@ Rules covered
   * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
     levels, the cumulative budget of facts; nothing registers or calls them).
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
+  * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
 """
 import re
 import shutil
@@ -483,3 +484,15 @@ def ka_aixm_scan_whole(c):
     across = 65536 - (tail(0, 0).index('<a:note/>') + len('<a:note/>')) - 10
     c.eq((whole(tail(0, 4000), 1), whole(tail(0, 4001), 1), whole(tail(across, 4000), 1)), ('whole', 'refused', 'whole'), 'controls: the bound inside the first block, and the exact bound across its end', what='tail controls')
     c.eq(whole(tail(across, 5000), 1), 'refused', 'a tail over the bound is refused across the end of a block too', what='tail across')
+
+
+@case('K1399', 'Author tests, as written: the guards of the shared AIXM scan before any name is expanded, and after the parser is closed', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Shared bounded AIXM scan »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_scan_guards(c):
+    run(c, 'test_aip_aixm_snapshot_security.py', 14)
+
+
+@case('K1400', 'Author tests, as written: the shared finite JSON encoding of the facts, apart from the guards of the JSON readers', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
+def ka_fact_encoding(c):
+    run(c, 'test_aip_fact_encoding.py', 3)

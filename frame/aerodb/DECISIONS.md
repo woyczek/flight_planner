@@ -5261,3 +5261,5 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **The two fixes of the author are taken on top** (`4d8bc2b24`: an Expat preflight bounds the namespace addresses and the character data before any name is expanded, and the events given by the
   closing are read; `1aea90889`: the finite JSON encoding moves to `tools/aip_fact_encoding.py`, so the budget holds no guard of its own). K1398 joins the stack with its expectations as written.
   By reading, the tail across a feed boundary is covered by the preflight. The hold on the delivery is then Sécurisation’s and Essais’ to lift.
+- **The two test files of the fixes run as written** (K1399, K1400). The deep-encoding test of the author asks 20,000 levels to be refused: seen here by a direct call (Python 3.14.7 on Windows); the
+  depth at which an interpreter refuses depends on its stack.
