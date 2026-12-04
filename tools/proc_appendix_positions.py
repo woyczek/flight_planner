@@ -22,7 +22,7 @@ def read(rows):
     if len(indices)!=1:warn('missing or ambiguous coordinate appendix');return out
     start=indices[0];end=next((i for i in range(start+1,len(rows)) if re.match(r'^(?:AIP\b|AIRAC\b|AD 2\b)',rows[i])),len(rows))
     table={_TABLE_DATUM[r] for r in rows[start+1:end] if r in _TABLE_DATUM};document={_DOCUMENT_DATUM[r] for r in rows[:start] if r in _DOCUMENT_DATUM}
-    if len(table)>1 or len(document)>1:raise ValueError('conflicting coordinate datum')
+    if len(table|document)>1:raise ValueError('conflicting coordinate datum')
     datum=next(iter(table or document),None);candidates={};invalid=set()
     for row in rows[start+1:end]:
         if not row or row in ('Waypoint Coordinates','Waypoint','Coordinates','Identifier') or row in _TABLE_DATUM:continue
