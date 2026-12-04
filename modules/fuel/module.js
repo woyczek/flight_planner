@@ -3430,6 +3430,7 @@ async function newFlight() {
     weather: null,
     windSource: null,
     mission: null,
+    missionAs: null, // SOG-0442 : vidé avec `mission`
     missionCategory: '',
     theme: '',
     series: ''
@@ -8939,6 +8940,9 @@ async function applyMission(id) {
   f.ofp = null;
   S.ofp = null;
   f.mission = mf.mission;
+  // SOG-0442 : à quel titre le vol suit sa mission (CF.MISSION_AS, lu par CF.missionAsOf seulement), écrit dans le même geste que
+  // `mission` ; tant que la ligne de mon affectation n'est pas lue (lineFor de Missions), le vol suit la mission elle-même
+  f.missionAs = f.mission ? 'mission' : null;
   f.missionCategory = mf.category || row?.category || ''; // SOG-0041 : celle du fichier, sinon celle du registre
   // SOG-0202 T2 : le thème et le sous-thème que la mission donne — sa catégorie migrée (« fret » → COMMERCIAL / CARGO), sinon sa famille
   // (mission.type) et la série qui répond à son sous-type ; rien d'inventé
