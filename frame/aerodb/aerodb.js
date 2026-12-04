@@ -55,7 +55,7 @@
   // `counts` { docs, read, pages } : trois entiers de 0 à 9999 ; `reasons` : au plus trois paires [code, n], le code dans la liste fermée de proc_geometry et n un entier de 1 à 9999 ; le reste est jeté
   // SOG-0374 (c) : l'échec « tout refusé » (code 'all-refused', chaque procédure lue refusée par le contrôle) passe de même, le code reçu gardé et `counts.refused` (même borne) en plus
   const NONE_READ_CODES = new Set(['layout', 'low-read', 'title', 'no-legs', 'counts', 'vector', 'timeout', 'unread', 'name', 'repeat',
-    'zigzag', 'unresolved', 'rf-arc', 'geometry', 'uncheckable', 'no-table', 'other'
+    'zigzag', 'unresolved', 'rf-arc', 'geometry', 'uncheckable', 'no-table', 'refused', 'other'
   ]);
   const smallInt = (v, lo) => Number.isInteger(v) && v >= lo && v <= 9999 ? v : null;
   const noneRead = res => {

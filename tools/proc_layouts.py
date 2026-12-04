@@ -1318,8 +1318,10 @@ def normalize_ge_coding(rows):
 # `positions` : « required » quand la page doit donner la position de chaque point (la liste de la carte belge : un point absent, après les listes des autres documents, est un doute « unresolved » et
 # non plus un bloc refusé) ; « deferred » sinon (aerodb résout encore les points en route à la lecture).
 # `read` vaut None pour sia-code : la table du SIA est lue par proc_sia.parse_code_table (un tableau à groupes, pas une liste de tables).
-Layout = namedtuple('Layout', 'name detect read fingerprints ocr_normaliser ocr_readable tolerances kind_hint known_names positions',
-                    defaults=(None, None, frozenset(), None, False, 'true', False, False, 'deferred'))
+# `own_positions`: the layout judges its positions from what its reader returns (an appendix of the same page, a printed datum): the builder never fills its points from the free
+# coordinate list of the aerodrome (SPEC § 5 octies). (`serial-inline` takes its positions from the coordinate tables, said in proc_records.)
+Layout = namedtuple('Layout', 'name detect read fingerprints ocr_normaliser ocr_readable tolerances kind_hint known_names positions own_positions',
+                    defaults=(None, None, frozenset(), None, False, 'true', False, False, 'deferred', False))
 
 
 def _view(rows):

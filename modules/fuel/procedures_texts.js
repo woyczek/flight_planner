@@ -96,8 +96,9 @@ export const TX = {
   procDoubt: ['à vérifier', 'to check', 'zu prüfen', 'a comprobar'],
   // les motifs d'un doute (aerodb, liste fermée de tools/proc_geometry.py DOUBT_CODES)
   doubtWhy: {
-    unread: ['lignes de la table de codage non lues', 'rows of the coding table not read', 'Zeilen der Codiertabelle nicht gelesen',
-      'filas de la tabla de codificación no leídas'
+    unread: ['lignes ou valeurs de la table de codage non lues', 'rows or values of the coding table not read',
+      'Zeilen oder Werte der Codiertabelle nicht gelesen',
+      'filas o valores de la tabla de codificación no leídos'
     ],
     name: ['sans nom', 'without a name', 'ohne Namen', 'sin nombre'],
     repeat: ['point répété hors attente', 'point repeated outside a hold', 'Punkt außerhalb einer Warteschleife wiederholt',

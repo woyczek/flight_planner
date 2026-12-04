@@ -2605,7 +2605,8 @@
    *  procédure douteuse (`doubt`), et le libellé court [fr, en, de, es] que Carburant (« N non lues ») et la Carte en montrent. aerodb ne produit
    *  jamais de phrase : `stats.reasons` ([code, nombre]) et ces codes se traduisent ici. Pages : layout (mise en page inconnue), low-read (moins
    *  de 85 % des lignes lues), title (titre non reconnu), no-legs (aucun tronçon), counts (comptes du bloc incohérents), vector (page dessinée,
-   *  sans texte ; ancien nom de no-table : carte sans table de codage), timeout (lecture abandonnée). Procédures : geometry, unresolved, name, repeat, zigzag, unread. Même exception que COVERAGE à
+   *  sans texte ; ancien nom de no-table : carte sans table de codage), timeout (lecture abandonnée), refused (lecture non fiable : page refusée par son
+   *  lecteur, ou route reconnue et non rendue). Procédures : geometry, unresolved, name, repeat, zigzag, unread. Même exception que COVERAGE à
    *  l'invariant 4 de la SPEC ; français : espace fine insécable (U+202F) avant : ; ! ? % et dans « ». */
   const READ_REASONS = {
     layout: ['mise en page non reconnue', 'layout not recognised', 'Seitenaufbau nicht erkannt', 'formato de página no reconocido'],
@@ -2626,6 +2627,9 @@
     timeout: ['lecture abandonnée (délai)', 'reading given up (time limit)', 'Lesen abgebrochen (Zeitlimit)',
       'lectura abandonada (tiempo límite)'
     ],
+    refused: ['lecture non fiable, refusée', 'unreliable reading, refused', 'Lesung nicht verlässlich, abgelehnt',
+      'lectura no fiable, rechazada'
+    ],
     geometry: ['géométrie incohérente', 'inconsistent geometry', 'inkonsistente Geometrie', 'geometría incoherente'],
     unresolved: ['positions non résolues', 'unresolved positions', 'Positionen nicht aufgelöst', 'posiciones sin resolver'],
     name: ['sans nom', 'no name', 'ohne Namen', 'sin nombre'],
@@ -2633,7 +2637,9 @@
       'punto repetido fuera de una espera'
     ],
     zigzag: ['trajet en zigzag', 'zigzag path', 'Zickzack-Verlauf', 'trayecto en zigzag'],
-    unread: ['lignes de la table non lues', 'table rows not read', 'Tabellenzeilen nicht gelesen', 'filas de la tabla sin leer'],
+    unread: ['lignes ou valeurs de la table non lues', 'table rows or values not read', 'Tabellenzeilen oder -werte nicht gelesen',
+      'filas o valores de la tabla sin leer'
+    ],
     'rf-arc': ['branche en arc RF : tracé en cours', 'RF arc leg: drawing in progress', 'RF-Bogen: Darstellung in Arbeit',
       'tramo en arco RF: trazado en curso'
     ],
