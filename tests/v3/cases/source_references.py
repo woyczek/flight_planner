@@ -64,6 +64,10 @@ def k787(c):
     c.eq(([(d['name'], d.get('address')) for d in xb['documents']], 'reference' in xb), ([('XB_ENR_3_2_en.pdf', None)], False), 'a name that is a local path or has a character that a name never has is not kept; an `http` address is not kept; a reference that is not a kept document is not said', what='refused names')
     c.eq((xa['procedures'], table['states']['xz'], 'xa' in table['states']), ({'SID': 2, 'IAC': 1}, {'documents': [], 'procedures': {'STAR': 1}}, True),
          'the charts of procedures (SID, STAR, IAC) are COUNTED by State, an original once whatever its copies, a State with charts only has a line with no document, a code of State that is not one is not counted', what='procedures')
+    parts = atlas()      # an original of a numbered part of a section, as the atlas names it
+    parts['originals'] += [{'id': 't' * 64, 'name': 'XA_ENR_4_4_1_en.pdf', 'country': 'xa', 'section': 'ENR 4.4.1'}, {'id': 'u' * 64, 'name': 'XA_ENR_4_5_1_en.pdf', 'country': 'xa', 'section': 'ENR 4.5.1'}]
+    c.eq([(d['name'], d['section']) for d in B.build(parts)['states']['xa']['documents'] if '_4_' in d['name']], [('XA_ENR_4_4_1_en.pdf', 'ENR 4.4'), ('XA_ENR_4_4_en.pdf', 'ENR 4.4')],
+         'a numbered part of one of the four sections is a document of that section; a part of another section is not kept', what='parts')
     sia = atlas()      # the atlas files an original by the prefix of its aerodrome: what the SIA publishes is France, whatever the prefix (FM, TF, SO, NT, NL...), and a look-alike host or an address with credentials is not the SIA
     sia['originals'] += [{'id': 'p' * 64, 'name': 'XS_ENR_3_2_en.pdf', 'country': 'xs', 'section': 'ENR 3.2', 'publisherUrl': 'https://www.sia.aviation-civile.gouv.fr/dvd/eAIP_01_JAN_2026/FRANCE/XS_ENR_3_2_en.pdf'},
                          {'id': 'q' * 64, 'name': 'XS_SID_ABCD_1.pdf', 'country': 'xs', 'section': 'SID', 'publisherUrl': 'https://www.sia.aviation-civile.gouv.fr/dvd/eAIP_01_JAN_2026/FRANCE/XS_SID_ABCD_1.pdf'},

@@ -1079,18 +1079,19 @@ def k114(c):
         built('ie')              # the same, and no file of its source (AirNav) on the workstation
         (data / 'sia' / 'aixm5').mkdir(parents=True)
         (data / 'sia' / 'aixm5' / 'LE_Amdt_A_2026_10_AIP_DS_FULL_EnRoute.xml').write_text('<x/>', encoding='utf-8')     # the ENAIRE file IS on the workstation (as on the user's)
-        built('hu')              # openAIP only: a source that carries neither (Hungary: no source of its own that carries airways; Norway has one since the lot C)
+        built('dz')              # openAIP only: a source that carries neither (Algeria: no source of its own that carries points or airways; Norway has one since the lot C, Hungary since its profile)
+        built('hu')              # built without them although the zone has since a source of its own (`hungarocontrol`), and no file of it on the workstation
         built('dk', skip_files=True)   # the index declares the cycle, the folder is empty
         built('fr', empty=False)
         index(es='2026-10-29', se='2026-10-29', dk='2026-10-29', fr='2026-10-29', ie='2026-10-29')
         ctx = {'data': str(data), 'downloads': lambda: [], 'today': datetime.date(2026, 11, 9)}
-        z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es', 'hu', 'dk', 'fr', 'ie']}), ctx)['zones']
-        c.eq({k: (v['state'], v['reason']['code'] if v['reason'] else None, v['buildable'], [n['code'] for n in v['notices']]) for k, v in z.items() if k in ('es', 'hu', 'dk', 'ie')},
-             {'es': ('stale', 'source-unread', False, []), 'hu': ('up-to-date', None, False, ['no-points']), 'dk': ('stale', 'index-orphan', True, []), 'ie': ('stale', 'source-missing', False, [])},
-             'es: built without points or airways although ENAIRE carries them and its file is there: not read, the « personnel » box does not declare it (not buildable as it is); ie: the file of the source is not on the workstation; se: openAIP carries neither, said as a notice, the zone is not stale for it; dk: the index declares a cycle whose files are absent: rebuild', what='states')
+        z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es', 'hu', 'dz', 'dk', 'fr', 'ie']}), ctx)['zones']
+        c.eq({k: (v['state'], v['reason']['code'] if v['reason'] else None, v['buildable'], [n['code'] for n in v['notices']]) for k, v in z.items() if k in ('es', 'hu', 'dz', 'dk', 'ie')},
+             {'es': ('stale', 'source-unread', False, []), 'dz': ('up-to-date', None, False, ['no-points']), 'dk': ('stale', 'index-orphan', True, []), 'ie': ('stale', 'source-missing', False, []), 'hu': ('stale', 'source-missing', False, [])},
+             'es: built without points or airways although ENAIRE carries them and its file is there: not read, the « personnel » box does not declare it (not buildable as it is); ie: the file of the source is not on the workstation; dz: openAIP carries neither, said as a notice, the zone is not stale for it; hu: it has a source of its own and no file of it on the workstation; dk: the index declares a cycle whose files are absent: rebuild', what='states')
         z2 = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es'], 'personal': ['enaire']}), ctx)['zones']['es']
         c.eq((z2['reason'], z2['buildable']), ({'code': 'source-unbuilt', 'source': 'enaire'}, True), 'with the box declared the file is readable and the zone was built before it: rebuild', what='declared')
-        c.eq((z['es']['reason'], z['hu']['notices'][0], z['dk']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 13}),
+        c.eq((z['es']['reason'], z['dz']['notices'][0], z['dk']['reason'], z['hu']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 13}, {'code': 'source-missing', 'source': 'hungarocontrol'}),
              'the codes with their parameters: the source that is missing, the source that carries nothing, the cycle the index declares and the number of files absent', what='params')
         c.eq((z['fr']['state'], z['fr']['notices']), ('up-to-date', []), 'a zone with its points and airways is up to date, no notice', what='fr')
         # the build never writes an index that points at an absent file (counter-test)
