@@ -448,9 +448,17 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   read through `proceduresOf`: a side whose aerodrome is not the route's is read as not chosen; the map never writes it, not even
   in Edit mode, which keeps it as it is). The records come from `aerodb.procedure(id)`, the runways from `aerodb.runways(icao)`
   (`loadProcedures`, once per change of the choice, without waiting: the route is drawn first and redrawn when they arrive); without
-  `aerodb`, without a choice or without a record the path is the route and nothing changes; **a procedure read in part (`partial`,
-  SOG-0374: one point per UK SID, the exit point) gives no leg either**: the map draws no path it does not have, the path stays the
-  route's, whatever the runway chosen. **One path**: `expandedPath(flight,
+  `aerodb`, without a choice or without a record the path is the route and nothing changes. **A record read in part (`partial`) has one
+  of two uses, said by `procedureUse(rec)` of `frame/lib/flight_path.js` alone** (SOG-0822, the ergonomist, 4 Dec 2026; the Map and Fuel read
+  it; frame/INTEGRATION). *Traced* (`partial.read` carries `point-track`, set by AeroDB's builder, and two points at least outside the
+  missed approach and not `off_track` are positioned): traced and counted like a whole record, and **a solid line traces only what was read**
+  (two points read joined by a leg read, after AeroDB's `gap`): the leg between the runway and its first point (departure) or last point
+  (arrival), up to the aerodrome when no runway is chosen, also when the record carries the threshold but its path is not read (`final-path`,
+  `path` unread), a junction with another record without a shared point, and the threshold after an approach transition whose final is out
+  of the path, carry `gap` and are dashed; their length is the straight line, as for any gap. A point `off_track` is neither drawn nor
+  measured (a French ILS « See chart »: one point read, the FAF and the threshold added by AeroDB with `gap`: all dashed, D370). It never enters a flight plan
+  file. *Dropped* (SOG-0374: one point per UK SID, the exit point; any record without `point-track`): no leg, the map draws no path it does
+  not have, the path stays the route's, whatever the runway chosen. **One path**: `expandedPath(flight,
   procs)` gives the points "route + procedures" in flight order (kept in the state as `S.route.path`), `flownPath(path)` the points
   flown with their cumulative NM (`S.route.flown`: the only measure of distances, for the profile, the NM marks, the cursor, the
   times and the header's distance). Drawn over the route **in the route's colour and thickness** (`procs.js` `flightCol`; SOG-0569, the validated mock-up of 23 Nov 2026, `maquette/procedures.html`): the flight's SID, STAR and approach look like the route, the name written on the trace says what each is; the three tokens `--sog-map-sid / -star / -app` and `colOf` stay for the alternates (`alts.js`) only. **The missed approach comes with the zoom**, with the fixes' names (the `procCons` threshold of the tuning page): far, it is not drawn; close, grey, dotted, its name « approche interrompue » written on it (no button, no gesture). **No segment joins the end of an arrival (A) and the start of an approach that is not attached** (no common point: `procGap(path)`; flight_path.js melts them when there is one): a break, and the notes say « Aucune liaison publiée entre {A} (fin de {arrivée}) et {B} (début de l'approche). » (`TX.procNoLink`, the sentence of Fuel, word for word). **A record whose point order is unknown** (`rec.unordered`, to be given by AeroDB) is not traced: its points alone, hollow rings with their code. The eight comparison hues are the named tokens `--sog-proc-1…8` (`procHues` of the palette: blue, orange, green, teal, gold, brown, olive, red last), day and night.

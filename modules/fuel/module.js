@@ -9599,6 +9599,10 @@ export async function mount(el, ctx) {
     body: () => S === self ? self.body : null,
     plan: () => self.view === 'plan',
     key: () => procsKey(self.flight),
+    // SOG-0822 : ce que le chemin fait de chaque fiche choisie (CF.procedureUses : whole, traced, gap, dropped, par identifiant), null tant
+    // que les procédures du vol ne sont pas lues
+    uses: () => self.procs?.key === procsKey(self.flight) && self.procs.procs ? CF.procedureUses(self.flight, self.procs.procs) :
+      null,
     gone: () => gone(self),
     aidsChanged: () => !gone(self) && aidsDraw(), // l'ILS de l'approche choisie arrivé : le bloc « Aides radio » (SOG-0200)
     pending: () => !!self.refsPending,

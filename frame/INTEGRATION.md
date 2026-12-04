@@ -309,6 +309,20 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
   `toPln` (MSFS 2020 / 2024), `fileName`, `exportOf(kind, flight, path, opts)` → `{ name, text, type }`, `airacOf`, `lla`; input: the
   current flight, `expandedPath(flight, procs)` and `opts { procs, names, kinds, now }`; no DOM, no network. Fuel's step Departure
   offers the three downloads; the direct send into X-Plane's `Output/FMS plans/` will be a launcher verb. Bench `frame/lib/test/fms.html` (F60).
+  A record read in part never enters a file (SOG-0822, below): when a chosen record of `opts.procs` is traced (`'traced'`), the writers
+  rebuild the path with `exportPath(flight, opts.procs)` instead of the one given; the names chosen stay written (the simulator unrolls them).
+- **The use of a procedure record** (`frame/lib/flight_path.js`, SOG-0822, 4 Dec 2026; written by Features, reviewed by the frame):
+  `procedureUse(rec)` → `'whole'` (a record without `partial`) | `'traced'` (read in part, `partial.read` carries `TRACK_CODE` =
+  `'point-track'` and two points at least outside the missed approach and not `off_track` are positioned, checked at reading) |
+  `'dropped'` (no record, or read in part without a track). `procedureUses(flight, procs)` → `{ [record id]: use }`, what the PATH did with
+  each chosen record: `'traced'` split into `'traced'` (no dashed leg) and `'gap'` (at least one: a leg of the record, its junction, its
+  join to the runway), `'dropped'` for a record out of the path; Fuel's sentences read it, never `rec.partial`. Written here only: the Map and Fuel call it (through
+  `current_flight.js`), a module never decides from `rec.partial` whether a procedure is traced or counted. `expandedPath` traces and counts
+  `'whole'` and `'traced'`; of a `'traced'` record, the leg to the runway (both ends; up to the aerodrome when no runway is chosen; also when
+  the record carries the threshold but `partial.unread` holds `final-path` or `path`) and a junction with another record without a shared
+  point carry `gap`: dashed, counted as the straight line, like any gap. A point `off_track` (AeroDB: computed from a rounded distance) is
+  neither drawn nor measured. The threshold after an approach transition whose final is out of the path carries `gap` too. `exportPath(flight, procs)` is
+  the path of the whole records alone. The wording of a record read in part belongs to the module that shows it. Cases A425, A426.
 - **The procedure rules** (`frame/lib/procedures.js`, 29 Oct 2026, § 10.29 c): pure functions on aerodb's procedure records, shared by
   Fuel's lists and the Map's choose mode — `servesRwy`, `sameRwy`, `nameOf`, `conflictsOf` and `orderProcedures` (the ⚠ marks and the
   order of the lists, as data), `transitionsOf`, `appChoices`, `runwayChoices`; no state, no text. Bench `frame/lib/test/procedures.html`

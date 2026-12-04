@@ -113,3 +113,19 @@ def proc_docs(cycle=PROC_CYCLE):
             ['proc/manual/LFML.json', file('LFML', [old], cy='2025-01-01'), 'reference'], ['proc/local/LFML.json', file('LFML', [xpl]), 'reference'],
             # the index of the hand-read files: LFML was read on 29 Oct 16:53Z under an earlier cycle (coverage('LFML').read_at, outdated)
             ['proc/manual/index.json', {'schema': 1, 'aerodromes': {'LFML': {'STAR': 1, 'cycle': '2025-01-01', 'updated_at': '2026-10-29T16:53:00Z'}}}, 'reference']]
+
+
+def see_chart_docs(cy=PROC_CYCLE):
+    """SOG-0822 (invented, never an AIP's): LFZX, runway 18. The STAR ZX1A read in part WITH a track (« point-track », two points read, no
+    leg left unread: traced, no dashed leg) ends at ZX002, the IF of the ILS I18; the ILS is a French « See chart » page: one point read
+    (the IF), its FAF and its threshold added by AeroDB at their published positions, each carrying `gap` (the leg that reaches it was not
+    read), the final path not read. Returns (the file's path, the file, the STAR's id, the ILS's id, the aerodrome record)."""
+    star = rec('LFZX', 'STAR', 'ZX1A', ['18'], [pt(1, 'ZX001', 46.70, 2.40, {'type': 'min', 'ft': 6000}), pt(2, 'ZX002', 46.45, 2.80, {'type': 'at', 'ft': 4000})])
+    star['partial'] = {'read': ['coded-legs', 'point-track'], 'unread': ['turn-geometry']}
+    ils = rec('LFZX', 'APP', 'I18', ['18'], [pt(1, 'ZX002', 46.45, 2.80, {'type': 'at', 'ft': 4000}, leg='IF'),
+                                             pt(2, 'ZX003', 46.33, 2.93, gap=True, synthetic='faf'),
+                                             pt(3, 'RW18', 46.215, 3.0, gap=True, synthetic='threshold')])
+    ils['partial'] = {'read': ['point-track'], 'unread': ['final-path', 'minima']}
+    runways = [{'id': '18', 'lat': 46.215, 'lon': 3.0, 'elev': 200, 'qfu': 180}]
+    return (f'proc/{cy}/LFZX.json', file('LFZX', [star, ils], runways, cy), star['id'], ils['id'],
+            {'icao': 'LFZX', 'name': 'LFZX TEST', 'lat': 46.2, 'lon': 3.01, 'elev': 200})
