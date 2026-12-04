@@ -1,0 +1,2314 @@
+<!doctype html>
+<!-- Maquette SOG-0664 (04/12/2026) : écran RÉEL de la suite figé le 04/12 (registre et mission inventés), base de la maquette ; les ajouts de la conception sont posés par sog0664_scenes.js selon ?s=. Servir le dépôt (tools/launch.py ou tests/v3/static_server.py) et ouvrir /modules/missions/maquette/sog0664_lieux_1280.html?s=… ; voir LISEZMOI.md. Rien n'est écrit. -->
+<html lang="fr" data-design="standard" data-tone="day" class="f-desk" data-landmark="missions" style="--f-limit-h: 0px;"><head><base href="../../../frame/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maquette SOG-0664</title>
+<!-- V3 : appli Pilote, squelette du cadre (frame/app.js) : navigation par verbes (colonne sur écran) et barre d'onglets du bas (téléphone), modules chargés à la demande
+     (modules/<nom>/module.js), bouton de synchronisation et son état, écran des conflits, réglages de l'appareil
+     (frame/settings/settings.js). -->
+<!-- design et ton de l'appareil posés avant le premier affichage (copie de device/design.json, frame/app.js) -->
+
+<link rel="stylesheet" href="frame.css?v=0">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="rgb(255, 255, 255)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pilote">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%23101317%22%2F%3E%3Cpath%20d%3D%22M31%206h4l3%2020%2018%2010v5l-18-4-2%2015%207%205v3l-10-2-10%202v-3l7-5-2-15-18%204v-5l18-10z%22%20fill%3D%22rgb(30%2C%20125%2C%2050)%22%2F%3E%3C%2Fsvg%3E%0D%0A" type="image/svg+xml">
+<style data-map-base="">
+.maplibregl-map .maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button {
+  min-height: 0;
+  height: 24px;
+  gap: 0;
+  background-repeat: no-repeat
+}
+.maplibregl-map .maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button::before {
+  content: none
+}
+.maplibregl-map .maplibregl-ctrl-bottom-left,
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  bottom: var(--mb-inset-b, 0px)
+}
+</style><link rel="stylesheet" href="../modules/maps/lib/maplibre-gl.css?v=0"></head>
+<body>
+<header class="f-head">
+  <button type="button" class="f-back" id="fBack" hidden=""></button>
+  <button type="button" class="f-app" id="fApp" aria-haspopup="true" aria-expanded="false" title="Changer d’application"><span class="f-app-ico" id="fAppIco" aria-hidden="true" style="--f-app-tint: var(--sog-ok);" data-logo="false"><svg class="f-icon" data-i="plane" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"></path></svg></span><span class="f-name" id="fName">Compagnie</span></button>
+  <button type="button" class="f-hco" id="fCo" aria-haspopup="true" aria-expanded="false" hidden="" data-want=""></button>
+  <button type="button" class="f-pane-btn" id="fPane" aria-pressed="false" hidden=""></button>
+  <button type="button" class="f-who" id="fUnsaved" data-unsaved="" hidden=""></button>
+  <button type="button" class="f-who" id="fWho" hidden=""></button>
+  <span class="f-host" id="fHost" hidden=""></span>
+  <button type="button" class="f-live" id="fLive" aria-pressed="false" hidden=""></button>
+  <button type="button" class="f-stale" id="fStale" hidden=""></button>
+  <button type="button" class="f-sync" id="fSync" data-state="local" title="Synchronisation : local — dernière réussie : jamais — 0 écriture en attente" aria-label="Sur cet appareil"><span class="f-dot"></span><span class="f-lbl">Sur cet appareil</span></button>
+  <button type="button" id="fSignal" aria-label="Signaler un problème ou une demande" title="Signaler un problème ou une demande"><svg class="f-icon" data-i="bug" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"></path><rect x="7" y="7.5" width="10" height="12" rx="5"></rect><path d="M12 11v8M3 12h4M17 12h4M4 6l3 2.5M20 6l-3 2.5M4 19l3-2.5M20 19l-3-2.5"></path></svg></button>
+  <button type="button" id="fHelp" aria-label="Aide" title="Aide"><svg class="f-icon" data-i="help" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path></svg></button>
+  <button type="button" id="fDevice" aria-label="Réglages" title="Réglages"><svg class="f-icon" data-i="settings" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><circle cx="12" cy="12" r="7"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg></button>
+</header>
+<div class="f-limit" id="fLimit" role="status" hidden=""><span data-limit-t=""></span></div>
+<nav class="f-nav" id="fNav"><ul id="fMenu"><li><a href="#missions" data-id="missions" data-menu-view="" data-landmark="missions" title="Missions"><svg class="f-icon" data-i="target" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg><span class="f-nav-lab">Missions</span></a></li><li><a href="#missions?view=registry" data-id="missions" data-menu-view="registry" data-landmark="missions" title="Registre" aria-current="page"><svg class="f-icon" data-i="list" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg><span class="f-nav-lab">Registre</span></a></li><li class="f-legacy"><a href="#legacy" data-link="legacy" data-landmark="settings" title="Anciennes pages (V2)"><svg class="f-icon" data-i="file" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg><span class="f-nav-lab">Anciennes pages (V2)</span></a></li></ul></nav>
+<main class="f-view" id="fView"><section class="f-module" data-module="missions" data-landmark="missions"><style>
+[data-module="missions"] .ms-detail {
+  display: none
+}
+[data-module="missions"] .ms-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid var(--sog-border);
+  border-radius: var(--sog-radius-s);
+  background: var(--sog-bg)
+}
+/* SOG-0287 : la vignette de l'aperçu */
+/* SOG-0344 (photo du 14/11) : au téléphone, le titre d'une mission sur toute la largeur, le trajet, l'aéronef et la durée dessous en petit ;
+   côte à côte seulement quand la carte de la liste fait 560 px et plus */
+[data-module="missions"] [data-pane="list"] {
+  container-type: inline-size
+}
+[data-module="missions"] .ms-mrow {
+  grid-template-columns: minmax(0, 1fr)
+}
+[data-module="missions"] .ms-mrow>span:last-child {
+  font-size: var(--sog-size-s)
+}
+@container (min-width: 560px) {
+  [data-module="missions"] .ms-mrow {
+    grid-template-columns: minmax(0, 1fr) auto
+  }
+  [data-module="missions"] .ms-mrow>span:last-child {
+    font-size: inherit
+  }
+}
+[data-module="missions"] .ms-assignedbox {
+  margin: 0 0 12px
+}
+/* SOG-0114 (A) : « Mes missions affectées », en tête */
+[data-module="missions"] .ms-asshead {
+  font-size: 1rem;
+  margin: 4px 0 8px
+}
+[data-module="missions"] .ms-assigned>span>small {
+  display: block;
+  margin-top: 2px
+}
+[data-module="missions"] .ms-meets {
+  display: block
+}
+[data-module="missions"] .ms-meet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px
+}
+/* un canal par ligne, son geste à 44 px */
+[data-module="missions"] .ms-meet>.f-linkbtn {
+  display: inline-flex;
+  align-items: center
+}
+[data-module="missions"] .ms-sheet[data-detail] .ms-first {
+  display: none
+}
+[data-module="missions"] .ms-sheet[data-detail] .ms-detail {
+  display: block
+}
+[data-module="missions"] .ms-lines {
+  margin: .2em 0 .4em;
+  padding-left: 1.1em
+}
+[data-module="missions"] [data-famlong] {
+  font-weight: 400
+}
+[data-module="missions"] .f-linkbtn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  color: var(--sog-link);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer
+}
+/* « Changer », « N autres » : des liens dans le texte (SOG-0223) */
+[data-module="missions"] .ms-fam {
+  display: block;
+  font-size: .72em;
+  margin-top: .15em
+}
+/* la famille sous le titre de la fiche : « SAR · Récupération de personnel » (SOG-0187) */
+/* le sigle en gras, le nom long en clair (SOG-0179) */
+[data-module="missions"] .ms-summary {
+  margin: .2em 0 .4em
+}
+/* le résumé EN ENTIER sous son nom (SOG-0291 : coupé à deux lignes, il se lisait comme un extrait) */
+[data-module="missions"] .ms-summary>h3 {
+  margin: 0 0 .15em
+}
+[data-module="missions"] .ms-summary>p {
+  margin: 0
+}
+[data-module="missions"] .ms-lines li {
+  margin: .15em 0
+}
+[data-module="missions"] .ms-rrow {
+  display: block;
+  border-top: 1px solid var(--sog-border)
+}
+/* une ligne du registre : une mission, repliée (le modèle de la V2, SOG-0286) */
+/* SOG-0487 : le registre en tableau triable (maquette tri_registre) : la fiche à droite sur un écran large, en plein écran sur un étroit */
+[data-module="missions"] .ms-regwrap {
+  display: block
+}
+[data-module="missions"] .ms-regwrap[data-sheet][data-wide] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  gap: 16px;
+  align-items: start
+}
+[data-module="missions"] .ms-regtable {
+  width: 100%
+}
+[data-module="missions"] .ms-regtable td {
+  vertical-align: top
+}
+[data-module="missions"] .ms-regtable tbody tr {
+  cursor: pointer
+}
+[data-module="missions"] .ms-regtable tbody tr:hover {
+  background: color-mix(in srgb, var(--sog-accent) 6%, transparent)
+}
+[data-module="missions"] .ms-regtable tbody tr[aria-selected="true"] {
+  background: color-mix(in srgb, var(--sog-accent) 12%, transparent)
+}
+[data-module="missions"] .ms-regtable td.ms-ract {
+  position: relative;
+  width: 52px;
+  text-align: right;
+  padding-top: 2px;
+  padding-bottom: 2px
+}
+[data-module="missions"] .ms-regtable td.ms-rnum {
+  white-space: nowrap
+}
+[data-module="missions"] .ms-reglist {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+[data-module="missions"] .ms-reglist>li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: start;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  border: 1px solid var(--sog-border);
+  border-radius: var(--sog-radius-s);
+  cursor: pointer;
+  min-height: var(--sog-touch, 44px)
+}
+[data-module="missions"] .ms-reglist>li>.ms-rl2 {
+  grid-column: 1;
+  font-size: var(--sog-size-s)
+}
+[data-module="missions"] .ms-reglist>li>.ms-rmore {
+  grid-column: 2;
+  grid-row: 1 / span 2
+}
+[data-module="missions"] .ms-regid {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  text-align: left
+}
+[data-module="missions"] .ms-regsheet {
+  margin: 0
+}
+[data-module="missions"] .ms-regsheet>.ms-shead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px
+}
+[data-module="missions"] .ms-regsheet>.ms-shead>h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--sog-size-l, 1.15em)
+}
+[data-module="missions"] .ms-regsheet .ms-sclose {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font-size: 1.2em
+}
+[data-module="missions"] .ms-regsheet .ms-sback {
+  display: none
+}
+[data-module="missions"] .ms-regwrap:not([data-wide]) .ms-regsheet .ms-sback {
+  display: inline-flex
+}
+[data-module="missions"] .ms-regwrap:not([data-wide])>.ms-regsheet {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: auto;
+  margin: 0;
+  border-radius: 0;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--sog-card-bg, var(--sog-surface, #fff))
+}
+[data-module="missions"] .ms-regwrap:not([data-wide]) .ms-regsheet>.ms-shead {
+  flex-wrap: wrap
+}
+[data-module="missions"] .ms-regwrap:not([data-wide]) .ms-regsheet .ms-sback {
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  padding-left: 0
+}
+[data-module="missions"] :is(.ms-regtable, .ms-reglist) .ms-rmore>summary {
+  border-color: transparent
+}
+/* le « ⋯ » d'une ligne, sans cadre (maquette) */
+[data-module="missions"] .ms-regwrap:not([data-wide]) .ms-regsheet .ms-sclose {
+  display: none
+}
+[data-module="missions"] .ms-schips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: .4em 0
+}
+[data-module="missions"] .ms-schips>span[data-chip] {
+  border: 1px solid var(--sog-border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: var(--sog-size-s)
+}
+[data-module="missions"] .ms-sfacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: .5em 0
+}
+[data-module="missions"] .ms-sfacts>dt {
+  color: var(--sog-muted)
+}
+[data-module="missions"] .ms-sfacts>dd {
+  margin: 0
+}
+[data-module="missions"] .ms-regsheet .ms-rgest {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: .5em
+}
+[data-module="missions"] .ms-rrow>summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: .3em .75em;
+  min-height: 44px;
+  box-sizing: border-box
+}
+/* le chevron du cadre à gauche, les deux lignes à droite */
+[data-module="missions"] .ms-rrow>summary::before {
+  grid-row: span 2
+}
+[data-module="missions"] .ms-rrow>summary::-webkit-details-marker {
+  display: none
+}
+[data-module="missions"] .ms-rrow>summary>span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+/* deux lignes au plus au téléphone */
+[data-module="missions"] .ms-rsign {
+  display: inline-block;
+  min-width: 1.3em;
+  font-weight: 700;
+  color: var(--sog-warn)
+}
+[data-module="missions"] .ms-rsign[data-kind=ok] {
+  color: var(--sog-ok)
+}
+[data-module="missions"] .ms-rsign[data-kind=info] {
+  color: inherit
+}
+[data-module="missions"] .ms-rbody {
+  padding: 0 .75em .6em
+}
+/* SOG-0455 : la ligne de choix « durée · aéronefs · théâtre » — chaque morceau insécable, séparés par un point médian */
+[data-module="missions"] .ms-choice {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .45em;
+  margin: .1em 0 .3em
+}
+[data-module="missions"] .ms-catline {
+  margin: 0 0 .3em
+}
+[data-module="missions"] .ms-catline>span.f-muted {
+  display: block
+}
+[data-module="missions"] .ms-choice>span {
+  white-space: nowrap
+}
+[data-module="missions"] .ms-choice>span+span::before {
+  content: "·";
+  margin-right: .45em;
+  color: var(--sog-muted, #59636e)
+}
+[data-module="missions"] .ms-rrow>summary>.ms-choice {
+  display: flex;
+  font-size: var(--sog-size-s);
+  margin: 0
+}
+[data-module="missions"] .ms-rrow>summary[data-ch]::before {
+  grid-row: span 3
+}
+[data-module="missions"] [data-choicelegend] {
+  font-size: var(--sog-size-s);
+  margin: .4em .75em
+}
+/* les gestes d'une ligne : « Brief » d'abord, « Atelier », « Dupliquer », puis « ⋯ » (corriger la ligne, la retirer) */
+[data-module="missions"] .ms-rbody>.ms-rgest {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start
+}
+/* plus précis que « .ms-rbody>span » (bloc) : sans lui, « ⋯ » passait seul à la ligne */
+[data-module="missions"] .ms-rgest button+button {
+  margin-left: 0
+}
+[data-module="missions"] .ms-rgest>button {
+  padding-left: 12px;
+  padding-right: 12px
+}
+[data-module="missions"] .ms-rmore {
+  position: static
+}
+/* le menu se pose par rapport à la rangée, pas au bouton */
+[data-module="missions"] .ms-rmore>summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--sog-border);
+  border-radius: var(--sog-radius-s);
+  cursor: pointer
+}
+[data-module="missions"] .ms-rmore>summary::-webkit-details-marker {
+  display: none
+}
+[data-module="missions"] .ms-rmore>summary::before {
+  content: none;
+  display: none
+}
+/* un bouton, pas un repli : sans le chevron des replis du cadre */
+[data-module="missions"] .ms-rmore[open]>div {
+  position: absolute;
+  right: 0;
+  left: auto;
+  top: calc(100% + 4px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 16em;
+  max-width: min(22em, 80vw);
+  padding: 4px;
+  background: var(--sog-bg, #fff);
+  border: 1px solid var(--sog-border);
+  border-radius: var(--sog-radius-s);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .18)
+}
+/* un menu posé sur la ligne, pas dans son flux (la maquette) */
+[data-module="missions"] .ms-rmore[open]>div>button {
+  margin: 0;
+  text-align: left;
+  white-space: nowrap
+}
+/* « Préparer ce vol » reste l'action première du Brief : la barre des gestes colle au bas de l'écran tant que la première page défile */
+[data-module="missions"] .ms-actslot {
+  display: contents
+}
+/* SOG-0459 : la place des gestes d'« Affectation des missions » (« Demander la suite », « Lire la mission »), après « Préparer ce vol » */
+[data-module="missions"] .ms-first>.ms-actions {
+  position: sticky;
+  bottom: var(--f-tab-space, 0px);
+  background: var(--sog-bg, #fff);
+  padding: 6px 0;
+  z-index: 1
+}
+/* SOG-0619 (N267, l'ergonome : UN SEUL pied collant, celui de ce que le pilote fait MAINTENANT) : ma mission en vol — la rangée des actions
+   redescend dans le flux, en fin de fiche ; le pied ne garde que la place des gestes du bloc, collant au téléphone, absent tant qu'elle est
+   vide (à l'écran, les gestes restent dans le bloc et la place reste vide : pas de barre collante vide) */
+[data-module="missions"] .ms-first>.ms-actions.ms-actflow {
+  position: static;
+  padding: 0
+}
+[data-module="missions"] .ms-first>.ms-dwfoot:not(:has([data-actslot]>*)) {
+  display: none
+}
+@media (max-width:759px) {
+  [data-module="missions"] .ms-first>.ms-dwfoot {
+    position: sticky;
+    bottom: var(--f-tab-space, 0px);
+    background: var(--sog-bg, #fff);
+    padding: 6px 0;
+    z-index: 1
+  }
+}
+[data-module="missions"] .ms-rbody>span {
+  display: block;
+  margin: .15em 0
+}
+[data-module="missions"] .ms-rrow button+button {
+  margin-left: .5em
+}
+/* « Corriger » et « Retirer du registre » ne se touchent pas (retouche de N28) */
+[data-module="missions"] .ms-regbar {
+  align-items: center
+}
+/* SOG-0486 : les brouillons de l'atelier, en tête du registre : une ligne chacun, ses deux gestes à la suite (sous le texte à 390) */
+[data-module="missions"] .ms-drafts {
+  list-style: none;
+  margin: .5em 0 .75em;
+  padding: 0
+}
+[data-module="missions"] .ms-drafts>li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25em .75em;
+  padding: .35em 0
+}
+[data-module="missions"] .ms-drafts>li>.ms-dtext {
+  flex: 1 1 16em;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+[data-module="missions"] .ms-drafts>li>.f-row {
+  margin: 0;
+  gap: .5em
+}
+[data-module="missions"] .ms-reghead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .75em;
+  align-items: center
+}
+[data-module="missions"] .ms-reghead>.f-field {
+  flex: 1 1 12em;
+  margin: 0
+}
+[data-module="missions"] .ms-reghead>.ms-famrow {
+  flex: 2 1 24em;
+  margin: 0
+}
+[data-module="missions"] .ms-famrow {
+  gap: 0 .75em;
+  flex-wrap: wrap
+}
+/* la famille et, choisie, son sous-type sur une ligne (SOG-0292) */
+[data-module="missions"] .ms-famrow>.f-field {
+  flex: 1 1 12em;
+  min-width: 0
+}
+[data-module="missions"] .ms-famrow select {
+  max-width: 100%
+}
+/* l'éditeur (SOG-0287) : les règles que l'écran d'editor_view.js (Création de missions) emploie encore ; les siennes sont dans son
+   AT_STYLE */
+[data-module="missions"] .ms-crumb {
+  margin: 0 0 .2em
+}
+[data-module="missions"] .ms-ed>h2 {
+  margin: .1em 0 .3em;
+  font-size: 1.4em
+}
+[data-module="missions"] .ms-edpend {
+  display: inline-block;
+  margin: 0 0 .6em
+}
+[data-module="missions"] .ms-stepmark {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  line-height: 1.6em;
+  border-radius: 50%;
+  text-align: center;
+  background: color-mix(in srgb, currentColor 14%, transparent)
+}
+[data-module="missions"] .ms-tlabel {
+  display: block;
+  font-size: .85em
+}
+[data-module="missions"] .ms-stepmark[data-kind=ok] {
+  color: var(--ok, #1e7e34)
+}
+[data-module="missions"] .ms-stepmark[data-kind=warn] {
+  color: var(--warn, #b06f00)
+}
+[data-module="missions"] .ms-edteam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-edteam>.f-field {
+  margin: 0;
+  min-width: 0
+}
+[data-module="missions"] .ms-edthead {
+  display: none
+}
+[data-module="missions"] .ms-plrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-plbadge {
+  font-size: .8em;
+  font-weight: 700;
+  padding: .35em .5em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  min-width: 3.4em;
+  text-align: center
+}
+[data-module="missions"] .ms-plbody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0
+}
+[data-module="missions"] .ms-plbody>* {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+[data-module="missions"] .ms-plform {
+  grid-column: 1 / -1;
+  padding: 4px 0 8px
+}
+[data-module="missions"] .ms-pladd {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px
+}
+[data-module="missions"] .ms-rkrow {
+  grid-template-columns: minmax(0, 1fr) auto
+}
+[data-module="missions"] .ms-evrow {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto
+}
+[data-module="missions"] .ms-evrow>.ms-evtext {
+  grid-column: 1 / span 2
+}
+@container (min-width: 850px) {
+  [data-module="missions"] .ms-evrow {
+    grid-template-columns: minmax(0, .6fr) minmax(0, 1fr) minmax(0, 2fr) auto
+  }
+  [data-module="missions"] .ms-evrow>.ms-evtext {
+    grid-column: auto
+  }
+}
+[data-module="missions"] .ms-stload>.f-field:first-child {
+  flex: 3 1 14em
+}
+[data-module="missions"] [data-stcount][data-over="1"] {
+  color: var(--sog-warn, #b06f00)
+}
+/* au-delà de 600 : la synthèse coupera (jamais l'écriture) */
+[data-module="missions"] .ms-edteam>.ms-edtdel {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  min-width: 44px;
+  min-height: 44px
+}
+@container (min-width: 850px) {
+  [data-module="missions"] .ms-edteam {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto
+  }
+  [data-module="missions"] .ms-edteam>.ms-edtdel {
+    grid-column: auto;
+    grid-row: auto
+  }
+  [data-module="missions"] .ms-edthead {
+    display: grid;
+    padding: 0;
+    border: 0;
+    font-size: .9em
+  }
+  [data-module="missions"] .ms-tlabel {
+    display: none
+  }
+}
+@container (min-width: 850px) {
+  /* l'éditeur occupe la hauteur de l'écran (la maquette) */
+  [data-module="missions"] .ms-ed {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 160px)
+  }
+}
+@container (min-width: 700px) {
+  [data-module="missions"] .ms-rrow>summary {
+    display: flex;
+    gap: 1em;
+    min-height: 0;
+    padding: .1em .75em;
+    line-height: 1.3
+  }
+  [data-module="missions"] .ms-rrow>summary>span:first-child {
+    flex: 1 1 auto;
+    min-width: 0
+  }
+  [data-module="missions"] .ms-rrow>summary>span+span {
+    flex: 0 0 auto
+  }
+}
+[data-module="missions"] .ms-route {
+  border-collapse: collapse;
+  width: 100%
+}
+[data-module="missions"] .ms-route td {
+  padding: .2em .4em;
+  border-bottom: 1px solid var(--sog-border);
+  vertical-align: top
+}
+[data-module="missions"] .ms-sec {
+  border-top: 1px solid var(--sog-border)
+}
+/* une section du détail : un filet, pas une carte dans la carte */
+[data-module="missions"] a[data-zonemap],
+[data-module="missions"] a[data-maplink] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px
+}
+/* cible de 44 px */
+[data-module="missions"] .ms-png {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: .4em 0
+}
+[data-module="missions"] .ms-sec>summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center
+}
+@container (min-width: 850px) {
+  [data-module="missions"] .ms-sheet {
+    display: grid;
+    grid-template-columns: minmax(16em, 24em) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start
+  }
+  [data-module="missions"] .ms-sheet .ms-first,
+  [data-module="missions"] .ms-sheet .ms-detail {
+    display: block
+  }
+  [data-module="missions"] .ms-todetail,
+  [data-module="missions"] .ms-tofirst {
+    display: none
+  }
+}
+</style><style>
+[data-module="missions"] .ms-at {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 160px)
+}
+[data-module="missions"] .ms-atgrid {
+  display: flex;
+  flex-direction: column
+}
+/* lot 6 : la réserve de 6 rem du pied (il est collant, dans le flux, jamais par-dessus la fin de la page) est retirée */
+[data-module="missions"] .ms-atmain,
+[data-module="missions"] .ms-atside {
+  display: contents
+}
+/* au téléphone : la carte, les Lieux, le déroulé, la fiche */
+[data-module="missions"] .ms-atmap {
+  order: 1
+}
+[data-module="missions"] .ms-atprof {
+  order: 1
+}
+[data-module="missions"] .ms-atitin {
+  order: 3;
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0
+}
+[data-module="missions"] .ms-atitin>.ms-pladd {
+  margin-top: 0
+}
+[data-module="missions"] .ms-atitin>.ms-pladd>.f-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 10px
+}
+/* lot 6 : le lien « Sur la carte » mène à la page Cartes de la suite pour cette mission ; son texte est centré dans sa cible de 44 px, sans blanc dessous */
+/* moins de retrait autour de la liste, comme la maquette : les libellés de la fiche tiennent à leur taille, sans rien rapetisser */
+[data-module="missions"] .ms-atsheet {
+  order: 4
+}
+[data-module="missions"] .ms-atsheet[data-trial] {
+  order: 2
+}
+[data-module="missions"] .ms-atplhead {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px
+}
+[data-module="missions"] .ms-atplhead>h3 {
+  margin: 0
+}
+[data-module="missions"] .ms-itinhead {
+  grid-template-columns: auto auto minmax(0, 1fr) auto
+}
+[data-module="missions"] .ms-itin-list {
+  position: relative;
+  margin: 0;
+  gap: 0;
+  border: 1px solid var(--sog-line, #ddd)
+}
+/* gap:0 — les lignes se touchent, la bande et la fiche forment un seul bloc */
+[data-module="missions"] .ms-itin-list>.ms-plrow {
+  display: block;
+  padding: 0;
+  border-bottom: 1px solid var(--sog-line, #ddd);
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 8px);
+  scroll-margin-bottom: 6rem
+}
+[data-module="missions"] .ms-itin-list>.ms-plrow.ms-itin-in {
+  margin-left: 1.25rem;
+  border-left: 2px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-itin-list>.ms-atpart {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--sog-line, #ddd);
+  text-align: left
+}
+[data-module="missions"] {
+  --ms-key: color-mix(in srgb, #8a3ffc 75%, var(--sog-fg, #222))
+}
+/* le violet du tiroir : un jeton du module, éclairci par le texte du cadre en mode sombre */
+[data-module="missions"] .ms-badge-key {
+  color: var(--ms-key);
+  background: color-mix(in srgb, var(--ms-key) 12%, var(--sog-surface, #fff))
+}
+[data-module="missions"] .ms-plrow[data-kind=dep] .ms-plbadge,
+[data-module="missions"] .ms-plrow[data-kind=arr] .ms-plbadge {
+  color: var(--sog-ok, #1e7e34);
+  background: color-mix(in srgb, var(--sog-ok, #1e7e34) 12%, var(--sog-surface, #fff))
+}
+[data-module="missions"] .ms-itin-list>.ms-atpart,
+[data-module="missions"] .ms-itin-list>.ms-atpart:hover {
+  border-left: 4px solid var(--ms-key)
+}
+/* la barre du tiroir */
+[data-module="missions"] .ms-itin-list>.ms-plrow.ms-itin-in {
+  border-left: 2px solid var(--ms-key)
+}
+/* et celle de sa suite */
+[data-module="missions"] .ms-itin-list>.ms-atpart[aria-current],
+[data-module="missions"] .ms-itin-list>.ms-plrow:has(>[aria-current]) {
+  background: color-mix(in srgb, var(--sog-accent, #1a73e8) 10%, var(--sog-surface, #fff));
+  box-shadow: inset 3px 0 0 var(--sog-accent, #1a73e8)
+}
+/* la ligne choisie prend le fond d'accent */
+[data-module="missions"] .ms-itin-out {
+  margin: 0;
+  padding: 10px 8px 4px;
+  background: color-mix(in srgb, var(--sog-fg, #222) 6%, var(--sog-surface, #fff));
+  font-weight: 700
+}
+[data-module="missions"] .ms-itin-add {
+  display: block;
+  margin: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-itin-mv {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 6px 8px 0;
+  background: color-mix(in srgb, var(--sog-accent, #1a73e8) 10%, var(--sog-surface, #fff));
+  border-left: 3px solid var(--sog-accent, #1a73e8);
+  margin: 0
+}
+/* la bande et la fiche : UN bloc, une seule barre */
+[data-module="missions"] .ms-itin-mv>button {
+  min-height: 44px
+}
+[data-module="missions"] .ms-itin-list>.ms-plrow[data-reorder-row] {
+  display: flex;
+  align-items: stretch
+}
+/* lot 7b : la poignée du glisser, puis la ligne */
+[data-module="missions"] .ms-itin-list>.ms-plrow[data-reorder-row]>.ms-plpick {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0
+}
+[data-module="missions"] .ms-itin-list .f-reorder-handle {
+  align-self: center
+}
+[data-module="missions"] .ms-atpart .f-reorder-handle {
+  margin: -6px 4px -6px -6px
+}
+[data-module="missions"] .ms-itin-mvrow {
+  display: flex;
+  gap: 8px;
+  align-self: stretch;
+  width: 100%
+}
+[data-module="missions"] .ms-itin-mvrow>.f-reorder {
+  flex: 1 1 auto
+}
+/* les deux flèches du bloc du cadre */
+[data-module="missions"] .ms-itin-plus {
+  flex: 0 0 56px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--sog-accent, #1a73e8)
+}
+/* « ＋ » : le bouton du module, dans la rangée des flèches (la maquette : .mv .plus) */
+[data-module="missions"] {
+  --ms-tabs-h: 48px
+}
+/* la hauteur de la rangée collante des onglets : une ligne amenée à l'écran se place sous elle */
+[data-module="missions"] .ms-attabs {
+  order: 0;
+  position: sticky;
+  top: var(--f-head-h, 57px);
+  z-index: 4;
+  background: var(--sog-bg, #fff);
+  align-items: stretch;
+  display: flex;
+  gap: 0;
+  margin: 0 0 8px;
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-attabs>.ms-hist {
+  align-self: center;
+  gap: 4px;
+  padding-left: 4px
+}
+[data-module="missions"] .ms-attab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--sog-muted, #555)
+}
+[data-module="missions"] .ms-attab[aria-selected=true] {
+  color: var(--sog-accent, #1a73e8);
+  border-bottom-color: var(--sog-accent, #1a73e8)
+}
+[data-module="missions"] .ms-at[data-tab=itin] .ms-atmap,
+[data-module="missions"] .ms-at[data-tab=itin] .ms-atprof,
+[data-module="missions"] .ms-at[data-tab=itin] .ms-atsheet:not([data-trial]) {
+  display: none
+}
+[data-module="missions"] .ms-at[data-tab=map] .ms-atitin,
+[data-module="missions"] .ms-at[data-tab=map] .ms-atsheet:not([data-trial]) {
+  display: none
+}
+[data-module="missions"] .ms-at[data-tab=mission] .ms-atmap,
+[data-module="missions"] .ms-at[data-tab=mission] .ms-atprof,
+[data-module="missions"] .ms-at[data-tab=mission] .ms-atitin {
+  display: none
+}
+[data-module="missions"] .ms-seebar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+  background: color-mix(in srgb, var(--sog-accent, #1a73e8) 10%, var(--sog-surface, #fff));
+  border-left: 3px solid var(--sog-accent, #1a73e8)
+}
+[data-module="missions"] .ms-itin-veil {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-itin-menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-self: stretch;
+  width: 100%;
+  padding: 8px 0;
+  box-sizing: border-box
+}
+[data-module="missions"] .ms-itin-menu>button {
+  min-width: 0;
+  padding: 0 6px
+}
+[data-module="missions"] .ms-itin-mcap {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-size: var(--sog-size-s, 13px);
+  font-weight: 700;
+  color: var(--sog-muted, #555)
+}
+[data-module="missions"] .ms-itin-wide {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  text-align: left
+}
+[data-module="missions"] .ms-itin-addplus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--sog-line, #ddd);
+  border-radius: 0;
+  background: var(--sog-surface, #fff);
+  color: var(--sog-accent, #1a73e8);
+  font-size: 22px;
+  font-weight: 600
+}
+/* « ＋ » au-dessus de l'Arrivée : la maquette .add */
+@media (max-width:520px) {
+  [data-module="missions"] .ms-itin-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+  }
+}
+[data-module="missions"] .ms-itin-lim {
+  margin: 0;
+  padding: 8px 8px 6px;
+  font-size: var(--sog-size-s, 13px);
+  font-weight: 600;
+  color: var(--sog-muted, #555);
+  background: color-mix(in srgb, var(--sog-fg, #222) 6%, var(--sog-surface, #fff));
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+/* « Au départ — visible par le pilote » / « Les tiroirs — cachés jusqu'à leur ouverture » */
+[data-module="missions"] .ms-itin-list .f-row.ms-ll {
+  flex-wrap: nowrap
+}
+/* latitude et longitude sur UNE rangée, à toutes les largeurs */
+[data-module="missions"] .ms-itin-list .f-row.ms-ll>.f-field {
+  flex: 1 1 0;
+  min-width: 0
+}
+[data-module="missions"] .ms-itin-list .ms-plform .f-row:not(.ms-ll)>.f-field {
+  flex: 1 1 100%
+}
+/* Nom, Identifiant, Rôle… : toute la largeur */
+[data-module="missions"] .ms-itin-list>.ms-itin-sheet {
+  margin: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  border: 0;
+  border-left: 3px solid var(--sog-accent, #1a73e8);
+  border-bottom: 1px solid var(--sog-line, #ddd);
+  border-radius: 0;
+  box-shadow: none;
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 8px)
+}
+[data-module="missions"] .ms-plpick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer
+}
+[data-module="missions"] .ms-plpick>* {
+  pointer-events: none
+}
+[data-module="missions"] .ms-plpick[aria-current] {
+  background: var(--sog-surface-2, #eef);
+  box-shadow: inset 3px 0 0 var(--sog-accent, #1a73e8)
+}
+[data-module="missions"] .ms-itin-list>.ms-plform {
+  padding: 8px 8px 8px 8px;
+  border-left: 3px solid var(--sog-accent, #1a73e8);
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-atmap {
+  margin: 0 0 12px
+}
+[data-module="missions"] .ms-atmapbody {
+  display: none;
+  margin-top: 8px
+}
+[data-module="missions"] .ms-atprof {
+  margin: 0 0 12px
+}
+[data-module="missions"] .ms-atprofbtn {
+  min-height: 44px
+}
+[data-module="missions"] .ms-atprofbody {
+  display: none;
+  margin-top: 8px
+}
+[data-module="missions"] .ms-atprof[data-open="1"] .ms-atprofbody {
+  display: block
+}
+[data-module="missions"] .ms-atprofcv {
+  display: block;
+  width: 100%;
+  height: 160px;
+  box-sizing: border-box;
+  border: 1px solid var(--sog-line, #ddd);
+  background: #fff
+}
+[data-module="missions"] .ms-atprofcv[data-empty="1"] {
+  visibility: hidden
+}
+[data-module="missions"] .ms-atprofsay {
+  margin: 4px 0 0;
+  min-height: 1.5em
+}
+/* la ligne a sa place avant sa phrase : rien ne bouge quand le relief arrive */
+[data-module="missions"] .ms-atmap[data-open="1"] .ms-atmapbody {
+  display: block
+}
+[data-module="missions"] .ms-atmapframe {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-atmapslot,
+[data-module="missions"] .ms-atsketch {
+  position: absolute;
+  inset: 0
+}
+[data-module="missions"] .ms-atmaphost {
+  width: 100%;
+  height: 100%
+}
+[data-module="missions"] .ms-atmaplbl {
+  pointer-events: none;
+  background: color-mix(in srgb, var(--sog-bg, #fff) 82%, transparent);
+  color: var(--sog-fg, #222);
+  padding: 0 4px;
+  font-size: .78em;
+  line-height: 1.5;
+  white-space: nowrap;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+[data-module="missions"] .ms-atmaplbl[data-mapsel] {
+  background: var(--sog-bg, #fff);
+  border: 1px solid var(--sog-accent);
+  padding: 1px 6px;
+  font-size: .85em;
+  z-index: 1
+}
+[data-module="missions"] .ms-atlook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0
+}
+[data-module="missions"] .ms-atlook button,
+[data-module="missions"] .ms-atlook label {
+  min-height: 44px
+}
+[data-module="missions"] .ms-atlook button[aria-pressed="true"] {
+  border-color: var(--sog-accent);
+  box-shadow: inset 0 0 0 1px var(--sog-accent)
+}
+[data-module="missions"] .ms-atlook label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 8px
+}
+[data-module="missions"] .ms-atlook input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto
+}
+[data-module="missions"] .ms-atlooksaid {
+  flex: 1 1 100%
+}
+[data-module="missions"] .ms-atlooksaid:empty {
+  display: none
+}
+[data-module="missions"] .ms-atsketch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sog-bg, #fff)
+}
+[data-module="missions"] .ms-atsketch[hidden] {
+  display: none
+}
+[data-module="missions"] .ms-atsketch .ms-thumb {
+  margin-top: 0;
+  width: 100%;
+  height: 100%;
+  border: 0
+}
+[data-module="missions"] .ms-atmaptools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px
+}
+[data-module="missions"] .ms-atmaptools button {
+  min-height: 44px;
+  padding-left: 10px;
+  padding-right: 10px
+}
+[data-module="missions"] .ms-atmaptools button[aria-pressed="true"] {
+  border-color: var(--sog-accent);
+  box-shadow: inset 0 0 0 1px var(--sog-accent)
+}
+[data-module="missions"] .ms-atmaptools .ms-atmapend {
+  margin-left: auto
+}
+[data-module="missions"] .ms-crumbrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px
+}
+/* SOG-0542 : « ↶ ↷ » à droite de la ligne du fil */
+[data-module="missions"] .ms-crumbrow>.ms-crumb {
+  margin: 0;
+  min-width: 0
+}
+[data-module="missions"] .ms-hist {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto
+}
+[data-module="missions"] .ms-atico {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none
+}
+[data-module="missions"] .ms-atico[data-icon] {
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center
+}
+[data-module="missions"] .ms-atico>svg {
+  pointer-events: none
+}
+[data-module="missions"] .ms-atseek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 8px 0 0
+}
+[data-module="missions"] .ms-atseek>label {
+  flex: 1 1 160px;
+  margin: 0
+}
+[data-module="missions"] .ms-atseek input {
+  width: 100%;
+  min-height: 44px
+}
+[data-module="missions"] .ms-atseek>button {
+  flex: 0 0 auto;
+  min-height: 44px
+}
+[data-module="missions"] .ms-atseekout {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px
+}
+[data-module="missions"] .ms-atseekout:empty {
+  display: none
+}
+[data-module="missions"] .ms-atseekout>p {
+  flex: 1 1 100%;
+  margin: 0
+}
+[data-module="missions"] .ms-atseekout>button {
+  min-height: 44px
+}
+[data-module="missions"] .ms-atmapview {
+  margin: 8px 0 0
+}
+[data-module="missions"] .ms-atmapview select {
+  width: 100%;
+  min-height: 44px
+}
+[data-module="missions"] .ms-atmaphintrow[hidden] {
+  display: none
+}
+/* sans phrase ni bouton montré : pas de blanc */
+[data-module="missions"] .ms-atmaphintrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  min-height: 44px
+}
+[data-module="missions"] .ms-atmaphint {
+  margin: 0;
+  flex: 1 1 auto
+}
+[data-module="missions"] .ms-atmaphintrow>button {
+  flex: 0 0 auto;
+  min-height: 44px
+}
+[data-module="missions"] .ms-atmaphintrow>button[hidden] {
+  display: none
+}
+[data-module="missions"] .ms-atmaphintrow>button[aria-pressed="true"] {
+  border-color: var(--sog-accent);
+  box-shadow: inset 0 0 0 1px var(--sog-accent)
+}
+[data-module="missions"] .ms-atpart {
+  font: inherit;
+  cursor: pointer;
+  border-left: 4px solid var(--sog-muted, #888)
+}
+[data-module="missions"] .ms-atpart[data-kind=start] {
+  border-left-color: var(--ok, #1e7e34)
+}
+[data-module="missions"] .ms-atpart[aria-current] {
+  outline: 2px solid var(--sog-accent, #1a73e8);
+  outline-offset: -2px
+}
+[data-module="missions"] .ms-atpart>*,
+[data-module="missions"] .ms-kind>* {
+  pointer-events: none;
+  min-width: 0
+}
+[data-module="missions"] .ms-atpart .f-reorder-handle {
+  pointer-events: auto
+}
+/* lot 7b : la poignée du glisser est DANS la ligne-bouton, dont les enfants n'ont pas de pointeur (la touche irait au bouton, et la page défilerait à la main) */
+[data-module="missions"] .ms-atparthead {
+  display: flex;
+  gap: 6px;
+  align-items: baseline
+}
+[data-module="missions"] .ms-atparthead>b {
+  overflow-wrap: anywhere
+}
+[data-module="missions"] .ms-atpart>.f-muted,
+[data-module="missions"] .ms-kind>.f-muted {
+  grid-column: 1 / -1
+}
+[data-module="missions"] .ms-atpart .ms-stepmark {
+  display: inline-block;
+  font-size: .9em
+}
+[data-module="missions"] .ms-keyblock {
+  margin: 6px 0;
+  padding: 6px 8px 4px;
+  border-left: 3px solid var(--ms-key, #8a3ffc);
+  background: color-mix(in srgb, var(--ms-key, #8a3ffc) 8%, var(--sog-surface, #fff))
+}
+[data-module="missions"] .ms-itin-list .ms-keyrow>.f-field {
+  flex: 1 1 0
+}
+/* la portée et l'heure de repli sur UNE rangée, sous le bloc de l'objet */
+[data-module="missions"] .ms-itin-list .f-row.ms-keyrow {
+  margin-top: 8px;
+  align-items: flex-end
+}
+/* les deux champs alignés par le bas, même si le libellé de la portée passe sur deux lignes */
+[data-module="missions"] .ms-keyblock .ms-dwdraw {
+  margin: 2px 0 4px
+}
+[data-module="missions"] .ms-keyblock .f-field,
+[data-module="missions"] .ms-keyblock .f-row {
+  margin-top: 0;
+  margin-bottom: 8px
+}
+/* les champs du bloc de l'objet : le rythme de la maquette #tiroir, sans grand blanc entre eux */
+[data-module="missions"] .ms-atitin {
+  padding-top: 0
+}
+/* la liste commence à la bordure de sa carte, comme la maquette */
+[data-module="missions"] .ms-keyblock>.f-muted[data-dwnone] {
+  margin: 0 0 4px
+}
+[data-module="missions"] .ms-keynote {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--ms-key, #8a3ffc)
+}
+[data-module="missions"] .ms-stepmark[data-kind=ok] {
+  display: none
+}
+/* lot 5 : plus de ✓ — seul « ! » est dessiné, les noms regagnent la largeur */
+[data-module="missions"] .ms-plrow[data-outbad] .ms-plbody>b::before,
+[data-module="missions"] .ms-plrow[data-needs] .ms-plbody>b::before {
+  content: "!";
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  line-height: 1.6em;
+  margin-right: 6px;
+  border-radius: 50%;
+  text-align: center;
+  font-size: .9em;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--sog-warn, #b06f00) 14%, transparent);
+  color: var(--sog-warn, #b06f00)
+}
+/* « ! » : rien ne cite ce lieu, le pilote ne le verra pas */
+[data-module="missions"] [data-itinfrom] {
+  margin: 0;
+  padding: 8px
+}
+[data-module="missions"] [data-itinfrom="deduced"] {
+  color: var(--sog-warn, #b06f00)
+}
+/* SOG-0684 : l'ordre déduit, à vérifier */
+[data-module="missions"] .ms-itin-list>.ms-plrow[data-at^="out:"] .ms-plbody>.f-muted {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip
+}
+/* « Hors itinéraire » : ce qui cite le lieu se lit en entier */
+[data-module="missions"] button.ms-atadd {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  border-style: dashed;
+  border-left-width: 1px;
+  font-weight: 600
+}
+[data-module="missions"] .ms-kinds {
+  margin: 0 0 0 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--sog-accent, #1a73e8)
+}
+[data-module="missions"] .ms-kind {
+  font: inherit;
+  cursor: pointer
+}
+[data-module="missions"] .ms-kind>b {
+  font-weight: 600
+}
+[data-module="missions"] .ms-kind>b::first-letter {
+  text-transform: uppercase
+}
+[data-module="missions"] .ms-kind[aria-pressed="true"] {
+  border-color: var(--sog-accent, #1a73e8);
+  box-shadow: inset 0 0 0 1px var(--sog-accent, #1a73e8)
+}
+[data-module="missions"] .ms-kinds>.ms-kindoff {
+  justify-self: start;
+  min-height: 44px
+}
+/* SOG-0508 : la fenêtre des briques, posée dans document.body (hors du module) : la boîte du cadre (.f-modal), plus large ; plein écran
+   jusqu'à 760 px ; la liste défile dans la fenêtre, le titre et la recherche restent à la vue ; toutes les touches à 44 px */
+.f-modal.ms-brickdlg>div {
+  width: min(760px, 100%);
+  max-height: min(90vh, calc(100dvh - 32px));
+  overflow: hidden;
+  gap: 8px
+}
+.f-modal.ms-brickdlg>div>.ms-kwpool {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain
+}
+.ms-brickdlg .ms-kwhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px
+}
+.ms-brickdlg .ms-kwhead h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+.ms-brickdlg .ms-kwhead button {
+  flex: none;
+  min-height: var(--sog-touch, 44px)
+}
+.ms-brickdlg input[data-kwq] {
+  width: 100%;
+  min-height: var(--sog-touch, 44px);
+  box-sizing: border-box
+}
+.ms-brickdlg .ms-kwpool summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--sog-touch, 44px);
+  cursor: pointer;
+  font-weight: 600
+}
+.ms-brickdlg .ms-kwgrp {
+  border-bottom: 1px solid var(--sog-border, #ddd)
+}
+.ms-brickdlg .ms-kwfam {
+  margin-left: 12px
+}
+.ms-brickdlg .ms-kwfam>summary {
+  font-weight: 400
+}
+.ms-brickdlg .ms-kwitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--sog-touch, 44px);
+  padding: 8px 6px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--sog-border, #ddd);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer
+}
+.ms-brickdlg .ms-kwitem>* {
+  pointer-events: none;
+  min-width: 0
+}
+.ms-brickdlg .ms-kwsym {
+  flex: none;
+  width: 22px;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--sog-accent, #1a73e8)
+}
+.ms-brickdlg .ms-kwtext>b {
+  display: block;
+  font-weight: 600
+}
+.ms-brickdlg .ms-kwtext>b::first-letter {
+  text-transform: uppercase
+}
+.ms-brickdlg .ms-kwtext>.f-muted {
+  display: block
+}
+.ms-brickdlg .ms-kwitem[aria-pressed="true"] {
+  box-shadow: inset 3px 0 0 var(--sog-accent, #1a73e8)
+}
+@media (max-width:760px) {
+  .f-modal.ms-brickdlg {
+    padding: 0;
+    place-items: stretch
+  }
+  .f-modal.ms-brickdlg>div {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-sizing: border-box
+  }
+}
+[data-module="missions"] .ms-kindchg {
+  color: var(--sog-link, var(--sog-accent, #1a73e8));
+  font-size: .9em
+}
+[data-module="missions"] .ms-atmodel {
+  margin: 0 0 10px
+}
+/* le modèle de la mission, sous le titre (lot « modèles de mission ») */
+[data-module="missions"] .ms-nowrap {
+  white-space: nowrap
+}
+/* lot 7a : le point médian et le lien qui le suit ne se coupent pas */
+[data-module="missions"] .ms-atmodelline {
+  display: block;
+  margin: 0
+}
+/* lot 6 (la maquette #cadre) : une phrase, ses deux liens EN LIGNE */
+[data-module="missions"] .ms-atmodelline .f-linkbtn {
+  display: inline;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline
+}
+[data-module="missions"] .ms-atmodelline .f-linkbtn {
+  padding-left: 0;
+  padding-right: 0
+}
+/* retouche de l'ergonome : sans le retrait latéral du lien (le bord gauche reste aligné sur « Modèle : … »), mais gardant les 44 px de haut de la cible tactile */
+[data-module="missions"] .ms-models {
+  margin: 4px 0 0 0;
+  max-width: 40em
+}
+[data-module="missions"] .ms-models>p {
+  margin: 4px 0
+}
+[data-module="missions"] .ms-dgrp {
+  border-top: 1px solid var(--sog-line, #ddd);
+  padding: 8px 0 4px
+}
+[data-module="missions"] .ms-itin-sheet>.ms-dgrp:first-child,
+[data-module="missions"] [data-steps]>.ms-atgrp:first-child {
+  border-top: 0
+}
+/* lot 6 : la bande ou le titre de la fiche suffit ; les traits ENTRE groupes restent */
+[data-module="missions"] .ms-dgrp>h4 {
+  margin: 4px 0 8px
+}
+[data-module="missions"] .ms-dgrp .f-row {
+  align-items: flex-start
+}
+[data-module="missions"] .ms-dgrp .f-row>.f-field {
+  flex: 1 1 10em;
+  min-width: 0
+}
+[data-module="missions"] .ms-dgrp textarea,
+[data-module="missions"] .ms-dgrp select,
+[data-module="missions"] .ms-dgrp input:not([type=checkbox]) {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit
+}
+[data-module="missions"] .ms-dgrp textarea {
+  resize: vertical
+}
+[data-module="missions"] .ms-dgrp[data-open=""]>.ms-dbody {
+  display: none
+}
+[data-module="missions"] .ms-dsum {
+  grid-template-columns: auto minmax(0, 1fr)
+}
+[data-module="missions"] .ms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px
+}
+[data-module="missions"] .ms-edsub {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-edsub>h4 {
+  margin: 0 0 4px
+}
+[data-module="missions"] .ms-pilot {
+  border: 1px solid var(--sog-line, #ddd);
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  background: var(--sog-bg, #fff)
+}
+[data-module="missions"] .ms-pilot p {
+  margin: .3em 0
+}
+[data-module="missions"] .ms-pilot p:empty {
+  display: none
+}
+[data-module="missions"] .ms-pilot .ms-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere
+}
+[data-module="missions"] .ms-pilot .ms-attag {
+  font-size: var(--sog-size-s);
+  font-weight: 600
+}
+[data-module="missions"] .ms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--sog-line, #ddd);
+  padding: 0 0 0 10px;
+  min-height: 44px
+}
+[data-module="missions"] .ms-chip>button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit
+}
+[data-module="missions"] .ms-chip:has(>.ms-chipname) {
+  padding: 0
+}
+[data-module="missions"] .ms-chip>.ms-chipname {
+  padding: 0 4px 0 10px;
+  text-align: left
+}
+[data-module="missions"] .ms-chip.ms-chipfixed {
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--sog-line, #ddd) 35%, transparent)
+}
+[data-module="missions"] .ms-chip[data-chipsel] {
+  border-color: var(--sog-accent, #1a6fd4);
+  box-shadow: inset 0 0 0 1px var(--sog-accent, #1a6fd4)
+}
+[data-module="missions"] .ms-chip[data-chipsel]>.ms-chipname {
+  font-weight: 600
+}
+[data-module="missions"] .ms-trstate {
+  display: block;
+  font-size: var(--sog-size-s);
+  font-weight: 600;
+  color: var(--sog-muted, #666)
+}
+[data-module="missions"] .ms-trstate:empty {
+  display: none
+}
+[data-module="missions"] .ms-trstate[data-open="1"] {
+  color: var(--ok, #1e7e34)
+}
+[data-module="missions"] .ms-trrange {
+  width: 100%;
+  min-height: 44px
+}
+[data-module="missions"] [data-trial] .f-row {
+  align-items: flex-start
+}
+[data-module="missions"] [data-trial] .f-row>.f-field {
+  flex: 1 1 8em;
+  min-width: 0
+}
+[data-module="missions"] [data-trial] .f-field input:not([type=checkbox]):not([type=range]) {
+  width: 100%;
+  box-sizing: border-box
+}
+[data-module="missions"] .ms-trlog {
+  max-height: 40dvh;
+  overflow: auto
+}
+[data-module="missions"] .ms-atgrp {
+  border-top: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-atgrp:last-child {
+  border-bottom: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-atsum {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  color: inherit
+}
+[data-module="missions"] .ms-atsum>b {
+  white-space: nowrap
+}
+[data-module="missions"] .ms-atline {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--sog-size-s)
+}
+[data-module="missions"] :is(.ms-atgrp, .ms-dgrp)[data-open="1"]>.ms-atsum>.ms-atline {
+  display: none
+}
+/* déplié, le groupe montre son contenu : sa ligne se tait */
+[data-module="missions"] .ms-atgrp>.ms-atsum {
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 8px)
+}
+/* lot 7a : un groupe qui s'ouvre sous la rangée collante vient se placer sous elle, jamais derrière */
+[data-module="missions"] .ms-atgrp>.ms-atsum {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 0;
+  align-content: center
+}
+/* lot 5 (la maquette #cadre) : le résumé sous le titre */
+[data-module="missions"] .ms-atgrp>.ms-atsum>.ms-stepmark {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  margin-right: 8px
+}
+[data-module="missions"] .ms-atgrp>.ms-atsum>b {
+  grid-column: 2;
+  grid-row: 1
+}
+[data-module="missions"] .ms-atgrp>.ms-atsum>.ms-atline {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: left
+}
+[data-module="missions"] .ms-atgrp[data-grp=cadre][data-open="1"]>.ms-atsum>.ms-atline {
+  display: block
+}
+/* le Cadre déplié garde son résumé sous son titre (la maquette #cadre) */
+[data-module="missions"] .ms-atgrp[data-open="1"]>.ms-atsum {
+  font-size: 1.05em
+}
+[data-module="missions"] .ms-atbody {
+  padding: 2px 0 10px;
+  min-width: 0
+}
+[data-module="missions"] .ms-atbody>h3 {
+  display: none
+}
+[data-module="missions"] .ms-atbody .f-row {
+  align-items: flex-start
+}
+[data-module="missions"] .ms-atbody .f-row>.f-field {
+  flex: 1 1 10em;
+  min-width: 0
+}
+[data-module="missions"] .ms-atbody .f-row.ms-adrow {
+  position: relative
+}
+/* SOG-0465 : la liste des terrains proposés s'y pose */
+[data-module="missions"] .ms-atsheet {
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 8px)
+}
+[data-module="missions"] .ms-adrow>.f-field {
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 8px)
+}
+/* monté en haut de la vue au focus (edAdRoom), sous l'en-tête */
+[data-module="missions"] .ms-adname {
+  display: block;
+  height: 1.4em;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sog-size-s);
+  color: var(--sog-muted)
+}
+/* hauteur réservée, même vide : rien ne bouge */
+[data-module="missions"] .ms-adname[data-state="unknown"] {
+  font-style: italic
+}
+[data-module="missions"] .ms-atbody .ms-edteams {
+  position: relative
+}
+/* SOG-0488 : la liste des indicatifs proposés s'y pose */
+[data-module="missions"] .ms-adsug {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  background: var(--sog-surface, #fff);
+  border: 1px solid var(--sog-border, #ccc);
+  box-shadow: var(--sog-shadow)
+}
+/* par-dessus la fiche, jamais dans la mise en page */
+[data-module="missions"] .ms-adsug[hidden] {
+  display: none
+}
+[data-module="missions"] .ms-adsug .fu-sugitem {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent
+}
+[data-module="missions"] .ms-adsug .fu-sugitem:last-child {
+  border-bottom-width: 0
+}
+[data-module="missions"] .ms-adsug .fu-sugitem[aria-selected="true"] {
+  background: var(--sog-surface-2);
+  box-shadow: inset 3px 0 0 var(--sog-accent)
+}
+[data-module="missions"] .ms-adsug .fu-sugitem span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+[data-module="missions"] .ms-atbody textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit
+}
+[data-module="missions"] .ms-plcheck {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0
+}
+[data-module="missions"] .ms-plform input[readonly] {
+  background: var(--sog-surface-2, #eef);
+  color: var(--sog-muted, #555);
+  border-style: dashed
+}
+/* SOG-0506 : la position verrouillée par la base */
+[data-module="missions"] .ms-plsrc {
+  margin: 4px 0 8px
+}
+[data-module="missions"] .ms-atbody .ms-plbody>.f-muted {
+  white-space: normal;
+  overflow: visible
+}
+/* le détail d'un lieu n'est jamais coupé */
+[data-module="missions"] .ms-plcheck>input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px
+}
+[data-module="missions"] .ms-plfold {
+  margin: 4px 0 8px
+}
+[data-module="missions"] .ms-plfold>summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer
+}
+[data-module="missions"] .ms-atbody .ms-edteam {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto
+}
+[data-module="missions"] .ms-atbody .ms-edteam>.ms-edtdel {
+  grid-column: 3;
+  grid-row: 1 / span 2
+}
+[data-module="missions"] .ms-atbody .ms-edthead {
+  display: none
+}
+[data-module="missions"] .ms-atbody .ms-tlabel {
+  display: block;
+  font-size: var(--sog-size-s)
+}
+/* SOG-0467 : jamais plus petit que f-muted */
+[data-module="missions"] .ms-at :is(.ms-atbody, .ms-itin-sheet, .ms-plform) :is(input, select, textarea, button) {
+  scroll-margin-top: calc(var(--f-head-h, 57px) + var(--ms-tabs-h) + 16px);
+  scroll-margin-bottom: 7rem
+}
+/* un champ amené à l'écran se place sous la rangée collante et au-dessus du pied */
+[data-module="missions"] .ms-attodo .ms-lines>li.ms-todomore {
+  border-top: 0
+}
+[data-module="missions"] .ms-todofold {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  text-decoration: none
+}
+/* lot 7c : « Voir les n autres » a l'allure d'un repli de la suite (« ▸ Voir les aperçus »), pas d'un point de plus : le même triangle que les replis du cadre, la couleur du texte */
+[data-module="missions"] .ms-todofold>[aria-hidden] {
+  font-size: .9em
+}
+[data-module="missions"] .ms-todogo {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  color: var(--sog-accent, #1a73e8)
+}
+/* lot 6 : un point de « À compléter » est un lien-bouton qui mène à sa place */
+[data-module="missions"] .ms-atfoot {
+  position: sticky;
+  bottom: var(--f-tab-space, 0px);
+  margin-top: auto;
+  background: var(--sog-bg, #fff);
+  border-top: 1px solid var(--sog-line, #ddd);
+  z-index: 2
+}
+[data-module="missions"] .ms-atbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0
+}
+[data-module="missions"] .ms-atbar>.ms-attodobtn {
+  margin-left: auto
+}
+/* « Enregistrer » et « Annuler » collés, « À compléter » au bout (SOG-0454) */
+[data-module="missions"] .ms-attodobtn:has(.ms-attodowarn) {
+  background: color-mix(in srgb, var(--sog-warn, #b06f00) 16%, var(--sog-surface, #fff));
+  border-color: var(--sog-warn, #b06f00)
+}
+/* lot 5 : « À compléter (n) » en jaune quand n > 0, comme la maquette */
+[data-module="missions"] .ms-attodobtn>*,
+[data-module="missions"] .ms-atsum>* {
+  pointer-events: none
+}
+[data-module="missions"] .ms-attodo {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sog-border, var(--sog-line, #ddd));
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: var(--sog-shadow-up, var(--sog-shadow-card, none));
+  max-height: 60dvh;
+  overflow: auto;
+  overscroll-behavior: contain
+}
+/* lot 6 : posée juste au-dessus du pied, sur toute sa largeur, bornée, elle défile en elle-même (la maquette itin_completer) */
+[data-module="missions"] .ms-attodo .ms-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+[data-module="missions"] .ms-attodo .ms-lines>li {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sog-line, #ddd)
+}
+[data-module="missions"] .ms-attodo .ms-lines>li:first-child {
+  border-top: 0
+}
+[data-module="missions"] .ms-attodo>.f-muted,
+[data-module="missions"] .ms-attodo>p {
+  margin: 0;
+  padding: 8px 12px
+}
+[data-module="missions"] .ms-attodo[hidden] {
+  display: none
+}
+/* SOG-0482 : la fiche d'un lieu s'ouvre sous sa ligne, dans la colonne étroite de l'itinéraire, à toute largeur : la sorte y est toujours sur sa propre rangée */
+[data-module="missions"] .ms-itin-list .f-row>.f-field.ms-plkind {
+  flex: 1 1 100%
+}
+/* SOG-0521 (règle de la page) : au téléphone, la sorte d'un objet est sur sa propre rangée, pleine largeur, quelle que soit la sorte
+   (« Station de retardant » n'est plus coupée) ; sur un module large, la rangée d'avant */
+@container (max-width: 849.98px) {
+  [data-module="missions"] .ms-atbody .f-row>.f-field.ms-plkind {
+    flex: 1 1 100%
+  }
+  /* plus précis que « .ms-atbody .f-row>.f-field » */
+}
+@container (min-width: 850px) {
+  [data-module="missions"] .ms-atgrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(22em, 26em);
+    gap: 16px;
+    align-items: start
+  }
+  [data-module="missions"] .ms-atmain,
+  [data-module="missions"] .ms-atside {
+    display: block
+  }
+  [data-module="missions"] .ms-atprofbtn {
+    display: none
+  }
+  [data-module="missions"] .ms-at[data-tab] .ms-atmap,
+  [data-module="missions"] .ms-at[data-tab] .ms-atprof {
+    display: block
+  }
+  [data-module="missions"] .ms-at[data-tab=map] .ms-atitin {
+    display: block
+  }
+  [data-module="missions"] .ms-attab[data-tab=map] {
+    display: none
+  }
+  [data-module="missions"] .ms-at[data-tab=map] .ms-atsheet:not([data-trial]) {
+    display: none
+  }
+  [data-module="missions"] .ms-atprofbody {
+    display: block;
+    margin-top: 0
+  }
+  [data-module="missions"] .ms-atprofcv {
+    height: 200px
+  }
+  [data-module="missions"] .ms-atmapbody {
+    display: block;
+    margin-top: 0
+  }
+  [data-module="missions"] .ms-atmapframe {
+    height: min(46dvh, 440px)
+  }
+  /* la carte et le déroulé restent en vue pendant que la fiche défile (l'ergonome, 18 nov.) */
+  [data-module="missions"] .ms-atmain {
+    position: sticky;
+    top: var(--f-pane-top, 70px);
+    align-self: start;
+    max-height: calc(100dvh - var(--f-pane-top, 70px) - 72px);
+    overflow-y: auto;
+    overscroll-behavior: contain
+  }
+  /* SOG-0464 : avec le profil, la colonne est plus haute que l'écran ; bornée, elle défile en elle-même et reste collée (sinon elle devenait la plus haute de la grille et ne collait plus) */
+  [data-module="missions"] .ms-attodo {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    margin: 0;
+    width: min(26em, 100%);
+    max-height: 50dvh;
+    border-width: 1px;
+    background: var(--sog-surface, #fff)
+  }
+  /* la liste s'ouvre dans la colonne de droite, au-dessus du bouton : la carte reste découverte */
+  /* la fiche d'un tiroir sur un module large : ses trois groupes dépliés, leurs titres ne se touchent pas */
+  [data-module="missions"] .ms-dgrp[data-open=""]>.ms-dbody {
+    display: block
+  }
+  [data-module="missions"] .ms-dsum {
+    pointer-events: none;
+    min-height: 0;
+    padding: 4px 0 8px
+  }
+  [data-module="missions"] .ms-dsum>.ms-atline {
+    display: none
+  }
+}
+</style><div class="ms-ed ms-at" data-pane="editor" data-mode="new" data-step="timeline" data-veil="" data-tab="itin"><div class="ms-crumbrow"><p class="f-muted ms-crumb">Missions › Registre › Atelier</p></div>
+    <h2 data-edhead="">Nouvelle mission</h2>
+    
+    <div class="ms-atgrid"><div class="ms-atmain"><div class="ms-atmap" data-atmap="" data-open=""><div class="ms-atmapbody f-card" data-atmapbody="" data-edpreview="" data-map="tiles"><div class="ms-atmaptools" data-atmaptools=""><button type="button" class="ms-atico" data-icon="" data-do="edtool" data-tool="select" aria-pressed="true" aria-label="Sélection" title="Sélection"><svg class="f-icon" data-i="pointer" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 4 6.5 17 2.6-7.4L20.5 11z"></path></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edtool" data-tool="point" aria-pressed="false" aria-label="Point" title="Point"><svg class="f-icon" data-i="dot" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="5" fill="currentColor"></circle></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edtool" data-tool="route" aria-pressed="false" aria-label="Tracé" title="Tracé"><svg class="f-icon" data-i="route" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="18" r="2"></circle><circle cx="12" cy="6" r="2"></circle><circle cx="19" cy="14" r="2"></circle><path d="m6 16.2 4.9-8.4M13.7 7.4l4.1 5.2"></path></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edtool" data-tool="zone" data-shape="round" aria-pressed="false" aria-label="Zone (cercle) — Changer en polygone" title="Zone (cercle) — Changer en polygone"><svg class="f-icon" data-i="circle" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edtool" data-tool="object" aria-pressed="false" aria-label="Objet" title="Objet"><svg class="f-icon" data-i="person" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="3.5"></circle><path d="M5 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"></path></svg></button><button type="button" class="ms-atico ms-atmapend" data-icon="" data-do="edmapfit" aria-label="Recentrer" title="Recentrer"><svg class="f-icon" data-i="target" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg></button><button type="button" data-do="edtrial" data-trbtn="" aria-pressed="false">Essayer les clés</button></div><div class="ms-atmaphintrow"><p class="f-muted ms-atmaphint" data-maphint="">Aucun lieu : choisissez Point, puis touchez la carte.</p><button type="button" data-do="edvertexdel" data-vertexdel="" hidden="">Retirer ce sommet</button><button type="button" data-do="edrefadd" data-refadd="" hidden="">Ajouter comme point</button><button type="button" data-do="edtrput" data-trput="" aria-pressed="false" hidden="">Placer l'avion ici</button></div><div class="ms-atmapframe"><div class="ms-atmapslot" data-atmapslot=""><div class="ms-atmaphost maplibregl-map"><div class="maplibregl-canvas-container maplibregl-interactive maplibregl-touch-drag-pan maplibregl-touch-zoom-rotate"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAFvCAIAAAAZkyIDAAAH0klEQVR4nOzdTW4TZwCAYZOkadOWLnoCehM4SeAkgZPAUbhJu0RdUKkpTQkJ7qdYjdwZcAyrid7nEbJgPB6Wr76fmTl68/Z8BQBVBysACBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIC0oxUA3B/fHB2eHB+Nz8ODB8M4sl6vrz+uP1xdX1xejc/VFxJCAO6HEb+HJ8fjc3J85PDocPw5OPn2mxHC84vLL8qhEAJwD/x4cvzDd8d3njYy+fPDk3f/XP51cbnajxACsHQ/ff/tGO3tf/5I5pg3/fPv9/ucbLMMAIs2xoKfq+BvNz751fjJ+OFqD0IIwHKNqc75jOiI37Nnz8bS4C//efLkybyI44fzBcW5B2/enq8AYJHGgt8kZs+fP3/x4sX8zEePHp2eno5vtw9+uLp+e36x2smIEICFGgncXcGzs7OXL19u/j5GhOOrSQjnV5gzIgRgoSZ7ZEbqxizo9gnr9Xp8joO386JjXDjS+Pjx49tzLt5/2L1rxq5RABZqMpibz4iOlcLVTSBvj2zGhdshvHNEKIQALNThwYPtf75+/Xpywjgy3yMzOTK5yJw1QgAWavMEtVvz5v16Y3Jwck/F5CJzQgjAPTCv4Gb+cywKbk+EfgUhBGChNnthNh7d2POH22duX+SThBCAhbr++L+G7RnCp0+f7rjInBACsFCTl0jc3jI4MZk1PT093XGRObtGAVioi8ur7fsIN/cIbm6ZWN1sGd3cPr8dwrOzs8mS4bjIzv/EDfUALNjkEWujea9evfrkI9ZWNxX8ikesCSEAy7V5v+Dk4Oah27e3FW720YzB4nwRcVTwzqlRIQRg0Xa8kncUcccOmj1fzyuEACzdl76Yd7XHI0Zv2SwDwNKNpH1crz83Lpzbcyy4IYQA3AMjbO8/XD88ueNdu2NF8Pzi8s51wW1CCMD9sNkCOkJ4cnw0Pg8PHmyeI7per68/rse3F5dXX5TADSEE4D4ZqfuK2u3gyTIApAkhAGlCCECaEAKQJoQApAkhAGlCCECaEAKQJoQApB29++P3FQBU/QsAAP//r64VrwAAAAZJREFUAwBHryczB5DCxAAAAABJRU5ErkJggg==" class="maplibregl-canvas" style="display:block;width:600px;height:366px"></div><div class="maplibregl-control-container"><div class="maplibregl-ctrl-top-left "></div><div class="maplibregl-ctrl-top-right "></div><div class="maplibregl-ctrl-bottom-left "></div><div class="maplibregl-ctrl-bottom-right "><details class="maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact"><summary class="maplibregl-ctrl-attrib-button" title="Toggle attribution" aria-label="Toggle attribution"></summary><div class="maplibregl-ctrl-attrib-inner"><a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles Data from OpenStreetMap</div></details></div></div></div></div><div class="ms-atsketch" data-atsketch="" hidden=""><p class="f-muted">Aucun lieu placé : la carte est vide.</p></div></div><div class="ms-atlook" data-maplook=""><span class="f-muted ms-lbl">Fond</span><button type="button" class="ms-atico" data-icon="" data-do="edmapbase" data-base="fast" aria-pressed="true" aria-label="Rapide" title="Rapide"><svg class="f-icon" data-i="map" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edmapbase" data-base="relief" aria-pressed="false" aria-label="Relief" title="Relief"><svg class="f-icon" data-i="mountain" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 20 6-11 4 6 2.5-4L21 20z"></path></svg></button><label><input type="checkbox" data-k="edmapspaces" style="" value="on"><span>Espaces</span></label><small class="f-muted ms-atlooksaid" data-maplooksaid=""></small></div><div class="ms-atseek" data-refseek=""><label class="f-field"><span class="f-muted">Chercher un repère</span><input type="text" data-k="edrefseek" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="Code ou nom" value="" style=""></label><button type="button" data-do="edrefseek">Chercher</button><div class="ms-atseekout" data-refseekout=""></div></div></div></div><section class="ms-atprof" data-atprof="" data-open=""><button type="button" class="ms-atprofbtn" data-do="edprof" aria-expanded="false">Profil</button><div class="ms-atprofbody f-card" data-atprofbody=""><img src="" class="ms-atprofcv" style="display:block;width:602px;height:200px"><p class="f-muted ms-atprofsay" data-atprofsay="">Placez deux lieux pour voir le profil.</p></div></section></div><div class="ms-atside"><div class="ms-attabs" role="tablist" data-attabs=""><button type="button" role="tab" class="ms-attab" data-do="edtab" data-tab="itin" aria-selected="true">Itinéraire</button><button type="button" role="tab" class="ms-attab" data-do="edtab" data-tab="map" aria-selected="false">Carte</button><button type="button" role="tab" class="ms-attab" data-do="edtab" data-tab="mission" aria-selected="false">Mission</button><span class="ms-hist" data-athist=""><button type="button" class="ms-atico" data-icon="" data-do="edmapundo" disabled="" aria-label="Annuler le geste" title="Annuler le geste"><svg class="f-icon" data-i="undo" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button><button type="button" class="ms-atico" data-icon="" data-do="edmapredo" disabled="" aria-label="Rétablir" title="Rétablir"><svg class="f-icon" data-i="redo" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg></button></span></div><section class="f-card ms-atitin" data-atitin="" data-atflow="" data-atplaces="" data-grp="places">
+    <div class="f-list ms-itin-list" data-edplaces="" data-pllist=""><h4 class="ms-itin-lim" data-itinlim="start">Au départ — visible par le pilote</h4><div class="ms-plrow" data-place="0" data-kind="dep" data-at="dep" data-needs=""><button type="button" class="ms-plpick" data-do="edplace" data-i="0" data-at="dep" data-first="1"><span class="ms-plbadge">DÉP</span><span class="ms-plbody"><b>Départ</b><span class="f-muted">à remplir</span></span></button></div><div class="ms-plrow" data-place="4" data-kind="rdv" data-at="start:1" data-reorder-row="" data-needs=""><span class="f-reorder-handle" data-reorder-handle="" data-list="route" data-id="1" aria-hidden="true" title="Glisser pour changer la place : RDV-1"></span><button type="button" class="ms-plpick" data-do="edplace" data-i="4" data-at="start:1" data-first="1"><span class="ms-plbadge">RDV</span><span class="ms-plbody"><b>RDV-1 · Rendez-vous</b><span class="f-muted">jonction · Équipe A, Équipe B · à placer</span></span></button></div><div class="ms-plrow" data-place="2" data-kind="pt" data-at="start:2" data-reorder-row="" data-needs=""><span class="f-reorder-handle" data-reorder-handle="" data-list="route" data-id="2" aria-hidden="true" title="Glisser pour changer la place : ARIP"></span><button type="button" class="ms-plpick" data-do="edplace" data-i="2" data-at="start:2" data-first="1"><span class="ms-plbadge">PT</span><span class="ms-plbody"><b>ARIP · Entrée du ravitaillement</b><span class="f-muted">ravitaillement : entrée · à placer</span></span></button></div><div class="ms-plrow" data-place="3" data-kind="pt" data-at="start:3" data-reorder-row="" data-needs=""><span class="f-reorder-handle" data-reorder-handle="" data-list="route" data-id="3" aria-hidden="true" title="Glisser pour changer la place : ARCP"></span><button type="button" class="ms-plpick" data-do="edplace" data-i="3" data-at="start:3" data-first="1"><span class="ms-plbadge">PT</span><span class="ms-plbody"><b>ARCP · Contact du ravitailleur</b><span class="f-muted">ravitaillement : contact · à placer</span></span></button></div><button type="button" class="ms-itin-addplus" data-do="edplus" data-at="arr" aria-label="Ajouter avant l'arrivée" aria-expanded="false">＋</button><div class="ms-plrow" data-place="1" data-kind="arr" data-at="arr" data-needs=""><button type="button" class="ms-plpick" data-do="edplace" data-i="1" data-at="arr" data-first="1"><span class="ms-plbadge">ARR</span><span class="ms-plbody"><b>Arrivée</b><span class="f-muted">à remplir</span></span></button></div></div>
+</section><section class="f-card ms-atsheet" data-atsheet=""><div class="ms-atmodel" data-atmodel=""><p class="ms-atmodelline"><span class="f-muted" data-atmodelname="">Modèle : aucun</span> <span class="ms-nowrap"><span aria-hidden="true">· </span><button type="button" class="f-linkbtn" data-do="edmodel" aria-expanded="false">Choisir un modèle</button></span> <span class="ms-nowrap"><span aria-hidden="true">· </span><button type="button" class="f-linkbtn" data-do="edmodelsave">Enregistrer comme modèle</button></span></p></div>
+    <div data-steps=""><div class="ms-atgrp" data-grp="cadre" data-open=""><button type="button" class="ms-atsum" data-do="edstep" data-step="cadre" aria-expanded="false"><span class="ms-stepmark" data-kind="warn" data-mark="cadre" aria-hidden="true">!</span><b>Cadre</b><span class="ms-atline f-muted" data-line="cadre"></span></button></div><div class="ms-atgrp" data-grp="teams" data-open=""><button type="button" class="ms-atsum" data-do="edstep" data-step="teams" aria-expanded="false"><span class="ms-stepmark" data-kind="ok" data-mark="teams" aria-hidden="true"></span><b>Équipes</b><span class="ms-atline f-muted" data-line="teams">2 équipes · Équipe A, Équipe B</span></button></div><div class="ms-atgrp" data-grp="story" data-open=""><button type="button" class="ms-atsum" data-do="edstep" data-step="story" aria-expanded="false"><span class="ms-stepmark" data-kind="warn" data-mark="story" aria-hidden="true">!</span><b>Récit</b><span class="ms-atline f-muted" data-line="story">à remplir</span></button></div><div class="ms-atgrp" data-grp="risks" data-open=""><button type="button" class="ms-atsum" data-do="edstep" data-step="risks" aria-expanded="false"><span class="ms-stepmark" data-kind="warn" data-mark="risks" aria-hidden="true">!</span><b>Risques</b><span class="ms-atline f-muted" data-line="risks">à remplir</span></button></div><div class="ms-atgrp" data-grp="timeline" data-open="1"><button type="button" class="ms-atsum" data-do="edstep" data-step="timeline" aria-expanded="true" aria-current="step"><span class="ms-stepmark" data-kind="warn" data-mark="timeline" aria-hidden="true">!</span><b>Chronologie et cartes</b><span class="ms-atline f-muted" data-line="timeline">4 événements · 0 carte</span></button><div class="ms-atbody" data-edform=""><h3>6. Chronologie et cartes</h3>
+    <style>
+[data-module="missions"] .fl {
+  --ev: #0b6b5c;
+  --ev-bg: #e3f4f0;
+  --dw: #6b3fb8;
+  --dw-bg: #f1ebfb
+}
+[data-module="missions"] .fl-def {
+  margin: 0 0 8px
+}
+[data-module="missions"] .fl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+[data-module="missions"] .fl-ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none
+}
+[data-module="missions"] .fl-ul>li {
+  margin: 0;
+  padding: 0
+}
+[data-module="missions"] .fl-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  text-align: left;
+  border: 1px solid var(--sog-line, #d0d5dd);
+  border-left: 4px solid var(--ev);
+  background: var(--sog-surface, #fff);
+  color: inherit;
+  border-radius: 0
+}
+[data-module="missions"] .fl-row[data-kind="drawer"] {
+  border-left-color: var(--dw)
+}
+[data-module="missions"] .fl-row[data-under] {
+  margin-left: 40px;
+  width: calc(100% - 40px);
+  border-left-color: var(--dw)
+}
+[data-module="missions"] .fl-row[aria-current="true"] {
+  outline: 2px solid var(--sog-accent, #1a6fd8);
+  outline-offset: -2px
+}
+[data-module="missions"] .fl-when {
+  display: flex;
+  flex-direction: column;
+  min-width: 0
+}
+[data-module="missions"] .fl-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0
+}
+[data-module="missions"] .fl-what>b {
+  overflow-wrap: anywhere
+}
+[data-module="missions"] .fl-sub {
+  overflow-wrap: anywhere
+}
+[data-module="missions"] .fl-kind {
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 0 6px;
+  background: var(--ev-bg);
+  color: var(--ev)
+}
+[data-module="missions"] .fl-kind[data-kind="drawer"] {
+  background: var(--dw-bg);
+  color: var(--dw)
+}
+[data-module="missions"] .fl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px
+}
+[data-module="missions"] .fl-chip {
+  font-size: 12px;
+  padding: 0 6px;
+  border: 1px solid var(--sog-line, #d0d5dd)
+}
+[data-module="missions"] .fl-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px
+}
+[data-module="missions"] .fl-sheet {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--sog-line, #d0d5dd);
+  border-left: 4px solid var(--ev);
+  display: flex;
+  flex-direction: column;
+  gap: 8px
+}
+[data-module="missions"] .fl-sheet .f-field {
+  margin: 0
+}
+[data-module="missions"] .fl-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center
+}
+[data-module="missions"] .fl-inline input[type="number"] {
+  width: 5.5em
+}
+[data-module="missions"] .fl-teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px
+}
+[data-module="missions"] .fl-teams label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px
+}
+[data-module="missions"] .fl-read {
+  margin: 0
+}
+</style><div class="fl ms-edsub" data-flow=""><h4>Déroulé</h4><p class="f-muted fl-def">Un événement est prévu au brief et se constate sur son lieu ; un tiroir reste caché jusqu'à ce que sa clé joue. Rangés par heure : l'heure prévue, ou l'heure de repli d'un tiroir.</p>
+    <div class="fl-list" data-flowrows=""><ul class="fl-ul"><li><button type="button" class="fl-row" data-do="edflowsel" data-n="0" data-kind="event">
+      <span class="fl-when"><b>H+35</b><span class="f-muted">± 5 min</span></span>
+      <span class="fl-what"><span class="fl-kind" data-kind="event">Événement</span><b>Rendez-vous des équipes</b><span class="f-muted fl-sub">RDV-1</span><span class="fl-chips"><span class="fl-chip">Équipe A</span><span class="fl-chip">Équipe B</span></span></span></button></li><li><button type="button" class="fl-row" data-do="edflowsel" data-n="1" data-kind="event">
+      <span class="fl-when"><b>H+60</b><span class="f-muted">± 5 min</span></span>
+      <span class="fl-what"><span class="fl-kind" data-kind="event">Événement</span><b>Entrée du ravitaillement</b><span class="f-muted fl-sub">ARIP</span><span class="fl-chips"><span class="fl-chip">Équipe A</span><span class="fl-chip">Équipe B</span></span></span></button></li><li><button type="button" class="fl-row" data-do="edflowsel" data-n="2" data-kind="event">
+      <span class="fl-when"><b>Entrée du ravitaillement + 10</b><span class="f-muted">± 2 min</span></span>
+      <span class="fl-what"><span class="fl-kind" data-kind="event">Événement</span><b>Contact avec le ravitailleur</b><span class="f-muted fl-sub">ARCP</span><span class="fl-chips"><span class="fl-chip">Équipe A</span><span class="fl-chip">Équipe B</span></span></span></button></li><li><button type="button" class="fl-row" data-do="edflowsel" data-n="3" data-kind="event">
+      <span class="fl-when"><b>H+135</b><span class="f-muted">± 10 min</span></span>
+      <span class="fl-what"><span class="fl-kind" data-kind="event">Événement</span><b>Arrivée prévue</b><span class="f-muted fl-sub">aucun lieu</span><span class="fl-chips"><span class="fl-chip">Équipe A</span><span class="fl-chip">Équipe B</span></span></span></button></li></ul></div>
+    <div class="fl-adds"><button type="button" data-do="edflowadd">＋ Événement</button><button type="button" data-do="edflowdrawer">＋ Tiroir</button></div>
+    </div>
+    <div class="ms-edsub" data-edmapsgrp=""><h4>Cartes</h4>
+    <div class="f-list" data-edmaps=""><p class="f-muted" data-nomap="">Aucune carte déclarée.</p></div>
+    <div class="f-row ms-pladd"><button type="button" data-do="edmapspropose">Proposer les cartes depuis les lieux (2)</button></div></div></div></div></div></section></div></div>
+    <div class="ms-atfoot" data-f-foot=""><div class="f-card ms-attodo" data-edtodo="" hidden=""><ul class="ms-lines"><li data-todo="title"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Cadre — titre</button></li><li data-todo="rdvNoTime"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Chronologie et cartes — 1 rendez-vous sans heure prévue</button></li><li data-todo="theatre"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Cadre — théâtre</button></li><li data-todo="dep"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Cadre — départ</button></li><li data-todo="arr"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Cadre — arrivée</button></li><li data-todo="unplaced"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Itinéraire — lieux à placer</button></li><li data-todo="summary"><button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">Récit — résumé</button></li><li class="ms-todomore"><button type="button" class="ms-todofold" data-do="edtodomore" aria-expanded="false"><span aria-hidden="true">▸</span><span class="ms-todofoldtext">Voir les 2 autres</span></button></li></ul></div>
+    <div class="ms-atbar"><button type="button" class="primary" data-do="edsave">Enregistrer</button><button type="button" class="ms-edcancel" data-do="edcancel">Fermer</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn="" aria-expanded="false"><span class="ms-attodowarn">À compléter (9)</span></button></div></div></div></section><details class="f-card f-help" data-help="missions"><summary><span>Comment s'en servir</span><button type="button" class="f-help-x" data-x="" aria-label="Masquer" title="Masquer">✕</button></summary><div class="f-doc"></div><p><a href="#help?m=missions">Lire tout le chapitre</a></p></details></main>
+<!-- barre du bas du téléphone (760 px et moins ; en paysage, un rail à gauche) : Préparer · Carte · CR · Vols · Météo, dessinée par frame/app.js (APP.tabs) ; Réglages : le ⚙ de l'en-tête -->
+<nav class="f-tabbar" id="fTabs" aria-label="Navigation principale"><ul><li><a data-tab="missions" aria-label="Missions" title="Missions" data-landmark="missions" href="#missions" aria-current="page" aria-haspopup="true"><span class="f-tab-ico"><svg class="f-icon" data-i="target" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg></span><span class="f-tab-lbl">Missions</span></a></li></ul></nav>
+<div class="f-notes" id="fNotes" aria-live="polite" style=""></div>
+
+
+
+
+
+
+
+
+<!-- Réglages, aide et feuille de route : chargés à la première ouverture de leur écran (app.js, need) -->
+
+
+<script src="../modules/missions/maquette/sog0664_scenes.js"></script>
+</body></html>
