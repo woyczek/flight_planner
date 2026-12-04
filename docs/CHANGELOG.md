@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix restricted_grid: copy native page context once per route page and reuse its fact for leg/endpoint evidence. Preserve full serialized output charges and input independence. Invented large pages prove bounded reading and refusal.
 - **A case holds the production Spanish departure reader unbranched** (AeroDB, case K1402) — it changes only with the decision that branches it.
 - **The delivery contract of the procedure readers is asked for its eight tests** (AeroDB, case K1352).
 - **Author readers: an over-long departure page is refused before any table is built** (AeroDB, case K1401) — the reader is not wired.
