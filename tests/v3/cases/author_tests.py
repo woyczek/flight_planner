@@ -20,6 +20,8 @@ Rules covered
     what is NOT wired.
   * K1367 to K1372 the author's files of the fixes of 4 December 2026 to readers that the branch already holds and nothing calls: the unlimited limit of the two table families with NIL
     sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
+  * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378, the common coding grid, wait for
+    their test data (not mounted: provenance to be confirmed by the author).
 """
 import re
 import shutil
@@ -308,3 +310,15 @@ def ka_ocr_pixels(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Embedded visual-holding glyph child »; the author’s unittest file is taken as it is; invented data only')
 def ka_glyph_child(c):
     run_on_pdf(c, 'test_pdf_vfr_glyphs_child.py', 2, 'tests/fixtures/vfr_glyph_child/invented-holds.pdf', ('pypdf', 'pypdfium2'))
+
+
+@case('K1376', 'Author tests, as written: the physical STAR route-description cells (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Physical STAR route-description cells »; the author’s unittest file is taken as it is; invented data only')
+def ka_star_grid(c):
+    run(c, 'test_proc_star_route_grid.py', 34)
+
+
+@case('K1377', 'Author tests, as written: a minimum level column gives no unit of its own', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Physical STAR route-description cells »; the author’s unittest file is taken as it is; invented data only')
+def ka_star_units(c):
+    run(c, 'test_proc_star_grid_units.py', 5)
