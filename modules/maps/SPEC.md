@@ -262,8 +262,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   types SIV, FIR, UIR and CTL, and for any space from the surface (SFC / GND, or an unreadable floor) to the ceiling (UNL,
   or an unreadable or empty ceiling). Such a space is neither in the airspaces list nor in the vertical profile; the map
   itself keeps its thresholds by type. **Except the family of the layer « Zones D / R / P »** (SOG-0801, the ergonomist,
-  4 Dec 2026: a safety information the profile kept silent): an R, D or P (the types of `AS_GROUPS.asDrp` in `layers.js`,
-  published as `window.MapsLayerGroups` and read by the function, never copied) is never left out for its limits — from
+  4 Dec 2026: a safety information the profile kept silent): an R, D or P (the types of `SiaAero.LAYER_GROUPS.asDrp`, the
+  families of the layers defined ONCE in `lib/aero_symbols.js` — the script every profile loads, the Map's as the embedded one
+  of `lib/profile_embed.js`, which has no `layers.js` — and read by `layers.js`) is never left out for its limits — from
   SFC to UNL, or unreadable, it is a numbered line of the list (« R 99 TEST · SFC → UNL ») and a band of the profile, over
   the whole height when its limits are unreadable (floor 0, open ceiling); its sheet writes the limits as published. The
   SIV, FIR, UIR and CTL stay left out whatever their type list; a controlled space from SFC to UNL too; then the profile's

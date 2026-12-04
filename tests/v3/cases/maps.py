@@ -958,13 +958,17 @@ _D26_PROFILE_JS = """async ([list, level]) => {
 
 # SOG-0801: the profile drawn with the limits under the names (the embedded profile and the Studio draw them; the Map's sheet does not):
 # the texts written on the canvas
-_D26_SUB_JS = """async (list) => {
-  const as = list.map(a => ({ ...a, rings: [[[44.8, 1.5], [44.8, 3.5], [45.2, 3.5], [45.2, 1.5], [44.8, 1.5]]] }));
+_D26_SUB_JS = """async ([list, show]) => {
+  const as = list.map((a, i) => ({ ...a, rings: [show ? [[44.8, 1.2 + 1.4 * i], [44.8, 2.4 + 1.4 * i], [45.2, 2.4 + 1.4 * i], [45.2, 1.2 + 1.4 * i], [44.8, 1.2 + 1.4 * i]]
+    : [[44.8, 1.5], [44.8, 3.5], [45.2, 3.5], [45.2, 1.5], [44.8, 1.5]]] }));
   const d = await MapsProfile.build([{ id: 'A', lat: 45, lon: 0.8 }, { id: 'B', lat: 45, lon: 4.0 }], { levelFt: 1200, airspaces: as, elevation: null });
   const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
   const ctx = cv.getContext('2d'), got = [], o = ctx.fillText.bind(ctx);
   ctx.fillText = (t, x, y, w) => { got.push(String(t)); return w == null ? o(t, x, y) : o(t, x, y, w) };
   window.SiaProfile.draw(ctx, d, { W: 600, H: 400, scale: 1, limits: true, limitFt: window.SiaAero.limitFt });
+  // the capture for the ergonomist: the canvas laid over the page, read at its size, then taken away by the caller
+  if (show) { cv.id = 'd26-sub'; Object.assign(cv.style, { position: 'fixed', left: '0', top: '120px', width: '390px', height: '260px', zIndex: 99999, background: '#fff' });
+    document.body.append(cv) }
   return got }"""
 
 
@@ -983,9 +987,15 @@ def d26_profile(c):
     got = set(allc['names'])
     c.ok({'R 57 TEST', 'TMA 6 TEST'} <= got, f'profile spaces {sorted(got)}', 'the readable spaces the route enters (R 57 at 1,200 ft, TMA 6) are in the cut')
     c.ok({'R 90 FLAT', 'D 91 FLAT'} <= got, f'profile spaces {sorted(got)}', 'the R from SFC to UNL and the D with no limits are in the cut (SOG-0801)')
-    sub = c.js(_D26_SUB_JS, [a for a in D26_FLAT if a['name'] == 'D 91 FLAT'])
+    sub = c.js(_D26_SUB_JS, [[a for a in D26_FLAT if a['name'] == 'D 91 FLAT'], False])
     c.ok('SFC → ?' in sub and not [t for t in sub if 'UNL' in t], f'texts {sub}',
          'the subtitle of D 91 FLAT, no limits published, by the one writer: « SFC → ? » (red before: « SFC – UNL »)')
+    if c.lang == 'fr' and c.width == 390 and c.design == 'standard':
+        # a block with a published ceiling (TMA 6, SFC → FL065) beside one with none (D 91 FLAT): the arrow and the « ? » in the font of the drawing
+        both = c.js(_D26_SUB_JS, [[a for a in D26_AS if a['name'] == 'TMA 6 TEST'] + [a for a in D26_FLAT if a['name'] == 'D 91 FLAT'], True])
+        c.ok('SFC → FL065' in both and 'SFC → ?' in both, f'texts {both}', 'the two subtitles: « SFC → FL065 » and « SFC → ? »')
+        c.shot('D26_standard_390_fr_profile_subtitles.png')
+        c.js("() => { document.getElementById('d26-sub')?.remove(); return true }")
     c.ok(not [n for n in got if re.search(r'SIV|FIR|LM TEST', n)], f'profile spaces {sorted(got)}', 'no SIV, FIR or sector without limits in the cut')
 
 
@@ -2086,10 +2096,9 @@ def d29_check(c, what, fixture_also):
         if a['scrolls']:
             c.ok(a['oy'] in ('auto', 'scroll'), where, 'the body overflows: it may scroll (overflow-y auto or scroll)')
         if a['scrolls']:
-            # brought into view at the end of the scroll: the scroll moves by whole pixels, the layout by quarters — a remainder under the
-            # pixel cannot be reached and cannot be seen (compared at the whole pixel)
-            c.ok(round(a['top']) >= round(a['btop']) and round(a['bottom']) <= round(a['bbottom']), where,
-                 'the "Aussi ici" line brought into view is whole in the body (to the whole pixel)')
+            # whole to less than a pixel: the scroll moves by whole pixels, the layout by quarters of a pixel
+            c.ok(a['btop'] - a['top'] < 1 and a['bottom'] - a['bbottom'] < 1, where,
+                 'the "Aussi ici" line brought into view is whole in the body, to less than a pixel')
         else:
             c.ok(a['top'] >= a['btop'] and a['bottom'] <= a['bbottom'], where, 'the body does not scroll: the "Aussi ici" line is whole in it, no tolerance')
         c.ge(round(a['summary']), 44, 'its summary is a 44 px target', what=f'{what}: summary {a["summary"]:.1f} px')

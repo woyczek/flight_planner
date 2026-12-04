@@ -275,15 +275,10 @@ export function themeProfile(theme, levelFt = 0) {
 const flightProfile = () => withRepo(builtinProfile());
 
 // ---------------------------------------------------------------- couches
-/** Familles d'espaces des couches ; « autres » : tout type hors de ces trois listes (SPEC § 6.7). */
-const AS_GROUPS = {
-  asTma: ['TMA', 'CTR', 'CTA', 'TMZ', 'RMZ', 'RMZ-TMZ'],
-  asDrp: ['R', 'D', 'P', 'TRA', 'TSA', 'CBA', 'PJE', 'TRVL', 'TRPVL', 'ZIT'],
-  asFir: ['FIR', 'UIR', 'UTA', 'LTA', 'OCA', 'FRA']
-};
-// SOG-0801 : la règle « de la surface au plafond » (SiaAero.surfaceToCeiling, script classique) lit ici les types de la couche
-// « Zones D / R / P », sans les recopier
-window.MapsLayerGroups = AS_GROUPS;
+/** Familles d'espaces des couches ; « autres » : tout type hors de ces trois listes (SPEC § 6.7). Définies dans lib/aero_symbols.js
+ *  (SiaAero.LAYER_GROUPS, SOG-0801), là où la règle « de la surface au plafond » les trouve dans toute coupe ; lues ici à l'usage
+ *  (les fonctions de ce fichier tournent après le chargement des bibliothèques de la Carte, comme MapsRender). */
+const asGroups = () => window.SiaAero.LAYER_GROUPS;
 /** Cases du contenu Couches, dans l'ordre de la SPEC § 6.7 (« Autour de la route seulement » en dernier). */
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'aar', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
@@ -319,16 +314,16 @@ export const LAYER_OF = {
   relief: 'relief'
 };
 /** Famille de couches d'un type d'espace. */
-export const groupOf = t => Object.keys(AS_GROUPS).find(g => AS_GROUPS[g].includes(String(t || '').toUpperCase())) || 'asOther';
+export const groupOf = t => Object.entries(asGroups()).find(([, l]) => l.includes(String(t || '').toUpperCase()))?.[0] || 'asOther';
 /** Couches de départ d'un profil d'affichage (une famille est cochée quand le profil nomme un de ses types). */
 export function layerDefaults(B) {
   const E = k => !!MapsRender.elementOf(B, k),
     zones = new Set((B.zones || []).map(z => String(z).toUpperCase()));
   return {
     corridor: +B.corridorNm > 0,
-    asTma: AS_GROUPS.asTma.some(t => zones.has(t)),
-    asDrp: AS_GROUPS.asDrp.some(t => zones.has(t)),
-    asFir: AS_GROUPS.asFir.some(t => zones.has(t)),
+    asTma: asGroups().asTma.some(t => zones.has(t)),
+    asDrp: asGroups().asDrp.some(t => zones.has(t)),
+    asFir: asGroups().asFir.some(t => zones.has(t)),
     asOther: false,
     awLow: E('airwaysLow'),
     awHigh: E('airwaysHigh'),
@@ -405,7 +400,7 @@ export function effectiveProfile() {
   if (L.vrp) E.vrpLabels = true;
   P.cities = L.cities;
   P.hillshade = !!L.relief; // la case « Relief ombré » seule décide
-  P.zones = Object.keys(AS_GROUPS).filter(g => L[g]).flatMap(g => AS_GROUPS[g]);
+  P.zones = Object.entries(asGroups()).filter(([g]) => L[g]).flatMap(([, l]) => l);
   P.otherZones = L.asOther; // types hors familles : ajoutés à la lecture (data.js)
   P.corridorNm = L.corridor ? +B.corridorNm || 10 : 0;
   E.zoom = {
