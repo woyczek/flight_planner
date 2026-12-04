@@ -1571,7 +1571,8 @@
     probing = null;
   });
   async function probeLauncher() {
-    const found = await FD.launcher.detect().catch(() => null);
+    // SOG-0692 : cette même requête dit aussi le départ — un échec par le réseau marque le lanceur parti ; une réponse, même mauvaise, non
+    const found = await FD.launcher.detect(() => setLauncherDown(true)).catch(() => null);
     if (!found) return false;
     const was = launcherHere;
     if (!was) {
@@ -6096,7 +6097,7 @@
     window.addEventListener('frame-data-airline', () =>
       loadAirline()); // un autre choix de compagnie (Réglages) : nom, site, logo suivent
     setInterval(() => FD.status().then(paintSync), 30e3); // « il y a 4 min » vieillit
-    // le lanceur est revu chaque minute et au retour au premier plan : relancé en moins d'une passe, il change de version sans que la page l'apprenne (SOG-0215)
+    // le lanceur est revu chaque minute et au retour au premier plan : relancé en moins d'une passe, il change de version sans que la page l'apprenne (SOG-0215) ; parti, c'est dit (SOG-0692)
     setInterval(() => void(launcherHere && !launcherDown && recheckLauncher()), 60e3);
     setTimeout(checkAsk, 4e3); // SOG-0347 : ce que le lanceur retient, dit dès le chargement puis chaque minute
     setInterval(checkAsk, 60e3);

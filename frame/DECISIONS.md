@@ -3535,3 +3535,12 @@ Data will keep, between two openings, a table of the state of this workstation b
   escape, the device date and the notifications, and say nothing if the screen was left meanwhile.
 - **Behaviour unchanged**: same page, same texts, same writes (`restore`, `conflictSeen`). Cases A92 and A111.
 
+## 4 December 2026 — a launcher that disappears is said by the watch of the frame (SOG-0692, the first point; case A428)
+
+- **Fact** (read again on 581493cf6): the look of the frame every minute and at the return to the foreground only FOUND a launcher; one stopped while
+  nothing called it stayed « up » until a gesture of a module or a data pass (a device whose data stay local has no pass at all).
+- **Decision** (the ergonomist, via the relay): that look declares « Launcher not answering » when its request fails by the NETWORK. No new text, no new
+  block; **no request added** and the minute not shortened: `FD.launcher.detect(lost)` calls `lost()` on the network failure of its one request. An
+  answer, even a bad one (500, 404), says the launcher is there.
+- **Unchanged**: once gone, the launcher is looked for every 8 s, as for any other way of learning it (SOG-0208).
+- **Left to the ergonomist**: a visible mark of a gone launcher, and the redrawing of « with / without launcher » (the user's set of icons).

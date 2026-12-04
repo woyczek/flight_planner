@@ -14387,3 +14387,48 @@ def a434(c):
     c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'lnm'", timeout=20000, what='a fix of Little Navmap')
     c.eq(last().get('iasKt'), None, 'Little Navmap: null, whatever the answer carries', what='little navmap')
     c.check_errors()
+
+
+@case('A428', 'A launcher that disappears while the page is open is said within a minute, without any gesture: the watch of the frame declares « Launcher not answering » when its look fails by the NETWORK, never when the launcher answers, even badly (SOG-0692)', 'A',
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0692 (the user, 27 Nov 2026: « lanceur éteint — à quel moment l’appli m’en informe ? »): the one-minute watch and the return to the foreground only FOUND a launcher; one stopped while nothing called it stayed « up » until a gesture or a data pass. A failure by the network of that look marks it; an answer, even a bad one, says it is there. No new text, no new block.')
+def a428(c):
+    L = LAUNCHER_TEXTS
+    live = {'mode': 'up', 'asked': 0}                                              # asked: the surveys of the launcher (/__setup/status)
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        live['asked'] += path.endswith('/__setup/status')
+        if live['mode'] == 'gone':
+            return route.abort()
+        if live['mode'] == 'bad':
+            return route.fulfill(status=500, content_type='application/json', body='{}')
+        body = LAUNCHER_STATUS if path.endswith('/__setup/status') else {'ok': True}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=LAUNCHER_MODULE))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.page.clock.install()
+    c.open('atmosphere', wait=False)
+    c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
+    c.wait(1500)
+    state = lambda: c.js('() => [window.__ctx.launcherState(), window.__ev]')      # noqa: E731
+    c.eq(state(), ['up', []], 'a launcher serves the page', what='up')
+    live.update(mode='bad', asked=0)                                               # it answers, badly: it is there
+    c.page.clock.run_for(60000)
+    c.wait(800)
+    c.eq((state(), live['asked']), (['up', []], 1), 'a launcher that answers, even badly, is not declared gone; one survey a minute', what='bad answer')
+    live.update(mode='gone', asked=0)                                              # stopped: nothing calls it, only the watch of the frame
+    c.page.clock.run_for(60000)
+    c.until("window.__ctx.launcherState() === 'down'", timeout=8000, what='the one-minute watch says the launcher has gone')
+    c.eq((state(), live['asked']), (['down', ['down']], 1), 'said once, on the survey of the minute alone: no request is added to confirm it', what='down')
+    label = norm(c.js("document.querySelector('#fSync .f-lbl').textContent"))
+    c.ok(norm(L['label'][c.lang]) in label, label, 'by the blocks that exist: the sync button says « launcher not answering »')
+    c.eq(c.js(LAUNCHER_NOTES), [], 'and no notification is added', what='no note')
+    live['mode'] = 'up'                                                            # it comes back: the 8 s watch finds it
+    c.page.clock.run_for(9000)
+    c.until("window.__ctx.launcherState() === 'up'", timeout=8000, what='found again')
+    live.update(mode='gone', asked=0)                                              # the return to the foreground says it at once
+    c.js("() => document.dispatchEvent(new Event('visibilitychange'))")
+    c.until("window.__ctx.launcherState() === 'down'", timeout=8000, what='said at the return to the foreground')
+    c.eq((state(), live['asked']), (['down', ['down', 'up', 'down']], 1), 'down, up, down: each change once, one survey for this one', what='events')
+    c.check_errors()

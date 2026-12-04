@@ -195,8 +195,9 @@
     if (!r.ok) throw new Error(`launcher: ${path} ${r.status}`);
     return r;
   }
-  /** Page servie par un lanceur ? { data, dataGit } ; null sinon (site, appli, fichier). */
-  launcher.detect = async () => {
+  /** Page servie par un lanceur ? { data, dataGit } ; null sinon (site, appli, fichier). `lost()` est appelé quand la requête échoue par le RÉSEAU
+   *  (SOG-0692 : le lanceur d'une page ouverte est parti) ; une réponse, même mauvaise, ne l'appelle pas. Aucune requête de plus. */
+  launcher.detect = async lost => {
     // un lanceur ne sert qu'en http (ce poste, ou une adresse privée du réseau local) : en https (GitHub Pages), aucun
     // aller-retour au démarrage
     if (location.protocol !== 'http:') return null;
@@ -220,7 +221,8 @@
         // SOG-0407 : l'empreinte de tout ce que le lanceur sert au cadre (frame/, modules/) : la page compare celle qu'elle a reçue avec sa page
         suite: typeof j.suite === 'string' && /^[0-9a-f]{8,64}$/.test(j.suite) ? j.suite : ''
       } : null;
-    } catch {
+    } catch (e) {
+      if (e?.offline) lost?.();
       return null;
     }
   };
