@@ -1166,6 +1166,8 @@ to a country that holds the openAIP airspace file (K1320, K1321).
 
 ### Named RNP coding with its coordinate appendix (`proc_named_rnp_annex`)
 
+Recognised named branches remain in refused even when the heading units or appendix layout fail. Legs have no seq field. Untyped printed cells retain warnings and table-local partial.unread cells from the serial reader; recognised rejected branches propagate in bounded refused. Optional keys and warnings count in the exact output bound. Printed table/document datum contradictions refuse instead of silently overriding; absent datum still yields no positions. Invented positive/negative tests include positions, resumed coding and the refused output envelope.
+
 `tools/proc_named_rnp_annex.py` exposes pure `detect(rows)` and `read(rows)` for
 named RNP coding tables followed by exactly one same-page WAYPOINT LIST. It
 composes the typed cells of `proc_named_rnp` / `proc_serial_coding` with explicit
@@ -1177,13 +1179,13 @@ It opens nothing and has no optional dependency, status policy or registration.
 The return is exactly `{kind:'APP', tables, warnings}`. Tables use
 `{title,kind,name,runways,transition,legs,chart_data,partial}`; `chart_data` retains
 the printed coding evidence and `partial` names interpretations not supplied.
-Legs use only the common procedure fields and their permitted `seq`, `true`, `nm`
-and `turn`. No final path, threshold or point is inferred. Raw availability,
+Legs use only the common procedure fields and their permitted `true`, `nm`
+and `turn`; list order supplies sequence, without a `seq` key. No final path, threshold or point is inferred. Raw availability,
 holding, minima and unsigned VPA interpretation remain incomplete and produce
 warnings rather than an application clearance.
 
 Only an explicit WGS84 declaration on the coordinate table, or failing that on
-the same page, enables positions. The table takes precedence. A declaration after
+the same page, enables positions. If both declarations are printed they must agree; a contradiction refuses. A declaration after
 the AIP/page footer is outside the appendix and cannot supply its datum. A datum
 other than WGS84 is not transformed. Missing datum, missing/invalid coordinates
 and conflicting identifiers leave the affected positions unknown and produce

@@ -29,8 +29,9 @@ class NamedRnpAnnex(unittest.TestCase):
         value=R.read(changed('Coordinates (WGS84)','Coordinates (ED50)'));self.assertTrue(all(p['lat'] is None for p in value['tables'][0]['legs']));self.assertTrue(value['warnings'])
     def test_document_datum_can_fill_the_missing_table_declaration(self):
         page=changed('Coordinates (WGS84)','Coordinates');page.insert(1,'Datum WGS84');self.assertIsNotNone(R.read(page)['tables'][0]['legs'][0]['lat'])
-    def test_table_datum_has_priority(self):
-        page=rows();page.insert(1,'Datum ED50');self.assertIsNotNone(R.read(page)['tables'][0]['legs'][0]['lat'])
+    def test_table_document_datum_conflict_refuses(self):
+        page=rows();page.insert(1,'Datum ED50')
+        with self.assertRaises(ValueError):R.read(page)
     def test_datum_beyond_the_page_footer_cannot_supply_a_position(self):
         page=changed('Coordinates (WGS84)','Coordinates')+['AIP invented footer','Coordinates (WGS84)'];value=R.read(page);self.assertTrue(all(p['lat'] is None for p in value['tables'][0]['legs']))
     def test_conflicting_datum_declarations_raise_value_error(self):
