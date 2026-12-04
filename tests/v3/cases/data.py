@@ -15471,7 +15471,7 @@ def l228(c):
 @case('L229', 'Données, a country read with the EAD while the access is suspended after a refusal: the block of its source says the documents there are to read and until when the access is suspended '
       '(« 4 documents à lire. Accès EAD suspendu jusqu’au {jour} à {heure} après un refus. », and the singular), never that they will be read; the access readable, it keeps « seront lus ». '
       'A set already installed keeps « Une nouvelle lecture reprendra les {n} documents. » followed by the same sentence. In both states of the block the gesture (« Lire » or « Relire avec l’EAD ») is drawn off, the sentence just above it; the end of the suspension brings back the button, '
-      'and rereads only the local plan of the launcher. A country never built keeps « Mettre à jour ce pays » on, with « {source} : accès EAD suspendu jusqu’au … après un refus, non lu. » under its line', 'L',
+      'and rereads only the local plan of the launcher. A country never built keeps « Mettre à jour ce pays » on, with « {source} : accès EAD suspendu jusqu’au … après un refus, non lu. » under its line, and during the suspension no banner « Rien à déposer : « Mettre à jour ce pays » fait le reste. » over it, nothing in its place', 'L',
       tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule='SOG-0820 (ii) (the ergonomist, 4 Dec 2026): « Accès suspendu 24 h : le bloc ne dit plus « seront lus » ; il dit les documents à lire et jusqu’à quand l’accès est suspendu, avec les mots que la suspension emploie déjà ailleurs dans Données »')
 def l229(c):
@@ -15562,6 +15562,10 @@ def l229(c):
     c.eq(installed(), [norm(again), 1, 0, norm(reread)], 'a set installed, the access readable: what a new reading takes again, « Relire avec l’EAD » on', what='installed, readable')
     open_sheet('cz', 'anscr')
     c.eq([c.count(on), c.count(note)], [1, 0], 'never built, the access readable: the button on, no sentence of a suspension', what='never built, readable')
+    banner = lambda: [txt('[data-sheet] [data-sheet-now]')] if c.count('[data-sheet] [data-sheet-now]') else []
+    rest = norm(W('Rien à déposer : « Mettre à jour ce pays » fait le reste.', 'Nothing to deposit: “Update this country” does the rest.', 'Nichts zu hinterlegen: „Dieses Land aktualisieren“ erledigt den Rest.',
+                  'Nada que depositar: «Actualizar este país» hace el resto.'))
+    c.eq(banner(), [rest], 'never built, the access readable: the banner of the sheet says the button does the rest', what='banner, readable')
     set_clock = lambda t: c.js("(t) => { const real = window.__now || (window.__now = Date.now.bind(Date)), d = t * 1000 - real(); Date.now = () => real() + d }", t)
     set_clock(t0)
     plan['blocked'] = 5 * 3600
@@ -15579,6 +15583,7 @@ def l229(c):
     c.eq(gesture('anscr'), [1, 1, norm(first), True], 'suspended, a country never built: the gesture of the block off too', what='gesture, never built')
     c.eq([c.count(on), c.count(note) and txt(note), c.count('[data-sheet] [data-sheet-update-reason=waits-ead]')], [1, norm(note_cz), 0],
          'never built, suspended: the button stays on, and under its line the sheet says the source is not read, until when', what='never built, suspended')
+    c.eq(banner(), [], 'never built, suspended: no banner saying the button does the rest, and nothing in its place', what='banner, suspended')
     c.until("() => { const s = document.querySelector('[data-sheet] [data-sheet-source=anscr]'); return !!s && !!s.querySelector('[data-tick=download]') && !/Lecture de Téléchargements|Reading Downloads|Downloads wird gelesen|Leyendo Descargas/.test(s.innerText) }", timeout=20000, what='the whole sheet of Czechia')
     c.wait(600)
     shot('jamais')
@@ -15604,6 +15609,7 @@ def l229(c):
     c.eq(installed(), [norm(again), 1, 0, norm(reread)], 'the end passed, a set installed: « Relire avec l’EAD » on again, no sentence of a suspension', what='installed, over')
     open_sheet('cz', 'anscr')
     c.eq([c.count(on), c.count(note)], [1, 0], 'the end passed, never built: no sentence of a suspension left', what='never built, over')
+    c.eq(banner(), [rest], 'the end passed, never built: the banner is back', what='banner, over')
     open_sheet('lt', 'anslt')
     # 2) with no gesture at all: a short suspension on the real clock
     c.js("() => { Date.now = window.__now }")
