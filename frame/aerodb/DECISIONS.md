@@ -5297,3 +5297,10 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Checked by AeroDB by reading**: every position, the arc centre, its radius, the courses and the distances differ from the former page, the leg lengths too (so it is not that page shifted or
   turned); the new legs and the arc agree with one another. Where a coordinate comes from cannot be proved by reading: that rests on the author’s statement.
 - Nothing is registered or called. K1375 and K1378 take their reserved numbers.
+
+## 4 December 2026 — the AIXM scan bounds the raw attributes (`6f1b3bf5b`), and the Italian procedure tests share one policy (`22f623e11`)
+
+- **AIXM**: at most 64 raw attributes on an element, refused in the first pass, before the parser that expands the names is built. K1399 asks the sixteen tests of the file (a tightening).
+- **Procedure tests**: the files of K1335 and K1339 now read the same policy as the delivery contract and no longer ask that `named-rnp` and `ils-rnav-segments` be absent from the layouts and
+  the register. The titles of the two cases say so. Nothing is registered; K29 still pins the list of the layouts that have a reader, so a branching there changes a case of ours.
+- Nothing is called or branched: nothing changes for the pilot.

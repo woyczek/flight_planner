@@ -18,6 +18,8 @@ Rules covered
   * K1333 to K1352 the author's files of the procedure readers of group 1 (serial coding, named RNP, RNAV/ILS segments, metric RNP, significant-point STAR,
     departure prose constraints, the datum of an appendix, the delivery contract); when taken in, nothing registered these readers (the three Italian forms with an appendix are branched since, case K1357). K1333, K1334 and K1352 hold the bounds and
     what is NOT wired.
+  * K1335 and K1339 since the author’s change of 4 December 2026: their files share the policy of his delivery contract (`tests/procedure_delivery_policy.py`) and no longer ask that the planned
+    registrations be absent; K29, a case of ours, still pins the list of the layouts that have a reader.
   * K1367 to K1372 the author's files of the fixes of 4 December 2026 to readers that the branch already holds and nothing calls: the unlimited limit of the two table families with NIL
     sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
   * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378 the two files of the common
@@ -181,7 +183,7 @@ def ka_departure_limits(c):
     run(c, 'test_proc_departure_limits.py', 2)
 
 
-@case('K1335', 'Author tests, as written: the named serial RNP coding (not registered)', 'K', static=True,
+@case('K1335', 'Author tests, as written: the named serial RNP coding; its file allows the planned registration', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named serial RNP coding »; invented pages only')
 def ka_named_rnp(c):
     run(c, 'test_proc_named_rnp.py', 18)
@@ -205,7 +207,7 @@ def ka_named_rnp_review(c):
     run(c, 'test_proc_named_rnp_review.py', 4)
 
 
-@case('K1339', 'Author tests, as written: the serial RNAV/ILS segments and their uncoded final (not registered)', 'K', static=True,
+@case('K1339', 'Author tests, as written: the serial RNAV/ILS segments and their uncoded final; its file allows the planned registration', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Serial RNAV/ILS segments »; invented pages only')
 def ka_ils_rnav_segments(c):
     run(c, 'test_proc_ils_rnav_segments.py', 17)
@@ -494,7 +496,7 @@ def ka_aixm_scan_whole(c):
 @case('K1399', 'Author tests, as written: the guards of the shared AIXM scan before any name is expanded, and after the parser is closed', 'K', static=True,
       tags=('author-tests',), rule='SPEC § 5 octies, « Shared bounded AIXM scan »; the author’s unittest file is taken as it is; invented data only')
 def ka_aixm_scan_guards(c):
-    run(c, 'test_aip_aixm_snapshot_security.py', 14)
+    run(c, 'test_aip_aixm_snapshot_security.py', 16)
 
 
 @case('K1400', 'Author tests, as written: the shared finite JSON encoding of the facts, apart from the guards of the JSON readers', 'K', static=True,
