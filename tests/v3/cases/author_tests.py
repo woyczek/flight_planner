@@ -31,6 +31,7 @@ Rules covered
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent.
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
+  * K1401 the author's file of the preflight of the departure prose constraints (`tools/proc_departure_constraints.py`, nothing registers it): the headers are counted before any table is built.
 """
 import re
 import shutil
@@ -497,3 +498,9 @@ def ka_aixm_scan_guards(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
 def ka_fact_encoding(c):
     run(c, 'test_aip_fact_encoding.py', 3)
+
+
+@case('K1401', 'Author tests, as written: the departure headers over the table capacity are refused before any table is built (not wired)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Departure prose constraints »; the author’s unittest file is taken as it is; invented data only')
+def ka_departure_preflight(c):
+    run(c, 'test_proc_departure_preflight.py', 4)

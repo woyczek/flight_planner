@@ -5266,3 +5266,9 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **His delivery contract is taken too** (`f465c2e92`, tests and documents only): it now allows `es-prose` to keep its reader or to take `proc_departure_constraints`, and `significant-star`,
   `named-rnp`, `ils-rnav-segments` in the layouts and registries. Nothing is registered. The title of K1352 says what the file now holds; its expectation is not changed. For `named-rnp` and `ils-rnav-segments` the author’s own files of
   K1335 and K1339 still forbid the registration; for the significant-point STAR and the Spanish reader no test file forbids it any more. Allowing is not branching: each still waits for its word.
+
+## 4 December 2026 — the departure prose reader counts its headers before building (`687f0f1c3`)
+
+- **Taken** byte for byte: `proc_departure_constraints.read` refuses the 129th departure header, read with the grammar of the prose builder, before that builder is called. Nothing registers the
+  reader; the production Spanish reader (`es-prose`) is not touched. K1401 runs the author's file.
+- The two header expressions now stand twice (the builder in `proc_it_es`, the preflight): a change of one must reach the other.
