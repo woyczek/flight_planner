@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "extracted.json",
+    "reference": "Page inventée, sur le modèle de l'AIP allemand, table physique STAR à six colonnes, symboles non décodés et sous-lignes de tronçons, avec une annexe synthétique de démonstration du contrat qui n’affirme pas sa présence dans la table source. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "invented.pdf",
+    "reference": "Page inventée, sur le modèle de l'AIP allemand, table physique STAR à six colonnes, symboles non décodés et sous-lignes de tronçons, avec une annexe synthétique de démonstration du contrat qui n’affirme pas sa présence dans la table source. Aucune valeur n'est réelle."
+  }
+]
