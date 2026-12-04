@@ -243,9 +243,10 @@ export const STYLE = `
 /* le texte d'une ligne : le nom, puis les niveaux et la classe (SOG-0799, l'ergonome : ce qui distingue deux espaces est à la FIN du nom,
    « TMA BORDEAUX 3 » et « TMA BORDEAUX 4 ») — 1. le nom s'écrit entier tant qu'il tient dans sa colonne : sa base est sa longueur, et les
    niveaux passent dessous AVANT toute coupe du nom ; 2. un nom plus large que la colonne revient à la ligne, entier, jamais « … » ; les
-   niveaux, repassés sous le nom, y sont alignés */
+   niveaux, repassés sous le nom, y sont alignés ; 3. (suite de SOG-0799, lot de SOG-0813) un nom qui revient à la ligne est équilibré,
+   ses lignes de largeurs voisines, jamais son dernier signe seul sur la seconde (text-wrap: balance) */
 [data-module="maps"] .mp-lv-txt{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;column-gap:10px;align-items:baseline;overflow:hidden}
-[data-module="maps"] .mp-lv-name{flex:0 1 auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+[data-module="maps"] .mp-lv-name{flex:0 1 auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
 [data-module="maps"] .mp-lv-lim{flex:none;position:relative;font-size:.92em}
 [data-module="maps"] .mp-lv-n::after{content:" ·";font-weight:400}
 /* le point qui sépare le nom des niveaux est posé dans l'écart avant eux : en début de seconde ligne il sort du texte (rogné) */

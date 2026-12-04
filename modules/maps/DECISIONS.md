@@ -3695,6 +3695,15 @@ The others asked for keep the answer of 5f1ca8173 under the new rule:
 
 The capture is taken again with the three segments 18 NM north of the route, so the dashed line is seen on its own.
 
+**Follow-up (the ergonomist, in the lot of SOG-0813, 4 Dec): a wrapped name is balanced.** On the capture of D361 at 390, the two long names went to the line with their last sign alone: « TMA TEST VALLEE DE LA GARONNE SECTEUR OUEST » on the first line, « 3 » on the second. That is the very sign that tells them apart.
+
+`.mp-lv-name` now has `text-wrap: balance`, so a wrapped name's lines are of near widths: « TMA TEST VALLEE DE LA » / « GARONNE SECTEUR OUEST 4 ».
+
+D361 measures the width of each line of the long names at 390, through the text's client rectangles grouped by their top. The shortest line must be at least 70 % of the longest.
+- Red before: 323 px and 8 px.
+- After: balanced.
+- Capture `D361_standard_390_fr_long_names.png`, taken again.
+
 ### The label of a space on the profile is the name of the list (SOG-0813, 4 Dec)
 
 The ergonomist's finding, on the captures of D102 in train 47: the profile wrote « 99 TEST » where the list wrote « R 99 TEST ». Two writers named the same space, and on a red band the letter is what says prohibited, restricted or danger.
