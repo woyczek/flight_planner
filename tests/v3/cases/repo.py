@@ -12,9 +12,11 @@ Rules covered
     (`modules/hello`, the plain example the frame documents as never changed, is exempt);
   * I7 the CHANGELOG has `## [Unreleased]` with a `### V3` heading in it;
   * I8 the launcher's jobs (regen); I9 the data synchronisation: a git warning is never read as a path, a pending merge
-    is concluded or cancelled, a launcher commit checks it first.
+    is concluded or cancelled, a launcher commit checks it first;
+  * I76 the generated prompts (aircraft profile, missions) are what their source documents give (built in a temporary
+    copy), and the compatibility file `repository_tree` at the root announces the release of `config/repository_tree`.
 
-Cases: I1 I2 I3 I4 I5 I6 I7 I8 I9.
+Cases: I1 I2 I3 I4 I5 I6 I7 I8 I9 I76.
 """
 import datetime
 import glob
@@ -113,6 +115,42 @@ def i4(c):
     m = re.search(r'(\d+) fichier\(s\) à écrire', p.stdout)
     c.ok(p.returncode == 0 and m is not None, f'build_help.py --check exited {p.returncode}: {(p.stdout + p.stderr).strip()[-200:]}', 'the manuals check without refusal')
     c.eq(int(m.group(1)), 0, 'build_help.py writes 0 files (the manuals are assembled)', what='files build_help.py would write')
+
+
+@case('I76', 'Generated files follow their source: the two prompts built from docs/technique are what their builder gives in a temporary copy, and the compatibility file repository_tree announces the release of config/repository_tree',
+      'I', static=True, rule='the ergonomics relay, 4 Dec 2026: a word written by hand in a generated prompt (11 Nov) would have been undone by the next build, and the compatibility file had stayed at 5.3.0 since 5.4.0')
+def i76(c):
+    wrong = []
+    for builder, source, made in (('tools/build_perf_prompt.py', 'docs/technique/PROMPT_PROFIL_PERFORMANCES.md', 'modules/aircraft/perf_prompt.js'),
+                                  ('tools/build_mission_prompt.py', 'docs/technique/PROMPT_GENERATEUR_MISSIONS.md', 'apps/cpco/mission_prompt.js')):
+        tmp = Path(tempfile.mkdtemp(prefix='sog-prompt-'))
+        try:
+            for name in (builder, source):
+                (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(c.root / name, tmp / name)
+            (tmp / made).parent.mkdir(parents=True, exist_ok=True)
+            p = subprocess.run([sys.executable, str(tmp / builder)], capture_output=True, encoding='utf-8', errors='replace', cwd=str(tmp))
+            if p.returncode != 0 or not (tmp / made).is_file():
+                raise Fail(f'{builder} failed: {p.stderr.strip()[-200:]}', 'the builder writes its file')
+            # line endings normalised, as for the help bundle (I4)
+            built = (tmp / made).read_bytes().replace(b'\r\n', b'\n')
+            have = (c.root / made).read_bytes().replace(b'\r\n', b'\n')
+            if built != have:
+                wrong.append(f'{made} is not what {source} gives ({len(have)} bytes against {len(built)})')
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def release(name):
+        block = re.search(r'release\s*:\s*\{([^}]*)\}', (c.root / name).read_text(encoding='utf-8'))
+        if block is None:
+            raise Fail(f'{name}: no release block', 'a release block')
+        return {k: (re.search(k + r'\s*:\s*"([^"]*)"', block.group(1)) or [None, ''])[1] for k in ('date', 'version', 'id')}
+
+    here, there = release('repository_tree'), release('config/repository_tree')
+    c.ok(all(there.values()), f'config/repository_tree: release read as {there}', 'a date, a version and an id')
+    if here != there:
+        wrong.append(f'repository_tree announces {here["version"]} ({here["date"]}), config/repository_tree {there["version"]} ({there["date"]})')
+    c.ok(not wrong, '; '.join(wrong), 'every generated file is what its source gives (fix the source, then python tools/bump_versions.py --neutral)')
 
 
 def _format_check(root, files, utf8=None):
