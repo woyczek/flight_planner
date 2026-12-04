@@ -5228,3 +5228,14 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **K1379** (symbols of the STAR grid, group 3's invented PDF in Git LFS) is written here: it fails with « objet LFS absent » when only the pointer is there, and its last test writes a temporary
   copy under `data/local/upload/` of the tree under test and removes it.
 - **The delivery contract changes by one assertion** (the replay tool may exist). It still forbids replacing the Spanish reader and registering the names of the author's own layouts.
+
+## 4 December 2026 — the author's delivery `ed1ced3d4`, group 4: new ENR families, mounted without branching
+
+- **Taken** byte for byte (`f9ffc8b70`, `c6c808a93`): the designated-point families, the collated routes and points, the restricted-route grids and their collation with the ordinary routes; with
+  their tests and invented pages. They stand on groups 1, 3 and 2.
+- **Registered nowhere but in the table of the readers** (a line per module, which the static case K739 asks of every module of the readers folder): no source profile names any of them, no zone, no
+  intake, no base. No line of gain.
+- **One rename of ours in two author files** (`rnav_point_sections.py`, `guarded_rnav_sections.py`): a POINT held in a variable `p` is read by K739 as a profile whose id the reader would look at. The
+  variable is named `point`; nothing else changes. The case is not loosened; the author should keep `p` and `profile` for profiles.
+- **Conditions of a later branching**, written by the author in the SPEC and kept: the datum fact verified against its official reference by the coordinator; the published usage of a restricted leg
+  carried through the conversion AND the build of the base, and a gate before any operational use. A restricted leg is never an ordinary leg.

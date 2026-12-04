@@ -29,6 +29,11 @@ TABLE = {
     'interleaved_rnav': ('aip.readers.interleaved_rnav', 'v1'),      # Czech and Slovak ENR 3.2: interleaved RNAV endpoints and own leg rows, published series columns (SOG-0745 / the user's branch v3-central-enr, K860-K879)
     'marked_sections': ('aip.readers.marked_sections', 'v1'),      # the marked RNAV pages with explicit NIL supplements (a delivery of the user): no profile names it; its wiring waits for the capture of several documents
     'table_sections': ('aip.readers.table_sections', 'v1'),      # the compact, symbol and spaced tables with explicit NIL supplements (a delivery of the user): no profile names it; its wiring waits for the capture of several documents
+    'compact_point_notes': ('aip.readers.compact_point_notes', 'v1'),      # compact ENR 4.4 rows with wrapped notes (a delivery of the user): no profile names it
+    'spaced_designators': ('aip.readers.spaced_designators', 'v1'),      # spaced designated-point tables (a delivery of the user): no profile names it
+    'rnav_point_sections': ('aip.readers.rnav_point_sections', 'v1'),      # RNAV routes, NIL sections and designated points read together (a delivery of the user): no profile names it
+    'restricted_grid': ('aip.readers.restricted_grid', 'v1'),      # indexed restricted-route grids (a delivery of the user): no profile names it; a published usage is never a route permission
+    'guarded_rnav_sections': ('aip.readers.guarded_rnav_sections', 'v1'),      # ordinary and restricted routes collated (a delivery of the user): no profile names it
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 

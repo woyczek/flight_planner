@@ -93,15 +93,15 @@ def read(texts,profile,*,native=None):
     # Keep the original refusal decision of every inherited conflicting ID.
     inherited=_route_conflicts(routes,profile,profile['layout']['routeStyle'],got['stats'].get('conflicting_points',0))
     pool={};conflicts=set(inherited);cross=set()
-    for p in got['points']:
-        pool[p['id']]=dict(p)
-    for p in pts['points']:
-        p={**p,'page':marked_sections._page(p['page'],pi)}
-        if p['id'] in inherited:continue
-        old=pool.get(p['id'])
-        if old and (old['lat'],old['lon'])!=(p['lat'],p['lon']):conflicts.add(p['id']);cross.add(p['id']);continue
-        if old and old.get('remarks') and old['remarks']!=p.get('remarks'):p['remarks']=old['remarks']+'\n'+p.get('remarks','')
-        pool[p['id']]=p
+    for point in got['points']:
+        pool[point['id']]=dict(point)
+    for point in pts['points']:
+        point={**point,'page':marked_sections._page(point['page'],pi)}
+        if point['id'] in inherited:continue
+        old=pool.get(point['id'])
+        if old and (old['lat'],old['lon'])!=(point['lat'],point['lon']):conflicts.add(point['id']);cross.add(point['id']);continue
+        if old and old.get('remarks') and old['remarks']!=point.get('remarks'):point['remarks']=old['remarks']+'\n'+point.get('remarks','')
+        pool[point['id']]=point
     for ident in conflicts:pool.pop(ident,None)
     stats={**got['stats'],**{'point_'+k:v for k,v in pts['stats'].items()},'cross_document_conflicts':len(cross),'inherited_point_conflicts':len(inherited),'conflict_segments':0}
     out={'points':[],'segments':[],'extra':got['extra'],'stats':stats};used=len(dump(out))
