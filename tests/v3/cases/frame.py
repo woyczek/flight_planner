@@ -14073,3 +14073,37 @@ def a424(c):
     got = c.js("rows => rows.map(r => window.SogVlimit.pair(r[0], r[1]))", [[lo, up] for lo, up, _ in A424_PAIRS])
     c.eq(got, [w for _, _, w in A424_PAIRS], 'the pair: a floor then a ceiling, each by its own rule (red before: « SFC → SFC » for no limits at all)', what='pairs')
     c.check_errors()
+
+
+@case('A427', "Settings › Administration › Keys: the EAD Basic block says that a refused login suspends the EAD access for 24 h, above the two fields (SOG-0825)", 'A',
+      tags=('settings',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule="SOG-0825 (the ergonomist's words, 4 Dec 2026; condition of Security: true only with the single door to the EAD, same train or after): a refused user name or password suspends the EAD access for 24 h, check them before saving")
+def a427(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True,
+              'relaxNav': False, 'host': 'TEST', 'lan': False}
+    secrets = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}},
+                       'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = status if path.endswith('/__setup/status') else secrets if path.endswith('/__setup/secrets') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"admin\"] li[data-admin=\"keys\"]')", what='the Administration card lists the keys panel')
+    if c.count('[data-group="admin"]') and not c.js("document.querySelector('[data-group=\"admin\"]').open"):
+        c.tap('[data-group="admin"] > summary')
+    c.tap('[data-admin="keys"] > button')
+    ead = '[data-adminpanel="keys"] [data-card="ead"]'
+    c.until(f"!!document.querySelector('{ead} [data-eadrefused]')", what='the EAD Basic block says what a refusal costs')
+    want = {
+        'fr': "Un identifiant ou un mot de passe refusé suspend l’accès EAD pendant 24 h : vérifiez-les avant d’enregistrer.",
+        'en': "A refused login or password suspends the EAD access for 24 h: check them before saving.",
+        'de': "Eine abgelehnte Kennung oder ein abgelehntes Passwort setzt den EAD-Zugang 24 Std. aus: Prüfen Sie beides vor dem Speichern.",
+        'es': "Un identificador o una contraseña rechazados suspenden el acceso EAD durante 24 h: compruébelos antes de guardar.",
+    }[c.lang]
+    c.eq(norm(c.text(f'{ead} [data-eadrefused]')), norm(want), 'the sentence of the ergonomist, in the language of the run', what='EAD refusal')
+    c.eq(c.js(f"""(() => {{ const b = document.querySelector('{ead}'), p = b.querySelector('[data-eadrefused]');
+        return ['eadUser', 'eadPassword'].every(k => !!(p.compareDocumentPosition(b.querySelector(`[data-f="${{k}}"]`)) & 4)) }})()"""), True,
+         'it is read before the two fields', what='before the fields')
+    c.check_errors()
