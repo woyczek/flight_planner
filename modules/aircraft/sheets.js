@@ -45,7 +45,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
 [data-module="aircraft"] .ac-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 8px;font-size:var(--sog-size-s)}
-[data-module="aircraft"] .ac-legend i{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px;border-radius:2px}
+[data-module="aircraft"] .ac-legend i{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px;border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-legend i.ac-meas{background:none;border:2px solid var(--sog-muted);border-radius:0}
 /* SOG-0074 : la ligne de tête de l'éditeur reste en haut (nom de la fiche et unité, celle-ci menant à son choix) */
 [data-module="aircraft"] .ac-edithead{position:sticky;top:0;z-index:5;background:var(--sog-bg);margin-bottom:var(--sog-gap);padding:4px 0}
