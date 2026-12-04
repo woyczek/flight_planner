@@ -1474,6 +1474,16 @@ export const TX = {
     noSources: ['Aucune source de fichier n’est connue pour ce pays.', 'No file source is known for this country.',
       'Für dieses Land ist keine Dateiquelle bekannt.', 'No se conoce ninguna fuente de archivos para este país.'
     ],
+    // SOG-0811: without the launcher the screen does not know them all; « poste » and « lanceur » as in greyReason['no-launcher']
+    sourcesAtPost: ['Ces sources se lisent sur le poste, avec le lanceur.',
+      'These sources are read on the workstation, with the launcher.',
+      'Diese Quellen werden auf dem Rechner gelesen, mit dem Starter.',
+      'Estas fuentes se leen en el equipo, con el lanzador.'
+    ],
+    moreAtPost: ['D’autres sources se lisent sur le poste, avec le lanceur.',
+      'Other sources are read on the workstation, with the launcher.',
+      'Weitere Quellen werden auf dem Rechner gelesen, mit dem Starter.', 'Otras fuentes se leen en el equipo, con el lanzador.'
+    ],
     regime: {
       autoFallback: ['Prise par le lanceur — dépôt à la main possible si elle échoue.',
         'Taken by the launcher — hand deposit possible if it fails.',
