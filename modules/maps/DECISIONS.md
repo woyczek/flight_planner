@@ -3712,4 +3712,16 @@ Case D362 (390, 1280):
 - **Red before:** « NANTES 4 », « 98 T… », « 97 TEST », « 96 TEST ». After: « TMA NANTES 4 », « RENNES 2 », « R 98… », « D 97 TEST », « P 96 TEST », « AW1 ».
 - **Captures:** the real Map at 390 and 1280 (`D362_standard_{w}_fr_profile.png`).
 
-Seen and not changed: the map's own labels of R, D and P zones (`aero_symbols.js`, `zoneTitle` with `abbrevNames`) also drop the letter (« 98 TEST » on the map). Proposed to the relay as a separate sheet.
+**Extension 1, the map's labels (the relay, same lot).** The map's own label of a zone (`zoneTitle` in `lib/aero_symbols.js`, with `abbrevNames`) also dropped the letter: « 98 TEST » on the map. With abbreviated names, `zoneTitle` now keeps the type of the family « Zones D / R / P » (`LAYER_GROUPS.asDrp`, the family of the layer and of the profile's cut order). The other families are unchanged (« NANTES 4 »).
+
+Screens that change:
+- the Map, both the flight's map and a mission map, because `mission_view` draws with the same `render_airspace.js`, whenever the profile abbreviates the names (`zoneAbbrev`: every built-in profile but « VFR simplifié »).
+
+Screens that do not change:
+- the V2 pages and `shared/flight_vertical_profile.js`, which read their own copy, `shared/carto/aero_symbols.js` (shared/, not changed here).
+
+Case D364 (390, 1280):
+- **Setup:** the real Map in IFR bas with the zones of D362, read through its texts at zoom 7.
+- **Expected:** « R 98 TEST », « D 97 TEST », « P 96 TEST », never their bare names; « RENNES 2 » for the TMA.
+- **Red before:** « 98 TEST », « 97 TEST », « 96 TEST » at both widths.
+- **Captures:** `D364_standard_{390,1280}_fr_drp_labels.png`, the map and the profile together.

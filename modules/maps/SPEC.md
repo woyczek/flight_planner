@@ -1136,7 +1136,10 @@ follow the relief, so the crossings change with it.
   TOC / TOD and the cruise level; scale 0.78 under 500 px. Labels use `strictLabels`: the airspaces the trajectory enters
   first (then the widest), each label against its own band only, never over another label, TOC / TOD or the bottom 18 px;
   a label without room is not drawn and counts in "+n" at the top right. The label of an airspace is the name of the list
-  (SOG-0813: `SiaAero.typed`, « R 98 TEST », « TMA NANTES 4 », every family; an airway keeps its name, never « AWY »). It is never
+  (SOG-0813: `SiaAero.typed`, « R 98 TEST », « TMA NANTES 4 », every family; an airway keeps its name, never « AWY »). The map's
+  label of a zone (`zoneTitle`, `lib/aero_symbols.js`) follows the same family rule: with abbreviated names (`zoneAbbrev`) a type
+  drops, except for the family « Zones D / R / P » (`LAYER_GROUPS.asDrp`), whose type stays (« R 98 TEST », « NANTES 4 »; noreg
+  D364). It is never
   wider than its box; a box too narrow cuts in this order (the cut rule of SOG-0792: what is read elsewhere goes first): 1. the type
   drops (the bare name, « NANTES 4 »); 2. except the family of « Zones D / R / P » (`SiaAero.LAYER_GROUPS.asDrp`), whose letter stays
   and whose name is cut (« R 98… »: the letter says prohibited, restricted or danger, the colour alone does not); 3. then
