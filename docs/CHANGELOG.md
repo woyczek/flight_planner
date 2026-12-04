@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Offline grid replay: it writes its report through the shared encoder and keeps no recursion guard of its own** (AeroDB, case K469) — nothing calls it.
 - **Bench: the fake job of case K778 has a journal** (`tests/v3/cases/aip_fra_points.py`): since « take » hands the job's `log` to the
   door of the EAD (SOG-0825), the fake of the case must have it, as the real job does. No expectation is changed.
 - **Bench: case L181 waits for the job a gesture posts** (`tests/v3/cases/data.py`): under load « Relire ce pays » posted its build just after the fixed 2.5 s of the case; the expectation is unchanged (`modules/data/DECISIONS.md`).

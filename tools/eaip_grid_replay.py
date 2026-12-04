@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import safe_json
+from aip_fact_encoding import encoded
 from proc_native_grid import validate
 import proc_star_route_grid
 import proc_common_coding_grid
@@ -65,8 +66,8 @@ def _identity(report):
 def write_report(root,path,report):
     target=local_path(root,path);identity=_identity(report)
     if identity is None:raise ValueError('report identity required')
-    try:body=(json.dumps(report,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode('utf-8')
-    except (ValueError,TypeError,OverflowError,RecursionError):raise ValueError('invalid report JSON') from None
+    try:body=(encoded(report)+'\n').encode('utf-8')
+    except ValueError:raise ValueError('invalid report JSON') from None
     if len(body)>MAX_REPORT_BYTES:raise ValueError('replay output bound')
     target.parent.mkdir(parents=True,exist_ok=True)
     try:stream=target.open('xb')
