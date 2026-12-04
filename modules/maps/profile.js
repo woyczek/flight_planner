@@ -514,8 +514,9 @@
       zones: data.crossed.filter(c => i >= c.i0 && i <= c.i1).map(c => ({
         type: c.a.type,
         name: c.a.name,
-        lower: c.a.lower || 'SFC',
-        upper: c.a.upper || 'UNL',
+        // SOG-0801 : les limites telles que publiées ; l'écrivain unique (vlimit, par MapsRender.sia) écrit un plafond vide « ? »
+        lower: c.a.lower,
+        upper: c.a.upper,
         cls: c.a.cls || '',
         act: c.a.act || '',
         info: c.a.info || '',

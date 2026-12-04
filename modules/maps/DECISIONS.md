@@ -3563,3 +3563,12 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   « it fits » when the line was 3 px out — a body that does not scroll holds the whole line, no tolerance; a body that scrolls may
   scroll and the line brought into view is whole, a 44 px summary (counter-test: a body made not scrollable turns it red). An empty
   ceiling written « SFC » (« D 91 FLAT · SFC → SFC ») is V3 Frame's lot in `frame/lib/vlimit.js` (« ? »), same train.
+- **4 Dec 2026 — SOG-0801 (2), on V3 Frame's lot 2534a63c6** (vlimit: an empty ceiling is written « ? », an empty floor « SFC »;
+  stacked under SOG-0797, SOG-0800 and SOG-0801, they leave together). V3 Frame found two writers of the Map that completed an
+  unpublished ceiling themselves: the subtitle of a block of the profile (`lib/vertical_profile.js`, `` `${a.lower || 'SFC'} – ${a.upper
+  || 'UNL'}` ``) and `MapsProfile.at().zones` (`profile.js`, `upper: c.a.upper || 'UNL'`, read by the bubble of the profile). With
+  SOG-0801 such zones enter the profile: they would have been « UNL » there while the list said « ? ». Both go through the one
+  writer now (`SogVlimit.pair`; the zones of `at()` keep the published values, `MapsRender.sia` writes them); the band still rises to
+  the top (rule 3), only the word changes; the subtitle's dash « – » became the arrow « → » of every pair. The Map's own profile
+  draws no subtitle (`limits: false`); the embedded profile and the Studio do. D26 checks the subtitle (red before: « SFC – UNL »),
+  the line « D 91 FLAT · SFC → ? » and its sheet « Limites : SFC → ? »; D28 the line.

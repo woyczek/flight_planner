@@ -783,6 +783,8 @@ def d26(c):
     c.ok(not [x for x in names if re.search(r'SIV|FIR|LM TEST', x)], f'listed: {names}', 'no SIV, FIR or sector without limits in the list')
     c.ok([x for x in names if 'R 90 FLAT' in x] and [x for x in names if 'D 91 FLAT' in x], f'listed: {names}',
          'the R from SFC to UNL and the D with no limits are numbered lines of the list')
+    c.eq(c.js("""[...document.querySelectorAll('.mp-lv-list li')].filter(l => /D 91 FLAT/.test(l.textContent)).map(l => ((l.querySelector('.mp-lv-lim') || {}).textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"""), ['SFC → ?'], 'D 91 FLAT, no limits published: « SFC → ? » — the floor SFC, '
+         'the ceiling not known (V3 Frame 2534a63c6; red before: « SFC → SFC »)', what='D 91 FLAT, levels')
     c.eq(c.js("document.querySelectorAll('svg.mp-lv rect').length"), n, 'one column per listed airspace', what='columns vs list entries')
     c.eq(c.attr('svg.mp-lv', 'aria-label'), tx(M, 'levelsAxis', c.lang), 'the graph is named in the language', what='svg aria-label')
     cols = c.js("""() => { const li = [...document.querySelectorAll('.mp-lv-list li')];       // the column i is the line i
@@ -828,6 +830,21 @@ def d26(c):
     d26_order(c)
     d26_profile(c)
     d26_many(c)
+    d26_sheet(c)
+
+
+def d26_sheet(c):
+    """SOG-0801 (V3 Frame 2534a63c6): the sheet of D 91 FLAT writes its limits as published — « SFC → ? », never « UNL » nor « SFC → SFC »."""
+    c.js("""() => { const li = [...document.querySelectorAll('.mp-lv-list li')].find(l => /D 91 FLAT/.test(l.textContent));
+        li.scrollIntoView({block: 'center'}); li.click(); return true }""")
+    c.until("(() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && /D 91 FLAT/.test(k.textContent) })()",
+            what='the sheet of D 91 FLAT')
+    card = c.js("document.querySelector('.mp-sp-card').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.ok('SFC → ?' in card and 'UNL' not in card and 'SFC → SFC' not in card, card[:200], 'the sheet writes « SFC → ? »')
+    if c.lang == 'fr':
+        c.ok('Limites : SFC → ?' in card, card[:200], 'in French: « Limites : SFC → ? »')
+        if c.width == 390 and c.design == 'standard':
+            c.shot('D26_standard_390_fr_d91_sheet.png')
 
 
 # SOG-0785 (the ergonomist, 3 Dec 2026): ONE screen writer of a vertical limit, frame/lib/vlimit.js (window.SogVlimit). The forms are
@@ -939,6 +956,18 @@ _D26_PROFILE_JS = """async ([list, level]) => {
 }"""
 
 
+# SOG-0801: the profile drawn with the limits under the names (the embedded profile and the Studio draw them; the Map's sheet does not):
+# the texts written on the canvas
+_D26_SUB_JS = """async (list) => {
+  const as = list.map(a => ({ ...a, rings: [[[44.8, 1.5], [44.8, 3.5], [45.2, 3.5], [45.2, 1.5], [44.8, 1.5]]] }));
+  const d = await MapsProfile.build([{ id: 'A', lat: 45, lon: 0.8 }, { id: 'B', lat: 45, lon: 4.0 }], { levelFt: 1200, airspaces: as, elevation: null });
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
+  const ctx = cv.getContext('2d'), got = [], o = ctx.fillText.bind(ctx);
+  ctx.fillText = (t, x, y, w) => { got.push(String(t)); return w == null ? o(t, x, y) : o(t, x, y, w) };
+  window.SiaProfile.draw(ctx, d, { W: 600, H: 400, scale: 1, limits: true, limitFt: window.SiaAero.limitFt });
+  return got }"""
+
+
 def d26_profile(c):
     """The vertical profile reads the limits with the same function: R 57 "800 ASFC|1800 ASFC" is drawn between 800 and 1,800 ft above
     the ground (the ground is 0 here: no relief), not over the whole height; the SIV, the FIR and the sector are not in the cut; the R from SFC
@@ -954,6 +983,9 @@ def d26_profile(c):
     got = set(allc['names'])
     c.ok({'R 57 TEST', 'TMA 6 TEST'} <= got, f'profile spaces {sorted(got)}', 'the readable spaces the route enters (R 57 at 1,200 ft, TMA 6) are in the cut')
     c.ok({'R 90 FLAT', 'D 91 FLAT'} <= got, f'profile spaces {sorted(got)}', 'the R from SFC to UNL and the D with no limits are in the cut (SOG-0801)')
+    sub = c.js(_D26_SUB_JS, [a for a in D26_FLAT if a['name'] == 'D 91 FLAT'])
+    c.ok('SFC → ?' in sub and not [t for t in sub if 'UNL' in t], f'texts {sub}',
+         'the subtitle of D 91 FLAT, no limits published, by the one writer: « SFC → ? » (red before: « SFC – UNL »)')
     c.ok(not [n for n in got if re.search(r'SIV|FIR|LM TEST', n)], f'profile spaces {sorted(got)}', 'no SIV, FIR or sector without limits in the cut')
 
 
@@ -1954,6 +1986,7 @@ def d28(c):
     c.eq(c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].some(e => /SIV|FIR|UIR|LM TEST/.test(e.textContent))"), False, 'none of the spaces left out is in the list', what='list names')
     c.eq(c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].filter(e => /R 90 FLAT|D 91 FLAT/.test(e.textContent)).length"), 2,
          'the R from SFC to UNL and the D with no limits are lines of the list', what='list names, D / R / P')
+    c.eq(c.js("""[...document.querySelectorAll('.mp-lv-list li')].filter(l => /D 91 FLAT/.test(l.textContent)).map(l => ((l.querySelector('.mp-lv-lim') || {}).textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"""), ['SFC → ?'], 'D 91 FLAT: « SFC → ? » (the ceiling not published)', what='D 91 FLAT, levels')
     sh = os.environ.get('D28_SHOT')
     if sh:
         c.page.screenshot(path=f'{sh}_{c.lang}_{c.width}_folded.png')

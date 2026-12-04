@@ -237,6 +237,10 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
 - **AIP notation** (`sia(airspace, word)` → [main line, activation · information]; `siaLimit`, `siaPair`): "TMA 8 AQUITAINE 2000 ft AMSL → FL145 D".
   A limit is written by the suite's ONE writer, `frame/lib/vlimit.js` (SOG-0785, `window.SogVlimit`, first in `LIBS`): FL### (FL999 → UNL),
   SFC, « 2000 ft ASFC », « 2000 ft AMSL » (the reference always written), « 600 m AMSL » (the published unit kept); the pair with an arrow.
+  **An unpublished limit** (empty; SOG-0801, V3 Frame's lot 2534a63c6): a floor is written « SFC », a ceiling « ? » — never « UNL »,
+  never « SFC » (« D 91 FLAT · SFC → ? », its sheet « Limites : SFC → ? »); the band of such a zone still rises to the top of the
+  profile (floor 0, open ceiling, dotted edge), only the word says it is not known. No writer of the Map completes a limit by itself
+  (`a.upper || 'UNL'` in the profile's subtitles and in `MapsProfile.at().zones` went through the one writer in SOG-0801).
   The axis of the airspaces graph (`lv.js` `axisText`) is written by the same file (`boundText`): « FL060 » from the airline's transition
   altitude (5,000 ft otherwise), « 4000 ft » under it, never a thousands separator; the title of a column says the pair. The class is written by `shownClass(airspace, word)`: the letter
   after a written type; without a written type (« OTHER »), `word(cls)`, the word of the language (`classWord` of `lv.js`: « classe D »).
