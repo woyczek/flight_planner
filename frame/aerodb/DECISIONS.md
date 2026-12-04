@@ -5263,3 +5263,6 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   By reading, the tail across a feed boundary is covered by the preflight. The hold on the delivery is then Sécurisation’s and Essais’ to lift.
 - **The two test files of the fixes run as written** (K1399, K1400). The deep-encoding test of the author asks 20,000 levels to be refused: seen here by a direct call (Python 3.14.7 on Windows); the
   depth at which an interpreter refuses depends on its stack.
+- **His delivery contract is taken too** (`f465c2e92`, tests and documents only): it now allows `es-prose` to keep its reader or to take `proc_departure_constraints`, and `significant-star`,
+  `named-rnp`, `ils-rnav-segments` in the layouts and registries. Nothing is registered. The title of K1352 says what the file now holds; its expectation is not changed. For `named-rnp` and `ils-rnav-segments` the author’s own files of
+  K1335 and K1339 still forbid the registration; for the significant-point STAR and the Spanish reader no test file forbids it any more. Allowing is not branching: each still waits for its word.
