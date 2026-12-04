@@ -5280,3 +5280,12 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   prerequisite of Spain on his side.
 - **How it lifts**: a family is branched on the word of the ergonomist, after the count on the sets of the repository and the sentence of gain; the case then changes in the same commit, which
   quotes the decision.
+
+## 4 December 2026 — further fixes of the author to readers that nothing calls (`9fc72f49a`, `51f123885`)
+
+- **Restricted-route grids**: the context of a page is built once and the legs of that page refer to the same list. Seen by AeroDB on its own invented page where no leg joins and the context is
+  large: several seconds before, a fraction of a second after (the context was copied for every row, even a row that yields nothing and is charged nothing).
+- **The shared list is not modified by anything of the suite** (asked by Sécurisation): the collating reader `guarded_rnav_sections` copies each leg before it renumbers its pages, and the common
+  writer `eaip_annexe15.to_geojson` carries the reference into the properties. A later consumer must copy before it writes.
+- **The two collating readers take the author’s own names of their points**: his files replace, byte for byte, the renaming that AeroDB had made so that K739 would not read a point as a profile.
+- Nothing is registered or called: nothing changes for the pilot. K1403 and K1404 run the author’s files.

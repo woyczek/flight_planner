@@ -33,6 +33,8 @@ Rules covered
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
   * K1401 the author's file of the preflight of the departure prose constraints (`tools/proc_departure_constraints.py`, nothing registers it): the headers are counted before any table is built.
+  * K1403 and K1404 the author's files of his fixes to the restricted-route grids (the page context is copied once per page) and to the two collating readers (their points are named apart from
+    the profile).
 """
 import re
 import shutil
@@ -518,3 +520,15 @@ def ka_spanish_not_branched(c):
     listed = [e.read is legacy for e in L.LAYOUTS if e.name == 'es-prose']
     c.eq((listed, L.BY_NAME['es-prose'].read is legacy, L.PARSERS.get('es-prose') is legacy), ([True], True, True),
          'es-prose keeps parse_es_prose, in the list of the layouts and in the two tables derived from it: another reader there is a branching, and takes the word of the ergonomist (see the rule)', what='es-prose')
+
+
+@case('K1403', 'Author tests, as written: the restricted-route grids copy the context of a page once, and a large invented page stays bounded (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Indexed restricted-route physical grids »; the author’s unittest file is taken as it is; invented data only')
+def ka_restricted_context(c):
+    run(c, 'test_restricted_grid_context.py', 2)
+
+
+@case('K1404', 'Author tests, as written: the two collating readers name their points apart from the profile and its source (no profile names either family)', 'K', static=True,
+      tags=('author-tests',), rule='the author’s unittest file is taken as it is; it reads the source of his two readers, which K739 reads too')
+def ka_point_locals(c):
+    run(c, 'test_reader_point_locals.py', 1)
