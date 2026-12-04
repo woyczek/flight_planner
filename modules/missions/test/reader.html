@@ -145,8 +145,10 @@
   ck('un tiroir fermé n\'a ni page ni titre : rien de lui dans ce que la liseuse reçoit', !JSON.stringify(r).includes(
     'Titre du tiroir fermé'));
   const [po, pb, pr, pd] = r.pages;
-  ck('la page « ordre » : la mission, pour qui (trigramme, indicatif), le décollage, le départ, l\'arrivée, l\'aéronef (une fois), le résumé',
-    po.mission.join() === 'X-701A,SAR,RECHERCHE' && po.pilot.join() === 'AAA,TEST31' && po.takeoff === line.takeoff && po.departure ===
+  // SOG-0442 : le trigramme seul (pilot), l'indicatif à part (callsign) ; le type et le terrain de MON affectation à part
+  ck('la page « ordre » : la mission, pour qui (trigramme ; l\'indicatif à part), le décollage, le départ, l\'arrivée, l\'aéronef (une fois), le résumé',
+    po.mission.join() === 'X-701A,SAR,RECHERCHE' && po.pilot.join() === 'AAA' && po.callsign === 'TEST31' && po.assignedType === 'EC25' &&
+    po.assignedFrom === 'XTST' && po.takeoff === line.takeoff && po.departure ===
     'Base Test (XTST)' && po.arrival === 'Base Test Sud (XTSU)' && po.aircraft.join() === 'EC25' && po.summary.startsWith('Un bateau'),
     po);
   ck('la page « description et objectifs » : les paragraphes, les notes, l\'objectif principal, les secondaires', pb.details.length ===

@@ -834,8 +834,11 @@ function reader(w, c, full) {
       ...c.line,
       pilot: c.me
     } : null,
-    // l'enveloppe : seulement pour une mission AFFECTÉE que ce pilote n'a pas encore lue dans cette séance
-    unread: !!c.seance?.assigned && D.bookFor(D.readBook(c.doc, w.id), c.seance)?.readAt == null,
+    // l'enveloppe : seulement pour une mission AFFECTÉE que ce pilote n'a pas encore lue dans cette séance ; SOG-0442 : ou dont l'ordre a été
+    // modifié depuis sa lecture (une date future ou illisible n'est pas une modification) — seule l'enveloppe se referme
+    unread: !!RUN.orderOf(c),
+    changed: RUN.orderOf(c) === 'changed',
+    hrefs: c.hrefs || null,
     how: s => describe(w.tt, s, c.drawers.find(d => d.id === s.id), {
       live: RUN.liveNow(c),
       notJudged: c.notJudged

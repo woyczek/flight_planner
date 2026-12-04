@@ -17986,3 +17986,113 @@ def n303(c):
             what='the déroulé in the order of the profile PT2, PT3, PT1')
     ed_leave(c)
     c.js(_REG_CLEAR)
+
+
+# SOG-0442: an invented assignment read in full — the worst case of Affectation's mock-up v3 (stand-by over midnight, a ferry flown before the
+# mission, ten crew mates, two channels), a convoy order for another pilot, and an order changed after my reading
+_N304_ME = {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'ABC', 'callsign': 'VAUTOUR11', 'role': 'mission', 'status': 'affectée',
+            'aircraft': {'registration': 'F-ZZAC', 'type': 'RFAL'}, 'departure': 'LFSO',
+            'alert': {'ready_at_utc': '%(ready)s', 'notice_min': 15, 'window_end_utc': '%(end)s'},
+            'ferry': {'from': 'LFBM', 'to': 'LFSO', 'takeoff': '%(ferry)s', 'pilot': 'ABC'},
+            'meet': [{'kind': 'srs', 'label': 'SRS', 'value': '251.000'}, {'kind': 'joinfs', 'label': 'JoinFS', 'value': 'session-x'}],
+            'updated_at': '%(updated)s'}
+
+
+@case('N304', 'Missions › my assigned mission read in full (SOG-0442): the list marks « ordre modifié » / « ordre non lu », short and never cut, says the stand-by '
+      '(no « décollage »), the ferry flight I fly before the mission and the convoy order (for whom, where to, « Préparer ce convoyage »), never the crew mates; '
+      'a registration never breaks at its hyphen; « &as= » only when a mission has several flights; the order changed after my reading closes ONLY the envelope, '
+      'which says « Ordre modifié depuis votre lecture. », and opening it writes a new « lu »; the order page says the callsign, the aircraft, the stand-by, the '
+      'ferry flight with its own « Préparer ce convoyage », and eight crew mates then « et 2 autres »; one line reader under mine() and lineFor()',
+      'N', tags=('missions',), designs=('standard',), langs4=False, screens=True,
+      rule='SOG-0442, contract of modules/missions/SPEC.md § 6 bis and Affectation\'s mock-up v3, validated by the ergonomist on 04/12 with four retouches (the '
+      'mark short and never cut, the registration never cut at its hyphen, « et 1 autre » / « et {n} autres », the mate without callsign « QUA » alone): '
+      'nothing is ever written in the assignment; an updated_at in the future or unreadable is not a change. Red before: no stand-by, no ferry, no mark, no '
+      'mates, the envelope never closes again; lineFor, matesOf, orderState do not exist. Invented data.')
+def n304(c):
+    import datetime
+    import json
+    now = datetime.datetime.now(datetime.timezone.utc)
+    at = lambda m: (now + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    me = json.loads(json.dumps(_N304_ME) % {'ready': at(600), 'end': at(840), 'ferry': at(530), 'updated': at(-30)})
+    mates = [{'mission': 'X-905A', 'pilot': p, 'callsign': cs, 'role': 'mission', 'status': 'affectée'}
+             for p, cs in (('QUA', ''), ('VIX', 'VAUTOUR13'), ('KOR', 'VAUTOUR14'), ('AAB', ''), ('AAC', ''), ('AAD', ''), ('AAE', ''), ('AAF', ''), ('AAG', ''), ('AAH', ''))]
+    idx = {'updatedAt': at(0), 'assignments': [me, *mates,
+                                               {'mission': 'X-906A', 'title': "Recherche d'un autre", 'pilot': 'ABC', 'role': 'mission', 'status': 'affectée',
+                                                'takeoff': at(1500), 'departure': 'LFRJ', 'aircraft': {'registration': 'F-ZZAD', 'type': 'PC12'}},
+                                               {'mission': 'X-906A', 'title': "Recherche d'un autre", 'pilot': 'ABC', 'role': 'convoyage', 'status': 'affectée',
+                                                'takeoff': at(1400), 'departure': 'LFRJ', 'destination': 'LFRN', 'for_pilot': 'QUA',
+                                                'aircraft': {'registration': 'F-ZZAD', 'type': 'PC12'}}]}
+    BOOK = 'pilot/ABC/missions/X-905A.json'
+    read_before = at(-90)
+    # my record: read 90 minutes ago, the order changed 30 minutes ago (no take-off among the crew: the play « A:0 »)
+    book = {'schema': 1, 'mission': 'X-905A', 'seance': 'A:0', 'read_at': read_before, 'reads': 1, 'by': 'ABC', 'updated_at': read_before}
+    G, RD = f'{M} [data-assigned]', f'{M} [data-reader]'
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    # (1) the pure calculation: one line reader, the bounds, the flights to prepare, the state of reading
+    pure = c.js("""async (idx) => { const AS = await import('/modules/missions/assigned.js'); const now = Date.now();
+      const bad = { assignments: [Object.assign(Object.create({ pilot: 'ABC' }), { mission: 'X-907A' }), { mission: 'X-908A', pilot: 'ABC', aircraft: { registration: 'F' } }] };
+      const m = AS.mine(idx, 'ABC', now);
+      return { kinds: [AS.flightsOf(m, 'X-905A'), AS.flightsOf(m, 'X-906A')],
+        lf: ['mission', 'ferry', 'convoyage', 'bogus'].map(k => { const l = AS.lineFor(idx, 'ABC', 'X-905A', k, now); return l && [l.departure, l.destination, l.takeoff ? 'T' : null, l.registration] }),
+        conv: (l => [l.departure, l.destination, l.registration])(AS.lineFor(idx, 'ABC', 'X-906A', 'convoyage', now)),
+        mates: (m => [m.list.length, m.more, m.list[0].pilot + '/' + m.list[0].callsign])(AS.matesOf(idx, 'X-905A', 'ABC')),
+        st: [AS.orderState({ updatedAt: new Date(now - 6e4).toISOString() }, null, now), AS.orderState({ updatedAt: new Date(now - 6e4).toISOString() }, now - 12e4, now),
+          AS.orderState({ updatedAt: new Date(now + 36e5).toISOString() }, now - 12e4, now), AS.orderState({ updatedAt: 'demain' }, now - 12e4, now)],
+        bad: AS.mine(bad, 'ABC', now).map(l => [l.mission, l.registration]) } }""", idx)
+    c.eq(pure.get('kinds'), [['mission', 'ferry'], ['mission', 'convoyage']], 'the flights to prepare: the mission and the ferry flight I fly before it; the mission and the convoy',
+         what='flightsOf')
+    c.eq(pure.get('lf'), [['LFSO', '', None, 'F-ZZAC'], ['LFBM', 'LFSO', 'T', 'F-ZZAC'], None, None],
+         'lineFor: the stand-by gives the aircraft and the departure, NEVER a time; the ferry flight goes from its from to its to at its take-off; no convoy line of mine for '
+         'X-905A; a kind out of the list gives nothing', what='lineFor')
+    c.eq(pure.get('conv'), ['LFRJ', 'LFRN', 'F-ZZAD'], 'the convoy: the departure and the destination of the line', what='lineFor convoyage')
+    c.eq(pure.get('mates'), [8, 2, 'QUA/'], 'eight crew mates at most, the others counted, never a silent cut; a mate without callsign', what='matesOf')
+    c.eq(pure.get('st'), ['unread', 'changed', '', ''], 'never read: unread; changed after my reading: changed; an updated_at in the future or unreadable: no change',
+         what='orderState')
+    c.eq(pure.get('bad'), [['X-908A', '']], 'an inherited key is no line (own); a registration of one sign is not read (2 to 10)', what='bounds')
+    # (2) the list
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DW_SECRET_REGISTRY],
+                     ['missions/X_TIR/X-905A/missionX-905A.yaml', _DW_READ % ('X-905A', 'Recherche cachée')],
+                     ['missions/X_TIR/X-906A/missionX-906A.yaml', _DW_READ % ('X-906A', "Recherche d'un autre")],
+                     ['missions/affectations.json', json.dumps(idx)]])
+    c.open('missions', wait=False, app='company', docs=[[BOOK, book, 'document']])
+    c.until(f"document.querySelectorAll('{G} [data-order]').length === 2", timeout=20000, what='the two marks of the list')
+    row = lambda mid, role: f'{G} [data-assigned-id="{mid}"][data-role="{role}"]'
+    marks = c.js(f"[...document.querySelectorAll('{G} [data-order]')].map(e => [e.closest('[data-assigned-id]').dataset.assignedId, e.dataset.order, e.textContent.trim(), getComputedStyle(e).whiteSpace])")
+    c.eq(marks, [['X-905A', 'changed', 'ordre modifié', 'nowrap'], ['X-906A', 'unread', 'ordre non lu', 'nowrap']],
+         'the marks: « ordre modifié » (changed after my reading), « ordre non lu »; short, never cut; none on the convoy line', what='marks')
+    t5 = norm(c.text(row('X-905A', 'mission')))
+    c.ok('décollage LFSO' not in t5 and norm('Astreinte : LFSO, du') in t5 and norm('décollage sous 15 min') in t5
+         and norm('Convoyage avant la mission : LFBM → LFSO, décollage') in t5, t5,
+         'the stand-by (no « décollage » on the aircraft line, the stand-by has no take-off) and the ferry flight before the mission')
+    c.ok('QUA' not in t5 and 'VAUTOUR13' not in t5, t5, 'the crew mates are in the order, never in the list')
+    c.eq(c.js(f"(() => {{ const e = [...document.querySelectorAll('{row('X-905A', 'mission')} .ms-nobr')].find(x => x.textContent.includes('F-ZZAC')); return e ? getComputedStyle(e).whiteSpace : '' }})()"),
+         'nowrap', 'the registration never breaks at its hyphen', what='registration')
+    c.eq([c.js(f"document.querySelector('{row(m, r)} [data-do=prepare]')?.getAttribute('href')") for m, r in (('X-905A', 'mission'), ('X-906A', 'mission'), ('X-906A', 'convoyage'))],
+         ['#fuel?mission=X-905A&as=mission', '#fuel?mission=X-906A&as=mission', '#fuel?mission=X-906A&as=convoyage'],
+         '« &as= » because each mission has two flights; the convoy line prepares the convoy', what='addresses')
+    tc = norm(c.text(row('X-906A', 'convoyage')))
+    c.ok(norm('pour QUA, vers LFRN') in tc and norm('Préparer ce convoyage') in tc, tc, 'the convoy order: for whom, where to, its gesture')
+    c.ok(c.doc(BOOK).get('read_at') == read_before, c.doc(BOOK), 'the list writes nothing')
+    c.js(f"document.querySelector('{G}').scrollIntoView({{block: 'start'}})")
+    c.shot(f'N304_{c.design}_{c.width}_{c.lang}_list.png')
+    # (3) the sheet: ONLY the envelope closes again, with its sentence; opening it writes a new « lu »
+    c.tap(f'{M} [data-list] [data-id="X-905A"]')
+    c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A'", timeout=10000, what='the sheet of X-905A')
+    c.until(f"!!document.querySelector('{M} .ms-actions [data-rd-read]')", timeout=10000, what='« Lire la mission »')
+    c.tap(f'{M} [data-rd-read]')
+    c.until(f"!!document.querySelector('{RD} [data-rd-env]')", timeout=6000, what='the envelope, closed again')
+    c.eq(norm(c.text(f'{RD} [data-rd-changed]')), norm('Ordre modifié depuis votre lecture.'), 'the sentence above the envelope', what='changed')
+    c.shot(f'N304_{c.design}_{c.width}_{c.lang}_changed.png')
+    c.tap(f'{RD} [data-rd-open]')
+    got = c.until_doc(BOOK, lambda d: d and d.get('read_at') and d['read_at'] > read_before, what='a new « lu » in my record')
+    c.ok(got['read_at'] > me['updated_at'], got, 'the new reading is after the change')
+    c.until(f"!!document.querySelector('{RD} [data-rd-page=\"order\"]')", timeout=6000, what='the order page')
+    t = norm(c.text(f'{RD} [data-rd-page="order"]'))
+    c.ok(all(norm(w) in t for w in ('Indicatif', 'VAUTOUR11', 'F-ZZAC · RFAL', 'Astreinte', 'LFSO, du', 'décollage sous 15 min', 'Convoyage avant la mission',
+                                    'LFBM → LFSO', 'Équipiers', 'QUA', 'VIX (VAUTOUR13)', 'et 2 autres')) and 'Décollage' not in t, t,
+         'the order: the callsign, the aircraft, the stand-by (no « Décollage »), the ferry flight, eight crew mates then « et 2 autres »')
+    c.eq([c.count(f'{RD} [data-rd-mates] li'), c.js(f"document.querySelector('{RD} [data-rd-prepare-ferry]')?.getAttribute('href')")],
+         [9, '#fuel?mission=X-905A&as=ferry'], 'eight mates and « et 2 autres »; the ferry flight has its own gesture in the reader', what='mates, ferry')
+    c.shot(f'N304_{c.design}_{c.width}_{c.lang}_order.png')
+    c.js(_DW_CLEAR)

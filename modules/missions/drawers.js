@@ -1587,12 +1587,13 @@ export function sealFollowers(doc, ctx) {
   return book && LETTERS.includes(ctx.letter) ? followersOf(book, ctx.letter) : [];
 }
 
-/** Le carnet avec la mission lue (« Ouvrir » de l'enveloppe) : la première lecture est gardée. */
+/** Le carnet avec la mission lue (« Ouvrir » de l'enveloppe) : la première lecture est gardée ; SOG-0442 : un ordre modifié après elle
+ *  (`ctx.since`, l'heure de la modification, en millisecondes) est relu, et la lecture prend l'heure de maintenant. */
 export function withRead(doc, ctx) {
   const b = baseOf(doc, ctx);
   if (!b) return null;
   const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
-  if (b.readAt == null) b.readAt = now;
+  if (b.readAt == null || (Number.isFinite(ctx.since) && ctx.since > b.readAt)) b.readAt = now;
   return docOf(b, now);
 }
 

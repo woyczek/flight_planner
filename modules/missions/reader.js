@@ -11,9 +11,12 @@
 // API :
 //   pagesOf(view, { id, states, line, routeNm }) → { pages, closed }
 //     view : la mission vue par le pilote ; id : l'identifiant de la mission (celui du registre) ; states : les états des tiroirs
-//     (drawers.js stateOf), ou rien ; line : ma ligne d'affectation ({ callsign, takeoff, departure, registration, type }), ou null
-//     pour une mission jouée seul ; routeNm : la longueur du trajet en NM (frame/lib/mission.js routeNm), ou null.
-//     pages : [{ kind: 'order', title, mission, pilot, takeoff, departure, arrival, aircraft, summary }
+//     (drawers.js stateOf), ou rien ; line : ma ligne d'affectation (assigned.js lineOf : { pilot, callsign, takeoff, departure,
+//     registration, type, standby, ferryLeg, mates }), ou null pour une mission jouée seul ; routeNm : la longueur du trajet en NM
+//     (frame/lib/mission.js routeNm), ou null.
+//     pages : [{ kind: 'order', title, mission, pilot, callsign, takeoff, departure, arrival, aircraft, registration, standby, ferryLeg,
+//               mates: { list: [{ pilot, callsign }], more }, assignedType, assignedFrom, summary } (SOG-0442 : les valeurs sans leur libellé ; une astreinte sans
+//               décollage n'a pas de « Décollage » ; les équipiers ici, jamais dans la liste)
 //             | { kind: 'brief', details: [texte], notes: [texte], primary, secondary: [texte] }
 //             | { kind: 'route', departure, arrival, levelFt, speedKt, nm, turns: [{ id, name }] }
 //             | { kind: 'drawer', id, rank, title, state, message, brief, onward: [nom] }] ;
@@ -55,8 +58,30 @@ export function pagesOf(view, {
     kind: 'order',
     title: text(view.title, 200),
     mission: [text(id, 12), text(view.type, 60), text(view.subtype, 60)].filter(Boolean),
-    pilot: l ? [text(l.pilot, 3), text(l.callsign, 20)].filter(Boolean) : [],
+    pilot: l ? [text(l.pilot, 3)].filter(Boolean) : [],
+    callsign: l ? text(l.callsign, 20) : '',
     takeoff: l ? text(l.takeoff, 40) : '',
+    registration: l ? text(l.registration, 12) : '',
+    // SOG-0442 : ce que MON affectation dit — le type de l'appareil affecté (avec son immatriculation) et le terrain de l'astreinte
+    assignedType: l ? text(l.type, 20) : '',
+    assignedFrom: l ? text(l.departure, 60) : '',
+    standby: l && plain(l.standby) ? {
+      readyAt: text(l.standby.readyAt, 40),
+      endAt: text(l.standby.endAt, 40),
+      noticeMin: Number.isInteger(l.standby.noticeMin) ? l.standby.noticeMin : null
+    } : null,
+    ferryLeg: l && plain(l.ferryLeg) ? {
+      from: text(l.ferryLeg.from, 4),
+      to: text(l.ferryLeg.to, 4),
+      takeoff: text(l.ferryLeg.takeoff, 40)
+    } : null,
+    mates: {
+      list: (Array.isArray(l?.mates?.list) ? l.mates.list : []).slice(0, 8).map(m => ({
+        pilot: text(m?.pilot, 3),
+        callsign: text(m?.callsign, 12)
+      })).filter(m => m.pilot),
+      more: Number.isInteger(l?.mates?.more) && l.mates.more > 0 ? l.mates.more : 0
+    },
     departure,
     arrival,
     aircraft: [...new Set([...(Array.isArray(view.aircraft) ? view.aircraft : []).slice(0, 12).map(a => text(a?.type, 20)), text(l

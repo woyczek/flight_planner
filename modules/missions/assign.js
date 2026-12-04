@@ -42,7 +42,8 @@ import {
   TRI,
   CALLSIGN,
   TYPE,
-  ICAO
+  ICAO,
+  REG
 } from './assigned.js'; // le lecteur de « Mes missions affectées » : la ligne construite doit y passer telle quelle ; ses règles de lecture
 import {
   bookPath,
@@ -70,7 +71,7 @@ const TRIGRAMS_MAX = 400, // trigrammes proposés dans la liste du champ « Pilo
 
 // Les règles de lecture de assigned.js (mine : cut, TRI, CALLSIGN, TYPE, ICAO) sont IMPORTÉES, plus recopiées ; chaque ligne construite
 // est tout de même REPASSÉE par mine() et seanceOf() (lineOf) : une divergence se voit au banc, jamais dans le fichier.
-const REG = /^[A-Z0-9-]{1,10}$/i; // l'immatriculation (SOG-0443 : facultative, dix signes) : propre à l'affectation
+// l'immatriculation (SOG-0443 : facultative) : la règle du lecteur, REG, de 2 à 10 signes depuis SOG-0442 (décision de l'ergonome du 04/12)
 
 /** Le trigramme de l'auteur d'une écriture (voir l'en-tête). */
 export const meOf = v => triOf(v);
