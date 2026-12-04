@@ -15,6 +15,9 @@ Rules covered
   * K1328 the RNAV pages with explicit NIL sections (`tools/aip/readers/marked_sections.py`, no profile names it); K1329 the raw cells of the points of an
     ENR 4.4 (`tools/aip/spaced_point_cells.py`, nothing registers it). K1330 the compact, symbol and spaced tables with explicit NIL sections
     (`tools/aip/readers/table_sections.py`, no profile names it).
+  * K1333 to K1352 the author's files of the procedure readers of group 1 (serial coding, named RNP, RNAV/ILS segments, metric RNP, significant-point STAR,
+    departure prose constraints, the datum of an appendix, the delivery contract); nothing registers these readers. K1333, K1334 and K1352 hold the bounds and
+    what is NOT wired.
 """
 import re
 import shutil
@@ -132,3 +135,123 @@ def ka_point_cells(c):
       tags=('airways-readers', 'author-tests'), rule='SPEC § 5 octies, « Compact, symbol and spaced tables with explicit NIL supplements »; invented pages only')
 def ka_table_sections(c):
     run(c, 'test_table_sections.py', 37)
+
+
+@case('K1333', 'Author tests, as written: the route and leg capacities of the significant-point STAR rows', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Significant-point STAR rows »; invented pages only')
+def ka_significant_star_limits(c):
+    run(c, 'test_proc_significant_star_limits.py', 2)
+
+
+@case('K1334', 'Author tests, as written: the input and table capacities of the departure prose constraints', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Departure prose constraints »; invented pages only')
+def ka_departure_limits(c):
+    run(c, 'test_proc_departure_limits.py', 2)
+
+
+@case('K1335', 'Author tests, as written: the named serial RNP coding (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named serial RNP coding »; invented pages only')
+def ka_named_rnp(c):
+    run(c, 'test_proc_named_rnp.py', 18)
+
+
+@case('K1336', 'Author tests, as written: the named RNP coding with its coordinate appendix (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named RNP coding with its coordinate appendix »; invented pages only')
+def ka_named_rnp_annex(c):
+    run(c, 'test_proc_named_rnp_annex.py', 23)
+
+
+@case('K1337', 'Author tests, as written: what the named RNP coding with an appendix refuses and leaves unread', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named RNP coding with its coordinate appendix »; invented pages only')
+def ka_named_rnp_annex_review(c):
+    run(c, 'test_proc_named_rnp_annex_review.py', 4)
+
+
+@case('K1338', 'Author tests, as written: what the named serial RNP coding refuses and leaves unread', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named serial RNP coding »; invented pages only')
+def ka_named_rnp_review(c):
+    run(c, 'test_proc_named_rnp_review.py', 4)
+
+
+@case('K1339', 'Author tests, as written: the serial RNAV/ILS segments and their uncoded final (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Serial RNAV/ILS segments »; invented pages only')
+def ka_ils_rnav_segments(c):
+    run(c, 'test_proc_ils_rnav_segments.py', 17)
+
+
+@case('K1340', 'Author tests, as written: what the serial RNAV/ILS segments refuse and leave unread', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Serial RNAV/ILS segments »; invented pages only')
+def ka_ils_rnav_segments_review(c):
+    run(c, 'test_proc_ils_rnav_segments_review.py', 3)
+
+
+@case('K1341', 'Author tests, as written: the RNAV/ILS segments with their appendix (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « RNAV/ILS segments with an appendix »; invented pages only')
+def ka_ils_segments_annex(c):
+    run(c, 'test_proc_ils_segments_annex.py', 20)
+
+
+@case('K1342', 'Author tests, as written: what the RNAV/ILS segments with an appendix refuse and leave unread', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « RNAV/ILS segments with an appendix »; invented pages only')
+def ka_ils_segments_annex_review(c):
+    run(c, 'test_proc_ils_segments_annex_review.py', 3)
+
+
+@case('K1343', 'Author tests, as written: the inline-course RNP coding with metric TCH (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Inline-course RNP coding with metric TCH »; invented pages only')
+def ka_rnp_metric_rows(c):
+    run(c, 'test_proc_rnp_metric_rows.py', 25)
+
+
+@case('K1344', 'Author tests, as written: what the metric RNP coding refuses and leaves unread', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Inline-course RNP coding with metric TCH »; invented pages only')
+def ka_rnp_metric_review(c):
+    run(c, 'test_proc_rnp_metric_review.py', 3)
+
+
+@case('K1345', 'Author tests, as written: the structured constraints of the non-serial RNP STAR rows', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Non-serial RNP STAR rows and coordinate appendix »; invented pages only')
+def ka_rnp_star_structured(c):
+    run(c, 'test_proc_rnp_star_structured.py', 12)
+
+
+@case('K1346', 'Author tests, as written: the bounded serial coding helpers', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Serial coding helpers »; invented pages only')
+def ka_serial_coding(c):
+    run(c, 'test_proc_serial_coding.py', 5)
+
+
+@case('K1347', 'Author tests, as written: a position of a same-page appendix needs a printed datum', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Same-page procedure coordinate appendices »; invented pages only')
+def ka_appendix_datum(c):
+    run(c, 'test_proc_appendix_datum.py', 1)
+
+
+@case('K1348', 'Author tests, as written: a bare coordinates heading of a STAR appendix is no datum', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Non-serial RNP STAR rows and coordinate appendix »; invented pages only')
+def ka_star_datum(c):
+    run(c, 'test_proc_star_datum.py', 2)
+
+
+@case('K1349', 'Author tests, as written: the significant-point STAR rows (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Significant-point STAR rows »; invented pages only')
+def ka_significant_star(c):
+    run(c, 'test_proc_significant_star.py', 6)
+
+
+@case('K1350', 'Author tests, as written: the departure prose constraints (not wired: the Spanish reader of the suite is unchanged)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Departure prose constraints »; invented pages only')
+def ka_departure_constraints(c):
+    run(c, 'test_proc_departure_constraints.py', 6)
+
+
+@case('K1351', 'Author tests, as written: the shape and the output bound of the departure prose constraints', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Departure prose constraints »; invented pages only')
+def ka_departure_review(c):
+    run(c, 'test_proc_departure_review.py', 2)
+
+
+@case('K1352', 'Author tests, as written: the delivery contract of the procedure readers: reviewable through the common records, nothing registered, the Spanish reader not replaced', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Intake without a second reading » and « Who writes what »; invented pages only')
+def ka_delivery_contract(c):
+    run(c, 'test_procedure_delivery_contract.py', 6)
