@@ -1601,6 +1601,8 @@ caller): its translation comes with the branching (case K1332).
 
 Embedded-symbol capture is proved by running the actual pdf_guard child on an invented PDF containing its own invented TrueType outlines, a printed legend and a distinct map viewport. Tests verify embedded outlines, physical character placement and the pure holding reader, and refusal when the legend is removed without replacing the child or PDF libraries. This proves source graphic capture, not geographic registration, flight centerlines or installed VFR coverage. Optional dependencies remain subject to the declared version gate; nothing is installed by the test.
 
+In Annex-15 HTML navaid/series reading, an id or class attribute present without a value is absent evidence. It is normalized to an empty string before matching/splitting; it cannot supply a navaid identity, route table or point/leg role. Such markup must not raise TypeError or AttributeError. Existing bounded unknown/refusal handling and valid-value semantics remain unchanged; invented valueless-attribute cases prove both readers.
+
 ### Indexed restricted-route physical grids (`restricted_grid`)
 
 `tools/aip/readers/restricted_grid.py` is a pure author `v1` family with `FAMILY`, `MAX_PAGES`, `identify(texts, profile)` and `read(texts, profile, *, native=None)`. It reads owned, dated, sequential ENR 3.3 pages with an explicit LFN overview, a route/page index and the supported ten-column physical tables. The index must account for every route start. One optional final explicitly blank page contains only the recognised ownership/amendment metadata and blank declaration. A section or page with unclassified route rows refuses; NIL and ordinary network availability are never inferred from this layout.

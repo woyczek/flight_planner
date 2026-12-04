@@ -87,13 +87,13 @@ def read(page,identify):
     if not callable(identify):raise ValueError('point-label interpreter required')
     facts={};seen=set()
     for table in _Tables(page,{'ENR-table'}).tables:
-        route=table['attrs'].get('id','')
+        route=(table['attrs'].get('id') or '')
         if not re.fullmatch(r'[A-Z]{1,2}\d{1,4}[A-Z]?',route):continue
         layout=_header(table['rows'])
         try:notes=limits.definitions(table)
         except ValueError as e:notes={'_error':str(e)}
         for row in table['rows']:
-            if 'Table-row-type-3' not in row['attrs'].get('class','').split():continue
+            if 'Table-row-type-3' not in (row['attrs'].get('class') or '').split():continue
             key=(route,row['sourceTag'])
             value={'directionUnread':['unread-cruising-series-header']}
             if layout and not row['deleted']:
@@ -112,7 +112,7 @@ def read(page,identify):
         previous=None;pending=[]
         for row in table['rows']:
             if row['deleted']:continue
-            kinds=row['attrs'].get('class','').split()
+            kinds=(row['attrs'].get('class') or '').split()
             if 'Table-row-type-2' in kinds:
                 values=cells(row)
                 match=re.fullmatch(r'(\d{6}(?:\.\d+)?[NS])\s+(\d{7}(?:\.\d+)?[EW])',values[2]) if len(values)>=3 else None

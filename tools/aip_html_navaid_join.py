@@ -22,7 +22,7 @@ def read(page):
     page=_text(page);out={};bad=set();count=0
     for table in Tables(page).tables:
         for row in table['rows']:
-            match=_ROW.fullmatch(row['attrs'].get('id',''))
+            match=_ROW.fullmatch((row['attrs'].get('id') or ''))
             if not match:continue
             count+=1
             if count>MAX_NAVAIDS:raise ValueError('navaid object bound')
@@ -57,9 +57,9 @@ class _Routes(Tables):
 def _blanks(page):
     out=[]
     for table in _Routes(page).tables:
-        if not re.fullmatch(r'[A-Z]{1,2}[0-9]{1,4}[A-Z]?',table['attrs'].get('id','')):continue
+        if not re.fullmatch(r'[A-Z]{1,2}[0-9]{1,4}[A-Z]?',(table['attrs'].get('id') or '')):continue
         for row in table['rows']:
-            if row['deleted'] or 'Table-row-type-2' not in row['attrs'].get('class','').split():continue
+            if row['deleted'] or 'Table-row-type-2' not in (row['attrs'].get('class') or '').split():continue
             if 'end' not in row:raise ValueError('unfinished route point row')
             text=page[row['start']:row['end']]
             if re.match(r'<tr\b[^<>]{0,2048}>\s*<th\b',text):continue
