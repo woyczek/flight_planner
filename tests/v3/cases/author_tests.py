@@ -24,6 +24,8 @@ Rules covered
     their test data (not mounted: provenance to be confirmed by the author).
   * K1379 to K1386 the author's files of the tools delivered again (the grid child, the native grid and the RNAV transitions, the inventory of the ENR notes, the OCR coordinate blocks, the offline
     replay) and the one of the symbols of the STAR grid, which starts the grid child; nothing calls them from the suite.
+  * K1387 to K1390 the author's files of the new ENR families (compact and spaced designated points, collated routes and points, restricted-route grids; keys of the table of the readers, no profile
+    names them).
 """
 import re
 import shutil
@@ -372,3 +374,27 @@ def ka_coordinate_limits(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Offline native-grid evidence replay »; the author’s unittest file is taken as it is; invented data only')
 def ka_grid_replay(c):
     run(c, 'test_eaip_grid_replay.py', 7)
+
+
+@case('K1387', 'Author tests, as written: the compact and spaced designated-point families (no profile names them)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Compact designated-point rows with wrapped notes »; the author’s unittest file is taken as it is; invented data only')
+def ka_point_completion(c):
+    run(c, 'test_point_completion.py', 41)
+
+
+@case('K1388', 'Author tests, as written: the routes, the NIL sections and the designated points read together (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Collated RNAV, NIL and designated-point sources »; the author’s unittest file is taken as it is; invented data only')
+def ka_rnav_points(c):
+    run(c, 'test_rnav_point_sections.py', 25)
+
+
+@case('K1389', 'Author tests, as written: the indexed restricted-route grids and their conditions (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Indexed restricted-route physical grids »; the author’s unittest file is taken as it is; invented data only')
+def ka_restricted_grid(c):
+    run(c, 'test_restricted_grid.py', 26)
+
+
+@case('K1390', 'Author tests, as written: the ordinary and restricted routes collated without losing a condition (no profile names the family)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Collated ordinary RNAV/NIL and restricted grids »; the author’s unittest file is taken as it is; invented data only')
+def ka_guarded_rnav(c):
+    run(c, 'test_guarded_rnav_sections.py', 13)

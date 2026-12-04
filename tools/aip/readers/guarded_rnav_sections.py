@@ -66,15 +66,15 @@ def read(texts,profile,*,native=None):
     if any(v['stats'].get('conflicting_points',0) for v in (a,b)):fail('bad-values','inherited coordinate conflicts cannot be repaired by another source')
     points={};conflicts=set()
     for kind,value in [('ordinary',a),('restricted',b)]:
-        for p in value['points']:
-            p=copy.deepcopy(p)
-            if 'page' in p:p['page']=indices[kind][p['page']-1]
-            old=points.get(p['id'])
-            if old and (old['lat'],old['lon'])!=(p['lat'],p['lon']):conflicts.add(p['id'])
+        for point in value['points']:
+            point=copy.deepcopy(point)
+            if 'page' in point:point['page']=indices[kind][point['page']-1]
+            old=points.get(point['id'])
+            if old and (old['lat'],old['lon'])!=(point['lat'],point['lon']):conflicts.add(point['id'])
             elif old:
-                for note in p.get('remarks','').split('\n'):
+                for note in point.get('remarks','').split('\n'):
                     if note and note not in old.get('remarks','').split('\n'):old['remarks']='\n'.join(filter(None,[old.get('remarks',''),note]))
-            else:points[p['id']]=p
+            else:points[point['id']]=point
     segments=[];extra=list(dict.fromkeys(list(a['extra'])+list(b['extra'])))
     for kind,value in [('ordinary',a),('restricted',b)]:
         for e in value['segments']:
