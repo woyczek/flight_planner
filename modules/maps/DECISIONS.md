@@ -3773,3 +3773,10 @@ Case D366 (1280; invented):
   FL195 »; red before: « FL065|? », « ?|FL315 », « 4500|FL195 ». D363 (SOG-0814) follows: « FL065 → FL315 ».
 - **Capture:** `D366_standard_1280_fr_one_level_tip.png`, the tooltip of AW4 « 19 NM · 090° / 270° · FL065 → ? · voie basse ».
 - Not changed: the airway's box on the map writes its floor only (« 19 · F065 »), by design (the ergonomist).
+- **4 Dec 2026 — SOG-0680, « Limites : » and its two siblings** (the relay; case F404). `lv.js` built three lines of a space's sheet as
+  « label + ' : ' + value » — the French space before the colon in every language (« Limits : SFC → FL115 », « Grenzen : … »), and a plain
+  space where French wants the narrow no-break one. As SOG-0798 did for the source, `spLimits`, `spActivity` and `spFreq` became whole
+  sentences with `{v}`: « Limites : … », « Limits: … », « Grenzen: … », « Límites: … » (the same for « Activité publiée » and « Fréquence ou
+  contact »). The value is passed as `{v}`: the frame substitutes once (`frame/app.js` `t`), a value read from `data/` is never read
+  again as a pattern. F404 expects the three lines in clear in four languages (red before in the eight cells of its grid: « Limits : »,
+  « Grenzen : », « Límites : », the plain space in French). Captures: `F404_standard_390_fr_sheet.png`, `…_1280_fr_…`, `…_390_en_…`, `…_1280_en_…`.

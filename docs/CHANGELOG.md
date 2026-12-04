@@ -10,6 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Map: the sheet of a space writes « Limits: », « Published activity: » and « Frequency or contact: » the way each language does**
+  (SOG-0680, case F404; `modules/maps/lv.js`, `texts.js`) — the three lines were « label : value » in every language (« Limits : SFC → FL115 »
+  in English); they are one sentence per language now, French keeping its narrow no-break space (« Limites : … »).
 - **Fuel: choosing a SID or a STAR no longer reads the other aerodrome again** (case F234; `modules/fuel/procedures.js`) — the path's use
   of each record (SOG-0822) redrew both sides of the Procedures card; it now repaints them from what is already known.
 - **Settings › API keys, EAD Basic: the block says what a refused login costs** (SOG-0825, case A427; `frame/settings/launcher.js`): a refused user name or password suspends the EAD access for 24 h, check them before saving. Ships with the single door to the EAD, never before it.

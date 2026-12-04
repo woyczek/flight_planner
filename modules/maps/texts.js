@@ -268,7 +268,9 @@ export const TX = {
     other: ['espace aérien', 'airspace', 'Luftraum', 'espacio aéreo']
   },
   spProhibited: ['interdit', 'prohibited', 'verboten', 'prohibido'],
-  spLimits: ['Limites', 'Limits', 'Grenzen', 'Límites'],
+  // SOG-0680 : les lignes à étiquette de la fiche d'un espace sont des phrases entières, le deux-points écrit selon la langue (comme spSource,
+  // SOG-0798) ; {v} la valeur
+  spLimits: ['Limites : {v}', 'Limits: {v}', 'Grenzen: {v}', 'Límites: {v}'],
   spClass: ['classe {c}', 'class {c}', 'Klasse {c}', 'clase {c}'],
   spActAzba: ['Activation publiée par l’AZBA', 'Activation published by the AZBA', 'Aktivierung von der AZBA veröffentlicht',
     'Activación publicada por la AZBA'
@@ -276,7 +278,7 @@ export const TX = {
   spActNotam: ['Activation publiée par NOTAM', 'Activation published by NOTAM', 'Aktivierung per NOTAM veröffentlicht',
     'Activación publicada por NOTAM'
   ],
-  spActivity: ['Activité publiée', 'Published activity', 'Veröffentlichte Aktivität', 'Actividad publicada'],
+  spActivity: ['Activité publiée : {v}', 'Published activity: {v}', 'Veröffentlichte Aktivität: {v}', 'Actividad publicada: {v}'],
   spHours: ['Horaires publiés', 'Published hours', 'Veröffentlichte Zeiten', 'Horarios publicados'],
   // un seul titre, vrai pour toute source (SIA, NAV CANADA, UK Mil, openAIP) ; la ligne « Source : … » dit d'où vient le texte (l'ergonome, 03/12)
   spRemarks: ['Conditions et remarques publiées', 'Published conditions and remarks', 'Veröffentlichte Bedingungen und Hinweise',
@@ -307,7 +309,9 @@ export const TX = {
   spAuth: ['Organisme et conditions de pénétration', 'Authority and conditions of penetration', 'Stelle und Einflugbedingungen',
     'Organismo y condiciones de penetración'
   ],
-  spFreq: ['Fréquence ou contact', 'Frequency or contact', 'Frequenz oder Kontakt', 'Frecuencia o contacto'],
+  spFreq: ['Fréquence ou contact : {v}', 'Frequency or contact: {v}', 'Frequenz oder Kontakt: {v}',
+    'Frecuencia o contacto: {v}'
+  ],
   // SOG-0798 (l'ergonome) : openAIP, le qualificatif dans le libellé, sans parenthèse avant la date
   spCommunity: ['Source communautaire : {p}', 'Community source: {p}', 'Gemeinschaftsquelle: {p}', 'Fuente comunitaria: {p}'],
   // SOG-0789 (temps 2) : un espace sans éditeur nommé par AeroDB (`publisher` absent) — les mots de l'ergonome, jamais `src`

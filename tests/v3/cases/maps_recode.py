@@ -10658,6 +10658,39 @@ def f388(c):
         c.js("() => { const b = document.querySelector('.f-sheet-close'); if (b) b.click(); return true }")
         c.wait(400)
 
+@case('F404', 'The labelled lines of the sheet of a space are one sentence per language (SOG-0680): « Limites : … », « Activité publiée : … », '
+      '« Fréquence ou contact : … » with the thin space in French, « Limits: … » without a space before the colon in English, German, Spanish',
+      'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='SOG-0680 (the relay, 4 Dec 2026: lv.js wrote `label + \' : \'` in every language — « Limits : » in English); one sentence per '
+      'language with {v}, as SOG-0798 did for the source; invented space')
+def f404(c):
+    ring = lambda la0, la1, lo0, lo1: [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]
+    zones = [{'type': 'R', 'cls': 'D', 'name': '404', 'key': 'ZZR404', 'lower': 'SFC', 'upper': 'FL115', 'ed': '2026-11-13', 'src': 'sia',
+              'publisher': 'SIA', 'act': 'H24', 'auth': 'CCER ZZ test', 'admin': 'CCER ZZ', 'info': '123.450',
+              'rings': [ring(44.6, 45.4, 1.5, 2.1)]}]
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False,
+           airspaces=zones, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.type === 'R'))", timeout=15000,
+            what='the profile crosses the space')
+    c.wait(500)
+    c.js("(w) => { window.__want = w; return true }", 'R')
+    _open_space_from_profile(c, "() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && /404/.test(k.textContent) }",
+                             'the sheet of the space opens')
+    # in clear (never read from tx()); the thin space U+202F kept, the other spaces made plain. Red before: « Limits : », « Grenzen : »,
+    # « Límites : » (a space before the colon) and, in French, a plain space where the thin one goes
+    nb = '\u202f'
+    W = {'fr': [f'Limites{nb}: SFC → FL115 · classe D', f'Activité publiée{nb}: H24', f'Fréquence ou contact{nb}: 123.450'],
+         'en': ['Limits: SFC → FL115 · class D', 'Published activity: H24', 'Frequency or contact: 123.450'],
+         'de': ['Grenzen: SFC → FL115 · Klasse D', 'Veröffentlichte Aktivität: H24', 'Frequenz oder Kontakt: 123.450'],
+         'es': ['Límites: SFC → FL115 · clase D', 'Actividad publicada: H24', 'Frecuencia o contacto: 123.450']}[c.lang]
+    card = c.js("() => document.querySelector('.mp-sp-card').textContent.replace(/[ \\t\\r\\n\\u00a0]+/g, ' ')")
+    for want, what in zip(W, ('limits', 'activity', 'frequency')):
+        c.ok(want in card, card[:400], f'the {what} line: « {want} »')
+    if c.lang == 'fr' or c.lang == 'en':
+        c.shot(f'F404_standard_{c.width}_{c.lang}_sheet.png')
+
 
 # ------------------------------------------------------------------------------------------------------ F394
 def _f394_ring(la0, la1, lo0, lo1):
