@@ -41,6 +41,23 @@ Read [EAIP_READER_COUNTRY_STATUS.md](EAIP_READER_COUNTRY_STATUS.md) at every res
 - German author readers and the bounded grid child now have direct actual-capture proof for the retained STAR and Common coding layouts. The installed EDDL path still needs its AeroDB-owned capture association, detection, qualified source positions and RF/record-policy integration. Do not report that runtime chain fixed from an author replay.
 - The common intake for the Irish supplementary navaid page/datum, base regeneration, VFR acquisition wiring and actual product availability remain integration dependencies. No active bases were installed by these lots.
 
+## Security and intake correction queue
+
+The AIXM author readers are not wired and require renewed security review before a first caller. Do not equate passing author tests with approval. Keep the following review items separate from operational integration.
+
+| Item | Status / next action |
+|---|---|
+| AIXM close drain, namespace expansion, cross-feed tails | Author fix delivered with 14 new invented cases; 157 focused tests pass. Raw-name preflight precedes expansion; all close events are drained. Await security re-review. |
+| AIXM finite-JSON interception | Pending: keep facts unchanged and remove the budget file's independent recursion interception beside json.loads. |
+| Procedure delivery-contract test | Pending: allow the explicitly planned Spanish, Polish and Italian registrations while retaining other guards; do not wire them here. |
+| Departure header preflight | Pending: reject over-capacity headers before the prose builder is called. |
+| LFN page context | Pending: build context once per page; prove a large invented page's time bound. |
+| Common coding fixture provenance | Pending: verify synthetic geometry and remove the misleading real-coordinate rotation claim. |
+| HTML attributes without values | Pending: navaid join and series must not raise TypeError/AttributeError. |
+| Point local names | Pending: preserve point/other explicit names instead of p/profile around point identities in both composed readers. |
+| AirNav ENR 4.4 and ENR 4.1 | Pending: bound malformed-row scanning, retain three PAGES and make the development main consume ENR 4.1. |
+| Hungarian reference regeneration | Pending: regenerate from the retained atlas and prove ENR 4.4.1 remains; never rely only on a hand-added profile reference. |
+
 ## German procedure-table delivery and pending integration
 
 Status: author readers delivered; common intake/registration pending. `proc_star_route_grid` handles the six-column STAR descriptions; `proc_common_coding_grid` handles Common SID/STAR coding and retains RF evidence, with shared `proc_grid_cells` validation. Direct actual guarded grid-child replays now replace the earlier manually prepared source-cell evidence for the two inspected layouts. The STAR fix separates standalone undecoded symbol tokens from point labels, preserving them with local cells warnings and bounded chart evidence. The invented PDF proof exercises the actual child and reader, including positioned geometry; it does not assert that a real STAR page prints an appendix. Eighty-seven focused tests pass, including ten new cases, without noreg or Chromium. Missing real positions, navaid identities, DME-derived fixes, datum and applicability remain explicit; normal intake, registration and RF/record policy are not implemented here. Other German chart families, AWY source intake and raster VFR traces retain their separate debts.

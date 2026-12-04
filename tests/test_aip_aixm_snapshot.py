@@ -12,7 +12,7 @@ class SnapshotScan(unittest.TestCase):
     def test_partial_member_observation_is_not_success_after_bad_tail(self):
         seen=[]
         with self.assertRaisesRegex(ValueError,'invalid AIXM XML'):S.scan(document()+'broken',lambda ns,e:seen.append(e.tag))
-        self.assertEqual(len(seen),1)
+        self.assertEqual(seen,[])
     def test_declarations_refuse_before_callback(self):
         seen=[]
         for declaration in ('<!DOCTYPE root>','<!ENTITY unknown "value">'):
