@@ -100,12 +100,18 @@ export function spaceCardHtml(a) {
     auth = textOf(a.auth),
     L = [];
   L.push(`<b>${esc(MapsRender.typed(a))}</b>${uname ? ` — ${esc(uname)}` : ''} · ${esc(tt(TX.spTypes[type] || TX.spTypes.other))}${type === 'P' ? ` — <b class="mp-sp-no">${esc(tt(TX.spProhibited))}</b>` : ''}`);
-  if (lim || a.cls) L.push(`${esc(tt(TX.spLimits))} : ${esc([lim, a.cls ? tt(TX.spClass, {
-    c: a.cls
-  }) : ''].filter(Boolean).join(' · '))}`);
+  // SOG-0680 : une phrase par langue (« Limites : … », « Limits: … ») ; la valeur passe par {v} (une seule substitution : ce qu'elle
+  // contient n'est jamais relu comme un motif)
+  if (lim || a.cls) L.push(esc(tt(TX.spLimits, {
+    v: [lim, a.cls ? tt(TX.spClass, {
+      c: a.cls
+    }) : ''].filter(Boolean).join(' · ')
+  })));
   if (act === 'AZBA' || a.azba) L.push(esc(tt(TX.spActAzba)));
   else if (act === 'NOTAM') L.push(esc(tt(TX.spActNotam)));
-  else if (act) L.push(`${esc(tt(TX.spActivity))} : ${esc(act)}`);
+  else if (act) L.push(esc(tt(TX.spActivity, {
+    v: act
+  })));
   // la phrase franche reste dans le haut de la fiche, quel que soit le nombre de lignes d'horaires et de remarques (AeroDB en donne douze de chaque)
   if (live) L.push(`<span class="mp-sp-real">${esc(tt(TX.spActual))}</span>`);
   // les RUBRIQUES (SOG-0462, refusée en recette : « Horaires publiés : … » répété à chaque ligne) : une étiquette, ses lignes dessous en liste courte ; l'ordre : nature du danger,
@@ -115,7 +121,9 @@ export function spaceCardHtml(a) {
     named = !!auth && !!adm && auth.toLowerCase().includes(adm
       .toLowerCase()
     ), // l'organisme n'est pas dit deux fois : la ligne des conditions le nomme déjà, la suivante ne garde que la fréquence ou le contact
-    who2 = auth ? [auth, ...(named ? (info ? [`${tt(TX.spFreq)} : ${info}`] : []) : who ? [who] : [])] : who ? [who] : [],
+    who2 = auth ? [auth, ...(named ? (info ? [tt(TX.spFreq, {
+      v: info
+    })] : []) : who ? [who] : [])] : who ? [who] : [],
     R = [
       [TX.spNature, nat ? [nat] : []],
       [auth ? TX.spAuth : TX.spWho, who2],
