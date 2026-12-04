@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "points.xml",
+    "reference": "Page inventée, sur le modèle de l'AIP allemand, jeu AIXM de points, snapshot de points désignés avec CRS explicite et rattachement d'aérodrome. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "navaids.xml",
+    "reference": "Page inventée, sur le modèle de l'AIP allemand, jeu AIXM de balises, positions propres des systèmes Navaid en WGS84, équipements référencés séparément. Aucune valeur n'est réelle."
+  }
+]
