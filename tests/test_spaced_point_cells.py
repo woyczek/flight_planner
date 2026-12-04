@@ -132,8 +132,8 @@ class PointCells(unittest.TestCase):
     def test_printed_table_datum_is_not_overridden_by_gen_context(self):
         d=data();d['texts']=[t.replace('DESIGNATOR COORDINATES ATS','DESIGNATOR COORDINATES (ED50) ATS') for t in d['texts']];cells=read(d);self.assertEqual(cells['declaredDatum'],'ED50')
         with self.assertRaises(common.Refusal):R.to_reading(cells,d['profile'],datum='WGS84',datum_reference='GEN 2.1')
-    def test_table_datum_has_priority_and_same_level_conflict_refuses(self):
-        d=data();d['texts'][0]=d['texts'][0].replace('Legend for','Datum ED50\nLegend for');d['texts']=[t.replace('DESIGNATOR COORDINATES ATS','DESIGNATOR COORDINATES (WGS84) ATS') for t in d['texts']];self.assertEqual(read(d)['declaredDatum'],'WGS84');d['texts'][1]=d['texts'][1].replace('(WGS84)','(ED50)')
+    def test_table_and_document_datum_must_agree(self):
+        d=data();d['texts'][0]=d['texts'][0].replace('Legend for','Datum WGS84\nLegend for');d['texts']=[t.replace('DESIGNATOR COORDINATES ATS','DESIGNATOR COORDINATES (WGS84) ATS') for t in d['texts']];self.assertEqual(read(d)['declaredDatum'],'WGS84');d['texts'][1]=d['texts'][1].replace('(WGS84)','(ED50)')
         with self.assertRaises(common.Refusal):read(d)
     def test_notes_do_not_establish_a_document_datum(self):
         d=data();d['texts'][0]=d['texts'][0].replace('FRA(E): only by invented condition.','Datum WGS84');self.assertIsNone(read(d)['declaredDatum'])

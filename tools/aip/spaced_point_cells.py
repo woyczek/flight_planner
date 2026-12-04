@@ -57,7 +57,7 @@ def _pages(texts,profile):
             body=body[at+6:]
         else:body=body[:at]+body[at+6:]
         parsed.append(body);records.append({'page':number,'date':day,'amdt':amendment[1]})
-    if len(table_datums)>1 or len(document_datums)>1:fail('bad-values','conflicting printed point datum')
+    if len(table_datums|document_datums)>1:fail('bad-values','conflicting printed point datum')
     return parsed,records,next(iter(table_datums or document_datums),None)
 
 def identify(texts,profile):
