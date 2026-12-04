@@ -105,12 +105,13 @@ const STYLE = `[data-module="missions"] .ms-sheet[data-reading]{display:block}
 [data-reader] .rd-page p{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 [data-reader] .rd-page ul,[data-reader] .rd-page ol{margin:0 0 10px;padding-left:1.3em}
 [data-reader] .rd-msg{border-left:3px solid var(--sog-border);padding-left:10px}
-[data-reader] .rd-page dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0 0 10px}
+[data-reader] .rd-page dl{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);gap:4px 12px;margin:0 0 10px} /* SOG-0442 : un libellé long passe à la ligne, il n'écrase pas les valeurs */
 [data-reader] .rd-page dt{color:var(--sog-muted)}
 [data-reader] .rd-page dd{margin:0;overflow-wrap:anywhere}
 [data-reader] .rd-links{display:flex;flex-wrap:wrap;gap:6px 16px}
 [data-reader] .rd-nobr{white-space:nowrap}
-[data-reader] .rd-mates{margin:0;padding:0;list-style:none}
+[data-reader] .rd-page .rd-mates{margin:0;padding:0;list-style:none}
+[data-reader] .rd-mates>li{white-space:nowrap} /* un équipier ne se coupe jamais dans son indicatif */
 [data-reader] .rd-changed{margin:0;font-weight:600}
 [data-reader] .rd-foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;gap:12px;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-reader] .rd-pager{display:flex;align-items:center;justify-content:center;gap:14px}
