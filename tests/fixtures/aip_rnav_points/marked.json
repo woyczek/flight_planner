@@ -1,0 +1,177 @@
+{
+  "profile": {
+    "id": "modelsections",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points",
+      "airways"
+    ],
+    "rank": "primary",
+    "cadence": "editions",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelsections_xx_enr_{amendment}_{deposit}.geojson",
+    "reader": "rnav_point_sections",
+    "cases": [
+      "K810"
+    ],
+    "layout": {
+      "parts": [
+        "3.2"
+      ],
+      "nilParts": [
+        "3.1"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "pointMarkers": [
+        35
+      ],
+      "trackPrefix": "(RNAV)",
+      "directionMode": "arrows-by-series",
+      "directionLabels": [
+        "odd",
+        "even"
+      ],
+      "directionColumns": [
+        280,
+        320,
+        320,
+        360
+      ],
+      "directionHeader": "Odd",
+      "directionAnchor": [
+        30000,
+        70,
+        150
+      ],
+      "pointWindow": [
+        80,
+        180
+      ],
+      "routeWindow": [
+        80,
+        180
+      ],
+      "routeStyle": "marked",
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 section 3, invented edition 2030-01-02"
+    }
+  },
+  "texts": [
+    "LUFTFAHRTHANDBUCH MODELLAND\nAIP XLAND\n© Model AIS\nENR 3.1 Konventionelle Navigationsstrecken ENR 3.1 Conventional navigation routes\nNIL\nENR 3.1-1\n12 NOV 2026\nAMDT 005",
+    "AIP XLAND\nMODEL AIS\nZ810\n# ABCDE\n45 00 00.00N 010 00 00.00E\n(RNAV) 000 / 180\n1.0\nFL200\nFL100\n# FGHIJ\n45 01 00.00N 010 00 00.00E\nENR 3.2 - Z810 - 1\n12 NOV 2026\nAMDT 005",
+    "© Model AIS\nLUFTFAHRTHANDBUCH MODELLAND\nAIP XLAND\nENR 4.4 NAME-CODE DESIGNATORS FOR\nSIGNIFICANT POINTS\nLegend for FRA relevance: invented glossary.\nNAME-CODE\nDESIGNATOR COORDINATES ATS ROUTE OR OTHER ROUTE\nREMARKS\nincluding supplementary\ndefinition of positions\n12 3 4\nABCDE 45 00 00.0 0N 010 00 00.00E Z810 FRA(I): FL200 and ABV\nFRA(E): only by invented condition.\nFGHIJ 45 01 00.00N 010 00 00.00E Z810, Z811\nENR 4.4-1\n12 NOV 2026\nAMDT 005",
+    "© Model AIS\nLUFTFAHRTHANDBUCH MODELLAND\nAIP XLAND\nKLMNO 45 02 00.00N 010 00 00.00E\nNAME-CODE\nDESIGNATOR COORDINATES ATS ROUTE OR OTHER ROUTE\nREMARKS\nincluding supplementary\ndefinition of positions\n12 3 4\nENR 4.4-2\n12 NOV 2026\nAMDT 005"
+  ],
+  "native": [
+    {
+      "page": 2,
+      "width": 600,
+      "height": 800,
+      "words": [
+        {
+          "text": "Odd",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 100,
+          "bottom": 108
+        },
+        {
+          "text": "Z810",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 160,
+          "bottom": 168
+        },
+        {
+          "text": "ABCDE",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 200,
+          "bottom": 208
+        },
+        {
+          "text": "450000N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 211,
+          "bottom": 219
+        },
+        {
+          "text": "FGHIJ",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 300,
+          "bottom": 308
+        },
+        {
+          "text": "450100N",
+          "font": "ModelSymbol",
+          "x0": 115,
+          "x1": 125,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 155,
+          "x1": 165,
+          "top": 311,
+          "bottom": 319
+        },
+        {
+          "text": "↓",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "↑",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 250,
+          "bottom": 258
+        }
+      ],
+      "rules": [
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 230
+        },
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 280
+        }
+      ]
+    }
+  ]
+}
