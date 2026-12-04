@@ -4,6 +4,11 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from pdf_child import _setup
 MAX_RENDERED_PIXELS=7000000
+EXIT_PAGE_TOO_LARGE=23      # Q-0193: this one refusal is told to the guard by a fixed exit code; nothing the child writes is read for it
+
+
+class PageTooLarge(ValueError):
+    """The rendered page would pass the pixel bound."""
 
 
 def main():
@@ -29,9 +34,9 @@ def main():
                 width,height=page.get_size()
                 if not all(math.isfinite(v) and 20<=v<=4000 for v in (width,height)):raise ValueError('OCR dimensions')
                 scale=min(3,math.sqrt(12_000_000/(width*height)))
-                if math.ceil(width*scale)*math.ceil(height*scale)>MAX_RENDERED_PIXELS:raise ValueError('OCR pixel bound')
+                if math.ceil(width*scale)*math.ceil(height*scale)>MAX_RENDERED_PIXELS:raise PageTooLarge('OCR pixel bound')
                 image=page.render(scale=scale).to_pil().convert('RGB')
-                if image.width*image.height>MAX_RENDERED_PIXELS:raise ValueError('OCR pixel bound')
+                if image.width*image.height>MAX_RENDERED_PIXELS:raise PageTooLarge('OCR pixel bound')
                 result,_=engine(np.asarray(image));words=[]
                 for box,text,score in result or []:
                     if len(words)>=5000 or not isinstance(text,str) or len(text)>400:raise ValueError('OCR word bound')
@@ -65,4 +70,6 @@ def main():
     finally:doc.close()
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    try:main()
+    except PageTooLarge:raise SystemExit(EXIT_PAGE_TOO_LARGE) from None

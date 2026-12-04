@@ -5185,3 +5185,12 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Measured on the invented pages and the eAIP page sets of the repository**: apart from `gap`, `off_track` and the label, the records, their statuses and the warnings are those of before.
 - **No position is asked by the label**: some points are placed when the record is read, from published positions. Frame asks for two positioned points beside the label.
 - **Compiled files** carry no label and no new `gap` until their aerodrome is read again: until then such a record keeps being dropped, as today.
+
+## 4 December 2026 — Q-0193: a page too large for the optical reading is refused with its cause
+
+- **Fact** (direct call, invented A3 page, before the fix): the bounded OCR child refused it, but the guard said only « stopped (code 1): unreadable PDF, or memory ». The pilot could not tell what to do.
+- **Decision** (ergonomist through the relay): the refusal of the page stays; the child ends with one fixed exit code for that refusal, and `tools/pdf_guard.py` turns that code, for that child only, into a
+  phrase written in the guard. No text of the child passes. The closed list of reasons of `PdfError` is unchanged. The author's child is changed in two raise sites and its entry point; his tests keep their
+  expectation (the new exception is a `ValueError` with the same message).
+- **Not done**: no caller, no screen; the phrase is French as the other phrases of the guard, and is translated with the branching of the child.
+
