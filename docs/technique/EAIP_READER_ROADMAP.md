@@ -51,6 +51,7 @@ The AIXM author readers are not wired and require renewed security review before
 | AIXM raw attributes (Q-0217) | Author fix delivered: at most 64 raw attributes before expanded parsing, including declarations; exact/one-over and many-prefixed-attribute cases prove refusal. Await security re-review. |
 | AIXM finite-JSON interception | Author fix delivered: the shared pure encoder has no JSON reader; the budget has no local recursion interception. Exact facts/encoding and deep refusal are proved. Await security re-review. |
 | Procedure delivery-contract test | Author test-policy fix delivered: explicit Spanish/Polish/Italian allowances and forbidden substitutions are proved. No runtime entry is changed. |
+| Italian author test consistency (Q-0218) | Fixed: both fixture/register tests share the planned-layout policy and no longer require absence of the planned Italian entries. Reader and provenance checks stay. |
 | Departure header preflight | Author fix delivered: valid normalized runway-scoped headers are counted first; 129 and 9999 headers refuse without invoking the builder. Exact 128 still passes. |
 | LFN page context | Author fix delivered: one copied context per page; 1000-leg accepted and 1000-leg/10000-word output-refusal cases finish within two seconds, with unchanged cumulative charges. |
 | Common coding fixture provenance | Fixture replaced with independent synthetic geometry, including a new centre, RF radius/sweep and TF branch. No source coordinate is reused; shared geometry tests prove coherence. |

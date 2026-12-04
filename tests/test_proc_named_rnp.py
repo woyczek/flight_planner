@@ -5,6 +5,8 @@ import sys
 import unittest
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
+sys.path.insert(0,str(ROOT/'tests'))
+from procedure_delivery_policy import PLANNED_LAYOUTS
 import proc_named_rnp as R
 import proc_layouts as L
 import proc_records as P
@@ -72,7 +74,7 @@ class NamedRnp(unittest.TestCase):
             rows=[r.replace(old,new) for r in fixture()];self.assertEqual(R.read(rows)['tables'],[])
         a=fixture();b=[r.replace('RNP Z RWY','RNP Y RWY') for r in fixture()];b=[r for r in b if 'Number Terminator' not in r];r=R.read(a+b);self.assertEqual(len(r['tables']),1);self.assertTrue(r['warnings'])
     def test_registry_and_fixture_provenance(self):
-        self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertFalse(any('named-rnp' in e['layouts'] for e in B.READERS));self.assertNotIn('named-rnp',[e.name for e in L.LAYOUTS])
+        self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertIn('named-rnp',PLANNED_LAYOUTS)
     def test_invalid_input_is_bounded_and_not_a_country_dispatch(self):
         for rows in (None,{},[None],['x']*10001,['x'*1000001]):
             self.assertFalse(R.detect(rows))

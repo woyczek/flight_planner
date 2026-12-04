@@ -5,6 +5,8 @@ import sys
 import unittest
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
+sys.path.insert(0,str(ROOT/'tests'))
+from procedure_delivery_policy import PLANNED_LAYOUTS
 import proc_ils_rnav_segments as R
 import proc_layouts as L
 import proc_records as P
@@ -75,7 +77,7 @@ class IlsSegments(unittest.TestCase):
             self.assertFalse(R.detect(rows))
             with self.assertRaises(ValueError):R.read(rows)
     def test_registry_and_fixture_provenance(self):
-        self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertFalse(any('ils-rnav-segments' in e['layouts'] for e in B.READERS));self.assertNotIn('ils-rnav-segments',[e.name for e in L.LAYOUTS])
+        self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertIn('ils-rnav-segments',PLANNED_LAYOUTS)
 
 
 if __name__=='__main__':unittest.main()
