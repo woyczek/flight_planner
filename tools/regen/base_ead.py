@@ -31,7 +31,8 @@ def check(a):
 
 def refusal(r):
     """Un refus de base_upload, dit dans la réponse du travail (borné, jamais une trace : le message est déjà débarrassé du secret par aip.ead_take)."""
-    return {'ok': False, 'reason': str(r.reason)[:40], **({'code': str(r.code)[:60]} if r.code else {}), 'message': str(r.message or r.reason)[:300]}
+    until = getattr(r, 'until', None)      # SOG-0825 : la fin de la suspension, quand la porte la dit
+    return {'ok': False, 'reason': str(r.reason)[:40], **({'code': str(r.code)[:60]} if r.code else {}), 'message': str(r.message or r.reason)[:300], **({'until': until} if until else {})}
 
 
 def _today(ctx):
@@ -76,13 +77,8 @@ def run(job, args, ctx):
     if not ctx.get('secrets'):      # jamais un dossier relatif au dossier de travail du lanceur
         return {'ok': False, 'reason': 'unrecognised', 'code': 'no-credentials', 'message': 'aucun accès à l’EAD n’est déclaré'}
     job.step('lecture des documents par l’EAD', 0, 1, 'étapes')
-    try:
-        result = base_upload.ead_install(ctx['data'], source, ctx['secrets'], today=ctx.get('today'))
-        from aip import ead_run
-        import aero_cycles
-        today = _today(ctx)
-        ead_run.write_stamp(ctx['data'], source, aero_cycles.airac_start(today), today.isoformat())      # « Relire avec l'EAD » consomme la tentative du cycle (la mise à jour ne reprend pas ce que la fiche vient de lire)
-        return result
+    try:      # SOG-0825 : LA porte (aip.ead_take) tient la suspension de 24 h, les bornes et le tampon du cycle ; le geste lui donne son journal et son « Arrêter »
+        return base_upload.ead_install(ctx['data'], source, ctx['secrets'], today=ctx.get('today'), say=job.log, cancelled=job.cancelled)
     except base_upload.Refused as r:
         return refusal(r)
 
