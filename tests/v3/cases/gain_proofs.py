@@ -9,7 +9,8 @@ Rules covered
   * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
   * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two pieces of Ireland in K1291), and K1320 for version 36;
   * K1321 the merge of the openAIP areas published without a kind (version 36): never a double of a named controlled airspace, never a tier lost;
-  * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages.
+  * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages, and holds only while the Map
+    files an area without a type of class A to D with the TMA / CTR and one of class E in « Autres espaces ».
 """
 import contextlib
 import datetime
@@ -182,8 +183,22 @@ def _unnamed(label, title, layer, layers):
             if phrase.format(m=title[i], n=layer[i]) not in label[i] or not layers[i].lower().startswith(word.lower())]
 
 
+# the layer family the Map gives an airspace published without a type, class by class, through the two functions it draws with
+# (MapsRender.familyType, then groupOf of layers.js); `rule` swaps the first for a wrong one, for the counter-proofs
+_FAMILIES = """async (rule) => {
+  const L = await import('/modules/maps/layers.js');
+  const family = rule === 'none' ? a => a.type : rule === 'all' ? a => (a.type === 'OTHER' && a.cls ? 'CTA' : a.type) : window.MapsRender.familyType;
+  return Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map(cls => [cls, L.groupOf(family({ type: 'OTHER', cls }))]));
+}"""
+
+
+def _misranked(groups):
+    """The classes that are not where the line of version 36 puts them: A to D without type with « Espaces TMA / CTR », E in « Autres espaces »."""
+    return [cls for cls, group in sorted(groups.items()) if group != ('asOther' if cls == 'E' else 'asTma')]
+
+
 @case('K1325', 'The line of gain of version 36 says where its class E airspaces are seen: the layer « Autres espaces » of the Map, each written as the Map writes it in the four languages; a layer '
-      'renamed on the Map alone is red', 'K', static=True, tags=('gains', 'maps'), rule='the ergonomist, 3 Dec 2026: the line of version 36 names the layer of the Map where its class E airspaces are seen (SOG-0797: classes A to D go with the TMA / CTR)')
+      'renamed on the Map alone is red; so is a Map that no longer files an airspace without a type of class A to D with « Espaces TMA / CTR », or one of class E in « Autres espaces »', 'K', tags=('gains', 'maps'), phone=False, rule='the ergonomist, 3 Dec 2026: the line of version 36 names the layer of the Map where its class E airspaces are seen (SOG-0797: classes A to D go with the TMA / CTR); the ergonomics relay, 4 Dec 2026: the line is tied to that filing')
 def k1325(c):
     _tools()
     import base_gains as G
@@ -195,6 +210,11 @@ def k1325(c):
     c.eq(_unnamed(label, title, renamed, layers), ['de'], 'a layer renamed on the Map alone is seen', what='counter: layer')
     c.eq(_unnamed(label, ['Plan', *title[1:]], names[0], layers), ['fr'], 'a Map renamed alone is seen', what='counter: title')
     c.eq(_unnamed(label, title, names[0], [*layers[:3], 'Niveles']), ['es'], 'another word for « layer » on the Map is seen', what='counter: word')
+    c.open('maps', flight=True)
+    c.ready('maps')
+    c.eq(_misranked(c.js(_FAMILIES, 'map')), [], 'on the Map, an airspace without a type of class A to D goes with « Espaces TMA / CTR », one of class E with « Autres espaces »', what='filing')
+    c.eq(_misranked(c.js(_FAMILIES, 'none')), ['A', 'B', 'C', 'D'], 'a Map that leaves every airspace without a type in « Autres espaces » is seen', what='counter: filing before SOG-0797')
+    c.eq(_misranked(c.js(_FAMILIES, 'all')), ['E'], 'a Map that takes class E with the controlled airspaces is seen', what='counter: class E')
 
 
 # ---------------------------------------------------------------- versions 30 and 31 (AIXM 5.1)

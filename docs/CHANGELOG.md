@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Test: the line of gain of version 36 is tied to the layers of the Map** (case K1325): besides the words of the four languages, the line now holds only while the Map files an airspace published without a type of class A to D with « Espaces TMA / CTR » and one of class E in « Autres espaces »; two wrong filings are seen.
 - **A ceiling that is not published is written « ? »** (SOG-0801, case A424; `frame/lib/vlimit.js`, the one writer of vertical limits): a space whose limits are not published read « SFC → SFC »; it now reads « SFC → ? ». An unpublished floor stays « SFC », a text the writer cannot read is still shown as it is.
 - **VFR source traces: a hostile drawing is refused at once** (AeroDB; case K1323): the bound of vertices of a path now limits the work of the sampler, not only its answer; a drawing of many curved subpaths is refused in the one that crosses the bound, instead of after all of them were computed. What was accepted is accepted as before. No page calls these readers yet.
 - **A giant coordinate no longer loses a route** (AeroDB, route engine; SOG-0795; case K1324): a latitude or longitude too large to be a number of the globe, in a procedure or in the published base, is taken as no position; before, the check and the calculation of the route failed.
