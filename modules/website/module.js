@@ -319,6 +319,8 @@ function read(kind) {
   } catch (e) {
     return sayReadFailure(kind, e);
   }
+  drop('log'); // un seul aperçu à la fois : celui qu'on tenait en mémoire est remplacé
+  drop('fleet');
   render();
 }
 /** SOG-0828 : une lecture en échec — la phrase de son code ; hors « colonnes », le détail va au diagnostic (ctx.readFailure). */
@@ -331,58 +333,89 @@ function sayReadFailure(kind, e) {
   });
   S.ctx.notify(tt((kept ? TX.readKept : TX.readFailed)[kind]), 'err');
 }
+// SOG-0828 : « Enregistrer » refusé par le navigateur. Le travail (l'aperçu, ou les champs de la compagnie) reste en mémoire du MODULE, il survit au démontage ;
+// le cadre le dit avec ses phrases « Travail non gardé » (ctx.memoryOnly) ; relâché à l'écriture confirmée, ou quand le pilote l'abandonne.
+const HELD = new Map(); // 'log' | 'fleet' | 'airline' → { work, release }
+function drop(kind) {
+  HELD.get(kind)?.release?.();
+  HELD.delete(kind);
+}
+
+function hold(s, kind, e, work, file) {
+  const title = TX[kind];
+  s.ctx.writeFailure?.(e, {
+    head: s.ctx.t(title),
+    file
+  });
+  drop(kind);
+  HELD.set(kind, {
+    work,
+    release: s.ctx.memoryOnly?.(title, e, {
+      say: true
+    })
+  });
+}
 /** Écrit ce que l'aperçu montre : mon journal (pilot/<trigramme>/site_log.json) ou la flotte (airline/fleet.json). */
 async function apply() {
-  const p = S.preview;
+  const s = S,
+    p = s?.preview;
   if (!p) return;
-  const at = new Date().toISOString();
-  if (p.kind === 'log') {
-    S.logDoc = {
+  const at = new Date().toISOString(),
+    log = p.kind === 'log',
+    file = log ? logPath() : FLEET,
+    doc = log ? {
       schema: 1,
       updated_at: at,
       by: 'website',
       entries: p.result.entries
-    };
-    await S.ctx.data.put(logPath(), S.logDoc);
-    S.ctx.notify(tt(TX.savedLog, {
-      n: p.result.entries.length
-    }), 'ok');
-  } else {
-    S.fleetDoc = {
+    } : {
       schema: 1,
       updated_at: at,
       by: tri() || 'website',
       aircraft: p.result.aircraft
     };
-    await S.ctx.data.put(FLEET, S.fleetDoc);
-    S.ctx.notify(tt(TX.savedFleet, {
-      n: p.result.aircraft.length
-    }), 'ok');
+  try {
+    await s.ctx.data.put(file, doc);
+  } catch (e) {
+    return hold(s, p.kind, e, p, file); // l'aperçu reste, « Enregistrer » avec lui ; la ligne « Gardé » dit ce qui est écrit
   }
-  S.preview = null;
-  S.text[p.kind] = '';
-  S.html[p.kind] = '';
+  drop(p.kind);
+  s.ctx.notify(tt(log ? TX.savedLog : TX.savedFleet, {
+    n: (log ? doc.entries : doc.aircraft).length
+  }), 'ok');
+  if (S !== s) return;
+  if (log) s.logDoc = doc;
+  else s.fleetDoc = doc;
+  s.preview = null;
+  s.text[p.kind] = '';
+  s.html[p.kind] = '';
   render();
 }
 /** Enregistre la compagnie (champs de la carte), normalisée. */
 async function saveAirline() {
-  const v = {
-    pages: {}
-  };
-  for (const i of S.body.querySelectorAll('[data-a]')) {
+  const s = S,
+    v = {
+      pages: {}
+    };
+  for (const i of s.body.querySelectorAll('[data-a]')) {
     const k = i.dataset.a;
     k.startsWith('pages.') ? v.pages[k.slice(6)] = i.value : v[k] = i.value;
   }
-  S.airline = W.airlineSettings(v);
-  await S.ctx.data.put(SETTINGS, {
-    ...((await S.ctx.data.get(SETTINGS)) || {}),
-    ...S.airline,
-    schema: 1,
-    updated_at: new Date().toISOString(),
-    by: tri()
-  });
-  S.ctx.notify(tt(TX.savedAirline), 'ok');
-  render();
+  const airline = s.airline = W.airlineSettings(v);
+  try {
+    await s.ctx.data.put(SETTINGS, {
+      ...((await s.ctx.data.get(SETTINGS)) || {}),
+      ...airline,
+      schema: 1,
+      updated_at: new Date().toISOString(),
+      by: tri()
+    });
+  } catch (e) {
+    return hold(s, 'airline', e, airline, SETTINGS);
+  }
+  drop('airline');
+  s.ctx.notify(tt(TX.savedAirline), 'ok');
+  if (S === s) render();
 }
 /** Gestes des cartes. */
 function onClick(e) {
@@ -399,6 +432,7 @@ function onClick(e) {
     case 'apply':
       return apply();
     case 'cancel':
+      drop(S.preview?.kind);
       S.preview = null;
       return render();
     case 'airline':
@@ -428,12 +462,13 @@ export async function mount(el, ctx) {
   S.body.addEventListener('click', onClick);
   const settings = await ctx.data.get(SETTINGS);
   if (S !== s) return;
-  S.airline = W.airlineSettings(settings || ctx.airline || {});
+  S.airline = HELD.get('airline')?.work || W.airlineSettings(settings || ctx.airline || {});
+  S.preview = (HELD.get('log') || HELD.get('fleet'))?.work || null; // SOG-0828 : un travail non écrit revient avec le module
   // compagnie lue en fond par le cadre (frame INTEGRATION § 6) : arrivée ou changée après le montage (premier passage
   // d'un dépôt), le fichier est relu et les cartes redessinées ; pas pendant une saisie dans le module
   S.onAirline = async () => {
     const self = S;
-    if (!self?.body || self.body.contains(document.activeElement)) return;
+    if (!self?.body || self.body.contains(document.activeElement) || HELD.has('airline')) return;
     const v = await Promise.resolve().then(() => ctx.data.read(SETTINGS)).then(r => r?.value).catch(() => null);
     if (S !== self || !S.body || S.body.contains(document.activeElement)) return;
     S.airline = W.airlineSettings(v || ctx.airline || {});

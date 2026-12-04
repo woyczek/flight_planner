@@ -10,6 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Website: a « Save » the browser refuses (flight log, fleet, airline) is said at once with the « work not kept » sentences; the
+  preview or the fields stay on screen, also after leaving the page, until a write succeeds or they are given up (SOG-0828; case
+  A436).
 - Website: a page that cannot be read is said in a sentence of its own, in four languages, instead of the browser's text; a log or a
   fleet already saved that cannot be read is said before any merge and is read bounded. The detail is on Settings › About ›
   Diagnostics, line « Failed reads », and « Copy » takes it; it is never attached to a report nor written to a file or to the data

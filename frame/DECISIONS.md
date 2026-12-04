@@ -3572,3 +3572,8 @@ Data will keep, between two openings, a table of the state of this workstation b
   reads and the refused writes: a block each, 6 px apart.
 - **English names the block**: « The detail is in Diagnostics. », in the new sentences and in the older one of an unknown write failure
   (`causeUnknown`). German (« Diagnose ») and Spanish (« diagnóstico ») already use the word of the block's title; French is unchanged.
+
+## 4 December 2026 — a refused « Save » says the « work not kept » sentence at once (SOG-0828; case A436)
+
+`ctx.memoryOnly(what, e, { say: true })`: the declaration also notifies the sentence of the header pill, in error, and the release
+withdraws it. Without `say`, nothing changes (the workshop and the Map hold drafts while the pilot works: no note).

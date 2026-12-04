@@ -72,3 +72,6 @@ gives it to every module as `ctx.airline` (re-read when it changes). The log and
    50,000 entries at most, each an object; the fields the merge and the screen read are plain values, 2,000 characters at most; 100
    call signs at most); a field the merge does not read is left as it is. The detail goes to `ctx.readFailure` (the frame's
    diagnostic).
+6. A « Save » the browser refuses (journal, fleet, airline) is said at once with the frame's « Travail non gardé » sentences
+   (`ctx.memoryOnly`, SOG-0828): the preview, or the fields, stay in the module's memory, also when the page is left and opened again,
+   until a write is confirmed or the pilot gives them up (« Cancel », or another preview).
