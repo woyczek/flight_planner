@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Author readers: the grid replay writes its report with the shared encoder** (AeroDB, case K1407) — a development tool, nothing calls it.
 - Fix eaip_grid_replay: reuse the finite-JSON encoder, keeping safe_json as its input reader and removing the local recursion-guard conflict. Invalid/deep reports still refuse before opening output; overwrite and byte-budget rules are unchanged.
 - **Author readers: a bound on the attributes of the AIXM files, and one layout policy for the procedure tests** (AeroDB, cases K1335, K1339 and K1399) — nothing is branched.
 - Fix Italian author tests (Q-0218): use one shared planned/unapproved layout policy with the delivery contract. Keep register consistency, fixture provenance and reader checks while allowing named-rnp and ils-rnav-segments to be registered by their owner.

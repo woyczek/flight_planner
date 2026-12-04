@@ -37,6 +37,8 @@ Rules covered
   * K1401 the author's file of the preflight of the departure prose constraints (`tools/proc_departure_constraints.py`, nothing registers it): the headers are counted before any table is built.
   * K1403 and K1404 the author's files of his fixes to the restricted-route grids (the page context is copied once per page) and to the two collating readers (their points are named apart from
     the profile).
+  * K1407 the author's file of the fix to the offline replay of the grid readers: its report is written by the shared finite encoder, and the replay guards no JSON load of its own (what K469
+    counts in `tools/`).
 """
 import re
 import shutil
@@ -546,3 +548,9 @@ def ka_common_coding(c):
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Common-route coding cells and RF evidence »; the author’s unittest file is taken as it is; invented data only')
 def ka_common_datum(c):
     run(c, 'test_proc_common_grid_datum.py', 1)
+
+
+@case('K1407', 'Author tests, as written: the replay of the grid readers refuses a deeply nested report before writing, and keeps no recursion guard of its own beside the common JSON reader', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Grid replay encoding and input guards »; the author’s unittest file is taken as it is; invented data only')
+def ka_replay_json_guard(c):
+    run(c, 'test_eaip_grid_json_guard.py', 2)
