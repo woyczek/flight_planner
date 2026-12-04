@@ -20,20 +20,24 @@ def detect(rows):
     except ValueError:return False
 
 
+MAX_OUTPUT_CHARS=1000000
+
 def read(rows):
-    result={'kind':'APP','tables':[],'warnings':[]}
+    from proc_reader_contract import Result
+    rows=_rows(rows);budget=Result('APP',MAX_OUTPUT_CHARS);result=budget.value
+    try:start,title,missed=_sections(rows)
+    except ValueError:
+        budget.warn('unsupported RNAV/ILS segment captions')
+        for row in rows:
+            if _TITLE.fullmatch(row):budget.refuse(row)
+        return budget.finish()
     try:
-        rows=_rows(rows);start,title,missed=_sections(rows)
-        # _table shares only bounded typing and serial/column accounting.
-        # No State-specific selection, acquisition or geometry is performed.
-        nav,rw=title[1].upper(),title[2].upper()
-        identity=[title[0],nav,rw,None]
-        initial=_table(rows[start+1:missed],identity,navigation='RNAV 1')
-        interrupted=_table(rows[missed+1:],identity,navigation='RNAV 1',first_terms=('CF','DF','TF','CA','VA'))
-        if any((p['id'] or '').startswith('RW') for t in (initial,interrupted) for p in t['legs']):raise ValueError('runway point inside unsupported transition-only family')
+        nav,rw=title[1].upper(),title[2].upper();identity=[title[0],nav,rw,None]
+        initial=_table(rows[start+1:missed],identity,navigation='RNAV 1',warning=budget.warn)
+        interrupted=_table(rows[missed+1:],identity,navigation='RNAV 1',first_terms=('CF','DF','TF','CA','VA'),warning=budget.warn)
+        if any((p['id'] or '').startswith('RW') for t in (initial,interrupted) for p in t['legs']):raise ValueError('unsupported runway point')
         points=initial['legs']+interrupted['legs']
         for n,p in enumerate(points,1):
-            p['seq']=n
             if n>len(initial['legs']):p['phase']='missed'
             if n==len(initial['legs'])+1:p['gap']=True
         table={'title':title[0],'kind':'APP','name':nav+' RWY '+rw,'runways':[rw],'transition':None,'legs':points,
@@ -41,6 +45,6 @@ def read(rows):
                              'uncodedFinal':{'betweenSegments':True,'geometryRead':False}},
                'partial':{'read':['RNAV-to-final-segment','RNAV-missed-segment','printed-course-distance-constraints'],
                           'unread':list(dict.fromkeys(['final-path']+initial['partial']['unread']+interrupted['partial']['unread']))}}
-        result['tables'].append(table)
-    except (ValueError,TypeError,KeyError,OverflowError) as e:result['warnings'].append(str(e))
-    return result
+    except (ValueError,TypeError,KeyError,OverflowError):
+        budget.warn('RNAV/ILS coding branch unread; no path retained');budget.refuse(title[0]);return budget.finish()
+    budget.append('tables',table);return budget.finish()
