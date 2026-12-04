@@ -868,7 +868,10 @@
       t = String(a.type ?? '').toUpperCase();
     return t && n.toUpperCase().startsWith(`${t} `) ? n.slice(t.length + 1) : n;
   };
-  const zoneTitle = a => abbrevNames ? bareName(a) : (a.type === 'SIV' ? 'SIV ' : a.type + ' ') + bareName(a);
+  // SOG-0813 (l'ergonome) : la famille « Zones D / R / P » (LAYER_GROUPS.asDrp, celle du calque) garde son type même en noms abrégés,
+  // comme la liste et la coupe (« R 98 TEST ») : la lettre dit interdite, réglementée ou dangereuse, la couleur seule ne le dit pas
+  const zoneTitle = a => abbrevNames && !LAYER_GROUPS.asDrp.includes(String(a.type || '').toUpperCase()) ? bareName(a) : (a.type ===
+    'SIV' ? 'SIV ' : a.type + ' ') + bareName(a);
   // Installations portant une marque distinctive (survol interdit < 1000 m / 3300 ft, type SUR) :
   // contour et symbole ⊗ rouge ; parcs et réserves naturels (PRN) : contour vert tireté.
   // Les symboles ne se recouvrent pas (entre eux ni avec ce qui est déjà posé) : les plus grands

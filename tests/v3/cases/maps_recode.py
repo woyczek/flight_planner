@@ -3144,6 +3144,39 @@ def d362(c):
     c.wait(500)
     c.shot(f'D362_standard_{c.width}_fr_profile.png')
 
+
+# ------------------------------------------------------------------------------------------------------ D364
+@case('D364', 'With abbreviated names, the map’s label of an R, D or P zone keeps its letter (« R 98 TEST »); the other families '
+      'keep their bare name (« RENNES 2 »)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule='SOG-0813 extension 1 (the ergonomist, 4 Dec 2026): the map wrote « 98 TEST » where the list and the profile write « R 98 TEST »; '
+           'zoneTitle (lib/aero_symbols.js) keeps the type of the family « Zones D / R / P » (LAYER_GROUPS.asDrp) when the profile '
+           'abbreviates the names (zoneAbbrev); the letter says prohibited, restricted or danger, the colour alone does not')
+def d364(c):
+    zones, (_, segs) = _d362_rows(), _awy_rows()
+    c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones,
+           airways=segs, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js(_TEXTS_JS)
+    abbrev = c.js("() => !!window.__mp.S.profile?.elements?.zoneAbbrev")
+    c.ok(abbrev, f'zoneAbbrev {abbrev}', 'the profile of the Map abbreviates the names (the setting this rule is about)')
+    c.js("() => { window.__mpMap.jumpTo({ center: [1.25, 45.0], zoom: 7 }); return true }")
+    c.wait(1500)
+    tma = c.js("() => [...new Set(window.__mpTexts)]")
+    c.js("() => { window.__mpTexts.length = 0; window.__mpMap.jumpTo({ center: [2.6, 45.0], zoom: 7 }); return true }")
+    c.wait(1500)
+    got = c.js("() => [...new Set(window.__mpTexts)]")
+    drp = [t for t in got if any(n in t for n in ('98 TEST', '97 TEST', '96 TEST'))]
+    c.ok(all(n in got for n in ('R 98 TEST', 'D 97 TEST', 'P 96 TEST')), f'labels {drp}',
+         'an R, a D and a P write their letter on the map: « R 98 TEST », « D 97 TEST », « P 96 TEST » (red before: « 98 TEST »…)')
+    c.ok(not [t for t in drp if t in ('98 TEST', '97 TEST', '96 TEST')], f'labels {drp}', 'never the bare name of a zone R, D or P')
+    c.ok('RENNES 2' in tma and 'TMA RENNES 2' not in tma, f'labels {[t for t in tma if "RENNES" in t]}',
+         'a TMA keeps its abbreviated name (« RENNES 2 »): the other families do not change')
+    c.wait(300)
+    c.shot(f'D364_standard_{c.width}_fr_drp_labels.png')
+
 # ------------------------------------------------------------------------------------------------------ D103
 _PROF_PASS = """() => { const A = window.SiaAero; if (!A.__d103) { const o = A.pass; A.__d103 = 1;
   A.pass = function (ctx, run, rankOf) { const got = [];
