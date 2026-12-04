@@ -1523,6 +1523,10 @@ C2: the OCR child itself refuses more than 7000000 rendered pixels, both before 
 
 C10: before find_tables the child bounds edges to 20000 and the product of distinct horizontal/vertical positions rounded to one point to 10000; malformed/nonfinite positions refuse. Tests exercise the child entry point with the exact product ceiling and previously accepted over-limit geometry, proving refusal before table finding. The child retains its four-page batch, 50000-character page and max_chars output limits. This relivers the child only: no guard caller or production acquisition is wired.
 
+### RNAV transition physical grids (proc_transition_grid)
+
+Transition grids require twelve physical columns and a nonempty printed summary designator; missing or empty summary cells raise ValueError, never an indexing or attribute exception. The unregistered author reader returns only the procedure envelope (one million serialized characters), keeps unassigned runways and unqualified coordinates unknown, and names recognised rejected routes. The separate audit retains holding evidence without promoting it to an AeroDB procedure. Native page, cell and context fields are closed and bounded; datum contradictions refuse.
+
 That refusal alone ends the child with the fixed exit code 23, which `pdf_guard` turns into the fixed phrase « page trop grande pour la lecture optique » (reason `failed`, the closed list of
 reasons is unchanged). Any other stop keeps the general phrase, and nothing that the child writes is read for it. An A3 page stays refused. No screen shows the phrase yet (the child has no
 caller): its translation comes with the branching (case K1332).
