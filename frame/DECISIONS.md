@@ -3506,3 +3506,11 @@ Data will keep, between two openings, a table of the state of this workstation b
   (`expandedPath`, `exportPath`); the writers of `fms.js` take the second by themselves. The names chosen (SID, STAR, approach) stay written, as before.
 - **Accepted limit**: `tools/route_engine` is not touched: it still holds every record read in part as not usable for the connection of a route, and
   says « tracé non lu » of it. The automatic choice of procedures does not change.
+
+## 4 December 2026 — the capacity in which a flight follows its mission (SOG-0442, a new field validated by the ergonomist; case A431)
+
+- **The field**: `flight.missionAs`, one of `'mission'` (a pilot on the mission), `'convoyage'`, `'ferry'`; Fuel alone writes it (`CF.FUEL_FIELDS`),
+  in the gesture that writes `mission`. Absent or outside the list it reads `'mission'`: written once, in `missionAsOf(f)`; no module re-reads the
+  raw field.
+- **It never leaves the suite**: no flight plan file, no export.
+

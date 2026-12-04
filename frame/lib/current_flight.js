@@ -8,6 +8,7 @@
 // API :
 //   FUEL_FIELDS : champs de premier niveau écrits par fuel ; FUEL_PROGRESS : clés de progress écrites par fuel.
 //   arrInfoOf(f) : les données d'arrivée gardées par Carburant (SOG-0325), relues bornées (le suivi du vol, le compte rendu).
+//   MISSION_AS, missionAsOf(f) : à quel titre le vol suit sa mission (SOG-0442), liste fermée ; écrit par Carburant seul.
 //   routeBase(rec), changesOf(base, mine), applyChanges(stored, ch), setRoute(data, path, ch, { by }) : un seul écrivain de la route et
 //     du niveau (R-F4, voir plus bas) ; Carburant ne passe plus route ni level par merge.
 //   merge(stored, mine, { fields, progressKeys, by }) → l'enregistrement à écrire : stored (relu juste avant), avec les
@@ -23,6 +24,7 @@
 
 export const FUEL_FIELDS = ['aircraft', 'route', 'level', 'wind', 'windSource', 'isaDev', 'profile', 'quote', 'weather', 'ofp',
   'started', 'planned_at', 'mission', // mission : l'id de la mission d'où vient le vol (modules/missions SPEC § 4)
+  'missionAs', // SOG-0442 : à quel titre le vol la suit (MISSION_AS), écrit dans le geste qui écrit `mission` ; lu par missionAsOf
   'missionCategory', // sa catégorie (SOG-0041, § 10.38), lue par la migration de mission_themes.js (fromCategory)
   'airline', // le code de la compagnie où le vol est préparé (SOG-0041) : le compte rendu en propose les familles
   'theme',
@@ -126,6 +128,12 @@ export async function setRoute(data, path, ch, {
 // le vol dans le temps et la route et ses procédures : deux fichiers (§ 10.29 b), ré-exportés ici pendant la transition
 export * from './flight_time.js';
 export * from './flight_path.js';
+
+/** SOG-0442 (l'ergonome, 4 déc. 2026) : à quel titre le vol suit sa mission. Liste fermée ; le champ ne sort jamais de la suite (ni plan
+ *  de vol, ni export). */
+export const MISSION_AS = Object.freeze(['mission', 'convoyage', 'ferry']);
+/** `flight.missionAs` relu : une des valeurs de MISSION_AS ; absent ou hors liste (le vol est une entrée non fiable) : 'mission'. */
+export const missionAsOf = f => MISSION_AS.includes(f?.missionAs) ? f.missionAs : 'mission';
 
 /** SOG-0325 (contrat de l'ergonome, 13/11 à 23 h 00) : les données d'arrivée gardées par Carburant (`arr_info`), relues bornées — le vol
  *  est écrit par n'importe quel appareil, c'est une entrée non fiable. { icao, elev_ft, elev_src ('base' | null), qnh: [{ hpa, src

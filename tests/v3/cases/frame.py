@@ -14318,3 +14318,25 @@ def a426(c):
     c.eq(ids['fmsv3'], ['LIZY', 'ROUT1', 'SZ1', 'IAFZ', 'IFZZZ', 'LIZZ'], 'whole records are written as before (the threshold is not a point of this format)',
          what='whole')
     c.check_errors()
+
+
+@case('A431', 'flight.missionAs, the capacity in which a flight follows its mission (SOG-0442): a field of Fuel’s, a closed list read in one place; absent or outside the list it is « mission »', 'A',
+      designs=('standard',), screens=False, night=False,
+      rule="SOG-0442 (the ergonomist, 4 Dec 2026): values 'mission' | 'convoyage' | 'ferry'; Fuel alone writes it, in the gesture that writes `mission`; absent or outside the list it reads 'mission'; invented values")
+def a431(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    got = c.js("""async () => { const CF = await import('/frame/lib/current_flight.js');
+      const read = [undefined, null, {}, { missionAs: null }, { missionAs: 'mission' }, { missionAs: 'convoyage' }, { missionAs: 'ferry' }, { missionAs: 'FERRY' },
+        { missionAs: '' }, { missionAs: 'astreinte' }, { missionAs: 12 }, { missionAs: ['ferry'] }].map(CF.missionAsOf);
+      const stored = { mission: 'M1', missionAs: 'convoyage', mine: 1 };
+      return { list: CF.MISSION_AS, frozen: Object.isFrozen(CF.MISSION_AS), fuel: CF.FUEL_FIELDS.includes('missionAs'), read,
+        written: CF.merge(stored, { mission: 'M2', missionAs: 'ferry' }, { fields: CF.FUEL_FIELDS }).missionAs,
+        untouched: CF.merge(stored, { mission: 'M2' }, { fields: CF.FUEL_FIELDS }).missionAs,
+        cleared: CF.missionAsOf(CF.merge(stored, { mission: null, missionAs: null }, { fields: CF.FUEL_FIELDS })),
+        other: CF.merge(stored, { missionAs: 'ferry' }, { fields: ['wind'] }).missionAs }; }""")
+    c.eq((got['list'], got['frozen'], got['fuel']), (['mission', 'convoyage', 'ferry'], True, True), 'a closed list, a field of Fuel’s', what='list')
+    c.eq(got['read'], ['mission', 'mission', 'mission', 'mission', 'mission', 'convoyage', 'ferry', 'mission', 'mission', 'mission', 'mission', 'mission'],
+         'absent or outside the list: « mission »', what='read')
+    c.eq((got['written'], got['untouched'], got['cleared'], got['other']), ('ferry', 'convoyage', 'mission', 'convoyage'),
+         'Fuel writes it with its fields; a writer that does not name it keeps it', what='merge')
+    c.check_errors()
