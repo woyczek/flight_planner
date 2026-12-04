@@ -98,3 +98,45 @@ Fichiers : `atelier.html` (autonome, rien n'est écrit ; `#a`, `#lieux`, `#b`, `
 1. Le départ au téléphone : six groupes repliés sauf le premier (maquette), ou tous repliés avec leur marque « à compléter » ?
 2. « Profil du terrain » de la maquette de l'utilisateur : un septième groupe du départ, ou un bouton de la carte ? (Proposé : un bouton de la carte, à l'ordinateur seulement ; il attend SOG-0446.)
 3. « Essayer les clés » au téléphone : montré (le journal seul, sans carte), ou réservé à l'ordinateur ? (Proposé : réservé.)
+
+## SOG-0664 (04/12) : le squelette, première étape facultative de « Créer une mission »
+Décision de l'ergonome du 26/11 : quatre réglages qui écrivent des lignes du déroulé. La base est l'écran RÉEL figé le 04/12. `sog0664_scenes.js` y pose le squelette selon `?s=`, et ses réglages se manipulent.
+
+Pages et captures, en 390 et en 1280 :
+- `sog0664_creer_*.html` :
+  - sans `?s=`, l'écran d'aujourd'hui, celui que « Passer » rend : capture `squelette_passe` ;
+  - `?s=sq`, le squelette ouvert, réglages d'origine : capture `squelette` ;
+  - `?s=sqr`, réglé (2 h 15, 2 équipes, avec rendez-vous, avec ravitaillement) : capture `squelette_regle` ;
+  - `?s=sqn`, sans durée, rendez-vous seul : capture `squelette_sans_duree`.
+- `sog0664_pose_*.html?s=pose` : l'atelier RÉEL ouvert sur la mission que « Poser le squelette » écrirait pour `?s=sqr`, au déroulé, avec la note du cadre. Capture `squelette_pose`.
+- `sog0664_lieux_*.html` : la même mission, l'itinéraire et ses lieux « à placer ». Capture `squelette_lieux`.
+
+Règles :
+- **Quand il est offert.** Seulement à « Créer une mission », sur une mission encore vide : jamais à « Modifier » ni à « Dupliquer ». Le groupe « Squelette » est le premier des étapes et s'ouvre ; le Cadre est replié dessous.
+- **Les réglages, chacun un bloc existant de l'atelier :**
+  - « Durée du vol », une liste : Sans, 40 min, 1 h 10, 2 h 15, 4 h, 6 h 30 (le milieu des tailles XS à XL de la V2) ;
+  - « Équipes », de 1 à 6 ;
+  - « Rendez-vous », Sans ou Avec ;
+  - « Ravitaillement en vol », Sans ou Avec.
+- **« Ce qui sera posé ».** Trois puces au plus, qui suivent les réglages.
+- **Les deux boutons.** « Poser le squelette » écrit. « Passer » ne pose rien et laisse la mission vide d'aujourd'hui. Dans les deux cas, le groupe disparaît pour la séance et le Cadre s'ouvre.
+- **Ce qui s'écrit pour `?s=sqr`.** Les règles valent pour toute durée D, arrondie à 5 min.
+  - Les équipes « Équipe A » et « Équipe B ».
+  - Le lieu de rendez-vous `RDV-1`, à placer, avec toutes les équipes.
+  - Les points `ARIP` « Entrée du ravitaillement » et `ARCP` « Contact du ravitailleur », à placer.
+  - `route_order` : départ, RDV-1, ARIP, ARCP, arrivée. Et `timing.estimated_flight_min`.
+  - Quatre événements, toutes les équipes :
+    - rendez-vous à H+D/4, ± 5 min ;
+    - entrée du ravitaillement à H+0,45 D, ± 5 min ;
+    - contact = entrée + 10, ± 2 min ;
+    - arrivée prévue à H+D, ± 10 min.
+- **Sans durée.** Les événements sont posés sans heure, « heure à donner », comme ceux que l'atelier crée déjà pour un rendez-vous sans événement. Il n'y a pas de ligne « Arrivée prévue ».
+- **Vérifié sur l'écran réel.** La mission posée n'a aucune référence morte (`deadRefs` vide) et ses six étapes s'ouvrent. « À compléter » dit le Cadre, les lieux à placer, le Récit et les Risques.
+- **Défauts trouvés sur l'écran réel, corrigés avec le code :**
+  - « À compléter » compte le rendez-vous à placer comme « sans heure », alors que son événement en a une : le lecteur ne voit pas un lieu sans position ;
+  - à 1280 (`squelette_pose`), l'heure d'un événement repéré sur un autre déborde sur son titre (« Entrée du ravitaillement + 10 »). La colonne de l'heure doit passer à la ligne.
+
+Questions à l'ergonome :
+- **Q1.** La durée écrit-elle la ligne « Arrivée prévue » au déroulé (proposé), ou seulement le temps estimé de la mission ?
+- **Q2.** Les équipes sont-elles nommées « Équipe A », « Équipe B » (proposé), ou laissées sans nom ? Une équipe sans aucun champ est retirée à l'enregistrement.
+- **Q3.** Une fois posé ou passé, le squelette ne revient plus dans la séance (proposé) : d'accord ?
