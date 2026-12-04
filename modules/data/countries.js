@@ -79,6 +79,7 @@ import {
   nasrHint,
   refreshStatus,
   statusKnown,
+  missingWord,
   needsFileOf,
   waitingFileOf,
   zoneMsgHtml,
@@ -232,6 +233,11 @@ function offSources(id, cy) {
 }
 /** Une source du pays est-elle publiée par ÉDITIONS (NAV Portugal) et non par cycle AIRAC ? On y écrit « édition », jamais « cycle ». */
 const byEdition = id => M.sourcesOfZone(id, S.d?.cat, S.status, null).some(s => M.EDITION_SOURCES.includes(s));
+/** Le pays est construit, sur ce poste ou dans la base lue, à un cycle antérieur à celui en vigueur (une source à éditions n'a pas de cycle). */
+const builtBefore = id => {
+  const c = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id].builtCycle : null;
+  return !!c && !!S.airac && !byEdition(id) && M.staleLevel(S.airac, c, S.now) !== null;
+};
 /** Le nom d'un pays dans la langue : celui de zones() d'aerodb, à défaut celui de son contour, à défaut son identifiant. */
 export function nameOf(id) {
   const z = (S.d?.zones || []).find(x => x.id === id);
@@ -486,7 +492,7 @@ const link = (url, label) => M.isHttps(url) ? `<a href="${esc(url)}" target="_bl
 export const dateOf = iso => iso ? M.dateText(String(iso).slice(0, 10), lang()) : '';
 /** Une coche posée par l'outil, UN des quatre signes (jamais la couleur ou la forme seule : le mot les accompagne) : ✓ fait (vert), ○ à faire (cercle vide, ton neutre), ✗ en échec (rouge : un vrai échec, avec sa raison, seulement), — sans objet ou pas encore possible (gris).
  *  `ok` : 'yes' | 'todo' | 'no' | 'na'. */
-export function tickHtml(key, ok, detail, wordKey = '') {
+export function tickHtml(key, ok, detail, wordKey = '', mark = '') {
   const sign = M.SIGNS.includes(ok) ? ok : 'na',
     word = tt(TX.zx[wordKey || {
       yes: 'twYes',
@@ -494,7 +500,7 @@ export function tickHtml(key, ok, detail, wordKey = '') {
       no: 'twNo',
       na: 'twNa'
     } [sign]]);
-  return `<li data-tick="${key}" data-ok="${sign}"><span class="d-tk" aria-hidden="true">${M.SIGN[sign]}</span> <b>${esc(tt(TX.cw.tick[{ download: 'dlTick', build: 'buildTick', publish: 'pubTick' }[key]]))}</b> <span class="d-tkw" data-tick-word>(${esc(word)})</span> : <span data-tick-text>${esc(detail)}</span></li>`;
+  return `<li data-tick="${key}" data-ok="${sign}"><span class="d-tk" aria-hidden="true">${mark || M.SIGN[sign]}</span> <b>${esc(tt(TX.cw.tick[{ download: 'dlTick', build: 'buildTick', publish: 'pubTick' }[key]]))}</b> <span class="d-tkw" data-tick-word>(${esc(word)})</span> : <span data-tick-text>${esc(detail)}</span></li>`;
 }
 /** Une date « jj/mm » (« 05/10 ») : le mot court d'une cellule de la fiche ; '' sans date lisible. */
 export function shortDate(iso) {
@@ -556,10 +562,15 @@ function buildFact(id, z, step = null) {
     c: M.cycleName(S.airac, z.builtCycle)
   }) : '');
   // un fichier plus récent attend (non constructible) : le pays EST construit, d'une édition (ou d'un cycle) précédente — « ✓ le 12/11 · édition précédente », pas « (à faire) » (SOG-0370)
-  if (needsFileOf(id) && z.builtAt && z.buildable === false) return factCell('build', 'yes', word('twYes'), tt(byEdition(id) ? T
-    .builtPrevEdition : T.builtPrevCycle, {
-      d: shortDate(z.builtAt)
-    }), '');
+  // SOG-0823 : « précédent(e) » ne s'écrit que si le cycle construit est antérieur à celui en vigueur, ou l'édition construite à celle qui attend
+  if (needsFileOf(id) && z.builtAt && z.buildable === false) {
+    const waits = (z.reasons || []).find(r => ['pickup-waiting', 'source-newer'].includes(r.code) && typeof r.cycle === 'string')?.cycle,
+      older = byEdition(id) ? !!z.builtCycle && !!waits && z.builtCycle < waits : builtBefore(id),
+      d = shortDate(z.builtAt);
+    return factCell('build', 'yes', word('twYes'), older ? tt(byEdition(id) ? T.builtPrevEdition : T.builtPrevCycle, {
+      d
+    }) : d, '');
+  }
   return factCell('build', z.state === 'failed' ? 'no' : 'todo', word(z.state === 'failed' ? 'twNo' : 'twTodo'), '', tt(T.buildNot, {
     r: zoneReasons(id)[0] || tt(TX.zst[z.state])
   }) + (last ? ` · ${tt(T.buildLast, { b: last })}` : ''));
@@ -639,6 +650,9 @@ export function downloadTick(id, item, z) {
   // l'ENR 3.2 de Belgique : le lanceur dit les jeux déposés (en vigueur, publié à l'avance), la ligne les juge à la date du jour (SOG-0541)
   const be = id === BE_SOURCE ? beTick(item) : null;
   if (be) return tickHtml('download', be.sign, be.text);
+  // SOG-0823 (B1) : un poste qui n'a rien construit et lit la base publiée, sans rien à faire sur la fiche : une source absente ne l'appelle pas ; une fiche qui la téléchargera garde « (à faire) »
+  const published = z?.state === 'up-to-date' && !z.builtAt && !(z.gains?.update || []).some(g => !g.source || g.source === id),
+    absent = () => tickHtml('download', 'na', tt(T.dlPublished), 'twAbsent', SIGN_OF.muted);
   // un dépôt à la main n'a pas d'édition : « déposé le …, édition non connue », jamais « fait » ni « à jour » (SOG-0368)
   if (d?.datedBy === 'file') return tickHtml('download', 'todo', tt(T.depositedUnknown, {
     d: dateOf(d.deposited || d.at)
@@ -664,13 +678,14 @@ export function downloadTick(id, item, z) {
       .dlTakenNewer, { // « édition prise le 11/11/2026 · une plus récente attend dans Téléchargements » : une seule phrase (SOG-0370)
         d: dateOf(taken.at)
       }), 'twTake'); // un fichier est VU dans Téléchargements : « (à prendre) », pas « (à faire) »
+    if (published && d.state === 'missing' && item.why === 'not-downloaded') return absent();
     return tickHtml('download', d.state === 'failed' ? 'no' : 'todo', tt(d.state === 'waiting' ? T.dlWaiting : M.own(T.why, item.why) || T
       .dlMissing), d.state === 'waiting' ? 'twTake' : '');
   }
   const auto = z?.download?.list?.[id];
   if (auto) return auto.present ? tickHtml('download', 'yes', auto.at ? tt(T.on, {
     d: dateOf(auto.at)
-  }) : '—') : tickHtml('download', 'todo', tt(T.dlNot));
+  }) : '—') : published ? absent() : tickHtml('download', 'todo', tt(T.dlNot));
   // « non lu » ne se dit que si l'état n'a PAS été lu (base/status absent ou en échec : S.status vide) ; un état lu qui ne dit rien de cette source (prise seule par le lanceur) : pas de case « téléchargé », jamais « non lu » à côté de « À jour » (SOG-0741)
   return S.status ? '' : tickHtml('download', 'na', tt(T.dlUnread));
 }
@@ -825,7 +840,7 @@ function tileWord(z, t) {
     z); // le vert de « à jour », strié : ses données servent, une relecture ou une mise à jour apporterait quelque chose (SOG-0568)
   const st = t === 'warn' && Object.hasOwn(S.status?.zones || {}, z) ? S.status.zones[z].state : '';
   if (t === 'warn' && st === 'up-to-date' && depositOnly(z)) return tt(TX.zst.editionUnknownShort);
-  return st === 'stale' ? tt(waitingFileOf(z) ? TX.zst.waitingShort : needsFileOf(z) ? TX.zst.filesShort : TX.zst.staleShort) : st ===
+  return st === 'stale' ? tt(needsFileOf(z) || waitingFileOf(z) ? missingWord(z, true) : TX.zst.staleShort) : st ===
     'never-built' ? tt(TX.zst.neverShort) :
     word(t);
 }
@@ -976,7 +991,7 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
   if (n?.k === 'update' && eadHeldRow(id))
     return ''; // SOG-0820 : pendant une suspension, « fait le reste » serait faux ; rien à la place : la ligne sous le bouton dit ce qui n'est pas lu, le bloc offre le dépôt
-  return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : TX.now[n.k], { n: rename }))}</b></p>` : '';
+  return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : n.k === 'fresh' && builtBefore(id) ? TX.now.freshOlder : TX.now[n.k], { n: rename }))}</b></p>` : '';
 }
 /** Le geste « Mettre à jour ce pays » : TOUJOURS le bouton principal de la fiche quand il est actif (SOG-0509), posé sous la phrase d'état. Le même chemin que le bouton du haut et celui d'un paquet, pour CE pays seul : il prend le fichier vu dans Téléchargements, télécharge ce qui manque, puis construit le pays, sans question ; la ligne dessous dit ce qu'il va faire ;
  *  gris (sans la classe `primary`), il écrit pourquoi (pas de lanceur, ce pays attend un fichier à la main ou la coche d'usage personnel, il est à jour ; l'opération en cours, la carte la dit déjà) ; en cours, il devient son avancement. `seenAny` : un fichier vu dans Téléchargements : la ligne dit alors « prendre le fichier, construire ». */
@@ -1007,7 +1022,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       .doLine, { // un fichier est vu dans Téléchargements : le geste le prend, puis construit
         l: [tt(TX.zx.doPick), tt(T.doBuild)].join(', ')
       });
-    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(byZone(id, T.waitsFile, T.waitsFileZone))]];
+    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
     else if (plan.ead.includes(
         id
       )) { // SOG-0772 (Q-0173 : « Mettre à jour la lance, la fiche aussi ») : « Mettre à jour ce pays » lit les documents avec l'accès EAD quand il est configuré ; sinon il dit que rien n'est lu
@@ -1146,6 +1161,38 @@ function noReaderSourceHtml(id, cy) {
     n = (cy.data?.unread || []).find(u => u.id === id)?.files.length || 0;
   return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="muted" data-noreader-src><div class="d-srch"><h4>${esc(srcName(id, cy))}</h4></div><p class="f-muted" data-noreader-line>${esc(tt(T.noReaderSrc))}</p>${n ? `<p class="f-muted" data-noreader-files>${esc(tt(T.noReaderFiles, { n }))}</p><p class="f-muted" data-noreader-kept>${esc(tt(T.noReaderKept))}</p>` : ''}</section>`;
 }
+/** SOG-0823 : la pastille d'une fiche, décidée en UN SEUL endroit : l'en-tête, la case ÉTAT et la conclusion de la dernière opération (zoneop.js) la lisent.
+ *  { tone, text, pending (la lecture qui décide la pastille est en cours : la vue du pays, la validité des routes d'une zone hors pays), step, stepWord, tn (la teinte) }. */
+export function badgeOf(id) {
+  const inCov = S.d.cov.ids.includes(id),
+    cy = cycleOf(id),
+    z = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id] : inCov && cy.zv?.state ? cy.zv.state : null,
+    off = inCov && offCountry(id),
+    {
+      split,
+      avail
+    } = viewOf(id, cy, off),
+    nrIds = inCov && !off ? cy.zv?.addWillAsk.noReader || [] : [],
+    step = inCov && !off ? takingStepOf(id, z, cy, avail.filter(s => !nrIds.includes(s)), split) : null,
+    tn = tone(id),
+    offSt = off ? natStateWord() : null,
+    stepWord = step && step.k !== 'kept' ? tt(step.k === 'fetch-failed' ? TX.zst.fetchFailed : TX.zst.editionUnknown) :
+    '', // l'étape de la prise : la pastille, la case ÉTAT et le bandeau disent la même chose (SOG-0368)
+    badgeTone = off && offSt.text ? offSt.tone : stepWord ? step.k === 'fetch-failed' ? 'err' : 'warn' : tn,
+    badgeText = off ? offSt.text || tt(TX.cw.offUnread) : stepWord || (inCov && z?.state === 'stale' && needsFileOf(id) ? tt(missingWord(
+        id)) : inCov && ['stale', 'never-built'].includes(z?.state) ? tt(TX.zst[z.state]) :
+      tn === 'ok' && scopeMixed(id) ? `${word(tn)} \u00b7 ${tt(TX.sc.legend.mix)}` : tn === 'ok' && redoOf(id) ? gainWord(id) :
+      word( // la pastille dit le mot de la case ÉTAT (SOG-0370) ; UN état, celui que la carte dessine : la hachure vert / orange prime sur « relecture possible » (SOG-0754 lot 2), que la fiche dit par son bloc
+        tn));
+  return {
+    tone: badgeTone,
+    text: badgeText,
+    pending: off && !offSt.text || inCov && !off && cy.state === 'loading',
+    step,
+    stepWord,
+    tn
+  };
+}
 /** La fiche d'un pays : son nom et son état ; les FAITS du pays (construit, publié : une seule fois, jamais sous chaque source) ; « Mettre à jour ce pays » (le bouton principal, juste sous la phrase d'état, ou son avancement) ; la carte de l'opération en cours quand le geste a été refusé et la marche ; ses procédures ; ses sources avec leur « téléchargé »,
  *  l'inventaire de leurs fichiers et leurs gestes de fichier. Un « Fermer » en croix en large, « ← Retour » au téléphone (plein écran) ; '' sans pays ouvert. */
 function sheetHtml() {
@@ -1190,18 +1237,15 @@ function sheetHtml() {
     sub = [id.toUpperCase(), gp ? tt(TX.d2.subGroup, {
       g: gp.names[li()] || gp.names[0]
     }) : '', partsText(id)].filter(Boolean).join(' \u00b7 '),
-    step = inCov && !off ? takingStepOf(id, z, cy, avail, split) : null,
-    facts = inCov && !off ? [buildFact(id, z, step), publishFact(z)].filter(Boolean) : [],
-    tn = tone(id);
-  const offSt = off ? natStateWord() : null,
-    stepWord = step && step.k !== 'kept' ? tt(step.k === 'fetch-failed' ? TX.zst.fetchFailed : TX.zst.editionUnknown) :
-    '', // l'étape de la prise : la pastille, la case ÉTAT et le bandeau disent la même chose (SOG-0368)
-    badgeTone = off && offSt.text ? offSt.tone : stepWord ? step.k === 'fetch-failed' ? 'err' : 'warn' : tn,
-    badgeText = off ? offSt.text || tt(TX.cw.offUnread) : stepWord || (inCov && z?.state === 'stale' && needsFileOf(id) ? tt(waitingFileOf(
-        id) ? TX.zst.waiting : TX.zst.files) : inCov && ['stale', 'never-built'].includes(z?.state) ? tt(TX.zst[z.state]) :
-      tn === 'ok' && scopeMixed(id) ? `${word(tn)} \u00b7 ${tt(TX.sc.legend.mix)}` : tn === 'ok' && redoOf(id) ? gainWord(id) :
-      word( // la pastille dit le mot de la case ÉTAT (SOG-0370) ; UN état, celui que la carte dessine : la hachure vert / orange prime sur « relecture possible » (SOG-0754 lot 2), que la fiche dit par son bloc
-        tn));
+    bd = badgeOf(id),
+    {
+      step,
+      stepWord,
+      tn,
+      tone: badgeTone,
+      text: badgeText
+    } = bd,
+    facts = inCov && !off ? [buildFact(id, z, step), publishFact(z)].filter(Boolean) : [];
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(byZone(id, T.sheetLabel, T.sheetLabelZone), { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
     ${readersOn() ? readersSheetHtml(id) : dataSheetHtml(id)}
@@ -1631,6 +1675,7 @@ export function forgetReads(all = true, status = false) {
   forgetSetStates();
   forgetPlan();
   forgetScope();
+  if (S.cw.sheet) readNatFor(S.cw.sheet); // SOG-0823 : la validité des routes se relit aussi : la pastille et la conclusion suivent la même
   if (all && S.cw.proc?.state !== 'loading') S.cw.proc = null;
   if (status) S.cw.statusDirty =
     true; // un fichier a bougé sans rechargement des données (une prise, un envoi, un plan) : l'état des pays se relit aussi

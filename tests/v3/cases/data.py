@@ -15308,22 +15308,22 @@ _L227_ZONE = {
     'fr': {'label': 'Fiche de la zone : ', 'reread': 'Relecture de la zone…', 'build': 'Construction de la zone…', 'unread': 'Terminé ; l’état de la zone n’a pas pu être relu.', 'nostate': 'L’état de la zone n’a pas pu être lu : rien n’est parti.',
            'title': 'Sources de cette zone', 'out': 'Cette zone n’est pas dans vos pays définis : rien n’y est téléchargé ni construit sur ce poste.',
            'ask': 'Ajouter cette zone demandera :', 'add': 'Ajouter cette zone', 'note': 'Ajouter ne télécharge rien : la zone passe parmi celles à faire.', 'none': 'Aucune source de fichier n’est connue pour cette zone.',
-           'file': 'Cette zone attend un fichier : prenez-le d’abord.', 'tick': 'Cette zone attend la coche d’usage personnel : cochez-la d’abord.', 'redo': 'Relire cette zone',
+           'tick': 'Cette zone attend la coche d’usage personnel : cochez-la d’abord.', 'redo': 'Relire cette zone',
            'thread': 'Dernière opération de cette zone', 'ok': 'Cette zone est à jour.', 'stale': 'Terminé, mais cette zone n’est toujours pas à jour : ', 'remove': 'Retirer cette zone'},
     'en': {'label': 'Zone sheet: ', 'reread': 'Rereading the zone…', 'build': 'Building the zone…', 'unread': 'Finished; the state of the zone could not be read again.', 'nostate': 'The state of the zone could not be read: nothing started.',
            'title': 'Sources of this zone', 'out': 'This zone is not in your defined countries: nothing is downloaded or built for it on this workstation.',
            'ask': 'Adding this zone will ask you to:', 'add': 'Add this zone', 'note': 'Adding downloads nothing: the zone moves to the ones still to do.', 'none': 'No file source is known for this zone.',
-           'file': 'This zone waits for a file: take it first.', 'tick': 'This zone waits for the personal-use tick: tick it first.', 'redo': 'Reread this zone',
+           'tick': 'This zone waits for the personal-use tick: tick it first.', 'redo': 'Reread this zone',
            'thread': 'Last operation of this zone', 'ok': 'This zone is up to date.', 'stale': 'Finished, but this zone is still not up to date: ', 'remove': 'Remove this zone'},
     'de': {'label': 'Zonenblatt: ', 'reread': 'Die Zone wird erneut eingelesen…', 'build': 'Die Zone wird erstellt…', 'unread': 'Beendet; der Zustand der Zone konnte nicht erneut gelesen werden.', 'nostate': 'Der Zustand der Zone konnte nicht gelesen werden: nichts wurde gestartet.',
            'title': 'Quellen dieser Zone', 'out': 'Diese Zone gehört nicht zu Ihren festgelegten Ländern: dafür wird auf diesem Rechner nichts heruntergeladen oder erstellt.',
            'ask': 'Diese Zone hinzuzufügen verlangt:', 'add': 'Zone hinzufügen', 'note': 'Hinzufügen lädt nichts herunter: die Zone gehört dann zu denen, die noch zu tun sind.', 'none': 'Für diese Zone ist keine Dateiquelle bekannt.',
-           'file': 'Diese Zone wartet auf eine Datei: holen Sie sie zuerst.', 'tick': 'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'redo': 'Diese Zone erneut einlesen',
+           'tick': 'Diese Zone wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'redo': 'Diese Zone erneut einlesen',
            'thread': 'Letzter Vorgang dieser Zone', 'ok': 'Diese Zone ist aktuell.', 'stale': 'Beendet, aber diese Zone ist noch immer nicht aktuell: ', 'remove': 'Zone entfernen'},
     'es': {'label': 'Ficha de la zona: ', 'reread': 'Releyendo la zona…', 'build': 'Construyendo la zona…', 'unread': 'Terminado; no se pudo volver a leer el estado de la zona.', 'nostate': 'No se pudo leer el estado de la zona: no se inició nada.',
            'title': 'Fuentes de esta zona', 'out': 'Esta zona no está en sus países definidos: no se descarga ni se construye nada para ella en este equipo.',
            'ask': 'Añadir esta zona pedirá:', 'add': 'Añadir esta zona', 'note': 'Añadir no descarga nada: la zona pasa a las que quedan por hacer.', 'none': 'No se conoce ninguna fuente de archivos para esta zona.',
-           'file': 'Esta zona espera un archivo: tómelo primero.', 'tick': 'Esta zona espera la casilla de uso personal: márquela primero.', 'redo': 'Releer esta zona',
+           'tick': 'Esta zona espera la casilla de uso personal: márquela primero.', 'redo': 'Releer esta zona',
            'thread': 'Última operación de esta zona', 'ok': 'Esta zona está al día.', 'stale': 'Terminado, pero esta zona sigue sin estar al día: ', 'remove': 'Quitar esta zona'}}
 _L227_COUNTRY = {'fr': {'title': 'Sources de ce pays', 'ask': 'Ajouter ce pays demandera :', 'add': 'Ajouter ce pays'},
                  'en': {'title': 'Sources of this country', 'ask': 'Adding this country will ask you to:', 'add': 'Add this country'},
@@ -15392,7 +15392,7 @@ def l227(c):
     c.eq({k: norm(got[k] or '') for k in want}, {k: norm(v) for k, v in want.items()}, 'a country keeps its words', what='a country')
 
 
-@case('L228', 'Données, the sheet of the North Atlantic (NAT) once among the defined countries: « Cette zone attend un fichier », « Dernière opération de cette zone » and its bilan (« Terminé, mais cette zone n’est toujours pas à jour : … », '
+@case('L228', 'Données, the sheet of the North Atlantic (NAT) once among the defined countries: « Dernière opération de cette zone » and its bilan (« Terminé, mais cette zone n’est toujours pas à jour : … », '
       '« Cette zone est à jour. »), « Cette zone attend la coche d’usage personnel », « Relire cette zone », « Retirer cette zone » ; its progress (« Relecture de la zone… », « Construction de la zone… »), '
       '« Terminé ; l’état de la zone n’a pas pu être relu. » and « L’état de la zone n’a pas pu être lu : rien n’est parti. » ; no word of the sheet, progress included, says « pays »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
       rule='SOG-0819 (the ergonomist, 4 Dec 2026): every sentence of the sheet of a zone that is no country says « cette zone », defined or not')
@@ -15402,9 +15402,9 @@ def l228(c):
 
     def tweak(world):
         box['world'] = world
-        world['zs']['nat'] = _zst('stale', {'code': 'pickup-waiting', 'source': 'nat', 'zip': 'x.zip'}, buildable=False)
+        world['zs']['nat'] = _zst('never-built', {'code': 'personal-undeclared', 'source': 'nat'}, buildable=False)
 
-    st = _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak)
+    st = _l102_open(c, cover_more=('nat',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak, tweak=lambda cfg: cfg.update(nat={'state': _S823_NAT['valid']}))     # today's tracks are read: the badge signals nothing
     told = st['status']
 
     def again(state):
@@ -15417,15 +15417,12 @@ def l228(c):
         _head(c)
         c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
 
-    got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
-    _l227_says(c, got, ('title', 'file', 'thread', 'remove'), 'defined, a file waits')
-    c.ok(norm(got['bilan'] or '').startswith(norm(_L227_ZONE[c.lang]['stale'])), str(got['bilan']), 'the bilan of the last operation: this zone is still not up to date, and why')
-    if c.lang == 'fr':
-        c.shot(f'L228_{c.width}_fr_nat_definie_fichier.png')
-    again(_zst('never-built', {'code': 'personal-undeclared', 'source': 'nat'}, buildable=False))
     got = _l227_sheet(c, 'nat', '[data-thread-bilan]')                    # the journal is read after the state: the thread is the last to arrive
     c.ok(norm(got['tick'] or '').startswith(norm(_L227_ZONE[c.lang]['tick'])), str(got['tick']), 'defined, the personal-use tick is waited for: this zone')
-    _l227_says(c, got, ('title', 'thread'), 'defined, the tick is waited for')
+    _l227_says(c, got, ('title', 'thread', 'remove'), 'defined, the tick is waited for')
+    c.ok(norm(got['bilan'] or '').startswith(norm(_L227_ZONE[c.lang]['stale'])), str(got['bilan']), 'the bilan of the last operation: this zone is still not up to date, and why')
+    if c.lang == 'fr':
+        c.shot(f'L228_{c.width}_fr_nat_definie_coche.png')
     label = ['une lecture plus complète', 'a fuller reading', 'eine vollständigere Lesung', 'una lectura más completa']
     again({**_zst('up-to-date'), 'gains': {'redo': [{'id': 'g1', 'kind': 'better', 'label': label, 'source': ''}], 'update': [], 'waitsTick': []}})
     got = _l227_sheet(c, 'nat', '[data-thread-bilan]')
@@ -15755,3 +15752,222 @@ def l230(c):
          'an update that the credentials stopped says its cause in the form of the other causes, the zones not tried and the 24 hours', what='update result')
     c.eq([r['bad'], norm(r['good']), r['none']], [[''] * 8, norm('Accès EAD suspendu jusqu’au 01/12/2026 à 23:30Z après un refus.'), ['', '']],
          'only a finite positive end writes the sentence; an unknown motive writes nothing', what='untrusted')
+
+
+# SOG-0823: THE WORLDS OF THESE CASES ARE INVENTED (outlines, names and packs are those of the repository; every state of the launcher is made up here). Nothing is read from data/ nor asked of any host.
+_S823_NAT = {'unread': {'present': False}, 'expired': {'present': True, 'count': 5, 'from': '2026-11-09T07:00:00Z', 'validUntil': '2026-11-09T19:00:00Z', 'expired': True, 'current': 0},
+             'valid': {'present': True, 'count': 5, 'from': '2026-11-10T07:00:00Z', 'validUntil': '2026-11-10T19:00:00Z', 'expired': False, 'current': 5}}
+_s823_built = lambda **more: {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, **more}
+_S823_BADGE = """z => { const s = document.querySelector(`[data-sheet="${z}"]`), t = q => { const e = s.querySelector(q); if (!e) return null; const k = e.cloneNode(true); k.querySelectorAll('[data-why-hint], b[aria-hidden]').forEach(x => x.remove()); return k.textContent.replace(/\\s+/g, ' ').trim() };
+  const b = s.querySelector('[data-thread-bilan]'); return { badge: t('[data-sheet-badge]'), state: t('[data-sheet-state] .d-st') || t('[data-off-state]'), bilan: t('[data-thread-bilan]'), level: b ? b.dataset.level : null, now: t('[data-sheet-now]'), built: t('[data-sheet-facts] [data-tick=build] [data-tick-text]') } }"""
+
+
+def _s823_sheet(c, zone, ready='[data-sheet-badge]'):
+    c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+    got = _l227_sheet(c, zone, ready)
+    del got
+    return c.js(_S823_BADGE, zone)
+
+
+def _s823_shot(c, name):
+    if c.width == 390:
+        c.shot(f'{name}_{c.width}_{c.lang}.png')
+
+
+@case('L231', 'Données, the end of the last operation and the badge of a sheet read the same state: on a NAT base built without the tracks of the day the bilan is no longer « Cette zone est à jour. » but « Terminé, mais cette zone n’est toujours pas à jour : routes pas lues » '
+      '(the tracks expired: their word), read again when an operation ends; the tracks of the day read, « Cette zone est à jour. ». A country built on a hand deposit, whose badge says « Édition non connue », no longer says « Ce pays est à jour. » either', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0823 (the ergonomist, 4 Dec 2026): « Sur une fiche, la conclusion de la dernière opération et la pastille lisent le même état » ; « Cette zone est à jour. », comme « Ce pays est à jour. », n’est écrit que si la pastille ne signale rien ; sinon la phrase existante avec le mot de la pastille pour motif')
+def l231(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    box = {}
+    last = {'ok': True, 'results': {'base/build': _l103_entry({'ok': True, 'built': ['nat', 'is'], 'failed': [], 'commits': []}, 30, zones=('nat', 'is'))}}
+
+    def tweak(world):
+        box['world'] = world
+        world['zs']['nat'] = _s823_built()
+        world['zs']['is'] = _s823_built(datedBy='file', deposited='2026-11-16')
+
+    st = _l102_open(c, cover_more=('nat', 'is'), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=tweak, wrap=_l143_wrap, today=_WORLD_DAY,
+                    tweak=lambda cfg: cfg.update(nat={'state': _S823_NAT['unread']}))
+    unread = W('routes pas lues', 'tracks not read', 'Routen nicht gelesen', 'rutas sin leer')
+    expired = W('routes du 09/11 : périmées', 'tracks of 09/11: expired', 'Routen vom 09.11.: abgelaufen', 'rutas del 9/11: caducadas')     # Spanish writes the day without a zero
+    stale = _L227_ZONE[c.lang]['stale']
+    got = _s823_sheet(c, 'nat', '[data-thread-bilan]')
+    c.eq([got['badge'], got['state'], got['bilan'], got['level']], [norm(unread), norm(unread), norm(stale + unread), 'warn'],
+         'no track of the day: the badge and the STATE cell say it, and the bilan says the zone is still not up to date, with the same word', what='tracks not read')
+    _s823_shot(c, 'L231_nat')
+    c.js("s => { window.__stub.nat.state = s }", _S823_NAT['expired'])
+    got = _s823_sheet(c, 'nat', '[data-thread-bilan]')
+    c.eq([got['badge'], got['bilan']], [norm(expired), norm(stale + expired)], 'the tracks expired: the bilan takes the word of the badge', what='expired')
+    c.js("s => { window.__stub.nat.state = s }", _S823_NAT['valid'])
+    got = _s823_sheet(c, 'nat', '[data-thread-bilan]')
+    c.eq([got['bilan'], got['level']], [norm(_L227_ZONE[c.lang]['ok']), 'ok'], 'the tracks of the day read: the badge signals nothing, « Cette zone est à jour. »', what='valid')
+    # an operation ends with the sheet open: the validity of the tracks is read again, the badge and the bilan follow together
+    box['world']['zs']['nat'] = _s823_built(gains={'redo': [{'id': 'g1', 'kind': 'better', 'label': ['une lecture plus complète', 'a fuller reading', 'eine vollständigere Lesung', 'una lectura más completa'], 'source': ''}], 'update': [], 'waitsTick': []})
+    c.page.reload(wait_until='load')
+    _head(c)
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20", timeout=30000, what='the map again')
+    c.js("s => { window.__stub.nat.state = s }", _S823_NAT['valid'])
+    got = _s823_sheet(c, 'nat', '[data-sheet-badge]')
+    c.until("!!document.querySelector('[data-sheet=nat] [data-act=sheet-reread]') && !!document.querySelector('[data-sheet=nat] [data-thread-bilan]')", timeout=20000, what='the reread gesture')
+    st['views'], st['i'], st['start'] = [_l97_build('running', zone='nat'), _l97_build('done', zone='nat')], 0, (200, {'job': 'j1'})
+    before = c.js("document.querySelector('[data-sheet=nat] [data-sheet-thread]').textContent")
+    c.js(_L97_MODAL)
+    c.js("s => { window.__stub.nat.state = s }", _S823_NAT['expired'])
+    c.tap('[data-sheet=nat] [data-act=sheet-reread]')
+    c.until("(b => { const t = document.querySelector('[data-sheet=nat] [data-sheet-thread]'); return !!t && !document.querySelector('[data-sheet=nat] [data-sheet-progress]') && !!t.querySelector('[data-thread-bilan]') && t.textContent !== b })", before,
+            timeout=30000, what='the thread of the reread')
+    c.wait(2000)
+    got = c.js(_S823_BADGE, 'nat')
+    c.eq([got['badge'], got['bilan']], [norm(expired), norm(stale + expired)], 'the operation ended, the sheet stayed open: the tracks are read again, badge and bilan together', what='after an operation')
+    # the same pair on the sheet of a country: built on a hand deposit, its edition not known
+    edition = W('Édition non connue', 'Edition not known', 'Ausgabe unbekannt', 'Edición desconocida')
+    country = W('Terminé, mais ce pays n’est toujours pas à jour : ', 'Finished, but this country is still not up to date: ', 'Beendet, aber dieses Land ist noch immer nicht aktuell: ', 'Terminado, pero este país sigue sin estar al día: ')
+    got = _s823_sheet(c, 'is', '[data-thread-bilan]')
+    c.eq([got['badge'], got['bilan']], [norm(edition), norm(country + edition)], 'a country whose badge says the edition is not known does not say « Ce pays est à jour. »', what='country')
+
+
+@case('L232', 'Données, a sheet with nothing to do on a workstation that reads the published base: the « téléchargé » cell of a source not downloaded no longer calls for it (« ○ (à faire) pas encore téléchargé ») but says « – (absent du poste) ce poste lit la base publiée ». '
+      'A sheet that will download keeps « ○ (à faire) pas encore téléchargé », and so does a country built on this workstation', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0823 B1 (the ergonomist, 4 Dec 2026): « fiche sans rien à faire : la cellule « téléchargé » prend la marque « – » et le mot « (absent du poste) ». Détail : « ce poste lit la base publiée ». Une fiche qui téléchargera cette source garde « ○ (à faire) pas encore téléchargé » »')
+def l232(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    zones = ('ie', 'es', 'nl')
+
+    def tweak(world):
+        dl = {'done': False, 'cycle': '2026-10-29', 'at': None, 'sources': {}, 'list': {'openaip': {'present': False, 'at': None}}}
+        world['zs']['ie'] = {**_zst('up-to-date'), 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}, 'download': dl}   # never built here: the published base
+        world['zs']['es'] = {**_zst('stale', {**_NEWER, 'source': 'enaire'}), 'builtAt': '2026-10-29T10:00:00Z', 'download': dl}     # will download
+        world['zs']['nl'] = _s823_built(download=dl)                                                                                # built here, without this source
+
+    def wrap(answer):
+        def go(args):
+            res = answer(args)
+            it = _l89_item('openaip', 'auto', {'state': 'missing'}, (1, 0), (0, 0, 1), list(zones), 'not-downloaded', None, ['openAIP'] * 4)
+            res['items'] = [i for i in res.get('items') or [] if i['id'] != 'openaip'] + [it]
+            z = args.get('zone')
+            if z in zones:
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return go
+
+    _l102_open(c, wrap=wrap, world_tweak=tweak, today=_WORLD_DAY)
+
+    def cell(z):
+        _s823_sheet(c, z, '[data-sheet-source=openaip] [data-tick=download]')
+        return c.js("z => { const li = document.querySelector(`[data-sheet=\"${z}\"] [data-sheet-source=openaip] [data-tick=download]`), q = s => li.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim() || ''; return [li.dataset.ok, q('.d-tk'), q('[data-tick-word]'), q('[data-tick-text]')] }", z)
+    todo = ['todo', '○', W('(à faire)', '(to do)', '(zu tun)', '(por hacer)'), W('pas encore téléchargé', 'not downloaded yet', 'noch nicht heruntergeladen', 'aún no descargado')]
+    here = ['na', '–', W('(absent du poste)', '(not on this workstation)', '(nicht auf diesem Rechner)', '(ausente del puesto)'),
+            W('ce poste lit la base publiée', 'this workstation reads the published base', 'dieser Rechner liest die veröffentlichte Basis', 'este equipo lee la base publicada')]
+    c.eq(cell('ie'), [here[0], here[1], norm(here[2]), norm(here[3])], 'nothing to do, the published base read: the source is not on this workstation, nothing calls for it', what='published base')
+    if c.width == 390:
+        c.js("() => document.querySelector('[data-sheet-source=openaip]').scrollIntoView({ block: 'center' })")
+        _s823_shot(c, 'L232_publiee')
+    c.eq(cell('es'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a sheet that will download keeps the call', what='will download')
+    c.eq(cell('nl'), [todo[0], todo[1], norm(todo[2]), norm(todo[3])], 'a country built on this workstation does not read the published base: unchanged', what='built here')
+
+
+@case('L233', 'Données, a sheet with nothing to do whose built cycle is not the cycle in force: « Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle. », no longer « cycle en cours » under « cycle en vigueur 2612 » ; built at the cycle in force, the sentence of today stays', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0823 B2 (the ergonomist, 4 Dec 2026): « Si le cycle construit n’est pas le cycle en vigueur et que la fiche est à jour, la phrase devient « Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle. » Si les cycles sont égaux, la phrase d’aujourd’hui ne change pas »')
+def l233(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+
+    def tweak(world):
+        world['zs']['ie'] = _s823_built()                                       # built at 2611
+        world['zs']['nl'] = _s823_built(builtCycle='2026-11-26')                # built at 2612, the one in force on that day
+
+    _l102_open(c, world_tweak=tweak, today=datetime.datetime(2026, 12, 1, 10, 0, 0))
+    older = W('Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle.', 'Nothing to do: no newer source is known, read by the current version.',
+              'Nichts zu tun: keine neuere Quelle bekannt, von der aktuellen Version gelesen.', 'Nada que hacer: no se conoce ninguna fuente más reciente, leído por la versión actual.')
+    same = W('Rien à faire : cycle en cours, lu par la version actuelle.', 'Nothing to do: cycle in force, read by the current version.',
+             'Nichts zu tun: gültiger Zyklus, von der aktuellen Version gelesen.', 'Nada que hacer: ciclo vigente, leído por la versión actual.')
+    c.eq(_s823_sheet(c, 'ie', '[data-sheet-now]')['now'], norm(older), 'built at an older cycle, nothing newer known: the sentence does not call it the cycle in force', what='older cycle')
+    _s823_shot(c, 'L233_cycle')
+    c.eq(_s823_sheet(c, 'nl', '[data-sheet-now]')['now'], norm(same), 'built at the cycle in force: the sentence of today', what='cycle in force')
+
+
+def _s823_ead_open(c, **kw):
+    """The page over an invented world where Lithuania is read with the EAD only: access configured, four documents to read, the licence declared."""
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            it = _l89_item('anslt', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['lt'], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['Oro navigacija (ANS Lituanie)'] * 4)
+            res['items'] = [i for i in res['items'] if i['id'] != 'anslt'] + [it]
+            if args.get('zone') == 'lt':
+                res['zoneView'] = {'zone': 'lt', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], personal={'certified': True, 'at': '2026-11-10T09:00:00Z'}, **kw)
+    st['ead_plan'] = lambda a: {'ok': True, 'configured': True, 'blockedSeconds': 0, 'current': '2026-11-26', 'sources': [{'source': 'anslt', 'zone': 'lt', 'documents': ['d'] * 4, 'state': 'to-read'}, {'source': 'anscr', 'zone': 'cz', 'documents': ['d'], 'state': 'to-read'}],
+                                'documents': 5, 'zones': 2, 'requests': 11, 'seconds': 21, 'over': 0, 'overSources': []}
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf']}
+    c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+    c.wait(1000)
+    return st
+
+
+_S823_EAD = '[data-ead=anslt] [data-ead-count]'     # inside the sheet
+
+
+@case('L234', 'Données, a built country that only lacks documents read with the EAD: the STATE cell, the badge and its line in the list say « Des documents à lire avec l’EAD », no longer « Des fichiers à prendre » ; a file also missing from another source, or waiting in Downloads, is said first', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0823 (the ergonomist, 4 Dec 2026): « l’ÉTAT nomme ce qui manque » : un fichier attend d’être pris : « Des fichiers à prendre », inchangé ; il ne manque que des documents à lire avec l’EAD : « Des documents à lire avec l’EAD » ; les deux à la fois : les fichiers d’abord ; la pastille de la liste suit le même mot')
+def l234(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    lack = lambda *r: {**_zst('stale', *r, buildable=False), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    ead = {'code': 'source-missing', 'source': 'anslt'}
+
+    def tweak(world):
+        world['zs']['lt'] = lack(ead)
+        world['zs']['cz'] = lack({'code': 'source-missing', 'source': 'anscr'}, {'code': 'source-missing', 'source': 'enaire'})
+        world['zs']['sk'] = lack({'code': 'pickup-waiting', 'source': 'lpssk', 'zip': 'x.zip'})
+        world['zs']['es'] = lack({'code': 'source-missing', 'source': 'enaire'})
+
+    _s823_ead_open(c, cover_more=('lt',), world_tweak=tweak, today=_WORLD_DAY)
+    docs = W('Des documents à lire avec l’EAD', 'Documents to read with the EAD', 'Dokumente mit dem EAD zu lesen', 'Documentos por leer con el EAD')
+    files = W('Des fichiers à prendre', 'Files to take', 'Dateien zu übernehmen', 'Archivos por tomar')
+    one = W('Un fichier à prendre', 'A file to take', 'Eine Datei zu übernehmen', 'Un archivo por tomar')
+    got = _s823_sheet(c, 'lt', _S823_EAD)
+    c.eq([got['badge'], got['state']], [norm(docs)] * 2, 'only documents to read with the EAD are missing: the badge and the STATE cell name them', what='documents only')
+    _s823_shot(c, 'L234_etat')
+    for z, word, why in (('cz', files, 'a file of another source is missing too: the files first'), ('sk', one, 'a file waits in Downloads: it is said first'), ('es', files, 'files alone: unchanged')):
+        got = _s823_sheet(c, z)
+        c.eq([got['badge'], got['state']], [norm(word)] * 2, why, what=z)
+    c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+    c.tap('[data-group-id=europe-north] [data-act=grp-toggle]')
+    c.until("!!document.querySelector('[data-group-body] [data-zone=lt] .d-gw')", timeout=8000, what='the line of Lithuania in its pack')
+    line = norm(c.js("(() => { const k = document.querySelector('[data-group-body] [data-zone=lt] .d-gw').cloneNode(true); k.querySelectorAll('b[aria-hidden], [data-has-proc]').forEach(x => x.remove()); return k.textContent.trim() })()"))
+    c.eq(line.lower(), norm(docs).lower(), 'the line of the list says the same word', what='list')
+
+
+@case('L235', 'Données, a built country that waits for something: its « construit » cell says « cycle précédent » (or « édition précédente ») only when the built cycle is earlier than the one in force, or the built edition earlier than the one that waits; otherwise the date alone', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0823 (the ergonomist, 4 Dec 2026): « « {d} · cycle précédent » (ou « édition précédente ») ne s’écrit que si le cycle construit est antérieur au cycle en vigueur, ou si l’édition construite est antérieure à celle qui attend ; sinon la cellule écrit la date seule : « ✓ (fait) 29/10 » »')
+def l235(c):
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    lack = lambda r, **more: {**_zst('stale', r, buildable=False), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}, **more}
+    ead = {'code': 'source-missing', 'source': 'anslt'}
+
+    def tweak(world):
+        world['zs']['lt'] = lack(ead)                                                                      # built at the cycle in force (2611)
+        world['zs']['cz'] = lack({'code': 'source-missing', 'source': 'anscr'}, builtCycle='2026-10-01')   # built at the one before
+        world['zs']['pt'] = lack({'code': 'source-missing', 'source': 'navpt'})                            # editions: none known to wait
+
+    _s823_ead_open(c, cover_more=('lt',), world_tweak=tweak, today=_WORLD_DAY)
+    day = W('29/10', '29/10', '29.10.', '29/10')
+    prev = day + ' · ' + W('cycle précédent', 'previous cycle', 'vorheriger Zyklus', 'ciclo anterior')
+    built = lambda z: _s823_sheet(c, z, '[data-sheet-facts] [data-tick=build]')['built']
+    c.eq(built('lt'), norm(day), 'built at the cycle in force: the date alone', what='cycle in force')
+    c.until(f"!!document.querySelector('[data-sheet=lt] {_S823_EAD}')", timeout=20000, what='the sources of Lithuania, for the capture')
+    _s823_shot(c, 'L235_construit')
+    c.eq(built('cz'), norm(prev), 'built at an earlier cycle: « cycle précédent »', what='earlier cycle')
+    _s823_shot(c, 'L235_precedent')
+    c.eq(built('pt'), norm(day), 'editions, none newer known to wait: the date alone', what='edition, none waiting')

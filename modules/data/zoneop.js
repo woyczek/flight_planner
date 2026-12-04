@@ -38,6 +38,7 @@ import {
   updateGate
 } from './update.js';
 import {
+  badgeOf,
   byZone
 } from './countries.js';
 
@@ -203,11 +204,17 @@ function bilanOf(t) {
     level: 'warn',
     text: tt(byZone(t.zone, T.thUnread, T.thUnreadZone))
   };
-  if (st === 'up-to-date') return {
+  // SOG-0823 : « à jour » ne s'écrit que si la pastille de la fiche ne signale rien ; sinon son mot est le motif. Rien tant qu'elle n'est pas lue (une opération en cours, la validité des routes)
+  const badge = st === 'up-to-date' ? badgeOf(t.zone) : null;
+  if (badge && (badge.pending || badge.tone === 'busy')) return {
+    level: 'warn',
+    text: ''
+  };
+  if (badge && badge.tone === 'ok') return {
     level: 'ok',
     text: tt(byZone(t.zone, T.thOk, T.thOkZone))
   };
-  const why = zoneReasons(t.zone).join(' ; ');
+  const why = badge ? badge.text : zoneReasons(t.zone).join(' ; ');
   return {
     level: 'warn',
     text: why ? tt(byZone(t.zone, T.thStale, T.thStaleZone), {

@@ -948,6 +948,13 @@ export const TX = {
     stale: ['À reconstruire', 'To rebuild', 'Neu zu bauen', 'Por reconstruir'],
     // SOG-0370 : la raison réelle d'un pays « périmé » est un fichier qui attend dans Téléchargements (non constructible) : l'étape qui BLOQUE se dit, pas « à reconstruire »
     waiting: ['Un fichier à prendre', 'A file to take', 'Eine Datei zu übernehmen', 'Un archivo por tomar'],
+    // SOG-0823 : il ne manque que des documents à lire avec l'EAD : l'ÉTAT, la pastille et la ligne de la liste nomment ce qui manque
+    eadDocs: ['Des documents à lire avec l’EAD', 'Documents to read with the EAD', 'Dokumente mit dem EAD zu lesen',
+      'Documentos por leer con el EAD'
+    ],
+    eadDocsShort: ['des documents à lire avec l’EAD', 'documents to read with the EAD', 'Dokumente mit dem EAD zu lesen',
+      'documentos por leer con el EAD'
+    ],
     staleShort: ['à reconstruire', 'to rebuild', 'neu zu bauen', 'por reconstruir'],
     neverShort: ['jamais construit', 'never built', 'nie erstellt', 'nunca construido'],
     staleShort: ['à reconstruire', 'to rebuild', 'neu zu bauen', 'por reconstruir'],
@@ -1562,6 +1569,10 @@ export const TX = {
     dlNone: ['rien à télécharger', 'nothing to download', 'nichts herunterzuladen', 'nada que descargar'],
     dlUnread: ['non lu', 'not read', 'nicht gelesen', 'sin leer'],
     dlNot: ['pas encore téléchargé', 'not downloaded yet', 'noch nicht heruntergeladen', 'aún no descargado'],
+    // SOG-0823 (B1) : un poste qui lit la base publiée, rien à faire : la source absente le dit, sans appel (le mot : zx.twAbsent)
+    dlPublished: ['ce poste lit la base publiée', 'this workstation reads the published base',
+      'dieser Rechner liest die veröffentlichte Basis', 'este equipo lee la base publicada'
+    ],
     why: {
       'older-than-cycle': ['plus ancien que le cycle en vigueur', 'older than the cycle in force', 'älter als der gültige Zyklus',
         'más antiguo que el ciclo vigente'
@@ -3313,11 +3324,6 @@ export const TX = {
     waitsFile: ['Ce pays attend un fichier : prenez-le d’abord.', 'This country waits for a file: take it first.',
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
-    waitsFileZone: ['Cette zone attend un fichier : prenez-le d’abord.',
-      'This zone waits for a file: take it first.',
-      'Diese Zone wartet auf eine Datei: holen Sie sie zuerst.',
-      'Esta zona espera un archivo: tómelo primero.'
-    ],
     // SOG-0745 : un pays dont la source se lit par le geste EAD : la mise à jour ne la lit jamais ; le geste est plus bas, sur la fiche
     // SOG-0746 : un pays dont le paquet se prend au geste de la fiche : la mise à jour n'y prend jamais rien ; le geste est plus bas, sur la fiche
     waitsPkg: ['La prise du paquet est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
@@ -3743,6 +3749,7 @@ export const TX = {
     twTodo: ['à faire', 'to do', 'zu tun', 'por hacer'],
     twNo: ['en échec', 'failed', 'fehlgeschlagen', 'fallido'],
     twNa: ['sans objet', 'not applicable', 'nicht zutreffend', 'no aplicable'],
+    twAbsent: ['absent du poste', 'not on this workstation', 'nicht auf diesem Rechner', 'ausente del puesto'],
     twTake: ['à prendre', 'to take', 'zu übernehmen', 'por tomar'],
     twDeposit: ['déposé', 'deposited', 'hinterlegt', 'depositado'],
     pubWaitBuild: ['pas encore possible : ce pays n’est pas construit', 'not possible yet: this country is not built',
@@ -4184,6 +4191,12 @@ export const TX = {
       'EAD access to configure: without it, “Update this country” does not read {s}.',
       'EAD-Zugang einzurichten: Ohne ihn liest „Dieses Land aktualisieren“ {s} nicht.',
       'Acceso EAD por configurar: sin él, «Actualizar este país» no lee {s}.'
+    ],
+    // SOG-0823 (B2) : à jour, mais construit à un cycle qui n'est plus celui en vigueur : jamais « cycle en cours »
+    freshOlder: ['Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle.',
+      'Nothing to do: no newer source is known, read by the current version.',
+      'Nichts zu tun: keine neuere Quelle bekannt, von der aktuellen Version gelesen.',
+      'Nada que hacer: no se conoce ninguna fuente más reciente, leído por la versión actual.'
     ],
     fresh: ['Rien à faire : cycle en cours, lu par la version actuelle.', 'Nothing to do: cycle in force, read by the current version.',
       'Nichts zu tun: gültiger Zyklus, von der aktuellen Version gelesen.',
