@@ -263,7 +263,7 @@ export function progressHtml(zone) {
       .pgAgainZone)) : tt({
       pick: T.pgPick,
       download: T.pgDl,
-      build: z.reread ? byZone(zone, TX.gn.pgReread, TX.gn.pgRereadZone) : byZone(zone, T.pgBuild, T.pgBuildZone)
+      build: z.reread ? TX.gn.pgReread : byZone(zone, T.pgBuild, T.pgBuildZone)
     } [phase] || byZone(zone, T.pgStatus, T.pgStatusZone))) + (z.reread ? '' :
       view); // la relecture ne reprend pas l'étape « Construction » du lanceur : elle dit son mot
     m = t.steps.length;

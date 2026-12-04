@@ -650,7 +650,8 @@ export function downloadTick(id, item, z) {
   // l'ENR 3.2 de Belgique : le lanceur dit les jeux déposés (en vigueur, publié à l'avance), la ligne les juge à la date du jour (SOG-0541)
   const be = id === BE_SOURCE ? beTick(item) : null;
   if (be) return tickHtml('download', be.sign, be.text);
-  if (absentOnPublished(id, item, z)) return tickHtml('download', 'na', tt(T.dlPublished), 'twAbsent', SIGN_OF.muted);
+  if (absentUnused(id, item, z)) return tickHtml('download', 'na', tt(z.builtAt ? T.dlBuiltWithout : T.dlPublished), 'twAbsent', SIGN_OF
+    .muted);
   // un dépôt à la main n'a pas d'édition : « déposé le …, édition non connue », jamais « fait » ni « à jour » (SOG-0368)
   if (d?.datedBy === 'file') return tickHtml('download', 'todo', tt(T.depositedUnknown, {
     d: dateOf(d.deposited || d.at)
@@ -686,10 +687,10 @@ export function downloadTick(id, item, z) {
   // « non lu » ne se dit que si l'état n'a PAS été lu (base/status absent ou en échec : S.status vide) ; un état lu qui ne dit rien de cette source (prise seule par le lanceur) : pas de case « téléchargé », jamais « non lu » à côté de « À jour » (SOG-0741)
   return S.status ? '' : tickHtml('download', 'na', tt(T.dlUnread));
 }
-/** SOG-0823 (B1) : une source absente d'un poste qui n'a rien construit et lit la base publiée, sans rien à faire sur la fiche : elle ne l'appelle pas (sa case le dit, le bord de son bloc est neutre) ; une fiche qui la
- *  téléchargera garde « (à faire) ». */
-function absentOnPublished(id, item, z) {
-  if (z?.state !== 'up-to-date' || z.builtAt || (z.gains?.update || []).some(g => !g.source || g.source === id) || id === BE_SOURCE &&
+/** SOG-0823 (B1) : une source que le lanceur prend, absente du poste, sur un pays à jour où rien ne la prendrait (« Mettre à jour » saute un pays à jour ; aucun gain ne la nomme) : sa case dit qu'elle n'est pas là et pourquoi
+ *  (le poste lit la base publiée, ou le pays est construit sans elle), jamais « (à faire) », et le bord de son bloc est neutre. */
+function absentUnused(id, item, z) {
+  if (z?.state !== 'up-to-date' || (z.gains?.update || []).some(g => !g.source || g.source === id) || id === BE_SOURCE &&
     beTick(item)) return false;
   const d = item?.download;
   if (d?.state) return d.datedBy !== 'file' && d.state === 'missing' && item.why === 'not-downloaded';
@@ -936,7 +937,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     false, // SOG-0772 R3 : avec un compte configuré, l'EAD d'abord, le dépôt à la main ensuite
     handUi = reg === 'hand' || reg === 'package' || (reg === 'ead' && M.isEadDeposit(id)) || (fb && (!!failOf(zone, id) || ds !==
       'done')), // un repli ne s'ouvre qu'après un échec, ou tant qu'aucune prise n'a réussi
-    tone = absentOnPublished(id, item, z) ? 'muted' : item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds ===
+    tone = absentUnused(id, item, z) ? 'muted' : item?.rank === 'secondary' ? ds === 'done' || ds === 'late' ? 'ok' : 'muted' : ds ===
     'done' ? item?.download?.datedBy ===
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
@@ -1047,7 +1048,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       }) : '']];
     } else if (plan.pkg.includes(id))[off, why] = [true, ['waits-pkg', tt(T
       .waitsPkg)]]; // SOG-0746 : la prise du paquet est le geste de la fiche, jamais celui de « Mettre à jour »
-    else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(byZone(id, T.waitsTick, T.waitsTickZone))], true];
+    else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
     else line = tt(T.doLine, {
       l: [plan.fetch.includes(id) ? tt(T.doDl) : '', plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean).join(', ')
     });
@@ -1074,10 +1075,10 @@ function gainsBlockHtml(id) {
   const pages = [...bySource.values()].reduce((n, v) => n + v, 0),
     counted = g.update.some(x => x.pages) && pages >= 2;
   // SOG-0772 : le gain d'une source sous licence personnelle NON déclarée ne s'apporte pas par une relecture : la phrase existante de la coche, son lien, AUCUN bouton « Relire » (aucun mot neuf)
-  const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(byZone(id, TX.cwb.waitsTick, TX.cwb.waitsTickZone)))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
+  const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(TX.cwb.waitsTick))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
   return `<div class="d-upd d-gains" data-sheet-update data-gains>
     ${tick}
-    ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(byZone(id, T.btnRedo, T.btnRedoZone)))}</button></p></div>` : ''}
+    ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(T.btnRedo))}</button></p></div>` : ''}
     ${g.update.length ? `<div class="d-gain" data-gain="update"><p><b>${esc(tt(T.updLine, { list: list(g.update) }))}</b></p><p class="f-muted" data-upd-note>${esc(counted ? tt(T.updNotePages, { n: pages }) : tt(T.updNote))}</p><p class="d-verbs"><button type="button"${g.redo.length ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}" data-gain="1">${esc(tt(byZone(id, TX.cwb.update, TX.cwb.updateZone)))}</button></p><p class="f-muted" data-keep>${esc(tt(counted ? T.replaced : T.keep))}</p></div>` : ''}</div>`;
 }
 /** Le téléchargement de ce pays qui vient d'échouer (la fin de « Mettre à jour » le dit) : ce que le site a répondu ; le fichier choisi à la main reste le chemin (la FAA : l'abonnement du cycle, UN fichier). '' sans échec. */
