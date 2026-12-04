@@ -52,7 +52,7 @@ The AIXM author readers are not wired and require renewed security review before
 | Procedure delivery-contract test | Author test-policy fix delivered: explicit Spanish/Polish/Italian allowances and forbidden substitutions are proved. No runtime entry is changed. |
 | Departure header preflight | Author fix delivered: valid normalized runway-scoped headers are counted first; 129 and 9999 headers refuse without invoking the builder. Exact 128 still passes. |
 | LFN page context | Author fix delivered: one copied context per page; 1000-leg accepted and 1000-leg/10000-word output-refusal cases finish within two seconds, with unchanged cumulative charges. |
-| Common coding fixture provenance | Pending: verify synthetic geometry and remove the misleading real-coordinate rotation claim. |
+| Common coding fixture provenance | Fixture replaced with independent synthetic geometry, including a new centre, RF radius/sweep and TF branch. No source coordinate is reused; shared geometry tests prove coherence. |
 | HTML attributes without values | Pending: navaid join and series must not raise TypeError/AttributeError. |
 | Point local names | Pending: preserve point/other explicit names instead of p/profile around point identities in both composed readers. |
 | AirNav ENR 4.4 and ENR 4.1 | Pending: bound malformed-row scanning, retain three PAGES and make the development main consume ENR 4.1. |
