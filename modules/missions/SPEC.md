@@ -226,6 +226,44 @@ crew. V3 reads it as it is and adds to it; the mission file stays immutable.
 - **Exercise**: an operation's participants take off at `h_hour` + their offset (the Z's `exercise.participants`),
   as in V2; the folds open on the same clock. The V3 module reads the Z for its own mission's offset and nothing else.
 
+### 6 bis. From my assigned line to Fuel (SOG-0442) — the hand-over contract
+
+DRAFT, written by Création with Affectation's survey (04/12), **to be validated by the ergonomist before any code, on either side**
+(Missions: `assigned.js` and the list; Fuel: its door, § 4).
+
+- **The address gains no value.** It stays `#fuel?mission=<id>`, plus `&as=<role>` only when the pilot has more than one line
+  for that mission. `role` is in a closed list, `mission` | `convoyage` (the third part of the line's key `mission+pilot+role`, SOG-0443).
+  The address names a choice and never carries data. Fuel finds the line itself, among MY lines only. A forged `as` therefore picks
+  another of my lines for that mission, or none. A forged `mission` picks none.
+- **Several lines for one mission.** There is one line per role. Each row of « Mes missions affectées » has its own « Préparer ce vol »
+  with its `as`. Two V2 lines of the same role (written before the merge rule): the first one by take-off, the order `mine()` already gives.
+- **No line found.** That is: no index, no trigram, not mine, `annulée`, or a take-off more than 12 h past. Fuel then opens exactly as
+  today, from the mission alone (`missionFlight(mission)`), and says nothing more.
+- **One reading function, Création's file.** `lineFor(doc, trigram, missionId, role, now) → { role, registration, type, departure,
+  takeoff, destination } | null` lives in `modules/missions/assigned.js`, which is already in Fuel's `meta.files`. So `frame/lib/mission.js`
+  is not touched, and no other writer is involved. Its bounds are those of `mine()`, tightened:
+  - every key is read by `own()` (an inherited `pilot`, a `__proto__` line: no line);
+  - 5 000 lines at most;
+  - `registration` matches `/^[A-Z0-9-]{2,10}$/` (else ''), `type` matches TYPE, `departure` and `destination` match ICAO;
+  - `takeoff` is an ISO UTC time (else null);
+  - every text is escaped where it is shown (Fuel's rule, `esc`).
+- **When Fuel pre-fills, and what.** Only in the gesture that creates the flight from the mission: the flight is empty, or it is
+  replaced after the frame's question (§ 4 door). Fuel then sets three fields:
+  - the aircraft of that `registration` (the airline's fleet when it is there, else the type's sheet, with the registration);
+  - `route.dep` from `departure`;
+  - `planned_at` from `takeoff`.
+  
+  A prepared flight that the pilot keeps (« Non » to the question) is never touched. Reopening Fuel later never re-reads the line.
+  A started flight is refused, as today.
+- **Questions to the ergonomist**:
+  - **Q1.** Does the line's `departure` win over the mission's `origin`? Today it is only the fallback, § 4. Création recommends that it
+    wins: the line is the order given to THIS crew. The arrival stays the mission's.
+  - **Q2.** What does the flight prepared from a `convoyage` line contain? Création recommends: `departure` → `destination`, without the
+    mission's points, which belong to the mission flight and not to the ferry flight.
+- **The list, same lot** (ergonomist, 04/12). `mine()` gains the stand-by, the ferry leg and the convoy order (`for_pilot`,
+  `destination`). Its crew mates are bounded to eight, with « et {n} autres » beyond, never a silent cut. The list has no state line.
+  It marks « non lu », the word of T3's envelope. Nothing is ever written in the assignment.
+
 ## 7. Out of scope here
 
 Authoring and assignment (CPCO V3), availabilities and the ODV planning, the report's mission families (already in
