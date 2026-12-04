@@ -1294,7 +1294,10 @@
         res(v);
       };
       const key = e => {
-        if (e.key === 'Escape') close(null);
+        if (e.key !== 'Escape') return;
+        // la touche est prise : sans cela, l'écran ouvert dessous la lirait aussi, la fenêtre déjà ôtée
+        e.preventDefault();
+        close(null);
       };
       document.addEventListener('keydown', key);
       document.body.append(m);
