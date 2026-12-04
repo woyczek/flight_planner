@@ -1601,7 +1601,11 @@ caller): its translation comes with the branching (case K1332).
 
 Embedded-symbol capture is proved by running the actual pdf_guard child on an invented PDF containing its own invented TrueType outlines, a printed legend and a distinct map viewport. Tests verify embedded outlines, physical character placement and the pure holding reader, and refusal when the legend is removed without replacing the child or PDF libraries. This proves source graphic capture, not geographic registration, flight centerlines or installed VFR coverage. Optional dependencies remain subject to the declared version gate; nothing is installed by the test.
 
+### Valueless HTML attributes
+
 In Annex-15 HTML navaid/series reading, an id or class attribute present without a value is absent evidence. It is normalized to an empty string before matching/splitting; it cannot supply a navaid identity, route table or point/leg role. Such markup must not raise TypeError or AttributeError. Existing bounded unknown/refusal handling and valid-value semantics remain unchanged; invented valueless-attribute cases prove both readers.
+
+### Bounded AirNav source replay
 
 AirNav ENR 4.4 scanning is bounded to 4000000 input characters, a point-row opening suffix of 2048 characters and 64000 content characters per point row. A recognized unfinished, nested or oversized row refuses by ValueError; it cannot search the remaining page once per opening and cannot return a partial point list. Invented exact/one-over and repeated-unclosed-row cases bound the work. The development main retains the ENR 4.4, 3.3 and 4.1 PAGES tuple and passes the navaid page to conversion. Its source bytes and public URL/digest manifests stay under data/local/airnav-eaip; existing bytes are preferred, network refresh is explicit, each response is bounded to 4000000 bytes and previous captured blobs remain. Datum/reference facts must be supplied explicitly; the tool invents none and does not install its replay output. Normal AeroDB intake remains separate.
 
