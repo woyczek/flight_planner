@@ -30,10 +30,13 @@
    *  « 1000 FT ABOVE GND », « 3000 FT STD », « 1 000 FT AMSL » ne sont pas lus en entier, ils sont rendus tels quels — jamais une
    *  référence supposée. */
   const RAW = 40;
+  /** SOG-0815 : la marque d'un niveau non lu, écrite ici une seule fois (un plafond vide, un niveau de voie non lu à côté d'un niveau
+   *  lu) : jamais « SFC » ni « UNL », qui seraient des niveaux. */
+  const UNREAD = '?';
 
   function limitText(v, upper) {
     const t = String(v ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
-    if (!t) return upper === true ? '?' : 'SFC';
+    if (!t) return upper === true ? UNREAD : 'SFC';
     if (/^(SFC|GND)$/.test(t)) return 'SFC';
     if (/^(UNL|UNLTD|UNLIMITED)$/.test(t) || /^FL\s*999$/.test(t)) return 'UNL';
     let m = /^FL\s*(\d{1,3})$/.exec(t);
@@ -65,6 +68,7 @@
   }
 
   globalThis.SogVlimit = Object.freeze({
+    UNREAD,
     limitText,
     pair,
     boundText

@@ -3947,6 +3947,74 @@ def d363(c):
     c.wait(700)
     c.shot(f'D363_standard_{c.width}_fr_upper_airways.png')
 
+
+# ------------------------------------------------------------------------------------------------------ D366
+_D366_LON = lambda k: -0.5 + k * 0.444  # 0.5°W … 0.83°E: no space of the common base covers an airway there (measured)
+
+
+def _d366_flight():
+    """P1 → P4 along 45°N, 0.5°W … 0.83°E, level 8 000 ft (the first leg of _awy_flight, cut in three)."""
+    f = flight()
+    f['route'] = {'text': 'P1 P2 P3 P4', 'dep': '', 'arr': '', 'points': [{'id': f'P{i + 1}', 'lat': 45.0, 'lon': _D366_LON(i)} for i in range(4)]}
+    f['level'] = {'ft': 8000}
+    return f
+
+
+def _d366_segs():
+    """The route of _d366_flight follows three airways: AW1 with both levels (6 500 – 19 500 ft), UX7 with none, AW2 with its floor only
+    (6 500 ft). Off the route (45.3°N), two airways with one level read: AW4 (floor 6 500 ft) and AW5 (ceiling FL315)."""
+    lon = _D366_LON
+    on = [{'route': rt, 'a': {'id': f'P{i + 1}', 'lat': 45.0, 'lon': lon(i)}, 'b': {'id': f'P{i + 2}', 'lat': 45.0, 'lon': lon(i + 1)},
+           'nm': 19.0, **lv} for i, (rt, lv) in enumerate([('AW1', {'lower': 6500, 'upper': 19500}), ('UX7', {}), ('AW2', {'lower': 6500})])]
+    off = [{'route': rt, 'a': {'id': f'Q{i + 1}', 'lat': 45.3, 'lon': lon(i)}, 'b': {'id': f'Q{i + 2}', 'lat': 45.3, 'lon': lon(i + 1)},
+            'nm': 19.0, **lv} for i, (rt, lv) in enumerate([('AW4', {'lower': 6500}), ('AW5', {'upper': 31500})])]
+    return on + off
+
+
+@case('D366', 'An airway has a block on the profile only if both its levels are read; its tooltip writes a level not read beside a read '
+      'one « ? », never « SFC » nor « UNL »', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, phone=False,
+      rule='SOG-0815 (the ergonomist, 4 Dec 2026): a level not read is neither the surface nor unlimited. On the profile, a block of an '
+           'airway is drawn only when its floor AND its ceiling are read (MapsRender.awLevel: empty, 0 or unreadable is not read); in '
+           'the tooltip of an airway, a level not read beside a read one is the mark of the common writer of vertical limits '
+           '(frame/lib/vlimit.js, « ? »)')
+def d366(c):
+    c.open('maps', docs=fdocs(_d366_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False,
+           airfields=True, airways=_d366_segs(), wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.airway))", timeout=15000,
+            what='the profile with the airway blocks')
+    awy = c.js("() => [...new Set(window.__mp.S.prof.crossed.filter(x => x.a.airway).map(x => x.a.name))].sort()")
+    c.eq(awy, ['AW1'], 'only the airway whose two levels are read has a block: not UX7 (no level), not AW2 (its floor only) '
+         '(red before: UX7 drawn from SFC to UNL, AW2 from FL065 to UNL)', what='airway blocks')
+    c.shot(f'D366_standard_{c.width}_fr_profile_levels_read.png')
+    # the tooltips of the two airways with one level read, off the route
+    c.js("async () => { window.__tips = await import('/modules/maps/tips.js'); return true }")
+    hook_map(c)
+    got = {}
+    for route, k in (('AW4', 0), ('AW5', 1)):
+        c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.15], zoom: 9.4 }); return true }", _D366_LON(k) + 0.222)
+        c.wait(900)
+        got[route] = c.js("(r) => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === r); return h ? window.__tips.tipAt(h.x, h.y) "
+                          ": null }", route)
+    line = lambda r: ' | '.join(got[r]) if got.get(r) else ''
+    c.ok('FL065|?' in line('AW4') and 'SFC' not in line('AW4') and 'UNL' not in line('AW4'), f'{got}',
+         'the floor read, the ceiling not: « FL065|? » (red before: « FL065|SFC »)')
+    c.ok('?|FL315' in line('AW5') and 'SFC' not in line('AW5') and 'UNL' not in line('AW5'), f'{got}',
+         'the ceiling read, the floor not: « ?|FL315 » (red before: « SFC|FL315 »)')
+    # the capture: the hover of AW4 open
+    c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.15], zoom: 9.4 }); return true }", _D366_LON(0) + 0.222)
+    c.wait(900)
+    p = c.js("""() => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === 'AW4'), r = window.__mp.S.box.getBoundingClientRect();
+      return h ? [r.left + h.x, r.top + h.y] : null }""")
+    if p:
+        c.page.mouse.move(p[0] + 30, p[1] + 30)
+        c.page.mouse.move(p[0], p[1], steps=4)
+    c.wait(700)
+    c.shot(f'D366_standard_{c.width}_fr_one_level_tip.png')
+
+
 @case('D120', 'Ground panel: no button to read OpenStreetMap; without a file it says to read the aerodrome’s procedures (with the link), with a file it says when it was read', 'D',
       tags=('maps',), designs=('standard',), night=False, phone=False,
       rule='V3 spec 10.40 (SOG-0135): the ground is read with the procedures (AeroDB’s lot), not by a button of the Map; the panel of an aerodrome without a file says « Read the procedures to get the ground » with a link to Fuel’s procedures (dep / arr), the panel of one with a file says « Ground read with the procedures of <date> »')
