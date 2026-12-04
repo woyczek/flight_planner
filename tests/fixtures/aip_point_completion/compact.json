@@ -1,0 +1,41 @@
+{
+  "profile": {
+    "id": "modelpoints",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points"
+    ],
+    "rank": "primary",
+    "cadence": "airac",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelpoints_{effective}_{deposit}.geojson",
+    "reader": "compact_point_notes",
+    "cases": [
+      "K738",
+      "K739"
+    ],
+    "layout": {
+      "parts": [
+        "4.4"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 section 3, invented edition 2030-01-02"
+    }
+  },
+  "texts": [
+    "AIP XLAND\nModel AIS\nENR 4.4 - 1\nENR 4.4 Name-Code Designators for Significant Points\n1. IFR Significant Points\nName Code\nDesignator\nCoordinates A TS  R ou te  o r Oth er\nRoute\nFRA relevance\nE= Horizontal Entry\nPoint\nX= Horizontal Exit Point\nA= Arrival Connecting\nPoint\nD= Departure Connecting\nPoint\nI = Intermediate Point\nRemarks / Usage\nABCDE 450000N 0100000E Z800 (EXI) Only available for invented local traffic.\nConditional use is retained here.\nFGHIJ 450100N 0100000E Z800, Z801,\nZ802 (I)\n02 JAN 30\nAIRAC AMDT 01/30",
+    "AIP XLAND\nModel AIS\nENR 4.4 - 2\nKLMNO 450200N 0100000E N/A (I)\nName Code\nDesignator\nCoordinates A TS  R ou te  o r Oth er\nRoute\nFRA relevance\nE= Horizontal Entry\nPoint\nX= Horizontal Exit Point\nA= Arrival Connecting\nPoint\nD= Departure Connecting\nPoint\nI = Intermediate Point\nRemarks / Usage\n02 JAN 30\nAIRAC AMDT 01/30"
+  ]
+}

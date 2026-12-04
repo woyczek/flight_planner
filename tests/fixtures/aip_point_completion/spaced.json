@@ -1,0 +1,41 @@
+{
+  "profile": {
+    "id": "modelpoints",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points"
+    ],
+    "rank": "primary",
+    "cadence": "airac",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelpoints_{effective}_{deposit}.geojson",
+    "reader": "spaced_designators",
+    "cases": [
+      "K738",
+      "K739"
+    ],
+    "layout": {
+      "parts": [
+        "4.4"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 section 3, invented edition 2030-01-02"
+    }
+  },
+  "texts": [
+    "© Model AIS\nLUFTFAHRTHANDBUCH MODELLAND\nAIP XLAND\nENR 4.4 NAME-CODE DESIGNATORS FOR\nSIGNIFICANT POINTS\nLegend for FRA relevance: invented glossary.\nNAME-CODE\nDESIGNATOR COORDINATES ATS ROUTE OR OTHER ROUTE\nREMARKS\nincluding supplementary\ndefinition of positions\n12 3 4\nABCDE 45 00 00.0 0N 010 00 00.00E Z810 FRA(I): FL200 and ABV\nFRA(E): only by invented condition.\nFGHIJ 45 01 00.00N 010 00 00.00E Z810, Z811\nENR 4.4-1\n12 NOV 2026\nAMDT 005",
+    "© Model AIS\nLUFTFAHRTHANDBUCH MODELLAND\nAIP XLAND\nKLMNO 45 02 00.00N 010 00 00.00E\nNAME-CODE\nDESIGNATOR COORDINATES ATS ROUTE OR OTHER ROUTE\nREMARKS\nincluding supplementary\ndefinition of positions\n12 3 4\nENR 4.4-2\n12 NOV 2026\nAMDT 005"
+  ]
+}

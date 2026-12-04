@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "compact.json",
+    "reference": "Page inventée, sur le modèle de listes ENR 4.4 des AIP danois et autrichien, coordonnées compactes ou espacées et remarques repliées. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "spaced.json",
+    "reference": "Page inventée, sur le modèle de listes ENR 4.4 des AIP danois et autrichien, coordonnées compactes ou espacées et remarques repliées. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "vfr-subsection.json",
+    "reference": "Page inventée, sur le modèle de listes ENR 4.4 des AIP danois et autrichien, coordonnées compactes ou espacées et remarques repliées. Aucune valeur n'est réelle."
+  }
+]
