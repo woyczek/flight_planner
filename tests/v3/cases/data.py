@@ -15149,3 +15149,43 @@ def k1304(c):
     got = norm(c.text('[data-sheet=fr] [data-gain=redo] p'))
     c.eq(got, norm(said[i4].format(names[i4] + ', ' + hours[i4])), 'the words of the two lines of the hours once, the other gain beside them', what='line')
     c.check_errors()
+
+
+# SOG-0811, in clear: what a sheet says of its sources on a device without the launcher
+_L224_BARE = {'fr': 'Ces sources se lisent sur le poste, avec le lanceur.', 'en': 'These sources are read on the workstation, with the launcher.',
+              'de': 'Diese Quellen werden auf dem Rechner gelesen, mit dem Starter.', 'es': 'Estas fuentes se leen en el equipo, con el lanzador.'}
+_L224_MORE = {'fr': 'D’autres sources se lisent sur le poste, avec le lanceur.', 'en': 'Other sources are read on the workstation, with the launcher.',
+              'de': 'Weitere Quellen werden auf dem Rechner gelesen, mit dem Starter.', 'es': 'Otras fuentes se leen en el equipo, con el lanzador.'}
+_L224_SHEET = """z => { const s = document.querySelector(`[data-sheet="${z}"]`); if (!s) return null;
+  const say = q => [...s.querySelectorAll(q)].map(e => e.textContent.trim());
+  return { bare: say('[data-sheet-nosource]'), more: say('[data-sheet-more]'), sources: s.querySelectorAll('[data-sheet-source]').length,
+    after: (m => !!m && !!m.previousElementSibling && m.previousElementSibling.matches('[data-sheet-source]'))(s.querySelector('[data-sheet-more]')) }; }"""
+
+
+def _l224_sheet(c, zone):
+    c.js("z => document.querySelector(`[data-wmap] path[data-zone=\"${z}\"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }))", zone)
+    c.until(f"() => !!document.querySelector('[data-sheet=\"{zone}\"] h4.d-sh')", timeout=8000, what=f'the sheet of {zone}')
+    c.wait(300)
+    return c.js(_L224_SHEET, zone)
+
+
+@case('L224', 'Données without the launcher: the sheet of a country with no catalogue card says its sources are read on the workstation with the launcher, never that none is known; a sheet that lists sources '
+      'says under its list that others are read there; with the launcher neither line is written', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0811 (the ergonomist, 4 Dec 2026): « Ces sources se lisent sur le poste, avec le lanceur. » (one sentence for the two headings, countries and zones) in place of « Aucune source de fichier n’est '
+           'connue pour ce pays. »; under the list of the others, « D’autres sources se lisent sur le poste, avec le lanceur. »')
+def l224(c):
+    lang = c.lang
+    c.open('data', docs=LEVEL3, wait=False, app='maintenance')          # served files only: no launcher
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn')
+    c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 150", timeout=30000, what='the world map')
+    for zone, whose in (('br', 'a country no card names'), ('lt', 'Lithuania, whose source has no catalogue card naming the country'), ('nat', 'the NAT area, a zone and not a country')):
+        got = _l224_sheet(c, zone)
+        c.eq((got['bare'], got['more'], got['sources']), ([_L224_BARE[lang]], [], 0), f'{whose}: these sources are read on the workstation, with the launcher', what=str(got))
+        if zone in ('lt', 'nat') and lang == 'fr':
+            c.shot(f'L224_{c.width}_fr_{zone}.png')
+    got = _l224_sheet(c, 'se')
+    c.eq((got['bare'], got['more'], got['sources'] > 0, got['after']), ([], [_L224_MORE[lang]], True, True), 'a sheet that lists sources: right under its list, that others are read on the workstation', what=str(got))
+    _l102_open(c)                                                      # the same screen with the launcher
+    got = _l224_sheet(c, 'fr')
+    c.eq((got['bare'], got['more'], got['sources'] > 0), ([], [], True), 'with the launcher neither line is written', what=str(got))
