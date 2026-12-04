@@ -11,6 +11,9 @@ import hashlib
 import re
 from proc_se import detect as detect_se_coding, parse as parse_se_coding
 from proc_inline_tab import detect as detect_serial_inline, parse as parse_serial_inline
+from proc_ils_segments_annex import detect as detect_ils_segments_annex, read as read_ils_segments_annex
+from proc_named_rnp_annex import detect as detect_named_rnp_annex, read as read_named_rnp_annex
+from proc_rnp_metric_rows import detect as detect_rnp_metric, read as read_rnp_metric
 from collections import namedtuple
 
 
@@ -1413,6 +1416,11 @@ LAYOUTS = [
     Layout('it-app', lambda rows: any('TABULAR' in r.replace(' ', '').upper() for r in rows[:3]) and any(re.search(r'(?i)^(?:ILS|LOC).*RWY\s*\d{2}', r) for r in rows[:5]), parse_it_app, frozenset(), None, False),
     Layout('es-prose', lambda rows: any('ESPAÑA' in r.upper() for r in rows[:6]) and any(r.startswith('SALIDA ') for r in rows), parse_es_prose, frozenset(), None, False),
     Layout('serial-inline', detect_serial_inline, parse_serial_inline, frozenset(), None, False, kind_hint=True, positions='required'),      # avant icao-tab, qui la reconnaîtrait aussi ; build_pdf_dir la lit par ses CELLULES (proc_serial_read)
+    # the approach forms of the author that carry their own coordinate appendix (Italy): before icao-tab, which recognises their pages and reads nothing; they place their own points,
+    # from an appendix that prints its datum WGS84, never from the free list; not read optically (proc_ocr does not apply the rules of a refused page)
+    Layout('named-rnp-annex', detect_named_rnp_annex, read_named_rnp_annex, positions='required', own_positions=True),
+    Layout('ils-segments-annex', detect_ils_segments_annex, read_ils_segments_annex, positions='required', own_positions=True),
+    Layout('rnp-metric', detect_rnp_metric, read_rnp_metric, positions='required', own_positions=True),
     Layout('icao-tab', _detect_icao_tab, parse_icao_tab, frozenset(), None, False, kind_hint=True),
     Layout('de-route', _detect_de_route, parse_de_route, frozenset(), None, False, 'magnetic'),
     # empreintes des en-têtes vus (cycle AIRAC 2026-10-01, pages de LFBD, LFAV, LFBO et LFPO ; cycle 2026-10-29, LFPG : colonne « Nav Spec » des SID 08 / 09, identifiant de procédure vide, pages INA et FNA à cellules espacées, toutes lues ; mêmes colonnes, une faute (« Identifcation »), des mots coupés (« V er ti ca l ») ou une colonne « NAV Spec »)

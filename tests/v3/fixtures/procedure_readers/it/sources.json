@@ -6,5 +6,17 @@
   {
     "fixture": "it_lizb.rows.txt",
     "reference": "Page inventée, sur le modèle de l'AIP d'Italie (ENAV), AD 2, tables de description en tableau d'une approche ILS. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "it_named_rnp_annex.rows.txt",
+    "reference": "Page inventée, sur le modèle de l'AIP d'Italie, AD 2, codage RNP nommé et annexe DMS. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "it_ils_segments_annex.rows.txt",
+    "reference": "Page inventée, sur le modèle de l'AIP d'Italie, AD 2, segments RNAV avant et après une finale ILS et annexe DMS. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "it_rnp_metric.rows.txt",
+    "reference": "Page inventée, sur le modèle de l'AIP d'Italie, AD 2, codage RNP avec caps vrais sur la ligne et TCH en mètres. Aucune valeur n'est réelle."
   }
 ]

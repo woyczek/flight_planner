@@ -16,7 +16,7 @@ Rules covered
     ENR 4.4 (`tools/aip/spaced_point_cells.py`, nothing registers it). K1330 the compact, symbol and spaced tables with explicit NIL sections
     (`tools/aip/readers/table_sections.py`, no profile names it).
   * K1333 to K1352 the author's files of the procedure readers of group 1 (serial coding, named RNP, RNAV/ILS segments, metric RNP, significant-point STAR,
-    departure prose constraints, the datum of an appendix, the delivery contract); nothing registers these readers. K1333, K1334 and K1352 hold the bounds and
+    departure prose constraints, the datum of an appendix, the delivery contract); when taken in, nothing registered these readers (the three Italian forms with an appendix are branched since, case K1357). K1333, K1334 and K1352 hold the bounds and
     what is NOT wired.
 """
 import re
@@ -155,7 +155,7 @@ def ka_named_rnp(c):
     run(c, 'test_proc_named_rnp.py', 18)
 
 
-@case('K1336', 'Author tests, as written: the named RNP coding with its coordinate appendix (not registered)', 'K', static=True,
+@case('K1336', 'Author tests, as written: the named RNP coding with its coordinate appendix (branched for Italy)', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Named RNP coding with its coordinate appendix »; invented pages only')
 def ka_named_rnp_annex(c):
     run(c, 'test_proc_named_rnp_annex.py', 23)
@@ -185,7 +185,7 @@ def ka_ils_rnav_segments_review(c):
     run(c, 'test_proc_ils_rnav_segments_review.py', 3)
 
 
-@case('K1341', 'Author tests, as written: the RNAV/ILS segments with their appendix (not registered)', 'K', static=True,
+@case('K1341', 'Author tests, as written: the RNAV/ILS segments with their appendix (branched for Italy)', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « RNAV/ILS segments with an appendix »; invented pages only')
 def ka_ils_segments_annex(c):
     run(c, 'test_proc_ils_segments_annex.py', 20)
@@ -197,7 +197,7 @@ def ka_ils_segments_annex_review(c):
     run(c, 'test_proc_ils_segments_annex_review.py', 3)
 
 
-@case('K1343', 'Author tests, as written: the inline-course RNP coding with metric TCH (not registered)', 'K', static=True,
+@case('K1343', 'Author tests, as written: the inline-course RNP coding with metric TCH (branched for Italy)', 'K', static=True,
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Inline-course RNP coding with metric TCH »; invented pages only')
 def ka_rnp_metric_rows(c):
     run(c, 'test_proc_rnp_metric_rows.py', 25)

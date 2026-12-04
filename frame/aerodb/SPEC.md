@@ -1034,6 +1034,16 @@ Three different things, each said its own way. **The caller never reads the text
 - **A layout that judges its own positions** (`own_positions` of its entry in `LAYOUTS`; false for every layout registered on 4 December 2026): the builder never fills its points from the free coordinate list of the aerodrome (`waypoint_coords`, `coords_from: 'liste'`), which reads no datum. A point that its reader did not place stays without position; with `positions: required` its record is « doubt », code `unresolved`.
 - **What is built**: the builder keeps `partial` on the record, marks the record for `cells`, judges the bounds of `refused` and counts the page. No registered reader emits `cells` or `refused` yet.
 
+### Branched: the Italian approach forms with their coordinate appendix (4 December 2026, case K1357)
+
+Three modules of an author are branched: the layouts `named-rnp-annex` (`proc_named_rnp_annex`), `ils-segments-annex` (`proc_ils_segments_annex`) and `rnp-metric` (`proc_rnp_metric_rows`) of `LAYOUTS`, and the entry `ead-it` of the register names them beside `it-app`.
+
+- **Place and fields**: before `icao-tab`, which recognises their pages and reads nothing from them; `positions: required`; `own_positions` (their points come from the appendix of the same page, which must print WGS84; never from the free coordinate list); not `ocr_readable`.
+- **A refused page** (an identity printed twice, two datums that contradict, a bound exceeded) is refused alone, page code `refused`; a route recognised and not returned leaves the page not counted as read (« What a procedure reader did not keep »).
+- **What the pilot receives**: approaches to check from pages that gave nothing. Each record carries `partial` (what is not interpreted; for the RNAV/ILS segments the final path, left as a gap): it is shown as read in part and its path is not traced, as for the other partial records.
+- **The register**: the kinds of Italy do not change (approaches, already declared for `it-app`), nor does the progress of the readers. The invented pages of the author are copied in `tests/v3/fixtures/procedure_readers/it/`; the tests of the author keep reading theirs.
+- **Not branched**: the two forms without an appendix (`proc_named_rnp`, `proc_ils_rnav_segments` on their own), which place no point; the STAR rows (`proc_rnp_star_rows`).
+
 ### Who writes what
 
 - **The AUTHOR of a reader delivers NEW files, or the correction of a module that is theirs, made from its version on `v3`; plus the section of this SPEC that states the contract of the module and its CHANGELOG line under the current title; no generated file and no line of registration.** The new files are the module of the reader (for a route family also the profile of the State and its case file, as in « What a State adds »), its invented pages and its tests. A generated file is never delivered: the help bundle `apps/aide/docs_bundle.js` is one, and it would conflict at every rebase (AeroDB regenerates it when the files are taken in). **The author registers nothing**: no import, no entry of `LAYOUTS`, no line of `TABLE` or of `CASE_FILES`, no entry of a register, no line in any other existing file of code, of cases or of tables.

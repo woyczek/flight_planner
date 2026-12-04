@@ -61,7 +61,7 @@ READERS = (
     _ead('ead-ge', ('ge-coding',), ('ge',), ('UG',), 'Georgia'),
     _ead('ead-am', ('am-coding',), ('am',), ('UD',), 'Armenia', ('am',), ('STAR',)),
     _ead('ead-ie', ('ei-coding',), ('ie',), ('EI',), 'Ireland', ('ie',), ('SID', 'STAR')),
-    _ead('ead-it', ('it-app',), ('it',), ('LI',), 'Italy', ('it',), ('IAC',)),
+    _ead('ead-it', ('it-app', 'named-rnp-annex', 'ils-segments-annex', 'rnp-metric'), ('it',), ('LI',), 'Italy', ('it',), ('IAC',)),
     _ead('ead-es', ('es-prose',), ('es',), ('LE', 'GC', 'GE'), 'Spain', ('es',), ('SID',)),
     _ead('ead-de', ('de-route',), ('de',), ('ED',), 'Germany', ('de',), ('STAR',)),
     # a PAIR: the coding table prints no position, the coordinate table of the aerodrome gives them (proc_serial_read); without the reader of that annex the kinds are « started »

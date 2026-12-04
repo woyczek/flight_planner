@@ -2836,7 +2836,8 @@ def k29(c):
     c.ok(all(callable(e.detect) and e.tolerances in G.TOLERANCES and (e.read is None) == (e.name == 'sia-code') for e in L.LAYOUTS), str(names),
          'every entry detects, names a tolerance of proc_geometry, and only sia-code has no parser here (proc_sia reads it)')
     c.eq((sorted(L.PARSERS), sorted(L.OCR_LAYOUTS), sorted(L.NORMALIZERS), sorted(k for k, v in L.KNOWN_FINGERPRINTS.items() if v)),
-         (['am-coding', 'at-coding', 'be-coding', 'de-route', 'ei-coding', 'es-prose', 'ge-coding', 'icao-tab', 'it-app', 'se-coding', 'serial-inline', 'uk-app', 'uk-coding'],
+         (['am-coding', 'at-coding', 'be-coding', 'de-route', 'ei-coding', 'es-prose', 'ge-coding', 'icao-tab', 'ils-segments-annex', 'it-app', 'named-rnp-annex', 'rnp-metric',
+           'se-coding', 'serial-inline', 'uk-app', 'uk-coding'],
           ['am-coding', 'at-coding', 'be-coding', 'ei-coding', 'ge-coding', 'uk-app', 'uk-coding'], ['at-coding', 'be-coding', 'ge-coding', 'uk-app', 'uk-coding'], ['sia-code', 'uk-app']),
          'PARSERS, OCR_LAYOUTS, NORMALIZERS and KNOWN_FINGERPRINTS are derived from the list', what='derived tables')
     c.eq(([e.name for e in L.LAYOUTS if e.kind_hint], [e.name for e in L.LAYOUTS if e.known_names], L.BY_NAME['de-route'].tolerances, L.BY_NAME['uk-app'].tolerances),
