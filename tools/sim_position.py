@@ -8,9 +8,11 @@ Route du lanceur GET /__setup/sim/position ; interroge, dans l'ordre :
      dataref — et une position non vérifiée n'est pas rendue : une position FAUSSE est pire que l'absence de position ;
   2. l'API web de Little Navmap (son serveur web lancé ; port 8965 par défaut) : /api/sim/info, « active » faux sans
      simulateur relié.
-Rend { lat, lon, altFt, aglFt, onGround, headingDeg, trackDeg, gsKt, source: 'xplane' | 'lnm', at } ou None (aucun simulateur, ou lecture non vérifiée). `at` : l'heure de ce passage ; toute position rendue a été lue pendant ce passage avec des id résolus par leur nom. SOG-0447 : aglFt (hauteur au-dessus du sol, pieds), onGround (vrai/faux) et
+Rend { lat, lon, altFt, aglFt, onGround, headingDeg, trackDeg, gsKt, iasKt, source: 'xplane' | 'lnm', at } ou None (aucun simulateur, ou lecture non vérifiée). `at` : l'heure de ce passage ; toute position rendue a été lue pendant ce passage avec des id résolus par leur nom. SOG-0447 : aglFt (hauteur au-dessus du sol, pieds), onGround (vrai/faux) et
 headingDeg (cap VRAI) valent None — INCONNU, jamais 0 ni « en vol » — quand la source ne les donne pas : X-Plane les donne (datarefs y_agl, onground_any, true_psi ; un dataref que cette version
 ne connaît pas = None), Little Navmap : la hauteur sol et « au sol » seulement si son API les porte (sinon None), jamais le cap vrai (son cap est magnétique).
+SOG-0048 : iasKt, la vitesse INDIQUÉE (le Badin) en nœuds entiers, vient de X-Plane seul (indicated_airspeed, en nœuds (à confirmer, voir DECISIONS) ; une valeur négative, vent arrière à l'arrêt, se lit 0 comme sur l'instrument) ;
+inconnue : None, jamais 0. Little Navmap : toujours None.
   · jamais d'appel hors de ce poste : l'hôte est la boucle locale, seuls les ports se règlent (tools/.sim.json, local,
     jamais versionné : { "xplane": 8086, "lnm": 8965 }) ;
   · au plus un passage par seconde : un appel plus rapproché reçoit le résultat du précédent ;
@@ -34,6 +36,8 @@ DATAREFS = {
     'hpath': 'sim/flightmodel/position/hpath',
     'psi': 'sim/flightmodel/position/true_psi',
     'gs': 'sim/flightmodel/position/groundspeed',
+    # SOG-0048 : la vitesse indiquée, en nœuds (à confirmer, voir DECISIONS) ; la vitesse sol est en m/s ; facultatif, comme les deux suivants
+    'ias': 'sim/flightmodel/position/indicated_airspeed',
     # SOG-0447 : la hauteur au-dessus du sol (m) et « une roue au moins au sol » (0 ou 1) ; facultatifs : un X-Plane qui ne les connaît pas rend None, la position reste rendue
     'agl': 'sim/flightmodel/position/y_agl',
     'ground': 'sim/flightmodel/failures/onground_any',
@@ -115,7 +119,7 @@ def xplane(port):
     gs = v.get('gs')
     # route vraie en mouvement ; à l'arrêt (moins de 1 m/s) elle n'a pas de sens : le cap vrai
     track = v.get('hpath') if gs is not None and gs >= 1 and v.get('hpath') is not None else v.get('psi')
-    agl, ground, psi = v.get('agl'), v.get('ground'), v.get('psi')
+    agl, ground, psi, ias = v.get('agl'), v.get('ground'), v.get('psi'), v.get('ias')
     return {
         'lat': lat, 'lon': lon,
         'altFt': None if v.get('elev') is None else round(v['elev'] / 0.3048),
@@ -124,6 +128,7 @@ def xplane(port):
         'headingDeg': None if psi is None else round(psi) % 360,
         'trackDeg': None if track is None else round(track) % 360,
         'gsKt': None if gs is None else round(gs * 1.943844),
+        'iasKt': None if ias is None else max(0, round(ias)),
         'source': 'xplane',
     }
 
@@ -149,6 +154,7 @@ def lnm(port):
         'headingDeg': None,      # son cap est magnétique : le cap vrai est inconnu
         'trackDeg': None if hdg is None else round(hdg) % 360,  # cap magnétique : Little Navmap ne donne pas la route
         'gsKt': None if gs is None else round(gs),
+        'iasKt': None,           # SOG-0048 : le Badin ne vient que de X-Plane
         'source': 'lnm',
     }
 

@@ -10,6 +10,11 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Launcher: the indicated airspeed is read from X-Plane** (SOG-0048; case I77). The simulator position now carries `iasKt`, the
+  indicated airspeed in whole knots, read from one dataref more (`sim/flightmodel/position/indicated_airspeed`, taken as knots: unit not confirmed, see `modules/data/DECISIONS.md`)
+  in the same pass as the position. Unknown is `null`, never 0: an X-Plane that does not know the dataref, or a value that is not a
+  number. A reading below zero (tail wind at a stop) is 0, as on the instrument. Little Navmap always gives `null`. A test launcher
+  started with `--no-sim` still asks no simulator (SOG-0757). The fake X-Plane of I59 knows the new dataref.
 - **Design: tokens and primitives for what the modules wrote by hand** (SOG-0117, lot 0; `frame/design/tokens.css`,
   `primitives.css`; design SPEC § 2 and § 4, DECISIONS): `--sog-accent-wash`, `--sog-accent-tint`, `--sog-shadow-float`,
   `--sog-row-on-bg`, `--sog-row-on-mark`, `.f-ellip`, `.f-bare`, each equal to the value by hand in every design, day and

@@ -4011,7 +4011,7 @@ def i59(c):
                 pos, alt = self.frozen
             else:
                 pos, alt = self.pos, self.alt
-            return {'data': {'latitude': pos[0], 'longitude': pos[1], 'elevation': alt, 'hpath': 90.0, 'true_psi': 90.0, 'groundspeed': 60.0, 'y_agl': 500.0, 'onground_any': 0}[kind]}
+            return {'data': {'latitude': pos[0], 'longitude': pos[1], 'elevation': alt, 'hpath': 90.0, 'true_psi': 90.0, 'groundspeed': 60.0, 'indicated_airspeed': 110.0, 'y_agl': 500.0, 'onground_any': 0}[kind]}
 
     def reset(sim):
         S._down.clear()
@@ -4888,3 +4888,48 @@ def i75(c):
         time.sleep(0.5)
         shutil.rmtree(td, ignore_errors=True)
     c.eq(answers, [204, 204, 204], 'a launcher started with --no-sim answers 204 to /__setup/sim/position, three times', what='launcher answers')
+
+
+@case('I77', 'Launcher, simulator position (SOG-0048): the INDICATED airspeed (iasKt, whole knots) comes from X-Plane alone, read by the same pass as the position; unknown is None, never 0; Little Navmap never gives it', 'I', static=True,
+      rule='SOG-0048 (the ergonomist, 4 Dec): the instrument line in flight needs the indicated airspeed, which tools/sim_position.py did not read: one dataref more, sim/flightmodel/position/indicated_airspeed (taken as knots, unlike the ground speed in m/s; the unit is not confirmed: modules/data/DECISIONS.md), field iasKt of the answer, null when unknown and never 0; a reading below zero (tail wind at a stop) is 0, as on the instrument. Fake X-Plane only: _get is replaced, nothing reaches a simulator')
+def i77(c):
+    import sys
+    sys.path.insert(0, str(c.root / 'tools'))
+    import sim_position as S
+    saved = S._get
+    asked = []
+
+    def fake(values, unknown=()):
+        names = {'sim/flightmodel/position/latitude': 47.1, 'sim/flightmodel/position/longitude': -1.6, 'sim/flightmodel/position/elevation': 609.6,
+                 'sim/flightmodel/position/hpath': 120.0, 'sim/flightmodel/position/true_psi': 123.4, 'sim/flightmodel/position/groundspeed': 72.0, **values}
+        ids = {n: i for i, n in enumerate((n for n in names if n not in unknown), 1)}
+
+        def get(port, path):
+            asked.append(path)
+            if path.startswith('/api/v2/datarefs?'):
+                return {'data': [{'name': n, 'id': i} for n, i in ids.items()]}
+            i = int(path.split('/')[-2])
+            return {'data': next(names[n] for n, k in ids.items() if k == i)}
+        return get
+    ias = 'sim/flightmodel/position/indicated_airspeed'
+    try:
+        S._get = fake({ias: 117.6})
+        r = S.xplane(8086)
+        c.eq((r['iasKt'], r['gsKt']), (118, 140), 'X-Plane: the indicated airspeed is taken as knots, no conversion (117.6 reads 118); the ground speed is still converted from m/s (72 reads 140)', what='x-plane ias')
+        c.ok('filter[name]=' + ias in asked[0], asked[0][:300], 'its id is asked by name in the same pass as the position')
+        S._get = fake({ias: 0.0})
+        c.eq(S.xplane(8086)['iasKt'], 0, 'a measured zero at a stop is 0', what='zero')
+        S._get = fake({ias: -4.2})
+        c.eq(S.xplane(8086)['iasKt'], 0, 'below zero (tail wind at a stop): 0, as the instrument shows', what='negative')
+        S._get = fake({ias: 117.6}, unknown=(ias,))
+        r = S.xplane(8086)
+        c.eq((r['lat'], r['gsKt'], r['iasKt']), (47.1, 140, None), 'an X-Plane that does not know the dataref: the position is still given, the airspeed is None, never 0', what='unknown dataref')
+        for what, value in (('no value', None), ('a text', 'fast'), ('not a number', float('nan')), ('endless', float('inf'))):
+            S._get = fake({ias: value})
+            r = S.xplane(8086)
+            c.eq((r['lat'], r['iasKt']), (47.1, None), f'{what}: the airspeed is None, the position is still given', what=what)
+        S._get = lambda port, path: {'active': True, 'position': {'lat': 47.1, 'lon': -1.6}, 'indicated_altitude': 2000, 'ground_speed': 140, 'heading': 90, 'indicated_speed': 120}
+        r = S.lnm(8965)
+        c.eq(('iasKt' in r, r['iasKt'], r['gsKt']), (True, None, 140), 'Little Navmap: the field is there and None, whatever else it says', what='lnm')
+    finally:
+        S._get = saved
