@@ -15,6 +15,8 @@ import proc_serial_read
 from proc_layouts import amdt_date,BY_NAME, detect_layout, ei_names, fingerprint, KNOWN_FINGERPRINTS, page_date, PARSERS, read_page
 from proc_pdf import PdfTimeout, waypoint_coords
 
+UNRELIABLE = 'lecture non fiable, refusée'      # the page code « refused »: the whole page, or a route that its reader recognised and did not return
+MAX_REFUSED, MAX_REFUSED_NAME = 128, 64         # the bounds of `refused` (SPEC § 5 octies)
 
 
 def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None):
@@ -69,7 +71,21 @@ def records_uk_app(icao, parsed, source, cycle, at=None, state='UK', layout=None
         if t.get('chart_data'):
             out[-1]['chart_data'] = t['chart_data']
         warnings += G.review(out[-1], positions, basis)
+        if 'cells' in ((t.get('partial') or {}).get('unread') or ()):       # a cell printed in this table was not turned into a value: this record, and it alone, is in doubt
+            line = G.mark(out[-1], 'unread', 'valeur(s) de la table non lue(s)')
+            warnings += [line] if line else []
     return out, warnings
+
+
+def refused_of(parsed):
+    """The number of routes that a reader names in `refused` (recognised on the page, not returned); 0 when the key is absent. The bounds of SPEC § 5 octies: a list of at
+    most MAX_REFUSED names, each of 1 to MAX_REFUSED_NAME characters, white space reduced to single spaces, nothing unprintable. Beyond them the page is refused
+    (ValueError): the list is never cut."""
+    names = parsed.get('refused', [])
+    if not (isinstance(names, list) and len(names) <= MAX_REFUSED
+            and all(isinstance(x, str) and 1 <= len(x) <= MAX_REFUSED_NAME and x.isprintable() and x == ' '.join(x.split()) for x in names)):
+        raise ValueError('refused names out of bounds')
+    return len(names)
 
 
 def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
@@ -79,7 +95,9 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
     (`waypoint_coords`, marque `coords_from: 'liste'`) AVANT le contrôle géométrique, qui juge donc la procédure complétée.
     `pdfs` : noms ; `rows_of(nom)` : liste des pages, chacune une liste de lignes (une liste de chaînes = ancien contrat, première page seulement).
     `cells_of(nom, page depuis 0)` : les caractères d'une page (proc_serial_read.reader), pour la disposition `serial-inline` seule, dont le tableau se lit dans les cellules
-    et les positions dans les tables de coordonnées (proc_point_table) du terrain, jamais dans la liste libre ; sans lui, ses pages sont dites non lues."""
+    et les positions dans les tables de coordonnées (proc_point_table) du terrain, jamais dans la liste libre ; sans lui, ses pages sont dites non lues.
+    What the caller does with a reading (SPEC § 5 octies): a reader that refuses a page (ValueError) refuses that page alone; a route that it names in `refused` leaves the
+    page not counted as read; `cells` in the `partial.unread` of a table puts its record in doubt; a layout with `own_positions` never takes a point from the free list."""
     procs, warnings, formats = [], [], []
     pages_of, failed = {}, {}
     for f in sorted(pdfs):
@@ -111,10 +129,16 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
                 continue
             known += 1
             fp = fingerprint(rows)
-            if layout == 'serial-inline':
-                parsed = proc_serial_read.read(rows, cells_of, f, n - 1, last_kind)
-            else:
-                parsed = read_page(layout, rows, kind_hint=last_kind, known=ei_known)       # l'analyseur de la disposition (proc_layouts.LAYOUTS) ; le type et les noms confirmés viennent des pages déjà lues
+            try:
+                if layout == 'serial-inline':
+                    parsed = proc_serial_read.read(rows, cells_of, f, n - 1, last_kind)
+                else:
+                    parsed = read_page(layout, rows, kind_hint=last_kind, known=ei_known)   # l'analyseur de la disposition (proc_layouts.LAYOUTS) ; le type et les noms confirmés viennent des pages déjà lues
+                refused = refused_of(parsed)
+            except ValueError:                      # a reader refuses only by ValueError: this page alone is refused; the text of the exception goes nowhere
+                formats.append({'file': f, 'page': n, 'layout': layout, 'fingerprint': fp, 'ok': False, 'reason': 'refused', 'problems': [UNRELIABLE]})
+                warnings.append(f'{f} p.{n}: NON lue, {UNRELIABLE}')
+                continue
             if layout == 'se-coding':
                 headings = ' '.join(pages_of[f][0][:20])
                 source_runways = sorted(set(re.findall(r'\b(?:SID|STAR)\s+RWY\s+(\d{2}[LRC]?)\b', headings)))
@@ -127,15 +151,17 @@ def build_pdf_dir(icao, pdfs, rows_of, cycle, cells_of=None):
             kinds_read = {t.get('kind') for t in parsed['tables']}
             if len(kinds_read) == 1 and None not in kinds_read:
                 last_kind = kinds_read.pop()
-            source_list = listed if layout == 'serial-inline' else coords
+            source_list = listed if layout == 'serial-inline' else {} if BY_NAME[layout].own_positions else coords
             for t in parsed['tables']:
                 for lg in t['legs']:
                     if lg.get('lat') is None and lg['id'] in source_list:
                         lg['lat'], lg['lon'] = source_list[lg['id']]
                         lg['coords_from'] = 'liste'
             recs, w = records_uk_app(icao, parsed, f, cycle, page_date(rows), icao[:2], layout)
-            ok = bool(recs) and len(recs) == len(parsed['tables']) and not any('NON retenue' in x for x in w)
-            problems = [x for x in w if 'NON retenue' in x] + ([] if recs else ['aucune table lue'])
+            lacking = [f'{refused} route(s) reconnue(s) non rendue(s) : {UNRELIABLE}'] if refused else []
+            w += lacking
+            ok = bool(recs) and len(recs) == len(parsed['tables']) and not refused and not any('NON retenue' in x for x in w)
+            problems = lacking + [x for x in w if 'NON retenue' in x] + ([] if recs or refused else ['aucune table lue'])
             if fp not in KNOWN_FINGERPRINTS[layout]:
                 problems.append(f'info: en-tête inconnu (empreinte {fp}): format changé depuis les pages vues ?')
             formats.append({'file': f, 'page': n, 'layout': layout, 'fingerprint': fp, 'ok': ok, 'problems': problems, **({} if ok else {'reason': page_reason(problems)})})
@@ -399,8 +425,10 @@ def has_table_header(rows):
 
 def reason_of(problem):
     """Code de page (proc_geometry.PAGE_CODES) d'un problème de page, texte français de `formats[].problems` : layout (table non reconnue), low-read, title, no-legs, counts, no-table (carte sans
-    table) ou timeout. Un texte qu'on ne reconnaît pas est une disposition non lue (« layout »)."""
+    table), timeout ou refused (lecture non fiable). Un texte qu'on ne reconnaît pas est une disposition non lue (« layout »)."""
     t = problem or ''
+    if UNRELIABLE in t:
+        return 'refused'
     if 'moins de 85' in t:
         return 'low-read'
     if 'lecture abandonnée' in t or 'processus de lecture' in t:

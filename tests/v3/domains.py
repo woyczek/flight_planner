@@ -22,7 +22,7 @@ RULES = [
     ('tests/v3/cases/gain_proofs.py', ['K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309', 'K1320', 'K1321', 'K1325'], 'A line of gain is proved on invented data'),
     ('tools/base_gains.py', ['I', 'K522', 'K523', 'K1111', 'K1302', 'K1312', 'K1282', 'K1283', 'K1284', 'K1285', 'K1286', 'K1287', 'K1288', 'K1289', 'K1290', 'K1291', 'K1292', 'K1305', 'K1306', 'K1307', 'K1308', 'K1309', 'K1320', 'K1321', 'K1325'], 'A line of gain is proved: the table and its proofs move together'),
     ('tests/v3/cases/proc_done.py', ['K1280'], 'A State said done reads its procedures through detection'),
-    ('tests/v3/cases/proc_bounds.py', ['K1278', 'K1279'], 'Bounds of the readers of procedure pages against a hostile page'),
+    ('tests/v3/cases/proc_bounds.py', ['K1278', 'K1279', 'K1353', 'K1354', 'K1355', 'K1356'], 'Bounds of the readers of procedure pages against a hostile page, and what their caller does'),
     ('tools/proc_rnp_star_rows.py', ['K1268', 'K1270', 'K1336', 'K1337', 'K1341', 'K1342', 'K1343', 'K1344', 'K1345', 'K1347', 'K1348'], 'The non-serial RNP STAR rows (taken in, nothing registers it)'),
     ('tests/test_proc_rnp_star_rows_unread.py', ['K1268'], 'Author tests of the unread cells of the non-serial RNP STAR rows'),
     ('tests/test_proc_rnp_star_rows.py', ['K1270'], 'Author tests of the non-serial RNP STAR rows'),
