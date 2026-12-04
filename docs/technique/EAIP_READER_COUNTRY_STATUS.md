@@ -1,0 +1,191 @@
+# Reader completion ledger by country
+
+Updated: 4 December 2026. Companion to [the session roadmap](EAIP_READER_ROADMAP.md). This is the author's manually maintained delivery ledger, not the generated product progress table and not a claim about data installed on a workstation. **Update the affected country/family cells AND its rework/watch items with every delivery.** Reassess unchanged cells when new evidence contradicts them. The next session must read both documents.
+
+## Scale and evidence
+
+The number is the current work stage: **1 extend/MVP; 2 refine; 3 complete the stated source perimeter; 4 finish and prove its boundary cases.** A cell is not a percentage or an assertion that the numbered stage has already been completed. Stage 1 includes work still awaiting its MVP; its suffix says why. Move to the next stage only after satisfying the previous stage's exit evidence in the roadmap. Stage 4 is closed only with recorded edition/perimeter, tested limits and product/integration evidence.
+
+Suffixes: **U** = unassessed/not established from checked records; **T** = explicitly to write/complete the MVP; **P** = a partial reader/capability is evidenced, coverage still to establish; **I** = author delivery or partial source handling awaiting integration/verification; **B** = known reported/reproduced blocker. For example `2-B` means a reader exists but a concrete defect blocks refinement; `1-U` does NOT mean no source exists. An explicit publisher NIL must be proved and recorded separately; it never becomes a fabricated route.
+
+Initial evidence: the tracked `frame/aerodb/reader_progress.json`, source profiles, `tools/proc_readers.py`, `tools/space_register.py`, current author deliveries and the user's reported gaps. No noreg, new remote source-availability survey or country-wide runtime validation was performed for this ledger. The progress table's `up-to-date` means its declared sections/kinds, not all fields or all national charts; it therefore does not automatically grant stage 3 or 4. No country/family is certified stage 4 by this initial ledger.
+
+AWY and points are separate: points appearing only as airway endpoints do not establish complete ENR 4.4 coverage. APP means IAC/approaches. VFR traces are shown separately from VAC/VACH acquisition and reporting-point labels. Ground means useful ground geometry, not an AD location list. OpenAIP fallback geometry does not establish an official ENR space reader.
+
+## Requested countries: AWY, points and procedures
+
+| Country | AWY | Points | SID | STAR | APP |
+|---|---|---|---|---|---|
+| Spain | 2-P | 2-P | 2-P | 1-U | 1-U |
+| Italy | 2-I | 1-P | 1-U | 2-I | 2-I |
+| Poland | 1-U | 1-U | 1-U | 1-I | 1-U |
+| Germany | 1-P | 1-P | 2-I | 2-I | 1-U |
+| France | 2-P | 2-P | 2-P | 2-P | 2-P |
+| United Kingdom | 2-P | 2-P | 2-P | 2-P | 2-P |
+| Ireland | 2-I | 2-I | 2-P | 2-P | 1-T |
+| Morocco | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Algeria | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Libya | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Egypt | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Tunisia | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Türkiye | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Romania | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Greece | 1-U | 1-U | 1-U | 1-T | 1-U |
+| Bulgaria | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Hungary | 2-I | 2-I | 1-U | 1-T | 1-U |
+| Austria | 2-I | 2-I | 1-U | 2-P | 1-U |
+| Czechia | 2-P | 1-P | 1-U | 1-U | 1-U |
+| Slovakia | 2-P | 1-P | 1-U | 1-U | 1-U |
+| Serbia | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Croatia | 1-U | 1-U | 1-U | 2-P | 1-U |
+| Bosnia and Herzegovina | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Slovenia | 2-P | 2-P | 1-U | 1-U | 1-U |
+| Albania | 1-U | 1-U | 1-U | 1-U | 1-U |
+| North Macedonia | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Montenegro | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Moldova | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Malta | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Ukraine | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Kosovo | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Canada | 1-T | 1-T | 1-U | 1-U | 1-U |
+
+## Requested countries: spaces and visual/ground families
+
+| Country | Spaces | PRD | Ground | VAC | VACH | VFR traces |
+|---|---|---|---|---|---|---|
+| Spain | 2-P | 2-P | 1-U | 1-U | 1-U | 1-U |
+| Italy | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Poland | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Germany | 2-P | 2-P | 1-U | 1-U | 1-U | 1-B |
+| France | 2-P | 2-P | 2-P | 2-P | 1-U | 2-P |
+| United Kingdom | 2-P | 2-P | 2-P | 1-U | 1-U | 1-U |
+| Ireland | 1-B | 1-B | 1-B | 1-B | 1-B | 1-U |
+| Morocco | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Algeria | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Libya | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Egypt | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Tunisia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Türkiye | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Romania | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Greece | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Bulgaria | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Hungary | 2-I | 2-I | 1-U | 1-U | 1-U | 1-U |
+| Austria | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Czechia | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Slovakia | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Serbia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Croatia | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Bosnia and Herzegovina | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Slovenia | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Albania | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| North Macedonia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Montenegro | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Moldova | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Malta | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Ukraine | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Kosovo | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Canada | 1-I | 2-P | 1-B | 1-U | 1-U | 1-U |
+
+## Requested countries: rework and watch items
+
+| Country | Rework / next action | Watch / acceptance condition |
+|---|---|---|
+| Spain | The departure-constraints author reader now returns the exact bounded SID envelope, retaining prose once and explicitly warning on uninterpreted clauses. The real 128-table limit and simultaneous row/character input boundary proofs are now upstream. The production Spanish departure reader is unchanged; the pending intake must still be reviewed. Dataset AWY/points work remains separate. | Do not count author constraint extraction as a new installed SID capability. Official spaces/PRD remain as previously evidenced; VFR/ground/VAC/VACH still require their own sources. |
+| Italy | The named RNP, RNAV/ILS appendix and metric readers now preserve refused route names and local unread cells without leg seq. Resumed coding after Remark/holding refuses the branch. The STAR expected partial field is corrected; those separately named procedure fixes are now upstream; the three coordinate-annex approach forms are now registered upstream under B1, with source-position/record-policy gates still required. ENR NIL/point supplements still await their normal integration. | The inspected original RNP STAR appendix has bare Coordinates, no WGS84 header. Do not copy the synthetic qualified datum into production: require the referenced source datum interface. Final/RF geometry and caller doubt/refused policy remain explicit integration work. |
+| Poland | The significant-point STAR draft has a direct test file, exact bounded return, no extra leg fields and a detector refusing the German de-route shape. An unsigned level stays unknown and warned. Actual 128-route and 256-leg positive/one-over proofs and the reader contract fixes are now upstream. No source/registry wiring was added. AWY/point source assessment remains pending. | An author contract fix does not establish national STAR coverage; test complete original layout/perimeter through the owner before changing the stage. |
+| Germany | The STAR description reader now handles standalone undecoded point symbols from actual guarded grid capture: no extra phantom points, preserved symbol evidence and table-local unread warnings. Direct STAR/Common coding original replays replace the manual-cell proof. Ten new invented cases include a real Type3-font PDF through the child/reader and common doubt policy; 87 focused tests pass. | SID/STAR remain 2-I: normal intake/detection, verified source positions/datum and RF/record policy belong to AeroDB. A real missing coordinate or DME fix is not fabricated. The AWY intake and raster VFR traces remain separate debts; this correction does not change those cells. |
+| France | Source/base/API and loaded French U routes were confirmed; the mixed-band map display defect was reproduced on invented data. Its consumer correction is now upstream under SOG-0814, including name fallback for unknown limits. This branch changes no map or active base. | Stage 2-P reflects available code with the final live-view check still pending. A route capped at FL195 must not be invented above it; FRA availability remains separate. |
+| United Kingdom | Dataset AWY/points and SID/STAR/IAC registered; check directional fields, altitude bands and current intake. Northern Ireland belongs here, including Derry, not to the Irish source. | Official spaces/PRD registered. Verify actual Northern Ireland high-route display and filters; VFR labels or local charts alone do not prove traced VAC/VACH coverage. |
+| Ireland | The current edition was replayed on the actual retained ENR 3.3, 4.4 and 4.1 with the two AirNav fixes and a referenced GEN datum: conversion succeeds. Without ENR 4.1 the same original refuses. Acquisition/whitelist, datum transmission and normal rebuild remain with AeroDB. Referenced-note inventory is relivered with independent incremental bounds, without granting military/CDR availability. | No active data were rebuilt here. Preserve the supplementary navaid page and its provenance; actual map coverage remains to verify. Northern Ireland belongs to the UK source. The reported spaces/PRD/ground/VAC/VACH gaps remain open. |
+| Morocco | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Algeria | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Libya | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Egypt | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Tunisia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Türkiye | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Romania | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Greece | STAR is listed to write; first establish the route/point source and compatible family. | Official spaces/PRD pending; all VFR/ground families require assessment. |
+| Bulgaria | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Hungary | The existing headed fra_points profile still proves explicit fixed-route NIL and the designated FRA points; normal indexes/intake remain to verify. Narrative STAR OCR now refuses excessive heading candidates, and its actual OCR child limits rendered pixels. | OCR safety fixes alone do not establish an integrated STAR capability. Official spaces/PRD and visual/ground families remain as previously recorded. |
+| Austria | Existing ENR 3.2 marked-RNAV and STAR remain registered. New marked_sections author family adds proved 3.1 NIL using that parser; 29 invented tests plus private common conversion show direction/level facts unchanged. Source-profile switch, collated native-page binding and wrapper/registration remain with AeroDB. ENR 3.3 mixes a NIL subsection and FRA prose, so remains pending. New spaced_designators now returns the ENR shape directly from that component, and rnav_point_sections merges it with RNAV/NIL while excluding coordinate conflicts and preserving direction/level provenance. Referenced GEN facts, source-member selection, registration and normal intake/publication remain pending. Restored transition grids now reject missing summary cells and return the author envelope; holding audit stays separate and uninstalled. | Other procedure kinds and official spaces/PRD need evidence; VFR/ground/VAC/VACH unassessed. |
+| Czechia | ENR 3.2 interleaved family registered; complete 3.1/3.3/4.4 with the same reusable family where compatible. | Prove directions and bounds at page boundaries; procedures, spaces/PRD and VFR/ground families not established here. |
+| Slovakia | ENR 3.2 interleaved family registered; complete 3.1/3.3/4.4. Reuse Czech-family fixes without assuming identical headings. | Verify all point references and split-page boundaries; remaining families need evidence. |
+| Serbia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Croatia | STAR coding plus coordinate-annex pair registered. AWY/points need an evidenced source/profile. No author-side register edits. | Verify position/datum pairing and bottom-of-table material; no inferred SID/APP or VFR coverage. |
+| Bosnia and Herzegovina | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Slovenia | ENR 3.2/4.4 detached package registered with a declared gap. Inspect the profile gap; close the previously reported atlas retention debt and distinguish local retained originals from public reference registration. | Do not call the country complete merely because both sections are listed. Procedures, official spaces/PRD and VFR/ground pending. |
+| Albania | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| North Macedonia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Montenegro | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Moldova | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Malta | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Ukraine | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Kosovo | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Canada | AWY reader/source contract still to establish; DAH route descriptions must not acquire invented printed NM, MEA or direction. Aerodrome locations are not ground geometry. | DAH R/D/MOA/A partial; controlled OTHER polygon retention fixed but rebuild/display and official FIR/CTA/TMA coverage remain pending. User reports only a PRD beginning; no national completion claim. |
+
+## Additional countries already in the reader perimeter
+
+Keep these rows during the requested expansion: existing reader work must not disappear merely because a new priority list is narrower.
+
+| Country | AWY | Points | SID | STAR | APP | Spaces | PRD | Ground | VAC | VACH | VFR traces |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Belgium | 2-P | 1-P | 1-T | 1-U | 2-P | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Denmark | 2-I | 2-I | 1-T | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Estonia | 2-P | 2-P | 1-U | 1-T | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Finland | 2-P | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Latvia | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Lithuania | 2-P | 2-P | 1-U | 1-T | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Norway | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Netherlands | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Portugal | 2-P | 2-P | 1-T | 1-T | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Sweden | 2-P | 2-P | 1-I | 1-I | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Switzerland | 2-I | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Iceland | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Armenia | 1-U | 1-U | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Georgia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+
+| Country | Rework / next action | Watch / acceptance condition |
+|---|---|---|
+| Belgium | ENR 3.2 and IAC registered; complete ENR 3.3 and point inventory. SID listed to write. | Verify printed source and positional/geometry proofs; spaces/PRD and other families pending. |
+| Denmark | ENR 3.2 compact family registered; table_sections author supplement now accounts for explicit 3.1 NIL with common-conversion proof. New compact_point_notes reads IFR ENR 4.4, and rnav_point_sections combines it with RNAV/NIL without reintroducing an inherited coordinate conflict. Explicit GEN datum reference and conditions are retained; integration remains pending. ENR 3.3 connecting routes, the distinct ENR 4.4 VFR table and SID remain debts. | Keep row associations, directions and bounds explicit; other families need evidence. |
+| Estonia | ENR 3.3/4.4 annex package registered; complete 3.1/3.2. Retain the previously missing original 4.4 locally and reconcile atlas/reference debt. STAR pending. | No invented coordinates or absent-source conclusion from an atlas omission; spaces/PRD and VFR/ground pending. |
+| Finland | ENR 3.2 split-RNAV registered; complete 3.1/3.3/4.4 and prove page-split continuity without bridging. | Other reader families and complete-source inventory need assessment. |
+| Latvia | ENR 3.2/4.4 annex package registered; complete 3.1/3.3. | Cross-document coordinates must be explicit and edition-compatible; remaining families need evidence. |
+| Lithuania | Points-only/FRA family declares 3.1/3.2/3.3/4.4 read; verify explicit NIL and point roles rather than infer an AWY network. STAR pending. | Do not infer FRA route validity; spaces/PRD and VFR/ground remain separate. |
+| Norway | ENR 3.2/4.4 row-type package registered; complete 3.1/3.3 and directional/vertical interpretation. | Source-package completeness and remaining families need assessment. |
+| Netherlands | Merged ENR 3.2 plus 4.4 registered; complete 3.1/3.3. Retain the merged original locally and reconcile reference omissions. | Nested table and subrow identities must remain separate; other families need evidence. |
+| Portugal | ENR 3.1/3.3/4.4 Annex-15 reader registered; complete 3.2. SID/STAR/IAC listed to write. | Distinguish reader data gaps from FRA engine grammar; official spaces/PRD and VFR/ground pending. |
+| Sweden | ENR 3.2/4.4 LFV reader registered; complete 3.1/3.3. Local procedure coding reader exists but launcher coverage is not established by that fact. | Do not equate local archives/point labels with integrated SID/STAR or traced VFR coverage; IAC and spaces/PRD pending. |
+| Switzerland | ENR 3.2 and explicit 3.1 NIL retain their existing reader path. New pure restricted_grid reads the indexed ENR 3.3 LFN layout, retaining physical conditions, levels, direction cells and occurrence-specific remarks; guarded_rnav_sections composes all three route sections without changing ordinary facts. Thirty-nine invented tests and private original layout/identification audits pass. | Remains 2-I: no source profile is switched. Public qualified reading refuses until the referenced GEN datum is retained and verified. ENR 4.4 inventory and current-edition verification remain open. AeroDB must bind native originals, preserve publishedUsage through base generation and gate specialised routes; source cells are not unrestricted permissions. Other families remain unassessed. |
+| Iceland | ENR 3.2/4.4 registered as all described sections; verify actual field and edition completeness before moving above stage 2. | No inferred procedure or official space/PRD capability; VFR/ground families unassessed. |
+| Armenia | STAR registered; AWY/points source/profile not established here. | OCR and position proof remain layout-specific; spaces/PRD and VFR/ground pending. |
+| Georgia | Procedure family is registered but kinds remain unproved. Establish kind/position proofs before claiming SID/STAR/APP support; AWY/points not established. | Official spaces/PRD and VFR/ground families unassessed; a registry entry alone is not MVP evidence. |
+
+## Update rule at every delivery
+
+1. Reread the current origin/v3 contracts and inspect fresh register/profile state; do not regenerate or manually edit the product's `reader_progress.json` in this author lot.
+2. Amend every affected family cell and country note here. State the actual stage and suffix, delivered behaviour, still-unread material and what must be watched. Retain blocked cases until their acceptance evidence is observed.
+3. Record the reader commit and focused invented-test evidence below; record private source replays only in the local checkpoint. Author tests alone cannot change an integration dependency to verified product coverage.
+4. Change source availability from U only with evidence. A missing atlas original, a reader not yet registered, a source not assessed and a published NIL are different conditions.
+5. Update the roadmap's single next action and private checkpoint; rebase before delivery. Do not silently promote all States that share a module: prove the relevant layouts/fields for each profile.
+
+## Initial delivery references
+
+- Ireland `801b1a0c6` and `b8371d89f`: printed-distance guard and exact navaid-reference join; 80 targeted invented tests passed after the distance guard, including eight new tests. Common intake/rebuild still pending.
+- Canada `119d565c3`: explicitly classified controlled OTHER polygons retained, 42 invented JS assertions; no Canadian AWY reader or active-base publication supplied.
+- VFR component `dbfc76f78`: source curves and breaks preserved, 31 invented tests; no national raster reader or acquisition wiring supplied.
+- German procedure-table defect: pure `proc_star_route_grid` / `proc_common_coding_grid` and shared validator delivered; 61 invented tests green. Private source replay is qualified separately from common capture. Runtime integration and complete positioned/RF product output remain pending.
+
+- Austria author supplements: `marked_sections` (29 invented tests) and `spaced_point_cells` (30, including common conversion and datum qualification). Private retained-source replays remain separate. No production profile switch or registration; mixed 3.3 prose and point-intake/datum transport remain debts.
+
+- Danish/Italian/Swiss author supplement: `table_sections`, 37 invented tests and private retained-original replays against each unchanged inherited interpreter. AWY cells remain stage 2 with integration pending; no claim of full ENR 3.3/4.4 or product coverage.
+
+- Danish/Austrian point and collection families: compact_point_notes, spaced_designators and rnav_point_sections; 66 new invented tests, plus separate named UNL fixes for marked_sections/table_sections (3 tests, all inherited styles covered). Private source/common-conversion replays retain the normal-intake/datum/publication qualification. No active source profile or common registration is changed.
+
+## Cross-country correction dependencies
+
+The transition, ENR note-inventory and OCR coordinate-block components are relivered without a coordinator or registry change. Latitude/longitude proof, exact returned shape and safety limits are author evidence; none promotes a country to stage 4. The invented embedded-font PDF proves the actual glyph child in both directions. Latvia remains a separate VFR author target: the 500-coordinate pre-pairing guard closes its resource defect, not acquisition, datum or route tracing. Canada and Ireland map omissions remain open and are not addressed by a safety-only helper fix.
+
+## Indexed restricted-route lot
+
+The Swiss AWY stage remains 2-I because the new families are author deliveries. Neither additional source documents nor a reviewed position datum, condition-preserving base generation or operational permissions are supplied by writing the layout. No other country is promoted from sharing a module. The current upstream already contains the earlier procedure boundary fixes and the French map-band correction; do not replay their old author commits. The private checkpoint carries the refreshed pending-commit list and verification result.
