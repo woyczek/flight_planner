@@ -602,7 +602,7 @@ def k1324(c):
 
 
 @case('K1326', 'Route engine (SOG-0805): an aerodrome elevation that is a giant whole number is refused like any elevation out of bounds — the check and the calculation of a route answer and name the aerodrome — and no '
-      'refused elevation enters the search for connection gaps', 'K', static=True, tags=('airway-permissions',),
+      'refused elevation enters the search for connection gaps; an elevation written as text, which the check accepts, is flown as its number', 'K', static=True, tags=('airway-permissions',),
       rule='SOG-0805, from the reservations of Security, validated by the ergonomist, ordered by the relay on 4 Dec 2026: a giant `elev` in the aerodrome index raised OverflowError and the whole check of a route was lost')
 def k1326(c):
     A, E, fra, level_rule, plan = _tools()
@@ -620,7 +620,7 @@ def k1326(c):
     c.eq([said(v) for v in (None, -10, '1200', 30000, 30001, float('nan'), '1e400', huge, -huge, 10 ** 4000)], [0.0, -10.0, 1200.0, 30000.0] + ['refused'] * 6,
          'absent is 0, a number or its text within the bounds is read; everything else is refused, whatever its size', what='elevation')
 
-    def check(mode, elevations):
+    def compute(mode, elevations, read):
         def spoiled(kind, text):
             doc = json.loads(text)
             if kind == 'aeroindex':
@@ -633,13 +633,23 @@ def k1326(c):
                 answer = plan.compute(dict(request(fl=250), mode=mode), str(root), str(rad_file), str(fra_file))['primary']
         except Exception as e:
             return type(e).__name__
-        error = str(answer.get('error', ''))
-        return bool(answer['legs']), next((icao for icao in ('ZZAA', 'ZZBB') if error.startswith(f'Élévation de {icao} : ')), error)
+        return read(answer)
+
+    def check(mode, elevations):
+        def read(answer):
+            error = str(answer.get('error', ''))
+            return bool(answer['legs']), next((icao for icao in ('ZZAA', 'ZZBB') if error.startswith(f'Élévation de {icao} : ')), error)
+
+        return compute(mode, elevations, read)
+
+    def flown(mode, elevations):
+        return compute(mode, elevations, lambda answer: (bool(answer['legs']), (answer.get('profile') or {}).get('departure_ft'), (answer.get('profile') or {}).get('arrival_ft')))
 
     for mode in ('validate', 'calculate'):
         c.eq(check(mode, {}), (True, ''), f'{mode}: with readable elevations the route has its legs (the case is not vacuous)', what=mode + ' witness')
         c.eq((check(mode, {'ZZAA': huge}), check(mode, {'ZZBB': -huge})), ((False, 'ZZAA'), (False, 'ZZBB')),
              f'{mode}: a giant elevation of the departure or of the arrival: the engine answers, with no leg, and names the aerodrome', what=mode + ' giant')
+        c.eq(flown(mode, {'ZZAA': '100', 'ZZBB': '-10'}), (True, 100.0, -10.0), f'{mode}: elevations written as text, which the check accepts, are flown as their numbers', what=mode + ' text')
 
     def gaps(value):
         with published() as (_root, nav, _rad, _fra):      # the aerodromes are far from the airway: only an invented FRA gateway is near the departure

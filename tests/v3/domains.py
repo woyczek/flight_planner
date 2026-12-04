@@ -88,7 +88,7 @@ RULES = [
     ('tools/aip_capture.py', ['K718', 'K687', 'K724', 'I'], 'One owned bounded staging of a deposited PDF for the positioned readers'),
     ('tools/route_engine/airway_permissions.py', ['K1026', 'K1028', 'K1213', 'K1214', 'K1218'], 'The published bounds of a leg and the code of the reason for a level outside them (SOG-0770, SOG-0779)'),
     ('tools/route_engine/procedures.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The SID and STAR read by the route engine; a constraint that cannot be read makes the procedure incomplete'),
-    ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The route engine: the position of a point is judged by its bounds'),
+    ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326'], 'The route engine: the position of a point is judged by its bounds'),
     ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218', 'K1326'], 'The reason for a level outside the bounds of a leg (SOG-0779), the aerodrome elevation (SOG-0805)'),
     ('tools/route_engine/recovery.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1326'], 'The recovery proposals and the connection gaps of a refused route'),
     ('tools/route_engine/findings.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1213', 'K1214', 'K1313', 'K1314'], 'The codes and values of the findings of the route check (SOG-0788)'),
