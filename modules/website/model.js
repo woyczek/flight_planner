@@ -135,6 +135,29 @@ export const keptLog = doc => keptList(doc, 'entries', ['date', 'time', 'trigram
 export const keptFleet = doc => keptList(doc, 'aircraft', ['registration', 'type', 'operator', 'base', 'location', 'locationAt'], [
   'callsigns'
 ]);
+/** La page collée (lignes ou appareils déjà analysés) fusionnée avec le document gardé, et le résultat relu comme ce qui
+ *  est gardé : on n'écrit jamais ce qu'on refuserait de lire. Lève { code: 'kept' } (le document gardé est illisible) ou
+ *  { code: 'result' } (le fichier à écrire le serait). */
+export function mergeKept(kind, doc, pasted, {
+  trigram,
+  stamp
+} = {}) {
+  const log = kind === 'log',
+    kept = log ? keptLog(doc) : keptFleet(doc);
+  try {
+    const m = log ? mergeLog(kept, pasted, trigram) : mergeFleet(kept, pasted, stamp);
+    log ? keptLog({
+      entries: m.entries
+    }) : keptFleet({
+      aircraft: m.aircraft
+    });
+    return m;
+  } catch (e) {
+    throw Object.assign(e, {
+      code: 'result'
+    });
+  }
+}
 /** Clé d'une ligne du journal (V2 recordKey, sans les champs qui peuvent être corrigés sur le site) : date, heure,
  *  indicatif, immatriculation, trigramme. */
 export const logKey = r => [r.date, r.time, up(r.callsign).replace(/[^A-Z0-9]/g, ''), up(r.registration).replace(/[^A-Z0-9]/g, ''), r
@@ -248,28 +271,38 @@ export function mergeFleet(kept, page, stamp = new Date().toISOString().replace(
     callsigns: [...(a.callsigns || [])]
   }));
   const known = new Map(page.map(a => [a.registration, a])),
-    before = new Map((kept || []).map(a => [a.registration, JSON.stringify(a)]));
+    before = new Map((kept || []).map(a => [a.registration, JSON.stringify(a)])),
+    calls = new Map(), // appareil → ses indicatifs réunis (un Set : la fusion reste linéaire, SOG-0828)
+    since = new Map(), // [immatriculation, emplacement] → date gardée de l'emplacement
+    place = a => JSON.stringify([a.registration, a.location]);
   let updated = 0,
     keptN = 0;
   for (const old of kept || []) {
     const r = old.registration;
     if (known.has(r)) {
       const a = known.get(r);
+      let set = calls.get(a);
+      if (!set) calls.set(a, set = new Set([].concat(a.callsigns || [])));
       for (const c of [].concat(old.callsigns || []))
-        if (c && !a.callsigns.includes(c)) a.callsigns.push(c);
-      if (old.locationAt) page.forEach(x => {
-        if (x.registration === r && x.location === old.location) x.locationAt = old.locationAt;
-      });
+        if (c) set.add(c);
+      // plafond sur la réunion : au-delà, le fichier écrit ne se relirait pas (rien n'est coupé en silence)
+      if (set.size > KEPT_LIST_MAX) throw new Error(`aircraft: more than ${KEPT_LIST_MAX} callsigns`);
+      if (old.locationAt) since.set(place(old), old.locationAt);
       updated++;
     } else if (r) {
-      page.push({
+      const a = {
         ...old
-      });
-      known.set(r, old);
+      };
+      page.push(a);
+      known.set(r, a);
       keptN++;
     }
   }
+  for (const [a, set] of calls)
+    if (set.size) a.callsigns = [...set];
   page.forEach(a => {
+    const at = since.get(place(a));
+    if (at) a.locationAt = at;
     if (a.location && !a.locationAt) a.locationAt = stamp;
   });
   return {

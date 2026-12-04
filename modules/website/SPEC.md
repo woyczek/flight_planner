@@ -75,3 +75,14 @@ gives it to every module as `ctx.airline` (re-read when it changes). The log and
 6. A « Save » the browser refuses (journal, fleet, airline) is said at once with the frame's « Travail non gardé » sentences
    (`ctx.memoryOnly`, SOG-0828): the preview, or the fields, stay in the module's memory, also when the page is left and opened again,
    until a write is confirmed or the pilot gives them up (« Cancel », or another preview).
+7. What is not yet written belongs to the trigram, the data repository and the file it was prepared for (SOG-0828). As soon as
+   the frame says that the trigram or the repository changed (`frame-owner`, `ctx.dataPlace`), the numbers of a read and their
+   « Save » leave the screen, a held work and what was typed in the airline card are dropped, and each is said. Never a button
+   left there to refuse at the touch. Before a read is written its file is read again and the merge redone from the pasted rows;
+   if the numbers then differ, they are shown again, the saved log or fleet is named, and nothing is written. The airline card is
+   not written over settings its fields have not seen: the first « Save » says so, a second one replaces them; changed again in
+   between, it says so again. The trigram and the repository are looked at again after every such read of a file, also the
+   one of « Read »: changed meanwhile, nothing is written, no numbers are shown, and no sentence follows the one that says it
+   is dropped.
+8. Nothing is written that would be refused at reading: the result of a merge passes the same bounds as a saved file (5), or the
+   pasted page is refused before any preview. The fleet merge stays linear in the size of the two lists.

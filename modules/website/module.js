@@ -109,6 +109,53 @@ const TX = {
       'La flota ya guardada es ilegible: la página pegada no se lee. No se modificó nada. El detalle está en el diagnóstico.'
     ]
   },
+  // SOG-0828 : ce qui n'est pas encore écrit ne vaut que pour le trigramme, le dépôt et l'enregistrement qui l'ont vu
+  moved: [
+    'Le trigramme ou le dépôt des données a changé depuis la lecture : cette lecture est abandonnée. Rien n’a été modifié. Refaites « Lire ».',
+    'The trigram or the data repository has changed since the read: this read is dropped. Nothing was changed. “Read” again.',
+    'Das Trigramm oder das Datenrepository wurde seit dem Lesen geändert: Dieses Lesen wird verworfen. Nichts wurde geändert. Erneut „Lesen“.',
+    'El trigrama o el repositorio de datos cambió desde la lectura: esta lectura se descarta. No se modificó nada. Vuelva a pulsar «Leer».'
+  ],
+  movedAirline: [
+    'Le trigramme ou le dépôt des données a changé : votre saisie dans « {card} » est abandonnée. Rien n’a été modifié.',
+    'The trigram or the data repository has changed: what you typed in “{card}” is dropped. Nothing was changed.',
+    'Das Trigramm oder das Datenrepository wurde geändert: Ihre Eingabe in „{card}“ wird verworfen. Nichts wurde geändert.',
+    'El trigrama o el repositorio de datos cambió: lo que usted escribió en «{card}» se descarta. No se modificó nada.'
+  ],
+  readChanged: {
+    log: [
+      'Le journal enregistré a changé depuis la lecture : les nombres affichés sont recalculés. Rien n’a été modifié. Vérifiez-les, puis « Enregistrer ».',
+      'The saved log has changed since the read: the numbers shown have been recalculated. Nothing was changed. Check them, then “Save”.',
+      'Das gespeicherte Flugbuch wurde seit dem Lesen geändert: Die angezeigten Zahlen sind neu berechnet. Nichts wurde geändert. Zahlen prüfen, dann „Speichern“.',
+      'El diario guardado cambió desde la lectura: las cifras mostradas se han recalculado. No se modificó nada. Compruébelas y pulse «Guardar».'
+    ],
+    fleet: [
+      'La flotte enregistrée a changé depuis la lecture : les nombres affichés sont recalculés. Rien n’a été modifié. Vérifiez-les, puis « Enregistrer ».',
+      'The saved fleet has changed since the read: the numbers shown have been recalculated. Nothing was changed. Check them, then “Save”.',
+      'Die gespeicherte Flotte wurde seit dem Lesen geändert: Die angezeigten Zahlen sind neu berechnet. Nichts wurde geändert. Zahlen prüfen, dann „Speichern“.',
+      'La flota guardada cambió desde la lectura: las cifras mostradas se han recalculado. No se modificó nada. Compruébelas y pulse «Guardar».'
+    ]
+  },
+  airlineChanged: [
+    'Les réglages de la compagnie ont changé depuis leur affichage. Rien n’a été modifié. Un second « Enregistrer la compagnie » les remplace par votre saisie.',
+    'The airline settings have changed since they were shown. Nothing was changed. A second “Save the airline” replaces them with what you typed.',
+    'Die Einstellungen der Fluggesellschaft wurden seit der Anzeige geändert. Nichts wurde geändert. Ein zweites „Fluggesellschaft speichern“ ersetzt sie durch Ihre Eingabe.',
+    'Los ajustes de la aerolínea cambiaron desde que se mostraron. No se modificó nada. Un segundo «Guardar la aerolínea» los reemplaza por lo que usted escribió.'
+  ],
+  readResult: {
+    log: [
+      'Cette page donnerait un journal illisible : elle n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'This page would give an unreadable log: it is not read. Nothing was changed. The detail is in Diagnostics.',
+      'Diese Seite ergäbe ein unlesbares Flugbuch: Sie wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'Esta página daría un diario ilegible: no se lee. No se modificó nada. El detalle está en el diagnóstico.'
+    ],
+    fleet: [
+      'Cette page donnerait une flotte illisible : elle n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+      'This page would give an unreadable fleet: it is not read. Nothing was changed. The detail is in Diagnostics.',
+      'Diese Seite ergäbe eine unlesbare Flotte: Sie wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+      'Esta página daría una flota ilegible: no se lee. No se modificó nada. El detalle está en el diagnóstico.'
+    ]
+  },
   noTrigram: ['Trigramme à régler (⚙) : il choisit vos lignes du journal.', 'Trigram to set (⚙): it picks your rows of the log.',
     'Trigramm einstellen (⚙): es wählt Ihre Zeilen im Flugbuch.', 'Trigrama por ajustar (⚙): elige sus filas del diario.'
   ],
@@ -163,6 +210,22 @@ const tt = (row, v) => S.ctx.t(row, v);
 const tri = () => String(S.ctx.identity.trigram || '').trim().toUpperCase();
 /** Chemin de mon journal du site. */
 const logPath = () => `pilot/${tri()}/site_log.json`;
+/** Pour qui et pour quel dépôt l'écran travaille : le trigramme et le rang du lieu des données (ctx.dataPlace, SOG-0828). */
+const stamp = s => `${String(s.ctx.identity.trigram || '').trim().toUpperCase()}|${s.ctx.dataPlace ?? ''}`;
+/** La compagnie telle que son fichier la dit (ou, sans fichier, telle que le cadre la connaît). */
+const fromFile = (s, v) => W.airlineSettings(v || s.ctx.airline || {});
+/** Les champs de la carte Compagnie, tels qu'ils sont à l'écran ; null quand la carte n'est pas un formulaire. */
+function typed(s) {
+  const fields = [...s.body?.querySelectorAll('[data-a]') || []],
+    v = {
+      pages: {}
+    };
+  for (const i of fields) {
+    const k = i.dataset.a;
+    k.startsWith('pages.') ? v.pages[k.slice(6)] = i.value : v[k] = i.value;
+  }
+  return fields.length ? W.airlineSettings(v) : null;
+}
 /** Écran d'ordinateur (la carte Compagnie s'y modifie). */
 const wide = () => matchMedia('(min-width: 980px)').matches;
 /** Date et heure UTC lisibles (« 23/10/2026 16:57Z »). */
@@ -273,75 +336,132 @@ async function fromSite(kind) {
   S.text[kind] = '';
   read(kind);
 }
-/** Analyse le collage d'une carte et prépare l'aperçu de ce qui change (rien n'est écrit). */
-function read(kind) {
-  const src = S.html[kind] || S.text[kind] || '';
+/** L'aperçu d'une page collée (p : kind, pasted, trigram, file, at) sur le document gardé tel qu'il vient d'être lu. */
+function compare(s, p, doc) {
+  const m = W.mergeKept(p.kind, doc, p.pasted, {
+      trigram: p.trigram,
+      stamp: p.when
+    }),
+    t = (row, v) => s.ctx.t(row, v);
+  if (p.kind === 'log') return {
+    result: m,
+    summary: t(TX.logPreview, {
+      a: m.added,
+      c: m.changed,
+      s: m.same,
+      o: m.others
+    }),
+    rows: m.news.slice(0, 30).map(r => [r.date, r.time, r.callsign, r.registration, [r.dep, r.arr].filter(Boolean).join(' → '), r
+      .mission
+    ])
+  };
+  const old = new Set(W.keptFleet(doc).map(a => a.registration)),
+    changed = new Set(m.changed);
+  return {
+    result: m,
+    summary: t(TX.fleetPreview, {
+      a: m.added,
+      u: m.updated + m.added,
+      c: m.changed.length,
+      k: m.kept
+    }),
+    rows: m.aircraft.filter(a => !old.has(a.registration) || changed.has(a.registration)).slice(0, 30).map(a => [a.registration, a
+      .type, a.operator, a.base, a.location
+    ])
+  };
+}
+/** Relit le fichier d'un aperçu et refait la fusion. Vrai : l'aperçu dit toujours la même chose ; faux : il est refait (et
+ *  dit), ou le fichier ne se lit plus (dit aussi). Le document lu devient celui de la carte. */
+async function recheck(s, p) {
   try {
-    if (kind === 'log') {
-      if (!tri()) return S.ctx.notify(tt(TX.noTrigram), 'warn');
-      const rows = W.parseLog(src);
-      if (!rows.length) return S.ctx.notify(tt(TX.nothing), 'warn');
-      const m = W.mergeLog(W.keptLog(S.logDoc), rows, tri());
-      S.preview = {
-        kind,
-        result: m,
-        summary: tt(TX.logPreview, {
-          a: m.added,
-          c: m.changed,
-          s: m.same,
-          o: m.others
-        }),
-        rows: m.news.slice(0, 30).map(r => [r.date, r.time, r.callsign, r.registration, [r.dep, r.arr].filter(Boolean).join(' → '), r
-          .mission
-        ])
-      };
-    } else {
-      const page = W.parseFleet(src);
-      if (!page.length) return S.ctx.notify(tt(TX.nothing), 'warn');
-      const before = W.keptFleet(S.fleetDoc),
-        m = W.mergeFleet(before, page),
-        old = new Set(before.map(a => a.registration));
-      S.preview = {
-        kind,
-        result: m,
-        summary: tt(TX.fleetPreview, {
-          a: m.added,
-          u: m.updated + m.added,
-          c: m.changed.length,
-          k: m.kept
-        }),
-        rows: m.aircraft.filter(a => !old.has(a.registration) || m.changed.includes(a.registration)).slice(0, 30).map(a => [a
-          .registration, a.type,
-          a.operator, a.base, a.location
-        ])
-      };
-    }
+    const doc = await s.ctx.data.get(p.file);
+    if (p.at !== stamp(s)) return false; // changé pendant la relecture : rien n'en est gardé ni dit, l'appelant abandonne
+    p.kind === 'log' ? s.logDoc = doc : s.fleetDoc = doc;
+    const now = compare(s, p, doc);
+    if (JSON.stringify(now.result) === JSON.stringify(p.result)) return true;
+    Object.assign(p, now); // le même objet : un travail tenu en mémoire suit
+    s.ctx.notify(s.ctx.t(TX.readChanged[p.kind]), 'warn');
   } catch (e) {
-    return sayReadFailure(kind, e);
+    sayReadFailure(s, p.kind, e, p.file);
   }
+  return false;
+}
+/** Le trigramme ou le dépôt des données a-t-il changé depuis que l'écran a été rempli ? */
+const moved = s => !!s.at && s.at !== stamp(s);
+/** Abandonne ce qui n'est pas écrit et ne vaut plus (lecture, travail tenu en mémoire, saisie de la compagnie) ; le dit. */
+function abandon(s, at) {
+  const stale = [...HELD].filter(([, h]) => h.at !== at),
+    read = !!s.preview && s.preview.at !== at,
+    form = s.at && s.at !== at && typed(s),
+    edited = !!form && JSON.stringify(form) !== s.base;
+  for (const [kind] of stale) drop(kind);
+  if (read) s.preview = null;
+  if (read || stale.some(([k]) => k !== 'airline')) s.ctx.notify(s.ctx.t(TX.moved), 'warn');
+  if (edited || stale.some(([k]) => k === 'airline')) s.ctx.notify(s.ctx.t(TX.movedAirline, {
+    card: s.ctx.t(TX.airline) // la carte, nommée par son titre
+  }), 'warn');
+}
+// Le cadre dit que le trigramme ou le lieu des données a changé (« frame-owner ») : les nombres d'une lecture et leur « Enregistrer »
+// partent à ce moment, les Réglages ouverts par-dessus compris ; module quitté, le travail tenu en mémoire est abandonné de même.
+window.addEventListener('frame-owner', () => {
+  if (S) return void(moved(S) && load(S));
+  const stale = [...HELD].filter(([, h]) => h.at !== stamp(h));
+  if (stale.length) abandon({
+    ctx: stale[0][1].ctx
+  }, stamp(stale[0][1]));
+});
+/** Analyse le collage d'une carte et prépare l'aperçu de ce qui change (rien n'est écrit). */
+async function read(kind) {
+  const s = S,
+    src = s.html[kind] || s.text[kind] || '';
+  if (moved(s) && !await load(s)) return;
+  const log = kind === 'log';
+  if (log && !tri()) return s.ctx.notify(tt(TX.noTrigram), 'warn');
+  const p = {
+    kind,
+    trigram: tri(),
+    at: stamp(s),
+    file: log ? logPath() : FLEET,
+    when: new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+  };
+  try {
+    p.pasted = log ? W.parseLog(src) : W.parseFleet(src);
+    if (!p.pasted.length) return s.ctx.notify(tt(TX.nothing), 'warn');
+    const doc = await s.ctx.data.get(p.file); // le fichier tel qu'il est maintenant, jamais celui du montage
+    if (S !== s) return;
+    if (p.at !== stamp(s)) { // changé pendant la lecture : ses nombres seraient ceux d'avant
+      s.ctx.notify(s.ctx.t(TX.moved), 'warn');
+      return load(s);
+    }
+    log ? s.logDoc = doc : s.fleetDoc = doc;
+    Object.assign(p, compare(s, p, doc));
+  } catch (e) {
+    return sayReadFailure(s, kind, e, p.file);
+  }
+  s.preview = p;
   drop('log'); // un seul aperçu à la fois : celui qu'on tenait en mémoire est remplacé
   drop('fleet');
   render();
 }
 /** SOG-0828 : une lecture en échec — la phrase de son code ; hors « colonnes », le détail va au diagnostic (ctx.readFailure). */
-function sayReadFailure(kind, e) {
-  if (e?.code === 'columns') return S.ctx.notify(tt(TX.readColumns), 'err');
+function sayReadFailure(s, kind, e, file) {
+  if (e?.code === 'columns') return s.ctx.notify(s.ctx.t(TX.readColumns), 'err');
   const kept = e?.code === 'kept';
-  S.ctx.readFailure?.(e, {
-    head: tt(kind === 'log' ? TX.log : TX.fleet),
-    file: kept ? kind === 'log' ? logPath() : FLEET : ''
+  s.ctx.readFailure?.(e, {
+    head: s.ctx.t(kind === 'log' ? TX.log : TX.fleet),
+    file: kept ? file : ''
   });
-  S.ctx.notify(tt((kept ? TX.readKept : TX.readFailed)[kind]), 'err');
+  s.ctx.notify(s.ctx.t((kept ? TX.readKept : e?.code === 'result' ? TX.readResult : TX.readFailed)[kind]), 'err');
 }
 // SOG-0828 : « Enregistrer » refusé par le navigateur. Le travail (l'aperçu, ou les champs de la compagnie) reste en mémoire du MODULE, il survit au démontage ;
 // le cadre le dit avec ses phrases « Travail non gardé » (ctx.memoryOnly) ; relâché à l'écriture confirmée, ou quand le pilote l'abandonne.
-const HELD = new Map(); // 'log' | 'fleet' | 'airline' → { work, release }
+const HELD = new Map(); // 'log' | 'fleet' | 'airline' → { work, at (trigramme et dépôt), base (compagnie), release }
 function drop(kind) {
   HELD.get(kind)?.release?.();
   HELD.delete(kind);
 }
 
-function hold(s, kind, e, work, file) {
+function hold(s, kind, e, work, file, at, base) {
   const title = TX[kind];
   s.ctx.writeFailure?.(e, {
     head: s.ctx.t(title),
@@ -350,19 +470,34 @@ function hold(s, kind, e, work, file) {
   drop(kind);
   HELD.set(kind, {
     work,
+    at,
+    base,
+    ctx: s.ctx,
     release: s.ctx.memoryOnly?.(title, e, {
       say: true
     })
   });
 }
+/** Un « Enregistrer » à la fois : la relecture du fichier le rend assez long pour un second toucher. */
+async function once(s, work) {
+  if (!s || s.busy) return;
+  s.busy = true;
+  try {
+    await work();
+  } finally {
+    s.busy = false;
+  }
+}
 /** Écrit ce que l'aperçu montre : mon journal (pilot/<trigramme>/site_log.json) ou la flotte (airline/fleet.json). */
-async function apply() {
-  const s = S,
-    p = s?.preview;
+async function apply(s) {
+  const p = s.preview;
   if (!p) return;
+  if (moved(s) || p.at !== stamp(s)) return load(s); // abandon, dit
+  const same = await recheck(s, p);
+  if (p.at !== stamp(s)) return load(s); // changé pendant la relecture : rien n'est écrit
+  if (!same) return S === s && render(); // rien n'est écrit : l'aperçu à jour se relit d'abord
   const at = new Date().toISOString(),
     log = p.kind === 'log',
-    file = log ? logPath() : FLEET,
     doc = log ? {
       schema: 1,
       updated_at: at,
@@ -371,16 +506,16 @@ async function apply() {
     } : {
       schema: 1,
       updated_at: at,
-      by: tri() || 'website',
+      by: p.trigram || 'website',
       aircraft: p.result.aircraft
     };
   try {
-    await s.ctx.data.put(file, doc);
+    await s.ctx.data.put(p.file, doc);
   } catch (e) {
-    return hold(s, p.kind, e, p, file); // l'aperçu reste, « Enregistrer » avec lui ; la ligne « Gardé » dit ce qui est écrit
+    return hold(s, p.kind, e, p, p.file, p.at); // l'aperçu reste, « Enregistrer » avec lui ; la ligne « Gardé » dit ce qui est écrit
   }
   drop(p.kind);
-  s.ctx.notify(tt(log ? TX.savedLog : TX.savedFleet, {
+  s.ctx.notify(s.ctx.t(log ? TX.savedLog : TX.savedFleet, {
     n: (log ? doc.entries : doc.aircraft).length
   }), 'ok');
   if (S !== s) return;
@@ -391,31 +526,60 @@ async function apply() {
   s.html[p.kind] = '';
   render();
 }
-/** Enregistre la compagnie (champs de la carte), normalisée. */
-async function saveAirline() {
-  const s = S,
-    v = {
-      pages: {}
-    };
-  for (const i of s.body.querySelectorAll('[data-a]')) {
-    const k = i.dataset.a;
-    k.startsWith('pages.') ? v.pages[k.slice(6)] = i.value : v[k] = i.value;
-  }
-  const airline = s.airline = W.airlineSettings(v);
+/** Enregistre la compagnie (champs de la carte), normalisée ; jamais sur des réglages que ces champs n'ont pas vus. */
+async function saveAirline(s) {
+  if (moved(s)) return load(s); // abandon, dit
+  const airline = typed(s),
+    at = s.at,
+    by = tri();
+  if (!airline) return;
+  s.airline = airline;
   try {
+    const file = await s.ctx.data.get(SETTINGS),
+      now = JSON.stringify(fromFile(s, file));
+    if (stamp(s) !== at) return load(s); // changé pendant la relecture : rien n'est écrit
+    if (now !== s.base && now !== JSON.stringify(airline)) {
+      s.base = now;
+      if (HELD.has('airline')) HELD.get('airline').base = now;
+      return s.ctx.notify(s.ctx.t(TX.airlineChanged), 'warn');
+    }
     await s.ctx.data.put(SETTINGS, {
-      ...((await s.ctx.data.get(SETTINGS)) || {}),
+      ...(file || {}),
       ...airline,
       schema: 1,
       updated_at: new Date().toISOString(),
-      by: tri()
+      by
     });
   } catch (e) {
-    return hold(s, 'airline', e, airline, SETTINGS);
+    return hold(s, 'airline', e, airline, SETTINGS, at, s.base);
   }
+  s.base = JSON.stringify(airline);
   drop('airline');
-  s.ctx.notify(tt(TX.savedAirline), 'ok');
+  s.ctx.notify(s.ctx.t(TX.savedAirline), 'ok');
   if (S === s) render();
+}
+/** (Re)lit ce que l'écran montre, au montage et quand le trigramme ou le dépôt a changé : ce qui n'est pas écrit et ne vaut
+ *  plus est abandonné, un aperçu tenu en mémoire est refait sur le fichier relu. Faux : ce montage n'est plus le courant. */
+async function load(s) {
+  const at = stamp(s),
+    logDoc = tri() ? await s.ctx.data.get(logPath()) : null;
+  if (S !== s) return false;
+  const fleetDoc = await s.ctx.data.get(FLEET);
+  if (S !== s) return false;
+  const settings = await s.ctx.data.get(SETTINGS); // lue en dernier : un « frame-airline » arrivé pendant les autres lectures est dedans
+  if (S !== s) return false;
+  abandon(s, at);
+  const held = HELD.get('airline');
+  s.at = at;
+  s.airline = held?.work || fromFile(s, settings);
+  s.base = held ? held.base : JSON.stringify(s.airline);
+  s.logDoc = logDoc;
+  s.fleetDoc = fleetDoc;
+  s.preview ||= (HELD.get('log') || HELD.get('fleet'))?.work || null; // SOG-0828 : un travail non écrit revient avec le module
+  if (s.preview) await recheck(s, s.preview);
+  if (S !== s) return false;
+  render();
+  return moved(s) ? load(s) : true; // changé pendant les lectures
 }
 /** Gestes des cartes. */
 function onClick(e) {
@@ -430,13 +594,13 @@ function onClick(e) {
     case 'read':
       return read(kind);
     case 'apply':
-      return apply();
+      return once(S, () => apply(S));
     case 'cancel':
       drop(S.preview?.kind);
       S.preview = null;
       return render();
     case 'airline':
-      return saveAirline();
+      return once(S, () => saveAirline(S));
   }
 }
 
@@ -460,28 +624,20 @@ export async function mount(el, ctx) {
   window.addEventListener('frame-titled', S.srTitle);
   S.body = el.querySelector('[data-body]');
   S.body.addEventListener('click', onClick);
-  const settings = await ctx.data.get(SETTINGS);
-  if (S !== s) return;
-  S.airline = HELD.get('airline')?.work || W.airlineSettings(settings || ctx.airline || {});
-  S.preview = (HELD.get('log') || HELD.get('fleet'))?.work || null; // SOG-0828 : un travail non écrit revient avec le module
   // compagnie lue en fond par le cadre (frame INTEGRATION § 6) : arrivée ou changée après le montage (premier passage
   // d'un dépôt), le fichier est relu et les cartes redessinées ; pas pendant une saisie dans le module
   S.onAirline = async () => {
     const self = S;
-    if (!self?.body || self.body.contains(document.activeElement) || HELD.has('airline')) return;
+    if (self && moved(self)) return void load(self); // le dépôt a changé : tout est relu, ce qui n'est pas écrit abandonné
+    if (!self?.body || !self.at || self.body.contains(document.activeElement) || HELD.has('airline')) return;
     const v = await Promise.resolve().then(() => ctx.data.read(SETTINGS)).then(r => r?.value).catch(() => null);
-    if (S !== self || !S.body || S.body.contains(document.activeElement)) return;
-    S.airline = W.airlineSettings(v || ctx.airline || {});
+    if (S !== self || !S.body || moved(S) || S.body.contains(document.activeElement)) return;
+    S.airline = fromFile(S, v);
+    S.base = JSON.stringify(S.airline);
     render();
   };
   window.addEventListener('frame-airline', S.onAirline);
-  const logDoc = tri() ? await ctx.data.get(logPath()) : null;
-  if (S !== s) return;
-  S.logDoc = logDoc;
-  const fleetDoc = await ctx.data.get(FLEET);
-  if (S !== s) return;
-  S.fleetDoc = fleetDoc;
-  render();
+  if (!await load(s)) return;
   // passage écran ↔ téléphone : carte Compagnie redessinée
   S.mq = matchMedia('(min-width: 980px)');
   S.onMq = () => render();

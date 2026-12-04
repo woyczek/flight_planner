@@ -66,6 +66,19 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   (`String(e.message)`: « columns: date, duration, … », « Unexpected token … »). Four sentences by code: `columns`; any other failure
   (log, fleet); `kept`, the file already saved that cannot be read, found by `keptLog` / `keptFleet` before the merge. « Nothing
   readable » is unchanged. A saved file that is damaged no longer breaks the « kept » line of its card.
+- **5 Dec 2026 — what is not written does not follow another trigram, repository or file** (SOG-0828, Sécurisation's refusal; cases
+  A437, A438). Four defects of the two commits below: a preview held after a refused « Save » was written under the next trigram or
+  repository, over that pilot's rows; a fleet held in memory erased the aircraft added meanwhile; the fleet merge was quadratic (an
+  accepted file froze the page); a pasted JSON row could be written and then refused at every read. A preview now keeps the pasted
+  rows with their trigram, their repository and their file, and is redone on the file as it is before writing (`mergeKept`, which
+  also reads the result back). The sentences are the ergonomist's (5 Dec): the screen says « the read » and « the numbers », never
+  « preview », « file » or « module »; the airline's typed fields, which are not a read, have their own, which names the card by its title and is said only when
+  something typed was not saved (after the read's, when both wait). « Read » merges with the file as it is now, not as it was at the mount: the Settings open over the
+  module without unmounting it. The union of call signs has the ceiling of a saved file: beyond it the page is refused, nothing is
+  cut in silence.
+  Sécurisation's second refusal, the same day (case A439): the check was made before the reread of the file only; a
+  change during it let the old repository's fleet replace the new one. Every await on a file before a write or a preview is
+  now followed by the same look at the trigram and the repository.
 - **4 Dec 2026 — a refused « Save » is said** (SOG-0828, second commit, the ergonomist; case A436): `apply()` and `saveAirline()` had no
   `catch`: nothing on screen, and the « kept » line already showed what was not written. The sentences are SOG-0606's (« Travail non
   gardé »), named after the card's title; no new word. The record is replaced only after a confirmed write.

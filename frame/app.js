@@ -2139,6 +2139,15 @@
       transport: configured,
       references: configured.kind === 'local' ? referenceSource() : null
     });
+    // SOG-0828 : le rang du lieu des données (voie, fournisseur, api, dépôt, branche ; jamais le jeton) avance quand il change
+    const c = FD.github.config(),
+      place = [dataAccess().via, c?.provider, c?.api, c?.repo, c?.branch].join('|');
+    if (placeMark && place !== placeMark) placeRank++;
+    placeMark = place;
+    // le trigramme ou ce rang changés : dit aussitôt (« frame-owner »), un module qui tient un travail non écrit le retire de l'écran
+    const owner = `${identity.trigram || ''}|${placeRank}`;
+    if (ownerSaid && owner !== ownerSaid) window.dispatchEvent(new CustomEvent('frame-owner'));
+    ownerSaid = owner;
     // l'accès aux données a changé (dépôt réglé ou coupé, lanceur trouvé) : la base publiée est relue à la prochaine question
     const key = dataAccess().key;
     if (key !== accessKey) {
@@ -3205,7 +3214,10 @@
   }
   // état de la base aéronautique pour la ligne du bloc d'état : '' tant qu'elle n'a pas été demandée ou qu'elle est prête
   let baseState = '',
-    accessKey = '';
+    accessKey = '',
+    placeMark = '',
+    placeRank = 0,
+    ownerSaid = '';
   /** Relève l'état d'aerodb (événement 'state' ou 'change', jamais un minuteur) ; la ligne du bloc d'état n'est redessinée que
    *  s'il change. */
   async function syncBase() {
@@ -4968,6 +4980,9 @@
       },
       get airline() {
         return airline;
+      },
+      get dataPlace() {
+        return placeRank; // SOG-0828 : change avec le dépôt des données ; un travail pas encore écrit ne le suit pas
       },
       placeholder, // la place d'un bloc dont le contenu arrive plus tard (§ 7.1 règle 22)
       // la compagnie du travail que le module montre (un compte rendu, un vol préparé : celle que l'objet garde, SOG-0181) ; '' ou null : aucune. Quand elle diffère de la

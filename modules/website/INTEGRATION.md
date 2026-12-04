@@ -32,6 +32,7 @@ read), `net` (GET of the log and fleet pages of `airline.site`, relayed by the l
 ## 3. For other modules
 
 - `ctx.airline` (frame) from `airline/settings.json`.
+- `ctx.identity.trigram` and `ctx.dataPlace` (frame): whom and which data repository an unwritten work belongs to (SPEC § 6, 7), and the window event `frame-owner` when one of them changes.
 - `pilot/<trigram>/site_log.json`: flightlog (SPEC § 3 there).
 - `airline/fleet.json`: report (registration → type, callsigns), maps, CPCO. Since 30 Oct 2026 the aircraft module of
   Maintenance writes it too (one aircraft per write, the file read just before; `record` on both sides, modules/aircraft/INTEGRATION.md).

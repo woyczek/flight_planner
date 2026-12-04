@@ -14827,3 +14827,322 @@ def a436(c):
     got = c.until_doc('airline/settings.json', lambda d: bool(d and d.get('name') == 'Compagnie inventée'), what='the airline written', timeout=10000)
     c.until("window.SogFrame.memoryOnlyList().length === 0", timeout=5000, what='released')
     c.check_errors()
+
+
+_A437 = {
+    'moved': ['Le trigramme ou le dépôt des données a changé depuis la lecture : cette lecture est abandonnée. Rien n’a été modifié. Refaites « Lire ».',
+              'The trigram or the data repository has changed since the read: this read is dropped. Nothing was changed. “Read” again.',
+              'Das Trigramm oder das Datenrepository wurde seit dem Lesen geändert: Dieses Lesen wird verworfen. Nichts wurde geändert. Erneut „Lesen“.',
+              'El trigrama o el repositorio de datos cambió desde la lectura: esta lectura se descarta. No se modificó nada. Vuelva a pulsar «Leer».'],
+    'log': ['Le journal enregistré a changé depuis la lecture : les nombres affichés sont recalculés. Rien n’a été modifié. Vérifiez-les, puis « Enregistrer ».',
+            'The saved log has changed since the read: the numbers shown have been recalculated. Nothing was changed. Check them, then “Save”.',
+            'Das gespeicherte Flugbuch wurde seit dem Lesen geändert: Die angezeigten Zahlen sind neu berechnet. Nichts wurde geändert. Zahlen prüfen, dann „Speichern“.',
+            'El diario guardado cambió desde la lectura: las cifras mostradas se han recalculado. No se modificó nada. Compruébelas y pulse «Guardar».'],
+    'fleet': ['La flotte enregistrée a changé depuis la lecture : les nombres affichés sont recalculés. Rien n’a été modifié. Vérifiez-les, puis « Enregistrer ».',
+              'The saved fleet has changed since the read: the numbers shown have been recalculated. Nothing was changed. Check them, then “Save”.',
+              'Die gespeicherte Flotte wurde seit dem Lesen geändert: Die angezeigten Zahlen sind neu berechnet. Nichts wurde geändert. Zahlen prüfen, dann „Speichern“.',
+              'La flota guardada cambió desde la lectura: las cifras mostradas se han recalculado. No se modificó nada. Compruébelas y pulse «Guardar».'],
+    'airline': ['Les réglages de la compagnie ont changé depuis leur affichage. Rien n’a été modifié. Un second « Enregistrer la compagnie » les remplace par votre saisie.',
+                'The airline settings have changed since they were shown. Nothing was changed. A second “Save the airline” replaces them with what you typed.',
+                'Die Einstellungen der Fluggesellschaft wurden seit der Anzeige geändert. Nichts wurde geändert. Ein zweites „Fluggesellschaft speichern“ ersetzt sie durch Ihre Eingabe.',
+                'Los ajustes de la aerolínea cambiaron desde que se mostraron. No se modificó nada. Un segundo «Guardar la aerolínea» los reemplaza por lo que usted escribió.'],
+    'typed': ['Le trigramme ou le dépôt des données a changé : votre saisie dans « Compagnie » est abandonnée. Rien n’a été modifié.',
+              'The trigram or the data repository has changed: what you typed in “Airline” is dropped. Nothing was changed.',
+              'Das Trigramm oder das Datenrepository wurde geändert: Ihre Eingabe in „Fluggesellschaft“ wird verworfen. Nichts wurde geändert.',
+              'El trigrama o el repositorio de datos cambió: lo que usted escribió en «Aerolínea» se descarta. No se modificó nada.'],
+    'result': ['Cette page donnerait un journal illisible : elle n’est pas lue. Rien n’a été modifié. Le détail est dans le diagnostic.',
+               'This page would give an unreadable log: it is not read. Nothing was changed. The detail is in Diagnostics.',
+               'Diese Seite ergäbe ein unlesbares Flugbuch: Sie wird nicht gelesen. Nichts wurde geändert. Die Einzelheiten stehen in der Diagnose.',
+               'Esta página daría un diario ilegible: no se lee. No se modificó nada. El detalle está en el diagnóstico.'],
+}
+# a write made from outside the module: the settings of this device, or another pilot's document arrived by synchronisation
+_A437_PUT = """async ([path, doc]) => { const [prefix] = path.split('/'); await window.FrameData.adapter({ id: 'case-' + prefix, reads: [prefix + '/'],
+  writes: [{ prefix: prefix + '/', policy: prefix === 'device' ? 'cache' : 'document' }] }).put(path, doc) }"""
+_A437_ROW = {'date': '2026-01-01', 'time': '08:00', 'trigram': 'BBB', 'callsign': 'COTAM 2', 'registration': 'F-RBBB', 'dep': 'LFBM', 'arr': 'LFOA', 'mission': 'LIAISON'}
+
+
+@case('A437', "The website's pages (SOG-0828, Sécurisation D1 and D2): what is not yet written belongs to the trigram, the data repository and the file it was prepared for: changed trigram or repository, it is dropped and said; changed file, the preview is redone and shown before anything is written", 'A',
+      tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='Sécurisation on SOG-0828, 5 Dec 2026: a preview held after a refused « Save » survived a change of trigram or repository, and a fleet held in memory erased the aircraft another pilot had added meanwhile')
+def a437(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    t = lambda k: norm(_A437[k][i])
+    c.context.add_init_script("""const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, ...a) {
+        if (window.__refuse && /site_log\\.json|airline\\/fleet\\.json/.test(JSON.stringify([v, a]))) throw new DOMException('invented refusal', 'QuotaExceededError'); return put.call(this, v, ...a) }""")
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.context.route(re.compile(r'https://api\.github\.com/'), lambda r: r.abort())
+    theirs = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'website', 'entries': [_A437_ROW, dict(_A437_ROW, date='2026-01-03')]}
+    fleet = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'ZZZ', 'aircraft': [{'registration': 'F-UHBB', 'type': 'RAFALE', 'callsigns': []}]}
+    c.open('website', docs=LEVEL3 + [['pilot/BBB/site_log.json', theirs, 'document'], ['airline/fleet.json', fleet, 'document']])
+    card = lambda: c.until("!!document.querySelector('[data-kind=\"log\"] textarea')", timeout=20000, what='the cards')
+    card()
+    press = lambda sel: c.js("s => document.querySelector(s).click()", sel)
+    clear = lambda: c.js("() => { window.__notes.length = 0; document.querySelectorAll('.f-note button').forEach(b => b.click()) }")
+    notes = lambda: [norm(x) for x in c.js('window.__notes')]
+    held = lambda: c.js('window.SogFrame.memoryOnlyList().length')
+    applies = lambda kind: c.count(f'[data-kind="{kind}"] [data-do="apply"]')
+
+    def preview(kind, text):
+        c.page.fill(f'[data-kind="{kind}"] textarea', text)
+        press(f'[data-kind="{kind}"] [data-do="read"]')
+        c.until(f"!!document.querySelector('[data-kind=\"{kind}\"] [data-do=\"apply\"]')", timeout=10000, what=f'the preview ({kind})')
+
+    def refused(kind):
+        clear()
+        c.js("() => { window.__refuse = true }")
+        press(f'[data-kind="{kind}"] [data-do="apply"]')
+        c.until("window.SogFrame.memoryOnlyList().length === 1", timeout=10000, what=f'held ({kind})')
+        c.js("() => { window.__refuse = false }")
+
+    def away():
+        c.page.evaluate("location.hash = '#flightlog'")
+        c.until("!document.querySelector('[data-kind=\"log\"]')", timeout=15000, what='the page left')
+
+    def trigram(code):
+        c.js(_A437_PUT, ['device/identity.json', {'trigram': code}])
+        c.wait(900)
+
+    def said(key, what):
+        c.until("window.__notes.length > 0", timeout=10000, what=what)
+        c.wait(400)
+        c.ok(t(key) in notes(), notes(), t(key), what=what)
+
+    # D1: held under ABC, the page left, the trigram becomes BBB: dropped and said then, nothing at the return
+    preview('log', _A435_LOG)
+    refused('log')
+    away()
+    clear()
+    trigram('BBB')
+    said('moved', 'D1 held, another trigram')
+    c.eq(held(), 0, 'nothing held any more', what='D1 released')
+    c.page.evaluate("location.hash = '#website'")
+    card()
+    c.eq((applies('log'), held()), (0, 0), 'no preview left, nothing held', what='D1 dropped')
+    c.eq((c.doc('pilot/BBB/site_log.json'), c.doc('pilot/ABC/site_log.json')), (theirs, None), 'neither log was touched', what='D1 files')
+    if c.lang == 'fr':
+        c.shot(f'A437_{c.width}_fr_abandon.png')
+    # the read on screen: its numbers and its « Save » leave as soon as the trigram changes, no touch needed
+    preview('log', _A435_LOG.replace('ABC', 'BBB'))
+    clear()
+    trigram('ABC')
+    said('moved', 'D1 on screen')
+    c.eq((applies('log'), c.count('[data-kind="log"] .f-callout')), (0, 0), 'the numbers and their « Save » are gone', what='D1 on screen gone')
+    # and under the Settings, which do not unmount the module
+    preview('log', _A435_LOG)
+    c.page.evaluate("location.hash = '#settings'")
+    c.wait(600)
+    clear()
+    trigram('BBB')
+    said('moved', 'D1 under the settings')
+    c.page.evaluate("location.hash = '#website'")
+    card()
+    c.eq(applies('log'), 0, 'nothing left to save at the return', what='D1 under the settings gone')
+    c.eq((c.doc('pilot/BBB/site_log.json'), c.doc('pilot/ABC/site_log.json')), (theirs, None), 'nothing was written', what='D1 save')
+    # D1: another data repository (invented, never reached)
+    preview('fleet', _A435_FLEET)
+    refused('fleet')
+    away()
+    clear()
+    c.js("() => window.FrameData.github.save({ repo: 'compte-invente/depot-invente', token: 'jeton-invente', branch: 'main' })")
+    said('moved', 'D1 another repository, the page left')
+    c.eq(held(), 0, 'dropped as soon as known, the page not even open', what='D1 repository unmounted')
+    c.page.evaluate("location.hash = '#website'")
+    card()
+    c.eq((applies('fleet'), held(), c.doc('airline/fleet.json')), (0, 0, fleet), 'dropped, the fleet untouched', what='D1 repository')
+    # D2: the fleet held, another pilot adds an aircraft, back on the page
+    preview('fleet', _A435_FLEET)
+    refused('fleet')
+    away()
+    more = dict(fleet, aircraft=fleet['aircraft'] + [{'registration': 'F-UHCC', 'type': 'RAFALE', 'callsigns': []}])
+    c.js(_A437_PUT, ['airline/fleet.json', more])
+    clear()
+    c.page.evaluate("location.hash = '#website'")
+    card()
+    said('fleet', 'D2 at the return')
+    c.eq((applies('fleet'), held(), c.doc('airline/fleet.json')), (1, 1, more), 'the preview redone, still held, nothing written', what='D2 return')
+    # another again, while the preview is on screen: the first « Save » only shows it, the second writes all of them
+    most = dict(fleet, aircraft=more['aircraft'] + [{'registration': 'F-UHDD', 'type': 'RAFALE', 'callsigns': []}])
+    c.js(_A437_PUT, ['airline/fleet.json', most])
+    clear()
+    press('[data-kind="fleet"] [data-do="apply"]')
+    said('fleet', 'D2 at the save')
+    c.eq(c.doc('airline/fleet.json'), most, 'that « Save » wrote nothing', what='D2 first save')
+    c.wait(300)
+    press('[data-kind="fleet"] [data-do="apply"]')
+    got = c.until_doc('airline/fleet.json', lambda d: len(d.get('aircraft') or []) == 4, what='the second « Save » writes', timeout=10000)
+    c.eq(sorted(a['registration'] for a in got['aircraft']), ['F-UHAA', 'F-UHBB', 'F-UHCC', 'F-UHDD'], 'no aircraft of another pilot is lost', what='D2 written')
+    c.until("window.SogFrame.memoryOnlyList().length === 0", timeout=5000, what='released')
+    # the log, changed since its read: its own sentence
+    preview('log', _A435_LOG.replace('ABC', 'BBB'))
+    c.js(_A437_PUT, ['pilot/BBB/site_log.json', dict(theirs, entries=theirs['entries'] + [dict(_A437_ROW, date='2026-01-04')])])
+    clear()
+    press('[data-kind="log"] [data-do="apply"]')
+    said('log', 'D2 the log')
+    c.eq(len(c.doc('pilot/BBB/site_log.json')['entries']), 3, 'that « Save » wrote nothing', what='D2 log first')
+    c.wait(300)
+    press('[data-kind="log"] [data-do="apply"]')
+    c.until_doc('pilot/BBB/site_log.json', lambda d: len(d.get('entries') or []) == 4, what='the second « Save » writes the four rows', timeout=10000)
+    # the airline card: settings changed since the fields were shown
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.until("!!document.querySelector('[data-a=\"name\"]')", timeout=10000, what='the airline card as a form')
+    c.page.fill('[data-a="name"]', 'Compagnie inventée')
+    other = {'schema': 1, 'name': 'Autre compagnie', 'site': 'https://example.test', 'pages': {}}
+    c.js(_A437_PUT, ['airline/settings.json', other])
+    c.wait(600)
+    clear()
+    press('[data-do="airline"]')
+    said('airline', 'the airline changed meanwhile')
+    c.eq(c.doc('airline/settings.json').get('name'), 'Autre compagnie', 'the first « Save » wrote nothing', what='airline first')
+    # changed again between the two touches: said again, only the announced state is overwritten
+    c.js(_A437_PUT, ['airline/settings.json', dict(other, name='Troisième compagnie')])
+    c.wait(600)
+    clear()
+    press('[data-do="airline"]')
+    said('airline', 'the airline changed again')
+    c.eq(c.doc('airline/settings.json').get('name'), 'Troisième compagnie', 'nothing written over a state that was not announced', what='airline again')
+    c.wait(300)
+    press('[data-do="airline"]')
+    c.until_doc('airline/settings.json', lambda d: d.get('name') == 'Compagnie inventée', what='the second « Save » replaces them', timeout=10000)
+    # typed and not saved, the trigram changes: dropped, said
+    c.wait(600)
+    c.page.fill('[data-a="name"]', 'Saisie non gardée')
+    clear()
+    trigram('ABC')
+    said('typed', 'the airline typed, another trigram')
+    c.until("document.querySelector('[data-a=\"name\"]')?.value === 'Compagnie inventée'", timeout=10000, what='the saved airline back in the fields')
+    # intact fields are read again without a word
+    c.wait(600)
+    clear()
+    trigram('BBB')
+    c.wait(800)
+    c.eq(notes(), [], 'nothing typed, nothing pending: no sentence', what='intact fields')
+    # a read and typed fields both waiting: both said, the read first
+    preview('log', _A435_LOG.replace('ABC', 'BBB'))
+    c.page.fill('[data-a="name"]', 'Saisie non gardée')
+    clear()
+    trigram('ABC')
+    said('typed', 'a read and typed fields')
+    c.eq([n for n in notes() if n in (t('moved'), t('typed'))], [t('moved'), t('typed')], 'the two sentences, the one of the read first', what='order')
+    c.check_errors()
+
+
+@case('A438', "The website's pages (SOG-0828, Sécurisation D3 and D4): the merge stays quick on a crafted file, and a pasted page whose result could not be read back is refused before any preview", 'A',
+      tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='Sécurisation on SOG-0828, 5 Dec 2026: an accepted fleet file of 1 MB froze the page 9 s in the merge; a pasted JSON row with a list as mission was written, then the file was said unreadable at every read')
+def a438(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.open('website', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-kind=\"log\"] textarea')", timeout=20000, what='the cards')
+    r = c.js("""async () => { const W = await import('/modules/website/model.js');
+      const run = f => { const t = performance.now(); let out; try { out = f() } catch (e) { out = e.code || e.name } return [out, Math.round(performance.now() - t)] };
+      const dup = { aircraft: Array.from({ length: 4000 }, (_, k) => ({ registration: 'F-UHAA', callsigns: Array.from({ length: 100 }, (_, j) => 'C' + k + '-' + j) })) };
+      const many = { aircraft: Array.from({ length: 40000 }, (_, k) => ({ registration: 'F-' + k, location: 'LFOA', locationAt: '2026-01-01T00:00:00Z' })) };
+      const page = many.aircraft.map(a => ({ registration: a.registration, location: 'LFOA', callsigns: [] }));
+      const odd = { aircraft: [{ registration: 'F-UHAA' }, { registration: 'F-UHAA' }, { registration: 'F-UHEE', callsigns: 'ABC' }, { registration: 'F-UHEE', callsigns: ['D'] }] };
+      return {
+        dup: run(() => W.mergeKept('fleet', dup, [{ registration: 'F-UHAA', callsigns: [] }]).aircraft.length),
+        many: run(() => { const m = W.mergeKept('fleet', many, page); return [m.aircraft.length, m.aircraft[39999].locationAt] }),
+        odd: run(() => W.mergeKept('fleet', odd, [{ registration: 'F-UHBB', callsigns: [] }]).aircraft.find(a => a.registration === 'F-UHEE').callsigns),
+        mission: run(() => W.mergeKept('log', null, [{ date: '2026-01-01', trigram: 'ABC', mission: [{}] }], { trigram: 'ABC' }).added),
+        calls: run(() => W.mergeKept('fleet', null, [{ registration: 'F-UHAA', callsigns: Array(101).fill('A') }]).added),
+        plain: run(() => W.mergeKept('log', null, [{ date: '2026-01-01', trigram: 'ABC', mission: 'X' }], { trigram: 'ABC' }).added),
+        kept: run(() => W.mergeKept('log', { entries: [null] }, [], { trigram: 'ABC' }).added) } }""")
+    c.eq([r[k][0] for k in ('dup', 'mission', 'calls', 'plain', 'kept')], ['result', 'result', 'result', 1, 'kept'], 'what could not be read back is refused, a damaged kept file stays its own refusal', what='codes')
+    c.eq((r['many'][0], r['odd'][0]), ([40000, '2026-01-01T00:00:00Z'], ['ABC', 'D']), 'a large fleet keeps its dates; duplicates with odd callsigns still merge', what='merge')
+    c.ok(r['dup'][1] < 3000 and r['many'][1] < 3000, [r['dup'][1], r['many'][1]], 'the merge stays linear (milliseconds)', what='time')
+    c.js("() => { window.__notes.length = 0 }")
+    c.page.fill('[data-kind="log"] textarea', '[{"date":"2026-01-01","trigram":"ABC","mission":["X",{}]}]')
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"read\"]').click()")
+    c.until("window.__notes.length > 0", timeout=10000, what='said')
+    c.eq([norm(x) for x in c.js('window.__notes')], [norm(_A437['result'][i])], 'its sentence, the one of the log', what='sentence')
+    c.eq((c.count('[data-do="apply"]'), c.doc('pilot/ABC/site_log.json')), (0, None), 'no preview, nothing written', what='nothing')
+    c.check_errors()
+
+
+# window.FrameData is wrapped when the page sets it: one read of one document can be held, before or after it reaches the store
+_A439_SLOW = """let fd; Object.defineProperty(window, 'FrameData', { configurable: true, enumerable: true, get: () => fd, set: v => {
+  const make = v.adapter;
+  v.adapter = decl => { const a = make(decl), get = a.get; a.get = async (path, ...r) => {
+    const slow = window.__slow; if (slow?.path !== path) return get(path, ...r);
+    window.__slow = null; const gate = new Promise(go => window.__go = go);
+    if (slow.before) { await gate; return get(path, ...r) }
+    const out = await get(path, ...r); await gate; return out }; return a };
+  fd = v } })"""
+
+
+@case('A439', "The website's pages (SOG-0828, Sécurisation's second refusal): the trigram or the data repository changes while a file is being read again: nothing is written, nothing stays to be saved, and no sentence follows the one that says it is dropped", 'A',
+      tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='Sécurisation on SOG-0828, 5 Dec 2026: the repository changed during the reread of the fleet: « abandoned » was said, then the fleet merged on the old repository replaced the one of the new, and « Fleet saved » was shown')
+def a439(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    t = lambda k: norm(_A437[k][i])
+    c.context.add_init_script(_A439_SLOW)
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.context.route(re.compile(r'https://api\.github\.com/'), lambda r: r.abort())
+    fleet = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'ZZZ', 'aircraft': [{'registration': 'F-UHBB', 'type': 'RAFALE', 'callsigns': []}]}
+    c.open('website', docs=LEVEL3 + [['airline/fleet.json', fleet, 'document']])
+    card = lambda: c.until("!!document.querySelector('[data-kind=\"log\"] textarea')", timeout=20000, what='the cards')
+    card()
+    press = lambda sel: c.js("s => document.querySelector(s).click()", sel)
+    clear = lambda: c.js("() => { window.__notes.length = 0; document.querySelectorAll('.f-note button').forEach(b => b.click()) }")
+    notes = lambda: [norm(x) for x in c.js('window.__notes')]
+    applies = lambda: c.count('[data-do="apply"]')
+
+    def preview(kind, text):
+        c.page.fill(f'[data-kind="{kind}"] textarea', text)
+        press(f'[data-kind="{kind}"] [data-do="read"]')
+        c.until(f"!!document.querySelector('[data-kind=\"{kind}\"] [data-do=\"apply\"]')", timeout=10000, what=f'the preview ({kind})')
+
+    def during(path, button, change, key, what, before=False):
+        clear()
+        c.js("s => { window.__go = null; window.__slow = s }", {'path': path, 'before': before})
+        press(button)
+        c.until("!!window.__go", timeout=10000, what=f'{what}: the reread is under way')
+        change()
+        if key:
+            c.until("window.__notes.length > 0", timeout=10000, what=f'{what}: said')
+        c.wait(900)
+        c.js("() => window.__go()")
+        c.wait(1200)
+
+    def trigram(code):
+        return lambda: c.js(_A437_PUT, ['device/identity.json', {'trigram': code}])
+
+    # the log, the trigram changes during the reread before writing
+    preview('log', _A435_LOG)
+    during('pilot/ABC/site_log.json', '[data-kind="log"] [data-do="apply"]', trigram('BBB'), 'moved', 'log')
+    c.eq(notes(), [t('moved')], 'one sentence, nothing after it', what='log said')
+    c.eq((applies(), c.doc('pilot/ABC/site_log.json'), c.doc('pilot/BBB/site_log.json')), (0, None, None), 'nothing written, nothing left to save', what='log')
+    # the same, and the file read again differs from the preview: no « recalculated » after « dropped »
+    c.js(_A437_PUT, ['device/identity.json', {'trigram': 'ABC'}])
+    c.wait(900)
+    preview('log', _A435_LOG)
+    other = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'website', 'entries': [dict(_A437_ROW, trigram='ABC')]}
+    c.js(_A437_PUT, ['pilot/ABC/site_log.json', other])
+    during('pilot/ABC/site_log.json', '[data-kind="log"] [data-do="apply"]', trigram('BBB'), 'moved', 'log changed', before=True)
+    c.eq(notes(), [t('moved')], 'no « recalculated » after « dropped »', what='log changed said')
+    c.eq((applies(), c.doc('pilot/ABC/site_log.json')), (0, other), 'the file as the other write left it', what='log changed')
+    # the read itself: the trigram changes while the file is being read
+    clear()
+    c.page.fill('[data-kind="log"] textarea', _A435_LOG.replace('ABC', 'BBB'))
+    during('pilot/BBB/site_log.json', '[data-kind="log"] [data-do="read"]', trigram('ABC'), None, 'read')
+    c.eq(notes(), [t('moved')], 'the read is dropped and said', what='read said')
+    c.eq(applies(), 0, 'no numbers of before the change', what='read')
+    # the fleet, another data repository (invented, never reached) during the reread before writing
+    preview('fleet', _A435_FLEET)
+    during('airline/fleet.json', '[data-kind="fleet"] [data-do="apply"]',
+           lambda: c.js("() => window.FrameData.github.save({ repo: 'compte-invente/depot-invente', token: 'jeton-invente', branch: 'main' })"), 'moved', 'fleet')
+    c.ok(t('moved') in notes(), notes(), t('moved'), what='fleet said')
+    c.eq((applies(), c.doc('airline/fleet.json')), (0, fleet), 'the fleet untouched', what='fleet')
+    # the airline card, the trigram changes during its reread
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.until("!!document.querySelector('[data-a=\"name\"]')", timeout=10000, what='the airline card as a form')
+    c.wait(600)
+    c.page.fill('[data-a="name"]', 'Compagnie inventée')
+    settings = c.doc('airline/settings.json')
+    during('airline/settings.json', '[data-do="airline"]', trigram('BBB'), 'typed', 'airline')
+    c.eq(notes(), [t('typed')], 'one sentence, nothing after it', what='airline said')
+    c.eq(c.doc('airline/settings.json'), settings, 'nothing written', what='airline')
+    c.eq(c.js('window.SogFrame.memoryOnlyList().length'), 0, 'nothing held', what='held')
+    c.check_errors()
