@@ -1220,6 +1220,7 @@ def k70(c):
     import aero_cycles as C
     fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
     aim, p44, p33 = [(fx / n).read_text(encoding='utf-8') for n in ('aim-extract.html', 'EI-ENR-4.4-extract.html', 'EI-ENR-3.3-Z999.html')]
+    p41 = (ROOT / 'tests' / 'fixtures' / 'enr_navaid_join' / 'navaids.html').read_text(encoding='utf-8')
     # 1. the address of the issue is read on the page and checked
     c.eq(A.current_issue(aim), ('https://www.airnav.ie/AIRAC/2026-10-29-AIRAC/html/index.html', '2026-10-29'), 'the current issue: its address and its date (« 29 OCT 2026 ») after « Currently Effective Issue »', what='issue')
     bad = lambda href, label='eAIP (Electronic AIP) Ireland 29 OCT 2026': A.current_issue(f'<b>Currently Effective Issue:</b><ul><li><a href="{href}">{label}</a></li></ul>')
@@ -1253,14 +1254,14 @@ def k70(c):
         except ValueError as e:
             got = str(e)
         c.ok('ENR 4.4' in got, got, 'a page that gives no point is refused, said (a layout changed), never an empty file')
-    # 3. the launcher: the page AIM, the two pages, the file written under its date, the previous edition removed, the same edition not read again
+    # 3. the launcher: the page AIM, the three pages (ENR 4.4, 3.3, 4.1), the file written under its date, the previous edition removed, the same edition not read again
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         folder = data / 'sia' / 'zones' / 'ie'
         folder.mkdir(parents=True)
         (folder / 'airnav_ie_enr_20260903.geojson').write_text('{}', encoding='utf-8')
         (folder / 'airnav_notes.txt').write_text('keep', encoding='utf-8')
-        net = _Net(AF, {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode()})
+        net = _Net(AF, {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode(), 'EI-ENR-4.1-en-IE.html': p41.encode()})
         with net:
             out, err = AF.airnav(str(data))
         c.eq((err, [(f['name'], f['features'], f['edition'], f['unchanged']) for f in out]), ([], [('airnav_ie_enr_20261029.geojson', 3, '2026-10-29', False)]), 'written: three features, the edition', what='airnav')
@@ -1279,7 +1280,7 @@ def k70(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = _repo(DS, td)
         ctx = _ctx(DS, data)
-        net = _Net(AF, {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode(), 'ie_': ('http', 404)})
+        net = _Net(AF, {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode(), 'EI-ENR-4.1-en-IE.html': p41.encode(), 'ie_': ('http', 404)})
         with net:
             view, res = _run(RJ, BS, 'fetch', {'zones': ['ie'], 'personal': []}, ctx)
         c.eq(view['zones']['ie']['sources']['airnav'], {'state': 'skipped', 'error': 'personal'}, 'no licence found: the source is personal, not fetched without the owner\'s declaration', what='personal')
@@ -4338,18 +4339,18 @@ def k1159(c):
         put(json.dumps({'type': 'FeatureCollection', 'features': []}))      # the file as it was written BEFORE the direction was read: no `directionAudit`
         _built_with_record(data, ST, BA, SB, cur, 'cz', SB.parser_version(), ['zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson'], personal=['anscr'])
         got = read(['airnav', 'anscr'])
-        c.eq(got['ie'][1], ([], ['ie-airway-direction', 'ie-airway-ceilings'], []), 'the file has neither the audit nor the level notes: the TWO lines are offered, as UPDATES (the source is declared), never a reread', what='update')
+        c.eq(got['ie'][1], ([], ['ie-airway-direction', 'ie-airway-ceilings', 'ie-airway-navaids'], []), 'the file has none of the three marks: the THREE lines are offered, as UPDATES (the source is declared), never a reread', what='update')
         c.eq(got['cz'][1], ([], [], []), 'another country is not offered it', what='other country')
         gain = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ie'], 'personal': ['airnav', 'anscr']}), ctx)['zones']['ie']['gains']['update'][0]
         profile = importlib.import_module('aip.sources').load()['airnav']
         both = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ie'], 'personal': ['airnav', 'anscr']}), ctx)['zones']['ie']['gains']['update']
-        c.eq(({g['source'] for g in both}, {g['pages'] for g in both}), ({'airnav'}, {2}), 'the two lines name the SAME source and the same two documents: ONE gesture, ONE download (the screen counts the pages of a source once)', what='one gesture')
-        c.eq((gain['source'], gain['pages'], gain['pages'] == len(profile['layout']['parts']), sorted(gain)), ('airnav', 2, True, ['id', 'kind', 'label', 'pages', 'source']),
-             '« Avec téléchargement de {n} pages » : n is COUNTED on the profile (the documents of `layout.parts`: ENR 3.3 and ENR 4.4), never written; the page AIM that finds the edition is the means, not a page', what='pages')
+        c.eq(({g['source'] for g in both}, {g['pages'] for g in both}), ({'airnav'}, {3}), 'the lines name the SAME source and the same three documents: ONE gesture, ONE download (the screen counts the pages of a source once)', what='one gesture')
+        c.eq((gain['source'], gain['pages'], gain['pages'] == len(profile['layout']['parts']), sorted(gain)), ('airnav', 3, True, ['id', 'kind', 'label', 'pages', 'source']),
+             '« Avec téléchargement de {n} pages » : n is COUNTED on the profile (the documents of `layout.parts`: ENR 3.3, ENR 4.1 and ENR 4.4), never written; the page AIM that finds the edition is the means, not a page', what='pages')
         c.eq(BS._pieces_only(str(data), 'ie', {'airnav'}, ctx), {'airnav'}, 'the gesture of a country up to date that lacks only this piece asks that source ALONE (no other page, no reread)', what='pieces only')
         put(json.dumps({'type': 'FeatureCollection', 'features': []}), personal=())      # the country BUILT without the tick: the build did not read the file of airnav
         got = read([])
-        c.eq(got['ie'], ('up-to-date', ([], [], ['ie-airway-direction', 'ie-airway-ceilings'])), 'built without the tick, the box not declaring the personal source: the update would not read it, the gain waits for the tick (no update, no reread)', what='waits')
+        c.eq(got['ie'], ('up-to-date', ([], [], ['ie-airway-direction', 'ie-airway-ceilings', 'ie-airway-navaids'])), 'built without the tick, the box not declaring the personal source: the update would not read it, the gain waits for the tick (no update, no reread)', what='waits')
         # the piece of France (a path, a source that is not personal) is UNCHANGED: an update, with its source and no `pages`, whatever the box says
         _built_with_record(data, ST, BA, SB, cur, 'fr', 28, [f'zones/fr/enr51_fr_{cur}.json'])
         for personal in ([], ['airnav', 'anscr']):
@@ -4358,22 +4359,25 @@ def k1159(c):
             c.eq((len(piece), piece[0]['source'], 'pages' in piece[0], [g['id'] for g in fr['waitsTick']]), (1, 'enr51', False, []), 'the piece of France: still an update, its source, no number of pages, never waiting for a tick', what='france ' + str(len(personal)))
         # the file carries the audit: the piece is there
         put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}}))
-        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], ['ie-airway-ceilings'], []), 'a file read WITH the direction but WITHOUT the level notes (no `levelNotes`): only the ceilings line is offered (red without the line)', what='audit only')
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], ['ie-airway-ceilings', 'ie-airway-navaids'], []), 'a file read WITH the direction but WITHOUT the level notes (no `levelNotes`): the direction line is gone, the two others are offered (red without the line)', what='audit only')
         put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}, 'levelNotes': {'ceilings': 0, 'minima': 0}}))
-        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], [], []), 'the file carries both marks: nothing is offered', what='present')
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], ['ie-airway-navaids'], []), 'a file read without the ENR 4.1 (no `navaidJoin`): « airways better read » alone is offered', what='before the join')
+        put(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}, 'levelNotes': {'ceilings': 0, 'minima': 0}, 'navaidJoin': {'datum': 'WGS84', 'reference': 'invented'}}))
+        c.eq(read(['airnav', 'anscr'])['ie'][1], ([], [], []), 'the file carries the three marks: nothing is offered', what='present')
         # an unreadable or oversize file has no audit
         put('[' * 70000)
-        c.eq(read(['airnav', 'anscr'])['ie'][1][1], ['ie-airway-direction', 'ie-airway-ceilings'], 'an unreadable file has neither: both lines are offered', what='unreadable')
+        c.eq(read(['airnav', 'anscr'])['ie'][1][1], ['ie-airway-direction', 'ie-airway-ceilings', 'ie-airway-navaids'], 'an unreadable file has none of the marks: the three lines are offered', what='unreadable')
 
 
-@case('K1160', 'Ireland download (SOG-0777): the edition in force is read AGAIN when the file that the workstation holds was written before the direction was read (no `directionAudit`) — the same three requests to the same host as a new edition; with the audit it is not read again (one request); all or nothing: a refusal of the host, a page that gives no point or no leg leave the file in place, byte for byte',
+@case('K1160', 'Ireland download (SOG-0777): the edition in force is read AGAIN when the file that the workstation holds was written before the direction was read (no `directionAudit`) — the same four requests to the same host as a new edition; with the audit it is not read again (one request); all or nothing: a refusal of the host, a page that gives no point or no leg leave the file in place, byte for byte',
       'K', static=True, tags=('airnav',),
       rule='SOG-0777 (the ergonomist): « tout ou rien : si la reprise échoue ou si l\'hôte refuse, le fichier en place reste, et le refus n\'est pas contourné » ; « aucun hôte nouveau : la même requête que le téléchargement d\'aujourd\'hui »')
 def k1160(c):
     RJ, BS, AF, DS = _mods()
     fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
     aim, p44, p33 = [(fx / n).read_text(encoding='utf-8') for n in ('aim-extract.html', 'EI-ENR-4.4-extract.html', 'EI-ENR-3.3-Z999.html')]
-    routes = {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode()}
+    p41 = (ROOT / 'tests' / 'fixtures' / 'enr_navaid_join' / 'navaids.html').read_text(encoding='utf-8')
+    routes = {'aeronautical-information-management': aim.encode(), 'EI-ENR-4.4-en-IE.html': p44.encode(), 'EI-ENR-3.3-en-IE.html': p33.encode(), 'EI-ENR-4.1-en-IE.html': p41.encode()}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         folder = data / 'sia' / 'zones' / 'ie'
@@ -4388,8 +4392,8 @@ def k1160(c):
             c.eq((out, bool(err), path.read_bytes() == old), ([], True, True), f'{label}: an error is said, nothing is written, the file in place is the same bytes', what=label)
         with _Net(AF, routes) as net:
             out, err = AF.airnav(str(data))
-        c.eq((err, [(f['name'], f['unchanged']) for f in out], len(net.calls), all(u.startswith('https://www.airnav.ie/') for u, _ in net.calls)), ([], [('airnav_ie_enr_20261029.geojson', False)], 3, True),
-             'a file without the audit: the edition is read again, three requests (the AIM page, ENR 4.4, ENR 3.3), only the host of today', what='reread')
+        c.eq((err, [(f['name'], f['unchanged']) for f in out], len(net.calls), all(u.startswith('https://www.airnav.ie/') for u, _ in net.calls)), ([], [('airnav_ie_enr_20261029.geojson', False)], 4, True),
+             'a file without the audit: the edition is read again, four requests (the AIM page, ENR 4.4, ENR 3.3, ENR 4.1), only the host of today', what='reread')
         got = json.loads(path.read_text(encoding='utf-8'))
         c.eq(('directionAudit' in got, any('dir' in f['properties'] for f in got['features'] if f['properties'].get('sog') == 'airway')), (True, True), 'the new file carries the audit and the direction of the leg', what='written')
         with _Net(AF, {'aeronautical-information-management': aim.encode()}) as net2:
@@ -4399,10 +4403,61 @@ def k1160(c):
         path.write_text(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}}), encoding='utf-8')
         with _Net(AF, routes) as net3:
             out3, err3 = AF.airnav(str(data))
-        c.eq((err3, [f['unchanged'] for f in out3], len(net3.calls), 'levelNotes' in json.loads(path.read_text(encoding='utf-8'))), ([], [False], 3, True), 'the audit without the level notes: read again (three requests), the mark is written', what='audit only')
+        c.eq((err3, [f['unchanged'] for f in out3], len(net3.calls), 'levelNotes' in json.loads(path.read_text(encoding='utf-8'))), ([], [False], 4, True), 'the audit without the level notes: read again (four requests), the mark is written', what='audit only')
+        path.write_text(json.dumps({'type': 'FeatureCollection', 'features': [], 'directionAudit': {'complete': True}, 'levelNotes': {'ceilings': 0, 'minima': 0}}), encoding='utf-8')
+        with _Net(AF, routes) as net4:
+            out4, err4 = AF.airnav(str(data))
+        c.eq((err4, [f['unchanged'] for f in out4], len(net4.calls), 'navaidJoin' in json.loads(path.read_text(encoding='utf-8'))), ([], [False], 4, True), 'a file read without the ENR 4.1: read again, the mark of the join is written', what='before the join')
         for odd in ('[' * 70000, '[]', 'not json'):
             path.write_text(odd, encoding='utf-8')
             c.eq(AF.airnav_has_direction(str(path)), False, 'an unreadable file, a list or a text has no direction: read again', what='odd ' + odd[:6])
+
+
+@case('K1392', 'Ireland download: a conversion that is refused writes ONE fixed sentence and not a word of the exception — an unresolved navaid (its identifier is read on the page), a page with no leg, a tag with an attribute without a value; the cause goes to the console of the launcher, one line, bounded, without a control character; the file in place stays',
+      'K', static=True, tags=('airnav',),
+      rule='the ergonomist, 4 Dec 2026 (through the relay): « pour tout ValueError de convert, airnav() écrit UNE phrase fixe… le texte de l’exception va au journal du lanceur, borné, jamais à l’écran. Cela couvre aussi l’identifiant lu sur la page »')
+def k1392(c):
+    import contextlib
+    import io
+    from unittest.mock import patch
+    RJ, BS, AF, DS = _mods()
+    import airnav_eaip as A
+    import console_log
+    said = "AirNav Ireland : édition en vigueur refusée à la lecture (page changée ?) ; rien n’est remplacé."
+    fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'airnav'
+    nav = ROOT / 'tests' / 'fixtures' / 'enr_navaid_join'
+    aim, p44 = [(fx / n).read_bytes() for n in ('aim-extract.html', 'EI-ENR-4.4-extract.html')]
+    printed = (nav / 'routes.html').read_text(encoding='utf-8')
+    blank = printed.replace('515700.0N 0070000.0W', '')      # the ENR 3.3 names the point by its navaid alone
+    navaids = (nav / 'navaids.html').read_text(encoding='utf-8')
+    web = lambda routes, beacons: {'aeronautical-information-management': aim, 'EI-ENR-4.4-en-IE.html': p44, 'EI-ENR-3.3-en-IE.html': routes.encode(), 'EI-ENR-4.1-en-IE.html': beacons.encode()}
+    refusals = (('an unresolved navaid', web(blank, '<table class="ENR-table"></table>'), ('ValueError', 'unresolved or conflicting navaid reference: TSD')),
+                ('a page with no leg', web('<p>nothing</p>', navaids), ('ValueError', 'ENR 3.3')),
+                ('an attribute without a value', web(blank, '<table class="ENR-table"><tr id></tr></table>'), ('TypeError',)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'sia' / 'zones' / 'ie'
+        folder.mkdir(parents=True)
+        path = folder / 'airnav_ie_enr_20261029.geojson'
+        old = json.dumps({'type': 'FeatureCollection', 'features': []}).encode('utf-8')
+        path.write_bytes(old)
+
+        def refused(pages):
+            console_log._state.update({'last': None, 'count': 0})
+            window = io.StringIO()
+            with _Net(AF, pages), contextlib.redirect_stdout(window):
+                out, err = AF.airnav(str(data))
+            return out, err, window.getvalue()
+        for label, pages, cause in refusals:
+            out, err, window = refused(pages)
+            c.eq((out, err, path.read_bytes() == old), ([], [said], True), f'{label}: the one sentence, nothing of the exception; nothing is written, the file in place is the same bytes', what=label)
+            c.ok(all(w in window for w in cause), window[-400:], 'the cause is in the console of the launcher', what=label + ' console')
+        c.eq(BS.classify(said)['error'], 'parse', 'the screen files the sentence as a page that is not read, not as a network failure', what='class')
+        with patch.object(A, 'convert', side_effect=ValueError('first' + chr(27) + '[31m' + chr(10) + 'second ' + 'X' * 5000)):
+            out, err, window = refused(web(printed, navaids))
+        lines = window.rstrip(chr(10)).split(chr(10))
+        c.eq((err, len(lines), chr(27) in window, len(lines[0]) <= 300, 'first' in lines[0] and 'second' in lines[0]), ([said], 1, False, True, True),
+             'a long cause with an escape and a line break: ONE line of at most 300 signs, no control character', what='bounded')
 
 
 @case('K523', 'The table of gains (tools/base_gains.py) is complete: every reader version above 28 up to the current one has its line (or a `nogain` line), one sentence per language, a known kind, unique ids — no version of the reader without its line (SOG-0568)', 'K', static=True,

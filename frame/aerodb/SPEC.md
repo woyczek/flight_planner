@@ -1552,6 +1552,19 @@ Departure enrichment returns exactly kind/tables/warnings with contract-only leg
 
 `airnav_eaip.parse_enr33` renders a constructed leg only with its finite, strictly positive distance printed in NM. The unit must terminate the visible distance cell value; a numeric prefix of an unsupported unit or annotation is not a distance. If two readable endpoints and segment fields would otherwise construct a leg with an absent, zero, overflowing or unsupported distance, the call refuses by `ValueError`, returning no partial list. A geodesic distance is never substituted for the printed value. This guard establishes distance presence and numeric validity; it does not by itself establish geometric agreement, source completeness or application coverage. Invented cases cover successful preservation of direction and bounds, each refusal, failure after a valid route, and the existing 1,000,000-character input limit.
 
+### The Irish intake: ENR 4.1, datum, and a refused reading (AeroDB)
+
+`aero_fetch.airnav` asks, on the same host, the AIM page and three sections: ENR 4.4, ENR 3.3 and ENR 4.1 (`airnav_eaip.PAGES`, the closed list of `page_url`; that line is the only one that the
+intake changes in the reader of the author). Each request is bounded (`AIRNAV_PAGE_BYTES`, 4 MB). It gives `convert` the ENR 4.1 as `navaid_page`, `datum` = `AIRNAV_DATUM` (`WGS84`) and
+`datum_reference` = `AIRNAV_DATUM_REFERENCE`, « WGS-84: ICAO Annex 15 horizontal reference system, stated in the AIP of Ireland, GEN 2.1;
+declared in the code, not read at each edition »: declared, not fetched. No field of a source profile holds it. After `convert` returns, `airnav` marks the file `navaidJoin: {datum, reference}`.
+`airnav_has_direction` requires `directionAudit`, `levelNotes` AND `navaidJoin`: a file read before is read again, and the line of gain `ie-airway-navaids` (`better`, a piece of the source) is
+that mark. `layout.parts` of the profile names 3.3, 4.1 and 4.4: the gain counts three documents. All or nothing: a request that fails, a page over the bound or a conversion that is refused
+writes nothing and leaves the file in place. A refused conversion (`ValueError`, and the `TypeError` or `AttributeError` that a tag with an attribute without a value raises in the readers) gives
+ONE sentence in `errors`, « AirNav Ireland : édition en vigueur refusée à la lecture (page changée ?) ;
+rien n’est remplacé. »; the exception goes to the console of the launcher (`console_log`), its text cut at 200 signs, every control character replaced by a space. A request that
+fails, or a page over the bound, keeps the sentence of every download (cases K1391, K1392).
+
 ### Narrative STAR context bound (`proc_narrative_star`)
 
 C1: at most eight headings per context label across the supplied pages, counted before scanning or parsing any values. The ninth heading raises ValueError. Invented positive/negative tests prove the exact bound and that no value parser runs on the refused input.

@@ -539,19 +539,34 @@ def enr51_pages(data, today=None):
     return files + more, errors + more_errors
 
 
+# the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen
+AIRNAV_DATUM = 'WGS84'
+AIRNAV_DATUM_REFERENCE = 'WGS-84: ICAO Annex 15 horizontal reference system, stated in the AIP of Ireland, GEN 2.1; declared in the code, not read at each edition'
+AIRNAV_PAGE_BYTES = 4 * 1024 * 1024      # each page asked to AirNav (Sécurisation): the reader refuses the ENR 3.3 and 4.1 beyond 1 000 000 characters, 4 bytes each at most; beyond, the download stops and the file in place stays
+AIRNAV_REFUSED = "AirNav Ireland : édition en vigueur refusée à la lecture (page changée ?) ; rien n’est remplacé."      # the ONE sentence of a refused reading (the ergonomist, 4 Dec 2026): not a word of the exception reaches a screen
+
+
+def airnav_refused(e):
+    """La cause d'une lecture refusée va au JOURNAL du lanceur (sa console), bornée et sans caractère de contrôle (elle peut porter un identifiant lu sur la page) ; l'écran n'a que la phrase fixe, rendue ici."""
+    import console_log
+    cause = ''.join(c if c.isprintable() else ' ' for c in str(e)[:200])
+    console_log.emit(f'AirNav Ireland : lecture refusée : {type(e).__name__} : {cause}')
+    return AIRNAV_REFUSED
+
+
 def airnav_has_direction(path):
-    """SOG-0777 : le fichier de l'édition a-t-il été lu AVEC le sens des voies (`directionAudit`) ET avec les notes de niveau (`levelNotes`) ? Lu par safe_json, borné à 8 Mio, jamais d'exception : un fichier illisible n'a ni l'un ni l'autre."""
+    """SOG-0777 : le fichier de l'édition a-t-il été lu AVEC le sens des voies (`directionAudit`), avec les notes de niveau (`levelNotes`) ET avec les balises de l'ENR 4.1 (`navaidJoin`) ? Lu par safe_json, borné à 8 Mio, jamais d'exception : un fichier illisible n'a aucune de ces marques."""
     held, why = safe_json.read(path, 8 * 1024 * 1024)
-    return not why and isinstance(held, dict) and 'directionAudit' in held and 'levelNotes' in held
+    return not why and isinstance(held, dict) and all(k in held for k in ('directionAudit', 'levelNotes', 'navaidJoin'))
 
 
 def airnav(data):
-    """eAIP d'Irlande (AirNav Ireland) : l'édition en vigueur (adresse lue sur la page AIM, contrôlée), ses pages ENR 4.4 et ENR 3.3 lues (tools/airnav_eaip.py) et rangées en GeoJSON dans zones/ie/
+    """eAIP d'Irlande (AirNav Ireland) : l'édition en vigueur (adresse lue sur la page AIM, contrôlée), ses pages ENR 4.4, ENR 3.3 et ENR 4.1 lues (tools/airnav_eaip.py) et rangées en GeoJSON dans zones/ie/
     (airnav_ie_enr_AAAAMMJJ.geojson : la date de l'édition est son cycle). L'édition déjà présente n'est pas relue ; les éditions précédentes du même jeu sont retirées."""
     import airnav_eaip
     folder = os.path.join(data, 'sia', 'zones', 'ie')
     try:
-        cur = airnav_eaip.current_issue(get(airnav_eaip.AIM).decode('utf-8', 'replace'))
+        cur = airnav_eaip.current_issue(get(airnav_eaip.AIM, limit=AIRNAV_PAGE_BYTES).decode('utf-8', 'replace'))
         if not cur:
             return [], ['AirNav Ireland : édition en vigueur introuvable sur la page AIM (page changée ?)']
         url, issue = cur
@@ -559,14 +574,16 @@ def airnav(data):
         path = os.path.join(folder, name)
         if os.path.exists(path) and airnav_has_direction(path):  # l'édition en vigueur est déjà là, lue AVEC le sens : rien à lire (SOG-0777 : un fichier lu avant le sens est relu ; l'écriture est tout ou rien : un refus ou un échec laisse le fichier en place)
             return [{'name': name, 'bytes': os.path.getsize(path), 'edition': issue, 'unchanged': True}], []
-        e44 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[0])).decode('utf-8', 'replace')
-        e33 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[1])).decode('utf-8', 'replace')
+        e44 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[0]), limit=AIRNAV_PAGE_BYTES).decode('utf-8', 'replace')
+        e33 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[1]), limit=AIRNAV_PAGE_BYTES).decode('utf-8', 'replace')
+        e41 = get(airnav_eaip.page_url(url, airnav_eaip.PAGES[2]), limit=AIRNAV_PAGE_BYTES).decode('utf-8', 'replace')
     except (OSError, ValueError) as e:
         return [], [f'AirNav Ireland : {e}']
     try:
-        g, n, m = airnav_eaip.convert(e44, e33, issue)
-    except ValueError as e:
-        return [], [f'AirNav Ireland : {e}']
+        g, n, m = airnav_eaip.convert(e44, e33, issue, navaid_page=e41, datum=AIRNAV_DATUM, datum_reference=AIRNAV_DATUM_REFERENCE)
+    except (ValueError, TypeError, AttributeError) as e:      # all or nothing: nothing is written, the file in place stays; the two other types are what a tag with an attribute without a value raises in the readers (Q-0209)
+        return [], [airnav_refused(e)]
+    g['navaidJoin'] = {'datum': AIRNAV_DATUM, 'reference': AIRNAV_DATUM_REFERENCE}      # the mark that the file was read WITH the ENR 4.1: airnav_has_direction looks for it, and the gain « airways better read » is that piece
     body = json.dumps(g, ensure_ascii=False).encode('utf-8')
     changed = write(path, body)
     from proc_pdf import safe_path
