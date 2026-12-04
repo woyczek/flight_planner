@@ -319,6 +319,10 @@ export const TX = {
       ],
       'outside-ead': ['Une adresse hors de l’EAD a été refusée', 'An address outside the EAD was refused',
         'Eine Adresse außerhalb des EAD wurde abgelehnt', 'Se rechazó una dirección fuera del EAD'
+      ],
+      'credentials-refused': ['L’EAD a refusé ces identifiants', 'The EAD refused these credentials',
+        'Das EAD hat diese Zugangsdaten abgelehnt',
+        'El EAD rechazó estas credenciales'
       ]
     },
     rowRead: ['Lu : {z}.', 'Read: {z}.', 'Gelesen: {z}.', 'Leído: {z}.'],
