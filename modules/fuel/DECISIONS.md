@@ -2919,3 +2919,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   approach read in part without a track; D371 the same under I31 in the choice mode.
   Red before: F401 wrote « lue en partie, non comptée dans la distance : voir la carte » on both lines; D370 found no approach in the path.
   Captures: `F401_standard_390_fr_partial_traced.png`, `D370_standard_390_fr_see_chart_dashed.png`.
+- **4 Dec 2026 — a SID or a STAR changed redraws its side alone again** (Essais, train 54: F234 red on e73f28e09). SOG-0822 had put
+  `host.uses()` (CF.procedureUses, keyed by record) in `rowsKey`: choosing another SID changed the map, `sync()` made a whole `render()`,
+  and aerodb was asked again about the arrival aerodrome (procedures, coverage, chartOnly, approachSummary: SOG-0377 c broken). The uses
+  leave `rowsKey` for a key of their own (`usesKey`, `usesDrawn`): changed alone, they change only the words of the lines (the source of a
+  record read in part, procNoLink), and both sides are painted again from their kept models (`render(KEPT)`), nothing asked of aerodb. A
+  choice, an aerodrome or the start changed still draws as before. Red before: F234 « other aerodrome » measured seven reads on LFML.
