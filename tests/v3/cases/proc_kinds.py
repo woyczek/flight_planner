@@ -94,7 +94,7 @@ def k797(c):
 FORMS = {'it/it_named_rnp_annex.rows.txt': ('named-rnp-annex', 2), 'it/it_ils_segments_annex.rows.txt': ('ils-segments-annex', 4), 'it/it_rnp_metric.rows.txt': ('rnp-metric', 2)}
 
 
-@case('K1357', 'Italy, the three approach forms with their coordinate appendix, BRANCHED: through detection each gives an approach to check whose points are placed by an appendix that prints WGS84 only, never by the free list; a contradiction of datum refuses the page', 'K', static=True,
+@case('K1357', 'Italy, the three approach forms with their coordinate appendix, BRANCHED: through detection each gives an approach to check whose points are placed by an appendix that prints WGS84 only, never by the free list; a contradiction of datum refuses the page; the rows it quotes are bounded in the file, and no row of a page is published in a record', 'K', static=True,
       tags=('procedure-readers', 'source-atlas'), rule='SPEC § 5 octies, « Branched: the Italian approach forms »; the invented pages of the author, copied in tests/v3/fixtures/procedure_readers/it/')
 def kb1(c):
     _tools()
@@ -116,5 +116,40 @@ def kb1(c):
         c.eq(([(p['lat'], p.get('coords_from')) for p in records[0]['points']], records[0]['status'], records[0].get('doubt')), ([(None, None)] * points, 'doubt', 'unresolved'),
              'the datum words removed: no position, from the appendix or from the list, and the record says it', what=layout + ' no datum')
         c.eq(build(['Datum ED50', *rows]), ([], [(layout, False, 'refused')]), 'two datums that contradict: the page is refused', what=layout + ' two datums')
+    page = _rows(next(iter(FORMS)))      # the rows that a reader quotes in its warnings, as many and as long as the page prints them
+
+    def left(junk):
+        doc = P.build_pdf_dir('LIZZ', ['a.pdf'], lambda name: [page + junk], '2026-11-26')
+        return doc['warnings'], doc['formats'][0], len(doc['procedures'])
+    said, form, built = left(['QQ%04d %s' % (i, 'z' * 80) for i in range(1900)])
+    c.eq((len(said) <= 43, sum(x.startswith('a.pdf p.1: autres lignes de cette page non gardées : ') for x in said), form['ok'], built), (True, 1, True, 1),
+         '1 900 unread rows: forty lines of the reader and one that counts the others; the page is read as before', what='many rows')
+    said, form, built = left(['QQ%04d %s the end of row %d' % (i, 'z' * 20000, i) for i in range(8)])
+    long = [x for x in said if 'QQ0' in x]
+    c.eq((len(long), max(map(len, said)) <= 200 + len('a.pdf p.1: '), all('unread coordinate row: QQ0' in x and 'the end of row' in x and '…' in x for x in long)), (8, True, True),
+         'a row of 20 000 characters is cut in its middle: its beginning and its end stay', what='long rows')
+    said, form, built = left(['QQ%04d NON retenue' % i for i in range(1900)])
+    c.eq((len(said) <= 43, len(form['problems']) <= 42, form['ok'], form.get('reason')), (True, True, False, 'counts'), 'the problems of the page are bounded the same way, and judged on every line', what='problems')
+    import json
+    published = {      # invented page: the keys of chart_data that its records publish, and the names that the journal says were left out
+        'it/it_named_rnp_annex.rows.txt': (['codingCells'], 'cellWarnings, codingCells.sourceRows, sourceRows'),
+        'it/it_ils_segments_annex.rows.txt': (['initialCoding', 'missedCoding', 'uncodedFinal'],
+                                              'initialCoding.cellWarnings, initialCoding.codingCells.sourceRows, initialCoding.sourceRows, '
+                                              'missedCoding.cellWarnings, missedCoding.codingCells.sourceRows, missedCoding.sourceRows, sourceRows'),
+        'it/it_rnp_metric.rows.txt': (['codingCells'], 'codingCells.sourceRow, sourceRows'),
+        'it/it_liza.rows.txt': ([], 'notes'),
+        'se/ESZY-XUTIV-5L.rows.txt': (['runway_binding', 'scope', 'unsigned_speed_points'], 'source_instructions'),
+        'es/es_gcza.rows.txt': ([], 'bilingual_excerpt')}
+    for file, (keys, names) in published.items():
+        page, journal = _rows(file), []
+        doc = P.build_pdf_dir('ZZZZ', ['a.pdf'], lambda name: [page], '2026-11-26', say=journal.append)
+        text = json.dumps(doc['procedures'], ensure_ascii=False)
+        c.eq((sorted({k for r in doc['procedures'] for k in r.get('chart_data') or {}}), [r for r in page if len(r) > 40 and ' '.join(r.split()) in text], journal),
+             (keys, [], ['chart_data, clés non publiées : ' + names]), 'the record publishes the facts of the closed list and no row of its page; the journal names the keys left out once', what=file)
+    left = set()
+    got = P.chart_facts({'scope': 'x' * 65, 'runway_binding': {'a': 1}, 'uncodedFinal': {'geometryRead': False, 'rows': ['a']}, 'new': 'y', 'codingCells': [{'seq': 1, 'sourceRow': 'z'}]},
+                        P.CHART_FACTS, left)
+    c.eq((got, sorted(left)), ({'uncodedFinal': {'geometryRead': False}, 'codingCells': [{'seq': 1}]}, ['codingCells.sourceRow', 'new', 'runway_binding', 'scope', 'uncodedFinal.rows']),
+         'closed at every level: a key not named, a long string under a named key, a mapping where a value is expected: left out and named', what='closed list')
     entry = next(e for e in R.READERS if e['id'] == 'ead-it')
     c.eq((entry['layouts'], R.kinds_of('it')), (('it-app', *[layout for layout, _ in FORMS.values()]), ('IAC',)), 'the register of Italy names them; the kinds of the State do not change', what='register')

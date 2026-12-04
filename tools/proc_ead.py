@@ -613,7 +613,7 @@ def fetch_ad(lib, icao, out, say=print, manual_dir=None, step=None):
         return safe_pages(cache / name)
     import proc_serial_read
     cells_of = proc_serial_read.reader_beside(out, cache)      # les cellules d'une page (tableaux de série, sous pdf_guard) : quand `out` est <données>/local/ead
-    doc = proc_records.build_pdf_dir(icao, pdfs, rows_of, lib_cycle(out), cells_of) if pdfs else \
+    doc = proc_records.build_pdf_dir(icao, pdfs, rows_of, lib_cycle(out), cells_of, say) if pdfs else \
         {'schema': 1, 'icao': icao, 'cycle': lib_cycle(out), 'procedures': [], 'formats': [], 'warnings': ['aucun document de tables de codage trouvé']}
     kinds = {}                                       # le type d'un PDF se lit UNE fois par document (une lecture dans un processus à part), pas une fois par page
     n_files = len({f['file'] for f in doc['formats']})
