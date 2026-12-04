@@ -29,6 +29,7 @@ Rules covered
   * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
     levels, the cumulative budget of facts; nothing registers or calls them).
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
+  * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
   * K1401 the author's file of the preflight of the departure prose constraints (`tools/proc_departure_constraints.py`, nothing registers it): the headers are counted before any table is built.
@@ -504,3 +505,16 @@ def ka_fact_encoding(c):
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Departure prose constraints »; the author’s unittest file is taken as it is; invented data only')
 def ka_departure_preflight(c):
     run(c, 'test_proc_departure_preflight.py', 4)
+
+
+@case('K1402', 'The production Spanish departure reader is not branched: the layout es-prose keeps parse_es_prose', 'K', static=True,
+      tags=('procedure-readers',), rule='The ergonomist, 4 December 2026 (through the relay): the widened delivery contract of the author (f465c2e92) ALLOWS es-prose to take proc_departure_constraints; the suite says that it has not. WHY: a family is branched on the word of the ergonomist only, after AeroDB’s count on the sets of the repository and its sentence of gain. HOW IT LIFTS: on that day this case changes in the SAME commit as the branching, and that commit quotes the decision. It judges the branching alone, not the reader of the author (his contract, K1352, stays his); it lifts no prerequisite of Spain on his side.')
+def ka_spanish_not_branched(c):
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    import proc_it_es
+    import proc_layouts as L
+    legacy = proc_it_es.parse_es_prose
+    listed = [e.read is legacy for e in L.LAYOUTS if e.name == 'es-prose']
+    c.eq((listed, L.BY_NAME['es-prose'].read is legacy, L.PARSERS.get('es-prose') is legacy), ([True], True, True),
+         'es-prose keeps parse_es_prose, in the list of the layouts and in the two tables derived from it: another reader there is a branching, and takes the word of the ergonomist (see the rule)', what='es-prose')

@@ -5272,3 +5272,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Taken** byte for byte: `proc_departure_constraints.read` refuses the 129th departure header, read with the grammar of the prose builder, before that builder is called. Nothing registers the
   reader; the production Spanish reader (`es-prose`) is not touched. K1401 runs the author's file.
 - The two header expressions now stand twice (the builder in `proc_it_es`, the preflight): a change of one must reach the other.
+
+## 4 December 2026 — the production Spanish departure reader stays unbranched, and a case says so (K1402)
+
+- **Asked by the ergonomist** after the widened delivery contract of the author: no test file refused any more that `es-prose` take `proc_departure_constraints`.
+- **K1402 holds the branching alone**: the layout `es-prose` reads by `proc_it_es.parse_es_prose`, in `LAYOUTS`, `BY_NAME` and `PARSERS`. It says nothing of the reader of the author and lifts no
+  prerequisite of Spain on his side.
+- **How it lifts**: a family is branched on the word of the ergonomist, after the count on the sets of the repository and the sentence of gain; the case then changes in the same commit, which
+  quotes the decision.
