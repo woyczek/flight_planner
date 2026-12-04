@@ -5581,3 +5581,4 @@ Carried by the relay.
 - **Its third refusal changed with `7227ec5d7`**: a beacon row whose `id` has no value is read as absent, so the cause is the unresolved point, a `ValueError`, written out. The two other types
   that `airnav()` catches are held by a reader made to raise them.
 - **Not measured**: whether the edition of AirNav in force stays within the new bounds. A page that does not is refused whole: one sentence, the file in place stays.
+- **His file of the bounds runs as written** (K1406). The two headings that he put above his paragraphs on the valueless attributes and on this replay are set here, where those paragraphs are.
