@@ -15250,18 +15250,19 @@ def l225(c):
 
 # SOG-0812: the three secondary sources as the launcher lists them (tools/regen/base_sources.py: COMMON, SOURCE_FACTS and labels), none of their files taken; the names the page gives them, in clear
 _L226_SECONDARY = (('openaip', 'auto', ['airspace', 'aerodromes', 'navaids', 'vfr_points'], ['openAIP — export du pays', 'openAIP — country export', 'openAIP — Länderexport', 'openAIP — exportación del país']),
-                   ('mora', 'local', ['mora'], ['MORA calculée (relief, sommets OpenStreetMap, obstacles)', 'Computed MORA (terrain, OpenStreetMap peaks, obstacles)', 'Berechnete MORA (Relief, OSM-Gipfel, Hindernisse)',
+                   ('mora', 'local', ['mora', 'navaids'], ['MORA calculée (relief, sommets OpenStreetMap, obstacles)', 'Computed MORA (terrain, OpenStreetMap peaks, obstacles)', 'Berechnete MORA (Relief, OSM-Gipfel, Hindernisse)',
                                                 'MORA calculada (relieve, cumbres OSM, obstáculos)']),
                    ('xplane', 'local', ['airspace', 'navaids', 'points', 'airways', 'mora'], ['X-Plane — données de navigation du simulateur', 'X-Plane — simulator navigation data', 'X-Plane — Navigationsdaten des Simulators',
                                                                                            'X-Plane — datos de navegación del simulador']))
 _L226_RELIEF = ('Relief', 'Elevation', 'Relief', 'Relieve')
-_L226_XPLANE = ('X-Plane — données de navigation du simulateur', 'X-Plane — simulator navigation data', 'X-Plane — Navigationsdaten des Simulators', 'X-Plane — datos de navegación del simulador')
+_L226_AND = (' et ', ' and ', ' und ', ' y ')
 _L226_SIX = ('aerodromes', 'airspace', 'airways', 'mora', 'navaids', 'vfr_points')
 
 
 @case('L226', 'Données, the contents that only a secondary source gives, none of its files taken: each of the six lines of the sheet (aerodromes, airspaces, airways, MORA, navaids, VFR points) names the secondary sources '
-      'that give it, never « ? »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
-      rule='SOG-0812, point 2 (the ergonomist, 4 Dec 2026): « un « ? » n’est jamais écrit au pilote à la place d’un nom de source » ; « Si oui, la puce la nomme (« aérodromes : openAIP seulement ») »')
+      'that give it, by their short names joined by the language (« openAIP et X-Plane », « A, B et C »), never « ? »', 'L', tags=('data',), langs4=True, designs=('standard',), night=False, screens=False,
+      rule='SOG-0812, point 2 (the ergonomist, 4 Dec 2026): « un « ? » n’est jamais écrit au pilote à la place d’un nom de source » ; « Si oui, la puce la nomme (« aérodromes : openAIP seulement ») » ; the follow-up of the same day : the short name of a source is the part of its name before the dash, and the names are joined by the language '
+           '(« espaces : openAIP et X-Plane seulement »)')
 def l226(c):
     i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
 
@@ -15286,11 +15287,11 @@ def l226(c):
     c.until("!!document.querySelector('[data-sheet=rs] [data-contents] li')", timeout=20000, what='the sheet of Serbia and its contents')
     c.wait(900)
     got = [norm(x) for x in c.js("[...document.querySelectorAll('[data-sheet=rs] [data-contents] li')].map(l => l.textContent)")]
-    openaip, xplane, relief = 'openAIP', _L226_XPLANE[i4], _L226_RELIEF[i4]
+    openaip, xplane, relief, andw = 'openAIP', 'X-Plane', _L226_RELIEF[i4], _L226_AND[i4]          # the short name: the part of the name before the dash
     line = ('{c} : {s} seulement', '{c}: {s} only', '{c}: nur {s}', '{c}: solo {s}')[i4]
     names = (('aérodromes', 'aerodromes', 'Flugplätze', 'aeródromos'), ('espaces', 'airspaces', 'Lufträume', 'espacios aéreos'), ('voies aériennes', 'airways', 'Luftstraßen', 'aerovías'), ('MORA', 'MORA', 'MORA', 'MORA'),
              ('aides radio', 'navaids', 'Funknavigationsanlagen', 'radioayudas'), ('points VFR', 'VFR points', 'VFR-Punkte', 'puntos VFR'))
-    who = (openaip, f'{openaip}, {xplane}', xplane, f'{relief}, {xplane}', f'{openaip}, {xplane}', openaip)
+    who = (openaip, f'{openaip}{andw}{xplane}', xplane, f'{relief}{andw}{xplane}', f'{openaip}, {relief}{andw}{xplane}', openaip)          # joined by the language, never by a fixed comma
     want = [norm(line.format(c=n[i4], s=s)) for n, s in zip(names, who)]
     c.eq(got, want, 'six lines, each names the secondary sources that give the content', what=str(got))
     c.ok(not any('?' in x for x in got), str(got), 'never a « ? »')
