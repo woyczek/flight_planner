@@ -4413,7 +4413,7 @@ def k1160(c):
             c.eq(AF.airnav_has_direction(str(path)), False, 'an unreadable file, a list or a text has no direction: read again', what='odd ' + odd[:6])
 
 
-@case('K1392', 'Ireland download: a conversion that is refused writes ONE fixed sentence and not a word of the exception — an unresolved navaid (its identifier is read on the page), a page with no leg, a tag with an attribute without a value; the cause goes to the console of the launcher, one line, bounded, without a control character; the file in place stays',
+@case('K1392', 'Ireland download: a conversion that is refused writes ONE fixed sentence and not a word of the exception — an unresolved navaid (its identifier is read on the page), a page with no leg, a beacon row whose id has no value (read as absent: the point stays unresolved), a TypeError or an AttributeError of the reader; the cause goes to the console of the launcher, one line, bounded, without a control character; the file in place stays',
       'K', static=True, tags=('airnav',),
       rule='the ergonomist, 4 Dec 2026 (through the relay): « pour tout ValueError de convert, airnav() écrit UNE phrase fixe… le texte de l’exception va au journal du lanceur, borné, jamais à l’écran. Cela couvre aussi l’identifiant lu sur la page »')
 def k1392(c):
@@ -4428,12 +4428,14 @@ def k1392(c):
     nav = ROOT / 'tests' / 'fixtures' / 'enr_navaid_join'
     aim, p44 = [(fx / n).read_bytes() for n in ('aim-extract.html', 'EI-ENR-4.4-extract.html')]
     printed = (nav / 'routes.html').read_text(encoding='utf-8')
-    blank = printed.replace('515700.0N 0070000.0W', '')      # the ENR 3.3 names the point by its navaid alone
+    position = '515700.0N\u00a00070000.0W'      # as the invented page prints it: a NO-BREAK space between the two coordinates
+    blank = printed.replace(position, '')      # the ENR 3.3 names the point by its navaid alone
+    c.eq((printed.count(position), blank != printed), (1, True), 'the position of the point is really taken out of the invented page: written with a plain space, nothing was replaced and no point was blank', what='blank')
     navaids = (nav / 'navaids.html').read_text(encoding='utf-8')
     web = lambda routes, beacons: {'aeronautical-information-management': aim, 'EI-ENR-4.4-en-IE.html': p44, 'EI-ENR-3.3-en-IE.html': routes.encode(), 'EI-ENR-4.1-en-IE.html': beacons.encode()}
     refusals = (('an unresolved navaid', web(blank, '<table class="ENR-table"></table>'), ('ValueError', 'unresolved or conflicting navaid reference: TSD')),
                 ('a page with no leg', web('<p>nothing</p>', navaids), ('ValueError', 'ENR 3.3')),
-                ('an attribute without a value', web(blank, '<table class="ENR-table"><tr id></tr></table>'), ('TypeError',)))
+                ('an attribute without a value', web(blank, '<table class="ENR-table"><tr id></tr></table>'), ('ValueError', 'unresolved or conflicting navaid reference: TSD')))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         folder = data / 'sia' / 'zones' / 'ie'
@@ -4458,6 +4460,11 @@ def k1392(c):
         lines = window.rstrip(chr(10)).split(chr(10))
         c.eq((err, len(lines), chr(27) in window, len(lines[0]) <= 300, 'first' in lines[0] and 'second' in lines[0]), ([said], 1, False, True, True),
              'a long cause with an escape and a line break: ONE line of at most 300 signs, no control character', what='bounded')
+        for kind in (TypeError, AttributeError):      # no invented page of this case raises them any more (the readers take an attribute without a value as absent): the reader is made to
+            with patch.object(A, 'convert', side_effect=kind('invented cause')):
+                out, err, window = refused(web(printed, navaids))
+            c.eq((out, err, path.read_bytes() == old, kind.__name__ in window and 'invented cause' in window), ([], [said], True, True),
+                 f'a {kind.__name__} of the reader: the same one sentence, its cause in the console; the file in place stays', what=kind.__name__)
 
 
 @case('K523', 'The table of gains (tools/base_gains.py) is complete: every reader version above 28 up to the current one has its line (or a `nogain` line), one sentence per language, a known kind, unique ids — no version of the reader without its line (SOG-0568)', 'K', static=True,
