@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_fact_budget: share pure finite-JSON encoding in aip_fact_encoding and remove the budget file's independent recursion interception beside its internal clones. Preserve exact serialized and returned facts; invented tests cover deep encoding and the JSON guard policy.
 - Fix aip_aixm_snapshot: preflight raw XML namespace declarations and cumulative character-data slots before expanded names are built; drain events after parser close and require a closed root. Long comments cannot hide members or duplicate identities, and cross-feed tails retain the 4000-character bound. Invented security cases prove namespace limits before any tree parser is constructed. No caller or base is changed.
 - **Author readers, AIXM delivery of 4 December: the tests of the five new files run as written** (AeroDB, cases K1393 to K1397) — fact components only, nothing registers or calls them.
 - Add pure AIXM route availability, vertical-layer, schedule/note and literal cruising-level facts. Preserve direction-specific floors, conditional status, unknown snapshot timezone and RVSM/non-RVSM columns without unconditional permissions or invented parity. A cumulative finite-JSON tree budget also charges rejected intermediates. Invented cases prove source-reference geometry, unknown values, actual collection limits and exact input/output bounds. No registry, runtime, base publication or operational route contract is switched.
