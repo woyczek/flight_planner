@@ -5582,3 +5582,12 @@ Carried by the relay.
   that `airnav()` catches are held by a reader made to raise them.
 - **Not measured**: whether the edition of AirNav in force stays within the new bounds. A page that does not is refused whole: one sentence, the file in place stays.
 - **His file of the bounds runs as written** (K1406). The two headings that he put above his paragraphs on the valueless attributes and on this replay are set here, where those paragraphs are.
+
+## 4 December 2026 — the Irish reader bounds its coordinate values, and its development replay keeps the host (Q-0221, Q-0222)
+
+- **Taken** on the Irish branch, without his two working documents under `docs/technique/EAIP_*`, which this branch does not carry. `parse_enr44` searches a latitude or a longitude over 64 characters at most;
+  `main` reads through `outbound.opener` (another host and a downgrade to http are refused before the second request) and its manifest keeps the final address as `url`, the asked one as `requestedUrl`.
+- **K1408** runs the author’s new file; K1406 keeps its six tests, which now replace `outbound.opener` instead of `urlopen`.
+- **A guard of our own** before both: if the reader went back to `urlopen`, or the shared policy followed a redirect out, those files could send a real request. The cases then go red without running them.
+- **A value longer than 64 characters** is read as absent: the point is left out as one whose coordinates cannot be read already was. **Not measured**: the edition of AirNav in force.
+- The launcher does not call `main`: for the pilot only the bound of the search changes.
