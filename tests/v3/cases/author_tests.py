@@ -26,6 +26,8 @@ Rules covered
     replay) and the one of the symbols of the STAR grid, which starts the grid child; nothing calls them from the suite.
   * K1387 to K1390 the author's files of the new ENR families (compact and spaced designated points, collated routes and points, restricted-route grids; keys of the table of the readers, no profile
     names them).
+  * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
+    levels, the cumulative budget of facts; nothing registers or calls them).
 """
 import re
 import shutil
@@ -398,3 +400,33 @@ def ka_restricted_grid(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Collated ordinary RNAV/NIL and restricted grids »; the author’s unittest file is taken as it is; invented data only')
 def ka_guarded_rnav(c):
     run(c, 'test_guarded_rnav_sections.py', 13)
+
+
+@case('K1393', 'Author tests, as written: the AIXM point and navaid snapshots with an explicit CRS, date and scope (not registered)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Explicit-CRS AIXM snapshot point facts »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_points(c):
+    run(c, 'test_aip_aixm_points.py', 43)
+
+
+@case('K1394', 'Author tests, as written: the shared bounded AIXM scan', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Shared bounded AIXM scan »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_scan(c):
+    run(c, 'test_aip_aixm_snapshot.py', 11)
+
+
+@case('K1395', 'Author tests, as written: the AIXM distance and bearing indications, no point projected (not registered)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM distance and bearing indications »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_indications(c):
+    run(c, 'test_aip_aixm_indications.py', 36)
+
+
+@case('K1396', 'Author tests, as written: the AIXM route availability, layers and literal cruising levels (not registered)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_route_facts(c):
+    run(c, 'test_aip_aixm_route_facts.py', 45)
+
+
+@case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
+def ka_fact_budget(c):
+    run(c, 'test_aip_fact_budget.py', 8)
