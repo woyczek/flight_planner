@@ -19,6 +19,7 @@ MAX_LEGS=256
 MAX_CELL=16000
 _NAME=re.compile(r'^([A-Z][A-Z0-9]{1,5}) ([1-9][A-Z])$')
 _POINT=re.compile(r'^[A-Z][A-Z0-9]{1,6}$')
+_ENCODED_MARKER=re.compile(r'^\(cid:[0-9]{1,5}\)$')
 _DIGITS=('ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE')
 _LETTERS=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ','ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT GOLF HOTEL INDIA JULIETT KILO LIMA MIKE NOVEMBER OSCAR PAPA QUEBEC ROMEO SIERRA TANGO UNIFORM VICTOR WHISKEY XRAY YANKEE ZULU'.split()))
 _COURSE=re.compile(r'^([0-9]{3}(?:[.][0-9]{1,2})?)°?(?: *\(([0-9]{3}(?:[.][0-9]{1,2})?)°?T?\))?$')
@@ -102,6 +103,16 @@ def read(rows,*,native=None):
         points=[clean(x) for value in columns[1] for x in value.splitlines() if clean(x)]
         code=_NAME.fullmatch(name)[2];suffix=_DIGITS[int(code[0])]+' '+_LETTERS[code[1]]
         if points and re.fullmatch(r'[A-Z]+(?: [A-Z]+){0,5} '+re.escape(suffix),points[0]):points.pop(0)
+        labels=[];markers=[];pending=None
+        for label in points:
+            if _ENCODED_MARKER.fullmatch(label):
+                if pending is not None:refuse(name,'ambiguous consecutive point symbols');return
+                pending=label;continue
+            if pending is not None:markers.append({'point':len(labels),'text':pending});pending=None
+            labels.append(label)
+        if pending is not None:refuse(name,'orphan point symbol');return
+        if markers and (len(markers)!=len(labels) or len({m['text'] for m in markers})!=1):refuse(name,'inconsistent point symbol pattern');return
+        points=labels;symbols={m['point']:m['text'] for m in markers}
         values=[[clean(x) for value in columns[k] for x in value.splitlines() if clean(x)] for k in (2,3,4)]
         for k,col in zip((2,3,4),values):
             if not col and columns[k] and all(not clean(value) for value in columns[k]):col.extend(['-']*(len(points)-1))
@@ -112,6 +123,7 @@ def read(rows,*,native=None):
             cells=True;warn(name+': '+label+' unread '+field+' cell: '+value)
         for i,label in enumerate(points):
             ident=_point(label);pos=positions['positions'].get(ident);alt=crs=true=nm=None
+            if i in symbols:unread(label,'reporting symbol',symbols[i])
             if ident is None:unread(label,'point identifier',label)
             if pos is None:unknown.append(ident or label)
             if i:
@@ -130,6 +142,7 @@ def read(rows,*,native=None):
         if remarks:unread_labels.append('availability');warn(name+': route remarks retained; operational applicability not interpreted')
         if unknown:warn(name+': unresolved printed points: '+', '.join(unknown))
         table={'title':name,'kind':'STAR','name':name,'runways':runways[:],'transition':None,'legs':legs,'partial':{'read':['route-legs','printed-course-distance-minimum-level'],'unread':unread_labels},'chart_data':{'routeRemark':remarks}}
+        if markers:table['chart_data']['pointMarkers']=markers
         append('tables',table)
     found=False
     for table in grids:
