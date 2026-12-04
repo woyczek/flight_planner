@@ -10,6 +10,13 @@ from datetime import date
 from proc_arc import destination
 
 
+def _operating(rows):
+    """The closed fact of a chart that prints an operating condition (a warning, a glide path that is not the standard one, a certification limit): true, or absent. Its rows are
+    not kept (SOG-0818), and the fact changes neither the status nor `partial` of a record."""
+    printed = any(re.search(r'non-standard glide|certified to carry|WARNINGS?', row, re.I) for row in rows)
+    return {'operating_conditions_printed': True} if printed else {}
+
+
 def read_profile(rows, icao, file, cycle):
     """Native UK profile facts; no diagram-derived fix/turn association or minima."""
     text = ' '.join(' '.join(rows).split())[:200000]
@@ -34,8 +41,6 @@ def read_profile(rows, icao, file, cycle):
     ident, frequency = next(iter(locals_))
     profile = text[text.index('RECOMMENDED PROFILE'):]
     profile = profile.split('Aircraft Category', 1)[0]
-    start_row = next(i for i, r in enumerate(rows) if 'RECOMMENDED PROFILE' in r)
-    end_row = next((i for i, r in enumerate(rows) if i > start_row and 'Aircraft Category' in r), len(rows))
     glide = re.search(r'GLIDE PATH\s+(\d(?:\.\d+)?)°', profile)
     rdh = re.search(r'\bRDH\s+(\d{1,3})(?![\d.])\b', profile)
     threshold = re.search(r'THR ELEVATION\s+(\d{1,5})\b', text[:900])
@@ -67,10 +72,8 @@ def read_profile(rows, icao, file, cycle):
                            'inbound_course_magnetic_deg': next(iter(courses)) if len(courses) == 1 else None, 'variation_deg': variation,
                            'profile_course_candidates_magnetic_deg': sorted(courses),
                            'aircraft_categories': categories,
-                           'source_operating_conditions': [rows[max(0, i):i+5] for i, row in enumerate(rows)
-                                                           if re.search(r'non-standard glide|certified to carry|WARNINGS?', row, re.I)],
+                           **_operating(rows),
                            'dme_zero': 'THR RWY ' + rw[1], 'recommended_profile': recommended,
-                           'profile_source_rows': rows[start_row:end_row],
                            'geometry_reconstructed': False},
             'partial': {'read': ['localizer', 'glide-rdh'] + (['recommended-profile'] if recommended else []),
                         'unread': ['initial-path', 'final-fix-association', 'missed-path', 'minima']
@@ -172,7 +175,6 @@ def read_chart(rows, icao, runway_data, file, cycle):
                               'straight_ahead_until': {'logic': 'later_of', 'dme_outbound_nm': float(missed[2]),
                                                       'minimum_altitude_ft': int(missed[3])},
                               'then': {'turn': 'L' if missed[4] == 'left' else 'R',
-                                       'track_magnetic_deg': int(missed[5])},
-                              'instructions': profile[missed.start():profile.find('RCF:', missed.end())].strip(),
-                              'rcf': profile[profile.find('RCF:'):profile.find('DME '+loc[1]+' zero ranged')].strip()}},
+                                       'track_magnetic_deg': int(missed[5])}},
+                           **_operating(rows)},
             'source': {'file': file, 'cycle': cycle, 'at': None}}

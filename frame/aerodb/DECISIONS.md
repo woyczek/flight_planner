@@ -5114,3 +5114,19 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **Accepted limit** (ergonomist, 4 Dec 2026): the closed list holds for the records read from this commit on. An EAD record that is not read again, or is read again less well,
   keeps its old `chart_data`, and the old warnings of an aerodrome file stay beside the new ones. Compiled data is not migrated to make it lighter. What would open an item:
   a fact measured on an invented base, where the weight of these lines hampers a device.
+
+## 4 December 2026 — the records that the builder does not write publish no row either (SOG-0818; cases K552, K561, K565, K599, K613)
+
+- **The fact first.** Six keys copied rows of a chart into a record: `instruction_rows` (British conventional SID), `profile_source_rows` and `source_operating_conditions` (British ILS profile),
+  `missed_approach.instructions` and `.rcf` (British ILS chart record), `missed_approach.source_rows` and `.conditions_rows` (French approach chart). No screen read them; five had no bound of their own.
+- **Removed at the source**, in the three readers, rather than filtered afterwards: the rows are never put in the record.
+- **Two facts, written in `chart_data` alone** (ergonomist): a printed radar condition and printed operating conditions, true or absent. No code in `partial.unread`: a screen takes no path from a record
+  that carries `partial` (`frame/lib/flight_path.js`), and a coded ILS read whole from its table would have lost its path and its distance for a condition that is not a leg.
+- **The detection is the one that chose the rows before**, not widened.
+- **Accepted limit: the radio failure passage of the British chart is no longer kept, and no third fact replaces it** (ergonomist, 4 December 2026). A radio failure instruction is printed on almost
+  every British approach chart: a fact that is almost always true teaches the pilot nothing, and would drown the two facts of exception. No screen read the passage. What would reopen the question:
+  a need of the user to read the instruction on screen. It would then be an item of its own, with a bounded passage taken on demand, not a fact.
+- **The copies of a French profile are left as they are** (judgement of AeroDB): the list of profiles of the aerodrome, each coded ILS of the runway, and twice in a published or derived axis. Without the
+  rows they are facts, about 1.7 thousand characters per copy on the invented pages (2.3 before). No screen reads them; removing the copies changes the shape of the file and would be an item of its own,
+  opened by a measured fact that their weight hampers a device.
+- **Compiled files** keep their rows until their aerodrome is read again, as accepted for K1357.

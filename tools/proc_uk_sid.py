@@ -283,7 +283,8 @@ def read_chart(text, title, icao):
 
 
 def read_conventional(text, title, icao):
-    """Measured Heathrow prose: published exit/constraints, never an inferred SID track."""
+    """Measured Heathrow prose: published exit/constraints, never an inferred SID track. The prose itself is not kept: a record publishes the facts read, never a row of the page
+    (SOG-0818), and says its instructions unread."""
     if 'RNAV SUBSTITUTION ONLY' not in title.upper():
         return [], []
     wanted = {d['name']: d['exit'] for d in designators(title)}
@@ -339,10 +340,9 @@ def read_conventional(text, title, icao):
         ceiling = re.search(r'do not\s+climb above\s+(\d{4,5})\s+until cleared by ATC', text, re.I)
         out.append({'id': f'{icao}.SID.{sid.replace(" ", "")}.RW{runway}', 'icao': icao, 'kind': 'SID', 'name': sid,
                     'runways': [runway], 'transition': exit_name, 'points': [point], 'status': 'check',
-                    'partial': {'read': ['exit', 'runway', 'source-instructions'] + (['level'] if alt else []),
-                                'unread': ['path', 'radial-intercepts', 'turn-geometry'] + ([] if alt else ['terminal-level'])
+                    'partial': {'read': ['exit', 'runway'] + (['level'] if alt else []),
+                                'unread': ['path', 'radial-intercepts', 'turn-geometry', 'source-instructions'] + ([] if alt else ['terminal-level'])
                                           + ([] if len(positions) == 1 else ['exit-position'])},
-                    'chart_data': {'scope': 'uk-conventional-prose-facts', 'instruction_rows': body,
-                                   'dme_level_references': refs,
+                    'chart_data': {'scope': 'uk-conventional-prose-facts', 'dme_level_references': refs,
                                    'clearance_ceiling': {'ft': int(ceiling[1]), 'condition': 'until cleared by ATC'} if ceiling else None}})
     return out, warnings

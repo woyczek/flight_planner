@@ -27,7 +27,7 @@ _VERTICAL = dict.fromkeys(('angle', 'tch', 'tchUnit', 'published', 'continuation
 _CELL = {**dict.fromkeys(('seq', 'publishedAltitude', 'publishedSpeed', 'publishedVariation', 'magneticVariation'), True), 'vpaTch': _VERTICAL}
 _CODING = {'codingCells': _CELL}
 CHART_FACTS = {'scope': True, 'runway_binding': True, 'unsigned_speed_points': True, 'uncodedFinal': dict.fromkeys(('betweenSegments', 'geometryRead'), True), **_CODING,
-               'initialCoding': _CODING, 'missedCoding': _CODING}
+               'initialCoding': _CODING, 'missedCoding': _CODING, 'radar_condition_printed': True, 'operating_conditions_printed': True}      # the two last: a chart prints a condition (true or absent)
 
 
 def _fact(value):
