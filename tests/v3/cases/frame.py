@@ -14432,3 +14432,22 @@ def a428(c):
     c.until("window.__ctx.launcherState() === 'down'", timeout=8000, what='said at the return to the foreground')
     c.eq((state(), live['asked']), (['down', ['down', 'up', 'down']], 1), 'down, up, down: each change once, one survey for this one', what='events')
     c.check_errors()
+
+
+@case('A430', 'Escape on a window of the frame closes that window ONLY: a question asked over Settings is answered « no » and Settings stay; the next Escape leaves them as before', 'A',
+      designs=('standard',), screens=False, night=False,
+      rule='Found with SOG-0689 (the ergonomist, 4 Dec 2026: a separate fix): the window removed itself on the key before the frame read it, which then found no window and left the screen under it.')
+def a430(c):
+    c.open('fuel', docs=LEVEL3)
+    c.until("!!window.SogFrame && !!window.SogFrame.ask", timeout=20000, what='the frame')
+    c.js("() => { location.hash = '#settings' }")
+    c.until("!!document.querySelector('[data-card=\"status\"]')", timeout=20000, what='Settings over the module')
+    c.js("() => { window.__answer = 'pending'; void window.SogFrame.ask('Question inventée ?').then(v => { window.__answer = v }) }")
+    c.until("!!document.querySelector('.f-modal')", what='the question')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('.f-modal') && window.__answer === false", what='the question is closed, answered « no »')
+    c.wait(600)
+    c.eq(c.js("() => [location.hash, !!document.querySelector('[data-card=\"status\"]')]"), ['#settings', True], 'the screen under the window stays (red before: the same key left Settings)', what='stays')
+    c.page.keyboard.press('Escape')
+    c.until("location.hash !== '#settings'", timeout=10000, what='without a window, Escape leaves Settings as before')
+    c.check_errors()

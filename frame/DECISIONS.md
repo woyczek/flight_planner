@@ -3544,3 +3544,8 @@ Data will keep, between two openings, a table of the state of this workstation b
   answer, even a bad one (500, 404), says the launcher is there.
 - **Unchanged**: once gone, the launcher is looked for every 8 s, as for any other way of learning it (SOG-0208).
 - **Left to the ergonomist**: a visible mark of a gone launcher, and the redrawing of « with / without launcher » (the user's set of icons).
+
+## 4 December 2026 — Escape on a window of the frame closes that window only (found with SOG-0689; case A430)
+- **Fact**: the window of the frame (`modal`: questions, inputs) closed on Escape without taking the key. The frame's own listener, which comes after,
+  found no window any more and left the screen under it: a question over Settings closed Settings too.
+- **Decision** (the ergonomist, 4 Dec: a separate commit with its own case): the window takes the key (`preventDefault`).
