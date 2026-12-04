@@ -22,6 +22,7 @@ Rules covered
     registrations be absent; K29, a case of ours, still pins the list of the layouts that have a reader.
   * K1367 to K1372 the author's files of the fixes of 4 December 2026 to readers that the branch already holds and nothing calls: the unlimited limit of the two table families with NIL
     sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
+  * K1373 and K1374 the author's files of the two fixes of the Irish reader (`tools/airnav_eaip.py`, WIRED): the route references to navaids joined from an ENR 4.1, the printed distance required.
   * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378 the two files of the common
     coding grid, taken in once the author had invented its test page anew.
   * K1379 to K1386 the author's files of the tools delivered again (the grid child, the native grid and the RNAV transitions, the inventory of the ENR notes, the OCR coordinate blocks, the offline
@@ -334,6 +335,18 @@ def ka_ocr_pixels(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Embedded visual-holding glyph child »; the author’s unittest file is taken as it is; invented data only')
 def ka_glyph_child(c):
     run_on_pdf(c, 'test_pdf_vfr_glyphs_child.py', 2, 'tests/fixtures/vfr_glyph_child/invented-holds.pdf', ('pypdf', 'pypdfium2'))
+
+
+@case('K1373', 'Author tests, as written: the route references to navaids joined from an ENR 4.1 with a referenced datum; an unread point is a barrier (the launcher does not fetch the ENR 4.1 yet)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « ENR route references to navaids without inline coordinates »; the author’s unittest file is taken as it is; invented data only')
+def ka_navaid_join(c):
+    run(c, 'test_airnav_navaid_join.py', 22)
+
+
+@case('K1374', 'Author tests, as written: a leg without a finite positive printed distance refuses the whole conversion', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Required printed distance in the AirNav ENR leg reader »; the author’s unittest file is taken as it is; invented data only')
+def ka_required_distance(c):
+    run(c, 'test_airnav_required_distance.py', 8)
 
 
 @case('K1376', 'Author tests, as written: the physical STAR route-description cells (not registered)', 'K', static=True,
