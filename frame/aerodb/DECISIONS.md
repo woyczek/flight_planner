@@ -5205,3 +5205,15 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   it writes nothing. The notation then lives in two places: a change of the writer must reach it.
 - **The two fixes of the wired Irish reader** (`airnav_eaip`) are not in this group's branch: they wait for the intake of the ENR 4.1 and of the datum (ruling kept).
 - **The invented PDF of the glyph child is a Git LFS object**: it goes with the push; K1372 fails with « objet LFS absent » when only the pointer is there.
+
+## 4 December 2026 — the author's delivery `ed1ced3d4`, group 3: the German tables, read as one tree, taken without branching
+
+- **Taken**: `218ccd7cc` with its three fixes `d923440ac`, `c81f8b46c`, `ed1ced3d4`; the four are judged and mounted together, the first never without the others. `tools/proc_star_route_grid.py`,
+  `tools/proc_common_coding_grid.py`, `tools/proc_grid_cells.py`, byte for byte, with the tests and invented pages of the STAR grid.
+- **Left out until the author reinvents it or confirms that no coordinate in it comes from a real publication** (recette Q-0208): `tests/fixtures/procedure_authors/common_coding_grid/` and the two
+  tests that read it, `test_proc_common_coding_grid.py` and `test_proc_common_grid_datum.py`; the case numbers K1375 and K1378 stay reserved. Until then no test of this branch holds
+  `proc_common_coding_grid.py`.
+- **Nothing is registered**: no layout, no entry of the register of the procedure readers, no caller. No capability, no base, no line of gain. Germany stays as the screen says it.
+- **Before any branching** (later, one family at a time, on the ergonomist's word): the count on the sets of the repository and the sentence of gain; the datum and the positions of the real pages;
+  the consumer of the RF evidence.
+- **One invented PDF in Git LFS** goes with `ed1ced3d4`. The wrapper of its tests (K1379) comes with group 2: the last test of the file starts the grid child that group 2 delivers.

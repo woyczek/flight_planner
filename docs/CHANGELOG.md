@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Author readers, delivery of 4 December, group 3: the German STAR and coding tables** (AeroDB, cases K1376 and K1377) — taken in, nothing registers them; the tests of the coding table wait for new invented data.
 - Fix proc_star_route_grid: retain isolated undecoded point symbols as bounded source evidence with scoped unread warnings, rather than counting them as extra route points and refusing every route. Orphan/consecutive symbols still refuse the named route; no position or reporting role is guessed. Invented physical grids and a Type3-font PDF prove the real guarded grid child through the reader, geometry and common unread policy without a manual cell adapter. No AeroDB registration or active data change.
 - Printed table and document datum declarations must agree. Their contradiction refuses the page before any waypoint or RF-centre position is emitted; table precedence never overrides an explicit contradictory datum. Invented counterexamples prove both directions.
 - A minimum cruising-level column supplies a relation, never an implicit unit: bare numbers remain unknown with a scoped warning and partial.unread cells. FL and explicit FT cells are typed; an explicit minimum-altitude (FT) header permits bare feet. Common coding retains its separately printed feet-column rule.
