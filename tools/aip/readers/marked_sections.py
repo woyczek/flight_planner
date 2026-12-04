@@ -7,6 +7,7 @@ import json,math,re
 from aip.common import Refusal,lines_of
 from aip.readers import marked_rnav as base
 from aip.native_columns import _validated
+from aip.reading_json import segment_size
 
 FAMILY='marked_sections'
 MAX_PAGES=220
@@ -123,7 +124,7 @@ def read(texts,profile,*,native=None):
     used=len(dump({'points':[],'segments':[],'extra':got['extra'],'stats':got['stats']}))
     for key in ('points','segments'):
         for i,item in enumerate(got[key]):
-            used+=len(dump(item))+bool(i)
+            used+=(segment_size(item) if key=='segments' else len(dump(item)))+bool(i)
             if used>MAX_OUTPUT_CHARS:_error('too-many-objects','collated reader output bound')
     if used>MAX_OUTPUT_CHARS:_error('too-many-objects','collated reader output bound')
     return got
