@@ -757,6 +757,9 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'collect' and st['posts'][-1].get('set') == 'base' and st.get('collect') is not None:
                 res = st['collect'](st['posts'][-1].get('args') or {})   # base/collect (SOG-0741): the RESULT, a function of its args { source, action } (a refusal is a job « done » with ok: false, like the launcher's)
                 body = {'id': 'jco', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st.get('ead_hold') and (st['posts'][-1].get('args') or {}).get('action') == 'take':
+                # base/ead take held « running » until the cancel is received (SOG-0825, « Arrêter »)
+                body = {'id': 'jea', 'state': 'cancelled' if st['cancelled'] else 'running', 'step': 'lecture des documents par l’EAD', 'done': 0, 'total': 1, 'unit': 'étapes', 'log': [], 'result': None, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st['posts'][-1].get('set') == 'base' and st.get('ead') is not None:
                 res = st['ead'](st['posts'][-1].get('args') or {})   # base/ead (SOG-0745, the EAD of the user): the RESULT, a function of its args { source, action: status | take } (a refusal is a job « done » with ok: false)
                 body = {'id': 'jea', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': res, 'zones': {}}
@@ -13638,12 +13641,12 @@ def l208(c):
                  '11 Anfragen an das EAD, in einer einzigen Verbindung, nacheinander: Öffnen der Bibliothek, dann zwei je Dokument.', '11 solicitudes al EAD, en una sola conexión, una a la vez: la apertura de la biblioteca y luego dos por documento.')
     plan_none = W('Accès EAD non configuré. Non lu : Tchéquie, Lituanie.', 'EAD access not configured. Not read: Czech Republic, Lithuania.', 'EAD-Zugang nicht eingerichtet. Nicht gelesen: Tschechien, Litauen.', 'Acceso EAD no configurado. Sin leer: República Checa, Lituania.')
     hand_title = W('Dépôt à la main', 'Deposit by hand', 'Ablage von Hand', 'Depósito a mano')
-    # the end of a suspension: the day and the hour of the post, from a frozen clock
+    # the end of a suspension: the day and the hour in UTC, from a frozen clock
     import datetime
     t0 = 1796126400   # 1 Dec 2026, 12:00 UTC
-    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600)
+    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600, datetime.timezone.utc)   # SOG-0825: the end of a suspension is written in UTC with « Z »
     day = {'fr': until.strftime('%d/%m/%Y'), 'es': until.strftime('%d/%m/%Y'), 'en': until.strftime('%d/%m/%Y'), 'de': until.strftime('%d.%m.%Y')}[lang]
-    hh = until.strftime('%H:%M')
+    hh = until.strftime('%H:%MZ')
     suspended = W(f'Accès EAD suspendu jusqu’au {day} à {hh} après un refus.', f'EAD access suspended until {day} at {hh} after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung.', f'Acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo.')
     unread2 = W('Non lu : Tchéquie, Lituanie.', 'Not read: Czech Republic, Lithuania.', 'Nicht gelesen: Tschechien, Litauen.', 'Sin leer: República Checa, Lituania.')
     suspended_src = W(NO + f' : accès EAD suspendu jusqu’au {day} à {hh} après un refus, non lu.', NO + f': EAD access suspended until {day} at {hh} after a refusal, not read.', NO + f': EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung, nicht gelesen.', NO + f': acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo, sin leer.')
@@ -15528,11 +15531,11 @@ def l229(c):
             c.js("() => document.querySelector('[data-sheet-update]')?.scrollIntoView({ block: 'start' })")
             c.shot(f'L229_{name}_{c.width}_{c.lang}.png')
 
-    # the end of the suspension: the day and the hour of the post, from a clock set at a chosen instant (it keeps running: a frozen one stalls the reading of a sheet)
+    # the end of the suspension: the day and the hour in UTC, from a clock set at a chosen instant (it keeps running: a frozen one stalls the reading of a sheet)
     t0 = 1796126400   # 1 Dec 2026, 12:00 UTC
-    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600)
+    until = datetime.datetime.fromtimestamp(t0 + 5 * 3600, datetime.timezone.utc)   # SOG-0825: the end of a suspension is written in UTC with « Z »
     day = until.strftime('%d.%m.%Y' if c.lang == 'de' else '%d/%m/%Y')
-    hh = until.strftime('%H:%M')
+    hh = until.strftime('%H:%MZ')
     susp = W(f'Accès EAD suspendu jusqu’au {day} à {hh} après un refus.', f'EAD access suspended until {day} at {hh} after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung.',
              f'Acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo.')
     four = W('4 documents seront lus avec votre accès EAD.', '4 documents will be read with your EAD access.', '4 Dokumente werden mit Ihrem EAD-Zugang gelesen.', '4 documentos se leerán con su acceso EAD.')
@@ -15624,3 +15627,119 @@ def l229(c):
     since = asked()[before:]
     c.ok(sum(1 for v, _a in since if v == 'ead-plan') >= 2, since, 'the end of a suspension rereads the local plan of the launcher')
     c.eq([(v, a) for v, a in asked() if v in ('ead-update', 'fetch', 'build') or (v == 'ead' and a == 'take')], [], 'and never asks anything of the EAD: no base/ead-update, no take, no fetch nor build', what='no request')
+
+
+@case('L230', 'Données, « Lire avec l’EAD » and the one door (SOG-0825): a refusal says its motive in the form « Lecture avec l’EAD refusée : {r}. » (suspended after a refusal, the connection not accepted, the credentials not accepted), '
+      'then the block says until when, in UTC with « Z », the day and the hour of the same instant, the gesture off; « Arrêter » stops; the result of an update that the credentials stopped says it; the shared writer says nothing of an unreadable end', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0825 (the ergonomist, 4 Dec 2026): « La fin de suspension EAD s’écrit partout en UTC avec « Z », Données comprise » ; « {d} et {h} viennent du même instant » ; the three motives host-refused, connection-refused-recently, credentials-refused, in frame/lib/ead_reasons.js')
+def l230(c):
+    # THE WORLD OF THIS CASE IS INVENTED: names and outlines of the repository, every state of the launcher made up here; nothing read from data/, nothing asked of any host.
+    import datetime
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    t0 = 1796126400                     # 1 Dec 2026, 12:00 UTC
+    end = t0 + 11 * 3600 + 30 * 60      # 23:30 UTC the same day (past midnight in a post ahead of UTC: the day must stay the one of the hour)
+    day = W('01/12/2026', '01/12/2026', '01.12.2026', '01/12/2026')
+    plan, take, now = {'blocked': 0}, {'code': ''}, {'t': t0}
+
+    def ead_plan(args):
+        ok = not plan['blocked']
+        return {'ok': True, 'configured': True, 'blockedSeconds': plan['blocked'], 'current': '2026-11-26', 'sources': [{'source': 'anslt', 'zone': 'lt', 'documents': ['d'] * 4, 'state': 'to-read' if ok else 'blocked'}],
+                'documents': 4 if ok else 0, 'zones': 1 if ok else 0, 'requests': 9 if ok else 0, 'seconds': 17 if ok else 0, 'over': 0, 'overSources': []}
+
+    def ead(a):
+        if a.get('action') != 'take':
+            return {'ok': True, 'source': a['source'], 'zone': 'lt', 'n': 4, 'documents': ['a.pdf']}
+        code = take['code']
+        plan['blocked'] = end - t0      # the door has written (or already holds) the suspension
+        return {'ok': False, 'reason': 'unrecognised', 'code': code, 'message': 'invented', **({'until': end} if code == 'connection-refused-recently' else {})}
+
+    def tweak(world):
+        world['zs']['lt'] = {**_zst('stale', {'code': 'source-missing', 'source': 'anslt'}, buildable=False), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            it = _l89_item('anslt', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['lt'], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, ['Oro navigacija (ANS Lituanie)'] * 4)
+            res['items'] = [i for i in res['items'] if i['id'] != 'anslt'] + [it]
+            if args.get('zone') == 'lt':
+                res['zoneView'] = {'zone': 'lt', 'known': True, 'inCoverage': True, 'sources': [it], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'], cover_more=('lt',), personal={'certified': True, 'at': '2026-11-10T09:00:00Z'})
+    st['ead_plan'] = ead_plan
+    st['ead'] = ead
+    c.js("(t) => { const real = Date.now.bind(Date), d = t * 1000 - real(); Date.now = () => real() + d }", t0)
+    txt = lambda sel: norm(c.text(sel))
+    box = '[data-sheet] [data-ead=anslt]'
+    btn = f'{box} [data-act=ead-take]'
+    count = W('4 documents seront lus avec votre accès EAD.', '4 documents will be read with your EAD access.', '4 Dokumente werden mit Ihrem EAD-Zugang gelesen.', '4 documentos se leerán con su acceso EAD.')
+    until = W(f'Accès EAD suspendu jusqu’au {day} à 23:30Z après un refus.', f'EAD access suspended until {day} at 23:30Z after a refusal.', f'EAD-Zugang ausgesetzt bis {day} um 23:30Z nach einer Ablehnung.',
+              f'Acceso EAD suspendido hasta el {day} a las 23:30Z tras un rechazo.')
+    held = W('4 documents à lire.', '4 documents to read.', '4 Dokumente zu lesen.', '4 documentos por leer.') + ' ' + until
+    line = W(f'Oro navigacija : accès EAD suspendu jusqu’au {day} à 23:30Z après un refus, non lu.', f'Oro navigacija: EAD access suspended until {day} at 23:30Z after a refusal, not read.',
+             f'Oro navigacija: EAD-Zugang ausgesetzt bis {day} um 23:30Z nach einer Ablehnung, nicht gelesen.', f'Oro navigacija: acceso EAD suspendido hasta el {day} a las 23:30Z tras un rechazo, sin leer.')
+    said = lambda r: W(f'Lecture avec l’EAD refusée : {r[0]}.', f'Reading with the EAD was refused — {r[1]}.', f'Lesen mit dem EAD abgelehnt: {r[2]}.', f'Lectura con el EAD rechazada: {r[3]}.')
+    motives = {
+        'connection-refused-recently': ('accès suspendu après un refus', 'access suspended after a refusal', 'Zugang nach einer Ablehnung ausgesetzt', 'acceso suspendido tras un rechazo'),
+        'host-refused': ('l’EAD n’accepte pas la connexion', 'the EAD does not accept the connection', 'der EAD nimmt die Verbindung nicht an', 'el EAD no acepta la conexión'),
+        'credentials-refused': ('l’EAD n’a pas accepté ces identifiants', 'the EAD did not accept these credentials', 'der EAD hat diese Zugangsdaten nicht angenommen', 'el EAD no aceptó estas credenciales')}
+
+    def readable():
+        plan['blocked'] = 0
+        c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+        c.until(f"!!document.querySelector('{btn}:not([disabled])')", timeout=20000, what='the access readable: the gesture on')
+        c.wait(500)
+
+    def shot(name):
+        if c.width in (390, 1280):
+            c.js("(q) => document.querySelector(q)?.scrollIntoView({ block: 'center' })", box)
+            c.shot(f'L230_{name}_{c.width}_{c.lang}.png')
+
+    c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+    c.wait(1000)
+    c.js("document.querySelector('[data-wmap] path[data-zone=lt]').scrollIntoView({ block: 'center' })")
+    c.js("document.querySelector('[data-wmap] path[data-zone=lt]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until(f"!!document.querySelector('{box} [data-ead-count]') && !!document.querySelector('{btn}')", timeout=20000, what='the block of the source')
+    c.wait(600)
+    for code, name in (('connection-refused-recently', 'suspendu'), ('host-refused', 'refus'), ('credentials-refused', 'identifiants')):
+        readable()
+        c.eq(txt(f'{box} [data-ead-count]'), norm(count), 'readable: the documents will be read', what=f'readable before {code}')
+        take['code'] = code
+        taken = sum(1 for p in st['posts'] if p.get('verb') == 'ead' and (p.get('args') or {}).get('action') == 'take')
+        c.tap(btn)
+        c.until(f"!!document.querySelector('{btn}[disabled]') && !!document.querySelector('{box} [data-ead-msg][data-level=err]')", timeout=20000, what=f'{code}: the motive, then the suspension on the block')
+        c.wait(800)
+        c.eq([txt(f'{box} [data-ead-msg]'), txt(f'{box} [data-ead-count]'), txt('[data-sheet] [data-sheet-update-reason=waits-ead]')], [norm(said(motives[code])), norm(held), norm(line)],
+             f'{code}: the motive in the existing form, then the block and the line under the button say until when, in UTC with Z', what=code)
+        c.eq(sum(1 for p in st['posts'] if p.get('verb') == 'ead' and (p.get('args') or {}).get('action') == 'take') - taken, 1, 'one gesture, one job', what=f'{code}: one job')
+        shot(name)
+    # « Arrêter » stops
+    readable()
+    st['ead_hold'], st['cancelled'] = True, False
+    cancels = len(st['cancels'])
+    c.tap(btn)
+    c.until(f"!!document.querySelector('{box} [data-act=ead-stop]')", timeout=20000, what='the reading under way, « Arrêter » offered')
+    shot('en_cours')
+    plan['blocked'] = 0
+    c.tap(f'{box} [data-act=ead-stop]')
+    c.until(f"!!document.querySelector('{box} [data-ead-msg]') && !document.querySelector('{box} [data-act=ead-stop]')", timeout=20000, what='the end of the stopped reading')
+    c.wait(1200)
+    c.eq([len(st['cancels']) - cancels, txt(f'{box} [data-ead-msg]'), txt(f'{box} [data-ead-count]'), c.count(btn + ':not([disabled])')],
+         [1, norm(W('Lecture avec l’EAD arrêtée.', 'Reading with the EAD stopped.', 'Lesen mit dem EAD angehalten.', 'Lectura con el EAD detenida.')), norm(count), 1],
+         '« Arrêter » posts the cancel, says the reading stopped; nothing is suspended', what='stopped')
+    shot('arrete')
+    st['ead_hold'] = False
+    # the result of an update that the credentials stopped, and the shared writer on an untrusted end
+    r = c.js("""(end) => Promise.all([import('/modules/data/ead.js'), import('/frame/lib/ead_reasons.js')]).then(([E, R]) => {
+        const out = E.eadResultOf({ ok: true, plan: {}, results: [{ source: 'anslt', zone: 'lt', state: 'not-tried', code: 'credentials-refused' }], requests: 2, stopped: 'credentials-refused' });
+        const t = (row, v = {}) => Object.entries(v).reduce((s, [k, x]) => s.replace('{' + k + '}', x), row[0]);
+        return { lines: out && out.lines, bad: [NaN, -1, 0, '5', Infinity, null, undefined, 1e20].map(x => R.suspendedText(x, t, 'fr')), good: R.suspendedText(end, t, 'fr'), none: [R.reasonText('wat', t), R.reasonText('toString', t)] };
+    })""", end)
+    c.eq([norm(x) for x in r['lines']], [norm(said(motives['credentials-refused'])), norm(W('Non tenté : Lituanie.', 'Not tried: Lithuania.', 'Nicht versucht: Litauen.', 'No intentado: Lituania.')),
+                                        norm(W('Aucune nouvelle connexion à l’EAD avant 24 h.', 'No new connection to the EAD before 24 h.', 'Keine neue Verbindung zum EAD vor 24 h.', 'Ninguna nueva conexión al EAD antes de 24 h.'))],
+         'an update that the credentials stopped says the motive, the zones not tried and the 24 hours', what='update result')
+    c.eq([r['bad'], norm(r['good']), r['none']], [[''] * 8, norm('Accès EAD suspendu jusqu’au 01/12/2026 à 23:30Z après un refus.'), ['', '']],
+         'only a finite positive end writes the sentence; an unknown motive writes nothing', what='untrusted')
