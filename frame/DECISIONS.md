@@ -3273,6 +3273,7 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Decision** (the ergonomist, via the relay): **NO compression in the launcher.** **Compression is the business of the R3 proxy, not of the launcher.** A launcher on the loopback has no network to save, and a compressing launcher is more code on the path of every request, to review, for no gain on the computer that runs it.
 
 ## 28 November 2026 — a deduced route marks the places whose place it deduced (SOG-0704)
+
 ## 28 November 2026 — the top safe area of the device is counted in the header (SOG-0716)
 
 - **Fact**: the height of a view comes from the FRAME (`--f-vh` = 100dvh, `--f-view-h` = `--f-vh` − `--f-head-h`); the page asks `viewport-fit=cover`; the top safe area (`env(safe-area-inset-top)`) was counted only in the full screen of a fixed module (`html.f-fixed.f-full`); the normal header had no padding for it and `--f-head-h` was 57 px. On an iPhone whose status bar overlaps the page (the browser with its bar folded, an installed app) the header went under the bar. The measure comes from the frame, not from Fuel (Fuel only has `.fu-mpane` at `100vh`: Features').
@@ -3297,6 +3298,7 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Not done**: the reports of the workstation (the launcher's `ajouter`) keep waiting for the screen; the status-block line « 1 signalement non envoyé depuis le … » + « Ouvrir » (the ergonomist's list); a retry timer.
 - **`frame/app.js` stays at 6 830 lines** (the header comment and two prose comments reflowed to make room: code lines identical).
 - **Noreg A407** (foreground) and **A408** (synchronisation).
+
 ## 27 November 2026 — a comment on a report is never silent: the cause is said, the request waits (SOG-0691)
 
 - **Fact**: the verb `signalement/commenter` is sound (run on a COPY of the real `organisation/`, 92 reports: `ok`), the page too (a probe on the real verbs: « Ajouter » writes and lists). `signaler.js` `tools().call` returned `{ offline: true }` for EVERY failure (launcher stopped, 409 busy, 429, error) and the gesture said « le lanceur ne l'a pas écrit » whatever the cause: since SOG-0410 (18 Nov), no pushed commit broke it. The likely cause for the user: the launcher off (SOG-0692 the same day) or busy with a long operation (a write is not in `PARALLEL`).
@@ -3514,3 +3516,12 @@ Data will keep, between two openings, a table of the state of this workstation b
   raw field.
 - **It never leaves the suite**: no flight plan file, no export.
 
+## 4 December 2026 — the live position carries the indicated airspeed (SOG-0048, the ergonomist; case A434)
+
+- **The need**: the instrument line of a started flight (ground speed, indicated airspeed, heading, altitude) needs the indicated airspeed.
+- **The field**: `iasKt` in the fix (`ctx.live.last`, `progress.actual`), knots, the same key as the launcher's answer of
+  `GET /__setup/sim/position` (`tools/sim_position.py`, BUGS SOG). That X-Plane gives this dataref in knots is **not confirmed** yet: the
+  user's trial in the simulator will say.
+- **Unknown is null, never 0**: only a fix of source `xplane` can carry a value; Little Navmap, the GPS of the device, IVAO and VATSIM are
+  written null by the frame itself, and so is an answer without the key or with something that is not a number. A 0 read from X-Plane is a
+  reading and stays 0.
