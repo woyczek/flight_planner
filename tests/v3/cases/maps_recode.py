@@ -3934,7 +3934,8 @@ def d363(c):
     line = lambda r: ' | '.join(got[r]) if got.get(r) else ''
     c.ok(got['AW9'] and 'voie basse et haute' in line('AW9'), f'{got}', 'upper airways only: the segment 6500–31500 is drawn and its hover says '
          '« voie basse et haute » (red before: not drawn)')
-    c.ok('FL065|FL315' in line('AW9'), line('AW9'), 'its levels as before, FL065|FL315')
+    c.ok('FL065 → FL315' in line('AW9'), line('AW9'), 'its levels, the pair as the common writer joins one: « FL065 → FL315 » '
+         '(SOG-0815, second commit; « FL065|FL315 » before)')
     c.ok(got['UX7'] and 'voie haute' in line('UX7') and 'SFC' not in line('UX7'), f'{got.get("UX7")}',
          'the U name without levels: an upper airway, and its hover writes no level (never « SFC|SFC »: a level not read is not 0)')
     c.ok(not got['AW8'], f'{got.get("AW8")}', 'the segment capped AT FL195 is not drawn with the upper airways only')
@@ -3962,12 +3963,14 @@ def _d366_flight():
 
 def _d366_segs():
     """The route of _d366_flight follows three airways: AW1 with both levels (6 500 – 19 500 ft), UX7 with none, AW2 with its floor only
-    (6 500 ft). Off the route (45.3°N), two airways with one level read: AW4 (floor 6 500 ft) and AW5 (ceiling FL315)."""
+    (6 500 ft). Off the route (45.3°N), two airways with one level read: AW4 (floor 6 500 ft) and AW5 (ceiling FL315), and AW6 with
+    both, its floor under 5 000 ft (4 500 – 19 500 ft)."""
     lon = _D366_LON
     on = [{'route': rt, 'a': {'id': f'P{i + 1}', 'lat': 45.0, 'lon': lon(i)}, 'b': {'id': f'P{i + 2}', 'lat': 45.0, 'lon': lon(i + 1)},
            'nm': 19.0, **lv} for i, (rt, lv) in enumerate([('AW1', {'lower': 6500, 'upper': 19500}), ('UX7', {}), ('AW2', {'lower': 6500})])]
     off = [{'route': rt, 'a': {'id': f'Q{i + 1}', 'lat': 45.3, 'lon': lon(i)}, 'b': {'id': f'Q{i + 2}', 'lat': 45.3, 'lon': lon(i + 1)},
-            'nm': 19.0, **lv} for i, (rt, lv) in enumerate([('AW4', {'lower': 6500}), ('AW5', {'upper': 31500})])]
+            'nm': 19.0, **lv} for i, (rt, lv) in enumerate([('AW4', {'lower': 6500}), ('AW5', {'upper': 31500}),
+                                                            ('AW6', {'lower': 4500, 'upper': 19500})])]
     return on + off
 
 
@@ -3993,16 +3996,18 @@ def d366(c):
     c.js("async () => { window.__tips = await import('/modules/maps/tips.js'); return true }")
     hook_map(c)
     got = {}
-    for route, k in (('AW4', 0), ('AW5', 1)):
+    for route, k in (('AW4', 0), ('AW5', 1), ('AW6', 2)):
         c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.15], zoom: 9.4 }); return true }", _D366_LON(k) + 0.222)
         c.wait(900)
         got[route] = c.js("(r) => { const h = (window.__mp.S.awHits || []).find(x => x.g.route === r); return h ? window.__tips.tipAt(h.x, h.y) "
                           ": null }", route)
     line = lambda r: ' | '.join(got[r]) if got.get(r) else ''
-    c.ok('FL065|?' in line('AW4') and 'SFC' not in line('AW4') and 'UNL' not in line('AW4'), f'{got}',
-         'the floor read, the ceiling not: « FL065|? » (red before: « FL065|SFC »)')
-    c.ok('?|FL315' in line('AW5') and 'SFC' not in line('AW5') and 'UNL' not in line('AW5'), f'{got}',
-         'the ceiling read, the floor not: « ?|FL315 » (red before: « SFC|FL315 »)')
+    c.ok('FL065 → ?' in line('AW4') and 'SFC' not in line('AW4') and 'UNL' not in line('AW4'), f'{got}',
+         'the floor read, the ceiling not: « FL065 → ? », the pair of the common writer (red before: « FL065|SFC », then « FL065|? »)')
+    c.ok('? → FL315' in line('AW5') and 'SFC' not in line('AW5') and 'UNL' not in line('AW5'), f'{got}',
+         'the ceiling read, the floor not: « ? → FL315 » (red before: « SFC|FL315 », then « ?|FL315 »)')
+    c.ok('4500 ft AMSL → FL195' in line('AW6'), f'{got}', 'a floor under 5000 ft written by the one writer of an airway level, as on the '
+         'profile: « 4500 ft AMSL → FL195 » (red before: « 4500|FL195 »)')
     # the capture: the hover of AW4 open
     c.js("(lo) => { window.__mpMap.jumpTo({ center: [lo, 45.15], zoom: 9.4 }); return true }", _D366_LON(0) + 0.222)
     c.wait(900)

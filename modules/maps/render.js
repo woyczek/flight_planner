@@ -815,6 +815,14 @@
    *  (plancher comme plafond ; 66 000 ft et plus : UNL, lu et haut). */
   const AW_FL195 = 19500;
   const awLevel = v => v == null || v === '' || !Number.isFinite(+v) || +v <= 0 ? null : +v;
+  /** SOG-0815 (l'ergonome) : le SEUL écrivain du niveau d'une voie (pieds), pour la bulle comme pour la coupe ; un niveau lu (awLevel)
+   *  par l'écrivain commun (frame/lib/vlimit.js) : « 4500 ft AMSL » sous 5000 ft, « FL065 », « UNL » à 66 000 ft et plus ; un niveau
+   *  non lu : sa marque, « ? » (SogVlimit.UNREAD), jamais « SFC » ni « UNL ». */
+  const awLimit = v => {
+    const l = awLevel(v),
+      V = window.SogVlimit;
+    return l == null ? V.UNREAD : V.limitText(l >= 66000 ? 'UNL' : l >= 5000 ? `FL${Math.round(l / 100)}` : String(Math.round(l)));
+  };
   const awBands = g => {
     const lo = awLevel(g?.lower),
       up = awLevel(g?.upper),
@@ -1879,6 +1887,7 @@
     awBands,
     /** SOG-0814 : un niveau de voie lu (pieds) ou null s'il ne se lit pas (absent, non numérique ou 0) ; la règle de awBands. */
     awLevel,
+    awLimit,
     tierOf,
     trackOf,
     tokens,

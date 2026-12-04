@@ -264,9 +264,6 @@
     }
     return out;
   }
-  /** Limite d'une voie (pieds) au format des limites d'espaces : « SFC », « 4500 ft AMSL », « FL065 », « UNL ». */
-  const awLimit = (ft, top) => !(ft > 0) ? top ? 'UNL' : 'SFC' : ft >= 66000 ? 'UNL' : ft >= 5000 ? `FL${String(Math.round(ft / 100)).padStart(3, '0')}` :
-    `${Math.round(ft)} ft AMSL`;
   /** Rang de restriction d'une classe (A 5 … D 2, E 1 ; F et G 0 : un espace de classe F ne recouvre rien) ; les zones R, P, D et
    *  assimilées valent une classe C. */
   const classRank = a => ({
@@ -332,8 +329,9 @@
             type: 'AWY',
             name: g.route,
             cls: 'E',
-            lower: awLimit(g.lo, false),
-            upper: awLimit(g.up, true),
+            // SOG-0815 : l'écrivain unique du niveau d'une voie (MapsRender.awLimit), celui de la bulle
+            lower: window.MapsRender.awLimit(g.lo),
+            upper: window.MapsRender.awLimit(g.up),
             airway: true
           },
           i0: run.i0,

@@ -664,14 +664,6 @@
     (a.cls ? ` ${shownClass(a, word)}` : ''),
     [a.act, a.info].filter(Boolean).join(' · ')
   ];
-  /** Niveau d'une voie (pieds) en notation SIA : FL au-dessus de 5000 ft, UNL au plafond ouvert (un niveau illisible : « SFC » ici ;
-   *  la bulle ne l'écrit pas quand aucun des deux ne se lit, SOG-0814). */
-  const awLimit = ft => {
-    const v = +ft;
-    if (!Number.isFinite(v) || v <= 0) return 'SFC';
-    if (v >= 66000) return 'UNL';
-    return v >= 5000 ? `FL${String(Math.round(v / 100)).padStart(3, '0')}` : String(Math.round(v));
-  };
   /** Tronçons dont le cartouche est sous (x, y) (pixels du canevas), le plus proche d'abord. */
   const airwaysAt = (hits, x, y) => (hits || []).map(h => ({
     h,
@@ -768,7 +760,6 @@
     airspacesAt,
     airspacesAround,
     sortAirspacesTopDown,
-    airwaysAt,
-    awLimit
+    airwaysAt
   });
 })();
