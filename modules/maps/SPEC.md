@@ -458,7 +458,16 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   of the path, carry `gap` and are dashed; their length is the straight line, as for any gap. A point `off_track` is neither drawn nor
   measured (a French ILS « See chart »: one point read, the FAF and the threshold added by AeroDB with `gap`: all dashed, D370). The leg
   around a point of a traced record that has neither a position nor a course is dashed too (Frame's review, A425). It never enters a flight plan
-  file. *Dropped* (SOG-0374: one point per UK SID, the exit point; any record without `point-track`): no leg, the map draws no path it does
+  file. **The rule of a leg, junctions included** (the ergonomist, 4 Dec 2026; written down, the code already applied it: `chainOf`
+  `loose` in `frame/lib/flight_path.js`, `procGap` in `procs.js`): SOLID — a published leg that was read (two points read joined by a leg
+  read), or a direct of the pilot's plan (the route, and the last leg to the aerodrome when no approach nor transition is chosen:
+  unchanged). DASHED — published but not read or not in the path (a record read in part, a point with neither a position nor a course, an
+  approach transition without its final); counted as the straight line. NOTHING — not published: two whole records, both in the path,
+  without a shared point (SOG-0569, the validated mock-up of 23 Nov 2026, case D313); counted as the straight line and said by « Aucune
+  liaison publiée entre … » (`TX.procNoLink`). Two priorities: when one of the two records is read in part, nobody can say nothing is
+  published — dashed, never nothing; when one of them is dropped from the path, neither a line nor the sentence (D371, F402). Why nothing
+  stays: it is the normal case, radar vectors between the end of the STAR and the approach; a dashed line would say, wrongly, that a track
+  is to be read on the chart. *Dropped* (SOG-0374: one point per UK SID, the exit point; any record without `point-track`): no leg, the map draws no path it does
   not have, the path stays the route's, whatever the runway chosen. **One path**: `expandedPath(flight,
   procs)` gives the points "route + procedures" in flight order (kept in the state as `S.route.path`), `flownPath(path)` the points
   flown with their cumulative NM (`S.route.flown`: the only measure of distances, for the profile, the NM marks, the cursor, the
