@@ -49,7 +49,9 @@ import {
   pointsOf
 } from '../../frame/lib/pane_model.js';
 import {
-  proceduresOf
+  proceduresOf,
+  procedureUse,
+  procedureUses
 } from '../../frame/lib/flight_path.js';
 import {
   place,
@@ -492,11 +494,16 @@ function rowHtml(C, it) {
 }
 /** La liaison manquante entre l'arrivée choisie et l'approche choisie (SOG-0569, décision 4 : la liste de la scène « Sans raccord » de la maquette EST celle de ce mode) : la
  *  phrase procNoLink, MOT POUR MOT celle de la note sous le profil (procs.js gapNote), sous la ligne d'état de l'approche ; rien quand l'approche reprend la fin de la STAR (même
- *  règle que procGap : même nom à moins de 3 NM, sinon à moins de 0,3 NM) ou quand l'une des deux n'est pas choisie. */
+ *  règle que procGap : même nom à moins de 3 NM, sinon à moins de 0,3 NM) ou quand l'une des deux n'est pas choisie ; ni quand l'une
+ *  d'elles est écartée du chemin (l'ergonome, 04/12/2026 : procedureUses du vol, sinon l'usage de la fiche seule). */
 function gapHtml(C) {
   const star = C.model.rows.find(i => i.fam === 'star' && i.chosen),
     app = C.model.rows.find(i => i.fam === 'app' && i.chosen);
   if (!star || !app) return '';
+  const used = S.route?.flight && S.procs ? procedureUses(S.route.flight, S.procs) : {},
+    dropped = r => !!r && (used[r.id] ?? procedureUse(r)) === 'dropped',
+    starRec = (star.members ? star.members.find(x => x.chosen) || star.members[0] : star).rec;
+  if (dropped(starRec) || dropped(app.rec)) return '';
   const e = ptsOf(star).at(-1),
     b = ptsOf(app)[0];
   if (!e?.id || !b?.id) return '';

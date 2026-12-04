@@ -6633,6 +6633,40 @@ def f401(c):
         c.shot(f'F401_{c.design}_390_{c.lang}_partial_traced.png')
 
 
+# ------------------------------------------------------------------------------------------------------ F402
+@case('F402', 'The sentence of the missing link (procNoLink) is written only when the two records it names are in the path: silent under an '
+      'approach read in part without a track (dropped), written with a whole one', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=False,
+      rule='the ergonomist (4 Dec 2026, SOG-0822): « il se tait, sans mot neuf : il ne s\'écrit que si les deux fiches qu\'il nomme sont dans le '
+           'chemin » — the approach\'s line already says « non comptée dans la distance »; invented values')
+def f402(c):
+    from fixtures.procedures import no_link_docs
+    path, doc, star, dropped, whole, ad = no_link_docs()
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFRS LFZX', 'dep': 'LFRS', 'arr': 'LFZX', 'manual': False,
+                             'points': [{'id': 'LFRS', 'lat': 47.15, 'lon': -1.61}, {'id': 'LFZX', 'lat': 46.2, 'lon': 3.01}],
+                             'procedures': {'dep': {}, 'arr': {'rwy': '18', 'star': star, 'app': dropped}, 'by': 'fuel', 'at': '2026-12-04T09:00:00Z'}}
+    c.open('fuel', docs=docs + [[path, doc, 'reference']],
+           aero_extra={'aerodromes': [ad, {'icao': 'LFRS', 'name': 'LFRS TEST', 'lat': 47.15, 'lon': -1.61, 'elev': 90}]})
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    A = f'{FUEL} [data-proc="arr"]'
+    wait = "([s, w]) => (document.querySelector(s)?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)"
+    c.until(wait, [f'{A} [data-r=src-app]', 'lue en partie, non comptée dans la distance : voir la carte'], timeout=10000,
+            what='the approach read in part without a track says it is not counted')
+    c.settle()
+    c.wait(600)
+    line = c.js(f"(() => {{ const e = document.querySelector('{A} [data-nolink]'); return e && !e.hidden ? e.textContent : '' }})()")
+    c.eq(norm(line or ''), '', 'the approach is out of the path: no sentence of the missing link (red before: « Aucune liaison publiée entre '
+         'ZX004 (fin de ZX2A) et ZX005 (début de l\'approche). »)', what='silent')
+    # the same STAR with a whole approach starting at the same point: both in the path, the sentence is written
+    pick_proc(c, 'p-arr-app', whole)
+    c.until(wait, [f'{A} [data-nolink]', 'Aucune liaison publiée entre ZX004 (fin de ZX2A) et ZX005 (début de l\'approche).'], timeout=10000,
+            what='with a whole approach the missing link is said')
+
+
 @case('F231', 'Procedures, departure from an aerodrome of the United Kingdom with the workstation\'s launcher: in « Source et cartes », the '
       'gesture « Lire les départs dans le paquet du Royaume-Uni » (fetchProcedures source ukpkg); its answer said IN the line (read, personal '
       'use, no package, the launcher\'s failure escaped); a SID read in part is chosen like another and says so; an unknown cycle is « cycle '

@@ -2911,8 +2911,11 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   `path` joins the runway dashed even when it carries the threshold, at the departure too (red without the rule: solid); a point `off_track`
   is skipped and never counts among the two positioned points; the threshold after an approach transition whose final is out of the path is
   dashed (the INA transition without a coded final: flight_path recognises it, nothing is asked of AeroDB).
-  **procNoLink under a dropped approach** (the relay's question): it speaks of a link to a record the distance ignores. Proposal to the
-  ergonomist: it goes silent when the approach is dropped (`procedureUses`), with no new word — the approach's line already says « non
-  comptée dans la distance : voir la carte ». Not coded: the ergonomist decides.
+  **procNoLink under a dropped approach** (the relay's question): it spoke of a link to a record the distance ignores. The ergonomist
+  decided (same day): it goes silent, with no new word — it is written only when the two records it names are in the path; one dropped,
+  nothing (the approach's line already says « non comptée dans la distance : voir la carte »). `noLinkText` asks `useOf` of the STAR, the
+  approach transition and the approach; the Map's choice mode does the same (`gapHtml`, `procedureUses`), its note under the profile already
+  followed the path. Red before: F402 wrote « Aucune liaison publiée entre ZX004 (fin de ZX2A) et ZX005 (début de l'approche). » under an
+  approach read in part without a track; D371 the same under I31 in the choice mode.
   Red before: F401 wrote « lue en partie, non comptée dans la distance : voir la carte » on both lines; D370 found no approach in the path.
   Captures: `F401_standard_390_fr_partial_traced.png`, `D370_standard_390_fr_see_chart_dashed.png`.

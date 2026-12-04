@@ -1704,6 +1704,27 @@ def d370(c):
     c.shot(f'D370_{c.design}_390_{c.lang}_see_chart_dashed.png')
 
 
+# ------------------------------------------------------------------------------------------------------ D371
+@case('D371', 'Choosing on the Map: the sentence of the missing link is not written under a chosen approach read in part without a track '
+      '(dropped, out of the path)', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='the ergonomist (4 Dec 2026, SOG-0822): procNoLink is written only when the two records it names are in the path; with a whole '
+           'approach it is (D322); invented values')
+def d371(c):
+    procs = [dict(p) for p in _CH2_PROCS]
+    i31 = next(p for p in procs if p['kind'] == 'APP' and p['name'] == 'I31' and not p.get('transition'))
+    i31['partial'] = {'read': ['coded-legs'], 'unread': ['final-path']}
+    _ch_open(c, {'rwy': '31'}, file={**_CH_FILE, 'procedures': procs})
+    star = c.js("() => window.__mp.S.choose.model.rows.find(r => r.fam === 'star' && /SOLO1/.test(r.id)).id")
+    _ch_keep(c, star)
+    _ch_keep(c, i31['id'])
+    c.until(f"() => !!document.querySelector('.mp-ch-grp[data-fam=app] .mp-ch-row[data-state=chosen][data-id=\"{i31['id']}\"]')", timeout=10000,
+            what='the approach read in part is chosen')
+    c.settle()
+    c.wait(600)
+    c.eq(c.count('[data-proc-gap]'), 0, 'the approach is dropped (read in part, no track): no sentence under it nor in the notes (red before: '
+         '« Aucune liaison publiée entre MD31 (fin de SOLO1) et XF01 (début de l\'approche). »)', what='sentence')
+
+
 # ------------------------------------------------------------------------------------------------------ D64
 # aerodb as the user's device gives it: the data layer deep-freezes the published base (shared references, 802e6856f); the
 # seeded test base is not frozen (no revision), so the case freezes every answer of aerodb itself
