@@ -354,12 +354,14 @@ export function createProcedures(host) {
           null) // le catalogue : COVERAGE.partial, le libellé de « non lues »
       ]),
       all = every.filter(p => !PR.isDoubt(p)), // règle partagée avec la Carte (frame/lib/procedures.js)
-      // SOG-0232 : à l'arrivée, les approches de lecture douteuse (statut doubt, avec un nom) sont listées, marquées « à vérifier »
-      // (procedures(icao, { doubt: true }) : aerodb ne les rend que sur demande) ; jamais dans un choix automatique (admit, PR.isDoubt)
-      doubts = side === 'arr' ? (await askAero(() => ctx.aerodb?.procedures?.(icao, {
+      // SOG-0232, SOG-0816 : les fiches de lecture douteuse (statut doubt, avec un nom) des sortes du côté — SID au départ, STAR et
+      // approche à l'arrivée — sont listées, marquées « ⚑ à vérifier » (procedures(icao, { doubt: true }) : aerodb ne les rend que sur
+      // demande) ; une fiche sans nom ou « NONAME » jamais ; jamais dans un choix automatique (admit, PR.isDoubt). Une seule règle pour
+      // les trois sortes.
+      doubts = (await askAero(() => ctx.aerodb?.procedures?.(icao, {
         doubt: true
-      }))).filter(p => p?.kind === 'APP' && p.status === 'doubt' && String(p.name ?? '').trim() && !/\.NONAME\./i.test(String(p.id ??
-        ''))) : [],
+      }))).filter(p => kinds.includes(p?.kind) && p.status === 'doubt' && String(p.name ?? '').trim() && !/\.NONAME\./i.test(String(p
+        .id ?? ''))),
       // les approches que l'AIP ne donne qu'en carte (aerodb.chartOnly, quand aerodb l'a : [{ name, runway, url }])
       chartOnly = side === 'arr' && typeof ctx.aerodb?.chartOnly === 'function' ? await Promise.resolve().then(() => ctx.aerodb
         .chartOnly(icao)).catch(() => []) : [],
@@ -392,7 +394,7 @@ export function createProcedures(host) {
         (+ads.get(icao)?.stats?.doubt || 0) + (+ads.get(icao)?.stats?.rejected || 0)),
       partialLabel: cat?.COVERAGE?.partial ? ctx.t(cat.COVERAGE.partial) :
       '', // « Lu en partie : pages non lues ou procédures à vérifier »
-      lists: Object.fromEntries(kinds.map(k => [k, [...all.filter(p => p.kind === k), ...(k === 'APP' ? doubts : [])]])),
+      lists: Object.fromEntries(kinds.map(k => [k, [...all.filter(p => p.kind === k), ...doubts.filter(p => p.kind === k)]])),
       appNone: summary?.none === true,
       chartOnly: (Array.isArray(chartOnly) ? chartOnly : []).filter(x => x && typeof x.url === 'string' && /^https:\/\//.test(x.url))
         .slice(0, 20),
@@ -422,15 +424,16 @@ export function createProcedures(host) {
       },
       list = PR.orderProcedures([...new Map(recs.map(r => [r.id, r])).values()], k, o, recsNow()),
       html = [opt('', '—', cur === undefined), none ? opt('__none', tt(TX.procNone), cur === null) : ''],
-      // une approche en doute porte un seul panonceau, « ⚑ à vérifier » (retouche de F139) : pas de ⚠ en plus, ses conflits restent en
-      // infobulle
-      mark = r => !PR.isDoubt(r) && conflictsOf(k, r, o).length ? PROC_CONFLICT : '';
+      // une fiche en doute porte un seul panonceau, « ⚑ à vérifier » (retouche de F139 ; SOG-0816 : SID, STAR et leurs transitions
+      // comme l'approche, dont le libellé (lab) le porte déjà) : pas de ⚠ en plus, ses conflits restent en infobulle
+      mark = r => PR.isDoubt(r) ? lab ? '' : ` · ⚑ ${tt(TX.procDoubt)}` : conflictsOf(k, r, o).length ? PROC_CONFLICT : '';
     if (!lab && !sub) {
       // les fiches de même nom (une par piste : « AMOLO 7A » pour 14L et pour 14R) font UNE ligne avec ses pistes (« AMOLO 7A ·
       // 14L/14R ») : jamais deux libellés identiques ; la valeur est la fiche choisie, sinon celle qui dessert la piste choisie
       const fam = new Map();
       for (const r of list) {
-        const n = RT.compactName(PR.nameOf(r) || r.id);
+        // SOG-0816 : une fiche en doute ne fait jamais une ligne avec une fiche sûre du même nom
+        const n = RT.compactName(PR.nameOf(r) || r.id) + (PR.isDoubt(r) ? '\u0000doubt' : '');
         fam.set(n, [...(fam.get(n) || []), r]);
       }
       for (const g of fam.values()) {
@@ -460,7 +463,8 @@ export function createProcedures(host) {
   /** SOG-0301 : la règle « une piste sert-elle une procédure publiée du côté ? » — vrai pour toute piste sur un terrain qui ne publie ni
    *  SID (départ) ni STAR (arrivée) ; sinon seules les procédures elles-mêmes comptent, jamais leurs transitions. */
   function servedOf(m) {
-    const procs = [...(m?.lists?.SID || []), ...(m?.lists?.STAR || [])].filter(p => !p.transition);
+    // SOG-0816 : une fiche en doute, listée, ne dit pas qu'une piste est servie
+    const procs = [...(m?.lists?.SID || []), ...(m?.lists?.STAR || [])].filter(p => !p.transition && !PR.isDoubt(p));
     return r => !procs.length || procs.some(p => PR.servesRwy(p, r.id));
   }
 
@@ -627,12 +631,18 @@ export function createProcedures(host) {
   /** Le résumé du choix d'un côté, la même règle que le volet de la Carte (PR.summaryOf, § 10.30) : « 13R · ↑ 12 kt · ← 6 kt »,
    *  « MEN1A via NEPIX », « I13R » ; « Aucune » dit avec sa sorte (« SID aucune ») ; '' sans choix. Le vent est celui de la piste
    *  choisie, du METAR connu (runwayWind), en couleur. */
-  /** L'approche choisie à l'arrivée quand elle est de lecture douteuse (SOG-0232), sa fiche des listes (m.all ne garde pas les
-   *  douteuses) ; null sinon. */
-  function chosenDoubt(m) {
-    const id = CF.proceduresOf(host.flight()).arr?.app,
-      rec = typeof id === 'string' ? (m?.lists?.APP || []).find(r => r?.id === id) : null;
-    return rec && PR.isDoubt(rec) ? rec : null;
+  /** La fiche choisie d'une ligne quand elle est de lecture douteuse (SOG-0232 ; SOG-0816 : une seule règle pour les trois sortes), sa
+   *  fiche des listes (m.all ne garde pas les douteuses) ; null sinon. row 'app' : l'approche ; 'main' : la SID (départ) ou la STAR
+   *  (arrivée), puis sa transition. */
+  function chosenDoubt(m, side = 'arr', row = 'app') {
+    const o = CF.proceduresOf(host.flight())[side] || {},
+      kind = row === 'app' ? 'APP' : side === 'dep' ? 'SID' : 'STAR',
+      keys = row === 'app' ? ['app'] : [side === 'dep' ? 'sid' : 'star', 'trans'];
+    for (const k of keys) {
+      const rec = typeof o[k] === 'string' ? (m?.lists?.[kind] || []).find(r => r?.id === o[k]) : null;
+      if (rec && PR.isDoubt(rec)) return rec;
+    }
+    return null;
   }
 
   /** Les procédures choisies d'un côté qui viennent de Little Navmap (SOG-0210 : dites là où on les choisit et là où on les voit) :
@@ -733,12 +743,14 @@ export function createProcedures(host) {
     if (m.nodata) return '';
     const v = valuesOf(side, m),
       none = k => `${tt(TX[k])} ${tt(TX.procNone)}`,
-      // une approche en doute choisie : son panonceau dans le résumé replié aussi (retouche de F139)
+      // une fiche en doute choisie : son panonceau dans le résumé replié aussi (retouche de F139 ; SOG-0816 : la SID et la STAR aussi)
       flag = side === 'arr' && v.app && chosenDoubt(m) ? ' ⚑' : '',
+      mainFlag = v.proc && chosenDoubt(m, side, 'main') ? ' ⚑' : '',
       acf = side === 'arr' ? appChartOf(CF.proceduresOf(host.flight()).arr) : null,
       parts = [v.rwy ? tt(TX.procRwyWord, {
           r: v.rwy
-        }) : '', v.proc === null ? none(side === 'dep' ? 'procSid' : 'procStar') : v.proc || '', acf && v.app ? chartName(acf.name) : v
+        }) : '', v.proc === null ? none(side === 'dep' ? 'procSid' : 'procStar') : v.proc ? v.proc + mainFlag : '', acf && v.app ?
+        chartName(acf.name) : v
         .app === null ?
         none('procApp') : v.app ? v.app + flag : ''
       ].filter(Boolean),
@@ -1095,7 +1107,7 @@ export function createProcedures(host) {
   };
   /** Une ligne du côté ouvert (SOG-0308) : son nom, sa valeur en mots, sa source en petit, UN geste « Changer » à droite ; la liste
    *  qu'il ouvre est à sa place, dessous (les listes data-k de toujours). */
-  const rowHtml = (side, row, label, fields) => `<div class="fu-prow" data-prow="${row}"><span class="fu-plab">${esc(tt(label))}</span><span class="fu-pval" data-r="v-${row}"></span><span class="fu-psrc" data-r="s-${row}">${row === 'app' ? '<span class="fu-appaid" data-r="aid" data-appaid hidden></span>' : ''}<span data-r="src-${row}"></span><span data-chart-slot="${row}"></span></span>${row === 'rwy' ? '<p class="fu-rwyprob" data-r="rwyprob" data-rwyprob hidden></p>' : ''}<button type="button" class="fu-pchange" data-do="procchange" data-side="${side}" data-row="${row}" aria-expanded="false">${esc(tt(TX.procChangeBtn))}</button><div class="fu-plist" data-r="l-${row}" hidden>${fields.map(f => `<label class="f-field fu-pf fu-pf-${f.cls}"><span class="fu-pflab">${esc(tt(f.label))}</span><select data-k="${f.k}"></select></label>`).join('')}</div>${row === 'main' ? '<p class="fu-kindcharts f-muted" data-r="kindcharts" data-kindcharts hidden></p>' : ''}${row === 'app' ? '<p class="fu-nolink f-muted" data-r="nolink" data-nolink hidden></p><p class="fu-doubtline" data-r="doubt" data-doubtline hidden></p><p class="fu-chartonly f-muted" data-r="chartonly" data-chartonly hidden></p>' : ''}</div>`;
+  const rowHtml = (side, row, label, fields) => `<div class="fu-prow" data-prow="${row}"><span class="fu-plab">${esc(tt(label))}</span><span class="fu-pval" data-r="v-${row}"></span><span class="fu-psrc" data-r="s-${row}">${row === 'app' ? '<span class="fu-appaid" data-r="aid" data-appaid hidden></span>' : ''}<span data-r="src-${row}"></span><span data-chart-slot="${row}"></span></span>${row === 'rwy' ? '<p class="fu-rwyprob" data-r="rwyprob" data-rwyprob hidden></p>' : ''}<button type="button" class="fu-pchange" data-do="procchange" data-side="${side}" data-row="${row}" aria-expanded="false">${esc(tt(TX.procChangeBtn))}</button><div class="fu-plist" data-r="l-${row}" hidden>${fields.map(f => `<label class="f-field fu-pf fu-pf-${f.cls}"><span class="fu-pflab">${esc(tt(f.label))}</span><select data-k="${f.k}"></select></label>`).join('')}</div>${row === 'main' ? '<p class="fu-kindcharts f-muted" data-r="kindcharts" data-kindcharts hidden></p><p class="fu-doubtline" data-r="doubt-main" data-doubtmain hidden></p>' : ''}${row === 'app' ? '<p class="fu-nolink f-muted" data-r="nolink" data-nolink hidden></p><p class="fu-doubtline" data-r="doubt" data-doubtline hidden></p><p class="fu-chartonly f-muted" data-r="chartonly" data-chartonly hidden></p>' : ''}</div>`;
   /** Squelette d'un côté (SOG-0308) : l'en-tête, la phrase du côté replié, puis, déplié, les trois lignes et le pied « Source et
    *  cartes » ; sans donnée, la ligne de lecture seule (« Lire les procédures »), toujours vue. patchSide remplit le tout. */
   const skeleton = (side, m, fields) => {
@@ -1429,10 +1441,15 @@ export function createProcedures(host) {
         list: lnm.join(', ')
       })) : any ? esc(tt(TX.procLnmLists)) : '');
     }
-    // retouche de F139 : une approche en doute choisie, sa raison dite en clair sous la liste (pas de survol sur un téléphone)
-    const dl = el.querySelector('[data-r="doubt"]');
-    if (dl) {
-      const rec = chosenDoubt(m);
+    // retouche de F139 : une fiche en doute choisie, sa raison dite en clair sous sa liste (pas de survol sur un téléphone) ; SOG-0816 :
+    // la SID ou la STAR (et sa transition) sous la sienne, la même ligne
+    for (const [row, key] of [
+        ['main', 'doubt-main'],
+        ['app', 'doubt']
+      ]) {
+      const dl = el.querySelector(`[data-r="${key}"]`);
+      if (!dl) continue;
+      const rec = chosenDoubt(m, side, row);
       dl.hidden = !rec;
       setHtml(dl, rec ? `⚑ ${esc(tt(TX.procDoubt))} : ${esc(doubtWhy(rec))}` : '');
     }

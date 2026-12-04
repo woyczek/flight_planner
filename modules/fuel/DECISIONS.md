@@ -2875,3 +2875,23 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   languages, no debt); a suspension without an end that can be read, the host or the credentials refused and an unknown code do not
   change. Nothing changes in `ead_reasons.js`, nothing is copied from it. Red before on 212341e3b: « Lecture de LFML refusée (accès
   suspendu après un refus). Accès EAD … ».
+
+- **4 Dec 2026 — a SID or a STAR read in doubt is listed and chosen like the doubtful approach** (SOG-0816, the ergonomist's choice a;
+  cases F400, F31, D369). One rule for the three kinds, the existing words of the approach (SOG-0232), no new word: « ⚑ à vérifier » in
+  the option (never « ⚠ » after it), its reasons in the tooltip, the line « ⚑ à vérifier : <reasons> » under its list, « ⚑ » after it in
+  the folded summary.
+  - **Listed:** `sideModel` asks `procedures(icao, { doubt: true })` on both sides and keeps the doubtful records of the side's kinds
+    (SID; STAR, approach) that have a name and are not `NONAME`. A doubtful record never makes one row with a sure one of its name.
+  - **Never chosen by itself:** `admit` (an address, the Map's proposal) still refuses `PR.isDoubt`; the route text and « Auto » read the
+    records without the doubtful ones (`recs`, untouched); the route engine is untouched.
+  - **The flight's:** `loadProcedures` (`frame/lib/flight_path.js`) asks every chosen record with `{ doubt: true }`, the SID and the STAR
+    and their transitions too: an identifier from an OFP or an earlier choice is traced, counted and marked.
+  - **On the Map:** dotted like the doubtful approach (`procs.js` `layout`, one loop for sid, star, app).
+  - **Not changed:** the `check` status; a doubtful SID or STAR never says that a runway is served (`servedOf`), as before; the side's
+    mark asks for a STAR when only doubtful ones are listed, as it does for the approach.
+  - **NONAME:** the approach never lists one today (the same filter, `sideModel`); nothing to report.
+  - **FMS export (fact, nothing changed):** a doubtful record chosen is written like any other — its name in the header of the `.fms`
+    1100 and the `.pln` (the simulator unrolls it from its own data), its points in the `.fms` v3; no mark, no refusal.
+  Red before: F31 listed the STARs of LFVD without GHOST1 (status doubt, named); F400 found no MEN3C nor NTS3C in the lists; D369 found
+  no STAR in the path (aerodb gives a doubt record only with `{ doubt: true }`). F31 follows the rule: its expectation « no doubtful one »
+  becomes « the doubtful one, marked ». Captures: `F400_standard_390_fr_doubt_star.png`, `D369_standard_390_fr_doubt_star_dotted.png`.
