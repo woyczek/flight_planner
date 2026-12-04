@@ -66,6 +66,14 @@ export const TX = {
     'teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte', 'leída en parte, no contada en la distancia: ver la carta'
   ],
   procPartialShort: ['en partie', 'in part', 'teilweise', 'en parte'],
+  // SOG-0821 (l'ergonome) : ce que la carte d'une approche imprime et qu'aucune donnée ne remplace (chart_data d'aerodb, SOG-0818) ;
+  // les mots de la Carte (modules/maps/texts.js apRadarCond, apOpCond), mot pour mot
+  procRadarCond: ['condition radar sur la carte', 'radar condition on the chart', 'Radarbedingung auf der Karte',
+    'condición radar en la carta'
+  ],
+  procOpCond: ['conditions d’exploitation sur la carte', 'operating conditions on the chart', 'Betriebsbedingungen auf der Karte',
+    'condiciones de operación en la carta'
+  ],
   procCycleUnknown: ['cycle inconnu', 'cycle unknown', 'Zyklus unbekannt', 'ciclo desconocido'],
   // SOG-0210 : une fiche lue dans la base de Little Navmap du poste (en mémoire de la page seulement, jamais écrite ni exportée)
   procSrcLnm: ['Little Navmap, lue sur ce poste', 'Little Navmap, read on this device', 'Little Navmap, auf diesem Gerät gelesen',

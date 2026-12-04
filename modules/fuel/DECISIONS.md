@@ -2837,3 +2837,19 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   **Capture:** `F398_standard_390_fr_app_partial.png`, the STAR and the ILS of LIXT (invented) with their lines.
 
   **Second rework (the ergonomist, 4 Dec 2026):** the short sentence said « le reste se lit sur la carte » and kept silent on the fact above: the record is not counted in the distance. It now says « lue en partie, non comptée dans la distance : voir la carte » / « read in part, not counted in the distance: see the chart » / « teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte » / « leída en parte, no contada en la distancia: ver la carta ». The word for the distance is the one Carburant already writes for that number (`TX.distance`, `rnone`): in German « Entfernung », not « Strecke » as first proposed. The long sentence of the British departure does not change. F398's expectations follow, written in clear.
+
+- **4 Dec 2026 — the chosen approach says what its chart prints** (SOG-0821, the ergonomist; cases F399, D367). On the source line of the
+  chosen approach, after what it already writes and joined by « · »: « condition radar sur la carte » when
+  `chart_data.radar_condition_printed` is true, « conditions d’exploitation sur la carte » when `chart_data.operating_conditions_printed`
+  is (`chartNotes`, procedures.js). For any approach that has the fact, read in full or in part; only `true` says it.
+
+  **The field names** are those the relay gave for AeroDB's SOG-0818; they are not yet in `frame/aerodb/SPEC.md` (neither on v3 nor on
+  B0 when this was written). A record whose `chart_data` lacks them says nothing more.
+
+  **The Map** has the equivalent line: the arrival line of the aerodrome card (`sideText`, `modules/maps/procs.js`), which names the
+  chosen approach. It gets the same notes, same words (`TX.apRadarCond`, `TX.apOpCond` of the Map, word for word).
+
+  **Seen on the capture, words not changed:** after « lue en partie, non comptée dans la distance : voir la carte », the line reads « sur
+  la carte » three times. Told to the ergonomist.
+
+  **Red before:** neither line said anything. **Capture:** `F399_standard_390_fr_app_chart_notes.png`.

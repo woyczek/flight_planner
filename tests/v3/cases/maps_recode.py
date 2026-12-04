@@ -1586,6 +1586,31 @@ def d63(c):
     c.eq(c.attr('.mp-ad-proc[data-proc=dep]', 'title'), 'LF_AD_2_LFRS_en.pdf', 'its document is named in the line’s title', what='title')
 
 
+# ------------------------------------------------------------------------------------------------------ D367
+@case('D367', 'The arrival line of the aerodrome card adds what the chart of the chosen approach prints (« condition radar sur la carte »,'
+      ' « conditions d’exploitation sur la carte »), the words of Fuel', 'D', tags=('maps',), screens=False, designs=('standard',),
+      night=False, langs4=True,
+      rule='SOG-0821 (the ergonomist, 4 Dec 2026): the Map\'s line equivalent to Fuel\'s source line of the chosen approach is the arrival '
+           'line of the aerodrome card; the same note (chart_data.radar_condition_printed / operating_conditions_printed, AeroDB SOG-0818)')
+def d367(c):
+    lfml = json.loads(json.dumps(_LFML_FILE))
+    app = next(r for r in lfml['procedures'] if r['kind'] == 'APP')
+    app['chart_data'] = {'radar_condition_printed': True, 'operating_conditions_printed': True}
+    c.open('maps', docs=fdocs(_proc_flight()) + [['proc/manual/LFRS.json', _LFRS_FILE, 'reference'], ['proc/local/LFML.json', lfml, 'reference']],
+           flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.app)", timeout=12000, what='the chosen approach is read')
+    c.js(_COV_PIN, ['LFML', 43.4367, 5.215])
+    c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=arr]')", timeout=10000, what='the card of the arrival')
+    radar, oper = {'fr': ('condition radar sur la carte', 'conditions d’exploitation sur la carte'),
+                   'en': ('radar condition on the chart', 'operating conditions on the chart'),
+                   'de': ('Radarbedingung auf der Karte', 'Betriebsbedingungen auf der Karte'),
+                   'es': ('condición radar en la carta', 'condiciones de operación en la carta')}[c.lang]
+    got = norm(c.text('.mp-ad-proc[data-proc=arr] > span'))
+    c.ok(f'· {radar} · {oper}' in got, got, f'the approach of the arrival line says « {radar} » and « {oper} » after its name (red before: '
+         'nothing)')
+
 # ------------------------------------------------------------------------------------------------------ D64
 # aerodb as the user's device gives it: the data layer deep-freezes the published base (shared references, 802e6856f); the
 # seeded test base is not frozen (no revision), so the case freezes every answer of aerodb itself

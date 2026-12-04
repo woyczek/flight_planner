@@ -6388,6 +6388,65 @@ def f398(c):
     note = next(norm(n) for n in c.note_log() if head in norm(n))
     c.ok(rej in note and drop in note and '(s)' not in note, note, f'« {rej} », « {drop} »: every count agrees, never « (s) »')
 
+# ------------------------------------------------------------------------------------------------------ F399
+# the notes, written in clear (never read from the texts)
+_F399_NOTES = {'fr': ('condition radar sur la carte', 'conditions d’exploitation sur la carte'),
+               'en': ('radar condition on the chart', 'operating conditions on the chart'),
+               'de': ('Radarbedingung auf der Karte', 'Betriebsbedingungen auf der Karte'),
+               'es': ('condición radar en la carta', 'condiciones de operación en la carta')}
+
+
+def _f399_docs():
+    """_f398_docs, its ILS 16L of LIXT (invented, read in part) with a chart printing a radar condition and operating conditions, and an
+    RNP 16L read in full printing the radar condition only (chart_data, AeroDB SOG-0818)."""
+    from fixtures.procedures import rec as _prec, pt as _ppt
+    docs, star, app, _, _ = _f398_docs()
+    lixt = next(d for d in docs if d[0].endswith('/LIXT.json'))[1]
+    for r in lixt['procedures']:
+        if r['id'] == app:
+            r['chart_data'] = {'radar_condition_printed': True, 'operating_conditions_printed': True}
+    rnp = _prec('LIXT', 'APP', 'R16L', ['16L'], [_ppt(1, 'TX020', 42.1, 12.2, {'type': 'at', 'ft': 3000}), _ppt(2, 'RW16L', 41.92, 12.28)],
+                status='check')
+    rnp['chart_data'] = {'radar_condition_printed': True}
+    lixt['procedures'].append(rnp)
+    return docs, star, app, rnp['id']
+
+
+@case('F399', 'The source line of the chosen approach adds what its chart prints: « condition radar sur la carte », « conditions '
+      'd’exploitation sur la carte », after what it already writes, read in full or in part', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0821 (the ergonomist, 4 Dec 2026): chart_data.radar_condition_printed / operating_conditions_printed (AeroDB, SOG-0818), '
+           'true only; the note after the line\'s words with « · »; for any approach that has the fact, read in full or in part')
+def f399(c):
+    c.page.add_init_script(_F398_STUB)
+    docs, star, app, rnp = _f399_docs()
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LIXT', 'name': 'LIXT TEST', 'lat': 41.9, 'lon': 12.3, 'elev': 10},
+                                                         {'icao': 'LFRS', 'name': 'LFRS TEST', 'lat': 47.15, 'lon': -1.61, 'elev': 90}]})
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    A = f'{FUEL} [data-proc="arr"]'
+    radar, oper = _F399_NOTES[c.lang]
+    line = lambda: norm(c.text(f'{A} [data-r=src-app]'))
+    pick_proc(c, 'p-arr-star', star)
+    # the RNP read in full, its chart prints the radar condition only
+    pick_proc(c, 'p-arr-app', rnp)
+    c.until(f"(w) => (document.querySelector('{A} [data-r=src-app]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)",
+            radar, timeout=8000, what='the RNP read in full says its radar condition (red before: nothing)')
+    got = line()
+    c.ok(radar in got and oper not in got, got, f'« {radar} » only: the chart of the RNP prints no operating conditions')
+    # the ILS read in part, both facts: after the sentence of the partial reading, in the order radar, then operations
+    pick_proc(c, 'p-arr-app', app)
+    c.until(f"(w) => (document.querySelector('{A} [data-r=src-app]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)",
+            oper, timeout=8000, what='the ILS says its operating conditions (red before: nothing)')
+    got = line()
+    rest = _F398_REST[c.lang]
+    c.ok(got.find(rest) >= 0 and got.find(rest) < got.find(f'· {radar}') < got.find(f'· {oper}'), got,
+         f'« {rest} · {radar} · {oper} »: the notes after what the line writes, joined by « · »')
+    if c.lang == 'fr':
+        c.js(f"document.querySelector('{A} [data-r=src-app]').scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'F399_{c.design}_390_{c.lang}_app_chart_notes.png')
+
 @case('F231', 'Procedures, departure from an aerodrome of the United Kingdom with the workstation\'s launcher: in « Source et cartes », the '
       'gesture « Lire les départs dans le paquet du Royaume-Uni » (fetchProcedures source ukpkg); its answer said IN the line (read, personal '
       'use, no package, the launcher\'s failure escaped); a SID read in part is chosen like another and says so; an unknown cycle is « cycle '

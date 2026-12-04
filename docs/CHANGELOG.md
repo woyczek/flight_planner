@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Fuel and Map: the chosen approach says what its chart prints** (SOG-0821, cases F399, D367) — « radar condition on the chart », « operating conditions on the chart » after the approach's source line in Fuel and on the arrival line of the Map's aerodrome card, from AeroDB's `chart_data` (read in full or in part).
 - **Procedure records of the British and French approach charts and of the British conventional SIDs no longer copy lines of the chart** (AeroDB, SOG-0818; cases K552, K561, K565, K599 and K613): the facts read are published, and a printed radar or operating condition is said by a fact. The paths and distances do not change.
 - **The procedure files hold what was read, not the pages** (AeroDB, case K1357): the foreign procedure records no longer copy the rows of the page they were read from, and of the rows a reader quotes in its warnings at most forty lines of two hundred characters per page are kept.
 - **More forms of Italian approach pages are read** (AeroDB, case K1357): approach tables printed with their own list of coordinates, which gave nothing, now give approaches to check, read in part; a page that contradicts itself about its datum is refused.
