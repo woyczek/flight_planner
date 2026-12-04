@@ -22,7 +22,10 @@ class DeliveryContract(unittest.TestCase):
     def test_author_results_can_be_reviewed_without_production_registration(self):
         for layout,file,reader in [('inline-serial','inline_serial/star.rows.txt',I.parse),('significant-star','significant_star/star.rows.txt',S.read),('departure-constraints','es/constraints.rows.txt',D.read)]:
             with self.subTest(layout=layout):
-                rows=self.rows(file);parsed=reader(rows);self.assertFalse(parsed['warnings']);self.assertTrue(parsed['tables'])
+                rows=self.rows(file);parsed=reader(rows);self.assertTrue(parsed['tables'])
+                if layout=='departure-constraints':
+                    self.assertTrue(parsed['warnings']);self.assertTrue(all('unmatched-prose' in t['partial']['unread'] for t in parsed['tables']))
+                else:self.assertFalse(parsed['warnings'])
                 entry=L.Layout(layout,lambda _:True,reader,positions='required')
                 with patch.dict(P.BY_NAME,{layout:entry}):
                     procedures,warnings=P.records_uk_app('ZZZZ',parsed,'invented.pdf','2030-01-01',layout=layout)

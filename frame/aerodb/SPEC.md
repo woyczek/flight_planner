@@ -1462,3 +1462,7 @@ The pure appendix helper returns only positions and warnings, with its existing 
 ### Significant-point STAR rows (`proc_significant_star`)
 
 Detection requires the altitude-restriction heading and a complete marker row; generic de-route descriptions alone are not this layout. Reading is bounded to 10000 rows/1000000 input/output characters, 128 routes and 256 legs. Only contract leg keys are emitted; published level and reporting symbol are chart evidence, not leg fields. Unsigned levels remain unknown with scoped warnings and cells; named rejected branches enter refused. Positions and coded path remain explicitly unread rather than invented. Invented tests cover exact shape, signed/unsigned cells, de-route rejection and exact output limits.
+
+### Departure prose constraints (`proc_departure_constraints`)
+
+Departure enrichment returns exactly kind/tables/warnings with contract-only legs; it creates no record status, ICAO binding, doubt or completeness flag. The bilingual excerpt is retained once, not repeated in departureConstraints or at result root. Explicit typed clauses remain route-scoped, conditional/unmatched prose remains unread with warnings, and no path or position is invented. Input is bounded to 10000 rows/1000000 characters and 128 tables; structured facts and the full result are independently charged against 1000000 JSON characters. Invalid input raises ValueError. Invented tests cover exact shape, unknown positions, clauses, units and exact output limits.
