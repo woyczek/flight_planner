@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Refactor aip_aixm_points to share the bounded XML scan and scalar/time helpers without changing its returned point/navaid facts. The common scan validates the whole message, clears each member after its pure local consumer, and permits only stricter per-call limits. Invented tests cover late refusal, cumulative budgets and attribute/text limits; no caller or registry is wired.
 - Add a pure AIXM snapshot point/navaid component with explicit WGS84 CRS, source timestamps, UUID and AD scope, separate system types and structured rejected identities. Preserve numeric-leading designators and missing optional names without inventing a position, role or datum. Forty-three invented tests prove positions, conflicts, typed VOR/DME versus DME facts, actual 20000-member/32-million-character/400000-node/depth-40 limits and exact output bounds. No registry, procedure matcher, runtime or active base change.
 - **Offline grid replay: it writes its report through the shared encoder and keeps no recursion guard of its own** (AeroDB, case K469) — nothing calls it.
 - **Bench: the fake job of case K778 has a journal** (`tests/v3/cases/aip_fra_points.py`): since « take » hands the job's `log` to the

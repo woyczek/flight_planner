@@ -3,12 +3,11 @@
 No IO, registry, matching, procedure enrichment or base publication. Snapshot
 facts never qualify a different document's datum or a future operational date.
 """
-import datetime
 import json
 import math
 import re
 import unicodedata
-import xml.etree.ElementTree as ET
+from aip_aixm_snapshot import scan, scalar as _text, single as _one, optional as _optional, instant as _instant
 
 MAX_CHARS = 32000000
 MAX_NODES = 400000
@@ -26,8 +25,6 @@ _UUID = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 _ID = re.compile(r'^[A-Z0-9]{1,7}$')
 _AD = re.compile(r'^[A-Z][A-Z0-9]{1,7}$')
 _NUMBER = re.compile(r'^[+-]?[0-9]{1,3}(?:[.][0-9]{1,12})?$')
-_TIME = re.compile(r'^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')
-_XML_ID = re.compile(r'^[A-Za-z_][A-Za-z0-9_.-]{0,119}$')
 REASONS = ('bad-identity', 'ambiguous-snapshot', 'missing-snapshot', 'bad-snapshot',
            'bad-scope', 'missing-position', 'unsupported-crs', 'bad-coordinate',
            'duplicate-identifier', 'duplicate-uuid', 'outside-lifetime', 'bad-values')
@@ -35,43 +32,6 @@ REASONS = ('bad-identity', 'ambiguous-snapshot', 'missing-snapshot', 'bad-snapsh
 
 def dump(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-
-
-def _text(element):
-    if element is None or list(element) or element.get(XSI + 'nil', 'false') not in ('false', '0'):
-        return None
-    value = (element.text or '').strip()
-    if len(value) > MAX_FIELD or any(unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in value):
-        return None
-    return value
-
-
-def _one(element, path):
-    values = element.findall(path)
-    return _text(values[0]) if len(values) == 1 else None
-
-
-def _optional(element, path):
-    values = element.findall(path)
-    if not values:
-        return None, True
-    if len(values) != 1:
-        return None, False
-    item = values[0]
-    if item.get(XSI + 'nil') in ('true', '1'):
-        return None, not list(item) and not (item.text or '').strip()
-    value = _text(item)
-    return value or None, value is not None
-
-
-def _instant(value):
-    if not isinstance(value, str) or not _TIME.fullmatch(value):
-        return None
-    try:
-        datetime.datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ')
-    except ValueError:
-        return None
-    return value
 
 
 def _feature(feature, ns):
@@ -157,76 +117,32 @@ def _feature(feature, ns):
 
 def read(text):
     """Read an in-memory AIXMBasicMessage, not a path or a general XML package."""
-    if not isinstance(text, str) or not text or len(text) > MAX_CHARS:
-        raise ValueError('AIXM snapshot text bound or type')
-    upper = text.upper()
-    if '<!DOCTYPE' in upper or '<!ENTITY' in upper:
-        raise ValueError('AIXM declarations unsupported')
-    del upper
-    parser = ET.XMLPullParser(events=('start', 'end'))
-    stack = []
-    ids = set()
-    nodes = features = unsupported = 0
     candidates = []
     stamps = set()
-    ns = member = None
-    try:
-        for start in range(0, len(text), 65536):
-            parser.feed(text[start:start + 65536])
-            for event, element in parser.read_events():
-                if event == 'start':
-                    nodes += 1
-                    stack.append(element.tag)
-                    if nodes > MAX_NODES or len(stack) > MAX_DEPTH:
-                        raise ValueError('AIXM XML complexity bound')
-                    if len(stack) == 1:
-                        version = next((v for v in VERSIONS if element.tag == '{' + v + '/message}AIXMBasicMessage'), None)
-                        if version is None:
-                            raise ValueError('unsupported AIXM message')
-                        ns, member = '{' + version + '}', '{' + version + '/message}hasMember'
-                    if len(element.attrib) > 32 or any(len(k) > 256 or len(v) > 4000 for k, v in element.attrib.items()):
-                        raise ValueError('AIXM attribute bound')
-                    source_id = element.get(GML + 'id')
-                    if source_id is not None:
-                        if not _XML_ID.fullmatch(source_id) or source_id in ids:
-                            raise ValueError('invalid or duplicate AIXM XML identity')
-                        ids.add(source_id)
-                else:
-                    if len(element.text or '') > 4000 or len(element.tail or '') > 4000:
-                        raise ValueError('AIXM node text bound')
-                    if len(stack) == 2:
-                        if element.tag == member:
-                            features += 1
-                            if features > MAX_FEATURES:
-                                raise ValueError('AIXM feature bound')
-                            if len(element) != 1:
-                                raise ValueError('ambiguous AIXM member')
-                            feature = element[0]
-                            kind = next((name for name in KINDS if feature.tag == ns + name), None)
-                            if kind is not None:
-                                slice_name = KINDS[kind][0]
-                                for time in feature.findall(ns + 'timeSlice/' + ns + slice_name + '/' + GML + 'validTime/' + GML + 'TimeInstant/' + GML + 'timePosition'):
-                                    value = _instant(_text(time))
-                                    if value:
-                                        stamps.add(value)
-                                        if len(stamps) > 1:
-                                            raise ValueError('mixed AIXM snapshot dates')
-                                identity, point, stamp, reason = _feature(feature, ns)
-                                subtype = _one(feature, ns + 'timeSlice/' + ns + slice_name + '/' + ns + 'type')
-                                candidates.append([identity, point, reason, kind, subtype])
-                                if stamp:
-                                    stamps.add(stamp)
-                                    if len(stamps) > 1:
-                                        raise ValueError('mixed AIXM snapshot dates')
-                            else:
-                                unsupported += 1
-                        elif element.tag != ns + 'messageMetadata':
-                            raise ValueError('unsupported AIXM root child')
-                        element.clear()
-                    stack.pop()
-        parser.close()
-    except (ET.ParseError, UnicodeError):
-        raise ValueError('invalid AIXM XML') from None
+    unsupported = 0
+
+    def consume(ns, feature):
+        nonlocal unsupported
+        kind = next((name for name in KINDS if feature.tag == ns + name), None)
+        if kind is not None:
+            slice_name = KINDS[kind][0]
+            for time in feature.findall(ns + 'timeSlice/' + ns + slice_name + '/' + GML + 'validTime/' + GML + 'TimeInstant/' + GML + 'timePosition'):
+                value = _instant(_text(time))
+                if value:
+                    stamps.add(value)
+                    if len(stamps) > 1:
+                        raise ValueError('mixed AIXM snapshot dates')
+            identity, point, stamp, reason = _feature(feature, ns)
+            subtype = _one(feature, ns + 'timeSlice/' + ns + slice_name + '/' + ns + 'type')
+            candidates.append([identity, point, reason, kind, subtype])
+            if stamp:
+                stamps.add(stamp)
+                if len(stamps) > 1:
+                    raise ValueError('mixed AIXM snapshot dates')
+        else:
+            unsupported += 1
+    features = scan(text, consume, max_chars=MAX_CHARS, max_nodes=MAX_NODES,
+                    max_depth=MAX_DEPTH, max_features=MAX_FEATURES)
     if not candidates:
         raise ValueError('no supported AIXM point feature')
     by_uuid, by_ident, nav_ids = {}, {}, {}
