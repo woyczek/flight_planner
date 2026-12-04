@@ -6,6 +6,7 @@ Rules covered
   * K1161 the fields and the unverified status; K1162 the independent reading is not a substitution of characters; K1163 and K1164 conflicting numeric or coordinate readings refuse; K1165 letters are never changed to digits; K1166 mixed identities or dates; K1167 no default datum or unit; K1168 duplicate headers or a shifted cell; K1169 extra or unknown prose is never discarded; K1170 the identity is the printed one, never a filename.
   * K1171 the bounds; K1172 translation and scale; K1173 a low confidence is unread; K1174 a duplicate point and invalid DMS; K1175 southern and western hemispheres; K1176 the explicit transition and PBN contexts; K1177 a conflicting context stays unread; K1178 an unscoped statement is no permission.
   * K1179 and K1180 (in the commit of the OCR child): the real child on an invented PDF, and the refusal of an oversized page.
+  * K1332 the cause of the refusal of a page too large for the optical reading (the real child with fake libraries).
 """
 import copy
 import sys
@@ -333,3 +334,52 @@ def k1180(c):
     except pdf_guard.PdfError:
         refused = True
     c.eq(refused, True, 'the page is refused with a read error', what='oversized')
+
+
+# a stand-in of the same name for the real child: the optional libraries are replaced by fakes in ITS interpreter, then the real child runs as the program
+_STAND_IN = """import importlib.metadata, runpy, sys, types
+sys.path.insert(0, TOOLS)
+import pdf_child, pdf_guard
+pdf_child._setup = lambda *a: None
+pdf_guard.judge, pdf_guard.BOUNDS_ERROR = (lambda *a: 'ok'), None
+importlib.metadata.version = lambda name: '1'
+class Page:
+    def get_size(self): return SIZE
+    def close(self): pass
+class Doc:
+    def __len__(self): return 1
+    def __getitem__(self, n): return Page()
+    def close(self): pass
+sys.modules['pypdfium2'] = types.SimpleNamespace(PdfDocument=lambda p: Doc())
+sys.modules['numpy'] = types.SimpleNamespace(asarray=lambda x: None)
+sys.modules['rapidocr_onnxruntime'] = types.SimpleNamespace(RapidOCR=lambda **kw: None)
+sys.argv[0] = TOOLS + '/pdf_ocr_words_child.py'
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+
+
+def _refusal_of(size):
+    """(reason, phrase) of the guard for a one-page invented PDF of this size, read through the real OCR child with fake libraries."""
+    import tempfile
+    from pathlib import Path
+    import pdf_guard
+    from aip_capture import staged_pdf
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        child = Path(temp) / 'pdf_ocr_words_child.py'
+        child.write_text(f'TOOLS = {(ROOT / "tools").as_posix()!r}\nSIZE = {size!r}\n' + _STAND_IN, encoding='utf-8')
+        with staged_pdf(_invented_pdf(), Path(temp)) as (data, path):
+            try:
+                pdf_guard.read_text(data, path, count=1, child=child, versions_of=lambda: {m[0]: m[1] for m in pdf_guard.MINIMA})
+            except pdf_guard.PdfError as e:
+                return e.reason, str(e)
+    return 'read', ''
+
+
+@case('K1332', 'OCR child (3): a page too large for the optical reading is refused WITH ITS CAUSE — the real child ends with its fixed exit code and the guard says « page trop grande pour la lecture optique »; any other stop keeps the general phrase',
+      'K', static=True, tags=('procedure-readers',),
+      rule='Q-0193 (4 Dec 2026): the refusal of an A3 page stays, and it names its cause; SPEC § 5 octies, « OCR rendered-pixel bound »; fake OCR libraries, invented PDF')
+def k1332(c):
+    _tools()
+    c.eq(_refusal_of((842, 1191)), ('failed', 'page trop grande pour la lecture optique'), 'an A3 page: nine million rendered pixels', what='too large')
+    reason, phrase = _refusal_of((10, 10))
+    c.eq((reason, 'trop grande' in phrase, 'code 1' in phrase), ('failed', False, True), 'another refusal of the same child (dimensions): the general phrase', what='witness')

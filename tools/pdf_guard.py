@@ -44,6 +44,7 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\.pdf', re.I)
 ZONE = re.compile(r'[a-z]{2,4}')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CHILD = os.path.join(_HERE, 'pdf_child.py')
+TOLD_EXITS = {('pdf_ocr_words_child.py', 23): 'page trop grande pour la lecture optique'}      # a refusal that ONE child names by its exit code (Q-0193): the phrase is fixed here, nothing the child writes is read for it
 
 
 class PdfError(Exception):
@@ -258,6 +259,9 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES):
         except subprocess.TimeoutExpired:
             _kill(proc, job)
             raise PdfError('timeout', f'lecture abandonnée après {timeout} s') from None
+        told = TOLD_EXITS.get((os.path.basename(str(child or _CHILD)), proc.returncode))
+        if told:
+            raise PdfError('failed', told)
         if proc.returncode != 0 or not os.path.isfile(out):
             raise PdfError('failed', f'le lecteur de PDF s’est arrêté (code {proc.returncode}) : PDF illisible, ou mémoire au-delà de {int(memory) // 1024 ** 2} Mo')
         if os.path.getsize(out) > max_out:
