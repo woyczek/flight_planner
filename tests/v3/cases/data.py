@@ -13658,7 +13658,7 @@ def l208(c):
     # ---- the account is configured: the regime, what the button of the sheet does, the plan of the general update
     plan_now()   # the fake launcher answers the LAST verb posted: the plan is read again, alone
     c.wait(1500)
-    c.ok(any(a[0] == 'plan' and sorted(a[1]) == ['at', 'be', 'ch', 'cz', 'dk', 'it', 'lt', 'sk'] for a in asked), asked, 'the page asked the plan of the EAD with the zones of the coverage whose source is read with the EAD first, from the index (a read: no request to the EAD)')
+    c.ok(any(a[0] == 'plan' and sorted(a[1]) == ['at', 'be', 'ch', 'cz', 'dk', 'hu', 'it', 'lt', 'sk'] for a in asked), asked, 'the page asked the plan of the EAD with the zones of the coverage whose source is read with the EAD first, from the index (a read: no request to the EAD)')
     open_sheet('lt')
     c.eq(txt('[data-sheet] [data-sheet-source=anslt] [data-regime-line]'), norm(regime_ead), 'the regime of Lithuania (the EAD alone), the account present: taken by the launcher with your access, nothing to drop', what='regime lt')
     c.eq([txt('[data-sheet] [data-sheet-update-plan]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(does), 1], '« Mettre à jour ce pays » is on and says what it does: read 4 documents with the access, rebuild this country', what='what the button does')
