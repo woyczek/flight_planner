@@ -7949,6 +7949,14 @@
    "closes": "Un commit fix : ce fichier n'attrape plus RecursionError (par exemple en relisant sans json.loads dans ce fichier), sans changer les faits rendus.",
    "state": "todo",
    "blocks": "Le montage des lecteurs AIXM (f9559c218 à cf6e4f05d) : aucun n'est branché aujourd'hui, mais ils ne montent pas avant cette correction."
+  },
+  {
+   "id": "Q-0217",
+   "file": "tools/aip_aixm_snapshot.py (_preflight)",
+   "question": "Le nombre d'attributs d'un élément n'est pas borné avant le refus : un document inventé de 3,8 millions de signes (300 000 attributs préfixés) prend 331 Mo de plus avant d'être refusé, soit environ 2,8 Go au plafond de 32 millions de signes (extrapolé).",
+   "closes": "Un commit fix : _preflight refuse un élément de plus de 64 attributs (il les compte déjà dans attrs), avec un essai sur un document inventé.",
+   "state": "todo",
+   "blocks": "Rien aujourd'hui : les lecteurs AIXM montent sans être branchés. Le premier branchement d'un lecteur AIXM attend cette correction."
   }
  ],
  "paths": {
