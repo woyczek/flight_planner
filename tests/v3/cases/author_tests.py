@@ -22,6 +22,8 @@ Rules covered
     sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
   * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378, the common coding grid, wait for
     their test data (not mounted: provenance to be confirmed by the author).
+  * K1379 to K1386 the author's files of the tools delivered again (the grid child, the native grid and the RNAV transitions, the inventory of the ENR notes, the OCR coordinate blocks, the offline
+    replay) and the one of the symbols of the STAR grid, which starts the grid child; nothing calls them from the suite.
 """
 import re
 import shutil
@@ -322,3 +324,51 @@ def ka_star_grid(c):
       tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Physical STAR route-description cells »; the author’s unittest file is taken as it is; invented data only')
 def ka_star_units(c):
     run(c, 'test_proc_star_grid_units.py', 5)
+
+
+@case('K1379', 'Author tests, as written: the undecoded point symbols of the STAR grid, up to the real grid child on an invented PDF (that test skips without the optional libraries)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Physical STAR route-description cells »; the author’s unittest file is taken as it is; invented data only')
+def ka_star_extracted(c):
+    run_on_pdf(c, 'test_proc_star_extracted_grid.py', 10, 'tests/fixtures/procedure_authors/star_extracted_grid/invented.pdf')
+
+
+@case('K1380', 'Author tests, as written: the grid child bounds the edges and the crossings before it looks for a table', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Ruled-grid extraction child »; the author’s unittest file is taken as it is; invented data only')
+def ka_grid_limits(c):
+    run(c, 'test_pdf_grid_limits.py', 4)
+
+
+@case('K1381', 'Author tests, as written: the RNAV transition grids refuse a missing summary cell (not registered)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « RNAV transition physical grids »; the author’s unittest file is taken as it is; invented data only')
+def ka_transition_grid(c):
+    run(c, 'test_proc_transition_grid.py', 5)
+
+
+@case('K1382', 'Author tests, as written: the inventory of the physical ENR notes (a development inventory)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Physical ENR note inventory »; the author’s unittest file is taken as it is; invented data only')
+def ka_note_inventory(c):
+    run(c, 'test_aip_html_note_inventory.py', 11)
+
+
+@case('K1383', 'Author tests, as written: the two budgets of the note inventory', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Physical ENR note inventory »; the author’s unittest file is taken as it is; invented data only')
+def ka_note_limits(c):
+    run(c, 'test_aip_html_note_limits.py', 3)
+
+
+@case('K1384', 'Author tests, as written: the OCR coordinate-label blocks (not wired)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « OCR coordinate-label blocks »; the author’s unittest file is taken as it is; invented data only')
+def ka_coordinate_blocks(c):
+    run(c, 'test_vfr_coordinate_blocks.py', 13)
+
+
+@case('K1385', 'Author tests, as written: the coordinate words are bounded before any pairing', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « OCR coordinate-label blocks »; the author’s unittest file is taken as it is; invented data only')
+def ka_coordinate_limits(c):
+    run(c, 'test_vfr_coordinate_limits.py', 2)
+
+
+@case('K1386', 'Author tests, as written: the offline replay of the grid readers writes only its own report', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Offline native-grid evidence replay »; the author’s unittest file is taken as it is; invented data only')
+def ka_grid_replay(c):
+    run(c, 'test_eaip_grid_replay.py', 7)
