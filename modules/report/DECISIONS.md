@@ -282,3 +282,11 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   printing. While it is laid, print media hides whatever neither contains it nor is in it (`:has`), so a split view or a bar never
   prints; the rule lives in the module's STYLE, nothing in the frame (the frame's own print rule is untouched). Black on white is
   forced on the sheet and its ancestors, pseudo-elements of the designs included. G23, red before (no gesture).
+- **4 Dec 2026 — the printed sheet, the ergonomist's take-ups** (SOG-0827). The date by the frame's writer, as the frame's
+  information date (`fmtDateZ` without its time): the same writing as the rest of the suite, the year kept. Fuel and freight carry
+  their unit after each quantity, so the « Unité » line goes; freight loses the « (kg) » of its screen label. One fixed label width
+  (32 mm) instead of a share of each column: half and full rows had their values 2.4 pt apart. The heading is the screen's
+  « Compte rendu pour {a} » (the airline's words kept from `airlineLine`, `S.coWords`), the number below, or « Brouillon » (a new
+  word, `TX.draftWord`, the module's own). Family and series in one list, side by side. The sheet is no longer removed at
+  `afterprint`: Android fires it before drawing its preview (a page without the report); it goes at the next pointer or key
+  gesture. G23 extended, red on the code before (date as stored, « Unité » line, heading, label column, afterprint).

@@ -958,6 +958,18 @@ _G23_STEPS = {'fr': ['Vol', 'Mission', 'Résultat'], 'en': ['Flight', 'Mission',
               'es': ['Vuelo', 'Misión', 'Resultado']}
 _G23_SUCCESS = {'fr': 'Succès', 'en': 'Success', 'de': 'Erfolgreich', 'es': 'Éxito'}
 _G23_TYPE = {'fr': 'Type (OACI)', 'en': 'Type (ICAO)', 'de': 'Muster (ICAO)', 'es': 'Tipo (OACI)'}
+# the take-ups of 4 Dec: the date as the frame writes it, the fuel followed by its unit (thousands in the language), no « Unité » line,
+# the heading (the module's title, or « Compte rendu pour {a} » as the screen says it; « Brouillon » for a report without a number),
+# family and series side by side
+_G23_DATE = {'fr': '04/12/2026', 'en': '04/12/2026', 'de': '04.12.2026', 'es': '04/12/2026'}
+_G23_FUEL = {'fr': ['12\u202f000 kg', '9\u202f800 kg'], 'en': ['12,000 kg', '9,800 kg'], 'de': ['12.000 kg', '9.800 kg'],
+             'es': ['12.000 kg', '9800 kg']}
+_G23_UNIT = {'fr': 'Unité', 'en': 'Unit', 'de': 'Einheit', 'es': 'Unidad'}
+_G23_TITLE = {'fr': 'Compte rendu', 'en': 'Mission report', 'de': 'Einsatzbericht', 'es': 'Informe de misión'}
+_G23_FOR = {'fr': 'Compte rendu pour ', 'en': 'Report for ', 'de': 'Bericht für ', 'es': 'Informe para '}
+_G23_DRAFT = {'fr': 'Brouillon', 'en': 'Draft', 'de': 'Entwurf', 'es': 'Borrador'}
+_G23_FAMILY = {'fr': 'Famille', 'en': 'Family', 'de': 'Familie', 'es': 'Familia'}
+_G23_SERIES = {'fr': 'Série', 'en': 'Series', 'de': 'Serie', 'es': 'Serie'}
 # a third-party text (a report reopened is a file any pilot writes): tags and an ampersand stay text on the sheet
 _G23_HOSTILE = '<b>Note</b> & <img src=x onerror="window.__g23=1">essai'
 # what print media shows: the elements drawn outside the sheet (neither in it nor containing it), the sheet's sections and fields,
@@ -981,6 +993,12 @@ _G23_MEASURE = """(() => {
     page: [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor,
       getComputedStyle(document.body).backgroundImage],
     avoid: [...document.querySelectorAll('.rp-sheet section')].map(e => getComputedStyle(e).breakInside),
+    head: [...document.querySelectorAll('.rp-sheet header h1, .rp-sheet header p')].map(e => e.textContent.trim()),
+    screenHead: (document.querySelector('[data-module=report] [data-crairline] span')?.textContent || '').trim(),
+    ddx: [...document.querySelectorAll('.rp-sheet dd')].map(e => [Math.round(e.getBoundingClientRect().left), !!e.closest('.rp-full')]),
+    pairs: [...document.querySelectorAll('.rp-sheet dl > div')].map(d => [d.querySelector('dt').textContent.trim(),
+      Math.round(d.getBoundingClientRect().top), Math.round(d.getBoundingClientRect().left),
+      [...document.querySelectorAll('.rp-sheet dl')].indexOf(d.parentElement)]),
     pages
   };
 })()"""
@@ -995,9 +1013,11 @@ def g23(c):
     c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
     # invented values, set as typed (input then change), whatever step is shown
     for path, v in (('aircraft.0.registration', 'F-ZXYZ'), ('navigation.dep', 'LFXA'), ('navigation.arr', 'LFXB'),
-                    ('remarks.observations', _G23_HOSTILE), ('results.outcome', 'SUCCESS')):
+                    ('remarks.observations', _G23_HOSTILE), ('results.outcome', 'SUCCESS'), ('metadata.date', '2026-12-04'),
+                    ('fuel.start', '12000'), ('fuel.landing', '9800'), ('series', None)):
+        # the series: the first one the family offers (None)
         c.page.locator(f'[data-module="report"] [data-path="{path}"]').evaluate(
-            "(e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }", v)
+            "(e, v) => { e.value = v === null ? [...e.options].find(o => o.value).value : v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }", v)
     c.wait(300)
     btn = '[data-module="report"] button[data-do="print"]'
     b = c.box(btn)
@@ -1027,10 +1047,36 @@ def g23(c):
             c.ok(all(x == 'rgb(255, 255, 255)' for x in m['bg']), m['bg'], 'white paper whatever the design', what=f'{tone}: sheet')
             c.eq(m['page'], ['rgb(255, 255, 255)', 'rgb(255, 255, 255)', 'none'], 'a white page', what=f'{tone}: page')
             c.eq(set(m['avoid']), {'avoid'}, 'a step that fits on one page is not cut', what=f'{tone}: sections')
+            c.ok(_G23_DATE[c.lang] in m['dd'], m['dd'], f'the date written by the frame « {_G23_DATE[c.lang]} », without time', what=f'{tone}: date')
+            for want in _G23_FUEL[c.lang]:
+                c.ok(want in m['dd'], m['dd'], f'« {want} »: the unit follows the quantity', what=f'{tone}: fuel')
+            c.ok(_G23_UNIT[c.lang] not in m['dt'], m['dt'], 'no « Unité » line', what=f'{tone}: fuel unit')
+            # the heading: the module's title, or the screen's « Compte rendu pour {a} »; below it, « Brouillon » (no number yet)
+            want_h1 = m['screenHead'] if m['screenHead'].startswith(_G23_FOR[c.lang]) else _G23_TITLE[c.lang]
+            c.eq(m['head'], [want_h1, _G23_DRAFT[c.lang]], 'the title (with the airline as the screen says it), then « Brouillon »',
+                 what=f'{tone}: heading')
+            # one label width: every value of the left column and of the full rows on the same vertical, the right column on another
+            half = sorted({x for x, full in m['ddx'] if not full})
+            full = {x for x, f in m['ddx'] if f}
+            c.ok(len(half) <= 2 and full and full <= set(half[:1]), m['ddx'], 'the values on one vertical per column, the full rows on the first',
+                 what=f'{tone}: label column')
+            fam = [p for p in m['pairs'] if p[0] == _G23_FAMILY[c.lang]]
+            ser = [p for p in m['pairs'] if p[0] == _G23_SERIES[c.lang]]
+            c.ok(fam and ser and fam[0][3] == ser[0][3] and fam[0][1] == ser[0][1] and fam[0][2] < ser[0][2], m['pairs'],
+                 '« Famille » and « Série » side by side', what=f'{tone}: family and series')
             # written « A4 portrait », given back « a4 » by Chrome (portrait is the default): A4, never landscape
             c.ok(any(p.lower().split()[:1] == ['a4'] and 'landscape' not in p.lower() for p in m['pages']), m['pages'], 'A4 portrait',
                  what='page rule')
         c.eq(c.js("window.__g23 || 0"), 0, 'nothing of a third-party text runs', what='script of the text')
     finally:
         c.page.emulate_media(media='screen')
+    # Android sends « afterprint » before its preview is drawn: the sheet stays until the next gesture on the page
+    c.js("window.dispatchEvent(new Event('afterprint'))")
+    c.wait(100)
+    c.eq(c.js("document.querySelectorAll('[data-module=report] .rp-sheet').length"), 1, 'the sheet kept after « afterprint »',
+         what='sheet after print')
+    c.js("document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    c.wait(100)
+    c.eq(c.js("document.querySelectorAll('[data-module=report] .rp-sheet').length"), 0, 'the sheet removed at the next gesture',
+         what='sheet after a gesture')
     c.check_errors()

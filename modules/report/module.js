@@ -104,6 +104,7 @@ const TX = {
   recent: L('Mes derniers CR', 'My last reports', 'Meine letzten Berichte', 'Mis últimos informes'),
   noRecent: L('Aucun CR enregistré.', 'No report saved.', 'Kein Bericht gespeichert.', 'Ningún informe guardado.'),
   editing: L('Modification de {id}', 'Editing {id}', 'Bearbeitung von {id}', 'Edición de {id}'),
+  draftWord: L('Brouillon', 'Draft', 'Entwurf', 'Borrador'), // l'en-tête de la feuille imprimée d'un CR sans numéro (SOG-0827)
   draft: L('Brouillon repris ({d}).', 'Draft restored ({d}).', 'Entwurf wiederhergestellt ({d}).', 'Borrador recuperado ({d}).'),
   current: L('Vol en cours (carburant / carte)', 'Current flight (fuel / maps)', 'Aktueller Flug (Kraftstoff / Karte)',
     'Vuelo actual (combustible / mapa)'),
@@ -697,8 +698,8 @@ const STYLE = `
   [data-module="report"] .rp-sheet h2{margin:0 0 4pt;break-after:avoid}
   [data-module="report"] .rp-sheet h3{margin:6pt 0 2pt;break-after:avoid}
   [data-module="report"] .rp-sheet dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2pt 12pt;margin:0}
-  [data-module="report"] .rp-sheet dl>div{display:grid;grid-template-columns:40% minmax(0,1fr);gap:6pt;break-inside:avoid}
-  [data-module="report"] .rp-sheet dl>.rp-full{grid-column:1/-1;grid-template-columns:20% minmax(0,1fr)}
+  [data-module="report"] .rp-sheet dl>div{display:grid;grid-template-columns:32mm minmax(0,1fr);gap:6pt;break-inside:avoid} /* une seule largeur de libellés : les valeurs alignées */
+  [data-module="report"] .rp-sheet dl>.rp-full{grid-column:1/-1}
   [data-module="report"] .rp-sheet dt{font-weight:600}
   [data-module="report"] .rp-sheet dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
   [data-module="report"] .rp-sheet table{width:100%;border-collapse:collapse}
@@ -772,6 +773,7 @@ async function airlineLine() {
     if (S !== s) return;
     pick = ` <label class="rp-copick"><span class="f-sr">${esc(tt(TX.airlinePick))}</span><select data-crairline-pick aria-label="${esc(tt(TX.airlinePick))}">${opts.map(([c, n]) => `<option value="${esc(c)}"${c === a?.code ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   }
+  s.coWords = words; // la compagnie du compte rendu montré, pour la feuille imprimée (SOG-0827)
   el.hidden = !words;
   el.dataset.saved = live ? '0' : '1';
   el.innerHTML = !words ? '' : live ? `<span data-crairline-text>${esc(tt(TX.airlineFor, { a: words }))}</span> <button type="button" class="f-linkbtn" data-crairline-change aria-expanded="${s.coPick ? 'true' : 'false'}">${esc(tt(TX.airlineChange))}</button>${pick}` :
@@ -1141,11 +1143,28 @@ function shownValue(fd, v) {
 }
 /** Des paires [libellé, valeur, pleine largeur] en liste de définitions ; '' sans aucune paire. Tout passe par esc. */
 const sheetPairs = rows => rows.length ? `<dl>${rows.map(([k, v, full]) => `<div${full ? ' class="rp-full"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
-/** Les champs remplis d'une liste de définitions affichées, nommés comme à l'écran (« (Z) » pour une heure de la frise). */
-const sheetFields = list => sheetPairs(list.filter(shown).map(fd => [lab(fd.label) + (fd.type === 'time' && fd.path.startsWith(
-    'timeline.') ? ' (Z)' : ''),
-  shownValue(fd, M.get(S.m, fd.path)), fd.type === 'textarea' || fd.full
-]).filter(r => r[1]));
+/** La valeur imprimée d'un champ : une date par l'écrivain du cadre, dans l'écriture de la langue et sans heure (« 04/12/2026 »,
+ *  comme la date des informations du cadre) ; une date illisible reste telle qu'écrite. Les autres, comme à l'écran. */
+function sheetValue(fd, v) {
+  const s = shownValue(fd, v);
+  if (!s || fd.type !== 'date') return s;
+  const d = fmtDateZ(`${s}T00:00:00Z`, S.ctx.lang());
+  return d ? d.split(' ')[0] : s;
+}
+/** Une quantité suivie de son unité (« 12 000 kg ») : les milliers dans l'écriture de la langue ; sans unité, le nombre seul ; ce qui
+ *  n'est pas un nombre reste tel qu'écrit ; '' pour un champ vide ou qui n'est pas un texte. */
+function sheetQty(v, unit) {
+  if (empty(v) || typeof v === 'object') return '';
+  const t = String(v).trim(),
+    n = Number(t);
+  return t && Number.isFinite(n) ? [n.toLocaleString(S.ctx.lang()), unit].filter(Boolean).join(' ') : String(v);
+}
+/** Les lignes [libellé, valeur, pleine largeur] des champs remplis d'une liste de définitions affichées, nommés comme à l'écran
+ *  (« (Z) » pour une heure de la frise). */
+const fieldRows = list => list.filter(shown).map(fd => [lab(fd.label) + (fd.type === 'time' && fd.path.startsWith('timeline.') ? ' (Z)' :
+  ''), sheetValue(fd, M.get(S.m, fd.path)), fd.type === 'textarea' || fd.full]).filter(r => r[1]);
+/** Les champs remplis d'une liste, en liste de définitions. */
+const sheetFields = list => sheetPairs(fieldRows(list));
 /** Une collection (équipage, posés, éléments d'un bloc) en tableau : une colonne par champ, une ligne par élément qui dit quelque
  *  chose ; '' sans aucun. */
 function sheetTable(col, title) {
@@ -1154,14 +1173,15 @@ function sheetTable(col, title) {
   return !items.length ? '' : `<h3>${esc(title)}</h3><table><thead><tr>${col.fields.map(fd => `<th>${esc(lab(fd.label))}</th>`).join('')}</tr></thead>
     <tbody>${items.map(it => `<tr>${col.fields.map(fd => `<td>${esc(shownValue(fd, it?.[fd.path]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
-/** La feuille du compte rendu : son titre, son numéro et sa compagnie, puis les trois pas dans leur ordre, les champs remplis
- *  seulement (ceux des plis compris), en lecture. Rien d'autre de l'écran : ni préremplissage, ni sources, ni mesures à choisir. */
+/** La feuille du compte rendu : « Compte rendu pour {compagnie} » (« Compte rendu » sans compagnie), son numéro dessous (« Brouillon »
+ *  sans numéro), puis les trois pas dans leur ordre, les champs remplis seulement (ceux des plis compris), en lecture ; le carburant et
+ *  le fret suivis de leur unité. Rien d'autre de l'écran : ni préremplissage, ni sources, ni mesures à choisir. */
 function sheetHtml() {
   const m = S.m,
     F = FAMILIES[m.family] || HEMS,
     part = (title, inner) => inner ? `<section><h2>${esc(title)}</h2>${inner}</section>` : '',
     sub = (title, inner) => inner ? `<h3>${esc(title)}</h3>${inner}` : '',
-    co = S.body.parentElement.querySelector(':scope > [data-crairline] span')?.textContent || '',
+    unit = shownValue(FIELDS.fuelUnit, m.fuel?.unit),
     load = loadNow(),
     lk = load?.load === 'freight' ? 'freightKg' : 'passengers',
     lv = m.load?.[lk],
@@ -1171,24 +1191,30 @@ function sheetHtml() {
     ]) + sub(lab(L('Heures', 'Times', 'Zeiten', 'Horas')), sheetFields([FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing,
       FIELDS.shutdown
     ])),
+    // la famille et la série côte à côte : une seule liste
     mission = sheetPairs([
-      [tt(TX.family), famText(m.family)]
-    ]) + sheetFields([FIELDS.series, FIELDS.missionNumber]) +
+      [tt(TX.family), famText(m.family)], ...fieldRows([FIELDS.series, FIELDS.missionNumber])
+    ]) +
     (F.ownOrder ? '' : sub(tt(TX.tasking), sheetFields([FIELDS.objective, FIELDS.instructions, FIELDS.priority]))) +
     (F.blocks || []).filter(shown).map(b => b.collection ? sheetTable(b.collection, tt(b.title)) : sub(tt(b.title), sheetFields(b.fields)))
     .join(''),
     result = sheetFields([FIELDS.outcome, FIELDS.observations]) + sheetTable(precCol(), tt(TX.precision)) + sheetTable(crewCol(), tt(TX
       .crew)) +
-    sub(tt(TX.fuel), sheetFields([FIELDS.fuelUnit, FIELDS.fuelStart, FIELDS.fuelLanding])) +
-    (load && Number.isFinite(lv) ? sub(tt(TX.load), sheetPairs([
-      [tt(lk === 'freightKg' ? TX.loadFreight : TX.loadPax), String(lv)]
-    ])) : '') +
+    // l'unité suit chaque quantité : pas de ligne « Unité »
+    sub(tt(TX.fuel), sheetPairs([FIELDS.fuelStart, FIELDS.fuelLanding].filter(shown).map(fd => [lab(fd.label), sheetQty(M.get(m, fd
+      .path), unit)]).filter(r => r[1]))) +
+    // le fret en kilogrammes : l'unité suit le nombre, le libellé de l'écran la perd (« Fret embarqué (kg) »)
+    (load && Number.isFinite(lv) ? sub(tt(TX.load), sheetPairs([lk === 'freightKg' ? [tt(TX.loadFreight).replace(/\s*\(kg\)$/, ''),
+      sheetQty(lv, 'kg')
+    ] : [tt(TX.loadPax), String(lv)]])) : '') +
     (meas ? `<p>${esc(tt(TX.measKept, { f: Number.isFinite(meas.fuelKg) ? meas.fuelKg : '—', t: `${Math.floor((+meas.minutes || 0) / 60)}:${String(Math.round(+meas.minutes || 0) % 60).padStart(2, '0')}`, id: String(meas.flightId ?? '').slice(0, 40) }))}</p>` : '');
-  return `<header><h1>${esc(tt(TX.title))}</h1><p>${esc([m.metadata?.missionId, co].filter(Boolean).join(' · '))}</p></header>
+  return `<header><h1>${esc(S.coWords ? tt(TX.airlineFor, { a: S.coWords }) : tt(TX.title))}</h1><p>${esc(m.metadata?.missionId || tt(TX.draftWord))}</p></header>
     ${part(tt(TX.steps[0]), flight)}${part(tt(TX.steps[1]), mission)}${part(tt(TX.steps[2]), result)}`;
 }
 /** « PDF / Imprimer » : la feuille posée dans le module, puis l'impression du navigateur (qui propose aussi le PDF) ; rien n'est
- *  téléchargé ni envoyé, aucune bibliothèque. Tant qu'elle est posée, elle seule s'imprime (STYLE, @media print) ; retirée ensuite. */
+ *  téléchargé ni envoyé, aucune bibliothèque. Tant qu'elle est posée, elle seule s'imprime (STYLE, @media print). Elle est retirée au
+ *  premier geste sur la page après l'impression, pas à « afterprint » : sur Android, il arrive avant que l'aperçu soit dessiné (une
+ *  page sans le compte rendu). Invisible à l'écran entre-temps ; le module démonté l'emporte. */
 function printSheet() {
   const root = S.body.parentElement;
   root.querySelector(':scope > .rp-sheet')?.remove();
@@ -1196,7 +1222,15 @@ function printSheet() {
   sheet.className = 'rp-sheet';
   sheet.innerHTML = sheetHtml();
   root.append(sheet);
-  addEventListener('afterprint', () => sheet.remove(), {
+  const drop = () => {
+    sheet.remove();
+    removeEventListener('pointerdown', drop, true);
+    removeEventListener('keydown', drop, true);
+  };
+  addEventListener('afterprint', () => {
+    addEventListener('pointerdown', drop, true);
+    addEventListener('keydown', drop, true);
+  }, {
     once: true
   });
   window.print();
