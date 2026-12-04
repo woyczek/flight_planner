@@ -12117,6 +12117,14 @@ def l181(c):
         if c.js("!!document.querySelector('[data-act=sheet-close]') && document.querySelector('[data-act=sheet-close]').offsetParent !== null"):
             c.tap('[data-act=sheet-close]')
         c.wait(200)
+    # a gesture of the screen posts its job only after the reads queued before it and the read of the state, each a job of the launcher followed at
+    # its cadence of one second (frame/lib/launcher.js): the post is WAITED for (never a fixed delay), then a moment more shows that nothing else goes
+    def posted(verb, n0):
+        for _ in range(80):
+            if len(_posts(st, verb)) > n0:
+                break
+            c.wait(250)
+        c.wait(1500)
     # ---- 1. the map: the striped green for a country that can receive something; plain for the others
     c.eq(c.js("(z => z.map(i => [i, !!document.querySelector(`[data-wmap] path[data-zone=${i}]`)?.hasAttribute('data-redo')]))(['fr', 'gb', 'nl', 'es', 'it'])"),
          [['fr', True], ['gb', True], ['nl', True], ['es', False], ['it', False]], 'the map: the striped fill for the countries with a gain, the plain one for the others (the brown of « à faire » is for de, not for them)', what='map stripes')
@@ -12165,7 +12173,7 @@ def l181(c):
     # ---- 5. « Relire ce pays » on France: base/build of France alone, NO download
     n_build, n_fetch = len(_posts(st, 'build')), len(_posts(st, 'fetch'))
     c.tap(f'{sh} [data-act=sheet-reread]')
-    c.wait(2500)
+    posted('build', n_build)
     builds = _posts(st, 'build')[n_build:]
     c.eq([len(builds), [(p.get('args') or {}).get('zones') for p in builds], len(_posts(st, 'fetch')) - n_fetch], [1, [['fr']], 0], 'a reread builds the country alone and downloads nothing', what='reread posts')
     close_sheet()
@@ -12181,7 +12189,7 @@ def l181(c):
     open_sheet('fr')
     n_build, n_fetch = len(_posts(st, 'build')), len(_posts(st, 'fetch'))
     c.tap('[data-sheet=fr] [data-act=sheet-update]')
-    c.wait(2500)
+    posted('fetch', n_fetch)
     fetches = _posts(st, 'fetch')[n_fetch:]
     c.eq([len(fetches), [(p.get('args') or {}).get('zones') for p in fetches], len(_posts(st, 'build')) - n_build], [1, [['fr']], 0], 'the update of the piece downloads France (the launcher asks that one page) and builds nothing', what='update posts')
     close_sheet()
@@ -12190,7 +12198,7 @@ def l181(c):
     c.wait(500)
     c.eq([len(_posts(st, 'build')) - n_build, len(_posts(st, 'fetch')) - n_fetch], [0, 0], 'nothing starts by itself', what='by itself')
     c.tap('[data-reread-all] button')
-    c.wait(2500)
+    posted('build', n_build)
     builds = _posts(st, 'build')[n_build:]
     c.eq([len(builds), sorted((builds[0].get('args') or {}).get('zones', [])) if builds else None, len(_posts(st, 'fetch')) - n_fetch], [1, ['fr', 'gb', 'nl'], 0], 'one build of the three countries, no download', what='reread all posts')
     c.check_errors()

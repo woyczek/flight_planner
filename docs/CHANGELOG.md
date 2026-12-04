@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Bench: case L181 waits for the job a gesture posts** (`tests/v3/cases/data.py`): under load « Relire ce pays » posted its build just after the fixed 2.5 s of the case; the expectation is unchanged (`modules/data/DECISIONS.md`).
 - **Bench: the relay trial asks no public name** (`tests/v3/relay_trial.py`, case I13): the launcher started for the trial checks its invented public host through a closed door of the workstation, and a witness turns the case red if that name is asked of the resolver.
 - **The current flight can say in which capacity it follows its mission** (SOG-0442, case A431; `frame/lib/current_flight.js`): a new field of Fuel's, `missionAs` (`mission`, `convoyage` or `ferry`; absent or unknown reads `mission`), read by `missionAsOf`; it never leaves the suite.
 - Reader handoff: record Q-0187/Q-0188 boundary proofs and the France upper-airway investigation. The local source/base/query and loaded French U routes are confirmed. An invented spanning-band case reproduces the map filter defect: a non-U airway crossing FL195 is excluded from upper-only view by floor/prefix classification. The consumer fix and live-view check remain pending. No active data or AeroDB wiring changed.
