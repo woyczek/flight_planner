@@ -7388,7 +7388,7 @@
   },
   {
    "id": "SOG-0765",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur"
    },
@@ -7398,7 +7398,7 @@
   },
   {
    "id": "SOG-0766",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)"
    },
@@ -7428,7 +7428,7 @@
   },
   {
    "id": "SOG-0773",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part"
    },
@@ -7438,7 +7438,7 @@
   },
   {
    "id": "SOG-0774",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base"
    },
@@ -7448,7 +7448,7 @@
   },
   {
    "id": "SOG-0776",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte"
    },
@@ -7458,7 +7458,7 @@
   },
   {
    "id": "SOG-0777",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante"
    },
@@ -7468,7 +7468,7 @@
   },
   {
    "id": "SOG-0782",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)"
    },
@@ -7525,7 +7525,7 @@
   {
    "id": "Q-0206",
    "fiche": "SOG-0824",
-   "app": "pilote",
+   "app": "maintenance",
    "question": "Sur la fiche d'un pays lu avec l'EAD, le bouton « Mettre à jour ce pays » annonce qu'il lit ses documents, mais ne le fait pas : seul « Tout mettre à jour » ouvre l'EAD. Que doit faire la fiche ?",
    "context": "La fiche a déjà un bouton « Lire avec l’EAD » qui ouvre une connexion pour ce seul pays ; la question est de savoir si « Mettre à jour ce pays » fait la même chose avant de reconstruire. Ce bouton n'a pas aujourd'hui les plafonds de « Tout mettre à jour » ni la suspension de 24 h : c'est un défaut en cours de correction, quelle que soit ta réponse. L'EAD se lit aujourd'hui en une seule connexion pour tous les pays. Lire depuis la fiche ouvre une connexion par pays mis à jour, avec tes identifiants, chez un hôte qui bloque 24 h après un refus. L'ergonome recommande la première réponse : moins de requêtes par connexion, et les bornes du lanceur ne bougent pas. Chaque connexion reste bornée comme aujourd'hui : au plus 16 documents, 5 minutes et 60 requêtes, au moins 1 s entre deux, une tentative par source et par cycle, plus aucune connexion pendant 24 h après un refus de l'EAD. Rien ne change dans le lanceur.",
    "options": [
@@ -7696,7 +7696,7 @@
   {
    "id": "Q-0170",
    "fiche": "SOG-0765",
-   "app": "pilote",
+   "app": "maintenance",
    "question": "Slovénie : peux-tu relancer ton atlas sur le paquet slovène ?",
    "context": "Le lecteur de la Slovénie (ton commit du 01/12) est repris et attend sa relecture de sécurité. Il lit l'ENR 3.2 et l'ENR 4.4. Ton atlas, qui fait foi, n'a pour la Slovénie qu'une carte d'aérodrome : il ne garde ni l'ENR 3.2 ni l'ENR 4.4. Sans eux, la référence des sources n'a pas la Slovénie, et la vue « Périmètre » le dira comme une dette. Le lecteur entre quand même : rien n'attend ta réponse.",
    "options": [

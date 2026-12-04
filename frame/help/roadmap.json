@@ -1,12 +1,12 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-11-30",
+ "updated": "2026-12-04",
  "generated": {
   "tool": "tools/roadmap_build.py",
   "organisation": "1c86d56",
-  "fiches": 752,
-  "untranslated": 204,
+  "fiches": 824,
+  "untranslated": 276,
   "priorities": 481,
   "capabilities_untranslated": 0
  },
@@ -338,6 +338,27 @@
      "de": "Vereinigtes Königreich: keine SID für EGLL gelesen (Abflüge nur als PDF veröffentlicht) — aus dem abgelegten eAIP lesen",
      "es": "Reino Unido: ninguna SID leída para EGLL (las salidas solo se publican en PDF) — leerlas del eAIP depositado",
      "rank": 312
+    }
+   ]
+  },
+  {
+   "id": "pilote-aerodb-procedures-cartes-sources",
+   "app": "pilote",
+   "label": {
+    "fr": "AeroDB ; procédures ; cartes ; sources",
+    "en": "AeroDB ; procédures ; cartes ; sources",
+    "de": "AeroDB ; procédures ; cartes ; sources",
+    "es": "AeroDB ; procédures ; cartes ; sources"
+   },
+   "items": [
+    {
+     "id": "SOG-0754",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole",
+     "en": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole",
+     "de": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole",
+     "es": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole"
     }
    ]
   },
@@ -733,8 +754,7 @@
      "fr": "Calcul de route : un direct d'un point vers LUI-MÊME (ROUTE138)",
      "en": "Calcul de route : un direct d'un point vers LUI-MÊME (ROUTE138)",
      "de": "Calcul de route : un direct d'un point vers LUI-MÊME (ROUTE138)",
-     "es": "Calcul de route : un direct d'un point vers LUI-MÊME (ROUTE138)",
-     "test": true
+     "es": "Calcul de route : un direct d'un point vers LUI-MÊME (ROUTE138)"
     }
    ]
   },
@@ -971,8 +991,7 @@
      "fr": "Calcul de route : la route libre de la Suisse n'est pas traversée, le modèle impose un contournement (Milan → Francfort)",
      "en": "Calcul de route : la route libre de la Suisse n'est pas traversée, le modèle impose un contournement (Milan → Francfort)",
      "de": "Calcul de route : la route libre de la Suisse n'est pas traversée, le modèle impose un contournement (Milan → Francfort)",
-     "es": "Calcul de route : la route libre de la Suisse n'est pas traversée, le modèle impose un contournement (Milan → Francfort)",
-     "test": true
+     "es": "Calcul de route : la route libre de la Suisse n'est pas traversée, le modèle impose un contournement (Milan → Francfort)"
     }
    ]
   },
@@ -1283,6 +1302,45 @@
    ]
   },
   {
+   "id": "pilote-carburant-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant (règle de l'ergonome, 04",
+    "en": "Carburant (règle de l'ergonome, 04",
+    "de": "Carburant (règle de l'ergonome, 04",
+    "es": "Carburant (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0816",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : une SID ou une STAR douteuse se choisit sans drapeau (Features, modules/fuel ; ergonome, 04/12 ; préalable au branchement des STAR italiennes et de la Pologne)",
+     "en": "Carburant : une SID ou une STAR douteuse se choisit sans drapeau (Features, modules/fuel ; ergonome, 04/12 ; préalable au branchement des STAR italiennes et de la Pologne)",
+     "de": "Carburant : une SID ou une STAR douteuse se choisit sans drapeau (Features, modules/fuel ; ergonome, 04/12 ; préalable au branchement des STAR italiennes et de la Pologne)",
+     "es": "Carburant : une SID ou une STAR douteuse se choisit sans drapeau (Features, modules/fuel ; ergonome, 04/12 ; préalable au branchement des STAR italiennes et de la Pologne)"
+    },
+    {
+     "id": "SOG-0817",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : une fiche lue en partie reçoit la phrase des départs britanniques ; « 1 procédures » (Features, modules/fuel ; ergonome, 04/12 ; AVANT le push de B1)",
+     "en": "Carburant : une fiche lue en partie reçoit la phrase des départs britanniques ; « 1 procédures » (Features, modules/fuel ; ergonome, 04/12 ; AVANT le push de B1)",
+     "de": "Carburant : une fiche lue en partie reçoit la phrase des départs britanniques ; « 1 procédures » (Features, modules/fuel ; ergonome, 04/12 ; AVANT le push de B1)",
+     "es": "Carburant : une fiche lue en partie reçoit la phrase des départs britanniques ; « 1 procédures » (Features, modules/fuel ; ergonome, 04/12 ; AVANT le push de B1)"
+    },
+    {
+     "id": "SOG-0821",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : la ligne de source d'une approche dit la condition imprimée sur sa carte (Features, modules/fuel ; ergonome, 04/12 ; après SOG-0817 ; part des noms de champ d'AeroDB écrits dans SPEC, SOG-0818)",
+     "en": "Carburant : la ligne de source d'une approche dit la condition imprimée sur sa carte (Features, modules/fuel ; ergonome, 04/12 ; après SOG-0817 ; part des noms de champ d'AeroDB écrits dans SPEC, SOG-0818)",
+     "de": "Carburant : la ligne de source d'une approche dit la condition imprimée sur sa carte (Features, modules/fuel ; ergonome, 04/12 ; après SOG-0817 ; part des noms de champ d'AeroDB écrits dans SPEC, SOG-0818)",
+     "es": "Carburant : la ligne de source d'une approche dit la condition imprimée sur sa carte (Features, modules/fuel ; ergonome, 04/12 ; après SOG-0817 ; part des noms de champ d'AeroDB écrits dans SPEC, SOG-0818)"
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-carte",
    "app": "pilote",
    "label": {
@@ -1570,6 +1628,27 @@
    ]
   },
   {
+   "id": "pilote-carburant-consignes-de-montee-vol-en-cours",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; consignes de montée ; vol en cours",
+    "en": "Carburant ; consignes de montée ; vol en cours",
+    "de": "Carburant ; consignes de montée ; vol en cours",
+    "es": "Carburant ; consignes de montée ; vol en cours"
+   },
+   "items": [
+    {
+     "id": "SOG-0761",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Carburant : en vol, la consigne de montée ne montre pas l'altitude en cours",
+     "en": "Carburant : en vol, la consigne de montée ne montre pas l'altitude en cours",
+     "de": "Carburant : en vol, la consigne de montée ne montre pas l'altitude en cours",
+     "es": "Carburant : en vol, la consigne de montée ne montre pas l'altitude en cours"
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-controle-de-route",
    "app": "pilote",
    "label": {
@@ -1624,11 +1703,12 @@
     {
      "id": "SOG-0737",
      "kind": "bug",
-     "state": "later",
+     "state": "done",
      "fr": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
      "en": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
      "de": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
-     "es": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part"
+     "es": "Carburant : une étape bien plus longue que l'autonomie de l'appareil n'est dite nulle part",
+     "test": true
     }
    ]
   },
@@ -2414,11 +2494,12 @@
     {
      "id": "SOG-0734",
      "kind": "feature",
-     "state": "later",
+     "state": "done",
      "fr": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
      "en": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
      "de": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
-     "es": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts"
+     "es": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts",
+     "test": true
     }
    ]
   },
@@ -2630,6 +2711,27 @@
      "es": "Datos del vuelo: QNH de llegada, el ATIS (letra, pista, QNH, viento) si el aeródromo está controlado, y la elevación del campo",
      "rank": 326,
      "test": true
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-vol-en-cours",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant ; vol en cours",
+    "en": "Carburant ; vol en cours",
+    "de": "Carburant ; vol en cours",
+    "es": "Carburant ; vol en cours"
+   },
+   "items": [
+    {
+     "id": "SOG-0758",
+     "kind": "bug",
+     "state": "planned",
+     "fr": "Carburant : un montage sans changement réécrit le vol (24 écritures pour 24 allers-retours)",
+     "en": "Carburant : un montage sans changement réécrit le vol (24 écritures pour 24 allers-retours)",
+     "de": "Carburant : un montage sans changement réécrit le vol (24 écritures pour 24 allers-retours)",
+     "es": "Carburant : un montage sans changement réécrit le vol (24 écritures pour 24 allers-retours)"
     }
    ]
   },
@@ -3173,6 +3275,90 @@
    ]
   },
   {
+   "id": "pilote-carte-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte (règle de l'ergonome, 04",
+    "en": "Carte (règle de l'ergonome, 04",
+    "de": "Carte (règle de l'ergonome, 04",
+    "es": "Carte (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0789",
+     "kind": "feature",
+     "state": "later",
+     "fr": "La fiche d'un espace dit « Source : GEOJSON » : un format, pas l'éditeur (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "en": "La fiche d'un espace dit « Source : GEOJSON » : un format, pas l'éditeur (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "de": "La fiche d'un espace dit « Source : GEOJSON » : un format, pas l'éditeur (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "es": "La fiche d'un espace dit « Source : GEOJSON » : un format, pas l'éditeur (constat de l'ergonome, 03/12 ; existait avant le train 42)"
+    },
+    {
+     "id": "SOG-0794",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Le type d'un espace écrit deux fois dans la liste et la fiche (ergonome, 03/12 ; préexistant)",
+     "en": "Le type d'un espace écrit deux fois dans la liste et la fiche (ergonome, 03/12 ; préexistant)",
+     "de": "Le type d'un espace écrit deux fois dans la liste et la fiche (ergonome, 03/12 ; préexistant)",
+     "es": "Le type d'un espace écrit deux fois dans la liste et la fiche (ergonome, 03/12 ; préexistant)"
+    },
+    {
+     "id": "SOG-0797",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Un espace openAIP sans type de classe A à D se range avec les espaces contrôlés (Features, Carte ; ergonome, 03/12)",
+     "en": "Un espace openAIP sans type de classe A à D se range avec les espaces contrôlés (Features, Carte ; ergonome, 03/12)",
+     "de": "Un espace openAIP sans type de classe A à D se range avec les espaces contrôlés (Features, Carte ; ergonome, 03/12)",
+     "es": "Un espace openAIP sans type de classe A à D se range avec les espaces contrôlés (Features, Carte ; ergonome, 03/12)"
+    },
+    {
+     "id": "SOG-0798",
+     "kind": "feature",
+     "state": "later",
+     "fr": "La ligne de source d'une fiche openAIP : un libellé, plus de double parenthèse (Features, lv.js et texts.js ; ergonome, 03/12)",
+     "en": "La ligne de source d'une fiche openAIP : un libellé, plus de double parenthèse (Features, lv.js et texts.js ; ergonome, 03/12)",
+     "de": "La ligne de source d'une fiche openAIP : un libellé, plus de double parenthèse (Features, lv.js et texts.js ; ergonome, 03/12)",
+     "es": "La ligne de source d'une fiche openAIP : un libellé, plus de double parenthèse (Features, lv.js et texts.js ; ergonome, 03/12)"
+    },
+    {
+     "id": "SOG-0799",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Liste d'un point : le nom jamais coupé (Features, style.js ; ergonome, 03/12 ; après SOG-0797 et SOG-0798)",
+     "en": "Liste d'un point : le nom jamais coupé (Features, style.js ; ergonome, 03/12 ; après SOG-0797 et SOG-0798)",
+     "de": "Liste d'un point : le nom jamais coupé (Features, style.js ; ergonome, 03/12 ; après SOG-0797 et SOG-0798)",
+     "es": "Liste d'un point : le nom jamais coupé (Features, style.js ; ergonome, 03/12 ; après SOG-0797 et SOG-0798)"
+    },
+    {
+     "id": "SOG-0803",
+     "kind": "feature",
+     "state": "later",
+     "fr": "À l'ouverture d'une fiche, la ligne choisie reste entière sous la pile (Features, lv.js:184 showIn ; ergonome, 04/12 ; hors du train 47)",
+     "en": "À l'ouverture d'une fiche, la ligne choisie reste entière sous la pile (Features, lv.js:184 showIn ; ergonome, 04/12 ; hors du train 47)",
+     "de": "À l'ouverture d'une fiche, la ligne choisie reste entière sous la pile (Features, lv.js:184 showIn ; ergonome, 04/12 ; hors du train 47)",
+     "es": "À l'ouverture d'une fiche, la ligne choisie reste entière sous la pile (Features, lv.js:184 showIn ; ergonome, 04/12 ; hors du train 47)"
+    },
+    {
+     "id": "SOG-0804",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Un « Aussi ici » déplié reste déplié quand la liste est réécrite (Features, modules/maps/lv.js ; ergonome, 04/12 ; hors du train, sans urgence)",
+     "en": "Un « Aussi ici » déplié reste déplié quand la liste est réécrite (Features, modules/maps/lv.js ; ergonome, 04/12 ; hors du train, sans urgence)",
+     "de": "Un « Aussi ici » déplié reste déplié quand la liste est réécrite (Features, modules/maps/lv.js ; ergonome, 04/12 ; hors du train, sans urgence)",
+     "es": "Un « Aussi ici » déplié reste déplié quand la liste est réécrite (Features, modules/maps/lv.js ; ergonome, 04/12 ; hors du train, sans urgence)"
+    },
+    {
+     "id": "SOG-0814",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Une voie qui monte au-dessus du FL195 disparaît en « IFR haut » (Features, modules/maps ; signalé par l'utilisateur, 04/12)",
+     "en": "Une voie qui monte au-dessus du FL195 disparaît en « IFR haut » (Features, modules/maps ; signalé par l'utilisateur, 04/12)",
+     "de": "Une voie qui monte au-dessus du FL195 disparaît en « IFR haut » (Features, modules/maps ; signalé par l'utilisateur, 04/12)",
+     "es": "Une voie qui monte au-dessus du FL195 disparaît en « IFR haut » (Features, modules/maps ; signalé par l'utilisateur, 04/12)"
+    }
+   ]
+  },
+  {
    "id": "pilote-carte-aerodb-espaces",
    "app": "pilote",
    "label": {
@@ -3518,6 +3704,27 @@
    ]
   },
   {
+   "id": "pilote-carte-procedures-cartes-de-l-aip",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; procédures ; cartes de l'AIP",
+    "en": "Carte ; procédures ; cartes de l'AIP",
+    "de": "Carte ; procédures ; cartes de l'AIP",
+    "es": "Carte ; procédures ; cartes de l'AIP"
+   },
+   "items": [
+    {
+     "id": "SOG-0760",
+     "kind": "bug",
+     "state": "doing",
+     "fr": "Carte : une SID tracée sans le nom de ses points ni celui de la procédure ; lien vers la carte de l'AIP, et la carte superposée",
+     "en": "Carte : une SID tracée sans le nom de ses points ni celui de la procédure ; lien vers la carte de l'AIP, et la carte superposée",
+     "de": "Carte : une SID tracée sans le nom de ses points ni celui de la procédure ; lien vers la carte de l'AIP, et la carte superposée",
+     "es": "Carte : une SID tracée sans le nom de ses points ni celui de la procédure ; lien vers la carte de l'AIP, et la carte superposée"
+    }
+   ]
+  },
+  {
    "id": "pilote-carte-profil",
    "app": "pilote",
    "label": {
@@ -3578,6 +3785,27 @@
      "en": "Map and workshop: a cruise below terrain is not flagged on the vertical profile",
      "de": "Karte und Werkstatt: Ein Reiseflug unter dem Gelände wird im Vertikalprofil nicht gemeldet",
      "es": "Mapa y taller: un crucero por debajo del relieve no se señala en el perfil vertical"
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-profil-vertical-placement-des-noms",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; profil vertical ; placement des noms",
+    "en": "Carte ; profil vertical ; placement des noms",
+    "de": "Carte ; profil vertical ; placement des noms",
+    "es": "Carte ; profil vertical ; placement des noms"
+   },
+   "items": [
+    {
+     "id": "SOG-0763",
+     "kind": "bug",
+     "state": "planned",
+     "fr": "Carte et profil : des noms anciens recouvrent encore un terrain ou sont traversés par un trait",
+     "en": "Carte et profil : des noms anciens recouvrent encore un terrain ou sont traversés par un trait",
+     "de": "Carte et profil : des noms anciens recouvrent encore un terrain ou sont traversés par un trait",
+     "es": "Carte et profil : des noms anciens recouvrent encore un terrain ou sont traversés par un trait"
     }
    ]
   },
@@ -3933,11 +4161,12 @@
     {
      "id": "SOG-0725",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
      "en": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
      "de": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
-     "es": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte"
+     "es": "Carte, téléphone : le libellé du départ est coupé par le bord de la carte",
+     "test": true
     }
    ]
   },
@@ -3994,6 +4223,27 @@
      "es": "Mapa durante el vuelo: una ventana de seguimiento con la información crucial",
      "milestone": "6.0.0-alpha.6",
      "rank": 126
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-vol-en-cours-sog-0304-sog-0207",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; vol en cours (SOG-0304, SOG-0207)",
+    "en": "Carte ; vol en cours (SOG-0304, SOG-0207)",
+    "de": "Carte ; vol en cours (SOG-0304, SOG-0207)",
+    "es": "Carte ; vol en cours (SOG-0304, SOG-0207)"
+   },
+   "items": [
+    {
+     "id": "SOG-0756",
+     "kind": "bug",
+     "state": "doing",
+     "fr": "Carte : en vol, après des allers-retours entre écrans, la fenêtre de suivi ne peut plus être réaffichée",
+     "en": "Carte : en vol, après des allers-retours entre écrans, la fenêtre de suivi ne peut plus être réaffichée",
+     "de": "Carte : en vol, après des allers-retours entre écrans, la fenêtre de suivi ne peut plus être réaffichée",
+     "es": "Carte : en vol, après des allers-retours entre écrans, la fenêtre de suivi ne peut plus être réaffichée"
     }
    ]
   },
@@ -4156,6 +4406,27 @@
      "de": "Report: the reading from the logs finds no flight (it compares the registration)",
      "es": "Report: the reading from the logs finds no flight (it compares the registration)",
      "rank": 88
+    }
+   ]
+  },
+  {
+   "id": "pilote-compte-rendu-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Compte rendu (règle de l'ergonome, 04",
+    "en": "Compte rendu (règle de l'ergonome, 04",
+    "de": "Compte rendu (règle de l'ergonome, 04",
+    "es": "Compte rendu (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0827",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Compte rendu : « Imprimer » (scindée de SOG-0116 ; ergonome, 04/12)",
+     "en": "Compte rendu : « Imprimer » (scindée de SOG-0116 ; ergonome, 04/12)",
+     "de": "Compte rendu : « Imprimer » (scindée de SOG-0116 ; ergonome, 04/12)",
+     "es": "Compte rendu : « Imprimer » (scindée de SOG-0116 ; ergonome, 04/12)"
     }
    ]
   },
@@ -4604,6 +4875,27 @@
    ]
   },
   {
+   "id": "pilote-meteo-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Météo (règle de l'ergonome, 04",
+    "en": "Météo (règle de l'ergonome, 04",
+    "de": "Météo (règle de l'ergonome, 04",
+    "es": "Météo (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0793",
+     "kind": "feature",
+     "state": "later",
+     "fr": "D4 à 1280 : colonne météo en paysage sans tête, depuis 246a7ae77 (relais, 03/12)",
+     "en": "D4 à 1280 : colonne météo en paysage sans tête, depuis 246a7ae77 (relais, 03/12)",
+     "de": "D4 à 1280 : colonne météo en paysage sans tête, depuis 246a7ae77 (relais, 03/12)",
+     "es": "D4 à 1280 : colonne météo en paysage sans tête, depuis 246a7ae77 (relais, 03/12)"
+    }
+   ]
+  },
+  {
    "id": "pilote-meteo-carte-coupe",
    "app": "pilote",
    "label": {
@@ -4708,6 +5000,45 @@
      "de": "Flugplan: ein als „F205“ geschriebener Höhenwechsel wird von Eurocontrol abgelehnt (SYN101, ungültige Flugfläche in der Route)",
      "es": "Plan de vuelo: un cambio de nivel escrito «F205» es rechazado por Eurocontrol (SYN101, nivel inválido en la ruta)",
      "rank": 419
+    }
+   ]
+  },
+  {
+   "id": "pilote-procedures-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Procédures (règle de l'ergonome, 04",
+    "en": "Procédures (règle de l'ergonome, 04",
+    "de": "Procédures (règle de l'ergonome, 04",
+    "es": "Procédures (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0772",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Les lecteurs PDF prennent leur document dans l'EAD : le dépôt à la main devient le repli",
+     "en": "Les lecteurs PDF prennent leur document dans l'EAD : le dépôt à la main devient le repli",
+     "de": "Les lecteurs PDF prennent leur document dans l'EAD : le dépôt à la main devient le repli",
+     "es": "Les lecteurs PDF prennent leur document dans l'EAD : le dépôt à la main devient le repli"
+    },
+    {
+     "id": "SOG-0818",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Fiches de procédures hors du constructeur : lignes de page publiées (AeroDB ; ergonome, 04/12 ; ne retient ni B1 ni les trains en cours)",
+     "en": "Fiches de procédures hors du constructeur : lignes de page publiées (AeroDB ; ergonome, 04/12 ; ne retient ni B1 ni les trains en cours)",
+     "de": "Fiches de procédures hors du constructeur : lignes de page publiées (AeroDB ; ergonome, 04/12 ; ne retient ni B1 ni les trains en cours)",
+     "es": "Fiches de procédures hors du constructeur : lignes de page publiées (AeroDB ; ergonome, 04/12 ; ne retient ni B1 ni les trains en cours)"
+    },
+    {
+     "id": "SOG-0822",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Fiches « lues en partie » qui ont un tracé codé et positionné : écartées du tracé et de la distance (AeroDB + Frame, FAIT d'abord ; ergonome, 04/12 ; après B1)",
+     "en": "Fiches « lues en partie » qui ont un tracé codé et positionné : écartées du tracé et de la distance (AeroDB + Frame, FAIT d'abord ; ergonome, 04/12 ; après B1)",
+     "de": "Fiches « lues en partie » qui ont un tracé codé et positionné : écartées du tracé et de la distance (AeroDB + Frame, FAIT d'abord ; ergonome, 04/12 ; après B1)",
+     "es": "Fiches « lues en partie » qui ont un tracé codé et positionné : écartées du tracé et de la distance (AeroDB + Frame, FAIT d'abord ; ergonome, 04/12 ; après B1)"
     }
    ]
   },
@@ -4883,6 +5214,108 @@
      "es": "Los puntos de la ruta no aparecen en la lista de puntos",
      "milestone": "6.0.0-alpha.4",
      "rank": 114
+    }
+   ]
+  },
+  {
+   "id": "pilote-profil-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Profil (règle de l'ergonome, 04",
+    "en": "Profil (règle de l'ergonome, 04",
+    "de": "Profil (règle de l'ergonome, 04",
+    "es": "Profil (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0785",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Limites verticales : un seul écrivain d'écran pour toute la suite",
+     "en": "Limites verticales : un seul écrivain d'écran pour toute la suite",
+     "de": "Limites verticales : un seul écrivain d'écran pour toute la suite",
+     "es": "Limites verticales : un seul écrivain d'écran pour toute la suite"
+    },
+    {
+     "id": "SOG-0785",
+     "kind": "feature",
+     "state": "later",
+     "fr": "RÉDUITE (ergonome, 03/12, après la correction de BUGS sur SOG-0783)",
+     "en": "RÉDUITE (ergonome, 03/12, après la correction de BUGS sur SOG-0783)",
+     "de": "RÉDUITE (ergonome, 03/12, après la correction de BUGS sur SOG-0783)",
+     "es": "RÉDUITE (ergonome, 03/12, après la correction de BUGS sur SOG-0783)"
+    },
+    {
+     "id": "SOG-0790",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Profil d'une zone choisie : le nom deux fois, le bandeau du bas recouvre l'axe et coupe les limites (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "en": "Profil d'une zone choisie : le nom deux fois, le bandeau du bas recouvre l'axe et coupe les limites (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "de": "Profil d'une zone choisie : le nom deux fois, le bandeau du bas recouvre l'axe et coupe les limites (constat de l'ergonome, 03/12 ; existait avant le train 42)",
+     "es": "Profil d'une zone choisie : le nom deux fois, le bandeau du bas recouvre l'axe et coupe les limites (constat de l'ergonome, 03/12 ; existait avant le train 42)"
+    },
+    {
+     "id": "SOG-0792",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Le titre du volet du profil est coupé par « … » (constat de l'ergonome, 03/12, capture F391 expanded)",
+     "en": "Le titre du volet du profil est coupé par « … » (constat de l'ergonome, 03/12, capture F391 expanded)",
+     "de": "Le titre du volet du profil est coupé par « … » (constat de l'ergonome, 03/12, capture F391 expanded)",
+     "es": "Le titre du volet du profil est coupé par « … » (constat de l'ergonome, 03/12, capture F391 expanded)"
+    },
+    {
+     "id": "SOG-0796",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Une fenêtre d'altitude publiée (`between`) n'est jamais appliquée au profil (AeroDB ; relais, 03/12)",
+     "en": "Une fenêtre d'altitude publiée (`between`) n'est jamais appliquée au profil (AeroDB ; relais, 03/12)",
+     "de": "Une fenêtre d'altitude publiée (`between`) n'est jamais appliquée au profil (AeroDB ; relais, 03/12)",
+     "es": "Une fenêtre d'altitude publiée (`between`) n'est jamais appliquée au profil (AeroDB ; relais, 03/12)"
+    },
+    {
+     "id": "SOG-0800",
+     "kind": "feature",
+     "state": "later",
+     "fr": "La coupe perd un espace qui couvre la route sans avoir de sommet près d'elle (BUGS, shared/carto/vertical_profile.js:322 ; trouvé par Features, 03/12)",
+     "en": "La coupe perd un espace qui couvre la route sans avoir de sommet près d'elle (BUGS, shared/carto/vertical_profile.js:322 ; trouvé par Features, 03/12)",
+     "de": "La coupe perd un espace qui couvre la route sans avoir de sommet près d'elle (BUGS, shared/carto/vertical_profile.js:322 ; trouvé par Features, 03/12)",
+     "es": "La coupe perd un espace qui couvre la route sans avoir de sommet près d'elle (BUGS, shared/carto/vertical_profile.js:322 ; trouvé par Features, 03/12)"
+    },
+    {
+     "id": "SOG-0801",
+     "kind": "feature",
+     "state": "later",
+     "fr": "La coupe garde une zone D, R ou P de la surface à l'illimité (Features, lib/aero_symbols.js surfaceToCeiling ; ergonome, 04/12)",
+     "en": "La coupe garde une zone D, R ou P de la surface à l'illimité (Features, lib/aero_symbols.js surfaceToCeiling ; ergonome, 04/12)",
+     "de": "La coupe garde une zone D, R ou P de la surface à l'illimité (Features, lib/aero_symbols.js surfaceToCeiling ; ergonome, 04/12)",
+     "es": "La coupe garde une zone D, R ou P de la surface à l'illimité (Features, lib/aero_symbols.js surfaceToCeiling ; ergonome, 04/12)"
+    },
+    {
+     "id": "SOG-0802",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Copie V2 de la coupe : plafond vide « ? » et zones D/R/P (BUGS, shared/carto/vertical_profile.js ; ergonome, 04/12 ; après le train 47, sans urgence)",
+     "en": "Copie V2 de la coupe : plafond vide « ? » et zones D/R/P (BUGS, shared/carto/vertical_profile.js ; ergonome, 04/12 ; après le train 47, sans urgence)",
+     "de": "Copie V2 de la coupe : plafond vide « ? » et zones D/R/P (BUGS, shared/carto/vertical_profile.js ; ergonome, 04/12 ; après le train 47, sans urgence)",
+     "es": "Copie V2 de la coupe : plafond vide « ? » et zones D/R/P (BUGS, shared/carto/vertical_profile.js ; ergonome, 04/12 ; après le train 47, sans urgence)"
+    },
+    {
+     "id": "SOG-0813",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Sur la coupe, l'étiquette d'une zone R, D ou P perd sa lettre (Features, modules/maps ; ergonome, 04/12 ; hors du train 47)",
+     "en": "Sur la coupe, l'étiquette d'une zone R, D ou P perd sa lettre (Features, modules/maps ; ergonome, 04/12 ; hors du train 47)",
+     "de": "Sur la coupe, l'étiquette d'une zone R, D ou P perd sa lettre (Features, modules/maps ; ergonome, 04/12 ; hors du train 47)",
+     "es": "Sur la coupe, l'étiquette d'une zone R, D ou P perd sa lettre (Features, modules/maps ; ergonome, 04/12 ; hors du train 47)"
+    },
+    {
+     "id": "SOG-0815",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Voies : un niveau non lu s'écrit « SFC » ou « UNL » (coupe et bulle) (Features, modules/maps ; ergonome, 04/12 ; après SOG-0813, même fichier de la coupe)",
+     "en": "Voies : un niveau non lu s'écrit « SFC » ou « UNL » (coupe et bulle) (Features, modules/maps ; ergonome, 04/12 ; après SOG-0813, même fichier de la coupe)",
+     "de": "Voies : un niveau non lu s'écrit « SFC » ou « UNL » (coupe et bulle) (Features, modules/maps ; ergonome, 04/12 ; après SOG-0813, même fichier de la coupe)",
+     "es": "Voies : un niveau non lu s'écrit « SFC » ou « UNL » (coupe et bulle) (Features, modules/maps ; ergonome, 04/12 ; après SOG-0813, même fichier de la coupe)"
     }
    ]
   },
@@ -5063,6 +5496,72 @@
      "en": "Routes: four rules refused by Eurocontrol (EG2720, ED2173, LD3003, LD2098) are named nowhere — they cite the departure or arrival aerodrome and concern an unknown airspace",
      "de": "Routen: vier von Eurocontrol abgelehnte Regeln (EG2720, ED2173, LD3003, LD2098) werden nirgends genannt — sie nennen den Start- oder Zielflugplatz und betreffen einen unbekannten Luftraum",
      "es": "Rutas: cuatro reglas rechazadas por Eurocontrol (EG2720, ED2173, LD3003, LD2098) no se nombran en ningún sitio — citan el aeródromo de salida o de llegada y tratan de un espacio desconocido"
+    }
+   ]
+  },
+  {
+   "id": "pilote-route-regle-de-l-ergonome-04",
+   "app": "pilote",
+   "label": {
+    "fr": "Route (règle de l'ergonome, 04",
+    "en": "Route (règle de l'ergonome, 04",
+    "de": "Route (règle de l'ergonome, 04",
+    "es": "Route (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0771",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : le verdict RAD gardé avec une route enregistrée n'est jamais relu",
+     "en": "Carburant : le verdict RAD gardé avec une route enregistrée n'est jamais relu",
+     "de": "Carburant : le verdict RAD gardé avec une route enregistrée n'est jamais relu",
+     "es": "Carburant : le verdict RAD gardé avec une route enregistrée n'est jamais relu"
+    },
+    {
+     "id": "SOG-0778",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : le verdict gardé d'une route ne voit pas un changement de la BASE",
+     "en": "Carburant : le verdict gardé d'une route ne voit pas un changement de la BASE",
+     "de": "Carburant : le verdict gardé d'une route ne voit pas un changement de la BASE",
+     "es": "Carburant : le verdict gardé d'une route ne voit pas un changement de la BASE"
+    },
+    {
+     "id": "SOG-0779",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : la raison d'un niveau hors de la bande d'une voie n'a pas de code (texte du moteur en français dans toutes les langues)",
+     "en": "Carburant : la raison d'un niveau hors de la bande d'une voie n'a pas de code (texte du moteur en français dans toutes les langues)",
+     "de": "Carburant : la raison d'un niveau hors de la bande d'une voie n'a pas de code (texte du moteur en français dans toutes les langues)",
+     "es": "Carburant : la raison d'un niveau hors de la bande d'une voie n'a pas de code (texte du moteur en français dans toutes les langues)"
+    },
+    {
+     "id": "SOG-0787",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Ligne rouge d'un tronçon sous « Points » : texte brut du moteur, en français, dans les quatre langues (constat BUGS, 03/12)",
+     "en": "Ligne rouge d'un tronçon sous « Points » : texte brut du moteur, en français, dans les quatre langues (constat BUGS, 03/12)",
+     "de": "Ligne rouge d'un tronçon sous « Points » : texte brut du moteur, en français, dans les quatre langues (constat BUGS, 03/12)",
+     "es": "Ligne rouge d'un tronçon sous « Points » : texte brut du moteur, en français, dans les quatre langues (constat BUGS, 03/12)"
+    },
+    {
+     "id": "SOG-0795",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Contraintes de procédure hors bornes : le contrôle d'une route se perd (AeroDB, train 46 ; relais, 03/12)",
+     "en": "Contraintes de procédure hors bornes : le contrôle d'une route se perd (AeroDB, train 46 ; relais, 03/12)",
+     "de": "Contraintes de procédure hors bornes : le contrôle d'une route se perd (AeroDB, train 46 ; relais, 03/12)",
+     "es": "Contraintes de procédure hors bornes : le contrôle d'une route se perd (AeroDB, train 46 ; relais, 03/12)"
+    },
+    {
+     "id": "SOG-0805",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Une altitude d'aérodrome en entier géant fait encore perdre le contrôle de route (AeroDB, tools/route_engine/flight_profile.py:17 ; réserve de Sécurisation, 04/12 ; défaut antérieur, non bloquant, à prioriser par l'ergonome)",
+     "en": "Une altitude d'aérodrome en entier géant fait encore perdre le contrôle de route (AeroDB, tools/route_engine/flight_profile.py:17 ; réserve de Sécurisation, 04/12 ; défaut antérieur, non bloquant, à prioriser par l'ergonome)",
+     "de": "Une altitude d'aérodrome en entier géant fait encore perdre le contrôle de route (AeroDB, tools/route_engine/flight_profile.py:17 ; réserve de Sécurisation, 04/12 ; défaut antérieur, non bloquant, à prioriser par l'ergonome)",
+     "es": "Une altitude d'aérodrome en entier géant fait encore perdre le contrôle de route (AeroDB, tools/route_engine/flight_profile.py:17 ; réserve de Sécurisation, 04/12 ; défaut antérieur, non bloquant, à prioriser par l'ergonome)"
     }
    ]
   },
@@ -5383,8 +5882,7 @@
      "fr": "Routes : un calcul coupé par le garde-fou de 120 s rend un verdict qui dépend de la charge du poste",
      "en": "Routes : un calcul coupé par le garde-fou de 120 s rend un verdict qui dépend de la charge du poste",
      "de": "Routes : un calcul coupé par le garde-fou de 120 s rend un verdict qui dépend de la charge du poste",
-     "es": "Routes : un calcul coupé par le garde-fou de 120 s rend un verdict qui dépend de la charge du poste",
-     "test": true
+     "es": "Routes : un calcul coupé par le garde-fou de 120 s rend un verdict qui dépend de la charge du poste"
     }
    ]
   },
@@ -5807,7 +6305,7 @@
     {
      "id": "SOG-0727",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
      "en": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
      "de": "Performances P2 : profil des tâches longues de l'ouverture de Carburant et de Données",
@@ -5849,11 +6347,12 @@
     {
      "id": "SOG-0729",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
      "en": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
      "de": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
-     "es": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans"
+     "es": "Performances P4 : les aides Markdown chargées à l'ouverture des écrans",
+     "test": true
     }
    ]
   },
@@ -6895,6 +7394,27 @@
      "es": "Asignar una misión desde la V3 (gesto mínimo, línea legible por la V2)",
      "rank": 439,
      "test": true
+    }
+   ]
+  },
+  {
+   "id": "compagnie-missions-affectation-ecrivain-affectation-des-missions",
+   "app": "compagnie",
+   "label": {
+    "fr": "Missions ; affectation. **Écrivain :** Affectation des missions",
+    "en": "Missions ; affectation. **Écrivain :** Affectation des missions",
+    "de": "Missions ; affectation. **Écrivain :** Affectation des missions",
+    "es": "Missions ; affectation. **Écrivain :** Affectation des missions"
+   },
+   "items": [
+    {
+     "id": "SOG-0826",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Affectation V3 : « Déclarer ses disponibilités de la semaine » (rattachée à SOG-0099 ; ergonome, 04/12)",
+     "en": "Affectation V3 : « Déclarer ses disponibilités de la semaine » (rattachée à SOG-0099 ; ergonome, 04/12)",
+     "de": "Affectation V3 : « Déclarer ses disponibilités de la semaine » (rattachée à SOG-0099 ; ergonome, 04/12)",
+     "es": "Affectation V3 : « Déclarer ses disponibilités de la semaine » (rattachée à SOG-0099 ; ergonome, 04/12)"
     }
    ]
   },
@@ -7996,6 +8516,27 @@
    ]
   },
   {
+   "id": "compagnie-registre-signe-roles-compagnie",
+   "app": "compagnie",
+   "label": {
+    "fr": "registre signé ; rôles ; compagnie",
+    "en": "registre signé ; rôles ; compagnie",
+    "de": "registre signé ; rôles ; compagnie",
+    "es": "registre signé ; rôles ; compagnie"
+   },
+   "items": [
+    {
+     "id": "SOG-0759",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Registre signé des compagnies : conception (plus tard)",
+     "en": "Registre signé des compagnies : conception (plus tard)",
+     "de": "Registre signé des compagnies : conception (plus tard)",
+     "es": "Registre signé des compagnies : conception (plus tard)"
+    }
+   ]
+  },
+  {
    "id": "maintenance-aerodb-catalogue-etat-ecran-donnees",
    "app": "maintenance",
    "label": {
@@ -8190,6 +8731,108 @@
      "es": "Registro de matrículas: ¿cómo accede un teléfono emparejado, si no está publicado?",
      "rank": 347,
      "test": true
+    }
+   ]
+  },
+  {
+   "id": "maintenance-base-regle-de-l-ergonome-04",
+   "app": "maintenance",
+   "label": {
+    "fr": "Base (règle de l'ergonome, 04",
+    "en": "Base (règle de l'ergonome, 04",
+    "de": "Base (règle de l'ergonome, 04",
+    "es": "Base (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0765",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur",
+     "en": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur",
+     "de": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur",
+     "es": "Slovénie : lecteur candidat par paquet déposé (famille detached_package), repris du clone de l'utilisateur"
+    },
+    {
+     "id": "SOG-0777",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante",
+     "en": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante",
+     "de": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante",
+     "es": "Irlande : un poste qui a déjà l'édition en vigueur n'a pas le sens des voies avant l'édition suivante"
+    },
+    {
+     "id": "SOG-0781",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Lecteurs : garder l'unité publiée des bornes de colonne des voies",
+     "en": "Lecteurs : garder l'unité publiée des bornes de colonne des voies",
+     "de": "Lecteurs : garder l'unité publiée des bornes de colonne des voies",
+     "es": "Lecteurs : garder l'unité publiée des bornes de colonne des voies"
+    },
+    {
+     "id": "SOG-0783",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Espaces GeoJSON (NAV CANADA, UK Mil) : les remarques du fichier n'arrivent jamais dans la base",
+     "en": "Espaces GeoJSON (NAV CANADA, UK Mil) : les remarques du fichier n'arrivent jamais dans la base",
+     "de": "Espaces GeoJSON (NAV CANADA, UK Mil) : les remarques du fichier n'arrivent jamais dans la base",
+     "es": "Espaces GeoJSON (NAV CANADA, UK Mil) : les remarques du fichier n'arrivent jamais dans la base"
+    },
+    {
+     "id": "SOG-0784",
+     "kind": "feature",
+     "state": "later",
+     "fr": "parse_es_prose : l'expression d'en-tête coûte un temps cubique sur des espaces répétées",
+     "en": "parse_es_prose : l'expression d'en-tête coûte un temps cubique sur des espaces répétées",
+     "de": "parse_es_prose : l'expression d'en-tête coûte un temps cubique sur des espaces répétées",
+     "es": "parse_es_prose : l'expression d'en-tête coûte un temps cubique sur des espaces répétées"
+    },
+    {
+     "id": "SOG-0786",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Espaces des États-Unis : lire les remarques de la FAA (REMARKS, WKHR_RMK)",
+     "en": "Espaces des États-Unis : lire les remarques de la FAA (REMARKS, WKHR_RMK)",
+     "de": "Espaces des États-Unis : lire les remarques de la FAA (REMARKS, WKHR_RMK)",
+     "es": "Espaces des États-Unis : lire les remarques de la FAA (REMARKS, WKHR_RMK)"
+    },
+    {
+     "id": "SOG-0806",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Une borne cumulée par page pour les tracés de diagrammes (AeroDB, tools/vfr_circuit_vectors.py ; réserve de Sécurisation, 04/12 ; préalable au premier appelant du lecteur de circuits ou des attentes)",
+     "en": "Une borne cumulée par page pour les tracés de diagrammes (AeroDB, tools/vfr_circuit_vectors.py ; réserve de Sécurisation, 04/12 ; préalable au premier appelant du lecteur de circuits ou des attentes)",
+     "de": "Une borne cumulée par page pour les tracés de diagrammes (AeroDB, tools/vfr_circuit_vectors.py ; réserve de Sécurisation, 04/12 ; préalable au premier appelant du lecteur de circuits ou des attentes)",
+     "es": "Une borne cumulée par page pour les tracés de diagrammes (AeroDB, tools/vfr_circuit_vectors.py ; réserve de Sécurisation, 04/12 ; préalable au premier appelant du lecteur de circuits ou des attentes)"
+    },
+    {
+     "id": "SOG-0807",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Brancher les sections NIL ferait passer l'Italie à « fini » alors que ses points désignés restent à compléter (AeroDB, lot du branchement de table_sections ; ergonome, 04/12 : « si oui, c'est une fiche »)",
+     "en": "Brancher les sections NIL ferait passer l'Italie à « fini » alors que ses points désignés restent à compléter (AeroDB, lot du branchement de table_sections ; ergonome, 04/12 : « si oui, c'est une fiche »)",
+     "de": "Brancher les sections NIL ferait passer l'Italie à « fini » alors que ses points désignés restent à compléter (AeroDB, lot du branchement de table_sections ; ergonome, 04/12 : « si oui, c'est une fiche »)",
+     "es": "Brancher les sections NIL ferait passer l'Italie à « fini » alors que ses points désignés restent à compléter (AeroDB, lot du branchement de table_sections ; ergonome, 04/12 : « si oui, c'est une fiche »)"
+    },
+    {
+     "id": "SOG-0809",
+     "kind": "feature",
+     "state": "later",
+     "fr": "spaced_point_cells.identify trop lent sur des lignes courtes (AeroDB, tools/aip/spaced_point_cells.py ; réserve de Sécurisation, 04/12 ; préalable au premier profil ou appelant)",
+     "en": "spaced_point_cells.identify trop lent sur des lignes courtes (AeroDB, tools/aip/spaced_point_cells.py ; réserve de Sécurisation, 04/12 ; préalable au premier profil ou appelant)",
+     "de": "spaced_point_cells.identify trop lent sur des lignes courtes (AeroDB, tools/aip/spaced_point_cells.py ; réserve de Sécurisation, 04/12 ; préalable au premier profil ou appelant)",
+     "es": "spaced_point_cells.identify trop lent sur des lignes courtes (AeroDB, tools/aip/spaced_point_cells.py ; réserve de Sécurisation, 04/12 ; préalable au premier profil ou appelant)"
+    },
+    {
+     "id": "SOG-0810",
+     "kind": "feature",
+     "state": "later",
+     "fr": "native_columns._anchor est quadratique sur les mots homonymes d'un point (AeroDB, tools/aip ; réserve de Sécurisation, 04/12 ; défaut antérieur, sert aussi des lecteurs branchés)",
+     "en": "native_columns._anchor est quadratique sur les mots homonymes d'un point (AeroDB, tools/aip ; réserve de Sécurisation, 04/12 ; défaut antérieur, sert aussi des lecteurs branchés)",
+     "de": "native_columns._anchor est quadratique sur les mots homonymes d'un point (AeroDB, tools/aip ; réserve de Sécurisation, 04/12 ; défaut antérieur, sert aussi des lecteurs branchés)",
+     "es": "native_columns._anchor est quadratique sur les mots homonymes d'un point (AeroDB, tools/aip ; réserve de Sécurisation, 04/12 ; défaut antérieur, sert aussi des lecteurs branchés)"
     }
    ]
   },
@@ -8752,6 +9395,36 @@
    ]
   },
   {
+   "id": "maintenance-cadre-regle-de-l-ergonome-04",
+   "app": "maintenance",
+   "label": {
+    "fr": "Cadre (règle de l'ergonome, 04",
+    "en": "Cadre (règle de l'ergonome, 04",
+    "de": "Cadre (règle de l'ergonome, 04",
+    "es": "Cadre (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0788",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Les textes composés sans code (ergonome, 03/12 ; élargie le même jour)",
+     "en": "Les textes composés sans code (ergonome, 03/12 ; élargie le même jour)",
+     "de": "Les textes composés sans code (ergonome, 03/12 ; élargie le même jour)",
+     "es": "Les textes composés sans code (ergonome, 03/12 ; élargie le même jour)"
+    },
+    {
+     "id": "SOG-0828",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Messages bruts d'exception montrés à l'écran sur des lectures (signalé par Frame, 04/12)",
+     "en": "Messages bruts d'exception montrés à l'écran sur des lectures (signalé par Frame, 04/12)",
+     "de": "Messages bruts d'exception montrés à l'écran sur des lectures (signalé par Frame, 04/12)",
+     "es": "Messages bruts d'exception montrés à l'écran sur des lectures (signalé par Frame, 04/12)"
+    }
+   ]
+  },
+  {
    "id": "maintenance-cadre-carte",
    "app": "maintenance",
    "label": {
@@ -9264,7 +9937,7 @@
     {
      "id": "SOG-0606",
      "kind": "bug",
-     "state": "doing",
+     "state": "done",
      "fr": "Écran : le texte brut d'une erreur du navigateur s'affiche au pilote (« Mission non enregistrée : quota exceeded »)",
      "en": "Écran : le texte brut d'une erreur du navigateur s'affiche au pilote (« Mission non enregistrée : quota exceeded »)",
      "de": "Écran : le texte brut d'une erreur du navigateur s'affiche au pilote (« Mission non enregistrée : quota exceeded »)",
@@ -10248,6 +10921,153 @@
    ]
   },
   {
+   "id": "maintenance-donnees-regle-de-l-ergonome-04",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données (règle de l'ergonome, 04",
+    "en": "Données (règle de l'ergonome, 04",
+    "de": "Données (règle de l'ergonome, 04",
+    "es": "Données (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0766",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)",
+     "en": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)",
+     "de": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)",
+     "es": "Données : un dépôt refusé laisse sa trace sur la fiche (tous les lecteurs à sens obligatoire)"
+    },
+    {
+     "id": "SOG-0773",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part",
+     "en": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part",
+     "de": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part",
+     "es": "Données : un fichier d'une source personnelle sur le poste, sans la coche, n'est signalé nulle part"
+    },
+    {
+     "id": "SOG-0774",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
+     "en": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
+     "de": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base",
+     "es": "Données, écran général : « Base construite : {n} zone(s) » se lit comme l'état de la base"
+    },
+    {
+     "id": "SOG-0775",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
+     "en": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
+     "de": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens",
+     "es": "Données, en-tête « Votre base » : le séparateur orphelin dès trois liens"
+    },
+    {
+     "id": "SOG-0776",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
+     "en": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
+     "de": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte",
+     "es": "Données, fin d'opération : un nom de pays au lieu d'un code, et une réouverture courte"
+    },
+    {
+     "id": "SOG-0780",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : reader_progress.json lu au montage alors que la vue par défaut est « Données »",
+     "en": "Données : reader_progress.json lu au montage alors que la vue par défaut est « Données »",
+     "de": "Données : reader_progress.json lu au montage alors que la vue par défaut est « Données »",
+     "es": "Données : reader_progress.json lu au montage alors que la vue par défaut est « Données »"
+    },
+    {
+     "id": "SOG-0791",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Cinq lignes de gain offertes à des pays construits sur une autre source (constat d'AeroDB, direction de l'ergonome, 03/12)",
+     "en": "Cinq lignes de gain offertes à des pays construits sur une autre source (constat d'AeroDB, direction de l'ergonome, 03/12)",
+     "de": "Cinq lignes de gain offertes à des pays construits sur une autre source (constat d'AeroDB, direction de l'ergonome, 03/12)",
+     "es": "Cinq lignes de gain offertes à des pays construits sur une autre source (constat d'AeroDB, direction de l'ergonome, 03/12)"
+    },
+    {
+     "id": "SOG-0808",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
+     "en": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
+     "de": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)",
+     "es": "Le « howto » de la Lituanie est périmé (BUGS, shared/aero_zones.js ; ergonome, 04/12 ; hors du lot de la Hongrie, sans urgence)"
+    },
+    {
+     "id": "SOG-0811",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
+     "en": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
+     "de": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)",
+     "es": "Données sans lanceur : « Aucune source de fichier n'est connue pour ce pays » contredit l'écran « Sources » (BUGS, modules/data ; ergonome, 04/12 ; hors lot, sans urgence)"
+    },
+    {
+     "id": "SOG-0812",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
+     "en": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
+     "de": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)",
+     "es": "Fiche d'un pays dans Données : promesses sans préalable et « ? seulement » (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0808 et SOG-0811, sans urgence)"
+    },
+    {
+     "id": "SOG-0819",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : la fiche d'une zone (NAT) dit « ce pays » (BUGS, modules/data ; ergonome, 04/12 ; ne presse pas, après sa file)",
+     "en": "Données : la fiche d'une zone (NAT) dit « ce pays » (BUGS, modules/data ; ergonome, 04/12 ; ne presse pas, après sa file)",
+     "de": "Données : la fiche d'une zone (NAT) dit « ce pays » (BUGS, modules/data ; ergonome, 04/12 ; ne presse pas, après sa file)",
+     "es": "Données : la fiche d'une zone (NAT) dit « ce pays » (BUGS, modules/data ; ergonome, 04/12 ; ne presse pas, après sa file)"
+    },
+    {
+     "id": "SOG-0820",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : avant une connexion à l'EAD, la fiche d'un pays dit ce que le bouton lira (BUGS, modules/data ; ergonome, 04/12 ; avant SOG-0819)",
+     "en": "Données : avant une connexion à l'EAD, la fiche d'un pays dit ce que le bouton lira (BUGS, modules/data ; ergonome, 04/12 ; avant SOG-0819)",
+     "de": "Données : avant une connexion à l'EAD, la fiche d'un pays dit ce que le bouton lira (BUGS, modules/data ; ergonome, 04/12 ; avant SOG-0819)",
+     "es": "Données : avant une connexion à l'EAD, la fiche d'un pays dit ce que le bouton lira (BUGS, modules/data ; ergonome, 04/12 ; avant SOG-0819)"
+    },
+    {
+     "id": "SOG-0823",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : la conclusion d'une opération et la pastille d'une fiche lisent le même état (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0820)",
+     "en": "Données : la conclusion d'une opération et la pastille d'une fiche lisent le même état (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0820)",
+     "de": "Données : la conclusion d'une opération et la pastille d'une fiche lisent le même état (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0820)",
+     "es": "Données : la conclusion d'une opération et la pastille d'une fiche lisent le même état (BUGS, modules/data ; ergonome, 04/12 ; après SOG-0820)"
+    },
+    {
+     "id": "SOG-0824",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : « Mettre à jour ce pays » promet l'EAD et ne le lit pas (BUGS, modules/data ; signalé 04/12 ; question à l'utilisateur)",
+     "en": "Données : « Mettre à jour ce pays » promet l'EAD et ne le lit pas (BUGS, modules/data ; signalé 04/12 ; question à l'utilisateur)",
+     "de": "Données : « Mettre à jour ce pays » promet l'EAD et ne le lit pas (BUGS, modules/data ; signalé 04/12 ; question à l'utilisateur)",
+     "es": "Données : « Mettre à jour ce pays » promet l'EAD et ne le lit pas (BUGS, modules/data ; signalé 04/12 ; question à l'utilisateur)"
+    },
+    {
+     "id": "SOG-0825",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données, sécurité : le geste « Lire avec l’EAD » n'a ni les bornes ni la suspension de 24 h de « Mettre à jour » (signalé par BUGS 04/12 ; avis de Sécurisation demandé)",
+     "en": "Données, sécurité : le geste « Lire avec l’EAD » n'a ni les bornes ni la suspension de 24 h de « Mettre à jour » (signalé par BUGS 04/12 ; avis de Sécurisation demandé)",
+     "de": "Données, sécurité : le geste « Lire avec l’EAD » n'a ni les bornes ni la suspension de 24 h de « Mettre à jour » (signalé par BUGS 04/12 ; avis de Sécurisation demandé)",
+     "es": "Données, sécurité : le geste « Lire avec l’EAD » n'a ni les bornes ni la suspension de 24 h de « Mettre à jour » (signalé par BUGS 04/12 ; avis de Sécurisation demandé)"
+    }
+   ]
+  },
+  {
    "id": "maintenance-donnees-aerodb",
    "app": "maintenance",
    "label": {
@@ -10287,6 +11107,27 @@
      "de": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
      "es": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
      "rank": 269
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-ead-fiche-d-un-pays",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; EAD ; fiche d'un pays",
+    "en": "Données ; EAD ; fiche d'un pays",
+    "de": "Données ; EAD ; fiche d'un pays",
+    "es": "Données ; EAD ; fiche d'un pays"
+   },
+   "items": [
+    {
+     "id": "SOG-0764",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Données : la fiche d'un État pris par l'EAD dit ses points et ses voies (NIL prouvé, sections non lues), et un seul mot pour ce qui est pris",
+     "en": "Données : la fiche d'un État pris par l'EAD dit ses points et ses voies (NIL prouvé, sections non lues), et un seul mot pour ce qui est pris",
+     "de": "Données : la fiche d'un État pris par l'EAD dit ses points et ses voies (NIL prouvé, sections non lues), et un seul mot pour ce qui est pris",
+     "es": "Données : la fiche d'un État pris par l'EAD dit ses points et ses voies (NIL prouvé, sections non lues), et un seul mot pour ce qui est pris"
     }
    ]
   },
@@ -10369,11 +11210,12 @@
     {
      "id": "SOG-0711",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Données : un geste refusé quand le poste est occupé est perdu",
      "en": "Données : un geste refusé quand le poste est occupé est perdu",
      "de": "Données : un geste refusé quand le poste est occupé est perdu",
-     "es": "Données : un geste refusé quand le poste est occupé est perdu"
+     "es": "Données : un geste refusé quand le poste est occupé est perdu",
+     "test": true
     }
    ]
   },
@@ -10417,6 +11259,27 @@
      "en": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main",
      "de": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main",
      "es": "Les pages ENR des États par la chaîne EAD du lanceur, au lieu d'un dépôt à la main"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-construction-de-la-base-sia",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; construction de la base ; SIA",
+    "en": "Données ; construction de la base ; SIA",
+    "de": "Données ; construction de la base ; SIA",
+    "es": "Données ; construction de la base ; SIA"
+   },
+   "items": [
+    {
+     "id": "SOG-0762",
+     "kind": "bug",
+     "state": "doing",
+     "fr": "Données : un fichier du SIA au nom en minuscules est daté par le lanceur, puis refusé ou ignoré par la page de construction",
+     "en": "Données : un fichier du SIA au nom en minuscules est daté par le lanceur, puis refusé ou ignoré par la page de construction",
+     "de": "Données : un fichier du SIA au nom en minuscules est daté par le lanceur, puis refusé ou ignoré par la page de construction",
+     "es": "Données : un fichier du SIA au nom en minuscules est daté par le lanceur, puis refusé ou ignoré par la page de construction"
     }
    ]
   },
@@ -11945,6 +12808,48 @@
    ]
   },
   {
+   "id": "maintenance-zones-regle-de-l-ergonome-04",
+   "app": "maintenance",
+   "label": {
+    "fr": "Zones (règle de l'ergonome, 04",
+    "en": "Zones (règle de l'ergonome, 04",
+    "de": "Zones (règle de l'ergonome, 04",
+    "es": "Zones (règle de l'ergonome, 04"
+   },
+   "items": [
+    {
+     "id": "SOG-0782",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)",
+     "en": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)",
+     "de": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)",
+     "es": "Périmètre : les types « Espaces » et « Zones P R D » deviennent mesurés (registre, preuves, deux calques)"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-banc-d-essai-lanceur",
+   "app": "maintenance",
+   "label": {
+    "fr": "banc d'essai ; lanceur",
+    "en": "banc d'essai ; lanceur",
+    "de": "banc d'essai ; lanceur",
+    "es": "banc d'essai ; lanceur"
+   },
+   "items": [
+    {
+     "id": "SOG-0757",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Banc d'essai : un lanceur d'essai ne doit jamais pouvoir interroger le X-Plane du poste",
+     "en": "Banc d'essai : un lanceur d'essai ne doit jamais pouvoir interroger le X-Plane du poste",
+     "de": "Banc d'essai : un lanceur d'essai ne doit jamais pouvoir interroger le X-Plane du poste",
+     "es": "Banc d'essai : un lanceur d'essai ne doit jamais pouvoir interroger le X-Plane du poste"
+    }
+   ]
+  },
+  {
    "id": "maintenance-base-carte-synchronisation",
    "app": "maintenance",
    "label": {
@@ -11980,11 +12885,12 @@
     {
      "id": "SOG-0748",
      "kind": "bug",
-     "state": "planned",
+     "state": "done",
      "fr": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
      "en": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
      "de": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
-     "es": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)"
+     "es": "Routes : une source officielle qui ne lit pas le sens des voies n'éteint pas le repli X-Plane (préalable aux lots A à C)",
+     "test": true
     }
    ]
   },
@@ -12079,6 +12985,27 @@
      "en": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur",
      "de": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur",
      "es": "Routes : une édition nouvelle qui perd une part de ses routes est dite avant de remplacer celle en vigueur"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-bases-sources",
+   "app": "maintenance",
+   "label": {
+    "fr": "bases ; sources",
+    "en": "bases ; sources",
+    "de": "bases ; sources",
+    "es": "bases ; sources"
+   },
+   "items": [
+    {
+     "id": "SOG-0755",
+     "kind": "bug",
+     "state": "planned",
+     "fr": "Bases : une zone qui garde deux éditions datées d'une même source écrit chaque tronçon deux fois (généraliser le filtre de SOG-0740)",
+     "en": "Bases : une zone qui garde deux éditions datées d'une même source écrit chaque tronçon deux fois (généraliser le filtre de SOG-0740)",
+     "de": "Bases : une zone qui garde deux éditions datées d'une même source écrit chaque tronçon deux fois (généraliser le filtre de SOG-0740)",
+     "es": "Bases : une zone qui garde deux éditions datées d'une même source écrit chaque tronçon deux fois (généraliser le filtre de SOG-0740)"
     }
    ]
   },
@@ -12201,11 +13128,12 @@
     {
      "id": "SOG-0693",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Signaler : coller une image dans la fenêtre d'ajout",
      "en": "Signaler : coller une image dans la fenêtre d'ajout",
      "de": "Signaler : coller une image dans la fenêtre d'ajout",
-     "es": "Signaler : coller une image dans la fenêtre d'ajout"
+     "es": "Signaler : coller une image dans la fenêtre d'ajout",
+     "test": true
     }
    ]
   },
@@ -13583,6 +14511,9 @@
   "SIG-091cf7d2c6": {
    "fiche": "SOG-0214"
   },
+  "SIG-09ba81575a": {
+   "fiche": "SOG-0761"
+  },
   "SIG-0a6b49a578": {
    "fiche": "SOG-0473"
   },
@@ -13628,6 +14559,9 @@
   "SIG-247671f519": {
    "fiche": "SOG-0343"
   },
+  "SIG-299a7f9bd4": {
+   "fiche": "SOG-0760"
+  },
   "SIG-29ccba7848": {
    "fiche": "SOG-0714"
   },
@@ -13666,6 +14600,9 @@
   },
   "SIG-407e2a8cb6": {
    "fiche": "SOG-0361"
+  },
+  "SIG-424985f9a0": {
+   "fiche": "SOG-0756"
   },
   "SIG-434254a246": {
    "fiche": "SOG-0369"
