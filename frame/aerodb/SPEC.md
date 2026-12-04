@@ -1519,6 +1519,10 @@ C1: at most eight headings per context label across the supplied pages, counted 
 
 C2: the OCR child itself refuses more than 7000000 rendered pixels, both before rendering the predicted dimensions and after receiving the actual image, before OCR array/inference. It does not silently lower the existing source scale. Entry-point counterexamples prove acceptance at the ceiling and refusal of a formerly accepted nine-million-pixel page; optional libraries are stubbed for this lightweight bound test. No guard or acquisition caller changes.
 
+### Ruled-grid extraction child (`pdf_grid_child`)
+
+C10: before find_tables the child bounds edges to 20000 and the product of distinct horizontal/vertical positions rounded to one point to 10000; malformed/nonfinite positions refuse. Tests exercise the child entry point with the exact product ceiling and previously accepted over-limit geometry, proving refusal before table finding. The child retains its four-page batch, 50000-character page and max_chars output limits. This relivers the child only: no guard caller or production acquisition is wired.
+
 That refusal alone ends the child with the fixed exit code 23, which `pdf_guard` turns into the fixed phrase « page trop grande pour la lecture optique » (reason `failed`, the closed list of
 reasons is unchanged). Any other stop keeps the general phrase, and nothing that the child writes is read for it. An A3 page stays refused. No screen shows the phrase yet (the child has no
 caller): its translation comes with the branching (case K1332).
