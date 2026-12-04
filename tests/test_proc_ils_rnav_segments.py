@@ -24,7 +24,7 @@ class IlsSegments(unittest.TestCase):
         r=R.read(rows);self.assertEqual(r['warnings'],[]);self.assertEqual(len(r['tables']),1);return r['tables'][0]
     def test_detect_and_read_are_pure_author_row_contracts(self):
         rows=fixture();before=copy.deepcopy(rows);self.assertTrue(R.detect(rows));t=self.one(rows);self.assertEqual(rows,before)
-        self.assertEqual((t['kind'],t['name'],t['runways']),('APP','ILS RWY 36',['36']));self.assertEqual([p['seq'] for p in t['legs']],[1,2,3,4]);self.assertEqual(t['legs'][0]['alt'],dict(type='min',ft=4800));self.assertEqual(t['legs'][1]['true'],0);self.assertEqual(t['legs'][1]['kt'],180)
+        self.assertEqual((t['kind'],t['name'],t['runways']),('APP','ILS RWY 36',['36']));self.assertTrue(all('seq' not in p for p in t['legs']));self.assertEqual(t['legs'][0]['alt'],dict(type='min',ft=4800));self.assertEqual(t['legs'][1]['true'],0);self.assertEqual(t['legs'][1]['kt'],180)
     def test_two_segments_do_not_invent_threshold_or_final_path(self):
         t=self.one(fixture());self.assertNotIn('RW36',[p['id'] for p in t['legs']]);self.assertFalse(t['chart_data']['uncodedFinal']['geometryRead']);self.assertIn('final-path',t['partial']['unread']);self.assertNotIn('gap',t['legs'][1]);self.assertTrue(t['legs'][2]['gap']);self.assertEqual(t['legs'][2]['phase'],'missed');self.assertEqual(t['legs'][3]['phase'],'missed')
     def test_common_record_keeps_gap_phase_source_and_unknown_positions(self):
@@ -60,7 +60,7 @@ class IlsSegments(unittest.TestCase):
         t=self.one(fixture());self.assertEqual(t['legs'][0]['alt']['ft'],4800);self.assertIn('+ 4 8 00',t['chart_data']['initialCoding']['sourceRows'][5])
         rows=[r.replace('+ 4 8 00','+ 4 8 00 ATC') for r in fixture()];self.assertEqual(R.read(rows)['tables'],[])
     def test_unqualified_constraints_remain_unknown_but_retained(self):
-        rows=[r.replace('+3200','3200').replace('180 - RNAV','@180 - RNAV') for r in fixture()];t=self.one(rows);self.assertIsNone(t['legs'][1]['alt']);self.assertIsNone(t['legs'][1]['kt']);self.assertEqual(t['chart_data']['initialCoding']['codingCells'][1]['publishedAltitude'],'3200')
+        rows=[r.replace('+3200','3200').replace('180 - RNAV','@180 - RNAV') for r in fixture()];v=R.read(rows);t=v['tables'][0];self.assertEqual(len(v['warnings']),2);self.assertIn('cells',t['partial']['unread']);self.assertIsNone(t['legs'][1]['alt']);self.assertIsNone(t['legs'][1]['kt']);self.assertEqual(t['chart_data']['initialCoding']['codingCells'][1]['publishedAltitude'],'3200')
     def test_orphan_or_duplicate_true_course_is_not_borrowed(self):
         rows=fixture();rows.insert(9,'(000.0)');self.assertEqual(R.read(rows)['tables'],[])
         rows=fixture();rows.insert(2,'(000.0)');self.assertEqual(R.read(rows)['tables'],[])
@@ -71,7 +71,9 @@ class IlsSegments(unittest.TestCase):
     def test_missing_fix_on_published_missed_altitude_leg_stays_null(self):
         rows=[r.replace('010 CF ZENAC','010 CA -') for r in fixture()];t=self.one(rows);self.assertIsNone(t['legs'][2]['id']);self.assertIsNone(t['legs'][2]['lat']);self.assertTrue(t['legs'][2]['gap'])
     def test_bounds_and_malformed_inputs(self):
-        for rows in (None,{},[None],['x']*10001,['x'*1000001]):self.assertFalse(R.detect(rows));self.assertEqual(R.read(rows)['tables'],[])
+        for rows in (None,{},[None],['x']*10001,['x'*1000001]):
+            self.assertFalse(R.detect(rows))
+            with self.assertRaises(ValueError):R.read(rows)
     def test_registry_and_fixture_provenance(self):
         self.assertEqual(B.register_problems(),[]);self.assertEqual(B.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[]);self.assertFalse(any('ils-rnav-segments' in e['layouts'] for e in B.READERS));self.assertNotIn('ils-rnav-segments',[e.name for e in L.LAYOUTS])
 

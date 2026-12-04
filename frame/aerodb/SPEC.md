@@ -1440,3 +1440,7 @@ Serial coding is bounded to 10000 rows, 1000000 input/output characters and 256 
 ### Named serial RNP coding (`proc_named_rnp`)
 
 Named RNP coding returns only the procedure layout shape, with no leg sequence field; direct coding without an appendix supplies no positions. Input is bounded to 10000 rows/1000000 characters, 128 titles and output to 1000000 exact JSON characters. Recognised rejected branches enter the bounded refused list, including any coding resumed after Remark or a holding terminator. Printed untyped constraints keep scoped warnings and table-local cells. Refusals expose fixed reader-owned messages, never exception/library text. Invented tests cover successful typing, missing positions, truncation refusal, warning/refused propagation and exact output limits.
+
+### Serial RNAV/ILS segments (`proc_ils_rnav_segments`)
+
+RNAV/ILS segment reading returns the exact procedure shape without seq, status or completeness keys. Input uses the serial helper bounds; output is bounded to 1000000 exact JSON characters, repeated source text included. Printed untyped constraints warn and mark local cells. A recognised rejected segment page enters refused with fixed reader-owned messages, never library text. Resumed coding after Remark/holding refuses the branch; the uncoded final remains an explicit gap. Without an appendix positions remain unknown. Invented tests cover these refusals, common records, gap geometry and exact output limits.
