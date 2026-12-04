@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Author readers: a bound on the attributes of the AIXM files, and one layout policy for the procedure tests** (AeroDB, cases K1335, K1339 and K1399) — nothing is branched.
 - Fix Italian author tests (Q-0218): use one shared planned/unapproved layout policy with the delivery contract. Keep register consistency, fixture provenance and reader checks while allowing named-rnp and ils-rnav-segments to be registered by their owner.
 - Fix aip_aixm_snapshot (Q-0217): reject more than 64 raw attributes, namespace declarations included, before constructing the namespace-expanding parser. Prove the exact joint limit and refusal of many prefixed attributes on invented XML.
 - **Author readers: the common coding grid is held by its own tests** (AeroDB, cases K1375 and K1378) — its test page is invented anew; nothing calls the reader.
