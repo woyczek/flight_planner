@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Aircraft: its styles read the design's tokens** (SOG-0117; `modules/aircraft/module.js`): the 44 px targets read `--sog-touch`, the chosen suggestion `--sog-row-on-bg` / `--sog-row-on-mark`. Nothing changes on screen (48 captures, standard, field and cupertino, 390 / 1280, day / night, identical).
 - **Report: « PDF / Imprimer »** (SOG-0827, case G23; `modules/report/module.js`) — the browser's print of the report alone: the three
   steps with their filled fields, A4 portrait, black on white in every design, nothing downloaded. The heading says the company
   (« Compte rendu pour {a} ») and the number, or « Brouillon »; the date is written by the frame (« 04/12/2026 »); fuel and freight
