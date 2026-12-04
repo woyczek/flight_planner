@@ -27,6 +27,7 @@ TABLE = {
     'rowtype_package': ('aip.readers.rowtype_package', 'v1-package'),      # the eAIP pages whose rows say their type in an attribute (Norway, SOG-0744 lot C)
     'fra_points': ('aip.readers.fra_points', 'v1-package'),      # a State whose route sections are published NIL and whose ENR 4.4 gives designated points (Lithuania, SOG-0745 lot D)
     'interleaved_rnav': ('aip.readers.interleaved_rnav', 'v1'),      # Czech and Slovak ENR 3.2: interleaved RNAV endpoints and own leg rows, published series columns (SOG-0745 / the user's branch v3-central-enr, K860-K879)
+    'marked_sections': ('aip.readers.marked_sections', 'v1'),      # the marked RNAV pages with explicit NIL supplements (a delivery of the user): no profile names it; its wiring waits for the capture of several documents
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 

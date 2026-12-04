@@ -12,6 +12,8 @@ Rules covered
     cases take the author's files as he wrote them, and what he adds to them later).
   * K1315 the source vector traces of a VFR chart (`tools/vfr_source_traces.py`, nothing registers it) and the reference line of its invented page.
   * K1327 the Hungarian profile of FRA points (`frame/aerodb/sources/hungarocontrol.json`) on its invented pages.
+  * K1328 the RNAV pages with explicit NIL sections (`tools/aip/readers/marked_sections.py`, no profile names it); K1329 the raw cells of the points of an
+    ENR 4.4 (`tools/aip/spaced_point_cells.py`, nothing registers it).
 """
 import re
 import shutil
@@ -111,3 +113,15 @@ def ka10(c):
       tags=('airways-readers', 'author-tests'), rule='SPEC, « Headed NIL/FRA source profile (hungarocontrol) »; § 5 octies, « Tests »; invented pages only: the reading of the real edition stays the user\'s gesture')
 def ka11(c):
     run(c, 'test_hungarocontrol_profile.py', 12)
+
+
+@case('K1328', 'Author tests, as written: marked RNAV pages with explicit NIL supplements (no profile names the family)', 'K', static=True,
+      tags=('airways-readers', 'author-tests'), rule='SPEC § 5 octies, « Marked RNAV tables with explicit NIL supplements »; invented pages only')
+def ka_marked_sections(c):
+    run(c, 'test_marked_sections.py', 29)
+
+
+@case('K1329', 'Author tests, as written: the raw cells of the five-letter points of an ENR 4.4 (nothing registers it: no reader of points names it)', 'K', static=True,
+      tags=('airways-readers', 'author-tests'), rule='SPEC § 5 octies, « Spaced point cells and referenced datum qualification »; invented pages only')
+def ka_point_cells(c):
+    run(c, 'test_spaced_point_cells.py', 30)
