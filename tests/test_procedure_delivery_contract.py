@@ -1,4 +1,4 @@
-"""Author-only examples: production detection and country readers stay upstream."""
+"""Author examples and planned integration policy; no production wiring here."""
 import json
 from pathlib import Path
 import sys
@@ -15,7 +15,8 @@ import proc_departure_constraints as D
 from proc_it_es import parse_es_prose
 
 AUTHOR_FIXTURES=ROOT/'tests/fixtures/procedure_authors'
-AUTHOR_LAYOUTS=('inline-serial','significant-star','named-rnp','ils-rnav-segments','rnp-star-rows')
+AUTHOR_LAYOUTS=('inline-serial','rnp-star-rows')
+PLANNED_LAYOUTS=('significant-star','named-rnp','ils-rnav-segments')
 
 class DeliveryContract(unittest.TestCase):
     def rows(self,relative):return (AUTHOR_FIXTURES/relative).read_text(encoding='utf-8').splitlines()
@@ -32,18 +33,35 @@ class DeliveryContract(unittest.TestCase):
                 self.assertEqual(len(procedures),len(parsed['tables']))
                 for p in procedures:
                     self.assertTrue(all(k in p for k in ('id','icao','kind','name','runways','transition','points','source','status')));self.assertIn(p['status'],('check','doubt'));self.assertTrue(set(G.codes_of(p))<=set(G.DOUBT_CODES))
+    def assert_layout_policy(self,layouts,readers):
+        self.assertFalse(set(AUTHOR_LAYOUTS)&{e.name for e in layouts})
+        self.assertFalse(any(set(AUTHOR_LAYOUTS)&set(e['layouts']) for e in readers))
     def test_registry_is_unchanged_and_author_fixture_references_are_valid(self):
         self.assertEqual(R.register_problems(),[]);self.assertEqual(R.fixture_problems(str(ROOT/'tests/v3/fixtures/procedure_readers')),[])
         folders=tuple(p.name for p in AUTHOR_FIXTURES.iterdir() if p.is_dir())
         self.assertEqual(R.fixture_problems(AUTHOR_FIXTURES,readers=[{'fixtures':folders}]),[])
-        self.assertFalse(set(AUTHOR_LAYOUTS)&{e.name for e in L.LAYOUTS})
-        self.assertFalse(any(set(AUTHOR_LAYOUTS)&set(e['layouts']) for e in R.READERS))
+        self.assert_layout_policy(L.LAYOUTS,R.READERS)
     def test_uncoded_paths_do_not_trigger_a_private_geometry_policy(self):
         p={'id':'ZZZZ.STAR.TEST.RWALL','name':'TEST','points':[{'id':'ZENAA','leg':None,'lat':None,'lon':None},{'id':'ZENAB','leg':None,'lat':None,'lon':None}],'status':'check'}
         G.review(p,G.REQUIRED);self.assertEqual(p['status'],'check');self.assertEqual(G.check_legs(G.legs_of(p['points']))['compared'],0)
-    def test_spanish_production_reader_has_not_been_replaced(self):
-        self.assertIs(L.BY_NAME['es-prose'].read,parse_es_prose)
-        rows=self.rows('es/constraints.rows.txt');self.assertEqual(L.read_page('es-prose',rows),parse_es_prose(rows));self.assertNotIn('departureConstraints',L.read_page('es-prose',rows)['tables'][0]['chart_data'])
+    def assert_spanish_reader_policy(self):
+        entry=L.BY_NAME['es-prose'];self.assertIn(entry.read,(parse_es_prose,D.read))
+        rows=self.rows('es/constraints.rows.txt');parsed=L.read_page('es-prose',rows);self.assertEqual(parsed,entry.read(rows))
+        if entry.read is D.read:
+            self.assertTrue(parsed['warnings']);self.assertTrue(all('departureConstraints' in t['chart_data'] for t in parsed['tables']))
+        else:self.assertNotIn('departureConstraints',parsed['tables'][0]['chart_data'])
+    def test_spanish_production_reader_accepts_legacy_or_planned_enrichment(self):
+        self.assert_spanish_reader_policy()
+    def test_planned_spanish_reader_passes_and_unrelated_replacement_refuses(self):
+        for reader in (parse_es_prose,D.read):
+            with patch.dict(L.BY_NAME,{'es-prose':L.Layout('es-prose',lambda _:True,reader)}):self.assert_spanish_reader_policy()
+        with patch.dict(L.BY_NAME,{'es-prose':L.Layout('es-prose',lambda _:True,lambda rows:{})}):
+            with self.assertRaises(AssertionError):self.assert_spanish_reader_policy()
+    def test_planned_polish_and_italian_registrations_pass_other_layouts_refuse(self):
+        planned=[L.Layout(name,lambda _:True,lambda rows:{}) for name in PLANNED_LAYOUTS];self.assert_layout_policy(planned,[{'layouts':list(PLANNED_LAYOUTS)}])
+        for name in AUTHOR_LAYOUTS:
+            with self.assertRaises(AssertionError):self.assert_layout_policy([L.Layout(name,lambda _:True,lambda rows:{})],[])
+            with self.assertRaises(AssertionError):self.assert_layout_policy([],[{'layouts':[name]}])
     def test_no_parallel_base_writer_is_delivered(self):
         self.assertFalse((ROOT/'tools/eaip_grid_base.py').exists())
     def test_bad_conventional_branch_is_reported_without_guessing_a_path(self):

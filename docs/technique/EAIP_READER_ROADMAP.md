@@ -49,7 +49,7 @@ The AIXM author readers are not wired and require renewed security review before
 |---|---|
 | AIXM close drain, namespace expansion, cross-feed tails | Author fix delivered with 14 new invented cases; 157 focused tests pass. Raw-name preflight precedes expansion; all close events are drained. Await security re-review. |
 | AIXM finite-JSON interception | Author fix delivered: the shared pure encoder has no JSON reader; the budget has no local recursion interception. Exact facts/encoding and deep refusal are proved. Await security re-review. |
-| Procedure delivery-contract test | Pending: allow the explicitly planned Spanish, Polish and Italian registrations while retaining other guards; do not wire them here. |
+| Procedure delivery-contract test | Author test-policy fix delivered: explicit Spanish/Polish/Italian allowances and forbidden substitutions are proved. No runtime entry is changed. |
 | Departure header preflight | Pending: reject over-capacity headers before the prose builder is called. |
 | LFN page context | Pending: build context once per page; prove a large invented page's time bound. |
 | Common coding fixture provenance | Pending: verify synthetic geometry and remove the misleading real-coordinate rotation claim. |
