@@ -807,26 +807,21 @@
   const deg3 = d => `${String(Math.round(d) % 360).padStart(3, '0')}°`;
   /** SOG-0814 : les bandes d'un tronçon de voie, { low, high } — la seule règle, lue par le dessin (render_airspace.js), le dessin
    *  léger d'un geste (draw, light) et la bulle (tips.js). Le FL195 est la limite française entre les voies basses et hautes.
-   *  BASSE : le plancher se lit et est sous le FL195. HAUTE : le plafond se lit et est au-dessus du FL195, ou le plancher se lit et
-   *  est au FL195 ou plus haut (un plafond AU FL195 n'est pas haut). Un tronçon à cheval est dans les deux. Un niveau illisible
-   *  n'est jamais lu comme 0 ni comme illimité : plancher absent ou non numérique ; plafond absent, non numérique ou 0 (66 000 ft et
-   *  plus : UNL, lisible et haut). Plancher illisible, plafond lisible au FL195 ou dessous : basse (tout le tronçon est dessous).
-   *  Le nom en U (UN482) ne décide que si aucun des deux niveaux ne se lit. */
+   *  Chaque bande se décide sur les niveaux quand ils suffisent ; ce qu'ils ne disent pas, le nom le dit (U : haute, sinon basse ;
+   *  l'ergonome, reprise du 4/12). BASSE : plancher lu sous le FL195 → oui ; plancher lu au FL195 ou plus → non ; plancher non lu →
+   *  oui si le plafond lu est au FL195 ou dessous (tout le tronçon est dessous), sinon le nom. HAUTE : plafond lu au-dessus du FL195,
+   *  ou plancher lu au FL195 ou plus → oui ; plafond lu au FL195 ou dessous → non (un plafond AU FL195 n'est pas haut) ; sinon le nom.
+   *  Un tronçon à cheval est dans les deux. Un niveau non lu n'est jamais lu comme 0 ni comme illimité : absent, non numérique ou 0
+   *  (plancher comme plafond ; 66 000 ft et plus : UNL, lu et haut). */
   const AW_FL195 = 19500;
-  const awLevel = (v, ceil) => v == null || v === '' || !Number.isFinite(+v) || +v < 0 || ceil && +v === 0 ? null : +v;
+  const awLevel = v => v == null || v === '' || !Number.isFinite(+v) || +v <= 0 ? null : +v;
   const awBands = g => {
-    const lo = awLevel(g?.lower, false),
-      up = awLevel(g?.upper, true);
-    if (lo == null && up == null) {
-      const u = /^U/.test(String(g?.route || ''));
-      return {
-        low: !u,
-        high: u
-      };
-    }
+    const lo = awLevel(g?.lower),
+      up = awLevel(g?.upper),
+      u = /^U/.test(String(g?.route || ''));
     return {
-      low: lo != null ? lo < AW_FL195 : up <= AW_FL195,
-      high: up != null && up > AW_FL195 || lo != null && lo >= AW_FL195
+      low: lo != null ? lo < AW_FL195 : up != null && up <= AW_FL195 || !u,
+      high: up != null && up > AW_FL195 || lo != null && lo >= AW_FL195 ? true : up != null ? false : u
     };
   };
 
@@ -1882,7 +1877,7 @@
     migrated,
     deg3,
     awBands,
-    /** SOG-0814 : un niveau de voie lu (pieds) ou null s'il ne se lit pas (ceil : un plafond de 0 ne se lit pas) ; la règle de awBands. */
+    /** SOG-0814 : un niveau de voie lu (pieds) ou null s'il ne se lit pas (absent, non numérique ou 0) ; la règle de awBands. */
     awLevel,
     tierOf,
     trackOf,

@@ -185,7 +185,7 @@ function awWay(g) {
 function airwayLines(g) {
   const R = MapsRender,
     b = R.awBands(g),
-    read = R.awLevel(g.lower, false) != null || R.awLevel(g.upper, true) != null;
+    read = R.awLevel(g.lower) != null || R.awLevel(g.upper) != null;
   return [`${g.route} ${g.a?.id || ''} → ${g.b?.id || ''}`, [Number.isFinite(+g.nm) ? `${Math.round(+g.nm)} NM` : '', g.a && g.b ?
     `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', read ? `${R.awLimit(g.lower)}|${R.awLimit(g.upper)}` : '',
     tt(b.low && b.high ? TX.awLowHigh : b.high ? TX.awHigh : TX.awLow), awWay(g)

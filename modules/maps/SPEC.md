@@ -227,10 +227,11 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   longer segment's stays).
 - **Airways** (`drawAirways`), as en-route charts: low airways solid blue, high airways dashed purple. The band of a segment
   (SOG-0814) comes from one rule, `MapsRender.awBands` (render.js), read by the drawing, the light drawing of a gesture and the
-  hover: LOW = the floor is read and is under FL195; HIGH = the ceiling is read and is above FL195, or the floor is read and is
-  at FL195 or higher (a ceiling AT FL195 is not high); a segment across FL195 is in both. A level not read is never read as 0 nor
-  as unlimited (a missing floor; a missing ceiling or a ceiling of 0; 66 000 ft and more is UNL, read); no floor and a ceiling at
-  FL195 or under: low. The U name (UN482) decides only when neither level is read. A segment is drawn once: low style when the
+  hover. Each band is decided by the levels when they suffice; what they do not say, the name says (U: high, otherwise low).
+  LOW: a floor read under FL195, yes; a floor read at FL195 or higher, no; no floor read: yes if the ceiling read is at FL195 or
+  under, otherwise the name. HIGH: a ceiling read above FL195, or a floor read at FL195 or higher, yes; a ceiling read at FL195 or
+  under, no (a ceiling AT FL195 is not high); otherwise the name. A segment across FL195 is in both. A level not read is never read
+  as 0 nor as unlimited: missing, not a number or 0, floor as ceiling (66 000 ft and more is UNL, read). A segment is drawn once: low style when the
   low layer takes it, dashed high style when only the high layer does. Its hover says « voie basse et haute » for both bands
   and writes no level when none is read. The name in a
   filled box laid on the segment (readable left to right), at its middle; when that place is taken (the route's labels are
