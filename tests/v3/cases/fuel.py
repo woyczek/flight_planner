@@ -1255,8 +1255,8 @@ _EAD_REFUSAL = """(() => { let real; Object.defineProperty(window, 'AeroDB', { c
 
 
 @case('F403', 'A reading refused by the EAD gate says its reason in the words of frame/lib/ead_reasons.js (the form « Lecture de LFML '
-      'refusée (…). »), and, during a suspension, its end in UTC: « Accès EAD suspendu jusqu’au … à …Z après un refus. »; a code that '
-      'file does not know says what it said', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      'refusée (…). »); during a suspension with an end that can be read, that end is the reason: « Lecture de LFML refusée. Accès EAD '
+      'suspendu jusqu’au … à …Z après un refus. »; a code that file does not know says what it said', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0825 (the ergonomist, 4 Dec 2026: one writer of these words and of this date, BUGS, read by Data and Fuel; the reasons Fuel '
       'already said stay with it); `until` in Unix seconds UTC, bounded by aerodb.js; French only (SOG-0680); an invented end')
 def f403(c):
@@ -1269,9 +1269,11 @@ def f403(c):
     # 1. a suspension with its end (3 Dec 2026, 12:30 UTC, invented): the reason, then the dated sentence
     c.js("window.__ead = { reason: 'connection-refused-recently', until: 1796301000 }")
     c.tap(again)
-    want = 'Lecture de LFML refusée (accès suspendu après un refus). Accès EAD suspendu jusqu’au 03/12/2026 à 12:30Z après un refus.'
+    # the dated sentence IS the reason (the ergonomist, 4 Dec 2026): no parenthesis then
+    want = 'Lecture de LFML refusée. Accès EAD suspendu jusqu’au 03/12/2026 à 12:30Z après un refus.'
     c.until(note, want, timeout=8000,
-            what='the reason and the end of the suspension (red before: « Lecture de LFML refusée (connection-refused-recently). »)')
+            what='the end of the suspension as the reason (red before: « Lecture de LFML refusée (connection-refused-recently). », '
+            'then « … refusée (accès suspendu après un refus). Accès EAD … »)')
     # the capture shows the refusal itself: on a phone the notes take their turn, the one of the start of the reading first (SOG-0131)
     shown = ("(w) => [...document.querySelectorAll('#fNotes .f-note span')].some(n => "
              "n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w)")

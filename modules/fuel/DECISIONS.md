@@ -2869,4 +2869,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   reason in words instead of the code; during a suspension the dated sentence follows in `{c}` (after the counts, when there are some). A
   code the file does not know keeps the sentence of before (`reasonText` gives ''). `until` stays untrusted even bounded by aerodb.js:
   `untilParts` reads only a finite positive number, anything else gives no date. Red before (on 32a94bc17): « Lecture de LFML refusée
-  (connection-refused-recently). », the raw code and no end. Capture: `F403_standard_390_fr_suspended.png`.
+  (connection-refused-recently). », the raw code and no end. Capture: `F403_standard_390_fr_suspended.png`. **Take-up (the ergonomist,
+  same day)**: when the dated sentence is written, it IS the reason and the parenthesis is not written — « Lecture de LFML refusée. Accès
+  EAD suspendu jusqu’au 03/12/2026 à 12:30Z après un refus. » (`procReasons.refusedUntil`, the form of `other` without its parenthesis, four
+  languages, no debt); a suspension without an end that can be read, the host or the credentials refused and an unknown code do not
+  change. Nothing changes in `ead_reasons.js`, nothing is copied from it. Red before on 212341e3b: « Lecture de LFML refusée (accès
+  suspendu après un refus). Accès EAD … ».

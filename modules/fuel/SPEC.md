@@ -520,9 +520,10 @@ before the start, in step 5 after (F11).
   when the answer carries `lnm: true`); `no-credentials` (EAD); `too-soon` « Patientez {wait} s avant la lecture suivante (EAD Basic) »
   (F14); a refusal of the EAD gate (`host-refused`, `connection-refused-recently`, `credentials-refused`) says its reason in the words of
   `frame/lib/ead_reasons.js` (one writer, with Data; never copied into `procedures_texts.js`) in the form of `procReasons.other`
-  (« Lecture de LFXX refusée (accès suspendu après un refus). »), followed during a suspension by « Accès EAD suspendu jusqu’au {d} à {h}
-  après un refus. » (`until`, Unix seconds UTC, bounded by aerodb.js; no date without an end that can be read); a code that file does not
-  know says what it said (SOG-0825, F403). « Relire » on a side with data is the same gesture (aerodb replaces the file of the same source) (F27). Never silent: the start
+  (« Lecture de LFXX refusée (accès suspendu après un refus). »); during a suspension with an end that can be read, that end is the reason
+  and the parenthesis goes: « Lecture de LFXX refusée. Accès EAD suspendu jusqu’au {d} à {h} après un refus. » (`procReasons.refusedUntil`;
+  `until`, Unix seconds UTC, bounded by aerodb.js; no date without an end that can be read, then the parenthesis); a code that file does
+  not know says what it said (SOG-0825, F403). « Relire » on a side with data is the same gesture (aerodb replaces the file of the same source) (F27). Never silent: the start
   is said and the end always (success with its counts — « LFXX : 78 procédures lues sur 18 pages », the pages not read with the most
   frequent reason, the records dropped by the geometry check, never a bare « 0 procédures » —, refusal, failure with the launcher's
   message and the number of warnings), even when the pilot has left Fuel meanwhile; leaving does not cancel the job (F14, F38).
