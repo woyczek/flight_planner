@@ -69,7 +69,7 @@ def read(rows,*,native=None):
     if len(found)!=1:raise ValueError('missing or ambiguous coding physical heading')
     t,start=found[0];table_datum={'WGS84' if '(WGS84)' in (r[3] or '') else 'ED50' for r in t['rows'][:start+1] if '(WGS84)' in (r[3] or '') or '(ED50)' in (r[3] or '')}
     document_datum={r.replace('Datum ','') for r in rows if r in ('Datum WGS84','Datum ED50')}
-    if len(table_datum)>1 or len(document_datum)>1:raise ValueError('conflicting coding datum')
+    if len(table_datum|document_datum)>1:raise ValueError('conflicting coding datum')
     datum=next(iter(table_datum or document_datum),None)=='WGS84'
     if not datum:warn(name+': coordinate datum not established as WGS84; positions left unknown')
     legs=[];details=[];arcs=[];unread=False;bad=False;coordinates={};invalid=set()

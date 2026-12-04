@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Printed table and document datum declarations must agree. Their contradiction refuses the page before any waypoint or RF-centre position is emitted; table precedence never overrides an explicit contradictory datum. Invented counterexamples prove both directions.
 - A minimum cruising-level column supplies a relation, never an implicit unit: bare numbers remain unknown with a scoped warning and partial.unread cells. FL and explicit FT cells are typed; an explicit minimum-altitude (FT) header permits bare feet. Common coding retains its separately printed feet-column rule.
 - Add unregistered pure readers for physical six-column STAR descriptions and twelve-column Common SID/STAR coding, sharing bounded grid validation. Preserve split headings, minimum-level semantics, unknown cells and named refusals; retain RF source evidence without inventing a straight path or datum. Invented tests cover geometry, constraints, refusal and exact limits. Common grid capture, registration and record policy remain separate.
 - **Author readers, delivery of 4 December, group 1: the tests of the fixes run as written** (AeroDB, cases K1367 to K1372) — nothing is branched and no base is read again.
