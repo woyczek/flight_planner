@@ -1019,6 +1019,51 @@ def d26_many(c):
     c.ok(all(a >= 0 and b <= g['w'] + 0.5 for a, b in g['cols']), f'columns {[round(b) for a, b in g["cols"]]} inside the {g["w"]} px graph', 'no column cut off by the graph\'s edge')
 
 
+# fifteen readable spaces on one point (invented): the list is longer than the sheet at 390; the last one a D whose card, with its
+# nature, hours and remarks, is taller than the place under the stack (the base gives up to twelve lines of each)
+D359_15 = [{'type': 'D' if i == 0 else 'TMA' if i % 2 else 'CTA', 'name': f'Q{i} TEST', 'lower': f'FL{10 + 10 * i:03d}', 'upper': f'FL{50 + 10 * i:03d}', 'rings': [_BIG]}
+           | ({'nat': 'TEST FIRING', 'hours': ['MON-FRI 0700-1800', 'SAT 0800-1200'], 'rem': ['TEST REMARK ONE', 'TEST REMARK TWO']} if i == 0 else {})
+           for i in range(15)] + [
+    {'type': 'FIR', 'name': 'FIR Q TEST', 'lower': 'SFC', 'upper': 'UNL', 'rings': [_BIG]}, {'type': 'SIV', 'name': 'SIV Q TEST', 'lower': 'SFC', 'upper': 'FL065', 'rings': [_BIG]}]
+# the chosen line, the fixed stack and the card, read in the body of the sheet
+_D359_JS = """() => { const body = document.querySelector('.mp-dbody'), st = document.querySelector('.mp-lv-wrap[data-wide="0"] .mp-lv-stack'),
+    li = document.querySelector('.mp-lv-list li[data-open="1"]'), card = document.querySelector('.mp-sp-card'), r = e => e.getBoundingClientRect();
+  if (!body || !st || !li || !card) return null;
+  const b = r(body), cs = getComputedStyle(body);
+  return { name: li.querySelector('.mp-lv-name')?.textContent || '', top: r(li).top, bottom: r(li).bottom, stack: r(st).bottom,
+           bbottom: b.bottom - parseFloat(cs.borderBottomWidth), ctop: r(card).top, scrolled: body.scrollTop } }"""
+
+
+@case('D359', 'The list of the spaces of a point: the chosen line stays whole under the fixed stack when the sheet scrolls to show its card', 'D',
+      tags=('sheet', 'maps'), screens=False,
+      rule='SOG-0803 (the ergonomist, 4 Dec 2026, a capture of a list of 15 at 390: the chosen line half under the stack once the card opened): '
+           'the body of the sheet scrolls to show the card, never past the top of the chosen line')
+def d359(c):
+    c.open('maps', flight=True, docs=[['cache/maps/ui.json', {'preset': 'low', 'layers': {}}, 'cache']], airspaces=D359_15)
+    c.wait(1500)
+    tap_airspaces(c)
+    c.eq(c.js("document.querySelectorAll('.mp-lv-list li').length"), 15, 'fifteen readable spaces listed', what='list lines')
+    # the sheet at its first position (a short body): the reader scrolls the last line up to just under the stack and taps it; its card
+    # lies under « Aussi ici » (the FIR and the SIV), further down than the place under the stack
+    xy = c.js("""() => { const body = document.querySelector('.mp-dbody'), st = document.querySelector('.mp-lv-wrap[data-wide="0"] .mp-lv-stack'),
+        li = [...document.querySelectorAll('.mp-lv-list li')].pop();
+        body.scrollTop += li.getBoundingClientRect().top - st.getBoundingClientRect().bottom - 4;
+        const b = li.getBoundingClientRect(); return [b.left + 30, b.top + b.height / 2] }""")
+    c.page.mouse.click(xy[0], xy[1])
+    c.until("(() => { const k = document.querySelector('.mp-sp-card'); return !!k && !k.hidden && /Q0 TEST/.test(k.textContent) })()", what='the card of the last line')
+    c.wait(1200)                                                  # the sheet settles (its larger position, SOG-0364)
+    g = c.js(_D359_JS)
+    if not g:
+        raise Fail('no chosen line, fixed stack or card in the sheet', 'the card of the chosen line under the stack')
+    c.ok('Q0 TEST' in g['name'], f'chosen: {g["name"]!r}', 'the last line (the lowest ceiling) is the chosen one')
+    # whole to less than a pixel: the scroll moves by whole pixels, the layout by quarters of a pixel
+    c.ok(g['stack'] - g['top'] < 1 and g['bottom'] - g['bbottom'] < 1,
+         f'line {g["top"]:.2f}..{g["bottom"]:.2f}, stack bottom {g["stack"]:.2f}, body bottom {g["bbottom"]:.2f}, scrolled {g["scrolled"]}',
+         'the chosen line is whole, under the fixed stack (red before: its top under the stack)')
+    c.ok(g['ctop'] < g['bbottom'], f'card top {g["ctop"]:.2f}, body bottom {g["bbottom"]:.2f}', 'the card starts on the screen, under its line')
+    if c.lang == 'fr':
+        c.shot(f'D359_{c.design}_{c.width}_fr_last_line.png')
+
 @case('D12', 'Profile canvas: one level, no dots', 'D', tags=('maps',), screens=False,
       rule='L3: the profile drew two levels and green / orange dots at a step (24 Oct)')
 def d12(c):

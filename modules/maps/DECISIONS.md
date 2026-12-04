@@ -3591,3 +3591,20 @@ Essais found D102 and D38 red on the train; both were stale expectations, not wr
 
 - **D102:** the common base's R 99 TEST (SFC → UNL, 2.0°E to 2.8°E) crosses the route of `_awy_flight`. Since SOG-0801 it is on the profile, and by D102's own rule an R covering the airway vertically hides it. AW1 now has three blocks: before the class D space, between it and the R, and after the R. The class F space overlapped the R (1.9°E to 2.4°E), so in D102 only it moves to 3.0°E to 3.3°E, where « F cuts nothing » is still read. D140 and D162 keep theirs. The case now also checks that no block sits under the R. My survey of SOG-0801's impact had missed D102: it passes its own spaces, and I had picked only the cases of the common base.
 - **D38:** the sort bench asserted that an R with unreadable limits is set aside, the opposite of SOG-0801. That check stayed green until SOG-0801 (3) only because the bench page had no layers.js, so the D/R/P list was empty there. The exclusion is kept on a CTA, and two checks are added: an R with unreadable limits is kept, and so is an R from SFC to UNL.
+
+### The chosen row stays whole under the stack when its card opens (SOG-0803, 4 Dec)
+
+The ergonomist's capture (a list of 15 at 390, the last row chosen) showed the chosen row half under the sticky stack once its card
+opened. Measured: on a phone the sheet is at its first position (a short body) when the row is tapped; `showIn` scrolls the body for
+that short body — the card's top just under the stack when the card is taller than the room, or its bottom to the body's bottom —
+and the row, above « Aussi ici » and the card, goes up under the stack; the sheet then grows to its larger position, the scroll stays.
+`showIn(body, el, keep)` now stops at the top of `keep`, the chosen row (`li[data-open="1"]`, found by `fillCard`): the scroll is
+the smaller of the two, floored to a whole pixel so the row is never cut by a fraction. The card starts under its row and is read by
+scrolling. Other callers pass no `keep` and keep their behaviour.
+
+Case D359 (390, the five designs): fifteen invented spaces, the last one a D whose card (nature, hours, remarks) is taller than the
+room; the row is placed just under the stack and tapped with the mouse. Red before: the row at 485..502 for a stack ending at 567
+(wholly hidden); green after. Capture `D359_{design}_390_fr_last_line.png`.
+
+Seen while measuring, not changed here: when the sheet grows after the tap, the list is written again for its new size and an unfolded
+« Aussi ici » folds back. Proposed to the relay as a separate sheet.
