@@ -30,14 +30,13 @@ def detect(rows):
     return coding.detect(rows) and sum(''.join(r.upper().split()) in _MARKERS for r in rows)==1
 
 def read(rows):
-    rows=_rows(rows);result={'kind':'APP','tables':[],'warnings':[]};used=len(_dump(result))
-    def append(key,value):
-        nonlocal used
-        used+=len(_dump(value))+bool(result[key])
-        if used>MAX_OUTPUT_CHARS:raise ValueError('RNP annex output bound')
-        result[key].append(value)
-    def warn(value):append('warnings',value)
-    if not detect(rows):warn('unsupported named RNP with coordinate appendix');return result
+    from proc_reader_contract import Result
+    rows=_rows(rows);budget=Result('APP',MAX_OUTPUT_CHARS);result=budget.value;append=budget.append;warn=budget.warn
+    if not detect(rows):
+        warn('unsupported named RNP with coordinate appendix')
+        for row in rows:
+            if (title:=coding._TITLE.fullmatch(row)):budget.refuse(title[1].upper()+' RWY '+title[2].upper()+((' via '+title[3].upper()) if title[3] else ''))
+        return budget.finish()
     annex=next(i for i,row in enumerate(rows) if ''.join(row.upper().split()) in _MARKERS)
     titles=[(i,m) for i,row in enumerate(rows[:annex]) if (m:=coding._TITLE.fullmatch(row))]
     if len(titles)>MAX_TABLES:raise ValueError('RNP annex table bound')
@@ -46,7 +45,7 @@ def read(rows):
     annex_end=next((i for i in range(annex+1,len(rows)) if re.match(r'^(?:AIP\b|AIRAC\b|AD 2\b)',rows[i])),len(rows))
     table_datums={_TABLE_DATUM[r] for r in rows[annex+1:annex_end] if r in _TABLE_DATUM}
     document_datums={_DOCUMENT_DATUM[r] for r in rows[:annex] if r in _DOCUMENT_DATUM}
-    if len(table_datums)>1 or len(document_datums)>1:raise ValueError('RNP annex conflicting datum')
+    if len(table_datums|document_datums)>1:raise ValueError('RNP annex conflicting datum')
     datum=next(iter(table_datums or document_datums),None)
     points={};invalid=set();count=0
     for row in rows[annex+1:annex_end]:
@@ -72,6 +71,7 @@ def read(rows):
         if sum(bool(re.match(r'^[0-9]{3}\s',r)) for r in part)>MAX_LEGS:raise ValueError('RNP annex leg bound')
         parsed=coding.read(part)
         for warning in parsed['warnings']:warn(warning)
+        for name in parsed.get('refused',[]):budget.refuse(name)
         for table in parsed['tables']:
             if len(table['legs'])>MAX_LEGS:raise ValueError('RNP annex leg bound')
             for leg,detail in zip(table['legs'],table['chart_data']['codingCells']):
@@ -87,4 +87,4 @@ def read(rows):
             # This module consumes positions, not holding or minima printed nearby.
             for code in unread:warn(table['name']+': interpretation incomplete: '+code)
             append('tables',table)
-    return result
+    return budget.finish()
