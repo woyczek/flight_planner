@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Procedure records of the British and French approach charts and of the British conventional SIDs no longer copy lines of the chart** (AeroDB, SOG-0818; cases K552, K561, K565, K599 and K613): the facts read are published, and a printed radar or operating condition is said by a fact. The paths and distances do not change.
 - **The procedure files hold what was read, not the pages** (AeroDB, case K1357): the foreign procedure records no longer copy the rows of the page they were read from, and of the rows a reader quotes in its warnings at most forty lines of two hundred characters per page are kept.
 - **More forms of Italian approach pages are read** (AeroDB, case K1357): approach tables printed with their own list of coordinates, which gave nothing, now give approaches to check, read in part; a page that contradicts itself about its datum is refused.
 - **Fuel, procedures read in part: the line says what is true** (SOG-0817, case F398) — « point de sortie et niveaux ; tracé non lu » is now written only for a departure read in the British form; any other procedure read in part, the approach included, says « read in part, not counted in the distance: see the chart ». The counts of a reading agree with their number (« 1 procedure read from 2 pages »).

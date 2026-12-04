@@ -22621,7 +22621,16 @@ def k561(c):
     c.eq(oj['recommended_profile']['values'], [{'dme_nm': 2.0, 'altitude_ft': 810}, {'dme_nm': 3.0, 'altitude_ft': 1130}, {'dme_nm': 4.0, 'altitude_ft': 1450}, {'dme_nm': 5.0, 'altitude_ft': 1770}], 'the recommended profile is read separately from the minima columns', what='Tibud profile')
     mh, mb, mo = [d['missed_approach'] for d in (hy, bh, oj)]
     c.eq((mh['target_altitude_ft'], mh['turn'], mh['turn_at'], mh['fix_sequence']), (2400, 'R', {'dme_nm': 5.0, 'station': 'DI'}, ['DOC', 'ZUCIL']), 'Xecezo: interleaved profile labels do not erase the instruction', what='DI missed')
-    c.ok(any('P 48 tuberi' in row for row in mh['conditions_rows']), str(mh['conditions_rows']), 'the P48 radar condition is retained')
+    c.eq([d.get('radar_condition_printed') for d in (hy, bh, oj)], [True, None, None], 'the P48 radar condition is a closed fact of the profile: true, or absent', what='radar fact')
+    c.ok(all(not {'source_rows', 'conditions_rows'} & set(d) for d in (mh, mb, mo)) and 'P 48 tuberi' not in str(profiles['LFZJ']), str(mh), 'no row of the chart is published')
+    coded = [{'kind': 'APP', 'runways': ['05'], 'name': 'ILS RWY 05', 'points': []},
+             {'kind': 'APP', 'runways': ['05'], 'name': 'ILS RWY 05', 'points': [], 'partial': {'read': ['coded-initial-path'], 'unread': ['final-profile']}}]
+    F.attach_profile(coded, profiles['LFZJ'])
+    c.eq([(r['chart_data'].get('radar_condition_printed'), r.get('partial')) for r in coded], [(True, None), (True, {'read': ['coded-initial-path'], 'unread': ['final-profile']})],
+         'a coded record carries the fact of its chart; one read whole from its table stays so, and none gets a code in partial: its path, distance and automatic choice do not change', what='coded records')
+    other = [{'kind': 'APP', 'runways': ['25'], 'name': 'ILS RWY 25', 'points': []}]
+    F.attach_profile(other, profiles['LFZI'])
+    c.ok('radar_condition_printed' not in other[0]['chart_data'], str(sorted(other[0]['chart_data'])), 'a chart that prints no radar condition leaves no fact on the record')
     c.eq((mb['target_altitude_ft'], mb['maximum_ias_kt'], mb['radial']), (3000, 185, {'magnetic_deg': 212, 'station': 'GEZ', 'inbound_magnetic_deg': 32}), 'Cupocik: printed missed altitude, speed, radial and inbound course', what='XI missed')
     c.eq((mo['target_altitude_ft'], mo['turn_at'], mo['fix_sequence']), (3100, {'dme_nm': 4.5, 'station': 'FAC'}, ['FAC']), 'Tibud: DME FAC is kept at the trigger', what='FAC missed')
     c.ok(all(not d['distance_references']['coordinates_derived'] and not d['missed_approach']['geometry_reconstructed'] for d in (hy, bh, oj)), 'metadata only', 'no DME distance is silently treated as distance from the runway threshold')
@@ -22713,6 +22722,8 @@ def k565(c):
     c.eq((last['lat'], last['lon'], last['alt'], last['vpa'], last['trk']), (dthr['lat'], dthr['lon'], {'type': 'at', 'ft': 57}, -3.5, 51.29), 'DTHR instead of physical THR; threshold crossing is 6 + RDH 51 ft', what='threshold crossing')
     c.ok('localizer-true-axis' in record['partial']['unread'] and 'missed-path' in record['partial']['unread'], str(record['partial']), 'a runway-axis approximation is not a complete published ILS geometry')
     c.eq(profile['chart_data']['distance_references']['coordinates_derived'], False, 'building the record does not mutate the raw profile facts', what='source metadata')
+    c.eq((record['chart_data'].get('radar_condition_printed'), 'source_rows' in record['chart_data']['missed_approach']), (True, False),
+         'the derived axis carries the fact of the radar condition; no row of the chart', what='radar condition')
     for field, value, expected in [('dthr', None, 'matching-threshold-missing'), ('qfu', 44, 'final-axis-not-runway-aligned'), ('cycle', '2026-10-29', 'ad212-cycle-mismatch'), ('true', float('nan'), 'threshold-or-course-unread')]:
         runways = copy.deepcopy(context['runways'])
         runways[0][field] = value
@@ -23525,6 +23536,8 @@ def k552(c):
          'the turn waits for BOTH D2.3 outbound and 1500 ft; the RCF variant is separate', what='missed approach')
     c.eq([p['id'] for p in proc['points']], ['BUMES', 'FAF25', 'RW25'], 'only the justified final is plotted, no invented turn endpoint', what='final points')
     c.ok('missed-path' in proc['partial']['unread'], str(proc.get('partial')), 'the missed geometry stays explicitly unread')
+    c.eq((facts.get('operating_conditions_printed'), sorted(missed)), (True, ['straight_ahead_until', 'target_altitude_ft', 'then']),
+         'the chart prints a warning: a closed fact; the passages of the missed approach and of the radio failure are not published', what='no passage')
     c.eq(I.read_chart(rows, 'EGYA', [], 'x.pdf', '2026-10-29'), None, 'without the published threshold no final position is invented', what='missing threshold')
     changed = [r.replace('zero ranged to THR RWY', 'referenced to antenna RWY') for r in rows]
     c.eq(I.read_chart(changed, 'EGYA', runways, 'x.pdf', '2026-10-29'), None, 'an antenna-referenced DME cannot be projected from the threshold', what='DME reference guard')
@@ -23551,7 +23564,7 @@ def k598(c):
 
 
 @case('K599', 'UK ILS profile facts retain Sezatipi localizer identities and Casa steep-approach conditions without reading LOC as ILS', 'K', static=True,
-      tags=('procedure-readers', 'uk-ie'), rule='Four Sezatipi native charts plus measured Casa 5.5 degree profile; RCF and diagram manoeuvres remain source text, never normal missed geometry')
+      tags=('procedure-readers', 'uk-ie'), rule='Four Sezatipi native charts plus measured Casa 5.5 degree profile; RCF and diagram manoeuvres are never normal missed geometry; a record publishes facts, never rows of the chart')
 def k599(c):
     _reader_modules()
     import proc_uk_iac as I
@@ -23561,11 +23574,13 @@ def k599(c):
         p = I.read_profile(rows, 'EGYB', 'ukpkg_EGYB_'+chart+'.pdf', '2026-10-29')
         c.eq((p['runway'], p['chart_data']['localizer'], p['chart_data']['glide_path_deg'], p['chart_data']['threshold_elevation_ft']),
              (rw, {'ident': ident, 'frequency_mhz': freq}, 3.0, elevation), 'parallel runways sharing a frequency retain their different identifiers', what=rw)
+        c.ok('operating_conditions_printed' not in p['chart_data'], str(sorted(p['chart_data'])), 'a chart that prints no operating condition says none', what=rw+' no condition')
         c.eq(I.read_profile(rows, 'EGYB', 'fixture.pdf', '2026-01-01'), None, 'future source facts are refused in an earlier cycle', what=rw+' date')
     rows = _reader_fixture('uk/metro/EGYD-8-1.rows.txt').splitlines()
     p = I.read_profile(rows, 'EGYD', 'ukpkg_EGYD_8-1.pdf', '2026-10-29')
     c.eq((p['chart_data']['glide_path_deg'], p['chart_data']['rdh_ft'], p['chart_data']['aircraft_categories']), (5.5, 35, ['A', 'B', 'C']), 'steep angle and printed aircraft scope are retained', what='Casa')
-    c.ok('aircraft-eligibility' in p['partial']['unread'] and bool(p['chart_data']['source_operating_conditions']), str(p), 'printed certification conditions remain visible and unverified')
+    c.eq((p['chart_data'].get('operating_conditions_printed'), 'aircraft-eligibility' in p['partial']['unread'], sorted(k for k in p['chart_data'] if 'source' in k)), (True, True, []),
+         'printed certification conditions are a closed fact; their rows are not published, and the eligibility of the aircraft stays unread', what='operating conditions')
     loc = _reader_fixture('uk/metro/EGYB-8-2.rows.txt').splitlines()
     c.eq(I.read_profile(loc, 'EGYB', 'ukpkg_EGYB_8-2.pdf', '2026-10-29'), None, 'a LOC chart does not acquire glide semantics', what='LOC guard')
 
@@ -23609,6 +23624,8 @@ def k613(c):
         point = p['points'][0]
         c.eq((len(p['points']), point['id'], point['alt']), (1, p['name'].split()[0], {'type': 'at', 'ft': 6000}), 'cross at is an exact level, distinct from the ATC clearance ceiling', what=p['name'])
         c.ok('path' in p['partial']['unread'] and 'turn-geometry' in p['partial']['unread'], str(p), 'no radial or turn geometry is fabricated')
+        c.eq((p['partial']['read'], 'source-instructions' in p['partial']['unread'], sorted(p['chart_data'])), (['exit', 'runway', 'level'], True, ['clearance_ceiling', 'dme_level_references', 'scope']),
+             'the instructions are not read: no row of the card is published, and the record says so', what=p['name']+' instructions')
     c.eq((records[0]['points'][0]['lat'], records[0]['points'][0]['lon']), (51.233611, -2.786111), '511401N 0024710W is independently converted', what='SEMOX position')
     c.eq((records[2]['points'][0]['lat'], records[2]['points'][0]['lon']), (51.249722, -2.861944), '511459N 0025143W is independently converted', what='XIRAT position')
     refs = records[0]['chart_data']['dme_level_references']

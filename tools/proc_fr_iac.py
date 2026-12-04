@@ -51,6 +51,8 @@ def attach_profile(procedures, profile, runways=None):
                         proc['chart_data']['threshold_profile_conflict'] = True
                     if point.get('vpa') is None:
                         point['vpa'] = -profile['chart_data']['glide_path_deg']
+        if profile['chart_data'].get('radar_condition_printed'):      # the fact of the chart, on the record itself; neither its path nor `partial` changes (SOG-0818)
+            proc['chart_data']['radar_condition_printed'] = True
         matched += 1
     return matched
 
@@ -425,8 +427,8 @@ def read_profile(rows, icao, file, cycle):
               'maximum_ias_kt': int(speed[1]) if speed else None,
               'radial': {'magnetic_deg': int(radial[1]), 'station': radial[2], 'inbound_magnetic_deg': int(radial[3])} if radial else None,
               'fix_sequence': [f for f in fixes.groups() if f] if fixes else [],
-              'source_rows': profile_rows, 'geometry_reconstructed': False,
-              'conditions_rows': [r for r in rows if 'API sous surveillance' in r or 'MISSED APCH under' in r]}
+              'geometry_reconstructed': False}
+    radar = any('API sous surveillance' in r or 'MISSED APCH under' in r for r in rows)      # the fact, never its rows (SOG-0818)
     rw, variant = identity[2], identity[3]
     references = _distance_references(profile_rows)
     positioned = _positioned_axis(rows)
@@ -471,7 +473,7 @@ def read_profile(rows, icao, file, cycle):
                            'distance_reference_conflict': reference_conflict,
                            'positioned_text_unavailable': '@@IAC_POSITION_UNREAD' in rows,
                            'profile_levels': levels, 'profile_level_conflict': level_conflict,
-                           'final_fix_roles': fix_roles,
+                           'final_fix_roles': fix_roles, **({'radar_condition_printed': True} if radar else {}),
                            'recommended_profile': _profile_table(rows[end:]), 'missed_approach': missed},
             'partial': {'read': ['iac-profile-metadata'] + (['missed-instructions'] if climb and turn else []),
                         'unread': ['initial-path', 'profile-to-route-association', 'plan-annotations', 'minima', 'missed-path']
