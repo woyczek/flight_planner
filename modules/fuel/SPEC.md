@@ -113,6 +113,12 @@ own fields changed, the whole record written with a new `updated_at`), after a q
 mount race, F36 one write per series of choices). A change written elsewhere (the Map, another device) redraws the screen when no
 field has the focus (no case).
 
+**`missionAs`** (SOG-0442, the ergonomist, 4 Dec 2026): the capacity in which the flight follows its mission, Frame's closed list
+`CF.MISSION_AS` (`'mission'` | `'convoyage'` | `'ferry'`), read by `CF.missionAsOf` only (absent or out of the list: `'mission'`). Fuel
+alone writes it, in the gesture that writes `mission` (« Préparer ce vol »), and empties it with it (« Nouveau vol »): F405. Until the
+line of my assignment is read (Missions' `lineFor`, modules/missions SPEC § 6 bis), the door writes `'mission'`. **It never leaves the
+suite**, any more than `mission`: no flight plan copied or filed (Eurocontrol, IVAO, VATSIM), no export (.fms, .pln), no link: F406.
+
 ## 5. Performance sheets
 
 Fuel reads the sheets through aerodb, `aircraft().sheets` (`list`, `get`), and never writes them: the editor is the Maintenance

@@ -14868,3 +14868,97 @@ def f348(c):
     d = cf_doc(c, lambda d: (d.get('profile') or {}).get('ceilingFt') == 9000, 'the ceiling of the other aircraft written', timeout=15000)
     c.eq(d['profile']['ceilingFt'], 9000, 'the ceiling of the new aircraft', what='ceilingFt of XLOW')
     c.check_errors()
+# ---------------------------------------------------------------------------------------------------------------- F405 - F406 (SOG-0442)
+# an invented mission, its registry line and its file: texts of the repository, as Missions' cases seed them (N4)
+_F405_TEXTS = [['missions/mission_registry.yaml', """missions:
+  - id: X-902A
+    family: TESTALPHA
+    title: Essai de convoyage
+    aircraftTypes: [C30J]
+    origin: Base Test (XTST)
+    destination: Base Test Sud (XTSU)
+    folder: X_TEST/X-902A
+    files: [missionX-902A.yaml]
+"""], ['missions/X_TEST/X-902A/missionX-902A.yaml', """mission: { id: X-902A, type: TRANSPORT }
+title: Essai de convoyage
+origin: { name: Base Test (XTST), lat: 45.0, lon: 1.0 }
+destination: { name: Base Test Sud (XTSU), lat: 44.0, lon: 2.0 }
+aircraft: [{ type: C30J Hercules, cruise_level: FL240, cruise_speed_kt: 300 }]
+turning_points:
+  - { id: PT1, lat: 44.75, lon: 1.25 }
+route_order: [ORIGIN, PT1, DESTINATION]
+"""]]
+_F405_SEED_JS = """async (texts) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame');
+  r.onupgradeneeded = () => { const d = r.result; for (const [n, o] of [['docs', { keyPath: 'path' }], ['pending', { keyPath: 'path' }], ['meta', { keyPath: 'key' }],
+    ['conflicts', { keyPath: 'id', autoIncrement: true }]]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, o) };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  await new Promise((res, rej) => { const tx = db.transaction('docs', 'readwrite');
+    for (const [path, text] of texts) tx.objectStore('docs').put({ path, text, base: text, rev: '', at: Date.now(), policy: 'reference' });
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error) }); db.close(); return texts.length }"""
+
+
+def _f405_flight(mission, as_):
+    """The planned flight of the bench, following an invented mission in the capacity `as_`."""
+    docs = flight_docs()
+    docs[1][1]['mission'], docs[1][1]['missionAs'] = mission, as_
+    return docs
+
+
+@case('F405', 'The flight prepared from a mission says in which capacity it follows it (SOG-0442): flight.missionAs is written in the gesture '
+      'that writes flight.mission (« Préparer ce vol », #fuel?mission=…) and emptied with it (« Nouveau vol »)', 'F', tags=('fuel', 'missions'),
+      designs=('standard',), screens=False,
+      rule="SOG-0442 (the ergonomist, 4 Dec 2026): Fuel alone writes missionAs, in the same gesture as mission; Frame's closed list "
+      "(MISSION_AS, A431); until Missions' lineFor reads my assignment line the door writes 'mission'; invented mission X-902A")
+def f405(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_F405_SEED_JS, _F405_TEXTS)
+    c.open('fuel')
+    c.go('fuel?mission=X-902A')
+    f = cf_doc(c, lambda d: d and d.get('mission') == 'X-902A', 'the flight of the mission is written')
+    c.eq(f.get('missionAs'), 'mission', 'written in the gesture that writes mission (red before: absent)', what='missionAs')
+    # a flight following its mission as a ferry: « Nouveau vol » empties the capacity with the mission
+    c.open('fuel', docs=_f405_flight('X-902A', 'ferry'))
+    wait_quote(c)
+    c.tap(f'{FUEL} [data-do="newflight"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='a flight with a route: the question first')
+    c.tap('.f-modal [data-ok]')
+    f = cf_doc(c, lambda d: d and not d['route'].get('dep'), 'the flight is emptied')
+    c.eq([f.get('mission'), f.get('missionAs')], [None, None], 'the capacity leaves with the mission (red before: « ferry » kept)',
+         what='new flight')
+    c.check_errors()
+
+
+@case('F406', 'The mission a flight follows, and in which capacity, never leave the suite (SOG-0442): not in the plan copied for Eurocontrol, '
+      'nor in the IVAO link, nor in the VATSIM copy, nor in the three exported files (.fms 1100, .fms 3, .pln), nor in a link of the page',
+      'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule="SOG-0442 (the ergonomist's condition, 4 Dec 2026): flight.missionAs, like flight.mission, stays in the suite — no flight plan "
+      "filed or copied (IVAO, VATSIM, Eurocontrol), no .fms or .pln export; invented mission X-902A, invented identifiers")
+def f406(c):
+    # every way out recorded: the copies (clipboard) and the tabs (window.open), stubbed, nothing leaves the page
+    c.page.add_init_script(script="""window.__acts = [];
+      window.open = (u, t, f) => { window.__acts.push(['open', String(u)]); return null; };
+      if (navigator.clipboard) Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true,
+        value: t => { window.__acts.push(['copy', String(t)]); return Promise.resolve(); } });""")
+    docs = [d for d in _f405_flight('X-902A', 'convoyage') if d[0] != 'device/identity.json']
+    c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 1)
+    for k in ('fplcopy', 'fplivao', 'fplvatsim'):
+        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do={k}]')", timeout=15000, what=f'the gesture {k}')
+        c.js(f"document.querySelector('{FUEL} [data-fpl] [data-do={k}]').click()")
+        c.wait(300)
+    outs = c.js("window.__acts.map(a => a.join(' '))")
+    c.eq(sorted({o.split(' ')[0] for o in outs}), ['copy', 'open'], 'the plan was copied and the filing pages opened', what='ways out')
+    outs.append(c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent"))
+    outs += c.js(f"[...document.querySelectorAll('{FUEL} a[href]')].map(a => a.href)")
+    to_step(c, 4)
+    sel = f'{FUEL} [data-block="fms"] button[data-fms]'
+    c.until(f"[...document.querySelectorAll('{sel}')].length === 3 && [...document.querySelectorAll('{sel}')].every(b => !b.disabled)",
+            what='the export buttons are enabled')
+    for k in ('xp11', 'xp10', 'pln'):
+        with c.page.expect_download(timeout=10000) as di:
+            c.tap(f'{FUEL} [data-block="fms"] button[data-fms="{k}"]')
+        outs.append(Path(di.value.path()).read_bytes().decode('utf-8'))
+    leaks = [o[:120] for o in outs if 'X-902A' in o or 'convoyage' in o.lower()]
+    c.eq(leaks, [], 'neither the mission nor its capacity in a plan, an export or a link', what='left the suite')
+    c.check_errors()

@@ -2925,3 +2925,10 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   leave `rowsKey` for a key of their own (`usesKey`, `usesDrawn`): changed alone, they change only the words of the lines (the source of a
   record read in part, procNoLink), and both sides are painted again from their kept models (`render(KEPT)`), nothing asked of aerodb. A
   choice, an aerodrome or the start changed still draws as before. Red before: F234 « other aerodrome » measured seven reads on LFML.
+- **4 Dec 2026 — flight.missionAs written and emptied with flight.mission** (SOG-0442, the ergonomist's yes on four conditions;
+  Frame's list and reader ab5a031a0, A431). The door « Préparer ce vol » writes it beside `mission`; « Nouveau vol » empties both (it
+  spread the old flight: a `ferry` would have outlived its mission). Missions' `lineFor` (the line of my assignment, its kind) is not
+  in the code yet: the door writes `'mission'`, the value of a flight prepared from the mission alone, and the pre-fill by kind with
+  its two fixed sentences comes with Création's commit. F406 proves the fourth condition: neither the mission nor its capacity in the
+  Eurocontrol copy, the IVAO link, the VATSIM copy, the three exported files or a link of the page. F405 red before (absent, then
+  « ferry » kept).

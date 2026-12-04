@@ -59,6 +59,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Offline grid replay: it writes its report through the shared encoder and keeps no recursion guard of its own** (AeroDB, case K469) — nothing calls it.
 - **Bench: the fake job of case K778 has a journal** (`tests/v3/cases/aip_fra_points.py`): since « take » hands the job's `log` to the
   door of the EAD (SOG-0825), the fake of the case must have it, as the real job does. No expectation is changed.
+- **Fuel: the capacity in which a flight follows its mission** (SOG-0442, cases F405, F406; `modules/fuel/module.js`) — `missionAs`
+  written with `mission` by « Préparer ce vol » and emptied with it by « Nouveau vol »; neither leaves the suite.
 - **Bench: case L181 waits for the job a gesture posts** (`tests/v3/cases/data.py`): under load « Relire ce pays » posted its build just after the fixed 2.5 s of the case; the expectation is unchanged (`modules/data/DECISIONS.md`).
 - **Bench: the relay trial asks no public name** (`tests/v3/relay_trial.py`, case I13): the launcher started for the trial checks its invented public host through a closed door of the workstation, and a witness turns the case red if that name is asked of the resolver.
 - **The current flight can say in which capacity it follows its mission** (SOG-0442, case A431; `frame/lib/current_flight.js`): a new field of Fuel's, `missionAs` (`mission`, `convoyage` or `ferry`; absent or unknown reads `mission`), read by `missionAsOf`; it never leaves the suite.
