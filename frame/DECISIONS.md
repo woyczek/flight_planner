@@ -3577,3 +3577,18 @@ Data will keep, between two openings, a table of the state of this workstation b
 
 `ctx.memoryOnly(what, e, { say: true })`: the declaration also notifies the sentence of the header pill, in error, and the release
 withdraws it. Without `say`, nothing changes (the workshop and the Map hold drafts while the pilot works: no note).
+
+## 5 December 2026 — the rank of the data's place (SOG-0828, Sécurisation; case A437)
+
+`ctx.dataPlace` is a counter, not the setting: a module needs to know that the repository changed, not which one, and a counter
+cannot leak a token. It moves in `loadDevice` when the way (launcher, repository, none), the provider, the API address, the
+repository or the branch differ from the previous reading; a changed token alone does not move it.
+The window event `frame-owner` is dispatched there too, after the transport is plugged, when the trigram or that rank changed: the
+ergonomist asks that the numbers of a read leave the screen as soon as the change is known, and the Settings open over a module do
+not unmount it.
+
+**Known limit** (to the BACKLOG, the Relay, 5 Dec): when the launcher points its `data/` at another repository while a page is open,
+the page does not see it. The launcher only says that there is a `data/`, and whether it is under git; neither value moves, so
+`ctx.dataPlace` does not either, and a work not yet written would be written into the new repository. A change of the repository
+setting made in the page is seen. Closing it needs the launcher to give an opaque mark of the repository behind its `data/`.
+

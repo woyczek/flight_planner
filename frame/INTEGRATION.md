@@ -194,6 +194,17 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
 - **The airline's settings** (`ctx.airline`) are read in the background at start: a module mounted before they
   arrive sees an empty object. Read `ctx.airline` when you draw, not once at `mount`, and redraw on `frame-airline`
   (on `window`) if what you show depends on it.
+- **Whose work** (`ctx.identity.trigram`, `ctx.dataPlace`, the event `frame-owner`; SOG-0828): a work you prepared and have not
+  written yet (a read of a pasted page, a form being typed, a write the browser refused) belongs to the trigram and to the data
+  repository it was prepared for. Both change without a reload: the Settings open over a module without unmounting it.
+  - `ctx.dataPlace` is a number that moves when the place of the data changes during the page's life (launcher or repository
+    access; provider, API address, repository, branch). It says nothing of the place and never carries the token; a changed token
+    alone does not move it.
+  - `frame-owner`, on `window`: the frame emits it when the trigram or `ctx.dataPlace` differs from its previous reading, after the
+    new transport is plugged; never at the first reading of a page. It carries nothing: read the two values again.
+  - Keep both values with your work, compare them before writing, and on the event take off the screen what no longer holds, and say
+    so. A listener put at the module's import also covers the work you keep after `unmount`; it must then not touch an unmounted
+    screen. Heard today by the Website module only.
 - **Dual view**: `ctx.layout.with` names the module shown beside yours (or `null`). Listen to `frame-layout` on
   `window` to follow it, and stop listening at `unmount`.
 - **A render never changes the scroll, nor what is being typed.** A module that redraws (a re-read, a watched record,

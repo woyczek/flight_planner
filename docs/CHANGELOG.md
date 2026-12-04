@@ -10,6 +10,11 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Website: what is not yet written no longer follows another trigram, data repository or file. As soon as the trigram or the
+  repository changes, the numbers of a read and their « Save » leave the screen, and it is said; before writing, the saved log or
+  fleet is read again and numbers that changed are shown before anything is written; the airline card asks for a second « Save » over settings it has not seen. A pasted page whose result
+  could not be read back is refused, and the fleet merge stays quick on a large or crafted file. A change that happens while
+  the file is being read again writes nothing either (SOG-0828; cases A437, A438, A439).
 - Website: a « Save » the browser refuses (flight log, fleet, airline) is said at once with the « work not kept » sentences; the
   preview or the fields stay on screen, also after leaving the page, until a write succeeds or they are given up (SOG-0828; case
   A436).
