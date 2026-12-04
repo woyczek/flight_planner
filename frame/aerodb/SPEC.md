@@ -1462,6 +1462,8 @@ The pure appendix helper returns only positions and warnings, with its existing 
 
 ### Significant-point STAR rows (`proc_significant_star`)
 
+Route and per-route leg capacities are independent: invented pages must succeed with exactly 128 distinct routes, and separately with 256 retained legs in one route, then raise ValueError on the 129th route or 257th leg. These proofs use the actual limits, not patched smaller constants; positions stay unknown when no coordinates are printed. The exact input-size boundary and one beyond remain independently proved.
+
 Detection requires the altitude-restriction heading and a complete marker row; generic de-route descriptions alone are not this layout. Reading is bounded to 10000 rows/1000000 input/output characters, 128 routes and 256 legs. Only contract leg keys are emitted; published level and reporting symbol are chart evidence, not leg fields. Unsigned levels remain unknown with scoped warnings and cells; named rejected branches enter refused. Positions and coded path remain explicitly unread rather than invented. Invented tests cover exact shape, signed/unsigned cells, de-route rejection and exact output limits.
 
 ### Departure prose constraints (`proc_departure_constraints`)
