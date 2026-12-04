@@ -7,7 +7,7 @@ commun et écrit une fois : l'avancement et l'annulation, le journal sans secret
 Règle des États, à UN seul endroit (SOURCES[...]['sia'], proc_sia.region_of) : la France et son outre-mer (LF, NT, NW, NL, FMCZ/FMEE/FMEP, TF, SO, LFVM, LFVP : SOG-0054) se lisent par l'eAIP du SIA de leur région, jamais par EAD ; tout autre État que la page a choisi (EAD_STATES « read ») par EAD Basic ; `ead-fetch` refuse un code du SIA.
 La page (aerodb.fetchProcedures) choisit le verbe d'après le code ; le lanceur REcontrôle ici : un code hors de la France est refusé (400) par `proc/eaip-fetch`, un code français par `proc/ead-fetch`.
 Règle d'EAD Basic (frame/aerodb/EAD_BASIC.md § 1) : un terrain par geste de l'utilisateur, jamais une liste, jamais en masse (MIN_GAP : 30 s entre deux départs d'`ead-fetch`, le plus long gagne).
-Identifiants d'EAD Basic : <secrets>/ead.json { user, password }, sinon EAD_USER / EAD_PASSWORD ; jamais journalisés (sanitize), jamais rendus.
+Identifiants d'EAD Basic : <secrets>/ead.json { user, password }, sinon EAD_USER / EAD_PASSWORD ; lus par la seule porte (aip.ead_take, SOG-0825), jamais journalisés, jamais rendus.
 
 fn(job, args, ctx) : job.step(texte, fait, total, unité), job.log(ligne), job.cancelled(), job.author (le trigramme de la page, '' sans lui : sans trigramme, rien n'est validé dans data/) ;
 ctx = { data, secrets, git_cmd, git_env }. Rend { ok: True, icao, procedures, warnings, commit (SHA | None), source, stats, file, … } ou { ok: False, reason: 'no-credentials' | 'no-tables' |
@@ -23,7 +23,7 @@ import urllib.error
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
-import regen_jobs  # noqa: E402  (le socle : commit_outputs, _ead_credentials, clean_error)
+import regen_jobs  # noqa: E402  (le socle : commit_outputs, merge_pending)
 
 
 class _Cancelled(BaseException):
@@ -33,14 +33,11 @@ class _Cancelled(BaseException):
 class Env:
     """Ce que le travail et la lecture de la source partagent : l'identité du terrain, les dossiers, le journal sans secret, l'avancement (qui regarde l'annulation)."""
 
-    def __init__(self, job, icao, ctx, secrets=()):
-        self.job, self.icao, self.ctx, self.data, self.secrets = job, icao, ctx, ctx['data'], list(secrets)
+    def __init__(self, job, icao, ctx):
+        self.job, self.icao, self.ctx, self.data = job, icao, ctx, ctx['data']
 
-    def clean(self, text, n=300):
-        if not self.secrets:                              # sans compte (l'eAIP), rien à retirer ici : sanitize prendrait le nom d'un PDF pour un jeton ; le socle nettoie déjà le journal et l'avancement (Job.clean)
-            return str(text)[:n]
-        import proc_ead
-        return proc_ead.sanitize(str(text), self.secrets)[:n]
+    def clean(self, text, n=300):      # aucun secret ne passe ici (SOG-0825 : la porte de l'EAD lit le secret et rend journal, avancement, refus et avertissements nettoyés ; le socle nettoie déjà, Job.clean)
+        return str(text)[:n]
 
     def say(self, *parts):
         text = self.clean(' '.join(map(str, parts)), 10000)
@@ -97,24 +94,27 @@ def _explain_eaip(env, e):
 
 
 def _read_ead(env):
-    """Lit dans EAD Basic les procédures d'UN terrain : connexion à la bibliothèque, proc_ead.fetch_ad (cache local data/local/ead/, jamais publié), puis, s'il y en a un écrit par CE travail,
-    le document des pages lues par OCR (<OACI>.ocr.json : un reste d'une lecture ancienne est ignoré). Rend { docs, formats, warnings, dropped, extra } ou un résultat final (connexion refusée)."""
-    import proc_ead
+    """Lit dans EAD Basic les procédures d'UN terrain, par LA porte (aip.ead_take.read_aerodrome, SOG-0825 : la suspension de 24 h lue avant le secret et écrite après un refus, les bornes, « Arrêter » ;
+    cache local data/local/ead/, jamais publié), puis, s'il y en a un écrit par CE travail, le document des pages lues par OCR (<OACI>.ocr.json : un reste d'une lecture ancienne est ignoré). Le journal,
+    l'avancement et les avertissements sortent nettoyés du secret par la porte. Rend { docs, formats, warnings, dropped, extra } ou un résultat final (la porte dit pourquoi : son état en `reason`)."""
+    from aip import ead_take
     t0 = time.time()
     out = os.path.join(env.data, 'local', 'ead')
     os.makedirs(out, exist_ok=True)
-    user, password = env.secrets
-    lib = proc_ead.EadLibrary(user, password, env.say, delay=1.0)
-    if not lib.open():
-        return env.failed('login refused')
-    doc = proc_ead.fetch_ad(lib, env.icao, out, env.say, step=lambda text, done, total, unit='documents': env.step(text, done, total, unit))
+    try:
+        doc, clean = ead_take.read_aerodrome(env.data, env.ctx['secrets'], env.icao, out, say=env.say, step=lambda text, done, total, unit='documents': env.step(text, done, total, unit),
+                                             cancelled=env.job.cancelled, library_factory=env.ctx.get('ead_library'))
+    except ead_take.EadError as e:
+        if e.state in ('cancelled', 'no-credentials'):
+            return {'ok': False, 'reason': e.state}
+        return {'ok': False, 'reason': e.state, 'message': e.message, **({'until': e.until} if e.until else {})}
     ocr = None
     ocr_path = os.path.join(out, f'{env.icao}.ocr.json')
     if os.path.isfile(ocr_path) and os.stat(ocr_path).st_mtime >= t0 - 1:          # écrit par CE travail
         with open(ocr_path, encoding='utf-8') as f:
             ocr = json.load(f)
     docs = [d for d in (doc, ocr) if d]
-    return {'docs': docs, 'formats': [f for d in docs for f in d.get('formats', [])], 'warnings': [w for d in docs for w in d.get('warnings', [])], 'dropped': [],
+    return {'docs': docs, 'formats': [f for d in docs for f in d.get('formats', [])], 'warnings': [clean(w) for d in docs for w in d.get('warnings', [])], 'dropped': [],
             'extra': {'ocr': bool(ocr and ocr.get('procedures'))}}
 
 
@@ -367,16 +367,12 @@ def fetch(name):
         data = ctx['data']
         if regen_jobs.merge_pending(ctx):                  # rien n'est écrit dans data/ tant qu'une fusion y attend (aerodb lit « failed » et son message)
             return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing installed; "Synchronise" settles it'}
-        secrets = ()
-        if src['account']:
-            user, password = regen_jobs._ead_credentials(ctx['secrets'])
-            if not user or not password:
-                return {'ok': False, 'reason': 'no-credentials'}
-            secrets = (user, password)
+        if src['account'] and not ctx.get('secrets'):      # jamais un dossier relatif ; l'accès lui-même n'est lu que par la porte de l'EAD (SOG-0825 : jamais pendant une suspension)
+            return {'ok': False, 'reason': 'no-credentials'}
         import proc_geometry as G
         import proc_manual
         import proc_records
-        env = Env(job, icao, ctx, secrets)
+        env = Env(job, icao, ctx)
         stats = None                                       # les comptes de ce qui a été vu, rendus aussi quand la lecture échoue (aerodb les passe : { ok: false, reason: 'failed', message, stats })
         try:
             got = src['read'](env)
