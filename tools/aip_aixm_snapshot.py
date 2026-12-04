@@ -71,6 +71,8 @@ def _preflight(text, max_nodes, max_depth):
         characters = 0
         if nodes > max_nodes or depth > max_depth:
             raise ValueError('AIXM XML complexity bound')
+        if len(attrs) > 64:
+            raise ValueError('AIXM raw attribute bound')
         namespaces = 0
         for key, value in attrs.items():
             if key == 'xmlns' or key.startswith('xmlns:'):

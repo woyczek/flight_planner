@@ -26,6 +26,16 @@ class SnapshotSecurity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'root child'):S.scan(document(feature()+COMMENT+'<a:unexpected/>'),lambda *_:None)
     def test_root_must_close_after_deferred_comment(self):
         with self.assertRaisesRegex(ValueError,'invalid AIXM XML'):S.scan(document(feature()+COMMENT)[:-len('</m:AIXMBasicMessage>')],lambda *_:None)
+    def test_raw_attribute_limit_64_then_65_before_expansion(self):
+        bindings=' '.join('xmlns:q'+str(i)+'="urn:q'+str(i)+'"' for i in range(32));attrs=' '.join('a'+str(i)+'="x"' for i in range(32));text=document(metadata='<a:messageMetadata '+bindings+' '+attrs+'/>');self.assertEqual(S.scan(text,lambda *_:None),1)
+        text=text.replace('a31="x"','a31="x" extra="x"')
+        with patch.object(S.ET,'XMLPullParser',side_effect=AssertionError('expanded parser must not start')):
+            with self.assertRaisesRegex(ValueError,'raw attribute bound'):S.scan(text,lambda *_:None)
+    def test_many_prefixed_attributes_refuse_before_expanded_parser(self):
+        text=document(metadata='<a:messageMetadata xmlns:q="urn:q" '+ ' '.join('q:a'+str(i)+'="x"' for i in range(5000))+'/>' );start=time.monotonic()
+        with patch.object(S.ET,'XMLPullParser',side_effect=AssertionError('expanded parser must not start')):
+            with self.assertRaisesRegex(ValueError,'raw attribute bound'):S.scan(text,lambda *_:None)
+        self.assertLess(time.monotonic()-start,1)
     def test_namespace_256_then_257_before_expanded_parser(self):
         for n in (256,257):
             text=document(metadata='<a:messageMetadata xmlns:q="urn:'+'x'*(n-4)+'"/>')

@@ -48,6 +48,7 @@ The AIXM author readers are not wired and require renewed security review before
 | Item | Status / next action |
 |---|---|
 | AIXM close drain, namespace expansion, cross-feed tails | Author fix delivered with 14 new invented cases; 157 focused tests pass. Raw-name preflight precedes expansion; all close events are drained. Await security re-review. |
+| AIXM raw attributes (Q-0217) | Author fix delivered: at most 64 raw attributes before expanded parsing, including declarations; exact/one-over and many-prefixed-attribute cases prove refusal. Await security re-review. |
 | AIXM finite-JSON interception | Author fix delivered: the shared pure encoder has no JSON reader; the budget has no local recursion interception. Exact facts/encoding and deep refusal are proved. Await security re-review. |
 | Procedure delivery-contract test | Author test-policy fix delivered: explicit Spanish/Polish/Italian allowances and forbidden substitutions are proved. No runtime entry is changed. |
 | Departure header preflight | Author fix delivered: valid normalized runway-scoped headers are counted first; 129 and 9999 headers refuse without invoking the builder. Exact 128 still passes. |
