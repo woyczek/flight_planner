@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix rnav_point_sections and guarded_rnav_sections: retain explicit point local names for identity handling, distinct from profile/source dispatch variables. AST comparison proves a local rename only; invented composition tests retain the same facts.
 - Replace the Common coding fixture geometry with independently invented spherical points, a different RF centre/radius/sweep and a new TF branch. Remove the misleading longitude-rotation provenance; shared arc and leg checks prove coherence. Reader behaviour is unchanged.
 - Fix restricted_grid: copy native page context once per route page and reuse its fact for leg/endpoint evidence. Preserve full serialized output charges and input independence. Invented large pages prove bounded reading and refusal.
 - **A case holds the production Spanish departure reader unbranched** (AeroDB, case K1402) — it changes only with the decision that branches it.

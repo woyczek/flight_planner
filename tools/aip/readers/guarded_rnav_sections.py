@@ -20,7 +20,7 @@ def _partition(texts,profile):
     if len(texts)>MAX_PAGES or any(len(t)>200000 for t in texts) or sum(map(len,texts))>MAX_TEXT_CHARS:fail('too-many-pages','collated route text bound')
     if not isinstance(profile,dict) or not isinstance(profile.get('layout'),dict):fail('bad-values','collated route layout required')
     layout=profile['layout']
-    if not isinstance(layout.get('parts'),list) or any(not isinstance(p,str) for p in layout['parts']) or set(layout['parts'])-{'3.1','3.2','3.3'} or layout.get('tableStyle')!='spaced' or layout.get('nilParts')!=['3.1'] or not all(p in layout.get('parts',[]) for p in ('3.2','3.3')):fail('bad-values','spaced RNAV/NIL and restricted parts required')
+    if not isinstance(layout.get('parts'),list) or any(not isinstance(point,str) for point in layout['parts']) or set(layout['parts'])-{'3.1','3.2','3.3'} or layout.get('tableStyle')!='spaced' or layout.get('nilParts')!=['3.1'] or not all(point in layout.get('parts',[]) for point in ('3.2','3.3')):fail('bad-values','spaced RNAV/NIL and restricted parts required')
     groups={'ordinary':[],'restricted':[]};indices={'ordinary':[],'restricted':[]};seen=set();last=None
     for number,text in enumerate(texts,1):
         if any(len(line)>400 for line in text.splitlines()):fail('bad-values','overlong collated route line')
@@ -41,7 +41,7 @@ def identify(texts,profile):
     records=[{k:(indices[kind][m['page']-1] if k=='page' else m[k]) for k in ('page','date','amdt')} for kind,info in [('ordinary',a),('restricted',b)] for m in info['amendments']];records.sort(key=lambda m:m['page']);latest=max(records,key=ordinary._order)
     sections=copy.deepcopy(a['routeSections'])
     for section in sections:
-        section['pages']=[indices['ordinary'][p-1] for p in section['pages']] if isinstance(section['pages'],list) else section['pages']
+        section['pages']=[indices['ordinary'][point-1] for point in section['pages']] if isinstance(section['pages'],list) else section['pages']
         for m in section.get('pageAmendments',[]):m['page']=indices['ordinary'][m['page']-1]
     out={'part':'3.2','pages':len(texts),'amendments':records,'latest':{k:latest[k] for k in ('date','amdt')},'routeSections':sections}
     if len(restricted.dump(out))>MAX_META_CHARS:fail('too-many-objects','collated metadata bound')
@@ -56,7 +56,7 @@ def _native(native,indices):
         lookup={page:i+1 for i,page in enumerate(indices[kind])};seen=set();out=[]
         for value in values:
             if not isinstance(value,dict) or type(value.get('page')) is not int or value['page'] not in lookup or value['page'] in seen:fail('bad-values','unbound component native page')
-            seen.add(value['page']);p=copy.deepcopy(value);p['page']=lookup[value['page']];out.append(p)
+            seen.add(value['page']);point=copy.deepcopy(value);point['page']=lookup[value['page']];out.append(point)
         mapped[kind]=out
     return mapped
 
