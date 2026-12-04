@@ -5,7 +5,7 @@
 //
 // API :
 //   STATES : les états qui font une ligne — absent (zone non installée), stale (installée, fichier du cycle absent : à reconstruire),
-//     empty (installée, sa source ne porte ni points ni voies) ; ok (la zone est là) n'en fait pas.
+//     empty (installée, sa source ne contient ni points ni voies) ; ok (la zone est là) n'en fait pas.
 //   zoneHref(id) → l'adresse de Données sur la zone (application Maintenance ; la clé zone est lue par l'écran Données).
 //   zoneAt(zones, p) → la zone d'une position (le plus petit cadre qui la contient, sinon le plus proche) ; null sans zones.
 //   keptOf(data, cycle) → Promise<kept | null> : SOG-0739, le dernier état par zone gardé sur l'appareil par Données
@@ -42,7 +42,7 @@ export const TX = {
     '{z}: Datenbank installiert, Datei des Zyklus fehlt — neu aufzubauen',
     '{z}: base instalada, falta el archivo del ciclo — por reconstruir'
   ],
-  empty: ['{z} : base installée, mais sa source ne porte ni points ni voies',
+  empty: ['{z} : base installée, mais sa source ne contient ni points ni voies',
     '{z}: database installed, but its source carries no points or airways',
     '{z}: Datenbank installiert, aber ihre Quelle enthält weder Punkte noch Luftstraßen',
     '{z}: base instalada, pero su fuente no tiene puntos ni aerovías'
