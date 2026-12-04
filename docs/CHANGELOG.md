@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Author readers, AIXM delivery: the tests of the two fixes run as written** (AeroDB, cases K1399 and K1400).
 - **Shared AIXM scan: whole or refused** (AeroDB, case K1398) — with the author’s two fixes, a reading is never partial and over-long namespace addresses and node tails are refused.
 - Fix aip_fact_budget: share pure finite-JSON encoding in aip_fact_encoding and remove the budget file's independent recursion interception beside its internal clones. Preserve exact serialized and returned facts; invented tests cover deep encoding and the JSON guard policy.
 - Fix aip_aixm_snapshot: preflight raw XML namespace declarations and cumulative character-data slots before expanded names are built; drain events after parser close and require a closed root. Long comments cannot hide members or duplicate identities, and cross-feed tails retain the 4000-character bound. Invented security cases prove namespace limits before any tree parser is constructed. No caller or base is changed.
