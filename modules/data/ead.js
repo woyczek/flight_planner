@@ -6,6 +6,7 @@
 //
 // API : isEad(id) (le régime), eadHtml(id, zone, item) (le bloc de la fiche), wantEad(zone) (lit le compte des documents des sources EAD de la zone ouverte), eadGesture(btn) (« Lire avec l'EAD », « Arrêter »).
 import * as M from './model.js';
+import * as R from '../../frame/lib/ead_reasons.js';
 import {
   fold
 } from '../../frame/lib/fold.js';
@@ -81,7 +82,9 @@ const routesLine = item => {
   });
 };
 /** La phrase datée d'une suspension en cours. */
-const suspendedLine = () => tt(TX.ead.suspended, untilOf(eadBlocked()));
+const suspendedLine = () => tt(R.TX.until, untilOf(eadBlocked()));
+/** Le motif d'un refus : ceux de la porte (SOG-0825, le fichier commun), puis ceux que cette liste disait ; tout autre code est « la lecture a échoué ». */
+const whyText = code => R.reasonText(code, tt) || tt(TX.ead.why[WHY.includes(code) ? code : 'failed']);
 /** SOG-0820 : pendant une suspension, le compte ne promet rien : ce qu'il y a à lire (un jeu installé : ce qu'une nouvelle lecture reprendra), puis la phrase de la suspension telle qu'elle se dit ailleurs. */
 const suspendedCount = (n, inst) => [tt(n === 1 ? (inst ? TX.ead.againOne : TX.ead.toReadOne) : (inst ? TX.ead.again : TX.ead.toRead), {
   n
@@ -158,9 +161,10 @@ export function wantEad(zone) {
 /** Ce que la lecture a rendu : { kind: 'ok', points } | { kind: 'cancelled' } | { kind: 'refused', code } ; null quand rien n'est lisible. */
 function outcomeOf(final) {
   if (!final) return null;
-  if (final.state === 'cancelled') return {
-    kind: 'cancelled'
-  };
+  if (final.state === 'cancelled' || final.cancelled === true)
+    return { // `cancelled` : ce que le cadre rend d'un « Arrêter » (il envoie l'annulation et ne suit plus le travail)
+      kind: 'cancelled'
+    };
   const r = final.state === 'done' ? final.result : null;
   if (!r || typeof r !== 'object') return null;
   if (r.cancelled === true) return {
@@ -219,7 +223,7 @@ async function take(id, zone) {
   } else if (out.kind === 'cancelled') say(id, 'warn', [esc(tt(TX.ead.cancelled))]);
   else if (out.code === 'no-credentials') say(id, 'err', [`${esc(tt(TX.ead.noCredentials))} <a data-ead-keys href="#settings?card=admin">→ ${esc(tt(TX.ead.keys))}</a>`]);
   else say(id, 'err', [esc(tt(TX.ead.refused, {
-    r: tt(TX.ead.why[WHY.includes(out.code) ? out.code : 'failed'])
+    r: whyText(out.code)
   }))]);
   // UNE note par geste (la clé : la même note remplace la précédente, un refus ne reste jamais sous une lecture réussie) ; l'état des pays se relit toujours (SOG-0745 : l'état du haut dit « à reconstruire » une fois le jeu posé)
   S.ctx.notify(e.msg.get(id)?.lines[0]?.replace(/<[^>]*>/g, '') || '', out?.kind === 'ok' ? 'ok' : out?.kind === 'cancelled' ? 'warn' :
@@ -228,6 +232,8 @@ async function take(id, zone) {
     });
   forgetReads(false, true);
   renderBuild();
+  if (out?.kind !== 'ok') wantEadPlan(
+    true); // SOG-0825 : la porte a pu écrire la suspension : le plan local se relit, le bloc dit jusqu'à quand
   // le jeu est posé : la construction du pays suit si l'usage personnel est coché pour cette source (comme le PDF de la Belgique et la collection de la Finlande) ; sinon l'état du haut le dit et « Mettre à jour » se rallume
   if (out?.kind === 'ok' && selectionOf([zone]).personal.includes(id)) return buildOwn(zone);
 }
@@ -304,15 +310,11 @@ export const eadReadable = () => eadConfigured() === true && !eadBlocked() && S.
 const zoneLabel = z => M.zoneName(S.d?.zones, z, li()) || String(z);
 /** Des pays dits en une liste, sans doublon. */
 const zonesText = zs => [...new Set(zs)].map(zoneLabel).join(', ');
-/** Le jour et l'heure de la fin du blocage, à l'heure du poste : { d, h }. */
-function untilOf(u) {
-  const t = new Date(u.at + u.blockedSeconds * 1000),
-    two = n => String(n).padStart(2, '0');
-  return {
-    d: M.dateText(`${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`, lang()),
-    h: `${two(t.getHours())}:${two(t.getMinutes())}`
-  };
-}
+/** Le jour et l'heure de la fin du blocage, en UTC avec « Z » (SOG-0825 : la fonction commune) : { d, h }. */
+const untilOf = u => R.untilParts((u.at + u.blockedSeconds * 1000) / 1000, lang()) || {
+  d: '?',
+  h: '?'
+};
 /** Ce que la mise à jour lira avec l'EAD, pour la phrase du bouton général : { docs, zones } ; null quand rien ne sera lu (pas de compte, blocage, rien à lire). */
 export function eadSummary() {
   const u = S.ead?.upd;
@@ -361,7 +363,7 @@ export function eadPlanHtml(toRead = []) {
       z: zonesText(toRead)
     }));
   } else if (eadBlocked()) {
-    lines.push(tt(TX.ead.suspended, untilOf(u)));
+    lines.push(tt(R.TX.until, untilOf(u)));
     if (toRead.length) lines.push(unread);
   } else {
     if (u.documents) lines.push(tt(TX.ead.planConn, {
@@ -380,7 +382,6 @@ export function eadPlanHtml(toRead = []) {
 }
 /** La phrase d'UNE source après la sous-phase (la fiche : le nom de la source, jamais celui du pays) ; '' si l'état est inconnu. */
 function eadSourceLine(x) {
-  const why = code => tt(TX.ead.why[WHY.includes(code) ? code : 'failed']);
   return x.state === 'read' ? tt(TX.ead.resRead, {
       s: nameOf(x.source)
     }) : x.state === 'unchanged' ? tt(TX.ead.resUnchanged, {
@@ -390,7 +391,7 @@ function eadSourceLine(x) {
     }) :
     x.state === 'failed' ? tt(TX.ead.resFailed, {
       s: nameOf(x.source),
-      r: why(x.code)
+      r: whyText(x.code)
     }) : x.state === 'not-tried' && x.code === 'personal-undeclared' ? tt(TX.ead.rowSkippedPersonal, {
       z: nameOf(x.source)
     }) : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
@@ -407,25 +408,28 @@ export function eadResultOf(r) {
     state: x.state,
     code: String(x.code || '').slice(0, 60)
   }));
-  const stopped = ['host-refused', 'library-unavailable', 'outside-ead', 'connection-refused-recently'].includes(r.stopped) ? r.stopped :
+  const stopped = ['host-refused', 'library-unavailable', 'outside-ead', 'connection-refused-recently', 'credentials-refused'].includes(r
+      .stopped) ? r.stopped :
     '',
     limit = ['deadline', 'budget'].includes(r
       .stopped), // la limite de la sous-phase (16 documents, 5 min, 60 requêtes) : le reste attend la mise à jour suivante
     broke = ['failed', 'merge-pending'].includes(r.stopped),
     by = st => rows.filter(x => x.state === st),
-    why = code => tt(TX.ead.why[WHY.includes(code) ? code : 'failed']),
     said = (key, list) => list.length ? tt(TX.ead[key], {
       z: zonesText(list.map(x => x.zone))
     }) : '';
   const lines = [
-    stopped ? tt(TX.ead.resStoppedLine, {
+    // sans phrase de cause à elle (les identifiants refusés, SOG-0825) : la forme existante du refus et son motif
+    !stopped ? '' : Object.hasOwn(TX.ead.resCause, stopped) ? tt(TX.ead.resStoppedLine, {
       c: tt(TX.ead.resCause[stopped])
-    }) : '',
+    }) : tt(TX.ead.refused, {
+      r: whyText(stopped)
+    }),
     limit ? tt(TX.ead.resLimit) : '',
     said('rowRead', by('read')),
     said('rowUnchanged', by('unchanged')),
     by('failed').length ? tt(TX.ead.rowFailed, {
-      z: by('failed').map(x => `${zoneLabel(x.zone)} — ${why(x.code)}`).join(' ; ')
+      z: by('failed').map(x => `${zoneLabel(x.zone)} — ${whyText(x.code)}`).join(' ; ')
     }) : '',
     said('rowNotTried', by('not-tried').filter(x => x.code !== 'personal-undeclared')),
     by('not-tried').some(x => x.code === 'personal-undeclared') ? tt(TX.ead.rowSkippedPersonal, {

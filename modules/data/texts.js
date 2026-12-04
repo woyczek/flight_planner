@@ -276,9 +276,7 @@ export const TX = {
       '1 documento más esperará a la próxima actualización.'
     ],
     // le blocage après un refus de l'hôte (le lanceur le tient : `blockedSeconds`)
-    suspended: ['Accès EAD suspendu jusqu’au {d} à {h} après un refus.', 'EAD access suspended until {d} at {h} after a refusal.',
-      'EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung.', 'Acceso EAD suspendido hasta el {d} a las {h} tras un rechazo.'
-    ],
+    // « Accès EAD suspendu jusqu'au … » et les motifs de la porte : frame/lib/ead_reasons.js (SOG-0825)
     suspendedSrc: ['{s} : accès EAD suspendu jusqu’au {d} à {h} après un refus, non lu.',
       '{s}: EAD access suspended until {d} at {h} after a refusal, not read.',
       '{s}: EAD-Zugang ausgesetzt bis {d} um {h} nach einer Ablehnung, nicht gelesen.',
