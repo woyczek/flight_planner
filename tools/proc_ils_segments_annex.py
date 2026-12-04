@@ -14,14 +14,13 @@ def detect(rows):
     except ValueError:return False
     return coding.detect(rows) and sum(''.join(r.upper().split()) in annex.MARKERS for r in rows)==1
 def read(rows):
-    rows=_rows(rows);out={'kind':'APP','tables':[],'warnings':[]};used=len(annex.dump(out))
-    def append(key,value):
-        nonlocal used
-        used+=len(annex.dump(value))+bool(out[key])
-        if used>MAX_OUTPUT_CHARS:raise ValueError('ILS annex output bound')
-        out[key].append(value)
-    def warn(value):append('warnings',value)
-    if not detect(rows):warn('unsupported RNAV/ILS segments with coordinate appendix');return out
+    from proc_reader_contract import Result
+    rows=_rows(rows);budget=Result('APP',MAX_OUTPUT_CHARS);out=budget.value;append=budget.append;warn=budget.warn
+    if not detect(rows):
+        warn('unsupported RNAV/ILS segments with coordinate appendix')
+        for row in rows:
+            if coding._TITLE.fullmatch(row):budget.refuse(row)
+        return budget.finish()
     if sum(bool(re.match(r'^[0-9]{3}\s',r)) for r in rows)>MAX_LEGS:raise ValueError('ILS annex leg bound')
     coordinates=annex.read(rows)
     for warning in coordinates['warnings']:warn(warning)
@@ -29,6 +28,7 @@ def read(rows):
     end=next((i for i in range(at+1,len(rows)) if re.match(r'^(?:AIP\b|AIRAC\b|AD 2\b)',rows[i])),len(rows))
     parsed=coding.read(rows[:end])
     for warning in parsed['warnings']:warn(warning)
+    for name in parsed.get('refused',[]):budget.refuse(name)
     for table in parsed['tables']:
         details=table['chart_data']['initialCoding']['codingCells']+table['chart_data']['missedCoding']['codingCells']
         if len(details)!=len(table['legs']):raise ValueError('ILS annex leg accounting')
@@ -44,4 +44,4 @@ def read(rows):
             table['partial']['unread']=[c for c in table['partial']['unread'] if c!='coordinate-datum']
         for code in table['partial']['unread']:warn(table['name']+': interpretation incomplete: '+code)
         append('tables',table)
-    return out
+    return budget.finish()
