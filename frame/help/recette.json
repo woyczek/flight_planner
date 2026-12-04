@@ -7537,6 +7537,20 @@
    "recommended": 0
   },
   {
+   "id": "Q-0219",
+   "fiche": "SOG-0699",
+   "app": "pilote",
+   "question": "Dans « Mes signalements », vous avez écrit qu'il manque « drop ». Que doit faire ce geste ?",
+   "context": "Aujourd'hui, un signalement ne peut qu'être repris : aucun geste ne le fait sortir d'une liste. Votre demande est du 14/11 ; la maquette des états de « Mes signalements » attend votre réponse pour ce geste.",
+   "options": [
+    "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
+    "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
+    "Les deux"
+   ],
+   "since": "2026-12-04",
+   "state": "todo"
+  },
+  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
