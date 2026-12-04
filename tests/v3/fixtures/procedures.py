@@ -129,3 +129,16 @@ def see_chart_docs(cy=PROC_CYCLE):
     runways = [{'id': '18', 'lat': 46.215, 'lon': 3.0, 'elev': 200, 'qfu': 180}]
     return (f'proc/{cy}/LFZX.json', file('LFZX', [star, ils], runways, cy), star['id'], ils['id'],
             {'icao': 'LFZX', 'name': 'LFZX TEST', 'lat': 46.2, 'lon': 3.01, 'elev': 200})
+
+
+def no_link_docs(cy=PROC_CYCLE):
+    """procNoLink (invented, never an AIP's): LFZX, runway 18. The STAR ZX2A, whole, ends at ZX004; two approaches start at ZX005, which is
+    not ZX004 (no published link): I18, read in part WITHOUT a track (« point-track » absent: dropped, not in the path) and R18, whole.
+    Returns (the file's path, the file, the STAR's id, the dropped approach's id, the whole approach's id, the aerodrome record)."""
+    star = rec('LFZX', 'STAR', 'ZX2A', ['18'], [pt(1, 'ZX001', 46.70, 2.40, {'type': 'min', 'ft': 6000}), pt(2, 'ZX004', 46.50, 2.70)])
+    dropped = rec('LFZX', 'APP', 'I18', ['18'], [pt(1, 'ZX005', 46.38, 2.88, {'type': 'at', 'ft': 3000}, leg='IF'), pt(2, 'RW18', 46.215, 3.0)])
+    dropped['partial'] = {'read': ['coded-legs'], 'unread': ['final-path', 'minima']}
+    whole = rec('LFZX', 'APP', 'R18', ['18'], [pt(1, 'ZX005', 46.38, 2.88, {'type': 'at', 'ft': 3000}, leg='IF'), pt(2, 'RW18', 46.215, 3.0)])
+    runways = [{'id': '18', 'lat': 46.215, 'lon': 3.0, 'elev': 200, 'qfu': 180}]
+    return (f'proc/{cy}/LFZX.json', file('LFZX', [star, dropped, whole], runways, cy), star['id'], dropped['id'], whole['id'],
+            {'icao': 'LFZX', 'name': 'LFZX TEST', 'lat': 46.2, 'lon': 3.01, 'elev': 200})

@@ -1212,7 +1212,9 @@ export function createProcedures(host) {
   /** SOG-0569 : « Aucune liaison publiée entre {fin} (fin de {arrivee}) et {debut} (début de l'approche). » — la fin de la STAR choisie
    *  (son dernier point situé) et le début de l'approche choisie (sa transition si elle en a une, sinon l'approche : son premier point
    *  situé) ne se rejoignent pas ; la règle de la Carte (procs.js procGap) : même nom à moins de 3 NM, sinon à moins de 0,3 NM. '' quand
-   *  l'approche reprend la fin de la STAR, quand l'une des deux n'est pas choisie ou que ses points ne sont pas lus. Texte brut (textContent). */
+   *  l'approche reprend la fin de la STAR, quand l'une des deux n'est pas choisie ou que ses points ne sont pas lus, et (l'ergonome,
+   *  04/12/2026) quand l'une des fiches qu'elle nomme est écartée du chemin (useOf : 'dropped') — la ligne de l'approche dit déjà « non
+   *  comptée dans la distance ». Texte brut (textContent). */
   function noLinkText(m) {
     const a = CF.proceduresOf(host.flight()).arr || {},
       recs = adOf(m.icao).recs,
@@ -1223,6 +1225,7 @@ export function createProcedures(host) {
       e = [...(Array.isArray(star?.points) ? star.points : [])].reverse().find(at),
       b = (Array.isArray(app?.points) ? app.points : []).find(at);
     if (!get(a.app) || !e?.id || !b?.id) return '';
+    if ([star, get(a.appTrans), get(a.app)].some(r => r && useOf(r) === 'dropped')) return '';
     if (gcNm(e, b) < (String(e.id).toUpperCase() === String(b.id).toUpperCase() ? 3 : .3)) return '';
     return tt(TX.procNoLink, {
       fin: String(e.id),
