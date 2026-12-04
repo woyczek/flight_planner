@@ -1527,6 +1527,10 @@ C10: before find_tables the child bounds edges to 20000 and the product of disti
 
 Transition grids require twelve physical columns and a nonempty printed summary designator; missing or empty summary cells raise ValueError, never an indexing or attribute exception. The unregistered author reader returns only the procedure envelope (one million serialized characters), keeps unassigned runways and unqualified coordinates unknown, and names recognised rejected routes. The separate audit retains holding evidence without promoting it to an AeroDB procedure. Native page, cell and context fields are closed and bounded; datum contradictions refuse.
 
+### Physical ENR note inventory (aip_html_note_inventory)
+
+The unregistered development note inventory retains physical note scope without installing availability or military permissions. Every returned string value, including each repeated note, source cell, classified text and footer definition, is charged before retention against one million characters. Returned notes have a separate 20,000-item limit, including unresolved references with empty definitions. Either overflow raises ValueError while building, never an empty success report.
+
 That refusal alone ends the child with the fixed exit code 23, which `pdf_guard` turns into the fixed phrase « page trop grande pour la lecture optique » (reason `failed`, the closed list of
 reasons is unchanged). Any other stop keeps the general phrase, and nothing that the child writes is read for it. An A3 page stays refused. No screen shows the phrase yet (the child has no
 caller): its translation comes with the branching (case K1332).
