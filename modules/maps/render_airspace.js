@@ -263,8 +263,11 @@
       const k = [g.route, ...[endKey(g.a), endKey(g.b)].sort()].join('|');
       if (once.has(k)) continue;
       once.add(k);
-      const high = (+g.lower || 0) >= 19500 || /^U/.test(g.route);
-      if (high ? !hi : !lo) continue;
+      // SOG-0814 : la bande par la règle unique ; dessiné une fois, au style bas quand la couche basse le prend (à cheval sur le FL195,
+      // les deux couches allumées), au style haut tireté quand seule la couche haute le prend
+      const band = R.awBands(g),
+        high = !(band.low && lo);
+      if (high && !(band.high && hi)) continue;
       if (!inBox(t, g.a.lat, g.a.lon) && !inBox(t, g.b.lat, g.b.lon)) continue;
       const P = toC(g.a.lat, g.a.lon),
         Q = toC(g.b.lat, g.b.lon),
@@ -669,7 +672,8 @@
     (a.cls ? ` ${shownClass(a, word)}` : ''),
     [a.act, a.info].filter(Boolean).join(' · ')
   ];
-  /** Niveau d'une voie (pieds) en notation SIA : FL au-dessus de 5000 ft, UNL au plafond ouvert. */
+  /** Niveau d'une voie (pieds) en notation SIA : FL au-dessus de 5000 ft, UNL au plafond ouvert (un niveau illisible : « SFC » ici ;
+   *  la bulle ne l'écrit pas quand aucun des deux ne se lit, SOG-0814). */
   const awLimit = ft => {
     const v = +ft;
     if (!Number.isFinite(v) || v <= 0) return 'SFC';

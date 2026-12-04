@@ -3636,3 +3636,38 @@ Case D361 (390 and 1280; the five designs at 390), all invented:
 - at 1280, two short lines keep their levels on the same line as the name, in no more than two columns.
 
 Red before: the two long names cut, at both widths. Captures: D361_standard_1280_fr_two.png, D361_standard_1280_fr_dense.png, D361_standard_390_fr_long_names.png.
+
+### The band of an airway segment is read from its levels (SOG-0814, 4 Dec)
+
+The relay's finding: three readers decided the band of a segment, each with the same line, `(+g.lower || 0) >= 19500 || /^U/.test(g.route)`. They were `render.js` (the light drawing of a gesture), `render_airspace.js` (the drawing) and `tips.js` (the hover). That line had three faults:
+- a segment from 6500 ft to FL315 was low only, so with « Voies hautes » alone it was not drawn;
+- a U name with low levels was high;
+- a missing floor was read as 0.
+
+The rule, from the relay:
+- **LOW:** the floor is read and is under FL195.
+- **HIGH:** the ceiling is read and is above FL195, or the floor is read and is at FL195 or higher. A ceiling AT FL195 is not high.
+- **U name:** decides only when neither level is read.
+- **Unread levels:** a level not read is never read as 0 nor as unlimited.
+
+Written once, as `MapsRender.awBands` in `render.js`. It lives there rather than beside `awLimit` in `render_airspace.js` because Data, Weather and the missions workshop load `render.js` without `render_airspace.js`, and the light drawing is in `render.js`.
+
+Precisions I decided:
+- **A level not read:** a missing floor is not read. A missing ceiling, or a ceiling of 0, is not read. 66 000 ft and more is UNL, which is read (and high).
+- **No floor, ceiling at FL195 or under:** the segment is low, since all of it lies under FL195. Without this, a segment would be in no band and disappear.
+- **Drawing:** a segment is drawn once. It takes the low style when the low layer takes it (across FL195 with both layers on), and the dashed high style when only the high layer does.
+- **Hover:** a segment in both bands says « voie basse et haute » (four languages). A segment with no level read writes no « SFC|SFC »: as for a space without limits (`sia`), nothing is written rather than a level that was not read.
+
+**FL195** is the French boundary between the lower and upper airspace. Abroad, the boundary differs by country. There, the segments between FL195 and the national boundary are shown in both layers, since their two levels say so. This is accepted.
+
+Case D363 (1280), invented values:
+- **Bench:** five segments drawn by `drawAirways` with the high layer only, the low layer only, and both: across FL195, capped at FL195, a U name without levels, a U name with low levels, a high one. The rule is read on ten pairs of levels.
+- **Map:** the real Map in « IFR haut » with the segment across FL195, the U name without levels, and the capped one.
+- **Red before:** with « Voies hautes » alone, the segment 6500–31500 was missing and the U name with low levels was drawn. `awBands` was absent. The hover said « SFC|SFC » for a U name without levels.
+- **Capture:** `D363_standard_1280_fr_upper_airways.png`, showing the segment across FL195 with its hover open: « FL065|FL315 · voie basse et haute ».
+
+Seen and not changed:
+- The airway blocks of the profile (`profile.js`, `awLimit(ft, top)`) read a missing ceiling as « UNL » and a missing floor as « SFC ». A U name without levels is drawn there from the ground to the top of the scale.
+- `awLimit` writes « SFC » for one level that is not read when the other is.
+
+Both were proposed to the relay.
