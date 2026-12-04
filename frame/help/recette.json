@@ -7904,28 +7904,6 @@
  ],
  "readers": [
   {
-   "id": "Q-0203",
-   "file": "tests/test_procedure_delivery_contract.py",
-   "question": "Ton essai de contrat interdit les branchements prévus : l'essai sur le lecteur espagnol de production refuse qu'es-prose lise par proc_departure_constraints (branchement de l'Espagne) ; la liste AUTHOR_LAYOUTS refuse le nom significant-star dans LAYOUTS ou au registre (branchement de la Pologne) ; elle nomme aussi les formes d'approche sans annexe (Italie).",
-   "closes": "Ton essai accepte ces trois branchements, et refuse toujours ce qu'il protège d'autre.",
-   "state": "taken",
-   "blocks": "Les branchements de l'Espagne et de la Pologne (pas l'entrée de tes lecteurs dans v3).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-04T21:03:04Z"
-  },
-  {
-   "id": "Q-0204",
-   "file": "tools/proc_departure_constraints.py",
-   "question": "Le lecteur construit toutes les tables avant d'appliquer son plafond : 9 999 en-têtes « SALIDA » prennent 3,8 s avant le refus. Réserve de Sécurisation.",
-   "closes": "Les en-têtes sont comptés d'abord ; au-delà du plafond, le refus vient avant toute construction, avec un essai.",
-   "state": "taken",
-   "blocks": "Le branchement de l'Espagne (premier appelant de ce lecteur).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-04T21:03:05Z"
-  },
-  {
    "id": "Q-0205",
    "file": "frame/aerodb/sources/hungarocontrol.json",
    "question": "frame/aerodb/sources/hungarocontrol.json : le profil lit LH_ENR_4_4_1_en.pdf, que la table des références ne nommait pas. La ligne a été ajoutée d'après le profil. Si l'atlas des sources ne nomme pas cet original, sa prochaine régénération la retire et un cas redevient rouge.",
@@ -7935,102 +7913,6 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-04T21:03:06Z"
-  },
-  {
-   "id": "Q-0207",
-   "file": "tools/aip/readers/restricted_grid.py",
-   "question": "Le contexte de la page est recopié à chaque ligne de tronçon : 2,6 s pour une page inventée de 1 000 tronçons et 10 000 mots.",
-   "closes": "Le contexte bâti une fois par page, et un essai qui borne le temps sur une grande page inventée.",
-   "state": "todo",
-   "blocks": "Le branchement des grilles LFN. Rien ne presse : le lecteur n'est pas encore branché."
-  },
-  {
-   "id": "Q-0208",
-   "file": "tests/fixtures/procedure_authors/common_coding_grid/coding.json",
-   "question": "Le jeu se dit inventé, mais son sources.json dit que sa géométrie vient de l'AIP allemand avec une seule rotation de longitude de 2°18′ : les latitudes et la forme seraient réelles, et la longitude se retrouverait.",
-   "closes": "Une géométrie réinventée (points, distances, forme), ou une phrase de toi qui dit qu'aucune coordonnée n'est tirée de l'AIP.",
-   "state": "todo",
-   "blocks": "La reprise des tables allemandes (codages Common) dans v3."
-  },
-  {
-   "id": "Q-0209",
-   "file": "tools/aip_html_navaid_join.py et tools/aip_html_series.py",
-   "question": "Un attribut sans valeur fait lever le lecteur avec TypeError ou AttributeError, que la prise n'attrape pas, au lieu d'un ValueError. Sur l'ENR 4.1 : aip_html_navaid_join.py, read(), ligne 25 (<tr id>). Sur l'ENR 3.3 : aip_html_navaid_join.py, _blanks, lignes 60 (<table id>) et 62 (<tr class>) ; aip_html_series.py, read(), lignes 91 (<table id>) et 96 (<tr class>).",
-   "closes": "« or '' » à la place des .get(…, '') concernés, et un essai avec un attribut sans valeur.",
-   "state": "todo",
-   "blocks": "Rien : c'est déjà vrai sur v3, la prise n'est pas cassée par la reprise."
-  },
-  {
-   "id": "Q-0210",
-   "file": "tools/aip/readers/rnav_point_sections.py et guarded_rnav_sections.py",
-   "question": "Dans aip/readers, une variable nommée p ou profile qui lit ['id'], ['zone'] ou ['reader'] fait rougir le contrôle des profils (cas K739). La reprise a renommé p en point dans ces deux fichiers, sans changer ce qu'ils font. Une livraison qui revient à p remet ce cas au rouge.",
-   "closes": "Ta prochaine livraison garde le nom « point » (ou un autre nom que p et profile) pour un point.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui : la reprise a déjà renommé la variable."
-  },
-  {
-   "id": "Q-0211",
-   "file": "tools/airnav_eaip.py (parse_enr44)",
-   "question": "La lecture de l'ENR 4.4 croît comme le carré de la taille quand les lignes du tableau ne se ferment jamais : 1,0 s pour 60 000 caractères, 3,9 s pour 120 000, 14,3 s pour 240 000 (pages inventées). Depuis la reprise, le lanceur s'arrête à 4 Mo par page : cela réduit le pire cas sans le supprimer (extrapolé : plus d'une heure sur une page piégée de 4 Mo).",
-   "closes": "Une borne sur la longueur d'une ligne ou de la page, et un essai qui borne le temps sur une page inventée à lignes jamais fermées.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui : c'est déjà vrai sur v3. Mais le lanceur reste figé pendant la lecture d'une telle page."
-  },
-  {
-   "id": "Q-0212",
-   "file": "tools/airnav_eaip.py",
-   "question": "La reprise ajoute l'ENR 4.1 à la liste des pages lues : PAGES = ('EI-ENR-4.4-en-IE.html', 'EI-ENR-3.3-en-IE.html', 'EI-ENR-4.1-en-IE.html'). C'est la seule ligne de ton fichier qu'elle change. Ton main() d'essai ne donne pas encore l'ENR 4.1.",
-   "closes": "Ta prochaine livraison garde la ligne PAGES avec l'ENR 4.1, et ton main() d'essai lit aussi l'ENR 4.1.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui. Une livraison qui revient à deux pages ferait refuser toute mise à jour de l'Irlande."
-  },
-  {
-   "id": "Q-0213",
-   "file": "tools/aip_aixm_snapshot.py (scan)",
-   "question": "La lecture peut s'arrêter avant la fin sans erreur : les événements rendus par parser.close() ne sont jamais lus. Exemple inventé : un commentaire de 200 000 signes devant les derniers membres donne 1 membre lu sur 4 publiés ; un point publié deux fois, le second derrière ce commentaire, passe sans rejet.",
-   "closes": "Un commit fix : après parser.close(), les événements restants passent par le même traitement, et la racine doit être fermée ; avec un essai sur un document inventé à long commentaire.",
-   "state": "todo",
-   "blocks": "Le montage des lecteurs AIXM (f9559c218 à cf6e4f05d) : aucun n'est branché aujourd'hui, mais ils ne montent pas avant ces deux corrections."
-  },
-  {
-   "id": "Q-0214",
-   "file": "tools/aip_aixm_snapshot.py (scan)",
-   "question": "Une adresse d'espace de noms (xmlns) n'a pas de longueur maximale, et elle n'apparaît pas dans element.attrib : un document inventé de 139 000 signes (adresse de 100 000 signes, 4 000 noms) prend 382 Mo de plus. C'est proportionnel : environ 16 Go pour un document de 1,2 Mo (extrapolé). Les bornes actuelles n'agissent qu'après le premier bloc de 64 Ko.",
-   "closes": "Un commit fix : chaque adresse d'espace de noms déclarée est bornée (par exemple 256 signes) avant l'expansion des noms, par un contrôle à temps linéaire ; avec un essai sur un document inventé.",
-   "state": "todo",
-   "blocks": "Le montage des lecteurs AIXM (f9559c218 à cf6e4f05d) : aucun n'est branché aujourd'hui, mais ils ne montent pas avant ces deux corrections."
-  },
-  {
-   "id": "Q-0215",
-   "file": "tools/aip_aixm_snapshot.py (scan, ligne 94)",
-   "question": "La borne de 4 000 signes sur la queue d'un nœud (element.tail), annoncée par la SPEC, n'est contrôlée qu'à l'événement de fin, quand la queue n'est pas encore lue si elle traverse un bloc de 64 Ko. Sur un texte inventé : 5 000 signes refusés dans le premier bloc, mais 5 000 et 200 000 acceptés à cheval sur la limite.",
-   "closes": "Un commit fix : la borne de 4 000 signes vaut aussi pour une queue à cheval sur deux blocs ; avec un essai sur un document inventé dont la queue traverse la limite de 64 Ko.",
-   "state": "todo",
-   "blocks": "Le montage des lecteurs AIXM (f9559c218 à cf6e4f05d) : aucun n'est branché aujourd'hui, mais ils ne montent pas avant cette correction."
-  },
-  {
-   "id": "Q-0216",
-   "file": "tools/aip_fact_budget.py (ligne 8)",
-   "question": "« except (…, RecursionError) » dans un fichier qui contient aussi json.loads (lignes 42 et 67) fait rougir le contrôle des gardes de tools/ (cas K469), dont la liste ne fait que rétrécir. Ici la garde entoure un json.dumps, mais le contrôle lit le fichier entier.",
-   "closes": "Un commit fix : ce fichier n'attrape plus RecursionError (par exemple en relisant sans json.loads dans ce fichier), sans changer les faits rendus.",
-   "state": "todo",
-   "blocks": "Le montage des lecteurs AIXM (f9559c218 à cf6e4f05d) : aucun n'est branché aujourd'hui, mais ils ne montent pas avant cette correction."
-  },
-  {
-   "id": "Q-0217",
-   "file": "tools/aip_aixm_snapshot.py (_preflight)",
-   "question": "Le nombre d'attributs d'un élément n'est pas borné avant le refus : un document inventé de 3,8 millions de signes (300 000 attributs préfixés) prend 331 Mo de plus avant d'être refusé, soit environ 2,8 Go au plafond de 32 millions de signes (extrapolé).",
-   "closes": "Un commit fix : _preflight refuse un élément de plus de 64 attributs (il les compte déjà dans attrs), avec un essai sur un document inventé.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui : les lecteurs AIXM montent sans être branchés. Le premier branchement d'un lecteur AIXM attend cette correction."
-  },
-  {
-   "id": "Q-0218",
-   "file": "tests/test_proc_named_rnp.py et tests/test_proc_ils_rnav_segments.py",
-   "question": "Ton commit f465c2e92 autorise l'inscription prévue de named-rnp et ils-rnav-segments dans test_procedure_delivery_contract.py, mais test_registry_and_fixture_provenance, dans ces deux fichiers, l'interdit toujours. Les deux règles se contredisent.",
-   "closes": "Un commit fix : ces deux essais suivent la règle de test_procedure_delivery_contract.py (les mises en page prévues peuvent être inscrites), sans perdre ce qu'ils vérifient du lecteur.",
-   "state": "todo",
-   "blocks": "Rien aujourd'hui. Le jour où named-rnp ou ils-rnav-segments sera branché, ces deux essais (cas K1335 et K1339 de la suite) passeront au rouge malgré ton nouveau contrat."
   },
   {
    "id": "Q-0221",
