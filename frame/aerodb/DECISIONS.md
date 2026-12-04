@@ -5571,3 +5571,13 @@ Carried by the relay.
 - **It goes with the Irish intake**: `aip_html_navaid_join` exists only there, so the commit is stacked on it, with K1405. The half that touches `aip_html_series`, read by the wired Irish reader,
   is not split off: the fixes of that reader enter with the intake of the ENR 4.1 (ruling kept).
 - A page that carries such an attribute was stopping on a TypeError or an AttributeError; it is now read as if the attribute were absent. Pages whose attributes all have a value are read as before.
+
+## 4 December 2026 — the Irish reader bounds its point rows (`28bb849b8`), and K1392 is corrected
+
+- **Taken** on the Irish branch: `airnav_eaip.parse_enr44` refuses an unfinished, nested or oversized point row and a page over its bound; its development `main` keeps the three originals under
+  `data/local/` and takes the datum as an argument. The author’s file is taken whole: the only difference of this branch was the list of the three pages, which he writes the same way.
+- **K1392 was wrong from the start** (a case of ours; found by Sécurisation): it blanked the position of the point with a plain space where the invented page prints a no-break space, so nothing
+  was blanked and its first refusal could not happen. It now aims at the printed form and checks that the position is really taken out.
+- **Its third refusal changed with `7227ec5d7`**: a beacon row whose `id` has no value is read as absent, so the cause is the unresolved point, a `ValueError`, written out. The two other types
+  that `airnav()` catches are held by a reader made to raise them.
+- **Not measured**: whether the edition of AirNav in force stays within the new bounds. A page that does not is refused whole: one sentence, the file in place stays.
