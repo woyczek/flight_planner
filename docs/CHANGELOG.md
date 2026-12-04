@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- A minimum cruising-level column supplies a relation, never an implicit unit: bare numbers remain unknown with a scoped warning and partial.unread cells. FL and explicit FT cells are typed; an explicit minimum-altitude (FT) header permits bare feet. Common coding retains its separately printed feet-column rule.
 - Add unregistered pure readers for physical six-column STAR descriptions and twelve-column Common SID/STAR coding, sharing bounded grid validation. Preserve split headings, minimum-level semantics, unknown cells and named refusals; retain RF source evidence without inventing a straight path or datum. Invented tests cover geometry, constraints, refusal and exact limits. Common grid capture, registration and record policy remain separate.
 - **Author readers, delivery of 4 December, group 1: the tests of the fixes run as written** (AeroDB, cases K1367 to K1372) — nothing is branched and no base is read again.
 - **OCR child: the refusal of a page that is too large names its cause** (AeroDB, Q-0193, case K1332) — the child ends with a fixed exit code for that refusal alone and the guard says « page trop grande pour la lecture optique »; every other stop keeps the general phrase. Nothing calls this child yet.

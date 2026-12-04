@@ -23,7 +23,7 @@ _DIGITS=('ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE')
 _LETTERS=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ','ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT GOLF HOTEL INDIA JULIETT KILO LIMA MIKE NOVEMBER OSCAR PAPA QUEBEC ROMEO SIERRA TANGO UNIFORM VICTOR WHISKEY XRAY YANKEE ZULU'.split()))
 _COURSE=re.compile(r'^([0-9]{3}(?:[.][0-9]{1,2})?)°?(?: *\(([0-9]{3}(?:[.][0-9]{1,2})?)°?T?\))?$')
 _NUMBER=re.compile(r'^[0-9]{1,3}(?:[.][0-9]{1,3})?$')
-_ALT=re.compile(r'^([+@-]?)(FL *)?([0-9]{2,5})([+-]?)$')
+_ALT=re.compile(r'^([+@-]?)(FL *)?([0-9]{2,5})([+-]?)(?: *(FT))?$',re.I)
 _RUNWAY=re.compile(r'^RWY +((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?(?: */ *(?:(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?|[LRC]))*(?:, *(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?(?: */ *[LRC])*)*)$')
 
 def dump(value):return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)
@@ -69,9 +69,10 @@ def _point(label):
     match=re.fullmatch(r'([A-Z][A-Z -]{1,100}) (?:VOR/DME|DVOR/DME|VOR|NDB|DME) \(([A-Z0-9]{2,5})\)',label)
     return match[2] if match else None
 
-def _altitude(value):
+def _altitude(value,*,feet=True):
     m=_ALT.fullmatch(value)
     if not m or m[1] and m[4]:return None
+    if m[2] and m[5] or not (m[2] or m[5] or feet):return None
     amount=int(m[3])*(100 if m[2] else 1)
     if not 0<amount<=100000:return None
     return {'type':{'+':'min','-':'max','@':'at','':'min'}[m[1] or m[4]],'ft':amount}
@@ -120,7 +121,7 @@ def read(rows,*,native=None):
                 if _NUMBER.fullmatch(distance) and 0<float(distance)<=1000:nm=float(distance)
                 elif distance!='-':unread(label,'distance',distance)
                 if altitude!='-':
-                    alt=_altitude(altitude)
+                    alt=_altitude(altitude,feet=feet)
                     if alt is None:unread(label,'altitude',altitude)
             legs.append({'id':ident,'leg':'IF' if i==0 else 'TF','lat':pos[0] if pos else None,'lon':pos[1] if pos else None,'alt':alt,'kt':None,'crs':crs,'true':true,'nm':nm,'over':None,'remark':label if ident is None else ''})
         unread_labels=['positions'] if unknown else []
@@ -132,10 +133,11 @@ def read(rows,*,native=None):
         append('tables',table)
     found=False
     for table in grids:
-        on=False;name=None;cols=None
+        on=False;name=None;cols=None;feet=False
         for row in table['rows']:
             if _headers(row):
                 if name is not None:finish(name,cols);name=None
+                feet=''.join((row[4] or '').upper().split())=='MNMIFRALTITUDE(FT)'
                 on=True;found=True;continue
             if not on:continue
             if [clean(x or '') for x in row]==list('123456'):continue
