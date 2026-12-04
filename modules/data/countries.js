@@ -1025,7 +1025,9 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       l: [plan.fetch.includes(id) ? tt(T.doDl) : '', plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean).join(', ')
     });
   }
-  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
+  // SOG-0820 : pendant une suspension, toute fiche qui a des documents EAD à lire le dit, bouton allumé ou éteint (éteint par elle : la phrase est déjà sa cause, dite une fois)
+  const held = eadBlocked() && why?.[0] !== 'waits-ead' && !offCountry(id) ? eadZonePlan(id).rows.find(r => r.state === 'blocked') : null;
+  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${held ? `<p class="f-muted" data-sheet-ead-suspended>${esc(eadSuspendedLine(held.source))}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
 }
 /** Ce qu'une relecture et une mise à jour apporteraient à un pays à jour (SOG-0568) : une ligne par geste, chacune avec son verbe — « Relire ce pays » (sans téléchargement : le lecteur de la suite relit les sources déjà sur le
  *  poste) et « Mettre à jour ce pays » (une pièce jamais lue : une page à télécharger). Les phrases des gains sont écrites dans la table du lanceur (tools/base_gains.py), une par langue ; '' sans gain. */
@@ -1248,6 +1250,7 @@ export function openCountry(el) {
   wantCycle(id);
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
+  wantEadPlan(); // SOG-0820 : relu ici si la suspension que le plan disait est passée (sinon rien)
   readNatFor(id);
   readOlderFor(id);
   renderBuild();
@@ -1302,6 +1305,7 @@ export function openCountryById(id) {
   wantCycle(id);
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
+  wantEadPlan(); // SOG-0820 : relu ici si la suspension que le plan disait est passée (sinon rien)
   readNatFor(id);
   readOlderFor(id);
 }
