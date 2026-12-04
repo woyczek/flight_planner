@@ -6289,6 +6289,82 @@ def _uk_docs():
                    ['proc/manual/index.json', {'schema': 1, 'aerodromes': {'EGLL': {'SID': 2, 'partial': 2, 'cycle': '1970-01-01', 'updated_at': '2026-11-16T09:00:00Z'}}}, 'reference']]
 
 
+# ------------------------------------------------------------------------------------------------------ F398
+# a reading of procedures that succeeds, held by the case: one procedure read from two pages, one page not read
+_F398_STUB = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+    real = v && { ...v, create: (...a) => { const db = v.create(...a);
+      try { db.fetchProcedures = (icao) => Promise.resolve({ ok: true, icao: String(icao), procedures: [{ kind: 'APP', id: 'x' }],
+        stats: { pages: 2, rejected: 1, dropped: 1, reasons: [['no-text', 1]] } }); } catch (e) {}
+      return db } } } }) })()"""
+# the sentences, written in clear (never read from the texts)
+_F398_REST = {'fr': 'lue en partie : le reste se lit sur la carte', 'en': 'read in part: the rest is read on the chart',
+              'de': 'teilweise gelesen: der Rest steht auf der Karte', 'es': 'leída en parte: el resto se lee en la carta'}
+_F398_COUNTS = {'fr': ('LIXT : 1 procédure lue sur 2 pages.', '1 page non lue', '1 procédure écartée'),
+                'en': ('LIXT: 1 procedure read from 2 pages.', '1 page not read', '1 procedure dropped'),
+                'de': ('LIXT: 1 Verfahren aus 2 Seiten gelesen.', '1 Seite nicht gelesen', '1 Verfahren von'),
+                'es': ('LIXT: 1 procedimiento leído en 2 páginas.', '1 página no leída', '1 procedimiento descartado')}
+
+
+def _f398_docs():
+    """LFRS → LIXT (an invented Italian aerodrome): a STAR and an ILS read IN PART in the forms of the readers other than the British
+    departures (the coded initial path read, the final not; the localizer and the glide read, the initial path not)."""
+    from fixtures.procedures import rec as _prec, file as _pfile, pt as _ppt, PROC_CYCLE as _PCY
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFRS LIXT', 'dep': 'LFRS', 'arr': 'LIXT', 'manual': True,
+                             'points': [{'id': 'LFRS', 'lat': 47.15, 'lon': -1.61}, {'id': 'LIXT', 'lat': 41.9, 'lon': 12.3}]}
+    star = _prec('LIXT', 'STAR', 'TEST1A', ['16L'], [_ppt(1, 'TX001', 42.6, 11.4, {'type': 'min', 'ft': 7000}), _ppt(2, 'TX002', 42.1, 12.1)],
+                 status='check')
+    star['partial'] = {'read': ['coded-initial-path'], 'unread': ['final-path']}
+    app = _prec('LIXT', 'APP', 'I16L', ['16L'], [_ppt(1, 'TX010', 42.1, 12.1, {'type': 'at', 'ft': 3000}), _ppt(2, 'RW16L', 41.92, 12.28)],
+                status='check')
+    app['partial'] = {'read': ['localizer', 'glide-rdh'], 'unread': ['initial-path', 'missed-path', 'minima']}
+    return docs + [[f'proc/{_PCY}/LIXT.json', _pfile('LIXT', [star, app]), 'reference']], star['id'], app['id']
+
+
+@case('F398', 'A record read in part that is not a British departure says « lue en partie : le reste se lit sur la carte » (STAR and '
+      'approach lines), never « point de sortie et niveaux »; the counts of a reading agree with their number, never « 1 procédures »', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0817 (the relay, 4 Dec 2026): procPartial (« point de sortie et niveaux ; tracé non lu, voir la carte ») is true only of the '
+           'departure read in part in the British form, recognised on `partial` (read: exit and level; unread: path), never on the '
+           'country; every other record read in part writes « lue en partie : le reste se lit sur la carte »; « en partie » in the list '
+           'does not change; « 1 procédures lues sur 2 pages. 1 pages non lues » agrees by the mechanism of the frame')
+def f398(c):
+    c.page.add_init_script(_F398_STUB)
+    docs, star, app = _f398_docs()
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LIXT', 'name': 'LIXT TEST', 'lat': 41.9, 'lon': 12.3, 'elev': 10}]})
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    A = f'{FUEL} [data-proc="arr"]'
+    rest = _F398_REST[c.lang]
+    pick_proc(c, 'p-arr-star', star)
+    c.until(f"(document.querySelector('{A} [data-r=src-main]')?.textContent || '').length > 0", timeout=8000, what='the STAR line says its source')
+    got = norm(c.text(f'{A} [data-r=src-main]'))
+    c.ok(rest in got and 'sortie' not in got and 'exit' not in got, got, f'the STAR read in part: « {rest} », never « point de sortie » '
+         '(red before: « lue en partie : point de sortie et niveaux ; tracé non lu, voir la carte »)')
+    # « en partie » on the line of the list does not change (procLabel, the STAR; the approaches are labelled by the frame's labelOf, as before)
+    opts = sel_opts(c, 'p-arr-star') or []
+    lab = [x[1] for x in opts if x[0] == star]
+    c.ok(lab and lab[0].endswith({'fr': 'en partie', 'en': 'in part', 'de': 'teilweise', 'es': 'en parte'}[c.lang]), f'{opts}',
+         'in the list the STAR is still marked « en partie »')
+    pick_proc(c, 'p-arr-app', app)
+    c.until(f"(document.querySelector('{A} [data-r=src-app]')?.textContent || '').length > 0", timeout=8000, what='the approach line says its source')
+    got = norm(c.text(f'{A} [data-r=src-app]'))
+    c.ok(rest in got and 'sortie' not in got, got, f'the ILS read in part says « {rest} » on its line (red before: nothing)')
+    c.js(f"document.querySelector('{A} [data-r=src-app]').scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'F398_{c.design}_390_{c.lang}_app_partial.png')
+    # the counts of a reading (held by the case): one procedure, two pages, one page not read, one dropped
+    open_foot(c, 'arr')
+    c.until(f"!!document.querySelector('{A} [data-do=procfetch]:not([disabled])')", timeout=10000, what='the reading of LIXT is offered')
+    c.js(f"document.querySelector('{A} [data-do=procfetch]').click()")
+    head, rej, drop = _F398_COUNTS[c.lang]
+    c.until("(w) => (window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w))", head, timeout=8000,
+            what=f'the success said « {head} » (red before: « 1 procédures lues sur 2 pages »)')
+    note = next(norm(n) for n in c.note_log() if head in norm(n))
+    c.ok(rej in note and drop in note and '(s)' not in note, note, f'« {rej} », « {drop} »: every count agrees, never « (s) »')
+
 @case('F231', 'Procedures, departure from an aerodrome of the United Kingdom with the workstation\'s launcher: in « Source et cartes », the '
       'gesture « Lire les départs dans le paquet du Royaume-Uni » (fetchProcedures source ukpkg); its answer said IN the line (read, personal '
       'use, no package, the launcher\'s failure escaped); a SID read in part is chosen like another and says so; an unknown cycle is « cycle '

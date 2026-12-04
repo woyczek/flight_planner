@@ -273,13 +273,21 @@ export function createProcedures(host) {
   function srcLabel(rec) {
     return rec?.status === 'lnm' || rec?.lnm === true ? tt(TX.procSrcLnm) : rec?.status === 'xplane' || rec?.local ? tt(TX.procXplane) : '';
   }
-  /** SOG-0374 : une fiche lue EN PARTIE (le paquet du Royaume-Uni : point de sortie, niveaux, position ; tracé non lu). */
+  /** SOG-0374 : une fiche lue EN PARTIE (`partial`, l'objet d'aerodb : ce qui est lu, ce qui ne l'est pas). */
   const isPartial = r => !!r?.partial && typeof r.partial === 'object';
+  /** SOG-0817 : le départ lu en partie à la forme britannique (SOG-0374), reconnu sur `partial` seul, jamais sur le pays : le point de
+   *  sortie ET le niveau lus (read : exit, level), le tracé non lu (unread : path) — ce que dit la phrase longue, et rien d'autre. */
+  const isExitOnly = r => {
+    const has = (k, w) => Array.isArray(r?.partial?.[k]) && r.partial[k].includes(w);
+    return isPartial(r) && has('read', 'exit') && has('read', 'level') && has('unread', 'path');
+  };
   /** SOG-0374 : un cycle que la lecture n'a pas su dater (source.cycle_unknown, écrit « 1970-01-01 ») : dit « cycle inconnu », jamais 1970. */
   const cycleUnknown = r => r?.source?.cycle_unknown === true || /^1970-01-01/.test(String(r?.source?.cycle ?? ''));
-  /** La source d'une fiche choisie, sur sa ligne : celle du poste (srcLabel), puis « lue en partie : … » et « cycle inconnu » (SOG-0374). */
-  const srcLine = rec => [srcLabel(rec), isPartial(rec) ? tt(TX.procPartial) : '', cycleUnknown(rec) ? tt(TX.procCycleUnknown) : ''].filter(
-    Boolean).join(' · ');
+  /** La source d'une fiche choisie, sur sa ligne : celle du poste (srcLabel), puis « lue en partie : … » et « cycle inconnu » (SOG-0374) ;
+   *  SOG-0817 : « point de sortie et niveaux ; tracé non lu » pour le seul départ britannique (isExitOnly), « le reste se lit sur la
+   *  carte » pour toute autre fiche lue en partie (une STAR, un ILS, une IAC). */
+  const partialText = rec => isPartial(rec) ? tt(isExitOnly(rec) ? TX.procPartial : TX.procPartialRest) : '';
+  const srcLine = rec => [srcLabel(rec), partialText(rec), cycleUnknown(rec) ? tt(TX.procCycleUnknown) : ''].filter(Boolean).join(' · ');
 
   function procLabel(rec, o) {
     const name = rec.name || nameOfId(rec.id),
@@ -1251,7 +1259,8 @@ export function createProcedures(host) {
     src('main', mainRec ? srcLine(mainRec) : o[side === 'dep' ? 'sid' : 'star'] === undefined ? listLnm([side === 'dep' ? 'SID' :
       'STAR'
     ]) : '');
-    if (side === 'arr') src('app', appRec ? srcLabel(appRec) : o.app === undefined ? listLnm(['APP']) : '');
+    // SOG-0817 : la ligne de l'approche dit aussi qu'elle est lue en partie (srcLine), comme celle de la STAR
+    if (side === 'arr') src('app', appRec ? srcLine(appRec) : o.app === undefined ? listLnm(['APP']) : '');
     val('app', v.app === null ? tt(TX.procNone) : v.app);
     const tr = el.querySelector('[data-r="v-terrain"]');
     if (tr) setHtml(tr, terrainHtml(m));
