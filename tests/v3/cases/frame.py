@@ -14451,3 +14451,108 @@ def a430(c):
     c.page.keyboard.press('Escape')
     c.until("location.hash !== '#settings'", timeout=10000, what='without a window, Escape leaves Settings as before')
     c.check_errors()
+
+
+def _sg_picture(w, h):
+    """A REAL picture (it decodes), invented: a grey ground with a darker band."""
+    import struct
+    import zlib
+    chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))      # noqa: E731
+    rows = b''.join(b'\x00' + (b'\x30\x50\x80' if h // 3 < y < h // 2 else b'\xc8\xc8\xc8') * w for y in range(h))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows, 9)) + chunk(b'IEND', b'')
+
+
+_SG_BIG = """() => { const m = document.querySelector('.f-modal.f-picture'); if (!m) return null; const i = m.querySelector('img'), r = i.getBoundingClientRect(),
+  x = m.querySelector('[data-x]').getBoundingClientRect(), d = document.documentElement;
+  return { src: i.src, natural: i.naturalWidth, w: Math.round(r.width), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + .5 && r.bottom <= innerHeight + .5,
+    cross: Math.round(Math.min(x.width, x.height)), label: m.querySelector('[data-x]').getAttribute('aria-label'), focus: document.activeElement === m.querySelector('[data-x]'),
+    overflow: d.scrollWidth > d.clientWidth, screen: innerWidth, many: document.querySelectorAll('.f-modal').length } }"""
+
+
+@case('A429', 'Help › Signaler: ONE tap or click on a thumbnail opens the picture large in the window of the frame — the photo of a pilot’s report as the attached capture of the form; « × », Escape or a tap beside it close it and the screen stays; never a new tab (SOG-0689)', 'A',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('signaler',),
+      rule='SOG-0689 (the user, 27 Nov 2026: « on doit clic-droit / ouvrir dans un onglet pour voir l’image en full screen. alors qu’un clic ouvrant une popup … le ferait en un geste simple »; the ergonomist, 4 Dec: the window of the suite, the block that exists; closed by ×, Escape or a tap outside; never a new tab). Invented pictures.')
+def a429(c):
+    import base64
+    import tempfile
+    big = {'fr': 'Agrandir la photo', 'en': 'Enlarge the photo', 'de': 'Foto vergrößern', 'es': 'Ampliar la foto'}[c.lang]
+    shut = {'fr': 'Fermer', 'en': 'Close', 'de': 'Schließen', 'es': 'Cerrar'}[c.lang]
+    png = _sg_picture(1600, 900)
+    report = {'schema': 'sog-signalement/1', 'id': 'SIG-0123456789', 'kind': 'bug', 'title': 'La carte', 'text': 'Elle ne se redessine pas.', 'screen': 'maps', 'at': '2026-11-13T10:00:00Z', 'shots': 1}
+    docs = LEVEL3 + [['pilot/XYZ/signalements/SIG-0123456789.json', report, 'document'],
+                     ['pilot/XYZ/signalements/SIG-0123456789/1.json', {'schema': 'sog-signalement-image/1', 'id': 'SIG-0123456789', 'n': 1, 'b64': base64.b64encode(png).decode()}, 'document']]
+    pages = []
+    c.context.on('page', lambda p: pages.append(p))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation' / 'images').mkdir(parents=True)
+        _sg_launcher(c, root, data=False)
+        c.page.add_init_script("localStorage.setItem('sog.launcher.seen', %s)" % json.dumps(json.dumps({'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []})))
+        c.open('signaler', docs=docs)
+        thumb = '[data-p="XYZ/SIG-0123456789"] [data-pimgs] [data-big]'
+        c.until(f"!!document.querySelector('{thumb} img') && document.querySelector('{thumb} img').naturalWidth === 1600", timeout=25000, what='the photo of the pilot’s report')
+        c.eq(norm(c.js(f"document.querySelector('{thumb}').getAttribute('aria-label')")), norm(big), 'the thumbnail is a button and says what it does', what='label')
+        look = c.js(f"(() => {{ const s = getComputedStyle(document.querySelector('{thumb}')); return [parseFloat(s.borderTopWidth), s.borderTopStyle, s.cursor] }})()")
+        c.ok(look[0] >= 1 and look[0] <= 2 and look[1] == 'solid' and look[2] == 'pointer', look, 'a real button of the suite: a thin border, the hand under the mouse')
+        side = c.js(f"(() => {{ const r = document.querySelector('{thumb}').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] }})()")
+        c.ok(min(side) >= 44, side, 'a target of 44 px at least')
+        small = c.js(f"document.querySelector('{thumb} img').getBoundingClientRect().width")
+        c.js(f"document.querySelector('{thumb}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'A429_{c.width}_{c.lang}_list.png')
+        c.tap(thumb)
+        c.until("!!document.querySelector('.f-modal.f-picture img') && document.querySelector('.f-modal.f-picture img').naturalWidth > 0", what='the picture in the window of the frame')
+        got = c.js(_SG_BIG)
+        c.eq((got['natural'], got['inside'], got['overflow'], got['many'], got['focus'], norm(got['label'])), (1600, True, False, 1, True, norm(shut)),
+             'the whole picture, inside the screen, no sideways scroll, one window, « × » focused and named', what='window')
+        c.ok(got['w'] >= min(0.85 * got['screen'], 3 * small), str((got['w'], small, got['screen'])), 'large: the width of the screen less its margins')
+        c.ok(got['cross'] >= 44, got['cross'], '« × » is a target of 44 px')
+        c.shot(f'A429_{c.width}_{c.lang}_open.png')
+        gone = "!document.querySelector('.f-modal')"
+        here = "[location.hash, !!document.querySelector('[data-form]')]"
+        c.page.mouse.click(*c.js("(() => { const r = document.querySelector('.f-modal.f-picture img').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()"))
+        c.wait(300)
+        c.eq(c.count('.f-modal'), 1, 'a tap on the picture itself keeps it', what='tap on the picture')
+        c.tap('.f-modal [data-x]')
+        c.until(gone, what='closed by ×')
+        c.until(f"document.activeElement === document.querySelector('{thumb}')", what='the focus goes back to the thumbnail')
+        c.tap(thumb)
+        c.until("!!document.querySelector('.f-modal.f-picture')", what='open again')
+        c.page.keyboard.press('Escape')
+        c.until(gone, what='closed by Escape')
+        c.wait(400)
+        c.eq(c.js(here), ['#signaler', True], 'Escape closes the picture ONLY: the screen of the reports stays (red before: the key went on to the screen under it)', what='escape')
+        ring = c.js(f"(() => {{ const e = document.querySelector('{thumb}'), s = getComputedStyle(e); return [e === document.activeElement, e.matches(':focus-visible'), s.outlineStyle, parseFloat(s.outlineWidth)] }})()")
+        c.ok(ring[0] and ring[1] and ring[2] == 'solid' and ring[3] >= 2, ring, 'at the keyboard, the thumbnail shows the focus ring')
+        c.tap(thumb)
+        c.until("!!document.querySelector('.f-modal.f-picture')", what='open a third time')
+        c.page.mouse.click(3, 3)
+        c.until(gone, what='closed by a tap beside it')
+        c.eq(c.js(here), ['#signaler', True], 'and the screen stays', what='beside')
+        # the attached capture of the form: the same gesture
+        c.page.fill('[data-title]', 'Un titre gardé')
+        c.page.set_input_files('[data-shots]', {'name': 'ecran.png', 'mimeType': 'image/png', 'buffer': png})
+        c.until("!!document.querySelector('[data-shotslist] [data-big] img')", timeout=20000, what='the attached capture with its thumbnail')
+        c.tap('[data-shotslist] [data-big]')
+        c.until("!!document.querySelector('.f-modal.f-picture img') && document.querySelector('.f-modal.f-picture img').naturalWidth === 1600", what='the capture of the form, large')
+        c.page.keyboard.press('Escape')
+        c.until(gone, what='closed')
+        c.eq((c.js("document.querySelector('[data-title]').value"), c.count('[data-shotslist] .f-sg-shot'), c.js(here)), ('Un titre gardé', 1, ['#signaler', True]),
+             'the form is as it was: nothing is lost, nothing is sent', what='form kept')
+        # a picture smaller than the window keeps its real size, centred (never enlarged); a larger one fits (above: 1 600 points inside the screen)
+        c.page.set_input_files('[data-shots]', {'name': 'petite.png', 'mimeType': 'image/png', 'buffer': _sg_picture(200, 120)})
+        c.until("(() => { const i = [...document.querySelectorAll('[data-shotslist] [data-big] img')]; return i.length > 0 && i[i.length - 1].naturalWidth === 200 })()", timeout=20000, what='the small capture attached')
+        c.js("() => { const all = document.querySelectorAll('[data-shotslist] [data-big]'); all[all.length - 1].scrollIntoView({ block: 'center' }) }")
+        c.tap('[data-shotslist] .f-sg-shot:last-child [data-big]')
+        c.until("!!document.querySelector('.f-modal.f-picture img') && document.querySelector('.f-modal.f-picture img').naturalWidth === 200", what='the small capture in the window')
+        r = c.js("(() => { const r = document.querySelector('.f-modal.f-picture img').getBoundingClientRect(), d = document.querySelector('.f-modal.f-picture>div').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round((r.left - d.left) - (d.right - r.right)), Math.round(r.left - (innerWidth - r.right))] })()")
+        c.ok(r[:2] == [200, 120] and abs(r[2]) <= 1 and abs(r[3]) <= 2, r, 'its real size, centred in the window and on the screen: never enlarged')
+        c.shot(f'A429_{c.width}_{c.lang}_small.png')
+        c.page.keyboard.press('Escape')
+        c.until(gone, what='closed')
+        # the screen left with a picture open: the window goes with it
+        c.tap('[data-shotslist] .f-sg-shot:last-child [data-big]')
+        c.until("!!document.querySelector('.f-modal.f-picture')", what='open before leaving')
+        c.js("() => { location.hash = '#settings' }")
+        c.until(gone, what='the window leaves with its screen')
+        c.eq(len(pages), 0, 'never a new tab', what='tabs')
+    c.check_errors()

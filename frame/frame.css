@@ -2388,6 +2388,39 @@ html.f-land.f-fixed.f-full .f-view:not(.f-split):not(.f-over) {
   max-width: 96px;
   object-fit: contain
 }
+/* SOG-0689 : la vignette est un vrai bouton de la suite (son bord, son fond, la main, l'anneau du clavier), 44 px au moins ; dans la fenêtre qu'elle ouvre,
+   l'image garde sa taille réelle et ne se réduit que si elle est plus grande que la fenêtre (jamais agrandie) */
+button.f-sg-big {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px
+}
+.f-modal.f-picture {
+  padding: 8px
+}
+.f-modal.f-picture>div {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 16px);
+  padding: 8px;
+  gap: 8px
+}
+.f-modal.f-picture img {
+  align-self: center;
+  max-width: 100%;
+  max-height: calc(100dvh - 90px);
+  object-fit: contain
+}
+.f-picture button.f-sg-x {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1
+}
 .f-sg-shotrm {
   min-width: 24px;
   min-height: 24px;

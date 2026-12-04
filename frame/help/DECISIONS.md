@@ -380,3 +380,16 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **Chosen**: no write of its own — the two gestures are the answers 0 and 1 of the existing job `recette/decision`, so nothing changes in the launcher; the sections are the tabs of the screen, so the list does not sink under the tests; the order does not change after a gesture; the identifier is not shown; the relay closes an entry (`closed: true`, « resolved »).
 - **Words** (the ergonomist, after reading the captures): each section opens with its verb; the readers say in bold « À corriger : « Pris en compte » quand vous commencez, « Relivré » quand c’est livré. » and in grey « Une remarque par ligne. Elle sort d’ici une fois la livraison constatée. »; « Fermée par » became « Attendu »; on the points to decide, a point without a card no longer shows its identifier twice.
 - **Cases**: K1281 (the builder, on an invented organisation folder), A423 (the screen); both red without the change.
+
+## 4 December 2026 — a thumbnail of « My reports » opens large (SOG-0689, the ergonomist; case A429)
+
+- **Fact**: the user could only read an attached picture by « open in a new tab » (27 Nov). Thumbnails stand in two places: the photos of the pilots'
+  reports on the ergonomist's workstation, and the captures attached in the form. The sheet of a report lists the names of its captures only (no verb
+  reads a picture back from `organisation/images/`); showing them there is not planned, unless the user asks again after their acceptance (the ergonomist, 4 Dec).
+- **Decision** (the ergonomist): one tap or click on a thumbnail opens the picture in the window of the frame (`modal`, handed to the help screens by
+  `helpCtx`), closed by « × », Escape or a tap beside it; never a new tab. The picture is the thumbnail's own `blob:` address: nothing is read again.
+- **Leaving the screen**: the window goes too. Another screen of the frame opened over (Settings, Help) does not unmount this one, so the window
+  listens to the address (`hashchange`, the browser's Back included) as well as to the next mount.
+- **After the first reading** (the ergonomist, 4 Dec): the thumbnail is a real button of the suite (its thin border and background, the hand under the
+  mouse, the focus ring at the keyboard, no icon), named « Agrandir la photo » for a screen reader (four languages); the picture is never shown larger than
+  its real size: smaller than the window it keeps its size, centred; larger, it fits. The large view reads nothing new: it takes the thumbnail's address.
