@@ -373,7 +373,7 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
   (SOG-0142, F136). An unknown point's row names its **probable zone** (the zone of the resolved point before
   it, by the zones' frames) and the zone's **state**, with the gesture that fits: « base non installée » + « Ajouter <zone> », « base
   installée, fichier du cycle absent — à reconstruire » + « Mettre à jour <zone> » (both to `?app=maintenance#data?zone=<id>`), « base
-  installée, mais sa source ne porte ni points ni voies » (no gesture in Données; the external fallbacks of SOG-0143). Until AeroDB's
+  installée, mais sa source ne contient ni points ni voies » (no gesture in Données; the external fallbacks of SOG-0143). Until AeroDB's
   `base/status` gives these states, they are read from the publication: not published; every cycle older than the one in force; no
   point published within 60 NM.
 - **An aerodrome is never a point of the route** (SOG-0033, SOG-0034; `routeModel`): an aerodrome (a four-letter code aerodb knows as
@@ -443,7 +443,7 @@ before the start, in step 5 after (F11).
 - **« Zone manquante »** (SOG-0143, `zone_gap.js`): wherever a zone of the base is missing on the pilot's way — an unknown route point
   (one line per zone under the route field, `[data-zonegaps]`; the point's row keeps the state alone), an aerodrome without procedures
   (in its secondary line, filled at the answer like « Source ») — the same line in three parts: what is missing (the zone's state:
-  « base non installée », « fichier du cycle absent — à reconstruire », « sa source ne porte ni points ni voies »), the gesture
+  « base non installée », « fichier du cycle absent — à reconstruire », « sa source ne contient ni points ni voies »), the gesture
   (« Ajouter <zone> » / « Mettre à jour <zone> » to `?app=maintenance#data?zone=<id>`; none for a source without points), and
   « Ailleurs : » the external fallbacks of this computer — « Little Navmap sur ce poste » when the launcher says its databases are
   there (`/__setup/folders`, `lnmdb`), Navigraph and ChartFox charts (on the aerodrome when there is one) as links without referrer;
