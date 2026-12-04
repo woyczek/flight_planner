@@ -7957,6 +7957,14 @@
    "closes": "Un commit fix : _preflight refuse un élément de plus de 64 attributs (il les compte déjà dans attrs), avec un essai sur un document inventé.",
    "state": "todo",
    "blocks": "Rien aujourd'hui : les lecteurs AIXM montent sans être branchés. Le premier branchement d'un lecteur AIXM attend cette correction."
+  },
+  {
+   "id": "Q-0218",
+   "file": "tests/test_proc_named_rnp.py et tests/test_proc_ils_rnav_segments.py",
+   "question": "Ton commit f465c2e92 autorise l'inscription prévue de named-rnp et ils-rnav-segments dans test_procedure_delivery_contract.py, mais test_registry_and_fixture_provenance, dans ces deux fichiers, l'interdit toujours. Les deux règles se contredisent.",
+   "closes": "Un commit fix : ces deux essais suivent la règle de test_procedure_delivery_contract.py (les mises en page prévues peuvent être inscrites), sans perdre ce qu'ils vérifient du lecteur.",
+   "state": "todo",
+   "blocks": "Rien aujourd'hui. Le jour où named-rnp ou ils-rnav-segments sera branché, ces deux essais (cas K1335 et K1339 de la suite) passeront au rouge malgré ton nouveau contrat."
   }
  ],
  "paths": {
