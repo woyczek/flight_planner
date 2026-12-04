@@ -79,7 +79,7 @@ def read(rows):
     points={};invalid=set();rawcoords={};datum=None
     table_datums={r for r in rows[annex+1:] if r in ('Coordinates (WGS84)','Coordinates (ED50)')}
     document_datums={r for r in rows[:end] if r in ('Datum WGS84','Datum ED50')}
-    if len(table_datums)>1 or len(document_datums)>1:raise ValueError('conflicting coordinate datum')
+    if len({r.replace('Coordinates (','').rstrip(')') for r in table_datums}|{r.replace('Datum ','') for r in document_datums})>1:raise ValueError('conflicting coordinate datum')
     if table_datums:datum='WGS84' if next(iter(table_datums))=='Coordinates (WGS84)' else 'ED50'
     elif document_datums:datum='WGS84' if next(iter(document_datums))=='Datum WGS84' else 'ED50'
     for row in rows[annex+1:]:
