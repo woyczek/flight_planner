@@ -599,10 +599,15 @@ const ageText = n => !Number.isInteger(n) || n < 0 ? '' : n === 0 ? tt(TX.cw.age
 function contentsHtml(cy) {
   const list = cy.zv?.contents || [],
     T = TX.cw,
-    nm = s => srcName(s, cy),
+    // SOG-0812, suite : dans une puce, le nom COURT (la partie avant le tiret) et des noms joints par la langue (« openAIP et X-Plane », « A, B et C »)
+    nm = s => srcName(s, cy).split(' — ')[0],
+    joined = new Intl.ListFormat(lang() === 'en' ? 'en-GB' : lang(), {
+      type: 'conjunction'
+    }),
     // SOG-0812 : jamais « ? » à la place d'un nom : à défaut d'une source qui l'a pris, celles de la liste du cycle qui donnent ce contenu, au même rang (primaire ou secondaire)
-    who = (ids, k, primary) => (ids.length ? ids : (cy.zv.order || []).filter(s => (cy.zv.sources[s].rank === 'primary') === primary && cy
-      .zv.sources[s].content.includes(k))).map(nm).join(', '),
+    who = (ids, k, primary) => joined.format((ids.length ? ids : (cy.zv.order || []).filter(s => (cy.zv.sources[s].rank === 'primary') ===
+      primary && cy
+      .zv.sources[s].content.includes(k))).map(nm)),
     lines = list.filter(c => c.state !== 'done').map(c => {
       const what = tt(M.own(T.content, c.id));
       if (c.state === 'secondary-only') {
