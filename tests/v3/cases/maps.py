@@ -741,7 +741,9 @@ D26_AS = [
     {'type': 'D', 'name': 'D 8 TEST', 'lower': '1500 ASFC', 'upper': 'ABC', 'rings': [_BIG]},
 ]
 # user 25 Oct: "pas d'espace de la surface au plafond" - a SIV, a FIR, a control sector (CTL) with no limits at all (as the published base
-# carries them: no lower / upper), and a plain SFC-UNL area: neither in the list nor in the profile
+# carries them: no lower / upper): neither in the list nor in the profile. SOG-0801 (the ergonomist, 4 Dec 2026: a safety information the
+# profile kept silent): an R from SFC to UNL and a D with no limits, of the family of the layer « Zones D / R / P », ARE in the list, the
+# stack and the profile (before: left out with the SIV and the FIR)
 D26_FLAT = [
     {'type': 'SIV', 'name': 'SIV TESTVILLE', 'rings': [_BIG]},
     {'type': 'FIR', 'name': 'FIR TESTVILLE', 'rings': [_BIG]},
@@ -775,9 +777,12 @@ def d26(c):
     n = c.js("document.querySelectorAll('.mp-lv-list li').length")
     title = c.text('.f-sheet-head .f-sheet-title') or ''
     c.eq(norm(title), norm(tx(M, 'levelsTitle', c.lang).replace('{n}', str(n))), 'the sheet title counts the airspaces, in the language', what=f'title {title!r}, {n} entries')
-    c.eq(n, 4, 'four airspaces (R 57, TMA 6, CTA 7, D 8): the five flat ones are left out and not counted', what=f'{n} entries')
+    c.eq(n, 6, 'six airspaces: R 57, TMA 6, CTA 7, D 8, and R 90 FLAT (SFC → UNL) and D 91 FLAT (no limits), of the family « Zones D / R / P » '
+         '(SOG-0801; red before: 4, the two left out); the SIV, the FIR and the sector LM TEST are left out and not counted', what=f'{n} entries')
     names = c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].map(e => e.textContent)")
-    c.ok(not [x for x in names if re.search(r'SIV|FIR|LM TEST|FLAT', x)], f'listed: {names}', 'no SIV, FIR, sector without limits or SFC-UNL area in the list')
+    c.ok(not [x for x in names if re.search(r'SIV|FIR|LM TEST', x)], f'listed: {names}', 'no SIV, FIR or sector without limits in the list')
+    c.ok([x for x in names if 'R 90 FLAT' in x] and [x for x in names if 'D 91 FLAT' in x], f'listed: {names}',
+         'the R from SFC to UNL and the D with no limits are numbered lines of the list')
     c.eq(c.js("document.querySelectorAll('svg.mp-lv rect').length"), n, 'one column per listed airspace', what='columns vs list entries')
     c.eq(c.attr('svg.mp-lv', 'aria-label'), tx(M, 'levelsAxis', c.lang), 'the graph is named in the language', what='svg aria-label')
     cols = c.js("""() => { const li = [...document.querySelectorAll('.mp-lv-list li')];       // the column i is the line i
@@ -795,7 +800,8 @@ def d26(c):
     tops = {k: v['top'] for k, v in by.items()}
     c.ok(cta['top'] == min(tops.values()), f'tops {tops}', 'the UNL column alone reaches the top of the graph')
     c.ok(d8['up'] == '?' and d8['dash'], f'unreadable ceiling column: up={d8["up"]}, dash={d8["dash"]}', 'dotted outline and a "?" mark, not a full UNL column')
-    c.eq(c.js("[...document.querySelectorAll('svg.mp-lv text.mp-lv-unk')].map(t => t.textContent)"), ['?'], 'one "?" mark, on the unreadable column', what='"?" marks')
+    c.eq(c.js("[...document.querySelectorAll('svg.mp-lv text.mp-lv-unk')].map(t => t.textContent)"), ['?', '?'],
+         'one "?" mark on each unreadable ceiling: D 8 (« ABC ») and D 91 FLAT (none published)', what='"?" marks')
     # SOG-0785 (the ergonomist, 3 Dec 2026): the axis and the title of a column are written by the one writer of vertical limits
     # (frame/lib/vlimit.js): no thousands separator in an altitude, the pair with the arrow (red before: « 2 000 ft », the bar)
     ax = c.js("[...document.querySelectorAll('svg.mp-lv > text[text-anchor=\"end\"]')].map(t => t.textContent)")
@@ -900,16 +906,20 @@ _D26_ORDER_JS = """() => { const svg = document.querySelector('svg.mp-lv'), sb =
 
 def d26_order(c):
     r = c.js(_D26_ORDER_JS)
-    want = ['CTA 7', 'TMA 6', 'R 57', 'D 8']       # CTA ceiling UNL, TMA 6,500, R 57 1,800, D 8 (1,500 floor, ceiling unreadable)
-    c.eq([n for n, _ in r['li']], ['1', '2', '3', '4'], 'the list is numbered 1 to 4 from the top', what=f'numbers {[n for n, _ in r["li"]]}')
+    # CTA 7 (UNL, floor FL065) and R 90 (UNL, floor SFC), TMA 6 (6,500), R 57 (1,800), D 8 (floor 1,500, ceiling unreadable), D 91 (no limits:
+    # floor 0, ceiling unreadable)
+    want = ['CTA 7', 'R 90', 'TMA 6', 'R 57', 'D 8', 'D 91']
+    c.eq([n for n, _ in r['li']], ['1', '2', '3', '4', '5', '6'], 'the list is numbered 1 to 6 from the top', what=f'numbers {[n for n, _ in r["li"]]}')
     key = lambda t: re.search(r'(?:CTA|TMA|R|D) \d+', t).group(0)        # the name is "TYPE TYPE NUM TEST"
     c.eq([key(t) for _, t in r['li']], want,
-         'the highest space first: CTA (UNL), TMA, R 57, then the unreadable ceiling ranked with its floor', what=f'order {[t for _, t in r["li"]]}')
+         'the highest space first: the two UNL (the higher floor first), TMA, R 57, then the unreadable ceilings ranked with their floor',
+         what=f'order {[t for _, t in r["li"]]}')
     cols = sorted(r['cols'], key=lambda x: x['x'])
     c.ok(key(cols[0]['name']) == 'CTA 7', f'leftmost column: {cols[0]["name"]!r}', 'the column 1 (the leftmost) is the CTA, the highest space')
     c.eq([key(x['name']) for x in cols], want, 'the columns go left to right in the order of the list', what=f'columns {[x["name"] for x in cols]}')
     nums = sorted(r['nums'], key=lambda x: x['x'])
-    c.eq([x['n'] for x in nums], ['1', '2', '3', '4'], 'the columns carry the number of their line, 1 on the left', what=f'column numbers {[x["n"] for x in nums]}')
+    c.eq([x['n'] for x in nums], ['1', '2', '3', '4', '5', '6'], 'the columns carry the number of their line, 1 on the left',
+         what=f'column numbers {[x["n"] for x in nums]}')
 
 
 _D26_PROFILE_JS = """async ([list, level]) => {
@@ -931,7 +941,8 @@ _D26_PROFILE_JS = """async ([list, level]) => {
 
 def d26_profile(c):
     """The vertical profile reads the limits with the same function: R 57 "800 ASFC|1800 ASFC" is drawn between 800 and 1,800 ft above
-    the ground (the ground is 0 here: no relief), not over the whole height; the flat ones (SIV, FIR, sector, SFC-UNL) are not in the cut."""
+    the ground (the ground is 0 here: no relief), not over the whole height; the SIV, the FIR and the sector are not in the cut; the R from SFC
+    to UNL and the D with no limits are (SOG-0801)."""
     r57 = [a for a in D26_AS if a['name'].startswith('R 57')]
     r = c.js(_D26_PROFILE_JS, [r57, 1200])
     rows = r['rows']
@@ -942,7 +953,8 @@ def d26_profile(c):
     allc = c.js(_D26_PROFILE_JS, [D26_AS + D26_FLAT, 1200])
     got = set(allc['names'])
     c.ok({'R 57 TEST', 'TMA 6 TEST'} <= got, f'profile spaces {sorted(got)}', 'the readable spaces the route enters (R 57 at 1,200 ft, TMA 6) are in the cut')
-    c.ok(not [n for n in got if re.search(r'SIV|FIR|LM TEST|FLAT', n)], f'profile spaces {sorted(got)}', 'no SIV, FIR, sector without limits or SFC-UNL area in the cut')
+    c.ok({'R 90 FLAT', 'D 91 FLAT'} <= got, f'profile spaces {sorted(got)}', 'the R from SFC to UNL and the D with no limits are in the cut (SOG-0801)')
+    c.ok(not [n for n in got if re.search(r'SIV|FIR|LM TEST', n)], f'profile spaces {sorted(got)}', 'no SIV, FIR or sector without limits in the cut')
 
 
 # thirteen readable spaces on one point (user 25 Oct: "13 espaces" and a graph of 7 columns)
@@ -954,13 +966,14 @@ def d26_many(c):
     c.wait(1500)
     tap_airspaces(c)
     n = c.js("document.querySelectorAll('.mp-lv-list li').length")
-    c.eq(n, 13, 'the sheet lists the thirteen readable spaces (the flat ones left out)', what=f'{n} entries')
+    c.eq(n, 15, 'the sheet lists the thirteen readable spaces, R 90 FLAT and D 91 FLAT (the SIV, the FIR and the sector left out)', what=f'{n} entries')
     g = c.js("""() => { const s = document.querySelector('svg.mp-lv'), w = +s.getAttribute('width');
         return { w, cols: [...s.querySelectorAll('rect')].map(r => { const b = r.getBoundingClientRect(), o = s.getBoundingClientRect(); return [b.left - o.left, b.right - o.left] }) } }""")
     o = c.js(_D26_ORDER_JS)
-    c.eq([re.search(r'S\d+', t).group(0) for _, t in o['li']], [f'S{i}' for i in range(12, -1, -1)], 'thirteen spaces: the highest ceiling first (S12 down to S0)', what=f'order {[t for _, t in o["li"]][:4]}...')
-    c.eq([x['n'] for x in sorted(o['nums'], key=lambda x: x['x'])], [str(i) for i in range(1, 14)], 'thirteen columns numbered 1 to 13 from the left', what='column numbers')
-    c.eq(len(g['cols']), 13, 'one column per listed space (thirteen)', what=f'{len(g["cols"])} columns')
+    c.eq([re.search(r'S\d+|R 90|D 91', t).group(0) for _, t in o['li']], ['R 90'] + [f'S{i}' for i in range(12, -1, -1)] + ['D 91'],
+         'fifteen spaces: R 90 (UNL) first, the highest ceiling next (S12 down to S0), D 91 (no limits) last', what=f'order {[t for _, t in o["li"]][:4]}...')
+    c.eq([x['n'] for x in sorted(o['nums'], key=lambda x: x['x'])], [str(i) for i in range(1, 16)], 'fifteen columns numbered 1 to 15 from the left', what='column numbers')
+    c.eq(len(g['cols']), 15, 'one column per listed space (fifteen)', what=f'{len(g["cols"])} columns')
     c.ok(all(a >= 0 and b <= g['w'] + 0.5 for a, b in g['cols']), f'columns {[round(b) for a, b in g["cols"]]} inside the {g["w"]} px graph', 'no column cut off by the graph\'s edge')
 
 
@@ -1880,15 +1893,16 @@ def d27(c):
 # n'a pas d'intérêt. Objectif ergonomie et infos pertinentes"; relay: no checkbox, one folded line): the spaces left out of the graph and the
 # profile by SiaAero.surfaceToCeiling (FIR, UIR, SIV, control sectors, any space from the surface to the ceiling) are named on one folded
 # line "Aussi ici (n)" at the end of the "n espaces sur ce point" sheet and on a last grey line of the hover bubble; not a column, not
-# counted in the title.  RULE decided here: EVERY space left out goes in the line (not only the service types FIR / UIR / SIV / CTL): an
-# R SFC-UNL or a D with no limits exists and the pilot must know it; they come after FIR, UIR, SIV, by name; one entry per name.
+# counted in the title.  RULE decided here: EVERY space left out goes in the line (not only the service types FIR / UIR / SIV / CTL);
+# they come after FIR, UIR, SIV, by name; one entry per name.  SOG-0801 (the ergonomist, 4 Dec 2026): an R from SFC to UNL and a D with
+# no limits are no longer left out — they are numbered lines of the list, never on this line.
 D28_ALSO = D26_FLAT + [
     {'type': 'UIR', 'name': 'UIR TESTVILLE', 'rings': [_BIG]},
     {'type': 'FIR', 'name': 'FIR TESTVILLE', 'rings': [[[43.0, 0.0], [43.0, 5.0], [47.0, 5.0], [47.0, 0.0], [43.0, 0.0]]]},   # the same FIR twice (two rings): one name
     {'type': 'TMA', 'name': 'TMA FAR', 'lower': 'SFC', 'upper': 'FL100', 'rings': [[[50.0, 8.0], [50.0, 9.0], [51.0, 9.0], [51.0, 8.0], [50.0, 8.0]]]},   # not on the point
 ]
 # a name that carries its type ("FIR TESTVILLE") reads it once (30 Oct, the same as Spain's "TMA BARCELONA AREA 1")
-D28_NAMES = ['FIR TESTVILLE', 'UIR TESTVILLE', 'SIV TESTVILLE', 'CTL LM TEST', 'D 91 FLAT', 'R 90 FLAT']
+D28_NAMES = ['FIR TESTVILLE', 'UIR TESTVILLE', 'SIV TESTVILLE', 'CTL LM TEST']
 
 
 @case('D28', 'Airspaces sheet and hover: one folded "Aussi ici" line for the spaces left out', 'D', tags=('sheet', 'maps'), designs=('standard',), langs4=True,
@@ -1924,9 +1938,9 @@ def d28(c):
     tap_airspaces(c)
     n = c.js("document.querySelectorAll('.mp-lv-list li').length")
     title = c.text('.f-sheet-head .f-sheet-title') or ''
-    c.eq(n, 4, 'the list and the graph hold the four drawn spaces only', what=f'{n} entries')
-    c.eq(norm(title), norm(tx(M, 'levelsTitle', c.lang).replace('{n}', '4')), 'the title counts the drawn spaces (4), not the ones named on the line', what=f'title {title!r}')
-    c.eq(c.js("document.querySelectorAll('svg.mp-lv rect').length"), 4, 'no column for the spaces left out', what='columns')
+    c.eq(n, 6, 'the list and the graph hold the six drawn spaces: the four of D26, R 90 FLAT and D 91 FLAT (SOG-0801; red before: 4)', what=f'{n} entries')
+    c.eq(norm(title), norm(tx(M, 'levelsTitle', c.lang).replace('{n}', '6')), 'the title counts the drawn spaces (6), not the ones named on the line', what=f'title {title!r}')
+    c.eq(c.js("document.querySelectorAll('svg.mp-lv rect').length"), 6, 'no column for the spaces left out', what='columns')
     d = c.js("""() => { const q = document.querySelector('.mp-dbody[data-kind="lv"] details.mp-lv-also'); if (!q) return null; const s = q.querySelector('summary'), r = s.getBoundingClientRect(),
         l = document.querySelector('.mp-lv-list').getBoundingClientRect();
         return { open: q.open, summary: s.textContent, h: r.height, p: q.querySelector('p') ? q.querySelector('p').textContent : null, hiddenP: q.querySelector('p') ? q.querySelector('p').getBoundingClientRect().height === 0 : true,
@@ -1937,7 +1951,9 @@ def d28(c):
     c.eq(norm(d['summary']), norm(tx(M, 'levelsAlso', c.lang).replace('{n}', str(len(D28_NAMES)))), 'the summary says "Aussi ici (n)" in the language, n = names (once each)', what=f'summary {d["summary"]!r}')
     c.ge(round(d['h']), 44, 'the summary is a 44 px target', what=f'{d["h"]:.1f} px')
     c.ok(d['after'] and not d['inList'], f'after-list {d["after"]}, in the list {d["inList"]}', 'after the graph and the list, not a line of the list')
-    c.eq(c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].some(e => /SIV|FIR|UIR|LM TEST|FLAT/.test(e.textContent))"), False, 'none of the spaces left out is in the list', what='list names')
+    c.eq(c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].some(e => /SIV|FIR|UIR|LM TEST/.test(e.textContent))"), False, 'none of the spaces left out is in the list', what='list names')
+    c.eq(c.js("[...document.querySelectorAll('.mp-lv-list .mp-lv-name')].filter(e => /R 90 FLAT|D 91 FLAT/.test(e.textContent)).length"), 2,
+         'the R from SFC to UNL and the D with no limits are lines of the list', what='list names, D / R / P')
     sh = os.environ.get('D28_SHOT')
     if sh:
         c.page.screenshot(path=f'{sh}_{c.lang}_{c.width}_folded.png')
@@ -1945,7 +1961,7 @@ def d28(c):
     c.until("document.querySelector('details.mp-lv-also').open", what='a tap on the line unfolds it')
     t = c.js("document.querySelector('details.mp-lv-also > p').textContent")
     c.eq(t, want, 'the unfolded line names the spaces left out: type prefix as the base gives it, FIR UIR SIV first then the others by name, once each, separated by " · "', what=f'content {t!r}')
-    c.ok('TMA FAR' not in t and 'TMA 6' not in t, f'content {t!r}', 'only spaces on the point, only spaces left out')
+    c.ok('TMA FAR' not in t and 'TMA 6' not in t and 'FLAT' not in t, f'content {t!r}', 'only spaces on the point, only spaces left out (never an R or a D)')
     if sh:
         c.page.screenshot(path=f'{sh}_{c.lang}_{c.width}_open.png')
     # a point with no space left out has no line
@@ -1980,6 +1996,23 @@ _D29_JS = """() => {
     also: ar ? { top: ar.top, bottom: ar.bottom, h: ar.height } : null, body: { top: br.top, bottom: br.bottom } } }"""
 
 
+# the truth of the body of the sheet (SOG-0801, the ergonomist, 4 Dec 2026: the estimate by hand — 54, 18 and 2 px a line — said « it fits »
+# when the line was 3 px out): does the body scroll, may it scroll, and the line « Aussi ici » brought into view (only when the body scrolls),
+# its box against the inner box of the body (padding box: inside the border), and the height of its summary, the target
+_D29_ALSO_JS = """() => { const b = document.querySelector('.mp-dbody'), a = document.querySelector('details.mp-lv-also'); if (!b || !a) return null;
+  const scrolls = b.scrollHeight > b.clientHeight, oy = getComputedStyle(b).overflowY;
+  if (scrolls) a.scrollIntoView({ block: 'nearest' });
+  // the inner box from the rectangle and the computed borders (clientTop and clientHeight are rounded to whole pixels)
+  // (a horizontal scrollbar, if any, is what offsetHeight keeps beyond the borders and the client height, more than a pixel of rounding)
+  const br = b.getBoundingClientRect(), cs = getComputedStyle(b), bt = parseFloat(cs.borderTopWidth), bb = parseFloat(cs.borderBottomWidth),
+    hsb = b.offsetHeight - b.clientHeight - b.clientTop - Math.round(bb), top = br.top + bt, bottom = br.bottom - bb - (hsb > 1 ? hsb : 0),
+    r = a.getBoundingClientRect(),
+    sh = a.querySelector('summary').getBoundingClientRect().height;
+  const out = { scrolls, oy, top: r.top, bottom: r.bottom, btop: top, bbottom: bottom, summary: sh };
+  b.scrollTop = 0;
+  return out }"""
+
+
 def d29_pos(c, want):
     """Brings the sheet to a position ('default', 'expanded'): a tap on the handle in the landscape column (two positions), a drag in portrait."""
     cur = c.js("document.querySelector('[data-module=\"maps\"]').dataset.sheet")
@@ -2012,13 +2045,21 @@ def d29_check(c, what, fixture_also):
         if h / g['lh'] > 1.4:
             c.le(g['under'][i], 1, 'on two lines the levels are aligned under the name', what=f'{what}: entry {i + 1} levels start {g["under"][i]:.1f} px off the name')
     if fixture_also:
-        a = g['also']
-        c.ok(a is not None and a['h'] >= 40, f'{what}: "Aussi ici" {a}', 'the "Aussi ici" line is there, a 44 px target')
-        # visible without scrolling, unless the list alone fills the body (thirteen entries, or two lines for each on a small default sheet: the body scrolls)
-        lst = sum(g['rows']) + 2 * len(g['rows'])
-        stacked = g['listTop'] >= g['svgBottom'] - 1      # the list went under the graph (thirteen columns of 14 px on a narrow body): both stack
-        if (g['svgH'] + 8 + lst if stacked else max(g['svgH'], lst)) + 54 <= g['body']['bottom'] - g['body']['top'] - 18:
-            c.ok(a['top'] >= g['body']['top'] - 1 and a['bottom'] <= g['body']['bottom'] + 1, f'{what}: "Aussi ici" {a}, body {g["body"]}', 'the "Aussi ici" line stays visible under the list')
+        # SOG-0801 (way (d)): read on the body itself. A body that does not scroll holds the whole line, no tolerance; a body that scrolls
+        # may scroll (overflow-y auto or scroll), and the line brought into view is whole in it, its summary a 44 px target
+        a = c.js(_D29_ALSO_JS)
+        c.ok(a is not None, f'{what}: no details.mp-lv-also', 'the "Aussi ici" line is there')
+        where = f'{what}: "Aussi ici" {a["top"]:.2f}..{a["bottom"]:.2f}, body {a["btop"]:.2f}..{a["bbottom"]:.2f}, scrolls {a["scrolls"]}, overflow-y {a["oy"]}'
+        if a['scrolls']:
+            c.ok(a['oy'] in ('auto', 'scroll'), where, 'the body overflows: it may scroll (overflow-y auto or scroll)')
+        if a['scrolls']:
+            # brought into view at the end of the scroll: the scroll moves by whole pixels, the layout by quarters — a remainder under the
+            # pixel cannot be reached and cannot be seen (compared at the whole pixel)
+            c.ok(round(a['top']) >= round(a['btop']) and round(a['bottom']) <= round(a['bbottom']), where,
+                 'the "Aussi ici" line brought into view is whole in the body (to the whole pixel)')
+        else:
+            c.ok(a['top'] >= a['btop'] and a['bottom'] <= a['bbottom'], where, 'the body does not scroll: the "Aussi ici" line is whole in it, no tolerance')
+        c.ge(round(a['summary']), 44, 'its summary is a 44 px target', what=f'{what}: summary {a["summary"]:.1f} px')
     return g
 
 
@@ -2026,7 +2067,8 @@ def d29_check(c, what, fixture_also):
       rule='user 26 Oct (iPhone landscape, "4 espaces sur ce point"): "Bug affichage de texte coupé"')
 def d29(c):
     docs = [['cache/maps/ui.json', {'preset': 'low', 'layers': {}}, 'cache']]
-    for fixture, also, label in ((D26_AS + D28_ALSO, True, '4 spaces + Aussi ici'), (D26_13 + D26_FLAT, True, '13 spaces')):
+    # SOG-0801: R 90 FLAT and D 91 FLAT are lines of the list (6 and 15 lines); the SIV, the FIR and the sector stay on « Aussi ici »
+    for fixture, also, label in ((D26_AS + D28_ALSO, True, '6 spaces + Aussi ici'), (D26_13 + D26_FLAT, True, '15 spaces')):
         for w, h in ((844, 390), (390, 844), (360, 780)):
             c.page.set_viewport_size({'width': w, 'height': h})
             c.open('maps', flight=True, docs=docs, airspaces=fixture)

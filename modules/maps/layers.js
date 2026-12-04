@@ -281,6 +281,9 @@ const AS_GROUPS = {
   asDrp: ['R', 'D', 'P', 'TRA', 'TSA', 'CBA', 'PJE', 'TRVL', 'TRPVL', 'ZIT'],
   asFir: ['FIR', 'UIR', 'UTA', 'LTA', 'OCA', 'FRA']
 };
+// SOG-0801 : la règle « de la surface au plafond » (SiaAero.surfaceToCeiling, script classique) lit ici les types de la couche
+// « Zones D / R / P », sans les recopier
+window.MapsLayerGroups = AS_GROUPS;
 /** Cases du contenu Couches, dans l'ordre de la SPEC § 6.7 (« Autour de la route seulement » en dernier). */
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'aar', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'

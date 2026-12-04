@@ -3546,3 +3546,20 @@ The runway: the first row of « Pistes » is **« Toutes »** (the word the Map 
   antimeridian, the old rule. The shortcut 'all' (every sample inside) is taken only when every sample IS in the box: the Map's
   samples follow the rhumb line (`rhumbAt`), which can leave it near the antimeridian. Case F395 (red before); D116's reference
   reproduced the defect (it read only the rings with a vertex in the box): it now reads every ring, no prefilter.
+- **4 Dec 2026 — SOG-0801, an R, D or P from the surface to the ceiling is on the profile and in the list** (the ergonomist, choice
+  (a), through the relay: « une information de sécurité que la coupe tait »). The rule of 25 Oct (« pas d'espace de la surface au
+  plafond », `SiaAero.surfaceToCeiling`) also set aside an R from SFC to UNL or with unreadable limits — R 99 TEST of the common base
+  of the cases, across the route of `_awy_flight`, was on the map and never on the profile. Amended in the one function: the SIV,
+  FIR, UIR and CTL always left out; any other space from SFC to UNL or with unreadable limits left out EXCEPT the family of the layer
+  « Zones D / R / P », whose types the function reads where the layer is defined (`layers.js`, `AS_GROUPS.asDrp`, published as
+  `window.MapsLayerGroups`; `aero_symbols.js` is a classic script and cannot import the module); nothing else changes (a controlled
+  space from SFC to UNL stays out, the rule of 500 ft applies after). Such a zone leaves « Aussi ici » for a numbered line; with
+  unreadable limits it is drawn over the whole height of the profile (floor 0, open ceiling: `limitRead` already said so). The fact
+  asked before any rewrite: 3 cases changed expectation (D26 in its four languages, D28, D29), through their OWN invented R 90 FLAT
+  (SFC → UNL) and D 91 FLAT (no limits), put there to prove the old rule; R 99 TEST changed none (the 125 cases of the common base
+  replayed in their grid, 390 then 1280 for the 28 that have it: green but those three, F300 unstable). Nothing removed from the common base. New case F396 (red before: R 99 TEST not on
+  the profile); a TMA invented on the point tapped, so that the phone shows the list (one space alone opens its sheet). D29 now
+  reads « Aussi ici » on the body of the sheet (way (d) of the ergonomist): its estimate by hand (54, 18 and 2 px a line) said
+  « it fits » when the line was 3 px out — a body that does not scroll holds the whole line, no tolerance; a body that scrolls may
+  scroll and the line brought into view is whole, a 44 px summary (counter-test: a body made not scrollable turns it red). An empty
+  ceiling written « SFC » (« D 91 FLAT · SFC → SFC ») is V3 Frame's lot in `frame/lib/vlimit.js` (« ? »), same train.

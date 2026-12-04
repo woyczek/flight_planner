@@ -257,7 +257,13 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
 - **No space from the surface to the ceiling in the vertical views**: `SiaAero.surfaceToCeiling(space)` is true for the
   types SIV, FIR, UIR and CTL, and for any space from the surface (SFC / GND, or an unreadable floor) to the ceiling (UNL,
   or an unreadable or empty ceiling). Such a space is neither in the airspaces list nor in the vertical profile; the map
-  itself keeps its thresholds by type.
+  itself keeps its thresholds by type. **Except the family of the layer « Zones D / R / P »** (SOG-0801, the ergonomist,
+  4 Dec 2026: a safety information the profile kept silent): an R, D or P (the types of `AS_GROUPS.asDrp` in `layers.js`,
+  published as `window.MapsLayerGroups` and read by the function, never copied) is never left out for its limits — from
+  SFC to UNL, or unreadable, it is a numbered line of the list (« R 99 TEST · SFC → UNL ») and a band of the profile, over
+  the whole height when its limits are unreadable (floor 0, open ceiling); its sheet writes the limits as published. The
+  SIV, FIR, UIR and CTL stay left out whatever their type list; a controlled space from SFC to UNL too; then the profile's
+  rule of 500 ft applies as before. Cases F396 (R 99 TEST of the common base), D26, D28, D29.
 
 ### 3.2 Beacons in the same place
 
@@ -1232,7 +1238,8 @@ cursor until all fingers are up.
   too short the entry takes two lines (the name, then the levels and the class under it); a name keeps at least 8
   characters by wrapping, never by narrowing the graph; when 8 characters do not fit beside the graph the list goes under
   it at full width. Activation and information in the tooltip.
-- **"Aussi ici"**: every space on the point that `surfaceToCeiling` leaves out is named, never drawn: after the list a
+- **"Aussi ici"**: every space on the point that `surfaceToCeiling` leaves out is named, never drawn (never an R, D or P since
+  SOG-0801: they are lines of the list): after the list a
   folded `<details class="f-card mp-lv-also">`, a 44 px `summary` "Aussi ici (n)" (n names, four languages), the names in a
   muted paragraph separated by " · " — "TYPE NAME" as the base gives it, the type not repeated when the name starts with
   it ("FIR PARIS", not "FIR FIR PARIS"), once per name, FIR, UIR, SIV first then by name. Read in `data.flat`, so an

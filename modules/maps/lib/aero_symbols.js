@@ -318,11 +318,16 @@
    *  surface au plafond ». Ne pas afficher les SIV, FIR, dans le profil vertical ») : vrai pour un espace qui n'a pas à être dessiné
    *  en coupe ni listé « sur ce point » — les types SIV, FIR, UIR et CTL (secteurs de contrôle, sans limites publiées), et tout
    *  espace qui va de la surface au plafond (plancher SFC / GND ou illisible, plafond UNL, illisible ou vide : ce qui reviendrait à
-   *  cela). Une seule fonction pour la coupe (profile.js) et la liste (render.js, airspacesAt). La carte ne s'en sert pas. */
+   *  cela). Une seule fonction pour la coupe (profile.js) et la liste (render.js, airspacesAt). La carte ne s'en sert pas.
+   *  SOG-0801 (l'ergonome, 4 décembre 2026 : une information de sécurité que la coupe taisait) : un espace de la famille de la
+   *  couche « Zones D / R / P » n'est jamais écarté pour ses limites — une R de SFC à UNL ou aux limites illisibles est sur la coupe
+   *  et sur une ligne numérotée de la liste ; les types se lisent là où la couche est définie (layers.js, MapsLayerGroups.asDrp). */
   const FLAT_TYPES = new Set(['SIV', 'FIR', 'UIR', 'CTL']);
 
   function surfaceToCeiling(a) {
-    if (FLAT_TYPES.has(String(a?.type || '').toUpperCase())) return true;
+    const t = String(a?.type || '').toUpperCase();
+    if (FLAT_TYPES.has(t)) return true;
+    if ((window.MapsLayerGroups?.asDrp || []).includes(t)) return false;
     const lo = limitRead(a?.lower, false),
       up = limitRead(a?.upper, true);
     return (!lo.ok || lo.ft <= 0) && (!up.ok || up.unl);
