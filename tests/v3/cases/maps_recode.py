@@ -1675,6 +1675,35 @@ def d369(c):
     c.shot(f'D369_{c.design}_390_{c.lang}_doubt_star_dotted.png')
 
 
+# ------------------------------------------------------------------------------------------------------ D370
+@case('D370', 'A French ILS « See chart » read in part, one point read, is traced: its legs added by AeroDB (`gap`) dashed and counted as '
+      'straight lines; the STAR before it, read in part with a track and no gap, solid', 'D', tags=('maps',), screens=False,
+      designs=('standard',), night=False,
+      rule='SOG-0822 (the ergonomist, 4 Dec 2026): partial.read carries « point-track » and two points at least are positioned; the solid '
+           'line traces only what was read (two points read joined by a leg read); invented values')
+def d370(c):
+    from fixtures.procedures import see_chart_docs
+    path, doc, star, ils, ad = see_chart_docs()
+    f = flight(route={'text': 'LFRS LFZX', 'dep': 'LFRS', 'arr': 'LFZX',
+                      'points': [{'id': 'LFRS', 'lat': 47.15, 'lon': -1.61}, {'id': 'LFZX', 'lat': 46.2, 'lon': 3.01}],
+                      'procedures': {'dep': {}, 'arr': {'rwy': '18', 'star': star, 'app': ils}, 'by': 'fuel', 'at': '2026-12-04T09:00:00Z'}})
+    c.open('maps?view=2.2,46.05,3.25,46.85', docs=fdocs(f) + [[path, doc, 'reference']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.route && window.__mp.S.route.path && window.__mp.S.route.path.some(p => p.origin === 'app'))",
+            timeout=12000, what='the ILS read in part is in the path (red before: dropped, the route alone)')
+    got = c.js("() => window.__mp.S.route.path.map(p => [p.id, p.origin, p.join || null])")
+    c.eq([g for g in got if g[1] in ('star', 'app')], [['ZX001', 'star', None], ['ZX002', 'app', None], ['ZX003', 'app', 'gap'], ['RW18', 'app', 'gap']],
+         'the STAR, then the ILS: the IF shared (it takes the constraints of the ILS), the FAF and the threshold reached by legs not read',
+         what='path')
+    L = c.js(_LAYOUT_JS)
+    app = [g for g in L['legs'] if g['b'] in ('ZX003', 'RW18')]
+    star_legs = [g for g in L['legs'] if g['a'] == 'ZX001' and g['b'] == 'ZX002']
+    c.ok(len(app) == 2 and all(g['dash'] for g in app), str(app), 'every leg of the ILS is dashed: nothing of it was read but its IF')
+    c.ok(star_legs and not any(g['dash'] for g in star_legs), str(star_legs), 'the STAR, two points read joined by a leg read: solid')
+    c.shot(f'D370_{c.design}_390_{c.lang}_see_chart_dashed.png')
+
+
 # ------------------------------------------------------------------------------------------------------ D64
 # aerodb as the user's device gives it: the data layer deep-freezes the published base (shared references, 802e6856f); the
 # seeded test base is not frozen (no revision), so the case freezes every answer of aerodb itself

@@ -65,6 +65,16 @@ export const TX = {
     'read in part, not counted in the distance: see the chart',
     'teilweise gelesen, nicht in die Entfernung eingerechnet: siehe Karte', 'leída en parte, no contada en la distancia: ver la carta'
   ],
+  // SOG-0822 (l'ergonome) : une fiche lue en partie qui a un tracé est tracée et comptée — sans tronçon en tireté, puis avec (« tronçon non
+  // lu compté en ligne droite ») ; le choix suit ce que le chemin a fait de la fiche (CF.procedureUses), jamais redéduit ici
+  procPartialTraced: ['lue en partie : le reste se lit sur la carte', 'read in part: the rest is read on the chart',
+    'teilweise gelesen: der Rest steht auf der Karte', 'leída en parte: el resto se lee en la carta'
+  ],
+  procPartialGap: ['lue en partie, tronçon non lu compté en ligne droite : voir la carte',
+    'read in part, unread segment counted as a straight line: see the chart',
+    'teilweise gelesen, nicht gelesener Abschnitt als Gerade eingerechnet: siehe Karte',
+    'leída en parte, tramo no leído contado en línea recta: ver la carta'
+  ],
   procPartialShort: ['en partie', 'in part', 'teilweise', 'en parte'],
   procCycleUnknown: ['cycle inconnu', 'cycle unknown', 'Zyklus unbekannt', 'ciclo desconocido'],
   // SOG-0210 : une fiche lue dans la base de Little Navmap du poste (en mémoire de la page seulement, jamais écrite ni exportée)

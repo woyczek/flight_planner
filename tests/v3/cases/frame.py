@@ -36,6 +36,7 @@ Rules covered
 Cases: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A25 A26 A27 A28 A29 A30 A31 A32 A33 A34 A43 A48 A49.
 """
 import json
+import math
 import re
 import socket
 import urllib.parse
@@ -14106,4 +14107,184 @@ def a427(c):
     c.eq(c.js(f"""(() => {{ const b = document.querySelector('{ead}'), p = b.querySelector('[data-eadrefused]');
         return ['eadUser', 'eadPassword'].every(k => !!(p.compareDocumentPosition(b.querySelector(`[data-f="${{k}}"]`)) & 4)) }})()"""), True,
          'it is read before the two fields', what='before the fields')
+    c.check_errors()
+
+
+# SOG-0822 (the ergonomist, 4 Dec 2026): a procedure record read in part WITH a track is traced and counted; what was not read is dashed
+# (`gap`) and counted as the straight line; it never enters a flight plan file. Invented aerodromes, points and records; the expected paths
+# are written in clear and the distance is worked out here (rhumb line, the radius of the frame), never read from the code.
+A425_POINTS = {'LIZY': (45.5, 8.3), 'ROUT1': (45.8, 8.6), 'ROUT2': (45.7, 8.75), 'LIZZ': (45.4, 9.3), 'IAFZ': (45.75, 8.85),
+               'IFZZZ': (45.45, 8.95), 'MISSZ': (45.15, 9.35), 'RW09': (45.4, 9.25), 'RW36': (45.52, 8.3), 'SY1': (45.6, 8.35),
+               'SY2': (45.75, 8.45), 'ST1': (45.9, 8.7), 'ST2': (45.85, 8.8), 'SZ1': (45.78, 8.78), 'OFFZ': (45.6, 8.9)}
+A425_CODE = ['coded-legs', 'point-track']
+
+
+def _a425_pt(ident, **kw):
+    lat, lon = A425_POINTS[ident]
+    return {'id': ident, 'lat': lat, 'lon': lon, 'leg': 'TF', **kw}
+
+
+def _a425_rec(kind, name, points, read=A425_CODE, icao='LIZZ', rw='09', unread=('final-path',)):
+    """An invented record; `read` None: a whole record, else a record read in part with these codes (and these unread ones)."""
+    return {'id': f'{icao}.{kind}.{name}.RW{rw}.NONE', 'icao': icao, 'kind': kind, 'name': name, 'runways': [rw], 'points': points,
+            **({} if read is None else {'partial': {'read': read, 'unread': list(unread)}})}
+
+
+def _a425_app(read=A425_CODE):
+    return _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('IFZZZ'), _a425_pt('MISSZ', phase='missed', gap=True)], read)
+
+
+def _a425_flight(route=('LIZY', 'ROUT1', 'LIZZ'), dep=None, arr=None):
+    return {'planned_at': '2026-12-04T10:00:00Z', 'level': {'ft': 7000},
+            'route': {'dep': route[0], 'arr': route[-1], 'points': [{'id': i, 'lat': A425_POINTS[i][0], 'lon': A425_POINTS[i][1]} for i in route],
+                      'procedures': {'dep': dep or {}, 'arr': arr or {}, 'by': 'fuel', 'at': '2026-12-04T09:00:00Z'}}}
+
+
+def _a425_rwy(ident):
+    lat, lon = A425_POINTS['RW' + ident]
+    return {'id': ident, 'lat': lat, 'lon': lon}
+
+
+def _a425_nm(ids):
+    total = 0.0
+    for a, b in zip(ids, ids[1:]):
+        (la1, lo1), (la2, lo2) = A425_POINTS[a], A425_POINTS[b]
+        f1, f2, dl = math.radians(la1), math.radians(la2), math.radians(lo2 - lo1)
+        dpsi = math.log(math.tan(math.pi / 4 + f2 / 2) / math.tan(math.pi / 4 + f1 / 2))
+        q = (f2 - f1) / dpsi if abs(dpsi) > 1e-12 else math.cos(f1)
+        total += math.hypot(f2 - f1, q * dl) * 3440.065
+    return total
+
+
+_A425_JS = """async (list) => { const CF = await import('/frame/lib/current_flight.js');
+  return list.map(([f, procs]) => { const p = CF.expandedPath(f, procs), fl = CF.flownPath(p);
+    return { path: p.map(x => [x.id, x.join || null]), nm: fl.at(-1).nm, flown: fl.map(x => x.id), uses: CF.procedureUses(f, procs),
+      inner: p.some(x => ['rk_', 'gk_', 'nopath', 'open'].some(k => k in x)) } }) }"""
+
+
+@case('A425', 'A procedure record read in part with a track is traced and counted: one function says its use (whole, with a gap, dropped), the '
+      'leg to the runway is a gap at the departure and at the arrival, the straight line is counted', 'A', designs=('standard',), screens=False,
+      rule='SOG-0822 (the ergonomist, 4 Dec 2026): partial.read carries « point-track » and two points at least outside the missed approach are '
+      'positioned; a solid line traces only what was read; the unread leg is counted as the straight line, like any gap; invented values')
+def a425(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    uses = [None, _a425_app(None), _a425_app(['coded-legs']), _a425_app(),
+            _a425_rec('APP', 'X', [_a425_pt('IAFZ'), _a425_pt('MISSZ', phase='missed')]),
+            _a425_rec('APP', 'Y', [_a425_pt('IAFZ'), {'id': 'NOPOS', 'lat': None, 'lon': None, 'leg': 'TF'}]),
+            _a425_rec('SID', 'Z', [_a425_pt('SY1')], ['exit', 'runway', 'point-track']),
+            _a425_rec('APP', 'W', [_a425_pt('IAFZ'), _a425_pt('OFFZ', off_track=True, gap=True)])]
+    got = c.js("async (l) => { const CF = await import('/frame/lib/current_flight.js'); return l.map(CF.procedureUse) }", uses)
+    c.eq(got, ['dropped', 'whole', 'dropped', 'traced', 'dropped', 'dropped', 'dropped', 'dropped'],
+         'no record, a whole one, in part without the code, with it and two points, one point beside the missed approach, one without a position, '
+         'one point alone, one point beside a point computed off the track (off_track: never counted)', what='uses')
+    arr = {'rwy': '09', 'app': 'LIZZ.APP.ILS09.RW09.NONE'}
+    f = _a425_flight(arr=arr)
+    reaching = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('RW09')], unread=('minima',))
+    # the relay (condition A): a record whose path is not read joins the runway dashed, even when it carries the threshold
+    reaching_unread = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('RW09')])
+    # AeroDB: a point computed from a rounded distance (off_track) is neither drawn nor measured; the next point carries gap
+    off = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('OFFZ', off_track=True, gap=True), _a425_pt('IFZZZ', gap=True),
+                                     _a425_pt('RW09', gap=True)])
+    # an approach transition read whole whose final is read in part without a track: nothing was read from its end to the threshold
+    ina = {**_a425_rec('APP', 'ILS09', [_a425_pt('ST1', phase='trans'), _a425_pt('IAFZ', phase='trans')], None),
+           'id': 'LIZZ.APP.ILS09.RW09.ST1', 'transition': 'ST1'}
+    ina_f = _a425_flight(arr={**arr, 'appTrans': ina['id']})
+    sid = {'rwy': '36', 'sid': 'LIZY.SID.SY1A.RW36.NONE'}
+    dep_f = _a425_flight(dep=sid)
+
+    def dep_rec(points):
+        return _a425_rec('SID', 'SY1A', points, icao='LIZY', rw='36')
+    star = lambda pts: _a425_rec('STAR', 'ST1A', pts, None)
+    got = c.js(_A425_JS, [
+        [f, {'app': _a425_app(), 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': _a425_app(['coded-legs']), 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': _a425_app()}],
+        [f, {'app': reaching, 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': _a425_app(None), 'arrRwy': _a425_rwy('09')}],
+        [dep_f, {'sid': dep_rec([_a425_pt('SY1', leg='CF'), _a425_pt('SY2')]), 'depRwy': _a425_rwy('36')}],
+        [dep_f, {'sid': dep_rec([_a425_pt('SY1', leg='CF'), _a425_pt('SY2')])}],
+        [dep_f, {'sid': dep_rec([_a425_pt('ROUT1', leg='CF'), _a425_pt('SY2')])}],
+        [f, {'star': star([_a425_pt('ST1'), _a425_pt('ST2')]), 'app': _a425_app(), 'arrRwy': _a425_rwy('09')}],
+        [f, {'star': star([_a425_pt('ST1'), _a425_pt('IAFZ')]), 'app': _a425_app(), 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': reaching_unread, 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': off, 'arrRwy': _a425_rwy('09')}],
+        [ina_f, {'appTrans': ina, 'app': _a425_app(['coded-legs']), 'arrRwy': _a425_rwy('09')}],
+        [dep_f, {'sid': _a425_rec('SID', 'SY1A', [_a425_pt('RW36'), _a425_pt('SY1'), _a425_pt('SY2')], icao='LIZY', rw='36', unread=('path',)),
+                 'depRwy': _a425_rwy('36')}]])
+    drawn, today, no_rw, to_rw, whole, dep, dep_no_rw, dep_common, apart, shared, to_rw_unread, off_track, ina_lone, dep_rw_unread = got
+    c.ok(not any(g['inner'] for g in got), [g['inner'] for g in got], 'the path given out carries none of the inner marks (rk_, gk_, nopath, open)')
+    c.eq(drawn['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['IFZZZ', None], ['RW09', 'gap'], ['LIZZ', None], ['MISSZ', 'gap']],
+         'the approach is traced, the leg from its last point to the runway is a gap (red before: the route alone)', what='arrival')
+    want = _a425_nm(['LIZY', 'ROUT1', 'IAFZ', 'IFZZZ', 'RW09', 'LIZZ'])
+    c.ok(abs(drawn['nm'] - want) < 0.05, round(drawn['nm'], 2), f'counted with the straight line to the runway: {want:.2f} NM (the missed approach not counted)')
+    want = _a425_nm(['LIZY', 'ROUT1', 'LIZZ'])
+    c.ok(today['path'] == [['LIZY', None], ['ROUT1', None], ['LIZZ', None]] and abs(today['nm'] - want) < 0.05, [today['path'], round(today['nm'], 2)],
+         f'without the code the record is dropped: the route alone, {want:.2f} NM')
+    c.eq(no_rw['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['IFZZZ', None], ['LIZZ', 'gap'], ['MISSZ', 'gap']],
+         'no runway chosen: the gap goes up to the aerodrome', what='no runway')
+    c.eq(to_rw['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['RW09', None], ['LIZZ', None]],
+         'a record that goes to the threshold and whose path is read adds no gap', what='to the runway')
+    c.eq(to_rw_unread['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['RW09', 'gap'], ['LIZZ', None]],
+         'a record that carries the threshold but whose final path is not read (unread « final-path »): the leg to the threshold is a gap '
+         '(red without the rule: solid)', what='to the runway, path unread')
+    c.eq(dep_rw_unread['path'], [['LIZY', None], ['RW36', None], ['SY1', 'gap'], ['SY2', None], ['ROUT1', 'direct'], ['LIZZ', None]],
+         'the same at the departure (unread « path »): the leg from the threshold is a gap', what='departure, path unread')
+    c.eq(off_track['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['IFZZZ', 'gap'], ['RW09', 'gap'], ['LIZZ', None]],
+         'a point computed off the track is skipped: the dashed leg goes to the next published point', what='off_track')
+    want = _a425_nm(['LIZY', 'ROUT1', 'IAFZ', 'IFZZZ', 'RW09', 'LIZZ'])
+    c.ok(abs(off_track['nm'] - want) < 0.05, round(off_track['nm'], 2), f'and it is not measured: {want:.2f} NM, as without it')
+    c.eq(ina_lone['path'], [['LIZY', None], ['ROUT1', None], ['ST1', 'direct'], ['IAFZ', None], ['RW09', 'gap'], ['LIZZ', None]],
+         'a transition whose final is out of the path: the threshold after it is a gap (red without the rule: solid)', what='lone transition')
+    c.eq([drawn['uses'], to_rw['uses'], whole['uses'], today['uses']],
+         [{arr['app']: 'gap'}, {arr['app']: 'traced'}, {arr['app']: 'whole'}, {arr['app']: 'dropped'}],
+         'what the path did with each record: traced with a dashed leg, traced without one, whole, dropped', what='procedureUses')
+    c.eq(whole['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['IFZZZ', None], ['RW09', None], ['LIZZ', None], ['MISSZ', 'gap']],
+         'a whole record is traced as before', what='whole')
+    c.eq(dep['path'], [['LIZY', None], ['RW36', None], ['SY1', 'gap'], ['SY2', None], ['ROUT1', 'direct'], ['LIZZ', None]],
+         'a departure with an initial CF: the leg from the runway to its first point is a gap', what='departure')
+    c.eq(dep_no_rw['path'], [['LIZY', None], ['SY1', 'gap'], ['SY2', None], ['ROUT1', 'direct'], ['LIZZ', None]],
+         'no runway chosen: from the aerodrome', what='departure, no runway')
+    c.eq(dep_common['path'], [['LIZY', None], ['ROUT1', 'gap'], ['LIZZ', None]],
+         'the first point of the SID is a point of the route: the gap stays on it', what='departure, common point')
+    c.eq([j for i, j in apart['path'] if i == 'IAFZ'], ['gap'], 'a whole STAR and an approach in part without a shared point: nothing was read between them',
+         what='two records apart')
+    c.eq([j for i, j in shared['path'] if i == 'IAFZ'], [None], 'with a shared point the junction was read', what='two records joined')
+    c.check_errors()
+
+
+_A426_JS = """async ([f, procs]) => { const CF = await import('/frame/lib/current_flight.js'), FMS = await import('/frame/lib/fms.js');
+  const drawn = CF.expandedPath(f, procs), out = { drawn: drawn.map(x => x.id), file: CF.exportPath(f, procs).map(x => x.id) };
+  for (const k of ['fms1100', 'fmsv3', 'pln2020']) out[k] = FMS.exportOf(k, f, drawn, { procs }).text;
+  return out }"""
+
+
+def _a426_ids(out):
+    """The waypoints written in each of the three files, and the header of the .fms 1100."""
+    lines = out['fms1100'].split('\r\n')
+    at = next(i for i, l in enumerate(lines) if l.startswith('NUMENR '))
+    v3 = out['fmsv3'].split('\r\n')
+    return {'fms1100': [l.split()[1] for l in lines[at + 1:] if l], 'fmsv3': [l.split()[1] for l in v3[4:] if l],
+            'pln': re.findall(r'<ATCWaypoint id="([^"]*)"', out['pln2020'])}, lines[:at]
+
+
+@case('A426', 'A procedure record read in part never enters a flight plan file: the writers of fms.js give the same points as without it, though '
+      'the path traced and counted carries it', 'A', designs=('standard',), screens=False,
+      rule='SOG-0822 (the ergonomist, 4 Dec 2026): « l\'export FMS ne change pas : une fiche en partie n\'y entre pas »; invented values')
+def a426(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    f = _a425_flight(('LIZY', 'ROUT1', 'ROUT2', 'LIZZ'), arr={'rwy': '09', 'star': 'LIZZ.STAR.SZ1A.RW09.NONE', 'app': 'LIZZ.APP.ILS09.RW09.NONE'})
+    star = [_a425_pt('ROUT1'), _a425_pt('SZ1')]
+    got = c.js(_A426_JS, [f, {'star': _a425_rec('STAR', 'SZ1A', star), 'app': _a425_app(), 'arrRwy': _a425_rwy('09')}])
+    c.eq(got['drawn'], ['LIZY', 'ROUT1', 'SZ1', 'IAFZ', 'IFZZZ', 'RW09', 'LIZZ', 'MISSZ'], 'traced: the two records, and the route left at ROUT1',
+         what='traced')
+    plain = ['LIZY', 'ROUT1', 'ROUT2', 'LIZZ']
+    c.eq(got['file'], plain, 'the path of a file: the route alone', what='exportPath')
+    ids, head = _a426_ids(got)
+    c.eq(ids, {'fms1100': plain, 'fmsv3': plain, 'pln': plain},
+         'the three files keep every point of the route and none of the records in part, even when the traced path is the one given', what='files')
+    c.ok('STAR SZ1A' in head and 'DESRWY RW09' in head, head, 'the names chosen are still written, as before: the simulator unrolls them itself')
+    got = c.js(_A426_JS, [f, {'star': _a425_rec('STAR', 'SZ1A', star, None), 'app': _a425_app(None), 'arrRwy': _a425_rwy('09')}])
+    ids, _ = _a426_ids(got)
+    c.eq(ids['fmsv3'], ['LIZY', 'ROUT1', 'SZ1', 'IAFZ', 'IFZZZ', 'LIZZ'], 'whole records are written as before (the threshold is not a point of this format)',
+         what='whole')
     c.check_errors()

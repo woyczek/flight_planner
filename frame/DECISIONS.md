@@ -3479,3 +3479,22 @@ Data will keep, between two openings, a table of the state of this workstation b
   stays « SFC »; a text it cannot read is still rendered as it is. `pair(lo, up)` reads `up` as a ceiling. « ? » is a code, not translated.
   Only `upper === true` asks for a ceiling, so that the index a `map` passes is not taken for one.
 - **Ships with** the lot of Features that makes these areas visible (SOG-0801), in the same train.
+
+## 4 December 2026 — a procedure read in part with a track is traced and counted (SOG-0822, the ergonomist; cases A425, A426)
+
+- **The finding**: `expandedPath` dropped every record carrying `partial` (SOG-0374, written for the UK SIDs of one point). Approaches read in part
+  with a coded and positioned track (the Italian forms, the ILS axes) were neither traced by the Map nor counted in Fuel's distance.
+- **The decision**: one function, `procedureUse(rec)` in `frame/lib/flight_path.js` (Features is the file's only writer since 4 Dec, the frame
+  reviews; the Map and Fuel read it), says whole, traced, or dropped; `procedureUses(flight, procs)` says what the path did with each chosen
+  record (a traced one with or without a dashed leg), for Fuel's three sentences. With a gap: the builder of AeroDB sets the common code `point-track` in `partial.read` AND two points at least outside
+  the missed approach are positioned. The codes each reader writes are not listed here: they differ from one reader to another.
+- **A solid line traces only what was read**: the leg from the last point to the runway, and from the runway to the first point of a departure, is a gap
+  (dashed), up to the aerodrome when no runway is chosen; so is a junction with another record without a shared point. Added by Features with the
+  relay (condition A of the ergonomist; AeroDB guarantees neither): a record whose `partial.unread` holds `final-path` or `path` joins the runway
+  dashed even when it carries the threshold; the threshold after an approach transition whose final is not in the path is dashed (an INA
+  transition without a coded final); a point `off_track` is skipped (neither drawn nor measured: AeroDB puts `gap` on the next one). **One rule for gaps in the
+  suite**: the unread leg is counted as the straight line, like the gaps of a whole record.
+- **The flight plan files do not change**: a record read in part never enters them. The path traced and counted and the path written are two
+  (`expandedPath`, `exportPath`); the writers of `fms.js` take the second by themselves. The names chosen (SID, STAR, approach) stay written, as before.
+- **Accepted limit**: `tools/route_engine` is not touched: it still holds every record read in part as not usable for the connection of a route, and
+  says « tracé non lu » of it. The automatic choice of procedures does not change.

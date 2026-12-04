@@ -292,10 +292,19 @@ export function createProcedures(host) {
   };
   /** SOG-0374 : un cycle que la lecture n'a pas su dater (source.cycle_unknown, écrit « 1970-01-01 ») : dit « cycle inconnu », jamais 1970. */
   const cycleUnknown = r => r?.source?.cycle_unknown === true || /^1970-01-01/.test(String(r?.source?.cycle ?? ''));
+  /** SOG-0822 : ce que le chemin a fait d'une fiche choisie — 'whole', 'traced', 'gap', 'dropped' (CF.procedureUses, lu par host.uses : la
+   *  seule source, jamais redéduite ici) ; tant que le chemin n'est pas connu, l'usage de la fiche seule (CF.procedureUse). */
+  const useOf = rec => host.uses?.()?.[rec?.id] || CF.procedureUse(rec);
   /** La source d'une fiche choisie, sur sa ligne : celle du poste (srcLabel), puis « lue en partie : … » et « cycle inconnu » (SOG-0374) ;
-   *  SOG-0817 : « point de sortie et niveaux ; tracé non lu » pour le seul départ britannique (isExitOnly), « non comptée dans la
-   *  distance : voir la carte » pour toute autre fiche lue en partie (une STAR, un ILS, une IAC). */
-  const partialText = rec => isPartial(rec) ? tt(isExitOnly(rec) ? TX.procPartial : TX.procPartialRest) : '';
+   *  une fiche lue en partie, selon ce que le chemin en a fait : écartée, « point de sortie et niveaux ; tracé non lu » pour le seul
+   *  départ britannique (isExitOnly, SOG-0817), « non comptée dans la distance : voir la carte » pour toute autre ; tracée (SOG-0822),
+   *  « le reste se lit sur la carte » sans tronçon en tireté, « tronçon non lu compté en ligne droite » avec. */
+  const partialText = rec => {
+    if (!isPartial(rec)) return '';
+    const use = useOf(rec);
+    return tt(use === 'gap' ? TX.procPartialGap : use === 'traced' ? TX.procPartialTraced : isExitOnly(rec) ? TX.procPartial : TX
+      .procPartialRest);
+  };
   const srcLine = rec => [srcLabel(rec), partialText(rec), cycleUnknown(rec) ? tt(TX.procCycleUnknown) : ''].filter(Boolean).join(' · ');
 
   function procLabel(rec, o) {
@@ -1530,7 +1539,10 @@ export function createProcedures(host) {
     });
   }
   /** Clé de ce que montrent les lignes : choix, terrains, vol démarré ; changée, sync redessine. */
-  const rowsKey = () => JSON.stringify([host.key(), !!host.flight().started?.at, icaoOfSide('dep'), icaoOfSide('arr')]);
+  // SOG-0822 : ce que le chemin fait des fiches (host.uses) — connu après la lecture des procédures du vol, la ligne de source le suit
+  const rowsKey = () => JSON.stringify([host.key(), !!host.flight().started?.at, icaoOfSide('dep'), icaoOfSide('arr'), host.uses?.() ||
+    null
+  ]);
   /** Dessine la carte : à Route avant le départ, à Départ une fois le vol démarré (rien n'est verrouillé : départ et arrivée restent
    *  modifiables). Asynchrone (aerodb) ; la dernière demande seule est dessinée. SOG-0377 (c) : `only` ('dep' | 'arr') — un choix sur ce
    *  côté : l'autre reprend son dernier modèle (keptModels), sans rien redemander à aerodb sur son terrain. */

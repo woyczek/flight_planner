@@ -2895,3 +2895,24 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   Red before: F31 listed the STARs of LFVD without GHOST1 (status doubt, named); F400 found no MEN3C nor NTS3C in the lists; D369 found
   no STAR in the path (aerodb gives a doubt record only with `{ doubt: true }`). F31 follows the rule: its expectation « no doubtful one »
   becomes « the doubtful one, marked ». Captures: `F400_standard_390_fr_doubt_star.png`, `D369_standard_390_fr_doubt_star_dotted.png`.
+
+- **4 Dec 2026 — the three sentences of a record read in part** (SOG-0822, the ergonomist; cases F401, and A425 / A426 / D370 for the path).
+  The ergonomist decided that a record read in part with a positioned track is traced and counted. Fuel chooses its sentence on what the path
+  did with the record — `CF.procedureUses(flight, procs)` (`frame/lib/flight_path.js`, through `host.uses`), never `rec.partial` again:
+  - dropped: « lue en partie, non comptée dans la distance : voir la carte » (`procPartialRest`, unchanged), or the long sentence of the
+    British departure (`procPartial`, unchanged, `isExitOnly`);
+  - traced, no dashed leg: « lue en partie : le reste se lit sur la carte » (`procPartialTraced`);
+  - traced with a dashed leg: « lue en partie, tronçon non lu compté en ligne droite : voir la carte » (`procPartialGap`), the four languages
+    of the ergonomist.
+  Before the path is known (the records not read yet), the record's own use (`CF.procedureUse`); the card is drawn again when the path is
+  known (`rowsKey` holds `host.uses`). « Départs de {ad} lus en partie : aucun ne rejoint une route » (proc_partial.js) is unchanged.
+  **flight_path.js** (Features writes it since 4 Dec, the frame reviews): Frame's proposal 5d7a83aa4 taken with five changes — the use of
+  a traced record is `'traced'` (the word `'gap'` is kept for a leg); `procedureUses`; a record whose `partial.unread` holds `final-path` or
+  `path` joins the runway dashed even when it carries the threshold, at the departure too (red without the rule: solid); a point `off_track`
+  is skipped and never counts among the two positioned points; the threshold after an approach transition whose final is out of the path is
+  dashed (the INA transition without a coded final: flight_path recognises it, nothing is asked of AeroDB).
+  **procNoLink under a dropped approach** (the relay's question): it speaks of a link to a record the distance ignores. Proposal to the
+  ergonomist: it goes silent when the approach is dropped (`procedureUses`), with no new word — the approach's line already says « non
+  comptée dans la distance : voir la carte ». Not coded: the ergonomist decides.
+  Red before: F401 wrote « lue en partie, non comptée dans la distance : voir la carte » on both lines; D370 found no approach in the path.
+  Captures: `F401_standard_390_fr_partial_traced.png`, `D370_standard_390_fr_see_chart_dashed.png`.

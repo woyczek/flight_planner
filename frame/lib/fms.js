@@ -2,7 +2,8 @@
 // X-Plane .fms (version 3 « I / 3 version » pour X-Plane 10/11, version 1100 pour X-Plane 11/12) et MSFS .pln (AceXML, 2020 et 2024).
 // Écrivains purs : aucun DOM, aucun état, aucun réseau, aucune lecture de la locale (les nombres s'écrivent avec un point) ; ils
 // reçoivent le vol (current_flight.json), son chemin « route + procédures » (flight_path.expandedPath) et des options, et rendent un
-// texte. Le téléchargement est l'affaire de l'appelant (Carburant) ; l'envoi direct dans le dossier « Output/FMS plans » de X-Plane
+// texte. Une fiche lue en partie n'entre pas dans le fichier (SOG-0822) : quand une fiche choisie (opts.procs) est dans ce cas, les
+// écrivains refont le chemin sans elle (flight_path.exportPath) à la place de celui qu'on leur donne. Le téléchargement est l'affaire de l'appelant (Carburant) ; l'envoi direct dans le dossier « Output/FMS plans » de X-Plane
 // sera un verbe du lanceur, plus tard.
 // API : toFmsV3, toFms1100, toPln, fileName, exportOf, airacOf, lla, EOL.
 //   opts (tous facultatifs) : { procs: loadProcedures(...) — enregistrements et pistes choisis (noms, cycle, altitude des seuils),
@@ -10,7 +11,9 @@
 //     now: Date — « aujourd'hui » (nom du fichier, cycle), version: 2020 | 2024 (toPln) }.
 
 import {
-  proceduresOf
+  proceduresOf,
+  procedureUse,
+  exportPath
 } from './flight_path.js';
 import {
   nameOf,
@@ -72,6 +75,10 @@ function when(flight, opts) {
   const t = Date.parse(flight?.planned_at || '');
   return Number.isFinite(t) ? new Date(t) : opts?.now instanceof Date ? opts.now : new Date();
 }
+/** Le chemin écrit : celui qu'on donne, sauf si une fiche choisie est lue en partie avec un tracé — le chemin tracé et compté la
+ *  porte (et la route s'y raccorde), le fichier non : il est refait avec les fiches entières seules (SOG-0822). */
+const written = (flight, path, opts) => Object.values(opts?.procs || {}).some(r => r?.partial && procedureUse(r) === 'traced') ?
+  exportPath(flight, opts.procs) : path;
 /** Points de la route dans le chemin (origin 'route'), avec position, dans l'ordre : le départ, les points, l'arrivée. */
 function routePoints(path) {
   return (path || []).filter(p => p && p.origin === 'route' && fin(p.lat) !== null && fin(p.lon) !== null);
@@ -148,8 +155,9 @@ function fmsAlt(p, kind, cur) {
  *  point `type identifiant altitude lat lon` (types 1 terrain, 2 NDB, 3 VOR, 11 point, 28 position ; six décimales). Le chemin
  *  entier y passe, procédures comprises : ce format n'a pas de champ pour elles. */
 export function toFmsV3(flight, path, opts = {}) {
-  const pts = flownPoints(path),
-    rp = routePoints(path),
+  const own = written(flight, path, opts),
+    pts = flownPoints(own),
+    rp = routePoints(own),
     first = rp[0],
     last = rp.at(-1),
     lvl = levelFt(flight);
@@ -212,7 +220,7 @@ function cycleOf(flight, opts) {
  *  (via : ADEP, ADES, le nom de la voie aérienne qui mène au point, sinon DRCT). Les points des procédures n'y sont pas : X-Plane
  *  les déroule lui-même d'après l'en-tête. */
 export function toFms1100(flight, path, opts = {}) {
-  const rp = routePoints(path),
+  const rp = routePoints(written(flight, path, opts)),
     {
       dep,
       arr
@@ -332,7 +340,7 @@ const ATC_TYPE = {
  *  choisies (DepartureFP, ArrivalFP, ApproachTypeFP, SuffixFP, RunwayNumberFP, RunwayDesignatorFP). Les points des procédures ne sont
  *  pas des waypoints : MSFS les déroule d'après ces champs. */
 export function toPln(flight, path, opts = {}) {
-  const rp = routePoints(path),
+  const rp = routePoints(written(flight, path, opts)),
     {
       dep,
       arr

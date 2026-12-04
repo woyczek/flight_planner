@@ -6585,6 +6585,54 @@ def f400(c):
     c.eq(procs_of(c.doc('pilot/ABC/current_flight.json'), 'arr').get('star'), 'LFML.STAR.MEN1A.RW13R.NONE', 'an address cannot propose a STAR in doubt', what='proposal')
 
 
+# ------------------------------------------------------------------------------------------------------ F401
+# the three sentences of a record read in part, written in clear (never read from the texts)
+_F401_TRACED = {'fr': 'lue en partie : le reste se lit sur la carte', 'en': 'read in part: the rest is read on the chart',
+                'de': 'teilweise gelesen: der Rest steht auf der Karte', 'es': 'leída en parte: el resto se lee en la carta'}
+_F401_GAP = {'fr': 'lue en partie, tronçon non lu compté en ligne droite : voir la carte',
+             'en': 'read in part, unread segment counted as a straight line: see the chart',
+             'de': 'teilweise gelesen, nicht gelesener Abschnitt als Gerade eingerechnet: siehe Karte',
+             'es': 'leída en parte, tramo no leído contado en línea recta: ver la carta'}
+
+
+def _f401_docs():
+    """LFRS → LFZX (invented), the STAR ZX1A and the ILS I18 « See chart » of see_chart_docs chosen."""
+    from fixtures.procedures import see_chart_docs
+    path, doc, star, ils, ad = see_chart_docs()
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFRS LFZX', 'dep': 'LFRS', 'arr': 'LFZX', 'manual': False,
+                             'points': [{'id': 'LFRS', 'lat': 47.15, 'lon': -1.61}, {'id': 'LFZX', 'lat': 46.2, 'lon': 3.01}],
+                             'procedures': {'dep': {}, 'arr': {'rwy': '18', 'star': star, 'app': ils}, 'by': 'fuel', 'at': '2026-12-04T09:00:00Z'}}
+    return docs + [[path, doc, 'reference']], star, ils, ad
+
+
+@case('F401', 'A record read in part WITH a track is traced and counted, and its line says so: « lue en partie : le reste se lit sur la '
+      'carte » without a dashed leg, « lue en partie, tronçon non lu compté en ligne droite : voir la carte » with one (a French ILS « See '
+      'chart », one point read)', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0822 (the ergonomist, 4 Dec 2026): three sentences chosen on what the path did with the record (CF.procedureUses), never '
+           'deduced again by Fuel; the long sentence of the British departure and « non comptée » (dropped) unchanged; invented values')
+def f401(c):
+    docs, star, ils, ad = _f401_docs()
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': [ad, {'icao': 'LFRS', 'name': 'LFRS TEST', 'lat': 47.15, 'lon': -1.61, 'elev': 90}]})
+    to_step(c, 1)
+    wait_rows(c, 'arr')
+    A = f'{FUEL} [data-proc="arr"]'
+    wait = "([s, w]) => (document.querySelector(s)?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)"
+    traced, gap = _F401_TRACED[c.lang], _F401_GAP[c.lang]
+    c.until(wait, [f'{A} [data-r=src-main]', traced], timeout=10000,
+            what=f'the STAR traced without a dashed leg: « {traced} » (red before: « … non comptée dans la distance … »)')
+    c.until(wait, [f'{A} [data-r=src-app]', gap], timeout=10000,
+            what=f'the ILS « See chart » traced with dashed legs: « {gap} » (red before: « … non comptée dans la distance … »)')
+    main, app = norm(c.text(f'{A} [data-r=src-main]')), norm(c.text(f'{A} [data-r=src-app]'))
+    c.ok(gap not in main and traced not in app, [main, app], 'each line its own sentence, once')
+    if c.lang == 'fr':
+        c.js(f"document.querySelector('{A} [data-r=src-main]').scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'F401_{c.design}_390_{c.lang}_partial_traced.png')
+
+
 @case('F231', 'Procedures, departure from an aerodrome of the United Kingdom with the workstation\'s launcher: in « Source et cartes », the '
       'gesture « Lire les départs dans le paquet du Royaume-Uni » (fetchProcedures source ukpkg); its answer said IN the line (read, personal '
       'use, no package, the launcher\'s failure escaped); a SID read in part is chosen like another and says so; an unknown cycle is « cycle '

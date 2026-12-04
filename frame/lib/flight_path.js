@@ -1,9 +1,10 @@
-// V3 frame/lib (propriétaire : maps ; fuel et Atmosphère s'en servent) — la route et ses procédures choisies, un seul chemin
+// V3 frame/lib (propriétaire : maps ; seul écrivain : Features SOG depuis le 4 décembre 2026, relu par V3 Frame ; fuel et
+// Atmosphère s’en servent) — la route et ses procédures choisies, un seul chemin
 // « route + procédures » pour le profil, les marques, les heures et le devis (V3_SPECIFICATION § 10.20), l'altitude prévue le
 // long de ce chemin. Sorti de current_flight.js le 29 octobre 2026 (V3_SPECIFICATION § 10.29 b), qui le ré-exporte pendant la
 // transition ; les conflits et l'ordre des listes de procédures sont dans procedures.js. Calcul pur.
-// API : proceduresOf, loadProcedures, dedupProcs, expandedPath, flownPath, routeNmToFlown, altitudeAt,
-//   routeMidpoint (le point qui choisit le modèle météo).
+// API : proceduresOf, loadProcedures, dedupProcs, procedureUse, procedureUses, TRACK_CODE, expandedPath, exportPath, flownPath,
+//   routeNmToFlown, altitudeAt, routeMidpoint (le point qui choisit le modèle météo).
 
 import {
   rhumbAt,
@@ -130,6 +131,33 @@ export function dedupProcs(p) {
 const LEG_KEYS = ['alt', 'kt', 'leg', 'crs', 'nm', 'arc', 'turn', 'over', 'vpa', 'rnp', 'gap'];
 /** Coordonnée lue, ou null (un tronçon sans point : VA, CA, VM, FM). */
 const coord = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v;
+/** SOG-0822 (l'ergonome, 04/12/2026) : le code que le constructeur d'AeroDB pose dans `partial.read` d'une fiche lue en partie qui a
+ *  un tracé. */
+export const TRACK_CODE = 'point-track';
+/** Un point qu'AeroDB a calculé d'après une distance arrondie (`off_track`, le point initial de l'axe d'un ILS français) : ni dessiné
+ *  ni mesuré ; AeroDB pose `gap` sur le point qui le suit (le tireté va au point publié suivant). Un écran qui ignorerait le champ
+ *  le laisserait en tireté, jamais en plein. */
+const onTrack = p => !!p && p.off_track !== true;
+/** L'usage d'une fiche de procédure, dit ICI SEULEMENT, pour la Carte et Carburant : 'whole' (entière : tracée, comptée, écrite dans le
+ *  fichier du simulateur) ; 'traced' (lue en partie avec un tracé : tracée et comptée, ce qui n'est pas lu en tireté et compté à la
+ *  corde, comme tout trou ; jamais écrite dans le fichier du simulateur) ; 'dropped' (pas de fiche, ou lue en partie sans tracé : aucun
+ *  tronçon). Une fiche lue en partie a un tracé quand `partial.read` porte TRACK_CODE ET que deux de ses points au moins, hors approche
+ *  interrompue et hors `off_track`, sont positionnés — contrôlé ici, à la lecture (AeroDB ne garantit pas les positions).
+ *  procedureUses dit en plus, d'après le chemin, si une fiche tracée y a un tronçon en tireté ('gap'). */
+export function procedureUse(rec) {
+  if (!rec) return 'dropped';
+  if (!rec.partial) return 'whole';
+  const read = rec.partial.read,
+    placed = (Array.isArray(rec.points) ? rec.points : []).filter(p => onTrack(p) && p.phase !== 'missed' && coord(p.lat) !== null && coord(
+      p.lon) !== null);
+  return Array.isArray(read) && read.includes(TRACK_CODE) && placed.length >= 2 ? 'traced' : 'dropped';
+}
+/** SOG-0822 (le relais, condition A de l'ergonome) : une fiche lue en partie dont le chemin n'est pas lu (`partial.unread` porte
+ *  « final-path » ou « path ») se raccorde à la piste en tireté, même quand son dernier (ou au départ, son premier) point est le seuil. */
+const pathUnread = rec => Array.isArray(rec?.partial?.unread) && rec.partial.unread.some(u => u === 'final-path' || u === 'path');
+/** Un point de procédure qui a une position, et un point qui est un seuil de piste (« RW07 »). */
+const isPlaced = p => p.lat !== null && p.lon !== null;
+const isRunwayId = p => /^RW\d{2}[LRC]?$/.test(p.id);
 /** Point du chemin d'après un point de procédure (sa phase, sinon celle de l'enregistrement ; missed → origin 'missed'). */
 function procPoint(p, origin, phase) {
   const o = {
@@ -154,7 +182,7 @@ const samePoint = (a, b) => {
   const d = gcNm(a, b);
   return a.id && b.id && a.id.toUpperCase() === b.id.toUpperCase() ? d < 3 : d < .3;
 };
-/** Points de plusieurs procédures bout à bout ; le point partagé par deux d'entre elles (fin de transition, début de
+/** Points de plusieurs procédures bout à bout (parts : [fiche, origin, phase, clé de la fiche dans procs]) ; le point partagé par deux d'entre elles (fin de transition, début de
  *  procédure) une seule fois, avec les contraintes de la seconde ; au-delà de ce point, la fin du premier est écartée. Entre une
  *  transition d'approche et sa finale (§ 10.30, quatrième lecture) : au PREMIER point commun, où qu'il soit dans la finale (un
  *  segment d'approche initiale du SIA finit à l'IF de la finale, ou ailleurs) ; sans point commun, le premier point de la finale porte
@@ -162,13 +190,19 @@ const samePoint = (a, b) => {
 function chainOf(parts) {
   const out = [];
   let transFrom = -1; // où commence, dans out, la transition d'approche
-  for (const [rec, origin, phase] of parts) {
+  for (const [rec, origin, phase, key] of parts) {
     let from = 0,
-      direct = false;
-    const first = rec?.points?.length ? procPoint(rec.points[0], origin, phase) : null;
+      direct = false,
+      shared = false, // les deux fiches ont un point commun : le raccord est lu
+      carried = false; // un trou porté par le point commun d'une transition lue en partie, que le point de la finale remplace
+    const open = procedureUse(rec) === 'traced', // SOG-0822 : lue en partie, avec un tracé
+      nopath = open && pathUnread(rec),
+      // SOG-0822 : un point calculé (off_track) n'est ni dessiné ni mesuré
+      own = (Array.isArray(rec?.points) ? rec.points : []).filter(onTrack);
+    const first = own.length ? procPoint(own[0], origin, phase) : null;
     if (origin === 'app' && phase === 'main' && transFrom >= 0 && first) {
       // finale après sa transition : le premier point de la transition qui est aussi un point de la finale
-      const pts = rec.points.map(p => procPoint(p, origin, phase));
+      const pts = own.map(p => procPoint(p, origin, phase));
       let hit = null;
       for (let i = transFrom; i < out.length && !hit; i++)
         for (let j = 0; j < pts.length; j++)
@@ -177,8 +211,10 @@ function chainOf(parts) {
             break;
           }
       if (hit) {
+        carried = !!(out[hit[0]].p_open && out[hit[0]].p_gap);
         out.length = hit[0];
         from = hit[1];
+        shared = true;
       } else direct = true;
     } else if (first && first.origin !== 'missed') {
       // jonction : le premier point de cet enregistrement déjà dans la chaîne (une transition qui reprend le début de
@@ -192,10 +228,27 @@ function chainOf(parts) {
         }
       if (k >= 0) out.length = k + 1;
     }
-    if (origin === 'app' && phase === 'trans' && rec?.points?.length) transFrom = out.length;
-    for (const p of (rec?.points || []).slice(from)) {
+    if (origin === 'app' && phase === 'trans' && own.length) transFrom = out.length;
+    // SOG-0822 : entre deux fiches dont l'une est lue en partie et sans point commun, rien n'a été lu : le premier point positionné de la
+    // seconde porte un trou (le trait plein ne trace que ce qui a été lu)
+    let loose = !shared && out.length > 0 && !!first && (open || !!out.at(-1).p_open) && !samePoint(out.at(-1), first);
+    // le trou d'une jonction appartient à la fiche lue en partie (celle-ci, sinon la précédente) : procedureUses le lit
+    const looseOf = open ? key : out.at(-1)?.rk_;
+    for (const p of own.slice(from)) {
       const q = procPoint(p, origin, phase),
         last = out.at(-1);
+      q.rk_ = key; // la fiche d'où vient le point (procedureUses ; retiré du chemin rendu)
+      if (open) q.p_open = true;
+      if (nopath) q.p_nopath = true;
+      if (carried) {
+        q.p_gap = true;
+        carried = false;
+      }
+      if (loose && q.origin !== 'missed' && isPlaced(q)) {
+        q.p_gap = true;
+        q.gk_ = looseOf;
+        loose = false;
+      }
       if (direct && q.origin !== 'missed') {
         q.join = 'direct'; // le premier point de la finale, rejoint par un direct depuis la fin de la transition
         direct = false;
@@ -229,9 +282,8 @@ const thresholdPoint = (rw, origin) => rw && coord(rw.lat) !== null && coord(rw.
 } : null;
 /** Les champs p_* d'un point de procédure, rendus sous leur nom (le point de la route garde les siens : alt_ft, wind, via…). */
 // la longueur publiée du tronçon devient legNm : nm est la distance cumulée de flownPath
-const legFields = p => Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('p_')).map(([k, v]) => [k === 'p_nm' ? 'legNm' :
-  k.slice(2), v
-]));
+const legFields = p => Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('p_') && k !== 'p_open' && k !== 'p_nopath').map(
+  ([k, v]) => [k === 'p_nm' ? 'legNm' : k.slice(2), v]));
 const bare = p => Object.fromEntries(Object.entries(p).filter(([k]) => !k.startsWith('p_')));
 const finish = p => ({
   ...bare(p),
@@ -247,8 +299,39 @@ const finish = p => ({
  *  transition d'approche, approche jusqu'au seuil ; la route s'arrête au premier point de cette chaîne qu'elle contient,
  *  sinon à son avant-dernier point ; le terrain ferme le chemin. Un tronçon sans point (lat / lon null) reste dans le tableau
  *  pour le dessin ; l'approche interrompue vient à la fin (origin 'missed'), jamais volée. Longitudes dans [-180, 180[.
- *  procs : loadProcedures ; un enregistrement d'un autre aérodrome est ignoré, de même une procédure `partial` (lue en partie : pas de tracé). */
-export function expandedPath(f, procs = {}) {
+ *  procs : loadProcedures ; un enregistrement d'un autre aérodrome est ignoré, de même une fiche que procedureUse dit 'dropped'.
+ *  SOG-0822 : d'une fiche 'traced' (lue en partie, avec un tracé), le raccord à la piste est un trou, au départ comme à l'arrivée
+ *  (jusqu'au terrain sans piste choisie), sauf si la fiche va jusqu'au seuil et que son chemin est lu ; le seuil qui suit une transition
+ *  d'approche seule (sa finale absente ou écartée) aussi. whole : les fiches entières seules (exportPath). */
+export function expandedPath(f, procs = {}, {
+  whole = false
+} = {}) {
+  // rk_ / gk_ : la fiche d'un point et celle d'un trou, pour procedureUses seulement
+  return expand(f, procs, whole).map(p => p.rk_ === undefined && p.gk_ === undefined ? p : Object.fromEntries(Object.entries(p).filter(([
+    k
+  ]) => k !== 'rk_' && k !== 'gk_')));
+}
+
+/** Ce que le chemin fait de chaque fiche choisie, par son identifiant : 'whole', 'traced' (lue en partie, tracée, aucun tronçon en
+ *  tireté), 'gap' (lue en partie, tracée, au moins un tronçon en tireté : un trou de la fiche, sa jonction non lue, son raccord à la
+ *  piste), 'dropped' (lue en partie sans tracé, ou hors du chemin). La seule source des phrases de Carburant (SOG-0822) ; {} sans fiche. */
+export function procedureUses(f, procs = {}) {
+  const P = procs || {},
+    path = expand(f, P, false),
+    out = {};
+  for (const key of ['sid', 'sidTrans', 'star', 'starTrans', 'app', 'appTrans']) {
+    const rec = P[key];
+    if (!rec?.id) continue;
+    const use = procedureUse(rec),
+      mine = path.filter(p => p.rk_ === key && p.origin !== 'missed');
+    out[rec.id] = use !== 'traced' ? use : !mine.length ? 'dropped' : path.some(p => p.origin !== 'missed' && p.join === 'gap' && (p
+      .gk_ ?? p.rk_) === key) ? 'gap' : 'traced';
+  }
+  return out;
+}
+
+/** expandedPath, ses points portant rk_ (la clé de leur fiche dans procs) et gk_ (la fiche d'un trou qui n'est pas la leur). */
+function expand(f, procs, whole) {
   const R = (f?.route?.points || []).filter(p => coord(p?.lat) !== null && coord(p?.lon) !== null).map(p => ({
       ...p,
       id: String(p.id ?? ''),
@@ -260,27 +343,50 @@ export function expandedPath(f, procs = {}) {
     n = R.length;
   if (n < 2) return R;
   const P = procs || {},
-    // une procédure lue EN PARTIE (rec.partial : AeroDB, un seul point, le point de sortie d'une SID du Royaume-Uni, SOG-0374) n'a pas de tracé : le
-    // chemin n'en dessine aucun tronçon et reste celui de la route (la Carte ne dessine pas ce qu'elle n'a pas lu)
-    ofIcao = (rec, icao) => rec && !rec.partial && (!rec.icao || String(rec.icao).toUpperCase() === icao) ? rec : null,
+    // une fiche lue EN PARTIE sans tracé (un seul point, le point de sortie d'une SID du Royaume-Uni, SOG-0374) : aucun tronçon, le chemin
+    // reste celui de la route (la Carte ne dessine pas ce qu'elle n'a pas lu)
+    ofIcao = (rec, icao) => {
+      const use = procedureUse(rec);
+      return use !== 'dropped' && (use === 'whole' || !whole) && (!rec.icao || String(rec.icao).toUpperCase() === icao) ? rec : null;
+    },
+    // une approche choisie dont la finale n'entre pas dans le chemin : le seuil après sa transition n'est pas lu (SOG-0822)
+    noFinal = !!P.appTrans && !ofIcao(P.app, String(f.route?.arr || R[n - 1].id).toUpperCase()),
     depIcao = String(f.route?.dep || R[0].id).toUpperCase(),
     arrIcao = String(f.route?.arr || R[n - 1].id).toUpperCase(),
     depChain = chainOf([
-      [ofIcao(P.sid, depIcao), 'sid', 'main'],
-      [ofIcao(P.sidTrans, depIcao), 'sid', 'trans']
+      [ofIcao(P.sid, depIcao), 'sid', 'main', 'sid'],
+      [ofIcao(P.sidTrans, depIcao), 'sid', 'trans', 'sidTrans']
     ]).filter(p => p.origin !== 'missed'),
     arrAll = chainOf([
-      [ofIcao(P.starTrans, arrIcao), 'star', 'trans'],
-      [ofIcao(P.star, arrIcao), 'star', 'main'],
-      [ofIcao(P.appTrans, arrIcao), 'app', 'trans'],
-      [ofIcao(P.app, arrIcao), 'app', 'main']
+      [ofIcao(P.starTrans, arrIcao), 'star', 'trans', 'starTrans'],
+      [ofIcao(P.star, arrIcao), 'star', 'main', 'star'],
+      [ofIcao(P.appTrans, arrIcao), 'app', 'trans', 'appTrans'],
+      [ofIcao(P.app, arrIcao), 'app', 'main', 'app']
     ]),
     missed = arrAll.filter(p => p.origin === 'missed'),
     arrChain = arrAll.filter(p => p.origin !== 'missed'),
     th0 = depChain.length ? thresholdPoint(P.depRwy, 'sid') : null,
     th1 = arrChain.length ? thresholdPoint(P.arrRwy, arrChain.at(-1).origin) : null;
+  // SOG-0822 : d'une fiche lue en partie, le tronçon entre la piste et son premier (au départ) ou son dernier (à l'arrivée) point
+  // positionné n'a pas été lu, sauf si ce point est le seuil et que le chemin de la fiche est lu (pas de « final-path » / « path » non
+  // lu) ; le seuil après une transition d'approche dont la finale n'est pas dans le chemin non plus (une transition INA sans finale)
+  const dep1 = depChain.find(isPlaced),
+    arr1 = [...arrChain].reverse().find(isPlaced),
+    lone = noFinal && arr1?.origin === 'app' && arr1.phase === 'trans',
+    shortOfRunway = !!arr1?.p_open && !isRunwayId(arr1) || lone;
+  if (dep1?.p_open && !isRunwayId(dep1)) dep1.p_gap = true;
+  else if (dep1?.p_nopath) {
+    // le seuil est le premier point de la fiche : c'est le tronçon qui en part qui n'est pas lu
+    const next = depChain.slice(depChain.indexOf(dep1) + 1).find(isPlaced);
+    if (next) next.p_gap = true;
+  }
+  if (arr1?.p_nopath && isRunwayId(arr1)) arr1.p_gap = true; // le tronçon qui arrive au seuil, quand la fiche le porte
   if (th0 && !samePoint(th0, depChain[0])) depChain.unshift(th0);
-  if (th1 && !samePoint(th1, arrChain.at(-1))) arrChain.push(th1);
+  if (th1 && !samePoint(th1, arrChain.at(-1))) arrChain.push(shortOfRunway ? {
+    ...th1,
+    p_gap: true,
+    rk_: arr1?.rk_
+  } : th1);
   // raccords : où la route reprend après la SID, où elle s'arrête avant la STAR ; jamais un tronçon deux fois
   const routeIndex = (p, from, to) => {
     for (let j = from; j <= to; j++)
@@ -301,8 +407,9 @@ export function expandedPath(f, procs = {}) {
       R[j] = {
         ...R[j],
         ...legFields(depChain[i]),
-        join: 'common',
-        joinPhase: depChain[i].phase
+        join: depChain[i].p_open && depChain[i].p_gap ? 'gap' : 'common',
+        joinPhase: depChain[i].phase,
+        gk_: depChain[i].gk_ ?? depChain[i].rk_
       };
       joined = true;
       break;
@@ -323,7 +430,10 @@ export function expandedPath(f, procs = {}) {
       tail = arrChain.slice(i + 1);
       R[j] = {
         ...R[j],
-        ...legFields(arrChain[i])
+        ...legFields(arrChain[i]),
+        ...(arrChain[i].p_gap ? {
+          gk_: arrChain[i].gk_ ?? arrChain[i].rk_
+        } : {})
       };
       arrJoin = 'common';
       break;
@@ -338,7 +448,13 @@ export function expandedPath(f, procs = {}) {
       joinPhase: tailOut[0].phase
     } : {})
   };
-  const out = [R[0], ...head.map(finish), ...R.slice(start, end + 1), ...tailOut, R[n - 1], ...missed.map(finish)].map(p => {
+  // sans piste d'arrivée choisie, c'est le terrain qui ferme le chemin après une fiche qui s'arrête avant le seuil
+  const field = shortOfRunway && !th1 ? {
+    ...R[n - 1],
+    join: 'gap',
+    gk_: arr1?.rk_
+  } : R[n - 1];
+  const out = [R[0], ...head.map(finish), ...R.slice(start, end + 1), ...tailOut, field, ...missed.map(finish)].map(p => {
     const q = p.gap && !p.join ? {
       ...p,
       join: 'gap'
@@ -351,6 +467,12 @@ export function expandedPath(f, procs = {}) {
   // un même point deux fois de suite (le terrain et un seuil confondus…) : une fois
   return out.filter((p, i) => !i || p.origin === 'missed' || !samePoint(p, out[i - 1]) || p.id !== out[i - 1].id);
 }
+
+/** Le chemin écrit dans un fichier de plan de vol : les fiches entières seules (SOG-0822 : une fiche lue en partie se trace et se
+ *  compte, elle n'entre pas dans le fichier du simulateur). */
+export const exportPath = (f, procs) => expandedPath(f, procs, {
+  whole: true
+});
 
 /** Points volés du chemin, avec leur position, et nm : distance cumulée depuis le départ (grand cercle point à point ; un arc
  *  RF compté par sa corde) — la seule mesure des distances, pour le profil (profile.path), les marques, les heures
