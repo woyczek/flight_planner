@@ -635,7 +635,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
 | `level` | read only (getter): the device's usage level, 1–3; what a screen offers, not a right (INTEGRATION § 6) |
 | `consume(...keys)` | the values of those keys of `query`, removed from the address in one write (no new mount); the frame's keys (`with`, `from`, `pane`) stay (INTEGRATION § 6.1) |
 | `query` | read only: the part of the address after `?`, as an object (empty when there is none) |
-| `live` | the actual position during a started flight (on a device of the local network, the computer's simulator, never the device's GPS): `{ status ('off', 'waiting', 'tracking'), source ('xplane', 'lnm', 'gps', 'ivao', 'vatsim', ''), last ({ at, lat, lon, altFt, gsKt, trackDeg, source }), gps, enable(), disable() }` (below) |
+| `live` | the actual position during a started flight (on a device of the local network, the computer's simulator, never the device's GPS): `{ status ('off', 'waiting', 'tracking'), source ('xplane', 'lnm', 'gps', 'ivao', 'vatsim', ''), last ({ at, lat, lon, altFt, gsKt, iasKt, trackDeg, source }), gps, enable(), disable() }` (below) |
 | `help` | `open(subject)` opens the module's folded "How to use" panel at that paragraph; `link(id)` gives `#help?m=<id>` (`frame/help/SPEC.md`) |
 | `helpAnchor(anchor)` | the anchor of the paragraph of the module's chapter that describes the screen or step shown (an id, a function returning one, or `null`); the header's "?" opens `#help?m=<id>&a=<anchor>` and the manual highlights that paragraph once (rule 16) |
 | `airline` (event) | `frame-airline` on `window` when the airline's settings arrive (read in the background at start) or change; `ctx.airline` then gives them |
@@ -652,7 +652,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
        - The launcher (`tools/sim_position.py`) asks X-Plane 12's web API (port 8086), then Little Navmap's web
          API (port 8965, `/api/sim/info`). It answers `{ lat, lon, altFt, aglFt, onGround, headingDeg, trackDeg, gsKt,
          source: 'xplane' | 'lnm', at }` (SOG-0447: `aglFt` the height above the ground in feet, `onGround`, `headingDeg` the TRUE heading; each is null — UNKNOWN, never 0 nor « in flight » — when the source does not give it: X-Plane gives
-         the three (`y_agl`, `onground_any`, `true_psi`), Little Navmap the height and the ground state only when its API carries them and never the true heading), or 204 when no simulator gives a position. **Cadence (not
+         the three (`y_agl`, `onground_any`, `true_psi`), Little Navmap the height and the ground state only when its API carries them and never the true heading; SOG-0048: `iasKt`, the indicated airspeed in knots, X-Plane only, null when unknown; that the X-Plane dataref is in knots is still to be confirmed in the simulator), or 204 when no simulator gives a position. **Cadence (not
          changed)**: the page asks every 5 s (`LIVE_SIM`; 2 s on the ground, in movement, page visible, when a module asks: `ctx.live.want`, SOG-0753, `frame/lib/live_cadence.js`), the launcher answers at most once a second, `ctx.live.last` follows each fix, and `progress.actual` is written at most every 10 s (`LIVE_WRITE`), only when the
          aircraft moved more than 30 m or changed altitude by 50 ft or more.
        - The two ports can be changed in `tools/.sim.json` (`{ "xplane": 8086, "lnm": 8965 }`, local, never
@@ -673,7 +673,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
        - A position at 0° / 0° (a pilot still connecting) is ignored.
     3. Nothing.
   - **Offline**: the GPS only.
-  - **Writing**: only `progress.actual = { at, lat, lon, altFt, aglFt, onGround, headingDeg, gsKt, trackDeg, source }` in the current flight (the
+  - **Writing**: only `progress.actual = { at, lat, lon, altFt, aglFt, onGround, headingDeg, gsKt, iasKt, trackDeg, source }` in the current flight (the
     record, `by: 'frame'`), never fuel's or maps' fields.
     - **Cleared** (`actual: null`) when the service stops, whatever stopped it: report saved, departure cancelled, flight
       older than 24 h, here or on another device.
@@ -681,8 +681,8 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     - So a new flight never shows the previous one's position. Maps also ignores an `actual.at` older than
       `started.at`. It goes through the shared `merge` of
     `frame/lib/current_flight.js`, on the record re-read just before.
-    - This is the form maps reads: `at` is ISO, `source` is `xplane`, `lnm`, `gps`, `ivao` or `vatsim`, and `trackDeg` / `gsKt` may be
-      null.
+    - This is the form maps reads: `at` is ISO, `source` is `xplane`, `lnm`, `gps`, `ivao` or `vatsim`, and `trackDeg` / `gsKt` / `iasKt` may be
+      null (SOG-0048: `iasKt`, the indicated airspeed, comes from X-Plane only: null from Little Navmap, the GPS and the network, and when X-Plane or the launcher does not give it — never 0 by default; a 0 read from X-Plane stays 0).
     - The flown track is never in it (the user's decision, 30 Oct 2026): it stays on the device (`device/trail.json`,
       never synchronised, never in a backup) and the modules read it with `ctx.live.trail()` (INTEGRATION § 6); the
       map draws it, and greys a position older than 2 minutes.

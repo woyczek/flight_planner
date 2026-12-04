@@ -14340,3 +14340,50 @@ def a431(c):
     c.eq((got['written'], got['untouched'], got['cleared'], got['other']), ('ferry', 'convoyage', 'mission', 'convoyage'),
          'Fuel writes it with its fields; a writer that does not name it keeps it', what='merge')
     c.check_errors()
+
+
+@case('A434', 'The live position carries the indicated airspeed (iasKt, SOG-0048): X-Plane only, null when unknown — never 0 by default; null from Little Navmap, the GPS and the network', 'A',
+      tags=('launcher',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0048 (the ergonomist, 4 Dec 2026): the fix of the live position (ctx.live.last, progress.actual) carries iasKt, the indicated airspeed in knots, as X-Plane gives it through the launcher; null when it is unknown, never 0 by default (a 0 read from X-Plane stays 0); null from the network, the GPS and Little Navmap. No simulator is ever reached: the answer of the launcher is faked in the browser (a fake X-Plane)')
+def a434(c):
+    now = {'fix': None}
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=204, body='') if now['fix'] is None
+                    else r.fulfill(status=200, content_type='application/json', body=json.dumps(now['fix'])))
+    whazzup = {'clients': {'pilots': [{'userId': 123456, 'lastTrack': {'latitude': 47.5, 'longitude': -1.2, 'altitude': 3000, 'groundSpeed': 150, 'heading': 90, 'onGround': False}}]}}
+    c.context.route(re.compile(r'api\.ivao\.aero'), lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(whazzup)))
+    last = lambda: c.js("() => window.SogFrame.live.last")
+    has = lambda: c.js("() => 'iasKt' in window.SogFrame.live.last")
+    # the network (IVAO), then the device's GPS: neither knows the indicated airspeed
+    c.open('flightlog', flight=False, identity={'ivao': '123456'}, docs=[_started_flight()])
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'ivao'", timeout=30000, what='a fix of the network')
+    f = last()
+    c.eq((has(), f.get('iasKt'), f['gsKt']), (True, None, 150), 'the network: the indicated airspeed is said unknown (null), the ground speed is given', what='network')
+    c.page.context.grant_permissions(['geolocation'])
+    c.page.context.set_geolocation({'latitude': 47.0, 'longitude': -1.0})
+    c.open('flightlog', flight=False, docs=[['device/live.json', {'gps': True}, 'cache'], _started_flight()])
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'gps'", timeout=30000, what='a fix of the GPS')
+    f = last()
+    c.eq((has(), f.get('iasKt')), (True, None), 'the GPS of the device: null', what='gps')
+    # this computer's simulator, as the launcher answers it
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    base = {'lat': 47.1, 'lon': -1.6, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 123, 'trackDeg': 120, 'gsKt': 140, 'source': 'xplane', 'at': '2026-12-04T10:00:00Z'}
+    now['fix'] = {**base, 'iasKt': 132}
+    c.open('flightlog', flight=False, docs=[_started_flight()])
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'xplane'", timeout=30000, what='a fix of X-Plane')
+    c.eq(last().get('iasKt'), 132, 'X-Plane: the indicated airspeed as the launcher gives it', what='x-plane')
+    got = c.until_doc(_FLIGHT_PATH, lambda d: bool(d and ((d.get('progress') or {}).get('actual') or {}).get('source') == 'xplane'), what='the position written in the flight', timeout=20000)
+    c.eq(got['progress']['actual'].get('iasKt'), 132, 'it is written with progress.actual', what='written')
+    now['fix'] = {**base, 'lat': 47.2, 'altFt': 2100, 'gsKt': 0, 'iasKt': 0, 'onGround': True}
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.altFt === 2100", timeout=20000, what='a fix at a stop')
+    c.eq(last().get('iasKt'), 0, 'a 0 read from X-Plane is a reading: it stays 0', what='zero read')
+    now['fix'] = {**base, 'lat': 47.3, 'altFt': 2200}
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.altFt === 2200", timeout=20000, what='a launcher that gives no iasKt')
+    c.eq((has(), last().get('iasKt')), (True, None), 'a launcher or an X-Plane that does not give it: null, never 0', what='absent')
+    now['fix'] = {**base, 'lat': 47.4, 'altFt': 2300, 'iasKt': 'fast'}
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.altFt === 2300", timeout=20000, what='a malformed value')
+    c.eq(last().get('iasKt'), None, 'a value that is not a number: null', what='malformed')
+    now['fix'] = {**base, 'lat': 47.5, 'altFt': 2400, 'iasKt': 128, 'source': 'lnm'}
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'lnm'", timeout=20000, what='a fix of Little Navmap')
+    c.eq(last().get('iasKt'), None, 'Little Navmap: null, whatever the answer carries', what='little navmap')
+    c.check_errors()

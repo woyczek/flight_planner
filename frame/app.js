@@ -5398,9 +5398,8 @@
   //      ctx.live.enable()), jamais au démarrage ; ensuite repris de lui-même si le navigateur l'accorde déjà ;
   //   2. réseau, sans GPS récent : session en ligne du pilote, IVAO (whazzup public, VID de l'identité) puis VATSIM (flux
   //      de données, CID) par ctx.net — toutes les 15 s avec un lanceur (relais), toutes les 60 s en appel direct (0,7 à
-  //      1,7 Mo par appel sur un téléphone) ;
-  //   3. rien.
-  // Écrit progress.actual = { at, lat, lon, altFt, gsKt, trackDeg, source } dans le vol courant (ce seul champ, by
+  //      1,7 Mo par appel sur un téléphone) ; 3. rien.
+  // Écrit progress.actual = { at, lat, lon, altFt, gsKt, iasKt, trackDeg, source, … } dans le vol courant (ce seul champ, by
   // 'frame'), au plus une fois par 10 s et seulement si la position a bougé (30 m, 50 ft) ; aucune synchronisation forcée
   // (la file locale et la synchronisation habituelle suffisent). La trace volée (frame/lib/trail.js : un point par NM ou
   // par minute, virages gardés, 500 points au plus) reste sur l'appareil : device/trail.json, jamais synchronisée ni dans
@@ -5603,6 +5602,7 @@
           onGround: typeof p.onGround === 'boolean' ? p.onGround : null,
           headingDeg: Number.isFinite(p.headingDeg) ? p.headingDeg : null,
           gsKt: p.gsKt ?? null,
+          iasKt: p.source === 'xplane' && Number.isFinite(p.iasKt) ? p.iasKt : null,
           trackDeg: p.trackDeg ?? null
         });
       }
@@ -5611,8 +5611,7 @@
     }
     if (live.active) simTimer = setTimeout(simTick, CAD?.delay(p) ?? LIVE_SIM);
   }
-  /** Session en ligne du pilote (sans simulateur ni GPS récents) : IVAO puis VATSIM ; relais toutes les 15 s, direct
-   *  toutes les 60 s. */
+  /** Session en ligne du pilote, sans simulateur ni GPS récents : IVAO puis VATSIM (relais 15 s, direct 60 s). */
   async function netTick() {
     clearTimeout(netTimer);
     if (!live.active) return;
@@ -5719,6 +5718,7 @@
       return;
     const a = {
       at: new Date().toISOString(),
+      iasKt: null, // SOG-0048 : la vitesse indiquée (Badin), que seul X-Plane donne ; null = inconnue, jamais 0 par défaut
       ...pos,
       source
     };

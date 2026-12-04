@@ -10,6 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Frame: the live position of a started flight carries the indicated airspeed, `iasKt` (`ctx.live.last`, `progress.actual`): knots from
+  X-Plane through the launcher, null when unknown (never 0 by default) and null from Little Navmap, the GPS and the network (SOG-0048;
+  case A434; the unit of the X-Plane dataref is still to be confirmed).
 - **FAA NASR tool, development run: it goes through the shared opener, bounds each answer and writes a manifest of the addresses that served** (AeroDB, case K131) — nothing changes in the launcher.
 - **Launcher: the indicated airspeed is read from X-Plane** (SOG-0048; case I77). The simulator position now carries `iasKt`, the
   indicated airspeed in whole knots, read from one dataref more (`sim/flightmodel/position/indicated_airspeed`, taken as knots: unit not confirmed, see `modules/data/DECISIONS.md`)
