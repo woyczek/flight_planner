@@ -220,6 +220,10 @@ export function offCountry(id) {
   const own = (S.d?.cat?.SOURCES || []).filter(x => Array.isArray(x.zones) && x.zones.includes(id) && x.status !== 'abandoned');
   return own.length > 0 && own.every(x => x.group !== 'base');
 }
+/** La phrase d'une fiche pour ce pays, ou pour une zone qui n'en est pas un (SOG-0819) : le SEUL endroit qui choisit la forme, sur offCountry. */
+export function byZone(id, country, zone) {
+  return offCountry(id) ? zone : country;
+}
 /** Les sources d'une zone hors pays : celles du catalogue qui la nomment (quel que soit leur groupe), puis celles que le lanceur dit (la liste du cycle). */
 function offSources(id, cy) {
   const own = (S.d?.cat?.SOURCES || []).filter(x => Array.isArray(x.zones) && x.zones.includes(id) && x.status !== 'abandoned').map(x => x
@@ -994,7 +998,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       .doLine, { // un fichier est vu dans Téléchargements : le geste le prend, puis construit
         l: [tt(TX.zx.doPick), tt(T.doBuild)].join(', ')
       });
-    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
+    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(byZone(id, T.waitsFile, T.waitsFileZone))]];
     else if (plan.ead.includes(
         id
       )) { // SOG-0772 (Q-0173 : « Mettre à jour la lance, la fiche aussi ») : « Mettre à jour ce pays » lit les documents avec l'accès EAD quand il est configuré ; sinon il dit que rien n'est lu
@@ -1011,12 +1015,12 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       }) : '']];
     } else if (plan.pkg.includes(id))[off, why] = [true, ['waits-pkg', tt(T
       .waitsPkg)]]; // SOG-0746 : la prise du paquet est le geste de la fiche, jamais celui de « Mettre à jour »
-    else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
+    else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(byZone(id, T.waitsTick, T.waitsTickZone))], true];
     else line = tt(T.doLine, {
       l: [plan.fetch.includes(id) ? tt(T.doDl) : '', plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean).join(', ')
     });
   }
-  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(offCountry(id) ? id === 'nat' ? T.updateNat : T.updateZone : T.update))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
+  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
 }
 /** Ce qu'une relecture et une mise à jour apporteraient à un pays à jour (SOG-0568) : une ligne par geste, chacune avec son verbe — « Relire ce pays » (sans téléchargement : le lecteur de la suite relit les sources déjà sur le
  *  poste) et « Mettre à jour ce pays » (une pièce jamais lue : une page à télécharger). Les phrases des gains sont écrites dans la table du lanceur (tools/base_gains.py), une par langue ; '' sans gain. */
@@ -1036,11 +1040,11 @@ function gainsBlockHtml(id) {
   const pages = [...bySource.values()].reduce((n, v) => n + v, 0),
     counted = g.update.some(x => x.pages) && pages >= 2;
   // SOG-0772 : le gain d'une source sous licence personnelle NON déclarée ne s'apporte pas par une relecture : la phrase existante de la coche, son lien, AUCUN bouton « Relire » (aucun mot neuf)
-  const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(TX.cwb.waitsTick))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
+  const tick = g.waitsTick.length || unread.length ? `<div class="d-gain" data-gain="waits-tick"><p class="f-muted" data-sheet-update-reason="waits-tick" data-grey="waits-tick">${esc(tt(byZone(id, TX.cwb.waitsTick, TX.cwb.waitsTickZone)))} <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>${unread.length ? `<p class="f-muted" data-unread-line>${esc(tt(TX.cwb.unreadNoTick, { s: unread.map(x => srcName(x, {})).join(', ') }))}</p>` : ''}${g.waitsTick.length ? `<p class="f-muted" data-gain-fragments>${esc(tt(T.afterTick, { list: list(g.waitsTick) }))}</p>` : ''}</div>` : '';
   return `<div class="d-upd d-gains" data-sheet-update data-gains>
     ${tick}
-    ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(T.btnRedo))}</button></p></div>` : ''}
-    ${g.update.length ? `<div class="d-gain" data-gain="update"><p><b>${esc(tt(T.updLine, { list: list(g.update) }))}</b></p><p class="f-muted" data-upd-note>${esc(counted ? tt(T.updNotePages, { n: pages }) : tt(T.updNote))}</p><p class="d-verbs"><button type="button"${g.redo.length ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}" data-gain="1">${esc(tt(TX.cwb.update))}</button></p><p class="f-muted" data-keep>${esc(tt(counted ? T.replaced : T.keep))}</p></div>` : ''}</div>`;
+    ${g.redo.length ? `<div class="d-gain" data-gain="redo"><p><b>${esc(tt(T.redoLine, { list: list(g.redo) }))}</b></p><p class="f-muted">${esc(tt(T.redoNote))}</p><p class="d-verbs"><button type="button" class="primary" data-act="sheet-reread" data-zone="${esc(id)}">${esc(tt(byZone(id, T.btnRedo, T.btnRedoZone)))}</button></p></div>` : ''}
+    ${g.update.length ? `<div class="d-gain" data-gain="update"><p><b>${esc(tt(T.updLine, { list: list(g.update) }))}</b></p><p class="f-muted" data-upd-note>${esc(counted ? tt(T.updNotePages, { n: pages }) : tt(T.updNote))}</p><p class="d-verbs"><button type="button"${g.redo.length ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}" data-gain="1">${esc(tt(byZone(id, TX.cwb.update, TX.cwb.updateZone)))}</button></p><p class="f-muted" data-keep>${esc(tt(counted ? T.replaced : T.keep))}</p></div>` : ''}</div>`;
 }
 /** Le téléchargement de ce pays qui vient d'échouer (la fin de « Mettre à jour » le dit) : ce que le site a répondu ; le fichier choisi à la main reste le chemin (la FAA : l'abonnement du cycle, UN fichier). '' sans échec. */
 function failedHtml(id) {
@@ -1056,7 +1060,7 @@ function addHtml(id, cy) {
   const T = TX.lc,
     w = cy.zv?.addWillAsk,
     known = (S.d?.zones || []).some(z => z.id === id);
-  if (!w) return cy.state === 'loading' ? `<p class="f-muted" data-add-state="loading">${esc(tt(T.addReading))}</p>` : '';
+  if (!w) return cy.state === 'loading' ? `<p class="f-muted" data-add-state="loading">${esc(tt(byZone(id, T.addReading, T.addReadingZone)))}</p>` : '';
   const nm = s => srcName(s, cy),
     li4 = (key, attr, text) => `<li data-ask="${key}"${attr}>${esc(text)}</li>`,
     hand = w.hand.map(h => `${nm(h.id)}${h.expected.length ? ` (${h.expected.join(', ')})` : ''}`),
@@ -1071,11 +1075,11 @@ function addHtml(id, cy) {
         s: w.noReader.map(nm).join(', ')
       })) : ''
     ].filter(Boolean);
-  return `<div class="d-addask" data-add-ask><p><b>${esc(tt(T.addTitle))}</b></p><ul>${asks.join('') || li4('nothing', '', tt(T.addNothing))}</ul>${known ? `<p class="d-verbs"><button type="button" class="primary" data-act="add-country" data-zone="${esc(id)}"${frozen() ? ' disabled' : ''}>${esc(tt(T.addBtn))}</button>${frozen() ? sheetGrey('busy') : ''}</p><p class="f-muted">${esc(tt(T.addNote))}</p>` : ''}</div>`;
+  return `<div class="d-addask" data-add-ask><p><b>${esc(tt(byZone(id, T.addTitle, T.addTitleZone)))}</b></p><ul>${asks.join('') || li4('nothing', '', tt(T.addNothing))}</ul>${known ? `<p class="d-verbs"><button type="button" class="primary" data-act="add-country" data-zone="${esc(id)}"${frozen() ? ' disabled' : ''}>${esc(tt(byZone(id, T.addBtn, T.addBtnZone)))}</button>${frozen() ? sheetGrey('busy') : ''}</p><p class="f-muted">${esc(tt(byZone(id, T.addNote, T.addNoteZone)))}</p>` : ''}</div>`;
 }
 /** « Retirer de ma couverture » au pied de la fiche d'un pays de la couverture : un lien, la question d'abord (ses fichiers ne sont jamais purgés). */
 function removeHtml(id) {
-  return `<p class="d-zact d-remove" data-sheet-remove><button type="button" class="d-link" data-act="remove-country" data-zone="${esc(id)}"${frozen() ? ' disabled' : ''}>${esc(tt(offCountry(id) ? TX.lc.removeZone : TX.lc.removeBtn))}</button>${frozen() ? sheetGrey('busy') : ''}</p>`;
+  return `<p class="d-zact d-remove" data-sheet-remove><button type="button" class="d-link" data-act="remove-country" data-zone="${esc(id)}"${frozen() ? ' disabled' : ''}>${esc(tt(byZone(id, TX.lc.removeBtn, TX.lc.removeZone)))}</button>${frozen() ? sheetGrey('busy') : ''}</p>`;
 }
 /** « Publier cette zone… » sur la fiche d'un pays construit et pas encore envoyé : ouvre le même plan, pour cette zone (le lanceur sait établir le plan) ; rien sinon. */
 function sheetPublishHtml(id, z) {
@@ -1190,13 +1194,13 @@ function sheetHtml() {
   return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(T.sheetLabel, { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
     ${readersOn() ? readersSheetHtml(id) : dataSheetHtml(id)}
-    ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(T.notInCoverage, { c: name }))}</p>`}
+    ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(byZone(id, T.notInCoverage, T.notInCoverageZone), { c: name }))}</p>`}
     ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs, avail) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
     ${S.cw.proc?.state === 'ready' && !off ? `<p class="f-muted" data-sheet-proc${procs ? '' : ` data-proc-reader="${esc(S.cw.proc.readers?.[id] || '')}"`}>${esc(procs ? tt(T.procYes, { s: procs.map(procName).join(', ') }) : tt(procReasonOf(S.cw.proc.readers?.[id])))}</p>` : ''}
     ${noReader.length && inCov ? `<p class="f-muted" data-sheet-noreader>${esc(tt(T.noReader, { s: noReader.join(', ') }))}</p>` : ''}
     ${inCov ? '' : addHtml(id, cy)}
     ${op ? `<div data-sheet-op>${op}</div>` : ''}${inCov ? threadHtml(id) : ''}${inCov ? bigHtml(id) : ''}${inCov ? failedHtml(id) : ''}
-    <h4 class="d-sh">${esc(tt(off ? T.sourcesZone : T.sourcesTitle))}</h4>${ids.length || nrIds.length ? `${avail.map(s => off ? offSourceHtml(s, cy) : sourceHtml(s, id, z, inCov, s === msgSrc)).join('')}${nrIds.map(s => noReaderSourceHtml(s, cy)).join('')}${S.ctx.launcher ? '' : `<p class="f-muted" data-sheet-more>${esc(tt(T.moreAtPost))}</p>`}${off ? offCopyHtml(id) : ''}${gone.length ? `<h4 data-unavailable-title>${esc(tt(T.unavailableTitle))}</h4>${gone.map(g => unavailableHtml(g.id, g.item, g.un)).join('')}` : ''}` : `<p class="f-muted" data-sheet-nosource>${esc(tt(S.ctx.launcher ? T.noSources : T.sourcesAtPost))}</p>`}
+    <h4 class="d-sh">${esc(tt(byZone(id, T.sourcesTitle, T.sourcesZone)))}</h4>${ids.length || nrIds.length ? `${avail.map(s => off ? offSourceHtml(s, cy) : sourceHtml(s, id, z, inCov, s === msgSrc)).join('')}${nrIds.map(s => noReaderSourceHtml(s, cy)).join('')}${S.ctx.launcher ? '' : `<p class="f-muted" data-sheet-more>${esc(tt(T.moreAtPost))}</p>`}${off ? offCopyHtml(id) : ''}${gone.length ? `<h4 data-unavailable-title>${esc(tt(T.unavailableTitle))}</h4>${gone.map(g => unavailableHtml(g.id, g.item, g.un)).join('')}` : ''}` : `<p class="f-muted" data-sheet-nosource>${esc(tt(S.ctx.launcher ? byZone(id, T.noSources, T.noSourcesZone) : T.sourcesAtPost))}</p>`}
     ${inCov && !off ? sheetPublishHtml(id, z) : ''}
     ${inCov && !msgSrc ? `<div data-sheet-msg>${uploadHtml(id)}${zoneMsgHtml(id)}</div>` : ''}${inCov ? removeHtml(id) : ''}</section>`;
 }

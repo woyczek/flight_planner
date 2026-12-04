@@ -28,6 +28,9 @@ import {
   renderBuild,
   runUnit
 } from './panels.js';
+import {
+  byZone
+} from './countries.js';
 
 /** Le nom de l'opération, en mots : « Procédures · Télécharger (fr, gb) » ; les mots de l'écran d'abord (quatre langues), puis ceux du cadre (SETS, VERBS : français seul) ; le jeu ou le verbe tel que le lanceur le nomme seulement quand aucun des deux n'a son mot. */
 export function opName(r) {
@@ -48,7 +51,7 @@ export function busyName() {
     args: S.run.args || {}
   });
   if (S.chain) return tt(TX.updateAll);
-  if (S.zop) return tt(TX.cwb.update);
+  if (S.zop) return tt(byZone(S.zop.zone, TX.cwb.update, TX.cwb.updateZone));
   if (other) return opName(other);
   if (S.pub?.phase) return tt(TX.busy.verbs.publish);
   if (S.route?.phase) return opName({

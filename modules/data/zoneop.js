@@ -37,6 +37,9 @@ import {
 import {
   updateGate
 } from './update.js';
+import {
+  byZone
+} from './countries.js';
 
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 /** Le mot d'une étape dans une phrase d'échec. */
@@ -202,14 +205,14 @@ function bilanOf(t) {
   };
   if (st === 'up-to-date') return {
     level: 'ok',
-    text: tt(T.thOk)
+    text: tt(byZone(t.zone, T.thOk, T.thOkZone))
   };
   const why = zoneReasons(t.zone).join(' ; ');
   return {
     level: 'warn',
-    text: why ? tt(T.thStale, {
+    text: why ? tt(byZone(t.zone, T.thStale, T.thStaleZone), {
       r: why
-    }) : tt(T.thStaleBare, {
+    }) : tt(byZone(t.zone, T.thStaleBare, T.thStaleBareZone), {
       s: tt(TX.zst[st])
     })
   };
@@ -219,7 +222,7 @@ export function threadHtml(zone) {
   const t = threadOf(zone);
   if (!t || (S.zop?.zone === zone)) return '';
   const b = bilanOf(t);
-  return `<div class="d-thread" data-sheet-thread data-thread-state="${stateOf(t)}"${t.journal ? ' data-thread-from="journal"' : ''}><p class="d-thr-h"><b>${esc(tt(TX.zx.thTitle))}</b></p>${t.steps.length ? stepsHtml(t) : ''}
+  return `<div class="d-thread" data-sheet-thread data-thread-state="${stateOf(t)}"${t.journal ? ' data-thread-from="journal"' : ''}><p class="d-thr-h"><b>${esc(tt(byZone(zone, TX.zx.thTitle, TX.zx.thTitleZone)))}</b></p>${t.steps.length ? stepsHtml(t) : ''}
     ${b.text ? `<p class="${b.level === 'ok' ? 'f-ok' : b.level === 'err' ? 'f-warn' : 'f-muted'}" data-thread-bilan data-level="${b.level}">${esc(b.text)}</p>` : ''}</div>`;
 }
 /** L'alerte de taille du constructeur sur la fiche d'un pays (SOG-0358) : UNE ligne calme par fichier publié au-delà de la moitié du plafond de lecture du cadre, la phrase du lanceur telle quelle (texte seulement : bornée par le modèle, échappée ici), sans geste
@@ -361,7 +364,7 @@ export async function zoneUpdate(zone, opts = {}) {
     true) { // rien que le lanceur puisse faire seul pour ce pays
     t.fixed = {
       level: 'warn',
-      text: tt(TX.zx.thNothing)
+      text: tt(byZone(zone, TX.zx.thNothing, TX.zx.thNothingZone))
     };
     return end(me);
   }
