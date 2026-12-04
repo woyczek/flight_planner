@@ -14048,3 +14048,28 @@ def a423(c):
         c.until("!!document.querySelector('[data-q=Q-0907] [data-unsent]') && !!document.querySelector('[data-dbanner]')", timeout=15000, what='not sent, said on the line and at the head of the tab')
         c.eq('Q-0907' in written(), False, 'and nothing is written', what='not written')
     c.check_errors()
+
+
+# SOG-0801 (the ergonomist, 4 Dec 2026): an UNPUBLISHED ceiling is not the surface. The forms are written here in clear (never read from
+# the code); invented values.
+A424_CEILING = [('', '?'), ('   ', '?'), (None, '?'), ('SFC', 'SFC'), ('GND', 'SFC'), ('UNL', 'UNL'), ('FL095', 'FL095'), ('ABC', 'ABC')]
+A424_FLOOR = [('', 'SFC'), ('   ', 'SFC'), (None, 'SFC'), ('SFC', 'SFC'), ('FL095', 'FL095'), ('ABC', 'ABC')]
+A424_PAIRS = [('', '', 'SFC → ?'), ('FL195', None, 'FL195 → ?'), ('1500 ASFC', '', '1500 ft ASFC → ?'), ('', 'FL065', 'SFC → FL065'),
+              ('SFC', 'SFC', 'SFC → SFC'), ('ABC', 'ABC', 'ABC → ABC')]
+
+
+@case('A424', 'The one writer of vertical limits (frame/lib/vlimit.js): an unpublished ceiling is written « ? », an unpublished floor stays '
+      '« SFC », the pair reads its second value as a ceiling', 'A', designs=('standard',), screens=False,
+      rule='SOG-0801 (the ergonomist, 4 Dec 2026: a space whose limits are not published read « SFC → SFC »; an empty ceiling is « ? », an '
+      'empty floor « SFC », a text it cannot read is rendered as it is); invented values')
+def a424(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    c.page.add_script_tag(url=f'{c.base}/frame/lib/vlimit.js')
+    got = c.js("rows => rows.map(v => window.SogVlimit.limitText(v, true))", [v for v, _ in A424_CEILING])
+    c.eq(got, [w for _, w in A424_CEILING], 'a ceiling not published is « ? » (red before: « SFC »), a published one is written as before', what='ceilings')
+    got = c.js("rows => rows.map(v => [window.SogVlimit.limitText(v), window.SogVlimit.limitText(v, false)])", [v for v, _ in A424_FLOOR])
+    c.eq(got, [[w, w] for _, w in A424_FLOOR], 'a floor not published stays « SFC »', what='floors')
+    c.eq(c.js("['', ''].map(window.SogVlimit.limitText)"), ['SFC', 'SFC'], 'only true asks for a ceiling: the index a map passes is not one', what='map')
+    got = c.js("rows => rows.map(r => window.SogVlimit.pair(r[0], r[1]))", [[lo, up] for lo, up, _ in A424_PAIRS])
+    c.eq(got, [w for _, _, w in A424_PAIRS], 'the pair: a floor then a ceiling, each by its own rule (red before: « SFC → SFC » for no limits at all)', what='pairs')
+    c.check_errors()

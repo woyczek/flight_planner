@@ -3470,3 +3470,12 @@ Data will keep, between two openings, a table of the state of this workstation b
 - **The decision**: `shared/carto/vertical_profile.js` (map studio, map planner, flight and performance planner, performance sheets) looks at a space when its outline crosses the box of the route or holds it, no longer only when one of its corners lies in it. The cost is accepted on the V2 pages (the ergonomist, on the captures).
 - **The cost, measured before and after on the same invented set** (12 outlines of 3,000 corners, headless Chrome on this workstation, medians of five runs, two series): on a 200 NM route that **crosses** them, **1,024 and 1,087 ms before, 1,024 and 976 ms after**: the same order, the fix adds nothing there. An outline of 3,000 corners cut by the route nearly always has a corner in its box, so the old code already tested every sample against it. On the cases it used to miss (the outlines hold the box, no corner in it): 1 to 2 ms and **no space** before, 6 ms and the twelve spaces after.
 - **No optimisation lot**: reopened if a slowness is reported in the studio.
+
+## 4 December 2026 — an unpublished ceiling is written « ? » (SOG-0801, the ergonomist; case A424)
+
+- **The finding**: a D area whose limits are not published (`lower` and `upper` empty) was written « D 91 FLAT · SFC → SFC »: the one writer
+  (`frame/lib/vlimit.js`) read an empty limit as the surface, which is right for a floor (F383) and wrong for a ceiling.
+- **The decision**: `limitText(v, upper)` writes an empty **ceiling** « ? »; an empty floor stays « SFC »; a ceiling published as SFC or GND
+  stays « SFC »; a text it cannot read is still rendered as it is. `pair(lo, up)` reads `up` as a ceiling. « ? » is a code, not translated.
+  Only `upper === true` asks for a ceiling, so that the index a `map` passes is not taken for one.
+- **Ships with** the lot of Features that makes these areas visible (SOG-0801), in the same train.
