@@ -596,22 +596,26 @@ function contentsHtml(cy) {
   const list = cy.zv?.contents || [],
     T = TX.cw,
     nm = s => srcName(s, cy),
+    // SOG-0812 : jamais « ? » à la place d'un nom : à défaut d'une source qui l'a pris, celles de la liste du cycle qui donnent ce contenu, au même rang (primaire ou secondaire)
+    who = (ids, k, primary) => (ids.length ? ids : (cy.zv.order || []).filter(s => (cy.zv.sources[s].rank === 'primary') === primary && cy
+      .zv.sources[s].content.includes(k))).map(nm).join(', '),
     lines = list.filter(c => c.state !== 'done').map(c => {
       const what = tt(M.own(T.content, c.id));
       if (c.state === 'secondary-only') {
         const at = c.secondary.map(s => cy.zv.sources[s]?.download?.at).find(Boolean);
         return tt(T.contentOnly, {
           c: what,
-          s: c.secondary.map(nm).join(', ') || '?',
+          s: who(c.secondary, c.id, false) || tt(T.contentSecondary),
           d: at ? tt(T.contentOnlyDate, {
             d: shortDate(at)
           }) : ''
         });
       }
-      return tt(T.contentLine, {
+      const s = who(c.by, c.id, true);
+      return tt(s ? T.contentLine : T.contentBare, {
         c: what,
         w: tt(M.own(T.contentState, c.state)),
-        s: c.by.map(nm).join(', ') || '?'
+        s
       });
     });
   return lines.length ? `<ul class="d-contents f-muted" data-contents>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
@@ -931,7 +935,7 @@ function nowOf(id, seenAny, rename = '') {
   };
 }
 /** La phrase de tête de la fiche d'un pays : UNE chose à faire maintenant (prendre le fichier vu, déposer le fichier attendu, cocher, mettre à jour, rien) ; '' sans lanceur ou sans état lu. */
-function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = []) {
+function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], avail = []) {
   if (
     step
   ) { // l'étape de la PRISE parle pour tout le pays : jamais « Rien à faire : ce pays est à jour » au-dessus d'une prise échouée (SOG-0368)
@@ -954,6 +958,9 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = []) {
     const w = needs[0];
     return `<p class="d-now" data-sheet-now data-now="hand"><b>${esc(tt(w.n > 1 ? TX.now.handFiles : TX.now.handFile, { s: srcName(w.sid, cy), n: w.n }))}</b></p>`;
   }
+  // SOG-0812 : sans accès EAD configuré, « fait le reste » promettrait aussi la source que seul l'EAD donne : la phrase nomme ce qui ne sera pas lu (le bouton reste : il a autre chose à lire)
+  const left = n?.k === 'update' && eadConfigured() === false ? avail.filter(s => M.isEadSource(s) && !M.isEadDeposit(s)) : [];
+  if (left.length) return `<p class="d-now" data-sheet-now data-now="ead-access"><b>${esc(tt(TX.now.eadAccess, { s: left.map(s => eadName(s)).join(', ') }))}</b></p>`;
   if (n?.k === 'gain' || n?.k === 'waits-tick')
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
   return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : TX.now[n.k], { n: rename }))}</b></p>` : '';
@@ -1184,7 +1191,7 @@ function sheetHtml() {
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
     ${readersOn() ? readersSheetHtml(id) : dataSheetHtml(id)}
     ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(T.notInCoverage, { c: name }))}</p>`}
-    ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
+    ${inCov && !off ? nowHtml(id, seenAny, rename, step, cy, needs, avail) : ''}${inCov ? updateBlockHtml(id, seenAny && !rename, step) : ''}${inCov && !off ? contentsHtml(cy) : ''}${inCov && !off ? olderHtml(id) : ''}
     ${S.cw.proc?.state === 'ready' && !off ? `<p class="f-muted" data-sheet-proc${procs ? '' : ` data-proc-reader="${esc(S.cw.proc.readers?.[id] || '')}"`}>${esc(procs ? tt(T.procYes, { s: procs.map(procName).join(', ') }) : tt(procReasonOf(S.cw.proc.readers?.[id])))}</p>` : ''}
     ${noReader.length && inCov ? `<p class="f-muted" data-sheet-noreader>${esc(tt(T.noReader, { s: noReader.join(', ') }))}</p>` : ''}
     ${inCov ? '' : addHtml(id, cy)}

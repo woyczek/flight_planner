@@ -96,7 +96,7 @@ export function eadHtml(id, zone, item) {
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
     <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
-    <p class="f-muted" data-ead-count>${esc(inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
+    <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
 ${tick ? `
     <p class="d-zact"><button type="button" data-act="ead-take" data-source="${esc(id)}" data-zone="${esc(zone)}" disabled>${esc(tt(inst ? TX.ead.reread : TX.ead.read))}</button></p>
