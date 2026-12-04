@@ -10,6 +10,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Report: « PDF / Imprimer »** (SOG-0827, case G23; `modules/report/module.js`) — the browser's print of the report alone: the three
+  steps with their filled fields, A4 portrait, black on white in every design, nothing downloaded.
 - **My reports: a hue only when the state says something** (SOG-0699, case A432; `frame/help/signaler.js`): « Sans fiche » is neutral, « à vérifier » (yellow, new) and « repris » mark the pilots' reports on the workstation, « non envoyé » stays yellow only where it waits for a gesture; blue, green and red unchanged.
 - **On a phone, a launcher that disappears is said in words** (SOG-0692, case A428; `frame/app.js`): one note « Lanceur injoignable » at the departure (never at each look), « Le lanceur répond de nouveau. » at its return; the dot of ⚙ keeps the lasting state; a wide screen is unchanged (the synchronisation button already says it).
 - **My reports: the thumbnail is a real button, the picture never larger than it is** (SOG-0689, the ergonomist's reading, case A429): a thin border, the hand, the focus ring, the name « Agrandir la photo » (four languages); a picture smaller than the window keeps its size, centred.

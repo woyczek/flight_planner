@@ -38,7 +38,7 @@ what is missing is said in the Result step, never blocking.
   new report), fuel unit, start and landing; the list of what is missing (registration, take-off and landing, crew,
   fuel, outcome) and the V2 consistency checks (date invalid or in the future, invalid time, times out of order,
   timeline over 20 h, final fuel above the start) as warnings.
-- **Top**: the report number (or "Editing CR…") and "New report". **My last reports** is a folded list at the end
+- **Top**: the report number (or "Editing CR…"), "New report" and **"PDF / Print"** (§ 2 ter). **My last reports** is a folded list at the end
   of the Flight step, one line per report (number, date, registration, family; ten most recent of mine), a line
   reopens it for editing — never a screen of its own.
 - **Save bar** (sticky, with its note): two buttons of 44 px, **Save** (filled) and **Save and record on the website**
@@ -69,6 +69,20 @@ what is missing is said in the Result step, never blocking.
   line (its source is forgotten, as in V2). "Entered 18:30 local" of an older report stays in the line for each converted
   time **until that field is edited or the report is saved** (then the time is the pilot's, or written in UTC): it is the
   only place where the time as it was entered remains visible.
+
+## 2 ter. Printing (SOG-0827)
+
+- "PDF / Print" (the suite's words, `shared/mission_core`; « PDF / Imprimer », « PDF / Drucken », « PDF / Imprimir ») is a gesture of
+  the top row, at every width, the phone's included. It opens **the browser's print** (which also offers the PDF): nothing is
+  downloaded or sent, no library, no host.
+- The click lays a **sheet** in the module (`.rp-sheet`, removed after printing): the title, the report number and its company,
+  then the three steps in their order with the **filled fields only** — those of the folds included —, named as on screen (« (Z) »
+  for a time of the timeline), a list's value by its label, a collection as a table. Nothing else of the screen: no prefill, no
+  sources, no measures to choose, no bar.
+- While the sheet is laid, print media shows **it alone**: whatever neither contains it nor is in it is not drawn (bars, navigation,
+  buttons, notes, the form, another pane). A4 portrait; **black on white** whatever the design, by day and by night; a step that
+  fits on one page is not cut.
+- Every text of the sheet goes through `esc` (a reopened report is a file any pilot writes): a third-party text stays text. G23.
 
 ## 3. Saving
 

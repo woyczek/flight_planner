@@ -99,6 +99,8 @@ const TX = {
     'Bericht {id} gespeichert: er geht bei der nächsten Synchronisation hinaus.',
     'Informe {id} guardado: saldrá en la próxima sincronización.'),
   newReport: L('Nouveau CR', 'New report', 'Neuer Bericht', 'Nuevo informe'),
+  // SOG-0827 : le mot de la suite pour l'impression (shared/mission_core) ; l'impression du navigateur propose aussi le PDF
+  print: L('PDF / Imprimer', 'PDF / Print', 'PDF / Drucken', 'PDF / Imprimir'),
   recent: L('Mes derniers CR', 'My last reports', 'Meine letzten Berichte', 'Mis últimos informes'),
   noRecent: L('Aucun CR enregistré.', 'No report saved.', 'Kein Bericht gespeichert.', 'Ningún informe guardado.'),
   editing: L('Modification de {id}', 'Editing {id}', 'Bearbeitung von {id}', 'Edición de {id}'),
@@ -669,6 +671,39 @@ const STYLE = `
 @container (min-width: 900px){ /* largeur du module (volet de la vue double compris), pas de la fenêtre */
   [data-module="report"] .f-steps,[data-module="report"] .rp-next{display:none}
   [data-module="report"] .rp-step[hidden]{display:block}
+}
+/* la feuille imprimée (SOG-0827) : posée par « PDF / Imprimer », vue à l'impression seulement */
+[data-module="report"] .rp-sheet{display:none}
+@media print{
+  @page{size:A4 portrait;margin:14mm}
+  /* la feuille posée, elle seule s'imprime : disparaît tout ce qui ne la contient pas et n'est pas en elle */
+  body:has(.rp-sheet) *:not(:has(.rp-sheet)):not(.rp-sheet):not(.rp-sheet *){display:none!important}
+  /* ses ancêtres (page, vue, volet, module) : blancs, sans marge, sans hauteur bornée ni défilement ; la feuille court sur les pages */
+  html:has(.rp-sheet),html body:has(.rp-sheet),html body:has(.rp-sheet) :has(.rp-sheet){display:block!important;position:static!important;
+    width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0!important;
+    padding:0!important;border:0!important;box-shadow:none!important;transform:none!important;filter:none!important;
+    background:#fff!important;container-type:normal!important}
+  html:has(.rp-sheet)::before,html:has(.rp-sheet)::after,html body:has(.rp-sheet)::before,html body:has(.rp-sheet)::after,
+  html body:has(.rp-sheet) :has(.rp-sheet)::before,html body:has(.rp-sheet) :has(.rp-sheet)::after{display:none!important}
+  html body [data-module="report"] .rp-sheet{display:block!important;line-height:1.35} /* tailles : celles du cadre (titres compris) */
+  /* noir sur blanc quel que soit le design, de jour comme de nuit */
+  html body [data-module="report"] .rp-sheet,html body [data-module="report"] .rp-sheet *{color:#000!important;background:#fff!important;
+    border-color:#000!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important}
+  html body [data-module="report"] .rp-sheet *::before,html body [data-module="report"] .rp-sheet *::after{content:none!important}
+  [data-module="report"] .rp-sheet h1{margin:0 0 2pt}
+  [data-module="report"] .rp-sheet header p{margin:0 0 8pt}
+  /* un pas tient sur une page : il n'est pas coupé (plus long qu'une page, il court entre deux lignes) */
+  [data-module="report"] .rp-sheet section{break-inside:avoid;border-top:1pt solid #000;padding-top:4pt;margin:0 0 8pt}
+  [data-module="report"] .rp-sheet h2{margin:0 0 4pt;break-after:avoid}
+  [data-module="report"] .rp-sheet h3{margin:6pt 0 2pt;break-after:avoid}
+  [data-module="report"] .rp-sheet dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2pt 12pt;margin:0}
+  [data-module="report"] .rp-sheet dl>div{display:grid;grid-template-columns:40% minmax(0,1fr);gap:6pt;break-inside:avoid}
+  [data-module="report"] .rp-sheet dl>.rp-full{grid-column:1/-1;grid-template-columns:20% minmax(0,1fr)}
+  [data-module="report"] .rp-sheet dt{font-weight:600}
+  [data-module="report"] .rp-sheet dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+  [data-module="report"] .rp-sheet table{width:100%;border-collapse:collapse}
+  [data-module="report"] .rp-sheet th,[data-module="report"] .rp-sheet td{border:.5pt solid #000;padding:2pt 4pt;text-align:left}
+  [data-module="report"] .rp-sheet tr{break-inside:avoid}
 }`;
 
 /** Dessine tout l'écran sans bouger le défilement (sauf au changement de pas, qui remonte exprès en haut). */
@@ -1043,7 +1078,8 @@ function renderBody() {
     timeFields = [FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing, FIELDS.shutdown];
   S.body.innerHTML = `
     <div class="f-row" style="margin-bottom:8px"><span class="f-muted">${S.path ? esc(tt(TX.editing, { id: m.metadata.missionId })) : esc(m.metadata.missionId || '')}</span>
-      <button type="button" data-do="new">${esc(tt(TX.newReport))}</button></div>
+      <button type="button" data-do="new">${esc(tt(TX.newReport))}</button>
+      <button type="button" data-do="print">${esc(tt(TX.print))}</button></div>
     <nav class="f-steps">${[0, 1, 2].map(i => stepBtn(i, done[i])).join('')}</nav>
     <div class="f-cols">
       <section class="rp-step" data-s="0"${step === 0 ? '' : ' hidden'}>
@@ -1092,6 +1128,78 @@ function renderBody() {
   sourcesCard();
   const rd = S.body.querySelector('[data-recent]');
   rd.ontoggle = () => rd.open && showRecent();
+}
+// ---------------------------------------------------------------- la feuille imprimée (SOG-0827)
+/** La valeur d'un champ telle que l'écran la montre : le libellé de l'option choisie d'une liste, sinon le texte ; '' pour un champ
+ *  vide ou qui n'est pas un texte (un CR rouvert est un fichier que tout pilote écrit) : il n'est pas imprimé. */
+function shownValue(fd, v) {
+  if (empty(v) || typeof v === 'object') return '';
+  if (fd.type !== 'select') return String(v);
+  const opts = fd.path === 'series' ? (FAMILIES[S.m.family]?.series || []) : fd.options || [],
+    o = opts.find(x => String(x.value) === String(v));
+  return o ? lab(o.label) : String(v);
+}
+/** Des paires [libellé, valeur, pleine largeur] en liste de définitions ; '' sans aucune paire. Tout passe par esc. */
+const sheetPairs = rows => rows.length ? `<dl>${rows.map(([k, v, full]) => `<div${full ? ' class="rp-full"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+/** Les champs remplis d'une liste de définitions affichées, nommés comme à l'écran (« (Z) » pour une heure de la frise). */
+const sheetFields = list => sheetPairs(list.filter(shown).map(fd => [lab(fd.label) + (fd.type === 'time' && fd.path.startsWith(
+    'timeline.') ? ' (Z)' : ''),
+  shownValue(fd, M.get(S.m, fd.path)), fd.type === 'textarea' || fd.full
+]).filter(r => r[1]));
+/** Une collection (équipage, posés, éléments d'un bloc) en tableau : une colonne par champ, une ligne par élément qui dit quelque
+ *  chose ; '' sans aucun. */
+function sheetTable(col, title) {
+  const list = M.get(S.m, col.path),
+    items = (Array.isArray(list) ? list : []).filter(it => col.fields.some(fd => shownValue(fd, it?.[fd.path])));
+  return !items.length ? '' : `<h3>${esc(title)}</h3><table><thead><tr>${col.fields.map(fd => `<th>${esc(lab(fd.label))}</th>`).join('')}</tr></thead>
+    <tbody>${items.map(it => `<tr>${col.fields.map(fd => `<td>${esc(shownValue(fd, it?.[fd.path]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+/** La feuille du compte rendu : son titre, son numéro et sa compagnie, puis les trois pas dans leur ordre, les champs remplis
+ *  seulement (ceux des plis compris), en lecture. Rien d'autre de l'écran : ni préremplissage, ni sources, ni mesures à choisir. */
+function sheetHtml() {
+  const m = S.m,
+    F = FAMILIES[m.family] || HEMS,
+    part = (title, inner) => inner ? `<section><h2>${esc(title)}</h2>${inner}</section>` : '',
+    sub = (title, inner) => inner ? `<h3>${esc(title)}</h3>${inner}` : '',
+    co = S.body.parentElement.querySelector(':scope > [data-crairline] span')?.textContent || '',
+    load = loadNow(),
+    lk = load?.load === 'freight' ? 'freightKg' : 'passengers',
+    lv = m.load?.[lk],
+    meas = m.measured && typeof m.measured === 'object' ? m.measured : null,
+    flight = sheetFields([FIELDS.date, FIELDS.registration, FIELDS.type, FIELDS.callsign, FIELDS.dep, FIELDS.arr, FIELDS.callsignPrefix,
+      FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn
+    ]) + sub(lab(L('Heures', 'Times', 'Zeiten', 'Horas')), sheetFields([FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing,
+      FIELDS.shutdown
+    ])),
+    mission = sheetPairs([
+      [tt(TX.family), famText(m.family)]
+    ]) + sheetFields([FIELDS.series, FIELDS.missionNumber]) +
+    (F.ownOrder ? '' : sub(tt(TX.tasking), sheetFields([FIELDS.objective, FIELDS.instructions, FIELDS.priority]))) +
+    (F.blocks || []).filter(shown).map(b => b.collection ? sheetTable(b.collection, tt(b.title)) : sub(tt(b.title), sheetFields(b.fields)))
+    .join(''),
+    result = sheetFields([FIELDS.outcome, FIELDS.observations]) + sheetTable(precCol(), tt(TX.precision)) + sheetTable(crewCol(), tt(TX
+      .crew)) +
+    sub(tt(TX.fuel), sheetFields([FIELDS.fuelUnit, FIELDS.fuelStart, FIELDS.fuelLanding])) +
+    (load && Number.isFinite(lv) ? sub(tt(TX.load), sheetPairs([
+      [tt(lk === 'freightKg' ? TX.loadFreight : TX.loadPax), String(lv)]
+    ])) : '') +
+    (meas ? `<p>${esc(tt(TX.measKept, { f: Number.isFinite(meas.fuelKg) ? meas.fuelKg : '—', t: `${Math.floor((+meas.minutes || 0) / 60)}:${String(Math.round(+meas.minutes || 0) % 60).padStart(2, '0')}`, id: String(meas.flightId ?? '').slice(0, 40) }))}</p>` : '');
+  return `<header><h1>${esc(tt(TX.title))}</h1><p>${esc([m.metadata?.missionId, co].filter(Boolean).join(' · '))}</p></header>
+    ${part(tt(TX.steps[0]), flight)}${part(tt(TX.steps[1]), mission)}${part(tt(TX.steps[2]), result)}`;
+}
+/** « PDF / Imprimer » : la feuille posée dans le module, puis l'impression du navigateur (qui propose aussi le PDF) ; rien n'est
+ *  téléchargé ni envoyé, aucune bibliothèque. Tant qu'elle est posée, elle seule s'imprime (STYLE, @media print) ; retirée ensuite. */
+function printSheet() {
+  const root = S.body.parentElement;
+  root.querySelector(':scope > .rp-sheet')?.remove();
+  const sheet = document.createElement('section');
+  sheet.className = 'rp-sheet';
+  sheet.innerHTML = sheetHtml();
+  root.append(sheet);
+  addEventListener('afterprint', () => sheet.remove(), {
+    once: true
+  });
+  window.print();
 }
 /** Avancement des trois pas (repères ✓ de la V2) : vol = immatriculation et décollage + atterrissage ; mission = série ;
  *  résultat = résultat. */
@@ -1498,6 +1606,8 @@ async function onClick(e) {
   switch (b.dataset.do) {
     case 'save':
       return save();
+    case 'print':
+      return printSheet();
     case 'savesite': {
       // l'onglet du site s'ouvre dans le geste même (sinon bloqué), puis le CR est enregistré
       const url = Site.recordUrl(S.ctx.airline || {}, Site.flightFields(S.m));
