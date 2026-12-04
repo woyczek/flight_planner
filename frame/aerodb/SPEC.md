@@ -1240,7 +1240,7 @@ WGS84 declared on that table, otherwise the same page, enables positions. AIP/pa
 footer material cannot declare a datum for the preceding table. Other datums are
 not transformed. Invalid or conflicting occurrences invalidate every position of
 an identifier; missing/ambiguous appendix or unknown datum returns no positions
-with a warning. Bounds and conflicting same-level datums raise ValueError. The
+with a warning. Bounds and any table/document datum contradiction raise ValueError. The
 helper shares DMS syntax/range checks already used by the RNP row readers and
 never opens a file, consumes a profile or writes a base.
 
@@ -1444,3 +1444,7 @@ Named RNP coding returns only the procedure layout shape, with no leg sequence f
 ### Serial RNAV/ILS segments (`proc_ils_rnav_segments`)
 
 RNAV/ILS segment reading returns the exact procedure shape without seq, status or completeness keys. Input uses the serial helper bounds; output is bounded to 1000000 exact JSON characters, repeated source text included. Printed untyped constraints warn and mark local cells. A recognised rejected segment page enters refused with fixed reader-owned messages, never library text. Resumed coding after Remark/holding refuses the branch; the uncoded final remains an explicit gap. Without an appendix positions remain unknown. Invented tests cover these refusals, common records, gap geometry and exact output limits.
+
+### Same-page procedure coordinate appendices (`proc_appendix_positions`)
+
+The pure appendix helper returns only positions and warnings, with its existing 2000-row/200000-character input and 400000-character output bounds. Explicit table and document datum declarations must agree; contradiction refuses before any positions escape. Missing datum yields unknown positions with a warning. A printed WGS84 header is a positive proof only when it is actually printed; the bare Coordinates heading is not.
