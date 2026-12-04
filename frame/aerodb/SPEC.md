@@ -1535,6 +1535,10 @@ The unregistered development note inventory retains physical note scope without 
 
 The unregistered OCR coordinate evidence reader counts words having at least one typed coordinate-shaped reading before identity geometry or any coordinate/name pairing. Five hundred candidate words are admitted; a 501st raises ValueError for the entire page. OCR alternatives must agree, no digit repair or datum is inferred, and retained JSON is limited to four million characters. Chart coordinate evidence does not establish a VFR route or installed capability.
 
+### Offline native-grid evidence replay (eaip_grid_replay)
+
+Offline grid replay is a development report, never a base or installer. Its fixed local registry contains only delivered grid readers; no missing family is inferred. Input is at most four consecutive bounded captured pages. Output stays under data/local and cannot replace an unrelated JSON: a new file is created exclusively, or an existing report is opened once and must carry this tool and schema plus the same original SHA-256 (the exact capture SHA-256 when no original identity is supplied). Verification and writing use that same handle. Reports are finite JSON bounded to sixteen million UTF-8 bytes.
+
 That refusal alone ends the child with the fixed exit code 23, which `pdf_guard` turns into the fixed phrase « page trop grande pour la lecture optique » (reason `failed`, the closed list of
 reasons is unchanged). Any other stop keeps the general phrase, and nothing that the child writes is read for it. An A3 page stays refused. No screen shows the phrase yet (the child has no
 caller): its translation comes with the branching (case K1332).

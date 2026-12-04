@@ -45,7 +45,7 @@ class DeliveryContract(unittest.TestCase):
         self.assertIs(L.BY_NAME['es-prose'].read,parse_es_prose)
         rows=self.rows('es/constraints.rows.txt');self.assertEqual(L.read_page('es-prose',rows),parse_es_prose(rows));self.assertNotIn('departureConstraints',L.read_page('es-prose',rows)['tables'][0]['chart_data'])
     def test_no_parallel_base_writer_is_delivered(self):
-        self.assertFalse((ROOT/'tools/eaip_grid_base.py').exists());self.assertFalse((ROOT/'tools/eaip_grid_replay.py').exists())
+        self.assertFalse((ROOT/'tools/eaip_grid_base.py').exists())
     def test_bad_conventional_branch_is_reported_without_guessing_a_path(self):
         rows=self.rows('significant_star/star.rows.txt');rows=[r.replace('090 8.5','999 8.5') for r in rows];r=S.read(rows);self.assertEqual(r['tables'],[]);self.assertTrue(r['warnings'])
 
