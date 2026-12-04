@@ -456,7 +456,8 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   (arrival), up to the aerodrome when no runway is chosen, also when the record carries the threshold but its path is not read (`final-path`,
   `path` unread), a junction with another record without a shared point, and the threshold after an approach transition whose final is out
   of the path, carry `gap` and are dashed; their length is the straight line, as for any gap. A point `off_track` is neither drawn nor
-  measured (a French ILS « See chart »: one point read, the FAF and the threshold added by AeroDB with `gap`: all dashed, D370). It never enters a flight plan
+  measured (a French ILS « See chart »: one point read, the FAF and the threshold added by AeroDB with `gap`: all dashed, D370). The leg
+  around a point of a traced record that has neither a position nor a course is dashed too (Frame's review, A425). It never enters a flight plan
   file. *Dropped* (SOG-0374: one point per UK SID, the exit point; any record without `point-track`): no leg, the map draws no path it does
   not have, the path stays the route's, whatever the runway chosen. **One path**: `expandedPath(flight,
   procs)` gives the points "route + procedures" in flight order (kept in the state as `S.route.path`), `flownPath(path)` the points

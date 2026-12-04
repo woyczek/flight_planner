@@ -3486,7 +3486,7 @@ Data will keep, between two openings, a table of the state of this workstation b
   with a coded and positioned track (the Italian forms, the ILS axes) were neither traced by the Map nor counted in Fuel's distance.
 - **The decision**: one function, `procedureUse(rec)` in `frame/lib/flight_path.js` (Features is the file's only writer since 4 Dec, the frame
   reviews; the Map and Fuel read it), says whole, traced, or dropped; `procedureUses(flight, procs)` says what the path did with each chosen
-  record (a traced one with or without a dashed leg), for Fuel's three sentences. With a gap: the builder of AeroDB sets the common code `point-track` in `partial.read` AND two points at least outside
+  record (a traced one with or without a dashed leg), for Fuel's three sentences. Traced: the builder of AeroDB sets the common code `point-track` in `partial.read` AND two points at least outside
   the missed approach are positioned. The codes each reader writes are not listed here: they differ from one reader to another.
 - **A solid line traces only what was read**: the leg from the last point to the runway, and from the runway to the first point of a departure, is a gap
   (dashed), up to the aerodrome when no runway is chosen; so is a junction with another record without a shared point. Added by Features with the
@@ -3494,6 +3494,14 @@ Data will keep, between two openings, a table of the state of this workstation b
   dashed even when it carries the threshold; the threshold after an approach transition whose final is not in the path is dashed (an INA
   transition without a coded final); a point `off_track` is skipped (neither drawn nor measured: AeroDB puts `gap` on the next one). **One rule for gaps in the
   suite**: the unread leg is counted as the straight line, like the gaps of a whole record.
+- **Frame's review of a444ea353** (same day; Features writes, the frame reviews; red lines in A425): (R1) the lone transition is known by its
+  record (`rk_ === 'appTrans'`), never by its phase: AeroDB serves the points of an approach transition in phase `main` (`withPhases`,
+  `frame/aerodb/procedures.js`: `trans` for the SID and the STAR only), so an INA of an eAIP kept a solid threshold. (R2) `procedureUses` counts
+  the `gap` of a point too — a junction drawn `direct` between two records read in part carries it, and belongs to both — and a gap carried by a
+  shared point belongs to the record that brought it (`gk_`), never to the whole final that replaces the point. (R3) in a traced record, a point
+  without a position nor a course is not drawn; the first positioned point after it carries `gap` (rule 5: solid only between two points read
+  joined by a leg read). (Minor 1) « at the runway » is the point `RWnn` or a point at its place under another name (a MAPt): with `final-path`
+  unread, the leg to it is dashed; the departure the same way.
 - **The flight plan files do not change**: a record read in part never enters them. The path traced and counted and the path written are two
   (`expandedPath`, `exportPath`); the writers of `fms.js` take the second by themselves. The names chosen (SID, STAR, approach) stay written, as before.
 - **Accepted limit**: `tools/route_engine` is not touched: it still holds every record read in part as not usable for the connection of a route, and

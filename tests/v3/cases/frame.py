@@ -14115,7 +14115,8 @@ def a427(c):
 # are written in clear and the distance is worked out here (rhumb line, the radius of the frame), never read from the code.
 A425_POINTS = {'LIZY': (45.5, 8.3), 'ROUT1': (45.8, 8.6), 'ROUT2': (45.7, 8.75), 'LIZZ': (45.4, 9.3), 'IAFZ': (45.75, 8.85),
                'IFZZZ': (45.45, 8.95), 'MISSZ': (45.15, 9.35), 'RW09': (45.4, 9.25), 'RW36': (45.52, 8.3), 'SY1': (45.6, 8.35),
-               'SY2': (45.75, 8.45), 'ST1': (45.9, 8.7), 'ST2': (45.85, 8.8), 'SZ1': (45.78, 8.78), 'OFFZ': (45.6, 8.9)}
+               'SY2': (45.75, 8.45), 'ST1': (45.9, 8.7), 'ST2': (45.85, 8.8), 'SZ1': (45.78, 8.78), 'OFFZ': (45.6, 8.9),
+               'MAPTZ': (45.4, 9.25)}  # MAPTZ: a missed approach point at the threshold's place, under another name
 A425_CODE = ['coded-legs', 'point-track']
 
 
@@ -14185,9 +14186,19 @@ def a425(c):
     # AeroDB: a point computed from a rounded distance (off_track) is neither drawn nor measured; the next point carries gap
     off = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('OFFZ', off_track=True, gap=True), _a425_pt('IFZZZ', gap=True),
                                      _a425_pt('RW09', gap=True)])
-    # an approach transition read whole whose final is read in part without a track: nothing was read from its end to the threshold
-    ina = {**_a425_rec('APP', 'ILS09', [_a425_pt('ST1', phase='trans'), _a425_pt('IAFZ', phase='trans')], None),
+    # an approach transition read whole whose final is read in part without a track: nothing was read from its end to the threshold;
+    # its points in phase 'main', as AeroDB serves an approach transition (withPhases: 'trans' for the SID and the STAR only; Frame, R1)
+    ina = {**_a425_rec('APP', 'ILS09', [_a425_pt('ST1', phase='main'), _a425_pt('IAFZ', phase='main')], None),
            'id': 'LIZZ.APP.ILS09.RW09.ST1', 'transition': 'ST1'}
+    trans_id = 'LIZZ.APP.ILS09.RW09.ST1'
+
+    def trans(points, read=A425_CODE):
+        return {**_a425_rec('APP', 'ILS09', points, read), 'id': trans_id, 'transition': 'ST1'}
+    # R3: a named point without a position nor a course in a traced record
+    blind = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), {'id': 'BLINDZ', 'lat': None, 'lon': None, 'leg': 'TF'}, _a425_pt('IFZZZ'),
+                                       _a425_pt('RW09')], unread=('minima',))
+    # minor 1: the final path not read, the last point a missed approach point at the threshold under another name
+    mapt = _a425_rec('APP', 'ILS09', [_a425_pt('IAFZ', leg='IF'), _a425_pt('MAPTZ')])
     ina_f = _a425_flight(arr={**arr, 'appTrans': ina['id']})
     sid = {'rwy': '36', 'sid': 'LIZY.SID.SY1A.RW36.NONE'}
     dep_f = _a425_flight(dep=sid)
@@ -14210,8 +14221,14 @@ def a425(c):
         [f, {'app': off, 'arrRwy': _a425_rwy('09')}],
         [ina_f, {'appTrans': ina, 'app': _a425_app(['coded-legs']), 'arrRwy': _a425_rwy('09')}],
         [dep_f, {'sid': _a425_rec('SID', 'SY1A', [_a425_pt('RW36'), _a425_pt('SY1'), _a425_pt('SY2')], icao='LIZY', rw='36', unread=('path',)),
-                 'depRwy': _a425_rwy('36')}]])
-    drawn, today, no_rw, to_rw, whole, dep, dep_no_rw, dep_common, apart, shared, to_rw_unread, off_track, ina_lone, dep_rw_unread = got
+                 'depRwy': _a425_rwy('36')}],
+        [ina_f, {'appTrans': trans([_a425_pt('ST1'), _a425_pt('ST2')]), 'app': reaching, 'arrRwy': _a425_rwy('09')}],
+        [ina_f, {'appTrans': trans([_a425_pt('ST1'), _a425_pt('IAFZ', gap=True)]), 'app': _a425_app(None), 'arrRwy': _a425_rwy('09')}],
+        [f, {'star': _a425_rec('STAR', 'ST1A', [_a425_pt('ST1'), _a425_pt('IAFZ', gap=True)]), 'app': _a425_app(None), 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': blind, 'arrRwy': _a425_rwy('09')}],
+        [f, {'app': mapt, 'arrRwy': _a425_rwy('09')}]])
+    (drawn, today, no_rw, to_rw, whole, dep, dep_no_rw, dep_common, apart, shared, to_rw_unread, off_track, ina_lone, dep_rw_unread, two_open,
+     carried, star_carried, blind_pt, mapt_pt) = got
     c.ok(not any(g['inner'] for g in got), [g['inner'] for g in got], 'the path given out carries none of the inner marks (rk_, gk_, nopath, open)')
     c.eq(drawn['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['IFZZZ', None], ['RW09', 'gap'], ['LIZZ', None], ['MISSZ', 'gap']],
          'the approach is traced, the leg from its last point to the runway is a gap (red before: the route alone)', what='arrival')
@@ -14234,7 +14251,20 @@ def a425(c):
     want = _a425_nm(['LIZY', 'ROUT1', 'IAFZ', 'IFZZZ', 'RW09', 'LIZZ'])
     c.ok(abs(off_track['nm'] - want) < 0.05, round(off_track['nm'], 2), f'and it is not measured: {want:.2f} NM, as without it')
     c.eq(ina_lone['path'], [['LIZY', None], ['ROUT1', None], ['ST1', 'direct'], ['IAFZ', None], ['RW09', 'gap'], ['LIZZ', None]],
-         'a transition whose final is out of the path: the threshold after it is a gap (red without the rule: solid)', what='lone transition')
+         'a transition whose final is out of the path: the threshold after it is a gap, its points in phase « main » as AeroDB serves them '
+         '(red before Frame\'s R1: solid)', what='lone transition')
+    c.eq([two_open['uses'], carried['uses'], star_carried['uses']],
+         [{trans_id: 'gap', reaching['id']: 'gap'}, {trans_id: 'gap', arr['app']: 'whole'},
+          {'LIZZ.STAR.ST1A.RW09.NONE': 'gap', arr['app']: 'whole'}],
+         'R2: two records in part with no shared point, the junction drawn « direct » and dashed: both say it; a gap carried by the shared '
+         'point belongs to the record in part that brought it, never to the whole final (red before: « traced »)', what='procedureUses, R2')
+    c.eq([j for i, j in two_open['path'] if i == 'IAFZ'], ['direct'], 'the junction of the two records stays a direct (dashed)', what='R2 junction')
+    c.eq(blind_pt['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['BLINDZ', None], ['IFZZZ', 'gap'], ['RW09', None], ['LIZZ', None]],
+         'R3: a named point without a position nor a course is skipped; the leg around it was not read: dashed (red before: solid)', what='R3')
+    c.eq(blind_pt['uses'], {blind['id']: 'gap'}, 'and the record says it has a dashed leg', what='R3 use')
+    c.eq(mapt_pt['path'], [['LIZY', None], ['ROUT1', None], ['IAFZ', 'direct'], ['MAPTZ', 'gap'], ['LIZZ', None]],
+         'the final path not read, the last point at the threshold under another name (a MAPt): the leg to it is a gap (red before: solid)',
+         what='MAPt')
     c.eq([drawn['uses'], to_rw['uses'], whole['uses'], today['uses']],
          [{arr['app']: 'gap'}, {arr['app']: 'traced'}, {arr['app']: 'whole'}, {arr['app']: 'dropped'}],
          'what the path did with each record: traced with a dashed leg, traced without one, whole, dropped', what='procedureUses')

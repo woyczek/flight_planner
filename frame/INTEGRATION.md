@@ -321,7 +321,9 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
   `'whole'` and `'traced'`; of a `'traced'` record, the leg to the runway (both ends; up to the aerodrome when no runway is chosen; also when
   the record carries the threshold but `partial.unread` holds `final-path` or `path`) and a junction with another record without a shared
   point carry `gap`: dashed, counted as the straight line, like any gap. A point `off_track` (AeroDB: computed from a rounded distance) is
-  neither drawn nor measured. The threshold after an approach transition whose final is out of the path carries `gap` too. `exportPath(flight, procs)` is
+  neither drawn nor measured. The threshold after an approach transition whose final is out of the path carries `gap` too (the transition
+  known by its record, whatever the phase of its points). In a traced record, a point without a position nor a course is skipped and the next
+  positioned point carries `gap`; a point at the threshold's place under another name (a MAPt) counts as the runway. `exportPath(flight, procs)` is
   the path of the whole records alone. The wording of a record read in part belongs to the module that shows it. Cases A425, A426.
 - **The procedure rules** (`frame/lib/procedures.js`, 29 Oct 2026, § 10.29 c): pure functions on aerodb's procedure records, shared by
   Fuel's lists and the Map's choose mode — `servesRwy`, `sameRwy`, `nameOf`, `conflictsOf` and `orderProcedures` (the ⚠ marks and the
