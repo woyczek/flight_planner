@@ -419,6 +419,11 @@ const r = await drawProfile(canvas, points, { load, levelFt = 0, scale = 0.8, wi
 - Declare in `meta.files` (offline): `../maps/lib/profile_embed.js`, and the five scripts (`../../frame/lib/vlimit.js`, `../maps/lib/aero_symbols.js`, `../maps/render.js`,
   `../maps/lib/vertical_profile.js`, `../maps/profile.js`).
 - Bench `lib/test/profile_embed.html`, case D268; the Map's own profile cases are unchanged (the Map does not use this file).
+- **Every caller of `SiaProfile.draw` passes the two options `zoneFamily` and `zoneKey`** (`lib/vertical_profile.js`; SOG-0797,
+  noted by the relay on 4 Dec 2026 with SOG-0813): `zoneFamily: a => MapsRender.familyType(a)`, `zoneKey: a => MapsRender.shownType(a)`,
+  as `profile.js` does (and so `drawProfile` above, which draws through it). Otherwise a space « OTHER » of class A to D is drawn in
+  the brown of an unknown type instead of a CTA's blue, and the legend loses its « espace contrôlé » line. Both options have no
+  effect by default today; at the next change of `vertical_profile.js` their default becomes this rule.
 
 ## 8. The weather cross-section: what maps reads from the frame and atmosphere
 
