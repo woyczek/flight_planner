@@ -18,11 +18,14 @@
 //   lus : « 1 nouvelle »), onSeen, onAsk, onYes, onNo } — le PIED FIXE sous les pages : le pager, le compte des nouveaux (sans tourner la page), la réponse
 //   d'un geste et les deux gestes « Objet en vue » et « Demander la suite » (les mêmes entrées du juge que le bloc). openReader() ouvre la liseuse (le lien
 //   « Lire l'ordre de mission » du bloc).
+//   SOG-0442 : `changed` (vrai quand l'ordre a été modifié après ma lecture : l'enveloppe refermée dit « Ordre modifié depuis votre lecture. »),
+//   `hrefs` = { mission, ferry } (les adresses de « Préparer ce vol » et de « Préparer ce convoyage », assigned.js prepareHref ; ferry '' sans
+//   convoyage à voler avant la mission) ; `line` porte aussi standby, ferryLeg et mates (assigned.js lineOf, matesOf).
 
 import * as R from './reader.js';
 import {
-  fmtZ
-} from '../../frame/lib/time.js';
+  fmtDayZ
+} from '../../frame/lib/time.js'; // SOG-0442 : le jour avec l'heure (« 07/12 12:40Z »)
 
 export const TX = {
   read: ['Lire la mission', 'Read the mission', 'Mission lesen', 'Leer la misión'],
@@ -58,6 +61,23 @@ export const TX = {
   onward: ['Suite de route : {r}', 'Onward route: {r}', 'Weitere Route: {r}', 'Continuación de la ruta: {r}'],
   onMap: ['Voir sur la Carte', 'See on the Map', 'Auf der Karte ansehen', 'Ver en el Mapa'],
   prepare: ['Préparer ce vol', 'Prepare this flight', 'Diesen Flug vorbereiten', 'Preparar este vuelo'],
+  // SOG-0442 (maquette v3 d'Affectation, validée par l'ergonome le 04/12) : la page d'ordre lue en entier, les valeurs sans leur libellé
+  callsign: ['Indicatif', 'Callsign', 'Rufzeichen', 'Indicativo'],
+  standby: ['Astreinte', 'Stand-by', 'Bereitschaft', 'Alerta'],
+  standbyFromTo: ['du {a} au {b}', 'from {a} to {b}', 'von {a} bis {b}', 'del {a} al {b}'],
+  standbyFrom: ['à partir du {a}', 'from {a}', 'ab {a}', 'desde el {a}'],
+  standbyNotice: ['décollage sous {n} min', 'take-off within {n} min', 'Start binnen {n} min', 'despegue en menos de {n} min'],
+  ferryLeg: ['Convoyage avant la mission', 'Ferry flight before the mission', 'Überführung vor der Mission',
+    'Traslado antes de la misión'
+  ],
+  ferryOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
+  prepareFerry: ['Préparer ce convoyage', 'Prepare this ferry flight', 'Diese Überführung vorbereiten', 'Preparar este traslado'],
+  mates: ['Équipiers', 'Crew mates', 'Teamkollegen', 'Compañeros'],
+  moreOne: ['et 1 autre', 'and 1 other', 'und 1 weiterer', 'y 1 más'],
+  moreMany: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} más'],
+  changed: ['Ordre modifié depuis votre lecture.', 'Order changed since you read it.', 'Auftrag seit Ihrer Lektüre geändert.',
+    'Orden modificada desde su lectura.'
+  ],
   // le pied : « Page 1 sur 4 », « Pages 3 et 4 sur 4 »
   page: ['Page {a} sur {n}', 'Page {a} of {n}', 'Seite {a} von {n}', 'Página {a} de {n}'],
   pages: ['Pages {a} et {b} sur {n}', 'Pages {a} and {b} of {n}', 'Seiten {a} und {b} von {n}', 'Páginas {a} y {b} de {n}'],
@@ -89,6 +109,9 @@ const STYLE = `[data-module="missions"] .ms-sheet[data-reading]{display:block}
 [data-reader] .rd-page dt{color:var(--sog-muted)}
 [data-reader] .rd-page dd{margin:0;overflow-wrap:anywhere}
 [data-reader] .rd-links{display:flex;flex-wrap:wrap;gap:6px 16px}
+[data-reader] .rd-nobr{white-space:nowrap}
+[data-reader] .rd-mates{margin:0;padding:0;list-style:none}
+[data-reader] .rd-changed{margin:0;font-weight:600}
 [data-reader] .rd-foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;gap:12px;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-reader] .rd-pager{display:flex;align-items:center;justify-content:center;gap:14px}
 [data-reader] .rd-pager button{min-width:48px;min-height:var(--sog-touch,44px)}
@@ -207,6 +230,20 @@ const two = a => (a.sheet.closest('[data-module]') || a.sheet).clientWidth >= WI
 
 /** Une ligne de liste de définitions, rien sans valeur. */
 const dl = (k, v) => v ? `<dt>${esc(tt(k))}</dt><dd>${esc(v)}</dd>` : '';
+/** La même ligne, sa valeur en HTML déjà échappé (une immatriculation qui ne se coupe pas, un geste). */
+const dlh = (k, html) => html ? `<dt>${esc(tt(k))}</dt><dd>${html}</dd>` : '';
+/** SOG-0442 : l'astreinte (« LFSO, du 07/12 22:00Z au 08/12 02:00Z, décollage sous 15 min »), le convoyage d'avant, les équipiers. */
+const standbyText = (sb, ad) => [ad, sb.endAt ? tt(TX.standbyFromTo, {
+  a: fmtDayZ(sb.readyAt),
+  b: fmtDayZ(sb.endAt)
+}) : tt(TX.standbyFrom, {
+  a: fmtDayZ(sb.readyAt)
+}), sb.noticeMin != null ? tt(TX.standbyNotice, {
+  n: sb.noticeMin
+}) : ''].filter(Boolean).join(', ');
+const ferryHtml = f => `${esc([`${f.from} → ${f.to}`, f.takeoff ? tt(TX.ferryOff, { t: fmtDayZ(f.takeoff) }) : ''].filter(Boolean).join(', '))}` +
+  (A.o.hrefs?.ferry ? `<br><a class="f-btn" data-rd-prepare-ferry href="${esc(A.o.hrefs.ferry)}">${esc(tt(TX.prepareFerry))}</a>` : '');
+const matesHtml = m => m.list.length ? `<ul class="rd-mates" data-rd-mates>${m.list.map(x => `<li>${esc(x.callsign ? `${x.pilot} (${x.callsign})` : x.pilot)}</li>`).join('')}${m.more ? `<li data-rd-more>${esc(m.more === 1 ? tt(TX.moreOne) : tt(TX.moreMany, { n: m.more }))}</li>` : ''}</ul>` : '';
 /** Un nombre écrit dans la langue du cadre (« 1 500 »). */
 const num = n => {
   try {
@@ -219,7 +256,7 @@ const num = n => {
 /** Le corps d'une page (voir reader.js pour ce qu'elle porte). Tout texte de la mission passe par esc. */
 function bodyHtml(p) {
   if (p.kind === 'order') return `<span class="rd-kick">${esc(tt(TX.kOrder))}</span><h3>${esc(p.title)}</h3>
-    <dl>${dl(TX.mission, p.mission.join(' · '))}${dl(TX.pilot, p.pilot.join(' · '))}${p.takeoff ? dl(TX.takeoff, [fmtZ(p.takeoff), p.departure].filter(Boolean).join(', ')) : dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dl(TX.aircraft, p.aircraft.join(', '))}</dl>
+    <dl>${dl(TX.mission, p.mission.join(' · '))}${dl(TX.pilot, p.pilot.join(' · '))}${dl(TX.callsign, p.callsign)}${dlh(TX.aircraft, p.registration ? `<span class="rd-nobr">${esc(p.registration)}</span>${p.assignedType || p.aircraft.length ? ` · ${esc(p.assignedType || p.aircraft.join(', '))}` : ''}` : esc(p.aircraft.join(', ')))}${p.standby ? `<dt>${esc(tt(TX.standby))}</dt><dd data-rd-standby>${esc(standbyText(p.standby, p.takeoff ? '' : p.assignedFrom || p.departure))}</dd>` : ''}${p.ferryLeg ? `<dt>${esc(tt(TX.ferryLeg))}</dt><dd data-rd-ferry>${ferryHtml(p.ferryLeg)}</dd>` : ''}${p.takeoff ? dl(TX.takeoff, [fmtDayZ(p.takeoff), p.departure].filter(Boolean).join(', ')) : dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dlh(TX.mates, matesHtml(p.mates))}</dl>
     ${p.summary ? `<p data-rd-summary>${esc(p.summary)}</p>` : ''}`;
   if (p.kind === 'brief') return `<span class="rd-kick">${esc(tt(TX.kBrief))}</span>
     ${p.details.map(x => `<p>${esc(x)}</p>`).join('')}${p.notes.length ? `<ul>${p.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -228,7 +265,7 @@ function bodyHtml(p) {
   if (p.kind === 'route') return `<span class="rd-kick">${esc(tt(TX.kRoute))}</span><h3>${esc([p.departure, p.arrival].filter(Boolean).join(' → '))}</h3>
     <dl>${dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dl(TX.level, p.levelFt ? `${num(p.levelFt)} ft` : '')}${dl(TX.speed, p.speedKt ? `${num(p.speedKt)} kt` : '')}${dl(TX.distance, p.nm ? `${num(Math.round(p.nm))} NM` : '')}</dl>
     ${p.turns.length ? `<p><b>${esc(tt(TX.points))}</b></p><ol data-rd-turns>${p.turns.map(x => `<li>${esc([x.id, x.name].filter(Boolean).join(' · '))}</li>`).join('')}</ol>` : ''}
-    <p class="rd-links"><a class="f-linkbtn" data-rd-map href="?app=pilot#maps?mission=${encodeURIComponent(A.o.id)}">${esc(tt(TX.onMap))}</a><a class="f-linkbtn" data-rd-prepare href="#fuel?mission=${encodeURIComponent(A.o.id)}">${esc(tt(TX.prepare))}</a></p>`;
+    <p class="rd-links"><a class="f-linkbtn" data-rd-map href="?app=pilot#maps?mission=${encodeURIComponent(A.o.id)}">${esc(tt(TX.onMap))}</a><a class="f-linkbtn" data-rd-prepare href="${esc(A.o.hrefs?.mission || `#fuel?mission=${encodeURIComponent(A.o.id)}`)}">${esc(tt(TX.prepare))}</a></p>`;
   const how = A.o.how?.(p.state, p) || '';
   return `<h3>${esc(p.title)}</h3>
     ${how ? `<p class="f-muted" data-rd-how>${esc(how)}</p>` : ''}
@@ -262,9 +299,10 @@ function paint() {
       sub = [who ? tt(TX.envFor, {
         who
       }) : '', l.takeoff ? tt(TX.envOff, {
-        t: fmtZ(l.takeoff)
+        t: fmtDayZ(l.takeoff)
       }) : ''].filter(Boolean).join(' · ');
-    html = `${head}<div class="rd-envwrap" data-rd-env><div class="rd-env" role="img" aria-label="${esc(tt(TX.envelope))}"><span class="rd-seal"></span><div class="rd-lab"><b>${esc([o.id, o.view?.title].filter(Boolean).join(' · '))}</b>${esc(sub)}</div></div>
+    // SOG-0442 : un ordre modifié après ma lecture (assigned.js orderState) referme SEULE l'enveloppe ; la phrase entière au-dessus d'elle
+    html = `${head}<div class="rd-envwrap" data-rd-env>${o.changed ? `<p class="rd-changed" data-rd-changed>${esc(tt(TX.changed))}</p>` : ''}<div class="rd-env" role="img" aria-label="${esc(tt(TX.envelope))}"><span class="rd-seal"></span><div class="rd-lab"><b>${esc([o.id, o.view?.title].filter(Boolean).join(' · '))}</b>${esc(sub)}</div></div>
       <button type="button" class="primary" data-rd-open>${esc(tt(TX.envOpen))}</button><small class="f-muted">${esc(tt(TX.envNote))}</small></div>`;
   } else {
     const {

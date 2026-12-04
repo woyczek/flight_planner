@@ -46,8 +46,11 @@ import {
 } from '../../frame/lib/untrusted.js';
 import * as MS from '../../frame/lib/mission.js'; // passageMin, notJudgedYet : les règles du lecteur, une seule fois (SOG-0617)
 import {
-  mine as myLines
-} from './assigned.js'; // ma ligne d'affectation, relue bornée
+  mine as myLines,
+  matesOf,
+  orderState,
+  prepareHref
+} from './assigned.js'; // ma ligne d'affectation, relue bornée ; SOG-0442 : mes équipiers, l'état de lecture, les adresses de Carburant
 
 /** Les textes que le juge dit lui-même (la vue les reprend dans son TX : un seul endroit). */
 export const RTX = {
@@ -459,8 +462,16 @@ async function load(c) {
     seance,
     myPath,
     doc,
-    // ma ligne d'affectation pour cette mission (pas un convoyage), ou null pour une mission jouée seul
-    line: seance.assigned ? myLines(idx, me).find(a => a.mission === c.id && !a.ferry) || {} : null,
+    // ma ligne d'affectation pour cette mission (pas un convoyage), ou null pour une mission jouée seul ; SOG-0442 : avec mes équipiers
+    line: seance.assigned ? {
+      ...(myLines(idx, me).find(a => a.mission === c.id && !a.ferry) || {}),
+      mates: matesOf(idx, c.id, me)
+    } : null,
+    // SOG-0442 : « Préparer ce vol » et « Préparer ce convoyage » (le convoyage que je vole avant la mission) — « &as= » quand il faut choisir
+    hrefs: seance.assigned ? {
+      mission: prepareHref(myLines(idx, me), c.id, 'mission'),
+      ferry: myLines(idx, me).some(a => a.mission === c.id && a.ferryLeg) ? prepareHref(myLines(idx, me), c.id, 'ferry') : ''
+    } : null,
     flying: Number.isFinite(startAt),
     startIso: Number.isFinite(startAt) ? flight.started.at : ''
   });
@@ -919,7 +930,8 @@ export async function markRead(id) {
     me: c.me,
     seance: c.seance,
     opened: openedOf(c),
-    now: Date.now()
+    now: Date.now(),
+    since: orderSince(c) // SOG-0442 : l'heure de la modification d'un ordre relu (null : la première lecture est gardée)
   };
   if (!D.withRead(c.doc, ctx)) {
     c.ctx.notify?.(c.tt(RTX.noRead, {
@@ -929,7 +941,8 @@ export async function markRead(id) {
   }
   const ok = await locked(c, async guarded => {
     const cur = guarded ? await reread(c) : c.doc;
-    if (guarded && D.bookFor(D.readBook(cur, c.id), c.seance)?.readAt != null) return true; // déjà lu (un autre onglet)
+    const was = guarded ? D.bookFor(D.readBook(cur, c.id), c.seance)?.readAt : null;
+    if (guarded && was != null && !(ctx.since > was)) return true; // déjà lu, et pas modifié depuis (un autre onglet)
     const next = D.withRead(cur, ctx);
     return !!next && await put(c, c.myPath, next, RTX.noRead);
   });
@@ -939,6 +952,15 @@ export async function markRead(id) {
   Promise.resolve().then(() => c.ctx.data.sync?.()).catch(() => {});
   return true;
 }
+
+/** SOG-0442 : l'état de lecture de mon ordre — 'unread', 'changed' (modifié après ma lecture : seule l'enveloppe se referme) ou '' ; '' pour
+ *  une mission jouée seul (pas d'enveloppe). */
+export function orderOf(c) {
+  if (!c?.seance?.assigned) return '';
+  return orderState(c.line, D.bookFor(D.readBook(c.doc, c.id), c.seance)?.readAt ?? null);
+}
+/** L'heure de la modification d'un ordre « modifié depuis votre lecture », en millisecondes ; null sinon. */
+const orderSince = c => orderOf(c) === 'changed' ? Date.parse(c.line.updatedAt) : null;
 
 /** « Demander » (SOG-0459) : ouvre le premier tiroir fermé si sa clé est le geste, ou si c'est un objet que l'appareil suit et a à
  *  portée maintenant (drawers.js asked) ; sinon la même réponse pour toute mission, « Rien de nouveau pour l'instant ». Après toute

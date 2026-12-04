@@ -228,9 +228,9 @@ crew. V3 reads it as it is and adds to it; the mission file stays immutable.
 
 ### 6 bis. From my assigned line to Fuel (SOG-0442) — the hand-over contract
 
-DRAFT, written by Création with Affectation's survey (04/12). The ergonomist validated it on 04/12, with Q1 and Q2 decided and four
-additions, all written below. Fuel (Features) reads it and answers before any code on either side. The DRAFT mark leaves with the
-commit of the code, and this section reaches v3 with it. Missions owns `assigned.js` and the list; Fuel owns its door, § 4.
+Written by Création with Affectation's survey, validated by the ergonomist on 04/12 (Q1 and Q2 decided, four additions, then the
+remarks of Affectation and `flight.missionAs`), with the screens of Affectation's mock-up v3. Missions owns `assigned.js`, the list and
+the reader (shipped with this section); Fuel owns its door, § 4 (Features).
 
 - **The address gains no value.** It stays `#fuel?mission=<id>`, plus `&as=<kind>` only when the pilot has more than one flight to
   prepare for that mission. `kind` is in a closed list:
@@ -286,9 +286,16 @@ commit of the code, and this section reaches v3 with it. Missions owns `assigned
   - The crew mates are ALWAYS in the order (the reader), never in the list. They are bounded to eight, with « et {n} autres » beyond,
     never a silent cut.
   - The list has no state line. It marks « ordre non lu », the word of T3's envelope, in four languages; the mark leaves on reading.
-  - **Changed since read.** An order whose `updated_at` is later than my `read_at` is unread again, said « ordre modifié depuis votre
-    lecture ». An `updated_at` in the future, or unreadable, is not a change. Only the envelope closes again: nothing else of the reader
-    is reset.
+    The mark is short and never breaks (« ordre non lu » / « ordre modifié » — en « order changed », de « Auftrag geändert », es « orden
+    modificada »); a registration never breaks at its hyphen either.
+  - **Changed since read.** An order whose `updated_at` is later than my `read_at` is unread again, marked « ordre modifié ». An
+    `updated_at` in the future, or unreadable, is not a change. Only the envelope closes again — it says the whole sentence « Ordre
+    modifié depuis votre lecture. » above it — and opening it writes a new `read_at`; nothing else of the reader is reset.
+  - **The order page of the reader** says, values without their labels repeated: the callsign; the aircraft as MY assignment gives it
+    (the registration, then the assigned type); the stand-by at the aerodrome of my assignment (« LFSO, du 07/12 22:00Z au 08/12 02:00Z,
+    décollage sous 15 min », no « Décollage » line without a take-off); the ferry flight I fly before the mission, with its own
+    « Préparer ce convoyage »; the crew mates, eight then « et 1 autre » / « et {n} autres », a mate without callsign said by his trigram
+    alone (« QUA »).
   - Nothing is ever written in the assignment.
 
 ## 7. Out of scope here
