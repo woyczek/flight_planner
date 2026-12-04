@@ -22,14 +22,15 @@ def detect(rows):
     except ValueError:return False
     return any(_TITLE.fullmatch(r) for r in rows) and _header(rows) and sum(''.join(r.upper().split()) in annex.MARKERS for r in rows)==1
 def read(rows):
-    rows=_rows(rows);out={'kind':'APP','tables':[],'warnings':[]};used=len(annex.dump(out))
-    def append(key,value):
-        nonlocal used
-        used+=len(annex.dump(value))+bool(out[key])
-        if used>MAX_OUTPUT_CHARS:raise ValueError('metric RNP output bound')
-        out[key].append(value)
-    def warn(value):append('warnings',value)
-    if not detect(rows):warn('unsupported metric-TCH RNP coding layout');return out
+    from proc_reader_contract import Result
+    rows=_rows(rows);budget=Result('APP',MAX_OUTPUT_CHARS);out=budget.value;append=budget.append;warn=budget.warn
+    def refuse(title,reason):
+        warn(title[0]+': '+reason);budget.refuse(title[1].upper()+' RWY '+title[2].upper()+((' via '+title[3].upper()) if title[3] else ''))
+    if not detect(rows):
+        warn('unsupported metric-TCH RNP coding layout')
+        for row in rows:
+            if (title:=_TITLE.fullmatch(row)):refuse(title,'unread metric coding layout')
+        return budget.finish()
     listed=annex.read(rows)
     for warning in listed['warnings']:warn(warning)
     at=next(i for i,r in enumerate(rows) if ''.join(r.upper().split()) in annex.MARKERS)
@@ -39,11 +40,12 @@ def read(rows):
     if len(keys)!=len(set(keys)):raise ValueError('metric RNP duplicate identity')
     ends=[i-1 if rows[i-1]=='TABULAR DESCRIPTION' else i for i,_ in titles[1:]]+[at]
     for (start,title),end in zip(titles,ends):
-        body=rows[start+1:end];stop=next((i for i,r in enumerate(body) if ''.join(r.upper().split()).startswith('WAYPOINTHOLDING')),len(body));coding=body[:stop]
+        body=rows[start+1:end];stop=next((i for i,r in enumerate(body) if ''.join(r.upper().split()).startswith(('WAYPOINTHOLDING','REMARK'))),len(body));coding=body[:stop]
+        if any(re.match(r'^[0-9]{3} [A-Z]{2}(?: |$)',r) for r in body[stop+1:]):refuse(title,'coding resumes after terminating section');continue
         if sum(bool(re.match(r'^[0-9]{3,4}\s',r)) for r in coding)>MAX_LEGS:raise ValueError('metric RNP leg bound')
         first=next((i for i,r in enumerate(coding) if re.match(r'^[0-9]',r)),len(coding))
-        if not _header(coding[:first]):warn(title[0]+': missing metric column units');continue
-        legs=[];details=[];bad=False;vertical=False
+        if not _header(coding[:first]):refuse(title,'missing metric column units');continue
+        legs=[];details=[];bad=False;vertical=False;cells=False
         for row in coding[first:]:
             if not row:continue
             m=_LEG.fullmatch(row)
@@ -59,21 +61,21 @@ def read(rows):
             distance=None if nm in ('-','/') else float(nm)
             if distance is not None and not 0<distance<=300:bad=True;break
             scope=title[0]+': '+ident
-            if nm=='/':warn(scope+' unread distance cell: /')
-            if turn=='/':warn(scope+' unread turn cell: /')
-            if variation!='-':warn(scope+' uninterpreted magnetic variation cell: '+variation)
+            if nm=='/':cells=True;warn(scope+' unread distance cell: /')
+            if turn=='/':cells=True;warn(scope+' unread turn cell: /')
+            if variation!='-':cells=True;warn(scope+' uninterpreted magnetic variation cell: '+variation)
             altitude=None
             if alt!='-':
                 a=re.fullmatch(r'([+@-]?)(FL)?([0-9]{2,5})',alt);value=int(a[3])*(100 if a[2] else 1)
                 if not 0<value<=100000:bad=True;break
                 if a[1]:altitude={'type':{'+':'min','-':'max','@':'at'}[a[1]],'ft':value}
-                else:warn(scope+' unread altitude cell: '+alt)
+                else:cells=True;warn(scope+' unread altitude cell: '+alt)
             kt=None
             if speed!='-':
                 value=int(speed.lstrip('+@-'))
                 if not 30<=value<=600:bad=True;break
                 if speed[0] not in '+@':kt=value
-                else:warn(scope+' unread speed cell: '+speed)
+                else:cells=True;warn(scope+' unread speed cell: '+speed)
             published_vertical=None
             if vpa!='-':
                 angle,height=map(float,vpa.split('/'))
@@ -81,11 +83,12 @@ def read(rows):
                 published_vertical={'angle':angle,'tch':height,'tchUnit':'M','published':vpa,'signedVpaInterpreted':False};vertical=True;warn(scope+' signed VPA interpretation unread')
             ident=None if ident=='-' else ident;position=listed['positions'].get(ident)
             if ident and position is None:warn(scope+' position unread')
-            legs.append({'seq':len(legs)+1,'id':ident,'leg':term,'lat':position[0] if position else None,'lon':position[1] if position else None,'alt':altitude,'kt':kt,'crs':crs,'true':true,'nm':distance,'turn':turn if turn in ('L','R') else None,'over':True if fly=='Y' else False if fly=='N' else None,'remark':''})
+            legs.append({'id':ident,'leg':term,'lat':position[0] if position else None,'lon':position[1] if position else None,'alt':altitude,'kt':kt,'crs':crs,'true':true,'nm':distance,'turn':turn if turn in ('L','R') else None,'over':True if fly=='Y' else False if fly=='N' else None,'remark':''})
             details.append({'seq':len(legs),'publishedAltitude':alt,'publishedSpeed':speed,'publishedVariation':variation,'vpaTch':published_vertical,'sourceRow':row})
-        if bad or len(legs)<2:warn(title[0]+': unread metric RNP branch; no path retained');continue
+        if bad or len(legs)<2:refuse(title,'unread metric RNP branch; no path retained');continue
         unread=['procedure-minima']+(['holding-interpretation'] if stop<len(body) else [])+(['signed-vertical-path-angle'] if vertical else [])
+        if cells:unread.append('cells')
         for code in unread:warn(title[0]+': interpretation incomplete: '+code)
         table={'title':title[0],'kind':'APP','name':title[1].upper()+' RWY '+title[2].upper(),'runways':[title[2].upper()],'transition':title[3].upper() if title[3] else None,'legs':legs,'chart_data':{'codingCells':details,'sourceRows':body},'partial':{'read':['coded-legs','printed-course-distance-constraints','coordinate-appendix'],'unread':unread}}
         append('tables',table)
-    return out
+    return budget.finish()
