@@ -20,8 +20,8 @@ Rules covered
     what is NOT wired.
   * K1367 to K1372 the author's files of the fixes of 4 December 2026 to readers that the branch already holds and nothing calls: the unlimited limit of the two table families with NIL
     sections, the datum conflict of the point cells, the context headings of the narrative STAR, the pixels of the OCR child, the replay of the embedded-symbol child on an invented PDF.
-  * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378, the common coding grid, wait for
-    their test data (not mounted: provenance to be confirmed by the author).
+  * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378 the two files of the common
+    coding grid, taken in once the author had invented its test page anew.
   * K1379 to K1386 the author's files of the tools delivered again (the grid child, the native grid and the RNAV transitions, the inventory of the ENR notes, the OCR coordinate blocks, the offline
     replay) and the one of the symbols of the STAR grid, which starts the grid child; nothing calls them from the suite.
   * K1387 to K1390 the author's files of the new ENR families (compact and spaced designated points, collated routes and points, restricted-route grids; keys of the table of the readers, no profile
@@ -532,3 +532,15 @@ def ka_restricted_context(c):
       tags=('author-tests',), rule='the author’s unittest file is taken as it is; it reads the source of his two readers, which K739 reads too')
 def ka_point_locals(c):
     run(c, 'test_reader_point_locals.py', 1)
+
+
+@case('K1375', 'Author tests, as written: the common SID and STAR coding grid and its RF evidence, on a page whose geometry the author has invented anew (nothing registers it)', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Common-route coding cells and RF evidence »; the author’s unittest file is taken as it is; invented data only')
+def ka_common_coding(c):
+    run(c, 'test_proc_common_coding_grid.py', 27)
+
+
+@case('K1378', 'Author tests, as written: a datum printed in the table that contradicts the one of the document refuses the common coding grid', 'K', static=True,
+      tags=('procedure-readers', 'author-tests'), rule='SPEC § 5 octies, « Common-route coding cells and RF evidence »; the author’s unittest file is taken as it is; invented data only')
+def ka_common_datum(c):
+    run(c, 'test_proc_common_grid_datum.py', 1)

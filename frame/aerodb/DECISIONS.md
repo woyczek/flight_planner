@@ -5289,3 +5289,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   writer `eaip_annexe15.to_geojson` carries the reference into the properties. A later consumer must copy before it writes.
 - **The two collating readers take the author’s own names of their points**: his files replace, byte for byte, the renaming that AeroDB had made so that K739 would not read a point as a profile.
 - Nothing is registered or called: nothing changes for the pilot. K1403 and K1404 run the author’s files.
+
+## 4 December 2026 — the common coding grid has its own tests again: the author has invented its page anew (`bfc0d52bf`, Q-0208)
+
+- **The condition set at the intake of group 3 is met by its first branch** (the author invents the page anew): the fixture and the two tests enter at the state `bfc0d52bf` leaves them. The
+  earlier state of the fixture never entered this branch.
+- **Checked by AeroDB by reading**: every position, the arc centre, its radius, the courses and the distances differ from the former page, the leg lengths too (so it is not that page shifted or
+  turned); the new legs and the arc agree with one another. Where a coordinate comes from cannot be proved by reading: that rests on the author’s statement.
+- Nothing is registered or called. K1375 and K1378 take their reserved numbers.
