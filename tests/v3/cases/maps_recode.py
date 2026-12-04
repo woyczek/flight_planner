@@ -3093,8 +3093,8 @@ def d102(c):
     c.shot(f'D102_standard_{c.width}_fr_profile.png')
 
 
-# ------------------------------------------------------------------------------------------------------ D362
-def _d362_rows():
+# ------------------------------------------------------------------------------------------------------ D365
+def _d365_rows():
     """Invented, along 45°N (the route of _awy_flight, lon −0.5 … 3.5): a wide TMA, a narrow TMA, a narrow R, a D, a P; the airway AW1."""
     ring = lambda lo0, lo1: [[44.7, lo0], [44.7, lo1], [45.3, lo1], [45.3, lo0], [44.7, lo0]]
     zones = [{'type': 'TMA', 'cls': 'D', 'name': 'TMA NANTES 4', 'lower': '2000 ft AMSL', 'upper': 'FL065', 'rings': [ring(-0.4, 0.9)]},
@@ -3107,7 +3107,7 @@ def _d362_rows():
 
 # the profile of the Map drawn on a canvas of a fixed size (600 × 300, scale 1: the same widths on every screen), with the options of
 # profile.js (abbrev, strict labels); the texts written on it
-_D362_JS = """async ([zones, segs]) => { const pts = [{ id: 'P1', lat: 45, lon: -0.5 }, { id: 'P2', lat: 45, lon: 0.833 }, { id: 'P3', lat: 45, lon: 2.167 }, { id: 'P4', lat: 45, lon: 3.5 }];
+_D365_JS = """async ([zones, segs]) => { const pts = [{ id: 'P1', lat: 45, lon: -0.5 }, { id: 'P2', lat: 45, lon: 0.833 }, { id: 'P3', lat: 45, lon: 2.167 }, { id: 'P4', lat: 45, lon: 3.5 }];
   const d = await window.MapsProfile.build(pts, { levelFt: 8000, airspaces: zones, airways: segs, elevation: null });
   const cv = document.createElement('canvas'); cv.width = 600; cv.height = 300;
   const ctx = cv.getContext('2d'), got = [], o = ctx.fillText.bind(ctx);
@@ -3117,22 +3117,22 @@ _D362_JS = """async ([zones, segs]) => { const pts = [{ id: 'P1', lat: 45, lon: 
   return { got, crossed: d.crossed.map(x => x.a.name) } }"""
 
 
-@case('D362', 'The label of a space on the profile is the name of the list (« R 98 TEST », « TMA NANTES 4 »); in a narrow block the type '
+@case('D365', 'The label of a space on the profile is the name of the list (« R 98 TEST », « TMA NANTES 4 »); in a narrow block the type '
       'drops first, except for an R, D or P which keeps its letter; then « … »; an airway never « AWY »', 'D',
       tags=('maps', 'sheet'), designs=('standard',), night=False,
       rule='SOG-0813 (the ergonomist, 4 Dec 2026, option 1): the label of a space on the profile comes from the writer of the list '
            '(SiaAero.typed), every family; an airway keeps its name; a block too narrow cuts in this order — the type first (the bare '
            'name, as before), except the family of the layer « Zones D / R / P » whose letter stays and whose name is cut, then the « … » '
            'of SOG-0790 (the cut rule of SOG-0792: what is read elsewhere goes first)')
-def d362(c):
+def d365(c):
     # the airway on its first leg only (one block, AW1): six labels, under the seven of the Map (maxLabels)
-    zones, segs = _d362_rows(), _awy_rows()[1][:1]
+    zones, segs = _d365_rows(), _awy_rows()[1][:1]
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones,
            airways=segs, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.crossed.some(x => x.a.airway))", timeout=15000, what='the profile with the airway')
-    r = c.js(_D362_JS, [zones, segs])
+    r = c.js(_D365_JS, [zones, segs])
     got = r['got']
     c.ok('TMA NANTES 4' in got, f'texts {got}, crossed {r["crossed"]}', 'a wide TMA writes the name of the list, « TMA NANTES 4 » (red before: « NANTES 4 »)')
     c.ok('RENNES 2' in got and not [t for t in got if t.startswith('TMA RENNES') or t.startswith('RENNES …') or t.startswith('RENNE…')], f'texts {got}',
@@ -3142,7 +3142,7 @@ def d362(c):
     c.ok('D 97 TEST' in got and 'P 96 TEST' in got, f'texts {got}', 'a D and a P write their letter (red before: « 97 TEST », « 96 TEST »)')
     c.ok('AW1' in got and not [t for t in got if 'AWY' in t], f'texts {got}', 'the airway keeps its name, never « AWY »')
     c.wait(500)
-    c.shot(f'D362_standard_{c.width}_fr_profile.png')
+    c.shot(f'D365_standard_{c.width}_fr_profile.png')
 
 
 # ------------------------------------------------------------------------------------------------------ D364
@@ -3153,7 +3153,7 @@ def d362(c):
            'zoneTitle (lib/aero_symbols.js) keeps the type of the family « Zones D / R / P » (LAYER_GROUPS.asDrp) when the profile '
            'abbreviates the names (zoneAbbrev); the letter says prohibited, restricted or danger, the colour alone does not')
 def d364(c):
-    zones, (_, segs) = _d362_rows(), _awy_rows()
+    zones, (_, segs) = _d365_rows(), _awy_rows()
     c.open('maps', docs=fdocs(_awy_flight()) + [['cache/maps/ui.json', {'preset': 'lowifr', 'layers': {}}, 'cache']], flight=False, airspaces=zones,
            airways=segs, wait=False)
     c.ready('maps', sheet=True)
