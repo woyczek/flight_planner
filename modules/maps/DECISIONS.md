@@ -3715,11 +3715,11 @@ The ergonomist chose option 1, with a cut rule:
 - **The cut order** (the SOG-0792 rule: what is read elsewhere goes first): the type drops first, back to the bare name of before, then that name's « … »; for the D / R / P family the letter stays and the name is cut (`fitLabel`, `keep` = the length of the written type).
 - **One writer that every profile finds.** `typed` and `shownType` move to `lib/aero_symbols.js` (`SiaAero.typed`, `SiaAero.shownType`), where `LAYER_GROUPS` already is: `lib/profile_embed.js` loads `render.js` but not `render_airspace.js`, so a `MapsRender.typed` would be missing there (the trap of SOG-0801 (3)). `MapsRender.shownType` and `MapsRender.typed` now return SiaAero's, with no copy. `vertical_profile.js` calls `window.SiaAero.typed` without a fallback: a missing writer fails loudly.
 
-Case D362 (390, 1280):
+Case D365 (390, 1280):
 - **Setup:** the profile of the Map drawn on a 600 × 300 canvas (the same widths on every screen) with the options of profile.js; its texts are read.
 - **Expected:** a wide TMA « TMA NANTES 4 »; a narrow TMA « RENNES 2 » exactly, the string of before, red if the « … » came sooner (« TMA RENNES 2 » takes 74 px at 10 px, the box less); a narrow R starts with « R 98 »; « D 97 TEST », « P 96 TEST »; « AW1 », never « AWY ».
 - **Red before:** « NANTES 4 », « 98 T… », « 97 TEST », « 96 TEST ». After: « TMA NANTES 4 », « RENNES 2 », « R 98… », « D 97 TEST », « P 96 TEST », « AW1 ».
-- **Captures:** the real Map at 390 and 1280 (`D362_standard_{w}_fr_profile.png`).
+- **Captures:** the real Map at 390 and 1280 (`D365_standard_{w}_fr_profile.png`).
 
 **Extension 1, the map's labels (the relay, same lot).** The map's own label of a zone (`zoneTitle` in `lib/aero_symbols.js`, with `abbrevNames`) also dropped the letter: « 98 TEST » on the map. With abbreviated names, `zoneTitle` now keeps the type of the family « Zones D / R / P » (`LAYER_GROUPS.asDrp`, the family of the layer and of the profile's cut order). The other families are unchanged (« NANTES 4 »).
 
@@ -3730,7 +3730,7 @@ Screens that do not change:
 - the V2 pages and `shared/flight_vertical_profile.js`, which read their own copy, `shared/carto/aero_symbols.js` (shared/, not changed here).
 
 Case D364 (390, 1280):
-- **Setup:** the real Map in IFR bas with the zones of D362, read through its texts at zoom 7.
+- **Setup:** the real Map in IFR bas with the zones of D365, read through its texts at zoom 7.
 - **Expected:** « R 98 TEST », « D 97 TEST », « P 96 TEST », never their bare names; « RENNES 2 » for the TMA.
 - **Red before:** « 98 TEST », « 97 TEST », « 96 TEST » at both widths.
 - **Captures:** `D364_standard_{390,1280}_fr_drp_labels.png`, the map and the profile together.
