@@ -66,8 +66,8 @@ class AppendixHelper(unittest.TestCase):
     def test_datum_is_never_guessed_or_transformed(self):
         for name in ('Coordinates','Coordinates (ED50)'):
             v=H.read(changed('Coordinates (WGS84)',name));self.assertEqual(v['positions'],{});self.assertTrue(v['warnings'])
-    def test_table_over_document_and_no_footer_datum(self):
-        v=H.read(['Datum ED50']+rows());self.assertEqual(len(v['positions']),4)
+    def test_table_document_conflict_and_no_footer_datum(self):
+        with self.assertRaises(ValueError):H.read(['Datum ED50']+rows())
         v=H.read(changed('Coordinates (WGS84)','Coordinates')+['AIP invented footer','Coordinates (WGS84)']);self.assertEqual(v['positions'],{})
     def test_malformed_duplicate_invalidates_every_occurrence(self):
         v=H.read(rows()+['ZENAA damaged DMS']);self.assertNotIn('ZENAA',v['positions']);self.assertIn('ZENAB',v['positions']);self.assertTrue(v['warnings'])

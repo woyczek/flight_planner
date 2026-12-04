@@ -1211,6 +1211,10 @@ that absent datum and contradictory coordinates cannot produce a resolved path.
 
 ### RNAV/ILS segments with an appendix (`proc_ils_segments_annex`)
 
+Recognised segment captions remain in refused when the heading units or appendix layout fail; an unsupported layout never silently loses that route.
+
+The annex reader retains the common leg shape without seq, propagates table-local unread cells and the bounded refused names of the segment reader, and charges optional result fields in its exact output limit. A coding branch cut by Remark/holding cannot appear as a complete procedure. Positions still require a noncontradictory printed datum; the uncoded final remains a gap. Invented tests cover these successful/unread/refused paths with positions and common conversion.
+
 `tools/proc_ils_segments_annex.py` exposes pure `detect(rows)` and `read(rows)` for
 the printed RNAV-to-ILS/LOC and RNAV-missed captions, serial coding and a single
 same-page waypoint appendix. It composes `proc_ils_rnav_segments` and the bounded
