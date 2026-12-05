@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Connecting tables read from their columns: the author’s fix is taken in with his counterexamples** (AeroDB, case K1416) — nothing calls this reading, nothing changes for the pilot; two losses that remain are written in the contract.
 - Fix aip_connecting_columns: close overlapping-header failures with Refusal, inspect orphan words beyond left margin marks and up to the actual next heading, and retain prose ending in Flight Plan. Index physical cell intervals once, preflight cell text before construction and eliminate repeated whole-row scans. Invented owner counterexamples and exact retained-original parity cover the change; no caller or base is changed.
 - **Connecting tables read from their columns, and subsections published NIL: the author’s readings are taken in with their cost held by a case of ours** (AeroDB, cases K1412 to K1415) — nothing calls them, nothing changes for the pilot.
 - Add pure mixed ENR subsection reading: preserve narrow specifically-designated-route NIL evidence separately from FRA reference/equipment prose. Keep clause/page/line scope, duplicate references and structured unread targets without declaring the whole network empty or activating a requirement. Invented cases prove exact contracts, real bounds and preserved source accounting; no ordinary caller is installed.
