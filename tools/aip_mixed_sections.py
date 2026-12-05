@@ -58,50 +58,88 @@ def _pages(texts,profile):
 def identify(texts,profile):return _pages(texts,profile)[0]
 
 
-_LITERAL_UNITS={'nm','km','m','ft','feet','foot','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%','degree','degrees','amsl','aircraft','kg','lb','lbs'}
+_LITERAL_UNITS={'nm','km','m','ft','feet','foot','fl','kt','kts','knots','miles','mhz','khz','hz','hpa','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%','degree','degrees','°','amsl','aircraft','kg','lb','lbs'}
 _MONTH_NAMES={'january','february','march','april','may','june','july','august','september','october','november','december'}|{name.casefold() for name in dates.core.MONTHS}
-_DECIMAL=re.compile(r'^[0-9]+[.][0-9]+[.]?$',re.A)
-_ROMAN_HEADING=re.compile(r'^[IVXLCDM]+[.): -](?:.*)$',re.A)
+_NUMBER=re.compile(r'^[0-9]+(?:[.,][0-9]+)?$',re.A)
+_DECIMAL=re.compile(r'^[0-9]+[.,][0-9]+[.]?$',re.A)
+_ATTACHED=re.compile(r'^([0-9]+(?:[.,][0-9]+)?)([A-Za-z°%]+)$',re.A)
+_ROMAN=re.compile(r'^(?=.)M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$',re.A)
+_PROSE_START={'a','an','the','this','that','these','those','see','for','if','when','where','with','only','each','note','remark'}
+_PROSE_VERBS={'is','are','was','were','may','must','shall','should','can','will','apply','applies','require','requires','describe','describes'}
 
 
-def _unit(word):
-    value=word.rstrip('.,;')
-    return value.casefold() in _LITERAL_UNITS and (value==value.lower() or value==value.upper())
+def _unit(word):return word.rstrip('.,;').casefold() in _LITERAL_UNITS
+
+
+def _caption(text):
+    value=text.lstrip('0123456789.():/- ')
+    words=value.split()
+    if not words:return False
+    first=words[0].strip('.,:;()').casefold()
+    if first in ('other','route','routes','section','description'):return True
+    if first in _PROSE_START or _unit(words[0]):return False
+    if set(w.casefold().strip('.,;') for w in words)&_PROSE_VERBS:return False
+    return words[0][0].isupper() and any(c.isalpha() for c in words[0])
+
+
+def _tail(text):
+    words=text.split()
+    if words and words[0].casefold()=='of':return False
+    if words and _unit(words[0]):words=words[1:]
+    return not _caption(' '.join(words))
 
 
 def _literal_quantity(text):
-    words=text.split();i=0
-    while i<len(words) and words[i].isdigit():i+=1
-    if i==0 or i==len(words):return False
+    words=text.split();token=words[0];rest=' '.join(words[1:]);i=0
+    attached=_ATTACHED.fullmatch(token)
+    if attached and _unit(attached[2]):return _tail(rest)
+    if re.fullmatch(r'[0-9]+(?:st|nd|rd|th)',token,re.A):return _tail(rest)
+    if re.fullmatch(r'[0-9]+[:/][0-9]+',token,re.A):return _tail(rest)
+    if re.fullmatch(r'[0-9]+-[0-9]+',token,re.A):return bool(words[1:]) and _unit(words[1]) and _tail(' '.join(words[2:]))
+    duration=re.fullmatch(r'[0-9]+-([A-Za-z]+)',token,re.A)
+    if duration and duration[1].casefold() in ('hour','hours','minute','minutes','day','days'):return _tail(rest)
+    if token.isdecimal() and len(token)==4 and _tail(rest):return True
+    while i<len(words) and _NUMBER.fullmatch(words[i]):i+=1
+    if i==len(words):return i==1 and (bool(_DECIMAL.fullmatch(token)) or len(token)==4)
+    if not i:return False
     unit=words[i].rstrip('.,;').casefold()
-    if unit in _MONTH_NAMES:return i==1 and i+1<len(words) and len(words[i+1])==4 and words[i+1].isdigit()
-    return _unit(words[i]) and not (i+1<len(words) and words[i+1].casefold()=='of')
+    if unit in _MONTH_NAMES:return i==1 and i+1<len(words) and len(words[i+1])==4 and words[i+1].isdigit() and _tail(' '.join(words[i+2:]))
+    if words[i:i+2] in (['or','above'],['or','below']):return _tail(' '.join(words[i+2:]))
+    return _unit(words[i]) and _tail(' '.join(words[i+1:]))
 
 
-def _unknown_heading(text):
+def _unknown_heading(text,following=''):
     if _CLAUSE.fullmatch(text):return False
     token,_,rest=text.partition(' ')
     if re.match(r'^(?:section +[0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
-    if token in ('CIV','MIL'):return False
-    if re.fullmatch(r'[IVXLCDM]{2,}[.):]?',token,re.A):return True
-    if re.match(r'^[IVXLCDM]+[.):]',token,re.A):return True
-    if re.fullmatch(r'[0-9]+:[0-9]+',token,re.A):return False
-    if re.fullmatch(r'[0-9]+-[0-9]+',token,re.A) and rest and _unit(rest.split()[0]):return False
-    if re.fullmatch(r'[0-9]+-(?:hour|hours|minute|minutes|day|days)',token,re.A):return False
-    if token in ('1.','2.','1)','2)','1.)','2.)') and not rest:return False
+    if token=='CIV/MIL':return True
+    if token in ('CIV','MIL','CD','MD'):
+        return _caption(rest)
+    if token in ('1.','2.','1)','2)','1.)','2.)'):
+        return not rest and _caption(following)
+    if re.fullmatch(r'[A-Z][.)]',token,re.A):return False
+    roman=token.rstrip('.:-')
+    if _ROMAN.fullmatch(roman):
+        if token in ('I','D') and not _caption(rest):return False
+        return True
     if token.startswith('2.'):
-        if token.count('.')!=1 or not _DECIMAL.fullmatch(token):return True
-        return not rest or not _unit(rest.split()[0])
-    if _DECIMAL.fullmatch(token):return token.startswith('3.') and token.endswith('.') and bool(rest)
-    i=0
-    while i<len(text) and text[i] in '0123456789':i+=1
-    if not i:return False
-    return not _literal_quantity(text)
+        value=_ATTACHED.fullmatch(token)
+        if value:return not _literal_quantity(text)
+        if not _NUMBER.fullmatch(token) or not rest:return True
+        unit=rest.split()[0]
+        if unit.casefold() in ('hours','aircraft') and unit!=unit.lower() and unit!=unit.upper():return True
+        return not _literal_quantity(text)
+    if _DECIMAL.fullmatch(token):
+        if token.endswith('.') and not rest:return _caption(following)
+        if token.startswith('3.') and token.endswith('.'):return True
+        return not _tail(rest)
+    if token[0].isdigit():return not _literal_quantity(text)
+    return token.casefold() in ('other','route','routes','section','description')
 
 
 def read(texts,profile):
     meta,body,context=_pages(texts,profile);section=None;parts={1:[],2:[]};clause=None;clauses=[];refs=0;prefix=[]
-    for row in body:
+    for index,row in enumerate(body):
         text=row['text']
         if text in _FIRST:
             if section is not None:fail('not-routes','mixed-section first heading repeated or misplaced')
@@ -114,7 +152,7 @@ def read(texts,profile):
             section=2;parts[2].extend(prefix+[row]);prefix=[];continue
         if prefix:fail('not-routes','mixed-section unfinished heading')
         if section is None:fail('not-routes','mixed-section unscoped content')
-        if _unknown_heading(text):fail('not-routes','mixed-section unknown heading')
+        if _unknown_heading(text,body[index+1]['text'] if index+1<len(body) else ''):fail('not-routes','mixed-section unknown heading')
         parts[section].append(row)
         if section==1:continue
         match=_CLAUSE.fullmatch(text)
