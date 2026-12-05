@@ -31,6 +31,8 @@ Rules covered
   * K1393 to K1397 the author's files of the AIXM fact components of 4 December 2026 (points and navaids, the shared bounded scan, distance and bearing indications, route availability and cruising
     levels, the cumulative budget of facts; nothing registers or calls them).
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
+  * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
+    the bounds of that input, the cost of a hostile line and the imports of the two modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
@@ -554,3 +556,65 @@ def ka_common_datum(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Grid replay encoding and input guards »; the author’s unittest file is taken as it is; invented data only')
 def ka_replay_json_guard(c):
     run(c, 'test_eaip_grid_json_guard.py', 2)
+
+
+@case('K1409', 'Author tests, as written: the syntax of a printed connecting flight plan — points, airways and DCT in their printed order, no link invented, exact bounds (nothing calls the helper)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Printed connecting-flight-plan syntax »; the author’s unittest file is taken as it is; invented data only')
+def ka_connecting_path(c):
+    run(c, 'test_aip_connecting_path.py', 9)
+
+
+@case('K1410', 'Author tests, as written: the ENR 3.3 FRA connecting tables — printed owner, headings, clauses, context, unread rows, no airway leg invented, each bound at its value and one beyond (nothing registers the reader)',
+      'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Supplemental ENR connecting-plan tables »; the author’s unittest file is taken as it is; invented data only')
+def ka_connecting_plans(c):
+    run(c, 'test_aip_connecting_plans.py', 35)
+
+
+@case('K1411', 'Connecting-plan reader of the author: its input is bounded (characters, pages, raw lines, length of a line), a hostile line of 400 characters repeated over eight pages is read as unread rows in a short time, '
+      'and the two modules import nothing that could open a file or a network', 'K', static=True, tags=('author-tests',),
+      rule='the relay, 5 December 2026 (lot of the author): « Vérifie les bornes : taille d’entrée, nombre de lignes, longueur de ligne, pire cas d’une ligne »; SPEC § 5 octies, « Supplemental ENR connecting-plan tables »; invented data only')
+def ka_connecting_bounds(c):
+    import ast
+    import time
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aip_connecting_path as path
+    import aip_connecting_plans as plans
+    profile = {'country': 'MODEL STATE', 'publisher': 'MODEL AIS'}
+    heading = ['ZAAA SID Final', 'Waypoint', 'ZAAA FRA Departure Connecting Point Flight Plan']
+
+    def page(number, body):
+        title = ['ENR 3.3 Other Routes', 'ENR 3.3.1 FRA Connecting routes'] if number == 1 else []
+        return '\n'.join(['AIP MODEL STATE', 'MODEL AIS', 'ENR 3.3 - %d' % number, *title, *body, '03 JAN 30', 'AIRAC AMDT 003/30'])
+
+    def read(texts):
+        try:
+            return '', plans.read(texts, profile)
+        except ValueError as e:      # a Refusal is a ValueError: its code is compared
+            return getattr(e, 'reason', type(e).__name__), None
+    c.eq((plans.MAX_PAGES, plans.MAX_PAGE_CHARS, plans.MAX_CHARS, plans.MAX_LINES, plans.MAX_LINE, path.MAX_CHARS, path.MAX_ITEMS), (200, 200000, 8000000, 24000, 400, 400, 65), 'the bounds as the contract writes them', what='bounds')
+    c.eq([read(['x' * 200001])[0], read(['x' * 200000] * 41)[0], read(['x'] * 201)[0]], ['too-many-pages'] * 3, 'one character too many in a page, in the whole input, or one page too many: refused', what='size')
+    c.eq([read(['\n' * 24001])[0], read(['\n' * 24000])[0]], ['too-many-objects', 'not-enr'], 'one raw line too many is refused for its count; at the bound the reading goes on to the owner of the page', what='lines')
+    started = time.monotonic()
+    why = read(['\n' * 200000] * 40)[0]
+    c.eq((why, time.monotonic() - started < 10), ('too-many-objects', True), 'the largest input made of line ends only is refused in a short time', what='largest')
+    c.eq([read([page(1, heading + ['x' * n])])[0] for n in (400, 401)], ['', 'bad-values'], 'a line of 400 characters is read, one of 401 refuses the reading', what='length')
+    shapes = {'parentheses never closed': 'ZENAA ' + '(' * 394, 'hyphens spaced apart': ('ZENAA ZENAB ZENAA' + ' -' * 200)[:399], 'short items to the end': ('ZENAA ' + 'ZA-' * 140)[:399] + 'Z',
+              'words without a plan': ('ZENAA ' * 70)[:399], 'one long token': 'ZENAA ' + 'A' * 394}
+    for name, line in shapes.items():
+        texts = [page(n, heading + [line] * 497) for n in range(1, 9)]
+        started = time.monotonic()
+        why, out = read(texts)
+        spent = time.monotonic() - started
+        c.eq((why, out and (len(out['unread']), len(out['plans']))), ('', (3976, 0)), '3976 rows of this shape: each one is an unread row, none a plan', what=name)
+        c.ok(spent < 15, '%.1f s' % spent, 'under 15 s', 'a hostile line does not cost more than its length', what=name)
+    allowed = {'aip_connecting_path': {'re', 'aip_fact_encoding'}, 'aip_connecting_plans': {'re', 'unicodedata', 'aip', 'aip.common', 'aip_connecting_path', 'aip_fact_budget', 'aip_fact_encoding'}}
+    for name, expected in allowed.items():
+        found = set()
+        for node in ast.walk(ast.parse((ROOT / 'tools' / (name + '.py')).read_text(encoding='utf-8'))):
+            if isinstance(node, ast.Import):
+                found |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                found.add(node.module)
+        c.eq(sorted(found - expected), [], 'nothing beyond the pure helpers: no module that opens a file, a process or a network', what=name)
