@@ -73,13 +73,15 @@ def _caption(text):
     if _CLAUSE.fullmatch(text):return False
     value=text.lstrip('0123456789.():/ ')
     if value.startswith(('-', '–','—','•','*')):return True
-    value=value.lstrip('«»[]{}"\' ')
+    value=value.lstrip('«»“”‹›<>[]{}"\' ')
     words=value.split()
     while words and words[0].strip('.,:;()').casefold() in ('the','le','la','les','der','die','das','den'):words=words[1:]
     if not words:return False
     first=words[0].strip('.,:;()').casefold()
     if first in ('other','route','routes','section','description','sonstige','strecken','autres'):return True
     if first in _PROSE_START:return False
+    if any(w.casefold().strip('.,;') in ('route','routes','strecken') for w in words[:3]):return True
+    if any(w.casefold().strip('.,;') in ('must','are','is','shall','permitted') for w in words):return False
     return words[0][0].isupper() and any(c.isalpha() for c in words[0])
 
 
@@ -88,9 +90,18 @@ def _tail(text):
     if words and words[0].casefold()=='of':return False
     value=' '.join(words)
     if re.fullmatch(r'(?:AGL|AMSL|MSL|ASL|UTC)',value,re.I|re.A):return True
-    if re.match(r'^(?:NORTH|SOUTH|EAST|WEST|NORTHEAST|NORTHWEST|SOUTHEAST|SOUTHWEST) +OF(?: |$)',value,re.I|re.A):return True
+    direction=re.match(r'^(?:NORTH|SOUTH|EAST|WEST|NORTHEAST|NORTHWEST|SOUTHEAST|SOUTHWEST) +OF(?: |$)(.*)',value,re.I|re.A)
+    if direction:
+        target=direction[1].strip()
+        return not _caption(target) or bool(re.fullmatch(r'[A-Z][A-Z0-9]{1,5}',target,re.A)) and target not in ('OTHER','ROUTE','ROUTES')
     if words and _unit(words[0]):words=words[1:]
     return not _caption(' '.join(words))
+
+
+def _interval(words):
+    if len(words)>=4 and _NUMBER.fullmatch(words[0]) and words[1]=='-' and _NUMBER.fullmatch(words[2]) and _unit(words[3]):return _tail(' '.join(words[4:]))
+    if len(words)>=5 and _NUMBER.fullmatch(words[0]) and _unit(words[1]) and words[2]=='-' and _NUMBER.fullmatch(words[3]) and _unit(words[4]):return _tail(' '.join(words[5:]))
+    return None
 
 
 def _literal_quantity(text):
@@ -127,8 +138,10 @@ def _unknown_heading(text,following=''):
     if token.upper()=='M' and rest and _NUMBER.fullmatch(rest.split()[0]):return not _tail(' '.join(rest.split()[1:]))
     if token in ('1.','2.','1)','2)','1.)','2.)') or re.fullmatch(r'[A-Za-z][.)]',token,re.A):
         return _caption(rest) if rest else _caption(following)
+    interval=_interval(text.split())
+    if interval is not None:return not interval
     roman=token.rstrip('.:-/').upper()
-    if re.fullmatch(r'[IVXLCDM]{1,16}(?:/[IVXLCDM]{1,16})?',roman,re.A) and (token.isupper() or rest or any(c in '.:-/)' for c in token)):
+    if re.fullmatch(r'[IVXLCDM]{1,16}(?:/[IVXLCDM]{1,16})?',roman,re.A) and (token.isupper() or _caption(rest) or any(c in '.:-/)' for c in token)):
         prose=rest[2:] if token=='D' and rest.startswith('- ') else rest
         if token in ('I','D') and not _caption(prose):return False
         return True
