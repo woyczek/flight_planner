@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Connecting flight plans read from the printed text: the author’s further fix is taken in with his counterexamples** (AeroDB, case K1418) — nothing calls this reading, nothing changes for the pilot; cases where plans get the wrong airport or a row is lost are written in the contract and must be closed before any branching.
 - Fix aip_connecting_plans: reject unsupported complete heading shapes before scope inheritance, retain ordinary lists and wrapped word/year notes, accept explicit DCT expressions without invented column labels, and reject Unicode line/paragraph separators. Invented counterexamples retain the unresolved-condition refusal.
 - **Subsections published NIL followed by prose: the author’s further fix is taken in with his counterexamples** (AeroDB, case K1417) — nothing calls this reading, nothing changes for the pilot; cases still read wrong or refused without reason are written in the contract.
 - Fix aip_mixed_sections: refuse a missing clause stop and unsupported numeric/Roman scopes, retain decimal sentences and printed quantity/date/list continuations, and reject Unicode line/paragraph separators before splitting. Restore the missing-stop refusal proof and add the owner counterexamples.

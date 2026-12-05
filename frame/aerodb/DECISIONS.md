@@ -5382,3 +5382,10 @@ Q-0250 is the point row damaged in its name, lost without a word; Q-0251 the dat
 - `tools/aip_mixed_sections.py` and his three test files, byte for byte, with his SPEC changes and CHANGELOG line. Nothing registers or calls the reader.
 - **K1417 runs his new file too**, and its title follows his changed expectation: a clause marker without its last stop refuses again. Our note under his section is rewritten for the code as it is now.
 - **Read by direct calls on invented lines, the module before the fix against the module after it**: every form named before is closed. Two new edges: a new part written with another number than 3 in small letters, or with a number above 32, is kept inside the clause above where it refused; ordinary lines beginning with « CIV », « MIL », « I », a range or « 24-hour » now refuse the whole reading. Both are written under his section and given to the author. The code is not touched.
+
+## 5 December 2026 — the author’s further fix of the textual connecting plans is taken in (case K1418)
+
+- `tools/aip_connecting_plans.py` and `tests/test_connecting_text_scope.py`, byte for byte, with his SPEC changes and CHANGELOG line. Nothing registers or calls the reader.
+- **K1418 runs his new file too.** K1411, our bounds case, needs no change: its hostile lines read as before. Our note under his section is rewritten for the code as it is now.
+- **Read by direct calls on invented text, the module before the fix against the module after it**: the second headings named before now refuse, lists and wrapped notes closed by a word, a year or a punctuation read, the spaced « DCT » reads without a label, the Unicode separators refuse; 30000 invented bodies gave only readings and closed refusals.
+- **Two new edges give wrong or lost facts**, both refused before this fix: some second headings now leave the airport above to the plans below; a plan row with one label that leaves its condition open is moved to context without a word. Both are to be closed before any branching. They are written under his section with the new refusals of sound text, and given to the author. The code is not touched.
