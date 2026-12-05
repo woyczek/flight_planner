@@ -83,7 +83,11 @@ what is missing is said in the Result step, never blocking.
 - Values as the sheet writes them: the date by the frame's writer (`fmtDateZ` in the language, without the time, « 04/12/2026 »;
   an unreadable date as written); the fuel and the freight **followed by their unit** (« FOB départ 12 000 kg »; thousands by
   `toLocaleString` of the language; no « Unité » line; without a unit, the number alone); the other numbers as written. One label
-  width for the whole sheet (32 mm): the values of the left column and of the full rows on one vertical.
+  width for the whole sheet (32 mm): the values of the left column and of the full rows on one vertical. A longer label goes to the
+  line in its column (a word that does not fit is broken), never over its value.
+- The head of the screen: « Nouveau CR » and « PDF / Imprimer » never part (one group). On a phone (≤ 760 px) the label of a saved
+  report (« Modification de … ») is alone on its line, the two gestures side by side below; a new report without a number has the
+  two gestures alone (no empty label). On a wider screen, one row as before.
 - The sheet stays until the **first gesture on the page** after printing (pointer or key), not until `afterprint`: Android sends
   it before its preview is drawn. Hidden on screen meanwhile; the next « PDF / Imprimer » replaces it.
 - While the sheet is laid, print media shows **it alone**: whatever neither contains it nor is in it is not drawn (bars, navigation,

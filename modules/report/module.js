@@ -652,6 +652,10 @@ const STYLE = `
 [data-module="report"] .rp-airline [data-crairline-change]{min-height:44px;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer » : un lien, pas un bouton plein, à côté d'une phrase */
 [data-module="report"] .rp-airline a{display:inline-flex;align-items:center;min-height:44px}
 [data-module="report"] .rp-step[hidden]{display:none}
+[data-module="report"] .rp-headbtns{display:flex;flex-wrap:nowrap;gap:8px} /* « Nouveau CR » et « PDF / Imprimer » : deux gestes de même rang ne se séparent pas (SOG-0827) */
+@media (max-width: 760px){ /* au téléphone, le libellé sur sa ligne, les deux gestes dessous ; sur grand écran, une rangée comme avant */
+  [data-module="report"] .rp-head>.f-muted{flex-basis:100%}
+}
 [data-module="report"] .f-steps>[data-todo]::after{content:" · " attr(data-todo);font-weight:400}
 [data-module="report"] .rp-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
 [data-module="report"] .rp-src{margin:0 0 6px;color:var(--sog-muted);font-size:var(--sog-size-xs);overflow-wrap:anywhere} /* provenance du préremplissage, une ligne muette */
@@ -700,7 +704,7 @@ const STYLE = `
   [data-module="report"] .rp-sheet dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2pt 12pt;margin:0}
   [data-module="report"] .rp-sheet dl>div{display:grid;grid-template-columns:32mm minmax(0,1fr);gap:6pt;break-inside:avoid} /* une seule largeur de libellés : les valeurs alignées */
   [data-module="report"] .rp-sheet dl>.rp-full{grid-column:1/-1}
-  [data-module="report"] .rp-sheet dt{font-weight:600}
+  [data-module="report"] .rp-sheet dt{font-weight:600;overflow-wrap:break-word} /* un libellé long passe à la ligne dans sa colonne */
   [data-module="report"] .rp-sheet dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
   [data-module="report"] .rp-sheet table{width:100%;border-collapse:collapse}
   [data-module="report"] .rp-sheet th,[data-module="report"] .rp-sheet td{border:.5pt solid #000;padding:2pt 4pt;text-align:left}
@@ -1075,13 +1079,17 @@ function renderBody() {
     // pas Mission jamais ouvert (famille et série d'un CR neuf prises par défaut) : « à voir » au lieu du ✓
     stepBtn = (i, ok) => `<button type="button" data-step="${i}"${i === step ? ' aria-current="step"' : ''} ${ok ? ' data-done' : ''}${i === 1 && !S.missionSeen ? ` data-todo="${esc(tt(TX.toSee))}"` : ''}>${i + 1} ${esc(tt(TX.steps[i]))}</button>`,
     done = progress(),
+    // la tête : « Modification de … » d'un CR enregistré, le numéro seul d'un CR qui en a un, rien sinon (pas de libellé vide)
+    head = S.path ? tt(TX.editing, {
+      id: m.metadata.missionId
+    }) : m.metadata.missionId || '',
     site = Site.recordPage(S.ctx.airline || {}),
     flightFields = [FIELDS.date, FIELDS.registration, FIELDS.type, FIELDS.callsign, FIELDS.dep, FIELDS.arr],
     timeFields = [FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing, FIELDS.shutdown];
   S.body.innerHTML = `
-    <div class="f-row" style="margin-bottom:8px"><span class="f-muted">${S.path ? esc(tt(TX.editing, { id: m.metadata.missionId })) : esc(m.metadata.missionId || '')}</span>
-      <button type="button" data-do="new">${esc(tt(TX.newReport))}</button>
-      <button type="button" data-do="print">${esc(tt(TX.print))}</button></div>
+    <div class="f-row rp-head" style="margin-bottom:8px">${head ? `<span class="f-muted">${esc(head)}</span>` : ''}
+      <span class="rp-headbtns"><button type="button" data-do="new">${esc(tt(TX.newReport))}</button>
+      <button type="button" data-do="print">${esc(tt(TX.print))}</button></span></div>
     <nav class="f-steps">${[0, 1, 2].map(i => stepBtn(i, done[i])).join('')}</nav>
     <div class="f-cols">
       <section class="rp-step" data-s="0"${step === 0 ? '' : ' hidden'}>

@@ -13,7 +13,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Report: « PDF / Imprimer »** (SOG-0827, case G23; `modules/report/module.js`) — the browser's print of the report alone: the three
   steps with their filled fields, A4 portrait, black on white in every design, nothing downloaded. The heading says the company
   (« Compte rendu pour {a} ») and the number, or « Brouillon »; the date is written by the frame (« 04/12/2026 »); fuel and freight
-  are followed by their unit; one label column; the sheet stays until the next gesture (Android's early `afterprint`).
+  are followed by their unit; one label column; the sheet stays until the next gesture (Android's early `afterprint`). On a phone the
+  head says « Modification de … » on its own line, « Nouveau CR » and « PDF / Imprimer » side by side below.
 - **My reports: a hue only when the state says something** (SOG-0699, case A432; `frame/help/signaler.js`): « Sans fiche » is neutral, « à vérifier » (yellow, new) and « repris » mark the pilots' reports on the workstation, « non envoyé » stays yellow only where it waits for a gesture; blue, green and red unchanged.
 - **On a phone, a launcher that disappears is said in words** (SOG-0692, case A428; `frame/app.js`): one note « Lanceur injoignable » at the departure (never at each look), « Le lanceur répond de nouveau. » at its return; the dot of ⚙ keeps the lasting state; a wide screen is unchanged (the synchronisation button already says it).
 - **My reports: the thumbnail is a real button, the picture never larger than it is** (SOG-0689, the ergonomist's reading, case A429): a thin border, the hand, the focus ring, the name « Agrandir la photo » (four languages); a picture smaller than the window keeps its size, centred.
