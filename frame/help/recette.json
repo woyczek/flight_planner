@@ -7553,20 +7553,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0304",
-   "fiche": "",
-   "app": "",
-   "question": "Les quatre lecteurs (sections mixtes, plans, colonnes, points compacts) : comment arrêter de corriger les corrections ? Le 05/12, chaque fix a fermé les formes nommées et en a rouvert d'autres (mixed : Q-0275 → Q-0279 → Q-0288 → Q-0294 ; compacts : Q-0273 → Q-0285 → Q-0301) ; 52 remarques ouvertes. Aucun de ces lecteurs n'a d'appelant.",
-   "context": "Corpus figé + liste fermée : AeroDB verse toutes les formes déjà nommées (Q-0221 à Q-0303), avec leur verdict attendu, dans un fichier d'essais de ton dépôt ; un fix qui en rouvre une est rouge chez toi avant de nous arriver. Les titres se reconnaissent par une liste fermée (ce qui n'est pas reconnu fait refuser), pas par une liste d'exceptions. AeroDB ne cherche plus de formes neuves, sauf faits faux sur une page vraisemblable. Geler : plus aucun fix sur ces quatre lecteurs tant qu'aucun écran ne les appelle ; les lignes restent ouvertes. Continuer : chaque fix rejoué, chaque forme neuve écrite ici.",
-   "options": [
-    "Corpus figé + liste fermée (recommandé)",
-    "Geler les quatre lecteurs",
-    "Continuer comme aujourd'hui"
-   ],
-   "since": "2026-12-05",
-   "state": "todo"
-  },
-  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
