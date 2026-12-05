@@ -7930,144 +7930,198 @@
    "file": "tools/airnav_eaip.py (parse_enr44)",
    "question": "Ta correction f8723d6d7 borne LAT et LONG. Il reste le libellé de remarque de parse_enr44 (ligne 92) : quand chaque class=\"Designated-point\" est suivi de « > » sans « < » dans la ligne, la lecture prend 0,36 s par ligne de 63 900 signes, 21,8 s mesurées sur une page de 4 Mo (page inventée).",
    "closes": "Un commit fix qui borne aussi ce libellé, par exemple [^>]{0,256}>([^<]{0,400})< (0,3 s sur la même page), ou qui refuse une remarque trop longue plutôt que de la perdre : à toi de choisir.",
-   "state": "todo",
-   "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
+   "state": "taken",
+   "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:24Z"
   },
   {
    "id": "Q-0236",
    "file": "tools/aip_connecting_columns.py",
    "question": "Depuis ton fix 0352cfc93 : un titre dont la première ligne ne porte que les codes OACI (libellés repliés dessous, permis sur quatre lignes par la SPEC) n'est plus lu. Seul sur la page, il est refusé ; avec un autre titre sur la page, la lecture rend 1 tableau et 3 plans au lieu de 2 et 6, et l'autre tableau passe en contexte sans refus.",
    "closes": "Un commit fix où ce titre se lit comme avant 0352cfc93 (2 tableaux, 6 plans).",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:25Z"
   },
   {
    "id": "Q-0237",
    "file": "tools/aip_connecting_columns.py",
    "question": "Depuis ton fix 0352cfc93 : dernier trait perdu et rangée orpheline dont les mots n'ont pas la forme d'un point (plan ouvert par « (condition) » sous des libellés fusionnés, libellé à note collée « ZENAC(1) ») : le plan passe en contexte sans refus (avant : refus). Les mêmes rangées, trait présent, se lisent bien.",
    "closes": "Un commit fix où toute rangée orpheline sous un trait perdu fait refuser le plan, quelle que soit sa forme.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:26Z"
   },
   {
    "id": "Q-0238",
    "file": "tools/aip_connecting_columns.py",
    "question": "Depuis ton fix 0352cfc93 : une note sous un tableau dont un mot en capitales de 2 à 5 lettres, pas le premier, tombe sur une colonne (« ATC ») fait refuser toute la lecture (avant : lue).",
    "closes": "Un commit fix où une note sous le tableau reste du contexte, même si un de ses mots tombe sur une colonne.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:27Z"
   },
   {
    "id": "Q-0239",
    "file": "tools/aip_connecting_columns.py",
    "question": "Une note qui nomme un aéroport suivi de Arrival, Departure, SID, STAR ou FRA fait refuser toute la lecture (comme avant ton fix 0352cfc93).",
    "closes": "Un commit fix qui reconnaît un titre par sa forme complète, pas par ces mots dans une note.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:30Z"
   },
   {
    "id": "Q-0240",
    "file": "tools/aip_mixed_sections.py",
    "question": "Après ton fix 6da6f1c61, d'autres formes de titre inconnu sont encore avalées par la clause 2.1 : « 3) Other », « 3- Other », « III. Other », « 3. 3D… » (titre qui commence par un chiffre), « 3 Hours of… » (sans point, premier mot dans la liste des unités), « 3. » seul avec le titre à la ligne.",
    "closes": "Un commit fix où aucun titre inconnu n'est avalé, quelle que soit sa forme.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:29Z"
   },
   {
    "id": "Q-0241",
    "file": "tools/aip_mixed_sections.py",
    "question": "Une ligne de suite qui commence par un nombre décimal finissant une phrase (« 121.500. », « 5.5. An… ») fait toujours refuser toute la lecture.",
    "closes": "Un commit fix où ce décimal en fin de phrase est gardé comme les autres.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:30Z"
   },
   {
    "id": "Q-0242",
    "file": "tools/aip_mixed_sections.py",
    "question": "Depuis ton fix 6da6f1c61 : une ligne de suite qui commence par un entier suivi d'un mot hors de ta liste fait refuser toute la lecture (avant : gardée) — « 5000 feet », « 90 degrees », « 1000 AMSL », « 2 aircraft », « 10 000 FT », « 26 June 2030 » (seuls JAN à DEC sont connus, la SPEC dit « noms de mois publiés »), « 1. » en première ligne d'une liste.",
    "closes": "Un commit fix où ces lignes de suite sont gardées.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:32Z"
   },
   {
    "id": "Q-0244",
    "file": "tools/aip_connecting_plans.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix 528fae916 : un second titre non pris en charge dont aucune ligne ne commence par un code OACI suivi de SID, Departure, Arrival, STAR, Initial ou FRA (« ZBBB Dep. Route Final Waypoint … », un titre replié avec un mot mal imprimé, un titre qui commence par « SID ») n'arrête plus la lecture : tous les plans dessous reçoivent l'aéroport du tableau du dessus. Avant : refus. Ta SPEC dit que ce cas refuse encore.",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture.",
-   "state": "todo",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+   "state": "taken",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:32Z"
   },
   {
    "id": "Q-0245",
    "file": "tools/aip_connecting_plans.py",
    "question": "Depuis ton fix 528fae916 : une liste hors parenthèses (« a) … », « 1) … ») fait refuser toute la lecture (avant : lue).",
    "closes": "Un commit fix où une liste hors parenthèses reste du contexte.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:33Z"
   },
   {
    "id": "Q-0246",
    "file": "tools/aip_connecting_plans.py",
    "question": "Depuis ton fix 528fae916 : une note repliée dont la dernière ligne est un seul mot ou une année, ou dont la parenthèse fermante est suivie d'autre chose qu'un point (« ); »), et une ligne qui commence par un mot en capitales (« ATC may (when … ») dont la parenthèse ferme plus bas, font refuser toute la lecture (avant : lues).",
    "closes": "Un commit fix où ces notes se lisent comme avant.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:34Z"
   },
   {
    "id": "Q-0247",
    "file": "tools/aip_connecting_plans.py",
    "question": "Une rangée DCT espacée sans libellé devant (« ZENAA - DCT - ZENAC ») reste non lue (row-labels), alors que aip_connecting_path.read lit la même expression.",
    "closes": "Un commit fix où les deux fichiers lisent la même forme de DCT, avec ou sans libellé.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:36Z"
   },
   {
    "id": "Q-0248",
    "file": "tools/aip_connecting_plans.py et tools/aip_mixed_sections.py",
    "question": "U+2028 et U+2029 (séparateurs de ligne et de paragraphe) coupent toujours une ligne sans refus, alors que ta SPEC dit la limite indépendante du vocabulaire de splitlines.",
    "closes": "Un commit fix qui les refuse comme les autres séparateurs non pris en charge.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:36Z"
   },
   {
    "id": "Q-0249",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix 0352cfc93 : un second titre non pris en charge (« ZAAB Connecting Point | ZAAB Initial Point | Flight Plan », ou sans code, « Other Connecting Point … ») n'est plus refusé. Collé au tableau (4 pt), ses lignes deviennent des plans de l'aéroport du dessus ; éloigné (80 pt), elles disparaissent en contexte et la lecture réussit. Cause : les deux « return None » ajoutés dans _header. Avant : refus.",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, collé ou éloigné du tableau.",
-   "state": "todo",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+   "state": "taken",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:37Z"
   },
   {
    "id": "Q-0250",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (« ZENAA, 230000N… », une puce, un tiret collé, une lettre accentuée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste.",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (virgule, point, tiret ou barre collés au nom comme « ZENAA, 230000N… », une puce, des parenthèses, une espace dans le nom, une lettre accentuée, une marque collée, un nom réduit à une lettre ; une lettre en trop ou manquante est, elle, refusée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste.",
    "closes": "Un commit fix où une ligne de point abîmée fait refuser la lecture, ou est comptée.",
-   "state": "todo",
-   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant)."
+   "state": "taken",
+   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:38Z"
   },
   {
    "id": "Q-0251",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84.",
    "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture.",
-   "state": "todo",
-   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant)."
+   "state": "taken",
+   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:40Z"
   },
   {
    "id": "Q-0252",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "Refus à tort : une note qui commence par un mot de cinq majuscules (« BELOW… ») ou par « Datum », et toute ligne au-dessus des colonnes d'une page suivante, titre répété compris, font refuser toute la lecture.",
    "closes": "Un commit fix où ces lignes restent du contexte.",
-   "state": "todo",
-   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:40Z"
   },
   {
    "id": "Q-0253",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "Chaque point recopie tout le contexte du document : sur des pages inventées de 40 points, 40 pages se lisent (15,4 millions de caractères), 41 sont refusées.",
    "closes": "Un commit fix où le contexte d'un point se limite à ce qui le concerne.",
-   "state": "todo",
-   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T15:10:41Z"
   }
  ],
  "paths": {
