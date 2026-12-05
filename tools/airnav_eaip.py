@@ -89,8 +89,12 @@ def parse_enr44(page):
         la, lo = dms(lat.group(1)) if lat else None, dms(lon.group(1)) if lon else None
         if la is None or lo is None:
             continue
-        rem = re.search(r'class="Designated-point"[^>]*>([^<]*)<', row)
-        out.append({'id': pid, 'lat': la, 'lon': lo, 'remarks': re.sub(r'\s+', ' ', htmllib.unescape(rem.group(1))).strip() if rem else ''})
+        remark = ''
+        for marker in re.finditer(r'class="Designated-point"', row):
+            rem = re.match(r'[^<>]{0,256}>([^<]{0,400})<', row[marker.end():marker.end()+659])
+            if rem is None:raise ValueError('ENR 4.4 remark bound or markup')
+            if not remark:remark = re.sub(r'\s+', ' ', htmllib.unescape(rem.group(1))).strip()
+        out.append({'id': pid, 'lat': la, 'lon': lo, 'remarks': remark})
     return out
 
 
