@@ -33,7 +33,7 @@ Rules covered
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
   * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
     the bounds of that input, the cost of a hostile line and the imports of the two modules.
-  * K1416 the author’s counterexamples of the connecting columns, K1417 those of the mixed subsections (his two fixes of 5 December).
+  * K1416 the author’s counterexamples of the connecting columns, K1417 those of the mixed subsections, K1418 those of the textual connecting plans (his three fixes of 5 December).
   * K1412 to K1414 the author’s files of the positioned rows, of the connecting columns and of the mixed subsections (nothing registers or calls them); K1415, a case of ours, holds
     the cost of a full page and of an oversized cell, the largest input of line ends and the imports of the three modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
@@ -574,7 +574,7 @@ def ka_connecting_plans(c):
 
 
 @case('K1411', 'Connecting-plan reader of the author: its input is bounded (characters, pages, raw lines, length of a line), a hostile line of 400 characters repeated over eight pages is read as unread rows in a short time, '
-      'and the two modules import nothing that could open a file or a network', 'K', static=True, tags=('author-tests',),
+      'a row that leaves a parenthesis open refuses the reading as fast, and the two modules import nothing that could open a file or a network', 'K', static=True, tags=('author-tests',),
       rule='the relay, 5 December 2026 (lot of the author): « Vérifie les bornes : taille d’entrée, nombre de lignes, longueur de ligne, pire cas d’une ligne »; SPEC § 5 octies, « Supplemental ENR connecting-plan tables »; invented data only')
 def ka_connecting_bounds(c):
     import ast
@@ -603,7 +603,7 @@ def ka_connecting_bounds(c):
     why = read(['\n' * 200000] * 40)[0]
     c.eq((why, time.monotonic() - started < 10), ('too-many-objects', True), 'the largest input made of line ends only is refused in a short time', what='largest')
     c.eq([read([page(1, heading + ['x' * n])])[0] for n in (400, 401)], ['', 'bad-values'], 'a line of 400 characters is read, one of 401 refuses the reading', what='length')
-    shapes = {'parentheses never closed': 'ZENAA ' + '(' * 394, 'hyphens spaced apart': ('ZENAA ZENAB ZENAA' + ' -' * 200)[:399], 'short items to the end': ('ZENAA ' + 'ZA-' * 140)[:399] + 'Z',
+    shapes = {'parentheses opened and closed': 'ZENAA ' + '()' * 197, 'hyphens spaced apart': ('ZENAA ZENAB ZENAA' + ' -' * 200)[:399], 'short items to the end': ('ZENAA ' + 'ZA-' * 140)[:399] + 'Z',
               'words without a plan': ('ZENAA ' * 70)[:399], 'one long token': 'ZENAA ' + 'A' * 394}
     for name, line in shapes.items():
         texts = [page(n, heading + [line] * 497) for n in range(1, 9)]
@@ -612,6 +612,10 @@ def ka_connecting_bounds(c):
         spent = time.monotonic() - started
         c.eq((why, out and (len(out['unread']), len(out['plans']))), ('', (3976, 0)), '3976 rows of this shape: each one is an unread row, none a plan', what=name)
         c.ok(spent < 15, '%.1f s' % spent, 'under 15 s', 'a hostile line does not cost more than its length', what=name)
+    texts = [page(n, heading + ['ZENAA ' + '(' * 394] * 497) for n in range(1, 9)]
+    started = time.monotonic()
+    why = read(texts)[0]
+    c.eq((why, time.monotonic() - started < 15), ('bad-values', True), 'since the author’s fix of 5 December a row that leaves a parenthesis open refuses the reading, in a short time', what='parentheses never closed')
     allowed = {'aip_connecting_path': {'re', 'aip_fact_encoding'}, 'aip_connecting_plans': {'re', 'unicodedata', 'aip', 'aip.common', 'aip_connecting_path', 'aip_fact_budget', 'aip_fact_encoding'}}
     for name, expected in allowed.items():
         found = set()
@@ -733,3 +737,10 @@ def ka_columns_edges(c):
       rule='SPEC § 5 octies, « Subsection headings and literal numeric prose »; the author’s unittest file is taken as it is; invented data only')
 def ka_mixed_edges(c):
     run(c, 'test_mixed_section_edges.py', 5)
+
+
+@case('K1418', 'Author tests, as written: the counterexamples of the textual connecting plans — a condition left open on a row refuses the page, a list mark cannot close a wrapped note, prose ending in « Flight Plan » stays context, '
+      'a spaced « DCT » keeps the first point in the expression, every C1 control refused in a page and in the profile words (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      rule='SPEC § 5 octies, « Textual connecting-plan note and token boundaries »; the author’s unittest file is taken as it is; invented data only')
+def ka_connecting_text_edges(c):
+    run(c, 'test_connecting_text_edges.py', 7)

@@ -5351,3 +5351,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **K1414 keeps his file and its 28 tests, with one expectation fewer, withdrawn by him**: a marker « 2.2 » without its last stop was a refusal and is now prose of the clause above; K1417 asserts the new reading. Our K1415 is unchanged by this fix.
 - **Read by direct calls on invented text, the module before the fix against the module after it**: the headings « 3. Other … », with a letter outside ASCII, without a stop, with a colon or a bracket, now refuse; wrapped lines beginning with a decimal followed by a word are kept; 20000 invented bodies gave only readings and closed refusals; U+0085, a vertical tab, a form feed and U+001C to U+001E, each read as a line end before, now refuse.
 - **What remains, and what is new**, is written under his SPEC section and given to the author. The code is not touched.
+
+## 5 December 2026 — the author’s fix of the textual connecting plans is taken in (case K1418)
+
+- `tools/aip_connecting_plans.py` and `tests/test_connecting_text_edges.py`, byte for byte, with his SPEC changes. Nothing registers or calls the reader.
+- **K1411, our bounds case, follows one changed behaviour**: eight pages of rows that leave a parenthesis open were 3976 unread rows and are now a refusal, which the case asserts with the same time limit; the cost of 3976 rows full of parentheses is still measured, with rows that close them. Nothing else of the case changes.
+- **Read by direct calls on invented text, the module before the fix against the module after it**: a condition opened on a row and closed later refuses; a list mark inside a wrapped note refuses; prose ending in « Flight Plan » is context; a spaced « DCT » after a label is read as a plan; the 32 C1 controls refuse in a page and in a profile word; 20000 invented bodies gave only readings and closed refusals.
+- **One new edge gives wrong facts**: an unsupported second heading that does not begin with a code and its role no longer refuses, and the plans below it carry the airport above. It is written under his SPEC section with the new refusals, and given to the author. The code is not touched.
+- The line of `tools/aip_connecting_plans.py` in the domains now names K1416 too, missed when that case was written.
