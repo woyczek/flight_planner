@@ -737,12 +737,14 @@ def ka_columns_edges(c):
 
 
 @case('K1417', 'Author tests, as written: the counterexamples of the mixed subsections — a new numbered title refused whatever its letters, a wrapped line beginning with a frequency, a distance, a time or a date kept as printed, '
-      'a clause marker without its last stop refused as ambiguous, a malformed dotted marker refused, ambiguous new scopes refused while quantities, dates and a first list mark stay as printed, C1 controls and the Unicode line separators refused before the text is cut into lines, a number-led line refused by default whatever its number or case, the traffic terms, bare list marks, ranges, scales and duration compounds kept (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      'a clause marker without its last stop refused as ambiguous, a malformed dotted marker refused, ambiguous new scopes refused while quantities, dates and a first list mark stay as printed, C1 controls and the Unicode line separators refused before the text is cut into lines, a number-led line refused by default whatever its number or case, the traffic terms, bare list marks, ranges, scales and duration compounds kept, decimals with a comma, units joined or in any case and ordinal dates kept, a title refused after a list mark or on the line that follows a bare marker (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
       rule='SPEC § 5 octies, « Subsection headings and literal numeric prose »; the author’s unittest file is taken as it is; invented data only')
 def ka_mixed_edges(c):
     run(c, 'test_mixed_section_edges.py', 5)
     run(c, 'test_mixed_scope_followup.py', 3)
     run(c, 'test_mixed_number_scopes.py', 4)
+    run(c, 'test_mixed_literal_headings.py', 6)
+    run(c, 'test_mixed_list_captions.py', 3)
 
 
 @case('K1418', 'Author tests, as written: the counterexamples of the textual connecting plans — a condition left open on a row refuses the page, a list mark cannot close a wrapped note, prose ending in « Flight Plan » stays context, '

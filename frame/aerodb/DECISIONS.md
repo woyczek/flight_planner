@@ -5480,3 +5480,12 @@ Carried by the relay.
 - **Shared functions**: `identify`, `_heading_like`, `_clauses`, `_plan_like`, `_prose`, `_note_line`, `_balance`, and what they call. Every change of them goes back to Sécurisation, with a replay on the columns. This widens the list of three functions written before.
 - **A first caller of the connecting columns waits for Q-0261, Q-0269, Q-0276 and Q-0274 (an orphan row lost without a refusal) to be closed**; Sécurisation will then replay the twenty-two headings of Q-0255. This is the condition as it now stands for that caller.
 - The two later fixes held out, written above (Q-0275, Q-0273), do not mount.
+
+## 5 December 2026 — the author’s two further fixes of the mixed subsections are taken in on a branch apart (case K1417)
+
+- `tools/aip_mixed_sections.py`, `tests/test_mixed_literal_headings.py` and `tests/test_mixed_list_captions.py`, byte for byte, with his SPEC changes and CHANGELOG lines: his `f432b47e0` (the rebased `41d86c705`, tools `f73315b6b634`) and `1eeae9aa9` (tools `952895531e58`). His EAIP working documents stay out. Nothing registers or calls the reader.
+- **The fix of the compact points that lies under them in his tree is not taken**: the reader, every module it imports directly or not and the fixtures of his tests are the same files as on this branch.
+- This branch stands on the head frozen for the train (`2ce4166f9`), which is not touched.
+- **K1417 runs both new files** and its title says what they add. K1415, our bounds case, needs no change: the imports are the same and, by direct calls, its inputs of line ends are refused as before.
+- **Replay by direct calls on invented lines**: the lines named in Q-0265 and Q-0267 and the titles first printed in Q-0275 are as those questions ask; the titles Sécurisation has added to Q-0275 since this fix are all still kept inside the clause above, as they say, so Q-0275 is not met; the titles named in Q-0266 refuse; Q-0254 is not met, the eight lines Sécurisation named last in it being all still kept inside the clause above. **The two fixes also keep inside a clause titles and damaged markers that the lot of the train refuses, and refuse ordinary lines it reads.** All is written under his section and given to the author. The code is not touched.
+- The condition of Sécurisation on this reader stands: no caller and no line of a table that leads to it while Q-0254 and Q-0266 are open. These tools go to Sécurisation before any train.
