@@ -5389,3 +5389,10 @@ Q-0250 is the point row damaged in its name, lost without a word; Q-0251 the dat
 - **K1418 runs his new file too.** K1411, our bounds case, needs no change: its hostile lines read as before. Our note under his section is rewritten for the code as it is now.
 - **Read by direct calls on invented text, the module before the fix against the module after it**: the second headings named before now refuse, lists and wrapped notes closed by a word, a year or a punctuation read, the spaced « DCT » reads without a label, the Unicode separators refuse; 30000 invented bodies gave only readings and closed refusals.
 - **Two new edges give wrong or lost facts**, both refused before this fix: some second headings now leave the airport above to the plans below; a plan row with one label that leaves its condition open is moved to context without a word. Both are to be closed before any branching. They are written under his section with the new refusals of sound text, and given to the author. The code is not touched.
+
+## 5 December 2026 — the author’s fix of the physical connecting tables is taken in (case K1416)
+
+- `tools/aip_connecting_columns.py` and `tests/test_connecting_columns_scope.py`, byte for byte, with his SPEC changes and CHANGELOG line. Nothing registers or calls the reader.
+- **K1416 runs his new file too.** K1415, our bounds case, needs no change: its pages read as before and the imports are the same. Our note under his section is rewritten for the code as it is now.
+- **Read by direct calls on invented words and rules, the module before the fix against the module after it**: the two headings of the finding now refuse; 6000 invented pages gave only readings and closed refusals.
+- **A serious edge gives wrong or lost facts**, refused before this fix: other unsupported second headings (no plan column title, « FPL », capitals, abbreviated labels) now give their rows to the airport above or drop them. To be closed before any branching. Written under his section with the new refusals of sound text, and given to the author. The code is not touched.

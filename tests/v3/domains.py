@@ -174,6 +174,7 @@ RULES = [
     ('tests/test_aip_word_rows.py', ['K1412'], 'Author tests taken as they are'),
     ('tests/test_aip_connecting_columns.py', ['K1413'], 'Author tests taken as they are'),
     ('tests/test_connecting_columns_edges.py', ['K1416'], 'Author tests taken as they are'),
+    ('tests/test_connecting_columns_scope.py', ['K1416'], 'Author tests taken as they are'),
     ('tests/test_aip_mixed_sections.py', ['K1414'], 'Author tests taken as they are'),
     ('tests/test_mixed_section_edges.py', ['K1417'], 'Author tests taken as they are'),
     ('tests/test_mixed_scope_followup.py', ['K1417'], 'Author tests taken as they are'),
