@@ -360,3 +360,7 @@
   quarter of the duration (± 5 min), the entry of the refuelling at 0.45 (± 5 min), the contact ten minutes after it (± 2 min), rounded to
   five minutes — starting values, every one changed afterwards in the workshop. No « Arrivée prévue » (Q1 (b)), teams « Équipe A »… (Q2 (a)),
   no memory of the session (Q3 (b)). « Poser » writes no file.
+- **05 Dec 2026 — the bound of `timing.estimated_flight_min`** (SOG-0664; the relay's decision under the rule of the files of data/: no
+  review by the security session). An integer of minutes from 1 to 1440 (`DURATION_MIN`, editor.js), at the reading as at the writing;
+  anything else (0, 1441, the text « 45 », 45.5, a huge number) is not read, and the key leaves at the next writing of the Cadre, even
+  unchanged. No text, no path. `frame/lib/mission.js` already read it through `num()`. Case N305.

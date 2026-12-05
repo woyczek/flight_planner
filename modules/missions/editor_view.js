@@ -652,6 +652,7 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] .ms-skel>p{margin:0}
 [data-module="missions"] .ms-skel .f-field{margin:0}
 [data-module="missions"] .ms-skelradios{display:flex;flex-wrap:wrap;gap:0 18px}
+[data-module="missions"] .ms-atbody .f-row.ms-cadrepair>.f-field{flex:1 1 14em;min-width:0} /* SOG-0664 (l'ergonome, 05/12) : « Théâtre » et « Durée estimée » jamais rognés ; empilés s'ils ne tiennent pas côte à côte */
 [data-module="missions"] .ms-skelradios>label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0}
 [data-module="missions"] .ms-skelsays{border-left:3px solid var(--sog-accent,#1a73e8);padding:2px 0 2px 10px}
 [data-module="missions"] .ms-skelsays>p{margin:0 0 2px;font-weight:600}
@@ -920,7 +921,7 @@ function edCadreHtml(s) {
     <div class="f-row">${field('edfam', TX.edFamily, sel('edfam', edFamilies(s, lang), c.family))}${subs.length ? field('edsub', TX.edSubtype, sel('edsub', subs, c.subtype)) : ''}</div>
     <div class="f-row">${field('edser', TX.edSeries, text('edser', c.series, ` inputmode="numeric" maxlength="5"${e.regSeries ? ` placeholder="${esc(e.regSeries)}"` : ''}`), idHint ? '' : seriesHint)}${field('edid', TX.edId, text('edid', c.id, ' maxlength="5" autocapitalize="characters"'), idHint)}</div>
     ${field('edtitle', TX.edTitle, text('edtitle', c.title, ' maxlength="200"'))}
-    <div class="f-row">${field('edth', TX.edTheatre, sel('edth', theatres.map(t => ({ code: t, label: t })), c.theatre))}${field('edest', EDTX.skDuration, edDurSelect(s, 'edest', c.duration))}</div>
+    <div class="f-row ms-cadrepair">${field('edth', TX.edTheatre, sel('edth', theatres.map(t => ({ code: t, label: t })), c.theatre))}${field('edest', EDTX.skDuration, edDurSelect(s, 'edest', c.duration))}</div>
     ${FV.orderHtml(s, FLOW_H)}
 `;
 }
@@ -1886,7 +1887,13 @@ function edSkelPose(s) {
   if (p.route) e.route = p.route;
   edUndoClear(e);
   const posed = edDoc(e);
+  SKEL_NOTE = null;
   draw(s);
+  SKEL_NOTE = {
+    s,
+    e,
+    posed
+  };
   s.ctx.notify?.(s.tt(EDTX.skPosed), 'ok', {
     key: 'missions-skeleton',
     ms: 10000,
@@ -1903,6 +1910,7 @@ function edSkelPose(s) {
 /** « Annuler » de la note « Squelette posé. » : la mission redevient vide et le groupe revient, ouvert. Rien si l'atelier a changé (une
  *  autre mission, l'atelier fermé) ou si la mission n'est plus celle que le squelette a posée (une retouche depuis est à l'auteur). */
 function edSkelUndo(s, e, prev, posed) {
+  SKEL_NOTE = null;
   if (state() !== s || s.ed !== e || !ED.same(edDoc(e), posed)) return;
   Object.assign(e, structuredClone(prev), {
     step: 'skel',
@@ -1913,6 +1921,18 @@ function edSkelUndo(s, e, prev, posed) {
   e.route = prev.route;
   edUndoClear(e);
   draw(s);
+}
+
+/** SOG-0664 : la note « Squelette posé. » en vie — { s, e, posed } ; null sans note. */
+let SKEL_NOTE = null;
+
+/** SOG-0664 (l'ergonome, 05/12) : « Annuler » ne refuse jamais en silence — la note part dès que la mission n'est plus celle que le squelette a
+ *  posée (la première retouche), ou que l'atelier a changé ou s'est fermé. Appelé à chaque rafraîchissement et après chaque dessin. */
+function edSkelNoteCheck(s) {
+  const n = SKEL_NOTE;
+  if (!n || (s && state() === n.s && n.s.ed === n.e && ED.same(edDoc(n.e), n.posed))) return;
+  SKEL_NOTE = null;
+  n.s.ctx.dismissNote?.('missions-skeleton');
 }
 
 /** SOG-0508 : la fenêtre des briques en vie — { s, el, sig, pool, fresh, off } ; une à la fois, posée dans document.body (kwSync). */
@@ -3602,6 +3622,7 @@ function edCadreSet(s, key, value) {
  *  effet la seconde. */
 export function edAfter(s) {
   try {
+    edSkelNoteCheck(s); // SOG-0664 : la note du squelette part à la première retouche
     if (!s) { // au démontage : la carte en vie, quelle qu'elle soit, et le champ de terrain (SOG-0465) ; le brouillon, une dernière fois
       const live = DRAFT_LIVE;
       DRAFT_LIVE = null;
@@ -4659,6 +4680,7 @@ function edItinOk(s, doc) {
 }
 
 function edRefresh(s) {
+  edSkelNoteCheck(s); // SOG-0664 : la note du squelette part à la première retouche
   const e = s.ed,
     doc = edDoc(e),
     q = sel => s.el.querySelector(sel);
