@@ -7950,6 +7950,54 @@
    "closes": "Un commit fix qui refuse la catégorie Cc comme les lecteurs AIXM.",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0230",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Un second titre à moins de 12 unités sous le trait haut du premier fait planter la lecture (IndexError) au lieu de la refuser proprement.",
+   "closes": "Un commit fix où ce cas finit en refus (Refusal), jamais en exception.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0231",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Si le trait de fermeture manque et qu'une marque est à gauche des colonnes sur la rangée orpheline, le plan passe en contexte sans refus, contrairement à la SPEC.",
+   "closes": "Un commit fix où cette rangée orpheline fait refuser le plan.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0232",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Même perte quand la rangée orpheline est à moins de 12 unités au-dessus du titre suivant : le plan passe sans refus.",
+   "closes": "Un commit fix où la rangée orpheline proche du titre suivant fait refuser le plan.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0233",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Une phrase qui finit par « Flight Plan » avec un seul « Flight » fait refuser toute la lecture (même défaut que sur les plans de connexion).",
+   "closes": "Un commit fix qui reconnaît l'en-tête par sa forme complète, pas par sa seule fin.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0234",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "Un titre inconnu hors de la forme « N. CAPITALES » (« 3. Other… », un tréma, un deux-points, sans point) est avalé par la dernière clause de la sous-section 2, contrairement à la SPEC.",
+   "closes": "Un commit fix où un titre inconnu arrête la sous-section ou fait refuser la lecture, jamais avalé.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0235",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "Une ligne de suite qui commence par un nombre décimal (fréquence, distance) fait refuser toute la lecture.",
+   "closes": "Un commit fix où une ligne de suite peut commencer par un nombre décimal.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
  ],
  "paths": {
