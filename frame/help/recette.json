@@ -7981,7 +7981,7 @@
   {
    "id": "Q-0251",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84. Après ton fix ec2e1e821 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » refusent ; « Coordinates (ED 50) » seul sur sa ligne est toujours lu comme WGS84. Voir aussi Q-0260.",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84. Après ton fix ec2e1e821 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » refusent ; « Coordinates (ED 50) » seul sur sa ligne est toujours lu comme WGS84. Voir aussi Q-0260. « Geodetic reference datum: ED50 » passe aussi (reproduit par Sécurisation).",
    "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture.",
    "state": "taken",
    "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
