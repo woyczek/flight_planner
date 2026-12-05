@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Connecting tables read from their columns, and subsections published NIL: the author’s readings are taken in with their cost held by a case of ours** (AeroDB, cases K1412 to K1415) — nothing calls them, nothing changes for the pilot.
 - Add pure mixed ENR subsection reading: preserve narrow specifically-designated-route NIL evidence separately from FRA reference/equipment prose. Keep clause/page/line scope, duplicate references and structured unread targets without declaring the whole network empty or activating a requirement. Invented cases prove exact contracts, real bounds and preserved source accounting; no ordinary caller is installed.
 - Add bounded positioned-word rows and a pure physical connecting-table supplement. Read header roles, shared label/condition cells and ordered printed plans; retain every captured word/rule, named unread values and review needs. Reject missing closure, unsupported scope and ambiguous/crossing text. Invented tests prove real page/table/row/cell/text/native/context limits and lossless source accounting. No normal intake or engine is changed. Remove identical SPEC sections duplicated by rebase while preserving upstream security and fixture corrections.
 - **Connecting flight plans: the author’s reading of the printed tables is taken in with its bounds held by a case of ours** (AeroDB, cases K1409 to K1411) — nothing calls it, nothing changes for the pilot.
