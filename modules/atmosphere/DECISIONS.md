@@ -2,6 +2,14 @@
 
 The memory of the V3 atmosphere module: every choice, dated, with its reason. Never rely on chat history.
 
+## 5 December 2026 — in the Details table no data cell wraps; an altitude never leaves its unit
+- **Seen**: at 1 280 in field, the inversion badge cut « 2 500 ft–3 200 » and put « ft » alone on the next line (an old fault, not of SOG-0117).
+- **Rule** (the ergonomist): a bound never leaves its unit; a range « 2 500 ft–3 200 ft » holds on one line; with several inversions the line breaks between two ranges, after the comma, never inside one.
+- **Second reading** (the ergonomist, same day): holding the badge made its column wider and, in cupertino, every wind component broke. Of the seventeen columns only the numeric ones (`f-num`) held. For the whole table: **no data cell wraps** (wind « 280/55 kt », components « -51 / 22D », layers « 100 / 100 / 0 »); short of room the **column titles** take two lines, not the data; a table still too wide **scrolls sideways** in its `f-scroll`.
+- **Done**: each range of the badge is an `.at-range` (`white-space: nowrap`) in `screen_details.js`, the separator « , » stays between them, the only place the badge may break; the cells of the table (`.at-samples td`) are `nowrap`, the badge alone `normal`. `formatLevel` (the frame's, with its plain space before « ft ») is not touched. At 1 280 × 800 on the demonstration: no sideways scroll in standard and field, 28 px in cupertino.
+- **The columns set closer** (the ergonomist's choice on those 28 px: neither words nor units are touched): the `th` and `td` of this table take 4 px of side padding instead of the frame's 6 (68 px over seventeen columns). It is the choice of **this** dense table; no design primitive is made for it.
+- **Tests**: E22 (standard, field, cupertino), red before at 1 280 (field: five altitudes cut from their unit; with the badge rule alone: 6 data cells on two lines in field, 17 in cupertino); at 1 280 in French it also asks that the table does not pass its `f-scroll`. The demonstration holds no place with two inversions under the level: the break between two ranges is checked on a copy of the badge's own markup.
+
 ## 11 November 2026 — the place at a distance is on the rhumb line (SOG-0243)
 - `posAt` (cursor, cut columns, trajectory) now follows the rhumb line of each leg (`rhumbAt` of `frame/lib/geo.js`: a direct is flown by compass, the straight line of the Mercator map,
   the Map's line); the places where the wind is read (`samples`, in `modules/fuel/winds.js`) too. Details and survey: `modules/maps/DECISIONS.md`. Noreg E20.
