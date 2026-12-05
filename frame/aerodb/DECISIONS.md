@@ -5371,7 +5371,7 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 
 Sécurisation accepts the two changes of `tools/` of that delivery (the author’s files, patch-id `5fbfa027221e`; our two lines of the table of the readers, `d48ffa766fe6`), as carried by the relay, on this condition:
 
-- The check of K1421 « no source names them » is neither removed nor widened unless Q-0250 **and** Q-0251 are both closed.
+- The check of K1421 « no source names them » is neither removed nor widened unless Q-0250, Q-0251, Q-0259 **and** Q-0260 are all closed (the last two added by Sécurisation on 5 December 2026, after the fix of the compact points).
 - The first profile that names `compact_designators` or `indexed_point_sections`, even a JSON file alone, goes back to Sécurisation before any train.
 - Remarks and raw sources stay untrusted text for every screen.
 
@@ -5413,3 +5413,17 @@ Sécurisation says yes to the tools of the two fixes of the textual connecting p
 - **The same rule for the mixed subsections (`aip_mixed_sections`) and for the plans, according to the reader a question touches** (Q-0254 for the mixed subsections, Q-0256 for the plans), **and for the connecting columns (`aip_connecting_columns`)**, where Sécurisation named Q-0249 as still reproduced.
 
 What AeroDB adds, which is not Sécurisation’s word. In this lot the two headings written in Q-0249 refuse, by direct calls on invented words, and the acceptance sheet holds it closed; other unsupported second headings of the columns still pass, written as Q-0261. AeroDB holds the rule for the columns while Q-0261 is open, until Sécurisation says otherwise. At this head no table holds these three readers and no module outside the tests imports them, except that the columns import the textual plans (their identification, their heading test, their clauses): a first caller of the columns therefore also leads to the plans, and falls under both rules. The condition written before on `compact_designators` and `indexed_point_sections` is unchanged.
+
+## 5 December 2026 — Sécurisation widens its conditions on the connecting columns and on the compact designated points
+
+Sécurisation says yes to the tools of the author’s fixes of the connecting columns and of the compact designated points (patch-ids `19551228b0c3` and `8f4e272e7078`), confirms its yes on this lot, and states its conditions, carried by the relay:
+
+- **The rule of the connecting columns holds while Q-0261 is open, even though Q-0249 is closed.** No yes to a caller of the columns before.
+- **A first caller of the columns needs Q-0261 closed and the invented headings of Q-0255 refused by the columns, which Sécurisation replays.** Q-0255 still open on the side of the reading of the textual plans (`aip_connecting_plans.read`) does not block by itself. The columns take from the textual plans only `identify`, `_heading_like` and `_clauses`, and any change of these three functions goes back to Sécurisation.
+- **The check of K1421 that no source names the readers moves only once Q-0250, Q-0251, Q-0259 and Q-0260 are closed.** The sentence of the section on the ENR points, which named the first two only, is corrected. The rest of that condition stands: the first profile that names `compact_designators` or `indexed_point_sections`, even as JSON alone, goes back to Sécurisation before any train, and remarks and raw sources stay untrusted text for every screen.
+
+This replaces the stricter reading AeroDB had added to the condition above (a first caller of the columns also leads to the plans and falls under both rules): AeroDB does not keep it. A fact AeroDB adds for the third function named: `identify` is the first result of `_pages`, so AeroDB takes a change of `_pages` as a change of `identify`.
+
+Q-0251 is completed in the acceptance sheet: « Geodetic reference datum: ED50 » passes too. A direct call on an invented page at this lot reads it as WGS84, and « Reference datum: ED50 » the same. The edge written in the contract covers both: a datum worded otherwise than « Datum » or « Geodetic Datum » stays context.
+
+Advice of Sécurisation, taken up by the relay: each fix has reopened a form refused the day before. A case that gathers every form of the questions, old and new, reader by reader, is to be prepared after train 61, as a lot of its own, shown red before, with no expectation relaxed.
