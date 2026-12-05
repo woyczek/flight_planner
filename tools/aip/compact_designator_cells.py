@@ -21,7 +21,8 @@ _START=re.compile(r'^([A-Z]{5})(?: (\*[A-Z]{2}))?(?: (.{0,400}))?$',re.A)
 _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
-_BAD_ROW=re.compile(r'^(?:[A-Za-z0-9]{2,8} (?:\*[A-Z]{2} )?[0-9]{6}|[0-9]{6}(?:[.,][0-9]{1,8})?[NS])',re.A)
+_BAD_ROW=re.compile(r'[0-9]{6}(?:[.,][0-9]{1,8})?[NS]|[0-9]{7}(?:[.,][0-9]{1,8})?[EW]',re.A)
+_DATUM=re.compile(r'^(?:GEODETIC )?DATUM(?: *: *| +)(.{1,400})$',re.I|re.A)
 _TEMPLATES=(
  'kodoveoznaceniname-codedesignatorsouradnicecoordinatesatstratneboj inatratatsrouteorotherroutefrarelevantnifrarelevancepoznamky/vyuzitiremarks/usage12345'.replace(' ',''),
  'kodoveoznaceniename-codedesignatorzemepisnesuradnicecoordinatestrateatsaleboinetrateatsrouteorotherroutepoznamkyremarks1234',
@@ -32,11 +33,29 @@ def fail(reason,message):raise Refusal(reason,message)
 
 def compact(value):return ''.join(folded(value).split())
 
+def _start(text,following):
+    match=_START.fullmatch(text)
+    if not match:return None
+    if match[2] or match[3] and re.match(r'[0-9]{6}',match[3],re.A):return match
+    if not match[3] and following and re.match(r'[0-9]{6}',following[0]['text'],re.A):return match
+    return None
+
+
+def _declaration(text):
+    match=_DATUM.fullmatch(text)
+    if not match:return None
+    value=match[1].strip()
+    explicit=':' in text or text.upper().startswith('GEODETIC ') or len(value.split())==1 or value.upper().startswith(('WGS','ED50'))
+    if not explicit:return None
+    if value.upper()!='WGS84':fail('bad-values','unsupported printed designator datum')
+    return 'WGS84'
+
+
 def _pages(texts,profile):
     if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):fail('bad-values','bounded designator ownership required')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','designator texts required')
     if len(texts)>MAX_PAGES or any(len(t)>200000 for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','designator text bound')
-    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','designator controls')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','designator controls')
     raw=[t.splitlines() for t in texts]
     if sum(map(len,raw))>MAX_LINES:fail('too-many-objects','designator line bound')
     if any(len(line)>400 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c!='\t' for c in line) for p in raw for line in p):fail('bad-values','designator raw line bound')
@@ -74,6 +93,9 @@ def _pages(texts,profile):
                 if value==pub or end==start+1 and value.startswith(pub+','):excluded.update(range(start,end))
         for i,r in enumerate(rows[:8]):
             if folded(r['text']).startswith('aip ') or _WEF.fullmatch(r['text']):excluded.add(i)
+        for i,r in enumerate(rows):
+            value=_declaration(r['text'])
+            if value:datums.add(value);excluded.add(i)
         markers=[i for i,r in enumerate(rows) if r['text'] in ('1 2 3 4','1 2 3 4 5')]
         if not markers:
             if number==1:fail('no-points','first designator page needs its table')
@@ -89,22 +111,17 @@ def _pages(texts,profile):
         header=''.join(compact(r['text']) for r in rows[start:stop+1])
         for datum in ('WGS84','ED50'):
             if 'coordinates('+datum.lower()+')' in header:datums.add(datum)
-        for i,r in enumerate(rows):
-            word,sep,value=r['text'].partition(' ')
-            if word.casefold()=='datum':
-                if value not in ('WGS84','ED50'):fail('bad-values','unsupported printed designator datum')
-                datums.add(value);excluded.add(i)
         if number==1:
             prefix=''.join(compact(r['text']) for r in rows[:start])
             if 'name-codedesignatorsforsignificantpoints' not in prefix:fail('not-enr','designator title absent')
             for i,r in enumerate(rows[:start]):
                 if r['text'] in ('Datum WGS84','Datum ED50'):datums.add(r['text'].split()[1]);excluded.add(i)
         remaining=[(i,r) for i,r in enumerate(rows) if i not in excluded]
-        first=next((k for k,(_,r) in enumerate(remaining) if _START.fullmatch(r['text']) or _BAD_ROW.match(r['text'])),None)
+        first=next((k for k,(_,r) in enumerate(remaining) if _start(r['text'],[v for _,v in remaining[k+1:k+2]]) or _BAD_ROW.search(r['text'])),None)
         if first is None:fail('no-points','designator rows absent')
-        if number>1 and first:fail('bad-values','orphan continuation notes before designator rows')
+        if first and any(r['line']>=rows[start]['line'] for _,r in remaining[:first]):fail('bad-values','orphan continuation notes before designator rows')
         context.extend([r for i,r in enumerate(rows) if i in excluded]);context.extend(r for _,r in remaining[:first]);pages.append([r for _,r in remaining[first:]])
-    if len(datums)>1:fail('bad-values','designator datum contradiction')
+    if datums and datums!={'WGS84'}:fail('bad-values','designator datum contradiction or unsupported datum')
     context.sort(key=lambda r:(r['page'],r['line']))
     latest=max(records,key=lambda a:(a['date'],int(a['amdt'].split('/')[0])))
     return {'part':'4.4','pages':len(texts),'amendments':records,'latest':{k:latest[k] for k in ('date','amdt')}},pages,context,next(iter(datums),None),empty
@@ -118,16 +135,16 @@ def read(texts,profile):
     for page in pages:
         i=0
         while i<len(page):
-            first=page[i];match=_START.fullmatch(first['text'])
+            first=page[i];match=_start(first['text'],page[i+1:i+2])
             if not match:fail('bad-values','orphan or unread designator row')
             ident,marker,tail=match.groups();source=[first];coordinate=tail or '';pair=_PAIR.fullmatch(coordinate);i+=1
-            while not pair and len(source)<3 and i<len(page) and not _START.fullmatch(page[i]['text']):
+            while not pair and len(source)<3 and i<len(page) and not _start(page[i]['text'],page[i+1:i+2]):
                 source.append(page[i]);coordinate+=' '+page[i]['text'];coordinate=coordinate.strip();i+=1;pair=_PAIR.fullmatch(coordinate)
             if not pair:fail('bad-values','unread designator coordinates')
             coordinate_lines=len(source);notes=[pair[3]] if pair[3] else [];note_size=len(pair[3] or '')
             if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
-            while i<len(page) and not _START.fullmatch(page[i]['text']):
-                if _BAD_ROW.match(page[i]['text']):fail('bad-values','unread adjacent designator')
+            while i<len(page) and not _start(page[i]['text'],page[i+1:i+2]):
+                if _BAD_ROW.search(page[i]['text']):fail('bad-values','unread adjacent designator')
                 note_size+=len(page[i]['text'])+bool(notes);notes.append(page[i]['text']);source.append(page[i]);i+=1
                 if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
             stats['rows']+=1;stats['wrapped_coordinates']+=coordinate_lines>1;stats['foreign_marked']+=bool(marker);stats['note_lines']+=len(notes)

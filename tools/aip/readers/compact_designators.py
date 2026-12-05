@@ -38,11 +38,14 @@ def read(texts,profile):
     stats={**raw['stats'],'conflicting_points':len(conflicts),'duplicates':duplicates,'unpositioned':0 if datum else len(pool),'points':len(pool) if datum else 0}
     try:
         budget=Budget(MAX_OUTPUT_CHARS);points=[]
-        context='\n'.join('ENR 4.4 p'+str(r['page'])+':'+str(r['line'])+' '+r['text'] for r in raw['context'])
+        contexts={}
+        for r in raw['context']:contexts.setdefault(r['page'],[]).append('ENR 4.4 p'+str(r['page'])+':'+str(r['line'])+' '+r['text'])
         if datum:
             for ident,(loc,occurrences) in pool.items():
                 source='\n'.join('ENR 4.4 p'+str(r['page'])+':'+str(r['line'])+' '+r['text'] for occurrence in occurrences for r in occurrence['source'])
-                remarks='Datum '+datum+'; '+ref+'\n'+source+'\nENR 4.4 context\n'+context
+                pages=dict.fromkeys(occurrence['page'] for occurrence in occurrences)
+                context='\n'.join(line for page in pages for line in contexts.get(page,[]))
+                remarks='Datum '+datum+'; '+ref+'\n'+source+'\nENR 4.4 occurrence-page context\n'+context
                 points.append(budget.object({'id':ident,'lat':round(loc[0],6),'lon':round(loc[1],6),'remarks':remarks}))
         return budget.finish(budget.object({'points':budget.array(points),'segments':[],'extra':[],'stats':stats}))
     except ValueError:raise Refusal('too-many-objects','designator canonical output bound') from None
