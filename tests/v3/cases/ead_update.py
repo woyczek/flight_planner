@@ -148,6 +148,20 @@ def k1044(c):
         target.write_text(json.dumps({'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01', 'pad': 'x' * 600}), encoding='utf-8')
         got['big'] = ead_run.read_stamp(data, 'anscr')
         c.eq(set(got.values()) == {None} and len(got), 8, 'an extra key, another source, a cycle that is not one, a missing key, a list, a text, a broken file and a file over 512 bytes: nothing', what='forged')
+        # SOG-0824: a failed attempt keeps why, in a fourth closed key; the end of a gesture clears or names a PENDING one only
+        read = lambda: ead_run.read_stamp(data, 'anscr')
+        kept_code = lambda code: (ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01', code), read().get('code'))
+        c.eq([kept_code('host-refused'), kept_code('Not A Code!'), kept_code(None)], [(True, 'host-refused'), (True, 'failed'), (True, None)], 'the code of a failure is kept; a code of another shape is « failed »; a success has no code', what='code')
+        bad = []
+        for value in ('Host Refused', 7, 'x' * 61):
+            target.write_text(json.dumps({'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01', 'code': value}), encoding='utf-8')
+            bad.append(read())
+        c.eq(bad, [None] * 3, 'a forged code: nothing', what='forged code')
+        ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01', ead_run.PENDING)
+        c.eq((ead_run.note_end(data, 'anscr', 'unread-direction'), read()['code'], ead_run.note_end(data, 'anscr', None), read()['code'], ead_run.note_end(data, 'lps', None), ead_run.read_stamp(data, 'lps')),
+             (True, 'unread-direction', False, 'unread-direction', False, None), 'the end names a pending attempt once; a stamp that is not pending is not touched, none is created', what='note end')
+        ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01', ead_run.PENDING)
+        c.eq((ead_run.note_end(data, 'anscr', None), read()), (True, {'source': 'anscr', 'cycle': CYCLE, 'day': '2026-12-01'}), 'a success clears it', what='cleared')
         c.eq((ead_run.read_block(data, NOW), ead_run.write_block(data, 'library-unavailable', NOW), ead_run.read_block(data, NOW + 3600), ead_run.read_block(data, NOW + 24 * 3600 - 1), ead_run.read_block(data, NOW + 24 * 3600)),
              (0, True, 24 * 3600 - 3600, 1, 0), 'a connection refused forbids a new connection for 24 h, then it is free', what='24 h')
         c.eq((ead_run.write_block(data, 'budget', NOW), ead_run.write_block(data, 'x', NOW)), (False, False), 'only the refusals of the connection and of the host are kept (the closed codes)', what='codes')
@@ -176,6 +190,10 @@ def k1045(c):
         ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01')
         stamped = ead_run.plan(data, {'cz', 'sk'}, True, TODAY, NOW, real)
         c.eq(({r['source']: r['state'] for r in stamped['sources']}, stamped['documents']), ({'anscr': 'already', 'lps': 'to-read'}, 1), 'a source with a stamp of the cycle in force is « already read » and costs nothing', what='already')
+        ead_run.write_stamp(data, 'anscr', CYCLE, '2026-12-01', 'document-unavailable-or-invalid')
+        failed = ead_run.plan(data, {'cz'}, True, TODAY, NOW, real)
+        c.eq(([(r['state'], r.get('code')) for r in failed['sources']], failed['documents'], failed['requests']), ([('unread', 'document-unavailable-or-invalid')], 0, 0),
+             'SOG-0824: a stamp of a FAILED attempt is never « already read »: `unread` with why, and it costs nothing (the attempt of the cycle is used)', what='unread')
         ead_run.write_stamp(data, 'anscr', '2026-10-29', '2026-11-05')
         c.eq({r['source']: r['state'] for r in ead_run.plan(data, {'cz'}, True, TODAY, NOW, real)['sources']}, {'anscr': 'to-read'}, 'a stamp of another cycle does not hold: the next cycle takes it again', what='old stamp')
         sets_folder = Path(data) / 'sia' / 'zones' / 'sk'
@@ -213,7 +231,9 @@ def k1046(c):
         Lib2 = library(docs)
         with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
             again = ead_run.run(data, {'z0', 'z1', 'z2', 'z3'}, secrets, TODAY, NOW + 60, Lib2, install=fake_install(names), profiles=profiles)
-        c.eq((len(Lib2.made), {r['state'] for r in again['results']}, again['requests']), (0, {'already'}, 0), 'a second update takes NOTHING and does not open the library (the plan said so before)', what='nothing to take')
+        c.eq((len(Lib2.made), {r['source']: (r['state'], r.get('code'), r.get('previous')) for r in again['results']}, again['requests']),
+             (0, {'p0': ('already', None, None), 'p1': ('not-tried', 'attempt-failed', 'missing-or-ambiguous-documents'), 'p2': ('not-tried', 'attempt-failed', 'unread-direction'), 'p3': ('already', None, None)}, 0),
+             'a second update takes NOTHING and does not open the library (the plan said so before); SOG-0824: a failed source is not said « already read »', what='nothing to take')
         c.eq([x for x in Lib.calls if isinstance(x, tuple) and x[0] == 'search'] and {x[2] for x in Lib.calls if isinstance(x, tuple) and x[0] == 'search'}, {False}, 'a search of an update is ONE page (no `all_pages`)', what='one page')
 
 
@@ -451,7 +471,7 @@ def k1052(c):
         Lib2 = library(docs)
         with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
             again = ead_run.run(data, {'z0', 'z1', 'z2'}, secrets, TODAY, NOW + 60, Lib2, install=good, profiles=profiles)
-        c.eq(({r['source']: r['state'] for r in again['results']}, [x for x in Lib2.calls if isinstance(x, tuple) and x[0] == 'fetch']), ({'p0': 'already', 'p1': 'already', 'p2': 'read'}, [('fetch', 'AC_ENR_3_2_en.pdf')]),
+        c.eq(({r['source']: r['state'] for r in again['results']}, [x for x in Lib2.calls if isinstance(x, tuple) and x[0] == 'fetch']), ({'p0': 'already', 'p1': 'not-tried', 'p2': 'read'}, [('fetch', 'AC_ENR_3_2_en.pdf')]),
              'the next update does not try the failed source again; it takes the one that was not tried', what='next update')
 
 
@@ -482,7 +502,7 @@ def k1053(c):
                 soon = ead_run.run(data, {'z0', 'z1'}, secrets, TODAY, NOW + 3600, Next, install=fake_install(names), profiles=profiles)
             plan = soon['plan']
             states = {r['state'] for r in plan['sources']}
-            c.eq((len(Next.made), plan['blockedSeconds'] > 0, states <= {'blocked', 'already'}, states == {'blocked'} if label == 'at the opening' else True), (0, True, True, True), f'{label}: an hour later the next update opens NO session, the plan says `blocked` (a source already stamped stays `already`)', what='next ' + label)
+            c.eq((len(Next.made), plan['blockedSeconds'] > 0, states <= {'blocked', 'already', 'unread'}, states == {'blocked'} if label == 'at the opening' else True), (0, True, True, True), f'{label}: an hour later the next update opens NO session, the plan says `blocked` (a source already stamped stays `already`, or `unread` when its attempt failed)', what='next ' + label)
 
 
 
@@ -781,8 +801,10 @@ def k1364(c):
             real = regen_jobs._ead_credentials
             with wired(wire, delay), patch('regen_jobs._ead_credentials', side_effect=lambda f: (read.append(1), real(f))[1]):
                 res = V.run(job or GestureJob(), take, {'data': data, 'secrets': secrets, 'today': TODAY})
+            seen_codes.append((ead_run.read_stamp(data, 'anslt') or {}).get('code'))
             return res, len(wire.asked), len(read), kept(data), ead_run.read_stamp(data, 'anslt') is not None, written(data, 'sia', 'local/upload')
 
+    seen_codes = []
     since = int(time.time()) - 3600
     res, asked, read, block, stamp, files = go(Wire(), before=lambda d: ead_run.write_block(d, 'host-refused', since))
     c.eq((res.get('ok'), res.get('code'), res.get('until'), asked, read, stamp, files), (False, 'connection-refused-recently', since + 24 * 3600, 0, 0, False, []),
@@ -801,6 +823,26 @@ def k1364(c):
     wire = Wire(count=20)
     res, asked, read, block, stamp, files = go(wire)
     c.eq((res.get('code'), [q for _, _, q in wire.asked if 'mainForm:searchResults_pagination' in q]), ('missing-or-ambiguous-documents', []), 'a list of more than one page is incomplete: no further page is asked for a card', what='one page')
+    c.eq(seen_codes, [None, 'host-refused', 'host-refused', 'credentials-refused', 'library-unavailable', 'cancelled', 'missing-or-ambiguous-documents'],
+         'SOG-0824: the stamp of each failed gesture keeps why (the suspension leaves no stamp)', what='codes kept')
+    import base_upload
+    for label, end, code in (('installed', None, None), ('the writer refuses', 'unread-direction', 'unread-direction'), ('refused before the door', 'connection-refused-recently', 'absent')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+
+            def inner(d, source, s, today, library_factory, say, session, *, cancelled, end=end, door=code != 'absent'):
+                if door:      # the door has closed: the attempt is noted, its end is not said yet
+                    ead_run.write_stamp(d, source, CYCLE, '2026-12-01', ead_run.PENDING)
+                if end:
+                    raise base_upload.Refused('unrecognised', 'x', [], code=end)
+                return {'ok': True}
+            with patch('base_upload._ead_install', new=inner):
+                try:
+                    base_upload.ead_install(data, 'anslt', secrets)
+                except base_upload.Refused:
+                    pass
+            stamp = ead_run.read_stamp(data, 'anslt')
+            c.eq('absent' if stamp is None else stamp.get('code'), code, f'SOG-0824: the gesture of the card, {label}: the end is said on the attempt the door noted, never on a gesture that noted none', what='end ' + label)
     wire = Wire(refuse=lambda n, url, q: 403 if '/doc/' in url else 0)
     go(wire, delay=0.05)
     gaps = [b[0] - a[0] for a, b in zip(wire.asked, wire.asked[1:])]

@@ -118,11 +118,15 @@ import {
   eadConfigured,
   eadSuspendedLine,
   eadHtml,
+  eadReadable,
   eadRegimeLine,
+  eadZoneConn,
   eadZonePlan,
+  eadZoneUnread,
   nameOf as eadName,
   wantEad,
-  wantEadPlan
+  wantEadPlan,
+  wantEadZone
 } from './ead.js'; // SOG-0745 : la source prise par le geste EAD (la Lituanie)
 import {
   packageHtml
@@ -1000,10 +1004,17 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
   if (left.length) return `<p class="d-now" data-sheet-now data-now="ead-access"><b>${esc(tt(TX.now.eadAccess, { s: left.map(s => eadName(s)).join(', ') }))}</b></p>`;
   if (n?.k === 'gain' || n?.k === 'waits-tick')
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
-  if (n?.k === 'update' && eadHeldRow(id))
-    return ''; // SOG-0820 : pendant une suspension, « fait le reste » serait faux ; rien à la place : la ligne sous le bouton dit ce qui n'est pas lu, le bloc offre le dépôt
+  if (n?.k === 'update' && (eadHeldRow(id) || eadZoneUnread(id)))
+    return ''; // SOG-0820, SOG-0824 : pendant une suspension, sans la coche, ou après une tentative ratée, « fait le reste » serait faux ; rien à la place : la ligne sous le bouton dit ce qui n'est pas lu
   return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : n.k === 'fresh' && builtBefore(id) ? TX.now.freshOlder : TX.now[n.k], { n: rename }))}</b></p>` : '';
 }
+/** SOG-0824 : la part « lire {n} documents avec votre accès EAD » de la ligne du bouton ; '' quand rien ne se lira. */
+const eadReadPart = id => {
+  const n = eadReadable() ? eadZonePlan(id).docs : 0;
+  return n ? tt(n === 1 ? TX.ead.readOwnOne : TX.ead.readOwn, {
+    n
+  }) : '';
+};
 /** Le geste « Mettre à jour ce pays » : TOUJOURS le bouton principal de la fiche quand il est actif (SOG-0509), posé sous la phrase d'état. Le même chemin que le bouton du haut et celui d'un paquet, pour CE pays seul : il prend le fichier vu dans Téléchargements, télécharge ce qui manque, puis construit le pays, sans question ; la ligne dessous dit ce qu'il va faire ;
  *  gris (sans la classe `primary`), il écrit pourquoi (pas de lanceur, ce pays attend un fichier à la main ou la coche d'usage personnel, il est à jour ; l'opération en cours, la carte la dit déjà) ; en cours, il devient son avancement. `seenAny` : un fichier vu dans Téléchargements : la ligne dit alors « prendre le fichier, construire ». */
 function updateBlockHtml(id, seenAny = false, step = null) {
@@ -1030,8 +1041,8 @@ function updateBlockHtml(id, seenAny = false, step = null) {
         id
       ); // jamais un bouton grisé (SOG-0568) : un pays à jour sans rien à recevoir n'a pas de « Mettre à jour » ; sinon la relecture et la mise à jour, chacune avec son geste
     } else if (plan.waiting.includes(id) && seenAny) line = tt(T
-      .doLine, { // un fichier est vu dans Téléchargements : le geste le prend, puis construit
-        l: [tt(TX.zx.doPick), tt(T.doBuild)].join(', ')
+      .doLine, { // un fichier est vu dans Téléchargements : le geste le prend, lit avec l'EAD ce qu'il y a à lire (SOG-0824), puis construit
+        l: [tt(TX.zx.doPick), eadReadPart(id), tt(T.doBuild)].filter(Boolean).join(', ')
       });
     else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
     else if (plan.ead.includes(
@@ -1040,9 +1051,16 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       const acc = eadConfigured(),
         ez = eadZonePlan(id);
       if (acc === true && eadBlocked())[off, why] = [true, ['waits-ead', eadSuspendedLine(ez.rows[0]?.source)]];
-      else if (acc === true) line = ez.docs ? tt(ez.docs === 1 ? TX.ead.doEadOne : TX.ead.doEad, {
+      else if (acc === true && ez.docs) line = tt(ez.docs === 1 ? TX.ead.doEadOne : TX.ead.doEad, {
         n: ez.docs
-      }) : tt(T.doLine, {
+      });
+      else if (acc === true && eadZoneUnread(id)) { // SOG-0824 : rien à lire et rien à construire : éteint, avec sa cause
+        const u = eadZoneUnread(id);
+        [off, why, tick] = [true, [u.k, u.line], u.k === 'waits-tick'];
+      } else if (acc === true && ez.already.length)[off, why] = [true, ['waits-ead', tt(TX.ead.already, {
+        s: eadName(ez.already[0].source)
+      })]];
+      else if (acc === true) line = tt(T.doLine, { // le plan n'est pas encore lu
         l: tt(T.doBuild)
       });
       else [off, why] = [true, ['waits-ead', acc === false ? tt(TX.ead.noAccess, {
@@ -1052,12 +1070,20 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       .waitsPkg)]]; // SOG-0746 : la prise du paquet est le geste de la fiche, jamais celui de « Mettre à jour »
     else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
     else line = tt(T.doLine, {
-      l: [plan.fetch.includes(id) ? tt(T.doDl) : '', plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean).join(', ')
+      l: [plan.fetch.includes(id) ? tt(T.doDl) : '', eadReadPart(id), plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean)
+        .join(
+          ', ')
     });
+    const conn = !off && line ? eadZoneConn(id) :
+      ''; // SOG-0824 : la ligne qui annonce une lecture avec l'EAD finit par la connexion de CE pays
+    if (conn) line += ` ${conn}`;
   }
   // SOG-0820 : pendant une suspension, toute fiche qui a des documents EAD à lire le dit, bouton allumé ou éteint (éteint par elle : la phrase est déjà sa cause, dite une fois)
-  const held = why?.[0] !== 'waits-ead' ? eadHeldRow(id) : null;
-  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${held ? `<p class="f-muted" data-sheet-ead-suspended>${esc(eadSuspendedLine(held.source))}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
+  const held = why?.[0] !== 'waits-ead' ? eadHeldRow(id) : null,
+    unread = offCountry(id) || held || /^waits-(ead|tick)$/.test(why?.[0] || '') ? null : eadZoneUnread(
+      id
+    ); // SOG-0824 : ce que le geste ne lira pas, dit sous la ligne ; une fois : un bouton éteint par l'EAD ou par la coche a déjà dit sa cause, et la suspension passe devant
+  return `<div class="d-upd" data-sheet-update><p class="d-verbs"><button type="button"${off ? '' : ' class="primary"'} data-act="sheet-update" data-zone="${esc(id)}"${retake ? ' data-retake="1"' : ''}${off ? ' disabled' : ''}>${esc(tt(id === 'nat' ? byZone(id, T.update, T.updateNat) : byZone(id, T.update, T.updateZone)))}</button></p>${line && !offCountry(id) ? `<p class="f-muted" data-sheet-update-plan>${esc(line)}</p>` : ''}${held ? `<p class="f-muted" data-sheet-ead-suspended>${esc(eadSuspendedLine(held.source))}</p>` : ''}${unread ? `<p class="f-muted" data-sheet-ead-unread>${esc(unread.line)}</p>` : ''}${why ? `<p class="f-muted" data-sheet-update-reason="${esc(why[0])}" data-grey="${esc(why[0])}">${why[2] ?? esc(why[1])}${tick ? ` <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button>` : ''}</p>` : ''}</div>`;
 }
 /** Ce qu'une relecture et une mise à jour apporteraient à un pays à jour (SOG-0568) : une ligne par geste, chacune avec son verbe — « Relire ce pays » (sans téléchargement : le lecteur de la suite relit les sources déjà sur le
  *  poste) et « Mettre à jour ce pays » (une pièce jamais lue : une page à télécharger). Les phrases des gains sont écrites dans la table du lanceur (tools/base_gains.py), une par langue ; '' sans gain. */
@@ -1310,6 +1336,7 @@ export function openCountry(el) {
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
   wantEadPlan(); // SOG-0820 : relu ici si la suspension que le plan disait est passée (sinon rien)
+  wantEadZone(id); // SOG-0824 : la durée de la connexion de CE pays
   readNatFor(id);
   readOlderFor(id);
   renderBuild();
@@ -1365,6 +1392,7 @@ export function openCountryById(id) {
   wantCollect(id); // la réserve des sources à PDF de ce pays (SOG-0741)
   wantEad(id); // le compte des documents d'une source EAD de ce pays (SOG-0745)
   wantEadPlan(); // SOG-0820 : relu ici si la suspension que le plan disait est passée (sinon rien)
+  wantEadZone(id); // SOG-0824 : la durée de la connexion de CE pays
   readNatFor(id);
   readOlderFor(id);
 }

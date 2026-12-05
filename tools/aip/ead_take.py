@@ -72,6 +72,7 @@ class EadSession:
         self.user = self.password = ''
         self._said = say or (lambda text: None)
         self.requests = self.taken = 0
+        self.failed = ''      # SOG-0824: the state that stopped the session, kept with the attempt of the cycle
 
     def cleaner(self):
         """A function that removes the secret from a text, still good once the session is closed."""
@@ -145,6 +146,7 @@ class EadSession:
                 raise self.error('library-unavailable', 'the EAD library does not open')
         except EadError as e:
             e.stop = True
+            self.failed = e.state
             self._close()
             raise
         except BaseException:      # a « Stop » raised by the job while the library speaks
@@ -153,6 +155,8 @@ class EadSession:
         return self
 
     def __exit__(self, *exc):
+        if isinstance(exc[1] if len(exc) > 1 else None, EadError):
+            self.failed = exc[1].state
         self._close()
         return False
 
@@ -174,7 +178,7 @@ class EadSession:
         if attempt and self.tried:
             import aero_cycles
             source, day = attempt
-            ead_run.write_stamp(self.data, source, aero_cycles.airac_start(day), day.isoformat())
+            ead_run.write_stamp(self.data, source, aero_cycles.airac_start(day), day.isoformat(), self.failed or ead_run.PENDING)      # the end is said by the writer (`ead_run.note_end`)
         self.user = self.password = ''
 
     def use(self, work):

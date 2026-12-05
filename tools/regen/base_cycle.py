@@ -372,13 +372,13 @@ def check_last(a):
 
 
 def last(job, args, ctx):
-    """base/last (lecture seule) : le dernier résultat de pickup, fetch, build et update, tel que le lanceur l'a gardé (data/local/last_results.json) : { ok, results: { 'base/pickup': { job, state, ended, ok, reason, args, result }, … } } ; { ok, results: {} } sans journal."""
+    """base/last (lecture seule) : le dernier résultat de pickup, fetch, build, update et ead-update (SOG-0824), tel que le lanceur l'a gardé (data/local/last_results.json) : { ok, results: { 'base/pickup': { job, state, ended, ok, reason, args, result }, … } } ; { ok, results: {} } sans journal."""
     try:
         with open(os.path.join(str(ctx['data']), 'local', 'last_results.json'), encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
         doc = {}
-    return {'ok': True, 'results': {k: v for k, v in doc.items() if k in ('base/pickup', 'base/fetch', 'base/build', 'base/update') and isinstance(v, dict)} if isinstance(doc, dict) else {}}
+    return {'ok': True, 'results': {k: v for k, v in doc.items() if k in ('base/pickup', 'base/fetch', 'base/build', 'base/update', 'base/ead-update') and isinstance(v, dict)} if isinstance(doc, dict) else {}}
 
 
 VERBS = {('base', 'cycle'): (run, check), ('base', 'last'): (last, check_last)}

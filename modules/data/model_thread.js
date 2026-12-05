@@ -15,17 +15,18 @@ export const SIGN = Object.freeze({
 /** Les quatre états d'une coche. */
 export const SIGNS = Object.freeze(Object.keys(SIGN));
 /** Les étapes du fil, dans l'ordre où elles se font. */
-export const STEP_KEYS = Object.freeze(['pick', 'download', 'build']);
+export const STEP_KEYS = Object.freeze(['pick', 'download', 'ead', 'build']);
 /** Les fins d'un travail qui ne disent rien de ce pays : arrêt demandé, interruption (la chaîne s'arrête). */
 const STOPPED = ['cancelled', 'interrupted'];
 /** Les motifs propres à tout le travail (le travail n'a pas tourné) : jamais « fait ». */
 const NOT_RUN = ['no-codes', 'no-script', 'no-browser', 'xplane-in-page', 'no-pypdf', 'no-cache', 'merge-pending'];
-/** Les étapes qu'« Mettre à jour ce pays » va faire d'après l'état lu : la prise si un fichier est vu dans Téléchargements, le téléchargement si le plan en a un, la construction toujours (elle est recalculée après la prise et le téléchargement). */
+/** Les étapes qu'« Mettre à jour ce pays » va faire d'après l'état lu : la prise si un fichier est vu dans Téléchargements, le téléchargement si le plan en a un, la lecture avec l'EAD si le plan de l'EAD a des documents de ce pays (SOG-0824), la construction toujours (elle est recalculée après la prise et le téléchargement). */
 export function stepsFor({
   seen,
-  fetch
+  fetch,
+  ead = false
 }) {
-  return [...(seen ? ['pick'] : []), ...(fetch ? ['download'] : []), 'build'];
+  return [...(seen ? ['pick'] : []), ...(fetch ? ['download'] : []), ...(ead ? ['ead'] : []), 'build'];
 }
 /** Ce que la fin d'un travail du lanceur dit de la zone `zone` pour l'étape `key` : { st: 'done' | 'same' | 'fail' | 'stop', failed (les sources en échec d'un téléchargement), error (le code d'une construction en échec), kind (le motif propre au travail) }.
  *  'same' : rien de nouveau (un téléchargement qui n'a rien changé, une construction sans zone refaite). */
@@ -80,10 +81,11 @@ export function stepVerdict(key, out, zone) {
 }
 // ------------------------------------------------------------------------------------------------ le fil lu dans le journal du lanceur (base/last, SOG-0265)
 const ZONE = /^[a-z0-9_-]{2,12}$/;
-/** Les verbes du journal du lanceur, et les étapes du fil que chacun porte (base/update télécharge puis construit). */
+/** Les verbes du journal du lanceur, et les étapes du fil que chacun porte (base/update télécharge puis construit ; SOG-0824 : base/ead-update lit avec l'EAD). */
 const LAST_STEPS = Object.freeze({
   'base/pickup': ['pick'],
   'base/fetch': ['download'],
+  'base/ead-update': ['ead'],
   'base/build': ['build'],
   'base/update': ['download', 'build']
 });
@@ -97,7 +99,7 @@ const VERB_OF = {
   download: 'fetch',
   build: 'build'
 };
-/** Le journal du lanceur (base/last, K191) lu, ou null : { 'base/pickup' | 'base/fetch' | 'base/build' | 'base/update': { state, ended (ms), reason, zones (ceux des arguments, ou null), result } }. Tout vient du lanceur sans confiance : seuls les verbes connus, les fins connues,
+/** Le journal du lanceur (base/last, K191) lu, ou null : { 'base/pickup' | 'base/fetch' | 'base/ead-update' | 'base/build' | 'base/update': { state, ended (ms), reason, zones (ceux des arguments, ou null), result } }. Tout vient du lanceur sans confiance : seuls les verbes connus, les fins connues,
  *  une date lisible ; les listes du résultat sont lues par les lecteurs de fin (model_results.js), qui les bornent. `final` : la fin du travail de lecture. */
 export function lastOf(final) {
   const r = final?.state === 'done' && final.result !== null && typeof final.result === 'object' ? final.result : null;
@@ -154,6 +156,23 @@ function mentions(zone, e, out) {
     .failed, out.taken, out.missing, out.manual
   ].some(a => Array.isArray(a) && a.some(x => x?.zone === zone));
 }
+/** Ce que la lecture avec l'EAD du journal dit de la zone (SOG-0824) : { st, v: { result } } ; null quand elle n'en dit rien (zone non demandée, sources déjà lues ou écartées avant le geste). */
+function eadLast(e, zone) {
+  if (!e.zones?.includes(zone)) return null;
+  const rows = (Array.isArray(e.result.results) ? e.result.results.slice(0, 40) : []).filter(x => x && x.zone === zone),
+    has = st => rows.some(r => r.state === st),
+    st = e.state === 'cancelled' || e.result.stopped === 'cancelled' ? 'stop' : has('failed') || e.state === 'error' ? 'fail' : has(
+      'read') ?
+    'done' : has('unchanged') ? 'same' : rows.some(r => r.state === 'not-tried' && !['personal-undeclared', 'attempt-failed'].includes(r
+      .code)) ?
+    'fail' : null;
+  return st ? {
+    st,
+    v: {
+      result: e.result
+    }
+  } : null;
+}
 /** L'alerte de taille du constructeur pour une zone (SOG-0358, AeroDB 19e48c4c9) d'après le journal du lanceur (lastOf) : la construction la plus récente qui parle de cette zone (`base/build`, ou `base/update` dont le résultat est celui de la construction)
  *  et ce que dit `result.zones[zone].big` — [{ file, bytes, cap, message }] : des fichiers publiés au-delà de la moitié du plafond de lecture du cadre. Entrée non fiable : au plus 5 rangées, des phrases bornées à 300 caractères (la phrase du
  *  lanceur telle quelle, la page l'échappe), un nom borné à 120 ; une rangée sans phrase lisible est écartée. [] sans alerte, sans zone mentionnée, ou si la plus récente construction n'en a plus. */
@@ -203,6 +222,15 @@ export function lastThread(last, zone) {
     const e = last[verb];
     if (!e) continue;
     for (const key of LAST_STEPS[verb]) {
+      if (key === 'ead') {
+        const read = eadLast(e, zone);
+        if (read) cands.push({
+          k: key,
+          at: e.ended,
+          ...read
+        });
+        continue;
+      }
       const out = lastOut(verb, key, e);
       if (!out || !mentions(zone, e, out)) continue;
       let v = stepVerdict(key, out, zone);

@@ -2,9 +2,9 @@
 
 What the update of the launcher does with the sources whose profile takes the EAD FIRST (`intake` begins with `ead`), when the access to the EAD is configured: ONE session of the library for all the countries of the update (36 requests expected for the eight countries, a HARD bound of 60 counted by the code), each source in its own `try`, one attempt at most by source and by AIRAC cycle, nothing at all when there is nothing to take.
 
-  · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `undeclared` (its profile has the personal licence and the box « personal use » of the launcher is not ticked: NOTHING is asked of the EAD for it, the cause is `personal-undeclared`), `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its stamp is of the cycle in force, or its set in force is), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
+  · `plan(...)` decides WITHOUT any request what an update will do and says it before the launch: `{ configured, blocked, current, sources: [{ source, zone, documents, state }], documents, zones, requests, seconds, over }`, the state of a source being `undeclared` (its profile has the personal licence and the box « personal use » of the launcher is not ticked: NOTHING is asked of the EAD for it, the cause is `personal-undeclared`), `to-read`, `already` (« déjà lu pour l'édition en vigueur »: its set in force is of the cycle in force, or its stamp is and says no failure), `unread` (SOG-0824: the attempt of the cycle was made and FAILED, its row carries the `code`; never said « already read »), `no-account`, `blocked` (a refusal of the connection or of the host less than 24 h ago) or `over` (above the bound of the update: « {m} autres attendront »). The library is NOT opened when no source is `to-read`.
   · `run(...)` takes the sources `to-read`, ONE session created and CLOSED here (never global): a document that the library does not have, or that the writer refuses, stops nobody (`failed`, the last refusal is noted by the writer); a refusal of the HOST (403, 429, a page of protection), a refusal of the connection or of the credentials, a SystemExit of `proc_ead` (`outside-ead`) or a bound stops the WHOLE sub-phase (the rest is `not-tried`, never retried) and a stop of `BLOCK_CODES` forbids a new connection for 24 h, WHATEVER the gesture (SOG-0825: the door, `ead_take.EadSession`, reads and writes that suspension); the stamp of a source is written in a `finally` (any exception of the attempt consumes the attempt of the cycle); the deadline (5 minutes) and the cancellation are looked at BETWEEN documents.
-  · The stamps: `data/local/ead/<source>.json` `{ source, cycle, day }` (three closed keys, read as UNTRUSTED), written for each source attempted (a success, an « unchanged », a failure consume the attempt of the cycle); `data/local/ead/connection.json` `{ code, at }` (the refusal that forbids a connection for 24 h). `Relire avec l'EAD` (the gesture of the card, `base/ead take`) is the only replay inside a cycle (the attempt-per-cycle rule does not hold it, the suspension does) and the door notes its stamp as soon as a session has been tried.
+  · The stamps: `data/local/ead/<source>.json` `{ source, cycle, day }`, plus `code` when the attempt FAILED (SOG-0824; closed keys, read as UNTRUSTED), written for each source attempted (a success, an « unchanged », a failure consume the attempt of the cycle); `data/local/ead/connection.json` `{ code, at }` (the refusal that forbids a connection for 24 h). `Relire avec l'EAD` (the gesture of the card, `base/ead take`) is the only replay inside a cycle (the attempt-per-cycle rule does not hold it, the suspension does) and the door notes its stamp as soon as a session has been tried.
 Nothing here reads the secret: `ead_take.EadSession` does, by THE function (`regen_jobs._ead_credentials`); `configured` is a boolean given by the caller."""
 import datetime
 import json
@@ -19,6 +19,8 @@ import safe_json  # noqa: E402
 FOLDER = ('local', 'ead')
 SOURCE = re.compile(r'[a-z0-9_]{2,24}\Z')
 DAY = re.compile(r'20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\Z')
+CODE = re.compile(r'[a-z0-9-]{1,60}\Z')      # SOG-0824: why an attempt failed, as the stamp keeps it
+PENDING = 'unfinished'      # the code of a gesture whose door has closed and whose writer has not said its end yet
 MAX_DOCUMENTS = 16      # the documents of an update (SOG-0772, Sécurisation): above, « {m} others will wait for the next update »
 MAX_SECONDS = 300      # the deadline of the sub-phase
 BLOCK_SECONDS = 24 * 3600      # a refusal of the connection or of the host: no new connection by an update before
@@ -54,7 +56,7 @@ def _safe_path(data, name):
 
 
 def read_stamp(data, source):
-    """`{ source, cycle, day }` of the last attempt of the source, or None: the file is UNTRUSTED (bounded, never a link, three keys, the shapes checked again)."""
+    """`{ source, cycle, day }` of the last attempt of the source, plus `code` when it failed, or None: the file is UNTRUSTED (bounded, never a link, closed keys, the shapes checked again)."""
     try:
         if not isinstance(source, str) or not SOURCE.match(source):
             return None
@@ -62,15 +64,17 @@ def read_stamp(data, source):
         if path is None or os.path.islink(path):
             return None
         v, why = safe_json.read(path, 512)
-        if why or not isinstance(v, dict) or set(v) != {'source', 'cycle', 'day'} or v['source'] != source or not (isinstance(v['cycle'], str) and DAY.match(v['cycle'])) or not (isinstance(v['day'], str) and DAY.match(v['day'])):
+        if why or not isinstance(v, dict) or set(v) - {'code'} != {'source', 'cycle', 'day'} or v['source'] != source or not (isinstance(v['cycle'], str) and DAY.match(v['cycle'])) or not (isinstance(v['day'], str) and DAY.match(v['day'])):
+            return None
+        if 'code' in v and not (isinstance(v['code'], str) and CODE.match(v['code'])):
             return None
         return dict(v)
     except Exception:
         return None
 
 
-def write_stamp(data, source, cycle, day):
-    """Notes the attempt of `source` for the AIRAC cycle `cycle` (atomic); never raises."""
+def write_stamp(data, source, cycle, day, code=None):
+    """Notes the attempt of `source` for the AIRAC cycle `cycle` (atomic); `code`: why it failed, None for a success (a code of another shape is written `failed`); never raises."""
     try:
         if not SOURCE.match(source) or not DAY.match(str(cycle)) or not DAY.match(str(day)):
             return False
@@ -81,12 +85,19 @@ def write_stamp(data, source, cycle, day):
         part = path + '.part'
         if os.path.islink(part):
             return False
+        failed = {} if code is None else {'code': code if isinstance(code, str) and CODE.match(code) else 'failed'}
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
-            f.write(json.dumps({'source': source, 'cycle': cycle, 'day': day}, sort_keys=True) + '\n')
+            f.write(json.dumps({'source': source, 'cycle': cycle, 'day': day, **failed}, sort_keys=True) + '\n')
         os.replace(part, path)
         return True
     except Exception:
         return False
+
+
+def note_end(data, source, code):
+    """The end of a gesture whose door has just noted a PENDING attempt (SOG-0824): `code` None clears it (the set is installed), else it says why nothing was. A stamp that is not pending is never touched, none is created."""
+    s = read_stamp(data, source)
+    return bool(s and s.get('code') == PENDING and write_stamp(data, source, s['cycle'], s['day'], code))
 
 
 def read_block(data, now):
@@ -166,8 +177,10 @@ def plan(data, zones, configured, today, now, profiles=None, certified=None):
             row['state'] = 'undeclared'
         elif not configured:
             row['state'] = 'no-account'
-        elif (stamp and stamp['cycle'] == current) or in_force_cycle(data, p, today) == current:
+        elif in_force_cycle(data, p, today) == current or (stamp and stamp['cycle'] == current and 'code' not in stamp):
             row['state'] = 'already'
+        elif stamp and stamp['cycle'] == current:      # SOG-0824: the attempt of the cycle was made and failed
+            row['state'], row['code'] = 'unread', stamp['code']
         elif blocked:
             row['state'] = 'blocked'
         elif taken + len(docs) > MAX_DOCUMENTS:
@@ -194,8 +207,8 @@ def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=
         import regen_jobs
         configured = regen_jobs.ead_configured(secrets_folder) if secrets_folder else False
     p = plan(data, zones, configured, today, now, profiles, certified)
-    names = {'no-account': 'no-credentials', 'blocked': 'connection-refused-recently', 'over': 'over-bound', 'undeclared': 'personal-undeclared'}
-    results = [{'source': r['source'], 'zone': r['zone'], 'state': 'already' if r['state'] == 'already' else 'not-tried', **({'code': names[r['state']]} if r['state'] in names else {})}
+    names = {'no-account': 'no-credentials', 'blocked': 'connection-refused-recently', 'over': 'over-bound', 'undeclared': 'personal-undeclared', 'unread': 'attempt-failed'}
+    results = [{'source': r['source'], 'zone': r['zone'], 'state': 'already' if r['state'] == 'already' else 'not-tried', **({'code': names[r['state']]} if r['state'] in names else {}), **({'previous': r['code']} if r['state'] == 'unread' else {})}
                for r in p['sources'] if r['state'] != 'to-read']
     pending = [r for r in p['sources'] if r['state'] == 'to-read']
     out = {'plan': p, 'results': results, 'requests': 0, 'stopped': ''}
@@ -216,10 +229,13 @@ def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=
                     out['stopped'] = 'deadline'
                     break
                 r = pending.pop(0)
+                end = 'failed'      # SOG-0824: what the stamp keeps unless the set is installed (or found unchanged)
                 try:
                     res = install(data, r['source'], secrets_folder, today=today, session=session)
                     results.append({'source': r['source'], 'zone': r['zone'], 'state': 'read' if res.get('replaced', True) else 'unchanged'})
+                    end = None
                 except base_upload.Refused as e:
+                    end = str(e.code or e.reason)[:60]
                     results.append({'source': r['source'], 'zone': r['zone'], 'state': 'failed', 'code': str(e.code or e.reason)[:60], 'message': str(e.message or e.reason)[:300]})
                     if getattr(e, 'stop', False):
                         out['stopped'] = str(e.code or e.reason)[:60]
@@ -229,7 +245,7 @@ def run(data, zones, secrets_folder, today, now=None, library_factory=None, say=
                     out['stopped'] = 'failed'
                     break
                 finally:      # ONE attempt by source and by cycle, whatever the attempt did (Sécurisation, 1 Dec 2026)
-                    write_stamp(data, r['source'], cycle, day)
+                    write_stamp(data, r['source'], cycle, day, end)
     except ead_take.EadError as e:      # the library does not open (a refusal of the connection or of the host), the secret vanished, a bound, a « Stop »
         out['stopped'] = e.state
     except Exception:

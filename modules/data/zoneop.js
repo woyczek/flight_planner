@@ -39,14 +39,25 @@ import {
 } from './update.js';
 import {
   badgeOf,
-  byZone
+  byZone,
+  forgetReads
 } from './countries.js';
+import {
+  eadResultOf,
+  eadRetry,
+  eadStop,
+  eadZoneCheck,
+  eadZoneUpdate,
+  eadZoneVerdict,
+  wantEadPlan
+} from './ead.js';
 
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 /** Le mot d'une étape dans une phrase d'échec. */
 const WORD = {
   pick: () => TX.zx.thWPick,
   download: () => TX.zx.thWDl,
+  ead: () => TX.zx.thWEad,
   build: () => TX.zx.thWBuild
 };
 /** L'heure d'une étape, en UTC (« 14:20Z »), comme celle de la carte de l'opération en cours ; avec le jour et le mois (« 11/11 14:20Z ») quand ce n'est pas aujourd'hui (le fil lu dans le journal du lanceur peut dater d'avant). */
@@ -68,7 +79,8 @@ function journalThread(zone) {
       k: s.k,
       st: s.st,
       at: s.at,
-      why: s.st === 'fail' ? whyOf(s.k, s.v) : ''
+      why: s.st !== 'fail' ? '' : s.k === 'ead' ? eadZoneVerdict(eadResultOf(s.v.result), zone).why : whyOf(s.k, s
+        .v) // SOG-0824 : l'étape de l'EAD relue au journal
     }))
   };
 }
@@ -161,9 +173,13 @@ function stepText(s, t) {
     w: tt(WORD[s.k]()),
     r: s.why
   });
+  if (s.nobuild) return tt(T
+    .thNoBuild
+  ); // rien à construire après la prise, le téléchargement ou l'EAD : l'étape n'a pas d'heure (SOG-0824 : avant, « construit à  : rien n'a changé »)
   if (s.st === 'done') return tt({
     pick: T.thPick,
     download: T.thDl,
+    ead: T.thEad,
     build: t?.reread ? TX.gn.thReread : T.thBuild // une relecture dit « relu à … », jamais « construit » (SOG-0568)
   } [s.k], {
     t: at
@@ -172,10 +188,10 @@ function stepText(s, t) {
     t: at
   }) : s.k === 'build' ? tt(t?.reread ? TX.gn.thReread : T.thBuildSame, {
     t: at
-  }) : tt(T.thPick, {
+  }) : tt(s.k === 'ead' ? T.thEad : T.thPick, {
     t: at
   });
-  return s.nobuild ? tt(T.thNoBuild) : tt(T.thNotYet, {
+  return tt(T.thNotYet, {
     w: tt(WORD[s.k]())
   });
 }
@@ -184,7 +200,7 @@ const signHtml = ok => `<span class="d-tk" role="img" aria-label="${esc(tt(TX.zx
 /** La liste des étapes d'un fil (celle de la marche comme celle du fil fini). `current` : l'étape en cours (elle porte data-current). */
 function stepsHtml(t, current = '', retry = true) {
   const failed = t.steps.filter(s => s.st === 'fail').pop();
-  return `<ol class="d-thr" data-thread-steps>${t.steps.map(s => `<li data-thread-step="${esc(s.k)}" data-ok="${okOf(s)}" data-st="${esc(s.st)}"${s.k === current ? ' data-current' : ''}>${signHtml(okOf(s))} <span data-thread-text>${esc(stepText(s, t))}</span>${retry && s === failed ? ` <button type="button" class="d-link" data-act="zop-retry" data-zone="${esc(t.zone)}"${busyNow() ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>${busyNow() ? ` <span class="f-muted" data-grey="busy">${esc(tt(TX.zx.greyBusy))}</span>` : ''}` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="d-thr" data-thread-steps>${t.steps.map(s => `<li data-thread-step="${esc(s.k)}" data-ok="${okOf(s)}" data-st="${esc(s.st)}"${s.k === current ? ' data-current' : ''}>${signHtml(okOf(s))} <span data-thread-text>${esc(stepText(s, t))}</span>${retry && s === failed && (s.k !== 'ead' || eadRetry(t.zone)) ? ` <button type="button" class="d-link" data-act="zop-retry" data-zone="${esc(t.zone)}"${busyNow() ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>${busyNow() ? ` <span class="f-muted" data-grey="busy">${esc(tt(TX.zx.greyBusy))}</span>` : ''}` : ''}</li>`).join('')}</ol>`;
 }
 /** La phrase du bilan d'un fil fini, d'après l'état du pays tel que le lanceur le dit maintenant : { level, text, why } ; why : la raison dite, pour ne pas la redire sous l'état. */
 function bilanOf(t) {
@@ -228,6 +244,7 @@ function bilanOf(t) {
 export function threadHtml(zone) {
   const t = threadOf(zone);
   if (!t || (S.zop?.zone === zone)) return '';
+  if (t.until && Date.now() >= t.until) return ''; // SOG-0824 : une suspension finie ne s'écrit plus : le fil qui la disait s'en va
   const b = bilanOf(t);
   return `<div class="d-thread" data-sheet-thread data-thread-state="${stateOf(t)}"${t.journal ? ' data-thread-from="journal"' : ''}><p class="d-thr-h"><b>${esc(tt(byZone(zone, TX.zx.thTitle, TX.zx.thTitleZone)))}</b></p>${t.steps.length ? stepsHtml(t) : ''}
     ${b.text ? `<p class="${b.level === 'ok' ? 'f-ok' : b.level === 'err' ? 'f-warn' : 'f-muted'}" data-thread-bilan data-level="${b.level}">${esc(b.text)}</p>` : ''}</div>`;
@@ -263,6 +280,7 @@ export function progressHtml(zone) {
       .pgAgainZone)) : tt({
       pick: T.pgPick,
       download: T.pgDl,
+      ead: TX.ead.running,
       build: z.reread ? TX.gn.pgReread : byZone(zone, T.pgBuild, T.pgBuildZone)
     } [phase] || byZone(zone, T.pgStatus, T.pgStatusZone))) + (z.reread ? '' :
       view); // la relecture ne reprend pas l'étape « Construction » du lanceur : elle dit son mot
@@ -295,6 +313,7 @@ export function zopStop() {
   if (!S.zop) return;
   S.zop.stopped = true;
   S.run?.ctrl.abort();
+  if (S.zop.phase === 'ead') eadStop();
   renderBuild();
 }
 /** « Réessayer » sur l'étape en échec du fil : le geste de la fiche recommence (l'état est relu : seul ce qui manque est refait). */
@@ -328,6 +347,7 @@ function end(me) {
   if (t) t.state = 'done';
   S.zop = null;
   renderBuild();
+  wantEadPlan(); // SOG-0824 : après une lecture ou un refus, le plan de l'EAD se relit (sinon rien)
 }
 /** « Mettre à jour ce pays » : lit l'état du pays, puis enchaîne, sans question, la prise du fichier vu dans Téléchargements, le téléchargement de ce qui manque et la construction (relue : rien à construire se dit) ; au premier échec la chaîne s'arrête, le fil le garde avec sa raison. Un départ
  *  refusé (« une autre opération est en cours ») dessine la carte de cette opération à la place du bouton ; l'avancement et le fil sont sur la fiche. */
@@ -362,17 +382,37 @@ export async function zoneUpdate(zone, opts = {}) {
     return end(me);
   }
   const dp = M.downloadPlan(st0, [zone]),
-    seen = (st0.zones?.[zone]?.reasons || []).some(r => r.code === 'pickup-waiting' && r.zip),
-    keys = opts.reread ? ['build'] : M.stepsFor({
-      seen,
-      fetch: dp.fetch.includes(zone) || opts.retake === true || opts.gain ===
-        true // retenter la prise sur le site d'un pays construit sur un dépôt dont l'édition n'est pas connue (SOG-0368) ; ou lire la pièce qui manque à un pays à jour : une page, rien d'autre (SOG-0568)
-    });
-  if (!opts.reread && !seen && !dp.fetch.includes(zone) && !dp.build.includes(zone) && opts.retake !== true && opts.gain !==
+    seen = (st0.zones?.[zone]?.reasons || []).some(r => r.code === 'pickup-waiting' && r.zip);
+  // SOG-0824 (Q-0206 : « une connexion à chaque pays mis à jour depuis sa fiche ») : le plan de l'EAD de CE pays est relu au geste ; ni une relecture ni la fiche d'un pays à jour (sa ligne n'annonce aucune lecture) n'ouvrent de connexion
+  const ead = opts.reread || dp.upToDate.includes(zone) ? null : await eadZoneCheck(me, zone);
+  if (S !== me) return;
+  const keys = opts.reread ? ['build'] : M.stepsFor({
+    seen,
+    fetch: dp.fetch.includes(zone) || opts.retake === true || opts.gain ===
+      true, // retenter la prise sur le site d'un pays construit sur un dépôt dont l'édition n'est pas connue (SOG-0368) ; ou lire la pièce qui manque à un pays à jour : une page, rien d'autre (SOG-0568)
+    ead: ead?.read === true
+  });
+  if (!opts.reread && !seen && !dp.fetch.includes(zone) && !dp.build.includes(zone) && !ead?.read && opts.retake !== true && opts.gain !==
     true) { // rien que le lanceur puisse faire seul pour ce pays
+    if (ead
+      ?.outcome) { // SOG-0824 : la cause est dite sous le bouton éteint, une fois ; « Dernière opération » ne dit que l'issue de l'EAD
+      t.steps = [{
+        k: 'ead',
+        st: 'fail',
+        at: 0,
+        why: ead.outcome
+      }];
+      t.until = ead.until;
+      return end(me);
+    }
+    const why = zoneReasons(zone).join(' ; ');
     t.fixed = {
       level: 'warn',
-      text: tt(byZone(zone, TX.zx.thNothing, TX.zx.thNothingZone))
+      text: ead?.pending && (ead.why || why) ? ead.why || tt(TX.zx.stWhy, {
+          r: why
+        }) // des documents EAD attendent : jamais « Rien à faire » (SOG-0824), la cause avec les mots de la fiche
+        :
+        tt(byZone(zone, TX.zx.thNothing, TX.zx.thNothingZone))
     };
     return end(me);
   }
@@ -403,6 +443,19 @@ export async function zoneUpdate(zone, opts = {}) {
     }
     S.zop.phase = keys[i];
     renderBuild();
+    if (keys[i] ===
+      'ead') { // SOG-0824 : l'EAD de ce seul pays ; un échec ne retient pas la construction de ce qui est là (« le reste continue »)
+      const res = await eadZoneUpdate(me, zone);
+      if (S !== me) return;
+      s.at = Date.now();
+      if (S.zop.stopped) {
+        s.st = 'stop';
+        break;
+      }
+      Object.assign(s, eadZoneVerdict(res, zone));
+      forgetReads(false, true); // le jeu posé : la fiche de la source se relit
+      continue;
+    }
     await runStep(me, keys[i], zone, personal);
     if (S !== me) return;
     const op = S.lastOp;

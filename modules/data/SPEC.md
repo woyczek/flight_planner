@@ -96,7 +96,10 @@ sticky card on the right; under that width the sheet is full screen (« ← Reto
 5. **The sheet of a country** (right column or full screen): its state, its build date, **what it waits for** in words (no « Raison non
    reconnue »: every launcher code has its text, an unknown code is said with its code), the thread of the last operation of THIS country
    (read from `base/last`, it survives a reload: what was taken, downloaded, built, and why it stays not up to date), per source the
-   three ticks, and the gestures where one acts: **« Mettre à jour ce pays »** (pick up, download, build, in place, no question),
+   three ticks, and the gestures where one acts: **« Mettre à jour ce pays »** (pick up, download, read with the EAD — one connection for that country — when it has documents to read (SOG-0824), build; in place, no question;
+   a gesture that cannot succeed is not offered: a failed attempt of the cycle is said « non lu » with its reason, the button off
+   when nothing else is left; a suspension is said once, under the button, the thread keeping the outcome alone. Stamps of the
+   workstation written before SOG-0824 carry no outcome and still read « already » until the next cycle: inherited, accepted),
    « Prendre le fichier téléchargé » / « Choisir un autre fichier… » for a hand-taken source (the DIRCAM zip is read in the page: only the
    useful member is sent), « Ajouter ce pays » / « Retirer ce pays ». A source unavailable at its publisher is set apart.
 6. **« Publier la base »**: the plan first (`base/publish` with `dry`), one question, then the send; « Rien à publier » is said with the reason.

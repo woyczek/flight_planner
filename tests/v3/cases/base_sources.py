@@ -3036,6 +3036,16 @@ def k191(c):
         c.eq((len(t['failed']), t['failed'][-1], len(t['failed'][0]['message']), '_points' in t, str(data) in json.dumps(t)), (51, {'more': 30}, 300, False, False), 'lists capped at 50 (the rest counted), texts at 300, private keys and the data path gone', what='trim')
         got = last(RJ.Job('base', 'last', {}), {}, ctx)
         c.eq(sorted(got['results']), ['base/fetch'], 'base/last gives the journal back', what='read')
+        s = jobs.start('base', 'ead-update', {'zones': ['de']})      # SOG-0824: no account, a zone that the EAD does not read: nothing is asked of anybody
+        end = time.time() + 60
+        v = jobs.view(s['job'])
+        while v.get('state') == 'running' and time.time() < end:
+            time.sleep(0.1)
+            v = jobs.view(s['job'])
+        time.sleep(0.2)
+        kept = last(RJ.Job('base', 'last', {}), {}, ctx)['results']
+        c.eq((sorted(kept), kept['base/ead-update']['args'], [k for k in ('plan', 'results', 'stopped') if k in kept['base/ead-update']['result']]), (['base/ead-update', 'base/fetch'], {'zones': ['de']}, ['plan', 'results', 'stopped']),
+             'SOG-0824: the reading with the EAD is kept with its arguments and its result: the step of a country survives the reload of the page', what='ead-update')
         (data / 'local' / 'last_results.json').write_text('{broken', encoding='utf-8')
         c.eq(last(RJ.Job('base', 'last', {}), {}, ctx), {'ok': True, 'results': {}}, 'a broken journal: empty, no error', what='broken')
 
