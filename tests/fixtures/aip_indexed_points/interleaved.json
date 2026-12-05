@@ -1,0 +1,224 @@
+{
+  "texts": [
+    "AIP XLAND\nMODEL AIS\nENR 3.2-1\nZ860\n@ ABCDE *XY 450000.0000N 0100000.0000E\n(RNAV 5) 000/180 1.0 NM FL200 / 3000 FT AMSL2900 FT AMSL\n@ FGHIJ 450100N 0100000E\n06 JUN 30\nAIRAC AIP AMDT 17/30",
+    "AIP XLAND\nMODEL AIS\nENR 4.4-1\nENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT\nPOINTS\nmodel contextual note\nREP COORD REF ATS RTE FRA Relevance RMK\n1 2 3 4 5\nABCDE 450000N 0100000E model first point\nFGHIJ 450100N 0100000E\nKLMNO 450200N 0100000E\n6 JUN 30\nAIRAC AIP AMDT 17/30"
+  ],
+  "profile": {
+    "id": "modelais",
+    "zone": "xx",
+    "kind": "enr",
+    "publisher": "Model AIS",
+    "country": "XLAND",
+    "contents": [
+      "points",
+      "airways"
+    ],
+    "rank": "primary",
+    "cadence": "editions",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelais_xx_enr_{amendment}_{deposit}.geojson",
+    "reader": "indexed_point_sections",
+    "cases": [
+      "K860"
+    ],
+    "layout": {
+      "parts": [
+        "3.2"
+      ],
+      "bounds": [
+        40,
+        50,
+        0,
+        20
+      ],
+      "pointMarkers": [
+        64
+      ],
+      "sourceTags": [
+        "XY"
+      ],
+      "routeTotals": false,
+      "bandFormat": "slash",
+      "directionMode": "series-by-direction",
+      "oddWords": [
+        "Impair",
+        "Odd"
+      ],
+      "evenWords": [
+        "Pair",
+        "Even"
+      ],
+      "directionColumns": [
+        280,
+        320,
+        320,
+        360
+      ],
+      "directionHeader": "series",
+      "directionAnchor": [
+        30000,
+        70,
+        150
+      ],
+      "pointWindow": [
+        80,
+        190
+      ],
+      "routeWindow": [
+        80,
+        110
+      ],
+      "distanceColumn": [
+        210,
+        250
+      ],
+      "routeStyle": "interleaved",
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 model point datum"
+    }
+  },
+  "native": [
+    {
+      "page": 1,
+      "width": 600,
+      "height": 800,
+      "words": [
+        {
+          "text": "series",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 100,
+          "bottom": 108
+        },
+        {
+          "text": "Z860",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 160,
+          "bottom": 168
+        },
+        {
+          "text": "ABCDE",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 200,
+          "bottom": 208
+        },
+        {
+          "text": "450000.0000N",
+          "font": "ModelSymbol",
+          "x0": 120,
+          "x1": 130,
+          "top": 210,
+          "bottom": 218
+        },
+        {
+          "text": "0100000.0000E",
+          "font": "ModelSymbol",
+          "x0": 170,
+          "x1": 180,
+          "top": 210,
+          "bottom": 218
+        },
+        {
+          "text": "FGHIJ",
+          "font": "ModelSymbol",
+          "x0": 95,
+          "x1": 105,
+          "top": 300,
+          "bottom": 308
+        },
+        {
+          "text": "450100N",
+          "font": "ModelSymbol",
+          "x0": 120,
+          "x1": 130,
+          "top": 310,
+          "bottom": 318
+        },
+        {
+          "text": "0100000E",
+          "font": "ModelSymbol",
+          "x0": 170,
+          "x1": 180,
+          "top": 310,
+          "bottom": 318
+        },
+        {
+          "text": "1.0",
+          "font": "ModelSymbol",
+          "x0": 225,
+          "x1": 235,
+          "top": 250,
+          "bottom": 258
+        },
+        {
+          "text": "Impair",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 246,
+          "bottom": 254
+        },
+        {
+          "text": "/",
+          "font": "ModelSymbol",
+          "x0": 305,
+          "x1": 315,
+          "top": 246,
+          "bottom": 254
+        },
+        {
+          "text": "Odd",
+          "font": "ModelSymbol",
+          "x0": 295,
+          "x1": 305,
+          "top": 256,
+          "bottom": 264
+        },
+        {
+          "text": "Pair",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 246,
+          "bottom": 254
+        },
+        {
+          "text": "/",
+          "font": "ModelSymbol",
+          "x0": 345,
+          "x1": 355,
+          "top": 246,
+          "bottom": 254
+        },
+        {
+          "text": "Even",
+          "font": "ModelSymbol",
+          "x0": 335,
+          "x1": 345,
+          "top": 256,
+          "bottom": 264
+        }
+      ],
+      "rules": [
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 230
+        },
+        {
+          "x0": 270,
+          "x1": 370,
+          "top": 280
+        }
+      ]
+    }
+  ]
+}
