@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix compact_designators: refuse damaged coordinate-bearing identities and non-WGS84 Datum/Geodetic Datum declarations, retain uppercase/Datum prose and repeated page preludes, and scope point context to occurrence pages. Invented collection counterexamples prevent a damaged name from hiding a coordinate conflict; large-page and exact-output bounds remain enforced.
 - Fix aip_connecting_columns: restore airport-only first rows in wrapped headers, refuse unsupported nearby/distant header shapes before scope inheritance, detect condition/annotated orphan cells after a lost closing rule, and retain continuous prose/airport-role notes as context. Invented physical-position counterexamples cover readable/refused pairs.
 - **Connecting flight plans read from the printed text: the author’s further fix is taken in with his counterexamples** (AeroDB, case K1418) — nothing calls this reading, nothing changes for the pilot; cases where plans get the wrong airport or a row is lost are written in the contract and must be closed before any branching.
 - Fix aip_connecting_plans: reject unsupported complete heading shapes before scope inheritance, retain ordinary lists and wrapped word/year notes, accept explicit DCT expressions without invented column labels, and reject Unicode line/paragraph separators. Invented counterexamples retain the unresolved-condition refusal.
