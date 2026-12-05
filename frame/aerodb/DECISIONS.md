@@ -5376,3 +5376,9 @@ Sécurisation accepts the two changes of `tools/` of that delivery (the author�
 - Remarks and raw sources stay untrusted text for every screen.
 
 Q-0250 is the point row damaged in its name, lost without a word; Q-0251 the datum other than WGS84 written in other words and not seen. Sécurisation reproduced both. The sentence of the contract on the damaged names said that a missing letter was lost: it is refused, as is a letter more; the sentence is corrected, and « Coordinates (ED 50) » is added to the datum wordings that pass.
+
+## 5 December 2026 — the author’s further fix of the mixed subsections is taken in (case K1417)
+
+- `tools/aip_mixed_sections.py` and his three test files, byte for byte, with his SPEC changes and CHANGELOG line. Nothing registers or calls the reader.
+- **K1417 runs his new file too**, and its title follows his changed expectation: a clause marker without its last stop refuses again. Our note under his section is rewritten for the code as it is now.
+- **Read by direct calls on invented lines, the module before the fix against the module after it**: every form named before is closed. Two new edges: a new part written with another number than 3 in small letters, or with a number above 32, is kept inside the clause above where it refused; ordinary lines beginning with « CIV », « MIL », « I », a range or « 24-hour » now refuse the whole reading. Both are written under his section and given to the author. The code is not touched.
