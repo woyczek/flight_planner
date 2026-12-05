@@ -18187,6 +18187,7 @@ def n305(c):
             'Entrée du ravitaillement + 10 · Contact avec le ravitailleur · lieu à placer']
     c.until(f"JSON.stringify({_SKEL_LINES}) === {json.dumps(json.dumps(want, ensure_ascii=False, separators=(',', ':')))}", timeout=8000, what='the five lines of 2 h 15')
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.js(f"document.querySelector('{E} [data-skelsays]').scrollIntoView({{block: 'center'}})")  # the five lines in the capture, above the bar of actions
     c.shot(f'N305_{c.width}_squelette.png')
     # « Poser »: the note « Squelette posé. » (no count), the déroulé open, three lines in their columns, no rendezvous « sans heure »
     c.tap(f'{E} [data-do="edskelpose"]')
