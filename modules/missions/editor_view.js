@@ -156,6 +156,7 @@ import * as FD from '../../frame/lib/fold.js';
 import *
 as RO from '../../frame/lib/reorder.js'; // SOG-0482 (lot 3) : LE bloc des flèches « ↑ Plus tôt » / « ↓ Plus tard » (V3 Frame) — trois listes simples
 import * as RG from './registry.js';
+import * as SK from './skeleton.js'; // SOG-0664 : le squelette de « Créer une mission »
 import * as TR from './editor_trial.js';
 import {
   createAdField
@@ -647,6 +648,15 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] [data-trial] .f-field input:not([type=checkbox]):not([type=range]){width:100%;box-sizing:border-box}
 [data-module="missions"] .ms-trlog{max-height:40dvh;overflow:auto}
 [data-module="missions"] .ms-atgrp{border-top:1px solid var(--sog-line,#ddd)}
+[data-module="missions"] .ms-skel{display:flex;flex-direction:column;gap:10px} /* SOG-0664 : le squelette (la maquette du 04/12) */
+[data-module="missions"] .ms-skel>p{margin:0}
+[data-module="missions"] .ms-skel .f-field{margin:0}
+[data-module="missions"] .ms-skelradios{display:flex;flex-wrap:wrap;gap:0 18px}
+[data-module="missions"] .ms-skelradios>label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0}
+[data-module="missions"] .ms-skelsays{border-left:3px solid var(--sog-accent,#1a73e8);padding:2px 0 2px 10px}
+[data-module="missions"] .ms-skelsays>p{margin:0 0 2px;font-weight:600}
+[data-module="missions"] .ms-skelsays>ul{margin:0;padding-left:18px}
+[data-module="missions"] .ms-skelbtns{display:flex;flex-wrap:wrap;gap:8px}
 [data-module="missions"] .ms-atgrp:last-child{border-bottom:1px solid var(--sog-line,#ddd)}
 [data-module="missions"] .ms-atsum{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:center;width:100%;min-height:48px;text-align:left;border:0;background:none;padding:4px 0;font:inherit;color:inherit}
 [data-module="missions"] .ms-atsum>b{white-space:nowrap}
@@ -825,6 +835,11 @@ async function edOpen(s, mode, line = null, draft = null) {
       base: ED.blank(),
       cadre: ED.cadreOf(ED.blank())
     }) : edDoc(s.ed);
+    if (edSkelOn(s.ed)) Object.assign(s
+      .ed, { // SOG-0664 : une mission neuve s'ouvre sur le squelette (l'onglet « Mission »), le Cadre replié dessous
+        step: 'skel',
+        tab: 'mission'
+      });
     edDeclare(s);
     edCatalog(s); // les briques et les modèles : lus pendant que l'atelier se dessine
     return draw(s);
@@ -905,9 +920,18 @@ function edCadreHtml(s) {
     <div class="f-row">${field('edfam', TX.edFamily, sel('edfam', edFamilies(s, lang), c.family))}${subs.length ? field('edsub', TX.edSubtype, sel('edsub', subs, c.subtype)) : ''}</div>
     <div class="f-row">${field('edser', TX.edSeries, text('edser', c.series, ` inputmode="numeric" maxlength="5"${e.regSeries ? ` placeholder="${esc(e.regSeries)}"` : ''}`), idHint ? '' : seriesHint)}${field('edid', TX.edId, text('edid', c.id, ' maxlength="5" autocapitalize="characters"'), idHint)}</div>
     ${field('edtitle', TX.edTitle, text('edtitle', c.title, ' maxlength="200"'))}
-    ${field('edth', TX.edTheatre, sel('edth', theatres.map(t => ({ code: t, label: t })), c.theatre))}
+    <div class="f-row">${field('edth', TX.edTheatre, sel('edth', theatres.map(t => ({ code: t, label: t })), c.theatre))}${field('edest', EDTX.skDuration, edDurSelect(s, 'edest', c.duration))}</div>
     ${FV.orderHtml(s, FLOW_H)}
 `;
+}
+
+/** SOG-0664 : la liste de la durée estimée (le Cadre et le squelette : la même) — « Sans », puis les durées de la V2 (SK.DURATIONS) ; une
+ *  valeur du fichier hors de la liste y reste, choisie (elle se lit, rien n'est réécrit tant que l'auteur n'y touche pas). */
+function edDurSelect(s, k, cur, attrs = '') {
+  const v = String(cur ?? ''),
+    list = ['', ...SK.DURATIONS.map(String)];
+  if (v && !list.includes(v)) list.push(v);
+  return `<select data-k="${k}"${attrs}>${list.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${esc(x ? SK.durText(+x) : s.tt(EDTX.skNone))}</option>`).join('')}</select>`;
 }
 
 /** Le document en cours d'édition : le fichier lu, puis le cadre, les équipes et les lieux retouchés (une étape jamais ouverte ne
@@ -1778,11 +1802,117 @@ function edItinRepaint(s, focusSel = '') {
 function edSheetHtml(s, doc) {
   const names = edNames();
   return `<section class="f-card ms-atsheet" data-atsheet>${edModelHtml(s)}
-    <div data-steps>${ED.STEPS.filter(k => k !== 'places').map(k => {
+    <div data-steps>${edSkelHtml(s)}${ED.STEPS.filter(k => k !== 'places').map(k => {
     const ok = edStepOk(s.ed, doc, k),
       open = s.ed.step === k;
     return `<div class="ms-atgrp" data-grp="${k}" data-open="${open ? '1' : ''}"><button type="button" class="ms-atsum" data-do="edstep" data-step="${k}" aria-expanded="${open}"${open ? ' aria-current="step"' : ''}><span class="ms-stepmark" data-kind="${ok ? 'ok' : 'warn'}" data-mark="${k}" aria-hidden="true">${ok ? '' : '!'}</span><b>${esc(s.tt(names[k]))}</b><span class="ms-atline f-muted" data-line="${k}">${esc(edLine(s, doc, k))}</span></button>${open ? `<div class="ms-atbody" data-edform>${edGroupBody(s, k)}</div>` : ''}</div>`;
   }).join('')}</div></section>`;
+}
+
+/** SOG-0664 : le squelette est offert à « Créer une mission » tant que la mission est VIDE (rien d'écrit : ni squelette, ni champ, ni
+ *  modèle — le document est celui de l'ouverture) et que l'auteur ne l'a pas passé ; jamais à « Modifier », « Dupliquer », ni à un
+ *  brouillon repris. Sans mémoire de séance : chaque « Créer une mission » le propose. */
+const edSkelOn = (e, doc = edDoc(e)) => e?.mode === 'new' && !e.draftKey && !e.skelGone && !e.veil && ED.same(doc, e.start);
+/** Les réglages du squelette de la séance (SK.settingsOf). */
+const edSkelV = e => e.skel ||= SK.settingsOf({});
+/** Les mots de l'atelier pour skeleton.js (EDTX.sk…) et ceux du déroulé (editor_flow_texts.js), dans la langue de l'écran. */
+const edSkT = s => (k, v) => s.tt(EDTX[k], v);
+
+/** SOG-0664 : les lignes de la séance avec le squelette des réglages posé (SK.pose) — l'atelier les prend à « Poser », l'aperçu les lit. */
+function edSkelPosed(s, e) {
+  return SK.pose({
+    cadre: e.cadre,
+    places: e.places || ED.withEnds(ED.placesOf(edDoc(e))),
+    doc: edDoc(e)
+  }, edSkelV(e), edSkT(s));
+}
+
+/** « Ce qui sera posé » : une ligne par chose posée (SK.says : écrites par les écrivains du déroulé, telles que le déroulé les montrera). */
+function edSkelSays(s, e) {
+  const p = edSkelPosed(s, e),
+    doc = edDoc({
+      ...e,
+      ...p
+    }),
+    lines = SK.says(doc, edSkT(s), FV.flowT(s));
+  return `<p>${esc(s.tt(EDTX.skSays))}</p><ul data-skellines>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+}
+
+/** SOG-0664 : le groupe « Squelette », premier des étapes d'une mission neuve et vide (edSkelOn) : la durée estimée, les équipes, le
+ *  rendez-vous, le ravitaillement en vol, « Ce qui sera posé », « Poser le squelette » et « Passer ». */
+function edSkelHtml(s) {
+  const e = s.ed;
+  if (!edSkelOn(e)) {
+    if (e.step === 'skel') e.step = 'cadre'; // la mission n'est plus vide (un modèle posé) : le groupe part, le Cadre s'ouvre
+    return '';
+  }
+  const v = edSkelV(e),
+    open = e.step === 'skel',
+    radio = (f, on) => `<span class="ms-skelradios" role="radiogroup">${[[0, EDTX.skNone], [1, EDTX.skWith]].map(([x, l]) => `<label><input type="radio" name="edsk-${f}" data-k="edsk" data-f="${f}" value="${x}"${!!x === on ? ' checked' : ''}><span>${esc(s.tt(l))}</span></label>`).join('')}</span>`,
+    body = `<div class="ms-atbody ms-skel" data-skel>
+    <p class="f-muted">${esc(s.tt(EDTX.skIntro))}</p>
+    <label class="f-field"><span>${esc(s.tt(EDTX.skDuration))}</span>${edDurSelect(s, 'edsk', v.dur ? String(v.dur) : '', ' data-f="dur"')}</label>
+    <label class="f-field"><span>${esc(s.tt(EDTX.skTeams))}</span><select data-k="edsk" data-f="teams">${Array.from({ length: SK.TEAMS[1] }, (_, i) => i + 1).map(n => `<option value="${n}"${n === v.teams ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    <div class="f-field" role="group" aria-label="${esc(s.tt(EDTX.skRdvLabel))}"><span>${esc(s.tt(EDTX.skRdvLabel))}</span>${radio('rdv', v.rdv)}</div>
+    <div class="f-field" role="group" aria-label="${esc(s.tt(EDTX.skAarLabel))}"><span>${esc(s.tt(EDTX.skAarLabel))}</span>${radio('aar', v.aar)}</div>
+    <div class="ms-skelsays" data-skelsays aria-live="polite">${edSkelSays(s, e)}</div>
+    <div class="ms-skelbtns"><button type="button" class="primary" data-do="edskelpose">${esc(s.tt(EDTX.skPose))}</button><button type="button" data-do="edskelpass">${esc(s.tt(EDTX.skPass))}</button></div></div>`;
+  return `<div class="ms-atgrp" data-grp="skel" data-open="${open ? '1' : ''}"><button type="button" class="ms-atsum" data-do="edstep" data-step="skel" aria-expanded="${open}"${open ? ' aria-current="step"' : ''}><span class="ms-stepmark" data-kind="ok" aria-hidden="true"></span><b>${esc(s.tt(EDTX.skStep))}</b><span class="ms-atline f-muted">${esc(s.tt(EDTX.skLine))}</span></button>${open ? body : ''}</div>`;
+}
+
+/** SOG-0664 : « Poser le squelette » — les lignes de la séance prennent le squelette (rien n'est écrit dans un fichier : « Enregistrer » reste le
+ *  seul geste d'écriture) ; le déroulé s'ouvre ; la note « Squelette posé. » porte « Annuler », qui défait TOUT le squelette (edSkelUndo). */
+function edSkelPose(s) {
+  const e = s.ed;
+  if (!edSkelOn(e)) return draw(s);
+  const prev = structuredClone({
+      cadre: e.cadre,
+      teams: e.teams ?? null,
+      places: e.places ?? null,
+      route: e.route ?? null,
+      flow: e.flow ?? null,
+      flowSel: e.flowSel ?? -1
+    }),
+    p = edSkelPosed(s, e);
+  Object.assign(e, {
+    cadre: p.cadre,
+    teams: p.teams,
+    places: p.places,
+    flow: p.flow,
+    flowSel: -1,
+    step: 'timeline',
+    tab: 'mission'
+  });
+  if (p.route) e.route = p.route;
+  edUndoClear(e);
+  const posed = edDoc(e);
+  draw(s);
+  s.ctx.notify?.(s.tt(EDTX.skPosed), 'ok', {
+    key: 'missions-skeleton',
+    ms: 10000,
+    action: {
+      label: s.tt(EDTX.dwUndo),
+      run: () => edSkelUndo(s, e, prev, posed)
+    }
+  });
+  return s.el.querySelector('[data-steps] [aria-current]')?.scrollIntoView?.({
+    block: 'nearest'
+  });
+}
+
+/** « Annuler » de la note « Squelette posé. » : la mission redevient vide et le groupe revient, ouvert. Rien si l'atelier a changé (une
+ *  autre mission, l'atelier fermé) ou si la mission n'est plus celle que le squelette a posée (une retouche depuis est à l'auteur). */
+function edSkelUndo(s, e, prev, posed) {
+  if (state() !== s || s.ed !== e || !ED.same(edDoc(e), posed)) return;
+  Object.assign(e, structuredClone(prev), {
+    step: 'skel',
+    skelGone: false
+  });
+  for (const k of ['teams', 'places', 'flow'])
+    if (e[k] === null) delete e[k];
+  e.route = prev.route;
+  edUndoClear(e);
+  draw(s);
 }
 
 /** SOG-0508 : la fenêtre des briques en vie — { s, el, sig, pool, fresh, off } ; une à la fois, posée dans document.body (kwSync). */
@@ -4223,6 +4353,20 @@ export function edInput(s, ev) {
   const e = s.ed,
     k = ev.target?.dataset?.k;
   if (k === 'eddr') return e.veil ? undefined : edDrawerInput(s, ev); // la fiche d'un tiroir (jamais dans l'atelier voilé)
+  if (k === 'edsk') { // SOG-0664 : un réglage du squelette — « Ce qui sera posé » suit, rien d'autre n'est redessiné
+    if (ev.type !== 'change' || !edSkelOn(e)) return;
+    const f = ev.target.dataset.f,
+      v = edSkelV(e),
+      x = ev.target.value;
+    if (!['dur', 'teams', 'rdv', 'aar'].includes(f)) return;
+    e.skel = SK.settingsOf({
+      ...v,
+      [f]: f === 'rdv' || f === 'aar' ? x === '1' : Number(x)
+    });
+    const box = s.el.querySelector('[data-skelsays]');
+    if (box) box.innerHTML = edSkelSays(s, e);
+    return;
+  }
   if (k === 'edrefseek') { // « Chercher un repère » : le texte est gardé ; Entrée (un « change » le champ encore en main) cherche
     e.refSeek = String(ev.target.value ?? '').slice(0, 40);
     if (e.seekRows) { // le texte a changé : les candidats de l'ancien ne se proposent plus
@@ -4330,6 +4474,7 @@ export function edInput(s, ev) {
     edid: 'id',
     edtitle: 'title',
     edth: 'theatre',
+    edest: 'duration', // SOG-0664 : la durée estimée
     eddep: 'dep',
     edarr: 'arr',
     edco: 'airline',
@@ -4518,6 +4663,7 @@ function edRefresh(s) {
     doc = edDoc(e),
     q = sel => s.el.querySelector(sel);
   put(q('[data-edhead]'), [e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '));
+  putProp(q('[data-grp="skel"]'), 'hidden', !edSkelOn(e, doc)); // SOG-0664 : une chose écrite, le squelette n'est plus offert
   for (const k of ED.STEPS) {
     const ok = edStepOk(e, doc, k) && (k !== 'places' || edItinOk(s, doc)),
       mark = q(`[data-mark="${k}"]`);
@@ -5159,8 +5305,14 @@ export function edClick(s, b) {
       (e.mapUndo ||= createUndo(20)).push(edMapSnap(e));
       return edMapBack(s, e, snap);
     }
+    case 'edskelpose': // SOG-0664
+      return edSkelPose(s);
+    case 'edskelpass': // SOG-0664 : rien n'est posé ; le groupe part, le Cadre s'ouvre
+      s.ed.skelGone = true;
+      s.ed.step = 'cadre';
+      return draw(s);
     case 'edstep':
-      if (!ED.OPEN.includes(b.dataset.step)) return;
+      if (!ED.OPEN.includes(b.dataset.step) && !(b.dataset.step === 'skel' && edSkelOn(s.ed))) return;
       // un groupe touché se déplie ; déjà déplié, il se replie (un seul à la fois)
       s.ed.step = s.ed.step === b.dataset.step ? '' : b.dataset.step;
       edLoadStep(s.ed);

@@ -52,13 +52,15 @@
 //     désignent aucun lieu ; mapsNoCentre(doc), drawersNoPoint(doc), drawersNoKey(doc) → les cartes au centre vidé, les parties au délai
 //     sans point, les parties restées sans clé (leur zone ou le point de leur arrivée retirés).
 //   THEATRES : les théâtres de la V2 (apps/cpco/mission_skeleton.js).
-//   cadreOf(doc) → { family, subtype, series, id, title, theatre, dep, arr, airline, aircraft } (textes) ; placeText(p) : « XTST · Base
+//   cadreOf(doc) → { family, subtype, series, id, title, theatre, dep, arr, airline, aircraft, duration } (textes ; SOG-0664 : duration, la
+//     durée estimée du vol en minutes, `timing.estimated_flight_min`, '' sans valeur lisible — DURATION_MIN, ses bornes) ; placeText(p) : « XTST · Base
 //     Test » ; fieldText(texte) : ce que le champ Départ ou Arrivée montre (le code seul d'un terrain, sinon le texte) et fieldCode(texte)
 //     son code ('' sans code) — SOG-0465. airline : la compagnie (airline au premier niveau, la forme de move.js ; '' = personnelle) ; aircraft : aircraft[0].type.
 //   COMMERCIAL, liaison(family) : la famille commerciale (thème COMMERCIAL, sigle CAT, lettre E) — une liaison : le Cadre se réduit au
 //     départ, à l'arrivée, à la compagnie, à la charge (le sous-type) et à l'aéronef ; liaisonTitle(dep, arr) → « LFPO → LFRS » ;
 //     Équipes, Risques, Chronologie et le théâtre ne comptent pas dans « À compléter » (décision du 13 nov., SOG-0287).
-//   withCadre(doc, cadre) → un NOUVEAU document : mission.{ id, type, subtype, series, number, theatre }, title, origin, destination ;
+//   withCadre(doc, cadre) → un NOUVEAU document : mission.{ id, type, subtype, series, number, theatre }, title, origin, destination,
+//     timing.estimated_flight_min (SOG-0664 : vidée, la clé part ; un `timing` vide part avec elle) ;
 //     un terrain dont le code OACI ne change pas garde sa position, sinon elle tombe (à placer dans Lieux).
 //   endsAt(doc, posOf) → le document (le même objet quand rien ne manque) dont le départ et l'arrivée sans position prennent celle
 //     que posOf(code) donne de la base (SOG-0506) — pour DESSINER la route et le profil, jamais pour écrire le fichier.
@@ -273,6 +275,14 @@ function placeIn(text) {
   };
 }
 
+/** SOG-0664 : les bornes de la durée estimée du vol (minutes) que le Cadre lit et écrit ; une valeur hors bornes n'est pas lue. */
+export const DURATION_MIN = Object.freeze([1, 1440]);
+/** La durée estimée du vol d'un document, en minutes (texte) ; '' sans valeur lisible (un nombre entier dans DURATION_MIN). */
+const durationOf = doc => {
+  const n = obj(obj(doc).timing).estimated_flight_min;
+  return Number.isInteger(n) && n >= DURATION_MIN[0] && n <= DURATION_MIN[1] ? String(n) : '';
+};
+
 /** Le cadre d'une mission (voir l'en-tête). */
 export function cadreOf(doc) {
   const m = obj(obj(doc).mission);
@@ -286,7 +296,8 @@ export function cadreOf(doc) {
     dep: placeText(obj(doc).origin),
     arr: placeText(obj(doc).destination),
     airline: MS.airlineCode(m.airline ?? obj(doc).airline),
-    aircraft: cut(obj(arrOf(obj(doc).aircraft)[0]).type, 60)
+    aircraft: cut(obj(arrOf(obj(doc).aircraft)[0]).type, 60),
+    duration: durationOf(doc)
   };
 }
 
@@ -328,7 +339,7 @@ export function withCadre(doc, cadre) {
     prev = cadreOf(doc),
     // audit 182 : seul ce que le pilote a changé est écrit — un champ inchangé garde la valeur du fichier telle quelle (jamais recoupée)
     changed = k => String(c[k] ?? '') !== String(prev[k] ?? '');
-  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft'].some(changed)) return out;
+  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft', 'duration'].some(changed)) return out;
   const m = out.mission = {
     ...obj(out.mission)
   };
@@ -352,6 +363,17 @@ export function withCadre(doc, cadre) {
     else delete m.theatre;
   }
   if (changed('title')) out.title = cut(c.title, 200);
+  // SOG-0664 : la durée estimée du vol (le Cadre, le squelette) — un nombre entier de minutes dans ses bornes, sinon la clé part
+  if (changed('duration')) {
+    const n = Number(String(c.duration ?? '').trim()),
+      t = {
+        ...obj(out.timing)
+      };
+    if (Number.isInteger(n) && n >= DURATION_MIN[0] && n <= DURATION_MIN[1]) t.estimated_flight_min = n;
+    else delete t.estimated_flight_min;
+    if (Object.keys(t).length) out.timing = t;
+    else delete out.timing;
+  }
   // la compagnie : au premier niveau (la forme de move.js « Changer de compagnie ») ; vide ou « perso » = personnelle
   if (changed('airline')) {
     const code = MS.airlineCode(c.airline);
@@ -2190,8 +2212,19 @@ export function rdvWithoutTime(doc, shown = null) {
     const d = obj(doc),
       rdv = placesOf(d).filter(p => p.kind === 'rdv' && p.id && (!shown || shown.some(x => x && x.id === p.id)));
     if (!rdv.length) return [];
-    // la mission LUE : le lecteur y trouve ses tiroirs, l'heure de l'ordre et le temps estimé jusqu'à un point (un document brut n'en a pas)
-    const mission = typeof MS.readMission === 'function' ? MS.readMission(d) : null,
+    // la mission LUE : le lecteur y trouve ses tiroirs, l'heure de l'ordre et le temps estimé jusqu'à un point (un document brut n'en a pas) ;
+    // SOG-0664 : le lecteur ne lit pas une mission sans identifiant ni famille (une mission neuve, son Cadre pas encore rempli) — elle est
+    // lue sous des valeurs provisoires, que rien n'écrit : sans elles, tout rendez-vous était dit « sans heure »
+    const m = obj(d.mission),
+      probe = cut(m.id, 40) && cut(m.type, 24) ? d : {
+        ...d,
+        mission: {
+          ...m,
+          id: cut(m.id, 40) || 'X-000',
+          type: cut(m.type, 24) || 'X'
+        }
+      },
+      mission = typeof MS.readMission === 'function' ? MS.readMission(probe) : null,
       events = mission ? MS.readEvents(mission) : [],
       plan = mission && typeof MS.plannedMin === 'function' ? MS.plannedMin(mission) : null,
       timed = new Set((Array.isArray(events) ? events : []).filter(e => e && plan instanceof Map && Number.isFinite(plan.get(e.id))).map(

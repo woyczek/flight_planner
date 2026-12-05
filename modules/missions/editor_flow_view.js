@@ -40,6 +40,7 @@ const STYLE = `<style>
 [data-module="missions"] .fl-row[data-under]{margin-left:40px;width:calc(100% - 40px);border-left-color:var(--dw)}
 [data-module="missions"] .fl-row[aria-current="true"]{outline:2px solid var(--sog-accent,#1a6fd8);outline-offset:-2px}
 [data-module="missions"] .fl-when{display:flex;flex-direction:column;min-width:0}
+[data-module="missions"] .fl-when>b{overflow-wrap:anywhere;hyphens:auto} /* SOG-0664 : une heure repérée sur un autre lieu passe à la ligne dans sa colonne */
 [data-module="missions"] .fl-what{display:flex;flex-direction:column;gap:2px;min-width:0}
 [data-module="missions"] .fl-what>b{overflow-wrap:anywhere}
 [data-module="missions"] .fl-sub{overflow-wrap:anywhere}
@@ -59,6 +60,8 @@ const STYLE = `<style>
 
 /** Le texte d'une clé du déroulé, dans la langue de l'écran. */
 const tr = s => (k, v) => s.tt(FTX[k], v);
+/** Les mots du déroulé dans la langue de l'écran (SOG-0664 : « Ce qui sera posé » du squelette écrit ses heures comme le déroulé). */
+export const flowT = tr;
 
 /** Ce que l'écran du déroulé lit de la séance : le document, les tiroirs, les lieux MONTRÉS, et les lignes telles que l'écran les dit (`live`) :
  *  le lieu et le repère « point » à l'identifiant d'AUJOURD'HUI (un lieu renommé dans les Lieux se lit renommé ici, un lieu retiré se lit

@@ -1703,6 +1703,40 @@ replaces the choice in place of SOG-0467 (`edKindsHtml`, `edBricksHtml` and the 
 
 - In the sheet of an object (the Lieux), the select « Sorte d'objet » (`.ms-plkind`) shared its row with the name; at 390 « Station de retardant » was cut. Under a container of 850 px (the threshold of the workshop's own layout: `@container`), the kind takes `flex: 1 1 100%` — a row of its own, the full width of the sheet, **whatever the kind** (the page's rule, decided by the relay); on a wide module the row is the one of before. CSS only, no text, no data.
 
+### 7 duosexagies. The skeleton: an optional first step of « Créer une mission » (04 Dec 2026; SOG-0664; mock-up `maquette/` « SOG-0664 », direction validated by the ergonomist on 04/12; noreg N305, and the cases that create a mission, which pass it)
+
+- **When.** Only at « Créer une mission », while the mission is EMPTY: its document is the one of the opening (`edSkelOn`: nothing written —
+  no skeleton posed, no field typed, no model chosen), never at « Modifier », « Dupliquer » nor on a resumed draft. A new mission opens on
+  it: the group « Squelette » first of the steps, open, on the tab « Mission »; the Cadre folded under it. No memory of the session: every
+  « Créer une mission » offers it again (Q3 (b)).
+- **The four settings**, blocks of the workshop: « Durée estimée » (the list of the Cadre, below), « Équipes » (1 to 6), « Rendez-vous »
+  and « Ravitaillement en vol » (Sans / Avec).
+- **« Ce qui sera posé »**: one line per thing posed, five at most — the teams, the estimated duration, every line of the déroulé with its
+  time AS THE DÉROULÉ WRITES IT (`editor_flow.js rows`: « H+35 », « Entrée du ravitaillement + 10 », « heure à donner ») and « lieu à
+  placer ». Never a sentence with a count. `skeleton.js says` reads the document the workshop will open (the same writers).
+- **« Poser le squelette »** fills the lines of the SESSION (`skeleton.js pose`: the Cadre's duration, the teams, the places by
+  `ED.newPlace` « à placer », the route of the departure, the events) and writes no file: « Enregistrer » stays the only gesture that
+  writes (the draft of the device, SOG-0486, keeps the session as it does after any typed field). The déroulé opens; the note
+  « Squelette posé. » (no count) carries « Annuler », which undoes THE WHOLE skeleton — the mission empty again, the group back, open —
+  while the mission is still the one the skeleton posed (a change since is the author's). **« Passer »** poses nothing: the group folds
+  away and the Cadre opens. As soon as something is written, the group leaves (`edRefresh`, without a redraw).
+- **What is posed** (2 h 15, two teams, a rendezvous, a refuelling): teams « Équipe A », « Équipe B » (Q2 (a)); the rendezvous `RDV-n`
+  « Rendez-vous » (role « jonction », every team); the points « Entrée du ravitaillement » and « Contact avec le ravitailleur » (roles
+  « ravitaillement : entrée » / « : contact » — the sub-lines of the V2); `route_order` departure, rendezvous, entry, contact, arrival;
+  `timing.estimated_flight_min`; three events, every team, each named like its place (one name per object): the rendezvous at H+D·0.25
+  (± 5 min), the entry at H+D·0.45 (± 5 min), the contact ten minutes after the entry (± 2 min), rounded to five minutes. No line
+  « Arrivée prévue » (Q1 (b): it has no place, the reader already says the duration): a duration alone poses the estimated duration,
+  nothing in the déroulé. Without a duration the events have no time (« heure à donner »), the contact still follows the entry.
+- **The estimated duration in the Cadre** (`edest`, beside the theatre): the same list — Sans, 40 min, 1 h 10, 2 h 15, 4 h, 6 h 30 (the V2's
+  sizes XS to XL) — and a value of the file outside the list stays in it, chosen. `cadreOf` reads `timing.estimated_flight_min` (an integer
+  of `DURATION_MIN`, 1 to 1440, else ''), `withCadre` writes it only when it changed (emptied, the key leaves, and an empty `timing` with it).
+  Before SOG-0664 no field of the workshop changed it: only `frame/lib/mission.js` read it.
+- **Two defects of the screen, found on the mock-up and fixed**: a rendezvous of a mission without identifier or family yet was counted
+  « sans heure » although its event had a time (`rdvWithoutTime`: the reader does not read such a mission; it is read under provisional
+  values that nothing writes); a time referred to another place (« Entrée du ravitaillement + 10 ») ran over its title at 390 and 1280
+  (`.fl-when > b` wraps in its column).
+- **Out of this lot**: the automatic choice of the aircraft, the teams on the ground, the second theatre, the coordinated exercise.
+
 ### 8. What is NOT ported
 
 The typed test positions; the YAML tree (level 4, stays in the V2); the ZIP of an operation and the several crews
