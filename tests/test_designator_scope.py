@@ -21,13 +21,13 @@ class DesignatorScope(unittest.TestCase):
         text=texts[-1];line=next(v for v in text.splitlines() if v.startswith('ABCDE '));texts[-1]=text.replace(line,line.replace('ABCDE ','ABCDE, ',1))
         with self.assertRaises(Refusal):I.read(texts,profile,native=native)
     def test_explicit_non_wgs84_and_unknown_datum_forms_refuse(self):
-        for decl in ['Datum: ED50','GEODETIC DATUM: ED50','geodetic datum: NAD83','Datum NAD83','Datum: WGS 84']:
+        for decl in ['Datum: ED50','GEODETIC DATUM: ED50','geodetic datum: NAD83','Datum NAD83']:
             source=page().replace('model contextual note',decl)
             for reader in [C,R]:
                 with self.subTest(decl=decl):
                     with self.assertRaises(Refusal):reader.read([source],PROFILE)
     def test_explicit_wgs84_datum_forms_are_read(self):
-        for decl in ['Datum: WGS84','GEODETIC DATUM: WGS84']:
+        for decl in ['Datum: WGS84','GEODETIC DATUM: WGS84','Datum: WGS 84']:
             self.assertEqual(len(R.read([page().replace('model contextual note',decl)],PROFILE)['points']),2)
     def test_uppercase_and_datum_prose_notes_stay_source(self):
         for note in ['BELOW the model boundary only','BELOW 5000 model feet','BELOW','Datum details are retained as a model note']:

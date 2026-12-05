@@ -76,7 +76,7 @@ def identify(texts,profile):
 
 def read(texts,profile,*,native=None):
     reader,groups,indices=_partition(texts,profile);points=compact_designators.read(groups['point'],profile)
-    if points['stats']['unpositioned'] or points['stats']['conflicting_points']:fail('bad-values','indexed point qualification or conflict unresolved')
+    if points['stats']['unpositioned'] or points['stats']['conflicting_points'] or points['stats']['unread_rows']:fail('bad-values','indexed point qualification or conflict unresolved')
     documents=_documents(reader,groups['route'],indices['route']);valid=table_sections._native(native,list(range(1,len(texts)+1)),len(texts)) or []
     retained=len(encoded(points))
     if retained>MAX_RETAINED_CHARS:fail('too-many-objects','indexed retained facts bound')
