@@ -294,8 +294,13 @@ the reader (shipped with this section); Fuel owns its door, § 4 (Features).
   - **The order page of the reader** says, values without their labels repeated: the callsign; the aircraft as MY assignment gives it
     (the registration, then the assigned type); the stand-by at the aerodrome of my assignment (« LFSO, du 07/12 22:00Z au 08/12 02:00Z,
     décollage sous 15 min », no « Décollage » line without a take-off); the ferry flight I fly before the mission, with its own
-    « Préparer ce convoyage »; the crew mates, eight then « et 1 autre » / « et {n} autres », a mate without callsign said by his trigram
-    alone (« QUA »).
+    « Préparer ce convoyage » on a row of its own (the whole row at 390); the crew mates in a row, separated by commas, a mate never cut,
+    eight then « et 1 autre » / « et {n} autres » at the end (« QUA, VIX (VAUTOUR13), KOR (VAUTOUR14), AAB, … et 2 autres »), a mate
+    without callsign said by his trigram alone (« QUA »).
+  - **One departure per page** (the ergonomist, 05/12): when my assignment gives a departure, « Départ » (or « Décollage ») on the order
+    page says it — Fuel opens on it (Q1 (a)) —, otherwise the mission's. The route page keeps the departure of the mission's route.
+  - A button label never wraps. In the list at 390, the button passes under its text, which takes the whole width; nothing changes from
+    560 px of list.
   - Nothing is ever written in the assignment.
 
 ## 7. Out of scope here
