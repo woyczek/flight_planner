@@ -37,8 +37,9 @@ def _header(rows,index):
     if len(flights)!=1 or row['text'].split()[-2:]!=['Flight','Plan']:return None
     airports=[w for w in items if _AIRPORT.fullmatch(w['text']) and w['text']!='STAR']
     tokens=row['text'].split()
-    if not airports:return None
-    if not any(i+1<len(tokens) and tokens[i+1] in ('SID','Departure','Arrival','STAR','FRA') for i,t in enumerate(tokens) if _AIRPORT.fullmatch(t) and t!='STAR'):return None
+    bare=bool(airports) and all(t in ('Flight','Plan') or _AIRPORT.fullmatch(t) for t in tokens)
+    if not bare and not text_reader._heading_like(row['text']):return None
+    if not airports:_fail('unsupported connecting header without airport')
     if len(airports) not in (1,2) or len({w['text'] for w in airports})!=1:_fail('connecting header airport')
     icao=airports[0]['text'];anchors=[w['box'][0] for w in airports]+[flights[0]['box'][0]]
     if anchors!=sorted(set(anchors)):_fail('connecting header columns')
@@ -94,10 +95,15 @@ def _table(page,header,limit,table_id,budget,totals,next_heading=None):
     bottom=body[-1];selected=[]
     for row in rows:
         if bottom<=row['box'][1]<min(next_heading if next_heading is not None else page['height'],bottom+60):
+            previous=None
             for w in row['words']:
-                token=w['text'];candidate=path.point(token) or token=='DCT' or bool(re.match(r'^[A-Z]{2,5}[-–—]',token,re.A))
-                if candidate and any(abs(w['box'][0]-anchor)<=_TOLERANCE for anchor in anchors):
-                    _fail('connecting unclosed or orphan table row')
+                # Continuous prose crossing a column is not a new cell there.
+                run_start=previous is None or w['box'][0]-previous['box'][2]>20
+                previous=w
+                if not run_start:continue
+                token=w['text'];aligned=[i for i,anchor in enumerate(anchors) if abs(w['box'][0]-anchor)<=_TOLERANCE]
+                candidate=path.point(token) or token.startswith('(') or bool(re.match(r'^[A-Z]{2,8}[-–—(]',token,re.A))
+                if aligned and (len(anchors)-1 in aligned or candidate):_fail('connecting unclosed or orphan table row')
     for row in rows:
         if row['box'][3]<=header_bottom or row['box'][1]>=bottom:continue
         # Any glyph intersecting the physical table must belong wholly to one cell.
@@ -175,8 +181,8 @@ def read(texts,profile,*,native):
             header_starts={h['first'] for h in heads}
             for i,row in enumerate(page['rows']):
                 tokens=row['text'].split()
-                if len(tokens)>1 and _AIRPORT.fullmatch(tokens[0]) and tokens[1] in ('SID','Departure','Arrival','STAR') and i not in header_starts:
-                    _fail('connecting unsupported scope header')
+                covered=any(h['first']<=i<=h['last'] for h in heads)
+                if not covered and text_reader._heading_like(row['text']) and ('Flight' in tokens or 'Plan' in tokens):_fail('connecting unsupported scope header')
             consumed=set();consumed_rules=set()
             for k,header in enumerate(heads):
                 totals['tables']+=1
