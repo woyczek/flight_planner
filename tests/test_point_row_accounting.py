@@ -28,9 +28,14 @@ class PointRows(unittest.TestCase):
             d=data();line=next(v for v in d['texts'][-1].splitlines() if v.startswith('ABCDE '));d['texts'][-1]=d['texts'][-1].replace(line,('ABCDE '+value).strip())
             with self.subTest(value=value):
                 with self.assertRaises(Refusal):I.read(d['texts'],d['profile'],native=d['native'])
-    def test_reference_and_coordinate_quotation_remain_source(self):
+    def test_coordinate_quotes_remain_source_and_external_datum_refuses(self):
         for line in ['Note cites 230000S 0450000W as an invented example.','Datum: see GEN 2.1','Datum information']:
-            text=page(['ZENAA 230000S 0450000W',line,'ZENAB 230100S 0450000W']);raw=C.read([text],PROFILE);self.assertEqual(raw['stats']['unread_rows'],0);self.assertIn(line,R.read([text],PROFILE)['points'][0]['remarks'])
+            text=page(['ZENAA 230000S 0450000W',line,'ZENAB 230100S 0450000W'])
+            if line=='Datum: see GEN 2.1':
+                for reader in [C,R]:
+                    with self.assertRaises(Refusal):reader.read([text],PROFILE)
+            else:
+                raw=C.read([text],PROFILE);self.assertEqual(raw['stats']['unread_rows'],0);self.assertIn(line,R.read([text],PROFILE)['points'][0]['remarks'])
     def test_spaced_and_named_foreign_datums_refuse(self):
         for datum in ['Datum ED 50','Datum NAD 83','Datum - ED50','Datum European 1950','GEODETIC DATUM: NAD 83']:
             for reader in [C,R]:
