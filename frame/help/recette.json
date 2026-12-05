@@ -7959,7 +7959,7 @@
   {
    "id": "Q-0250",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (virgule, point, tiret ou barre collés au nom comme « ZENAA, 230000N… », une puce, des parenthèses, une espace dans le nom, une lettre accentuée, une marque collée, un nom réduit à une lettre ; une lettre en trop ou manquante est, elle, refusée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste. Après ton fix ec2e1e821 : un nom abîmé avec des coordonnées entières est refusé ; un nom ET des coordonnées abîmés (« QAAAB, 10 01 00N … ») restent une note du point précédent. Voir aussi Q-0259.",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (virgule, point, tiret ou barre collés au nom comme « ZENAA, 230000N… », une puce, des parenthèses, une espace dans le nom, une lettre accentuée, une marque collée, un nom réduit à une lettre ; une lettre en trop ou manquante est, elle, refusée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste. Après ton fix ec2e1e821 : un nom abîmé avec des coordonnées entières est refusé ; un nom ET des coordonnées abîmés (« QAAAB, 10 01 00N … ») restent une note du point précédent. Voir aussi Q-0259. Après tes fix 562a03013 et d0749e721 (AeroDB) : un point au nom ET aux coordonnées abîmés devient une note muette ; la collection est lue avec 0 conflit.",
    "closes": "Un commit fix où une ligne de point abîmée fait refuser la lecture, ou est comptée.",
    "state": "redelivered",
    "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -7970,7 +7970,7 @@
   {
    "id": "Q-0251",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84. Après ton fix ec2e1e821 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » refusent ; « Coordinates (ED 50) » seul sur sa ligne est toujours lu comme WGS84. Voir aussi Q-0260. « Geodetic reference datum: ED50 » passe aussi (reproduit par Sécurisation). « Reference datum: ED50 » aussi (AeroDB).",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84. Après ton fix ec2e1e821 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » refusent ; « Coordinates (ED 50) » seul sur sa ligne est toujours lu comme WGS84. Voir aussi Q-0260. « Geodetic reference datum: ED50 » passe aussi (reproduit par Sécurisation). « Reference datum: ED50 » aussi (AeroDB). Après tes fix 562a03013 et d0749e721 (AeroDB) : les formes nommées refusent ; restent du contexte : « Horizontal datum: ED50 », « Map datum ED50 », « Coordinates (ED 50): », « COORDINATES ED50 », « Geodetic: ED50 », « Datum-ED50 ».",
    "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture.",
    "state": "redelivered",
    "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8014,7 +8014,7 @@
   {
    "id": "Q-0260",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix ec2e1e821 : « Datum ED 50 », « Datum NAD 83 », « Datum - ED50 », « Datum European 1950 » sont lus comme WGS84 (refusés avant).",
+   "question": "SÉRIEUX, faits faux, depuis ton fix ec2e1e821 : « Datum ED 50 », « Datum NAD 83 », « Datum - ED50 », « Datum European 1950 » sont lus comme WGS84 (refusés avant). Après tes fix 562a03013 et d0749e721 (AeroDB) : formes nommées refusées ; « toute forme » non tenu (mêmes datums que Q-0251).",
    "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture, quelle que soit sa forme.",
    "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8047,7 +8047,7 @@
   {
    "id": "Q-0264",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ».",
+   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser.",
    "closes": "Un commit fix où ces lignes restent du contexte (et « WGS 84 » reconnu).",
    "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
@@ -8146,7 +8146,7 @@
   {
    "id": "Q-0273",
    "file": "tools/aip/compact_designator_cells.py",
-   "question": "GRAVE, faits perdus, dans ton fix 562a03013 (non monté pour cette raison) : un point au nom abîmé MAIS aux coordonnées complètes devient une note muette du point précédent, refusé avant : « QAAA8 », « QAAAb8 », « QA AAB », « QAAAB/QAAAC », « [QAAAB]* », « Q.AAAB », « 1. QAAAB » suivis de « 230000N 0300000E ». Remède proposé par Sécurisation : toute ligne qui porte une coordonnée complète non lue fait refuser (l'ancien filet). Les datums « Datum reference: », « Datum information: », « Datum ref: », « Datum details: ED50 », refusés avant, sont lus comme WGS84. Confirmé par AeroDB, et en plus : « QAAAB- », « QAAAB* », nom collé aux coordonnées, « Q », « (100100N 0200000E) » ; en collection la contradiction n'est plus vue. Datums aussi lus WGS84 : « Datum: see ED50 », « Datum: is ED50 », « Datum: reference ED50 », « Datum described: ED50 », « GEODETIC DATUM: REF ED50 », « Reference datum: ED50 », « Geodetic reference datum: ED50 », « Coordinates (ED 50) ». Ce fix rouvre en partie Q-0252 et Q-0253 (note « BELOW… » sortie vers le contexte de page, toute collection avec une telle note refuse, 900 points + 45 notes passent la borne de sortie) et fait refuser à tort « Datum of… », « Datum used is WGS84 », « Datum: » seul, « Above 100000 ft », « Item 123456. », « Area N 45 ». Attention : le remède de Sécurisation (refus sur toute coordonnée complète non lue) refuserait de nouveau les notes que Q-0264 demande de garder ; il faut une règle qui tienne les deux. Ce qu'il gagne : unread_rows existe et la collection refuse tout compte ; les formes nommées de Q-0259 et Q-0260 refusent ou sont comptées.",
+   "question": "GRAVE, faits perdus, dans ton fix 562a03013 (non monté pour cette raison) : un point au nom abîmé MAIS aux coordonnées complètes devient une note muette du point précédent, refusé avant : « QAAA8 », « QAAAb8 », « QA AAB », « QAAAB/QAAAC », « [QAAAB]* », « Q.AAAB », « 1. QAAAB » suivis de « 230000N 0300000E ». Remède proposé par Sécurisation : toute ligne qui porte une coordonnée complète non lue fait refuser (l'ancien filet). Les datums « Datum reference: », « Datum information: », « Datum ref: », « Datum details: ED50 », refusés avant, sont lus comme WGS84. Confirmé par AeroDB, et en plus : « QAAAB- », « QAAAB* », nom collé aux coordonnées, « Q », « (100100N 0200000E) » ; en collection la contradiction n'est plus vue. Datums aussi lus WGS84 : « Datum: see ED50 », « Datum: is ED50 », « Datum: reference ED50 », « Datum described: ED50 », « GEODETIC DATUM: REF ED50 », « Reference datum: ED50 », « Geodetic reference datum: ED50 », « Coordinates (ED 50) ». Ce fix rouvre en partie Q-0252 et Q-0253 (note « BELOW… » sortie vers le contexte de page, toute collection avec une telle note refuse, 900 points + 45 notes passent la borne de sortie) et fait refuser à tort « Datum of… », « Datum used is WGS84 », « Datum: » seul, « Above 100000 ft », « Item 123456. », « Area N 45 ». Attention : le remède de Sécurisation (refus sur toute coordonnée complète non lue) refuserait de nouveau les notes que Q-0264 demande de garder ; il faut une règle qui tienne les deux. Ce qu'il gagne : unread_rows existe et la collection refuse tout compte ; les formes nommées de Q-0259 et Q-0260 refusent ou sont comptées. Après ton fix d0749e721 (AeroDB) : toutes les formes nommées tiennent ; avec un autre mot de cinq capitales (ROUTE, WHILE, UNDER), la note part encore au contexte de page, et 900 points + 45 notes « ROUTE… » passent la borne de sortie.",
    "closes": "Un commit fix où ces lignes font refuser la lecture ; alors ton fix des points monte.",
    "state": "redelivered",
    "blocks": "Ton fix des points 562a03013 ne monte pas avant ; tout branchement de ce lecteur.",
@@ -8265,6 +8265,30 @@
    "closes": "Un commit fix où ces lignes restent lues.",
    "state": "todo",
    "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes."
+  },
+  {
+   "id": "Q-0285",
+   "file": "tools/aip/compact_designator_cells.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 562a03013 (d0749e721 ne ferme que le cas à code « … GEN 2.1 ED50 ») : « Datum: see GEN 2.1 Pulkovo 1942 », « Datum: see GEN 2.1, local datum », « Datum: refer to GEN 2.1 for Potsdam » sont lus et les positions données en WGS84 ; refusés au dernier train.",
+   "closes": "Un commit fix où un datum renvoyé ailleurs, nommé ou non, fait refuser ; alors tes fix montent.",
+   "state": "todo",
+   "blocks": "Tes fix 562a03013 et d0749e721 ne montent pas avant ; tout branchement de ce lecteur."
+  },
+  {
+   "id": "Q-0286",
+   "file": "tools/aip/compact_designator_cells.py",
+   "question": "Faits perdus, dans ton fix d0749e721 : une rangée « AFTER see below » ou « UNTIL » sans coordonnées lisibles redevient une note muette ; elle était comptée non lue avant.",
+   "closes": "Un commit fix où ces rangées sont comptées non lues.",
+   "state": "todo",
+   "blocks": "Tes fix 562a03013 et d0749e721 ne montent pas avant ; tout branchement de ce lecteur."
+  },
+  {
+   "id": "Q-0287",
+   "file": "tools/aip/compact_designator_cells.py",
+   "question": "Dans ton fix d0749e721 : « Datum: » puis « ED50 » à la ligne suivante est de nouveau lu en WGS84 (refusé par 562a03013 ; lu aussi au dernier train).",
+   "closes": "Un commit fix où ce datum à la ligne fait refuser.",
+   "state": "todo",
+   "blocks": "Tes fix 562a03013 et d0749e721 ne montent pas avant ; tout branchement de ce lecteur."
   }
  ],
  "paths": {
