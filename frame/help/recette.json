@@ -7981,7 +7981,7 @@
   {
    "id": "Q-0254",
    "file": "tools/aip_mixed_sections.py",
-   "question": "SÉRIEUX, depuis ton fix 8621a2472 : « 4 other routes », « 33 Other routes », « 4 - Other routes » rejoignent la clause 2.1 (refusés avant). Toujours avalés aussi : « (3) », « 3/ », « Section 3 », « III » seul, et « 2.2 Hours… », « 2.2 Aircraft… » (repère sans point). Après ton fix bcededacb : les neuf formes ci-dessus refusent ; restent avalés « iii. », « 3 UTC … », « 3 HOURS … », « 2.2 HOURS … » en capitales, « 3.1 Other », « 4.1. Other ». Voir aussi Q-0266. Encore lus après ton fix 41d86c705 (Sécurisation) : « iii. », « Part 3 / Chapter 3 / ENR 3.4 Other routes », « - 3 … », « * 3. … », « • Other routes », « 3 NM The other routes ».",
+   "question": "SÉRIEUX, depuis ton fix 8621a2472 : « 4 other routes », « 33 Other routes », « 4 - Other routes » rejoignent la clause 2.1 (refusés avant). Toujours avalés aussi : « (3) », « 3/ », « Section 3 », « III » seul, et « 2.2 Hours… », « 2.2 Aircraft… » (repère sans point). Après ton fix bcededacb : les neuf formes ci-dessus refusent ; restent avalés « iii. », « 3 UTC … », « 3 HOURS … », « 2.2 HOURS … » en capitales, « 3.1 Other », « 4.1. Other ». Voir aussi Q-0266. Encore lus après ton fix 41d86c705 (Sécurisation) : « iii. », « Part 3 / Chapter 3 / ENR 3.4 Other routes », « - 3 … », « * 3. … », « • Other routes », « 3 NM The other routes ». Après tes fix f432b47e0 et 1eeae9aa9 (AeroDB) : refusent « 3.1 Other », « 4.1. Other », « 3 UTC », « 3 HOURS », « 2.2 HOURS » suivis d'un titre (sauf ouvert par un article : « 2.2 HOURS THE OTHER ROUTES » encore lu) ; encore lus : « iii. », « Part 3 », « Chapter 3 », « ENR 3.4 », « - 3 », « * 3. », « • Other routes », « 3 NM The other routes ».",
    "closes": "Un commit fix où aucun titre ni repère inconnu n'est avalé, quelle que soit sa forme.",
    "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8205,6 +8205,30 @@
    "closes": "Un commit fix où ces trois essais à toi repassent au vert et où ces titres refusent, en gardant ce que le fix gagne ; alors ce fix monte.",
    "state": "todo",
    "blocks": "Ton fix 032eafb12 ne monte pas avant ; tout branchement des plans et des colonnes."
+  },
+  {
+   "id": "Q-0279",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "SÉRIEUX, faits faux, dans tes fix f432b47e0 et 1eeae9aa9 (non montés pour cette raison) : titres refusés avant, maintenant avalés : « II) Other routes », « IV) OTHER ROUTES », « IIII », « 1. – Other routes », « C) – … », « 2026 – … », « 1. « Other routes » », « 1. [Other routes] », « 1. The other routes », « V. les autres routes », « 1. Sonstige Strecken may ». Ce que tes deux fix gagnent, à garder : décimales à virgule lues (Q-0265) ; toutes les suites de Q-0267 lues, « 1st of May » compris ; toutes les formes nommées de Q-0266 refusent.",
+   "closes": "Un commit fix où ces titres refusent comme avant, sans perdre ce que tes deux fix gagnent ; alors ils montent.",
+   "state": "todo",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
+  },
+  {
+   "id": "Q-0280",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "SÉRIEUX, faits faux, dans les mêmes fix : un repère sans point final suivi d'un mot est avalé (refusé avant) : « 2,2 An invented requirement », « 2.2 Day… », « 2.2 Feet », « 2.2 Minutes… », « 2.2 Hr ».",
+   "closes": "Un commit fix où ces lignes refusent comme avant.",
+   "state": "todo",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
+  },
+  {
+   "id": "Q-0281",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "Refus à tort, dans les mêmes fix (lus avant) : « 5 NM North of… », « 1000 ft AGL », « 10 NM EAST OF… » ; une ligne de suite qui commence par « route(s) », « other », « section » ou « description » ; « CIV/MIL … » ; « M 0.80… » ; « 121.500. » suivi de « 2.2. Equipment required… » fait refuser toute la lecture.",
+   "closes": "Un commit fix où ces lignes restent lues.",
+   "state": "todo",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
   }
  ],
  "paths": {
