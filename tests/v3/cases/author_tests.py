@@ -33,6 +33,8 @@ Rules covered
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
   * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
     the bounds of that input, the cost of a hostile line and the imports of the two modules.
+  * K1412 to K1414 the author’s files of the positioned rows, of the connecting columns and of the mixed subsections (nothing registers or calls them); K1415, a case of ours, holds
+    the cost of a full page and of an oversized cell, the largest input of line ends and the imports of the three modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
   * K1398, a case of ours in this file: the shared AIXM scan gives a whole reading or a ValueError (red on the delivery before the author’s two fixes).
   * K1399 and K1400 the author's files of his two fixes of the AIXM components: the guards of the shared scan (namespace addresses, character data across feed boundaries, the events of the closing) and the shared encoding of the facts.
@@ -610,6 +612,104 @@ def ka_connecting_bounds(c):
         c.eq((why, out and (len(out['unread']), len(out['plans']))), ('', (3976, 0)), '3976 rows of this shape: each one is an unread row, none a plan', what=name)
         c.ok(spent < 15, '%.1f s' % spent, 'under 15 s', 'a hostile line does not cost more than its length', what=name)
     allowed = {'aip_connecting_path': {'re', 'aip_fact_encoding'}, 'aip_connecting_plans': {'re', 'unicodedata', 'aip', 'aip.common', 'aip_connecting_path', 'aip_fact_budget', 'aip_fact_encoding'}}
+    for name, expected in allowed.items():
+        found = set()
+        for node in ast.walk(ast.parse((ROOT / 'tools' / (name + '.py')).read_text(encoding='utf-8'))):
+            if isinstance(node, ast.Import):
+                found |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                found.add(node.module)
+        c.eq(sorted(found - expected), [], 'nothing beyond the pure helpers: no module that opens a file, a process or a network', what=name)
+
+
+@case('K1412', 'Author tests, as written: the positioned words of one page grouped into physical rows — exact shapes, ambiguity kept and named, every bound at its value and one beyond (nothing calls the helper)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Bounded positioned-word rows »; the author’s unittest file is taken as it is; invented data only')
+def ka_word_rows(c):
+    run(c, 'test_aip_word_rows.py', 16)
+
+
+@case('K1413', 'Author tests, as written: the connecting-plan tables read from their physical columns — shared cells, retained words and rules, refusals of lost rules and unsupported headings, each bound at its value and one beyond (nothing registers the reader)',
+      'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Physical connecting-plan columns and shared cells »; the author’s unittest file is taken as it is; invented data only')
+def ka_connecting_columns(c):
+    run(c, 'test_aip_connecting_columns.py', 42)
+
+
+@case('K1414', 'Author tests, as written: an ENR 3.3 of a subsection published NIL followed by prose of references — the NIL never extends to the part, references kept as printed, each bound at its value and one beyond (nothing registers the reader)',
+      'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Mixed subsection NIL and FRA-reference prose »; the author’s unittest file is taken as it is; invented data only')
+def ka_mixed_sections(c):
+    run(c, 'test_aip_mixed_sections.py', 28)
+
+
+@case('K1415', 'Connecting columns and mixed subsections of the author: a page full of words and cells is read in a short time, one cell holding nearly every word of a page is refused for its text, '
+      'the largest input of line ends is refused for its count, and the three modules import nothing that could open a file or a network', 'K', static=True, tags=('author-tests',),
+      rule='the relay, 5 December 2026 (second lot of the author on the connecting tables): « bornes, et défauts constatés sur texte inventé »; SPEC § 5 octies; invented data only')
+def ka_columns_bounds(c):
+    import ast
+    import time
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aip_connecting_columns as columns
+    import aip_mixed_sections as mixed
+    import aip_word_rows as rows
+    profile = {'country': 'MODEL STATE', 'publisher': 'MODEL AIS'}
+
+    def word(text, x, y, width):
+        return {'text': text, 'x0': x, 'x1': x + width, 'top': y, 'bottom': y + 4, 'font': 'F'}
+
+    def said(words, x, y):
+        out = []
+        for token in words.split():
+            out.append(word(token, x, y, max(2, len(token) * 2)))
+            x = out[-1]['x1'] + 2
+        return out
+
+    def native(body, rules, width):
+        words = []
+        for i, line in enumerate(['AIP MODEL STATE', 'MODEL AIS', 'ENR 3.3 - 1', '06 JUN 2030', 'AIRAC AMDT 02/30', 'ENR 3.3 Other Routes', 'ENR 3.3.1 FRA Connecting routes']):
+            words += said(line, 40, 10 + i * 8)
+        words += said('ZAAA SID Final Waypoint', 50, 100) + said('ZAAA FRA Departure Connecting Point', 250, 100) + said('Flight Plan', 450, 100)
+        return {'page': 1, 'width': width, 'height': 4000, 'words': words + body, 'rules': [{'x0': 40, 'x1': width - 100, 'top': y} for y in rules]}
+
+    def text(page):
+        lines = {}
+        for w in sorted(page['words'], key=lambda w: (w['top'], w['x0'])):
+            lines.setdefault(w['top'], []).append(w['text'])
+        return '\n'.join(' '.join(v[i:i + 40]) for v in lines.values() for i in range(0, len(v), 40))      # only the tokens of the text page are compared with the positions
+
+    def read(page):
+        started = time.monotonic()
+        try:
+            why, out = '', columns.read([text(page)], profile, native=[page])
+        except ValueError as e:      # a Refusal is a ValueError: its code is compared
+            why, out = getattr(e, 'reason', type(e).__name__), None
+        return why, out, time.monotonic() - started
+    c.eq((columns.MAX_PAGES, columns.MAX_TABLES, columns.MAX_TABLES_PER_PAGE, columns.MAX_ROWS, columns.MAX_CELLS, columns.MAX_CONTEXT_WORDS, columns.MAX_INPUT_CHARS, columns.MAX_OUTPUT_CHARS, columns.MAX_CELL_CHARS, columns.MAX_RULES),
+         (200, 1024, 8, 4096, 12288, 100000, 16000000, 16000000, 4000, 512), 'the bounds as the contract writes them', what='bounds of the columns')
+    c.eq((rows.MAX_WORDS, rows.MAX_RULES, rows.MAX_ROWS, rows.MAX_TEXT, rows.MAX_INPUT_CHARS, rows.MAX_OUTPUT_CHARS), (10000, 10000, 2000, 400, 4000000, 8000000), 'the bounds as the contract writes them', what='bounds of the rows')
+    c.eq((mixed.MAX_PAGES, mixed.MAX_PAGE_CHARS, mixed.MAX_CHARS, mixed.MAX_LINES, mixed.MAX_LINE, mixed.MAX_CLAUSES, mixed.MAX_CLAUSE_LINES, mixed.MAX_REFERENCES, mixed.MAX_OUTPUT_CHARS),
+         (32, 200000, 2000000, 6000, 400, 128, 128, 1024, 8000000), 'the bounds as the contract writes them', what='bounds of the subsections')
+    body = []
+    for j in range(470):
+        y = 111 + j * 7
+        body += [word('ZENAA', 50, y, 10), word('ZENAB', 250, y, 10), word('DCT', 450, y, 6), word('ZENAA', 460, y, 10)] + [word('x', 480 + k * 3, y, 1) for k in range(17)]
+    why, out, spent = read(native(body, [95, 110] + [110 + (j + 1) * 7 for j in range(470)], 1000))
+    c.eq((why, out and tuple(out['stats'][k] for k in ('tables', 'rows', 'cells', 'unread'))), ('', (1, 470, 1410, 470)), '470 rows of three cells on one page of nearly 10000 words', what='full page')
+    c.ok(spent < 15, '%.1f s' % spent, 'under 15 s', 'a page full of cells does not cost more than a few passes over its words', what='full page')
+    body = [word('A', 460 + (i % 900) * 3, 111 + (i // 900) * 5, 1) for i in range(9900)]
+    why, _, spent = read(native(body, [95, 110, 170], 4000))
+    c.eq((why, spent < 15), ('too-many-objects', True), 'one cell of 9900 words is refused for its text, in a short time', what='one cell')
+    started = time.monotonic()
+    got = []
+    for pages in (10, 11):
+        try:
+            mixed.read(['\n' * 200000] * pages, profile)
+            got.append('')
+        except ValueError as e:
+            got.append(getattr(e, 'reason', type(e).__name__))
+    c.eq((got, time.monotonic() - started < 10), (['too-many-objects', 'too-many-pages'], True), 'the largest input made of line ends only is refused for its lines, one page more for its size', what='line ends')
+    allowed = {'aip_word_rows': {'math', 'unicodedata', 'aip_fact_encoding'}, 'aip_connecting_columns': {'re', 'collections', 'aip.common', 'aip_connecting_path', 'aip_connecting_plans', 'aip_fact_budget', 'aip_fact_encoding', 'aip_word_rows'},
+               'aip_mixed_sections': {'re', 'unicodedata', 'aip', 'aip.common', 'aip_fact_budget', 'aip_fact_encoding'}}
     for name, expected in allowed.items():
         found = set()
         for node in ast.walk(ast.parse((ROOT / 'tools' / (name + '.py')).read_text(encoding='utf-8'))):

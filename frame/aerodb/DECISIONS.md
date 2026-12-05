@@ -5329,3 +5329,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **K1411 is ours**: the input bounds, five hostile lines of 400 characters over eight pages, and the imports of the two modules. Red before this lot: the modules did not exist.
 - **Measured by direct calls on invented text**: a hostile line costs under 0.1 ms; the dearest whole reading tried ends in about 5 s; a refused input of 8,000,000 characters of very short lines takes up to 140 MB, because the lines are counted after every page is split.
 - **Five edges** are written under his SPEC sections and given to the author; the code is not touched.
+
+## 5 December 2026 — the author’s connecting columns, positioned rows and mixed subsections are taken in, branched nowhere (cases K1412 to K1415)
+
+- `tools/aip_word_rows.py`, `tools/aip_connecting_columns.py`, `tools/aip_mixed_sections.py`, their invented fixtures and three test files, byte for byte; his three new SPEC sections appended (the rest of his SPEC change only removes duplicated sections that this branch does not have). His two working documents under `docs/technique/EAIP_*` wait for the documentation commit.
+- **Nothing registers or calls them**: outside `tools/aip/readers/`, no profile, no verb, no base.
+- **K1415 is ours**: the bounds as written, a full page and an oversized cell in a short time, the largest input of line ends, the imports of the three modules. Red before this lot: the modules did not exist.
+- **Measured by direct calls on invented positions**: a page of 470 rows and 1410 cells takes about 1 s, eight such pages about 9 s; one cell of 9900 words is refused after about 1 s (each word of a cell is searched again in the list of that cell).
+- **Edges** are written under his SPEC sections and given to the author; the code is not touched.
