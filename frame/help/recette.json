@@ -8036,6 +8036,38 @@
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, collé ou éloigné du tableau.",
    "state": "todo",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0250",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (« ZENAA, 230000N… », une puce, un tiret, une lettre en trop ou accentuée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste.",
+   "closes": "Un commit fix où une ligne de point abîmée fait refuser la lecture, ou est comptée.",
+   "state": "todo",
+   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0251",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » sont ignorés ; les positions sont données comme WGS84.",
+   "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture.",
+   "state": "todo",
+   "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0252",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "Refus à tort : une note qui commence par un mot de cinq majuscules (« BELOW… ») ou par « Datum », et toute ligne au-dessus des colonnes d'une page suivante, titre répété compris, font refuser toute la lecture.",
+   "closes": "Un commit fix où ces lignes restent du contexte.",
+   "state": "todo",
+   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0253",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "Chaque point recopie tout le contexte du document : sur des pages inventées de 40 points, 40 pages se lisent (15,4 millions de caractères), 41 sont refusées.",
+   "closes": "Un commit fix où le contexte d'un point se limite à ce qui le concerne.",
+   "state": "todo",
+   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
  ],
  "paths": {
