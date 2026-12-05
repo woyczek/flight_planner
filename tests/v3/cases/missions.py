@@ -18152,6 +18152,23 @@ _SKEL_OVER = f"""[...document.querySelectorAll('{E} [data-flowrows] .fl-row')].f
   if (!b || !t) return false; const bw = b.getBoundingClientRect(), tw = t.getBoundingClientRect(); return b.scrollWidth > b.clientWidth + 1 || bw.right > tw.left + 1 }}).length"""
 
 
+# the lists of the Cadre that would crop their widest option (the text, its paddings, the arrow)
+_SKEL_CROP = f"""(() => {{ const span = document.createElement('span'); document.body.append(span); const out = [];
+  for (const k of ['edth', 'edest']) {{ const e = document.querySelector('{E} select[data-k=' + k + ']'), cs = getComputedStyle(e);
+    span.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + cs.font;
+    const need = Math.max(...[...e.options].map(o => {{ span.textContent = o.textContent; return span.getBoundingClientRect().width }}));
+    if (need + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 20 > e.clientWidth) out.push([k, Math.round(need), e.clientWidth]) }}
+  span.remove(); return out }})()"""
+# the bounds of timing.estimated_flight_min (the relay, 05/12): an integer from 1 to 1440 at the reading as at the writing; else not read, the key leaves
+_SKEL_BOUNDS_JS = """async () => { const ED = await import('/modules/missions/editor.js');
+  const doc = v => ({ mission: { id: 'X-1', type: 'TEST' }, timing: { estimated_flight_min: v, estimated_block_min: 60 } });
+  const bad = [0, 1441, '45', 45.5, 1e300];
+  return { read: bad.map(v => ED.cadreOf(doc(v)).duration), ok: [1, 70, 1440].map(v => ED.cadreOf(doc(v)).duration),
+    kept: bad.map(v => ED.withCadre(doc(v), { ...ED.cadreOf(doc(v)), title: 'T' }).timing),
+    written: ['0', '1441', '45.5', '1e300', 'abc'].map(v => ED.withCadre(doc(70), { ...ED.cadreOf(doc(70)), duration: v }).timing),
+    text: ED.withCadre(doc(70), { ...ED.cadreOf(doc(70)), duration: '45' }).timing, alone: ED.withCadre({ timing: { estimated_flight_min: 0 } }, {}).timing ?? null } }"""
+
+
 def _skel_set(c, dur, teams, rdv, aar):
     """The four settings of the skeleton, as the author gives them."""
     c.page.select_option(f'{E} [data-skel] select[data-f=dur]', str(dur) if dur else '')
@@ -18170,6 +18187,12 @@ def _skel_set(c, dur, teams, rdv, aar):
 def n305(c):
     NN, NB = ' ', ' '
     reg_open(c, _ED_TEXTS)
+    b = c.js(_SKEL_BOUNDS_JS)
+    t60 = {'estimated_block_min': 60}
+    c.eq(b, {'read': [''] * 5, 'ok': ['1', '70', '1440'], 'kept': [t60] * 5, 'written': [t60] * 5,
+             'text': {'estimated_flight_min': 45, 'estimated_block_min': 60}, 'alone': None},
+         '0, 1441, « 45 » in text, 45.5 and a huge number are never read; the key leaves at the writing, even unchanged; a typed « 45 » is written as the integer 45',
+         what='timing.estimated_flight_min')
     c.tap(f'{R} [data-do="edcreate"]')
     c.until(f"!!document.querySelector('{E} [data-grp=skel][data-open=\"1\"] [data-skel]')", timeout=10000, what='a new mission opens on its skeleton')
     c.eq([c.js(f"document.querySelector('{E} [data-grp=cadre]')?.dataset.open || ''"), c.js(f"document.querySelector('{E} .ms-attab[data-tab=mission]').getAttribute('aria-selected')")],
@@ -18215,12 +18238,17 @@ def n305(c):
     c.until(f"JSON.stringify({_SKEL_LINES}) === {json.dumps(json.dumps(['Équipe A', f'Durée estimée{NN}: 1{NB}h{NB}10'], ensure_ascii=False, separators=(',', ':')))}", what='a duration alone')
     c.tap(f'{E} [data-do="edskelpose"]')
     c.until(f"!document.querySelector('{E} [data-grp=skel]')", what='posed')
+    c.until("!!document.querySelector('#fNotes .f-note[data-key=\"missions-skeleton\"]')", what='the note « Squelette posé. »')
     c.eq(c.count(f'{E} [data-flowrows] .fl-row'), 0, 'a duration alone poses nothing in the déroulé', what='the déroulé')
     c.tap(f'{E} [data-steps] [data-step="cadre"]')
     c.until(f"!!document.querySelector('{E} select[data-k=edest]')", what='the Cadre')
     c.eq(c.js(f"[...document.querySelector('{E} select[data-k=edest]').options].map(o => [o.value, o.textContent])"),
          [['', 'Sans'], ['40', f'40{NB}min'], ['70', f'1{NB}h{NB}10'], ['135', f'2{NB}h{NB}15'], ['240', f'4{NB}h'], ['390', f'6{NB}h{NB}30']], 'the list of the V2', what='the duration')
     c.eq(c.js(f"document.querySelector('{E} select[data-k=edest]').value"), '70', 'the duration the skeleton posed, in the Cadre', what='the duration')
+    # the ergonomist, 05/12: « Annuler » never refuses in silence — the note leaves at the first retouch of the mission
+    c.ok(c.count('#fNotes .f-note[data-key="missions-skeleton"]') == 1, 'the note is still there before any retouch', 'the note left without a retouch')
+    c.page.select_option(f'{E} select[data-k=edest]', '135')
+    c.until("!document.querySelector('#fNotes .f-note[data-key=\"missions-skeleton\"]')", what='the first retouch: the note « Squelette posé. » gone')
     ed_leave(c)
     # « Passer »: nothing posed, the Cadre opens; the group never comes back in this workshop
     c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=10000, what='the Registry')
@@ -18229,6 +18257,11 @@ def n305(c):
     c.eq(c.js(_SKEL_LINES), ['Équipe A'], 'a new « Créer une mission »: the settings of origin', what='settings')
     c.tap(f'{E} [data-do="edskelpass"]')
     c.until(f"!document.querySelector('{E} [data-grp=skel]') && !!document.querySelector('{E} [data-grp=cadre][data-open=\"1\"] select[data-k=edfam]')", what='« Passer »: the Cadre open')
+    # the ergonomist, 05/12: « Théâtre » and « Durée estimée » whole — the widest option fits its list; stacked when they do not fit side by side
+    c.eq(c.js(_SKEL_CROP), [], '« Théâtre » and « Durée estimée »: no list cropped', what='the Cadre')
+    c.js(f"document.querySelector('{E} select[data-k=edest]').closest('.f-field').scrollIntoView({{block: 'center'}})")
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.shot(f'N305_{c.width}_cadre.png')
     c.tap(f'{E} [data-steps] [data-step="cadre"]')
     c.until(f"!document.querySelector('{E} [data-grp=cadre][data-open=\"1\"]')", what='the Cadre folded')
     c.eq(c.count(f'{E} [data-grp=skel]'), 0, 'passed, the skeleton does not come back', what='after « Passer »')

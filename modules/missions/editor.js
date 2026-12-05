@@ -283,6 +283,19 @@ const durationOf = doc => {
   return Number.isInteger(n) && n >= DURATION_MIN[0] && n <= DURATION_MIN[1] ? String(n) : '';
 };
 
+/** SOG-0664 : une durée estimée que le Cadre ne lit pas (hors bornes, non entière, du texte) part à l'écriture, même inchangée. */
+const durationClean = out => {
+  const t = obj(out.timing);
+  if (!Object.hasOwn(t, 'estimated_flight_min') || durationOf(out)) return out;
+  const u = {
+    ...t
+  };
+  delete u.estimated_flight_min;
+  if (Object.keys(u).length) out.timing = u;
+  else delete out.timing;
+  return out;
+};
+
 /** Le cadre d'une mission (voir l'en-tête). */
 export function cadreOf(doc) {
   const m = obj(obj(doc).mission);
@@ -339,7 +352,8 @@ export function withCadre(doc, cadre) {
     prev = cadreOf(doc),
     // audit 182 : seul ce que le pilote a changé est écrit — un champ inchangé garde la valeur du fichier telle quelle (jamais recoupée)
     changed = k => String(c[k] ?? '') !== String(prev[k] ?? '');
-  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft', 'duration'].some(changed)) return out;
+  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft', 'duration'].some(changed))
+    return durationClean(out);
   const m = out.mission = {
     ...obj(out.mission)
   };
@@ -406,7 +420,7 @@ export function withCadre(doc, cadre) {
       if (pl) out[k] = pl;
       else delete out[k];
     }
-  return out;
+  return durationClean(out);
 }
 
 /** Les équipes d'une mission (voir l'en-tête). */

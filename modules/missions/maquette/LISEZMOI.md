@@ -100,6 +100,8 @@ Fichiers : `atelier.html` (autonome, rien n'est écrit ; `#a`, `#lieux`, `#b`, `
 3. « Essayer les clés » au téléphone : montré (le journal seul, sans carte), ou réservé à l'ordinateur ? (Proposé : réservé.)
 
 ## SOG-0664 (04/12) : le squelette, première étape facultative de « Créer une mission »
+> **Cette maquette date d'avant les réponses de l'ergonome (04/12) : [EDITOR.md](../EDITOR.md) § 7 duosexagies fait foi.** Ce qui suit décrit la maquette telle qu'elle a été montrée, avec ses trois questions, tranchées depuis (Q1 (b), Q2 (a), Q3 (b)).
+
 Décision de l'ergonome du 26/11 : quatre réglages qui écrivent des lignes du déroulé. La base est l'écran RÉEL figé le 04/12. `sog0664_scenes.js` y pose le squelette selon `?s=`, et ses réglages se manipulent.
 
 Pages et captures, en 390 et en 1280 :

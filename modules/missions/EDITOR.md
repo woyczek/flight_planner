@@ -1718,7 +1718,9 @@ replaces the choice in place of SOG-0467 (`edKindsHtml`, `edBricksHtml` and the 
   `ED.newPlace` « à placer », the route of the departure, the events) and writes no file: « Enregistrer » stays the only gesture that
   writes (the draft of the device, SOG-0486, keeps the session as it does after any typed field). The déroulé opens; the note
   « Squelette posé. » (no count) carries « Annuler », which undoes THE WHOLE skeleton — the mission empty again, the group back, open —
-  while the mission is still the one the skeleton posed (a change since is the author's). **« Passer »** poses nothing: the group folds
+  while the mission is still the one the skeleton posed (a change since is the author's). « Annuler » never refuses in silence (the
+  ergonomist, 05/12): at the first retouch of the mission — or when the workshop changes or closes — the note leaves
+  (`ctx.dismissNote('missions-skeleton')`, checked at every refresh and after every drawing). **« Passer »** poses nothing: the group folds
   away and the Cadre opens. As soon as something is written, the group leaves (`edRefresh`, without a redraw).
 - **What is posed** (2 h 15, two teams, a rendezvous, a refuelling): teams « Équipe A », « Équipe B » (Q2 (a)); the rendezvous `RDV-n`
   « Rendez-vous » (role « jonction », every team); the points « Entrée du ravitaillement » and « Contact avec le ravitailleur » (roles
@@ -1729,7 +1731,10 @@ replaces the choice in place of SOG-0467 (`edKindsHtml`, `edBricksHtml` and the 
   nothing in the déroulé. Without a duration the events have no time (« heure à donner »), the contact still follows the entry.
 - **The estimated duration in the Cadre** (`edest`, beside the theatre): the same list — Sans, 40 min, 1 h 10, 2 h 15, 4 h, 6 h 30 (the V2's
   sizes XS to XL) — and a value of the file outside the list stays in it, chosen. `cadreOf` reads `timing.estimated_flight_min` (an integer
-  of `DURATION_MIN`, 1 to 1440, else ''), `withCadre` writes it only when it changed (emptied, the key leaves, and an empty `timing` with it).
+  of `DURATION_MIN`, 1 to 1440, else ''), `withCadre` writes it only when it changed (emptied, the key leaves, and an empty `timing` with it);
+  a value it does not read (0, 1441, the text « 45 », 45.5, a huge number) leaves at every writing of the Cadre, even unchanged (the relay,
+  05/12; DECISIONS). « Théâtre » and « Durée estimée » are never cropped: each at least 14em, stacked when they do not fit side by side
+  (at 390, and in the column of the workshop at 1280).
   Before SOG-0664 no field of the workshop changed it: only `frame/lib/mission.js` read it.
 - **Two defects of the screen, found on the mock-up and fixed**: a rendezvous of a mission without identifier or family yet was counted
   « sans heure » although its event had a time (`rdvWithoutTime`: the reader does not read such a mission; it is read under provisional
