@@ -7525,20 +7525,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0206",
-   "fiche": "SOG-0824",
-   "app": "maintenance",
-   "question": "Sur la fiche d'un pays lu avec l'EAD, le bouton « Mettre à jour ce pays » annonce qu'il lit ses documents, mais ne le fait pas : seul « Tout mettre à jour » ouvre l'EAD. Que doit faire la fiche ?",
-   "context": "La fiche a déjà un bouton « Lire avec l’EAD » qui ouvre une connexion pour ce seul pays ; la question est de savoir si « Mettre à jour ce pays » fait la même chose avant de reconstruire. Ce bouton n'a pas aujourd'hui les plafonds de « Tout mettre à jour » ni la suspension de 24 h : c'est un défaut en cours de correction, quelle que soit ta réponse. L'EAD se lit aujourd'hui en une seule connexion pour tous les pays. Lire depuis la fiche ouvre une connexion par pays mis à jour, avec tes identifiants, chez un hôte qui bloque 24 h après un refus. L'ergonome recommande la première réponse : moins de requêtes par connexion, et les bornes du lanceur ne bougent pas. Chaque connexion reste bornée comme aujourd'hui : au plus 16 documents, 5 minutes et 60 requêtes, au moins 1 s entre deux, une tentative par source et par cycle, plus aucune connexion pendant 24 h après un refus de l'EAD. Rien ne change dans le lanceur.",
-   "options": [
-    "Lire l'EAD pour ce seul pays : une connexion à chaque pays mis à jour depuis sa fiche (recommandé par l'ergonome)",
-    "Ne pas lire l'EAD : la fiche dit que ces documents se lisent par « Tout mettre à jour », en une seule connexion"
-   ],
-   "since": "2026-12-04",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0219",
    "fiche": "SOG-0699",
    "app": "pilote",
@@ -7548,33 +7534,6 @@
     "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
     "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
     "Les deux"
-   ],
-   "since": "2026-12-04",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0220",
-   "fiche": "SOG-0826",
-   "app": "compagnie",
-   "question": "Déclarer ses disponibilités de la semaine depuis l'appli Pilote V3 : maintenant ?",
-   "context": "Vous aviez rangé les disponibilités avec le Centre, pour l'application CPCO plus tard. Il s'agit ici de la seule saisie du pilote, écrite dans le même fichier que la V2, que le Centre V2 continue de lire.",
-   "options": [
-    "Oui, la saisie du pilote maintenant",
-    "Non, avec l'application CPCO, plus tard"
-   ],
-   "since": "2026-12-04",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0223",
-   "fiche": "SOG-0048",
-   "app": "pilote",
-   "question": "En vol, dans Carburant, la case de direction de la ligne d'instruments : que voulez-vous y lire ?",
-   "context": "Une ligne de quatre cases s'affichera pendant un vol démarré : vitesse sol, Badin, direction, altitude. Le réseau (IVAO, VATSIM) et le GPS de l'appareil donnent la route suivie, pas le cap ; seul X-Plane donne un cap, et c'est un cap vrai. En attendant votre réponse, la case affiche la route vraie.",
-   "options": [
-    "La route suivie, à comparer à celle du plan (toutes les sources la donnent)",
-    "Le cap magnétique de mon compas (X-Plane seul ; éteint sur le réseau)",
-    "Les deux ne me servent pas : trois cases"
    ],
    "since": "2026-12-04",
    "state": "todo"
@@ -7913,6 +7872,56 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-04T10:26:31Z"
+  },
+  {
+   "id": "Q-0206",
+   "fiche": "SOG-0824",
+   "app": "maintenance",
+   "question": "Sur la fiche d'un pays lu avec l'EAD, le bouton « Mettre à jour ce pays » annonce qu'il lit ses documents, mais ne le fait pas : seul « Tout mettre à jour » ouvre l'EAD. Que doit faire la fiche ?",
+   "context": "La fiche a déjà un bouton « Lire avec l’EAD » qui ouvre une connexion pour ce seul pays ; la question est de savoir si « Mettre à jour ce pays » fait la même chose avant de reconstruire. Ce bouton n'a pas aujourd'hui les plafonds de « Tout mettre à jour » ni la suspension de 24 h : c'est un défaut en cours de correction, quelle que soit ta réponse. L'EAD se lit aujourd'hui en une seule connexion pour tous les pays. Lire depuis la fiche ouvre une connexion par pays mis à jour, avec tes identifiants, chez un hôte qui bloque 24 h après un refus. L'ergonome recommande la première réponse : moins de requêtes par connexion, et les bornes du lanceur ne bougent pas. Chaque connexion reste bornée comme aujourd'hui : au plus 16 documents, 5 minutes et 60 requêtes, au moins 1 s entre deux, une tentative par source et par cycle, plus aucune connexion pendant 24 h après un refus de l'EAD. Rien ne change dans le lanceur.",
+   "options": [
+    "Lire l'EAD pour ce seul pays : une connexion à chaque pays mis à jour depuis sa fiche (recommandé par l'ergonome)",
+    "Ne pas lire l'EAD : la fiche dit que ces documents se lisent par « Tout mettre à jour », en une seule connexion"
+   ],
+   "since": "2026-12-04",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T14:52:41Z"
+  },
+  {
+   "id": "Q-0220",
+   "fiche": "SOG-0826",
+   "app": "compagnie",
+   "question": "Déclarer ses disponibilités de la semaine depuis l'appli Pilote V3 : maintenant ?",
+   "context": "Vous aviez rangé les disponibilités avec le Centre, pour l'application CPCO plus tard. Il s'agit ici de la seule saisie du pilote, écrite dans le même fichier que la V2, que le Centre V2 continue de lire.",
+   "options": [
+    "Oui, la saisie du pilote maintenant",
+    "Non, avec l'application CPCO, plus tard"
+   ],
+   "since": "2026-12-04",
+   "state": "answered",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-05T14:53:00Z"
+  },
+  {
+   "id": "Q-0223",
+   "fiche": "SOG-0048",
+   "app": "pilote",
+   "question": "En vol, dans Carburant, la case de direction de la ligne d'instruments : que voulez-vous y lire ?",
+   "context": "Une ligne de quatre cases s'affichera pendant un vol démarré : vitesse sol, Badin, direction, altitude. Le réseau (IVAO, VATSIM) et le GPS de l'appareil donnent la route suivie, pas le cap ; seul X-Plane donne un cap, et c'est un cap vrai. En attendant votre réponse, la case affiche la route vraie.",
+   "options": [
+    "La route suivie, à comparer à celle du plan (toutes les sources la donnent)",
+    "Le cap magnétique de mon compas (X-Plane seul ; éteint sur le réseau)",
+    "Les deux ne me servent pas : trois cases"
+   ],
+   "since": "2026-12-04",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T14:53:35Z"
   }
  ],
  "readers": [
@@ -8019,6 +8028,14 @@
    "closes": "Un commit fix qui les refuse comme les autres séparateurs non pris en charge.",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0249",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 0352cfc93 : un second titre non pris en charge (« ZAAB Connecting Point | ZAAB Initial Point | Flight Plan », ou sans code, « Other Connecting Point … ») n'est plus refusé. Collé au tableau (4 pt), ses lignes deviennent des plans de l'aéroport du dessus ; éloigné (80 pt), elles disparaissent en contexte et la lecture réussit. Cause : les deux « return None » ajoutés dans _header. Avant : refus.",
+   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, collé ou éloigné du tableau.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
   }
  ],
  "paths": {
