@@ -5471,3 +5471,12 @@ This replaces, for this reader, the wording written before that named Q-0254 alo
 - **The condition on the mixed subsections**, written above, stands: no caller and no line of a table that leads to `aip_mixed_sections` while Q-0254 and Q-0266 are open. The relay names Q-0275 with it; that question is on the fix held out.
 - **A new condition, for the day the fix of the unread point rows mounts** (carried by the relay with Sécurisation’s review): a caller of the compact points alone refuses, or shows `unread_rows`. The conditions on K1421 and on a first profile of the compact points stand unchanged.
 - **The connecting columns on this lot, by AeroDB’s direct calls on invented words and rules.** Below a lost closing rule, a row of labels with « DCT ZENAD may apply », « see below » or no plan, refused before the fix of the columns, is read, its words kept in context and nothing counted: the regression Sécurisation reports (Q-0274). The twenty-two headings of Q-0255 first replayed now refuse through the columns; the five added to it since (« Aerodrome ZAAB … », « ZAABX … », « Use ZAAB … », « ZAAB Departure use », « 2. ZAAB … ») are still read, by the columns and by the textual plans. AeroDB therefore does not see Q-0261 met on this lot.
+
+## 5 December 2026 — Sécurisation on the lot for the train: its yes, the shared functions and the first caller of the columns
+
+Carried by the relay.
+
+- **Sécurisation confirms its yes for the train** for the patch-ids `f9c00a44cd83`, `02663ba622a6` and `891c942a1356`, recomputed by it on `6bd51467d`; the commits after that one on this branch change records only.
+- **Shared functions**: `identify`, `_heading_like`, `_clauses`, `_plan_like`, `_prose`, `_note_line`, `_balance`, and what they call. Every change of them goes back to Sécurisation, with a replay on the columns. This widens the list of three functions written before.
+- **A first caller of the connecting columns waits for Q-0261, Q-0269, Q-0276 and Q-0274 (an orphan row lost without a refusal) to be closed**; Sécurisation will then replay the twenty-two headings of Q-0255. This is the condition as it now stands for that caller.
+- The two later fixes held out, written above (Q-0275, Q-0273), do not mount.
