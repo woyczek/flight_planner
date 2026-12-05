@@ -1,5 +1,6 @@
 """Pure physical connecting-table cells; no metric legs or route permission."""
 from collections import Counter
+from bisect import bisect_right
 import re
 from aip.common import Refusal
 from aip_fact_budget import Budget
@@ -35,6 +36,9 @@ def _header(rows,index):
     row=rows[index];items=row['words'];flights=[w for w in items if w['text']=='Flight']
     if len(flights)!=1 or row['text'].split()[-2:]!=['Flight','Plan']:return None
     airports=[w for w in items if _AIRPORT.fullmatch(w['text']) and w['text']!='STAR']
+    tokens=row['text'].split()
+    if not airports:return None
+    if not any(i+1<len(tokens) and tokens[i+1] in ('SID','Departure','Arrival','STAR','FRA') for i,t in enumerate(tokens) if _AIRPORT.fullmatch(t) and t!='STAR'):return None
     if len(airports) not in (1,2) or len({w['text'] for w in airports})!=1:_fail('connecting header airport')
     icao=airports[0]['text'];anchors=[w['box'][0] for w in airports]+[flights[0]['box'][0]]
     if anchors!=sorted(set(anchors)):_fail('connecting header columns')
@@ -70,7 +74,7 @@ def _label(source):
 def _cover(rule,x):return rule['x0']<=x<=rule['x1']
 
 
-def _table(page,header,limit,table_id,budget,totals):
+def _table(page,header,limit,table_id,budget,totals,next_heading=None):
     rows=page['rows'];start,end=header['first'],header['last'];anchors=header['anchors'];probe=anchors[-1]
     tops=[r for r in page['rules'] if _cover(r,anchors[0]) and _cover(r,probe) and 0<=rows[start]['box'][1]-r['top']<=12]
     if not tops:_fail('connecting table top absent')
@@ -78,6 +82,7 @@ def _table(page,header,limit,table_id,budget,totals):
     rules=[r for r in page['rules'] if y0<=r['top']<limit and left<=r['x0']<r['x1']<=right]
     if len(rules)>MAX_RULES:raise Refusal('too-many-objects','connecting table rule count')
     levels=sorted({r['top'] for r in rules if _cover(r,probe)})
+    if not levels:_fail('connecting table headings overlap')
     chain=[levels[0]]
     for level in levels[1:]:
         if level-chain[-1]>60:break
@@ -88,9 +93,11 @@ def _table(page,header,limit,table_id,budget,totals):
     if len(body)<2:_fail('connecting body closure absent')
     bottom=body[-1];selected=[]
     for row in rows:
-        if bottom<=row['box'][1]<min(limit,bottom+60):
-            if any(abs(row['words'][0]['box'][0]-anchor)<=_TOLERANCE for anchor in anchors):
-                _fail('connecting unclosed or orphan table row')
+        if bottom<=row['box'][1]<min(next_heading if next_heading is not None else page['height'],bottom+60):
+            for w in row['words']:
+                token=w['text'];candidate=path.point(token) or token=='DCT' or bool(re.match(r'^[A-Z]{2,5}[-–—]',token,re.A))
+                if candidate and any(abs(w['box'][0]-anchor)<=_TOLERANCE for anchor in anchors):
+                    _fail('connecting unclosed or orphan table row')
     for row in rows:
         if row['box'][3]<=header_bottom or row['box'][1]>=bottom:continue
         # Any glyph intersecting the physical table must belong wholly to one cell.
@@ -103,25 +110,28 @@ def _table(page,header,limit,table_id,budget,totals):
             if row['ambiguous']:_fail('connecting body overlap')
             selected.append((col,w))
     if not selected:_fail('connecting empty body')
-    cells=[];cell_sources=[];refs={};used=set()
-    for column,anchor in enumerate(anchors):
+    cells=[];cell_sources=[];cell_spans=[];refs={};used=set();body_index={y:i for i,y in enumerate(body)}
+    column_bounds=[];bins=[]
+    for anchor in anchors:
         boundaries=sorted({r['top'] for r in rules if header_bottom<=r['top']<=bottom and _cover(r,anchor)})
-        if not boundaries or boundaries[0]!=header_bottom or boundaries[-1]!=bottom:_fail('connecting column closure absent')
-        for low,high in zip(boundaries,boundaries[1:]):
-            if low not in body or high not in body:_fail('connecting boundary mismatch')
-            members=[w for col,w in selected if col==column and low<=w['box'][1] and w['box'][3]<=high]
-            for col,w in selected:
-                if col==column and w['box'][1]<high and w['box'][3]>low and w not in members:_fail('connecting cell rule crossing')
-            members.sort(key=lambda w:(w['box'][1],w['box'][0]))
-            source=' '.join(w['text'] for w in members)
-            if len(source)>MAX_CELL_CHARS:raise Refusal('too-many-objects','connecting cell text bound')
+        if not boundaries or boundaries[0]!=header_bottom or boundaries[-1]!=bottom or any(y not in body_index for y in boundaries):_fail('connecting column closure absent')
+        column_bounds.append(boundaries);bins.append([{'words':[],'chars':0} for _ in range(len(boundaries)-1)])
+    for column,w in selected:
+        bounds=column_bounds[column];slot=bisect_right(bounds,w['box'][1])-1
+        if not 0<=slot<len(bounds)-1 or w['box'][3]>bounds[slot+1]:_fail('connecting cell rule crossing')
+        cell=bins[column][slot];cell['chars']+=len(w['text'])+bool(cell['words'])
+        if cell['chars']>MAX_CELL_CHARS:raise Refusal('too-many-objects','connecting cell text bound')
+        cell['words'].append(w);used.add(id(w))
+    for column,boundaries in enumerate(column_bounds):
+        for slot,(low,high) in enumerate(zip(boundaries,boundaries[1:])):
+            members=bins[column][slot]['words'];members.sort(key=lambda w:(w['box'][1],w['box'][0]));source=' '.join(w['text'] for w in members)
             totals['cells']+=1
             if totals['cells']>MAX_CELLS:raise Refusal('too-many-objects','connecting cell count')
-            first=body.index(low)+1;last=body.index(high);ident=len(cells)+1
+            first=body_index[low]+1;last=body_index[high];ident=len(cells)+1
             label=_label(source) if column<len(anchors)-1 else None
             totals['unread_labels']+=bool(label and label['unread'])
             value={'label':label,'id':ident,'column':column,'rowStart':first,'rowEnd':last,'span':[low,high],'text':source,'words':members}
-            cell_sources.append(source);cells.append(budget.object(value));used.update(id(w) for w in members)
+            cell_sources.append(source);cell_spans.append((first,last));cells.append(budget.object(value))
             for index in range(first,last+1):refs[(index,column)]=ident
     if len(used)!=len(selected):_fail('connecting unassigned words')
     facts=[]
@@ -129,7 +139,7 @@ def _table(page,header,limit,table_id,budget,totals):
         totals['rows']+=1
         if totals['rows']>MAX_ROWS:raise Refusal('too-many-objects','connecting row count')
         cell_refs=[refs[(index,c)] for c in range(len(anchors))];expression=cell_sources[cell_refs[-1]-1]
-        if any(refs[(j,len(anchors)-1)]==cell_refs[-1] for j in range(1,len(body)) if j!=index):_fail('connecting merged plan cell')
+        if cell_spans[cell_refs[-1]-1][0]!=cell_spans[cell_refs[-1]-1][1]:_fail('connecting merged plan cell')
         parsed=None;clauses=[];reason=None
         try:
             expression,clauses=text_reader._clauses(expression);parsed=path.read(expression)
@@ -171,8 +181,9 @@ def read(texts,profile,*,native):
             for k,header in enumerate(heads):
                 totals['tables']+=1
                 if totals['tables']>MAX_TABLES:raise Refusal('too-many-objects','connecting table count')
-                limit=page['rows'][heads[k+1]['first']]['box'][1]-12 if k+1<len(heads) else page['height']
-                value,used,headwords,rule_ids=_table(page,header,limit,totals['tables'],budget,totals);tables.append(value);consumed.update(used|headwords);consumed_rules.update(rule_ids)
+                next_heading=page['rows'][heads[k+1]['first']]['box'][1] if k+1<len(heads) else None
+                limit=next_heading-12 if next_heading is not None else page['height']
+                value,used,headwords,rule_ids=_table(page,header,limit,totals['tables'],budget,totals,next_heading);tables.append(value);consumed.update(used|headwords);consumed_rules.update(rule_ids)
             leftovers=[w for row in page['rows'] for w in row['words'] if id(w) not in consumed];totals['context_words']+=len(leftovers)
             if totals['context_words']>MAX_CONTEXT_WORDS:raise Refusal('too-many-objects','connecting context word count')
             context.append(budget.object({'page':number,'words':leftovers,'rules':[r for r in page['rules'] if id(r) not in consumed_rules]}))
