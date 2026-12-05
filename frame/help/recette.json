@@ -7542,8 +7542,8 @@
    "id": "Q-0224",
    "fiche": "",
    "app": "",
-   "question": "L'édition irlandaise en vigueur se convertit-elle encore avec tes corrections de ce soir de airnav_eaip (lignes de plus de 64 000 signes et <tr> imbriqué refusés) ?",
-   "context": "Un essai sur ton original, comme celui de 10 h 26 (« Oui, elle se convertit »), mais sur ta branche actuelle : tes corrections du soir ajoutent deux refus. Si l'édition réelle en contient un, la prise irlandaise est refusée entière et le fichier en place reste. La lecture irlandaise ne monte dans un train qu'après cette réponse.",
+   "question": "L'édition irlandaise en vigueur se convertit-elle encore avec toutes tes corrections de airnav_eaip, jusqu'à ton fix 209df0930 du 05/12 (remarques des points désignés bornées à 256 signes d'attributs et 400 de texte) ?",
+   "context": "Un essai sur ton original, comme celui de 10 h 26 (« Oui, elle se convertit »), mais sur ta branche à partir de 209df0930. Tes corrections du 04/12 ajoutaient deux refus (lignes de plus de 64 000 signes, <tr> imbriqué). Le fix 209df0930 en ajoute d'autres : une remarque plus longue, un « < » dans un attribut, des « &amp; » comptés tels qu'écrits. Si l'édition réelle en contient un, la prise irlandaise est refusée entière et le fichier en place reste. La phrase de ton CHANGELOG sur les originaux conservés n'a pas été vérifiée chez nous : seul ton essai fait foi. La lecture irlandaise ne monte dans un train qu'après cette réponse.",
    "options": [
     "Oui, elle se convertit",
     "Non, refusée",
