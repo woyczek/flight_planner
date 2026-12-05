@@ -8499,6 +8499,22 @@
    "closes": "Un commit fix où les empreintes ne dépendent pas des fins de ligne (contenu normalisé en LF avant le SHA256, ou fichiers épinglés en LF par .gitattributes).",
    "state": "todo",
    "blocks": "Le corpus ne peut pas servir de garde sur un clone en LF (GitHub, CI, autre poste)."
+  },
+  {
+   "id": "Q-0307",
+   "file": "tests/check_eaip_recipe_corpus.py",
+   "question": "Dans ton vérificateur du corpus (b2a1df605) : la voie « colonnes » pose toute ligne à gauche (x=50), une cellule par ligne. Un titre replié sur trois colonnes ne peut donc pas y être écrit : les lignes de Q-0292 (R029 à R033) passent vertes alors que ces titres sont lus sous l'aéroport du dessus (constaté par AeroDB).",
+   "closes": "Un commit fix où une ligne du corpus peut donner ses cellules et leurs colonnes ; R029 à R033 deviennent rouges tant que Q-0292 n'est pas tenue.",
+   "state": "todo",
+   "blocks": "Le corpus ne garde pas les titres repliés des colonnes."
+  },
+  {
+   "id": "Q-0308",
+   "file": "tests/check_eaip_recipe_corpus.py",
+   "question": "Dans ton vérificateur du corpus : le verdict « accounted » lit stats['unread_rows'], que le lecteur des colonnes n'a pas (il a unread et unread_labels) ; sur la voie colonnes, toute lecture finit en erreur, même comptée (vu sur R324 : 1 erreur).",
+   "closes": "Un commit fix où « accounted » lit le compteur de chaque lecteur.",
+   "state": "todo",
+   "blocks": "Une ligne « accounted » ne peut pas passer sur la voie colonnes."
   }
  ],
  "paths": {
