@@ -364,3 +364,8 @@
   review by the security session). An integer of minutes from 1 to 1440 (`DURATION_MIN`, editor.js), at the reading as at the writing;
   anything else (0, 1441, the text « 45 », 45.5, a huge number) is not read, and the key leaves at the next writing of the Cadre, even
   unchanged. No text, no path. `frame/lib/mission.js` already read it through `num()`. Case N305.
+- **05 Dec 2026 — two extractions from `editor_view.js`** (SOG-0664; case I65, the ceiling of 5 673 lines, which never goes up): the
+  skeleton's group and note go to `editor_skel_view.js` (the workshop's gestures given as `h`, like `editor_flow_view.js`), and the
+  drawing of the sketch of the preview to `editor_thumb.js` (`thumbSvg`, a pure function of the placed points; `thumbHtml` keeps the
+  reading of the places and of the aerodromes). Both in `meta.files` (I26). Nothing changes on screen: N305, N226 and the cases of
+  the preview replayed.
