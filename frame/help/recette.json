@@ -7952,38 +7952,6 @@
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   },
   {
-   "id": "Q-0230",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Un second titre à moins de 12 unités sous le trait haut du premier fait planter la lecture (IndexError) au lieu de la refuser proprement.",
-   "closes": "Un commit fix où ce cas finit en refus (Refusal), jamais en exception.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0231",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Si le trait de fermeture manque et qu'une marque est à gauche des colonnes sur la rangée orpheline, le plan passe en contexte sans refus, contrairement à la SPEC.",
-   "closes": "Un commit fix où cette rangée orpheline fait refuser le plan.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0232",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Même perte quand la rangée orpheline est à moins de 12 unités au-dessus du titre suivant : le plan passe sans refus.",
-   "closes": "Un commit fix où la rangée orpheline proche du titre suivant fait refuser le plan.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0233",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Une phrase qui finit par « Flight Plan » avec un seul « Flight » fait refuser toute la lecture (même défaut que sur les plans de connexion).",
-   "closes": "Un commit fix qui reconnaît l'en-tête par sa forme complète, pas par sa seule fin.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
    "id": "Q-0234",
    "file": "tools/aip_mixed_sections.py",
    "question": "Un titre inconnu hors de la forme « N. CAPITALES » (« 3. Other… », un tréma, un deux-points, sans point) est avalé par la dernière clause de la sous-section 2, contrairement à la SPEC.",
@@ -7996,6 +7964,38 @@
    "file": "tools/aip_mixed_sections.py",
    "question": "Une ligne de suite qui commence par un nombre décimal (fréquence, distance) fait refuser toute la lecture.",
    "closes": "Un commit fix où une ligne de suite peut commencer par un nombre décimal.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0236",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Depuis ton fix 0352cfc93 : un titre dont la première ligne ne porte que les codes OACI (libellés repliés dessous, permis sur quatre lignes par la SPEC) n'est plus lu. Seul sur la page, il est refusé ; avec un autre titre sur la page, la lecture rend 1 tableau et 3 plans au lieu de 2 et 6, et l'autre tableau passe en contexte sans refus.",
+   "closes": "Un commit fix où ce titre se lit comme avant 0352cfc93 (2 tableaux, 6 plans).",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0237",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Depuis ton fix 0352cfc93 : dernier trait perdu et rangée orpheline dont les mots n'ont pas la forme d'un point (plan ouvert par « (condition) » sous des libellés fusionnés, libellé à note collée « ZENAC(1) ») : le plan passe en contexte sans refus (avant : refus). Les mêmes rangées, trait présent, se lisent bien.",
+   "closes": "Un commit fix où toute rangée orpheline sous un trait perdu fait refuser le plan, quelle que soit sa forme.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0238",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Depuis ton fix 0352cfc93 : une note sous un tableau dont un mot en capitales de 2 à 5 lettres, pas le premier, tombe sur une colonne (« ATC ») fait refuser toute la lecture (avant : lue).",
+   "closes": "Un commit fix où une note sous le tableau reste du contexte, même si un de ses mots tombe sur une colonne.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0239",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Une note qui nomme un aéroport suivi de Arrival, Departure, SID, STAR ou FRA fait refuser toute la lecture (comme avant ton fix 0352cfc93).",
+   "closes": "Un commit fix qui reconnaît un titre par sa forme complète, pas par ces mots dans une note.",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
