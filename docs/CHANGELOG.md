@@ -47,6 +47,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **A launcher that disappears is said within a minute, without any gesture** (SOG-0692, case A428; `frame/app.js`, `frame/store/transport_launcher.js`): the look of the frame every minute and at the return to the foreground now declares « Launcher not answering » when its request fails by the network; an answer, even a bad one, does not; no request is added and no text is new.
 - Frame: the conflicts screen leaves `frame/app.js` for `frame/lib/conflicts_screen.js`, loaded at its first opening and kept offline;
   behaviour unchanged (the ceiling of I65, SOG-0678).
+- Fuel: a started flight shows its instruments at the head of the result bar — ground speed, IAS, true track, altitude, « — » for a
+  value that is not there, the source and the age of the fix under them, the four at « — » once the position is lost; never read
+  aloud (the frame announces the loss); one row on a phone lying flat (SOG-0048; case F407).
 - Frame: the live position of a started flight carries the indicated airspeed, `iasKt` (`ctx.live.last`, `progress.actual`): knots from
   X-Plane through the launcher, null when unknown (never 0 by default) and null from Little Navmap, the GPS and the network (SOG-0048;
   case A434; the unit of the X-Plane dataref is still to be confirmed).

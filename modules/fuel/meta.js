@@ -52,6 +52,7 @@ export const meta = {
     'simbrief_fetch.js',
     'route_refused.js',
     'altn_wx.js', 'auto_limits.js', 'proc_partial.js', 'route_bounds.js',
+    'instruments.js',
     '../data/status_kept.js', '../data/model_status.js', // SOG-0739 : importés par zone_gap.js (l'état gardé par Données)
     // SOG-0617 : le bloc « Suite de la mission » de Missions et ce qu'il importe
     '../../frame/lib/crossing.js', '../../frame/lib/precision.js', '../missions/assign.js', '../missions/assign_view.js',

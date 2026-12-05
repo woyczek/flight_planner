@@ -13817,7 +13817,7 @@ _F369_INIT = """(() => {
         if (!window.__f369.h.length) window.__f369.h.push(prev, now);
       }
       prev = now;
-    }).observe(r, { childList: true });
+    }).observe(r.querySelector(':scope > [data-res]') || r, { childList: true });  // the drawn zone (SOG-0048: [data-res]), the height the bar's
   }).observe(document, { childList: true, subtree: true });
 })();"""
 
@@ -13850,7 +13850,8 @@ def f369(c):
 
 
 _F370_DRAWS = """(() => { const r = document.querySelector('[data-module=fuel] [data-block="result"]'); window.__f370 = 0;
-  new MutationObserver(() => { if (r.querySelector('[data-ctxunit]')) window.__f370++; }).observe(r, { childList: true }); return true; })()"""
+  new MutationObserver(() => { if (r.querySelector('[data-ctxunit]')) window.__f370++; })
+    .observe(r.querySelector(':scope > [data-res]') || r, { childList: true }); return true; })()"""  # the drawn zone (SOG-0048: [data-res])
 _F370_GEO = """(() => { const r = document.querySelector('[data-module=fuel] [data-block="result"]').getBoundingClientRect(),
   p = document.querySelector('aside.f-pane')?.getBoundingClientRect();
   return { ih: innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), wide: document.documentElement.scrollWidth <= innerWidth + 1,
@@ -14961,4 +14962,117 @@ def f406(c):
         outs.append(Path(di.value.path()).read_bytes().decode('utf-8'))
     leaks = [o[:120] for o in outs if 'X-902A' in o or 'convoyage' in o.lower()]
     c.eq(leaks, [], 'neither the mission nor its capacity in a plan, an export or a link', what='left the suite')
+    c.check_errors()
+
+
+# SOG-0048: the instrument line — the names of the four cases, the source line, the age, the loss (written here, never read from the module)
+_F407_NAMES = {'fr': ['Vitesse sol', 'Badin', 'Route vraie', 'Altitude'], 'en': ['GS', 'IAS', 'True track', 'Altitude'],
+               'de': ['GS', 'IAS', 'Rw. Kurs', 'Höhe'], 'es': ['GS', 'IAS', 'Rumbo v.', 'Altitud']}
+# the whole names, in the title and the aria-label of each case (the short form of de and es chosen by the ergonomist, 5 Dec)
+_F407_FULL = {'fr': ['Vitesse sol', 'Badin', 'Route vraie', 'Altitude'], 'en': ['Ground speed', 'Indicated airspeed', 'True track', 'Altitude'],
+              'de': ['Geschwindigkeit über Grund', 'Angezeigte Fluggeschwindigkeit', 'Rechtweisender Kurs', 'Höhe'],
+              'es': ['Velocidad respecto al suelo', 'Velocidad indicada', 'Rumbo verdadero', 'Altitud']}
+_F407_SRC = {'fr': 'Position\u202f: {s}', 'en': 'Position: {s}', 'de': 'Position: {s}', 'es': 'Posición: {s}'}
+_F407_AGE = {'fr': r'Position\u202f: X-Plane · il y a \d+\u202fs', 'en': r'Position: X-Plane · \d+\u202fs ago',
+             'de': r'Position: X-Plane · vor \d+\u202fs', 'es': r'Posición: X-Plane · hace \d+\u202fs'}
+_F407_LOST = {'fr': 'Position perdue depuis 2\u202fmin.', 'en': 'Position lost for 2 min.', 'de': 'Position seit 2 Min. verloren.',
+              'es': 'Posición perdida desde hace 2 min.'}
+_F407_LINE = """() => { const b = document.querySelector('[data-module=fuel] [data-inst]'); if (!b || b.hidden) return null;
+  const cells = [...b.querySelectorAll('.fu-cells > div')], r = e => e.getBoundingClientRect(), sp = /[\\u00a0\\u202f]/g,
+    nm = d => d.querySelector('span[aria-hidden]'), vl = d => d.querySelector('b'), src = b.querySelector('[data-instsrc]');
+  return { names: cells.map(d => nm(d)?.textContent || ''), vals: cells.map(d => (vl(d)?.textContent || '').replace(sp, ' ')),
+    full: cells.map(d => [d.getAttribute('aria-label') || '', d.title, d.getAttribute('role') || '']),
+    clipped: cells.filter(d => nm(d).scrollWidth > nm(d).clientWidth + 1 || vl(d).scrollWidth > vl(d).clientWidth + 1).map(d => nm(d).textContent),
+    src: src?.textContent || '', live: !!b.closest('[aria-live]'),
+    resLive: b.parentElement.querySelector(':scope > [data-res]')?.getAttribute('aria-live') || '',
+    tops: cells.map(d => Math.round(r(d).top)), srcTop: src ? Math.round(r(src).top) : null, h: Math.round(r(b).height),
+    inline: cells.every(d => r(nm(d)).right <= r(vl(d)).left + 0.5 && Math.abs(r(nm(d)).bottom - r(vl(d)).bottom) < 6),
+    land: document.documentElement.classList.contains('f-land'), right: Math.round(r(b).right), page: document.documentElement.clientWidth } }"""
+
+
+@case('F407', 'A started flight shows its instruments at the head of the result bar: ground speed, IAS, true track, altitude, always in '
+      'this order, « — » for a value that is not there; the source and the age of the fix under them; the loss of the position puts the '
+      'four cases at « — »; the line is outside the announced zone of the bar; on a phone lying flat, one row', 'F', tags=('fuel',),
+      designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0048 (mock-up v2, the ergonomist\'s YES of 5 Dec and its five conditions: the line outside aria-live, the age under 10 s / '
+      'in seconds / in minutes, no true track under 5 kt, one row lying flat, every name whole at 390); a FAKE launcher answered by routes '
+      '(never a launcher nor a simulator: SOG-0757), an invented flight and fixes')
+def f405(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    fix = {'now': None}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=204, body='') if fix['now'] is None else
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps(fix['now'])))
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=flight_docs(started=True))
+    c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=30000, what='the quote is computed')
+    c.wait(6000)  # several rounds of the simulator: no position
+    c.eq(c.js(_F407_LINE), None, 'no position: no line, the bar as always', what='no position')
+
+    def at(gs=200, ias=162, trk=93.4, alt=8500, source='xplane'):
+        fix['now'] = {'lat': 46.9, 'lon': -1.4, 'altFt': alt, 'aglFt': alt - 90, 'onGround': False, 'headingDeg': 95, 'trackDeg': trk,
+                      'gsKt': gs, 'iasKt': ias, 'source': source}
+    names, src = _F407_NAMES[c.lang], _F407_SRC[c.lang]
+    at()
+    c.until("() => { const b = document.querySelector('[data-module=fuel] [data-inst]'); return !!b && !b.hidden && "
+            "(b.querySelector('.fu-cells b')?.textContent || '') !== '—' }", timeout=20000, what='the line of the first fix (red before: no line)')
+    m = c.js(_F407_LINE)
+    c.eq([m['names'], m['vals']], [names, ['200 kt', '162 kt', '093°', 'FL085']], 'the four cases in their order, the values of the fix',
+         what='X-Plane')
+    c.eq(m['full'], [[f, f, 'group'] for f in _F407_FULL[c.lang]], 'the whole name in the aria-label and the title of each case',
+         what='whole names')
+    c.eq(m['src'], src.format(s='X-Plane'), 'under 10 s, the source alone', what='source')
+    c.eq([m['live'], m['resLive']], [False, 'polite'], 'the line outside the announced zone; the result still announced', what='aria-live')
+    c.eq(m['clipped'], [], 'every name and value whole in its case at 390', what='names at 390')
+    c.eq(len(set(m['tops'])), 1, 'one row of four cases', what='row')
+    c.ok(m['right'] <= m['page'], m, 'nothing past the page', what='width')
+    c.shot(f'F407_{c.design}_390_{c.lang}.png')
+    # under 5 kt the true track means nothing; Little Navmap gives neither an IAS nor a true track
+    at(gs=3)
+    c.until("() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')][2]?.textContent === '—'", timeout=20000,
+            what='under 5 kt: no true track')
+    c.eq(c.js(_F407_LINE)['vals'], ['3 kt', '162 kt', '—', 'FL085'], 'the true track « — » under 5 kt, its case kept', what='5 kt')
+    at(source='lnm')
+    c.until("() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')][1]?.textContent === '—'", timeout=20000,
+            what='Little Navmap: no IAS')
+    m = c.js(_F407_LINE)
+    c.eq([m['vals'], m['src']], [['200 kt', '—', '—', 'FL085'], src.format(s='Little Navmap')], 'Little Navmap: IAS and true track « — »',
+         what='Little Navmap')
+    # the age once no fix comes: in seconds; then the loss (the clock of the page moved on, the frame's threshold of 2 min passed)
+    at()
+    c.until(f"() => (document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '') === {src.format(s='X-Plane')!r}",
+            timeout=20000, what='X-Plane again')
+    fix['now'] = None
+    c.until(f"() => new RegExp({_F407_AGE[c.lang]!r}).test(document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '')",
+            timeout=30000, what='from 10 s, the age in seconds')
+    c.js("() => { window.__f405now = Date.now; Date.now = () => window.__f405now.call(Date) + 130e3 }")
+    try:
+        c.until(f"() => (document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '') === {_F407_LOST[c.lang]!r}",
+                timeout=20000, what='the loss after 2 min')
+        m = c.js(_F407_LINE)
+        c.eq([m['vals'], m['live']], [['—', '—', '—', '—'], False], 'lost: the four cases at « — », nothing stale shown as current, '
+             'nothing announced by the bar (the frame announces the loss once)', what='lost')
+        c.shot(f'F407_{c.design}_390_{c.lang}_lost.png')
+    finally:
+        c.js("() => { if (window.__f405now) Date.now = window.__f405now }")
+    # a phone lying flat: one row, each name followed by its value, the source at the end when it fits
+    at()
+    c.page.set_viewport_size({'width': 844, 'height': 390})
+    c.until(f"() => document.documentElement.classList.contains('f-land') && (document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '') === {src.format(s='X-Plane')!r}",
+            timeout=20000, what='lying flat, a fix')
+    c.wait(400)
+    m = c.js(_F407_LINE)
+    c.ok(m['inline'] and len(set(m['tops'])) == 1 and m['h'] < 40, m, 'one row, each name followed by its value', what='lying flat')
+    c.ok(abs(m['srcTop'] - m['tops'][0]) < 12, m, 'the source at the end of the row', what='lying flat: source')
+    c.eq(m['clipped'], [], 'nothing cut lying flat', what='lying flat: names')
+    c.shot(f'F407_{c.design}_844x390_{c.lang}.png')
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    # 1280 in each language: the name of a case does not change with the width
+    c.until("() => !document.documentElement.classList.contains('f-land')", what='1280')
+    c.wait(400)
+    m = c.js(_F407_LINE)
+    c.eq([m['names'], m['vals'], len(set(m['tops'])), m['clipped']], [names, ['200 kt', '162 kt', '093°', 'FL085'], 1, []],
+         '1280: the same four cases, the same names', what='1280')
+    c.shot(f'F407_{c.design}_1280_{c.lang}.png')
     c.check_errors()
