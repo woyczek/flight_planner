@@ -1,0 +1,48 @@
+"""Canonical compact ENR points; explicit datum, raw conditions and conflicts."""
+import re
+from aip.common import Refusal
+from aip import compact_designator_cells as cells
+from aip import point_context
+from aip_fact_budget import Budget
+
+FAMILY='compact_designators'
+MAX_PAGES=cells.MAX_PAGES
+MAX_OUTPUT_CHARS=16000000
+_DMS=re.compile(r'^([0-9]{2,3})([0-9]{2})([0-9]{2}(?:[.,][0-9]{1,4})?)([NSEW])$',re.A)
+
+
+def identify(texts,profile):return cells.identify(texts,profile)
+
+
+def position(latitude,longitude,bounds):
+    values=[]
+    for raw,limit,digits in [(latitude,90,2),(longitude,180,3)]:
+        m=_DMS.fullmatch(raw)
+        if not m or len(m[1])!=digits or m[4] not in ('NS' if digits==2 else 'EW'):raise Refusal('bad-values','designator coordinate form')
+        degrees,minutes,seconds=int(m[1]),int(m[2]),float(m[3].replace(',','.'))
+        if degrees>limit or minutes>=60 or seconds>=60 or degrees==limit and (minutes or seconds):raise Refusal('bad-values','designator coordinate range')
+        values.append((degrees+minutes/60+seconds/3600)*(-1 if m[4] in 'SW' else 1))
+    if not bounds[0]<=values[0]<=bounds[1] or not bounds[2]<=values[1]<=bounds[3]:raise Refusal('bad-values','designator outside declared bounds')
+    return tuple(values)
+
+
+def read(texts,profile):
+    box=point_context.bounds(profile);raw=cells.read(texts,profile);datum,ref=point_context.datum(profile,raw['printedDatum']);pool={};conflicts=set();duplicates=0
+    for row in raw['rows']:
+        loc=position(row['latitude'],row['longitude'],box);ident=row['id']
+        if ident in pool:
+            if pool[ident][0]!=loc:conflicts.add(ident)
+            else:duplicates+=1;pool[ident][1].append(row)
+        else:pool[ident]=[loc,[row]]
+    for ident in conflicts:pool.pop(ident,None)
+    stats={**raw['stats'],'conflicting_points':len(conflicts),'duplicates':duplicates,'unpositioned':0 if datum else len(pool),'points':len(pool) if datum else 0}
+    try:
+        budget=Budget(MAX_OUTPUT_CHARS);points=[]
+        context='\n'.join('ENR 4.4 p'+str(r['page'])+':'+str(r['line'])+' '+r['text'] for r in raw['context'])
+        if datum:
+            for ident,(loc,occurrences) in pool.items():
+                source='\n'.join('ENR 4.4 p'+str(r['page'])+':'+str(r['line'])+' '+r['text'] for occurrence in occurrences for r in occurrence['source'])
+                remarks='Datum '+datum+'; '+ref+'\n'+source+'\nENR 4.4 context\n'+context
+                points.append(budget.object({'id':ident,'lat':round(loc[0],6),'lon':round(loc[1],6),'remarks':remarks}))
+        return budget.finish(budget.object({'points':budget.array(points),'segments':[],'extra':[],'stats':stats}))
+    except ValueError:raise Refusal('too-many-objects','designator canonical output bound') from None

@@ -1,0 +1,138 @@
+"""Pure compact ENR 4.4 occurrences, four/five-column headings and raw context."""
+import re,unicodedata
+from aip.common import Refusal
+from aip import pdf_tables as dates
+from aip.readers.interleaved_rnav import folded
+from aip_fact_budget import Budget
+from aip_fact_encoding import encoded
+
+MAX_PAGES=200
+MAX_CHARS=8000000
+MAX_ROWS=10000
+MAX_LINES=30000
+MAX_NOTE_CHARS=16000
+MAX_OUTPUT_CHARS=8000000
+_HEAD=re.compile(r'^(?:AIP .{1,120} )?ENR 4[.]4 *- *([1-9][0-9]{0,3})(?: AIP .{1,120})?$',re.A)
+_DATE=re.compile(r'^([0-9]{1,2}) ([A-Z]{3}) ([0-9]{2}|20[0-9]{2})$',re.A)
+_AMDT=re.compile(r'^(?:AIRAC )?(?:AIP )?AMDT ([0-9]{1,4})/([0-9]{2}|20[0-9]{2})$',re.A)
+_WEF=re.compile(r'^WEF ([0-9]{1,2} [A-Z]{3} (?:20[0-9]{2}|[0-9]{2}))(?: AIP .{1,120})?$',re.A)
+_EDITION=re.compile(r'^[0-9]{3}/20[0-9]{2}$',re.A)
+_START=re.compile(r'^([A-Z]{5})(?: (\*[A-Z]{2}))?(?: (.{0,400}))?$',re.A)
+_LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
+_LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
+_PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
+_BAD_ROW=re.compile(r'^(?:[A-Za-z0-9]{2,8} (?:\*[A-Z]{2} )?[0-9]{6}|[0-9]{6}(?:[.,][0-9]{1,8})?[NS])',re.A)
+_TEMPLATES=(
+ 'kodoveoznaceniname-codedesignatorsouradnicecoordinatesatstratneboj inatratatsrouteorotherroutefrarelevantnifrarelevancepoznamky/vyuzitiremarks/usage12345'.replace(' ',''),
+ 'kodoveoznaceniename-codedesignatorzemepisnesuradnicecoordinatestrateatsaleboinetrateatsrouteorotherroutepoznamkyremarks1234',
+ 'repcoordrefatsrtefrarelevancermk12345')
+
+
+def fail(reason,message):raise Refusal(reason,message)
+
+def compact(value):return ''.join(folded(value).split())
+
+def _pages(texts,profile):
+    if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):fail('bad-values','bounded designator ownership required')
+    if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','designator texts required')
+    if len(texts)>MAX_PAGES or any(len(t)>200000 for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','designator text bound')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','designator controls')
+    raw=[t.splitlines() for t in texts]
+    if sum(map(len,raw))>MAX_LINES:fail('too-many-objects','designator line bound')
+    if any(len(line)>400 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c!='\t' for c in line) for p in raw for line in p):fail('bad-values','designator raw line bound')
+    pages=[];records=[];context=[];datums=set();empty=0
+    for number,p in enumerate(raw,1):
+        rows=[{'page':number,'line':i,'text':' '.join(line.split())} for i,line in enumerate(p,1) if line.strip()]
+        if len(rows)<3:fail('not-enr','designator identity absent')
+        owner=folded(' '.join(r['text'] for r in rows[:8]));pub=folded(profile['publisher']);country=folded(profile['country'])
+        country_ok=any(folded(r['text']).partition('aip ')[2].split(' / ')[-1]==country for r in rows[:5] if folded(r['text']).startswith(('aip ','wef ')) or _HEAD.fullmatch(r['text']))
+        if not country_ok or pub not in owner:fail('not-enr','designator printed owner differs')
+        heads=[(i,_HEAD.fullmatch(r['text'])) for i,r in enumerate(rows[:8]) if _HEAD.fullmatch(r['text'])]
+        if len(heads)!=1 or int(heads[0][1][1])!=number:fail('not-enr','designator page sequence')
+        excluded={heads[0][0]};found_dates=[];amdts=[]
+        for i,r in enumerate(rows):
+            value=r['text'];dm=_DATE.fullmatch(value);wef=_WEF.fullmatch(value);am=_AMDT.fullmatch(value)
+            if wef:dm=_DATE.fullmatch(wef[1])
+            if dm:
+                year=int(dm[3]);year+=2000 if year<100 else 0;day=dates.core.date_of(dm[1],dm[2],year)
+                if not day:fail('no-amendment','designator invalid date')
+                found_dates.append(day);excluded.add(i)
+            elif am:
+                year=int(am[2]);year+=2000 if year<100 else 0;amdts.append((int(am[1]),year));excluded.add(i)
+            elif '©' in value:
+                tokens=value.replace('©','').split();editions=[(j,t) for j,t in enumerate(tokens) if _EDITION.fullmatch(t)]
+                if len(editions)==1:
+                    j,edition=editions[0]
+                    if folded(' '.join(tokens[:j]+tokens[j+1:]))==pub:
+                        a,y=edition.split('/');amdts.append((int(a),int(y)));excluded.add(i)
+        if len(found_dates)!=1 or len(amdts)!=1:fail('no-amendment','one designator date and amendment required')
+        records.append({'page':number,'date':found_dates[0],'amdt':str(amdts[0][0]).zfill(3)+'/'+str(amdts[0][1])})
+        # Match the supplied literal proper name across at most eight lines.
+        for start in range(min(8,len(rows))):
+            for end in range(start+1,min(8,len(rows))+1):
+                value=folded(' '.join(r['text'].removeprefix('©').strip() for r in rows[start:end]))
+                if value==pub or end==start+1 and value.startswith(pub+','):excluded.update(range(start,end))
+        for i,r in enumerate(rows[:8]):
+            if folded(r['text']).startswith('aip ') or _WEF.fullmatch(r['text']):excluded.add(i)
+        markers=[i for i,r in enumerate(rows) if r['text'] in ('1 2 3 4','1 2 3 4 5')]
+        if not markers:
+            if number==1:fail('no-points','first designator page needs its table')
+            if any(i not in excluded for i in range(len(rows))):fail('not-enr','designator table header absent')
+            empty+=1;pages.append([]);context.extend(rows);continue
+        if len(markers)!=1:fail('not-enr','designator header ambiguous')
+        stop=markers[0];starts=[]
+        for start in range(max(0,stop-19),stop):
+            title=''.join(compact(r['text']) for r in rows[start:stop+1]);title=title.replace('coordinates(wgs84)','coordinates').replace('coordinates(ed50)','coordinates')
+            if title in _TEMPLATES:starts.append(start)
+        if len(starts)!=1:fail('not-enr','unsupported designator columns')
+        start=starts[0];excluded.update(range(start,stop+1))
+        header=''.join(compact(r['text']) for r in rows[start:stop+1])
+        for datum in ('WGS84','ED50'):
+            if 'coordinates('+datum.lower()+')' in header:datums.add(datum)
+        for i,r in enumerate(rows):
+            word,sep,value=r['text'].partition(' ')
+            if word.casefold()=='datum':
+                if value not in ('WGS84','ED50'):fail('bad-values','unsupported printed designator datum')
+                datums.add(value);excluded.add(i)
+        if number==1:
+            prefix=''.join(compact(r['text']) for r in rows[:start])
+            if 'name-codedesignatorsforsignificantpoints' not in prefix:fail('not-enr','designator title absent')
+            for i,r in enumerate(rows[:start]):
+                if r['text'] in ('Datum WGS84','Datum ED50'):datums.add(r['text'].split()[1]);excluded.add(i)
+        remaining=[(i,r) for i,r in enumerate(rows) if i not in excluded]
+        first=next((k for k,(_,r) in enumerate(remaining) if _START.fullmatch(r['text']) or _BAD_ROW.match(r['text'])),None)
+        if first is None:fail('no-points','designator rows absent')
+        if number>1 and first:fail('bad-values','orphan continuation notes before designator rows')
+        context.extend([r for i,r in enumerate(rows) if i in excluded]);context.extend(r for _,r in remaining[:first]);pages.append([r for _,r in remaining[first:]])
+    if len(datums)>1:fail('bad-values','designator datum contradiction')
+    context.sort(key=lambda r:(r['page'],r['line']))
+    latest=max(records,key=lambda a:(a['date'],int(a['amdt'].split('/')[0])))
+    return {'part':'4.4','pages':len(texts),'amendments':records,'latest':{k:latest[k] for k in ('date','amdt')}},pages,context,next(iter(datums),None),empty
+
+
+def identify(texts,profile):return _pages(texts,profile)[0]
+
+
+def read(texts,profile):
+    meta,pages,context,datum,empty=_pages(texts,profile);out=[];stats={'pages':len(pages),'rows':0,'wrapped_coordinates':0,'foreign_marked':0,'note_lines':0,'context_lines':len(context),'metadata_only_pages':empty}
+    for page in pages:
+        i=0
+        while i<len(page):
+            first=page[i];match=_START.fullmatch(first['text'])
+            if not match:fail('bad-values','orphan or unread designator row')
+            ident,marker,tail=match.groups();source=[first];coordinate=tail or '';pair=_PAIR.fullmatch(coordinate);i+=1
+            while not pair and len(source)<3 and i<len(page) and not _START.fullmatch(page[i]['text']):
+                source.append(page[i]);coordinate+=' '+page[i]['text'];coordinate=coordinate.strip();i+=1;pair=_PAIR.fullmatch(coordinate)
+            if not pair:fail('bad-values','unread designator coordinates')
+            coordinate_lines=len(source);notes=[pair[3]] if pair[3] else [];note_size=len(pair[3] or '')
+            if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
+            while i<len(page) and not _START.fullmatch(page[i]['text']):
+                if _BAD_ROW.match(page[i]['text']):fail('bad-values','unread adjacent designator')
+                note_size+=len(page[i]['text'])+bool(notes);notes.append(page[i]['text']);source.append(page[i]);i+=1
+                if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
+            stats['rows']+=1;stats['wrapped_coordinates']+=coordinate_lines>1;stats['foreign_marked']+=bool(marker);stats['note_lines']+=len(notes)
+            if stats['rows']>MAX_ROWS:fail('too-many-objects','designator row bound')
+            out.append({'id':ident,'latitude':pair[1],'longitude':pair[2],'marker':marker,'notes':notes,'source':source,'page':first['page']})
+    try:
+        budget=Budget(MAX_OUTPUT_CHARS);return budget.finish(budget.object({'identification':meta,'rows':out,'context':context,'printedDatum':datum,'stats':stats}))
+    except ValueError:fail('too-many-objects','designator raw output bound')

@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "interleaved.json",
+    "reference": "Page inventée, sur le modèle de documents de voies RNAV et de points ENR 4.4 fournis ensemble. Réutilise les géométries cohérentes des cas inventés des familles RNAV ; noms, valeurs, dates et prose de la liste de points sont inventés. Aucune valeur n’est réelle."
+  },
+  {
+    "fixture": "split.json",
+    "reference": "Page inventée, sur le modèle de documents de voies RNAV et de points ENR 4.4 fournis ensemble. Réutilise les géométries cohérentes des cas inventés des familles RNAV ; noms, valeurs, dates et prose de la liste de points sont inventés. Aucune valeur n’est réelle."
+  }
+]

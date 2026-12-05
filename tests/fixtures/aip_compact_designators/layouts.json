@@ -1,0 +1,38 @@
+{
+  "profile": {
+    "id": "modelpoints",
+    "zone": "xx",
+    "kind": "enr",
+    "country": "MODEL COUNTRY",
+    "publisher": "MODEL AIS",
+    "reader": "compact_designators",
+    "contents": [
+      "points"
+    ],
+    "rank": "primary",
+    "cadence": "editions",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelpoints_xx_enr_{amendment}_{deposit}.geojson",
+    "layout": {
+      "parts": [
+        "4.4"
+      ],
+      "bounds": [
+        -90,
+        90,
+        -180,
+        180
+      ],
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 3.1 model reference"
+    }
+  },
+  "pages": {
+    "five": "AIP MODEL COUNTRY\nMODEL AIS\nENR 4.4-1\nENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT\nPOINTS\nmodel contextual note\nKódové\noznačení\nName-code\ndesignator\nSouřadnice\nCoordinates\nATS trať nebo jiná trať\nATS route or other route\nFRA relevantní\nFRA relevance\nPoznámky/ Využití\nRemarks / Usage\n1 2 3 4 5\nZENAA *ZZ 230000.1234S 0450000.5678W Z801 (I)\nmodel usage retained\nZENAB 230100S 0450000W\n6 JUN 30\nAIRAC AIP AMDT 17/30",
+    "four": "AIP MODEL COUNTRY\nMODEL AIS\nENR 4.4-1\nENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT\nPOINTS\nmodel contextual note\nKódové označenie\nName-code\ndesignator\nZemepisné súradnice\nCoordinates\nTrate ATS alebo iné trate\nATS route or other route\nPoznámky\nRemarks\n1 2 3 4\nZENAA *ZZ 230000.1234S 0450000.5678W Z801 (I)\nmodel usage retained\nZENAB 230100S 0450000W\n6 JUN 30\nAIRAC AIP AMDT 17/30",
+    "short": "AIP MODEL COUNTRY\nMODEL AIS\nENR 4.4-1\nENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT\nPOINTS\nmodel contextual note\nREP COORD REF ATS RTE FRA Relevance RMK\n1 2 3 4 5\nZENAA *ZZ 230000.1234S 0450000.5678W Z801 (I)\nmodel usage retained\nZENAB 230100S 0450000W\n6 JUN 30\nAIRAC AIP AMDT 17/30"
+  }
+}
