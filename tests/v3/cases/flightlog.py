@@ -14,7 +14,7 @@ import json
 import os
 import re
 
-from lib import ROOT, Fail, Skip, case, norm, tx
+from lib import ROOT, Fail, Skip, case, flight_docs, norm, tx
 
 FL = 'modules/flightlog/module.js'
 
@@ -1109,4 +1109,92 @@ def g23(c):
     else:
         c.ok(abs(h['labTop'] - h['newTop']) < 44, h, 'one row, as before', what='head, saved: label')
     c.ok(h['right'] <= h['page'], h, 'nothing past the edge of the page', what='head, saved: width')
+    c.check_errors()
+
+
+# what Mes vols reads, held on demand: a read whose path contains window.__hold waits until the case releases it
+_G24_HOLD = """() => { const d = window.FrameData, ad = d.adapter, airlines = d.airlines; window.__hold = ''; window.__held = []
+  const held = v => new Promise(r => window.__held.push(r)).then(v)
+  d.adapter = decl => { const a = ad(decl); if (decl?.id !== 'flightlog') return a
+    return { ...a,
+      get: (p, o) => { window.__calls?.push('get ' + p); return window.__hold && p.includes(window.__hold) ? held(() => a.get(p, o)) : a.get(p, o) },
+      put: (p, v, o) => { window.__calls?.push('put ' + p); return a.put(p, v, o) } } }
+  d.airlines = () => window.__hold === '@airlines'
+    ? held(() => [{ code: 'AAA', name: 'Alpha Air', kind: '' }, { code: 'BBB', name: 'Beta Air', kind: '' }]) : airlines.call(d) }"""
+_G24_PUT = """async () => { await window.FrameData.adapter({ id: 'case-pilot', reads: ['pilot/'], writes: [{ prefix: 'pilot/', policy: 'document' }] })
+  .put('pilot/ABC/site_log.json', { schema: 1, entries: [] }) }"""
+
+
+@case('G24', 'Mes vols: leaving it while it is still loading (during any of its reads, or while IVAO answers) leaves no JavaScript error, and a '
+      'mount left during its first read writes nothing and watches nothing', 'G', tags=('flightlog',), designs=('standard',), screens=False, night=False,
+      rule='Relay and Essais, 5 Dec 2026: A437 unstable under load, « TypeError: Cannot read properties of null (reading "ctx") » — network() read '
+      'S.ctx again after `await S.ctx.data.get(NET)` when the module had been left (modules/flightlog/module.js)')
+def g24(c):
+    held, hold = [], [False]
+
+    def ivao(route):
+        if hold[0]:
+            held.append(route)
+        else:
+            route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body='{"items": [], "pages": 1}')
+    c.context.route(re.compile(r'api\.ivao\.aero'), ivao)
+    c.open('fuel', flights=3, reports=1, identity={'ivao': '123456'}, docs=[d for d in flight_docs(True) if d[0].endswith('current_flight.json')])
+    c.js(_G24_HOLD)
+    seen = {}
+
+    def left(name):
+        c.js("() => { location.hash = '#fuel' }")
+        c.until("!document.querySelector('[data-module=flightlog]') && !!document.querySelector('[data-module=fuel]')", timeout=8000,
+                what=f'{name}: Mes vols left')
+
+    def record(name):
+        c.wait(600)
+        if c.errors:
+            seen[name] = c.errors[0].split(' (http')[0].split(chr(10))[-1].strip()[:40]  # « at <function> »
+            c.errors.clear()
+
+    def enter(name):
+        c.js("() => { window.__held = []; location.hash = '#flightlog' }")
+        c.until("window.__held.length >= 1", timeout=8000, what=f'{name}: the read is held')
+        c.wait(400)
+
+    def release():
+        c.js("() => { window.__hold = ''; for (const r of window.__held.splice(0)) r() }")
+
+    # 1 — left while IVAO answers (the first visit: nothing of the network is kept yet)
+    hold[0] = True
+    c.js("() => { location.hash = '#flightlog' }")
+    for _ in range(80):
+        if held:
+            break
+        c.wait(100)
+    c.ok(held, 'IVAO not asked', 'Mes vols asks IVAO', what='network read')
+    left('IVAO answer')
+    hold[0] = False
+    for r in held:
+        r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body='{"items": [], "pages": 1}')
+    record('IVAO answer')
+    # 2 to 5 — left during each read of the loading
+    for path in ('cache/flightlog/network.json', 'current_flight.json', 'cr/reports/', '@airlines'):
+        c.js(f"() => {{ window.__hold = {path!r} }}")
+        enter(path)
+        left(path)
+        release()
+        record(path)
+    # 6 — left during the first read of the mount, then a record the module watches arrives
+    c.js("() => { window.__hold = 'cache/flightlog/view.json' }")
+    enter('first read')
+    left('first read')
+    c.js("() => { window.__calls = [] }")
+    release()
+    c.wait(400)
+    c.js(_G24_PUT)
+    record('first read')
+    calls = c.js("window.__calls.splice(0)")
+    if calls:
+        seen['dead module'] = calls[:3]
+    c.eq(seen, {}, 'no JavaScript error, wherever the screen was left', what='errors by moment')
+    # the module still works after all that
+    c.js("() => { location.hash = '#flightlog' }")
+    c.until("!!document.querySelector('[data-module=flightlog] .f-tiles')", timeout=10000, what='Mes vols, opened again')
     c.check_errors()

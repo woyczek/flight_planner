@@ -10,6 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **My flights: leaving the screen while it loads no longer raises a JavaScript error** (case G24; `modules/flightlog/module.js`): after
+  each of its reads, and when IVAO or VATSIM answers, a screen already left stops there; left during its very first read, it no longer
+  keeps watching the records in the background. This is what made case A437 unstable on a loaded machine.
 - **Atmosphere: in the Details table no data cell wraps** (case E22; `modules/atmosphere/screen_details.js`, `style.js`): the inversion
   badge no longer puts « ft » alone on the next line (each range holds on one line, several ranges part after the comma); wind, components and
   cloud layers hold too; its columns are set closer; short of room the column titles take two lines, then the table scrolls sideways.

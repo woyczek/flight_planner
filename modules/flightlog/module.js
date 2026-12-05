@@ -91,7 +91,11 @@ const TX = {
   ]
 };
 
-let S = null;
+let S = null,
+  VISIT = 0; // une visite par montage ou démontage : un montage quitté pendant sa première lecture se reconnaît
+
+// Après chaque attente, une lecture dont l'écran a été quitté (S n'est plus celui du départ) s'arrête là : S est alors
+// nul, ou celui d'une autre visite (G24).
 
 /** Échappe un texte pour le HTML. */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -105,9 +109,12 @@ const tri = () => up(S.ctx.identity.trigram);
 // ---------------------------------------------------------------- sources
 /** Mes comptes rendus V3 (cr/reports/**.json) : auteur = moi, ou sans auteur noté. */
 async function reportsV3() {
-  const out = [];
-  for (const p of ((await S.ctx.data.list('cr/reports/')) || []).filter(x => x.endsWith('.json'))) {
-    const r = await S.ctx.data.get(p);
+  const s = S,
+    out = [];
+  for (const p of ((await s.ctx.data.list('cr/reports/')) || []).filter(x => x.endsWith('.json'))) {
+    if (S !== s) break;
+    const r = await s.ctx.data.get(p);
+    if (S !== s) break;
     if (!r?.metadata) continue;
     const f = F.fromReport(r, p);
     if (!tri() || !f.by || f.by === tri()) out.push(f);
@@ -117,10 +124,12 @@ async function reportsV3() {
 /** Mes comptes rendus du registre V2 (cr/missions.yaml, lu comme texte puis par js-yaml), tant que le pont du lanceur
  *  n'y a pas tout versé : auteur = moi, ou sans auteur noté. */
 async function reportsV2() {
-  const text = await S.ctx.data.get('cr/missions.yaml');
-  if (typeof text !== 'string' || !text.trim()) return [];
+  const s = S,
+    text = await s.ctx.data.get('cr/missions.yaml');
+  if (S !== s || typeof text !== 'string' || !text.trim()) return [];
   try {
     if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
+    if (S !== s) return [];
     const doc = globalThis.jsyaml.load(text);
     return (doc?.missions || []).map(m => F.fromReport(m)).filter(f => !tri() || !f.by || f.by === tri());
   } catch {
@@ -133,16 +142,18 @@ async function siteLog() {
   const doc = await S.ctx.data.get(`pilot/${tri()}/site_log.json`);
   return (doc?.entries || []).map(F.fromLog);
 }
-/** JSON d'une adresse par ctx.net ; erreur { code } : offline, relay (lanceur nécessaire), http. */
-async function getJson(url) {
-  const r = await S.ctx.net.fetch(url, {
-      headers: {
-        accept: 'application/json'
-      }
-    }),
-    fail = code => Object.assign(new Error(code), {
-      code
-    });
+/** JSON d'une adresse par ctx.net de la visite `s` ; erreur { code } : offline, relay (lanceur nécessaire), http, left
+ *  (écran quitté : les pages suivantes ne sont pas demandées). */
+async function getJson(url, s) {
+  const fail = code => Object.assign(new Error(code), {
+    code
+  });
+  if (S !== s) throw fail('left');
+  const r = await s.ctx.net.fetch(url, {
+    headers: {
+      accept: 'application/json'
+    }
+  });
   if (r.headers.get('x-sog-offline')) throw fail('offline');
   if (r.headers.get('x-sog-unreachable') || r.status === 401 || r.status === 403) throw fail('relay');
   if (!r.ok) throw fail('http');
@@ -151,31 +162,35 @@ async function getJson(url) {
 /** Sessions IVAO et VATSIM des 7 derniers jours (identifiants de l'identité), gardées deux minutes sur l'appareil ;
  *  loud : les échecs sont dits. */
 async function network(loud = false) {
-  const kept = (await S.ctx.data.get(NET)) || {},
+  const s = S,
+    kept = (await s.ctx.data.get(NET)) || {},
     out = [];
+  if (S !== s) return out;
   for (const [net, id, list] of [
-      ['IVAO', S.ctx.identity.ivao, LF.ivaoFlights],
-      ['VATSIM', S.ctx.identity.vatsim, LF.vatsimFlights]
+      ['IVAO', s.ctx.identity.ivao, LF.ivaoFlights],
+      ['VATSIM', s.ctx.identity.vatsim, LF.vatsimFlights]
     ]) {
     const vid = String(id || '').trim();
     if (!vid) continue;
     let got = kept[net]?.id === vid && Date.now() - Date.parse(kept[net].at) < 120000 && !loud ? kept[net].list : null;
-    if (!got && S.ctx.net?.online?.() !== false) try {
-      got = await list(getJson, vid);
+    if (!got && s.ctx.net?.online?.() !== false) try {
+      got = await list(url => getJson(url, s), vid);
+      if (S !== s) return out;
       kept[net] = {
         id: vid,
         at: new Date().toISOString(),
         list: got
       };
     } catch (e) {
-      if (loud) S.ctx.notify(e.code === 'offline' ? tt(TX.offline) : e.code === 'relay' ? tt(TX.relay, {
+      if (S !== s) return out;
+      if (loud) s.ctx.notify(e.code === 'offline' ? tt(TX.offline) : e.code === 'relay' ? tt(TX.relay, {
         n: net
       }) : `${net} : ${e.message}`, 'warn');
       got = kept[net]?.id === vid ? kept[net].list : null;
     }
     for (const fl of got?.flights || []) out.push(F.fromNetwork(fl, net));
   }
-  await S.ctx.data.put(NET, kept, {
+  await s.ctx.data.put(NET, kept, {
     policy: 'cache'
   });
   return out;
@@ -183,10 +198,11 @@ async function network(loud = false) {
 /** Vol démarré dans le carburant (current_flight.started) et pas encore rapporté (cache/report/started.json, écrit par
  *  le compte rendu à l'enregistrement) : { at, diverted, reg, callsign, type, dep, arr } ou null. */
 async function startedFlight() {
-  const cf = await S.ctx.data.get(`pilot/${S.ctx.identity?.trigram || 'ANON'}/current_flight.json`).catch(() => null),
+  const s = S,
+    cf = await s.ctx.data.get(`pilot/${s.ctx.identity?.trigram || 'ANON'}/current_flight.json`).catch(() => null),
     at = cf?.started?.at;
-  if (!at) return null;
-  const done = (await S.ctx.data.get('cache/report/started.json').catch(() => null))?.done || [];
+  if (S !== s || !at) return null;
+  const done = (await s.ctx.data.get('cache/report/started.json').catch(() => null))?.done || [];
   if (done.includes(at)) return null;
   const a = cf.aircraft || {},
     r = cf.route || {};
@@ -245,8 +261,9 @@ async function load(loud = false) {
   render();
   // au premier passage d'un pilote avec IVAO / VATSIM, le réseau n'est pas encore lu : la liste publiée l'attend
   if (S.net || !(S.ctx.identity.ivao || S.ctx.identity.vatsim)) publishStatus();
-  S.net = await network(loud);
-  if (!S?.body) return;
+  const net = await network(loud);
+  if (S !== s) return;
+  S.net = net;
   S.flights = F.merge(...S.base, S.net);
   render();
   publishStatus();
@@ -256,12 +273,14 @@ async function load(loud = false) {
  *  mes comptes rendus en portent plus d'une : code → texte (« SO Group · Escadrille SO ») ; null quand il n'y a rien à dire. Le nom
  *  et le genre sont ceux que le CR a enregistrés ; un CR d'avant sans nom prend celui que la compagnie porte aujourd'hui. */
 async function airlinesOf(v3) {
+  const s = S;
   let known = [];
   try {
     known = (await window.FrameData?.airlines?.()) || [];
   } catch {
     known = [];
   }
+  if (S !== s) return null;
   const codes = new Set(v3.map(f => f.airline).filter(Boolean));
   if (known.filter(a => a?.code && a.code !== 'perso').length < 2 && codes.size < 2) return null;
   const lang = S.ctx.lang?.() || 'fr',
@@ -438,13 +457,16 @@ async function onClick(e) {
 }
 
 export async function mount(el, ctx) {
+  const visit = ++VISIT,
+    view = await ctx.data.get(VIEW);
+  if (visit !== VISIT) return; // quitté pendant la première lecture : rien n'est écrit ni suivi
   S = {
     el,
     ctx,
     flights: [],
     view: {
       ...VIEW_DEFAULT,
-      ...((await ctx.data.get(VIEW)) || {})
+      ...(view || {})
     }
   };
   S.kept = !!keptFilters(); // filtres d'une visite précédente : dits par une puce qui les retire
@@ -467,6 +489,7 @@ export async function mount(el, ctx) {
 }
 
 export function unmount() {
+  VISIT++;
   if (!S) return;
   window.removeEventListener('frame-titled', S.srTitle);
   for (const f of S.stops || []) f?.();
