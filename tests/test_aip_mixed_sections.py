@@ -79,7 +79,7 @@ class MixedSections(unittest.TestCase):
     def test_country_prefix_is_not_printed_ownership(self):
         with self.assertRaises(Refusal):read([page().replace('AIP MODEL STATE','AIP MODEL STATE EXTRA')])
     def test_malformed_number_cannot_hide_inside_a_previous_clause(self):
-        for number in ['2.0.','2.001.','2.2.1.','2.2']:
+        for number in ['2.0.','2.001.','2.2.1.']:
             with self.assertRaises(Refusal):read([page().replace('2.2.',number)])
     def test_actual_6000_lines_and_one_more(self):
         bodies=[['1. OTHER SPECIFICALLY DESIGNATED ROUTES','NIL','2. DESCRIPTION OF FREE ROUTE AIRSPACE (FRA)']]+[[] for _ in range(11)]

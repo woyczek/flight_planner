@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_mixed_sections: reject unsupported title-case, Unicode, colon and no-stop section headings without swallowing them into a clause. Preserve literal decimal frequencies/distances, clock values and known quantity/date continuations; only a complete 2.N. marker starts a clause. Update the missing-stop counterexample accordingly and reject C1 controls before line splitting. Invented counterexamples and exact retained-original parity cover the change; no requirement becomes operational.
 - **Connecting tables read from their columns: the author’s fix is taken in with his counterexamples** (AeroDB, case K1416) — nothing calls this reading, nothing changes for the pilot; two losses that remain are written in the contract.
 - Fix aip_connecting_columns: close overlapping-header failures with Refusal, inspect orphan words beyond left margin marks and up to the actual next heading, and retain prose ending in Flight Plan. Index physical cell intervals once, preflight cell text before construction and eliminate repeated whole-row scans. Invented owner counterexamples and exact retained-original parity cover the change; no caller or base is changed.
 - **Connecting tables read from their columns, and subsections published NIL: the author’s readings are taken in with their cost held by a case of ours** (AeroDB, cases K1412 to K1415) — nothing calls them, nothing changes for the pilot.

@@ -32,6 +32,7 @@ def _pages(texts,profile):
     if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):fail('bad-values','mixed-section owner values')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','mixed-section texts required')
     if len(texts)>MAX_PAGES or any(len(t)>MAX_PAGE_CHARS for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','mixed-section text bound')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','mixed-section controls')
     raw=[t.splitlines() for t in texts]
     if sum(map(len,raw))>MAX_LINES:fail('too-many-objects','mixed-section line count')
     if any(len(line)>MAX_LINE or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c!='\t' for c in line) for p in raw for line in p):fail('bad-values','mixed-section line bound or controls')
@@ -57,6 +58,23 @@ def _pages(texts,profile):
 def identify(texts,profile):return _pages(texts,profile)[0]
 
 
+_LITERAL_UNITS={'nm','km','m','ft','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%'}|{name.casefold() for name in dates.core.MONTHS}
+
+
+def _unknown_heading(text):
+    i=0
+    while i<len(text) and text[i] in '0123456789':i+=1
+    if i==0 or i==len(text):return False
+    suffix=text[i:]
+    if suffix[0] in '.:':
+        title=suffix[1:].strip()
+        return bool(title) and not title[0].isdigit()
+    if suffix[0]==' ':
+        unit=suffix.strip().split()[0].rstrip('.,;').casefold()
+        return unit not in _LITERAL_UNITS
+    return False
+
+
 def read(texts,profile):
     meta,body,context=_pages(texts,profile);section=None;parts={1:[],2:[]};clause=None;clauses=[];refs=0;prefix=[]
     for row in body:
@@ -72,11 +90,12 @@ def read(texts,profile):
             section=2;parts[2].extend(prefix+[row]);prefix=[];continue
         if prefix:fail('not-routes','mixed-section unfinished heading')
         if section is None:fail('not-routes','mixed-section unscoped content')
-        if re.fullmatch(r'[1-9][0-9]?[.] [A-Z][A-Z ()-]{1,300}',text,re.A):fail('not-routes','mixed-section unknown heading')
+        if _unknown_heading(text):fail('not-routes','mixed-section unknown heading')
         parts[section].append(row)
         if section==1:continue
         match=_CLAUSE.fullmatch(text)
-        if not match and re.match(r'^[0-9]{1,3}[.][0-9]{1,3}(?:[.]| )',text,re.A):fail('bad-values','mixed-section malformed clause number')
+        token=text.split()[0]
+        if not match and token.endswith('.') and token.count('.')>1 and all(c in '0123456789.' for c in token):fail('bad-values','mixed-section malformed clause number')
         if match:
             number=int(match[1])
             if clause is None or number!=clause['number']:
