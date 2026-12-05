@@ -7553,19 +7553,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0243",
-   "fiche": "",
-   "app": "",
-   "question": "Depuis ton fix 6da6f1c61, un repère « 2.2 » qui a perdu son point final (« 2.2 An invented second requirement ») rejoint la clause 2.1 sans rien qui le compte ; avant, la lecture était refusée. Ta SPEC le décrit, et tu as retiré l'attendu de refus dans test_aip_mixed_sections.py. Est-ce voulu ?",
-   "context": "Lecteur tools/aip_mixed_sections.py, après ton fix 6da6f1c61, constaté par AeroDB sur texte inventé. Le lecteur n'est branché nulle part : rien n'est bloqué. « Voulu » : je ferme ; « À corriger » : la remarque passe dans « Lecteurs à corriger » jusqu'à ton commit fix.",
-   "options": [
-    "Voulu : la ligne rejoint la clause précédente",
-    "À corriger : la lecture est refusée, comme avant"
-   ],
-   "since": "2026-12-05",
-   "state": "todo"
-  },
-  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
@@ -7981,94 +7968,6 @@
    "at": "2026-12-05T15:10:30Z"
   },
   {
-   "id": "Q-0240",
-   "file": "tools/aip_mixed_sections.py",
-   "question": "Après ton fix 6da6f1c61, d'autres formes de titre inconnu sont encore avalées par la clause 2.1 : « 3) Other », « 3- Other », « III. Other », « 3. 3D… » (titre qui commence par un chiffre), « 3 Hours of… » (sans point, premier mot dans la liste des unités), « 3. » seul avec le titre à la ligne.",
-   "closes": "Un commit fix où aucun titre inconnu n'est avalé, quelle que soit sa forme.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:29Z"
-  },
-  {
-   "id": "Q-0241",
-   "file": "tools/aip_mixed_sections.py",
-   "question": "Une ligne de suite qui commence par un nombre décimal finissant une phrase (« 121.500. », « 5.5. An… ») fait toujours refuser toute la lecture.",
-   "closes": "Un commit fix où ce décimal en fin de phrase est gardé comme les autres.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:30Z"
-  },
-  {
-   "id": "Q-0242",
-   "file": "tools/aip_mixed_sections.py",
-   "question": "Depuis ton fix 6da6f1c61 : une ligne de suite qui commence par un entier suivi d'un mot hors de ta liste fait refuser toute la lecture (avant : gardée) — « 5000 feet », « 90 degrees », « 1000 AMSL », « 2 aircraft », « 10 000 FT », « 26 June 2030 » (seuls JAN à DEC sont connus, la SPEC dit « noms de mois publiés »), « 1. » en première ligne d'une liste.",
-   "closes": "Un commit fix où ces lignes de suite sont gardées.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:32Z"
-  },
-  {
-   "id": "Q-0244",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 528fae916 : un second titre non pris en charge dont aucune ligne ne commence par un code OACI suivi de SID, Departure, Arrival, STAR, Initial ou FRA (« ZBBB Dep. Route Final Waypoint … », un titre replié avec un mot mal imprimé, un titre qui commence par « SID ») n'arrête plus la lecture : tous les plans dessous reçoivent l'aéroport du tableau du dessus. Avant : refus. Ta SPEC dit que ce cas refuse encore.",
-   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture.",
-   "state": "taken",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:32Z"
-  },
-  {
-   "id": "Q-0245",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Depuis ton fix 528fae916 : une liste hors parenthèses (« a) … », « 1) … ») fait refuser toute la lecture (avant : lue).",
-   "closes": "Un commit fix où une liste hors parenthèses reste du contexte.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:33Z"
-  },
-  {
-   "id": "Q-0246",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Depuis ton fix 528fae916 : une note repliée dont la dernière ligne est un seul mot ou une année, ou dont la parenthèse fermante est suivie d'autre chose qu'un point (« ); »), et une ligne qui commence par un mot en capitales (« ATC may (when … ») dont la parenthèse ferme plus bas, font refuser toute la lecture (avant : lues).",
-   "closes": "Un commit fix où ces notes se lisent comme avant.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:34Z"
-  },
-  {
-   "id": "Q-0247",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Une rangée DCT espacée sans libellé devant (« ZENAA - DCT - ZENAC ») reste non lue (row-labels), alors que aip_connecting_path.read lit la même expression.",
-   "closes": "Un commit fix où les deux fichiers lisent la même forme de DCT, avec ou sans libellé.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:36Z"
-  },
-  {
-   "id": "Q-0248",
-   "file": "tools/aip_connecting_plans.py et tools/aip_mixed_sections.py",
-   "question": "U+2028 et U+2029 (séparateurs de ligne et de paragraphe) coupent toujours une ligne sans refus, alors que ta SPEC dit la limite indépendante du vocabulaire de splitlines.",
-   "closes": "Un commit fix qui les refuse comme les autres séparateurs non pris en charge.",
-   "state": "taken",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:36Z"
-  },
-  {
    "id": "Q-0249",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix 0352cfc93 : un second titre non pris en charge (« ZAAB Connecting Point | ZAAB Initial Point | Flight Plan », ou sans code, « Other Connecting Point … ») n'est plus refusé. Collé au tableau (4 pt), ses lignes deviennent des plans de l'aéroport du dessus ; éloigné (80 pt), elles disparaissent en contexte et la lecture réussit. Cause : les deux « return None » ajoutés dans _header. Avant : refus.",
@@ -8122,6 +8021,46 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-05T15:10:41Z"
+  },
+  {
+   "id": "Q-0254",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "SÉRIEUX, depuis ton fix 8621a2472 : « 4 other routes », « 33 Other routes », « 4 - Other routes » rejoignent la clause 2.1 (refusés avant). Toujours avalés aussi : « (3) », « 3/ », « Section 3 », « III » seul, et « 2.2 Hours… », « 2.2 Aircraft… » (repère sans point).",
+   "closes": "Un commit fix où aucun titre ni repère inconnu n'est avalé, quelle que soit sa forme.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0255",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 725d51e12 : l'ancienne garde est retirée. Un second titre en capitales, en autre langue, avec « Flight Plan » mal imprimé, « FPL » ou sans « Flight Plan » est lu, et ses plans prennent l'aéroport du tableau du dessus (refus avant). À plus de 8 lignes du vrai titre, de même pour un titre qui commence par « Final », « Connecting », « Initial », une puce, « ZBBB/ZBBC », ou qui a des libellés abrégés.",
+   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0256",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "SÉRIEUX, faits perdus, depuis ton fix 725d51e12 : une rangée à un seul libellé (« ZENAA ZENAA-Z801-ZENAB (only… ») qui ferme sa condition plus bas passe en contexte, sans refus ni compteur (refus avant).",
+   "closes": "Un commit fix où cette rangée est lue ou fait refuser la lecture.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0257",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "Refus à tort depuis ton fix 8621a2472 (lus avant) : une ligne de suite qui commence par « CIV », « MIL », « I … », « D - … », « 5-10 NM », « 24-hour », « 1) », « 2. », « 2.5 kg », « 1:50000 » ; et toujours « 3.5. » en fin de phrase.",
+   "closes": "Un commit fix où ces lignes de suite sont gardées.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0258",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Refus à tort ou non lus, depuis ton fix 725d51e12 : une prose qui finit par « Flight Plan » à moins de 8 lignes sous un titre (lue avant) ; une phrase qui commence par « FRA » ou par un mot de 4 majuscules, avec deux libellés et « Flight » ; une note repliée dont une ligne commence par deux mots en majuscules (« ATC FRA … ») ; les listes « ii) », « 1.) », « b1) » ; une parenthèse fermante suivie de mots ; et « ZENAA-DCT-ZENAC » collé, sans libellé, reste non lu.",
+   "closes": "Un commit fix où ces formes se lisent.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
  ],
  "paths": {
