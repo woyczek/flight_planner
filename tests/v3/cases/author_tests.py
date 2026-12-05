@@ -728,10 +728,11 @@ def ka_columns_bounds(c):
 
 
 @case('K1416', 'Author tests, as written: the counterexamples of the connecting columns — headings too close refused in the closed form, a margin mark or the next heading no longer hides a lost row, prose ending in « Flight Plan » kept, '
-      'a full page read in time and an oversized cell refused before any label (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      'a full page read in time and an oversized cell refused before any label, a second heading in unsupported wording refused close to the table or far from it, a heading whose first line holds only the airport codes read, an orphan cell that opens on a condition or carries a glued note refused, prose naming an airport and its role kept (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
       rule='SPEC § 5 octies, « Physical connecting-table boundary and cell guards »; the author’s unittest file is taken as it is; invented data only')
 def ka_columns_edges(c):
     run(c, 'test_connecting_columns_edges.py', 8)
+    run(c, 'test_connecting_columns_scope.py', 5)
 
 
 @case('K1417', 'Author tests, as written: the counterexamples of the mixed subsections — a new numbered title refused whatever its letters, a wrapped line beginning with a frequency, a distance, a time or a date kept as printed, '
