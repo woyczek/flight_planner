@@ -50,7 +50,8 @@ const E = () => S.ead ||= {
   msg: new Map(),
   job: null,
   asked: new Set(),
-  points: new Map()
+  points: new Map(),
+  zones: new Map() // SOG-0824 : le plan d'UN pays (sa durée), lu une fois ; oublié quand le plan général se relit
 };
 /** Cette source est-elle prise par le geste EAD ? (la voie d'entrée `ead` seule de l'index généré : jamais un nom d'État écrit ici) */
 export const isEad = id => M.isEadSource(id);
@@ -105,7 +106,7 @@ export function eadHtml(id, zone, item) {
     <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
     <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
-    <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : eadBlocked() ? suspendedCount(n, inst) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : !noAccess && eadBlocked() ? `
+    <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : eadBlocked() ? suspendedCount(n, inst) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(tick ? (n === 1 ? TX.ead.toReadOne : TX.ead.toRead) : n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : !noAccess && eadBlocked() ? `
     <p class="f-muted" data-ead-count>${esc(suspendedLine())}</p>` : ''}${job ? `
     <p class="d-zact" data-ead-running><span>${esc(tt(TX.ead.running))}</span> <button type="button" data-act="ead-stop" data-source="${esc(id)}">${esc(tt(TX.col.stop))}</button></p>` : `
 ${tick ? `
@@ -246,11 +247,12 @@ const needsTick = id => sourcesIndex().find(x => x.id === id)?.personal === true
 function planOf(r) {
   if (!r || typeof r !== 'object' || r.ok !== true || !Array.isArray(r.sources)) return null;
   const rows = r.sources.slice(0, 40).filter(x => x && SOURCE.test(String(x.source)) && /^[a-z0-9_-]{2,12}$/.test(String(x.zone)) && [
-    'to-read', 'already', 'no-account', 'blocked', 'over', 'undeclared'
+    'to-read', 'already', 'unread', 'no-account', 'blocked', 'over', 'undeclared'
   ].includes(x.state)).map(x => ({
     source: x.source,
     zone: x.zone,
     state: x.state,
+    code: String(x.code || '').slice(0, 60), // SOG-0824 : pourquoi la tentative du cycle a échoué (`unread`)
     documents: Array.isArray(x.documents) ? x.documents.length : int(x.documents) ?? 0
   }));
   return {
@@ -270,13 +272,8 @@ const eadZones = () => [...new Set(sourcesIndex().filter(x => x.intake[0] === 'e
   .zone))].slice(0, 60);
 /** SOG-0820 : le plan disait « suspendu » et le moment est passé : il se relit (lu une fois par montage, la fiche d'une page restée ouverte disait « suspendu » pour toujours). */
 const suspensionOver = u => !!u && u.blockedSeconds > 0 && Date.now() >= u.at + u.blockedSeconds * 1000;
-/** Lit le plan de l'EAD une fois par montage (et après une lecture) : le compte est-il configuré, que lirait « Mettre à jour » ; rien n'est demandé sans lanceur, sans zone EAD ou quand le poste est occupé. */
-export async function wantEadPlan(force = false) {
-  const me = S,
-    zones = eadZones(),
-    e = E();
-  if (!S.ctx.launcher || !zones.length || busyNow() || (e.updAsked && !force && !suspensionOver(S.ead.upd))) return;
-  e.updAsked = true;
+/** `base/ead-plan { zones }` lu au lanceur : le plan (planOf), ou null. Une LECTURE : aucune requête vers l'EAD. */
+async function readPlanOf(me, zones) {
   let final = null;
   try {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
@@ -290,15 +287,131 @@ export async function wantEadPlan(force = false) {
       signal: new AbortController().signal
     }));
   } catch {
-    final = null;
+    return null; // jamais le texte de l'erreur
   }
+  return final?.state === 'done' ? planOf(final.result) : null;
+}
+/** SOG-0824 : ce qu'une lecture fera de CE pays (ses lignes, sa durée) : son propre plan, lu une fois quand sa fiche est ouverte et que le plan général a pour lui des documents à lire, ou au-delà de la borne d'une mise à jour. */
+export async function wantEadZone(zone) {
+  const me = S;
+  if (!S.ctx.launcher || busyNow() || !eadReadable() || !(S.ead?.upd?.rows || []).some(r => r.zone === zone && ['to-read', 'over']
+      .includes(r.state)) ||
+    E().zones.has(zone)) return;
+  E().zones.set(zone, null); // demandé : jamais deux fois
+  const pl = await readPlanOf(me, [zone]);
+  if (S !== me || !pl) return;
+  E().zones.set(zone, pl);
+  renderBuild();
+}
+/** La phrase de la connexion d'UN pays (« Une seule connexion à l'EAD, au moins {d}. ») d'après son plan ; '' tant qu'il n'est pas lu, ou sans rien à lire. */
+export function eadZoneConn(zone) {
+  const pl = S.ead?.zones.get(zone);
+  return eadReadable() && pl?.documents > 0 ? tt(TX.ead.planConn, {
+    d: duration(pl.seconds)
+  }) : '';
+}
+/** SOG-0824 : la source de CE pays que le geste ne lira pas faute de la coche, ou parce que la tentative du cycle a échoué : { k (le motif du bouton éteint), line (la phrase de la fiche) } ; null sinon. La suspension et le compte absent ont leurs phrases à eux. */
+export function eadZoneUnread(zone) {
+  return unreadOf(eadZonePlan(zone).rows);
+}
+
+function unreadOf(rows) {
+  const skipped = rows.find(r => r.state === 'undeclared'),
+    failed = rows.find(r => r.state === 'unread');
+  if (skipped) return {
+    k: 'waits-tick',
+    line: tt(TX.ead.rowSkippedPersonal, {
+      z: nameOf(skipped.source)
+    })
+  };
+  if (!failed) return null;
+  return {
+    k: 'waits-ead',
+    line: failed.code === 'cancelled' ? tt(TX.ead.rowFailed, { // arrêtée par l'utilisateur : « Non lu : … », sans motif
+      z: nameOf(failed.source)
+    }) : tt(TX.ead.resFailed, {
+      s: nameOf(failed.source),
+      r: whyText(failed.code)
+    })
+  };
+}
+/** « Réessayer » sur l'étape de l'EAD n'est offert que si une lecture peut partir : lisible maintenant, et des documents de ce pays encore à lire. */
+export const eadRetry = zone => eadReadable() && eadZonePlan(zone).docs > 0;
+/** SOG-0824 : ce que « Mettre à jour ce pays » fera de l'EAD, d'après le plan de CE pays relu au geste : null pour un pays sans source lue avec l'EAD ; { read: true } quand des documents sont à lire et peuvent l'être ; sinon { read: false, pending, why, until } — `pending` : des documents restent hors de portée du geste, `why` : la cause dite avec les phrases de la fiche ('' sans cause connue de la page), `outcome` : le motif seul d'une suspension ou d'une tentative ratée ('' sinon) ; `until` : la fin (ms) de cette suspension. */
+export async function eadZoneCheck(me, zone) {
+  if (!S.ctx.launcher || !eadZones().includes(zone)) return null;
+  const pl = await readPlanOf(me, [zone]);
+  if (S !== me) return null;
+  if (!pl) return {
+    read: false,
+    pending: true,
+    why: ''
+  };
+  E().zones.set(zone, pl);
+  const rows = pl.rows.filter(r => r.zone === zone),
+    first = state => rows.find(r => r.state === state)?.source;
+  if (pl.configured && !pl.blockedSeconds && S.certified === true && first('to-read')) return {
+    read: true
+  };
+  const held = first('blocked'),
+    none = first('no-account'),
+    why = held ? tt(TX.ead.suspendedSrc, {
+      s: nameOf(held),
+      ...untilOf(pl)
+    }) : none ? tt(TX.ead.noAccess, {
+      s: nameOf(none)
+    }) : unreadOf(rows)?.line || '';
+  if (held) E().updAsked = false; // le plan général dit peut-être encore « libre » : il se relit
+  const failed = !none && !rows.some(r => r.state === 'undeclared') && rows.find(r => r.state === 'unread' && r.code !== 'cancelled');
+  return {
+    read: false,
+    pending: rows.length > 0,
+    why,
+    outcome: held ? whyText('connection-refused-recently') : failed ? whyText(failed.code) :
+    '', // l'issue seule, pour « Dernière opération » : la cause datée est sous le bouton
+    until: held ? pl.at + pl.blockedSeconds * 1000 : 0
+  };
+}
+/** Ce que la sous-phase dit de CE pays, pour l'étape « lu avec l'EAD » du fil : { st: 'done' | 'same' | 'fail', why } ; le motif est celui que la page dit déjà d'un refus. */
+export function eadZoneVerdict(res, zone) {
+  const fail = why => ({
+    st: 'fail',
+    why
+  });
+  if (!res) return fail(tt(TX.ead.why.failed));
+  const mine = res.rows.filter(r => r.zone === zone),
+    bad = mine.find(r => r.state === 'failed'),
+    left = mine.find(r => r.state === 'not-tried' && !['personal-undeclared', 'attempt-failed'].includes(r.code)),
+    before = mine.find(r => r.code === 'attempt-failed');
+  if (bad) return fail(whyText(bad.code));
+  if (res.stopped) return fail(tt(TX.ead.resCause[res.stopped]));
+  if (res.limit && (left || !mine.length)) return fail(tt(TX.ead.resLimit));
+  if (left) return fail(whyText(left.code));
+  if (before) return fail(whyText(before.previous));
+  if (res.broke) return fail(whyText(res.broke));
+  return {
+    st: mine.some(r => r.state === 'read') ? 'done' : 'same',
+    why: ''
+  };
+}
+/** « Arrêter » pendant la lecture avec l'EAD d'un geste de mise à jour. */
+export const eadStop = () => S.ead?.job?.ctrl.abort();
+/** Lit le plan de l'EAD une fois par montage (et après une lecture) : le compte est-il configuré, que lirait « Mettre à jour » ; rien n'est demandé sans lanceur, sans zone EAD ou quand le poste est occupé. */
+export async function wantEadPlan(force = false) {
+  const me = S,
+    zones = eadZones(),
+    e = E();
+  if (!S.ctx.launcher || !zones.length || busyNow() || (e.updAsked && !force && !suspensionOver(S.ead.upd))) return;
+  e.updAsked = true;
+  const pl = await readPlanOf(me, zones);
   if (S !== me) return;
-  const pl = final?.state === 'done' ? planOf(final.result) : null;
   if (!pl) return void(e.updAsked = false); // rien de lisible (poste occupé, verbe absent) : on redemandera
   S.ead.upd = pl;
+  S.ead.zones.clear(); // SOG-0824 : les plans par pays se relisent avec lui
   if (pl.configured && pl.blockedSeconds > 0) setTimeout(() => S === me && wantEadPlan(), Math.min(pl.blockedSeconds, 86400) * 1000 +
     500); // à la fin de la suspension, même sans geste
   renderBuild();
+  if (S.cw?.sheet) wantEadZone(S.cw.sheet);
 }
 /** Le compte EAD est-il configuré ? true / false ; null tant que le plan n'est pas lu. */
 export const eadConfigured = () => (S.ead?.upd ? S.ead.upd.configured : null);
@@ -333,7 +446,8 @@ export function eadSuspendedLine(id) {
 }
 /** Les lignes du plan d'UN pays : { rows, docs (les documents à lire), over }. */
 export function eadZonePlan(zone) {
-  const rows = (S.ead?.upd?.rows || []).filter(r => r.zone === zone);
+  const rows = (S.ead?.zones.get(zone)?.rows || S.ead?.upd?.rows || []).filter(r => r.zone ===
+    zone); // le plan de CE pays, plus juste, quand il est lu
   return {
     rows,
     docs: rows.filter(r => r.state === 'to-read').reduce((a, r) => a + r.documents, 0),
@@ -372,9 +486,13 @@ export function eadPlanHtml(toRead = []) {
     if (u.over) lines.push(tt(u.over === 1 ? TX.ead.planOverOne : TX.ead.planOver, {
       m: u.over
     }));
-    const already = u.rows.filter(r => r.state === 'already').map(r => r.zone);
+    const already = u.rows.filter(r => r.state === 'already').map(r => r.zone),
+      failed = u.rows.filter(r => r.state === 'unread').map(r => r.zone);
     if (already.length) lines.push(tt(TX.ead.alreadyList, {
       z: zonesText(already)
+    }));
+    if (failed.length) lines.push(tt(TX.ead.rowFailed, { // SOG-0824 : une tentative ratée n'est jamais « déjà lu »
+      z: zonesText(failed)
     }));
   }
   if (!lines.length) return '';
@@ -389,9 +507,9 @@ function eadSourceLine(x) {
     }) : x.state === 'already' ? tt(TX.ead.already, {
       s: nameOf(x.source)
     }) :
-    x.state === 'failed' ? tt(TX.ead.resFailed, {
+    x.state === 'failed' || x.code === 'attempt-failed' ? tt(TX.ead.resFailed, {
       s: nameOf(x.source),
-      r: whyText(x.code)
+      r: whyText(x.state === 'failed' ? x.code : x.previous)
     }) : x.state === 'not-tried' && x.code === 'personal-undeclared' ? tt(TX.ead.rowSkippedPersonal, {
       z: nameOf(x.source)
     }) : x.state === 'not-tried' ? tt(TX.ead.resNotTried, {
@@ -406,14 +524,15 @@ export function eadResultOf(r) {
     source: x.source,
     zone: /^[a-z0-9_-]{2,12}$/.test(String(x.zone)) ? x.zone : sourcesIndex().find(i => i.id === x.source)?.zone || '',
     state: x.state,
-    code: String(x.code || '').slice(0, 60)
+    code: String(x.code || '').slice(0, 60),
+    previous: String(x.previous || '').slice(0, 60)
   }));
   const stopped = ['host-refused', 'library-unavailable', 'outside-ead', 'connection-refused-recently', 'credentials-refused'].includes(r
       .stopped) ? r.stopped :
     '',
     limit = ['deadline', 'budget'].includes(r
       .stopped), // la limite de la sous-phase (16 documents, 5 min, 60 requêtes) : le reste attend la mise à jour suivante
-    broke = ['failed', 'merge-pending'].includes(r.stopped),
+    broke = ['failed', 'merge-pending'].includes(r.stopped) ? r.stopped : '',
     by = st => rows.filter(x => x.state === st),
     said = (key, list) => list.length ? tt(TX.ead[key], {
       z: zonesText(list.map(x => x.zone))
@@ -439,13 +558,29 @@ export function eadResultOf(r) {
   return {
     lines,
     level: stopped || limit || broke || by('failed').length ? 'warn' : 'ok',
-    stopped
+    stopped,
+    limit,
+    broke,
+    rows
   };
 }
 /** La sous-phase EAD de « Mettre à jour » : `base/ead-update { zones }` (seulement si le plan dit qu'il y a des documents à lire et que le compte est configuré) ; rend le résultat lu, ou null. Jamais sans la mise à jour du pilote. */
 export async function eadUpdate(me, zones) {
+  if (!S.ctx.launcher || E().job || !eadReadable() || !(S.ead.upd?.documents > 0)) return null;
+  return runEad(me, zones.filter(z => eadZones().includes(z)));
+}
+/** SOG-0824 : la même sous-phase pour UN seul pays (« Mettre à jour ce pays »), après eadZoneCheck : une connexion, les mêmes bornes (celles du lanceur). */
+export async function eadZoneUpdate(me, zone) {
+  if (!S.ctx.launcher || E().job || !eadZones().includes(zone)) return null;
+  const res = await runEad(me, [zone]);
+  if (S !== me) return res;
+  const pl = await readPlanOf(me, [zone]); // ce que la tentative a laissé : « Réessayer » et la ligne du bouton le lisent tout de suite
+  if (S === me && pl) E().zones.set(zone, pl);
+  return res;
+}
+/** Le travail `base/ead-update { zones }` : ce que chaque source en dit sur sa fiche, le résultat lu (eadResultOf) ou null. */
+async function runEad(me, zones) {
   const e = E();
-  if (!S.ctx.launcher || e.job || !eadReadable() || !(S.ead.upd?.documents > 0)) return null;
   const ctrl = new AbortController();
   e.job = {
     source: '*',
@@ -458,7 +593,7 @@ export async function eadUpdate(me, zones) {
       set: 'base',
       verb: 'ead-update',
       args: {
-        zones: zones.filter(z => eadZones().includes(z))
+        zones
       }
     }, {
       onProgress: () => {},

@@ -485,7 +485,7 @@ class Jobs:
             self._save()
         self._remember(job)
 
-    LAST_VERBS = {('base', 'pickup'), ('base', 'fetch'), ('base', 'build'), ('base', 'update'), ('weather', 'world')}
+    LAST_VERBS = {('base', 'pickup'), ('base', 'fetch'), ('base', 'build'), ('base', 'update'), ('base', 'ead-update'), ('weather', 'world')}
     LAST_LIST, LAST_TEXT, LAST_DEPTH = 50, 300, 6
     LAST_MAX = 80     # SOG-0525 : au plus quatre-vingts verbes dans le journal ; au-delà, les plus anciens des verbes sans fil à raconter s'en vont
 
@@ -510,7 +510,7 @@ class Jobs:
             self._remember_locked(job)
 
     def _remember_locked(self, job):
-        """SOG-0265 / journal persistant : le DERNIER résultat de pickup, fetch, build et update (et du synoptique monde), gardé dans data/local/last_results.json (jamais commité), pour que l'écran dise le fil de la dernière opération
+        """SOG-0265 / journal persistant : le DERNIER résultat de pickup, fetch, build, update et ead-update (SOG-0824) (et du synoptique monde), gardé dans data/local/last_results.json (jamais commité), pour que l'écran dise le fil de la dernière opération
         même après une autre opération ou un redémarrage. SOG-0525 : et de CHAQUE travail qui n'est pas une pure lecture, par verbe, en court ({ state, ended, ok, reason, message }) : la cause d'un échec ne se perd plus dès qu'un autre travail passe.
         Une action « status » (une lecture) ne remplace jamais le résultat d'une construction. Ne lève jamais : un journal qui ne s'écrit pas ne gêne pas le travail."""
         try:

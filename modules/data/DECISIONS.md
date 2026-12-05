@@ -984,3 +984,23 @@ above the button, a notification per PDF).
   the user's own try in their simulator: the airspeed indicator of the aircraft against the « Badin » box of the instrument line.
   Until then nothing may call the unit verified. The value has no upper bound: the screen that shows it bounds it (Security's note).
 
+- **5 Dec 2026 — SOG-0824: « Mettre à jour ce pays » reads the EAD of that country** (the user's answer on the recette page,
+  5 Dec 14:52Z: « Lire l'EAD pour ce seul pays : une connexion à chaque pays mis à jour depuis sa fiche »; the words are the
+  ergonomist's). Chain: pick up, download, **read with the EAD** (`base/ead-update { zones: [country] }`, after the plan of
+  this country is read again with `base/ead-plan { zones: [country] }`, a read), build. The bounds are the launcher's. A failed
+  reading does not hold back the build of what is there (the general update does the same). SOG-0820 (i): the line under the
+  button adds the documents read, then the connection with the duration of this country's own plan. A build step with nothing
+  to build now says so (it wrote an empty hour). No reading from the card of a re-read (« Relire ce pays ») nor of an
+  up-to-date country (their lines announce none; « Tout mettre à jour » reads them).
+- **5 Dec 2026 — SOG-0824, after the relay read the captures: a gesture that cannot succeed is not offered.** « Réessayer » on
+  the EAD step only when a reading of this country can start (access, no suspension, box, documents still to read). A
+  suspension that a thread had to say disappears once it is over. A button with nothing it can do is off with its cause, said
+  once; no « fait le reste » above a country whose EAD reading will not happen. **A failed attempt is never « already read »**:
+  the stamp `data/local/ead/<source>.json` now carries the outcome (`code`, absent on success; `unfinished` until the attempt
+  ends, so a launcher killed mid-way does not say « read ») and `base/ead-plan` answers `unread` with that code. The update
+  still does not try again within the cycle: the card's « Lire avec l'EAD » stays the one replay. The step « lu avec l'EAD »
+  survives a reload: `base/last` keeps `base/ead-update`. Stamps written before this carry no outcome and still read as
+  « already » until the next cycle (accepted as inherited by the relay, 5 Dec). Second reading of the captures: without the
+  box the card of a source says « n documents à lire », never « seront lus »; a suspension is said once, under the button, and
+  « Dernière opération » keeps the outcome alone (the reason the door already has, no date). Cases L236–L240, K191,
+  K1044–K1046, K1052, K1053, K1364.

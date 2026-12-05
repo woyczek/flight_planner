@@ -756,6 +756,23 @@ def ead_plan(source, data=None):
 
 
 def ead_install(data, source, secrets_dir, today=None, library_factory=None, say=None, session=None, *, cancelled=None):
+    """The capture of a source through the EAD, installed (`_ead_install`: SOG-0745, SOG-0772, SOG-0825). SOG-0824: without a `session` (the gesture of the card) the end of the attempt that the door noted is said here (`ead_run.note_end`: cleared once the set is installed, else why not); with the session of an update, the sub-phase writes the end itself."""
+    if session is not None:
+        return _ead_install(data, source, secrets_dir, today, library_factory, say, session, cancelled=cancelled)
+    from aip import ead_run
+    end = 'failed'
+    try:
+        result = _ead_install(data, source, secrets_dir, today, library_factory, say, None, cancelled=cancelled)
+        end = None
+        return result
+    except Refused as r:
+        end = str(r.code or r.reason)[:60]
+        raise
+    finally:
+        ead_run.note_end(os.path.realpath(data), source, end)
+
+
+def _ead_install(data, source, secrets_dir, today, library_factory, say, session, *, cancelled):
     """SOG-0745 (D): the capture of a profile through the EAD (`aip.ead_take`), installed by the ordinary writer (`_write_pdf_enr`: the atomic write, the two sets kept). A WRITE: the caller (the launcher verb `base/ead`) has tested that no merge waits in data/. The secret is read by ONE function (`regen_jobs._ead_credentials`, called by `ead_take`) and goes into nothing that is returned or written; every message is already cleaned. The originals kept under local/upload are the ones of THIS capture only: those of an older capture of the same source are removed once the set is installed. Returns the result of the writer with `via: 'ead'` and `documents`; Refused (`code`: the refusal of the reader, or the state of the capture: no-credentials, connection-refused-recently (with `until`), credentials-refused, library-unavailable, host-refused, cancelled, missing-or-ambiguous-documents…). SOG-0825: without a `session` the gesture opens its own behind the same door; `cancelled()` is the « Stop » of the job: nothing is installed after it; the attempt of the cycle is noted as soon as a session has been tried."""
     from aip import common, ead_take, sets, sources
     base = os.path.realpath(data)

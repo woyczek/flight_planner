@@ -771,6 +771,9 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 else:
                     res = st['package'](pargs)
                     body = {'id': 'jpk', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'octets', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead-update' and st.get('ead_update_hold'):
+                # base/ead-update held « running » until the test lets it go, or until the cancel (SOG-0824, « Arrêter » of « Mettre à jour ce pays »)
+                body = {'id': 'jed', 'state': 'cancelled' if st['cancelled'] else 'running', 'step': 'lecture des documents par l’EAD', 'done': 0, 'total': 1, 'unit': 'étapes', 'log': [], 'result': None, 'zones': {}}
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') in ('ead-plan', 'ead-update') and st['posts'][-1].get('set') == 'base' and st.get('ead_' + st['posts'][-1]['verb'].split('-', 1)[1]) is not None:
                 eargs = st['posts'][-1].get('args') or {}   # base/ead-plan (a READ: no request to the EAD) and base/ead-update (the sub-phase of « Mettre à jour », SOG-0772): the RESULT is a function of the args { zones }
                 eres = st['ead_' + st['posts'][-1]['verb'].split('-', 1)[1]](eargs)
@@ -13673,7 +13676,8 @@ def l208(c):
     c.ok(any(a[0] == 'plan' and sorted(a[1]) == ['at', 'be', 'ch', 'cz', 'dk', 'hu', 'it', 'lt', 'sk'] for a in asked), asked, 'the page asked the plan of the EAD with the zones of the coverage whose source is read with the EAD first, from the index (a read: no request to the EAD)')
     open_sheet('lt')
     c.eq(txt('[data-sheet] [data-sheet-source=anslt] [data-regime-line]'), norm(regime_ead), 'the regime of Lithuania (the EAD alone), the account present: taken by the launcher with your access, nothing to drop', what='regime lt')
-    c.eq([txt('[data-sheet] [data-sheet-update-plan]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(does), 1], '« Mettre à jour ce pays » is on and says what it does: read 4 documents with the access, rebuild this country', what='what the button does')
+    c.until("(document.querySelector('[data-sheet] [data-sheet-update-plan]')?.textContent || '').includes('21 s')", timeout=20000, what='SOG-0820 (i): the plan of THIS country is read when its sheet opens, the line then says the duration of its connection')
+    c.eq([txt('[data-sheet] [data-sheet-update-plan]'), c.count('[data-sheet] [data-act=sheet-update]:not([disabled])')], [norm(does + ' ' + W('Une seule connexion à l’EAD, au moins 21 s.', 'A single connection to the EAD, at least 21 s.', 'Eine einzige Verbindung zum EAD, mindestens 21 s.', 'Una sola conexión al EAD, al menos 21 s.')), 1], '« Mettre à jour ce pays » is on and says what it does: read 4 documents with the access, rebuild this country, then the connection (SOG-0820 (i))', what='what the button does')
     c.eq(c.count('[data-sheet] [data-ead-noaccess]'), 0, 'no line of a missing account', what='no noaccess')
     c.eq([txt('[data-sheet] [data-ead=anslt] [data-act=ead-take]'), c.js("() => document.querySelector('[data-sheet] [data-ead=anslt] [data-act=ead-take]').classList.contains('primary')")],
          [norm(W('Lire avec l’EAD', 'Read with the EAD', 'Mit dem EAD lesen', 'Leer con el EAD')), False], '« Lire avec l\'EAD » stays an ordinary button (the blue gesture is « Mettre à jour ce pays »)', what='ordinary button')
@@ -15990,3 +15994,315 @@ def l235(c):
     c.eq(built('cz'), norm(prev), 'built at an earlier cycle: « cycle précédent »', what='earlier cycle')
     _s823_shot(c, 'L235_precedent')
     c.eq(built('pt'), norm(day), 'editions, none newer known to wait: the date alone', what='edition, none waiting')
+
+
+def _s824(c, certified=True, last=None, used=(), failed=None, blocked=0):
+    """SOG-0824: the bench of « Mettre à jour ce pays » with the EAD: invented countries `lt` (read with the EAD alone, 4 documents) and `cz` (the EAD, and something to download and build), a fake plan that answers like the launcher (rows and duration of the zones ASKED; `blocked`, a failed attempt `unread`, a read `already`, the box not ticked `undeclared`), a set laid by a reading (the source says it is installed) and a country that a build leaves up to date."""
+    import datetime
+    import types
+    i4 = ['fr', 'en', 'de', 'es'].index(c.lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    srcs = (('anslt', 'lt', 'Oro navigacija (ANS Lituanie)', 4), ('anscr', 'cz', 'ANS CR (AIP Tchéquie)', 1))
+    plan = {'blocked': blocked, 'used': set(used), 'failed': dict(failed or {}), 'refuse': False, 'certified': certified, 'built': None}
+    box = {}
+    built = {'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    unread_lt = lambda: {**_zst('stale', {'code': 'source-missing', 'source': 'anslt'}, buildable=False), **built}
+
+    def ead_plan(args):   # like the launcher: 6 requests to open, one per country, two per document, 1 s between two
+        rows = []
+        for s, z, _nm, n in srcs:
+            if z not in args['zones']:
+                continue
+            state = 'undeclared' if not plan['certified'] else 'already' if z in plan['used'] else 'unread' if z in plan['failed'] else 'blocked' if plan['blocked'] else 'to-read'
+            rows.append({'source': s, 'zone': z, 'documents': ['d'] * n, 'state': state, **({'code': plan['failed'][z]} if state == 'unread' else {})})
+        todo = [r for r in rows if r['state'] == 'to-read']
+        docs = sum(len(r['documents']) for r in todo)
+        req = 6 + len(todo) + 2 * docs if todo else 0
+        return {'ok': True, 'configured': True, 'blockedSeconds': plan['blocked'], 'current': '2026-11-26', 'sources': rows, 'documents': docs, 'zones': len(todo), 'requests': req, 'seconds': req, 'over': 0, 'overSources': []}
+
+    def ead_update(args):
+        z = args['zones'][0]
+        s = {z_: s_ for s_, z_, _nm, _n in srcs}[z]
+        if plan['refuse']:
+            plan['blocked'], plan['failed'][z] = 86400, 'host-refused'
+            return {'ok': True, 'plan': {}, 'requests': 2, 'stopped': 'host-refused', 'results': [{'source': s, 'zone': z, 'state': 'failed', 'code': 'host-refused'}]}
+        plan['used'].add(z)
+        box['w']['zs'][z] = {**_zst('stale', {'code': 'never-built'}, buildable=True), **built}   # the set is laid: the country can be built
+        return {'ok': True, 'plan': {}, 'requests': 9, 'stopped': '', 'results': [{'source': s, 'zone': z, 'state': 'read'}]}
+
+    def tweak(world):
+        box['w'] = world
+        world['zs']['lt'] = unread_lt()   # read with the EAD alone: not buildable until it is read
+        world['zs']['cz'] = {**_zst('never-built', {'code': 'never-built'}, buildable=True), 'builtCycle': None, 'builtAt': None}
+        for z in used:   # read and built already: up to date for the cycle in force
+            world['zs'][z] = up_to_date()
+
+    def up_to_date():   # built now, for the cycle in force: what the launcher says after a build
+        now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return {**_zst('up-to-date'), 'builtCycle': '2026-11-26', 'builtAt': now, 'publish': {'state': 'unpublished', 'at': now}}
+
+    def wrap(answer):
+        def f(args):
+            res = answer(args)
+            its = {z: _l89_item(s, 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), [z], 'no-file', {'link': '', 'expected': [], 'inDownloads': []}, [nm] * 4) for s, z, nm, _n in srcs}
+            for z in plan['used']:   # a set that a reading laid: the source says it is installed
+                its[z]['steps']['download'] = {'state': 'done', 'at': '2026-12-05T10:00:00Z', 'cycle': '2026-11-26'}
+                its[z]['set'] = {'inForce': {'deposited': '2026-12-05', 'effective': '2026-11-26'}}
+                its[z].pop('why', None)
+            res['items'] = [i for i in res['items'] if i['id'] not in {x[0] for x in srcs}] + list(its.values())
+            z = args.get('zone')
+            if z in its:
+                res['zoneView'] = {'zone': z, 'known': True, 'inCoverage': True, 'sources': [its[z]], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return f
+
+    st = _l102_open(c, wrap=wrap, world_tweak=tweak, extra_verbs=['base/ead', 'base/ead-plan', 'base/ead-update'] + (['base/last'] if last is not None else []), cover_more=('lt',), last_results=last,
+                    personal={'certified': True, 'at': '2026-11-10T09:00:00Z'} if certified else {'certified': False})
+    st['ead_plan'], st['ead_update'] = ead_plan, ead_update
+    st['ead'] = lambda a: {'ok': True, 'source': a['source'], 'zone': {s: z for s, z, _nm, _n in srcs}[a['source']], 'n': {s: n for s, _z, _nm, n in srcs}[a['source']], 'documents': ['a.pdf']}
+    real_status = st['status']
+
+    def status(args):   # a build of a country leaves it up to date, as the launcher would say it
+        mark = plan['built']
+        if mark is not None and any(p.get('verb') == 'build' for p in st['posts'][mark[1]:]):
+            box['w']['zs'][mark[0]] = up_to_date()
+            plan['built'] = None
+        return {**real_status(args), 'current': '2026-11-26'}
+    st['status'] = status
+    txt = lambda sel: norm(c.text(sel))
+    on = '[data-sheet] [data-act=sheet-update]:not([disabled])'
+    off = '[data-sheet] [data-act=sheet-update][disabled]'
+    line = '[data-sheet] [data-sheet-update-plan]'
+    thread = '[data-sheet] [data-sheet-thread]'
+    step = lambda k: f'{thread} [data-thread-step={k}]'
+    steps = lambda: c.js("() => [...document.querySelectorAll('[data-sheet] [data-sheet-thread] [data-thread-step]')].map(e => [e.dataset.threadStep, e.dataset.st])")
+    moved = lambda since: [(p.get('verb'), (p.get('args') or {}).get('zones')) for p in st['posts'][since:] if p.get('verb') in ('ead-update', 'fetch', 'build')]
+
+    def plan_now():
+        c.js("() => import('/modules/data/ead.js').then(m => m.wantEadPlan(true))")
+        c.wait(1500)
+
+    def open_sheet(zone, s, button=on):
+        c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').scrollIntoView({{ block: 'center' }})")
+        c.js(f"document.querySelector('[data-wmap] path[data-zone={zone}]').dispatchEvent(new MouseEvent('click', {{ bubbles: true }}))")
+        c.until(f"!!document.querySelector('[data-sheet] [data-ead={s}] [data-ead-count]') && !!document.querySelector('{button}')", timeout=20000, what=f'the sheet of {zone}')
+        c.wait(1500)
+
+    def ended(state, what):
+        c.until(f"!!document.querySelector('{thread}[data-thread-state={state}]') && !document.querySelector('[data-sheet] [data-sheet-progress]')", timeout=30000, what=what)
+        c.wait(900)
+
+    def shot(case_id, name, sel='[data-sheet-update]'):
+        if c.width in (390, 1280):
+            c.js("(q) => document.querySelector(q)?.scrollIntoView({ block: 'start' })", sel)
+            c.shot(f'{case_id}_{name}_{c.width}_{c.lang}.png')
+
+    def clock(t):   # the clock of the page, moved to `t` (seconds UTC) and running on from there
+        c.js("(t) => { window.__real ||= Date.now.bind(Date); const d = t * 1000 - window.__real(); Date.now = () => window.__real() + d }", t)
+
+    def suspended(text, who):   # « {s} : accès EAD suspendu jusqu’au {d} à {h} après un refus, non lu. »
+        head = W(f'{who} : accès EAD suspendu jusqu’au ', f'{who}: EAD access suspended until ', f'{who}: EAD-Zugang ausgesetzt bis ', f'{who}: acceso EAD suspendido hasta el ')
+        tail = W(' après un refus, non lu.', ' after a refusal, not read.', ' nach einer Ablehnung, nicht gelesen.', ' tras un rechazo, sin leer.')
+        return text.startswith(norm(head)) and text.endswith(norm(tail))
+
+    conn = lambda d: W(f'Une seule connexion à l’EAD, au moins {d}.', f'A single connection to the EAD, at least {d}.', f'Eine einzige Verbindung zum EAD, mindestens {d}.', f'Una sola conexión al EAD, al menos {d}.')
+    return types.SimpleNamespace(st=st, plan=plan, box=box, W=W, txt=txt, on=on, off=off, line=line, thread=thread, step=step, steps=steps, moved=moved, plan_now=plan_now, open_sheet=open_sheet, ended=ended, shot=shot, clock=clock, conn=conn,
+                                 unread_lt=unread_lt, suspended=suspended)
+
+
+
+
+@case('L236', 'Données: « Mettre à jour ce pays » reads the EAD of THAT country (SOG-0824, the user’s answer Q-0206): the line under the button says the documents and the connection with the duration of this country’s own plan (SOG-0820 (i)); the gesture posts base/ead-update { zones: [the country] } between the download and the build; the progress and the thread say it, and the country is then up to date; « Arrêter » stops the reading; a refusal is said on its step, and « Réessayer » is NOT offered while no reading can start. Invented countries on the bench, no request to the EAD',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0824 (the user, recette page, 5 Dec 2026: « Lire l'EAD pour ce seul pays : une connexion à chaque pays mis à jour depuis sa fiche »; the ergonomist, BACKLOG): progress « Lecture avec l'EAD en cours… », the existing sentences, the duration of this country alone read from its local plan, the line of SOG-0820 (i); the step of the thread « lu avec l'EAD à {t} », a failure « lu avec l'EAD » with the existing reason; the relay (5 Dec): « un geste qui ne peut pas réussir n'est pas proposé »; the expectations are written in clear here, never read from the texts")
+def l236(c):
+    b = _s824(c)
+    W, txt, st, plan, on, off, line, thread, step, steps, moved = b.W, b.txt, b.st, b.plan, b.on, b.off, b.line, b.thread, b.step, b.steps, b.moved
+    asked_alone = lambda z: any(p.get('verb') == 'ead-plan' and (p.get('args') or {}).get('zones') == [z] for p in st['posts'])
+    read_at = lambda text: text.startswith(W('lu avec l’EAD à ', 'read with the EAD at ', 'um ', 'leído con el EAD a las ')) and (c.lang != 'de' or text.endswith('mit dem EAD gelesen'))
+    b.plan_now()
+    # ---- a country read with the EAD ALONE: the click reads it, alone, then builds it
+    b.open_sheet('lt', 'anslt')
+    said = txt(line)
+    b.shot('L236', 'ligne')
+    st['ead_update_hold'], st['cancelled'] = True, False
+    st['views'], st['i'] = [_view('done', step='Terminé', done=1, jid='jb', zones={'lt': _zs('built', 1, 1)}, result={'built': ['lt'], 'failed': []})], 0
+    since = len(st['posts'])
+    plan['built'] = ('lt', since)
+    c.js(f"() => document.querySelector('{on}').click()")
+    c.until("!!document.querySelector('[data-sheet] [data-sheet-progress][data-phase=ead]') || !!document.querySelector('[data-sheet] [data-sheet-thread][data-thread-state=done]')", timeout=30000, what='the reading with the EAD under way')
+    c.wait(600)
+    c.eq(moved(since), [('ead-update', ['lt'])], '« Mettre à jour ce pays » posts base/ead-update with THAT country alone (and nothing was downloaded nor built before)', what='click reads')
+    c.eq([txt('[data-sheet] [data-prog-step]'), [k for k, _s in c.js("() => [...document.querySelectorAll('[data-sheet] [data-sheet-progress] [data-thread-step]')].map(e => [e.dataset.threadStep, 1])")]],
+         [norm(W('Lecture avec l’EAD en cours…', 'Reading with the EAD…', 'Lesen mit dem EAD läuft…', 'Leyendo con el EAD…')), ['ead', 'build']], 'the button becomes the progress: reading with the EAD, then the build', what='progress')
+    b.shot('L236', 'en_cours', '[data-sheet-progress]')
+    st['ead_update_hold'] = False
+    b.ended('done', 'the thread of the country read with the EAD')
+    c.eq([moved(since), steps()], [[('ead-update', ['lt']), ('build', ['lt'])], [['ead', 'done'], ['build', 'done']]], 'read, then built', what='read then built')
+    c.ok(read_at(txt(f'{step("ead")} [data-thread-text]')), txt(f'{step("ead")} [data-thread-text]'), 'the step says « lu avec l’EAD à {t} »')
+    c.until("!!document.querySelector('[data-sheet] [data-ead=anslt] [data-ead-installed]') && !!document.querySelector('[data-sheet] [data-thread-bilan][data-level=ok]')", timeout=20000, what='the source says its set is installed and the thread that the country is up to date')
+    c.eq(c.count('[data-sheet] [data-act=zop-retry], [data-sheet] [data-sheet-ead-unread]'), 0, 'nothing is left to retry nor to read', what='nothing left')
+    b.shot('L236', 'fil', thread)
+    c.eq([said, asked_alone('lt')], [norm(W('Ce que fait ce bouton : lire 4 documents avec votre accès EAD, reconstruire ce pays.', 'What this button does: read 4 documents with your EAD access, rebuild this country.',
+                                       'Was diese Schaltfläche tut: 4 Dokumente mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.', 'Lo que hace este botón: leer 4 documentos con su acceso EAD, reconstruir este país.') + ' ' + b.conn('15 s')), True],
+         'before the click the line said the 4 documents and the connection, with the duration of the plan of THAT country (15 s; the plan of every country says more)', what='line, EAD alone')
+    # ---- a country with something to download too: SOG-0820 (i), then download, EAD, build, in that order
+    plan['built'] = None
+    b.open_sheet('cz', 'anscr')
+    c.eq(txt(line), norm(W('Ce que fait ce bouton : télécharger ce qui manque, lire 1 document avec votre accès EAD, reconstruire ce pays.', 'What this button does: download what is missing, read 1 document with your EAD access, rebuild this country.',
+                           'Was diese Schaltfläche tut: Fehlendes herunterladen, 1 Dokument mit Ihrem EAD-Zugang lesen, dieses Land neu bauen.', 'Lo que hace este botón: descargar lo que falta, leer 1 documento con su acceso EAD, reconstruir este país.') + ' ' + b.conn('9 s')),
+         'SOG-0820 (i): the line of the button takes the words of « Tout mettre à jour », then the connection of this country', what='line, download and EAD')
+    b.shot('L236', 'ligne_telechargement')
+    since = len(st['posts'])
+    c.js(f"() => document.querySelector('{on}').click()")
+    b.ended('done', 'the thread of the country downloaded and read')
+    c.eq([moved(since), [k for k, _s in steps()]], [[('fetch', ['cz']), ('ead-update', ['cz']), ('build', ['cz'])], ['download', 'ead', 'build']], 'download, EAD, build', what='order')
+    # ---- « Arrêter » during the reading: the attempt of the cycle is used, the button says what was not read
+    plan['used'].discard('lt')
+    b.box['w']['zs']['lt'] = b.unread_lt()
+    b.plan_now()
+    b.open_sheet('lt', 'anslt')
+    st['ead_update_hold'], st['cancelled'] = True, False
+    since, cancels = len(st['posts']), len(st['cancels'])
+    c.js(f"() => document.querySelector('{on}').click()")
+    c.until("!!document.querySelector('[data-sheet] [data-sheet-progress][data-phase=ead] [data-act=zop-stop]')", timeout=30000, what='« Arrêter » offered during the reading')
+    plan['failed']['lt'] = 'cancelled'   # the launcher noted the attempt
+    c.js("() => document.querySelector('[data-sheet] [data-sheet-progress] [data-act=zop-stop]').click()")
+    b.ended('stopped', 'the thread of the stopped reading')
+    c.eq([len(st['cancels']) - cancels, moved(since), steps()], [1, [('ead-update', ['lt'])], [['ead', 'stop'], ['build', 'todo']]], '« Arrêter » posts the cancel of the reading; nothing is built', what='stopped')
+    st['ead_update_hold'], st['cancelled'] = False, False
+    c.until(f"!!document.querySelector('{off}')", timeout=20000, what='after the stop the button is off')
+    c.eq(txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), norm(W('Non lu : Oro navigacija.', 'Not read: Oro navigacija.', 'Nicht gelesen: Oro navigacija.', 'Sin leer: Oro navigacija.')), 'nothing left that this button can do: off, saying what was not read', what='cause after stop')
+    # ---- a refusal of the host: said on its step; no « Réessayer » while the access is suspended
+    plan['failed'].clear()
+    b.plan_now()
+    b.open_sheet('lt', 'anslt')
+    plan['refuse'] = True
+    since = len(st['posts'])
+    c.js(f"() => document.querySelector('{on}').click()")
+    b.ended('failed', 'the thread of the refused reading')
+    c.eq([moved(since), steps(), txt(f'{step("ead")} [data-thread-text]')],
+         [[('ead-update', ['lt'])], [['ead', 'fail'], ['build', 'same']], norm(W('lu avec l’EAD : l’EAD n’accepte pas la connexion', 'read with the EAD: the EAD does not accept the connection',
+                                                                                 'mit dem EAD gelesen: das EAD nimmt die Verbindung nicht an', 'leído con el EAD: el EAD no acepta la conexión'))],
+         'the refusal is on the step of the EAD with the reason the page already says', what='refused')
+    c.eq(txt(f'{step("build")} [data-thread-text]'), norm(W('construit : rien à construire pour l’instant', 'built: nothing to build for now', 'erstellt: vorerst nichts zu erstellen', 'construido: nada que construir por ahora')),
+         'nothing could be built: the step says it, without an empty hour', what='nothing to build')
+    c.until("!!document.querySelector('[data-sheet] [data-sheet-update-reason=waits-ead]') && !!document.querySelector('[data-sheet] [data-ead=anslt] [data-act=ead-take][disabled]')", timeout=20000, what='after the refusal the page reads the plan again: both buttons off')
+    c.wait(900)
+    cause = txt('[data-sheet] [data-sheet-update-reason=waits-ead]')
+    c.eq([b.suspended(cause, 'Oro navigacija'), c.count('[data-sheet] [data-act=zop-retry]'), c.count('[data-sheet] [data-ead=anslt] [data-act=ead-take]:not([disabled])')], [True, 0, 0],
+         f'the button says the suspension; neither « Réessayer » nor « Lire avec l’EAD » can succeed, neither is offered ({cause!r})', what='nothing that cannot succeed')
+    b.shot('L236', 'refus', thread)
+
+
+@case('L237', 'Données (SOG-0824): a suspension that a thread had to say is no longer written once it is over — a country updated from a plan that was no longer true: the button says until when, once, and « Dernière opération » the outcome alone; past that hour both are gone',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0824, the relay (5 Dec 2026, captures read): « deux dates de suspension sur le même écran … Une suspension finie ne s'affiche pas comme en cours » ; « la phrase est dite une seule fois. Garde-la sous le bouton. Dans « Dernière opération », l'issue seule »; the expectations are written in clear here")
+def l237(c):
+    import datetime
+    import time
+    b = _s824(c)
+    W, txt, st, plan = b.W, b.txt, b.st, b.plan
+    t0 = (int(time.time()) // 3600 + 1) * 3600   # the next full hour; a suspension of 23 h ends the day after: read as to come
+    b.clock(t0)
+    b.plan_now()
+    b.open_sheet('lt', 'anslt')
+    plan['blocked'] = 23 * 3600   # another gesture of the workstation was refused: the page does not know yet
+    since = len(st['posts'])
+    c.js(f"() => document.querySelector('{b.on}').click()")
+    c.until(f"!!document.querySelector('{b.step('ead')}') && !!document.querySelector('[data-sheet] [data-sheet-update-reason=waits-ead]')", timeout=30000, what='the thread says the outcome, the button goes off')
+    c.wait(900)
+    until = datetime.datetime.fromtimestamp(t0 + 23 * 3600, datetime.timezone.utc)
+    day, hh = until.strftime('%d.%m.%Y' if c.lang == 'de' else '%d/%m/%Y'), until.strftime('%H:%MZ')
+    sentence = norm(W(f'Oro navigacija : accès EAD suspendu jusqu’au {day} à {hh} après un refus, non lu.', f'Oro navigacija: EAD access suspended until {day} at {hh} after a refusal, not read.',
+                      f'Oro navigacija: EAD-Zugang ausgesetzt bis {day} um {hh} nach einer Ablehnung, nicht gelesen.', f'Oro navigacija: acceso EAD suspendido hasta el {day} a las {hh} tras un rechazo, sin leer.'))
+    outcome = norm(W('lu avec l’EAD : accès suspendu après un refus', 'read with the EAD: access suspended after a refusal', 'mit dem EAD gelesen: Zugang nach einer Ablehnung ausgesetzt', 'leído con el EAD: acceso suspendido tras un rechazo'))
+    got = [b.moved(since), c.count('[data-sheet] [data-act=zop-retry]'), b.steps(), txt(f'{b.step("ead")} [data-thread-text]'), c.count(f'{b.thread} [data-thread-bilan]'), txt('[data-sheet] [data-sheet-update-reason=waits-ead]')]
+    c.eq(got, [[], 0, [['ead', 'fail']], outcome, 0, sentence], 'nothing is asked of the EAD; the end of the suspension is said once, under the button; « Dernière opération » keeps the outcome alone; no « Réessayer »', what='during')
+    b.shot('L237', 'suspendu')
+    b.clock(t0 + 24 * 3600)
+    plan['blocked'] = 0
+    b.plan_now()
+    c.until(f"!!document.querySelector('{b.on}')", timeout=20000, what='the suspension over: the button is on again')
+    c.wait(600)
+    c.eq([c.count('[data-sheet] [data-sheet-thread]'), c.count('[data-sheet] [data-sheet-ead-suspended]')], [0, 0], 'a finished suspension is not written any more: the thread that said it is gone', what='over')
+    b.shot('L237', 'finie')
+
+
+@case('L238', 'Données (SOG-0824): without the box « personal use », a source read with the EAD is not promised — no « fait le reste » above a country the button builds without it, the line under the button says « Licence non déclarée : … »; a country that waits for that reading alone has its button off with that cause and the way to the box',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0824, the relay (5 Dec 2026): « le bandeau « fait le reste » doit être vrai quand l'EAD n'a pas la coche d'usage personnel »; « bouton allumé sans rien à faire : à dessiner éteint avec sa cause »; the existing sentences")
+def l238(c):
+    b = _s824(c, certified=False)
+    W, txt = b.W, b.txt
+    skipped = lambda who: norm(W(f'Licence non déclarée : {who}.', f'Licence not declared: {who}.', f'Lizenz nicht erklärt: {who}.', f'Licencia no declarada: {who}.'))
+    b.plan_now()
+    b.open_sheet('cz', 'anscr')
+    c.eq([c.count('[data-sheet] [data-sheet-now][data-now=update]'), txt('[data-sheet] [data-sheet-ead-unread]')], [0, skipped('ANS CR')], 'a country to download and build, its EAD source without the box: no « fait le reste », the line says what is not read', what='buildable')
+    c.ok('EAD' not in txt(b.line), txt(b.line), 'the line of the button announces no reading')
+    c.eq(txt('[data-sheet] [data-ead=anscr] [data-ead-count]'), norm(W('1 document à lire.', '1 document to read.', '1 Dokument zu lesen.', '1 documento por leer.')), 'the card of the source does not say it will be read while its button is off', what='card, one')
+    b.shot('L238', 'constructible')
+    b.open_sheet('lt', 'anslt', button=b.off)
+    cause = txt('[data-sheet] [data-sheet-update-reason=waits-tick]')
+    c.eq(c.count('[data-sheet] [data-sheet-ead-unread]'), 0, 'the box is said once under the button', what='said once')
+    waits = norm(W('Ce pays attend la coche d’usage personnel : cochez-la d’abord.', 'This country waits for the personal-use tick: tick it first.',
+                   'Dieses Land wartet auf das Häkchen für den persönlichen Gebrauch: kreuzen Sie es zuerst an.', 'Este país espera la casilla de uso personal: márquela primero.'))
+    c.eq([c.count('[data-sheet] [data-sheet-now][data-now=update]'), c.count('[data-sheet] [data-sheet-update-reason=waits-tick] [data-act=zone-certify]'), cause.startswith(waits)], [0, 1, True],
+         'a country that waits for that reading alone: the button off, its cause, the way to the box', what='EAD alone')
+    c.eq(txt('[data-sheet] [data-ead=anslt] [data-ead-count]'), norm(W('4 documents à lire.', '4 documents to read.', '4 Dokumente zu lesen.', '4 documentos por leer.')), 'the card of the source: the documents to read', what='card, four')
+    b.shot('L238', 'ead_seul')
+
+
+@case('L239', 'Données (SOG-0824): after a FAILED attempt of the cycle nothing says « déjà lu » and nothing offers what cannot be done — the country read with the EAD alone has its button off with « … : non lu — {motif} », the country with something to build says it under its line, no « fait le reste », and the plan of the general update says « Non lu : … »',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0824, the relay (5 Dec 2026): « « Déjà lu pour l'édition en vigueur » ne doit pas couvrir une tentative ratée »; « bouton allumé sans rien à faire : à dessiner éteint avec sa cause »; the existing sentences")
+def l239(c):
+    b = _s824(c)
+    W, txt, st, plan = b.W, b.txt, b.st, b.plan
+    motive = W('un document est indisponible ou invalide', 'a document is unavailable or invalid', 'ein Dokument ist nicht verfügbar oder ungültig', 'un documento no está disponible o no es válido')
+    failed = lambda who: norm(W(f'{who} : non lu — {motive}.', f'{who}: not read — {motive}.', f'{who}: nicht gelesen — {motive}.', f'{who}: sin leer — {motive}.'))
+    plan['failed'] = {'lt': 'document-unavailable-or-invalid', 'cz': 'document-unavailable-or-invalid'}
+    b.plan_now()
+    c.until("!!document.querySelector('[data-ead-plan]')", timeout=20000, what='the plan of the EAD on the screen of the update')
+    lt, cz = W('Lituanie', 'Lithuania', 'Litauen', 'Lituania'), W('Tchéquie', 'Czech Republic', 'Tschechien', 'República Checa')
+    c.eq(txt('[data-ead-plan]'), norm(W(f'Non lu : {lt}, {cz}.', f'Not read: {lt}, {cz}.', f'Nicht gelesen: {lt}, {cz}.', f'Sin leer: {lt}, {cz}.')), 'the plan of the general update says not read, never « déjà lu »', what='general plan')
+    since = len(st['posts'])
+    b.open_sheet('lt', 'anslt', button=b.off)
+    c.eq([txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), c.count('[data-sheet] [data-sheet-now][data-now=update]'), c.count('[data-sheet] [data-sheet-ead-unread]')], [failed('Oro navigacija'), 0, 0],
+         'the country read with the EAD alone: the button off with its cause, said once; no « fait le reste »', what='EAD alone')
+    c.eq(c.count('[data-sheet] [data-ead=anslt] [data-act=ead-take]:not([disabled])'), 1, 'the card keeps its own gesture: the one way to read again within the cycle', what='card')
+    b.shot('L239', 'ead_seul')
+    b.open_sheet('cz', 'anscr')
+    c.eq([txt('[data-sheet] [data-sheet-ead-unread]'), c.count('[data-sheet] [data-sheet-now][data-now=update]')], [failed('ANS CR'), 0], 'a country with something to build: the button stays, the line under it says what is not read', what='buildable')
+    c.ok('EAD' not in txt(b.line), txt(b.line), 'the line of the button announces no reading')
+    b.shot('L239', 'constructible')
+    c.eq(b.moved(since), [], 'nothing was asked of anybody', what='no request')
+
+
+@case('L240', 'Données (SOG-0824): the step « lu avec l’EAD » of a country survives the reload of the page — read from the journal of the launcher (base/last: base/ead-update), the failure with its reason, a reading followed by its build',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0824, the relay (5 Dec 2026): « l'étape « lu avec l'EAD » doit survivre au rechargement, dans base/last »; K191 for the launcher")
+def l240(c):
+    import time
+    now = int(time.time())
+    entry = lambda job, ago, args, result: {'job': job, 'state': 'done', 'ended': now - ago, 'ok': True, 'reason': None, 'message': None, 'args': args, 'result': result}
+    row = lambda source, zone, state, **kw: {'source': source, 'zone': zone, 'state': state, **kw}
+    journal = {'ok': True, 'results': {
+        'base/ead-update': entry('je', 600, {'zones': ['cz', 'lt']}, {'ok': True, 'plan': {}, 'requests': 9, 'stopped': 'host-refused', 'results': [row('anscr', 'cz', 'read'), row('anslt', 'lt', 'failed', code='host-refused')]}),
+        'base/build': entry('jb', 500, {'ids': ['cz'], 'zones': ['cz']}, {'ok': True, 'built': ['cz'], 'failed': []})}}
+    b = _s824(c, last=journal, used=('cz',), failed={'lt': 'host-refused'}, blocked=86400 - 600)
+    W, txt = b.W, b.txt
+    b.plan_now()
+    b.open_sheet('lt', 'anslt', button=b.off)
+    c.until(f"!!document.querySelector('{b.thread}[data-thread-from=journal] [data-thread-step=ead]')", timeout=20000, what='the thread of the journal has the step of the EAD')
+    c.eq([txt(f'{b.step("ead")} [data-thread-text]'), [k for k, _s in b.steps()]],
+         [norm(W('lu avec l’EAD : l’EAD n’accepte pas la connexion', 'read with the EAD: the EAD does not accept the connection', 'mit dem EAD gelesen: das EAD nimmt die Verbindung nicht an', 'leído con el EAD: el EAD no acepta la conexión')), ['ead', 'build']],
+         'after a reload: the refused reading with its reason, then the build not done', what='refused, from the journal')
+    c.eq([b.suspended(txt('[data-sheet] [data-sheet-update-reason=waits-ead]'), 'Oro navigacija'), c.count('[data-sheet] [data-act=zop-retry]'), c.count('[data-sheet] [data-ead=anslt] [data-act=ead-take]:not([disabled])')], [True, 0, 0],
+         'ten minutes after the refusal the access is still suspended: nothing that cannot succeed is offered', what='still suspended')
+    b.shot('L240', 'refus')
+    b.open_sheet('cz', 'anscr', button='[data-sheet] [data-sheet-thread]')
+    c.until(f"!!document.querySelector('{b.thread}[data-thread-from=journal] [data-thread-step=ead][data-st=done]')", timeout=20000, what='the reading of the other country, from the journal')
+    c.eq([k for k, _s in b.steps()], ['ead', 'build'], 'a reading, then its build', what='read, from the journal')
+    b.shot('L240', 'lu', b.thread)

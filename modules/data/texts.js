@@ -247,6 +247,13 @@ export const TX = {
       'Was diese Schaltfläche tut: 1 Dokument mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.',
       'Lo que hace este botón: leer 1 documento con su acceso EAD, reconstruir este país.'
     ],
+    // SOG-0824 (SOG-0820 (i)) : la même lecture, en partie de la ligne « Ce que fait ce bouton : … » d'un pays qui a aussi à télécharger
+    readOwn: ['lire {n} documents avec votre accès EAD', 'read {n} documents with your EAD access',
+      '{n} Dokumente mit Ihrem EAD-Zugang lesen', 'leer {n} documentos con su acceso EAD'
+    ],
+    readOwnOne: ['lire 1 document avec votre accès EAD', 'read 1 document with your EAD access',
+      '1 Dokument mit Ihrem EAD-Zugang lesen', 'leer 1 documento con su acceso EAD'
+    ],
     already: ['{s} : déjà lu pour l’édition en vigueur.', '{s}: already read for the edition in force.',
       '{s}: für die gültige Ausgabe bereits gelesen.', '{s}: ya leída para la edición en vigor.'
     ],
@@ -3785,6 +3792,9 @@ export const TX = {
       'descargado a las {t}: nada nuevo'
     ],
     thBuild: ['construit à {t}', 'built at {t}', 'um {t} erstellt', 'construido a las {t}'],
+    // SOG-0824 : l'étape « lu avec l'EAD » du fil (« Mettre à jour ce pays » lit l'EAD de ce seul pays)
+    thEad: ['lu avec l’EAD à {t}', 'read with the EAD at {t}', 'um {t} mit dem EAD gelesen', 'leído con el EAD a las {t}'],
+    thWEad: ['lu avec l’EAD', 'read with the EAD', 'mit dem EAD gelesen', 'leído con el EAD'],
     thWPick: ['pris', 'taken', 'geholt', 'tomado'],
     thWDl: ['téléchargé', 'downloaded', 'heruntergeladen', 'descargado'],
     thWBuild: ['construit', 'built', 'erstellt', 'construido'],
