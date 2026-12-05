@@ -8093,142 +8093,178 @@
    "file": "tools/aip_connecting_plans.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix c54ec0ba1 : des seconds titres refusés avant sont lus, et leurs rangées prennent l'aéroport du dessus : « … Flight Plan as used », « … to be filed … », une parenthèse ouverte puis fermée plus bas, « ZBBB (new) SID … », un titre sur la ligne qui ferme une note. Passent aussi, comme avant : « 2) ZBBB … », « Waypoint … », « AD ZBBB … », « ZBBB-SID … ».",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:22:51Z"
+   "at": "2026-12-05T17:43:22Z"
   },
   {
    "id": "Q-0269",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix c54ec0ba1 (fonction _heading_like partagée avec les plans) : cinq titres refusés avant par les colonnes sont lus : « may », « as used », « to be filed », « ZAAB (new) SID », « ZAAB (SID) ». Après ton fix c435c8e5f : 14 titres sur une ligne encore lus, dont « may », « as used », « to be filed », « (new) », « (SID) ».",
    "closes": "Un commit fix où ces titres font refuser la lecture des colonnes.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:22:58Z"
+   "at": "2026-12-05T17:43:21Z"
   },
   {
    "id": "Q-0270",
    "file": "tools/aip_connecting_plans.py",
    "question": "SÉRIEUX, faits perdus, depuis ton fix c54ec0ba1 : des rangées passent en contexte sans compteur alors qu'elles étaient comptées non lues ou refusaient : un mot de ta liste en tête (« may », « required »), une rangée illisible qui ouvre une condition (dont « ZENAA-Z801-ZENAB (only » sans libellé), un plan sur la ligne qui ferme une note.",
    "closes": "Un commit fix où ces rangées font refuser la lecture ou sont comptées.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:22:58Z"
+   "at": "2026-12-05T17:43:23Z"
   },
   {
    "id": "Q-0271",
    "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
    "question": "Refus à tort depuis ton fix c54ec0ba1 : toute ligne hors note qui commence par un mot de 4 lettres ou un mot de rôle sans verbe de ta liste (« Page 3 », « Area of … », « Free route airspace … », « Departure procedures », « None », la 2e ligne d'une phrase repliée) ; la phrase en « FRA » ou à 4 majuscules sans verbe ; côté colonnes, une note sous le tableau qui contient « Flight » ou « Plan ».",
    "closes": "Un commit fix où ces lignes restent du contexte.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:22:59Z"
+   "at": "2026-12-05T17:43:20Z"
   },
   {
    "id": "Q-0272",
    "file": "tools/aip_connecting_plans.py",
    "question": "Refus à tort depuis ton fix c54ec0ba1 : une note fermée par « H24) », « A320) », « Z801) », « mil) », « civil) », « IV) » (la ligne est prise pour une marque de liste).",
    "closes": "Un commit fix où ces notes se ferment normalement.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:22:59Z"
+   "at": "2026-12-05T17:43:20Z"
   },
   {
    "id": "Q-0273",
    "file": "tools/aip/compact_designator_cells.py",
    "question": "GRAVE, faits perdus, dans ton fix 562a03013 (non monté pour cette raison) : un point au nom abîmé MAIS aux coordonnées complètes devient une note muette du point précédent, refusé avant : « QAAA8 », « QAAAb8 », « QA AAB », « QAAAB/QAAAC », « [QAAAB]* », « Q.AAAB », « 1. QAAAB » suivis de « 230000N 0300000E ». Remède proposé par Sécurisation : toute ligne qui porte une coordonnée complète non lue fait refuser (l'ancien filet). Les datums « Datum reference: », « Datum information: », « Datum ref: », « Datum details: ED50 », refusés avant, sont lus comme WGS84. Confirmé par AeroDB, et en plus : « QAAAB- », « QAAAB* », nom collé aux coordonnées, « Q », « (100100N 0200000E) » ; en collection la contradiction n'est plus vue. Datums aussi lus WGS84 : « Datum: see ED50 », « Datum: is ED50 », « Datum: reference ED50 », « Datum described: ED50 », « GEODETIC DATUM: REF ED50 », « Reference datum: ED50 », « Geodetic reference datum: ED50 », « Coordinates (ED 50) ». Ce fix rouvre en partie Q-0252 et Q-0253 (note « BELOW… » sortie vers le contexte de page, toute collection avec une telle note refuse, 900 points + 45 notes passent la borne de sortie) et fait refuser à tort « Datum of… », « Datum used is WGS84 », « Datum: » seul, « Above 100000 ft », « Item 123456. », « Area N 45 ». Attention : le remède de Sécurisation (refus sur toute coordonnée complète non lue) refuserait de nouveau les notes que Q-0264 demande de garder ; il faut une règle qui tienne les deux. Ce qu'il gagne : unread_rows existe et la collection refuse tout compte ; les formes nommées de Q-0259 et Q-0260 refusent ou sont comptées.",
    "closes": "Un commit fix où ces lignes font refuser la lecture ; alors ton fix des points monte.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Ton fix des points 562a03013 ne monte pas avant ; tout branchement de ce lecteur.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:23:02Z"
+   "at": "2026-12-05T17:43:18Z"
   },
   {
    "id": "Q-0274",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits perdus, depuis ton fix c435c8e5f : une rangée orpheline sous le tableau (libellés sans plan, « DCT ZENAD may apply », « see below ») est perdue sans refus (refusée avant). Perdues aussi sans refus (AeroDB) : « DCT ZENAD » à 2 unités de la colonne, un plan abîmé avec « may » ou « MODEL », « (1) ZENAC-Z802-ZEN4D ».",
    "closes": "Un commit fix où cette rangée fait refuser la lecture.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:23:02Z"
+   "at": "2026-12-05T17:43:17Z"
   },
   {
    "id": "Q-0275",
    "file": "tools/aip_mixed_sections.py",
    "question": "SÉRIEUX, dans ton fix 41d86c705 (non monté pour cette raison) : la forme même des titres de ce lecteur est avalée, refusée avant : « 1. Other routes », « 2. OTHER ROUTES », « 2) DESCRIPTION OF FREE ROUTE AIRSPACE (FRA) NIL », « 1. SONSTIGE STRECKEN », « V. Other routes », « I. Other routes », « C) Other routes », « X) OTHER ROUTES ». Remède proposé par Sécurisation : appliquer le contrôle de légende aux marques de liste aussi. Ce que le fix gagne, vu par Sécurisation : tous les titres de Q-0266 refusent ; 22 des 23 suites de Q-0267 sont lues (« 1st of May » encore refusé). Après ton fix 1eeae9aa9 (Sécurisation) : tes douze formes ci-dessus refusent ; restent lus, refusés avant : une marque de liste suivie d'un mot pris pour une unité ou un mois — « 1. Aircraft routes », « 1. AIRCRAFT ROUTES », « 2) Aircraft Operating Routes », « V. Aircraft routes », « C) Aircraft routes », « 1. May routes », « 1. Hours of operation », « 2. Day routes », « V. » puis « Aircraft routes » à la ligne, « 3/4 | 3,5 | 5,5 May Other routes ». Un titre avalé fait lire la section suivante comme la liste. Encore lus hors fiches : « iii/iv Other routes », « Part 3 », « Chapter 3 », « ENR 3.4 », « LIM Other routes », « CIV the other routes », « 3 NM The other routes », les puces (-, *, •, –).",
    "closes": "Un commit fix où ces titres refusent comme avant, sans perdre ce que ton fix 41d86c705 gagne (Q-0265, Q-0266, Q-0267) ; alors ce fix monte.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Ton fix 41d86c705 ne monte pas avant ; tout branchement de ce lecteur.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:23:04Z"
+   "at": "2026-12-05T17:43:16Z"
   },
   {
    "id": "Q-0276",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix c435c8e5f : un second titre entre parenthèses, ou après « (see », fermé sur sa ligne, est lu (refusé avant) ; ses rangées vont à l'aéroport du dessus.",
    "closes": "Un commit fix où ces titres font refuser la lecture.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:23:05Z"
+   "at": "2026-12-05T17:43:16Z"
   },
   {
    "id": "Q-0277",
    "file": "tools/aip_connecting_columns.py",
    "question": "Refus à tort depuis ton fix c435c8e5f : un éditeur dont le premier mot a 4 lettres (toutes les pages) ; « Page 3 », « Departure procedures », « None », « Free route airspace… » ; en cellule, « (only » fermé sous une rangée à plan, « area », « FRA entry ».",
    "closes": "Un commit fix où ces lignes et cellules restent lues.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T17:23:05Z"
+   "at": "2026-12-05T17:43:10Z"
   },
   {
    "id": "Q-0278",
    "file": "tools/aip_connecting_plans.py (et tools/aip_connecting_columns.py par les fonctions partagées)",
-   "question": "SÉRIEUX, dans ton fix 032eafb12 (non monté pour cette raison, NON de Sécurisation). 1) Trois de tes essais des colonnes, verts avant, sont rouges avec lui : test_connecting_columns_scope.test_condition_first_or_note_attached_orphan_refuses (rangée orpheline lue en silence), test_connecting_columns_scope.test_airport_role_mentions_are_context_not_titles (refus « header unread »), test_connecting_columns_edges.test_airport_prose_without_header_role_is_not_a_table (refus « header crossing »). 2) Titres refusés avant et avalés (la rangée du dessous passe sous l'aéroport précédent, faits faux) : « ZAAB Point de connexion arrivee Plan de vol », « Plan de vol ZAAB », « Plan de vol : ZAAB » (ces trois aussi par les colonnes), « ZAAB - DEPARTURE », « ZAAB - ARRIVAL », « ZAAB Departure », « ZAAB DEPARTURE », « ZAAB Arrival », « FRA ZAAB Arrivals » ; colonnes : l'orpheline « ZENAC | ZENAD | FL200 only » est lue. Ce qu'il gagne, à garder : « Aerodrome ZAAB SID Final Waypoint », « Use ZAAB Initial Arrival », « 2. ZAAB Initial Arrival », « ZAAB-SID », « ZAAB (SID) », « Arrivals ZAAB - STAR », « ZENAC DCT as required » refusés. Encore lus : « ZAABX SID FINAL WAYPOINT », « ZAAB Departure use », « Departures ZAAB », « AD ZAAB ». Non bloquant : _balance rejoue _heading_like à chaque fermeture (2 000 lignes hostiles sous note : 4,4 s contre 0,03 s).",
+   "question": "SÉRIEUX, dans ton fix 032eafb12 (non monté pour cette raison, NON de Sécurisation). 1) Trois de tes essais des colonnes, verts avant, sont rouges avec lui : test_connecting_columns_scope.test_condition_first_or_note_attached_orphan_refuses (rangée orpheline lue en silence), test_connecting_columns_scope.test_airport_role_mentions_are_context_not_titles (refus « header unread »), test_connecting_columns_edges.test_airport_prose_without_header_role_is_not_a_table (refus « header crossing »). 2) Titres refusés avant et avalés (la rangée du dessous passe sous l'aéroport précédent, faits faux) : « ZAAB Point de connexion arrivee Plan de vol », « Plan de vol ZAAB », « Plan de vol : ZAAB » (ces trois aussi par les colonnes), « ZAAB - DEPARTURE », « ZAAB - ARRIVAL », « ZAAB Departure », « ZAAB DEPARTURE », « ZAAB Arrival », « FRA ZAAB Arrivals » ; colonnes : l'orpheline « ZENAC | ZENAD | FL200 only » est lue. Ce qu'il gagne, à garder : « Aerodrome ZAAB SID Final Waypoint », « Use ZAAB Initial Arrival », « 2. ZAAB Initial Arrival », « ZAAB-SID », « ZAAB (SID) », « Arrivals ZAAB - STAR », « ZENAC DCT as required » refusés. Encore lus : « ZAABX SID FINAL WAYPOINT », « ZAAB Departure use », « Departures ZAAB », « AD ZAAB ». Non bloquant : _balance rejoue _heading_like à chaque fermeture (2 000 lignes hostiles sous note : 4,4 s contre 0,03 s). Après ton fix 55cfd1658 posé dessus (AeroDB, 5/12) : point 1 levé, tes trois essais donnent l'attendu ; l'orpheline « FL200 only » refuse. Point 2 entier : les neuf titres sont toujours avalés, rangée sous l'aéroport du dessus.",
    "closes": "Un commit fix où ces trois essais à toi repassent au vert et où ces titres refusent, en gardant ce que le fix gagne ; alors ce fix monte.",
-   "state": "todo",
-   "blocks": "Ton fix 032eafb12 ne monte pas avant ; tout branchement des plans et des colonnes."
+   "state": "taken",
+   "blocks": "Ton fix 032eafb12 ne monte pas avant ; tout branchement des plans et des colonnes.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T17:43:11Z"
   },
   {
    "id": "Q-0279",
    "file": "tools/aip_mixed_sections.py",
    "question": "SÉRIEUX, faits faux, dans tes fix f432b47e0 et 1eeae9aa9 (non montés pour cette raison) : titres refusés avant, maintenant avalés : « II) Other routes », « IV) OTHER ROUTES », « IIII », « 1. – Other routes », « C) – … », « 2026 – … », « 1. « Other routes » », « 1. [Other routes] », « 1. The other routes », « V. les autres routes », « 1. Sonstige Strecken may ». Ce que tes deux fix gagnent, à garder : décimales à virgule lues (Q-0265) ; toutes les suites de Q-0267 lues, « 1st of May » compris ; toutes les formes nommées de Q-0266 refusent.",
    "closes": "Un commit fix où ces titres refusent comme avant, sans perdre ce que tes deux fix gagnent ; alors ils montent.",
-   "state": "todo",
-   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
+   "state": "taken",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T17:43:12Z"
   },
   {
    "id": "Q-0280",
    "file": "tools/aip_mixed_sections.py",
    "question": "SÉRIEUX, faits faux, dans les mêmes fix : un repère sans point final suivi d'un mot est avalé (refusé avant) : « 2,2 An invented requirement », « 2.2 Day… », « 2.2 Feet », « 2.2 Minutes… », « 2.2 Hr ».",
    "closes": "Un commit fix où ces lignes refusent comme avant.",
-   "state": "todo",
-   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
+   "state": "taken",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T17:43:12Z"
   },
   {
    "id": "Q-0281",
    "file": "tools/aip_mixed_sections.py",
    "question": "Refus à tort, dans les mêmes fix (lus avant) : « 5 NM North of… », « 1000 ft AGL », « 10 NM EAST OF… » ; une ligne de suite qui commence par « route(s) », « other », « section » ou « description » ; « CIV/MIL … » ; « M 0.80… » ; « 121.500. » suivi de « 2.2. Equipment required… » fait refuser toute la lecture.",
    "closes": "Un commit fix où ces lignes restent lues.",
+   "state": "taken",
+   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T17:43:13Z"
+  },
+  {
+   "id": "Q-0282",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits faux, dans ton fix 55cfd1658 (non monté pour cette raison) : des titres repliés sur trois rangées, refusés avant, sont lus de nouveau et leurs rangées vont à l'aéroport du dessus : « ZAAB » / « Initial Arrival » ; « Final Waypoint ZAAB | FRA Departure Connecting Point » ; « Connecting Point | ZAAB Initial Point » ; « Initial Arrival | ZAAB Point » ; « Final Waypoint ZAAB | Connecting Point ZAAB | Flight Plan » ; « Connecting Point ZAAB | Initial Waypoint ZAAB | Flight Plan » ; « Initial Waypoint ZAAB | Arrival Connecting Point ZAAB | Flight Plan » ; « Waypoint ZAAB Final | Point ZAAB Connecting | Flight Plan ».",
+   "closes": "Un commit fix où ces titres repliés refusent comme avant ; alors ton fix monte.",
    "state": "todo",
-   "blocks": "Tes fix f432b47e0 et 1eeae9aa9 ne montent pas avant ; tout branchement de ce lecteur."
+   "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes."
+  },
+  {
+   "id": "Q-0283",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "SÉRIEUX, faits perdus, dans tes fix 032eafb12 et 55cfd1658 : des lignes comptées non lues avant passent maintenant en contexte sans compteur : « ZAABX SID Final Waypoint », « ZB01 SID … FPL », « FRA(D) ZAAB Connecting Point » ; de même les rangées « ZENAA ZENAB ZENAA Z801 ZENAB as used », ou « ZENAA ZENAB (only » avec la condition fermée plus bas.",
+   "closes": "Un commit fix où ces lignes sont comptées non lues, ou refusent.",
+   "state": "todo",
+   "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes."
+  },
+  {
+   "id": "Q-0284",
+   "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
+   "question": "Refus à tort, dans les mêmes fix (lus avant) : plans : note repliée avec une ligne du milieu « ICAO FPL item … » ou « ATC-… » ; « FRA Departure Connecting Point rules are in the Flight Plan guide » ; « NOTE each Connecting Point and Waypoint of the Flight Plan is … ». Colonnes, sous un tableau : « See ZBBB SID chart », « ZBBB SID are published in AD 2 », « Each Flight Plan », « NOTE each Connecting Point of the Flight Plan is invented ».",
+   "closes": "Un commit fix où ces lignes restent lues.",
+   "state": "todo",
+   "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes."
   }
  ],
  "paths": {
