@@ -987,7 +987,38 @@ export const EDTX = {
     'la ruta siguiente del cajón {name}'
   ],
   at_event: ['un événement de la chronologie', 'an event of the timeline', 'ein Ereignis der Chronologie', 'un evento de la cronología'],
-  at_alert: ['la route de l\'alerte {name}', 'the route of alert {name}', 'die Route des Alarms {name}', 'la ruta de la alerta {name}']
+  at_alert: ['la route de l\'alerte {name}', 'the route of alert {name}', 'die Route des Alarms {name}', 'la ruta de la alerta {name}'],
+  // SOG-0664 : le squelette de « Créer une mission » (le groupe, ses quatre réglages, « Ce qui sera posé », ses deux gestes, la note) et
+  // la durée estimée du Cadre ; les noms que le squelette ÉCRIT dans la mission (équipes, lieux et leurs rôles, événements) — un nom par objet
+  skStep: ['Squelette', 'Skeleton', 'Gerüst', 'Esqueleto'],
+  skLine: ['Facultatif : les premières lignes du déroulé', 'Optional: the first lines of the sequence',
+    'Optional: die ersten Zeilen des Ablaufs',
+    'Opcional: las primeras líneas del desarrollo'
+  ],
+  skIntro: ['Pose en une fois les équipes, les lignes du déroulé et leurs lieux à placer. Tout se retouche ensuite.',
+    'Sets the teams, the lines of the sequence and their places to place in one go. Everything can be changed afterwards.',
+    'Legt die Teams, die Zeilen des Ablaufs und ihre zu platzierenden Orte auf einmal an. Alles lässt sich danach ändern.',
+    'Coloca de una vez los equipos, las líneas del desarrollo y sus lugares por colocar. Todo se puede retocar después.'
+  ],
+  skDuration: ['Durée estimée', 'Estimated duration', 'Geschätzte Dauer', 'Duración estimada'],
+  skTeams: ['Équipes', 'Teams', 'Teams', 'Equipos'],
+  skRdvLabel: ['Rendez-vous', 'Rendezvous', 'Treffpunkt', 'Encuentro'],
+  skAarLabel: ['Ravitaillement en vol', 'Air-to-air refuelling', 'Luftbetankung', 'Reabastecimiento en vuelo'],
+  skNone: ['Sans', 'None', 'Ohne', 'Sin'],
+  skWith: ['Avec', 'With', 'Mit', 'Con'],
+  skSays: ['Ce qui sera posé :', 'What will be set:', 'Was angelegt wird:', 'Lo que se colocará:'],
+  skPose: ['Poser le squelette', 'Set the skeleton', 'Gerüst anlegen', 'Colocar el esqueleto'],
+  skPass: ['Passer', 'Skip', 'Überspringen', 'Omitir'],
+  skPosed: ['Squelette posé.', 'Skeleton set.', 'Gerüst angelegt.', 'Esqueleto colocado.'],
+  skDurLine: ['Durée estimée : {d}', 'Estimated duration: {d}', 'Geschätzte Dauer: {d}', 'Duración estimada: {d}'],
+  skToPlace: ['lieu à placer', 'place to place', 'Ort zu platzieren', 'lugar por colocar'],
+  skTeam: ['Équipe {l}', 'Team {l}', 'Team {l}', 'Equipo {l}'],
+  skRdv: ['Rendez-vous', 'Rendezvous', 'Treffpunkt', 'Encuentro'],
+  skRdvRole: ['jonction', 'join-up', 'Zusammenführung', 'reunión'],
+  skAarIn: ['Entrée du ravitaillement', 'Refuelling entry', 'Betankungseinflug', 'Entrada del reabastecimiento'],
+  skAarInRole: ['ravitaillement : entrée', 'refuelling: entry', 'Betankung: Einflug', 'reabastecimiento: entrada'],
+  skAarContact: ['Contact avec le ravitailleur', 'Contact with the tanker', 'Kontakt mit dem Tanker', 'Contacto con el cisterna'],
+  skAarContactRole: ['ravitaillement : contact', 'refuelling: contact', 'Betankung: Kontakt', 'reabastecimiento: contacto']
 };
 
 /** Le mot d'une ligne de « À compléter » que editor.js nomme (todo : { key, vars }) ; '' pour une clé dont le texte est ailleurs. */

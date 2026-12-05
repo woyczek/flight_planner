@@ -2468,6 +2468,7 @@ def n50(c):
     c.until(f"!document.querySelector('{R} [data-regsheet]')", what='the sheet closed')
     # create
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     steps = c.js(f"[...document.querySelectorAll('{E} [data-mark]')].map(m => [m.dataset.mark, !!m.closest('button')?.disabled])")
     c.eq([x[0] for x in steps], ['cadre', 'teams', 'story', 'risks', 'timeline'],
@@ -3404,6 +3405,18 @@ def _tab(c, name):
         c.wait(150)
 
 
+def _skel_pass(c):
+    """SOG-0664: « Créer une mission » opens on the SKELETON (its first, optional step, on the tab « Mission »); « Passer » folds it and opens the
+    Cadre. The cases written before SOG-0664 knew the workshop of a new mission without it, on the tab « Itinéraire »: this gives it back
+    (« Passer », then the tab « Itinéraire » — both touched by a script, the tab bar of a phone may lie under a note)."""
+    c.until(f"!!document.querySelector('{E} [data-do=edskelpass]')", timeout=10000, what='the skeleton of a new mission')
+    c.js(f"document.querySelector('{E} [data-do=edskelpass]').click()")
+    c.until(f"!document.querySelector('{E} [data-grp=skel]') && !!document.querySelector('{E} [data-grp=cadre][data-open=\"1\"]')", timeout=8000,
+            what='« Passer »: the skeleton gone, the Cadre open')
+    c.js(f"document.querySelector('{E} .ms-attab[data-tab=itin]')?.click()")
+    c.wait(100)
+
+
 def _end_open(c, which):
     """SOG-0482 lot 5: the Departure ('dep') and the Arrival ('arr') are edited in the sheet of their line of the itinerary (the common field of the suite): opens that sheet if it is not."""
     _tab(c, 'itin')
@@ -3870,6 +3883,7 @@ def n58(c):
     reg_open(c, _ED_TEXTS)
     c.js(_E_CLEAR)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     fam = c.js(f"[...document.querySelectorAll('{E} select[data-k=edfam] option')].map(o => [o.value, o.textContent.trim()]).find(o => o[0] === 'COMMERCIAL')")
     c.ok(bool(fam) and fam[1].startswith('E · CAT'), fam, 'the commercial family offered as « E · CAT · … »')
@@ -4601,6 +4615,7 @@ def n73(c):
     c.until(_REG_READ, timeout=20000, what='back to the registry')
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission opens on its Cadre, on a phone too')
     c.eq([c.count(f'{E} [data-atflow] [data-part]'), c.count(f'{E} [data-drawerskept]')], [0, 0], 'a new mission has no drawer (its departure is a place line of the itinerary)', what='the unfolding of a new mission')
     c.js(_REG_CLEAR)
@@ -8433,12 +8448,14 @@ def n109(c):
     # a new mission: empty, it leaves at once; typed, it asks
     c.until(_REG_READ, timeout=20000, what='the registry')
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission')
     c.tap(f'{E} [data-do="edcancel"]')
     c.wait(300)
     c.eq([c.count('.f-modal'), c.count(E)], [0, 0], 'a new mission in which nothing was typed leaves at once', what='new, untouched')
     c.until(_REG_READ, timeout=20000, what='the registry')
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission')
     _tab(c, 'mission')
     _ed_fill(c, 'edtitle', 'Une mission commencée')
@@ -9143,6 +9160,7 @@ def n114(c):
     c.ok(heard('veilNothing'), said(), 'a mission without drawer: « Dévoiler » is offered too (its presence says nothing), then « Cette mission n\'a rien de caché »')
     ed_leave(c)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", timeout=10000, what='a new mission')
     _plus_open(c)
     c.eq([c.js(f"document.querySelector('{E}').dataset.veil"), c.count(f'{E} [data-unveil]'), 'Tiroir' in c.js(_L4_MENU)], ['', 0, True],
@@ -9692,6 +9710,7 @@ def n120(c):
     # a mission CREATED
     c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=10000, what='back to the registry')
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -9945,6 +9964,7 @@ def n122(c):
     # (A) a created mission: the summary and the description typed, then saved
     reg_open(c, _ED_TEXTS)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission on its Cadre')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -10051,6 +10071,7 @@ def n123(c):
     c.until(_REG_READ, timeout=20000, what='the registry read, every file read')
     c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=10000, what='the Registry')
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -10786,6 +10807,7 @@ def n132(c):
         ed_leave(c)
         c.until(_REG_READ, timeout=20000, what='back to the registry')
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission')
         _text_rule(c, f'{width}, a new mission')
         ed_leave(c)
@@ -10841,6 +10863,7 @@ def n135(c):
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     reg_open(c, _ED_TEXTS + [list(_FLEET)])
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor of a created mission')
     _tab(c, 'mission')
     c.tap(f'{E} [data-steps] [data-step="teams"]')
@@ -10986,6 +11009,7 @@ def n137(c):
 
     # 3. fewer than two places: the empty state
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{_PROF_CV}')", timeout=10000, what='the section « Profil » of a created mission')
     c.until(f"document.querySelector('{_PROF} [data-atprofsay]').textContent.trim() !== ''", timeout=10000, what='the empty state said')
     c.eq([norm(c.text(f'{_PROF} [data-atprofsay]')), c.js(f"document.querySelector('{_PROF_CV}').dataset.empty")], [T('atProfEmpty'), '1'],
@@ -11057,6 +11081,7 @@ def _ed_new(c, family):
     """Opens « Créer une mission » from the invented registry and chooses the family (the TYPE, first)."""
     reg_open(c, _ED_TEXTS)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} select[data-k=edfam]')", timeout=10000, what='a new mission on its Cadre')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', family)
@@ -11165,6 +11190,7 @@ def n140(c):
         reg_open(c, _ED_TEXTS)
         c.js(_MD_CLEAR)
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} [data-atmodel]')", timeout=10000, what='the line of the model under the title')
         c.eq(c.js(_MD_LINE), ['Modèle : aucun', 'Choisir un modèle'], f'{width}: a new mission, no model yet', what='the line')
         _tab(c, 'mission')
@@ -11221,6 +11247,7 @@ def n141(c):
     reg_open(c, _ED_TEXTS)
     c.js(_MD_CLEAR)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} select[data-k=edfam]')", timeout=10000, what='a new mission')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'SAR')
@@ -11618,6 +11645,7 @@ def n150(c):
         # (A) a created mission, never saved
         reg_open(c, _ED_TEXTS)
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission on its Cadre')
         _tab(c, 'mission')
         c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -11716,6 +11744,7 @@ def n150(c):
     # (D) more than 40 drafts on the device: the workshop writing its own erases the OLDEST, never its own, down to 40 (Sécurisation's note)
     reg_open(c, _ED_TEXTS)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='(D) a new mission on its Cadre')
     c.js(_DRAFT_PUT, [[f'cache/missions/draft_X-{100 + i}.json', _draft_env(f'X-{100 + i}', 'edit', good, f'Ancien {i}'), 1000000 + i] for i in range(1, 46)])
     c.eq(len(c.js(_DRAFT_PATHS)), 45, '(D) 45 old drafts on the device before the workshop writes its own', what='(D) before')
@@ -12277,6 +12306,7 @@ def n157(c):
     c.page.set_viewport_size({'width': c.width, 'height': c.height})
     reg_open(c, _ED_TEXTS)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission on its Cadre')
     g = c.js(_MARKS_JS)
     to_fill = norm(row(c, 'atLine_none', EDTX_FILE))
@@ -12848,6 +12878,7 @@ def n164(c):
         c.tap(f'{R} [data-regsheet] [data-do=regsheetclose] >> visible=true')
     # 2. a new mission: the departure typed in lower case
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -13102,6 +13133,7 @@ def n168(c):
     if c.count(f'{R} [data-regsheet]'):
         c.tap(f'{R} [data-regsheet] [data-do=regsheetclose] >> visible=true')
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E}')", what='the editor')
     _tab(c, 'mission')
     c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
@@ -14673,6 +14705,7 @@ def n219(c):
         reg_open(c, _ED_TEXTS)
         c.js(_MD_CLEAR)
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} select[data-k=edfam]')", timeout=10000, what='a new mission on its Cadre')
         _tab(c, 'mission')
         c.page.select_option(f'{E} select[data-k=edfam]', 'SAR')
@@ -14754,6 +14787,7 @@ def n221(c):
         reg_open(c, _ED_TEXTS)
         c.js(_MD_CLEAR)
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} [data-atflow] [data-edplaces]')", timeout=10000, what='the itinerary of a new mission')
         c.eq([c.count(f'{E} [data-mark=places]'), c.js(f"document.querySelector('{E} [data-attabs]').textContent.includes('!')")], [0, False], f'{width}: SOG-0482 lot 5: no header « Itinéraire » any more (the tab is the header) and no « ! » on a tab', what='no header mark')
         c.eq(c.js(f"[...document.querySelectorAll('{E} [data-atflow] [data-needs]')].map(x => x.dataset.at)"), ['dep', 'arr'], f'{width}: the lines to fill in are the Departure and the Arrival', what='lines')
@@ -14996,8 +15030,8 @@ def n226(c):
         c.tap(f'{E} [data-steps] [data-step="cadre"]') if not c.count(f'{E} [data-grp=cadre] input[data-k=edtitle]') else None
         c.until(f"!!document.querySelector('{E} [data-grp=cadre] input[data-k=edtitle]')", what='the Cadre')
         fields = c.js(f"[...document.querySelectorAll('{E} [data-grp=cadre] input, {E} [data-grp=cadre] select')].map(x => x.dataset.k)")
-        c.eq([len(fields), 'eddep' in fields, 'edarr' in fields, c.count(f'{E} [data-endsinline]'), c.count(f'{E} [data-grp=cadre] .f-muted')], [7, False, False, 0, 1],
-             f'{width}: the Cadre has seven fields (SOG-0620 lot 2 added « Ordre reçu »), neither the Departure nor the Arrival, no sentence of explanation (only its summary is secondary text: the one `.f-muted` of the group)', what='cadre')
+        c.eq([len(fields), 'eddep' in fields, 'edarr' in fields, c.count(f'{E} [data-endsinline]'), c.count(f'{E} [data-grp=cadre] .f-muted')], [8, False, False, 0, 1],
+             f'{width}: the Cadre has eight fields (SOG-0620 lot 2 added « Ordre reçu », SOG-0664 « Durée estimée »), neither the Departure nor the Arrival, no sentence of explanation (only its summary is secondary text: the one `.f-muted` of the group)', what='cadre')
         c.eq(norm(c.text(f'{E} [data-line=cadre]')), 'REG · LFPO → LFRS', f'{width}: the Cadre keeps its summary « REG · LFPO → LFRS »', what='summary')
         c.tap(f'{E} [data-do="edsave"]')
         c.wait(700)
@@ -15009,6 +15043,7 @@ def n226(c):
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     reg_open(c, _ED_TEXTS)
     c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
     c.until(f"!!document.querySelector('{E} [data-atflow] [data-edplaces]')", timeout=10000, what='a new mission')
     c.tap(f'{E} [data-do="edtodo"]')
     c.until(f"!document.querySelector('{E} [data-edtodo]').hidden", what='the list')
@@ -15172,6 +15207,7 @@ def n231(c):
         reg_open(c, _ED_TEXTS)
         c.eq(c.count('[data-module="missions"] h1'), 1, f'{width}: the registry has its page title « Missions »', what='registry')
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} [data-atflow] [data-edplaces]')", timeout=10000, what='the workshop')
         c.eq(c.count('[data-module="missions"] h1'), 0, f'{width}: the workshop has no page title above the crumb', what='workshop')
         ed_leave(c)
@@ -15266,6 +15302,7 @@ def n235(c):
         c.page.set_viewport_size({'width': width, 'height': c.height})
         reg_open(c, _ED_TEXTS)
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E} [data-atflow] [data-edplaces]')", timeout=10000, what='a new mission')
         c.tap(f'{E} [data-edtodobtn]')
         c.until(f"!document.querySelector('{E} [data-edtodo]').hidden", what='the list of the new mission')
@@ -15961,6 +15998,7 @@ def n257(c):
         c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=20000, what='« Créer une mission » on the registry')
         c.ok(c.js('() => !globalThis.jsyaml') is True, 'the reader is loaded', f'{width}: the reader is not loaded (its file is refused)')
         c.tap(f'{R} [data-do="edcreate"]')
+        _skel_pass(c)  # SOG-0664: « Passer » — the screen this case knew
         c.until(f"!!document.querySelector('{E}')", timeout=15000, what='the workshop of a new mission')
         _tab(c, 'mission')
         if not c.js(f"!!document.querySelector('{E} input[data-k=edtitle]')"):
@@ -18105,3 +18143,102 @@ def n304(c):
          1, '« Préparer ce convoyage » on one line (the lines of its text)', what='the button')
     c.shot(f'N304_{c.design}_{c.width}_{c.lang}_order.png')
     c.js(_DW_CLEAR)
+
+
+_SKEL_LINES = f"[...document.querySelectorAll('{E} [data-skelsays] li')].map(l => l.textContent)"
+_SKEL_WHEN = f"[...document.querySelectorAll('{E} [data-flowrows] .fl-row .fl-when b')].map(b => b.textContent.trim())"
+# every time of the déroulé stays in its column: a time referred to another place wraps, never runs over its title
+_SKEL_OVER = f"""[...document.querySelectorAll('{E} [data-flowrows] .fl-row')].filter(r => {{ const w = r.querySelector('.fl-when'), b = w?.querySelector('b'), t = r.querySelector('.fl-what');
+  if (!b || !t) return false; const bw = b.getBoundingClientRect(), tw = t.getBoundingClientRect(); return b.scrollWidth > b.clientWidth + 1 || bw.right > tw.left + 1 }}).length"""
+
+
+def _skel_set(c, dur, teams, rdv, aar):
+    """The four settings of the skeleton, as the author gives them."""
+    c.page.select_option(f'{E} [data-skel] select[data-f=dur]', str(dur) if dur else '')
+    c.page.select_option(f'{E} [data-skel] select[data-f=teams]', str(teams))
+    c.page.check(f'{E} [data-skel] input[data-f=rdv][value="{1 if rdv else 0}"]')
+    c.page.check(f'{E} [data-skel] input[data-f=aar][value="{1 if aar else 0}"]')
+
+
+@case('N305', 'Missions › « Créer une mission », the SKELETON (SOG-0664): an optional first step on an empty mission — four settings (the estimated duration, the teams, '
+      'a rendezvous, an air-to-air refuelling), « Ce qui sera posé » one line per thing posed, written as the déroulé writes it; « Poser » fills the session (no file), '
+      'the déroulé opens, every line keeps to its column, no rendezvous « sans heure »; ONE « Annuler » undoes the whole skeleton and the group comes back; « Passer » '
+      'opens the Cadre; the group leaves as soon as something is written; the estimated duration is in the Cadre', 'N', tags=('missions',), designs=('standard',),
+      screens=True, phone=True, langs4=False,
+      rule='SOG-0664 (the ergonomist, 04/12/2026): « Ce qui sera posé : une ligne par chose posée, écrite par les écrivains du déroulé » ; « Un seul annuler défait tout '
+           'le squelette » ; « Après Poser, le déroulé s\'ouvre ; après Passer, le Cadre » ; Q1 (b) no « Arrivée prévue »; Q2 (a) « Équipe A »; Q3 (b)')
+def n305(c):
+    NN, NB = ' ', ' '
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-do="edcreate"]')
+    c.until(f"!!document.querySelector('{E} [data-grp=skel][data-open=\"1\"] [data-skel]')", timeout=10000, what='a new mission opens on its skeleton')
+    c.eq([c.js(f"document.querySelector('{E} [data-grp=cadre]')?.dataset.open || ''"), c.js(f"document.querySelector('{E} .ms-attab[data-tab=mission]').getAttribute('aria-selected')")],
+         ['', 'true'], 'the skeleton open on the tab « Mission », the Cadre folded under it', what='the first step')
+    c.eq(c.js(f"[...document.querySelectorAll('{E} [data-steps] > .ms-atgrp')].map(g => g.dataset.grp)[0]"), 'skel', 'the skeleton is the first group', what='order')
+    c.eq(c.js(_SKEL_LINES), ['Équipe A'], 'the settings of origin pose one team', what='« Ce qui sera posé »')
+    # without a duration: no line has a time (« heure à donner »), the contact follows the entry
+    _skel_set(c, 0, 1, True, True)
+    c.until(f"{_SKEL_LINES}.length === 4", what='four lines')
+    c.eq(c.js(_SKEL_LINES), ['Équipe A', 'heure à donner · Rendez-vous · lieu à placer', 'heure à donner · Entrée du ravitaillement · lieu à placer',
+                            'Entrée du ravitaillement + 10 · Contact avec le ravitailleur · lieu à placer'], 'without a duration: the times are to give', what='« Ce qui sera posé »')
+    # 2 h 15, two teams, a rendezvous, a refuelling: five lines, the times as the déroulé writes them; never « Arrivée prévue »
+    _skel_set(c, 135, 2, True, True)
+    want = ['Équipe A, Équipe B', f'Durée estimée{NN}: 2{NB}h{NB}15', 'H+35 · Rendez-vous · lieu à placer', 'H+60 · Entrée du ravitaillement · lieu à placer',
+            'Entrée du ravitaillement + 10 · Contact avec le ravitailleur · lieu à placer']
+    c.until(f"JSON.stringify({_SKEL_LINES}) === {json.dumps(json.dumps(want, ensure_ascii=False, separators=(',', ':')))}", timeout=8000, what='the five lines of 2 h 15')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.shot(f'N305_{c.width}_squelette.png')
+    # « Poser »: the note « Squelette posé. » (no count), the déroulé open, three lines in their columns, no rendezvous « sans heure »
+    c.tap(f'{E} [data-do="edskelpose"]')
+    c.until(f"!document.querySelector('{E} [data-grp=skel]') && !!document.querySelector('{E} [data-grp=timeline][data-open=\"1\"] [data-flowrows]')", timeout=8000,
+            what='« Poser »: the group gone, the déroulé open')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('Squelette posé.'))", what='the note « Squelette posé. »')
+    c.ok(not c.js("[...document.querySelectorAll('#fNotes .f-note')].some(n => /\\d/.test(n.textContent))"), 'the note says no count', 'a count in the note')
+    c.eq(c.js(_SKEL_WHEN), ['H+35', 'H+60', 'Entrée du ravitaillement + 10'], 'the déroulé writes the times of « Ce qui sera posé »', what='the déroulé')
+    c.eq(c.js(_SKEL_OVER), 0, 'every time stays in its column (a time referred to another place wraps)', what='overflow')
+    c.tap(f'{E} [data-do="edtodo"]')
+    c.until(f"!document.querySelector('{E} [data-edtodo]').hidden", what='« À compléter »')
+    todo = c.js(f"document.querySelector('{E} [data-edtodo]').textContent")
+    c.ok('sans heure' not in todo, 'the rendezvous to place has its time (no « sans heure »)', f'« sans heure » in « À compléter »: {todo[:300]}')
+    c.ok('Arrivée prévue' not in c.js(f"document.querySelector('{E} [data-flowrows]').textContent"), 'no line « Arrivée prévue »', 'a line « Arrivée prévue »')
+    c.tap(f'{E} [data-do="edtodo"]')
+    c.shot(f'N305_{c.width}_pose.png')
+    # ONE « Annuler » undoes the whole skeleton: the mission is empty again, the group comes back, open
+    c.tap('#fNotes .f-note [data-act]')
+    c.until(f"!!document.querySelector('{E} [data-grp=skel][data-open=\"1\"] [data-skel]')", timeout=8000, what='« Annuler »: the skeleton back')
+    c.eq([c.count(f'{E} [data-noevent]') > 0 or not c.count(f'{E} [data-flowrows] .fl-row'), c.js(_SKEL_LINES)[0]], [True, 'Équipe A, Équipe B'],
+         'the déroulé empty again, the settings kept', what='after « Annuler »')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    # the estimated duration of the Cadre: posed by the skeleton, changed in the Cadre (the same list)
+    _skel_set(c, 70, 1, False, False)
+    c.until(f"JSON.stringify({_SKEL_LINES}) === {json.dumps(json.dumps(['Équipe A', f'Durée estimée{NN}: 1{NB}h{NB}10'], ensure_ascii=False, separators=(',', ':')))}", what='a duration alone')
+    c.tap(f'{E} [data-do="edskelpose"]')
+    c.until(f"!document.querySelector('{E} [data-grp=skel]')", what='posed')
+    c.eq(c.count(f'{E} [data-flowrows] .fl-row'), 0, 'a duration alone poses nothing in the déroulé', what='the déroulé')
+    c.tap(f'{E} [data-steps] [data-step="cadre"]')
+    c.until(f"!!document.querySelector('{E} select[data-k=edest]')", what='the Cadre')
+    c.eq(c.js(f"[...document.querySelector('{E} select[data-k=edest]').options].map(o => [o.value, o.textContent])"),
+         [['', 'Sans'], ['40', f'40{NB}min'], ['70', f'1{NB}h{NB}10'], ['135', f'2{NB}h{NB}15'], ['240', f'4{NB}h'], ['390', f'6{NB}h{NB}30']], 'the list of the V2', what='the duration')
+    c.eq(c.js(f"document.querySelector('{E} select[data-k=edest]').value"), '70', 'the duration the skeleton posed, in the Cadre', what='the duration')
+    ed_leave(c)
+    # « Passer »: nothing posed, the Cadre opens; the group never comes back in this workshop
+    c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=10000, what='the Registry')
+    c.tap(f'{R} [data-do="edcreate"]')
+    c.until(f"!!document.querySelector('{E} [data-do=edskelpass]')", timeout=10000, what='the skeleton again (no memory of the session)')
+    c.eq(c.js(_SKEL_LINES), ['Équipe A'], 'a new « Créer une mission »: the settings of origin', what='settings')
+    c.tap(f'{E} [data-do="edskelpass"]')
+    c.until(f"!document.querySelector('{E} [data-grp=skel]') && !!document.querySelector('{E} [data-grp=cadre][data-open=\"1\"] select[data-k=edfam]')", what='« Passer »: the Cadre open')
+    c.tap(f'{E} [data-steps] [data-step="cadre"]')
+    c.until(f"!document.querySelector('{E} [data-grp=cadre][data-open=\"1\"]')", what='the Cadre folded')
+    c.eq(c.count(f'{E} [data-grp=skel]'), 0, 'passed, the skeleton does not come back', what='after « Passer »')
+    ed_leave(c)
+    # something written (a title): the group leaves at once, without a redraw
+    c.until(f"!!document.querySelector('{R} [data-do=edcreate]')", timeout=10000, what='the Registry')
+    c.tap(f'{R} [data-do="edcreate"]')
+    c.until(f"!!document.querySelector('{E} [data-do=edskelpass]')", timeout=10000, what='the skeleton')
+    c.tap(f'{E} [data-steps] [data-step="cadre"]')
+    c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", what='the Cadre')
+    c.page.fill(f'{E} input[data-k=edtitle]', 'Titre')
+    c.until(f"document.querySelector('{E} [data-grp=skel]')?.hidden === true", what='a title written: the skeleton leaves')
+    ed_leave(c)
+    c.js(_REG_CLEAR)
