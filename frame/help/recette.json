@@ -8023,6 +8023,28 @@
    "at": "2026-12-05T16:19:46Z"
   },
   {
+   "id": "Q-0261",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ». Après ton fix c435c8e5f (Sécurisation) : ses trois titres refusent ; encore lus : « Aerodrome ZAAB … », « ZAABX … », « ZAAB Departure use », « 2. ZAAB … ». Après ton fix c435c8e5f : les formes nommées au départ refusent ; passent encore « Aerodrome ZAAB … », « ZAABX … », « Use ZAAB … », « ZAAB Departure use », « 2. ZAAB … », et un titre entre parenthèses ou après « (see » (Q-0276).",
+   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
+   "state": "redelivered",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-05T16:19:45Z"
+  },
+  {
+   "id": "Q-0263",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Refus à tort depuis ton fix 3cfd55c2c : toute ligne qui commence à la colonne du plan sous un tableau (note, folio), une note « (1) », une prose « FRA … Flight Plan ». Après ton fix c435c8e5f : notes, folio, « (1) », prose avec verbe sont lus ; font encore refuser : un mot seul « NIL », « END » ou « ATC » dans la colonne du plan, « (a) … », « FRA Connecting Route Flight Plan ».",
+   "closes": "Un commit fix où ces lignes restent du contexte.",
+   "state": "redelivered",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-05T16:19:43Z"
+  },
+  {
    "id": "Q-0264",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ».",
