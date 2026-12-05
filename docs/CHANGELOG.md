@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_connecting_plans: preserve note scope across wrapped prose, refuse unclosed inline conditions and ambiguous/list-like closers, keep ordinary Flight Plan prose, select an expression before an internal spaced DCT token, and reject all C1 controls before line splitting or profile comparison. The path grammar and operational review needs are unchanged; invented owner counterexamples cover the corrections.
 - **Subsections published NIL beside prose: the author’s fix is taken in with his counterexamples** (AeroDB, case K1417) — nothing calls this reading, nothing changes for the pilot; what it still keeps or refuses wrongly is written in the contract.
 - Fix aip_mixed_sections: reject unsupported title-case, Unicode, colon and no-stop section headings without swallowing them into a clause. Preserve literal decimal frequencies/distances, clock values and known quantity/date continuations; only a complete 2.N. marker starts a clause. Update the missing-stop counterexample accordingly and reject C1 controls before line splitting. Invented counterexamples and exact retained-original parity cover the change; no requirement becomes operational.
 - **Connecting tables read from their columns: the author’s fix is taken in with his counterexamples** (AeroDB, case K1416) — nothing calls this reading, nothing changes for the pilot; two losses that remain are written in the contract.

@@ -39,10 +39,11 @@ def fail(reason,message):raise Refusal(reason,message)
 
 
 def _pages(texts,profile):
-    if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(ord(c)<32 or ord(c)==127 for c in profile[k]) for k in ('country','publisher')):
+    if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):
         fail('bad-values','bounded printed owner required')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','missing connecting-plan pages')
     if len(texts)>MAX_PAGES or any(len(t)>MAX_PAGE_CHARS for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','connecting-plan text bound')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','connecting-plan control character')
     raw_pages=[t.splitlines() for t in texts]
     if sum(map(len,raw_pages))>MAX_LINES:fail('too-many-objects','connecting-plan line bound')
     if any(len(line)>MAX_LINE or any(ord(c)<32 and c!='\t' or ord(c)==127 or unicodedata.category(c) in ('Cf','Cs') for c in line) for page in raw_pages for line in page):fail('bad-values','connecting-plan line value bound')
@@ -89,7 +90,7 @@ def _headers(lines):
                 m=pattern.fullmatch(compact)
                 if m:options.append((start,end,shape,m[1]))
         if len(options)>1:fail('bad-values','ambiguous connecting-plan heading')
-        if not options:fail('not-routes','connecting-plan table heading unread')
+        if not options:continue
         if options:
             if found and options[0][0]<=found[-1][1]:fail('bad-values','overlapping connecting-plan headings')
             found.append(options[0])
@@ -118,11 +119,11 @@ def _clauses(source):
 def _row(source,shape):
     if '\ufffd' in source:raise ValueError('unsupported-glyph')
     clean,clauses=_clauses(source);words=clean.split();start=None
+    candidates=[]
     for i,word in enumerate(words):
-        if word=='DCT':start=i;break
-    if start is None:
-        for i,word in enumerate(words):
-            if '-' in word:start=i-1 if word.startswith('-') else i;break
+        if word=='DCT':candidates.append(i)
+        if '-' in word:candidates.append(i-1 if word.startswith('-') else i)
+    if candidates:start=min(candidates)
     if start is None:
         if len(words)==3 and len(set(words))==1 and path.point(words[0]):start=2
         else:raise ValueError('plan-missing')
@@ -131,6 +132,19 @@ def _row(source,shape):
     if len(labels)>(1 if shape=='arrival-direct' else 2) or not all(path.point(v) for v in labels):raise ValueError('row-labels')
     expression=' '.join(words[start:]);parsed=path.read(expression)
     return {'printedLabels':labels,'expression':expression,'path':parsed,'rowClauses':clauses}
+
+
+def _balance(source,initial):
+    depth=initial
+    for index,c in enumerate(source):
+        if c=='(':depth+=1
+        elif c==')':
+            if not depth:fail('bad-values','unmatched connecting-plan parenthesis')
+            depth-=1
+            if initial and depth==0:
+                stem=source[:index].strip().lstrip('-*•–—').strip();tail=source[index+1:].strip()
+                if tail not in ('','.') or stem.isalpha() or stem.isdecimal():fail('bad-values','ambiguous connecting-plan note closure')
+    return depth
 
 
 def read(texts,profile):
@@ -152,8 +166,10 @@ def read(texts,profile):
                 if _SCOPE.match(source):fail('not-routes','unsupported connecting-plan scope heading')
                 common={'table':table,'page':page,'line':line,'source':source}
                 candidate=table is not None and (bool(_CANDIDATE.match(source)) or source.startswith('DCT '))
-                if source.startswith('(') or note_depth:
-                    note_depth=max(0,note_depth+source.count('(')-source.count(')'));candidate=False
+                depth=_balance(source,note_depth)
+                if depth and not note_depth and not source.startswith('(') and candidate:fail('bad-values','unclosed inline connecting-plan condition')
+                if source.startswith('(') or note_depth or depth:
+                    note_depth=depth;candidate=False
                 if not candidate:
                     counts['context_lines']+=1
                     if counts['context_lines']>MAX_CONTEXT:fail('too-many-objects','connecting-plan context bound')
