@@ -29,9 +29,13 @@ class CompleteCoordinates(unittest.TestCase):
     def test_datum_and_numeric_prose_remain_readable(self):
         for value in ['Datum of a model coordinate table','Datum used is WGS84','Datum:','Above 100000 ft','Item 123456.','Area N 45']:
             v=R.read([page(['ZENAA 230000S 0450000W',value,'ZENAB 230100S 0450000W'])],PROFILE);self.assertEqual(len(v['points']),2);self.assertEqual(v['stats']['unread_rows'],0);self.assertIn(value,v['points'][0]['remarks'])
-    def test_explicit_coordinate_quote_and_gen_reference_stay_notes(self):
+    def test_coordinate_quotes_stay_notes_but_external_datum_refuses(self):
         for value in ['Note cites 230000N 0300000E as an invented example.','Datum: see GEN 2.1']:
-            v=C.read([page(['ZENAA 230000S 0450000W',value,'ZENAB 230100S 0450000W'])],PROFILE);self.assertIn(value,v['rows'][0]['notes']);self.assertEqual(v['stats']['unread_rows'],0)
+            source=[page(['ZENAA 230000S 0450000W',value,'ZENAB 230100S 0450000W'])]
+            if value=='Datum: see GEN 2.1':
+                with self.assertRaises(Refusal):C.read(source,PROFILE)
+            else:
+                v=C.read(source,PROFILE);self.assertIn(value,v['rows'][0]['notes']);self.assertEqual(v['stats']['unread_rows'],0)
     def test_900_points_and_45_condition_notes_do_not_duplicate_page_context(self):
         body=[]
         for i in range(900):

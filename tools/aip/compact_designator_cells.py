@@ -48,7 +48,7 @@ def _possible(text):
     value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
     if _QUOTE.match(text):return None
     if _COORD_TEXT.search(text):return 'damaged'
-    if token.casefold() in ('below','above','after','until','before') and not re.search(r'[0-9][NSWE]|[NSWE] *[0-9]',tail,re.A):return None
+    if token.casefold() in ('below','above','before') and not re.search(r'[0-9][NSWE]|[NSWE] *[0-9]',tail,re.A):return None
     if token.rstrip(':').casefold() in ('datum','geodetic','reference','note','remark','remarks','see','for','at','enr','aip'):return None
     if re.fullmatch(r'[A-Z]{5}',token,re.A):return 'point' if value==text else 'damaged'
     if re.match(r'[0-9]{5,7}(?:[.,][0-9]{1,8})?[NSWE](?:$|[ )])',value,re.A):return 'damaged'
@@ -64,7 +64,7 @@ def _declaration(text):
     if normalized in ('WGS84','USEDISWGS84'):return 'WGS84'
     if coordinate:fail('bad-values','unsupported coordinate datum')
     if not value and text.upper().startswith(('DATUM:','GEODETIC DATUM:')):return None
-    if re.search(r'\bGEN +2[.]1\b',value,re.I|re.A) and re.match(r'^(?:see|refer|ref|reference|references)\b',value,re.I|re.A):return None
+    if re.search(r'\b(?:GEN|see|refer|ref|reference|references)\b',value,re.I|re.A):fail('bad-values','unresolved external datum reference')
     first=value.partition(' ')[0].casefold()
     if ':' not in value and first in ('of','information','details','is','are','must','described') and not (':' in text and first in ('information','details')):return None
     fail('bad-values','unsupported printed designator datum')
@@ -113,10 +113,15 @@ def _pages(texts,profile):
         for i,r in enumerate(rows[:8]):
             if folded(r['text']).startswith('aip ') or _WEF.fullmatch(r['text']):excluded.add(i)
         for i,r in enumerate(rows):
-            value=_declaration(r['text'])
+            source=r['text'];value=_declaration(source)
+            if re.fullmatch(r'(?:GEODETIC )?(?:REFERENCE )?DATUM *:',source,re.I|re.A) and i+1<len(rows):
+                following=rows[i+1]['text']
+                scalar=bool(re.fullmatch(r'[A-Z][a-z]+(?: +[0-9]{2,4})?',following,re.A)) and following not in ('Coordinates','POINTS')
+                if _DATUM_CODE.search(following) or re.match(r'(?:see|refer|ref|reference|GEN)\b',following,re.I|re.A) or scalar:
+                    value=_declaration('Datum: '+following);excluded.add(i+1)
             if value:
                 datums.add(value)
-                if not _COORD_DECL.fullmatch(r['text']):excluded.add(i)
+                if not _COORD_DECL.fullmatch(source):excluded.add(i)
         markers=[i for i,r in enumerate(rows) if r['text'] in ('1 2 3 4','1 2 3 4 5')]
         if not markers:
             if number==1:fail('no-points','first designator page needs its table')
