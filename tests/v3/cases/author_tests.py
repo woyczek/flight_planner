@@ -33,7 +33,7 @@ Rules covered
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
   * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
     the bounds of that input, the cost of a hostile line and the imports of the two modules.
-  * K1416 the author’s counterexamples of the connecting columns (his fix of 5 December).
+  * K1416 the author’s counterexamples of the connecting columns, K1417 those of the mixed subsections (his two fixes of 5 December).
   * K1412 to K1414 the author’s files of the positioned rows, of the connecting columns and of the mixed subsections (nothing registers or calls them); K1415, a case of ours, holds
     the cost of a full page and of an oversized cell, the largest input of line ends and the imports of the three modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
@@ -726,3 +726,10 @@ def ka_columns_bounds(c):
       rule='SPEC § 5 octies, « Physical connecting-table boundary and cell guards »; the author’s unittest file is taken as it is; invented data only')
 def ka_columns_edges(c):
     run(c, 'test_connecting_columns_edges.py', 8)
+
+
+@case('K1417', 'Author tests, as written: the counterexamples of the mixed subsections — a new numbered title refused whatever its letters, a wrapped line beginning with a frequency, a distance, a time or a date kept as printed, '
+      'a clause marker without its last stop kept as prose, a malformed dotted marker refused, a C1 control refused before the text is cut into lines (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      rule='SPEC § 5 octies, « Subsection headings and literal numeric prose »; the author’s unittest file is taken as it is; invented data only')
+def ka_mixed_edges(c):
+    run(c, 'test_mixed_section_edges.py', 5)
