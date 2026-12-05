@@ -43,7 +43,7 @@ def _pages(texts,profile):
         fail('bad-values','bounded printed owner required')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','missing connecting-plan pages')
     if len(texts)>MAX_PAGES or any(len(t)>MAX_PAGE_CHARS for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','connecting-plan text bound')
-    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','connecting-plan control character')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','connecting-plan control character')
     raw_pages=[t.splitlines() for t in texts]
     if sum(map(len,raw_pages))>MAX_LINES:fail('too-many-objects','connecting-plan line bound')
     if any(len(line)>MAX_LINE or any(ord(c)<32 and c!='\t' or ord(c)==127 or unicodedata.category(c) in ('Cf','Cs') for c in line) for page in raw_pages for line in page):fail('bad-values','connecting-plan line value bound')
@@ -79,10 +79,21 @@ def _pages(texts,profile):
 def identify(texts,profile):return _pages(texts,profile)[0]
 
 
+def _heading_like(source):
+    tokens=source.split()
+    if not tokens:return False
+    start=tokens[0]
+    starts=bool(re.fullmatch(r'[A-Z]{4}',start,re.A)) or start in ('SID','STAR','Departure','Arrival','FRA','Other')
+    labels=sum(t in ('Connecting','Point','Waypoint','Final','Initial','Route') for t in tokens)
+    return starts and labels>=2
+
+
 def _headers(lines):
     found=[]
     for end,(_,line) in enumerate(lines):
-        if not line.endswith('Flight Plan'):continue
+        if not line.endswith('Flight Plan'):
+            if _heading_like(line) and ('Flight' in line.split() or 'Plan' in line.split()):fail('not-routes','unsupported connecting-plan heading end')
+            continue
         options=[]
         for start in range(max(0,end-7),end+1):
             compact=''.join(v.replace(' ','') for _,v in lines[start:end+1])
@@ -90,7 +101,9 @@ def _headers(lines):
                 m=pattern.fullmatch(compact)
                 if m:options.append((start,end,shape,m[1]))
         if len(options)>1:fail('bad-values','ambiguous connecting-plan heading')
-        if not options:continue
+        if not options:
+            if any(_heading_like(' '.join(v for _,v in lines[start:end+1])) for start in range(max(0,end-7),end+1)):fail('not-routes','unsupported connecting-plan heading')
+            continue
         if options:
             if found and options[0][0]<=found[-1][1]:fail('bad-values','overlapping connecting-plan headings')
             found.append(options[0])
@@ -127,11 +140,24 @@ def _row(source,shape):
     if start is None:
         if len(words)==3 and len(set(words))==1 and path.point(words[0]):start=2
         else:raise ValueError('plan-missing')
-    if start<1:raise ValueError('row-labels')
+    if start<0 or start==0 and 'DCT' not in words:raise ValueError('row-labels')
     labels=words[:start]
     if len(labels)>(1 if shape=='arrival-direct' else 2) or not all(path.point(v) for v in labels):raise ValueError('row-labels')
     expression=' '.join(words[start:]);parsed=path.read(expression)
     return {'printedLabels':labels,'expression':expression,'path':parsed,'rowClauses':clauses}
+
+
+_LIST=re.compile(r'^(?:[-*•–—] *)?(?:[A-Za-zΑ-ω]|[0-9]{1,6})[)](?: |$)',re.A)
+
+
+def _note_line(source,initial):
+    if initial and re.fullmatch(r'[0-9]{4}[)][.;,:]?',source,re.A):return source,False
+    match=_LIST.match(source)
+    return (source[match.end():],True) if match else (source,False)
+
+
+def _plan_like(source):
+    return bool(re.match(r'^[A-Z]{2,5}(?:[ ]*[-(]| +[A-Z]{2,5}(?: |$))',source,re.A)) or source.startswith('DCT ')
 
 
 def _balance(source,initial):
@@ -141,9 +167,7 @@ def _balance(source,initial):
         elif c==')':
             if not depth:fail('bad-values','unmatched connecting-plan parenthesis')
             depth-=1
-            if initial and depth==0:
-                stem=source[:index].strip().lstrip('-*•–—').strip();tail=source[index+1:].strip()
-                if tail not in ('','.') or stem.isalpha() or stem.isdecimal():fail('bad-values','ambiguous connecting-plan note closure')
+            if initial and depth==0 and source[index+1:].strip(' .;,:'):fail('bad-values','ambiguous connecting-plan note closure')
     return depth
 
 
@@ -163,12 +187,13 @@ def read(texts,profile):
                     tables.append(budget.object({'id':table,'icao':icao,'traffic':'departure' if shape=='departure' else 'arrival','layout':shape,'page':page,'lineStart':line,'lineEnd':lines[end][0],'headerSource':[v for _,v in lines[i:end+1]],'reviewNeeds':list(REVIEW_NEEDS),'requiresReview':True}))
                 counts['unknown_glyph_rows']+='\ufffd' in source
                 if i in hidden:continue
-                if _SCOPE.match(source):fail('not-routes','unsupported connecting-plan scope heading')
                 common={'table':table,'page':page,'line':line,'source':source}
                 candidate=table is not None and (bool(_CANDIDATE.match(source)) or source.startswith('DCT '))
-                depth=_balance(source,note_depth)
-                if depth and not note_depth and not source.startswith('(') and candidate:fail('bad-values','unclosed inline connecting-plan condition')
-                if source.startswith('(') or note_depth or depth:
+                balanced,list_item=_note_line(source,note_depth)
+                depth=_balance(balanced,note_depth)
+                if note_depth and _plan_like(source) and not list_item:fail('bad-values','plan-shaped row inside unresolved note')
+                if depth and not note_depth and not source.startswith('(') and _plan_like(source):fail('bad-values','unclosed inline connecting-plan condition')
+                if source.startswith('(') or note_depth or depth or list_item:
                     note_depth=depth;candidate=False
                 if not candidate:
                     counts['context_lines']+=1
