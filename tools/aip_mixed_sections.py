@@ -32,7 +32,7 @@ def _pages(texts,profile):
     if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):fail('bad-values','mixed-section owner values')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','mixed-section texts required')
     if len(texts)>MAX_PAGES or any(len(t)>MAX_PAGE_CHARS for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','mixed-section text bound')
-    if any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','mixed-section controls')
+    if any(unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','mixed-section controls')
     raw=[t.splitlines() for t in texts]
     if sum(map(len,raw))>MAX_LINES:fail('too-many-objects','mixed-section line count')
     if any(len(line)>MAX_LINE or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c!='\t' for c in line) for p in raw for line in p):fail('bad-values','mixed-section line bound or controls')
@@ -58,20 +58,41 @@ def _pages(texts,profile):
 def identify(texts,profile):return _pages(texts,profile)[0]
 
 
-_LITERAL_UNITS={'nm','km','m','ft','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%'}|{name.casefold() for name in dates.core.MONTHS}
+_LITERAL_UNITS={'nm','km','m','ft','feet','foot','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%','degree','degrees','amsl','aircraft'}
+_MONTH_NAMES={'january','february','march','april','may','june','july','august','september','october','november','december'}|{name.casefold() for name in dates.core.MONTHS}
+_DECIMAL=re.compile(r'^[0-9]+[.][0-9]+[.]?$',re.A)
+_ROMAN_HEADING=re.compile(r'^[IVXLCDM]+[.): -](?:.*)$',re.A)
+
+
+def _literal_quantity(text):
+    words=text.split();i=0
+    while i<len(words) and words[i].isdigit():i+=1
+    if i==0 or i==len(words):return False
+    unit=words[i].rstrip('.,;').casefold()
+    if unit in _MONTH_NAMES:return i==1 and i+1<len(words) and len(words[i+1])==4 and words[i+1].isdigit()
+    return unit in _LITERAL_UNITS and not (i+1<len(words) and words[i+1].casefold()=='of')
 
 
 def _unknown_heading(text):
+    if _CLAUSE.fullmatch(text):return False
+    token,_,rest=text.partition(' ')
+    if re.fullmatch(r'[0-9]{1,2}:[0-9]{2}',token,re.A):return False
+    if _ROMAN_HEADING.fullmatch(text):return True
+    if token.startswith('2.'):
+        if token.count('.')!=1 or not _DECIMAL.fullmatch(token):return True
+        # A missing clause stop and a printed decimal are ambiguous without a unit.
+        return not rest or rest.split()[0].rstrip('.,;').casefold() not in _LITERAL_UNITS
+    if _DECIMAL.fullmatch(token):
+        return token.startswith('3.') and token.endswith('.')
     i=0
     while i<len(text) and text[i] in '0123456789':i+=1
     if i==0 or i==len(text):return False
     suffix=text[i:]
-    if suffix[0] in '.:':
-        title=suffix[1:].strip()
-        return bool(title) and not title[0].isdigit()
+    if suffix[0] in '.:)-':return not (text=='1.')
     if suffix[0]==' ':
-        unit=suffix.strip().split()[0].rstrip('.,;').casefold()
-        return unit not in _LITERAL_UNITS
+        if _literal_quantity(text):return False
+        title=suffix.strip()
+        return text[:i]=='3' or int(text[:i])<=32 and bool(title) and title[0].isupper()
     return False
 
 
@@ -95,7 +116,7 @@ def read(texts,profile):
         if section==1:continue
         match=_CLAUSE.fullmatch(text)
         token=text.split()[0]
-        if not match and token.endswith('.') and token.count('.')>1 and all(c in '0123456789.' for c in token):fail('bad-values','mixed-section malformed clause number')
+        if not match and token.startswith('2.') and token.endswith('.'):fail('bad-values','mixed-section malformed clause number')
         if match:
             number=int(match[1])
             if clause is None or number!=clause['number']:
