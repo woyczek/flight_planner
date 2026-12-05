@@ -2948,3 +2948,19 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   `instruments.js` (module.js keeps the box, the subscription and the redraw): module.js is at its ceiling of lines (I65, a ceiling
   never goes up). **F369 and F370** counted the drawings of the quote on the children of the bar; they observe its announced zone
   (`[data-res]`, the bar itself on an older tree): without it F369 measured no drawing and F370 a vacuous zero.
+- **5 Dec 2026 — the case of the track shows the track FLOWN** (SOG-0048; his answer in the recette: « La route suivie, à comparer
+  à celle du plan (toutes les sources la donnent) »; the relay's choice 1). What each source gives: X-Plane `hpath` from 1 m/s (the
+  direction of the velocity vector, true; X-Plane 11 describes its TCAS twin as « ground track in true degrees »), the GPS its
+  course over ground: both kept. Little Navmap gives a magnetic heading, IVAO (`lastTrack.heading`) and VATSIM (`heading`) the
+  heading the pilot's software sends (their feeds' documentation, not measured): the case showed the network's heading as a track.
+  For these three, the track is deduced from the two last DISTINCT positions of the same source (a round that gives the same
+  position again does not replace it: the network feed did not change), as a rhumb course (frame/lib/geo.js; over less than a few
+  NM it is the great circle's). « — » under **0.2 NM** (position noise: the frame's trail uses the same threshold for a turn) and
+  over **90 s** between them (the relay: a direct round of the network, every 60 s without a launcher, passes; a missed round
+  does not); in the module only, the frame unchanged. **Words**: « Route suivie » / « Route suivie (vraie) »,
+  « KüG » / « Kurs über Grund (rechtweisend) », « Derrota » / « Derrota verdadera », en unchanged (« track » is already over the
+  ground); the whole name keeps « vraie » so it reads in the reference of the plan. es: the plan's « rumbo verdadero » becomes
+  « derrota verdadera » in the same lot (« rumbo » is a heading; the reading line, the manual field, the unresolved route) — the
+  debt of SOG-0680 for the manuals' es pages. F407 (Little Navmap moved 0.5 NM east: « 090° », and the rule on the module's own
+  functions) and F408 (an invented IVAO feed through a route of the test browser, heading 000 sent while flying east) red on
+  a71724c0b.

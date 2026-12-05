@@ -707,13 +707,17 @@ No field, import, preview or removal here (F79).
   it says so and starts with the last quote. Then it writes `started = { at, by: 'fuel' }` (Report's engine start). A started flight
   ends with its report (Report writes `started = null` and `progress = null`) or with « Cancel the start » (a question; « No » changes
   nothing; « Yes » writes the same nulls, not removed: the write merges with the kept record) (F81). The sticky result shows « Flight started at hh:mm · for 1 h 12 » (F16 starts a flight; no case for the line of what changed).
-- **The instrument line of a started flight** (SOG-0048; case F407; `instruments.js`): at the head of the result bar, in a child of its own
+- **The instrument line of a started flight** (SOG-0048; cases F407, F408; `instruments.js`): at the head of the result bar, in a child of its own
   (`[data-inst]`) BEFORE the announced part (`[data-res]`, aria-live polite): the line is never announced, the loss is (the frame's
-  note, once). Four cases, always in this order and in their place: « Vitesse sol », « Badin », « Route vraie », « Altitude » (en GS,
-  IAS, True track, Altitude; de GS, IAS, « Rw. Kurs », Höhe; es GS, IAS, « Rumbo v. », Altitud — the short forms of the ergonomist,
-  at every width; the whole name in the title and the aria-label of the case, `role="group"`). A value not there: « — » in grey.
+  note, once). Four cases, always in this order and in their place: « Vitesse sol », « Badin », « Route suivie », « Altitude » (en GS,
+  IAS, True track, Altitude; de GS, IAS, « KüG », Höhe; es GS, IAS, « Derrota », Altitud — short at every width; the whole name in
+  the title and the aria-label of the case, `role="group"`: « Route suivie (vraie) », « Kurs über Grund (rechtweisend) », « Derrota
+  verdadera »). A value not there: « — » in grey.
   Values: speeds in the speed unit, true track on three digits (« 093° »), altitude by the level writer (`flTxt`). Badin from
-  X-Plane only, bounded 0–600 kt; true track neither from Little Navmap nor under 5 kt of ground speed. Under the cases: « Position :
+  X-Plane only, bounded 0–600 kt. The track is the track FLOWN, in degrees true, to compare with the plan's true track: X-Plane's
+  (`hpath`) and the GPS's as they give it; for Little Navmap, IVAO and VATSIM, whose `trackDeg` is a heading, deduced from the two
+  last distinct positions of the same source (`remember`, `derivedTrack`): « — » when they are less than 0.2 NM or more than 90 s
+  apart (a direct round of the network, 60 s, passes; a missed one does not); never under 5 kt of ground speed. Under the cases: « Position :
   {source} », its age from 10 s (« · il y a 12 s »), in minutes from 60 s; no fix for 2 min (the frame's `LIVE_LOST`): the four
   cases at « — » and « Position perdue depuis {n} min. ». No flight started or no fix: no line. Redrawn at each fix
   (`ctx.live.watch`) and every 5 s (the age), only when it changes. A phone lying flat (`html.f-land`): one row, each name followed
