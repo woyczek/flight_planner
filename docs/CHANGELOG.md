@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Connecting readers delivered by the author: what goes out together and what is held back is written down** (AeroDB) — records only, nothing calls these readers, nothing changes for the pilot.
 - **Connecting tables read from their columns: the author’s fix of the second headings and lost rows is taken in with his counterexamples** (AeroDB, case K1416) — nothing calls this reading, nothing changes for the pilot; the second headings reported are refused, some cases refused before are read again and ordinary pages are refused: all written in the contract.
 - Fix aip_connecting_columns: independently refuse unsupported native scope starts without relying on Flight Plan, detect orphan plans despite damaged labels crossing the plan column, and preserve ordinary aligned notes/folios/footnotes. Physical counterexamples pair closed/lost rules and near/distant title variants; retained source facts remain unchanged.
 - **Textual connecting plans: the author’s fix of the second headings is taken in with his counterexamples** (AeroDB, case K1418) — nothing calls these readings, nothing changes for the pilot; some headings refused before are read again, rows can be dropped without a count and ordinary lines are refused: all written in the contract.
