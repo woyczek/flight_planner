@@ -93,7 +93,12 @@ def _literal_quantity(text):
     words=text.split();token=words[0];rest=' '.join(words[1:]);i=0
     attached=_ATTACHED.fullmatch(token)
     if attached and _unit(attached[2]):return _tail(rest)
-    if re.fullmatch(r'[0-9]+(?:st|nd|rd|th)',token,re.A):return _tail(rest)
+    if re.fullmatch(r'[0-9]+(?:st|nd|rd|th)',token,re.A):
+        if len(words)>=3 and words[1].casefold()=='of' and words[2].casefold() in _MONTH_NAMES:
+            tail=words[3:]
+            if tail and tail[0].isdigit() and len(tail[0])==4:tail=tail[1:]
+            return _tail(' '.join(tail))
+        return _tail(rest)
     if re.fullmatch(r'[0-9]+[:/][0-9]+',token,re.A):return _tail(rest)
     if re.fullmatch(r'[0-9]+-[0-9]+',token,re.A):return bool(words[1:]) and _unit(words[1]) and _tail(' '.join(words[2:]))
     duration=re.fullmatch(r'[0-9]+-([A-Za-z]+)',token,re.A)
@@ -116,8 +121,8 @@ def _unknown_heading(text,following=''):
     if token in ('CIV','MIL','CD','MD'):
         return _caption(rest)
     if token in ('1.','2.','1)','2)','1.)','2.)'):
-        return not rest and _caption(following)
-    if re.fullmatch(r'[A-Z][.)]',token,re.A):return False
+        return _caption(rest) if rest else _caption(following)
+    if re.fullmatch(r'[A-Z][.)]',token,re.A):return _caption(rest) if rest else _caption(following)
     roman=token.rstrip('.:-')
     if _ROMAN.fullmatch(roman):
         if token in ('I','D') and not _caption(rest):return False
