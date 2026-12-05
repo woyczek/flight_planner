@@ -21,8 +21,7 @@ _START=re.compile(r'^([A-Z]{5})(?: (\*[A-Z]{2}))?(?: (.{0,400}))?$',re.A)
 _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
-_BAD_ROW=re.compile(r'[0-9]{6}(?:[.,][0-9]{1,8})?[NS]|[0-9]{7}(?:[.,][0-9]{1,8})?[EW]',re.A)
-_DATUM=re.compile(r'^(?:GEODETIC )?DATUM(?: *: *| +)(.{1,400})$',re.I|re.A)
+_DATUM=re.compile(r'^(?:GEODETIC )?DATUM(?: *: *| +)(.{0,400})$',re.I|re.A)
 _TEMPLATES=(
  'kodoveoznaceniname-codedesignatorsouradnicecoordinatesatstratneboj inatratatsrouteorotherroutefrarelevantnifrarelevancepoznamky/vyuzitiremarks/usage12345'.replace(' ',''),
  'kodoveoznaceniename-codedesignatorzemepisnesuradnicecoordinatestrateatsaleboinetrateatsrouteorotherroutepoznamkyremarks1234',
@@ -41,14 +40,24 @@ def _start(text,following):
     return None
 
 
+def _possible(text):
+    value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
+    if token.rstrip(':').casefold() in ('datum','geodetic','note','remark','remarks','see','for','at','enr','aip'):return None
+    if re.fullmatch(r'[A-Z]{5}',token,re.A):return 'point' if value==text else 'damaged'
+    if re.match(r'[0-9]{5,7}(?:[.,0-9]|[NSEW])',value,re.A):return 'damaged'
+    name=token.strip(',.;:()[]')
+    if name.isalpha() and 2<=len(name)<=12 and re.match(r'(?:[0-9]{5,7}(?:[.,0-9]|[NSEW])|[NS] ?[0-9]{2}|[EW] ?[0-9]{3})',tail,re.A):return 'damaged'
+    return None
+
+
 def _declaration(text):
     match=_DATUM.fullmatch(text)
     if not match:return None
-    value=match[1].strip()
-    explicit=':' in text or text.upper().startswith('GEODETIC ') or len(value.split())==1 or value.upper().startswith(('WGS','ED50'))
-    if not explicit:return None
-    if value.upper()!='WGS84':fail('bad-values','unsupported printed designator datum')
-    return 'WGS84'
+    value=match[1].strip().lstrip('-–—').strip()
+    if ''.join(value.upper().split())=='WGS84':return 'WGS84'
+    first=value.partition(' ')[0].rstrip(':,;').casefold()
+    if first in ('see','refer','reference','references','ref','information','details','is','are','must','described'):return None
+    fail('bad-values','unsupported printed designator datum')
 
 
 def _pages(texts,profile):
@@ -117,7 +126,7 @@ def _pages(texts,profile):
             for i,r in enumerate(rows[:start]):
                 if r['text'] in ('Datum WGS84','Datum ED50'):datums.add(r['text'].split()[1]);excluded.add(i)
         remaining=[(i,r) for i,r in enumerate(rows) if i not in excluded]
-        first=next((k for k,(_,r) in enumerate(remaining) if _start(r['text'],[v for _,v in remaining[k+1:k+2]]) or _BAD_ROW.search(r['text'])),None)
+        first=next((k for k,(_,r) in enumerate(remaining) if _start(r['text'],[v for _,v in remaining[k+1:k+2]]) or _possible(r['text'])),None)
         if first is None:fail('no-points','designator rows absent')
         if first and any(r['line']>=rows[start]['line'] for _,r in remaining[:first]):fail('bad-values','orphan continuation notes before designator rows')
         context.extend([r for i,r in enumerate(rows) if i in excluded]);context.extend(r for _,r in remaining[:first]);pages.append([r for _,r in remaining[first:]])
@@ -131,12 +140,16 @@ def identify(texts,profile):return _pages(texts,profile)[0]
 
 
 def read(texts,profile):
-    meta,pages,context,datum,empty=_pages(texts,profile);out=[];stats={'pages':len(pages),'rows':0,'wrapped_coordinates':0,'foreign_marked':0,'note_lines':0,'context_lines':len(context),'metadata_only_pages':empty}
+    meta,pages,context,datum,empty=_pages(texts,profile);out=[];stats={'pages':len(pages),'rows':0,'wrapped_coordinates':0,'foreign_marked':0,'note_lines':0,'context_lines':len(context),'metadata_only_pages':empty,'unread_rows':0}
     for page in pages:
         i=0
         while i<len(page):
             first=page[i];match=_start(first['text'],page[i+1:i+2])
-            if not match:fail('bad-values','orphan or unread designator row')
+            if not match:
+                if _possible(first['text'])!='point':fail('bad-values','orphan or unread designator row')
+                stats['unread_rows']+=1
+                if stats['rows']+stats['unread_rows']>MAX_ROWS:fail('too-many-objects','designator row bound')
+                context.append(first);i+=1;continue
             ident,marker,tail=match.groups();source=[first];coordinate=tail or '';pair=_PAIR.fullmatch(coordinate);i+=1
             while not pair and len(source)<3 and i<len(page) and not _start(page[i]['text'],page[i+1:i+2]):
                 source.append(page[i]);coordinate+=' '+page[i]['text'];coordinate=coordinate.strip();i+=1;pair=_PAIR.fullmatch(coordinate)
@@ -144,12 +157,13 @@ def read(texts,profile):
             coordinate_lines=len(source);notes=[pair[3]] if pair[3] else [];note_size=len(pair[3] or '')
             if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
             while i<len(page) and not _start(page[i]['text'],page[i+1:i+2]):
-                if _BAD_ROW.search(page[i]['text']):fail('bad-values','unread adjacent designator')
+                if _possible(page[i]['text']):break
                 note_size+=len(page[i]['text'])+bool(notes);notes.append(page[i]['text']);source.append(page[i]);i+=1
                 if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
             stats['rows']+=1;stats['wrapped_coordinates']+=coordinate_lines>1;stats['foreign_marked']+=bool(marker);stats['note_lines']+=len(notes)
-            if stats['rows']>MAX_ROWS:fail('too-many-objects','designator row bound')
+            if stats['rows']+stats['unread_rows']>MAX_ROWS:fail('too-many-objects','designator row bound')
             out.append({'id':ident,'latitude':pair[1],'longitude':pair[2],'marker':marker,'notes':notes,'source':source,'page':first['page']})
+    context.sort(key=lambda r:(r['page'],r['line']));stats['context_lines']=len(context)
     try:
         budget=Budget(MAX_OUTPUT_CHARS);return budget.finish(budget.object({'identification':meta,'rows':out,'context':context,'printedDatum':datum,'stats':stats}))
     except ValueError:fail('too-many-objects','designator raw output bound')
