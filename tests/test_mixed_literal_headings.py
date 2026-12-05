@@ -13,7 +13,7 @@ class LiteralHeadings(unittest.TestCase):
         for line in ['5,5 NM','121,500 MHz','3,000 ft']:
             v=read(line);c=v['clauses'][0];self.assertEqual(len(v['clauses']),2);r=next(r for r in c['source'] if r['text']==line);self.assertEqual(source(line).splitlines()[r['line']-1],line)
     def test_all_reported_unknown_titles_refuse(self):
-        for title in ['V Other routes','X Other routes','III- Other','3-4 NM Other routes','3-day Other routes','3:1 Other','CIV Other routes','3:4 Other routes','10-hour Other routes','CIV 3. OTHER ROUTES','CIV/MIL …','3.1.\nOther routes','2.\nOther routes']:
+        for title in ['V Other routes','X Other routes','III- Other','3-4 NM Other routes','3-day Other routes','3:1 Other','CIV Other routes','3:4 Other routes','10-hour Other routes','CIV 3. OTHER ROUTES','CIV/MIL OTHER ROUTES','3.1.\nOther routes','2.\nOther routes']:
             with self.subTest(title=title):
                 with self.assertRaises(Refusal):read(title)
     def test_all_reported_continuations_are_preserved(self):

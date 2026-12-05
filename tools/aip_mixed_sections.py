@@ -63,28 +63,32 @@ _MONTH_NAMES={'january','february','march','april','may','june','july','august',
 _NUMBER=re.compile(r'^[0-9]+(?:[.,][0-9]+)?$',re.A)
 _DECIMAL=re.compile(r'^[0-9]+[.,][0-9]+[.]?$',re.A)
 _ATTACHED=re.compile(r'^([0-9]+(?:[.,][0-9]+)?)([A-Za-z°%]+)$',re.A)
-_ROMAN=re.compile(r'^(?=.)M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$',re.A)
 _PROSE_START={'a','an','the','this','that','these','those','see','for','if','when','where','with','only','each','note','remark'}
-_PROSE_VERBS={'is','are','was','were','may','must','shall','should','can','will','apply','applies','require','requires','describe','describes'}
 
 
 def _unit(word):return word.rstrip('.,;').casefold() in _LITERAL_UNITS
 
 
 def _caption(text):
-    value=text.lstrip('0123456789.():/- ')
+    if _CLAUSE.fullmatch(text):return False
+    value=text.lstrip('0123456789.():/ ')
+    if value.startswith(('-', '–','—','•','*')):return True
+    value=value.lstrip('«»[]{}"\' ')
     words=value.split()
+    while words and words[0].strip('.,:;()').casefold() in ('the','le','la','les','der','die','das','den'):words=words[1:]
     if not words:return False
     first=words[0].strip('.,:;()').casefold()
-    if first in ('other','route','routes','section','description'):return True
-    if first in _PROSE_START or _unit(words[0]):return False
-    if set(w.casefold().strip('.,;') for w in words)&_PROSE_VERBS:return False
+    if first in ('other','route','routes','section','description','sonstige','strecken','autres'):return True
+    if first in _PROSE_START:return False
     return words[0][0].isupper() and any(c.isalpha() for c in words[0])
 
 
 def _tail(text):
     words=text.split()
     if words and words[0].casefold()=='of':return False
+    value=' '.join(words)
+    if re.fullmatch(r'(?:AGL|AMSL|MSL|ASL|UTC)',value,re.I|re.A):return True
+    if re.match(r'^(?:NORTH|SOUTH|EAST|WEST|NORTHEAST|NORTHWEST|SOUTHEAST|SOUTHWEST) +OF(?: |$)',value,re.I|re.A):return True
     if words and _unit(words[0]):words=words[1:]
     return not _caption(' '.join(words))
 
@@ -115,31 +119,32 @@ def _literal_quantity(text):
 
 def _unknown_heading(text,following=''):
     if _CLAUSE.fullmatch(text):return False
+    stripped=text.lstrip('-*•–— ');bullet=stripped!=text;text=stripped
+    if not text:return _caption(following)
     token,_,rest=text.partition(' ')
-    if re.match(r'^(?:section +[0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
-    if token=='CIV/MIL':return True
-    if token in ('CIV','MIL','CD','MD'):
-        return _caption(rest)
-    if token in ('1.','2.','1)','2)','1.)','2.)'):
+    if re.match(r'^(?:(?:section|part|chapter) +[0-9]|ENR +3[.][0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
+    if token.upper() in ('CIV','MIL','CIV/MIL','CD','MD','LIM'):return _caption(rest)
+    if token.upper()=='M' and rest and _NUMBER.fullmatch(rest.split()[0]):return not _tail(' '.join(rest.split()[1:]))
+    if token in ('1.','2.','1)','2)','1.)','2.)') or re.fullmatch(r'[A-Za-z][.)]',token,re.A):
         return _caption(rest) if rest else _caption(following)
-    if re.fullmatch(r'[A-Z][.)]',token,re.A):return _caption(rest) if rest else _caption(following)
-    roman=token.rstrip('.:-')
-    if _ROMAN.fullmatch(roman):
-        if token in ('I','D') and not _caption(rest):return False
+    roman=token.rstrip('.:-/').upper()
+    if re.fullmatch(r'[IVXLCDM]{1,16}(?:/[IVXLCDM]{1,16})?',roman,re.A) and (token.isupper() or rest or any(c in '.:-/)' for c in token)):
+        prose=rest[2:] if token=='D' and rest.startswith('- ') else rest
+        if token in ('I','D') and not _caption(prose):return False
         return True
-    if token.startswith('2.'):
+    if re.fullmatch(r'[IVXLCDMivxlcdm]+[)]',token,re.A):return _caption(rest) if rest else True
+    if token.startswith(('2.','2,')):
         value=_ATTACHED.fullmatch(token)
         if value:return not _literal_quantity(text)
         if not _NUMBER.fullmatch(token) or not rest:return True
-        unit=rest.split()[0]
-        if unit.casefold() in ('hours','aircraft') and unit!=unit.lower() and unit!=unit.upper():return True
+        if rest.split()[0].istitle():return True
         return not _literal_quantity(text)
     if _DECIMAL.fullmatch(token):
         if token.endswith('.') and not rest:return _caption(following)
         if token.startswith('3.') and token.endswith('.'):return True
         return not _tail(rest)
     if token[0].isdigit():return not _literal_quantity(text)
-    return token.casefold() in ('other','route','routes','section','description')
+    return bullet and _caption(text)
 
 
 def read(texts,profile):
