@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Connecting flight plans: the author’s reading of the printed tables is taken in with its bounds held by a case of ours** (AeroDB, cases K1409 to K1411) — nothing calls it, nothing changes for the pilot.
 - Add pure supplemental FRA connecting-table reading and a reusable printed flight-plan syntax helper. Preserve published airport headers, ordered point/airway/DCT references, inline clauses, source context and named unread rows without inventing metric airway legs or permissions. Fixed review needs expose unresolved column/merged-condition scope and geographic/operational qualification. Invented tests prove exact contracts, scope boundaries and actual resource limits; no source profile, normal caller, registry, base or engine is changed.
 - **My flights: leaving the screen while it loads no longer raises a JavaScript error** (case G24; `modules/flightlog/module.js`): after
   each of its reads, and when IVAO or VATSIM answers, a screen already left stops there; left during its very first read, it no longer

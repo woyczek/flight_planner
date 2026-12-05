@@ -5321,3 +5321,11 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
   The answers themselves are not kept. A refused reading writes nothing.
 - **K131 is tightened** (no new number): invented answers replace both web handlers of the opener, and the ways of reaching a host raise, so the case cannot send a request even if the tool regressed.
 - The launcher’s own reading of the NASR is unchanged. **Not measured**: no request was sent; the publisher’s redirects, if any, were not seen.
+
+## 5 December 2026 — the author’s connecting-flight-plan reading is taken in, branched nowhere (cases K1409, K1410, K1411)
+
+- `tools/aip_connecting_path.py` and `tools/aip_connecting_plans.py`, their invented fixtures and his two test files, byte for byte, with his two SPEC sections. His two working documents under `docs/technique/EAIP_*` wait for the documentation commit.
+- **Nothing registers or calls them**: they sit outside `tools/aip/readers/`, no profile, no verb, no base. They give references printed by a page, never an airway leg.
+- **K1411 is ours**: the input bounds, five hostile lines of 400 characters over eight pages, and the imports of the two modules. Red before this lot: the modules did not exist.
+- **Measured by direct calls on invented text**: a hostile line costs under 0.1 ms; the dearest whole reading tried ends in about 5 s; a refused input of 8,000,000 characters of very short lines takes up to 140 MB, because the lines are counted after every page is split.
+- **Five edges** are written under his SPEC sections and given to the author; the code is not touched.
