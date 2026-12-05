@@ -161,6 +161,7 @@ RULES = [
     ('tests/test_compact_designators.py', ['K1419'], 'Author tests taken as they are'),
     ('tests/test_designator_scope.py', ['K1419'], 'Author tests taken as they are'),
     ('tests/test_point_row_accounting.py', ['K1419'], 'Author tests taken as they are'),
+    ('tests/test_complete_coordinate_guards.py', ['K1419'], 'Author tests taken as they are'),
     ('tests/test_indexed_point_sections.py', ['K1420'], 'Author tests taken as they are'),
     ('tests/designator_fixtures.py', ['K1419', 'K1420'], 'Invented pages built by the author for the compact points'),
     ('tests/indexed_points_fixtures.py', ['K1419', 'K1420'], 'Invented collections built by the author'),
