@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-04",
+  "at": "2026-12-05",
   "tests": 525,
   "verdicts": 315
  },
@@ -7921,6 +7921,46 @@
    "closes": "Un commit fix qui borne aussi ce libellé, par exemple [^>]{0,256}>([^<]{0,400})< (0,3 s sur la même page), ou qui refuse une remarque trop longue plutôt que de la perdre : à toi de choisir.",
    "state": "todo",
    "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
+  },
+  {
+   "id": "Q-0225",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Une parenthèse ouverte au milieu d'une rangée et fermée plus bas laisse cette rangée non lue, mais les lignes entre les deux sont lues comme des plans, sans condition.",
+   "closes": "Un commit fix où les lignes comprises dans la parenthèse ne sont jamais lues comme des plans (ou la rangée entière est refusée).",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0226",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Dans une note ouverte par « ( », une ligne « a) … » referme la note trop tôt ; les rangées suivantes de la note sont lues comme des plans.",
+   "closes": "Un commit fix où « a) », « b) »… dans une note ne la referment pas.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0227",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Toute ligne qui finit par « Flight Plan » est prise pour une fin d'en-tête : une phrase de prose ainsi terminée fait refuser toute la lecture (not-routes).",
+   "closes": "Un commit fix qui reconnaît l'en-tête par sa forme complète, pas par sa seule fin.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0228",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Une liaison DCT imprimée avec une espace de chaque côté (« A - DCT - B », ou « - DCT » en fin) laisse la rangée non lue (row-labels), alors que aip_connecting_path.read lit la même expression.",
+   "closes": "Un commit fix où les deux fichiers lisent la même forme de DCT.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0229",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Les caractères de contrôle C1 (U+0080 à U+009F ; U+0085 coupe la ligne) passent le filtre des lignes et des mots du profil et restent dans les faits ; les lecteurs AIXM refusent la catégorie Cc.",
+   "closes": "Un commit fix qui refuse la catégorie Cc comme les lecteurs AIXM.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
  ],
  "paths": {
