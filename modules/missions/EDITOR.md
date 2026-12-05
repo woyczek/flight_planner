@@ -220,7 +220,8 @@ field of the Récit, the first real click on a step's pill is lost — the pills
 
 The screen of `editor_view.js` (its rules in `AT_STYLE`, its texts `at…` in `editor_texts.js`):
 
-- **the map** (`edMapHtml`): the sketch of the places as it was (`thumbHtml`, bounded to 320 px of height), no tool — folded behind
+- **the map** (`edMapHtml`): the sketch of the places as it was (`thumbHtml`, which reads the places; the drawing itself, a pure function of
+  the placed points, is `thumbSvg` of `editor_thumb.js` since 05/12, case I65; bounded to 320 px of height), no tool — folded behind
   the button « Carte de la mission » when the module is narrower than 850 px, always shown beyond;
 - **the unfolding** (`edFlowHtml`): « Au départ », then the drawers of the file read by `readMission` (`frame/lib/mission.js`), said
   by their rank and their title with the word of their key — shown, never written: the file's `phases` are kept as they are (the rule
@@ -1705,7 +1706,7 @@ replaces the choice in place of SOG-0467 (`edKindsHtml`, `edBricksHtml` and the 
 
 ### 7 duosexagies. The skeleton: an optional first step of « Créer une mission » (04 Dec 2026; SOG-0664; mock-up `maquette/` « SOG-0664 », direction validated by the ergonomist on 04/12; noreg N305, and the cases that create a mission, which pass it)
 
-- **When.** Only at « Créer une mission », while the mission is EMPTY: its document is the one of the opening (`edSkelOn`: nothing written —
+- **When.** Only at « Créer une mission », while the mission is EMPTY: its document is the one of the opening (`on`, `editor_skel_view.js`: nothing written —
   no skeleton posed, no field typed, no model chosen), never at « Modifier », « Dupliquer » nor on a resumed draft. A new mission opens on
   it: the group « Squelette » first of the steps, open, on the tab « Mission »; the Cadre folded under it. No memory of the session: every
   « Créer une mission » offers it again (Q3 (b)).
@@ -1740,6 +1741,9 @@ replaces the choice in place of SOG-0467 (`edKindsHtml`, `edBricksHtml` and the 
   « sans heure » although its event had a time (`rdvWithoutTime`: the reader does not read such a mission; it is read under provisional
   values that nothing writes); a time referred to another place (« Entrée du ravitaillement + 10 ») ran over its title at 390 and 1280
   (`.fl-when > b` wraps in its column).
+- **The files**: `skeleton.js`, the pure calculation (`pose`, `says`, `settingsOf`, `DURATIONS`); `editor_skel_view.js`, the group, its
+  settings, « Poser » / « Passer » and the note, out of `editor_view.js` on 05/12 (case I65: its ceiling never goes up) — it borrows the
+  gestures of the workshop as `h = { doc, draw, state, clear }`, the pattern of the déroulé (`editor_flow_view.js`).
 - **Out of this lot**: the automatic choice of the aircraft, the teams on the ground, the second theatre, the coordinated exercise.
 
 ### 8. What is NOT ported
