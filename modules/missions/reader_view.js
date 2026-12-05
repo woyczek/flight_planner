@@ -110,8 +110,10 @@ const STYLE = `[data-module="missions"] .ms-sheet[data-reading]{display:block}
 [data-reader] .rd-page dd{margin:0;overflow-wrap:anywhere}
 [data-reader] .rd-links{display:flex;flex-wrap:wrap;gap:6px 16px}
 [data-reader] .rd-nobr{white-space:nowrap}
-[data-reader] .rd-page .rd-mates{margin:0;padding:0;list-style:none}
-[data-reader] .rd-mates>li{white-space:nowrap} /* un équipier ne se coupe jamais dans son indicatif */
+[data-reader] .rd-mate{white-space:nowrap} /* SOG-0442 : les équipiers à la suite, séparés par des virgules ; un équipier ne se coupe jamais */
+[data-reader] .f-btn,[data-reader] .f-linkbtn{white-space:nowrap} /* SOG-0442 (l'ergonome, 05/12) : un libellé de bouton ne passe jamais à la ligne */
+[data-reader] .rd-page dd.rd-rowbtn{grid-column:2}
+@media (max-width: 600px){[data-reader] .rd-page dd.rd-rowbtn{grid-column:1/-1}[data-reader] .rd-page dd.rd-rowbtn>.f-btn{display:flex;width:100%;box-sizing:border-box}} /* à 390 : « Préparer ce convoyage » prend la rangée */
 [data-reader] .rd-changed{margin:0;font-weight:600}
 [data-reader] .rd-foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;gap:12px;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-reader] .rd-pager{display:flex;align-items:center;justify-content:center;gap:14px}
@@ -242,9 +244,12 @@ const standbyText = (sb, ad) => [ad, sb.endAt ? tt(TX.standbyFromTo, {
 }), sb.noticeMin != null ? tt(TX.standbyNotice, {
   n: sb.noticeMin
 }) : ''].filter(Boolean).join(', ');
-const ferryHtml = f => `${esc([`${f.from} → ${f.to}`, f.takeoff ? tt(TX.ferryOff, { t: fmtDayZ(f.takeoff) }) : ''].filter(Boolean).join(', '))}` +
-  (A.o.hrefs?.ferry ? `<br><a class="f-btn" data-rd-prepare-ferry href="${esc(A.o.hrefs.ferry)}">${esc(tt(TX.prepareFerry))}</a>` : '');
-const matesHtml = m => m.list.length ? `<ul class="rd-mates" data-rd-mates>${m.list.map(x => `<li>${esc(x.callsign ? `${x.pilot} (${x.callsign})` : x.pilot)}</li>`).join('')}${m.more ? `<li data-rd-more>${esc(m.more === 1 ? tt(TX.moreOne) : tt(TX.moreMany, { n: m.more }))}</li>` : ''}</ul>` : '';
+const ferryHtml = f => esc([`${f.from} → ${f.to}`, f.takeoff ? tt(TX.ferryOff, {
+  t: fmtDayZ(f.takeoff)
+}) : ''].filter(Boolean).join(', '));
+/** « Préparer ce convoyage » : sa rangée sous le convoyage (la colonne des valeurs ; toute la rangée à 390). */
+const ferryBtn = () => A.o.hrefs?.ferry ? `<dd class="rd-rowbtn"><a class="f-btn" data-rd-prepare-ferry href="${esc(A.o.hrefs.ferry)}">${esc(tt(TX.prepareFerry))}</a></dd>` : '';
+const matesHtml = m => m.list.length ? `<span data-rd-mates>${m.list.map(x => `<span class="rd-mate" data-rd-mate>${esc(x.callsign ? `${x.pilot} (${x.callsign})` : x.pilot)}</span>`).join(', ')}${m.more ? ` <span class="rd-mate" data-rd-more>${esc(m.more === 1 ? tt(TX.moreOne) : tt(TX.moreMany, { n: m.more }))}</span>` : ''}</span>` : '';
 /** Un nombre écrit dans la langue du cadre (« 1 500 »). */
 const num = n => {
   try {
@@ -257,7 +262,7 @@ const num = n => {
 /** Le corps d'une page (voir reader.js pour ce qu'elle porte). Tout texte de la mission passe par esc. */
 function bodyHtml(p) {
   if (p.kind === 'order') return `<span class="rd-kick">${esc(tt(TX.kOrder))}</span><h3>${esc(p.title)}</h3>
-    <dl>${dl(TX.mission, p.mission.join(' · '))}${dl(TX.pilot, p.pilot.join(' · '))}${dl(TX.callsign, p.callsign)}${dlh(TX.aircraft, p.registration ? `<span class="rd-nobr">${esc(p.registration)}</span>${p.assignedType || p.aircraft.length ? ` · ${esc(p.assignedType || p.aircraft.join(', '))}` : ''}` : esc(p.aircraft.join(', ')))}${p.standby ? `<dt>${esc(tt(TX.standby))}</dt><dd data-rd-standby>${esc(standbyText(p.standby, p.takeoff ? '' : p.assignedFrom || p.departure))}</dd>` : ''}${p.ferryLeg ? `<dt>${esc(tt(TX.ferryLeg))}</dt><dd data-rd-ferry>${ferryHtml(p.ferryLeg)}</dd>` : ''}${p.takeoff ? dl(TX.takeoff, [fmtDayZ(p.takeoff), p.departure].filter(Boolean).join(', ')) : dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dlh(TX.mates, matesHtml(p.mates))}</dl>
+    <dl>${dl(TX.mission, p.mission.join(' · '))}${dl(TX.pilot, p.pilot.join(' · '))}${dl(TX.callsign, p.callsign)}${dlh(TX.aircraft, p.registration ? `<span class="rd-nobr">${esc(p.registration)}</span>${p.assignedType || p.aircraft.length ? ` · ${esc(p.assignedType || p.aircraft.join(', '))}` : ''}` : esc(p.aircraft.join(', ')))}${p.standby ? `<dt>${esc(tt(TX.standby))}</dt><dd data-rd-standby>${esc(standbyText(p.standby, p.takeoff ? '' : p.assignedFrom || p.departure))}</dd>` : ''}${p.ferryLeg ? `<dt>${esc(tt(TX.ferryLeg))}</dt><dd data-rd-ferry>${ferryHtml(p.ferryLeg)}</dd>${ferryBtn()}` : ''}${p.takeoff ? dl(TX.takeoff, [fmtDayZ(p.takeoff), p.departure].filter(Boolean).join(', ')) : dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dlh(TX.mates, matesHtml(p.mates))}</dl>
     ${p.summary ? `<p data-rd-summary>${esc(p.summary)}</p>` : ''}`;
   if (p.kind === 'brief') return `<span class="rd-kick">${esc(tt(TX.kBrief))}</span>
     ${p.details.map(x => `<p>${esc(x)}</p>`).join('')}${p.notes.length ? `<ul>${p.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

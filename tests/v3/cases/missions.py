@@ -18093,7 +18093,15 @@ def n304(c):
     c.ok(all(norm(w) in t for w in ('Indicatif', 'VAUTOUR11', 'F-ZZAC · RFAL', 'Astreinte', 'LFSO, du', 'décollage sous 15 min', 'Convoyage avant la mission',
                                     'LFBM → LFSO', 'Équipiers', 'QUA', 'VIX (VAUTOUR13)', 'et 2 autres')) and 'Décollage' not in t, t,
          'the order: the callsign, the aircraft, the stand-by (no « Décollage »), the ferry flight, eight crew mates then « et 2 autres »')
-    c.eq([c.count(f'{RD} [data-rd-mates] li'), c.js(f"document.querySelector('{RD} [data-rd-prepare-ferry]')?.getAttribute('href')")],
-         [9, '#fuel?mission=X-905A&as=ferry'], 'eight mates and « et 2 autres »; the ferry flight has its own gesture in the reader', what='mates, ferry')
+    c.eq([c.count(f'{RD} [data-rd-mates] [data-rd-mate]'), c.count(f'{RD} [data-rd-mates] [data-rd-more]'), c.js(f"document.querySelector('{RD} [data-rd-prepare-ferry]')?.getAttribute('href')")],
+         [8, 1, '#fuel?mission=X-905A&as=ferry'], 'eight mates and « et 2 autres »; the ferry flight has its own gesture in the reader', what='mates, ferry')
+    # the ergonomist, 05/12: the mates in a row, separated by commas, never cut; one departure per page, mine (Fuel opens on it); a button never wraps
+    c.ok(norm('QUA, VIX (VAUTOUR13), KOR (VAUTOUR14), AAB,') in norm(c.text(f'{RD} [data-rd-mates]')) and norm(c.text(f'{RD} [data-rd-mates]')).endswith(norm('AAF et 2 autres')),
+         c.text(f'{RD} [data-rd-mates]'), 'the mates in a row: « QUA, VIX (VAUTOUR13), …, AAF et 2 autres »')
+    c.eq(c.js(f"[...document.querySelectorAll('{RD} [data-rd-mate]')].filter(e => e.getClientRects().length > 1).length"), 0, 'a mate is never cut', what='mates')
+    c.eq(c.js(f"(() => {{ const d = [...document.querySelectorAll('{RD} [data-rd-page=\"order\"] dt')].filter(e => ['Départ', 'Décollage'].includes(e.textContent.trim())); return d.map(e => e.nextElementSibling.textContent.trim()) }})()"),
+         ['LFSO'], 'one departure on the order page: the one of my assignment', what='departure')
+    c.eq(c.js(f"(e => {{ const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size }})(document.querySelector('{RD} [data-rd-prepare-ferry]'))"),
+         1, '« Préparer ce convoyage » on one line (the lines of its text)', what='the button')
     c.shot(f'N304_{c.design}_{c.width}_{c.lang}_order.png')
     c.js(_DW_CLEAR)

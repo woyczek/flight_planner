@@ -52,6 +52,9 @@ export function pagesOf(view, {
     name = p => plain(p) ? text(p.name, 120) : '',
     l = plain(line) ? line : null,
     departure = name(view.origin) || text(l?.departure, 60),
+    // SOG-0442 (l'ergonome, 05/12) : UN départ par page — sur l'ordre, celui de mon affectation quand elle en donne un (Carburant ouvre
+    // dessus), sinon celui de la mission
+    orderFrom = text(l?.departure, 60) || departure,
     arrival = name(view.destination);
   // 1 l'ordre de mission
   pages.push({
@@ -82,7 +85,7 @@ export function pagesOf(view, {
       })).filter(m => m.pilot),
       more: Number.isInteger(l?.mates?.more) && l.mates.more > 0 ? l.mates.more : 0
     },
-    departure,
+    departure: orderFrom,
     arrival,
     aircraft: [...new Set([...(Array.isArray(view.aircraft) ? view.aircraft : []).slice(0, 12).map(a => text(a?.type, 20)), text(l
       ?.type, 20)].filter(Boolean))],

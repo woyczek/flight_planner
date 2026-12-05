@@ -62,6 +62,8 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-assignedbox{margin:0 0 12px} /* SOG-0114 (A) : « Mes missions affectées », en tête */
 [data-module="missions"] .ms-asshead{font-size:1rem;margin:4px 0 8px}
 [data-module="missions"] .ms-assigned>span>small{display:block;margin-top:2px}
+/* SOG-0442 (l'ergonome, 05/12) : sur une liste étroite, le bouton passe SOUS son texte, qui reprend toute la largeur */
+@container (max-width: 559px){[data-module="missions"] .ms-assigned{grid-template-columns:minmax(0,1fr)}[data-module="missions"] .ms-assigned>.f-btn{justify-self:start}}
 [data-module="missions"] .ms-meets{display:block}
 /* SOG-0442 : la marque de lecture, courte, et une immatriculation ne se coupent jamais (« F- » puis « ZZAD » : non) */
 [data-module="missions"] .ms-nobr{white-space:nowrap}
