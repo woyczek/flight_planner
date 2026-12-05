@@ -129,3 +129,11 @@ Memory of the V3 flightlog module: every choice, dated, with its reason. Chat hi
   the 56 px rail to the 210 px bar at 1 100 px of window, and the module falls from 1 010 to 858 px — the wide layout of the list went away just as the
   window grew, as in Missions). 850 px is the frame's `.f-cols` threshold and Missions' since f71672620; once the module reaches it,
   growing the window keeps it. L135 (A191's rule on this module; red before: 900 lost at 1 100 px).
+- **5 December 2026 — leaving « Mes vols » while it loads** (found by A437, unstable under load; older than that train): « TypeError:
+  Cannot read properties of null (reading 'ctx') ». `network()` read `S.ctx` again after `await S.ctx.data.get(NET)` although `unmount`
+  had set `S` to null; the same held after the other reads of the loading (the started flight, each report, the airlines, the answer
+  of IVAO / VATSIM). Rule: a function keeps the visit it started in (`const s = S`) and, after each wait, stops when `S` is no longer
+  `s` — that also covers a screen left and opened again, where `S` is another visit. A mount left during its first read now writes
+  nothing and watches nothing (it used to build on the detached element and keep its two watches for ever). A page of IVAO sessions
+  that has not been asked yet is not asked once the screen is left; nothing is kept from an unfinished network read. G24 (red before at
+  six moments); nothing changes on the screen.
