@@ -7925,46 +7925,6 @@
    "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo."
   },
   {
-   "id": "Q-0225",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Une parenthèse ouverte au milieu d'une rangée et fermée plus bas laisse cette rangée non lue, mais les lignes entre les deux sont lues comme des plans, sans condition.",
-   "closes": "Un commit fix où les lignes comprises dans la parenthèse ne sont jamais lues comme des plans (ou la rangée entière est refusée).",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0226",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Dans une note ouverte par « ( », une ligne « a) … » referme la note trop tôt ; les rangées suivantes de la note sont lues comme des plans.",
-   "closes": "Un commit fix où « a) », « b) »… dans une note ne la referment pas.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0227",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Toute ligne qui finit par « Flight Plan » est prise pour une fin d'en-tête : une phrase de prose ainsi terminée fait refuser toute la lecture (not-routes).",
-   "closes": "Un commit fix qui reconnaît l'en-tête par sa forme complète, pas par sa seule fin.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0228",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Une liaison DCT imprimée avec une espace de chaque côté (« A - DCT - B », ou « - DCT » en fin) laisse la rangée non lue (row-labels), alors que aip_connecting_path.read lit la même expression.",
-   "closes": "Un commit fix où les deux fichiers lisent la même forme de DCT.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
-   "id": "Q-0229",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "Les caractères de contrôle C1 (U+0080 à U+009F ; U+0085 coupe la ligne) passent le filtre des lignes et des mots du profil et restent dans les faits ; les lecteurs AIXM refusent la catégorie Cc.",
-   "closes": "Un commit fix qui refuse la catégorie Cc comme les lecteurs AIXM.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
-  },
-  {
    "id": "Q-0236",
    "file": "tools/aip_connecting_columns.py",
    "question": "Depuis ton fix 0352cfc93 : un titre dont la première ligne ne porte que les codes OACI (libellés repliés dessous, permis sur quatre lignes par la SPEC) n'est plus lu. Seul sur la page, il est refusé ; avec un autre titre sur la page, la lecture rend 1 tableau et 3 plans au lieu de 2 et 6, et l'autre tableau passe en contexte sans refus.",
@@ -8017,6 +7977,46 @@
    "file": "tools/aip_mixed_sections.py",
    "question": "Depuis ton fix 6da6f1c61 : une ligne de suite qui commence par un entier suivi d'un mot hors de ta liste fait refuser toute la lecture (avant : gardée) — « 5000 feet », « 90 degrees », « 1000 AMSL », « 2 aircraft », « 10 000 FT », « 26 June 2030 » (seuls JAN à DEC sont connus, la SPEC dit « noms de mois publiés »), « 1. » en première ligne d'une liste.",
    "closes": "Un commit fix où ces lignes de suite sont gardées.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0244",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 528fae916 : un second titre non pris en charge dont aucune ligne ne commence par un code OACI suivi de SID, Departure, Arrival, STAR, Initial ou FRA (« ZBBB Dep. Route Final Waypoint … », un titre replié avec un mot mal imprimé, un titre qui commence par « SID ») n'arrête plus la lecture : tous les plans dessous reçoivent l'aéroport du tableau du dessus. Avant : refus. Ta SPEC dit que ce cas refuse encore.",
+   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0245",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Depuis ton fix 528fae916 : une liste hors parenthèses (« a) … », « 1) … ») fait refuser toute la lecture (avant : lue).",
+   "closes": "Un commit fix où une liste hors parenthèses reste du contexte.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0246",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Depuis ton fix 528fae916 : une note repliée dont la dernière ligne est un seul mot ou une année, ou dont la parenthèse fermante est suivie d'autre chose qu'un point (« ); »), et une ligne qui commence par un mot en capitales (« ATC may (when … ») dont la parenthèse ferme plus bas, font refuser toute la lecture (avant : lues).",
+   "closes": "Un commit fix où ces notes se lisent comme avant.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0247",
+   "file": "tools/aip_connecting_plans.py",
+   "question": "Une rangée DCT espacée sans libellé devant (« ZENAA - DCT - ZENAC ») reste non lue (row-labels), alors que aip_connecting_path.read lit la même expression.",
+   "closes": "Un commit fix où les deux fichiers lisent la même forme de DCT, avec ou sans libellé.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0248",
+   "file": "tools/aip_connecting_plans.py et tools/aip_mixed_sections.py",
+   "question": "U+2028 et U+2029 (séparateurs de ligne et de paragraphe) coupent toujours une ligne sans refus, alors que ta SPEC dit la limite indépendante du vocabulaire de splitlines.",
+   "closes": "Un commit fix qui les refuse comme les autres séparateurs non pris en charge.",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
