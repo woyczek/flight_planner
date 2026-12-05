@@ -7904,17 +7904,6 @@
  ],
  "readers": [
   {
-   "id": "Q-0205",
-   "file": "frame/aerodb/sources/hungarocontrol.json",
-   "question": "frame/aerodb/sources/hungarocontrol.json : le profil lit LH_ENR_4_4_1_en.pdf, que la table des références ne nommait pas. La ligne a été ajoutée d'après le profil. Si l'atlas des sources ne nomme pas cet original, sa prochaine régénération la retire et un cas redevient rouge.",
-   "closes": "Une régénération de ta main garde la ligne de LH_ENR_4_4_1_en.pdf dans la table des références.",
-   "state": "taken",
-   "blocks": "Rien aujourd'hui ; ta prochaine régénération de la table des références.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-04T21:03:06Z"
-  },
-  {
    "id": "Q-0221",
    "file": "tools/airnav_eaip.py (parse_enr44)",
    "question": "Ta correction f8723d6d7 borne LAT et LONG. Il reste le libellé de remarque de parse_enr44 (ligne 92) : quand chaque class=\"Designated-point\" est suivi de « > » sans « < » dans la ligne, la lecture prend 0,36 s par ligne de 63 900 signes, 21,8 s mesurées sur une page de 4 Mo (page inventée).",
