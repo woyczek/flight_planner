@@ -21,7 +21,11 @@ _START=re.compile(r'^([A-Z]{5})(?: (\*[A-Z]{2}))?(?: (.{0,400}))?$',re.A)
 _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
-_DATUM=re.compile(r'^(?:GEODETIC )?DATUM(?: *: *| +)(.{0,400})$',re.I|re.A)
+_DATUM=re.compile(r'^(?:GEODETIC )?(?:REFERENCE )?DATUM(?: *: *| +)(.{0,400})$',re.I|re.A)
+_COORD_DECL=re.compile(r'^COORDINATES *[(]([^)]{0,120})[)]$',re.I|re.A)
+_COORD_TEXT=re.compile(_LAT+'|'+_LON,re.A)
+_DATUM_CODE=re.compile(r'\b(?:ED|NAD|EUROPEAN|WGS|ETRS)[ -]*[0-9]{2,4}\b',re.I|re.A)
+_QUOTE=re.compile(r'^(?:note|remarks?|example)(?:[ :]|$)',re.I|re.A)
 _TEMPLATES=(
  'kodoveoznaceniname-codedesignatorsouradnicecoordinatesatstratneboj inatratatsrouteorotherroutefrarelevantnifrarelevancepoznamky/vyuzitiremarks/usage12345'.replace(' ',''),
  'kodoveoznaceniename-codedesignatorzemepisnesuradnicecoordinatestrateatsaleboinetrateatsrouteorotherroutepoznamkyremarks1234',
@@ -42,21 +46,27 @@ def _start(text,following):
 
 def _possible(text):
     value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
-    if token.rstrip(':').casefold() in ('datum','geodetic','note','remark','remarks','see','for','at','enr','aip'):return None
+    if _QUOTE.match(text):return None
+    if _COORD_TEXT.search(text):return 'damaged'
+    if token.casefold() in ('below','above','after','until','before') and not re.search(r'[0-9][NSWE]|[NSWE] *[0-9]',tail,re.A):return None
+    if token.rstrip(':').casefold() in ('datum','geodetic','reference','note','remark','remarks','see','for','at','enr','aip'):return None
     if re.fullmatch(r'[A-Z]{5}',token,re.A):return 'point' if value==text else 'damaged'
-    if re.match(r'[0-9]{5,7}(?:[.,0-9]|[NSEW])',value,re.A):return 'damaged'
-    name=token.strip(',.;:()[]')
-    if name.isalpha() and 2<=len(name)<=12 and re.match(r'(?:[0-9]{5,7}(?:[.,0-9]|[NSEW])|[NS] ?[0-9]{2}|[EW] ?[0-9]{3})',tail,re.A):return 'damaged'
+    if re.match(r'[0-9]{5,7}(?:[.,][0-9]{1,8})?[NSWE](?:$|[ )])',value,re.A):return 'damaged'
     return None
 
 
 def _declaration(text):
-    match=_DATUM.fullmatch(text)
-    if not match:return None
-    value=match[1].strip().lstrip('-–—').strip()
-    if ''.join(value.upper().split())=='WGS84':return 'WGS84'
-    first=value.partition(' ')[0].rstrip(':,;').casefold()
-    if first in ('see','refer','reference','references','ref','information','details','is','are','must','described'):return None
+    match=_DATUM.fullmatch(text);coordinate=_COORD_DECL.fullmatch(text)
+    if not match and not coordinate:return None
+    value=(match or coordinate)[1].strip().lstrip('-–—').strip()
+    if any(re.sub(r'[ -]','',code).upper()!='WGS84' for code in _DATUM_CODE.findall(value)):fail('bad-values','unsupported printed designator datum')
+    normalized=''.join(value.upper().split())
+    if normalized in ('WGS84','USEDISWGS84'):return 'WGS84'
+    if coordinate:fail('bad-values','unsupported coordinate datum')
+    if not value and text.upper().startswith(('DATUM:','GEODETIC DATUM:')):return None
+    if re.search(r'\bGEN +2[.]1\b',value,re.I|re.A) and re.match(r'^(?:see|refer|ref|reference|references)\b',value,re.I|re.A):return None
+    first=value.partition(' ')[0].casefold()
+    if ':' not in value and first in ('of','information','details','is','are','must','described') and not (':' in text and first in ('information','details')):return None
     fail('bad-values','unsupported printed designator datum')
 
 
@@ -104,7 +114,9 @@ def _pages(texts,profile):
             if folded(r['text']).startswith('aip ') or _WEF.fullmatch(r['text']):excluded.add(i)
         for i,r in enumerate(rows):
             value=_declaration(r['text'])
-            if value:datums.add(value);excluded.add(i)
+            if value:
+                datums.add(value)
+                if not _COORD_DECL.fullmatch(r['text']):excluded.add(i)
         markers=[i for i,r in enumerate(rows) if r['text'] in ('1 2 3 4','1 2 3 4 5')]
         if not markers:
             if number==1:fail('no-points','first designator page needs its table')

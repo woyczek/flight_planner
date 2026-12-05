@@ -15,7 +15,12 @@ class PointRows(unittest.TestCase):
         for value in VALUES:
             text=page(['ZENAA 230000S 0450000W',('ZENAC '+value).strip(),'ZENAB 230100S 0450000W'])
             with self.subTest(value=value):
-                raw=C.read([text],PROFILE);v=R.read([text],PROFILE);self.assertEqual(raw['stats']['unread_rows'],1);self.assertEqual(v['stats']['unread_rows'],1);self.assertEqual({p['id'] for p in v['points']},{'ZENAA','ZENAB'});self.assertTrue(any(r['text'].startswith('ZENAC') for r in raw['context']))
+                if value=='23000S 0450000W':
+                    # A complete longitude outside a readable row now fails closed.
+                    for reader in [C,R]:
+                        with self.assertRaises(Refusal):reader.read([text],PROFILE)
+                else:
+                    raw=C.read([text],PROFILE);v=R.read([text],PROFILE);self.assertEqual(raw['stats']['unread_rows'],1);self.assertEqual(v['stats']['unread_rows'],1);self.assertEqual({p['id'] for p in v['points']},{'ZENAA','ZENAB'});self.assertTrue(any(r['text'].startswith('ZENAC') for r in raw['context']))
     def test_initial_unknown_point_is_counted_instead_of_silent_prelude(self):
         raw=C.read([page(['ZENAA unknown','ZENAB 230000S 0450000W'])],PROFILE);self.assertEqual(raw['stats']['unread_rows'],1);self.assertEqual([r['id'] for r in raw['rows']],['ZENAB']);self.assertIn('ZENAA unknown',[r['text'] for r in raw['context']])
     def test_unread_point_cannot_hide_a_collection_conflict(self):
@@ -33,8 +38,8 @@ class PointRows(unittest.TestCase):
                     with self.assertRaises(Refusal):reader.read([page().replace('model contextual note',datum)],PROFILE)
     def test_spaced_wgs84_is_a_positive_declaration(self):
         raw=C.read([page().replace('model contextual note','Datum: WGS 84')],PROFILE);self.assertEqual(raw['printedDatum'],'WGS84')
-    def test_possible_uppercase_prose_is_retained_and_explicitly_counted(self):
-        raw=C.read([page(['ZENAA 230000S 0450000W','BELOW','ZENAB 230100S 0450000W'])],PROFILE);self.assertEqual(raw['stats']['unread_rows'],1);self.assertIn('BELOW',[r['text'] for r in raw['context']])
+    def test_uppercase_condition_prose_stays_on_its_point(self):
+        raw=C.read([page(['ZENAA 230000S 0450000W','BELOW','ZENAB 230100S 0450000W'])],PROFILE);self.assertEqual(raw['stats']['unread_rows'],0);self.assertIn('BELOW',raw['rows'][0]['notes']);self.assertNotIn('BELOW',[r['text'] for r in raw['context']])
     def test_unread_rows_share_the_actual_10000_object_limit(self):
         source=[page([name(i)+' unknown' for i in range(start,start+5000)],number=start//5000+1,style='short') for start in [0,5000]];v=C.read(source,PROFILE);self.assertEqual(v['stats']['unread_rows'],10000);self.assertEqual(v['rows'],[]);source[-1]=source[-1].replace('6 JUN 30',name(10000)+' unknown\n6 JUN 30')
         with self.assertRaises(Refusal):C.read(source,PROFILE)
