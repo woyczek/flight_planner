@@ -8047,7 +8047,7 @@
   {
    "id": "Q-0264",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser.",
+   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser. Aussi (AeroDB, contre Q-0252 fermée) : au-dessus des colonnes d'une page suivante, une légende de deux lignes menée par cinq capitales (« TABLE of … » puis une seconde ligne) ou « Datum: WGS-84 » fait refuser toute la lecture ; ces lignes doivent rester du contexte.",
    "closes": "Un commit fix où ces lignes restent du contexte (et « WGS 84 » reconnu).",
    "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
