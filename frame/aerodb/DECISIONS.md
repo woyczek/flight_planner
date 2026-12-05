@@ -5445,3 +5445,11 @@ Advice of Sécurisation, taken up by the relay: each fix has reopened a form ref
 - **`_heading_like` changed: it is one of the three functions the connecting columns take, so this fix goes back to Sécurisation.** `identify`, `_pages` and `_clauses` are unchanged. The test now relies on the new `_prose` and its word lists, on `_LIST`, on `_plan_like` and through it on `_row`: AeroDB takes a change of any of these as a change of `_heading_like`.
 - **The columns were replayed with each tree.** Of twenty-two headings of Q-0255 laid out in three columns, fourteen are still read, the three that Sécurisation reproduced among them: the columns do not refuse the invented headings of Q-0255, which Sécurisation’s condition asks of a first caller of the columns. Of Q-0261, the headings that begin with « Final » or two codes joined and the abbreviated ones beside « Flight Plan » now refuse; those without the title, with « FPL », in capitals or with « Flight Plan » on a second row are still read. Five headings the columns refused before this fix are read again.
 - The conditions of Sécurisation are not changed here. No module outside the tests calls the textual plans but the columns, and no table holds either of them.
+
+## 5 December 2026 — condition of Sécurisation on the mixed subsections after the fix of the number-led scopes
+
+Sécurisation says yes to the tools of the author’s fix of the number-led scopes (patch-id `f9c00a44cd83`), with this condition, carried by the relay:
+
+- **No caller and no line of a table that leads to `aip_mixed_sections` while Q-0254 and Q-0266 are open.** Q-0265 and Q-0267 condition nothing.
+
+This replaces, for this reader, the wording written before that named Q-0254 alone. Q-0266 is completed in the acceptance sheet with the forms Sécurisation reproduced; by direct calls on invented lines at this branch, they are all still kept inside the clause above.
