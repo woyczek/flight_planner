@@ -10,6 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Atmosphere: in the Details table no data cell wraps** (case E22; `modules/atmosphere/screen_details.js`, `style.js`): the inversion
+  badge no longer puts « ft » alone on the next line (each range holds on one line, several ranges part after the comma); wind, components and
+  cloud layers hold too; its columns are set closer; short of room the column titles take two lines, then the table scrolls sideways.
 - Website: what is not yet written no longer follows another trigram, data repository or file. As soon as the trigram or the
   repository changes, the numbers of a read and their « Save » leave the screen, and it is said; before writing, the saved log or
   fleet is read again and numbers that changed are shown before anything is written; the airline card asks for a second « Save » over settings it has not seen. A pasted page whose result

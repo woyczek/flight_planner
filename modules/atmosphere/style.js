@@ -101,6 +101,10 @@ export const STYLE = `
 [data-module="atmosphere"] .at-flag.ice2{border-color:var(--at-ice);color:var(--at-ice)}
 [data-module="atmosphere"] .at-flag.ice1{border-color:var(--sog-warn)}
 [data-module="atmosphere"] .at-flag.inv{border-color:var(--at-inv);color:var(--at-inv)}
+[data-module="atmosphere"] .at-range{white-space:nowrap}
+[data-module="atmosphere"] .at-samples th,[data-module="atmosphere"] .at-samples td{padding-left:4px;padding-right:4px}
+[data-module="atmosphere"] .at-samples td{white-space:nowrap}
+[data-module="atmosphere"] .at-samples .at-flag.inv{white-space:normal}
 [data-module="atmosphere"] .at-wx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
 [data-module="atmosphere"] .at-st{border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:8px 10px}
 [data-module="atmosphere"] .at-st .id{font-weight:600}

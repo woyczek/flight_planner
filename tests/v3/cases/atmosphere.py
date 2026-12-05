@@ -740,3 +740,43 @@ def e99(c):
     c.until("() => Array.isArray(window.MAPS_OUTLINES) && window.MAPS_OUTLINES.length > 100", timeout=20000, what='the countries of the plain background')
     c.ok((c.js('window.__zoCalls') or 0) >= 1, f"{c.js('window.__zoCalls')}", 'read through aerodb.zoneOutlines()')
     c.eq(c.js("() => performance.getEntriesByType('resource').some(e => /maps\\/lib\\/outlines\\.js/.test(e.name))"), False, 'the copy (lib/outlines.js) is not loaded', what='outlines.js')
+
+
+@case('E22', 'Details table: no data cell wraps (wind, components, cloud layers), an inversion range holds on one line, two ranges part after the comma', 'E', tags=('atmosphere',), screens=False,
+      designs=('standard', 'field', 'cupertino'), night=False,
+      rule='the ergonomist, 5 Dec (at 1 280 in field the badge cut « 2 500 ft–3 200 » and put « ft » alone on the next line): a bound never leaves its unit; a range « 2 500 ft–3 200 ft » holds on one line; with several inversions the line breaks between two ranges, after the comma, never inside one. And for the whole table: no data cell wraps (wind « 280/55 kt », components « -51 / 22D », layers « 100 / 100 / 0 »); short of room the column titles take two lines, then the table scrolls sideways in its f-scroll; its seventeen columns set closer (4 px a side), it holds in its sheet at 1 280 in French')
+def e22(c):
+    c.open('atmosphere?donnees=demo', flight=True)
+    c.wait(1500)
+    open_view(c, 'infoTitle')
+    c.until("!!document.querySelector('[data-at=dbody] .at-flag.inv')", what='the Details table with an inversion badge', timeout=8000)
+    # the lines a stretch of text takes, whatever elements it crosses: [start, end[ counted in the element's textContent
+    LINES = """window.__lines = (el, start, end) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange(); let n, at = 0, open = false;
+      while ((n = w.nextNode())) { const to = at + n.data.length; if (!open && start < to) { r.setStart(n, start - at); open = true } if (open && end <= to) { r.setEnd(n, end - at); break } at = to }
+      return [...new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)))] };
+      window.__ranges = el => { let at = 0; return el.textContent.split(', ').map(t => { const s = at; at += t.length + 2; return { t, tops: window.__lines(el, s, s + t.length) } }) }"""
+    c.js(f'() => {{ {LINES} }}')
+    cut = c.js("""() => [...document.querySelectorAll('[data-at=dbody] table td')].flatMap(td => [...td.textContent.matchAll(/[0-9]+(?:[^0-9a-zA-Z ,][0-9]{3})* ft/g)]
+      .filter(m => window.__lines(td, m.index, m.index + m[0].length).length > 1).map(m => m[0]))""")
+    c.eq(cut, [], 'every altitude of the table on one line with its unit', what='altitudes cut from their unit')
+    # every data cell but the inversion badge: its text on one line (tops of the text itself, 6 px apart at least = another line)
+    cells = c.js("""() => [...document.querySelectorAll('[data-at=dbody] table tbody td')].filter(td => !td.querySelector('.at-flag.inv')).map(td => {
+      const w = document.createTreeWalker(td, NodeFilter.SHOW_TEXT), tops = []; let n;
+      while ((n = w.nextNode())) { const r = document.createRange(); r.selectNodeContents(n); tops.push(...[...r.getClientRects()].filter(x => x.width > 0).map(x => x.top)) }
+      tops.sort((a, b) => a - b); return { t: td.textContent.trim(), col: td.cellIndex, lines: tops.filter((t, i) => !i || t - tops[i - 1] > 6).length } })""")
+    for col, what in ((8, 'wind'), (9, 'components'), (16, 'cloud layers')):
+        c.ok(any(x['col'] == col and '/' in x['t'] for x in cells), f'no {what} cell with a value', f'the {what} column is filled')
+    broken = [x['t'] for x in cells if x['lines'] > 1]
+    c.ok(not broken, f'{len(broken)} data cells on two lines: {broken[:5]}', 'no data cell wraps')
+    if c.width >= 1280 and c.lang == 'fr':
+        over = c.js("(() => { const s = document.querySelector('[data-at=dbody] table').closest('.f-scroll'); return s.scrollWidth - s.clientWidth })()")
+        c.ok(over <= 0, f'the table passes its f-scroll by {over} px', 'at 1 280 in French the table holds in its sheet')
+    badges = c.js("() => [...document.querySelectorAll('[data-at=dbody] .at-flag.inv')].flatMap(e => window.__ranges(e))")
+    broken = [b['t'] for b in badges if len(b['tops']) != 1]
+    c.ok(not broken, f'inversion ranges on two lines: {broken[:3]}', 'each inversion range holds on one line')
+    # the demonstration holds no place with two inversions under the level: the second range is a copy of the badge's own markup,
+    # joined as the module joins them, in a badge given no width at all
+    two = c.js("""() => { const e = document.querySelector('[data-at=dbody] .at-flag.inv'), one = e.innerHTML; e.innerHTML = one + ', ' + one; e.style.maxWidth = '1px';
+      return window.__ranges(e) }""")
+    c.eq([len(r['tops']) for r in two], [1, 1], 'two ranges, each on one line, in a badge with no width', what='lines of each range')
+    c.ok(two[0]['tops'] != two[1]['tops'], f'both ranges on the line {two[0]["tops"]}', 'the line breaks between the two ranges, after the comma')

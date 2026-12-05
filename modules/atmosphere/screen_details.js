@@ -31,7 +31,7 @@ export function drawDetails(app) {
   box.innerHTML = `<dl class="at-kv">${kpis(S, F).map(([k, v, n]) => `<div><dt title="${esc(k)}">${esc(k)}</dt><dd>${esc(v)}</dd><dd title="${esc(n)}">${esc(n)}</dd></div>`).join('')}</dl>
     <h3>${esc(T('wxTitle'))} <span class="f-muted" style="font-weight:400;font-size:.85em">${esc(S.wx?.note || '')}</span></h3><div class="at-wx">${aerodromeCards(S, F)}</div>
     <h3>${esc(T('tblTitle'))}</h3><p class="f-muted" style="margin:0 0 4px">${esc(T('tblSub'))}</p>
-    <div class="f-scroll"><table class="f-table">${table(S, F)}</table></div>
+    <div class="f-scroll"><table class="f-table at-samples">${table(S, F)}</table></div>
     <p class="at-foot">${esc(app.statusText())}</p><p class="at-foot">${esc(T('foot'))}</p>`;
   box.querySelector('table').onclick = ev => {
     const tr = ev.target.closest('tr[data-i]');
@@ -131,7 +131,7 @@ function table(S, F) {
         ok ? fmtT(x.tC) : '—', ok ? fmtDev(x.isaDev).replace('ISA ', '') : '—', ok ? fmtWind(x.dirDeg, x.kt) : '—',
         comp ? `${Math.round(comp.head)} / ${Math.abs(Math.round(comp.cross))}${comp.cross >= 0 ? T('right') : T('left')}` : '—', ok ? `${fmtNum(x.cc)} %` : '—',
         ice ? `<span class="at-flag ice${ice}">${esc(iceText(ice))}</span>` : '—', ok ? fmtLvl(x.daFt) : '—',
-        inv.length ? `<span class="at-flag inv">${inv.map(v => `${v.ground ? esc(T('ground')) : fmtLvl(v.fromFt)}–${fmtLvl(v.toFt)}`).join(', ')}</span>` : '—',
+        inv.length ? `<span class="at-flag inv">${inv.map(v => `<span class="at-range">${v.ground ? esc(T('ground')) : fmtLvl(v.fromFt)}–${fmtLvl(v.toFt)}</span>`).join(', ')}</span>` : '—',
         fmtNum(sf.mslp), `${fmtT(sf.tC)}`, `${fmtNum(sf.ccL)} / ${fmtNum(sf.ccM)} / ${fmtNum(sf.ccH)}`
       ];
     return `<tr data-i="${i}" class="${s.point >= 0 ? 'wp' : ''}${S.local?.kind === 'route' && i === S.local.i ? ' sel' : ''}">${cells.map((v, k) => `<td${num.has(k) ? ' class="f-num"' : ''}>${v}</td>`).join('')}</tr>`;
