@@ -8033,7 +8033,7 @@
   {
    "id": "Q-0255",
    "file": "tools/aip_connecting_plans.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 725d51e12 : l'ancienne garde est retirée. Un second titre en capitales, en autre langue, avec « Flight Plan » mal imprimé, « FPL » ou sans « Flight Plan » est lu, et ses plans prennent l'aéroport du tableau du dessus (refus avant). À plus de 8 lignes du vrai titre, de même pour un titre qui commence par « Final », « Connecting », « Initial », une puce, « ZBBB/ZBBC », ou qui a des libellés abrégés.",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 725d51e12 : l'ancienne garde est retirée. Un second titre en capitales, en autre langue, avec « Flight Plan » mal imprimé, « FPL » ou sans « Flight Plan » est lu, et ses plans prennent l'aéroport du tableau du dessus (refus avant). À plus de 8 lignes du vrai titre, de même pour un titre qui commence par « Final », « Connecting », « Initial », une puce, « ZBBB/ZBBC », ou qui a des libellés abrégés. Reproduit aussi par Sécurisation : « ZAAB SID FINAL WAYPOINT / … FPL », la même en minuscules avec « FPL », et « ZAAB Initial Arrival » donnent leurs plans à ZAAA. Pour fermer : tous ces titres inventés refusent.",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
    "state": "todo",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
