@@ -75,6 +75,23 @@ def _label(source):
 def _cover(rule,x):return rule['x0']<=x<=rule['x1']
 
 
+def _orphan(row,anchors):
+    plan=' '.join(w['text'] for w in row['words'] if w['box'][0]>=anchors[-1]-_TOLERANCE)
+    if not plan:return False
+    at_plan=any(abs(w['box'][0]-anchors[-1])<=_TOLERANCE for w in row['words'])
+    explicit=bool(re.search(r'[A-Z]{2,5} *- *(?:DCT|[A-Z]{1,2}[0-9]{1,4}) *-',row['text'],re.A))
+    if not at_plan and not explicit:return False
+    try:
+        plain,_=text_reader._clauses(plan);path.read(plain);return True
+    except ValueError:pass
+    if text_reader._prose(row['text']) or text_reader._prose(plan):return False
+    if re.fullmatch(r'[(][0-9]{1,6}[)](?:[ .].*)?',plan,re.A) or plan.isdecimal():return False
+    if plan.startswith('('):return True
+    labels=[w for w in row['words'] if w['box'][0]<anchors[-1]-_TOLERANCE]
+    if labels and any(abs(w['box'][0]-anchor)<=_TOLERANCE for w in labels for anchor in anchors[:-1]):return True
+    return bool(re.match(r'^[A-Z]{2,8}[-–—(]',plan,re.A))
+
+
 def _table(page,header,limit,table_id,budget,totals,next_heading=None):
     rows=page['rows'];start,end=header['first'],header['last'];anchors=header['anchors'];probe=anchors[-1]
     tops=[r for r in page['rules'] if _cover(r,anchors[0]) and _cover(r,probe) and 0<=rows[start]['box'][1]-r['top']<=12]
@@ -95,15 +112,7 @@ def _table(page,header,limit,table_id,budget,totals,next_heading=None):
     bottom=body[-1];selected=[]
     for row in rows:
         if bottom<=row['box'][1]<min(next_heading if next_heading is not None else page['height'],bottom+60):
-            previous=None
-            for w in row['words']:
-                # Continuous prose crossing a column is not a new cell there.
-                run_start=previous is None or w['box'][0]-previous['box'][2]>20
-                previous=w
-                if not run_start:continue
-                token=w['text'];aligned=[i for i,anchor in enumerate(anchors) if abs(w['box'][0]-anchor)<=_TOLERANCE]
-                candidate=path.point(token) or token.startswith('(') or bool(re.match(r'^[A-Z]{2,8}[-–—(]',token,re.A))
-                if aligned and (len(anchors)-1 in aligned or candidate):_fail('connecting unclosed or orphan table row')
+            if _orphan(row,anchors):_fail('connecting unclosed or orphan table row')
     for row in rows:
         if row['box'][3]<=header_bottom or row['box'][1]>=bottom:continue
         # Any glyph intersecting the physical table must belong wholly to one cell.
@@ -178,11 +187,19 @@ def read(texts,profile,*,native):
                         heads.append(header)
                         if len(heads)>MAX_TABLES_PER_PAGE:raise Refusal('too-many-objects','connecting page table count')
             if not heads:_fail('connecting native headings absent')
-            header_starts={h['first'] for h in heads}
+            header_starts={h['first'] for h in heads};context_depth=0
             for i,row in enumerate(page['rows']):
-                tokens=row['text'].split()
-                covered=any(h['first']<=i<=h['last'] for h in heads)
-                if not covered and text_reader._heading_like(row['text']) and ('Flight' in tokens or 'Plan' in tokens):_fail('connecting unsupported scope header')
+                source=row['text'];covered=any(h['first']<=i<=h['last'] for h in heads)
+                if covered:
+                    if context_depth:_fail('unclosed connecting physical context note')
+                    continue
+                # Cell-local clauses remain cell facts; only prose wrappers open this context.
+                if context_depth or source.startswith('(') and not text_reader._plan_like(source):
+                    if context_depth and text_reader._plan_like(source):_fail('plan inside unresolved physical context')
+                    value,_=text_reader._note_line(source,context_depth)
+                    context_depth=text_reader._balance(value,context_depth);continue
+                if text_reader._heading_like(source):_fail('connecting unsupported scope header')
+            if context_depth:_fail('unclosed connecting physical context note')
             consumed=set();consumed_rules=set()
             for k,header in enumerate(heads):
                 totals['tables']+=1

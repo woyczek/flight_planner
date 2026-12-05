@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_connecting_columns: independently refuse unsupported native scope starts without relying on Flight Plan, detect orphan plans despite damaged labels crossing the plan column, and preserve ordinary aligned notes/folios/footnotes. Physical counterexamples pair closed/lost rules and near/distant title variants; retained source facts remain unchanged.
 - **Textual connecting plans: the author’s fix of the second headings is taken in with his counterexamples** (AeroDB, case K1418) — nothing calls these readings, nothing changes for the pilot; some headings refused before are read again, rows can be dropped without a count and ordinary lines are refused: all written in the contract.
 - Fix aip_connecting_plans: check unsupported scope starts independently of the Flight Plan ending and prior-header distance, preserve explicit prose and complex list/wrapper context, identify inline plan conditions through the bounded expression parser, and read glued unlabelled DCT. Invented paired counterexamples and retained-source replay cover the change; no caller or permission is added.
 - **Subsections published NIL followed by prose: the author’s fix of the lines that begin with a number is taken in with his counterexamples** (AeroDB, case K1417) — nothing calls this reading, nothing changes for the pilot; a case read before is refused again and others are written in the contract.
