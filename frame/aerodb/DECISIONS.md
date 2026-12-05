@@ -5427,3 +5427,11 @@ This replaces the stricter reading AeroDB had added to the condition above (a fi
 Q-0251 is completed in the acceptance sheet: « Geodetic reference datum: ED50 » passes too. A direct call on an invented page at this lot reads it as WGS84, and « Reference datum: ED50 » the same. The edge written in the contract covers both: a datum worded otherwise than « Datum » or « Geodetic Datum » stays context.
 
 Advice of Sécurisation, taken up by the relay: each fix has reopened a form refused the day before. A case that gathers every form of the questions, old and new, reader by reader, is to be prepared after train 61, as a lot of its own, shown red before, with no expectation relaxed.
+
+## 5 December 2026 — the author’s fix of the number-led scopes of the mixed subsections is taken in (case K1417)
+
+- `tools/aip_mixed_sections.py` and `tests/test_mixed_number_scopes.py`, byte for byte, with his SPEC changes and CHANGELOG line. Nothing registers or calls the reader.
+- **K1417 runs his new file too.** K1415, our bounds case, needs no change: the imports are the same and the largest inputs are refused as before. Our note under his section is rewritten for the code as it is now.
+- **Every form of the earlier questions on this reader was replayed**, the module before the fix against the module after it, by direct calls on invented lines, as Sécurisation advises: the forms of Q-0234, Q-0240, Q-0241, Q-0242, Q-0243 and Q-0248 hold; **Q-0235 opens again for the decimals written with a comma**. The unknown titles named in Q-0254 refuse and the lines named in Q-0257 are kept, but other titles are still, or newly, kept inside the clause above. 30000 invented bodies gave only readings and closed refusals.
+- **The default turned to refusal** brings many refusals of ordinary lines (units in mixed case, figures joined to units, ordinals, signs). They give no wrong fact. They are written under his section and given to the author. The code is not touched.
+- The condition of Sécurisation stands: no caller and no line of a table that leads to this reader while Q-0254 is open.
