@@ -34,6 +34,8 @@ Rules covered
   * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
     the bounds of that input, the cost of a hostile line and the imports of the two modules.
   * K1416 the author’s counterexamples of the connecting columns, K1417 those of the mixed subsections, K1418 those of the textual connecting plans (his three fixes of 5 December).
+  * K1419 and K1420 the author's files of the compact designated points and of their collection with the routes (keys of the table of the readers, no profile names them); K1421 holds their
+    bounds and what they may import.
   * K1412 to K1414 the author’s files of the positioned rows, of the connecting columns and of the mixed subsections (nothing registers or calls them); K1415, a case of ours, holds
     the cost of a full page and of an oversized cell, the largest input of line ends and the imports of the three modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
@@ -744,3 +746,152 @@ def ka_mixed_edges(c):
       rule='SPEC § 5 octies, « Textual connecting-plan note and token boundaries »; the author’s unittest file is taken as it is; invented data only')
 def ka_connecting_text_edges(c):
     run(c, 'test_connecting_text_edges.py', 7)
+
+
+@case('K1419', 'Author tests, as written: the compact designated points of an ENR 4.4 — closed column headings, printed owner, wrapped coordinates and notes, explicit datum, contradicting positions dropped, each bound at its value and one beyond (a key of the table of the readers, no profile names it)',
+      'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Compact designator occurrences » and « Canonical compact point documents »; the author’s unittest file is taken as it is; invented data only')
+def ka_compact_designators(c):
+    run(c, 'test_compact_designators.py', 43)
+
+
+@case('K1420', 'Author tests, as written: the routes and the compact designated points read together — each block contiguous, evidence remapped to the collated pages, a contradiction drops the point and its legs, unqualified points refuse, each bound at its value and one beyond (a key of the table of the readers, no profile names it)',
+      'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Indexed RNAV and point collections »; the author’s unittest file is taken as it is; invented data only')
+def ka_indexed_points(c):
+    run(c, 'test_indexed_point_sections.py', 28)
+
+
+@case('K1421', 'Compact designated points of the author and their collection with the routes: the largest inputs are read or refused in a short time, the canonical reading never passes its output bound, thousands of altered invented pages give only readings and closed refusals, '
+      'the two readers are keys of the closed table that no profile names, and the three modules import nothing that could open a file or a network', 'K', static=True, tags=('author-tests',),
+      rule='the relay, 5 December 2026 (delivery of the author on the ENR points): « reprise ; bornes ; défauts sur texte inventé »; SPEC § 5 octies; invented data only')
+def ka_points_bounds(c):
+    import ast
+    import copy
+    import random
+    import time
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from aip import compact_designator_cells as cells, readers, sources
+    from aip.readers import compact_designators as points, indexed_point_sections as indexed
+    from aip_fact_encoding import encoded
+    from cases import aip_interleaved_fixtures as routes
+    c.eq((cells.MAX_PAGES, cells.MAX_CHARS, cells.MAX_ROWS, cells.MAX_LINES, cells.MAX_NOTE_CHARS, cells.MAX_OUTPUT_CHARS), (200, 8000000, 10000, 30000, 16000, 8000000), 'the bounds as the contract writes them', what='bounds of the cells')
+    c.eq((points.MAX_PAGES, points.MAX_OUTPUT_CHARS), (200, 16000000), 'the bounds as the contract writes them', what='bounds of the points')
+    c.eq((indexed.MAX_PAGES, indexed.MAX_DOCUMENTS, indexed.MAX_DOCUMENT_CHARS, indexed.MAX_RETAINED_CHARS, indexed.MAX_CHARS, indexed.MAX_OUTPUT_CHARS, indexed.MAX_META_CHARS),
+         (400, 120, 8000000, 24000000, 16000000, 16000000, 500000), 'the bounds as the contract writes them', what='bounds of the collections')
+    profile = {'id': 'model', 'zone': 'xx', 'country': 'MODEL STATE', 'publisher': 'MODEL AIS', 'layout': {'bounds': [-90, 90, -180, 180], 'coordinateDatum': 'WGS84', 'datumReference': 'GEN 2.1 model point datum'}}
+
+    def name(i):
+        out = ''
+        for _ in range(4):
+            out = chr(65 + i % 26) + out
+            i //= 26
+        return 'Q' + out
+
+    def page(body, number=1):
+        title = ['ENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT POINTS'] if number == 1 else []
+        return '\n'.join(['AIP MODEL STATE', 'MODEL AIS', 'ENR 4.4-%d' % number] + title + ['REP COORD REF ATS RTE FRA Relevance RMK', '1 2 3 4 5'] + list(body) + ['07 MAY 31', 'AIRAC AMDT 4/31'])
+
+    def read(module, texts, given=profile, **more):
+        started = time.monotonic()
+        try:
+            why, out = '', module.read(texts, given, **more)
+        except ValueError as e:      # a Refusal is a ValueError: its code is compared
+            why, out = getattr(e, 'reason', type(e).__name__), None
+        return why, out, time.monotonic() - started
+
+    def rows(first, last):
+        return [name(i) + ' 100000N 0200000E' for i in range(first, last)]
+    for module, key in ((cells, 'rows'), (points, 'points')):
+        why, out, spent = read(module, [page(rows(0, 5000)), page(rows(5000, 10000), 2)])
+        c.eq((why, out and len(out[key]), spent < 15), ('', 10000, True), '10000 points on two pages are read in a short time', what='largest reading, ' + key)
+    c.eq(read(cells, [page(rows(0, 5000)), page(rows(5000, 10001), 2)])[0], 'too-many-objects', 'one occurrence more is refused', what='10001 rows')
+    long_notes = [page([x for i in range(12) for x in [name(n * 12 + i) + ' 100000N 0200000E'] + ['x' * 399] * 39], n + 1) for n in range(40)]
+    for label, texts, expected in (('long notes', long_notes, 'too-many-objects'), ('line ends', ['\n' * 200000] * 40, 'too-many-objects'), ('201 pages', ['x'] * 201, 'too-many-pages'),
+                                   ('one page of 200001', ['x' * 200001], 'too-many-pages'), ('lines that begin like a point', [page(['QAAAA ' + '1' * 390] * 400, n) for n in range(1, 51)], 'bad-values')):
+        why, _, spent = read(cells, texts)
+        c.eq((why, spent < 15), (expected, True), 'refused in the closed form, in a short time', what=label)
+    texts = [page(rows(n * 40, n * 40 + 40), n + 1) for n in range(41)]
+    why, out, spent = read(points, texts)
+    c.eq((read(cells, texts)[0], why in ('', 'too-many-objects'), out is None or len(encoded(out)) <= 16000000, spent < 15), ('', True, True, True),
+         'on 41 pages of 40 points the raw cells are read, and the canonical reading is refused or stays under its output bound', what='canonical output')
+
+    rnd = random.Random(1421)
+    tokens = ['QAAAA', 'QAAAB', '100000N', '0200000E', '230000.5S', '*ZZ', 'note', '1 2 3 4 5', 'ENR 4.4-1', '07 MAY 31', 'AMDT 4/31', 'Datum', 'WGS84', '©', '017/2031', 'MODEL', 'AIS', 'AIP', 'REP COORD REF ATS RTE FRA Relevance RMK', 'x', '-']
+    strange = []
+    started = time.monotonic()
+    for _ in range(5000):
+        lines = page(['QAAAA 100000N 0200000E']).split('\n')
+        for _ in range(rnd.randrange(1, 6)):
+            at, op = rnd.randrange(len(lines) + 1), rnd.random()
+            new = ' '.join(rnd.choice(tokens) for _ in range(rnd.randrange(1, 4)))
+            if op < .4:
+                lines.insert(at, new)
+            elif at < len(lines):
+                if op < .7:
+                    lines[at] = new
+                else:
+                    del lines[at]
+        try:
+            points.read(['\n'.join(lines)], profile)
+        except ValueError as e:
+            if not getattr(e, 'reason', ''):
+                strange.append((type(e).__name__, lines))
+        except Exception as e:
+            strange.append((type(e).__name__, lines))
+    c.eq((strange[:1], time.monotonic() - started < 30), ([], True), '5000 altered pages give a reading or a closed refusal', what='altered pages')
+
+    collated = copy.deepcopy(routes.profile())
+    collated['layout'].update(routeStyle='interleaved', coordinateDatum='WGS84', datumReference='GEN 2.1 model point datum')
+    route = routes.page(date='07 MAY 31', amdt='4/31')
+    index = '\n'.join(['AIP ' + collated['country'], collated['publisher'], 'ENR 4.4-1', 'ENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT POINTS', 'REP COORD REF ATS RTE FRA Relevance RMK', '1 2 3 4 5',
+                       'ABCDE 450000N 0100000E', 'FGHIJ 450100N 0100000E', '07 MAY 31', 'AIRAC AIP AMDT 4/31'])
+    why, out, _ = read(indexed, [route, index], collated)
+    c.eq((why, out and (len(out['points']), len(out['segments']))), ('', (2, 1)), 'one route page and one page of points are read together', what='collection')
+    strange = []
+    started = time.monotonic()
+    for _ in range(1000):
+        pages = [route, index]
+        which = rnd.randrange(2)
+        lines = pages[which].split('\n')
+        for _ in range(rnd.randrange(1, 4)):
+            at, op = rnd.randrange(len(lines)), rnd.random()
+            if op < .3 and len(lines) > 1:
+                del lines[at]
+            elif op < .6:
+                lines.insert(at, lines[rnd.randrange(len(lines))])
+            elif lines[at]:
+                letters = list(lines[at])
+                letters[rnd.randrange(len(letters))] = rnd.choice('0123456789NSEW/@() -ZAQ.')
+                lines[at] = ''.join(letters)
+        pages[which] = '\n'.join(lines)
+        try:
+            indexed.read(pages, collated)
+        except ValueError as e:
+            if not getattr(e, 'reason', ''):
+                strange.append((type(e).__name__, pages[which]))
+        except Exception as e:
+            strange.append((type(e).__name__, pages[which]))
+    c.eq((strange[:1], time.monotonic() - started < 30), ([], True), '1000 altered collections give a reading or a closed refusal', what='altered collections')
+    bad_profiles = (None, {}, {'layout': {}}, {'layout': {'routeStyle': []}}, {k: v for k, v in collated.items() if k != 'country'})
+    c.eq([read(indexed, [route, index], p)[0] for p in bad_profiles], ['bad-values'] * 5, 'a profile of the wrong shape is refused', what='profiles of the collection')
+    bad_points = (None, {}, {**profile, 'layout': []}, {**profile, 'layout': {**profile['layout'], 'bounds': [0, 10 ** 400, 0, 1]}}, {**profile, 'layout': {**profile['layout'], 'coordinateDatum': {}}})
+    c.eq([read(points, [page(rows(0, 1))], p)[0] for p in bad_points], ['bad-values'] * 5, 'a profile of the wrong shape is refused', what='profiles of the points')
+    natives = ('x', ['x'], [{'page': 1, 'width': 100, 'height': 100, 'words': 'x', 'rules': []}], [{'page': [], 'width': 100, 'height': 100, 'words': [], 'rules': []}])
+    c.eq([read(indexed, [route, index], collated, native=n)[0] for n in natives], ['bad-values'] * 4, 'native pages of the wrong shape are refused', what='native pages')
+
+    c.eq([(readers.TABLE.get(k), [i for i, p in sources.load().items() if p['reader'] == k]) for k in ('compact_designators', 'indexed_point_sections')],
+         [(('aip.readers.compact_designators', 'v1'), []), (('aip.readers.indexed_point_sections', 'v1'), [])], 'a key of the closed table, and no source names it', what='not branched')
+    allowed = {'compact_designator_cells.py': {'re', 'unicodedata', 'aip', 'aip.common', 'aip.readers.interleaved_rnav', 'aip_fact_budget', 'aip_fact_encoding'},
+               'readers/compact_designators.py': {'re', 'aip', 'aip.common', 'aip_fact_budget'},
+               'readers/indexed_point_sections.py': {'copy', 'aip', 'aip.common', 'aip.readers', 'aip.readers.rnav_point_sections', 'aip.reading_json', 'aip_fact_encoding'}}
+    for rel, expected in allowed.items():
+        found, calls = set(), set()
+        for node in ast.walk(ast.parse((ROOT / 'tools' / 'aip' / rel).read_text(encoding='utf-8'))):
+            if isinstance(node, ast.Import):
+                found |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                found.add(node.module)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                calls.add(node.func.id)
+        c.eq((sorted(found - expected), sorted(calls & {'open', 'eval', 'exec', 'compile', '__import__', 'input'})), ([], []), 'nothing beyond the pure helpers: no module that opens a file, a process or a network', what=rel)
