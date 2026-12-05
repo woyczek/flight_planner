@@ -5591,3 +5591,10 @@ Carried by the relay.
 - **A guard of our own** before both: if the reader went back to `urlopen`, or the shared policy followed a redirect out, those files could send a real request. The cases then go red without running them.
 - **A value longer than 64 characters** is read as absent: the point is left out as one whose coordinates cannot be read already was. **Not measured**: the edition of AirNav in force.
 - The launcher does not call `main`: for the pilot only the bound of the search changes.
+
+## 5 December 2026 — the author’s bound of the Irish remarks is taken in (Q-0221, with case K1408)
+
+- `tools/airnav_eaip.py` and `tests/test_airnav_remark_bounds.py`, byte for byte, with his SPEC section and CHANGELOG line (the sentence of that line on the retained originals is his).
+- **It sits on the Irish branch**: his change is made to the Irish reader as the changes that wait for Q-0224 leave it; taken anywhere else, the whole file would have carried them in.
+- **It adds two ways to refuse the whole Irish intake** (a remark or its attributes over their bound; a marked tag or text whose delimiters are not found): an answer to Q-0224 given on an earlier state of the reader does not cover them.
+- No other case and no fixture of the suite carries a marked remark: nothing that was read in the cases is now refused. The author’s five tests run in K1408, behind its guard on the network.

@@ -26,7 +26,7 @@ Rules covered
   * K1405 the author's file of his fix to the two HTML readers of the Irish pages (`tools/aip_html_navaid_join.py`, `tools/aip_html_series.py`): an id or a class present without a value is
     absent evidence. The second one is read by the wired Irish reader.
   * K1406 the author's file of the bounds of the Irish point rows and of the three originals that the development replay of the Irish reader keeps (`tools/airnav_eaip.py`, WIRED).
-  * K1408 the author’s file of the bounded coordinate values and of the redirects of the same development replay. K1406 and K1408 first check that the reader reads through `outbound.opener` only
+  * K1408 the author’s file of the bounded coordinate values and of the redirects of the same development replay, and his file of the bounded remarks of the designated points (5 December). K1406 and K1408 first check that the reader reads through `outbound.opener` only
     and that this opener refuses to leave the host or https (`no_way_out`): without that, their files could reach the network, so they are not run.
   * K1376 and K1377 the author's files of the physical STAR grid (`tools/proc_star_route_grid.py`, `tools/proc_grid_cells.py`; nothing registers it). K1375 and K1378 the two files of the common
     coding grid, taken in once the author had invented its test page anew.
@@ -388,11 +388,12 @@ def ka_airnav_source_guards(c):
         run(c, 'test_airnav_source_guards.py', 6)
 
 
-@case('K1408', 'Author tests, as written: a coordinate value of an Irish point row is searched over 64 characters at most; the development replay reads through the shared opener, which keeps the host and https, and its manifest keeps the address that served beside the one asked', 'K', static=True,
+@case('K1408', 'Author tests, as written: a coordinate value of an Irish point row is searched over 64 characters at most; the development replay reads through the shared opener, which keeps the host and https, and its manifest keeps the address that served beside the one asked; the remarks of a point row are bounded, every one of them, and a page of repeated unclosed markers is refused at once', 'K', static=True,
       tags=('author-tests',), rule='SPEC § 5 octies, « Bounded AirNav source replay »; the author’s unittest file is taken as it is; invented data only, no network')
 def ka_airnav_value_redirect(c):
     if no_way_out(c):
         run(c, 'test_airnav_value_redirect_guards.py', 5)
+        run(c, 'test_airnav_remark_bounds.py', 5)
 
 
 @case('K1376', 'Author tests, as written: the physical STAR route-description cells (not registered)', 'K', static=True,
