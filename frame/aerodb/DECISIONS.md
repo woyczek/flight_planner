@@ -5366,3 +5366,13 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **The two readers are named in the closed table of the readers, by us, in a commit of its own**: K739 refuses a module of the folder that the table does not name. No profile names them and nothing of the suite calls them; naming one in a profile is a branching of its own.
 - **K1421, our bounds case**: the largest inputs, the output bound, 5000 altered pages and 1000 altered collections with only readings and closed refusals, profiles and native pages of the wrong shape, the imports of the three modules.
 - **Read by direct calls on invented pages**: a point row damaged in its identifier is taken as a note without any refusal, and a datum written « Datum: ED50 » is not seen. Both give wrong or missing facts; with three other edges they are written under his SPEC sections and given to the author. The code is not touched.
+
+## 5 December 2026 — Sécurisation’s condition on the compact points and their collections
+
+Sécurisation accepts the two changes of `tools/` of that delivery (the author’s files, patch-id `5fbfa027221e`; our two lines of the table of the readers, `d48ffa766fe6`), as carried by the relay, on this condition:
+
+- The check of K1421 « no source names them » is neither removed nor widened unless Q-0250 **and** Q-0251 are both closed.
+- The first profile that names `compact_designators` or `indexed_point_sections`, even a JSON file alone, goes back to Sécurisation before any train.
+- Remarks and raw sources stay untrusted text for every screen.
+
+Q-0250 is the point row damaged in its name, lost without a word; Q-0251 the datum other than WGS84 written in other words and not seen. Sécurisation reproduced both. The sentence of the contract on the damaged names said that a missing letter was lost: it is refused, as is a letter more; the sentence is corrected, and « Coordinates (ED 50) » is added to the datum wordings that pass.
