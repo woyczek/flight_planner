@@ -34,6 +34,8 @@ TABLE = {
     'rnav_point_sections': ('aip.readers.rnav_point_sections', 'v1'),      # RNAV routes, NIL sections and designated points read together (a delivery of the user): no profile names it
     'restricted_grid': ('aip.readers.restricted_grid', 'v1'),      # indexed restricted-route grids (a delivery of the user): no profile names it; a published usage is never a route permission
     'guarded_rnav_sections': ('aip.readers.guarded_rnav_sections', 'v1'),      # ordinary and restricted routes collated (a delivery of the user): no profile names it
+    'compact_designators': ('aip.readers.compact_designators', 'v1'),      # compact ENR 4.4 points under an explicit datum (a delivery of the user): no profile names it
+    'indexed_point_sections': ('aip.readers.indexed_point_sections', 'v1'),      # indexed RNAV routes and compact points read together (a delivery of the user): no profile names it
     'model_package': ('aip.readers.model_package', 'v1-package'),      # the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)      # the MODEL reader of the contract (invented layout; the cases of the contract run on it): no real profile names it
 }
 
