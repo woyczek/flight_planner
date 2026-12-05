@@ -8003,7 +8003,7 @@
   {
    "id": "Q-0255",
    "file": "tools/aip_connecting_plans.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 725d51e12 : l'ancienne garde est retirée. Un second titre en capitales, en autre langue, avec « Flight Plan » mal imprimé, « FPL » ou sans « Flight Plan » est lu, et ses plans prennent l'aéroport du tableau du dessus (refus avant). À plus de 8 lignes du vrai titre, de même pour un titre qui commence par « Final », « Connecting », « Initial », une puce, « ZBBB/ZBBC », ou qui a des libellés abrégés. Reproduit aussi par Sécurisation : « ZAAB SID FINAL WAYPOINT / … FPL », la même en minuscules avec « FPL », et « ZAAB Initial Arrival » donnent leurs plans à ZAAA. Pour fermer : tous ces titres inventés refusent. Après ton fix c54ec0ba1 : tous les titres nommés ici refusent (à 1, 9 et 30 rangées) ; mais d'autres seconds titres sont lus : Q-0268.",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 725d51e12 : l'ancienne garde est retirée. Un second titre en capitales, en autre langue, avec « Flight Plan » mal imprimé, « FPL » ou sans « Flight Plan » est lu, et ses plans prennent l'aéroport du tableau du dessus (refus avant). À plus de 8 lignes du vrai titre, de même pour un titre qui commence par « Final », « Connecting », « Initial », une puce, « ZBBB/ZBBC », ou qui a des libellés abrégés. Reproduit aussi par Sécurisation : « ZAAB SID FINAL WAYPOINT / … FPL », la même en minuscules avec « FPL », et « ZAAB Initial Arrival » donnent leurs plans à ZAAA. Pour fermer : tous ces titres inventés refusent. Après ton fix c54ec0ba1 : tous les titres nommés ici refusent (à 1, 9 et 30 rangées) ; mais d'autres seconds titres sont lus : Q-0268. Encore lus après ton fix c54ec0ba1 (Sécurisation) : « Aerodrome ZAAB SID Final Waypoint », « ZAABX SID … », « Use ZAAB Initial Arrival », « ZAAB Departure use », « 2. ZAAB Initial Arrival ».",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
    "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8036,7 +8036,7 @@
   {
    "id": "Q-0261",
    "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ».",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ». Après ton fix c435c8e5f (Sécurisation) : ses trois titres refusent ; encore lus : « Aerodrome ZAAB … », « ZAABX … », « ZAAB Departure use », « 2. ZAAB … ».",
    "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
    "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8082,24 +8082,33 @@
    "file": "tools/aip_mixed_sections.py",
    "question": "Ton fix bcededacb rouvre Q-0235 (fermée le 05/12) : un nombre décimal à virgule en tête de ligne de suite (« 5,5 NM », « 121,500 MHz », « 3,000 ft ») fait refuser toute la lecture (lu avant).",
    "closes": "Un commit fix où ces lignes sont gardées, sans rouvrir aucune forme fermée.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T16:20:22Z"
   },
   {
    "id": "Q-0266",
    "file": "tools/aip_mixed_sections.py",
    "question": "SÉRIEUX, titres avalés, depuis ton fix bcededacb (refusés avant) : « V Other routes », « X Other routes », « III- Other », « 3-4 NM Other routes », « 3-day Other routes », « 3:1 Other », « CIV Other routes » rejoignent la clause précédente. Reproduit aussi par Sécurisation : « 3:4 Other routes », « 10-hour Other routes », « CIV 3. OTHER ROUTES », « CIV/MIL … », et les titres repliés « 3.1. » ou « 2. » seuls puis « Other routes » à la ligne.",
    "closes": "Un commit fix où aucun titre inconnu n'est avalé, quelle que soit sa forme.",
-   "state": "todo",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+   "state": "taken",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T16:20:22Z"
   },
   {
    "id": "Q-0267",
    "file": "tools/aip_mixed_sections.py",
    "question": "Refus à tort (lus avant ton fix 8621a2472 ou avant bcededacb) : une ligne de suite qui commence par « 118 MHz », « 8 kHz », « 5000 Feet », « 5NM », « 1000ft », « 1st … », « 5° », « 50% », « 1/2 », « hPa », « knots », « miles », « 100 or above », une année ou un code ; et toujours « 1) » suivi de son texte, « C) … », « I. … », « CD », « MD 80 », « LIM ».",
    "closes": "Un commit fix où ces lignes de suite sont gardées.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+   "state": "taken",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-05T16:20:23Z"
   },
   {
    "id": "Q-0268",
@@ -8140,6 +8149,22 @@
    "closes": "Un commit fix où ces notes se ferment normalement.",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0273",
+   "file": "tools/aip/compact_designator_cells.py",
+   "question": "GRAVE, faits perdus, dans ton fix 562a03013 (non monté pour cette raison) : un point au nom abîmé MAIS aux coordonnées complètes devient une note muette du point précédent, refusé avant : « QAAA8 », « QAAAb8 », « QA AAB », « QAAAB/QAAAC », « [QAAAB]* », « Q.AAAB », « 1. QAAAB » suivis de « 230000N 0300000E ». Remède proposé par Sécurisation : toute ligne qui porte une coordonnée complète non lue fait refuser (l'ancien filet). Les datums « Datum reference: », « Datum information: », « Datum ref: », « Datum details: ED50 », refusés avant, sont lus comme WGS84.",
+   "closes": "Un commit fix où ces lignes font refuser la lecture ; alors ton fix des points monte.",
+   "state": "todo",
+   "blocks": "Ton fix des points 562a03013 ne monte pas avant ; tout branchement de ce lecteur."
+  },
+  {
+   "id": "Q-0274",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits perdus, depuis ton fix c435c8e5f : une rangée orpheline sous le tableau (libellés sans plan, « DCT ZENAD may apply », « see below ») est perdue sans refus (refusée avant).",
+   "closes": "Un commit fix où cette rangée fait refuser la lecture.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
   }
  ],
  "paths": {
