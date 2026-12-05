@@ -5337,3 +5337,10 @@ The pile of the train 26 joins the delivery of the user (the profiles `austrocon
 - **K1415 is ours**: the bounds as written, a full page and an oversized cell in a short time, the largest input of line ends, the imports of the three modules. Red before this lot: the modules did not exist.
 - **Measured by direct calls on invented positions**: a page of 470 rows and 1410 cells takes about 1 s, eight such pages about 9 s; one cell of 9900 words is refused after about 1 s (each word of a cell is searched again in the list of that cell).
 - **Edges** are written under his SPEC sections and given to the author; the code is not touched.
+
+## 5 December 2026 — the author’s fix of the connecting columns is taken in (case K1416)
+
+- `tools/aip_connecting_columns.py` and `tests/test_connecting_columns_edges.py`, byte for byte, with his SPEC changes. Nothing registers or calls the reader.
+- **K1415, our bounds case, allows one more import**, `bisect`: the standard binary search, which opens nothing. Nothing else of the case changes.
+- **Read by direct calls on invented positions, the module before the fix against the module after it**: a second heading 1 to 60 units under the first is refused in the closed form (before: `IndexError` from 4 to 7 units); a lost closing rule is refused with a margin mark on the orphan row and with the next heading 10 units under it; a note ending in « Flight Plan » that names no airport is kept as context; eight full pages are read in about 2 s (before: about 9 s); 6000 invented pages with moved and missing rules gave only readings and closed refusals.
+- **Two losses are new**, written under his SPEC section and given to the author: a heading wrapped under its airport codes goes to context with its plans, and an orphan row that does not look like a point or a chain is no longer stopped. The code is not touched.

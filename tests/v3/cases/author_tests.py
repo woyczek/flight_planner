@@ -33,6 +33,7 @@ Rules covered
   * K1352 since the author’s change of 4 December 2026: his delivery contract ALLOWS the planned registrations (significant-point STAR, named serial RNP, RNAV/ILS segments, the enriched Spanish departures); it no longer says that they are absent; the case asks for its eight tests.
   * K1409 and K1410 the author’s files of the printed connecting flight plans (the syntax helper and the ENR 3.3 FRA tables, nothing registers or calls them); K1411, a case of ours, holds
     the bounds of that input, the cost of a hostile line and the imports of the two modules.
+  * K1416 the author’s counterexamples of the connecting columns (his fix of 5 December).
   * K1412 to K1414 the author’s files of the positioned rows, of the connecting columns and of the mixed subsections (nothing registers or calls them); K1415, a case of ours, holds
     the cost of a full page and of an oversized cell, the largest input of line ends and the imports of the three modules.
   * K1402, a case of ours in this file: the production layout es-prose keeps parse_es_prose until the ergonomist says to branch.
@@ -708,7 +709,7 @@ def ka_columns_bounds(c):
         except ValueError as e:
             got.append(getattr(e, 'reason', type(e).__name__))
     c.eq((got, time.monotonic() - started < 10), (['too-many-objects', 'too-many-pages'], True), 'the largest input made of line ends only is refused for its lines, one page more for its size', what='line ends')
-    allowed = {'aip_word_rows': {'math', 'unicodedata', 'aip_fact_encoding'}, 'aip_connecting_columns': {'re', 'collections', 'aip.common', 'aip_connecting_path', 'aip_connecting_plans', 'aip_fact_budget', 'aip_fact_encoding', 'aip_word_rows'},
+    allowed = {'aip_word_rows': {'math', 'unicodedata', 'aip_fact_encoding'}, 'aip_connecting_columns': {'re', 'bisect', 'collections', 'aip.common', 'aip_connecting_path', 'aip_connecting_plans', 'aip_fact_budget', 'aip_fact_encoding', 'aip_word_rows'},
                'aip_mixed_sections': {'re', 'unicodedata', 'aip', 'aip.common', 'aip_fact_budget', 'aip_fact_encoding'}}
     for name, expected in allowed.items():
         found = set()
@@ -718,3 +719,10 @@ def ka_columns_bounds(c):
             elif isinstance(node, ast.ImportFrom):
                 found.add(node.module)
         c.eq(sorted(found - expected), [], 'nothing beyond the pure helpers: no module that opens a file, a process or a network', what=name)
+
+
+@case('K1416', 'Author tests, as written: the counterexamples of the connecting columns — headings too close refused in the closed form, a margin mark or the next heading no longer hides a lost row, prose ending in « Flight Plan » kept, '
+      'a full page read in time and an oversized cell refused before any label (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      rule='SPEC § 5 octies, « Physical connecting-table boundary and cell guards »; the author’s unittest file is taken as it is; invented data only')
+def ka_columns_edges(c):
+    run(c, 'test_connecting_columns_edges.py', 8)
