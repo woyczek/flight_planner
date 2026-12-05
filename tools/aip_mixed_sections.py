@@ -58,10 +58,15 @@ def _pages(texts,profile):
 def identify(texts,profile):return _pages(texts,profile)[0]
 
 
-_LITERAL_UNITS={'nm','km','m','ft','feet','foot','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%','degree','degrees','amsl','aircraft'}
+_LITERAL_UNITS={'nm','km','m','ft','feet','foot','fl','kt','kts','mhz','khz','hz','s','sec','min','hr','utc','hour','hours','minute','minutes','day','days','percent','%','degree','degrees','amsl','aircraft','kg','lb','lbs'}
 _MONTH_NAMES={'january','february','march','april','may','june','july','august','september','october','november','december'}|{name.casefold() for name in dates.core.MONTHS}
 _DECIMAL=re.compile(r'^[0-9]+[.][0-9]+[.]?$',re.A)
 _ROMAN_HEADING=re.compile(r'^[IVXLCDM]+[.): -](?:.*)$',re.A)
+
+
+def _unit(word):
+    value=word.rstrip('.,;')
+    return value.casefold() in _LITERAL_UNITS and (value==value.lower() or value==value.upper())
 
 
 def _literal_quantity(text):
@@ -70,30 +75,28 @@ def _literal_quantity(text):
     if i==0 or i==len(words):return False
     unit=words[i].rstrip('.,;').casefold()
     if unit in _MONTH_NAMES:return i==1 and i+1<len(words) and len(words[i+1])==4 and words[i+1].isdigit()
-    return unit in _LITERAL_UNITS and not (i+1<len(words) and words[i+1].casefold()=='of')
+    return _unit(words[i]) and not (i+1<len(words) and words[i+1].casefold()=='of')
 
 
 def _unknown_heading(text):
     if _CLAUSE.fullmatch(text):return False
     token,_,rest=text.partition(' ')
-    if re.fullmatch(r'[0-9]{1,2}:[0-9]{2}',token,re.A):return False
-    if _ROMAN_HEADING.fullmatch(text):return True
+    if re.match(r'^(?:section +[0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
+    if token in ('CIV','MIL'):return False
+    if re.fullmatch(r'[IVXLCDM]{2,}[.):]?',token,re.A):return True
+    if re.match(r'^[IVXLCDM]+[.):]',token,re.A):return True
+    if re.fullmatch(r'[0-9]+:[0-9]+',token,re.A):return False
+    if re.fullmatch(r'[0-9]+-[0-9]+',token,re.A) and rest and _unit(rest.split()[0]):return False
+    if re.fullmatch(r'[0-9]+-(?:hour|hours|minute|minutes|day|days)',token,re.A):return False
+    if token in ('1.','2.','1)','2)','1.)','2.)') and not rest:return False
     if token.startswith('2.'):
         if token.count('.')!=1 or not _DECIMAL.fullmatch(token):return True
-        # A missing clause stop and a printed decimal are ambiguous without a unit.
-        return not rest or rest.split()[0].rstrip('.,;').casefold() not in _LITERAL_UNITS
-    if _DECIMAL.fullmatch(token):
-        return token.startswith('3.') and token.endswith('.')
+        return not rest or not _unit(rest.split()[0])
+    if _DECIMAL.fullmatch(token):return token.startswith('3.') and token.endswith('.') and bool(rest)
     i=0
     while i<len(text) and text[i] in '0123456789':i+=1
-    if i==0 or i==len(text):return False
-    suffix=text[i:]
-    if suffix[0] in '.:)-':return not (text=='1.')
-    if suffix[0]==' ':
-        if _literal_quantity(text):return False
-        title=suffix.strip()
-        return text[:i]=='3' or int(text[:i])<=32 and bool(title) and title[0].isupper()
-    return False
+    if not i:return False
+    return not _literal_quantity(text)
 
 
 def read(texts,profile):
@@ -116,7 +119,7 @@ def read(texts,profile):
         if section==1:continue
         match=_CLAUSE.fullmatch(text)
         token=text.split()[0]
-        if not match and token.startswith('2.') and token.endswith('.'):fail('bad-values','mixed-section malformed clause number')
+        if not match and token.startswith('2.') and token.endswith('.') and token!='2.':fail('bad-values','mixed-section malformed clause number')
         if match:
             number=int(match[1])
             if clause is None or number!=clause['number']:
