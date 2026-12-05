@@ -707,6 +707,17 @@ No field, import, preview or removal here (F79).
   it says so and starts with the last quote. Then it writes `started = { at, by: 'fuel' }` (Report's engine start). A started flight
   ends with its report (Report writes `started = null` and `progress = null`) or with « Cancel the start » (a question; « No » changes
   nothing; « Yes » writes the same nulls, not removed: the write merges with the kept record) (F81). The sticky result shows « Flight started at hh:mm · for 1 h 12 » (F16 starts a flight; no case for the line of what changed).
+- **The instrument line of a started flight** (SOG-0048; case F407; `instruments.js`): at the head of the result bar, in a child of its own
+  (`[data-inst]`) BEFORE the announced part (`[data-res]`, aria-live polite): the line is never announced, the loss is (the frame's
+  note, once). Four cases, always in this order and in their place: « Vitesse sol », « Badin », « Route vraie », « Altitude » (en GS,
+  IAS, True track, Altitude; de GS, IAS, « Rw. Kurs », Höhe; es GS, IAS, « Rumbo v. », Altitud — the short forms of the ergonomist,
+  at every width; the whole name in the title and the aria-label of the case, `role="group"`). A value not there: « — » in grey.
+  Values: speeds in the speed unit, true track on three digits (« 093° »), altitude by the level writer (`flTxt`). Badin from
+  X-Plane only, bounded 0–600 kt; true track neither from Little Navmap nor under 5 kt of ground speed. Under the cases: « Position :
+  {source} », its age from 10 s (« · il y a 12 s »), in minutes from 60 s; no fix for 2 min (the frame's `LIVE_LOST`): the four
+  cases at « — » and « Position perdue depuis {n} min. ». No flight started or no fix: no line. Redrawn at each fix
+  (`ctx.live.watch`) and every 5 s (the age), only when it changes. A phone lying flat (`html.f-land`): one row, each name followed
+  by its value, the source at the end when it fits.
 - **Planned timeline** from the start time: taxi, the quote's climb, the cruise split by route leg — ground speed = cruise TAS + the
   leg's wind component (the forecast winds at both ends of the leg, else the quote's wind), durations scaled so the cruise keeps the
   quote's time —, the quote's descent; fuel burnt by phase. From it: the time over each point, the planned position at a given time,

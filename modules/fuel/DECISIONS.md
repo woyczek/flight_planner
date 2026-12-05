@@ -2932,3 +2932,19 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   its two fixed sentences comes with Création's commit. F406 proves the fourth condition: neither the mission nor its capacity in the
   Eurocontrol copy, the IVAO link, the VATSIM copy, the three exported files or a link of the page. F405 red before (absent, then
   « ferry » kept).
+- **5 Dec 2026 — the instrument line of a started flight** (SOG-0048; mock-up v2 a0cdb466d, the ergonomist's YES through the relay and
+  its five conditions). Where: the head of the sticky result bar, the one place seen the whole flight. The bar's element stays
+  (`.f-bar.fu-result[data-block=result]`: every case that reads the result keeps its selector); its announced content moves into a
+  child `[data-res]` and the line into a sibling before it, so a fix every 5 s is never read aloud; the loss is announced by the
+  frame's note (`#fNotes`, aria-live), once per episode, not by the bar. The age: the source alone under 10 s, seconds to 60 s, then
+  minutes (the ergonomist). **5 kt**: under it the true track is « — » (the ergonomist's threshold: a track at a standstill is
+  noise). The Badin bounded to 0–600 kt on the screen (the launcher has no ceiling). The loss threshold is the frame's (2 min),
+  copied as `LOST_MS` (instruments.js) (the frame does not export it). **The short names** (condition 5): the room of a case at 390 is 76 px, not
+  88 (the bar 366 px, its padding, borders and three gaps); measured at 12 px in the frame's font, « Rechtweisender Kurs » takes
+  109 px and « Rumbo verdadero » 96 px; the ergonomist chose « Rw. Kurs » and « Rumbo v. », at every width, the whole name in the
+  title and the aria-label — the quote writes the whole word on the same screen. **Translation debt (SOG-0680)**: whether « Kurs »
+  should be « Kurs über Grund » and « rumbo » be « derrota » (a track, not a heading) — for the quote's word and the case together;
+  nothing else changed in this lot. F407 red on 07e8929c2 (no line). **Its own file**: the texts, the style and the line are in
+  `instruments.js` (module.js keeps the box, the subscription and the redraw): module.js is at its ceiling of lines (I65, a ceiling
+  never goes up). **F369 and F370** counted the drawings of the quote on the children of the bar; they observe its announced zone
+  (`[data-res]`, the bar itself on an older tree): without it F369 measured no drawing and F370 a vacuous zero.

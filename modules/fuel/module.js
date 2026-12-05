@@ -66,6 +66,7 @@ import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
+import * as INS from './instruments.js'; // SOG-0048 : la ligne d'instruments d'un vol démarré
 import * as SL from './stale_line.js'; // SOG-0735 (2) : la ligne des zones périmées, et les tables de la page
 import * as CEIL from './ceiling.js'; // SOG-0674 : le plafond de l'aéronef (extrait)
 import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en partie, au-delà de la limite de raccord
@@ -2668,6 +2669,22 @@ function climbNow(fix = S.ctx.live?.last) {
   CC.drawNow(S.body?.querySelector('[data-climb]'), S.C?.G, on ? alt : NaN, climbH());
 }
 
+/** SOG-0048 : la ligne d'instruments d'un vol démarré, en tête de la barre du résultat (instruments.js) ; réécrite seulement si elle
+ *  change. */
+function instDraw(fix = S.ctx.live?.last) {
+  const box = S.body?.querySelector('[data-inst]'),
+    html = box ? INS.lineHtml(fix, {
+      tt,
+      started: !!S.flight?.started?.at,
+      sourceName: S.ctx.live?.sourceName,
+      speedTxt,
+      flTxt
+    }) : '';
+  if (!box) return;
+  box.hidden = !html;
+  if (S.instHtml !== html) box.innerHTML = S.instHtml = html;
+}
+
 // ---------------------------------------------------------------- styles du module (jetons du cadre)
 // placement seulement (primitives et jetons du cadre : frame/design/INTEGRATION.md) ; les dessins prennent leurs
 // couleurs dans --sog-chart-* (suivent le design et la nuit sans redessin)
@@ -2931,9 +2948,10 @@ ${AWX.CSS}
    puis trois tuiles sur une rangée, libellé et valeur chacun sur une ligne. Règles du module sur .f-bar et .f-tiles
    (primitives du cadre inchangées). */
 [data-module="fuel"] .fu-result{display:block;padding:8px 12px}
-[data-module="fuel"] .fu-result:is(:empty,[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
+[data-module="fuel"] .fu-result:is(:has(>[data-res]:empty),[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
+${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instruments.js) */
 [data-module="fuel"] .fu-big{font-size:var(--sog-h1);font-weight:700;line-height:1.2}
 @container (max-width: 759px){
   [data-module="fuel"] .fu-big{font-size:var(--sog-h2)}
@@ -3038,7 +3056,7 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-block="procs"><h2>${esc(tt(TX.procTitle))}</h2><div class="fu-procbox" data-procbox="start"></div></div>
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
-  <div class="f-bar fu-result" data-block="result" aria-live="polite"></div>`;
+  <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), onPlanInput(e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
     if (e.isTrusted) S.batch?.end();
@@ -9227,7 +9245,7 @@ function refresh(now = false) {
       text = tt(S.flightPending ? TX.loadingFlight : TX.loadingRefs);
     if (res) {
       res.dataset.loading = '';
-      res.innerHTML = `<span class="f-muted">${esc(text)}</span>`;
+      res.querySelector('[data-res]').innerHTML = `<span class="f-muted">${esc(text)}</span>`;
     }
     if (ac) ac.innerHTML = `<span class="f-muted">${esc(tt(TX.loadingRefs))}</span>`;
     S.body.inert = !!S.flightPending; // le vol pas encore lu : rien à saisir (quelques secondes au plus : FLIGHT_WAIT_MS)
@@ -9295,8 +9313,8 @@ function refresh(now = false) {
     pd.textContent = past;
     pd.hidden = !past;
   }
-  // résultat collant
-  const res = $('[data-block="result"]');
+  // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
+  const res = $('[data-block="result"] > [data-res]');
   if (!q) res.innerHTML = `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
   else if (!q.hasFuel) res.innerHTML = `<span class="f-warn">${esc(tt(TX.noFuel))}</span>`;
   else {
@@ -9308,6 +9326,7 @@ function refresh(now = false) {
       <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b>${esc(fuelTxt(q.trip, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b>${esc(distTxt(q.todNm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
+  instDraw();
   // détail du devis (replié)
   const det = $('[data-details]');
   if ($('[data-fold="details"]').open) det.innerHTML = q?.hasFuel ? `<table class="f-table"><tbody>
@@ -9685,8 +9704,12 @@ export async function mount(el, ctx) {
     // F215 : la liste gardée, dessinée avec le corps AVANT le premier devis, reprend ses nombres (rapide, économe, durée, carburant)
     run: () => S === self && (refresh(true), S.ralts && !S.routeBusy && routeAltsDraw())
   });
-  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(f => S === self && climbNow(f)) || (
-    () => {})); // SOG-0752 : hors connexion, IVAO et VATSIM grisés ; SOG-0761 : le point de l'altitude courante, seul redessiné
+  // SOG-0752 : hors connexion, IVAO et VATSIM grisés ; SOG-0761 : le point de l'altitude courante, seul redessiné ; SOG-0048 : la ligne
+  // d'instruments
+  const onFix = f => S === self && (climbNow(f), instDraw(f));
+  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(onFix) || (() => {}));
+  const instTick = setInterval(() => S === self && instDraw(), 5e3); // SOG-0048 : l'âge du relevé, et la perte quand plus rien ne vient
+  S.stops.push(() => clearInterval(instTick));
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
   S.RC = createRouteComplete({
     ctx,

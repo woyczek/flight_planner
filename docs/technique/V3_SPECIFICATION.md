@@ -1721,6 +1721,14 @@ redesigned for touch at that point.
        take-off or below 40 kt, "pour anticiper les erreurs de trajectoire au sol"), one every five seconds in flight; the
        trace keeps one point in five on the ground so the file does not grow fivefold; the screen still refreshes once a
        second. Seven elements at most on the screen: the four instruments, the instruction, the next one, the acknowledge.
+       **Corrected on 5 Dec (SOG-0048 coded; the mock-up v2 and the ergonomist's YES):** the instrument line sits at the head of
+       Fuel's sticky result bar (visible the whole flight, folds closed or open), not in a step; its four cases are ground speed,
+       IAS, **true track** (the fix's `trackDeg`, never « cap ») and altitude (the level writer of the flight's label). The network
+       tracker gives ground speed, true track and altitude (no IAS); X-Plane through the launcher gives the four (`iasKt`, train
+       55); Little Navmap gives neither IAS nor true track (its `trackDeg` is a magnetic heading, Q-0223). Under 5 kt of ground
+       speed the true track is « — ». The source and the age of the fix under the cases; no fix for the frame's 2 min: the four
+       cases at « — » and « Position perdue depuis {n} min. ». The line is outside the bar's announced zone (only the frame's note
+       of the loss is announced). The instruction sentence and its tenses remain to be coded.
        **C — Curves per altitude in a sheet** (owner Features SOG, model in `modules/aircraft/`, computation in
        modules/fuel). A sheet gains `cruise.curves`: a list of `{ altitudeFt, points: [{ rpm | n1, flowKgH, tasKt }] }`,
        level flight only; within one altitude the points are sorted by rpm and the flow is **monotone** (the editor refuses
