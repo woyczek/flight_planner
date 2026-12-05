@@ -8110,7 +8110,7 @@
   {
    "id": "Q-0266",
    "file": "tools/aip_mixed_sections.py",
-   "question": "SÉRIEUX, titres avalés, depuis ton fix bcededacb (refusés avant) : « V Other routes », « X Other routes », « III- Other », « 3-4 NM Other routes », « 3-day Other routes », « 3:1 Other », « CIV Other routes » rejoignent la clause précédente.",
+   "question": "SÉRIEUX, titres avalés, depuis ton fix bcededacb (refusés avant) : « V Other routes », « X Other routes », « III- Other », « 3-4 NM Other routes », « 3-day Other routes », « 3:1 Other », « CIV Other routes » rejoignent la clause précédente. Reproduit aussi par Sécurisation : « 3:4 Other routes », « 10-hour Other routes », « CIV 3. OTHER ROUTES », « CIV/MIL … », et les titres repliés « 3.1. » ou « 2. » seuls puis « Other routes » à la ligne.",
    "closes": "Un commit fix où aucun titre inconnu n'est avalé, quelle que soit sa forme.",
    "state": "todo",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
