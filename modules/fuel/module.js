@@ -213,7 +213,7 @@ const TX = {
     'Ruta (puntos, aerovías, niveles: LFBO/32L TOU UN460 NTS/F280 LFRN/28)'
   ],
   rinfo: ['{d} · route vraie {t}° · {s}', '{d} · true track {t}° · {s}', '{d} · rechtweisender Kurs {t}° · {s}',
-    '{d} · rumbo verdadero {t}° · {s}'
+    '{d} · derrota verdadera {t}° · {s}'
   ],
   rsrc: {
     route: ['d’après la route', 'from the route', 'aus der Route', 'según la ruta'],
@@ -225,7 +225,7 @@ const TX = {
     manual: ['saisies à la main', 'typed by hand', 'von Hand eingegeben', 'introducidas a mano']
   },
   rnone: ['Distance et route vraie : la route ne se résout pas encore.', 'Distance and true track: the route does not resolve yet.',
-    'Entfernung und Kurs: die Route lässt sich noch nicht auflösen.', 'Distancia y rumbo: la ruta aún no se resuelve.'
+    'Entfernung und Kurs: die Route lässt sich noch nicht auflösen.', 'Distancia y derrota: la ruta aún no se resuelve.'
   ],
   rmanual: ['Saisir à la main', 'Type them by hand', 'Von Hand eingeben', 'Introducir a mano'],
   rauto: ['Auto', 'Auto', 'Auto', 'Auto'],
@@ -1161,7 +1161,7 @@ const TX = {
   sumAircraft: ['Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave'],
   sumNone: ['—', '—', '—', '—'],
   distance: ['Distance ({u})', 'Distance ({u})', 'Entfernung ({u})', 'Distancia ({u})'],
-  track: ['Route vraie (°)', 'True track (°)', 'Rechtweisender Kurs (°)', 'Rumbo verdadero (°)'],
+  track: ['Route vraie (°)', 'True track (°)', 'Rechtweisender Kurs (°)', 'Derrota verdadera (°)'],
   pts: ['Points de la route', 'Route points', 'Routenpunkte', 'Puntos de la ruta'],
   ptsHint: ['Niveau facultatif sur un point : tenu à partir de ce point (paliers). Sans niveau, le précédent continue.',
     'Optional level on a point: flown from that point on (steps). Without one, the previous level goes on.',
@@ -2672,10 +2672,12 @@ function climbNow(fix = S.ctx.live?.last) {
 /** SOG-0048 : la ligne d'instruments d'un vol démarré, en tête de la barre du résultat (instruments.js) ; réécrite seulement si elle
  *  change. */
 function instDraw(fix = S.ctx.live?.last) {
+  S.instPair = INS.remember(S.instPair, fix); // les deux dernières positions de la source : la route suivie déduite
   const box = S.body?.querySelector('[data-inst]'),
     html = box ? INS.lineHtml(fix, {
       tt,
       started: !!S.flight?.started?.at,
+      pair: S.instPair,
       sourceName: S.ctx.live?.sourceName,
       speedTxt,
       flTxt

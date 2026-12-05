@@ -14966,12 +14966,13 @@ def f406(c):
 
 
 # SOG-0048: the instrument line — the names of the four cases, the source line, the age, the loss (written here, never read from the module)
-_F407_NAMES = {'fr': ['Vitesse sol', 'Badin', 'Route vraie', 'Altitude'], 'en': ['GS', 'IAS', 'True track', 'Altitude'],
-               'de': ['GS', 'IAS', 'Rw. Kurs', 'Höhe'], 'es': ['GS', 'IAS', 'Rumbo v.', 'Altitud']}
-# the whole names, in the title and the aria-label of each case (the short form of de and es chosen by the ergonomist, 5 Dec)
-_F407_FULL = {'fr': ['Vitesse sol', 'Badin', 'Route vraie', 'Altitude'], 'en': ['Ground speed', 'Indicated airspeed', 'True track', 'Altitude'],
-              'de': ['Geschwindigkeit über Grund', 'Angezeigte Fluggeschwindigkeit', 'Rechtweisender Kurs', 'Höhe'],
-              'es': ['Velocidad respecto al suelo', 'Velocidad indicada', 'Rumbo verdadero', 'Altitud']}
+_F407_NAMES = {'fr': ['Vitesse sol', 'Badin', 'Route suivie', 'Altitude'], 'en': ['GS', 'IAS', 'True track', 'Altitude'],
+               'de': ['GS', 'IAS', 'KüG', 'Höhe'], 'es': ['GS', 'IAS', 'Derrota', 'Altitud']}
+# the whole names, in the title and the aria-label of each case (the track FLOWN, to compare with the plan's true track: his answer of 5 Dec)
+_F407_FULL = {'fr': ['Vitesse sol', 'Badin', 'Route suivie (vraie)', 'Altitude'],
+              'en': ['Ground speed', 'Indicated airspeed', 'True track', 'Altitude'],
+              'de': ['Geschwindigkeit über Grund', 'Angezeigte Fluggeschwindigkeit', 'Kurs über Grund (rechtweisend)', 'Höhe'],
+              'es': ['Velocidad respecto al suelo', 'Velocidad indicada', 'Derrota verdadera', 'Altitud']}
 _F407_SRC = {'fr': 'Position\u202f: {s}', 'en': 'Position: {s}', 'de': 'Position: {s}', 'es': 'Posición: {s}'}
 _F407_AGE = {'fr': r'Position\u202f: X-Plane · il y a \d+\u202fs', 'en': r'Position: X-Plane · \d+\u202fs ago',
              'de': r'Position: X-Plane · vor \d+\u202fs', 'es': r'Posición: X-Plane · hace \d+\u202fs'}
@@ -14997,7 +14998,7 @@ _F407_LINE = """() => { const b = document.querySelector('[data-module=fuel] [da
       rule='SOG-0048 (mock-up v2, the ergonomist\'s YES of 5 Dec and its five conditions: the line outside aria-live, the age under 10 s / '
       'in seconds / in minutes, no true track under 5 kt, one row lying flat, every name whole at 390); a FAKE launcher answered by routes '
       '(never a launcher nor a simulator: SOG-0757), an invented flight and fixes')
-def f405(c):
+def f407(c):
     full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
             'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
     fix = {'now': None}
@@ -15010,8 +15011,8 @@ def f405(c):
     c.wait(6000)  # several rounds of the simulator: no position
     c.eq(c.js(_F407_LINE), None, 'no position: no line, the bar as always', what='no position')
 
-    def at(gs=200, ias=162, trk=93.4, alt=8500, source='xplane'):
-        fix['now'] = {'lat': 46.9, 'lon': -1.4, 'altFt': alt, 'aglFt': alt - 90, 'onGround': False, 'headingDeg': 95, 'trackDeg': trk,
+    def at(gs=200, ias=162, trk=93.4, alt=8500, source='xplane', lon=-1.4):
+        fix['now'] = {'lat': 46.9, 'lon': lon, 'altFt': alt, 'aglFt': alt - 90, 'onGround': False, 'headingDeg': 95, 'trackDeg': trk,
                       'gsKt': gs, 'iasKt': ias, 'source': source}
     names, src = _F407_NAMES[c.lang], _F407_SRC[c.lang]
     at()
@@ -15037,8 +15038,24 @@ def f405(c):
     c.until("() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')][1]?.textContent === '—'", timeout=20000,
             what='Little Navmap: no IAS')
     m = c.js(_F407_LINE)
-    c.eq([m['vals'], m['src']], [['200 kt', '—', '—', 'FL085'], src.format(s='Little Navmap')], 'Little Navmap: IAS and true track « — »',
-         what='Little Navmap')
+    c.eq([m['vals'], m['src']], [['200 kt', '—', '—', 'FL085'], src.format(s='Little Navmap')],
+         'Little Navmap, one position: no IAS, and its heading (magnetic) is not the track flown', what='Little Navmap')
+    # its track flown is deduced from its two last positions: 0.5 NM due east of the first (trackDeg 0 = its heading, never shown)
+    at(source='lnm', trk=0, lon=-1.388)
+    c.until("() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')][2]?.textContent === '090°'", timeout=20000,
+            what='Little Navmap: the track flown from two positions (red before: « — »)')
+    c.eq(c.js(_F407_LINE)['vals'], ['200 kt', '—', '090°', 'FL085'], 'Little Navmap: the track flown deduced, not its heading',
+         what='Little Navmap moved')
+    # the rule of the deduction, on the module's own function: same source, at least 0.2 NM, at most 90 s apart (the relay: the two
+    # cadences of the network, 15 s with the launcher and 60 s without; a missed round, 120 s, gives « — »)
+    got = c.js("""async () => { const I = await import('/modules/fuel/instruments.js'), t0 = Date.parse('2026-12-05T10:00:00Z'),
+      f = (s, lon, ms) => ({ at: new Date(t0 + ms).toISOString(), lat: 46.9, lon, source: s }),
+      tr = (a, b) => { const p = I.remember(I.remember(null, a), b), d = I.derivedTrack(p, b); return d == null ? null : Math.round(d) };
+      return [tr(f('ivao', -1.4, 0), f('ivao', -1.388, 15e3)), tr(f('ivao', -1.4, 0), f('ivao', -1.396, 15e3)),
+        tr(f('ivao', -1.4, 0), f('ivao', -1.388, 120e3)), tr(f('lnm', -1.4, 0), f('ivao', -1.388, 15e3)),
+        tr(f('vatsim', -1.388, 0), f('vatsim', -1.4, 60e3))] }""")
+    c.eq(got, [90, None, None, None, 270], '0.5 NM east in 15 s: 090°; 0.16 NM: « — »; 120 s apart (a missed round): « — »; another '
+         'source: « — »; 60 s apart (a direct round), due west: 270°', what='deduction rule')
     # the age once no fix comes: in seconds; then the loss (the clock of the page moved on, the frame's threshold of 2 min passed)
     at()
     c.until(f"() => (document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '') === {src.format(s='X-Plane')!r}",
@@ -15046,7 +15063,7 @@ def f405(c):
     fix['now'] = None
     c.until(f"() => new RegExp({_F407_AGE[c.lang]!r}).test(document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '')",
             timeout=30000, what='from 10 s, the age in seconds')
-    c.js("() => { window.__f405now = Date.now; Date.now = () => window.__f405now.call(Date) + 130e3 }")
+    c.js("() => { window.__f407now = Date.now; Date.now = () => window.__f407now.call(Date) + 130e3 }")
     try:
         c.until(f"() => (document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '') === {_F407_LOST[c.lang]!r}",
                 timeout=20000, what='the loss after 2 min')
@@ -15055,7 +15072,7 @@ def f405(c):
              'nothing announced by the bar (the frame announces the loss once)', what='lost')
         c.shot(f'F407_{c.design}_390_{c.lang}_lost.png')
     finally:
-        c.js("() => { if (window.__f405now) Date.now = window.__f405now }")
+        c.js("() => { if (window.__f407now) Date.now = window.__f407now }")
     # a phone lying flat: one row, each name followed by its value, the source at the end when it fits
     at()
     c.page.set_viewport_size({'width': 844, 'height': 390})
@@ -15075,4 +15092,42 @@ def f405(c):
     c.eq([m['names'], m['vals'], len(set(m['tops'])), m['clipped']], [names, ['200 kt', '162 kt', '093°', 'FL085'], 1, []],
          '1280: the same four cases, the same names', what='1280')
     c.shot(f'F407_{c.design}_1280_{c.lang}.png')
+    c.check_errors()
+
+
+@case('F408', 'A started flight followed on IVAO: the case of the track shows the track FLOWN, deduced from the two last network '
+      'positions, never the heading the pilot\'s software sends', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0048 (his answer of 5 Dec: « la route suivie, à comparer à celle du plan »; the relay\'s choice 1); the IVAO answer is '
+      'INVENTED and given by a route of the test browser (no request leaves the machine: never IVAO, never VATSIM, never a simulator)')
+def f408(c):
+    vid = '999999'  # an invented VID
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    pos = {'lon': -1.4}
+
+    def net(r):  # the launcher's relay: an invented whazzup, the aircraft flying due east with a heading of 000 sent; anything else 404
+        try:
+            url = json.loads(r.request.post_data or '{}').get('url') or ''
+        except ValueError:
+            url = ''
+        if not url.startswith('https://api.ivao.aero/v2/tracker/whazzup'):
+            return r.fulfill(status=404, content_type='application/json', body='{}')
+        wz = {'clients': {'pilots': [{'userId': int(vid), 'callsign': 'TST123', 'lastTrack': {
+            'latitude': 46.9, 'longitude': pos['lon'], 'altitude': 8500, 'groundSpeed': 180, 'heading': 0, 'onGround': False}}]}}
+        r.fulfill(status=200, content_type='application/json', body=json.dumps(wz))
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=204, body=''))
+    c.context.route(re.compile(r'/__setup/net'), net)
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=[d for d in flight_docs(started=True) if d[0] != 'device/identity.json'], identity={'ivao': vid})
+    c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=30000, what='the quote is computed')
+    cells = "() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')].map(b => b.textContent.replace(/[\\u00a0\\u202f]/g, ' '))"
+    c.until("/IVAO/.test(document.querySelector('[data-module=fuel] [data-instsrc]')?.textContent || '')", timeout=60000, what='the network fix')
+    c.eq(c.js(cells), ['180 kt', '—', '—', 'FL085'], 'one network position: no track flown yet, never the heading 000 it sends '
+         '(red before: « 360° », the heading)', what='one position')
+    pos['lon'] = -1.388  # 0.5 NM due east, read at the next round of the relay (15 s)
+    c.until("() => [...document.querySelectorAll('[data-module=fuel] [data-inst] .fu-cells b')][2]?.textContent === '090°'", timeout=60000,
+            what='the track flown from two network positions')
+    c.eq(c.js(cells), ['180 kt', '—', '090°', 'FL085'], 'two positions 0.5 NM apart: the track flown, 090°', what='two positions')
+    c.shot(f'F408_{c.design}_390_{c.lang}.png')
     c.check_errors()
