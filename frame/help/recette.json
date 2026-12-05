@@ -7968,20 +7968,9 @@
    "at": "2026-12-05T15:10:30Z"
   },
   {
-   "id": "Q-0249",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 0352cfc93 : un second titre non pris en charge (« ZAAB Connecting Point | ZAAB Initial Point | Flight Plan », ou sans code, « Other Connecting Point … ») n'est plus refusé. Collé au tableau (4 pt), ses lignes deviennent des plans de l'aéroport du dessus ; éloigné (80 pt), elles disparaissent en contexte et la lecture réussit. Cause : les deux « return None » ajoutés dans _header. Avant : refus.",
-   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, collé ou éloigné du tableau.",
-   "state": "taken",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:37Z"
-  },
-  {
    "id": "Q-0250",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (virgule, point, tiret ou barre collés au nom comme « ZENAA, 230000N… », une puce, des parenthèses, une espace dans le nom, une lettre accentuée, une marque collée, un nom réduit à une lettre ; une lettre en trop ou manquante est, elle, refusée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste.",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : une ligne de point abîmée dans son nom (virgule, point, tiret ou barre collés au nom comme « ZENAA, 230000N… », une puce, des parenthèses, une espace dans le nom, une lettre accentuée, une marque collée, un nom réduit à une lettre ; une lettre en trop ou manquante est, elle, refusée) passe sans refus comme note du point précédent : le point est perdu et aucun compteur ne le dit. En collection (tools/aip/readers/indexed_point_sections.py), une position ENR 4.4 qui contredit la route n'est alors pas vue et le tronçon reste. Après ton fix ec2e1e821 : un nom abîmé avec des coordonnées entières est refusé ; un nom ET des coordonnées abîmés (« QAAAB, 10 01 00N … ») restent une note du point précédent. Voir aussi Q-0259.",
    "closes": "Un commit fix où une ligne de point abîmée fait refuser la lecture, ou est comptée.",
    "state": "taken",
    "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -7992,35 +7981,13 @@
   {
    "id": "Q-0251",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84.",
+   "question": "GRAVE, faits faux, depuis ta livraison ea06fb538 : « Datum: ED50 », « GEODETIC DATUM: ED50 » et « Coordinates (ED 50) » sont ignorés : quand le profil déclare WGS84, les positions sont données comme WGS84. Après ton fix ec2e1e821 : « Datum: ED50 » et « GEODETIC DATUM: ED50 » refusent ; « Coordinates (ED 50) » seul sur sa ligne est toujours lu comme WGS84. Voir aussi Q-0260.",
    "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture.",
    "state": "taken",
    "blocks": "Tout profil qui nommerait ces lecteurs : à fermer avant (Sécurisation revoit le premier appelant).",
    "choice": 0,
    "text": "",
    "at": "2026-12-05T15:10:40Z"
-  },
-  {
-   "id": "Q-0252",
-   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "Refus à tort : une note qui commence par un mot de cinq majuscules (« BELOW… ») ou par « Datum », et toute ligne au-dessus des colonnes d'une page suivante, titre répété compris, font refuser toute la lecture.",
-   "closes": "Un commit fix où ces lignes restent du contexte.",
-   "state": "taken",
-   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:40Z"
-  },
-  {
-   "id": "Q-0253",
-   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "Chaque point recopie tout le contexte du document : sur des pages inventées de 40 points, 40 pages se lisent (15,4 millions de caractères), 41 sont refusées.",
-   "closes": "Un commit fix où le contexte d'un point se limite à ce qui le concerne.",
-   "state": "taken",
-   "blocks": "Rien : aucun profil ne nomme ces lecteurs ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-05T15:10:41Z"
   },
   {
    "id": "Q-0254",
@@ -8059,6 +8026,54 @@
    "file": "tools/aip_connecting_plans.py",
    "question": "Refus à tort ou non lus, depuis ton fix 725d51e12 : une prose qui finit par « Flight Plan » à moins de 8 lignes sous un titre (lue avant) ; une phrase qui commence par « FRA » ou par un mot de 4 majuscules, avec deux libellés et « Flight » ; une note repliée dont une ligne commence par deux mots en majuscules (« ATC FRA … ») ; les listes « ii) », « 1.) », « b1) » ; une parenthèse fermante suivie de mots ; et « ZENAA-DCT-ZENAC » collé, sans libellé, reste non lu.",
    "closes": "Un commit fix où ces formes se lisent.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0259",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "SÉRIEUX, faits perdus, depuis ton fix ec2e1e821 : un point au nom entier dont les coordonnées sont autrement imprimées (espacées, un chiffre de moins, hémisphère devant, en degrés, ou absentes) devient la note du point précédent, sans compteur (refusé avant). En collection (tools/aip/readers/indexed_point_sections.py), la contradiction avec la route n'est plus vue et le tronçon reste.",
+   "closes": "Un commit fix où ces lignes font refuser la lecture, ou sont comptées.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0260",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix ec2e1e821 : « Datum ED 50 », « Datum NAD 83 », « Datum - ED50 », « Datum European 1950 » sont lus comme WGS84 (refusés avant).",
+   "closes": "Un commit fix où tout repère géodésique autre que WGS84 fait refuser la lecture, quelle que soit sa forme.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0261",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ».",
+   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
+   "state": "todo",
+   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0262",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Faits perdus, depuis ton fix 3cfd55c2c : après un filet perdu, un libellé abîmé dont les mots atteignent la colonne du plan passe en contexte (refusé avant).",
+   "closes": "Un commit fix où cette rangée fait refuser la lecture.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0263",
+   "file": "tools/aip_connecting_columns.py",
+   "question": "Refus à tort depuis ton fix 3cfd55c2c : toute ligne qui commence à la colonne du plan sous un tableau (note, folio), une note « (1) », une prose « FRA … Flight Plan ».",
+   "closes": "Un commit fix où ces lignes restent du contexte.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
+  },
+  {
+   "id": "Q-0264",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: see GEN 2.1 », « Datum: WGS 84 », « Datum information ».",
+   "closes": "Un commit fix où ces lignes restent du contexte (et « WGS 84 » reconnu).",
    "state": "todo",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées."
   }
