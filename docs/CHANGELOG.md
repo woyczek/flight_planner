@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_connecting_plans: check unsupported scope starts independently of the Flight Plan ending and prior-header distance, preserve explicit prose and complex list/wrapper context, identify inline plan conditions through the bounded expression parser, and read glued unlabelled DCT. Invented paired counterexamples and retained-source replay cover the change; no caller or permission is added.
 - **Subsections published NIL followed by prose: the author’s fix of the lines that begin with a number is taken in with his counterexamples** (AeroDB, case K1417) — nothing calls this reading, nothing changes for the pilot; a case read before is refused again and others are written in the contract.
 - Fix aip_mixed_sections: default unknown numeric scopes to refusal, including lowercase/high-number titles, Section/parenthesized/Roman markers and ambiguous title-case units after a damaged clause marker. Retain the explicitly supported traffic, pronoun/list, quantity/range/duration/scale and decimal-sentence continuations. Invented positive/negative pairs preserve the contract.
 - **Compact designated points: the author’s fix is taken in with his counterexamples** (AeroDB, case K1419) — no source names these readers, nothing changes for the pilot; cases where a point is lost without a word or a datum other than WGS84 is not seen are written in the contract and must be closed before any source names them.
