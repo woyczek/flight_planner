@@ -968,6 +968,15 @@ _G23_UNIT = {'fr': 'Unité', 'en': 'Unit', 'de': 'Einheit', 'es': 'Unidad'}
 _G23_TITLE = {'fr': 'Compte rendu', 'en': 'Mission report', 'de': 'Einsatzbericht', 'es': 'Informe de misión'}
 _G23_FOR = {'fr': 'Compte rendu pour ', 'en': 'Report for ', 'de': 'Bericht für ', 'es': 'Informe para '}
 _G23_DRAFT = {'fr': 'Brouillon', 'en': 'Draft', 'de': 'Entwurf', 'es': 'Borrador'}
+_G23_EDITING = {'fr': 'Modification de ', 'en': 'Editing ', 'de': 'Bearbeitung von ', 'es': 'Edición de '}
+# the head of the screen: the label, then the two gestures of the same rank (their box), and the row's right edge against the page
+_G23_HEAD = """(() => {
+  const row = document.querySelector('[data-module=report] [data-do=new]').closest('.f-row'), box = e => e && e.getBoundingClientRect(),
+    lab = box(row.querySelector(':scope > .f-muted')), nw = box(row.querySelector('[data-do=new]')), pr = box(row.querySelector('[data-do=print]'));
+  return { label: row.querySelector(':scope > .f-muted')?.textContent || '', labTop: lab && Math.round(lab.top),
+    labBottom: lab && Math.round(lab.bottom), newTop: Math.round(nw.top), printTop: Math.round(pr.top),
+    right: Math.round(Math.max(nw.right, pr.right, lab ? lab.right : 0)), page: document.documentElement.clientWidth };
+})()"""
 _G23_FAMILY = {'fr': 'Famille', 'en': 'Family', 'de': 'Familie', 'es': 'Familia'}
 _G23_SERIES = {'fr': 'Série', 'en': 'Series', 'de': 'Serie', 'es': 'Serie'}
 # a third-party text (a report reopened is a file any pilot writes): tags and an ampersand stay text on the sheet
@@ -996,6 +1005,10 @@ _G23_MEASURE = """(() => {
     head: [...document.querySelectorAll('.rp-sheet header h1, .rp-sheet header p')].map(e => e.textContent.trim()),
     screenHead: (document.querySelector('[data-module=report] [data-crairline] span')?.textContent || '').trim(),
     ddx: [...document.querySelectorAll('.rp-sheet dd')].map(e => [Math.round(e.getBoundingClientRect().left), !!e.closest('.rp-full')]),
+    // a label against its value: its right edge before the value's left, nothing of it hidden
+    cover: [...document.querySelectorAll('.rp-sheet dl > div')].filter(d => { const t = d.querySelector('dt'), v = d.querySelector('dd');
+      return t.getBoundingClientRect().right > v.getBoundingClientRect().left + 0.5 || t.scrollWidth > t.clientWidth + 1 })
+      .map(d => d.querySelector('dt').textContent),
     pairs: [...document.querySelectorAll('.rp-sheet dl > div')].map(d => [d.querySelector('dt').textContent.trim(),
       Math.round(d.getBoundingClientRect().top), Math.round(d.getBoundingClientRect().left),
       [...document.querySelectorAll('.rp-sheet dl')].indexOf(d.parentElement)]),
@@ -1012,7 +1025,7 @@ def g23(c):
     c.open('report')
     c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
     # invented values, set as typed (input then change), whatever step is shown
-    for path, v in (('aircraft.0.registration', 'F-ZXYZ'), ('navigation.dep', 'LFXA'), ('navigation.arr', 'LFXB'),
+    for path, v in (('aircraft.0.registration', 'F-ZXYZ'), ('aircraft.0.callsign', 'SOG123'), ('navigation.dep', 'LFXA'), ('navigation.arr', 'LFXB'),
                     ('remarks.observations', _G23_HOSTILE), ('results.outcome', 'SUCCESS'), ('metadata.date', '2026-12-04'),
                     ('fuel.start', '12000'), ('fuel.landing', '9800'), ('series', None)):
         # the series: the first one the family offers (None)
@@ -1062,6 +1075,7 @@ def g23(c):
                  what=f'{tone}: label column')
             fam = [p for p in m['pairs'] if p[0] == _G23_FAMILY[c.lang]]
             ser = [p for p in m['pairs'] if p[0] == _G23_SERIES[c.lang]]
+            c.eq(m['cover'], [], 'a long label goes to the line in its column, never over its value', what=f'{tone}: labels')
             c.ok(fam and ser and fam[0][3] == ser[0][3] and fam[0][1] == ser[0][1] and fam[0][2] < ser[0][2], m['pairs'],
                  '« Famille » and « Série » side by side', what=f'{tone}: family and series')
             # written « A4 portrait », given back « a4 » by Chrome (portrait is the default): A4, never landscape
@@ -1079,4 +1093,20 @@ def g23(c):
     c.wait(100)
     c.eq(c.js("document.querySelectorAll('[data-module=report] .rp-sheet').length"), 0, 'the sheet removed at the next gesture',
          what='sheet after a gesture')
+    # the head before and after saving: a new report has the row of gestures alone; a saved one says « Modification de … » —
+    # on a phone alone on its line, the two gestures side by side below it; at 1280 one row as before
+    h = c.js(_G23_HEAD)
+    c.eq([h['label'], h['newTop']], ['', h['printTop']], 'a new report without a number: the two gestures alone, side by side',
+         what='head, new report')
+    c.tap('[data-module="report"] button[data-do="save"]')
+    c.until(f"(document.querySelector('[data-module=report] [data-do=new]').closest('.f-row').querySelector(':scope > .f-muted')?.textContent || '').startsWith({_G23_EDITING[c.lang]!r})",
+            what='the report saved')
+    c.wait(300)
+    h = c.js(_G23_HEAD)
+    c.eq(h['newTop'], h['printTop'], '« Nouveau CR » and « PDF / Imprimer » side by side', what='head, saved: gestures')
+    if c.phone:
+        c.ok(h['labBottom'] <= h['newTop'], h, 'the label alone on its line, the gestures below it', what='head, saved: label')
+    else:
+        c.ok(abs(h['labTop'] - h['newTop']) < 44, h, 'one row, as before', what='head, saved: label')
+    c.ok(h['right'] <= h['page'], h, 'nothing past the edge of the page', what='head, saved: width')
     c.check_errors()

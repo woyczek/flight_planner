@@ -290,3 +290,9 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   word, `TX.draftWord`, the module's own). Family and series in one list, side by side. The sheet is no longer removed at
   `afterprint`: Android fires it before drawing its preview (a page without the report); it goes at the next pointer or key
   gesture. G23 extended, red on the code before (date as stored, « Unité » line, heading, label column, afterprint).
+- **5 Dec 2026 — the head of the report on a phone** (SOG-0827, the relay's take-up). In German « Bearbeitung von … » and « Neuer
+  Bericht » filled the first row and « PDF / Drucken » fell alone to the next: two gestures of the same rank parted. They are one
+  group now (`.rp-headbtns`, never wrapped); at the frame's phone width (≤ 760 px, the viewport, not the module: at 1280 the report
+  pane is ~530 px wide and must keep its one row) the label takes its own line. No empty label for a new report. The sheet's labels
+  may break a word that does not fit 32 mm; G23 measures every label against its value (the German « Vollständiges Rufzeichen »
+  filled). G23 red on 7c1027803 (the two gestures on two rows at 390).
