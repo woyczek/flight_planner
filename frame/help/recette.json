@@ -8491,6 +8491,14 @@
    "closes": "Un commit fix où ces titres refusent, par les plans et par les colonnes, titre seul en première cellule compris.",
    "state": "todo",
    "blocks": "Tes fix des plans (jusqu'à 991116d46) ne montent pas avant ; tout branchement des plans et des colonnes."
+  },
+  {
+   "id": "Q-0306",
+   "file": "tests/check_eaip_recipe_corpus.py et tests/fixtures/eaip_recipe_corpus/corpus.json",
+   "question": "Dans ton commit b2a1df605 (corpus candidat) : les empreintes SHA256 des fichiers épinglés sont celles de copies en CRLF ; sur un clone en LF, le vérificateur s'arrête avant le premier essai (constaté par AeroDB).",
+   "closes": "Un commit fix où les empreintes ne dépendent pas des fins de ligne (contenu normalisé en LF avant le SHA256, ou fichiers épinglés en LF par .gitattributes).",
+   "state": "todo",
+   "blocks": "Le corpus ne peut pas servir de garde sur un clone en LF (GitHub, CI, autre poste)."
   }
  ],
  "paths": {
