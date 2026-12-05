@@ -156,6 +156,7 @@ RULES = [
     ('tests/test_aip_connecting_path.py', ['K1409'], 'Author tests taken as they are'),
     ('tests/test_aip_connecting_plans.py', ['K1410'], 'Author tests taken as they are'),
     ('tests/test_connecting_text_edges.py', ['K1418'], 'Author tests taken as they are'),
+    ('tests/test_connecting_text_scope.py', ['K1418'], 'Author tests taken as they are'),
     ('tests/test_compact_designators.py', ['K1419'], 'Author tests taken as they are'),
     ('tests/test_indexed_point_sections.py', ['K1420'], 'Author tests taken as they are'),
     ('tests/designator_fixtures.py', ['K1419', 'K1420'], 'Invented pages built by the author for the compact points'),

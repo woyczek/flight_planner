@@ -743,10 +743,11 @@ def ka_mixed_edges(c):
 
 
 @case('K1418', 'Author tests, as written: the counterexamples of the textual connecting plans — a condition left open on a row refuses the page, a list mark cannot close a wrapped note, prose ending in « Flight Plan » stays context, '
-      'a spaced « DCT » keeps the first point in the expression, every C1 control refused in a page and in the profile words (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
+      'a spaced « DCT » keeps the first point in the expression, every C1 control refused in a page and in the profile words, unsupported heading blocks refused before a row borrows the airport above, lists and wrapped word or year notes kept, a spaced « DCT » read without a label, the Unicode separators refused (nothing registers the reader)', 'K', static=True, tags=('author-tests',),
       rule='SPEC § 5 octies, « Textual connecting-plan note and token boundaries »; the author’s unittest file is taken as it is; invented data only')
 def ka_connecting_text_edges(c):
     run(c, 'test_connecting_text_edges.py', 7)
+    run(c, 'test_connecting_text_scope.py', 7)
 
 
 @case('K1419', 'Author tests, as written: the compact designated points of an ENR 4.4 — closed column headings, printed owner, wrapped coordinates and notes, explicit datum, contradicting positions dropped, each bound at its value and one beyond (a key of the table of the readers, no profile names it)',
