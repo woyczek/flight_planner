@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fix aip_mixed_sections: default unknown numeric scopes to refusal, including lowercase/high-number titles, Section/parenthesized/Roman markers and ambiguous title-case units after a damaged clause marker. Retain the explicitly supported traffic, pronoun/list, quantity/range/duration/scale and decimal-sentence continuations. Invented positive/negative pairs preserve the contract.
 - **Compact designated points: the author’s fix is taken in with his counterexamples** (AeroDB, case K1419) — no source names these readers, nothing changes for the pilot; cases where a point is lost without a word or a datum other than WGS84 is not seen are written in the contract and must be closed before any source names them.
 - **Connecting flight plans read from the columns of the tables: the author’s further fix is taken in with his counterexamples** (AeroDB, case K1416) — nothing calls this reading, nothing changes for the pilot; cases where plans get the wrong airport or a row is lost are written in the contract and must be closed before any branching.
 - Fix compact_designators: refuse damaged coordinate-bearing identities and non-WGS84 Datum/Geodetic Datum declarations, retain uppercase/Datum prose and repeated page preludes, and scope point context to occurrence pages. Invented collection counterexamples prevent a damaged name from hiding a coordinate conflict; large-page and exact-output bounds remain enforced.
