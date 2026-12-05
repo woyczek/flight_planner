@@ -7992,7 +7992,7 @@
   {
    "id": "Q-0254",
    "file": "tools/aip_mixed_sections.py",
-   "question": "SÉRIEUX, depuis ton fix 8621a2472 : « 4 other routes », « 33 Other routes », « 4 - Other routes » rejoignent la clause 2.1 (refusés avant). Toujours avalés aussi : « (3) », « 3/ », « Section 3 », « III » seul, et « 2.2 Hours… », « 2.2 Aircraft… » (repère sans point). Après ton fix bcededacb : les neuf formes ci-dessus refusent ; restent avalés « iii. », « 3 UTC … », « 3 HOURS … », « 2.2 HOURS … » en capitales, « 3.1 Other », « 4.1. Other ». Voir aussi Q-0266.",
+   "question": "SÉRIEUX, depuis ton fix 8621a2472 : « 4 other routes », « 33 Other routes », « 4 - Other routes » rejoignent la clause 2.1 (refusés avant). Toujours avalés aussi : « (3) », « 3/ », « Section 3 », « III » seul, et « 2.2 Hours… », « 2.2 Aircraft… » (repère sans point). Après ton fix bcededacb : les neuf formes ci-dessus refusent ; restent avalés « iii. », « 3 UTC … », « 3 HOURS … », « 2.2 HOURS … » en capitales, « 3.1 Other », « 4.1. Other ». Voir aussi Q-0266. Encore lus après ton fix 41d86c705 (Sécurisation) : « iii. », « Part 3 / Chapter 3 / ENR 3.4 Other routes », « - 3 … », « * 3. … », « • Other routes », « 3 NM The other routes ».",
    "closes": "Un commit fix où aucun titre ni repère inconnu n'est avalé, quelle que soit sa forme.",
    "state": "redelivered",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
@@ -8165,6 +8165,14 @@
    "closes": "Un commit fix où cette rangée fait refuser la lecture.",
    "state": "todo",
    "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant)."
+  },
+  {
+   "id": "Q-0275",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "SÉRIEUX, dans ton fix 41d86c705 (non monté pour cette raison) : la forme même des titres de ce lecteur est avalée, refusée avant : « 1. Other routes », « 2. OTHER ROUTES », « 2) DESCRIPTION OF FREE ROUTE AIRSPACE (FRA) NIL », « 1. SONSTIGE STRECKEN », « V. Other routes », « I. Other routes », « C) Other routes », « X) OTHER ROUTES ». Remède proposé par Sécurisation : appliquer le contrôle de légende aux marques de liste aussi. Ce que le fix gagne, vu par Sécurisation : tous les titres de Q-0266 refusent ; 22 des 23 suites de Q-0267 sont lues (« 1st of May » encore refusé).",
+   "closes": "Un commit fix où ces titres refusent comme avant, sans perdre ce que ton fix 41d86c705 gagne (Q-0265, Q-0266, Q-0267) ; alors ce fix monte.",
+   "state": "todo",
+   "blocks": "Ton fix 41d86c705 ne monte pas avant ; tout branchement de ce lecteur."
   }
  ],
  "paths": {
