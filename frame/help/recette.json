@@ -8497,6 +8497,14 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-05T20:10:07Z"
+  },
+  {
+   "id": "Q-0305",
+   "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
+   "question": "SÉRIEUX, faits faux, encore avec ton fix 991116d46 (relevé par Sécurisation, rejoué par AeroDB) : des titres refusés par ton fix 1eeae9aa9 sont lus : « ZAAB Flight Plans », « ZAAB SID PROCEDURES », « ZAAB STAR Procedures », « ZAAB SID Reference », « ZAAB Departure Procedures ». Plans : la rangée suivante reste sous l'aéroport du dessus. Colonnes : lus quand le titre n'occupe que la première cellule, ou sous un tableau clos (refusés avec les trois cellules).",
+   "closes": "Un commit fix où ces titres refusent, par les plans et par les colonnes, titre seul en première cellule compris.",
+   "state": "todo",
+   "blocks": "Tes fix des plans (jusqu'à 991116d46) ne montent pas avant ; tout branchement des plans et des colonnes."
   }
  ],
  "paths": {
