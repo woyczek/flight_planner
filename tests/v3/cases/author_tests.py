@@ -751,10 +751,11 @@ def ka_connecting_text_edges(c):
     run(c, 'test_connecting_text_scope.py', 7)
 
 
-@case('K1419', 'Author tests, as written: the compact designated points of an ENR 4.4 — closed column headings, printed owner, wrapped coordinates and notes, explicit datum, contradicting positions dropped, each bound at its value and one beyond (a key of the table of the readers, no profile names it)',
+@case('K1419', 'Author tests, as written: the compact designated points of an ENR 4.4 — closed column headings, printed owner, wrapped coordinates and notes, explicit datum, contradicting positions dropped, each bound at its value and one beyond, a coordinate row with a damaged identifier refused, a declaration « Datum: » or « Geodetic Datum » other than WGS84 refused, capital words and « Datum » prose kept as notes, a repeated title kept above the columns of a later page, the context of a point limited to the pages where it occurs (a key of the table of the readers, no profile names it)',
       'K', static=True, tags=('author-tests',), rule='SPEC § 5 octies, « Compact designator occurrences » and « Canonical compact point documents »; the author’s unittest file is taken as it is; invented data only')
 def ka_compact_designators(c):
     run(c, 'test_compact_designators.py', 43)
+    run(c, 'test_designator_scope.py', 9)
 
 
 @case('K1420', 'Author tests, as written: the routes and the compact designated points read together — each block contiguous, evidence remapped to the collated pages, a contradiction drops the point and its legs, unqualified points refuse, each bound at its value and one beyond (a key of the table of the readers, no profile names it)',
