@@ -55,6 +55,8 @@
     SOURCE = /^[a-z][a-z0-9_]{1,23}$/,
     SIA_RAW =
     /^(?:AIXM4\.5_all_FR_OM_|XML_SIA_|sia-airspaces-)\d{4}-\d{2}-\d{2}\.xml$/i, // la casse est ignorée comme par le lanceur (tools/aero_cycles.py sia_name, le profil sia : `caseless`) et par la règle de la page (shared/aero_zones.js SIA_ROOT)
+    // les sources personnelles d'un travail : la borne du lanceur est tools/aero_cycles.py MAX_PERSONAL (qui suit le nombre de sources sous licence personnelle) ; la page n'en pose pas une plus basse (elle refusait à 10 : « bad source id » pour toutes les zones, 6 déc. 2026), le cas K1431 garde l'ordre des deux
+    MAX_PERSONAL = 64,
     PART = /^[\p{L}\p{N}_ .()+-]{1,150}$/u; // un composant de chemin : la règle SAFE_NAME de tools/regen/base.py
   /** Un nom relatif de data/sia/ : composants non vides, ni « . » ni « .. », pas de « / » de tête, de « \ » ni de « : » (le composant n'admet ni l'un ni l'autre). */
   const safeRel = rel => typeof rel === 'string' && rel.length <= 400 && rel.split('/').every(p => p !== '.' && p !== '..' && PART.test(
@@ -70,7 +72,7 @@
         [z, c]) => !ZONE.test(z) || typeof c !== 'string' || !CYCLE.test(c)))) throw new Error('bad zone cycles');
     if (!Array.isArray(o.zones) || !o.zones.length || o.zones.length > 60 || o.zones.some(z => typeof z !== 'string' || !ZONE.test(z) || !
         known.has(z))) throw new Error('bad or unknown zone');
-    if (!Array.isArray(o.personal) || o.personal.length > 10 || o.personal.some(p => typeof p !== 'string' || !SOURCE.test(p)))
+    if (!Array.isArray(o.personal) || o.personal.length > MAX_PERSONAL || o.personal.some(p => typeof p !== 'string' || !SOURCE.test(p)))
       throw new Error('bad source id');
     if (!Array.isArray(o.inputs) || o.inputs.length > 5000 || !o.inputs.every(safeRel)) throw new Error('bad input file name');
     // les XML bruts du SIA de l'emplacement nouveau (data/local/sources/sia/<cycle>/<nom>, lot C2) : { source: 'sia', cycle, name } et rien d'autre, un nom de la règle des XML du SIA

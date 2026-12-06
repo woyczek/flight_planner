@@ -4005,6 +4005,19 @@ def k51(c):
          what='hostile' + ''.join(f' — {k}: {race.get(k)}' for k, v in got.items() if not v[0]))
 
 
+@case('K1431', 'The build page accepts as many personal sources as the launcher sends (the 12 zones of 6 Dec 2026: « bad source id » on every zone)', 'K', static=True,
+      rule='frame/aerodb/build/headless.js: `MAX_PERSONAL` is at least the launcher\'s `aero_cycles.MAX_PERSONAL` (which follows the number of sources under a personal licence) and at least the number of those sources in the catalogue: more than ten made every zone fail with page-error')
+def k1431(c):
+    RJ, B, fn, check = _d5_modules()
+    text = (c.root / 'frame' / 'aerodb' / 'build' / 'headless.js').read_text(encoding='utf-8')
+    m = re.search(r'MAX_PERSONAL = (\d+),', text)
+    c.ok(m is not None and 'o.personal.length > MAX_PERSONAL' in text, 'the page bound is not a named constant checked against the personal list', 'the page checks the personal list against a named MAX_PERSONAL (no number written in the check)')
+    page = int(m.group(1))
+    c.ok(page >= B.aero_cycles.MAX_PERSONAL, 'page %d < launcher %d' % (page, B.aero_cycles.MAX_PERSONAL), 'the page bound is not below the launcher bound (aero_cycles.MAX_PERSONAL)')
+    n = len(re.findall(r"personal: 'licence'", (c.root / 'shared' / 'aero_zones.js').read_text(encoding='utf-8')))
+    c.ok(page >= n, 'page %d < %d sources under a personal licence' % (page, n), 'and not below the number of sources under a personal licence in the catalogue')
+
+
 @case('K77', 'A build browser never outlives its launcher: stopped by force in the middle of a build, the launcher leaves no headless browser (SOG-0038)', 'K', static=True,
       rule='SOG-0038 (6 Nov 2026: 108 headless browsers and 54 profile folders left by the builds of a noreg pass): the browser of a job is bound to the launcher (a job object on Windows), '
            'so a launcher stopped by force (no `finally` runs) takes it with it')
