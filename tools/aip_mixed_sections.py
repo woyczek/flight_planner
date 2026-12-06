@@ -69,20 +69,30 @@ _PROSE_START={'a','an','the','this','that','these','those','see','for','if','whe
 def _unit(word):return word.rstrip('.,;').casefold() in _LITERAL_UNITS
 
 
+# Decoration is syntax, not a vocabulary of quote glyphs. It never grants scope.
+def _undecorated(text):
+    value=text.lstrip('0123456789.():/ ')
+    while value and (value[0].isspace() or unicodedata.category(value[0])[0] in ('P','S')):value=value[1:]
+    return value
+
+
 def _caption(text):
     if _CLAUSE.fullmatch(text):return False
     value=text.lstrip('0123456789.():/ ')
     if value.startswith(('-', '–','—','•','*')):return True
-    value=value.lstrip('«»“”‹›<>[]{}"\' ')
-    words=value.split()
+    words=_undecorated(text).split()
     while words and words[0].strip('.,:;()').casefold() in ('the','le','la','les','der','die','das','den'):words=words[1:]
     if not words:return False
     first=words[0].strip('.,:;()').casefold()
     if first in ('other','route','routes','section','description','sonstige','strecken','autres'):return True
     if first in _PROSE_START:return False
     if any(w.casefold().strip('.,;') in ('route','routes','strecken') for w in words[:3]):return True
-    if any(w.casefold().strip('.,;') in ('must','are','is','shall','permitted') for w in words):return False
     return words[0][0].isupper() and any(c.isalpha() for c in words[0])
+
+
+def _list_sentence(text):
+    # These are list-body productions, not predicate exceptions to numbered titles.
+    return bool(re.fullmatch(r'(?:Aircraft|Flights) +(?:must|shall|are) +[a-z][^\n]{0,380}',text,re.A))
 
 
 def _tail(text):
@@ -93,7 +103,7 @@ def _tail(text):
     direction=re.match(r'^(?:NORTH|SOUTH|EAST|WEST|NORTHEAST|NORTHWEST|SOUTHEAST|SOUTHWEST) +OF(?: |$)(.*)',value,re.I|re.A)
     if direction:
         target=direction[1].strip()
-        return not _caption(target) or bool(re.fullmatch(r'[A-Z][A-Z0-9]{1,5}',target,re.A)) and target not in ('OTHER','ROUTE','ROUTES')
+        return bool(re.fullmatch(r'[A-Za-z0-9]+(?: +[A-Za-z0-9]+){0,12}',target,re.A)) and not re.search(r'\b(?:other|routes?|section|description|strecken)\b',target,re.I|re.A)
     if words and _unit(words[0]):words=words[1:]
     return not _caption(' '.join(words))
 
@@ -133,15 +143,16 @@ def _unknown_heading(text,following=''):
     stripped=text.lstrip('-*•–— ');bullet=stripped!=text;text=stripped
     if not text:return _caption(following)
     token,_,rest=text.partition(' ')
+    if bullet and _list_sentence(text):return False
     if re.match(r'^(?:(?:section|part|chapter) +[0-9]|ENR +3[.][0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
     if token.upper() in ('CIV','MIL','CIV/MIL','CD','MD','LIM'):return _caption(rest)
     if token.upper()=='M' and rest and _NUMBER.fullmatch(rest.split()[0]):return not _tail(' '.join(rest.split()[1:]))
     if token in ('1.','2.','1)','2)','1.)','2.)') or re.fullmatch(r'[A-Za-z][.)]',token,re.A):
-        return _caption(rest) if rest else _caption(following)
+        return False if token[0].islower() and _list_sentence(rest) else (_caption(rest) if rest else _caption(following))
     interval=_interval(text.split())
     if interval is not None:return not interval
     roman=token.rstrip('.:-/').upper()
-    if re.fullmatch(r'[IVXLCDM]{1,16}(?:/[IVXLCDM]{1,16})?',roman,re.A) and (token.isupper() or _caption(rest) or any(c in '.:-/)' for c in token)):
+    if re.fullmatch(r'[IVXLCDM]{1,16}(?:/[IVXLCDM]{1,16})?',roman,re.A) and (token.isupper() or len(roman)>1 and bool(rest) and bool(re.fullmatch(r'M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})',roman,re.A)) or _caption(rest) or any(c in '.:-/)' for c in token)):
         prose=rest[2:] if token=='D' and rest.startswith('- ') else rest
         if token in ('I','D') and not _caption(prose):return False
         return True

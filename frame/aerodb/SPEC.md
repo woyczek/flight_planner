@@ -1755,6 +1755,22 @@ Bounds apply jointly: 200 text/native pages, the inherited text and per-native-p
 
 ### Mixed subsection NIL and FRA-reference prose (`aip_mixed_sections`)
 
+The source grammar separates supported section/clause markers, literal quantities,
+list bodies and ambiguous headings. Only the fixed subsection headings and a
+complete `2.N.` marker may establish scope. A predicate anywhere in a line is
+never a heading exemption. Bullets and lower-case letter list marks may introduce
+the bounded Aircraft/Flights + must/shall/are + lower-case body production;
+numeric and upper-case list marks do not acquire that production. Articles and
+existing literal/date/list productions retain their own source text.
+
+Heading decoration is classified by Unicode punctuation/symbol categories rather
+than an enumerated set of quote glyphs. Canonical lower-case Roman numeral tokens
+with a following title are scope markers; ordinary words made from those letters
+are not numeral tokens. Directional literal tails use the bounded alphanumeric
+place/identifier production (including a level label); an explicit other-route or
+section caption cannot become a place. This types no altitude or geometry. All
+existing source provenance, return fields and actual resource limits remain due.
+
 `tools/aip_mixed_sections.py` is a pure author supplement for an owned ENR 3.3 containing a specifically-designated-routes subsection followed by FRA-description clauses. It is not a canonical AWY reader or a common NIL declaration. `identify(texts, profile)` returns exactly `{part, pages, amendments, latest}` from printed owner lines and sequential dated page footers. Country and publisher must match whole normalized owner lines (optional copyright prefix on the publisher), not a filename, source id or country-prefix substring. Each page needs the supported printed part title; the footer date and numeric amendment determine the latest, without current-edition or clock assumptions. Profile inputs provide only bounded literal country/publisher values, never a regular expression.
 
 `read(texts, profile)` returns exactly `{identification, sections, clauses, context, stats}`. The supported English or fixed bilingual headings must establish subsections 1 then 2, once each and in order; an incomplete/surplus split heading, unknown scope, explicit malformed hierarchical marker or nonmonotonic clause numbering refuses instead of borrowing a scope. Repeated wording of the same printed clause number is preserved in that clause, with no asserted translation equivalence. A source may skip a number; nothing is filled in. Continuations preserve native page/line provenance.
