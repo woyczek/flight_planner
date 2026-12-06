@@ -7949,6 +7949,16 @@ def a147(c):
         c.eq(c.js("[...document.querySelectorAll('[data-q=Q-0001] input[type=radio]')].map(r => r.value)"), ['0', '1', '2'], 'the answers are radio buttons', what='radios')
         c.eq(norm(c.text('[data-q=Q-0001] [data-proposed]')), norm(f"({W['proposed'][lang]})"), 'the answer the ergonomist recommends is said', what='proposed')
         c.eq(c.count('[data-q=Q-0002] [data-proposed]'), 0, 'a question without a recommendation says nothing', what='no proposal')
+        fits = c.js("""(() => { const p = document.querySelector('[data-q=Q-0001] [data-proposed]'), lab = p.closest('label'), r = x => x.getBoundingClientRect(),
+            node = [...lab.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), rg = document.createRange();
+          rg.selectNodeContents(node); rg.setEnd(node, node.textContent.trimEnd().length);
+          const lines = () => new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size, size = () => [lines(), Math.round(rg.getBoundingClientRect().width)], last = () => [...rg.getClientRects()].pop();
+          const withIt = size(); p.style.display = 'none'; const without = size(); p.style.display = '';
+          const l = last(), pr = r(p), lr = r(lab);
+          return { dbg: [withIt, without, l.top, l.right, pr.top, pr.left, lr.right], same: withIt[0] === without[0] && withIt[1] === without[1], whole: p.getClientRects().length === 1, inside: pr.right <= lr.right + 0.5 && pr.left >= lr.left - 0.5,
+                   follows: Math.abs(pr.top - l.top) < 3 ? pr.left >= l.right - 0.5 : pr.top >= l.bottom - 1 } })()""")
+        dbg = fits.pop('dbg')
+        c.eq(fits, {'same': True, 'whole': True, 'inside': True, 'follows': True}, f'the mention follows the answer on its line, or goes under it whole; it never narrows the answer (SOG-0830)', what=f'proposed follows {dbg}')
         c.eq(c.js("document.querySelector('[data-q=Q-0001] [data-copy]').dataset.copy"), 'SOG-0229', 'the card names its fiche, copiable', what='copy')
         c.eq(c.js("[...document.querySelectorAll('[data-q=Q-0004] input[type=radio]')].length"), 6, 'six answers at most', what='six')
         c.ok(c.count('[data-decisions] img') == 0 and c.js('window.__pwn === undefined'), 'img', 'a hostile question is text')
@@ -13991,10 +14001,13 @@ def a423(c):
               return { wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                 file: all('[data-readers] code[data-file]').every(e => [...e.getClientRects()].every(x => x.right <= r(e.closest('li')).right + 0.5)),
                 pairs: all('[data-readers] li').map(l => { const [a, b] = [...l.querySelectorAll('button')].map(r); return Math.abs(a.top - b.top) < 1 && b.left >= a.right && a.height >= 43.5 && b.height >= 43.5 }),
-                rows: new Set(all('[data-tabs] button').map(e => Math.round(r(e).top))).size } })()""")
+                rows: new Set(all('[data-tabs] button').map(e => Math.round(r(e).top))).size,
+                cut: all('[data-tabs] button').flatMap(b => [...b.textContent.matchAll(/\\S+/g)].filter(m => { const rg = document.createRange(); rg.setStart(b.firstChild, m.index); rg.setEnd(b.firstChild, m.index + m[0].length); return new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size > 1 }).map(m => m[0])),
+                over: all('[data-tabs] button').map(b => b.scrollWidth > b.clientWidth + 0.5) } })()""")
             c.eq((box['wide'], box['file']), (0, True), 'a long file name without a space stays inside its line, nothing overflows the phone', what='long name')
             c.eq(all(box['pairs']), True, 'the two gestures are side by side, 44 px high', what='gestures 44')
             c.eq(box['rows'], 1, 'the three tabs are on one row', what='one row')
+            c.eq((box['cut'], any(box['over'])), ([], False), 'no tab is cut inside a word, none is narrower than its longest word (SOG-0830)', what='no word cut')
         lines = lambda: c.js("[...document.querySelectorAll('[data-readers] li[data-q]')].map(l => [l.dataset.q, l.dataset.reader])")
         c.eq(lines(), [['Q-0901', 'todo'], ['Q-0902', 'taken'], ['Q-0903', 'redelivered'], ['Q-0907', 'todo']], 'one line per remark, in a stable order, with its state', what='lines')
         c.eq([norm(c.text('[data-q=Q-0901] [data-file]')), norm(c.text('[data-q=Q-0901] [data-closes]')), c.count('[data-q=Q-0901] [data-blocks]'), norm(c.text('[data-q=Q-0902] [data-blocks]'))],

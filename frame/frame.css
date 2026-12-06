@@ -1603,22 +1603,27 @@ p.f-back {
   display: grid;
   gap: 8px
 }
-/* l'onglet « À trancher » de la recette (SOG-0241) : une réponse par ligne, la zone de toucher de la hauteur d'une cible */
+/* l'onglet « À trancher » de la recette (SOG-0241) : une réponse par ligne, la zone de toucher de la hauteur d'une cible ; SOG-0830 : la case est posée à gauche (20 px, la règle des cases du cadre), le texte de la
+   réponse coule à sa droite et la mention « (proposé par l'ergonome) » le SUIT sur sa ligne, en un seul bloc : si elle ne tient pas elle passe dessous, entière, et ne rétrécit jamais la réponse */
 .f-rc-opt {
   overflow-wrap: anywhere;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  position: relative;
+  display: block;
   min-height: var(--sog-touch, 44px);
-  padding: 6px 0;
+  padding: 6px 0 6px 38px;
   cursor: pointer
+}
+.f-rc-opt [data-proposed] {
+  display: inline-block
 }
 .f-rc-item p {
   overflow-wrap: anywhere
 }
 .f-rc-opt input {
-  flex: none;
-  margin-top: 6px
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  margin: 6px 0 0
 }
 /* SOG-0303 : le champ de la recette grandit avec le texte (recette.js : quatre à douze lignes), il défile au-delà ; le compteur discret n'apparaît qu'à 1 800 signes */
 .f-rc-item textarea {
@@ -1649,13 +1654,14 @@ p.f-back {
 .f-rc-item[data-state="known"] {
   border-left-color: var(--sog-warn)
 }
-/* les sections de la recette (3 déc. 2026) : les onglets tiennent sur une rangée (le texte d'un onglet passe à la ligne plutôt que l'onglet) ; les deux gestes d'une remarque sur un lecteur sont côte à côte, à la taille d'un doigt */
+/* les sections de la recette (3 déc. 2026) : les onglets tiennent sur une rangée (le texte d'un onglet passe à la ligne plutôt que l'onglet, ENTRE deux mots : jamais coupé dans un mot, et un onglet ne rétrécit pas sous son
+   mot le plus long — SOG-0830) ; les deux gestes d'une remarque sur un lecteur sont côte à côte, à la taille d'un doigt */
 .f-rm-bar[data-tabs] {
   flex-wrap: nowrap
 }
 .f-rm-bar[data-tabs] .f-rm-btn {
-  min-width: 0;
-  overflow-wrap: anywhere
+  overflow-wrap: normal;
+  word-break: normal
 }
 .f-rc-item[data-reader] .f-rm-btn {
   min-height: var(--sog-touch, 44px)
