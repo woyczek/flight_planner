@@ -1052,9 +1052,9 @@ export const TX = {
       'Leser: {pc} % der bekannten Typen haben einen fertigen amtlichen Leser.',
       'Lectores: el {pc} % de los tipos conocidos tiene un lector oficial terminado.'
     ],
-    titleNone: ['Lecteurs : aucun type décrit dans cette famille.', 'Readers: no type described in this family.',
-      'Leser: kein Typ in dieser Familie beschrieben.',
-      'Lectores: ningún tipo descrito en esta familia.'
+    titleNone: ['Lecteurs : aucun type compté dans cette famille.', 'Readers: no type counted in this family.',
+      'Leser: kein Typ in dieser Familie gezählt.',
+      'Lectores: ningún tipo contado en esta familia.'
     ],
     family: {
       all: ['Toutes', 'All', 'Alle', 'Todas'],
@@ -1082,11 +1082,11 @@ export const TX = {
       4: ['complet', 'complete', 'vollständig', 'completo'],
       0: ['pas de source', 'no source', 'keine Quelle', 'sin fuente']
     },
-    count: ['Compté sur {n} type(s) décrit(s)', 'Counted on {n} described type(s)', 'Beschriebene Typen gezählt: {n}',
-      'Contado sobre {n} tipo(s) descrito(s)'
-    ],
-    notDescribed: [' ; pas encore décrits : {s}', '; not described yet: {s}', '; noch nicht beschrieben: {s}',
-      '; aún sin describir: {s}'
+    count: ['Compté sur {n} type(s).', 'Counted on {n} type(s).', 'Typen gezählt: {n}.', 'Contado sobre {n} tipo(s).'],
+    // SOG-0836 : les types que le relevé ne porte pas sont NOMMÉS dans la ligne « hors compte » (jamais « décrit »)
+    outsideNamed: ['{s}, obstacles, MORA, villes : hors compte.', '{s}, obstacles, MORA, cities: not counted.',
+      '{s}, Hindernisse, MORA, Städte: nicht gezählt.',
+      '{s}, obstáculos, MORA, ciudades: fuera del cómputo.'
     ],
     outside: ['Obstacles, MORA, villes : hors compte.', 'Obstacles, MORA, cities: not counted.',
       'Hindernisse, MORA, Städte: nicht gezählt.',
@@ -1116,7 +1116,6 @@ export const TX = {
         '{t}: Staaten fertig {f} · begonnen {c} · zu schreiben {a}',
         '{t}: {f} Estado(s) terminado(s) · {c} empezado(s) · {a} por escribir'
       ],
-      undescribed: ['{t} : pas encore décrit', '{t}: not described yet', '{t}: noch nicht beschrieben', '{t}: aún sin describir'],
       begun: ['Commencés : {s}', 'Begun: {s}', 'Begonnen: {s}', 'Empezados: {s}'],
       toWrite: ['À écrire : {s}', 'To write: {s}', 'Zu schreiben: {s}', 'Por escribir: {s}'],
     },
@@ -1155,7 +1154,6 @@ export const TX = {
         part: ['◐ commencé', '◐ begun', '◐ begonnen', '◐ empezado'],
         none: ['○ à écrire', '○ to write', '○ zu schreiben', '○ por escribir']
       },
-      undescribed: ['pas encore décrit', 'not described yet', 'noch nicht beschrieben', 'aún sin describir'],
       gap: ['Écart déclaré : le dépôt de l’édition du {d} est refusé, sens non lu sur des tronçons.',
         'Declared gap: the deposit of the edition of {d} is refused, direction not read on some legs.',
         'Erklärte Lücke: Die Ablage der Ausgabe vom {d} wird abgelehnt, Richtung auf Teilstücken nicht gelesen.',
