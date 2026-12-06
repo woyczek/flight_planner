@@ -5688,3 +5688,10 @@ Carried by the relay.
 - **K1428 runs his file** (33 tests, one case) and the domains send his reader, his fixtures and his folder there; the shared scan `aip_control_xml` and `aip_fact_encoding` list the case too. The number is ours and provisional.
 - **Replay by direct calls on the published forms** (rehearsal, not the case run): nothing is read wrongly. The `Rsu` usages (direction) and the `ALT` and `HEI` limits are sourced by readers of the repository and go to the author; the references-only form, the unit of the length and the zone of `effective` are written as facts. The code is not touched.
 - Sécurisation was asked in parallel for the patch-id `5dcfd224c02a`.
+
+## 6 December 2026 — the author’s fix of the control-volume reader is taken in on the branch of train 65 (case K1427, 43 tests)
+
+- `tools/aip_control_volumes.py`, `tools/aip_control_xml.py` and the new `tools/aip45_source.py`, `tests/test_aip_control_volumes.py`, byte for byte (tools `1a90e6d90e6b`), with his SPEC edits and CHANGELOG line, over `64b77a9a3`. His two technique ledgers are not taken. His commit is on `a00d0e8b6`.
+- **K1427 now runs 43 tests** (seven added by the fix); the domains send `tools/aip45_source.py` to it. The shared scan `aip_control_xml` is also the scan of the route reader (K1428), whose input is now bounded per member too.
+- **Replay by direct calls, before and after** (rehearsal, not the case run): the memory bound holds (1 M children refused in 0.02 s, 32 MB; 1029 MB and 8 s before; the route reader likewise); `ALT`/`HEI` are read, `abc`/`YARD`/`HAT` and `H99` reject the volume; two contours reject it. Written in the SPEC with the numbers; the loss of a multipart airspace (our reader groups its rings) goes to the author. Forms of our fixtures (FL with no reference now rejecting the volume) and the bound near 3640 arc vertices are written as facts. The code is not touched.
+- Sécurisation does the counter-proof of the patch-id `1a90e6d90e6b`.

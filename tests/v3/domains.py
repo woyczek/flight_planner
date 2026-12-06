@@ -96,6 +96,7 @@ RULES = [
     ('tests/fixtures/html_navaid_records/**', ['K1426'], 'Invented ENR 4.1 pages in seven, eight and ten columns'),
     ('tools/aip_control_volumes.py', ['K1427'], 'The control cells and sectors of an AIXM 4.5 snapshot (not registered, nothing calls it)'),
     ('tools/aip_control_xml.py', ['K1427', 'K1428'], 'The bounded scan of the control snapshot (not registered, nothing calls it)'),
+    ('tools/aip45_source.py', ['K1427'], 'The retained-source budget of the AIXM 4.5 readers (not registered, nothing calls it)'),
     ('tests/test_aip_control_volumes.py', ['K1427'], 'Author tests taken as they are'),
     ('tests/control_volume_fixtures.py', ['K1427'], 'Invented AIXM 4.5 control snapshots built by the author'),
     ('tests/fixtures/control_volumes/**', ['K1427'], 'Invented control snapshots with their references'),
