@@ -53,6 +53,7 @@ Rules covered
   * K1407 the author's file of the fix to the offline replay of the grid readers: its report is written by the shared finite encoder, and the replay guards no JSON load of its own (what K469
     counts in `tools/`).
   * K1423 the author's file of the AIXM route identities and point descriptions (`tools/aip_aixm_descriptions.py`; nothing registers it and nothing calls it).
+  * K1424 the author's file of the AIXM navaid systems and equipment (`tools/aip_aixm_navaid_components.py`; nothing registers it and nothing calls it).
 """
 import re
 import shutil
@@ -511,6 +512,13 @@ def ka_aixm_route_facts(c):
 def ka_aixm_descriptions(c):
     run(c, 'test_aip_aixm_descriptions.py', 54)
     run(c, 'test_aip_aixm_descriptions_review.py', 15)
+
+
+@case('K1424', 'Author tests, as written: the AIXM navaid systems and equipment — a system and its eight classes of equipment kept apart, each with its own position (never borrowed from the other), no position given to a system or a piece of equipment by a link, a position refused when its system, axes, unit, dimension or ordinates are not those declared, nil, missing and empty cells distinct, a frequency converted only when printed with its unit and never inferred from a channel, components kept with their qualifiers and their unresolved links, an airport and a runway left as links, status, annotation, authority and extension counted and not read, a stamp kept on each record, a lifetime kept without activation, duplicated identifiers poisoning every occurrence (also in a class not read), '
+      'a bound of an owner or of a total rejecting that owner and no other, every bound read at its value and one beyond (32 components, 10000 components, a cell of 128 characters, 20000 members, 32 million characters, 200000 cells, 32 airport links, the output and the retained budget), invented fixtures and no input or process (not registered, nothing calls it)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM navaid systems and equipment »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_navaid_components(c):
+    run(c, 'test_aip_aixm_navaid_components.py', 42)
 
 
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
