@@ -216,7 +216,7 @@ def k764(c):
             c.eq((wrote, (data / 'outside.pdf').read_bytes()), (False, b'%PDF-1.4 EGLL outside'), 'a manifest is never written through a link', what='link')
 
 
-@case('K1430', 'SOG-0831 (the readers of an HTML page, one endless tag): a page of 8 MB that is ONE opening or closing tag without an end — closed or not, with a value in quotes at each sign, with a quote never closed, with a quoted « > » before it — is refused at once and with a few MB by the tables of the packages, the two page readers of the family, the tables of the page of Iceland and the two readers of the runway section of an aerodrome page (France, United Kingdom), where the expression of the parser took 2.4 GB; a tag of 4 096 signs is still read wherever the blocks end, and a page read in blocks of any size is the page read at once',
+@case('K1430', 'SOG-0831 (the readers of an HTML page, one endless tag): a page of 8 MB that is ONE opening or closing tag without an end — closed or not, with a value in quotes at each sign, with a quote never closed, with a quoted « > » before it — is refused at once (also when 4 MB of comment, declaration, processing instruction, marked section or script come first) and with a few MB by the tables of the packages, the two page readers of the family, the tables of the page of Iceland and the two readers of the runway section of an aerodrome page (France, United Kingdom), where the expression of the parser took 2.4 GB; a tag of 4 096 signs is still read wherever the blocks end, and a page read in blocks of any size is the page read at once',
       'K', static=True, tags=('airways-readers',),
       rule='SOG-0831 (Sécurisation, 6 Dec 2026, measured on origin/v3 1b47c8163): « une page jusqu\'à 8 Mo à balise ouvrante interminable monte le lanceur à 2,4 Go » — `aip.package.feed_bounded` gives the page to the parser in blocks and refuses a tag still unfinished after 4 096 signs; invented pages made of a few signs repeated, measured by tracemalloc (it counts the memory of the expression of the parser: 176 MB for 1 MB of page before the fix)')
 def k1430(c):
@@ -239,6 +239,9 @@ def k1430(c):
         'commas': '<a ' + ',' * size,
         'an end tag': '</a' + ' a' * (size // 2 - 1) + '>',
     }
+    for name, first in {'a comment of 4 MB': '<!--' + 'x' * (size // 2) + '-->', 'a declaration of 4 MB': '<!DOCTYPE ' + 'x' * (size // 2) + '>', 'a processing instruction of 4 MB': '<?' + 'x' * (size // 2) + '?>',
+                        'a marked section of 4 MB': '<![CDATA[' + 'x' * (size // 2) + ']]>', 'a script of 4 MB': '<script>' + 'x' * (size // 2) + '</script>'}.items():
+        forms[name + ', then the endless tag'] = first + '<a' + ' a' * (size // 4)
 
     def outcome(call, page):
         try:
