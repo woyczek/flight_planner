@@ -744,9 +744,11 @@ function pageLineHtml(id) {
     name = srcLabel(id);
   if (!url) return '';
   const title = tt(TX.openTitle, {
-    s: name
-  });
-  return `<p class="f-muted" data-source-page="${esc(id)}">${tt(T.page, { l: link(url, tt(url === direct ? T.pageName : T.homeName), title) })}${url === direct && M.isHttps(home) && home !== url ? ` <span data-source-home>${tt(T.home, { l: link(home, tt(T.homeName), title) })}</span>` : ''}</p>`;
+      s: name
+    }),
+    // l'adresse du catalogue est une PAGE (celle des étapes, ou une adresse de la source qui a un chemin) ou seulement l'accueil du site : la phrase le dit comme l'adresse le montre
+    isPage = url === direct || /^https:\/\/[^/\s]+\/[^\s]/.test(url);
+  return `<p class="f-muted" data-source-page="${esc(id)}">${tt(T.page, { l: link(url, tt(isPage ? T.pageName : T.homeName), title) })}${url === direct && M.isHttps(home) && home !== url ? ` <span data-source-home>${tt(T.home, { l: link(home, tt(T.homeName), title) })}</span>` : ''}</p>`;
 }
 /** Où trouver un fichier, une seule ligne : « Où : <chemin rubrique par rubrique> — <lien> », puis « (chemin à vérifier) » en fin de ligne quand le catalogue ne l'a pas vérifié. UN seul lien, dont le mot dit ce que l'adresse ouvre : « télécharger le fichier » quand c'est le fichier lui-même
  *  (`url`, sans `link`), « ouvrir la page » sinon (la page de CE fichier `link`). Un fichier sans adresse propre n'a pas de lien : la page de la source est dite une fois par bloc (`pageLineHtml`, SOG-0835). Jamais une adresse du lanceur, du poste ou d'une page : seulement le catalogue. */
