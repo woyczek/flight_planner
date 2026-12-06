@@ -5681,3 +5681,10 @@ Carried by the relay.
 - **K1427 runs his file** (36 tests, one case) and the domains send his readers, his fixtures and his folder there. The number is ours and provisional.
 - **Replay by direct calls on the published forms** (rehearsal, not the case run): nothing is read wrongly. Four facts are written in the SPEC against the forms that the repository reads already: `ALT` and `HEI` limits left unread (sourced by `shared/sia_base.js`, passed to the author), the short `AbdUid`, the missing `codeDatum` and the zone of `effective` (kept here; the zone not checked against a published message). The code is not touched.
 - Sécurisation was asked in parallel for the patch-id `f72db4446eb9`.
+
+## 6 December 2026 — the author’s route-leg reader is taken in on the branch of train 65 (case K1428)
+
+- `tools/aip45_routes.py`, `tests/test_aip45_routes.py`, `tests/aip45_route_fixtures.py` and `tests/fixtures/aip45_routes/`, byte for byte (tools `5dcfd224c02a`), with his SPEC section and CHANGELOG line, over `e67778096` (train 65 with the control volumes). His two technique ledgers are not taken. Nothing registers the reader and nothing calls it. His commit is on `0f3049edc`, which has the same tools patch-id as `2d556e30c`.
+- **K1428 runs his file** (33 tests, one case) and the domains send his reader, his fixtures and his folder there; the shared scan `aip_control_xml` and `aip_fact_encoding` list the case too. The number is ours and provisional.
+- **Replay by direct calls on the published forms** (rehearsal, not the case run): nothing is read wrongly. The `Rsu` usages (direction) and the `ALT` and `HEI` limits are sourced by readers of the repository and go to the author; the references-only form, the unit of the length and the zone of `effective` are written as facts. The code is not touched.
+- Sécurisation was asked in parallel for the patch-id `5dcfd224c02a`.
