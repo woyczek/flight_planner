@@ -146,16 +146,16 @@ export function toggleLegendStep(step) {
 export function familiesHtml() {
   return `<div class="d-rdfams" role="group" aria-label="${esc(tt(TX.rd.familyLabel))}" data-rd-fams>${['all', ...R.describedFamilies(rdOf()).map(f => f.id)].map(f => `<button type="button" data-act="rd-fam" data-fam="${f}" aria-pressed="${fam() === f}">${esc(tt(TX.rd.family[f]))}</button>`).join('')}</div>`;
 }
-/** « Compté sur {n} types décrits ; pas encore décrits : … » puis la ligne de l'atlas pour les procédures. */
+/** « Compté sur {n} type(s). » puis « {types non comptés}, obstacles, MORA, villes : hors compte. » (sans type non compté : « Obstacles, MORA, villes : hors compte. »), puis la ligne de l'atlas pour les procédures (SOG-0836). */
 export function countLineHtml() {
   const pool = R.TYPES.filter(t => fam() === 'all' || R.familyOf(t).id === fam()),
     ds = pool.filter(t => R.describedOf(rdOf()).includes(t)),
     nd = pool.filter(t => !R.describedOf(rdOf()).includes(t));
   return `<p class="f-muted" data-rd-count>${esc(tt(TX.rd.count, {
     n: ds.length
-  }) + (nd.length ? tt(TX.rd.notDescribed, {
+  }) + ' ' + (nd.length ? tt(TX.rd.outsideNamed, {
     s: nd.map(typeName).join(', ')
-  }) : '') + '. ' + tt(TX.rd.outside))}</p>${fam() === 'proc' ? `<p class="f-muted" data-rd-atlas>${esc(tt(TX.rd.atlas))}</p>` : ''}`;
+  }) : tt(TX.rd.outside)))}</p>${fam() === 'proc' ? `<p class="f-muted" data-rd-atlas>${esc(tt(TX.rd.atlas))}</p>` : ''}`;
 }
 /** La ligne FRA (route libre : points et limites, UN document pour l'Europe, UN seul lecteur), hors carte, à la fin de la famille Route, dans la vue ET dans le résumé ; son état vient d'UN seul endroit (model_readers.fraState). Deux phrases : l'état, puis où les points et les zones sont comptés par État. */
 const fraShown = () => fam() === 'all' || fam() === 'route';
@@ -174,14 +174,11 @@ const namesOf = zs => zs.map(z => ({
   n: nameOf(z)
 })).sort((a, b) => a.n.localeCompare(b.n, ['fr', 'en', 'de', 'es'][li()])).map(x => x.n);
 /** Le résumé « Par type de lecteur », sous la carte : les neuf types dans l'ordre fixe des familles (jamais triés par score), une ligne chacun qui se déplie et nomme les États commencés puis à écrire (les
- *  finis ne sont pas nommés) ; un type sans fichier qui le décrit : « pas encore décrit » ; FRA : sa ligne hors carte, à la fin de la famille Route, tant que la question de sa place est ouverte. */
+ *  finis ne sont pas nommés) ; un type que le relevé ne porte pas n'a pas de ligne ; FRA : sa ligne hors carte, à la fin de la famille Route, tant que la question de sa place est ouverte. */
 export function summaryHtml() {
   const rows = R.summaryOf(rdOf(), fam()),
     open = S.cw.rdOpen || (S.cw.rdOpen = new Set()),
     line = r => {
-      if (!r.described) return `<li class="d-rdrow" data-rd-row="${r.type}" data-rd-undescribed><span class="d-rdhead">${esc(tt(TX.rd.sum.undescribed, {
-        t: typeName(r.type)
-      }))}</span></li>`;
       const on = open.has(r.type),
         names = namesOf(r.part),
         todo = namesOf(r.none);
@@ -204,7 +201,7 @@ export function summaryHtml() {
   return `<section class="d-rdsum" data-rd-summary><h4 class="d-sh">${esc(tt(TX.rd.sum.title))}</h4><ul class="d-rdlist">${out.join('')}</ul></section>`;
 }
 /** La fiche d'un pays ouverte depuis « Lecteurs » : en tête la première ligne de l'infobulle, puis la colonne « Lecteur » par famille et par type (fini, commencé, à écrire ; un type que l'État n'a pas n'est pas
- *  listé, un type pas encore décrit le dit), l'écart déclaré, et la règle des parts égales. Les cinq types non décrits ne comptent pas. */
+ *  listé, sauf si « Ce poste » y a un fait mesuré : la case « Lecteur » est alors un tiret gris, SOG-0836), l'écart déclaré, et la règle des parts égales. Les types que le relevé ne porte pas ne comptent pas. */
 /** Sous le nom d'un type d'espaces : les sortes LUES et NON LUES, nommées par leurs codes (FIR, CTA, TMA, CTR… ; P, R, D…) : jamais seulement « 2 sur 4 » (les dénominateurs varient d'un État à l'autre) ; '' pour les autres types. */
 const sortsLines = s => s ? ['read', 'unread'].filter(k => s[k].length).map(k => `<br><span class="f-muted d-rdsorts" data-rd-sorts="${k}">${esc(tt(TX.rd.sheet[k], {
   s: s[k].join(', ')
@@ -225,15 +222,17 @@ export function tableHtml(id) {
     };
   const rows = R.FAMILIES.map(f => {
     const described = R.describedOf(rd),
-      ts = f.types.filter(x => described.includes(x) ? Object.hasOwn(e.types, x) : true);
-    return ts.length ? `<tr class="d-rdfam"><th scope="rowgroup" colspan="${cols}">${esc(tt(TX.rd.family[f.id]))}</th></tr>${ts.map(x => {
-      const po = poste ? cell(x) : '';
-      if (described.includes(x)) return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${sortsLines(e.sorts?.[x])}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
+      lines = f.types.map(x => {
+        const po = poste ? cell(x) : null;
+        if (described.includes(x) && Object.hasOwn(e.types, x)) {
+          return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${sortsLines(e.sorts?.[x])}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
         d: dateOf(e.gap)
-      }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td>${po ?? ''}</tr>`;
-      // un type que le fichier des lecteurs ne décrit pas : « pas encore décrit » dans la case du lecteur ; côté poste, dans SA case, le fait s'il est mesuré (Sol, VAC), sinon « non mesuré » (deux cases, deux faits)
-      return `<tr data-rd-type="${x}" data-rd-undescribed><td class="f-muted">${esc(typeName(x))}</td><td class="d-rdst f-muted">${esc(tt(TX.rd.sheet.undescribed))}</td>${poste ? po === null ? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : po : ''}</tr>`;
-    }).join('')}` : '';
+      }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td>${poste ? po ?? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : ''}</tr>`; // le fichier porte le type et ce poste ne le mesure pas : « non mesuré » dans SA case (SOG-0836)
+        }
+        // SOG-0836 (l'ergonome) : un type que l'entrée de cet État ne porte pas (le fichier le décrit ailleurs ou pas du tout) n'a sa ligne que si « Ce poste » y a un fait MESURÉ : la case « Lecteur » est alors un tiret gris (comme « — (sans objet) ») ; sans fait mesuré, pas de ligne
+        return po ? `<tr data-rd-type="${x}" data-rd-measured-only><td class="f-muted">${esc(typeName(x))}</td><td class="d-rdst f-muted" data-rd-nolect>—</td>${po}</tr>` : '';
+      }).filter(Boolean); // une famille sans ligne n'a pas de titre
+    return lines.length ? `<tr class="d-rdfam"><th scope="rowgroup" colspan="${cols}">${esc(tt(TX.rd.family[f.id]))}</th></tr>${lines.join('')}` : '';
   }).join('');
   return `<table class="d-rdtable" data-rd-table><thead><tr><th scope="col"><span class="d-vh">${esc(tt(TX.rd.sheet.type))}</span></th><th scope="col" class="d-rdst">${esc(tt(TX.rd.sheet.col))}</th>${poste ? `<th scope="col" class="d-rdst">${esc(tt(TX.sc.col))}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table><p class="f-muted" data-rd-equal>${esc(tt(TX.rd.sheet.equal, {
     n: t.known

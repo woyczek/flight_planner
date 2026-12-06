@@ -4,7 +4,7 @@
 // d'une liste fermée, valeurs d'une liste fermée, tailles bornées ; une entrée mal formée est écartée, jamais devinée.
 //
 // L'unité est le TYPE de lecteur : NEUF types en QUATRE familles (liste close, l'ordre est fixe, jamais trié par score). Le fichier en décrit QUATRE (SID, STAR, APP, Voies et
-// points), et deux de plus quand il porte les couches d'espaces (Espaces, Zones P R D) ; les autres ne sont ni comptés ni listés dans l'infobulle et disent « pas encore décrit » dans le résumé. Pour un État, un type est « fini » (tout ce qui est connu est lu,
+// points), et deux de plus quand il porte les couches d'espaces (Espaces, Zones P R D) ; les autres ne sont ni comptés, ni listés dans l'infobulle ni dans le résumé (SOG-0836 : trois couches de plus, Sol, VAC et VACH). Pour un État, un type est « fini » (tout ce qui est connu est lu,
 // sans écart déclaré), « commencé » (lu en partie, ou écart déclaré, ou degré non prouvé) ou « à écrire » (connu, aucun lecteur) ; un type que l'État n'a pas (hors référence et non lu) n'existe pas pour lui.
 //
 // API :
@@ -39,7 +39,11 @@ export const DESCRIBED = Object.freeze(['sid', 'star', 'app', 'route']);
 /** Les types décrits par CE relevé (dans l'ordre fixe des familles) : ceux du premier lot, et les couches d'espaces que le fichier porte. */
 export const describedOf = rd => rd?.described || DESCRIBED;
 /** Les couches d'espaces du fichier : { clé du fichier = type de l'écran } ; chacune a la forme des procédures ({ layer, sections, states }). */
-const LAYERS = Object.freeze(['airspace', 'prd']);
+const LAYERS = Object.freeze(['airspace', 'prd', 'ground', 'vac',
+  'vach'
+]); // SOG-0836 : Sol, VAC et VACH, décrits par État dans le fichier des lecteurs (AeroDB, `tools/chart_register.py`)
+/** Les types dont les sortes lues et non lues sont nommées (les deux couches d'espaces). */
+const SORTED = Object.freeze(['airspace', 'prd']);
 const SORT_CODE = /^[A-Z]{1,6}$/;
 const codes = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && SORT_CODE.test(x)).slice(0, 16) : [];
 /** L'état du lecteur FRA (route libre : points et limites, UN document pour toute l'Europe, UN seul lecteur) : « commencé » PAR DÉFAUT ; « fini » seulement quand un cas du dépôt prouve chaque sorte lue, sur un document inventé (la règle de l'ergonome, 2 déc. 2026). Le seul endroit à changer. */
@@ -111,7 +115,8 @@ export function parseProgress(doc) {
       if (!ZONE.test(z) || !obj(e) || !Object.hasOwn(ROUTE_STATE, e.state)) continue;
       const s = slot(z);
       s.types[type] = ROUTE_STATE[e.state];
-      (s.sorts ||= {})[type] = {
+      // SOG-0836 : « Lues / Non lues » seulement pour les types d'espaces (FIR, CTA… ; P, R, D…) ; Sol, VAC et VACH disent l'état seul, jamais les identifiants de leurs sections (POINTS, SEQ, NAMES…)
+      if (SORTED.includes(type))(s.sorts ||= {})[type] = {
         read: codes(e.read),
         unread: codes(e.unread)
       };
@@ -162,21 +167,13 @@ export function percentOf(rd, fam = 'all') {
     pct: known ? Math.round(100 * done / known) : 0
   };
 }
-/** Le résumé PAR TYPE : une ligne par type de la famille (les neuf, dans l'ordre fixe) : { type, described, done: n, part: [États], none: [États] }. */
+/** Le résumé PAR TYPE : une ligne par type COMPTÉ de la famille (dans l'ordre fixe ; un type que le fichier ne porte pas n'a pas de ligne, SOG-0836) : { type, done: n, part: [États], none: [États] }. */
 export function summaryOf(rd, fam = 'all') {
   const zs = Object.keys(rd?.zones || {}).sort();
-  return TYPES.filter(t => inFamily(t, fam)).map(type => {
-    if (!describedOf(rd).includes(type)) return {
-      type,
-      described: false,
-      done: 0,
-      part: [],
-      none: []
-    };
+  return TYPES.filter(t => inFamily(t, fam) && describedOf(rd).includes(t)).map(type => {
     const of = s => zs.filter(z => Object.hasOwn(rd.zones[z].types, type) && rd.zones[z].types[type] === s);
     return {
       type,
-      described: true,
       done: of('done').length,
       part: of('part'),
       none: of('none')

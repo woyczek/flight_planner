@@ -14429,7 +14429,7 @@ def l214(c):
     prd = W('Zones P R D', 'P R D areas', 'P-R-D-Gebiete', 'Zonas P R D')
     sol, vac, vach = W('Sol', 'Ground', 'Boden', 'Suelo'), 'VAC', 'VACH'
     rows = c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)")
-    c.eq(rows, ['sid', 'star', 'app', 'route', 'fra', 'airspace', 'prd', 'ground', 'vac', 'vach'], 'the nine types in the fixed order of the four families (Procédures, Route, Espaces, Sol et VFR), FRA right after the Route family, never sorted by score', what='rows')
+    c.eq(rows, ['sid', 'star', 'app', 'route', 'fra'], 'the types the file carries, in the fixed order of the families (Procédures, Route), FRA right after the Route family, never sorted by score; a type the file does not carry has NO row (SOG-0836)', what='rows')
     row = lambda t, f, p, a: {'fr': f'{t} : {f} État{"s" if f > 1 else ""} fini{"s" if f > 1 else ""} · {p} commencé{"s" if p > 1 else ""} · {a} à écrire', 'en': f'{t}: {f} State{"s" if f > 1 else ""} finished · {p} begun · {a} to write',
                                      'de': f'{t}: Staaten fertig {f} · begonnen {p} · zu schreiben {a}', 'es': f'{t}: {f} Estado{"s" if f > 1 else ""} terminado{"s" if f > 1 else ""} · {p} empezado{"s" if p > 1 else ""} · {a} por escribir'}[lang]
     undesc = lambda t: W(f'{t} : pas encore décrit', f'{t}: not described yet', f'{t}: noch nicht beschrieben', f'{t}: aún sin describir')
@@ -14439,8 +14439,11 @@ def l214(c):
             'Free route (FRA), points and limits: a single document for Europe, a single reader — begun. By State: the FRA points are counted in “Airways and points”, the areas in “Airspaces”.',
             'Freie Streckenführung (FRA), Punkte und Grenzen: ein einziges Dokument für Europa, ein einziger Leser — begonnen. Je Staat: Die FRA-Punkte werden unter „Strecken und Punkte“ gezählt, die Gebiete unter „Lufträume“.',
             'Ruta libre (FRA), puntos y límites: un único documento para Europa, un único lector — empezado. Por Estado: los puntos FRA se cuentan en «Aerovías y puntos», las zonas en «Espacios».')
-    c.eq([txt('[data-rd-summary] [data-rd-row=airspace]'), txt('[data-rd-summary] [data-rd-row=vach]'), txt('[data-rd-summary] [data-rd-fra]'), c.count('[data-rd-fra-view]')], [norm(undesc(spaces)), norm(undesc(vach)), norm(fra), 0],
-         'a type no file describes says « pas encore décrit »; the line of FRA (« Route libre (FRA)… », the state « commencé » by default, never « classeur ») is off the map, written ONCE: in the summary, at the end of the Route family', what='undescribed and FRA')
+    outside = W('Espaces, Zones P R D, Sol, VAC, VACH, obstacles, MORA, villes : hors compte.', 'Airspaces, P R D areas, Ground, VAC, VACH, obstacles, MORA, cities: not counted.', 'Lufträume, P-R-D-Gebiete, Boden, VAC, VACH, Hindernisse, MORA, Städte: nicht gezählt.', 'Espacios, Zonas P R D, Suelo, VAC, VACH, obstáculos, MORA, ciudades: fuera del cómputo.')
+    counted = W('Compté sur 4 types.', 'Counted on 4 types.', 'Typen gezählt: 4.', 'Contado sobre 4 tipos.')
+    c.eq([txt('[data-rd-summary] [data-rd-fra]'), c.count('[data-rd-fra-view]'), txt('[data-rd-count]')], [norm(fra), 0, norm(f'{counted} {outside}')],
+         'the line of FRA (« Route libre (FRA)… », the state « commencé » by default, never « classeur ») is off the map, written ONCE: in the summary, at the end of the Route family; the count line says what is counted and NAMES what is not (« … : hors compte »), never « décrit »', what='count line and FRA')
+    c.ok(not any(w in (txt('[data-rd-summary]') + txt('[data-rd-count]') + txt('[data-rd-title]')).lower() for w in ('décrit', 'described', 'beschrieben', 'descrito')), txt('[data-rd-count]'), 'no sentence of the layer says « décrit »')
     # the colour and the outline: an opaque violet outline of 1 px on a State that has a source, none on « pas de source »; the borders of « Données » are not drawn
     style = lambda z: c.js(f"(p => {{ const s = getComputedStyle(p); return [s.stroke, s.strokeWidth, s.strokeOpacity] }})(document.querySelector('[data-wmap] [data-zone={z}]'))")
     violet = 'rgb(224, 143, 245)' if c.tone == 'night' else 'rgb(156, 39, 176)'
@@ -14505,7 +14508,7 @@ def l214(c):
     c.eq(txt('[data-sheet=at] [data-rd-head]'), norm(head0), 'the sheet opens with the sentence of the layer we come from, in bold, WITHOUT the name of the country (it is in the title; the name stays in the tooltip)', what='sheet head')
     st_ = lambda t: c.attr(f'[data-sheet=at] [data-rd-type={t}]', 'data-rd-state')
     c.eq([c.count('[data-sheet=at] [data-rd-table] thead th.d-rdst'), c.count('[data-sheet=at] [data-rd-table] tbody th.d-rdst')], [1, 0], 'the header « Lecteur » is written once, at the head of the column', what='header once')
-    c.eq([st_('star'), st_('route'), c.count('[data-sheet=at] [data-rd-type=sid]'), c.count('[data-sheet=at] [data-rd-type=airspace][data-rd-undescribed]')], ['done', 'part', 0, 1], 'the column « Lecteur »: finished, begun; a type the State does not have is not listed; a type not described says so', what='sheet rows')
+    c.eq([st_('star'), st_('route'), c.count('[data-sheet=at] [data-rd-type=sid]'), c.count('[data-sheet=at] [data-rd-type=airspace]')], ['done', 'part', 0, 0], 'the column « Lecteur »: finished, begun; a type the State does not have is not listed; a type the file does not carry has no row (SOG-0836)', what='sheet rows')
     c.eq(c.js("document.querySelector('[data-sheet=at] [data-sheet-readers]').compareDocumentPosition(document.querySelector('[data-sheet=at] [data-sheet-state]')) & 4"), 4, 'the readers block is ABOVE the state of the sheet', what='order')
     if c.width in (390, 1280):
         c.js("document.querySelector('[data-sheet=at]').scrollIntoView({ block: 'start' })")
@@ -14818,11 +14821,12 @@ def l217(c):
                   'airspace': [norm(w['cur']), norm(W('42 espaces', '42 airspaces', '42 Lufträume', '42 espacios'))], 'prd': [norm(W('repli · openAIP', 'fallback · openAIP', 'Ersatz · openAIP', 'reserva · openAIP')), '']}
     c.eq({k: [norm(v[0]), norm(v[1])] for k, v in cells.items()}, want_cells,
          'the cells of « Ce poste »: the word (to redo: airways of an older cycle; partial; to do: a reader that has read nothing here), then the number with its unit in grey; no source, no fallback: an empty cell', what='cells')
-    undesc = W('pas encore décrit', 'not described yet', 'noch nicht beschrieben', 'aún sin describir')
-    unmeas = W('non mesuré', 'not measured', 'nicht gemessen', 'no medido')
-    cells2 = c.js("[...document.querySelectorAll('[data-sheet=fr] [data-rd-type=vach] td')].map(td => td.textContent)")
-    c.eq([[norm(t) for t in cells2][1:], c.count('[data-sheet=fr] [data-po-unmeasured]'), c.count('[data-sheet=fr] [data-rd-type=vach] td[colspan]')], [[norm(undesc), norm(unmeas)], 1, 0],
-         'VACH, the one type the launcher does not measure: « pas encore décrit » in the cell of « Lecteur » and « non mesuré » in ITS OWN cell of « Ce poste » (two cells, two facts)', what='undescribed')
+    # SOG-0836 (the ergonomist): the file does not carry Ground, VAC and VACH for France: no row « pas encore décrit »; a type the entry does not carry has its row ONLY when this workstation has a MEASURED fact on it (here Ground and VAC), the cell « Lecteur » is then a grey dash « — »; VACH, not measured by the launcher, has no row at all
+    rows3 = c.js("""Object.fromEntries(['ground', 'vac', 'vach'].map(t => { const r = document.querySelector(`[data-sheet=fr] [data-rd-type=${t}]`); return [t, r ? [r.hasAttribute('data-rd-measured-only'), (r.querySelector('[data-rd-nolect]') || {}).textContent === '—', r.querySelectorAll('td').length] : null] }))""")
+    c.eq([rows3, c.count('[data-sheet=fr] [data-po-unmeasured]'), c.count('[data-sheet=fr] [data-rd-undescribed]')], [{'ground': [True, True, 3], 'vac': [True, True, 3], 'vach': None}, 0, 0],
+         'Ground and VAC: a row with a grey dash « — » in the « Lecteur » cell and their fact of « Ce poste » (the file does not carry them for France, the workstation measured them); VACH, not measured: no row; nothing says « pas encore décrit » or « non mesuré »', what='measured only')
+    words = W('décrit', 'described', 'beschrieben', 'descrito')
+    c.ok(words not in txt('[data-sheet=fr] [data-sheet-readers]').lower() and 'beschriebe' not in txt('[data-sheet=fr] [data-sheet-readers]').lower(), txt('[data-sheet=fr] [data-sheet-readers]'), 'no sentence of the sheet says « décrit »')
     if c.width in (390, 1280):
         c.js("document.querySelector('[data-sheet=fr] [data-sheet-readers]').scrollIntoView({ block: 'start' })")
         c.wait(300)
@@ -15073,8 +15077,7 @@ def l222(c):
     c.eq([kept_air['held'], kept_air['other']], [42, 3], 'the count of the « autres » is still in the data', what='others kept')
     fb = W('repli · openAIP', 'fallback · openAIP', 'Ersatz · openAIP', 'reserva · openAIP')
     c.eq([norm(x) for x in cell('fr', 'prd')], [norm(fb), '', ''], '« Ce poste », P R D without an official source: the fallback of openAIP, no number', what='prd fallback')
-    unmeas = W('non mesuré', 'not measured', 'nicht gemessen', 'no medido')
-    c.eq(txt('[data-sheet=fr] [data-po-type=vach]'), norm(unmeas), 'VACH is not measured', what='vach')
+    c.eq(c.count('[data-sheet=fr] [data-rd-type=vach]'), 0, 'VACH is not measured and the file does not carry it for France: no row (SOG-0836)', what='vach')
     if c.width in (390, 1280):
         c.js("document.querySelector('[data-sheet=fr] [data-sheet-readers]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy({ top: -80, behavior: 'instant' })")
         c.wait(300)
@@ -16527,4 +16530,97 @@ def l244(c):
     c.js("document.querySelector('[data-sheet=gb] [data-sheet-source=mora]').scrollIntoView({ block: 'center' })")
     if c.width in (390, 1280):
         c.shot(f'L244_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('L245', 'Données (SOG-0836): the layer « Lecteurs » read from the REAL file of the readers (frame/aerodb/reader_progress.json, which now carries Ground, VAC and VACH): the percentages of the capture are the ones of the file — France 67 %, the United Kingdom 86 %, Ireland 43 %, all the map 27 % — the nine types have their line in the summary, the count line says « Compté sur 9 types » and names only what is outside (obstacles, MORA, cities), no sentence of the layer says « décrit »', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0836 (the ergonomist, 6 Dec 2026): a type the file carries is counted and has its line; the percentages come from the file, not from the screen; the words « décrit / described / beschrieben / descrito » are gone from the screen")
+def l245(c):
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    pc = lambda n: f'{n}%' if lang == 'en' else f'{n} %'
+    cdp0 = c.page.context.new_cdp_session(c.page)
+    cdp0.send('Network.enable')
+    cdp0.send('Network.setBypassServiceWorker', {'bypass': True})   # the page reads the file as served
+    _l102_open(c)
+    txt = lambda sel: norm(c.text(sel))
+    c.until("!!document.querySelector('[data-layers]')", timeout=15000, what='the radio of the layers')
+    c.tap('[data-layers] [data-layer=readers]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 20", timeout=15000, what='the layer « Lecteurs » is drawn from the real file')
+    title = lambda n: W(f'Lecteurs : {pc(n)} des types connus ont un lecteur officiel fini.', f'Readers: {pc(n)} of the known types have a finished official reader.', f'Leser: {pc(n)} der bekannten Typen haben einen fertigen amtlichen Leser.', f'Lectores: el {pc(n)} de los tipos conocidos tiene un lector oficial terminado.')
+    c.eq(txt('[data-rd-title]'), norm(title(27)), 'the title of the whole map: 27 % of the known types have a finished official reader (the figure of the file)', what='title')
+    tip = lambda z: c.js(f"document.querySelector('[data-wmap] [data-zone={z}]').querySelector('title').textContent.split('\\n')[0]")
+    got = {z: tip(z) for z in ('fr', 'gb', 'ie')}
+    c.eq({z: norm(f'({pc(p)})') in norm(t) for (z, p), t in zip((('fr', 67), ('gb', 86), ('ie', 43)), got.values())}, {'fr': True, 'gb': True, 'ie': True}, 'the first line of the tooltip says France 67 %, the United Kingdom 86 %, Ireland 43 %', what='tooltips')
+    c.eq(c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)"), ['sid', 'star', 'app', 'route', 'fra', 'airspace', 'prd', 'ground', 'vac', 'vach'], 'the nine types the file carries, each its line, in the fixed order, FRA after the Route family', what='rows')
+    counted = W('Compté sur 9 types.', 'Counted on 9 types.', 'Typen gezählt: 9.', 'Contado sobre 9 tipos.')
+    c.eq(txt('[data-rd-count]'), norm(f"{counted} {W('Obstacles, MORA, villes : hors compte.', 'Obstacles, MORA, cities: not counted.', 'Hindernisse, MORA, Städte: nicht gezählt.', 'Obstáculos, MORA, ciudades: fuera del cómputo.')}"), 'the count line: nine types counted, only obstacles, MORA and the cities are outside', what='count line')
+    c.ok(not any(w in (txt('[data-rd-summary]') + txt('[data-rd-count]') + txt('[data-rd-title]')).lower() for w in ('décrit', 'described', 'beschrieben', 'descrito')), txt('[data-rd-count]'), 'no sentence of the layer says « décrit »')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-world-map]').scrollIntoView({ block: 'start' })")
+        c.wait(400)
+        c.shot(f'L245_map_{c.width}_{lang}.png')
+        c.js("document.querySelector('[data-rd-summary]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L245_summary_{c.width}_{lang}.png')
+    c.check_errors()
+
+
+@case('L246', 'Données (SOG-0836): a country whose entry in the file of the readers does not carry a type — an invented file that carries Ground for France only — shows the type in the sheet ONLY when this workstation has a measured fact on it: the cell « Lecteur » is then EMPTY and the cell « Ce poste » says the fact; a type that is neither carried nor measured (VACH) has no row; the summary has no line for a type the file does not carry and the count line NAMES it as outside', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0836 (the ergonomist, 6 Dec 2026): no « pas encore décrit », no « non mesuré » row; the dash in the cell « Lecteur » is the fact that no reader of the file covers this type for this State, the cell of the workstation is the fact measured here")
+def l246(c):
+    import json
+    lang = c.lang
+    i4 = ['fr', 'en', 'de', 'es'].index(lang)
+    W = lambda fr, en, de, es: (fr, en, de, es)[i4]
+    allr = ['ENR 3.1', 'ENR 3.2', 'ENR 3.3', 'ENR 4.4']
+    vp = lambda state, cause, read, unread: {'state': state, 'cause': cause, 'read': read, 'unread': unread, 'documents': 1, 'done': len(read), 'n': len(read) + len(unread), 'edition': None, 'family': 'sia', 'publisher': 'X', 'reads': 'sections', 'referenced': True, 'source': 'sia'}
+    gr = {'layer': 'ground', 'sections': ['NAMES', 'POS', 'GEOM', 'ANCHOR'], 'states': {'fr': vp('to-resume', 'sections-unread', ['NAMES', 'POS'], ['GEOM', 'ANCHOR'])}}
+    asp = {'layer': 'airspace', 'sections': ['FIR', 'CTA', 'TMA'], 'states': {'fr': vp('to-resume', 'kinds-unread', ['FIR'], ['CTA', 'TMA'])}}
+    doc = {'schema': 1, 'layer': 'routes-points', 'sections': allr, 'states': {'fr': vp('up-to-date', 'all-read', allr, []), 'es': vp('up-to-date', 'all-read', allr, [])}, 'ground': gr, 'airspace': asp,
+           'vach': {'layer': 'vach', 'sections': ['POINTS', 'SEQ', 'TRACES', 'INVENT'], 'states': {'es': vp('to-do', 'reader-to-write', [], ['POINTS', 'SEQ', 'TRACES', 'INVENT'])}}}
+    c.context.route('**/frame/aerodb/reader_progress.json', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(doc)))
+    cdp0 = c.page.context.new_cdp_session(c.page)
+    cdp0.send('Network.enable')
+    cdp0.send('Network.setBypassServiceWorker', {'bypass': True})
+    _l102_open(c, scope=_l102_scope(_l102_world()[2]), today=_WORLD_DAY)
+    c.until("document.querySelector('[data-dn-title]')?.dataset.scopeState === 'ready'", timeout=30000, what='the table of the state of the workstation')
+    txt = lambda sel: norm(c.text(sel))
+    c.until("!!document.querySelector('[data-layers]')", timeout=15000, what='the radio of the layers')
+    c.tap('[data-layers] [data-layer=readers]')
+    c.until("document.querySelectorAll('[data-wmap] [data-tone=rd]').length > 0", timeout=15000, what='the layer « Lecteurs » is drawn')
+    c.eq(c.js("[...document.querySelectorAll('[data-rd-summary] [data-rd-row]')].map(r => r.dataset.rdRow)"), ['sid', 'star', 'app', 'route', 'fra', 'airspace', 'ground', 'vach'], 'the summary has a line for the types the file carries (the four of the first lot, Airspaces, Ground and VACH) and none for the others', what='rows')
+    outside = W('Zones P R D, VAC, obstacles, MORA, villes : hors compte.', 'P R D areas, VAC, obstacles, MORA, cities: not counted.', 'P-R-D-Gebiete, VAC, Hindernisse, MORA, Städte: nicht gezählt.', 'Zonas P R D, VAC, obstáculos, MORA, ciudades: fuera del cómputo.')
+    counted = W('Compté sur 7 types.', 'Counted on 7 types.', 'Typen gezählt: 7.', 'Contado sobre 7 tipos.')
+    c.eq(txt('[data-rd-count]'), norm(f'{counted} {outside}'), 'the count line names what the file does not carry, as outside the count', what='count line')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-rd-summary]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L246_summary_{c.width}_{lang}.png')
+    c.js("document.querySelector('[data-wmap] path[data-zone=es]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=es] [data-sheet-readers] [data-rd-type=route]')", timeout=15000, what='the sheet of Spain')
+    c.wait(500)
+    rows = c.js("""Object.fromEntries([...document.querySelectorAll('[data-sheet=es] [data-rd-type]')].map(r => [r.dataset.rdType, [r.hasAttribute('data-rd-measured-only'), (r.querySelector('[data-rd-nolect]') || {}).textContent === '—', (r.querySelector('[data-po-type]') || {}).textContent || '']]))""")
+    c.eq(sorted(rows), ['airspace', 'app', 'ground', 'prd', 'route', 'sid', 'star', 'vac', 'vach'], 'the sheet of Spain: the airways and VACH (in its entry) and the types this workstation measured (SID, STAR, APP, Ground, VAC, Airspaces, P R D)', what='sheet rows')
+    c.eq([rows['route'][0], rows['ground'][0], rows['vac'][0], rows['ground'][1], rows['vac'][1], bool(norm(rows['ground'][2])), bool(norm(rows['vac'][2]))], [False, True, True, True, True, True, True],
+         'Ground and VAC: not in the entry of Spain, measured here: the cell « Lecteur » is a grey dash « — » and the cell « Ce poste » says the fact', what='empty reader cell')
+    c.eq([rows['vach'][0], c.count('[data-sheet=es] [data-rd-type=vach] [data-po-unmeasured]'), c.count('[data-sheet=es] [data-rd-type=vach] td')], [False, 1, 3], 'VACH, in the entry of Spain and not measured here: its state in « Lecteur » and « non mesuré » in ITS OWN cell', what='vach unmeasured')
+    c.ok(not any(w in txt('[data-sheet=es] [data-sheet-readers]').lower() for w in ('décrit', 'described', 'beschrieben', 'descrito')), txt('[data-sheet=es] [data-sheet-readers]'), 'no sentence of the sheet says « décrit »')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=es] [data-sheet-readers]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L246_sheet_{c.width}_{lang}.png')
+    # « Lues : … » / « Non lues : … » only for the two types of airspaces; Ground says its state alone, never the identifiers of its sections
+    c.tap('[data-sheet] [data-act=sheet-close]:visible')
+    c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.until("!!document.querySelector('[data-sheet=fr] [data-sheet-readers] [data-rd-type=ground]')", timeout=15000, what='the sheet of France')
+    c.wait(300)
+    sorts = c.js("""Object.fromEntries(['airspace', 'ground'].map(t => [t, document.querySelectorAll(`[data-sheet=fr] [data-rd-type=${t}] [data-rd-sorts]`).length]))""")
+    c.eq([sorts, c.js("/NAMES|POS|GEOM|ANCHOR|POINTS|SEQ|TRACES|INVENT/.test(document.querySelector('[data-sheet=fr] [data-sheet-readers]').textContent)")], [{'airspace': 2, 'ground': 0}, False],
+         'the airspaces name the sorts read and not read (FIR, CTA, TMA); Ground says its state alone: no identifier of a section', what='sorts')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-sheet=fr] [data-sheet-readers]').scrollIntoView({ block: 'start' })")
+        c.wait(300)
+        c.shot(f'L246_sheet_fr_{c.width}_{lang}.png')
     c.check_errors()
