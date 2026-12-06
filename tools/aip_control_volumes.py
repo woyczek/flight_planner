@@ -10,6 +10,7 @@ from collections import Counter
 from decimal import Decimal
 from aip_control_xml import scan
 from aip_fact_encoding import encoded
+from aip45_source import SourceBudget
 
 MAX_VOLUMES, MAX_BOUNDARIES, MAX_VERTICES, MAX_VERTICES_PER_BOUNDARY = 1000, 2000, 20000, 4096
 MAX_OUTPUT_CHARS = 16000000
@@ -34,10 +35,6 @@ def scalar(parent,tag):
     if list(node) or node.attrib:raise Rejection('bad-values')
     return (node.text or '').strip() or None
 
-def raw(element):
-    return {'tag':element.tag,'attributes':dict(element.attrib),'text':element.text or '',
-            'children':[raw(c) for c in element],'tail':element.tail or ''}
-
 def identity(uid):
     if uid is None or set(uid.attrib)!={'mid'} or not MID.fullmatch(uid.get('mid','')) or {c.tag for c in uid}-{'codeType','codeId'}:raise Rejection('bad-identity')
     if (uid.text or '').strip() or any((c.tail or '').strip() for c in uid):raise Rejection('bad-values')
@@ -56,14 +53,16 @@ def limit(fields,side):
     value=fields['valDistVer'+side];unit=fields['uomDistVer'+side];reference=fields['codeDistVer'+side]
     feet=None;unread=None
     if value is not None:
-        if not NUMBER.fullmatch(value) or unit not in ('FT','M','FL'):unread='unread-value-or-unit'
-        elif reference not in ('MSL','STD') or unit=='FL' and reference!='STD':unread='unqualified-reference'
+        if not NUMBER.fullmatch(value) or unit not in ('FT','M','FL'):raise Rejection('bad-values')
+        elif reference not in ('MSL','STD','ALT','HEI') or unit=='FL' and reference!='STD':raise Rejection('bad-values')
         else:
             feet=float(Decimal(value)*{'FT':Decimal(1),'M':Decimal('3.280839895013123'),'FL':Decimal(100)}[unit])
-            if not -2000<=feet<=100000:raise Rejection('bad-values')
+            if not -2000<=feet<=100000 or reference=='HEI' and feet<0:raise Rejection('bad-values')
+            if reference=='HEI':unread='ground-relative-reference'
     return {'value':value,'unit':unit,'reference':reference,'feet':feet,'unread':unread}
 
 def read(text):
+    budget=SourceBudget();raw=budget.raw
     metadata={};metadata_counts=Counter();errors={};boundaries={};selected_sources={};stats={k:0 for k in ('members','selected','boundaries','vertices','volumes','rejected')}
     def meta(element):
         if element.tag!='Ase':return
@@ -83,10 +82,13 @@ def read(text):
             if element.attrib or {c.tag for c in element}-set(META_FIELDS)-{'AseUid','Att'}:raise Rejection('unsupported-field')
             fields={k:scalar(element,k) for k in META_FIELDS}
             low,high=limit(fields,'Lower'),limit(fields,'Upper')
-            if low['feet'] is not None and high['feet'] is not None and low['feet']>high['feet']:raise Rejection('bad-values')
+            bases={'MSL':'ALT','ALT':'ALT','STD':'STD','HEI':'HEI'}
+            if low['feet'] is not None and high['feet'] is not None and bases[low['reference']]==bases[high['reference']] and low['feet']>high['feet']:raise Rejection('bad-values')
             hours=[]
             for entry in element.findall('Att'):
                 # Preserve published codes and complete source instructions; no H24 default or evaluator.
+                code=scalar(entry,'codeWorkHr')
+                if code is not None and code not in ('H24','HJ','HN','HX','HO','NOTAM','TIMSH'):raise Rejection('bad-values')
                 hours.append(raw(entry))
             metadata[key]={'mid':ident[0],'type':ident[1],'code':ident[2],'name':fields['txtName'],'lower':low,'upper':high,'activitySource':hours,'sourceValues':fields,'source':raw(element),'boundaries':[],'requiresReview':True,'unread':['boundary-accuracy-unqualified','activity-unqualified']}
         except Rejection as error:
@@ -140,6 +142,7 @@ def read(text):
         pieces=boundaries.get(key,[]);volume['boundaries']=[p for p,error in pieces]
         if metadata_counts[key]>1 or code_counts[volume.get('code')]>1:reason='duplicate-identity'
         elif not pieces:reason=reason or 'missing-boundary'
+        elif len(pieces)>1:reason=reason or 'unsupported-field'
         else:
             for piece,error in pieces:
                 if abd_ids[piece['id']]>1:reason=reason or 'duplicate-identity'
