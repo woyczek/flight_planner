@@ -55,6 +55,7 @@ Rules covered
   * K1423 the author's file of the AIXM route identities and point descriptions (`tools/aip_aixm_descriptions.py`; nothing registers it and nothing calls it).
   * K1424 the author's file of the AIXM navaid systems and equipment (`tools/aip_aixm_navaid_components.py`; nothing registers it and nothing calls it).
   * K1425 the author's file of the AIXM navaid states, schedules and notes (`tools/aip_aixm_navaid_status.py`; nothing registers it and nothing calls it).
+  * K1426 the author's file of the source records of the ENR 4.1 tables in seven, eight and ten columns (`tools/aip_html_navaid_records.py`; nothing registers it and nothing calls it).
 """
 import re
 import shutil
@@ -529,6 +530,13 @@ def ka_aixm_navaid_components(c):
 def ka_aixm_navaid_status(c):
     run(c, 'test_aip_aixm_navaid_status.py', 35)
     run(c, 'test_aip_aixm_status_validation.py', 10)
+
+
+@case('K1426', 'Author tests, as written: the source records of the ENR 4.1 tables in seven, eight and ten columns — the three layouts kept by their closed headers and never by a country, the identifier of the row and the one printed having to agree, an unknown service never guessed, compact and symbol positions giving the same printed degrees, minutes and seconds, a tail after the position kept as text and never an altitude or a permission, no datum, no decimal position, no frequency and no schedule made up, a bad position or identity rejecting its row alone and keeping its cells, '
+      'conflicting occurrences all rejected and equal ones kept apart, deleted and hidden rows never current, a row before its header counted and not scoped, an unsupported header refused, every bound read at its value and one beyond (2000 rows, a cell of 4000 characters, the input, the serialised output, the fragments of a cell), nested or unclosed rows and duplicated attributes refused, invented fixtures and no input or process (not registered, nothing calls it)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Annex-15 ENR 4.1 source records »; the author’s unittest file is taken as it is; invented data only')
+def ka_html_navaid_records(c):
+    run(c, 'test_aip_html_navaid_records.py', 24)
 
 
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
