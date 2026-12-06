@@ -475,7 +475,7 @@ function failOf(zone, sid) {
     live = r?.set === 'base' && r.verb === 'fetch' ? (r.out?.failed || []).find(f => f.zone === zone && f.source === sid) : null;
   return live || M.fetchFailOf(S.cw?.last?.data, zone, sid);
 }
-/** La carte d'une source dont la dernière prise a échoué (SOG-0368) : ce qui a échoué (le motif et le statut), le détail du lanceur (l'adresse essayée, « n pages lues sur m », la phrase du serveur : du texte, toujours échappé), le lien vers la source ; le dépôt à la main est le geste de la carte. '' sans échec. */
+/** La carte d'une source dont la dernière prise a échoué (SOG-0368) : ce qui a échoué (le motif et le statut), le détail du lanceur (l'adresse essayée, « n pages lues sur m », la phrase du serveur : du texte, toujours échappé) ; le dépôt à la main est le geste de la carte. Aucun lien : l'adresse de la source est dite UNE fois par bloc (`pageLineHtml`, SOG-0835). '' sans échec. */
 function fetchFailHtml(sid, zone) {
   const f = failOf(zone, sid);
   if (!f) return '';
@@ -485,13 +485,11 @@ function fetchFailHtml(sid, zone) {
       m: f.pages.of
     }) : '', f.message || '', f.stopped ? tt(T.stoppedBy, {
       s: f.stopped
-    }) : ''].filter(Boolean),
-    page = filesOf(sid, null).steps?.page?.url,
-    a = M.isHttps(page) ? link(page, tt(T.pageLink)) : '';
-  return `<div class="d-fail" data-source-failed="${esc(sid)}"><p class="f-warn">${esc(f.message ? tt(TX.cwb.failedBare) : tt(TX.cwb.failedLine, { r: sourcesWhy([{ source: sid, code: f.error, status: f.status ?? null }]) }))}</p>${bits.length ? `<p class="f-muted" data-failed-detail>${esc(bits.join(' · '))}</p>` : ''}${a ? `<p class="f-muted" data-failed-link>${a}</p>` : ''}</div>`;
+    }) : ''].filter(Boolean);
+  return `<div class="d-fail" data-source-failed="${esc(sid)}"><p class="f-warn">${esc(f.message ? tt(TX.cwb.failedBare) : tt(TX.cwb.failedLine, { r: sourcesWhy([{ source: sid, code: f.error, status: f.status ?? null }]) }))}</p>${bits.length ? `<p class="f-muted" data-failed-detail>${esc(bits.join(' · '))}</p>` : ''}</div>`;
 }
-/** Un lien https en texte sûr (nouvel onglet, sans référent) ; sans adresse en https, le libellé seul. */
-const link = (url, label) => M.isHttps(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
+/** Un lien https en texte sûr (nouvel onglet, sans référent, `title` : « Ouvrir {source} dans un nouvel onglet ») ; sans adresse en https, le libellé seul. */
+const link = (url, label, title = '') => M.isHttps(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}</a>` : esc(label);
 /** La date (AAAA-MM-JJ) d'un instant ISO, écrite dans la langue ; '' sans. */
 export const dateOf = iso => iso ? M.dateText(String(iso).slice(0, 10), lang()) : '';
 /** Une coche posée par l'outil, UN des quatre signes (jamais la couleur ou la forme seule : le mot les accompagne) : ✓ fait (vert), ○ à faire (cercle vide, ton neutre), ✗ en échec (rouge : un vrai échec, avec sa raison, seulement), — sans objet ou pas encore possible (gris).
@@ -731,16 +729,39 @@ function cycleOf(id) {
     zv: null
   };
 }
+/** Le nom d'une source tel que les blocs de la fiche l'écrivent : celui du catalogue, sans la parenthèse. */
+const srcLabel = id => (catSource(id)?.n?.[li()] || id).replace(/\s*\(.*\)\s*$/, '');
+/** SOG-0835 : la page où prendre le fichier soi-même, UNE phrase par bloc de source, sous le nom et le régime, pour tout régime et tout état : « Ouvrez la page de la source » (le lien sur « la page de la source ») et, quand le catalogue a un repli, « (si ce lien ne répond plus : la page d'accueil du site) ».
+ *  L'adresse est `steps.page.url` du catalogue, à défaut l'adresse de la source (`url`) et la phrase est alors « Ouvrez la page d'accueil du site ». Seulement ce que le catalogue dit, en https : jamais une adresse du lanceur, du poste ou d'une page ; sans adresse, pas de ligne. */
+function pageLineHtml(id) {
+  const T = TX.steps,
+    src = catSource(id),
+    steps = filesOf(id, null).steps,
+    direct = steps?.page?.url,
+    own = typeof S.d?.cat?.urlOf === 'function' && src ? S.d.cat.urlOf(src, S.cycleId) : src?.url,
+    url = [direct, own].find(M.isHttps),
+    home = steps?.page?.home,
+    name = srcLabel(id);
+  if (!url) return '';
+  const title = tt(TX.openTitle, {
+    s: name
+  });
+  return `<p class="f-muted" data-source-page="${esc(id)}">${tt(T.page, { l: link(url, tt(url === direct ? T.pageName : T.homeName), title) })}${url === direct && M.isHttps(home) && home !== url ? ` <span data-source-home>${tt(T.home, { l: link(home, tt(T.homeName), title) })}</span>` : ''}</p>`;
+}
 /** Où trouver un fichier, une seule ligne : « Où : <chemin rubrique par rubrique> — <lien> », puis « (chemin à vérifier) » en fin de ligne quand le catalogue ne l'a pas vérifié. UN seul lien, dont le mot dit ce que l'adresse ouvre : « télécharger le fichier » quand c'est le fichier lui-même
- *  (`url`, sans `link`), « ouvrir la page » sinon (la page de CE fichier `link`, à défaut celle de la source, à défaut l'accueil du site). Jamais une adresse inventée : seulement ce que le catalogue ou le lanceur donne. */
-function whereHtml(f, steps, hand) {
+ *  (`url`, sans `link`), « ouvrir la page » sinon (la page de CE fichier `link`). Un fichier sans adresse propre n'a pas de lien : la page de la source est dite une fois par bloc (`pageLineHtml`, SOG-0835). Jamais une adresse du lanceur, du poste ou d'une page : seulement le catalogue. */
+function whereHtml(f, name) {
   const T = TX.cw,
     path = Array.isArray(f.where) ? String(f.where[li()] ?? f.where[0] ?? '').slice(0, 400) : '',
     word = S.d?.cat?.PATH_TO_CHECK?.[li()] || tt(T.pathCheck),
     check = path && f.verified === false && !/v[ée]rifi|check|pr[üu]f|verific|comprob/i.test(path) ? word :
     '', // le catalogue peut déjà dire « chemin à vérifier » / « path to be checked » dans le chemin : jamais deux fois (SOG-0772)
-    href = [f.link, f.url, steps?.page?.url, hand?.link, steps?.page?.home].find(M.isHttps),
-    a = href ? link(href, tt(href === f.url && href !== f.link ? T.fileLink : T.pageLink)) : '';
+    href = [f.link, f.url].find(M
+      .isHttps
+    ), // SOG-0835 : l'adresse de la source est dite UNE fois par bloc (pageLineHtml) ; « Où » ne garde un lien que si CE fichier a le sien (jamais l'adresse du lanceur)
+    a = href ? link(href, tt(href === f.url && href !== f.link ? T.fileLink : T.pageLink), tt(TX.openTitle, {
+      s: name
+    })) : '';
   if (!path && !a) return '';
   const body = [path ? `<span data-file-path>${esc(path)}</span>` : '', a ? `<span data-file-link>${a}</span>` : ''].filter(Boolean).join(' — ');
   return `<span class="d-fl" data-file-where>${esc(tt(T.wherePath, { p: '\u0001' })).replace('\u0001', () => body)}${check ? ` <em data-path-check>(${esc(check)})</em>` : ''}</span>`;
@@ -785,7 +806,7 @@ function inventoryHtml(id, item, cy, zone = '', names = [], deposit = false) {
       seen = recv ? true : byContent ? names.length > 0 || (ready ? false : null) : ready ? M.fileSeen(f.name, hand.inDownloads) || M.fileSeen(shown, hand.inDownloads) : null,
       what = Array.isArray(f.what) ? f.what : f.gives;
     return `<li data-file="${esc(f.name)}"${seen === null ? '' : ` data-seen="${seen}"`}>${Array.isArray(what) ? `<b data-file-what>${esc(String(what[li()] ?? what[0] ?? ''))}</b>` : ''}
-      ${whereHtml(f, steps, hand)}
+      ${whereHtml(f, srcLabel(id))}
       ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null || (deposit && !seen) ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
   }).join('')}</ul></div>`;
 }
@@ -818,7 +839,7 @@ export function unavailableOf(id, item) {
 /** Une source indisponible chez son éditeur, dite à part : son nom, depuis quand, la note du catalogue ; ni coche, ni inventaire, ni « en retard ». */
 function unavailableHtml(id, item, un) {
   const name = (catSource(id)?.n?.[li()] || item?.label?.[li()] || id).replace(/\s*\(.*\)\s*$/, '');
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-unavailable><h4>${esc(name)}</h4><p class="f-muted" data-unavailable-line>${esc(tt(TX.cw.unavailable, { d: un.since || '?' }))}${un.note ? ` ${esc(un.note)}` : ''}</p></section>`;
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-unavailable><div class="d-srch"><h4>${esc(name)}</h4>${pageLineHtml(id)}</div><p class="f-muted" data-unavailable-line>${esc(tt(TX.cw.unavailable, { d: un.since || '?' }))}${un.note ? ` ${esc(un.note)}` : ''}</p></section>`;
 }
 /** Un fichier de cette source est-il VU dans Téléchargements ? La liste du cycle (`hand.inDownloads` non vide) ou le statut du lanceur (`pickup-waiting` avec son zip) le dit. */
 function handSeen(sid, z, item, cy) {
@@ -948,7 +969,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}${reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : ''}</div>
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}${reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : ''}${pageLineHtml(id)}</div>
     ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${reg === 'package' ? packageHtml(id, zone, item) : ''}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
@@ -1156,7 +1177,7 @@ function offSourceHtml(sid, cy) {
     age = sid === 'nat' ? natAge() || tt(TX.cw.offUnread) : at ? tt(TX.cw.on, {
       d: dateOf(at)
     }) : tt(TX.cw.offUnread);
-  return `<section class="d-src" data-sheet-source="${esc(sid)}" data-off-source><div class="d-srch"><h4>${esc(name)}</h4></div><p class="f-muted" data-off-age>${esc(age)}</p></section>`;
+  return `<section class="d-src" data-sheet-source="${esc(sid)}" data-off-source><div class="d-srch"><h4>${esc(name)}</h4>${pageLineHtml(sid)}</div><p class="f-muted" data-off-age>${esc(age)}</p></section>`;
 }
 /** « copie publiée du … » d'une zone hors pays : la date de ce que le dépôt des données porte (la publication), '' sans. */
 function offCopyHtml(id) {
@@ -1196,7 +1217,7 @@ const procReasonOf = reader => reader === 'none' ? TX.cw.procNoReader : reader =
 function noReaderSourceHtml(id, cy) {
   const T = TX.cw,
     n = (cy.data?.unread || []).find(u => u.id === id)?.files.length || 0;
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="muted" data-noreader-src><div class="d-srch"><h4>${esc(srcName(id, cy))}</h4></div><p class="f-muted" data-noreader-line>${esc(tt(T.noReaderSrc))}</p>${n ? `<p class="f-muted" data-noreader-files>${esc(tt(T.noReaderFiles, { n }))}</p><p class="f-muted" data-noreader-kept>${esc(tt(T.noReaderKept))}</p>` : ''}</section>`;
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="muted" data-noreader-src><div class="d-srch"><h4>${esc(srcName(id, cy))}</h4>${pageLineHtml(id)}</div><p class="f-muted" data-noreader-line>${esc(tt(T.noReaderSrc))}</p>${n ? `<p class="f-muted" data-noreader-files>${esc(tt(T.noReaderFiles, { n }))}</p><p class="f-muted" data-noreader-kept>${esc(tt(T.noReaderKept))}</p>` : ''}</section>`;
 }
 /** SOG-0823 : la pastille d'une fiche, décidée en UN SEUL endroit : l'en-tête, la case ÉTAT et la conclusion de la dernière opération (zoneop.js) la lisent.
  *  { tone, text, pending (la lecture qui décide la pastille est en cours : la vue du pays, la validité des routes d'une zone hors pays), step, stepWord, tn (la teinte) }. */

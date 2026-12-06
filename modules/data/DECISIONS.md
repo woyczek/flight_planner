@@ -1039,3 +1039,22 @@ above the button, a notification per PDF).
   captures are redone on the head, L241_carte shows the BOX after « Aller à la coche ».
   Second reading of the captures: the buttons of the state line wrap inside the card (no overflow at 390 in German) and the box shows a
   visible focus ring after « Aller à la coche » (`data-focus-shown` on its label, removed on blur).
+- **6 Dec 2026 — SOG-0835: the page of each source, said once per block** (the ergonomist, after the user: « il me manque, surtout, les
+  sources manuelles pour aller chercher le ou les fichiers moi même (sur erreur, ou sur succès aussi) »). **The fact first** (Finland,
+  an invented country, a failed taking of Fintraffic, whose catalogue has `steps.page`): the sheet did draw « Où : … — ouvrir la page »
+  (the inventory of a source whose hand fallback is open) AND « ouvrir la page » under the failure (the card), the same address twice; it
+  draws neither when the page does not know the failure (the journal of the launcher is not read, so no card) or when `base/cycle` is not
+  read (`handMode` unknown: no inventory), and **never after a taking that worked** (no block opened, no link). The link belongs to the
+  SOURCE: ONE line under the name and the regime of every block, whatever the regime and the state (`pageLineHtml`, `countries.js`): the
+  existing words (`steps.page`, `pageName`, `home`, `homeName`, `openTitle`), the address `steps.page.url` of the catalogue, else the `url`
+  of the source with « Ouvrez la page d'accueil du site »; the home fallback is shown only when it differs from the address. The address of
+  the launcher (`hand.link`) is no longer read; the failure card lost its link; « Où : … » keeps a link only when the file has its own
+  (`link`, `url`). Applied to the four kinds of blocks (source, unavailable, outside a country, not read by the suite): the sources the
+  catalogue says only by a home address (openAIP, ENAIRE, DFS…) get « Ouvrez la page d'accueil du site ». **For the ergonomist:** the
+  computed sources (MORA, GeoNames) get the line too, as « tout régime » says; say if a computed source should not. Cases L242.
+  **Condition (ii), the ergonomist's answer:** a computed source has the line ONLY when the catalogue gives it an address, and that
+  address is the publisher of the data the computation starts from (MORA: Terrain Tiles on `registry.opendata.aws`; GeoNames: its
+  own export page), always the home-page sentence; a computed source with no address in the catalogue gets no line, and no address is
+  ever invented (the code already read only `steps.page.url`, then `url` of the catalogue: nothing to change, now said by L244).
+  Captures: L242 in four languages at 390 and 1280, and ONE full-height picture of the sheet at 390 (`L242_fiche_390_<lang>.png`,
+  from the title to the last block); L244 for the computed source.
