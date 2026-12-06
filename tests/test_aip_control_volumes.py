@@ -44,7 +44,8 @@ class ControlVolumes(unittest.TestCase):
     def test_unknown_vertex_field_refuses_source_boundary(self):
         d=self.read(volume()+boundary(body=vertex(extra='<unknown>Invented</unknown>')+vertices()));self.assertEqual(d['rejected'][0]['reason'],'unsupported-field')
     def test_ground_relative_vertical_value_is_not_msl(self):
-        text=(volume()+boundary()).replace('<codeDistVerLower>STD','<codeDistVerLower>HEI');v=self.read(text)['volumes'][0];self.assertIsNone(v['lower']['feet']);self.assertEqual(v['lower']['unread'],'unqualified-reference')
+        text=(volume()+boundary()).replace('<codeDistVerLower>STD','<codeDistVerLower>HEI');self.assertEqual(self.read(text)['rejected'][0]['reason'],'bad-values')
+        text=text.replace('<uomDistVerLower>FL','<uomDistVerLower>FT');v=self.read(text)['volumes'][0];self.assertEqual(v['lower']['feet'],100);self.assertEqual(v['lower']['reference'],'HEI');self.assertEqual(v['lower']['unread'],'ground-relative-reference')
     def test_reversed_vertical_limits_are_rejected(self):
         text=(volume()+boundary()).replace('<valDistVerLower>100','<valDistVerLower>400');self.assertEqual(self.read(text)['rejected'][0]['reason'],'bad-values')
     def test_invalid_source_edition_and_wrong_root_refuse(self):
@@ -122,5 +123,37 @@ class ControlVolumes(unittest.TestCase):
     def test_no_io_process_eval_or_runtime_imports(self):
         for module in (R,X):
             tree=ast.parse(Path(module.__file__).read_text(encoding='utf-8-sig'));self.assertFalse(any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in ('open','eval','exec','compile','__import__') for n in ast.walk(tree)))
+
+    def test_bad_vertical_values_units_and_references_reject_volume(self):
+        for old,new in (('<valDistVerLower>100','<valDistVerLower>abc'),('<uomDistVerLower>FL','<uomDistVerLower>YARD'),('<codeDistVerLower>STD','<codeDistVerLower>HAT')):
+            self.assertEqual(self.read((volume()+boundary()).replace(old,new))['rejected'][0]['reason'],'bad-values')
+    def test_alt_msl_and_hei_are_distinct_published_references(self):
+        for ref,expected in (('ALT',None),('MSL',None),('HEI','ground-relative-reference')):
+            text=(volume()+boundary()).replace('<codeDistVerLower>STD','<codeDistVerLower>'+ref).replace('<uomDistVerLower>FL','<uomDistVerLower>FT');v=self.read(text)['volumes'][0];self.assertEqual(v['lower']['feet'],100);self.assertEqual(v['lower']['reference'],ref);self.assertEqual(v['lower']['unread'],expected)
+        text=(volume()+boundary()).replace('<codeDistVerLower>STD','<codeDistVerLower>HEI').replace('<uomDistVerLower>FL','<uomDistVerLower>FT').replace('<valDistVerLower>100','<valDistVerLower>0');self.assertEqual(self.read(text)['volumes'][0]['lower']['feet'],0)
+    def test_activity_codes_are_closed_without_schedule_permission(self):
+        for code in ('H24','HJ','HN','HX','HO','NOTAM','TIMSH'):
+            v=self.read((volume()+boundary()).replace('<codeWorkHr>HX','<codeWorkHr>'+code))['volumes'][0];self.assertTrue(v['requiresReview']);self.assertIn('activity-unqualified',v['unread'])
+        self.assertEqual(self.read((volume()+boundary()).replace('<codeWorkHr>HX','<codeWorkHr>H99'))['rejected'][0]['reason'],'bad-values')
+    def test_second_boundary_is_not_an_implied_multipart_volume(self):
+        d=self.read(volume()+boundary()+boundary(boundary_id=2));self.assertFalse(d['volumes']);self.assertEqual(d['rejected'][0]['reason'],'unsupported-field');self.assertEqual(len(d['rejected'][0]['volume']['boundaries']),2)
+    def test_exact_member_node_preflight_and_one_more(self):
+        text=document('<x>'+'<y/>'*(X.MAX_MEMBER_NODES-1)+'</x>');X.scan(text,lambda e:None)
+        with patch.object(X.ET,'XMLPullParser',side_effect=AssertionError('tree must not be built')):
+            with self.assertRaisesRegex(ValueError,'member node bound'):X.scan(text.replace('</x>','<y/></x>'),lambda e:None)
+        for kwargs in ({'max_member_nodes':True},{'max_member_nodes':X.MAX_MEMBER_NODES+1}):
+            with self.assertRaises(ValueError):X.scan(document(),lambda e:None,**kwargs)
+    def test_million_unknown_children_refuse_before_tree_or_callback(self):
+        text=document(volume(extra='<x/>'*1000000)+boundary())
+        with patch.object(X.ET,'XMLPullParser',side_effect=AssertionError('tree must not be built')):
+            with self.assertRaisesRegex(ValueError,'member node bound'):R.read(text)
+    def test_source_retention_exact_budget_and_no_copy_on_overflow(self):
+        import xml.etree.ElementTree as ET
+        from aip45_source import SourceBudget
+        node=ET.fromstring('<x a="value">text<y/>tail</x>');fact=SourceBudget().raw(node);size=len(encoded(fact));budget=SourceBudget(size);self.assertEqual(budget.raw(node),fact);self.assertEqual(budget.used,size)
+        budget=SourceBudget(size-1)
+        with self.assertRaisesRegex(ValueError,'retained source JSON bound'):budget.raw(node)
+        self.assertEqual(budget.used,0)
+        with self.assertRaises(ValueError):SourceBudget(size).raw(ET.fromstring('<x>'+'<y/>'*100+'</x>'))
 
 if __name__=='__main__':unittest.main()
