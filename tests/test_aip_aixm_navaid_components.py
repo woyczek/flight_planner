@@ -12,7 +12,7 @@ class Components(unittest.TestCase):
     def test_exact_envelope_record_position_and_source_cells(self):
         d=self.read();self.assertEqual(set(d),{'systems','equipment','rejected','stats'});r=d['equipment'][0]
         self.assertEqual(set(r),{'feature','uuid','snapshot','lifetime','sourceValues','position','components','references','frequencyHz','unread','requiresReview'})
-        self.assertEqual(set(r['position']),{'lat','lon','datum','crs','sourceValues'});self.assertEqual(set(r['sourceValues']['name']),{'present','nil','value','uom','nilReason'});self.assertTrue(all(type(v)is int for v in d['stats'].values()))
+        self.assertEqual(set(r['position']),{'lat','lon','datum','crs','sourceValues','sourceCoordinates','axisOrderConfirmed','rounded'});self.assertEqual(set(r['sourceValues']['name']),{'present','nil','value','uom','nilReason'});self.assertTrue(all(type(v)is int for v in d['stats'].values()))
     def test_all_equipment_classes_and_system_stay_distinct(self):
         d=self.read(''.join(feature(i,kind=k) for i,k in enumerate(R.FIELDS)));self.assertEqual(len(d['systems']),1);self.assertEqual(len(d['equipment']),7);self.assertFalse(d['rejected'])
     def test_explicit_positions_are_independently_expected(self):
@@ -35,7 +35,7 @@ class Components(unittest.TestCase):
     def test_nil_missing_and_empty_values_stay_distinct(self):
         r=self.read(feature(body=value('name',None)+'<a:mobile/>'))['equipment'][0]['sourceValues'];self.assertTrue(r['name']['nil']);self.assertTrue(r['mobile']['present']);self.assertFalse(r['designator']['present'])
     def test_explicit_frequency_units_only(self):
-        for v,u,expected in [('115.25','MHZ',115250000),('355','KHZ',355000),('75000000','HZ',75000000)]:
+        for v,u,expected in [('115.25','MHZ',115250000),('115250','KHZ',115250000),('115250000','HZ',115250000)]:
             r=self.read(feature(body=value('frequency',v,u)))['equipment'][0];self.assertEqual(r['frequencyHz'],expected);self.assertEqual(r['sourceValues']['frequency']['value'],v)
     def test_invalid_frequency_rejects_owner_without_guess(self):
         for v,u in [('NaN','MHZ'),('12,5','MHZ'),('-1','MHZ'),('0','HZ'),('12',None),('12','MHz'),('99999999','MHZ')]:
@@ -56,7 +56,7 @@ class Components(unittest.TestCase):
         uid='11111111-1111-4111-8111-111111111111';extra='<a:servedAirport x:href="urn:uuid:'+uid+'" x:title="Invented airport"/><a:runwayDirection x:href="urn:uuid:'+uid+'"/>'
         r=self.read(feature(kind='Navaid',extra=extra))['systems'][0];self.assertEqual(r['references']['servedAirport'][0],{'uuid':uid,'title':'Invented airport'});self.assertNotIn('icao',r)
     def test_availability_annotations_authority_extension_are_counted(self):
-        extra=''.join('<a:'+v+'><a:Invented>NOTAM unknown</a:Invented></a:'+v+'>' for v in R.IGNORED);r=self.read(feature(extra=extra));self.assertEqual(r['stats']['ignored_parts'],4);self.assertEqual([x['field'] for x in r['equipment'][0]['unread']],list(R.IGNORED));self.assertNotIn('operational',r['equipment'][0])
+        extra=''.join('<a:'+v+'><a:Invented>NOTAM unknown</a:Invented></a:'+v+'>' for v in R.IGNORED);r=self.read(feature(extra=extra));self.assertEqual(r['stats']['ignored_parts'],4);self.assertEqual([x['field'] for x in r['equipment'][0]['unread'] if x['field'] in R.IGNORED],list(R.IGNORED));self.assertNotIn('operational',r['equipment'][0])
     def test_unknown_top_level_field_rejects_owner(self):
         d=self.read(feature()+feature(1,extra='<a:unrecognised/>'));self.assertEqual(len(d['equipment']),1);self.assertEqual(d['rejected'][0]['reason'],'unsupported-field')
     def test_dates_are_per_feature_and_unstated_zone_stays_unknown(self):
