@@ -1815,6 +1815,34 @@ Lists include single/multiple-letter Roman, dotted numeric and alphanumeric mark
 
 ### Compact designator occurrences (`aip.compact_designator_cells`)
 
+Datum labels use a closed grammar: Datum with optional Geodetic/Reference prefix,
+Horizontal Datum, Map Datum, Geodetic with a separator, and Coordinates with a
+parenthesized or separated value. Printed values resolve only by the explicit
+WGS84 / WGS 84 / WGS-84 production, optionally ending in a sentence stop; the
+printed used-is form carries the same value. Other names, codes and external
+references refuse. No adjective, case, value length or profile declaration may
+repair an unknown printed datum.
+
+A bare Datum heading has no positive value. Its next nonempty line is either
+already recognised metadata, a supported point-row start, one of the explicit
+Remarks/Name/Legend/Note/Coordinates/POINTS labels, or its value to validate.
+Unknown split values refuse; a structural label is not a datum. Descriptive
+metadata without a colon has a separate bounded grammar (information, a
+coordinate/reference-table caption, or details-are wording). Foreign numeric
+datum codes are checked before this production. It establishes no datum.
+
+Unbound complete coordinates still refuse apart from explicit note quotations.
+A damaged name with an incomplete coordinate fragment also refuses. A whole
+five-letter identity with unread coordinates remains counted once; indexed
+composition refuses its unread counter. See-note quotations are source notes,
+never coordinate rows. The closed BELOW/ABOVE/BEFORE/AFTER/UNTIL/ROUTE/WHILE/UNDER
+note leads keep their source on the same point when no coordinate fragment is
+present. AFTER/UNTIL without an operand, or only see-below, remain ambiguous
+counted rows. Wrapped condition notes share the existing 16000-character joined
+note limit; they never become page context duplicated onto every point. Exact
+raw/canonical JSON limits and all existing point/position/provenance rules remain
+due. No base, profile or consumer is installed by these rules.
+
 `tools/aip/compact_designator_cells.py` is a pure bounded source-cell helper, with no IO. `identify(texts, profile)` returns the common ENR 4.4 identity. Printed ownership uses bounded literal country/publisher values, accent-insensitive proper-name comparison and supported bilingual owner lines. Split publisher lines are matched as a whole literal span; a publisher suffix cannot consume later point rows. Only the closed four/five-column fingerprints, including short REP/COORD headings, are accepted. A header may occur above or below the points in extracted text; it stays source context. Footers or WEF/copyright-edition headings supply one actual date/amendment per sequential page. The first page needs its title/table. A later metadata-only back is counted and retained, never declared NIL; unexpected body text on it refuses.
 
 `read(texts, profile)` returns exactly `{identification, rows, context, printedDatum, stats}`. Each occurrence is `{id, latitude, longitude, marker, notes, source, page}`: a five-letter identifier, literal compact hemisphere DMS strings, optional starred two-letter source marker, uninterpreted wrapped notes and `{page, line, text}` source records. Decimal seconds accept comma/point and at most four fractional digits. These are lexical cells, not yet geographic positions. Coordinates may span up to three adjacent nonempty lines on the SAME page. A new point or malformed coordinate-like row is a barrier: unread coordinates/orphan rows refuse, never borrowing a following position. Orphan continuation notes below a column heading and before its first point refuse rather than becoming global usage. Repeated titles and preceding page preludes above later column headings stay page context. Context preserves all nonempty metadata/heading/legend lines in source order. Route/FRA text and foreign-source markers imply no role, country ownership, level or permission.

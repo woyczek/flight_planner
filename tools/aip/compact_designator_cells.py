@@ -21,11 +21,15 @@ _START=re.compile(r'^([A-Z]{5})(?: (\*[A-Z]{2}))?(?: (.{0,400}))?$',re.A)
 _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
-_DATUM=re.compile(r'^(?:GEODETIC )?(?:REFERENCE )?DATUM(?: *: *| +)(.{0,400})$',re.I|re.A)
-_COORD_DECL=re.compile(r'^COORDINATES *[(]([^)]{0,120})[)]$',re.I|re.A)
+# Closed datum-label grammar; unknown values are never descriptive defaults.
+_DATUM=re.compile(r'^(?:(?:GEODETIC )?(?:REFERENCE )?DATUM|HORIZONTAL DATUM|MAP DATUM|GEODETIC)(?: *[:–—-] *| +)(.{0,400})$',re.I|re.A)
+_COORD_DECL=re.compile(r'^COORDINATES *(?:[(]([^)]{0,120})[)] *:?| +(.{1,120}))$',re.I|re.A)
 _COORD_TEXT=re.compile(_LAT+'|'+_LON,re.A)
-_DATUM_CODE=re.compile(r'\b(?:ED|NAD|EUROPEAN|WGS|ETRS)[ -]*[0-9]{2,4}\b',re.I|re.A)
-_QUOTE=re.compile(r'^(?:note|remarks?|example)(?:[ :]|$)',re.I|re.A)
+_COORD_FRAGMENT=re.compile(r'(?:[0-9][0-9 °′’.,-]{2,30}[NSWE]\b|[NSWE] *[0-9]{5,7})',re.A)
+_DATUM_CODE=re.compile(r'\b(?:ED|NAD|EUROPEAN|WGS|ETRS|ETRF)[ -]*[0-9]{2,4}\b',re.I|re.A)
+_QUOTE=re.compile(r'^(?:note|remarks?|example|see +note)(?:[ :]|$)',re.I|re.A)
+_METADATA_LABELS={'Remarks','Name','Legend','Note','Coordinates','POINTS'}
+_CONDITION_LEADS={'below','above','before','after','until','route','while','under'}
 _TEMPLATES=(
  'kodoveoznaceniname-codedesignatorsouradnicecoordinatesatstratneboj inatratatsrouteorotherroutefrarelevantnifrarelevancepoznamky/vyuzitiremarks/usage12345'.replace(' ',''),
  'kodoveoznaceniename-codedesignatorzemepisnesuradnicecoordinatestrateatsaleboinetrateatsrouteorotherroutepoznamkyremarks1234',
@@ -48,9 +52,13 @@ def _possible(text):
     value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
     if _QUOTE.match(text):return None
     if _COORD_TEXT.search(text):return 'damaged'
-    if token.casefold() in ('below','above','before') and not re.search(r'[0-9][NSWE]|[NSWE] *[0-9]',tail,re.A):return None
+    # Explicit source-note productions do not become point identities.
+    if token.casefold() in _CONDITION_LEADS and not _COORD_FRAGMENT.search(tail):
+        if token.casefold() in ('after','until') and (not tail or tail.casefold()=='see below'):return 'point'
+        return None
     if token.rstrip(':').casefold() in ('datum','geodetic','reference','note','remark','remarks','see','for','at','enr','aip'):return None
     if re.fullmatch(r'[A-Z]{5}',token,re.A):return 'point' if value==text else 'damaged'
+    if _COORD_FRAGMENT.search(value):return 'damaged'
     if re.match(r'[0-9]{5,7}(?:[.,][0-9]{1,8})?[NSWE](?:$|[ )])',value,re.A):return 'damaged'
     return None
 
@@ -58,16 +66,14 @@ def _possible(text):
 def _declaration(text):
     match=_DATUM.fullmatch(text);coordinate=_COORD_DECL.fullmatch(text)
     if not match and not coordinate:return None
-    value=(match or coordinate)[1].strip().lstrip('-–—').strip()
+    value=(match[1] if match else coordinate[1] if coordinate[1] is not None else coordinate[2]).strip()
     if any(re.sub(r'[ -]','',code).upper()!='WGS84' for code in _DATUM_CODE.findall(value)):fail('bad-values','unsupported printed designator datum')
-    normalized=''.join(value.upper().split())
-    if normalized in ('WGS84','USEDISWGS84'):return 'WGS84'
+    if re.fullmatch(r'(?:used +is +)?WGS[ -]?84[.]?',value,re.I|re.A):return 'WGS84'
     if coordinate:fail('bad-values','unsupported coordinate datum')
-    if not value and text.upper().startswith(('DATUM:','GEODETIC DATUM:')):return None
-    if re.search(r'\b(?:GEN|see|refer|ref|reference|references)\b',value,re.I|re.A):fail('bad-values','unresolved external datum reference')
-    first=value.partition(' ')[0].casefold()
-    if ':' not in value and first in ('of','information','details','is','are','must','described') and not (':' in text and first in ('information','details')):return None
-    fail('bad-values','unsupported printed designator datum')
+    if not value:return None
+    # Descriptive metadata is a distinct, closed production, not a predicate exemption.
+    if ':' not in text and re.fullmatch(r'of +(?:a|the) +(?:[A-Za-z]+ +){0,4}(?:coordinate|reference) +table|information|details +are +[A-Za-z0-9 ,.()_-]{1,340}',value,re.A):return None
+    fail('bad-values','unsupported or unresolved printed designator datum')
 
 
 def _pages(texts,profile):
@@ -116,8 +122,8 @@ def _pages(texts,profile):
             source=r['text'];value=_declaration(source)
             if re.fullmatch(r'(?:GEODETIC )?(?:REFERENCE )?DATUM *:',source,re.I|re.A) and i+1<len(rows):
                 following=rows[i+1]['text']
-                scalar=bool(re.fullmatch(r'[A-Z][a-z]+(?: +[0-9]{2,4})?',following,re.A)) and following not in ('Coordinates','POINTS')
-                if _DATUM_CODE.search(following) or re.match(r'(?:see|refer|ref|reference|GEN)\b',following,re.I|re.A) or scalar:
+                structured=i+1 in excluded or following in _METADATA_LABELS or _start(following,rows[i+2:i+3])
+                if not structured:
                     value=_declaration('Datum: '+following);excluded.add(i+1)
             if value:
                 datums.add(value)
