@@ -7916,17 +7916,6 @@
  ],
  "readers": [
   {
-   "id": "Q-0221",
-   "file": "tools/airnav_eaip.py (parse_enr44)",
-   "question": "Ta correction f8723d6d7 borne LAT et LONG. Il reste le libellé de remarque de parse_enr44 (ligne 92) : quand chaque class=\"Designated-point\" est suivi de « > » sans « < » dans la ligne, la lecture prend 0,36 s par ligne de 63 900 signes, 21,8 s mesurées sur une page de 4 Mo (page inventée).",
-   "closes": "Un commit fix qui borne aussi ce libellé, par exemple [^>]{0,256}>([^<]{0,400})< (0,3 s sur la même page), ou qui refuse une remarque trop longue plutôt que de la perdre : à toi de choisir.",
-   "state": "redelivered",
-   "blocks": "Rien : non bloquant, la page reste bornée à 4 Mo.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T15:59:14Z"
-  },
-  {
    "id": "Q-0264",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser. Aussi (AeroDB, contre Q-0252 fermée) : au-dessus des colonnes d'une page suivante, une légende de deux lignes menée par cinq capitales (« TABLE of … » puis une seconde ligne) ou « Datum: WGS-84 » fait refuser toute la lecture ; ces lignes doivent rester du contexte. Arbitrage du relais (5/12) : « Datum: see GEN 2.1 » sort de cette fiche ; un datum renvoyé ailleurs fait refuser (Q-0285), puisque le lire donnerait des positions peut-être fausses. Ton fix cf4c715d8 le fait déjà. Après ce fix (AeroDB) : « Datum: WGS 84 » et « Datum information » sont lus ; « See note 450000N », « Datum: WGS-84 », « Datum: WGS84. » font encore refuser. Ménage du 06/12 : rouverte. Le corpus la tient, sauf une forme qu'il n'a pas (AeroDB, b6150e03d) : sur une page suivante, une légende de deux lignes au-dessus des colonnes (« TABLE of invented points » puis « second line of the legend ») fait encore refuser la lecture des points compacts.",
@@ -7969,22 +7958,6 @@
    "choice": 1,
    "text": "",
    "at": "2026-12-06T11:29:51Z"
-  },
-  {
-   "id": "Q-0309",
-   "file": "tools/aip/compact_designator_cells.py",
-   "question": "SÉRIEUX pour un futur appelant (déjà ainsi sur v3, pas une régression) : un nom suivi de , ; : . ) * ou entouré de ( ) [ ], puis des coordonnées en degrés avec symboles (« QAAAB, 23°00'00\"N 030°00'00\"E »), n'est ni lu, ni compté, ni refusé : unread_rows = 0, le point est perdu en silence. « Datum, ED50 » et « Datum=ED50 » sont lus en WGS84 (constaté par Sécurisation).",
-   "closes": "Un commit fix où ces lignes sont comptées non lues ou refusent, et ces datums refusent.",
-   "state": "todo",
-   "blocks": "Tout appelant des points compacts : il devra couvrir ces formes en plus de unread_rows > 0."
-  },
-  {
-   "id": "Q-0310",
-   "file": "tools/aip_mixed_sections.py",
-   "question": "Refus à tort (constaté par Sécurisation) : un item de liste en phrase est refusé, « 1. Pilots must file a flight plan », « A) Operators shall advise ATC » ; seuls Aircraft et Flights suivis de must, shall ou are sont exemptés.",
-   "closes": "Un commit fix où ces items restent lus.",
-   "state": "todo",
-   "blocks": "Rien : le lecteur n'a pas d'appelant ; perte de lecture, pas de fait faux."
   }
  ],
  "paths": {
