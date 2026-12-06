@@ -24,6 +24,7 @@ MAX_CELLS = 64
 MAX_CELL = 400
 MAX_TAG = 4096      # signs of a start tag or of an end tag that the parser may still hold unfinished after a block (SOG-0831); more is refused
 BLOCK = 8192      # signs given to the parser at a time; the end of a block is moved after the last `>` of its second half, so that a tag is rarely cut
+MAX_BLOCK = 65536      # the largest block, whatever the parser keeps: a long comment must not let the next block, which may be an endless tag, be as long
 _OPEN_TAG = re.compile(r'</?[A-Za-z]')
 
 
@@ -91,7 +92,7 @@ def read_members(path, profile):
 
 
 def feed_bounded(parser, page):
-    """Gives `page` (a text) to an `HTMLParser` in blocks, it does not `close()` the parser (the caller does). After each block what the parser keeps (`rawdata`) is the beginning of a tag, a comment or a declaration that is not finished. A tag longer than MAX_TAG is refused (`Refusal` bad-values): the expression of the parser that finds the end of a tag keeps a state for each attribute it crosses (about 300 bytes a sign of the tag) and works on all it holds, so that a page of 8 MB made of one endless opening tag took 2.4 GB of the launcher (SOG-0831); here it never works on more than MAX_TAG and a block. A comment or a declaration costs no more than its length: the next block is as long as what is kept, so that the page is still read once. The calls the parser makes are the ones of a single `feed`, but for the text, which may reach `handle_data` cut at the end of a block (the readers join it)."""
+    """Gives `page` (a text) to an `HTMLParser` in blocks, it does not `close()` the parser (the caller does). After each block what the parser keeps (`rawdata`) is the beginning of a tag, a comment or a declaration that is not finished. A tag longer than MAX_TAG is refused (`Refusal` bad-values): the expression of the parser that finds the end of a tag keeps a state for each attribute it crosses (about 300 bytes a sign of the tag) and works on all it holds, so that a page of 8 MB made of one endless opening tag took 2.4 GB of the launcher (SOG-0831); here it never works on more than MAX_TAG and a block. A comment or a declaration costs no more than its length: the next block is as long as what is kept, at most MAX_BLOCK (65 536 signs), so that a long comment is read again about once for each 65 536 signs of it, and an endless tag that follows it never meets a block of more than that. The calls the parser makes are the ones of a single `feed`, but for the text, which may reach `handle_data` cut at the end of a block (the readers join it)."""
     size, start = BLOCK, 0
     while start < len(page):
         end = min(len(page), start + size)
@@ -99,12 +100,13 @@ def feed_bounded(parser, page):
             cut = page.rfind('>', start + size // 2, end)
             if cut >= 0:
                 end = cut + 1
-        parser.feed(page[start:end])
+        parser.rawdata += page[start:end]      # what `feed` does in every version of Python; the version 3.14.7 keeps the data in a list until the buffer doubles, which would parse a long comment and the endless tag that follows it in one block
+        parser.goahead(0)
         start = end
         kept = parser.rawdata
         if len(kept) > MAX_TAG and _OPEN_TAG.match(kept):
             raise Refusal('bad-values', 'a tag of the page is not finished after %d signs' % MAX_TAG)
-        size = max(BLOCK, len(kept))
+        size = min(max(BLOCK, len(kept)), MAX_BLOCK)
 
 
 class _Rows(HTMLParser):
