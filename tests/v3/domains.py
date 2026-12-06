@@ -156,6 +156,7 @@ RULES = [
     ('tests/test_aip_aixm_descriptions.py', ['K1423'], 'Author tests taken as they are'),
     ('tests/test_aip_aixm_descriptions_review.py', ['K1423'], 'Author tests taken as they are'),
     ('tests/test_aip_aixm_navaid_components.py', ['K1424'], 'Author tests taken as they are'),
+    ('tests/test_aip_aixm_navaid_components_review.py', ['K1424'], 'Author tests taken as they are'),
     ('tests/test_aip_fact_budget.py', ['K1397'], 'Author tests taken as they are'),
     ('tests/test_aip_aixm_snapshot_security.py', ['K1399'], 'Author tests taken as they are'),
     ('tests/test_aip_fact_encoding.py', ['K1400'], 'Author tests taken as they are'),
