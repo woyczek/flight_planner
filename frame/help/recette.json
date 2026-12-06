@@ -7539,20 +7539,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0224",
-   "fiche": "",
-   "app": "",
-   "question": "L'édition irlandaise en vigueur se convertit-elle encore avec toutes tes corrections de airnav_eaip, jusqu'à ton fix 209df0930 du 05/12 (remarques des points désignés bornées à 256 signes d'attributs et 400 de texte) ?",
-   "context": "Un essai sur ton original, comme celui de 10 h 26 (« Oui, elle se convertit »), mais sur ta branche à partir de 209df0930. Tes corrections du 04/12 ajoutaient deux refus (lignes de plus de 64 000 signes, <tr> imbriqué). Le fix 209df0930 en ajoute d'autres : une remarque plus longue, un « < » dans un attribut, des « &amp; » comptés tels qu'écrits. Si l'édition réelle en contient un, la prise irlandaise est refusée entière et le fichier en place reste. La phrase de ton CHANGELOG sur les originaux conservés n'a pas été vérifiée chez nous : seul ton essai fait foi. La lecture irlandaise ne monte dans un train qu'après cette réponse.",
-   "options": [
-    "Oui, elle se convertit",
-    "Non, refusée",
-    "Je n'ai pas pu l'essayer"
-   ],
-   "since": "2026-12-04",
-   "state": "todo"
-  },
-  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
@@ -7909,6 +7895,23 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-05T14:53:35Z"
+  },
+  {
+   "id": "Q-0224",
+   "fiche": "",
+   "app": "",
+   "question": "L'édition irlandaise en vigueur se convertit-elle encore avec toutes tes corrections de airnav_eaip, jusqu'à ton fix 209df0930 du 05/12 (remarques des points désignés bornées à 256 signes d'attributs et 400 de texte) ?",
+   "context": "Un essai sur ton original, comme celui de 10 h 26 (« Oui, elle se convertit »), mais sur ta branche à partir de 209df0930. Tes corrections du 04/12 ajoutaient deux refus (lignes de plus de 64 000 signes, <tr> imbriqué). Le fix 209df0930 en ajoute d'autres : une remarque plus longue, un « < » dans un attribut, des « &amp; » comptés tels qu'écrits. Si l'édition réelle en contient un, la prise irlandaise est refusée entière et le fichier en place reste. La phrase de ton CHANGELOG sur les originaux conservés n'a pas été vérifiée chez nous : seul ton essai fait foi. La lecture irlandaise ne monte dans un train qu'après cette réponse.",
+   "options": [
+    "Oui, elle se convertit",
+    "Non, refusée",
+    "Je n'ai pas pu l'essayer"
+   ],
+   "since": "2026-12-04",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-06T11:31:02Z"
   }
  ],
  "readers": [
@@ -7924,17 +7927,6 @@
    "at": "2026-12-05T15:59:14Z"
   },
   {
-   "id": "Q-0261",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ». Après ton fix c435c8e5f (Sécurisation) : ses trois titres refusent ; encore lus : « Aerodrome ZAAB … », « ZAABX … », « ZAAB Departure use », « 2. ZAAB … ». Après ton fix c435c8e5f : les formes nommées au départ refusent ; passent encore « Aerodrome ZAAB … », « ZAABX … », « Use ZAAB … », « ZAAB Departure use », « 2. ZAAB … », et un titre entre parenthèses ou après « (see » (Q-0276). Ménage du 06/12 : reste ouverte ; le titre seul en première cellule n'est pas jugé par le corpus (Q-0307).",
-   "closes": "Un commit fix où tout second titre non pris en charge fait refuser la lecture, quelle que soit sa forme et sa distance.",
-   "state": "redelivered",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T16:19:45Z"
-  },
-  {
    "id": "Q-0264",
    "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
    "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser. Aussi (AeroDB, contre Q-0252 fermée) : au-dessus des colonnes d'une page suivante, une légende de deux lignes menée par cinq capitales (« TABLE of … » puis une seconde ligne) ou « Datum: WGS-84 » fait refuser toute la lecture ; ces lignes doivent rester du contexte. Arbitrage du relais (5/12) : « Datum: see GEN 2.1 » sort de cette fiche ; un datum renvoyé ailleurs fait refuser (Q-0285), puisque le lire donnerait des positions peut-être fausses. Ton fix cf4c715d8 le fait déjà. Après ce fix (AeroDB) : « Datum: WGS 84 » et « Datum information » sont lus ; « See note 450000N », « Datum: WGS-84 », « Datum: WGS84. » font encore refuser. Ménage du 06/12 : rouverte. Le corpus la tient, sauf une forme qu'il n'a pas (AeroDB, b6150e03d) : sur une page suivante, une légende de deux lignes au-dessus des colonnes (« TABLE of invented points » puis « second line of the legend ») fait encore refuser la lecture des points compacts.",
@@ -7946,20 +7938,9 @@
    "at": "2026-12-05T16:19:43Z"
   },
   {
-   "id": "Q-0282",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, dans ton fix 55cfd1658 (non monté pour cette raison) : des titres repliés sur trois rangées, refusés avant, sont lus de nouveau et leurs rangées vont à l'aéroport du dessus : « ZAAB » / « Initial Arrival » ; « Final Waypoint ZAAB | FRA Departure Connecting Point » ; « Connecting Point | ZAAB Initial Point » ; « Initial Arrival | ZAAB Point » ; « Final Waypoint ZAAB | Connecting Point ZAAB | Flight Plan » ; « Connecting Point ZAAB | Initial Waypoint ZAAB | Flight Plan » ; « Initial Waypoint ZAAB | Arrival Connecting Point ZAAB | Flight Plan » ; « Waypoint ZAAB Final | Point ZAAB Connecting | Flight Plan ». Après ton fix b58100815 (AeroDB) : 7 des 8 formes encore lues. Ménage du 06/12 : reste ouverte ; ses titres à plusieurs cellules ne sont pas jugés par le corpus tant que Q-0307 n'est pas corrigée.",
-   "closes": "Un commit fix où ces titres repliés refusent comme avant ; alors ton fix monte.",
-   "state": "redelivered",
-   "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T20:10:19Z"
-  },
-  {
    "id": "Q-0283",
    "file": "tools/aip_connecting_plans.py",
-   "question": "SÉRIEUX, faits perdus, dans tes fix 032eafb12 et 55cfd1658 : des lignes comptées non lues avant passent maintenant en contexte sans compteur : « ZAABX SID Final Waypoint », « ZB01 SID … FPL », « FRA(D) ZAAB Connecting Point » ; de même les rangées « ZENAA ZENAB ZENAA Z801 ZENAB as used », ou « ZENAA ZENAB (only » avec la condition fermée plus bas. Après ton fix b58100815 (AeroDB) : toujours en contexte sans compteur. Ménage du 06/12 : voie texte tenue ; la voie colonnes finit en erreur à cause du vérificateur (Q-0308).",
+   "question": "SÉRIEUX, faits perdus, dans tes fix 032eafb12 et 55cfd1658 : des lignes comptées non lues avant passent maintenant en contexte sans compteur : « ZAABX SID Final Waypoint », « ZB01 SID … FPL », « FRA(D) ZAAB Connecting Point » ; de même les rangées « ZENAA ZENAB ZENAA Z801 ZENAB as used », ou « ZENAA ZENAB (only » avec la condition fermée plus bas. Après ton fix b58100815 (AeroDB) : toujours en contexte sans compteur. Ménage du 06/12 : voie texte tenue ; la voie colonnes finit en erreur à cause du vérificateur (Q-0308). État du 06/12 (vérificateur sur 9d25a38fa) : voie texte verte ; voie colonnes rouge sur une ligne : « ZENAC DCT as required » (A324) n'est ni lue ni comptée (compteur à 0).",
    "closes": "Un commit fix où ces lignes sont comptées non lues, ou refusent.",
    "state": "redelivered",
    "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes.",
@@ -7970,7 +7951,7 @@
   {
    "id": "Q-0284",
    "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
-   "question": "Refus à tort, dans les mêmes fix (lus avant) : plans : note repliée avec une ligne du milieu « ICAO FPL item … » ou « ATC-… » ; « FRA Departure Connecting Point rules are in the Flight Plan guide » ; « NOTE each Connecting Point and Waypoint of the Flight Plan is … ». Colonnes, sous un tableau : « See ZBBB SID chart », « ZBBB SID are published in AD 2 », « Each Flight Plan », « NOTE each Connecting Point of the Flight Plan is invented ». Après ton fix b58100815 (AeroDB) : toutes ces lignes font encore refuser. Corpus, 06/12, après ton fix de0cc0fa1 : deux lignes de nouveau refusées sur la voie colonnes (R253, R254) : une note entre parenthèses repliée sur trois lignes, « (A model note » / « ICAO FPL item in an invented list » ou « ATC-… » / « ends here) », doit rester du contexte.",
+   "question": "Refus à tort, dans les mêmes fix (lus avant) : plans : note repliée avec une ligne du milieu « ICAO FPL item … » ou « ATC-… » ; « FRA Departure Connecting Point rules are in the Flight Plan guide » ; « NOTE each Connecting Point and Waypoint of the Flight Plan is … ». Colonnes, sous un tableau : « See ZBBB SID chart », « ZBBB SID are published in AD 2 », « Each Flight Plan », « NOTE each Connecting Point of the Flight Plan is invented ». Après ton fix b58100815 (AeroDB) : toutes ces lignes font encore refuser. Corpus, 06/12, après ton fix de0cc0fa1 : deux lignes de nouveau refusées sur la voie colonnes (R253, R254) : une note entre parenthèses repliée sur trois lignes, « (A model note » / « ICAO FPL item in an invented list » ou « ATC-… » / « ends here) », doit rester du contexte. État du 06/12 (vérificateur sur 9d25a38fa) : voie texte verte ; voie colonnes rouge sur deux lignes : la note repliée « (A model note » / « ICAO FPL item in an invented list » / « ends here) » (A253), et la même avec « ATC-… » au milieu (A254), sont refusées (« connecting unsupported scope header ») au lieu de rester du contexte.",
    "closes": "Un commit fix où ces lignes restent lues.",
    "state": "redelivered",
    "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes.",
@@ -7979,70 +7960,15 @@
    "at": "2026-12-05T20:10:17Z"
   },
   {
-   "id": "Q-0292",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, dans ton fix b58100815, même cause : 13 titres repliés sur trois rangées, refusés avant, sont lus (« ZAAB SID Final Waypoint … » en capitales, « Fligt Plan », une autre langue, « may », « as used », « (SID) »…). Après ton fix 991116d46 (AeroDB) : 5 titres repliés encore lus par les colonnes : « ZAAB SID Fin Wpt | ZAAB FRA Dep Conn Pt | Flight Plan », « ZAAB Arrival Connecting Pt | ZAAB STAR Initial Wpt | Flight Plan », « ZAAB SID Endpunkt | ZAAB FRA Abflug Verbindungspunkt | Flugplan », « ZAAB UNKNOWN Final Waypoint | … », « ZAAB (SID) Final Waypoint | ZAAB FRA (D) Connecting Point | … ». Ménage du 06/12 : reste ouverte ; le corpus la croit verte (R029–R033) mais ne sait pas poser trois colonnes (Q-0307).",
-   "closes": "Un commit fix où ces titres repliés refusent.",
-   "state": "redelivered",
-   "blocks": "Ton fix b58100815 ne monte pas avant ; tout branchement des plans et des colonnes.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T20:10:00Z"
-  },
-  {
    "id": "Q-0303",
    "file": "tools/aip/compact_designator_cells.py",
    "question": "Refus à tort, dans ton fix cf4c715d8 (lus avant) : une note « AFTER sunset only by » imprimée sur deux lignes fait refuser toute la lecture ; 900 points avec 45 longues notes menées par « AFTER » ou « UNTIL » dépassent la borne de sortie. Ménage du 06/12 : les notes sont tenues par le corpus ; la borne de sortie (900 points + 45 notes) n'y est pas jugée.",
    "closes": "Un commit fix où ces notes restent lues et la borne tient.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Ton fix cf4c715d8 ne monte pas avant ; tout branchement de ce lecteur.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-05T20:10:07Z"
-  },
-  {
-   "id": "Q-0305",
-   "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, encore avec ton fix 991116d46 (relevé par Sécurisation, rejoué par AeroDB) : des titres refusés par ton fix 1eeae9aa9 sont lus : « ZAAB Flight Plans », « ZAAB SID PROCEDURES », « ZAAB STAR Procedures », « ZAAB SID Reference », « ZAAB Departure Procedures ». Plans : la rangée suivante reste sous l'aéroport du dessus. Colonnes : lus quand le titre n'occupe que la première cellule, ou sous un tableau clos (refusés avec les trois cellules). Corpus, 06/12, avec tes fix jusqu'à 3464f338c : ses 10 contrôles sont encore rouges.",
-   "closes": "Un commit fix où ces titres refusent, par les plans et par les colonnes, titre seul en première cellule compris.",
-   "state": "taken",
-   "blocks": "Tes fix des plans (jusqu'à 991116d46) ne montent pas avant ; tout branchement des plans et des colonnes.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-06T10:14:15Z"
-  },
-  {
-   "id": "Q-0306",
-   "file": "tests/check_eaip_recipe_corpus.py et tests/fixtures/eaip_recipe_corpus/corpus.json",
-   "question": "Dans ton commit b2a1df605 (corpus candidat) : les empreintes SHA256 des fichiers épinglés sont celles de copies en CRLF ; sur un clone en LF, le vérificateur s'arrête avant le premier essai (constaté par AeroDB).",
-   "closes": "Un commit fix où les empreintes ne dépendent pas des fins de ligne (contenu normalisé en LF avant le SHA256, ou fichiers épinglés en LF par .gitattributes).",
-   "state": "taken",
-   "blocks": "Le corpus ne peut pas servir de garde sur un clone en LF (GitHub, CI, autre poste).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-06T10:14:25Z"
-  },
-  {
-   "id": "Q-0307",
-   "file": "tests/check_eaip_recipe_corpus.py",
-   "question": "Dans ton vérificateur du corpus (b2a1df605) : la voie « colonnes » pose toute ligne à gauche (x=50), une cellule par ligne. Un titre replié sur trois colonnes ne peut donc pas y être écrit : les lignes de Q-0292 (R029 à R033) passent vertes alors que ces titres sont lus sous l'aéroport du dessus (constaté par AeroDB).",
-   "closes": "Un commit fix où une ligne du corpus peut donner ses cellules et leurs colonnes ; R029 à R033 deviennent rouges tant que Q-0292 n'est pas tenue.",
-   "state": "taken",
-   "blocks": "Le corpus ne garde pas les titres repliés des colonnes.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-06T10:14:25Z"
-  },
-  {
-   "id": "Q-0308",
-   "file": "tests/check_eaip_recipe_corpus.py",
-   "question": "Dans ton vérificateur du corpus : le verdict « accounted » lit stats['unread_rows'], que le lecteur des colonnes n'a pas (il a unread et unread_labels) ; sur la voie colonnes, toute lecture finit en erreur, même comptée (vu sur R324 : 1 erreur).",
-   "closes": "Un commit fix où « accounted » lit le compteur de chaque lecteur.",
-   "state": "taken",
-   "blocks": "Une ligne « accounted » ne peut pas passer sur la voie colonnes.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-06T10:14:26Z"
+   "at": "2026-12-06T11:29:51Z"
   },
   {
    "id": "Q-0309",
