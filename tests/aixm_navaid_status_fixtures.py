@@ -3,7 +3,7 @@ from aixm_navaid_component_fixtures import document,feature,value
 from aixm_description_fixtures import note
 
 def sheet(body=None):
-    if body is None:body=value('timeReference','UTC')+value('startDate','02-01')+value('endDate','11-30')+value('day','MON')+value('startTime','07:15')+value('endTime','18:45')+value('excluded','NO')
+    if body is None:body=value('timeReference','UTC')+value('startDate','02-01')+value('endDate','30-11')+value('day','MON')+value('startTime','07:15')+value('endTime','18:45')+value('excluded','NO')
     return '<a:timeInterval><a:Timesheet>'+body+'</a:Timesheet></a:timeInterval>'
 
 def status(extra='',body=None):

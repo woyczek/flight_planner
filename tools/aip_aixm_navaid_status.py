@@ -8,7 +8,7 @@ import unicodedata
 from collections import Counter
 from aip_aixm_snapshot import scan, scalar, GML, XSI
 from aip_aixm_cells import UUID, cell
-from aip_aixm_navaid_components import FIELDS, _Reject, _shape, _one, _slice, _stamp, _lifetime, _link
+from aip_aixm_status_rules import KINDS, Rejection as _Reject, check_shape as _shape, one as _one, select_snapshot as _slice, snapshot as _stamp, lifetime as _lifetime, local_reference as _link, validate_source_cell
 from aip_fact_budget import Budget, encoded
 
 MAX_CHARS, MAX_NODES, MAX_DEPTH, MAX_FEATURES = 32000000, 400000, 40, 20000
@@ -49,7 +49,7 @@ def read(text, *, offset=0, limit=MAX_PART_MEMBERS):
         except ValueError:
             raise _Reject('bad-values') from None
         nodes = owner.findall(ns+name)
-        return {'present': bool(nodes), 'nil': nodes[0].get(XSI+'nil', 'false') in ('true', '1') if nodes else None, **result}
+        return validate_source_cell(name, {'present': bool(nodes), 'nil': nodes[0].get(XSI+'nil', 'false') in ('true', '1') if nodes else None, **result})
 
     def bounded_items(owner, tag, maximum):
         result = owner.findall(tag)
@@ -121,7 +121,7 @@ def read(text, *, offset=0, limit=MAX_PART_MEMBERS):
         for uuid in uuids:
             seen[uuid] += 1
         kind = feature.tag[len(ns):] if feature.tag.startswith(ns) else ''
-        if kind not in FIELDS:
+        if kind not in KINDS:
             stats['unsupported_features'] += 1
             return
         stats['supported_features'] += 1
@@ -135,14 +135,15 @@ def read(text, *, offset=0, limit=MAX_PART_MEMBERS):
                 raise _Reject('bad-identity')
             _shape(feature, {GML+'identifier', ns+'timeSlice'})
             part, skipped = _slice(feature, ns, kind)
-            known = FIELDS[kind]+('interpretation', 'featureLifetime', 'location', 'navaidEquipment', 'servedAirport',
-                                 'runwayDirection', 'availability', 'annotation', 'authority', 'extension')
-            _shape(part, {GML+'validTime'} | {ns+k for k in known})
-            unread = [{'field': key, 'count': len(part.findall(ns+key))} for key in known if key not in ('interpretation', 'featureLifetime', 'availability', 'annotation', 'authority') and part.findall(ns+key)]
+            handled = {'interpretation','featureLifetime','availability','annotation','authority'}
+            _shape(part, {GML+'validTime'}|{child.tag for child in part if child.tag.startswith(ns)})
+            counts=Counter(child.tag[len(ns):] for child in part if child.tag.startswith(ns) and child.tag[len(ns):] not in handled)
+            if any(len(name)>128 for name in counts):raise _Reject('unsupported-field')
+            unread=[{'field':name,'count':count} for name,count in counts.items()]
             if skipped:
                 unread.append({'field': 'timeSlice', 'count': skipped})
             fact = budget.object({'feature': kind, 'uuid': uuid, 'snapshot': _stamp(part, ns), 'lifetime': _lifetime(part, ns),
-                                  'availability': statuses(part, ns), 'authorities': authorities(part, ns),
+                                  'publishedStatuses': statuses(part, ns), 'authorities': authorities(part, ns),
                                   'notes': notes(part, ns), 'unread': unread, 'requiresReview': True})
         except _Reject as error:
             reason = str(error)

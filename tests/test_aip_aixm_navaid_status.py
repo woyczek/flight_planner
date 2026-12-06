@@ -11,20 +11,20 @@ from aixm_navaid_status_fixtures import document,feature,value,note,status,sheet
 class StatusFacts(unittest.TestCase):
     def read(self,text=None,**args):return R.read(document(feature(extra=status()) if text is None else text),**args)
     def test_exact_envelope_record_status_and_sheet_contracts(self):
-        d=self.read();self.assertEqual(set(d),{'records','rejected','stats','part'});r=d['records'][0];self.assertEqual(set(r),{'feature','uuid','snapshot','lifetime','availability','authorities','notes','unread','requiresReview'});a=r['availability'][0];self.assertEqual(set(a),{'id','operationalStatus','timesheets','notes'});self.assertEqual(set(a['timesheets'][0]),{'id','sourceValues'});self.assertEqual(tuple(a['timesheets'][0]['sourceValues']),R.SHEET_FIELDS);self.assertTrue(all(type(v)is int for v in d['stats'].values()))
+        d=self.read();self.assertEqual(set(d),{'records','rejected','stats','part'});r=d['records'][0];self.assertEqual(set(r),{'feature','uuid','snapshot','lifetime','publishedStatuses','authorities','notes','unread','requiresReview'});a=r['publishedStatuses'][0];self.assertEqual(set(a),{'id','operationalStatus','timesheets','notes'});self.assertEqual(set(a['timesheets'][0]),{'id','sourceValues'});self.assertEqual(tuple(a['timesheets'][0]['sourceValues']),R.SHEET_FIELDS);self.assertTrue(all(type(v)is int for v in d['stats'].values()))
     def test_literal_status_does_not_infer_current_service(self):
-        r=self.read()['records'][0];self.assertEqual(r['availability'][0]['operationalStatus']['value'],'OPERATIONAL');self.assertTrue(r['requiresReview']);self.assertNotIn('available',r);self.assertNotIn('active',r)
+        r=self.read()['records'][0];self.assertEqual(r['publishedStatuses'][0]['operationalStatus']['value'],'OPERATIONAL');self.assertTrue(r['requiresReview']);self.assertNotIn('available',r);self.assertNotIn('active',r)
     def test_all_eight_classes_have_typed_owners(self):
         d=self.read(''.join(feature(i,kind=kind,extra=status()) for i,kind in enumerate(C.FIELDS)));self.assertEqual(len(d['records']),8);self.assertFalse(d['rejected'])
     def test_schedules_keep_printed_cells_and_unknowns(self):
-        cells=self.read()['records'][0]['availability'][0]['timesheets'][0]['sourceValues'];self.assertEqual(cells['startTime']['value'],'07:15');self.assertFalse(cells['startEvent']['present']);self.assertIsNone(cells['startEvent']['value'])
+        cells=self.read()['records'][0]['publishedStatuses'][0]['timesheets'][0]['sourceValues'];self.assertEqual(cells['startTime']['value'],'07:15');self.assertFalse(cells['startEvent']['present']);self.assertIsNone(cells['startEvent']['value'])
     def test_equal_midnight_never_becomes_h24(self):
-        r=self.read(feature(extra=status(body=sheet(value('startTime','00:00')+value('endTime','00:00')))))['records'][0];cells=r['availability'][0]['timesheets'][0]['sourceValues'];self.assertEqual(cells['startTime']['value'],cells['endTime']['value']);self.assertFalse(cells['timeReference']['present']);self.assertNotIn('h24',r)
+        r=self.read(feature(extra=status(body=sheet(value('startTime','00:00')+value('endTime','00:00')))))['records'][0];cells=r['publishedStatuses'][0]['timesheets'][0]['sourceValues'];self.assertEqual(cells['startTime']['value'],cells['endTime']['value']);self.assertFalse(cells['timeReference']['present']);self.assertNotIn('h24',r)
     def test_solar_and_notam_words_remain_uninterpreted_source_data(self):
-        extra=status(body=sheet(value('startEvent','SR')+value('endEvent','SS')+value('startTimeRelativeEvent','-15')))+note('Invented NOTAM qualification.')
+        extra=status(body=sheet(value('startEvent','SR')+value('endEvent','SS')+value('startTimeRelativeEvent','-15','MIN')))+note('Invented NOTAM qualification.')
         r=self.read(feature(extra=extra))['records'][0];self.assertEqual(r['notes'][0]['texts'][0]['text'],'Invented NOTAM qualification.');self.assertNotIn('permission',r)
     def test_missing_availability_has_no_default_operational_status(self):
-        r=self.read(feature())['records'][0];self.assertEqual(r['availability'],[]);self.assertEqual(r['notes'],[])
+        r=self.read(feature())['records'][0];self.assertEqual(r['publishedStatuses'],[]);self.assertEqual(r['notes'],[])
     def test_source_geometry_stays_with_unchanged_companion_reader(self):
         text=document(feature(position='52 11',extra=status()));r=R.read(text)['records'][0];p=C.read(text)['equipment'][0];self.assertEqual((p['position']['lat'],p['position']['lon']),(52,11));self.assertNotIn('position',r);self.assertIn('location',{v['field'] for v in r['unread']})
     def test_authority_is_an_unresolved_local_reference(self):
@@ -48,9 +48,9 @@ class StatusFacts(unittest.TestCase):
         for extra,stamp,reason in [('', '2030-01-03T24:00:00','bad-snapshot'),(lifetime(begin='invalid'),'2030-01-03T00:00:00Z','bad-lifetime')]:
             d=self.read(feature()+feature(1,extra=extra,stamp=stamp));self.assertEqual(len(d['records']),1);self.assertEqual(d['rejected'][0]['reason'],reason)
     def test_actual_status_32_and_one_over(self):
-        self.assertEqual(len(self.read(feature(extra=status(body='')*32))['records'][0]['availability']),32);self.assertEqual(self.read(feature(extra=status(body='')*33))['rejected'][0]['reason'],'resource-limit')
+        self.assertEqual(len(self.read(feature(extra=status(body='')*32))['records'][0]['publishedStatuses']),32);self.assertEqual(self.read(feature(extra=status(body='')*33))['rejected'][0]['reason'],'resource-limit')
     def test_actual_sheets_32_and_one_over(self):
-        self.assertEqual(len(self.read(feature(extra=status(body=sheet('')*32)))['records'][0]['availability'][0]['timesheets']),32);self.assertFalse(self.read(feature(extra=status(body=sheet('')*33)))['records'])
+        self.assertEqual(len(self.read(feature(extra=status(body=sheet('')*32)))['records'][0]['publishedStatuses'][0]['timesheets']),32);self.assertFalse(self.read(feature(extra=status(body=sheet('')*33)))['records'])
     def test_actual_authorities_32_and_one_over(self):
         self.assertEqual(len(self.read(feature(extra=authority()*32))['records'][0]['authorities']),32);self.assertFalse(self.read(feature(extra=authority()*33))['records'])
     def test_actual_notes_64_and_one_over(self):
@@ -90,7 +90,8 @@ class StatusFacts(unittest.TestCase):
     def test_text_and_scalar_actual_limits(self):
         self.assertEqual(self.read(feature(extra=note('x'*4000)))['records'][0]['notes'][0]['texts'][0]['text'],'x'*4000)
         with self.assertRaises(ValueError):self.read(feature(extra=note('x'*4001)))
-        self.assertEqual(self.read(feature(extra=status(body=sheet(value('day','x'*128)))))['records'][0]['availability'][0]['timesheets'][0]['sourceValues']['day']['value'],'x'*128);self.assertFalse(self.read(feature(extra=status(body=sheet(value('day','x'*129)))))['records'])
+        self.assertFalse(self.read(feature(extra=status(body=sheet(value('day','x'*129)))))['records'])
+
     def test_exact_output_and_retained_storage_limits(self):
         text=document(feature(extra=status()+note()));d=R.read(text);size=len(encoded(d))
         for key in ('MAX_FACT_CHARS','MAX_OUTPUT_CHARS'):
