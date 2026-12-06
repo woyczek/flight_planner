@@ -8018,6 +8018,14 @@
    "closes": "Un commit fix où chaque colonne a sa grammaire et une ligne hors forme est rejetée, où la fin de ligne est fermée, où un span différent de 1 est refusé et où l'identifiant rejeté est borné.",
    "state": "todo",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; le choix entre ce lecteur et la jointure irlandaise."
+  },
+  {
+   "id": "Q-0315",
+   "file": "tools/aip_control_volumes.py",
+   "question": "Ton lecteur neuf 2d556e30c est sûr (OUI de Sécurisation) et n'a pas d'appelant ; il n'invente aucune frontière (arcs, datum autre que WGE, moins de 3 sommets : refusés avec raison) et ne dérive aucun horaire. À corriger AVANT tout appelant — la mémoire : la borne de sortie de 16 M signes n'est vérifiée qu'à la fin, après avoir tout construit, et le sous-arbre brut est copié trois fois par volume (et gardé en entier dans un rejet). Un volume à 1 000 000 d'enfants inconnus (page de 4 Mo) est bien refusé, mais après 983 Mo et 7 s ; à 8 Mo, 2 Go. Il faut la même borne que tes autres lecteurs AIXM (aip_fact_budget, vérifiée à chaque fait et avant de copier) ou un refus dès qu'un membre dépasse un nombre de nœuds réaliste, et un rejet qui ne garde qu'un extrait. Selon ta règle (une forme non standard se refuse), sont LUES aujourd'hui : une limite verticale « abc », en « YARD » ou rapportée à « HAT » (seule la limite le marque, pas le volume) ; un horaire codeWorkHr « H99 » ; deux contours pour un même volume, lus comme deux pièces.",
+   "closes": "Un commit fix où la borne de sortie est tenue avant de copier (un volume à 1 million d'enfants refusé en moins d'1 s et sous 100 Mo), et où une limite, un horaire ou un second contour hors forme fait rejeter le volume.",
+   "state": "todo",
+   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire."
   }
  ],
  "paths": {
