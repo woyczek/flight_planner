@@ -16450,9 +16450,10 @@ def _l242_open(c, failed=True, hand_seen=False):
             ft = _l89_item('fintraffic', 'auto', {'state': 'missing'}, (1, 0), (0, 0, 1), ['fi'], 'no-file', {'link': 'https://launcher.example/never-this', 'expected': [], 'inDownloads': []}, ['Fintraffic (AIP Finlande)'] * 4)
             ft['handMode'] = 'fallback'
             lf = _l89_item('lfv', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['fi'], 'no-file', {'link': 'https://launcher.example/never-that', 'expected': [], 'inDownloads': []}, ['LFV (AIP Suède)'] * 4)
-            res['items'] = list(res.get('items') or []) + [oa, ft, lf]
+            en = _l89_item('enr51', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-10-29T08:00:00Z'}, (1, 0), (0, 0, 1), ['fi'], None, None, ['SIA (France, AIP ENR 5.1)'] * 4)   # a source whose catalogue address is the home of the site, no page
+            res['items'] = list(res.get('items') or []) + [oa, ft, lf, en]
             if args.get('zone') == 'fi':
-                res['zoneView'] = {'zone': 'fi', 'known': True, 'inCoverage': True, 'sources': [oa, ft, lf], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+                res['zoneView'] = {'zone': 'fi', 'known': True, 'inCoverage': True, 'sources': [oa, ft, lf, en], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
             return res
         return go
     entry = _l103_entry({'ok': False, 'fetched': [], 'unchanged': [], 'manual': [],
@@ -16474,7 +16475,7 @@ def l242(c):
     page = W('Ouvrez la page de la source', 'Open the source page', 'Öffnen Sie die Seite der Quelle', 'Abra la página de la fuente')
     home_only = W('Ouvrez la page d’accueil du site', 'Open the site’s home page', 'Öffnen Sie die Startseite der Webseite', 'Abra la página de inicio del sitio')
     fallback = W('(si ce lien ne répond plus : la page d’accueil du site)', '(if this link no longer answers: the site’s home page)', '(wenn dieser Link nicht mehr antwortet: die Startseite der Webseite)', '(si este enlace ya no responde: la página de inicio del sitio)')
-    names = {'openaip': 'openAIP', 'fintraffic': 'Fintraffic', 'lfv': 'LFV'}
+    names = {'openaip': 'openAIP', 'fintraffic': 'Fintraffic', 'lfv': 'LFV', 'enr51': 'SIA'}
     title = lambda sid: W(f'Ouvrir {names[sid]} dans un nouvel onglet', f'Open {names[sid]} in a new tab', f'{names[sid]} in einem neuen Tab öffnen', f'Abrir {names[sid]} en una pestaña nueva')
     got = c.js("""Object.fromEntries([...document.querySelectorAll('[data-sheet=fi] [data-sheet-source]')].map(b => [b.dataset.sheetSource, {
       second: b.querySelector('.d-srch')?.children[1]?.matches('[data-regime-line]') && b.querySelector('.d-srch')?.children[2]?.matches('[data-source-page]'),
@@ -16485,7 +16486,7 @@ def l242(c):
       where: [...b.querySelectorAll('[data-file]')].map(f => [f.querySelector('[data-file-path]') ? 1 : 0, [...f.querySelectorAll('[data-file-link] a')].map(a => a.href)]),
       all: [...b.querySelectorAll('a')].map(a => a.href)
     }]))""")
-    want = {'openaip': (home_only, [['https://www.openaip.net/']]), 'fintraffic': (f'{page} {fallback}', [['https://www.ais.fi/eaip/default.html'], ['https://www.ais.fi/']]),
+    want = {'openaip': (page, [['https://www.openaip.net/data/exports']]), 'enr51': (home_only, [['https://www.sia.aviation-civile.gouv.fr/']]), 'fintraffic': (f'{page} {fallback}', [['https://www.ais.fi/eaip/default.html'], ['https://www.ais.fi/']]),
             'lfv': (f'{page} {fallback}', [['https://www.aro.lfv.se/content/eaip/default_offline.html'], ['https://www.aro.lfv.se/']])}
     for sid, (text, urls) in want.items():
         g = got[sid]
@@ -16497,7 +16498,7 @@ def l242(c):
     c.eq(got['fintraffic']['where'], [[1, []]], '« Où : … » keeps its path and no link: the file has none of its own', what='where, no link')
     c.eq(got['lfv']['where'], [[1, ['https://aro.lfv.se/Editorial/View/ZIP']]], '« Où : … » keeps the link the file has of its own', what='where, own link')
     c.eq(c.count('[data-sheet=fi] [data-sheet-update] a'), 0, 'nothing in « Ce que fait ce bouton »', what='button line')
-    c.eq(c.count('[data-sheet=fi] [data-source-page]'), 3, 'one line per block, three blocks', what='three lines')
+    c.eq(c.count('[data-sheet=fi] [data-source-page]'), 4, 'one line per block, four blocks', what='four lines')
     c.js("document.querySelector('[data-sheet=fi] [data-sheet-source=openaip]').scrollIntoView({ block: 'start' })")
     if c.width in (390, 1280):
         c.shot(f'L242_{c.width}_{c.lang}.png')
