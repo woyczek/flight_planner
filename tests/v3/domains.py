@@ -268,6 +268,7 @@ RULES = [
     ('frame/aerodb/reader_progress.json', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Committed table of the progress of the readers'),
     ('tests/v3/cases/reader_progress.py', ['K794', 'K795', 'K796', 'K798', 'K799'], 'Progress of the readers: the function, the generator, the committed table'),
     ('tools/build_source_references.py', ['K787', 'K788', 'K789'], 'Table of the public references drawn from the source atlas'),
+    ('frame/aerodb/catalogue.js', ['K', 'K1432'], 'The catalogue of the sources: the address of each page is on a host its source declares (https)'),
     ('frame/aerodb/source_references.json', ['K787', 'K788', 'K789'], 'Committed table of the public references of the sources'),
     ('tests/v3/cases/source_references.py', ['K787', 'K788', 'K789'], 'Source references: public only, aligned with the cards and the profiles'),
     ('tools/pdf_preview_child.py', ['K888'], 'Fixed bounded PDF raster child used by the source atlas'),

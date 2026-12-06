@@ -4018,6 +4018,43 @@ def k1431(c):
     c.ok(page >= n, 'page %d < %d sources under a personal licence' % (page, n), 'and not below the number of sources under a personal licence in the catalogue')
 
 
+@case('K1432', 'Catalogue addresses: the host of every page address is a host its source declares, in https (SOG-0835)', 'K', static=True,
+      rule='frame/aerodb/catalogue.js: each literal `url` / `page.url` / `page.home` of an entry is https, and its host (« www. » ignored) is the host of the entry\'s own address, one of its `hosts`, the `host` of its profile in sources/<id>.json, or the EAD Basic host for a source whose intake is `ead`; a page address has the host of its home, and an entry whose profile fetches from a host has an address on it. A path not followed on the publisher\'s site stays « chemin à vérifier » (the guard does not make an address true: it keeps it on the publisher\'s host)')
+def k1432(c):
+    import json
+    from urllib.parse import urlsplit
+    text = (c.root / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    starts = [(m.start(), m.group(1)) for m in re.finditer(r"^    id: '([a-z0-9_]+)',", text, re.M)]
+    c.ok(len(starts) >= 40, str(len(starts)), 'the entries of the catalogue are found in the text (40 at least)')
+    norm = lambda h: h[4:] if h.startswith('www.') else h
+    checked = pages = 0
+    for n, (a, sid) in enumerate(starts):
+        seg = text[a:starts[n + 1][0] if n + 1 < len(starts) else len(text)]
+        prof = c.root / 'frame' / 'aerodb' / 'sources' / (sid + '.json')
+        profile = json.loads(prof.read_text(encoding='utf-8')) if prof.is_file() else {}
+        own = re.search(r"^    url: '(https?://[^']*)',", seg, re.M)
+        listed = re.search(r"^    hosts: \[([^\]]*)\],", seg, re.M)
+        declared = {norm(urlsplit(own.group(1)).hostname or '')} if own else set()
+        declared |= {norm(h) for h in re.findall(r"'([^']+)'", listed.group(1))} if listed else set()
+        if profile.get('host'):
+            declared.add(norm(profile['host']))
+        if 'ead' in (profile.get('intake') or []):
+            declared.add('ead.eurocontrol.int')
+        addresses = [own.group(1)] if own else []
+        page = re.search(r"page: \{\n\s+url: '([^']*)',\n\s+home: '([^']*)'", seg)
+        if page:
+            addresses += [page.group(1), page.group(2)]
+            pages += 1
+            c.eq(norm(urlsplit(page.group(1)).hostname or ''), norm(urlsplit(page.group(2)).hostname or ''), f'{sid}: the page address has the host of its home', what=f'{sid} page/home')
+        if profile.get('host'):
+            c.ok(any(norm(urlsplit(u).hostname or '') == norm(profile['host']) for u in addresses), f'{sid}: {addresses} (profile host {profile["host"]})', f'{sid}: an address of the entry is on the host its profile fetches from')
+        for u in addresses:
+            parts = urlsplit(u)
+            c.ok(parts.scheme == 'https' and norm(parts.hostname or '') in declared, f'{sid}: {u} (declared {sorted(declared)})', f'{sid}: {u} is https on a declared host')
+            checked += 1
+    c.ok(checked >= 40 and pages >= 15, f'{checked} addresses, {pages} pages', 'the guard saw the addresses and the pages (it is not vacuous)')
+
+
 @case('K77', 'A build browser never outlives its launcher: stopped by force in the middle of a build, the launcher leaves no headless browser (SOG-0038)', 'K', static=True,
       rule='SOG-0038 (6 Nov 2026: 108 headless browsers and 54 profile folders left by the builds of a noreg pass): the browser of a job is bound to the launcher (a job object on Windows), '
            'so a launcher stopped by force (no `finally` runs) takes it with it')
