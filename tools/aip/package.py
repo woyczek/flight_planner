@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import zipfile
+import html.parser as htmlparser
 from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -26,6 +27,8 @@ MAX_TAG = 4096      # signs of a start tag or of an end tag that the parser may 
 BLOCK = 8192      # signs given to the parser at a time; the end of a block is moved after the last `>` of its second half, so that a tag is rarely cut
 MAX_BLOCK = 65536      # the largest block, whatever the parser keeps: a long comment must not let the next block, which may be an endless tag, be as long
 _OPEN_TAG = re.compile(r'</?[A-Za-z]')
+_COMMENT_CLOSE = getattr(htmlparser, 'commentclose', None) or re.compile(r'--!?>')      # the expressions with which the parser itself finds the end of a comment (SOG-0831)
+_COMMENT_ABRUPT = getattr(htmlparser, 'commentabruptclose', None)
 
 
 class Package:
@@ -91,9 +94,19 @@ def read_members(path, profile):
         return out
 
 
+def _comment_end(page, at):
+    """The index after the end of the comment that opens at `at`, found as the parser finds it (its own expressions), or None when the page never closes it."""
+    if _COMMENT_ABRUPT is not None:
+        found = _COMMENT_ABRUPT.match(page, at + 4)
+        if found:
+            return found.end()
+    found = _COMMENT_CLOSE.search(page, at + 4)
+    return found.end() if found else None
+
+
 def feed_bounded(parser, page):
     """Gives `page` (a text) to an `HTMLParser` in blocks, it does not `close()` the parser (the caller does). After each block what the parser keeps (`rawdata`) is the beginning of a tag, a comment or a declaration that is not finished. A tag longer than MAX_TAG is refused (`Refusal` bad-values): the expression of the parser that finds the end of a tag keeps a state for each attribute it crosses (about 300 bytes a sign of the tag) and works on all it holds, so that a page of 8 MB made of one endless opening tag took 2.4 GB of the launcher (SOG-0831); here it never works on more than MAX_TAG and a block. A comment or a declaration costs no more than its length: the next block is as long as what is kept, at most MAX_BLOCK (65 536 signs), so that a long comment is read again about once for each 65 536 signs of it, and an endless tag that follows it never meets a block of more than that. The calls the parser makes are the ones of a single `feed`, but for the text, which may reach `handle_data` cut at the end of a block (the readers join it)."""
-    size, start = BLOCK, 0
+    size, start, later = BLOCK, 0, 0
     while start < len(page):
         end = min(len(page), start + size)
         if end < len(page):
@@ -104,8 +117,26 @@ def feed_bounded(parser, page):
         parser.goahead(0)
         start = end
         kept = parser.rawdata
+        if kept.startswith('<!--'):
+            # A comment that is not finished: the parser looks for its end again from its beginning at each block, which is quadratic for a long one (8 MB of « - »: 3 s, 20 MB: 19 s). The end is looked for here, once, with the expressions of the parser: none, and the page is refused (a comment never closed is not a page; it was read as empty); else the rest of the comment is given in one block.
+            close = _comment_end(page, start - len(kept))
+            if close is None:
+                raise Refusal('bad-values', 'a comment of the page is never closed')
+            if close > start:
+                parser.rawdata += page[start:close]
+                parser.goahead(0)
+                start = close
+                kept = parser.rawdata
         if len(kept) > MAX_TAG and _OPEN_TAG.match(kept):
             raise Refusal('bad-values', 'a tag of the page is not finished after %d signs' % MAX_TAG)
+        if kept[:1] == '<' and not _OPEN_TAG.match(kept):
+            # An end tag, a declaration, an instruction or a `<` that no `>` of the rest of the page can finish: the parser would look at it again at each block, for nothing (a script of `</` repeated: 1 s for 8 MB, 6 s for 20 MB; of `<`: 3 s for 20 MB). What is left is given at once; it ends the page as text, as before. `later` is the next `>` (-1: none).
+            if later != -1 and later < start:
+                later = page.find('>', start)
+            if later == -1:
+                parser.rawdata += page[start:]
+                parser.goahead(0)
+                break
         size = min(max(BLOCK, len(kept)), MAX_BLOCK)
 
 

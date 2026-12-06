@@ -216,7 +216,7 @@ def k764(c):
             c.eq((wrote, (data / 'outside.pdf').read_bytes()), (False, b'%PDF-1.4 EGLL outside'), 'a manifest is never written through a link', what='link')
 
 
-@case('K1430', 'SOG-0831 (the readers of an HTML page, one endless tag): a page of 8 MB that is ONE opening or closing tag without an end — closed or not, with a value in quotes at each sign, with a quote never closed, with a quoted « > » before it — is refused at once (also when 4 MB of comment, declaration, processing instruction, marked section or script come first) and with a few MB by the tables of the packages, the two page readers of the family, the tables of the page of Iceland and the two readers of the runway section of an aerodrome page (France, United Kingdom), where the expression of the parser took 2.4 GB; a tag of 4 096 signs is still read wherever the blocks end, and a page read in blocks of any size is the page read at once',
+@case('K1430', 'SOG-0831 (the readers of an HTML page, one endless tag): a page of 8 MB that is ONE opening or closing tag without an end — closed or not, with a value in quotes at each sign, with a quote never closed, with a quoted « > » before it — is refused at once (a comment that is never closed too; also when 4 MB of comment, declaration, processing instruction, marked section or script come first) and with a few MB by the tables of the packages, the two page readers of the family, the tables of the page of Iceland and the two readers of the runway section of an aerodrome page (France, United Kingdom), where the expression of the parser took 2.4 GB; a tag of 4 096 signs is still read wherever the blocks end, and a page read in blocks of any size is the page read at once',
       'K', static=True, tags=('airways-readers',),
       rule='SOG-0831 (Sécurisation, 6 Dec 2026, measured on origin/v3 1b47c8163): « une page jusqu\'à 8 Mo à balise ouvrante interminable monte le lanceur à 2,4 Go » — `aip.package.feed_bounded` gives the page to the parser in blocks and refuses a tag still unfinished after 4 096 signs; invented pages made of a few signs repeated, measured by tracemalloc (it counts the memory of the expression of the parser: 176 MB for 1 MB of page before the fix)')
 def k1430(c):
@@ -238,6 +238,8 @@ def k1430(c):
         'a quoted « > » before it': '<a b=">" ' + 'a ' * (size // 2),
         'commas': '<a ' + ',' * size,
         'an end tag': '</a' + ' a' * (size // 2 - 1) + '>',
+        'a comment of « - » that is never closed': '<!--' + '-' * size,
+        'a comment of « --! » that is never closed': '<!--' + '--!' * (size // 3),
     }
     for name, first in {'a comment of 4 MB': '<!--' + 'x' * (size // 2) + '-->', 'a declaration of 4 MB': '<!DOCTYPE ' + 'x' * (size // 2) + '>', 'a processing instruction of 4 MB': '<?' + 'x' * (size // 2) + '?>',
                         'a marked section of 4 MB': '<![CDATA[' + 'x' * (size // 2) + ']]>', 'a script of 4 MB': '<script>' + 'x' * (size // 2) + '</script>'}.items():
@@ -306,4 +308,7 @@ def k1430(c):
             by[block] = shape(mixed) == once
     finally:
         package.BLOCK = kept
+    started = time.monotonic()
+    slow = {name: outcome(Tables, page) for name, page in {'a script of « </ »': '<script>' + '</' * (size // 2), 'a script of « < »': '<script>' + '<' * size, 'a comment of « - » that is closed': '<!--' + '-' * size + '-->', 'a declaration that is never closed': '<!DOCTYPE ' + 'x ' * (size // 2)}.items()}
+    c.eq((slow, time.monotonic() - started < 2), ({'a script of « </ »': 'read', 'a script of « < »': 'read', 'a comment of « - » that is closed': 'read', 'a declaration that is never closed': 'read'}, True), 'what the parser reads in one pass stays so, and in linear time: 8 MB of script, of closed comment or of declaration never closed are read in well under 2 s (the parser looked again at each block: 1 to 3 s for each; a comment never closed is the only one refused)', what='linear')
     c.eq(by, {block: True for block in (7, 64, 1000, 4097, 8192, 50000)}, 'a page read in blocks of any size gives the tables, the rows and the text of the page read at once (script, style and comments, entities, nested tables)', what='blocks')
