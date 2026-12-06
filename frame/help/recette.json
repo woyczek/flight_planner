@@ -7924,39 +7924,6 @@
    "at": "2026-12-05T15:59:14Z"
   },
   {
-   "id": "Q-0237",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Depuis ton fix 0352cfc93 : dernier trait perdu et rangée orpheline dont les mots n'ont pas la forme d'un point (plan ouvert par « (condition) » sous des libellés fusionnés, libellé à note collée « ZENAC(1) ») : le plan passe en contexte sans refus (avant : refus). Les mêmes rangées, trait présent, se lisent bien. Après ton fix c435c8e5f : « ZENAC(1) » seul et « (condition) » seul se lisent, alors qu'ils étaient refusés avant.",
-   "closes": "Un commit fix où toute rangée orpheline sous un trait perdu fait refuser le plan, quelle que soit sa forme.",
-   "state": "redelivered",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T15:59:16Z"
-  },
-  {
-   "id": "Q-0238",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Depuis ton fix 0352cfc93 : une note sous un tableau dont un mot en capitales de 2 à 5 lettres, pas le premier, tombe sur une colonne (« ATC ») fait refuser toute la lecture (avant : lue). Après ton fix c435c8e5f : « invented ATC » dans la colonne du plan fait refuser.",
-   "closes": "Un commit fix où une note sous le tableau reste du contexte, même si un de ses mots tombe sur une colonne.",
-   "state": "redelivered",
-   "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T15:59:34Z"
-  },
-  {
-   "id": "Q-0259",
-   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
-   "question": "SÉRIEUX, faits perdus, depuis ton fix ec2e1e821 : un point au nom entier dont les coordonnées sont autrement imprimées (espacées, un chiffre de moins, hémisphère devant, en degrés, ou absentes) devient la note du point précédent, sans compteur (refusé avant). En collection (tools/aip/readers/indexed_point_sections.py), la contradiction avec la route n'est plus vue et le tronçon reste.",
-   "closes": "Un commit fix où ces lignes font refuser la lecture, ou sont comptées.",
-   "state": "redelivered",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T16:19:26Z"
-  },
-  {
    "id": "Q-0261",
    "file": "tools/aip_connecting_columns.py",
    "question": "SÉRIEUX, faits faux, depuis ton fix 3cfd55c2c : un second titre sans « Flight Plan », avec « FPL », avec « Flight Plan » replié plus bas, en capitales ou abrégé : ses rangées vont à l'aéroport du dessus (titre proche) ou en contexte (titre éloigné). Refusé avant. Restent lus comme avant : « Final … », « ZAAB/ZAAC … ». Après ton fix c435c8e5f (Sécurisation) : ses trois titres refusent ; encore lus : « Aerodrome ZAAB … », « ZAABX … », « ZAAB Departure use », « 2. ZAAB … ». Après ton fix c435c8e5f : les formes nommées au départ refusent ; passent encore « Aerodrome ZAAB … », « ZAABX … », « Use ZAAB … », « ZAAB Departure use », « 2. ZAAB … », et un titre entre parenthèses ou après « (see » (Q-0276). Ménage du 06/12 : reste ouverte ; le titre seul en première cellule n'est pas jugé par le corpus (Q-0307).",
@@ -7968,37 +7935,15 @@
    "at": "2026-12-05T16:19:45Z"
   },
   {
-   "id": "Q-0263",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "Refus à tort depuis ton fix 3cfd55c2c : toute ligne qui commence à la colonne du plan sous un tableau (note, folio), une note « (1) », une prose « FRA … Flight Plan ». Après ton fix c435c8e5f : notes, folio, « (1) », prose avec verbe sont lus ; font encore refuser : un mot seul « NIL », « END » ou « ATC » dans la colonne du plan, « (a) … », « FRA Connecting Route Flight Plan ».",
-   "closes": "Un commit fix où ces lignes restent du contexte.",
+   "id": "Q-0264",
+   "file": "tools/aip/compact_designator_cells.py et tools/aip/readers/compact_designators.py",
+   "question": "Refus à tort depuis ton fix ec2e1e821 : une note qui cite une coordonnée, « Datum: WGS 84 », « Datum information ». Après tes fix 562a03013 et d0749e721 (AeroDB) : les lignes de datum sont lues ; une note qui cite une coordonnée n'est lue que si elle commence par Note, Remark(s) ou Example ; « See note 450000N », « Datum: WGS-84 », « WGS84. » font refuser. Aussi (AeroDB, contre Q-0252 fermée) : au-dessus des colonnes d'une page suivante, une légende de deux lignes menée par cinq capitales (« TABLE of … » puis une seconde ligne) ou « Datum: WGS-84 » fait refuser toute la lecture ; ces lignes doivent rester du contexte. Arbitrage du relais (5/12) : « Datum: see GEN 2.1 » sort de cette fiche ; un datum renvoyé ailleurs fait refuser (Q-0285), puisque le lire donnerait des positions peut-être fausses. Ton fix cf4c715d8 le fait déjà. Après ce fix (AeroDB) : « Datum: WGS 84 » et « Datum information » sont lus ; « See note 450000N », « Datum: WGS-84 », « Datum: WGS84. » font encore refuser. Ménage du 06/12 : rouverte. Le corpus la tient, sauf une forme qu'il n'a pas (AeroDB, b6150e03d) : sur une page suivante, une légende de deux lignes au-dessus des colonnes (« TABLE of invented points » puis « second line of the legend ») fait encore refuser la lecture des points compacts.",
+   "closes": "Un commit fix où ces lignes restent du contexte (et « WGS 84 » reconnu).",
    "state": "redelivered",
    "blocks": "Rien : le lecteur n'est branché nulle part ; il monte quand même, ses refus et ses lectures fausses sont sur des pages inventées.",
    "choice": 1,
    "text": "",
    "at": "2026-12-05T16:19:43Z"
-  },
-  {
-   "id": "Q-0270",
-   "file": "tools/aip_connecting_plans.py",
-   "question": "SÉRIEUX, faits perdus, depuis ton fix c54ec0ba1 : des rangées passent en contexte sans compteur alors qu'elles étaient comptées non lues ou refusaient : un mot de ta liste en tête (« may », « required »), une rangée illisible qui ouvre une condition (dont « ZENAA-Z801-ZENAB (only » sans libellé), un plan sur la ligne qui ferme une note.",
-   "closes": "Un commit fix où ces rangées font refuser la lecture ou sont comptées.",
-   "state": "redelivered",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T17:43:23Z"
-  },
-  {
-   "id": "Q-0274",
-   "file": "tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits perdus, depuis ton fix c435c8e5f : une rangée orpheline sous le tableau (libellés sans plan, « DCT ZENAD may apply », « see below ») est perdue sans refus (refusée avant). Perdues aussi sans refus (AeroDB) : « DCT ZENAD » à 2 unités de la colonne, un plan abîmé avec « may » ou « MODEL », « (1) ZENAC-Z802-ZEN4D ».",
-   "closes": "Un commit fix où cette rangée fait refuser la lecture.",
-   "state": "redelivered",
-   "blocks": "Tout branchement de ce lecteur : à fermer avant (Sécurisation revoit le premier appelant).",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-05T17:43:17Z"
   },
   {
    "id": "Q-0282",
