@@ -11,6 +11,7 @@ from collections import Counter
 from decimal import Decimal, localcontext
 from aip_control_xml import scan
 from aip_fact_encoding import encoded
+from aip45_source import SourceBudget
 
 MAX_PART_SEGMENTS = 256
 MAX_DEFINITIONS, MAX_SEGMENTS, MAX_OUTPUT_CHARS = 20000, 5000, 16000000
@@ -36,10 +37,6 @@ def value(parent,tag):
     if not found:return None
     if len(found)!=1 or list(found[0]) or found[0].attrib:raise Rejection('bad-values')
     return (found[0].text or '').strip() or None
-
-def source(element):
-    return {'tag':element.tag,'attributes':dict(element.attrib),'text':element.text or '',
-            'children':[source(c) for c in element],'tail':element.tail or ''}
 
 def mid(uid):
     if set(uid.attrib)!={'mid'} or not MID.fullmatch(uid.get('mid','')):raise Rejection('bad-identity')
@@ -88,6 +85,7 @@ def read_part(text, *, offset=0, limit=MAX_PART_SEGMENTS):
         return _read(text,(offset,limit))
 
 def _read(text,window):
+    budget=SourceBudget();source=budget.raw
     definitions={};counts=Counter();stats={k:0 for k in ('members','definitions','segment_occurrences','selected_segments','segments','rejected')}
     def collect(element):
         kind=element.tag
