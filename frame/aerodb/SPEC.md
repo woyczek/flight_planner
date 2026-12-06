@@ -1826,10 +1826,15 @@ Bounds apply jointly: 200 text/native pages, the inherited text and per-native-p
 The source grammar separates supported section/clause markers, literal quantities,
 list bodies and ambiguous headings. Only the fixed subsection headings and a
 complete `2.N.` marker may establish scope. A predicate anywhere in a line is
-never a heading exemption. Bullets and lower-case letter list marks may introduce
-the bounded Aircraft/Flights + must/shall/are + lower-case body production;
-numeric and upper-case list marks do not acquire that production. Articles and
-existing literal/date/list productions retain their own source text.
+never a heading exemption. A list-body sentence is an anchored production: one
+initial-capital ASCII subject token of 2-40 letters, must/shall/are, a lower-case
+verb token of 2-32 letters, and optional source continuation. It is not a list of
+allowed subject names. Bullets and numeric, upper/lower-case letter or Roman list
+markers (a terminal period/parenthesis, with bounded marker length) use that same
+production. A relative-clause heading, an incomplete modal phrase or a predicate
+elsewhere in a title does not satisfy it. Articles and existing literal/date/list
+productions retain their own source text. The 400-character raw-line limit still
+applies before classification; no list phrase establishes a section or clause.
 
 Heading decoration is classified by Unicode punctuation/symbol categories rather
 than an enumerated set of quote glyphs. Canonical lower-case Roman numeral tokens
