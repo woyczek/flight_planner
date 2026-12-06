@@ -214,3 +214,91 @@ def k764(c):
             except ValueError:
                 wrote = False
             c.eq((wrote, (data / 'outside.pdf').read_bytes()), (False, b'%PDF-1.4 EGLL outside'), 'a manifest is never written through a link', what='link')
+
+
+@case('K1430', 'SOG-0831 (the readers of an HTML page, one endless tag): a page of 8 MB that is ONE opening or closing tag without an end — closed or not, with a value in quotes at each sign, with a quote never closed, with a quoted « > » before it — is refused at once and with a few MB by the tables of the packages, the two page readers of the family and the tables of the page of Iceland, where the expression of the parser took 2.4 GB; a tag of 4 096 signs is still read wherever the blocks end, and a page read in blocks of any size is the page read at once',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0831 (Sécurisation, 6 Dec 2026, measured on origin/v3 1b47c8163): « une page jusqu\'à 8 Mo à balise ouvrante interminable monte le lanceur à 2,4 Go » — `aip.package.feed_bounded` gives the page to the parser in blocks and refuses a tag still unfinished after 4 096 signs; invented pages made of a few signs repeated, measured by tracemalloc (it counts the memory of the expression of the parser: 176 MB for 1 MB of page before the fix)')
+def k1430(c):
+    import time
+    import tracemalloc
+    _tools()
+    import avians_eaip
+    from aip import package
+    from aip.common import Refusal
+    from aip.html_tables import Tables, cell_text
+    size = 8 * 1024 * 1024
+    forms = {
+        'an opening tag that does not end': '<a' + ' a' * (size // 2),
+        'the same, closed at the end': '<a' + ' a' * (size // 2 - 1) + '>',
+        'a value in quotes at each sign': '<a' + ' a=""' * (size // 5) + '>',
+        'a quote that is never closed': '<a b="' + 'a ' * (size // 2),
+        'a quoted « > » before it': '<a b=">" ' + 'a ' * (size // 2),
+        'commas': '<a ' + ',' * size,
+        'an end tag': '</a' + ' a' * (size // 2 - 1) + '>',
+    }
+
+    def outcome(call, page):
+        try:
+            call(page)
+            return 'read'
+        except Refusal as e:
+            return e.reason
+        except ValueError:
+            return 'value-error'
+    readers = {'tables': Tables, 'text': package.text_of, 'rows': package.rows_of, 'Iceland': avians_eaip.tables}
+    tracemalloc.start()
+    base = tracemalloc.get_traced_memory()[0]
+    tracemalloc.reset_peak()
+    seen, slowest = {}, 0
+    for name, page in forms.items():
+        for who, call in readers.items():
+            t0 = time.monotonic()
+            seen[(name, who)] = outcome(call, page)
+            slowest = max(slowest, time.monotonic() - t0)
+    peak = (tracemalloc.get_traced_memory()[1] - base) / 1e6
+    tracemalloc.stop()
+    c.eq(seen, {(name, who): ('value-error' if who == 'Iceland' else 'bad-values') for name in forms for who in readers}, 'a page of 8 MB that is one tag without an end is refused by each reader (`bad-values`; a ValueError for the page of Iceland), whatever the signs inside the tag', what='refused')
+    c.le(slowest, 1, 'each refusal takes well under a second (it took 3 s for 8 MB)', what='seconds')
+    c.le(peak, 100, 'and no more than a few MB of memory: the expression of the parser never works on more than 4 096 signs and a block (it took 2.4 GB for 8 MB)', what='peak MB')
+    row = '<tr><td class="c" style="x:y">' + 'word &amp; word ' * 25 + '</td><td>520100N 0040000E<br>x</td></tr>'
+    big = '<table class="ENR-table">' + row * (size // len(row)) + '</table>'
+    tracemalloc.start()
+    t0 = time.monotonic()
+    rows = Tables(big, classes=('ENR-table',)).tables[0]['rows']
+    took = time.monotonic() - t0
+    peak = tracemalloc.get_traced_memory()[1] / 1e6
+    tracemalloc.stop()
+    c.eq((len(rows), cell_text(rows[0]['cells'][0])[:30], cell_text(rows[-1]['cells'][1])), (size // len(row), ('word & word ' * 3)[:30], '520100N 0040000E x'), 'a normal page of 8 MB is read as before: every row, the text of its cells', what='normal page')
+    c.le(took, 15, 'in the time that it took (under a second without the counter of memory)', what='seconds')
+    c.le(peak, 400, 'and in the memory that it took (about 70 MB)', what='peak MB')
+
+    def tag(signs):
+        return '<td ' + 'a ' * ((signs - 12) // 2) + 'class="x">'
+    reads = {}
+    for signs in (4096, 3000):
+        for lead in range(0, 2 * package.BLOCK, 1171):
+            page = 'x' * lead + '<table><tr>' + tag(signs) + 'A</td></tr></table>'
+            reads[(signs, lead)] = [cell_text(x) for x in Tables(page).tables[0]['rows'][0]['cells']]
+    c.eq({k: v for k, v in reads.items() if v != ['A']}, {}, 'a tag of 4 096 signs or less is read wherever the blocks end (it is never kept unfinished beyond 4 096 signs)', what='4096')
+    long = {}
+    for lead in range(0, 2 * package.BLOCK, 1171):
+        long[lead] = outcome(Tables, 'x' * lead + '<table><tr>' + tag(4096 + package.BLOCK + 1000) + 'A</td></tr></table>')
+    c.eq(set(long.values()), {'bad-values'}, 'a tag of more than 4 096 signs and a block is refused wherever the blocks end', what='long tag')
+    mixed = ('<html><head><script>var a=1<b;if(a>2){x="<a href=\'y\'>"}</script><style>td>p{color:red}</style></head><body><!-- <table><tr><td>hidden</td></tr></table> -->'
+             '<table class="ENR-table"><tr id="r1"><td>A&amp;B &nbsp;&#160;&lt;x&gt; 520100N 0040000E<br>line<br/>two</td><td class="deleted">gone</td><td><table><tr><td>inner</td></tr></table>tail &amp</td></tr>'
+             '<tr><td colspan="2">x &notit; y &eacute;</td></tr></table></body></html>') * 40
+
+    def shape(page):
+        return [[(r['attrs'], r['deleted'], [(x['attrs'], ''.join(x['parts'])) for x in r['cells']]) for r in t['rows']] for t in Tables(page).tables], package.text_of(page), package.rows_of(page)
+    kept = package.BLOCK
+    try:
+        package.BLOCK = 10 ** 9
+        once = shape(mixed)
+        by = {}
+        for block in (7, 64, 1000, 4097, 8192, 50000):
+            package.BLOCK = block
+            by[block] = shape(mixed) == once
+    finally:
+        package.BLOCK = kept
+    c.eq(by, {block: True for block in (7, 64, 1000, 4097, 8192, 50000)}, 'a page read in blocks of any size gives the tables, the rows and the text of the page read at once (script, style and comments, entities, nested tables)', what='blocks')

@@ -5,6 +5,7 @@
 `text_of(html)` (the visible text, a line at each tag) and `rows_of(html)` are the two page readers of the family: the rows of the tables of a page as lists of cell texts (script, style and comments dropped; at most MAX_ROWS rows, MAX_CELLS cells a row, MAX_CELL signs a cell), by the standard parser, never a pattern on the page.
 """
 import os
+import re
 import sys
 import zipfile
 from html.parser import HTMLParser
@@ -21,6 +22,9 @@ MAX_TOTAL = 64 * 1024 * 1024      # the members read, all together
 MAX_ROWS = 100000
 MAX_CELLS = 64
 MAX_CELL = 400
+MAX_TAG = 4096      # signs of a start tag or of an end tag that the parser may still hold unfinished after a block (SOG-0831); more is refused
+BLOCK = 8192      # signs given to the parser at a time; the end of a block is moved after the last `>` of its second half, so that a tag is rarely cut
+_OPEN_TAG = re.compile(r'</?[A-Za-z]')
 
 
 class Package:
@@ -86,6 +90,23 @@ def read_members(path, profile):
         return out
 
 
+def feed_bounded(parser, page):
+    """Gives `page` (a text) to an `HTMLParser` in blocks, it does not `close()` the parser (the caller does). After each block what the parser keeps (`rawdata`) is the beginning of a tag, a comment or a declaration that is not finished. A tag longer than MAX_TAG is refused (`Refusal` bad-values): the expression of the parser that finds the end of a tag keeps a state for each attribute it crosses (about 300 bytes a sign of the tag) and works on all it holds, so that a page of 8 MB made of one endless opening tag took 2.4 GB of the launcher (SOG-0831); here it never works on more than MAX_TAG and a block. A comment or a declaration costs no more than its length: the next block is as long as what is kept, so that the page is still read once. The calls the parser makes are the ones of a single `feed`, but for the text, which may reach `handle_data` cut at the end of a block (the readers join it)."""
+    size, start = BLOCK, 0
+    while start < len(page):
+        end = min(len(page), start + size)
+        if end < len(page):
+            cut = page.rfind('>', start + size // 2, end)
+            if cut >= 0:
+                end = cut + 1
+        parser.feed(page[start:end])
+        start = end
+        kept = parser.rawdata
+        if len(kept) > MAX_TAG and _OPEN_TAG.match(kept):
+            raise Refusal('bad-values', 'a tag of the page is not finished after %d signs' % MAX_TAG)
+        size = max(BLOCK, len(kept))
+
+
 class _Rows(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -135,7 +156,7 @@ class _Text(HTMLParser):
 def text_of(html):
     """The visible text of an HTML page, one line at each tag (script, style and comments dropped), by the standard parser: no pattern runs on the page. At most MAX_MEMBER signs are read."""
     parser = _Text()
-    parser.feed(str(html)[:MAX_MEMBER])
+    feed_bounded(parser, str(html)[:MAX_MEMBER])
     parser.close()
     return ''.join(parser.parts)
 
@@ -143,6 +164,6 @@ def text_of(html):
 def rows_of(html):
     """The rows of the tables of an HTML page, each a list of cell texts (white space reduced, cut to MAX_CELL); at most MAX_ROWS rows."""
     parser = _Rows()
-    parser.feed(str(html)[:MAX_MEMBER])
+    feed_bounded(parser, str(html)[:MAX_MEMBER])
     parser.close()
     return parser.rows

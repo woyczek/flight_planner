@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Packages of the eAIP and page of Iceland: a page that is one endless tag is refused instead of taking 2.4 GB of the launcher** (AeroDB, SOG-0831, case K1430) — the HTML parser of the package readers is fed in blocks and refuses a tag that stays unfinished after 4 096 signs; the pages read before are read as before; written in the contract.
 - **ENR 4.1 source records (seven, eight and ten columns): the author’s new reader is taken in with its counterexamples** (AeroDB, case K1426) — no source uses it and nothing calls it, so nothing changes for the pilot; it doubles the reading of the Irish table beside the existing join, with the differences written in the contract.
 - **AIXM navaid states, schedules and notes: the author’s new reader and its fix of the closed rules are taken in with their counterexamples** (AeroDB, case K1425) — no source uses it and nothing calls it, so nothing changes for the pilot; the states, days, references, events, times, dates and durations are now checked against closed lists, and a delta slice beside the SNAPSHOT is still not read: written in the contract.
 - **AIXM navaid systems and equipment: the author’s new reader and its review fix are taken in with their counterexamples** (AeroDB, case K1424) — no source uses it and nothing calls it, so nothing changes for the pilot; a marker beacon is given any frequency, and a feature that has only baseline slices is refused: written in the contract.

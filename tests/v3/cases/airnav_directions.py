@@ -191,17 +191,20 @@ def k1150(c):
     c.eq(('dir' in A.parse_enr33(p)[0], [x is not None for x in got]), (False, [True, True]), 'a long tag gives no direction; nothing and an oversize page raise a value error', what='bounds')
 
 
-@case('K1158', 'Irish airway direction (15): a hostile page does not freeze the launcher — 400 KB of row tags that never close are read in a fraction of a second (the alternative of the token regex was QUADRATIC on such a page: 1.7 s for 400 KB, about 34 s for the 8 MB that the reader allows, with the GIL held: the whole launcher stops); no direction comes out of it',
+@case('K1158', 'Irish airway direction (15): a hostile page does not freeze the launcher — 400 KB of row tags that never close are refused in a fraction of a second (the alternative of the token regex was QUADRATIC on such a page: 1.7 s for 400 KB, about 34 s for the 8 MB that the reader allows, with the GIL held: the whole launcher stops; since SOG-0831 the parser is fed by blocks and refuses a tag left unfinished after 4 096 signs, `Refusal` bad-values); no direction comes out of it',
       'K', static=True, tags=('airnav',),
-      rule='Security (2 Dec 2026): the alternative `segment` of `_TOK` was quadratic; the remedy is `<tr\\b[^<>]{0,2048}>` and the class tested in the code, on the tag')
+      rule='Security (2 Dec 2026): the alternative `segment` of `_TOK` was quadratic; the remedy is `<tr\\b[^<>]{0,2048}>` and the class tested in the code, on the tag; SOG-0831 (6 Dec 2026): a tag not finished after 4 096 signs is refused by the block feed of the HTML readers, so the page gives no leg because it is not read')
 def k1158(c):
     import time
     A, R = _tools()
     page = '<tr class="Table-row-type-3" ' * 14000
     start = time.perf_counter()
-    got = A.parse_enr33(page)
+    try:
+        got = A.parse_enr33(page)
+    except Exception as e:   # SOG-0831: the reader refuses the endless tag (`aip.common.Refusal`, a ValueError), no leg comes out of it
+        got = f'{type(e).__name__}: {e}'
     elapsed = time.perf_counter() - start
-    c.eq((got, elapsed < 0.5), ([], True), f'the page is read to no leg, and in under half a second ({elapsed:.2f} s measured; the old alternative took 1.7 s on this page)', what='hostile page')
+    c.eq((got, elapsed < 0.5), ('Refusal: a tag of the page is not finished after 4096 signs', True), f'the page is refused (a tag never closed, not read to a leg), and in under half a second ({elapsed:.2f} s measured; the old alternative took 1.7 s on this page)', what='hostile page')
     # the type-3 test is made on the tag, in the code: a row of another class and a tag with a « < » in an attribute give nothing
     legs = A.parse_enr33(page_with(lambda p: p.replace('class="Table-row-type-3 "', 'class="Table-row-type-30 "')))
     c.eq('dir' in legs[0], False, 'a class that merely CONTAINS the name is not the class: no direction', what='class token')

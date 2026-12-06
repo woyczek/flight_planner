@@ -14,6 +14,7 @@ import urllib.parse
 from html.parser import HTMLParser
 
 import eaip_annexe15 as core
+from aip.package import feed_bounded
 
 HOST = 'eaip.avians.is'
 HOSTS = (HOST, 'eaip.isavia.is')
@@ -140,7 +141,7 @@ def tables(page):
     """[(classes, lignes)] de la page, dans l'ordre où les tableaux se ferment ; ValueError si la page est démesurée ou illisible."""
     p = _Tables()
     try:
-        p.feed(page)
+        feed_bounded(p, page)      # SOG-0831: the page goes to the parser in blocks; a tag still unfinished after 4096 signs is refused (a ValueError, like the other bounds of the page)
         p.close()
     except (ValueError, AssertionError, RecursionError) as e:
         raise ValueError(f'page illisible : {e}') from None
