@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-05",
+  "at": "2026-12-06",
   "tests": 525,
   "verdicts": 315
  },
@@ -8267,7 +8267,7 @@
   {
    "id": "Q-0284",
    "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
-   "question": "Refus à tort, dans les mêmes fix (lus avant) : plans : note repliée avec une ligne du milieu « ICAO FPL item … » ou « ATC-… » ; « FRA Departure Connecting Point rules are in the Flight Plan guide » ; « NOTE each Connecting Point and Waypoint of the Flight Plan is … ». Colonnes, sous un tableau : « See ZBBB SID chart », « ZBBB SID are published in AD 2 », « Each Flight Plan », « NOTE each Connecting Point of the Flight Plan is invented ». Après ton fix b58100815 (AeroDB) : toutes ces lignes font encore refuser.",
+   "question": "Refus à tort, dans les mêmes fix (lus avant) : plans : note repliée avec une ligne du milieu « ICAO FPL item … » ou « ATC-… » ; « FRA Departure Connecting Point rules are in the Flight Plan guide » ; « NOTE each Connecting Point and Waypoint of the Flight Plan is … ». Colonnes, sous un tableau : « See ZBBB SID chart », « ZBBB SID are published in AD 2 », « Each Flight Plan », « NOTE each Connecting Point of the Flight Plan is invented ». Après ton fix b58100815 (AeroDB) : toutes ces lignes font encore refuser. Corpus, 06/12, après ton fix de0cc0fa1 : deux lignes de nouveau refusées sur la voie colonnes (R253, R254) : une note entre parenthèses repliée sur trois lignes, « (A model note » / « ICAO FPL item in an invented list » ou « ATC-… » / « ends here) », doit rester du contexte.",
    "closes": "Un commit fix où ces lignes restent lues.",
    "state": "redelivered",
    "blocks": "Tes fix 032eafb12 et 55cfd1658 ne montent pas avant ; tout branchement des plans et des colonnes.",
@@ -8487,34 +8487,46 @@
   {
    "id": "Q-0305",
    "file": "tools/aip_connecting_plans.py et tools/aip_connecting_columns.py",
-   "question": "SÉRIEUX, faits faux, encore avec ton fix 991116d46 (relevé par Sécurisation, rejoué par AeroDB) : des titres refusés par ton fix 1eeae9aa9 sont lus : « ZAAB Flight Plans », « ZAAB SID PROCEDURES », « ZAAB STAR Procedures », « ZAAB SID Reference », « ZAAB Departure Procedures ». Plans : la rangée suivante reste sous l'aéroport du dessus. Colonnes : lus quand le titre n'occupe que la première cellule, ou sous un tableau clos (refusés avec les trois cellules).",
+   "question": "SÉRIEUX, faits faux, encore avec ton fix 991116d46 (relevé par Sécurisation, rejoué par AeroDB) : des titres refusés par ton fix 1eeae9aa9 sont lus : « ZAAB Flight Plans », « ZAAB SID PROCEDURES », « ZAAB STAR Procedures », « ZAAB SID Reference », « ZAAB Departure Procedures ». Plans : la rangée suivante reste sous l'aéroport du dessus. Colonnes : lus quand le titre n'occupe que la première cellule, ou sous un tableau clos (refusés avec les trois cellules). Corpus, 06/12, avec tes fix jusqu'à 3464f338c : ses 10 contrôles sont encore rouges.",
    "closes": "Un commit fix où ces titres refusent, par les plans et par les colonnes, titre seul en première cellule compris.",
-   "state": "todo",
-   "blocks": "Tes fix des plans (jusqu'à 991116d46) ne montent pas avant ; tout branchement des plans et des colonnes."
+   "state": "taken",
+   "blocks": "Tes fix des plans (jusqu'à 991116d46) ne montent pas avant ; tout branchement des plans et des colonnes.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-06T10:14:15Z"
   },
   {
    "id": "Q-0306",
    "file": "tests/check_eaip_recipe_corpus.py et tests/fixtures/eaip_recipe_corpus/corpus.json",
    "question": "Dans ton commit b2a1df605 (corpus candidat) : les empreintes SHA256 des fichiers épinglés sont celles de copies en CRLF ; sur un clone en LF, le vérificateur s'arrête avant le premier essai (constaté par AeroDB).",
    "closes": "Un commit fix où les empreintes ne dépendent pas des fins de ligne (contenu normalisé en LF avant le SHA256, ou fichiers épinglés en LF par .gitattributes).",
-   "state": "todo",
-   "blocks": "Le corpus ne peut pas servir de garde sur un clone en LF (GitHub, CI, autre poste)."
+   "state": "taken",
+   "blocks": "Le corpus ne peut pas servir de garde sur un clone en LF (GitHub, CI, autre poste).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-06T10:14:25Z"
   },
   {
    "id": "Q-0307",
    "file": "tests/check_eaip_recipe_corpus.py",
    "question": "Dans ton vérificateur du corpus (b2a1df605) : la voie « colonnes » pose toute ligne à gauche (x=50), une cellule par ligne. Un titre replié sur trois colonnes ne peut donc pas y être écrit : les lignes de Q-0292 (R029 à R033) passent vertes alors que ces titres sont lus sous l'aéroport du dessus (constaté par AeroDB).",
    "closes": "Un commit fix où une ligne du corpus peut donner ses cellules et leurs colonnes ; R029 à R033 deviennent rouges tant que Q-0292 n'est pas tenue.",
-   "state": "todo",
-   "blocks": "Le corpus ne garde pas les titres repliés des colonnes."
+   "state": "taken",
+   "blocks": "Le corpus ne garde pas les titres repliés des colonnes.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-06T10:14:25Z"
   },
   {
    "id": "Q-0308",
    "file": "tests/check_eaip_recipe_corpus.py",
    "question": "Dans ton vérificateur du corpus : le verdict « accounted » lit stats['unread_rows'], que le lecteur des colonnes n'a pas (il a unread et unread_labels) ; sur la voie colonnes, toute lecture finit en erreur, même comptée (vu sur R324 : 1 erreur).",
    "closes": "Un commit fix où « accounted » lit le compteur de chaque lecteur.",
-   "state": "todo",
-   "blocks": "Une ligne « accounted » ne peut pas passer sur la voie colonnes."
+   "state": "taken",
+   "blocks": "Une ligne « accounted » ne peut pas passer sur la voie colonnes.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-06T10:14:26Z"
   }
  ],
  "paths": {
