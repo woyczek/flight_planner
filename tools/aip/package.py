@@ -27,6 +27,7 @@ MAX_TAG = 4096      # signs of a start tag or of an end tag that the parser may 
 BLOCK = 8192      # signs given to the parser at a time; the end of a block is moved after the last `>` of its second half, so that a tag is rarely cut
 MAX_BLOCK = 65536      # the largest block, whatever the parser keeps: a long comment must not let the next block, which may be an endless tag, be as long
 _OPEN_TAG = re.compile(r'</?[A-Za-z]')
+_NOT_A_TAG = re.compile(r'<(?:[!?]|/?[^A-Za-z/!?])', re.S)      # what the parser keeps, `<` and the sign that follows it (after `</`, the sign after the slash) known, and no name of a tag can start with it: `<!`, `<?`, `<<`, `</<`; a `<` or a `</` alone may still become a tag when the next block comes
 _COMMENT_CLOSE = getattr(htmlparser, 'commentclose', None) or re.compile(r'--!?>')      # the expressions with which the parser itself finds the end of a comment (SOG-0831)
 _COMMENT_ABRUPT = getattr(htmlparser, 'commentabruptclose', None)
 
@@ -117,8 +118,8 @@ def feed_bounded(parser, page):
         parser.goahead(0)
         start = end
         kept = parser.rawdata
-        if kept.startswith('<!--'):
-            # A comment that is not finished: the parser looks for its end again from its beginning at each block, which is quadratic for a long one (8 MB of « - »: 3 s, 20 MB: 19 s). The end is looked for here, once, with the expressions of the parser: none, and the page is refused (a comment never closed is not a page; it was read as empty); else the rest of the comment is given in one block.
+        if kept.startswith('<!--') and getattr(parser, 'cdata_elem', None) is None:
+            # A comment that is not finished (not in a script or a style, where the content is text up to the end tag and `<!--` is only text): the parser looks for its end again from its beginning at each block, which is quadratic for a long one (8 MB of « - »: 3 s, 20 MB: 19 s). The end is looked for here, once, with the expressions of the parser: none, and the page is refused (a comment never closed is not a page; it was read as empty); else the rest of the comment is given in one block.
             close = _comment_end(page, start - len(kept))
             if close is None:
                 raise Refusal('bad-values', 'a comment of the page is never closed')
@@ -129,7 +130,7 @@ def feed_bounded(parser, page):
                 kept = parser.rawdata
         if len(kept) > MAX_TAG and _OPEN_TAG.match(kept):
             raise Refusal('bad-values', 'a tag of the page is not finished after %d signs' % MAX_TAG)
-        if kept[:1] == '<' and not _OPEN_TAG.match(kept):
+        if kept[:1] == '<' and _NOT_A_TAG.match(kept):
             # An end tag, a declaration, an instruction or a `<` that no `>` of the rest of the page can finish: the parser would look at it again at each block, for nothing (a script of `</` repeated: 1 s for 8 MB, 6 s for 20 MB; of `<`: 3 s for 20 MB). What is left is given at once; it ends the page as text, as before. `later` is the next `>` (-1: none).
             if later != -1 and later < start:
                 later = page.find('>', start)

@@ -238,6 +238,8 @@ def k1430(c):
         'a quoted « > » before it': '<a b=">" ' + 'a ' * (size // 2),
         'commas': '<a ' + ',' * size,
         'an end tag': '</a' + ' a' * (size // 2 - 1) + '>',
+        'a lone « < » at the end of the first block, then the endless tag, and no « > » in the page': 'x' * 8191 + '<' + '<a' + ' a' * (size // 4),
+        'a script with « <!-- », its end, the endless tag, and « --> » at the end': '<script><!--' + 'x' * 100000 + '</script>' + '<a' + ' a' * (size // 2 - 100000) + '-->',
         'a comment of « - » that is never closed': '<!--' + '-' * size,
         'a comment of « --! » that is never closed': '<!--' + '--!' * (size // 3),
     }
@@ -308,6 +310,8 @@ def k1430(c):
             by[block] = shape(mixed) == once
     finally:
         package.BLOCK = kept
+    script = '<script><!--' + 'x' * 100000 + '</script>'
+    c.eq({who: outcome(call, script) for who, call in readers.items()}, {who: 'read' for who in readers}, 'a script that opens with « <!-- » and is not closed by « //--> » is read by each reader: in a script the end is « </script », and « <!-- » is text', what='script')
     started = time.monotonic()
     slow = {name: outcome(Tables, page) for name, page in {'a script of « </ »': '<script>' + '</' * (size // 2), 'a script of « < »': '<script>' + '<' * size, 'a comment of « - » that is closed': '<!--' + '-' * size + '-->', 'a declaration that is never closed': '<!DOCTYPE ' + 'x ' * (size // 2)}.items()}
     c.eq((slow, time.monotonic() - started < 2), ({'a script of « </ »': 'read', 'a script of « < »': 'read', 'a comment of « - » that is closed': 'read', 'a declaration that is never closed': 'read'}, True), 'what the parser reads in one pass stays so, and in linear time: 8 MB of script, of closed comment or of declaration never closed are read in well under 2 s (the parser looked again at each block: 1 to 3 s for each; a comment never closed is the only one refused)', what='linear')
