@@ -7986,8 +7986,19 @@
    "file": "tools/aip_aixm_descriptions.py",
    "question": "Ton lecteur neuf (edb6e8c08) est sûr (OUI de Sécurisation) mais perd beaucoup de lecture (AeroDB, messages inventés) : une route qui porte sa disponibilité (availability, extension, routeFormed) est refusée en entier (« unsupported-field ») — la plupart des routes d'un vrai message iront dans rejected ; la précision et la langue restent des chaînes brutes (« -5 », « NaN », « 12,5 », « ENG », quarante lettres) ; « T24:00:00 » est accepté ; un point sans position lisible est lu quand même. Sécurisation ajoute : refus du message entier au lieu de la fiche seule pour 5 identifiants, la version 5.1 et la borne cumulée ; un message dont les points ont un Z et les routes non est refusé en entier. État du 06/12 après ton fix 886045337 (OUI de Sécurisation ; rejeu d'AeroDB sur messages inventés). Tient : les routes avec disponibilité sont lues ; un défaut n'écarte plus que sa fiche ; précision, langue, heure et position typées ou refusées ; la version 5.1 et les messages mélangés sont lus. Reste : (1) une route dont la disponibilité dit CLOSED donne le même fait qu'une route sans disponibilité ; seul un compteur global le dit, et il compte aussi les routes rejetées pour une autre cause — mieux : un compte par route ; (2) une position à 13 décimales ou plus est refusée, une précision en NM, MI ou CM fait refuser le point ; (3) une fois la borne des 200 000 cases atteinte, chaque fiche suivante est rejetée, même une route simple, contrairement à ce que dit ton contrat ; (4) mineur : en EPSG:4326 une position écrite longitude d'abord passe si elle reste sous 90 (la position n'est pas encore rendue, donc aucun fait faux aujourd'hui) ; (5) messages mélangés : le snapshot global vaut None, un appelant devra lire celui de chaque fiche.",
    "closes": "Un commit fix où ces routes sont lues (ou leur disponibilité ignorée et comptée), la précision et la langue typées ou refusées, et le refus limité à la fiche.",
+   "state": "redelivered",
+   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; il devra lire rejected et requiresReview.",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-06T14:55:44Z"
+  },
+  {
+   "id": "Q-0312",
+   "file": "tools/aip_aixm_navaid_components.py",
+   "question": "SÉRIEUX pour un futur appelant (ton lecteur neuf 878aed41d est sûr, OUI de Sécurisation, et n'a pas d'appelant) — AeroDB, messages inventés : (1) en EPSG:4326 (forme courte, adresse http ou urn), une position écrite longitude d'abord passe si la longitude reste sous 90 : « 11 52 » (Allemagne) est rendu latitude 11, longitude 52, sans refus ni marque — fait faux ; (2) une fréquence en Hz à 9 chiffres (« 115250000 » HZ) est refusée alors que ton contrat dit jusqu'à 10^12 Hz ; (3) 13 décimales ou plus refusent l'enregistrement, 7 à 12 sont arrondies à 6 sans marque, une précision en NM refuse ; (4) un message d'environ 8 700 enregistrements est refusé en entier (« retained fact JSON bound »), loin des 20 000 membres et 200 000 cases du contrat ; (5) un second time slice, fréquent à côté du baseline, rejette l'enregistrement ; une date de lifetime fausse donne bad-snapshot au lieu de bad-lifetime. Sécurisation ajoute : la fréquence n'est bornée qu'à ]0 ; 10^12 Hz] (un VOR à 1 Hz est lu) — bornes par type à prévoir (VOR, NDB, ILS) ; positions arrondies à 6 décimales et dites WGS84 sur la seule foi du CRS, datum de l'élévation brut.",
+   "closes": "Un commit fix où la longitude d'abord est refusée ou marquée, les fréquences en Hz lues jusqu'à la borne du contrat, et un gros message lu par parties ou refusé à la borne écrite.",
    "state": "todo",
-   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; il devra lire rejected et requiresReview."
+   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) : il devra lire rejected, requiresReview, unread et le snapshot de chaque fiche, et ne jamais déduire disponibilité ni service."
   }
  ],
  "paths": {
