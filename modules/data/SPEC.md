@@ -95,8 +95,13 @@ sticky card on the right; under that width the sheet is full screen (« ← Reto
    tiles, its borders turn blue on the map and the map frames it; the group's « Mettre à jour » acts on its defined countries only.
 5. **The sheet of a country** (right column or full screen): its state, its build date, **what it waits for** in words (no « Raison non
    reconnue »: every launcher code has its text, an unknown code is said with its code), the thread of the last operation of THIS country
-   (read from `base/last`, it survives a reload: what was taken, downloaded, built, and why it stays not up to date), per source the
-   three ticks, and the gestures where one acts: **« Mettre à jour ce pays »** (pick up, download, read with the EAD — one connection for that country — when it has documents to read (SOG-0824), build; in place, no question;
+   (read from `base/last`, it survives a reload: what was taken, downloaded, built, and why it stays not up to date), per source **the page to
+   take the file from** (SOG-0835: ONE line `[data-source-page]` per block, the second under the name and the regime, for every regime and every state,
+   a failed taking included: « Ouvrez la page de la source » and, when the catalogue has one that differs, « (si ce lien ne répond plus : la page d'accueil du site) »;
+   the address is `steps.page.url` of the catalogue, else the `url` of the source and the sentence is « Ouvrez la page d'accueil du site »; https only, a new tab,
+   `noopener noreferrer`, the title « Ouvrir {source} dans un nouvel onglet »; no address in https, no line; never an address of the launcher, of `data/` or of a page;
+   the card of a failed taking has no link of its own and « Où : … » keeps one only when the file has its own, so an address is said once per block; nothing in « Ce que fait ce bouton »; case L242),
+   the three ticks, and the gestures where one acts: **« Mettre à jour ce pays »** (pick up, download, read with the EAD — one connection for that country — when it has documents to read (SOG-0824), build; in place, no question;
    a gesture that cannot succeed is not offered: a failed attempt of the cycle is said « non lu » with its reason, the button off
    when nothing else is left; a suspension is said once, under the button, the thread keeping the outcome alone. Stamps of the
    workstation written before SOG-0824 carry no outcome and still read « already » until the next cycle: inherited, accepted),

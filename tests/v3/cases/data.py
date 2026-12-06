@@ -6862,13 +6862,13 @@ def l88(c):
       fileLine: (f.querySelector('[data-file-name]') || {}).textContent || '', name: f.querySelector('code').textContent, state: f.querySelector('[data-file-state]').dataset.fileState }))""")
     c.eq([i['lines'] for i in inv], [['what', 'where', 'file']] * 2, 'one file = three lines, in this order: what it is, « Où : … », « Fichier : … »', what='three lines')
     c.ok(all(norm(i['where']).startswith(norm(_trow('wherePath', lang, after='  cw: {').split('{p}')[0])) for i in inv), [i['where'] for i in inv], 'the « Où » line starts with its label and carries the path')
-    c.eq([i['linkText'] for i in inv], [[_trow('pageLink', lang, after='  cw: {')]] * 2, 'ONE link per file, one single label that says what it opens (a page)', what='link label')
+    c.eq([i['linkText'] for i in inv], [[], [_trow('pageLink', lang, after='  cw: {')]], 'a link only on the file that has its own (SOG-0835: the address of the source is said once per block, under its name; the address of the launcher is never used), one single label that says what it opens (a page)', what='link label')
     c.eq([i['checkLast'] for i in inv], [False, True], '« chemin à vérifier » closes the « Où » line (only when the path is not verified)', what='check at the end')
     c.ok(all(norm(i['fileLine']).startswith(norm(_trow('name', lang, after='  cw: {').split('{n}')[0])) for i in inv), [i['fileLine'] for i in inv], 'the file line starts with « Fichier : » and ends with its state')
     c.eq([i['what'] for i in inv], [f'what one {lang}', f'what two {lang}'], 'beat one: what each file is, in a pilot\'s words (the catalogue\'s `what`)', what='what')
     c.ok(f'SIA › Produits › Données AIM › XML {lang}' in inv[0]['path'] and f'SIA › AIP › ENR › ENR 3.2 {lang}' in inv[1]['path'], inv, 'beat two: where to find it, rubric by rubric')
     c.eq([i['check'] for i in inv], [False, True], 'a path not verified says « chemin à vérifier » next to it, a verified one does not', what='path to check')
-    c.eq([i['links'] for i in inv], [['https://sia.example/page-du-cycle'], ['https://sia.example/enr32']], 'the link of the page of the source, or of that very file when the catalogue gives one — never an invented one', what='links')
+    c.eq([i['links'] for i in inv], [[], ['https://sia.example/enr32']], 'the link of that very file when the catalogue gives one — never an invented one, never the address of the launcher', what='links')
     c.eq([i['name'] for i in inv], ['export_xml_bd_SIA_<AAAA-MM-JJ>-v<nn>.zip', 'ENR 3.2.pdf'], 'beat three: the name of the file expected', what='names')
     c.eq([i['state'] for i in inv], ['seen', 'missing'], 'seen in Downloads (a name that fits the pattern, whatever its case) / missing', what='seen / missing')
     c.eq(c.count('[data-sheet] [data-sheet-source=openaip] [data-inventory]'), 0, 'a source the launcher takes alone has no inventory', what='no inventory for auto')
@@ -10077,7 +10077,8 @@ def l143(c):
     c.ok('https://eaip.avians.is/A_10-2026_2026_10_29/eAIP/menu.html' in detail and '<b>refusé</b>' in detail and 'Too Many Requests' in detail, detail, 'the address tried and the sentence of the server are written, as TEXT (a tag stays a tag)')
     txt = c.text(f'{card} [data-failed-detail]')
     c.eq([c.count(f'{card} [data-failed-detail] b'), any(ch in txt for ch in ('\u0007', '\u202e', '\u200b'))], [0, False], 'nothing in it is markup; a control character AND a format mark (U+202E, U+200B) are dropped: the page is safe alone, even before a launcher that does not clean', what='escaped')
-    c.eq(c.js(f"(a => a ? [a.target, /noopener/.test(a.rel), a.href.startsWith('https://')] : null)(document.querySelector('{card} [data-failed-link] a'))"), ['_blank', True, True], 'the link to the source opens in another tab without a referrer', what='link')
+    c.eq(c.js(f"(a => a ? [a.target, /noopener/.test(a.rel), a.href.startsWith('https://')] : null)(document.querySelector('[data-sheet=is] [data-sheet-source=avians] [data-source-page] a'))"), ['_blank', True, True], 'the link to the source (SOG-0835: under its name, once per block) opens in another tab without a referrer', what='link')
+    c.eq(c.count(f'{card} [data-source-failed] a, {card} [data-failed-link]'), 0, 'the card of the failed taking carries no link of its own', what='card without link')
     c.eq(c.count(f'{card} [data-act=zone-upload]'), 1, 'the hand deposit is on the card (« Choisir le fichier… »)', what='deposit gesture')
     tk = c.js(f"(e => e ? [e.dataset.ok, e.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('{card} .d-cells1 li'))")
     dpre, dpost = CW('depositedUnknown').split('{d}')
@@ -11835,7 +11836,7 @@ def l179(c):
     open_be(reload=False)
     c.eq(norm(c.text(f'{src} [data-choose-hint=aimbe]')), norm(BE['howto'] + ' ' + BE['pdf'] + ' ' + BE['page']), 'the card says the form to drop (the ENR 3.2 PDF alone), then the two links in this order: the PDF, the home page of the eAIP (SOG-0656)', what='card sentences')
     links = c.js(f"[...document.querySelectorAll('{src} [data-choose-hint=aimbe] a')].map(a => [a.getAttribute('href'), a.rel, a.target])")
-    c.eq([c.count(f'{src} a[href]'), links, c.count(f'{src} [data-inventory] code'), c.count(f'{src} [data-file-name]')],
+    c.eq([c.count(f'{src} a[href]') - c.count(f'{src} [data-source-page] a[href]'), links, c.count(f'{src} [data-inventory] code'), c.count(f'{src} [data-file-name]')],
          [2, [['https://ops.skeyes.be/html/belgocontrol_static/eaip/eAIP_Main/pdf/EB_ENR_3_2_en.pdf', 'noopener noreferrer', '_blank'], ['https://ops.skeyes.be/html/belgocontrol_static/eaip/eAIP_Product/index.html', 'noopener noreferrer', '_blank']], 0, 0],
          'TWO links, in this order, written addresses only (nothing is followed, nothing downloaded): the ENR 3.2 PDF alone, then the home page of the eAIP (ops.skeyes.be), both opened aside; no file inventory, no file name on the card', what='the links')
     # SOG-0710: one link per line (read as one at 390 when they followed each other): the second link is wholly under the first
@@ -12307,7 +12308,7 @@ def l184(c):
     c.eq(norm(c.text(blk + ' [data-noreader-line]')), norm(CW('noReaderSrc')), 'its sentence: the suite does not read the files of this source, no need to drop them (the name is the title of the block, not repeated)', what='sentence')
     c.eq(norm(c.text(blk + ' [data-noreader-files]')), norm(_L184_FILES[lang]), 'the number of files already dropped, agreed by the frame (2 files)', what='files')
     c.eq(norm(c.text(blk + ' [data-noreader-kept]')), norm(CW('noReaderKept')), 'nothing is deleted', what='kept')
-    c.eq(c.count(blk + ' button, ' + blk + ' a, ' + blk + ' input, ' + blk + ' [data-inventory], ' + blk + ' [data-regime-line]'), 0, 'no button, no link, no inventory, no « by hand » regime: nothing to do', what='nothing to do')
+    c.eq([c.count(blk + ' button, ' + blk + ' input, ' + blk + ' [data-inventory], ' + blk + ' [data-regime-line]'), c.count(blk + ' a:not([data-source-page] a)')], [0, 0], 'no button, no inventory, no « by hand » regime, no link but the page of the source (SOG-0835): nothing to do', what='nothing to do')
     c.ok(c.count('[data-sheet=ca] [data-sheet-source=navcan]:not([data-noreader-src])') == 0, '', 'the same source has no second, hand-source block')
     c.ok(norm(CW('noReader').split('{s}')[0]) in norm(c.text('[data-sheet=ca] [data-sheet-noreader]')), c.text('[data-sheet=ca] [data-sheet-noreader]'), 'the sheet line says « Sources that the suite does not read: … »')
     # SOG-0709: grey, never orange (orange = a gesture to make; this line invites to none): the class is the muted one and its colour is not the warning colour
@@ -16431,4 +16432,99 @@ def l243(c):
         c.tap('[data-act=zone-filter][data-filter=rebuild]')
         c.until("!!document.querySelector('[data-state-open=rebuild] [data-zone-row=gb]')", timeout=8000, what='the countries to rebuild')
         c.eq(sorted(z for z, _s in waiting if c.count(f'[data-state-open=rebuild] [data-zone-row={z}]')), ['es', 'gb'], 'the countries pass « à reconstruire »', what=f'rebuild ({get_fails})')
+    c.check_errors()
+
+
+def _l242_open(c, failed=True, hand_seen=False):
+    """SOG-0835: the sheet of an invented Finland with THREE sources — openAIP (taken by the launcher, done), Fintraffic (taken by the launcher, hand fallback, the taking FAILED), LFV (a file to take by hand, whose catalogue entry has a link of its own) — on a bench whose launcher says a link of its own that the page must never use."""
+    def world(w):
+        w['zs']['fi'] = {**_zst('never-built', {'code': 'never-built'}), 'builtAt': '', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+
+    def wrap(answer):
+        def go(args):
+            res = answer(args)
+            oa = _l89_item('openaip', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-10-29T08:00:00Z'}, (1, 0), (0, 0, 1), ['fi'], None, None, ['openAIP'] * 4)
+            ft = _l89_item('fintraffic', 'auto', {'state': 'missing'}, (1, 0), (0, 0, 1), ['fi'], 'no-file', {'link': 'https://launcher.example/never-this', 'expected': [], 'inDownloads': []}, ['Fintraffic (AIP Finlande)'] * 4)
+            ft['handMode'] = 'fallback'
+            lf = _l89_item('lfv', 'hand', {'state': 'missing'}, (1, 0), (0, 0, 1), ['fi'], 'no-file', {'link': 'https://launcher.example/never-that', 'expected': [], 'inDownloads': []}, ['LFV (AIP Suède)'] * 4)
+            res['items'] = list(res.get('items') or []) + [oa, ft, lf]
+            if args.get('zone') == 'fi':
+                res['zoneView'] = {'zone': 'fi', 'known': True, 'inCoverage': True, 'sources': [oa, ft, lf], 'state': None, 'addWillAsk': {'sources': [], 'auto': [], 'hand': [], 'personal': [], 'noReader': []}}
+            return res
+        return go
+    entry = _l103_entry({'ok': False, 'fetched': [], 'unchanged': [], 'manual': [],
+                         'failed': [{'zone': 'fi', 'source': 'fintraffic', 'error': 'parse', 'message': 'https://www.ais.fi/x/menu.html : 429', 'pages': {'read': 3, 'of': 31}, 'stopped': 'HTTP 429'}]}, 120, zones=('fi',))
+    last = {'ok': True, 'results': ({'base/fetch': entry} if failed else {})}
+    st = _l102_open(c, wrap=wrap, extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=world)
+    c.tap('[data-group-id=europe-north] [data-act=grp-toggle]')
+    c.tap('[data-group-body] [data-zone=fi]')
+    c.until("!!document.querySelector('[data-sheet=fi] [data-sheet-source=lfv]') && !document.querySelector('[data-sheet=fi] [data-inventory-state]')", timeout=15000, what='the sheet of Finland, the view read')
+    c.wait(500)
+    return st
+
+
+@case('L242', 'Données (SOG-0835): in the sheet of a country every block of a source says, as its second line under the name and the regime, « Ouvrez la page de la source » (the link on « la page de la source », then « (si ce lien ne répond plus : la page d’accueil du site) » when the catalogue has that fallback), or « Ouvrez la page d’accueil du site » when the catalogue gives only the address of the source — after a taking that worked, a taking that FAILED and for a source to take by hand; the address is said ONCE per block (the failure card has no link, « Où : … » keeps a link only when the file has its own), https only, a new tab, noopener noreferrer, the existing title, never an address of the launcher', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0835, the ergonomist's screen decision (6 Dec 2026), existing words only (steps.page, pageName, home, homeName, openTitle): (1) the link belongs to the SOURCE, nothing in « Ce que fait ce bouton »; (2) every block has it, whatever the regime and the state; (3) steps.page.url of the catalogue, else the url of the source (« Ouvrez la page d'accueil du site »), no https address = no line, never an address from data/, the launcher or a page; (4) one address per block; (5) https only, a new tab, noopener noreferrer, the existing title")
+def l242(c):
+    W = lambda fr, en, de, es: (fr, en, de, es)[['fr', 'en', 'de', 'es'].index(c.lang)]
+    _l242_open(c)
+    page = W('Ouvrez la page de la source', 'Open the source page', 'Öffnen Sie die Seite der Quelle', 'Abra la página de la fuente')
+    home_only = W('Ouvrez la page d’accueil du site', 'Open the site’s home page', 'Öffnen Sie die Startseite der Webseite', 'Abra la página de inicio del sitio')
+    fallback = W('(si ce lien ne répond plus : la page d’accueil du site)', '(if this link no longer answers: the site’s home page)', '(wenn dieser Link nicht mehr antwortet: die Startseite der Webseite)', '(si este enlace ya no responde: la página de inicio del sitio)')
+    names = {'openaip': 'openAIP', 'fintraffic': 'Fintraffic', 'lfv': 'LFV'}
+    title = lambda sid: W(f'Ouvrir {names[sid]} dans un nouvel onglet', f'Open {names[sid]} in a new tab', f'{names[sid]} in einem neuen Tab öffnen', f'Abrir {names[sid]} en una pestaña nueva')
+    got = c.js("""Object.fromEntries([...document.querySelectorAll('[data-sheet=fi] [data-sheet-source]')].map(b => [b.dataset.sheetSource, {
+      second: b.querySelector('.d-srch')?.children[1]?.matches('[data-regime-line]') && b.querySelector('.d-srch')?.children[2]?.matches('[data-source-page]'),
+      lines: b.querySelectorAll('[data-source-page]').length,
+      text: (b.querySelector('[data-source-page]')?.textContent || '').trim(),
+      links: [...b.querySelectorAll('[data-source-page] a')].map(a => [a.href, a.target, a.rel, a.title]),
+      failedLinks: b.querySelectorAll('[data-source-failed] a, [data-failed-link]').length,
+      where: [...b.querySelectorAll('[data-file]')].map(f => [f.querySelector('[data-file-path]') ? 1 : 0, [...f.querySelectorAll('[data-file-link] a')].map(a => a.href)]),
+      all: [...b.querySelectorAll('a')].map(a => a.href)
+    }]))""")
+    want = {'openaip': (home_only, [['https://www.openaip.net/']]), 'fintraffic': (f'{page} {fallback}', [['https://www.ais.fi/eaip/default.html'], ['https://www.ais.fi/']]),
+            'lfv': (f'{page} {fallback}', [['https://www.aro.lfv.se/content/eaip/default_offline.html'], ['https://www.aro.lfv.se/']])}
+    for sid, (text, urls) in want.items():
+        g = got[sid]
+        c.eq([g['second'], g['lines'], norm(g['text'])], [True, 1, norm(text)], f'{sid}: ONE line of the page, the second under the name and the regime, with the sentence of the catalogue', what=f'{sid} line')
+        c.eq([[x[0]] for x in g['links']], urls, f'{sid}: the addresses are the catalogue’s (the page, then the home page of the site) and nothing else', what=f'{sid} addresses')
+        c.eq([[x[1], 'noopener' in x[2] and 'noreferrer' in x[2], x[3], x[0].startswith('https://')] for x in g['links']], [['_blank', True, title(sid), True]] * len(urls), f'{sid}: https, a new tab, noopener noreferrer, the existing title', what=f'{sid} safety')
+        c.ok(len(set(g['all'])) == len(g['all']) and not any('launcher.example' in u for u in g['all']), g['all'], f'{sid}: an address once per block, never one of the launcher')
+    c.eq(got['fintraffic']['failedLinks'], 0, 'the card of the failed taking has no link of its own any more', what='failure card')
+    c.eq(got['fintraffic']['where'], [[1, []]], '« Où : … » keeps its path and no link: the file has none of its own', what='where, no link')
+    c.eq(got['lfv']['where'], [[1, ['https://aro.lfv.se/Editorial/View/ZIP']]], '« Où : … » keeps the link the file has of its own', what='where, own link')
+    c.eq(c.count('[data-sheet=fi] [data-sheet-update] a'), 0, 'nothing in « Ce que fait ce bouton »', what='button line')
+    c.eq(c.count('[data-sheet=fi] [data-source-page]'), 3, 'one line per block, three blocks', what='three lines')
+    c.js("document.querySelector('[data-sheet=fi] [data-sheet-source=openaip]').scrollIntoView({ block: 'start' })")
+    if c.width in (390, 1280):
+        c.shot(f'L242_{c.width}_{c.lang}.png')
+    if c.width == 390:
+        # the whole sheet in ONE picture, from its title to its last block: the sheet is a fixed panel that scrolls, so the viewport grows to its height (twice: the panel follows the viewport), then comes back
+        vp = c.page.viewport_size
+        for _ in range(2):
+            need = c.js("(e => e.scrollHeight + e.getBoundingClientRect().top + 24)(document.querySelector('[data-sheet=fi]'))")
+            c.page.set_viewport_size({'width': vp['width'], 'height': min(max(int(need), vp['height']), 6000)})
+            c.wait(300)
+        c.js("document.querySelector('[data-sheet=fi]').scrollTop = 0")
+        c.shot(f'L242_fiche_390_{c.lang}.png')
+        c.page.set_viewport_size(vp)
+    c.check_errors()
+
+
+@case('L244', 'Données (SOG-0835, condition ii): a source computed on this workstation (MORA) has the same line « Ouvrez la page … » only because the catalogue has an address for it — that of the publisher of the data the computation starts from (Terrain Tiles) — and its fact « calculée le … » stays', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0835 (the ergonomist, 6 Dec 2026), condition (ii): a computed source gets the line only when the catalogue gives an address (the publisher of the data the computation starts from); no address in the catalogue = no line; never an invented address, never one of the launcher; the address once per block")
+def l244(c):
+    world = _l97_world()
+    world['sia_seen'] = True
+    world['mora'] = True
+    _l89_open(c, world)
+    _l89_sheet(c, 'gb')
+    got = c.js("""(() => { const b = document.querySelector('[data-sheet=gb] [data-sheet-source=mora]'); return b ? { fact: b.querySelectorAll('[data-computed-fact]').length, lines: b.querySelectorAll('[data-source-page]').length, links: [...b.querySelectorAll('[data-source-page] a')].map(a => [a.href, a.target, a.rel]), all: [...b.querySelectorAll('a')].map(a => a.href) } : null })()""")
+    c.ok(got is not None, got, 'the block of MORA is on the sheet')
+    c.eq([got['fact'], got['lines']], [1, 1], 'MORA: the fact (computed here) and ONE line of the page', what='fact and line')
+    c.eq([[x[0], x[1], 'noopener' in x[2] and 'noreferrer' in x[2]] for x in got['links']], [['https://registry.opendata.aws/terrain-tiles/', '_blank', True]], 'the address is that of the catalogue (Terrain Tiles, where the relief comes from), https, a new tab', what='address')
+    c.ok(len(set(got['all'])) == len(got['all']) and not any('127.0.0.1' in u or 'launcher' in u for u in got['all']), got['all'], 'an address once per block, never one of the launcher')
+    c.js("document.querySelector('[data-sheet=gb] [data-sheet-source=mora]').scrollIntoView({ block: 'center' })")
+    if c.width in (390, 1280):
+        c.shot(f'L244_{c.width}_{c.lang}.png')
     c.check_errors()

@@ -24,3 +24,6 @@ Fichiers : `liste_cycle.html` (autonome, bouton « état » en haut pour passer 
 
 ## SOG-0834 (6 Dec 2026): the box of the personal-use tick
 - F′. The box « Je certifie… » is no longer in the fold « Pays définis »: a card of its own at the foot of the base, just above « Pays définis », never folded; a country whose only files are those of personal-licence sources waits for the tick (never « en échec »), its line carries « Aller à la coche », and so does the line « Attendent la coche d'usage personnel » under the state sentence.
+
+## SOG-0835 (6 Dec 2026): the page of each source
+- G. Every block of a source in a country sheet carries ONE line under its name and regime: « Ouvrez la page de la source » (+ the home page of the site when the catalogue has a fallback), or « Ouvrez la page d’accueil du site »; the card of a failed taking has no link. See case L242 and its captures.
