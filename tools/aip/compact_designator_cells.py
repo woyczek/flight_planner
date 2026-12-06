@@ -22,10 +22,10 @@ _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
 # Closed datum-label grammar; unknown values are never descriptive defaults.
-_DATUM=re.compile(r'^(?:(?:GEODETIC )?(?:REFERENCE )?DATUM|HORIZONTAL DATUM|MAP DATUM|GEODETIC)(?: *[:–—-] *| +)(.{0,400})$',re.I|re.A)
+_DATUM=re.compile(r'^(?:(?:GEODETIC )?(?:REFERENCE )?DATUM|HORIZONTAL DATUM|MAP DATUM|GEODETIC)(?: *[,:=–—-] *| +)(.{0,400})$',re.I|re.A)
 _COORD_DECL=re.compile(r'^COORDINATES *(?:[(]([^)]{0,120})[)] *:?| +(.{1,120}))$',re.I|re.A)
 _COORD_TEXT=re.compile(_LAT+'|'+_LON,re.A)
-_COORD_FRAGMENT=re.compile(r'(?:[0-9][0-9 °′’.,-]{2,30}[NSWE]\b|[NSWE] *[0-9]{5,7})',re.A)
+_COORD_FRAGMENT=re.compile(r'(?:[0-9][0-9 °′’″\x27\x22.,-]{2,30}[NSWE]\b|[NSWE] *[0-9]{5,7})',re.A)
 _DATUM_CODE=re.compile(r'\b(?:ED|NAD|EUROPEAN|WGS|ETRS|ETRF)[ -]*[0-9]{2,4}\b',re.I|re.A)
 _QUOTE=re.compile(r'^(?:note|remarks?|example|see +note)(?:[ :]|$)',re.I|re.A)
 _METADATA_LABELS={'Remarks','Name','Legend','Note','Coordinates','POINTS'}

@@ -1883,6 +1883,22 @@ Lists include single/multiple-letter Roman, dotted numeric and alphanumeric mark
 
 ### Compact designator occurrences (`aip.compact_designator_cells`)
 
+Coordinate-fragment detection includes degree, minute and second symbols, ASCII
+apostrophe/double quote and Unicode prime/double-prime characters before a
+hemisphere. It is a bounded refusal/accounting guard, not a second coordinate
+converter. A damaged or punctuated name cannot make such coordinates prior-point
+usage. A whole unread name remains counted; unsupported damaged rows refuse.
+Explicit Note/Remark/Example/See-note quotation wording remains a source note and
+does not validate a quoted point or position. Raw, canonical and indexed
+collection consumers must retain these refusals as well as unread_rows gates; a
+counter-only caller proof is insufficient.
+
+The closed datum-label separators also include comma and equals. Printed ED50 or
+an unknown value after either separator refuses even when the profile supplies
+WGS84. Explicit WGS84 with the same separators remains a positive source fact;
+no datum transformation is introduced. Existing row, line, input, joined-note and
+serialized-output limits and exact returned fields remain unchanged.
+
 Datum labels use a closed grammar: Datum with optional Geodetic/Reference prefix,
 Horizontal Datum, Map Datum, Geodetic with a separator, and Coordinates with a
 parenthesized or separated value. Printed values resolve only by the explicit
