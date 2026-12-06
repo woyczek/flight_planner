@@ -5695,3 +5695,10 @@ Carried by the relay.
 - **K1427 now runs 43 tests** (seven added by the fix); the domains send `tools/aip45_source.py` to it. The shared scan `aip_control_xml` is also the scan of the route reader (K1428), whose input is now bounded per member too.
 - **Replay by direct calls, before and after** (rehearsal, not the case run): the memory bound holds (1 M children refused in 0.02 s, 32 MB; 1029 MB and 8 s before; the route reader likewise); `ALT`/`HEI` are read, `abc`/`YARD`/`HAT` and `H99` reject the volume; two contours reject it. Written in the SPEC with the numbers; the loss of a multipart airspace (our reader groups its rings) goes to the author. Forms of our fixtures (FL with no reference now rejecting the volume) and the bound near 3640 arc vertices are written as facts. The code is not touched.
 - Sécurisation does the counter-proof of the patch-id `1a90e6d90e6b`.
+
+## 6 December 2026 — the author’s fix of the route-leg reader is taken in on the branch of train 65 (case K1428, 35 tests)
+
+- `tools/aip45_routes.py` and `tests/test_aip45_routes.py`, byte for byte (tools `660726bb4159`), with his SPEC edit and CHANGELOG line, taken in after `1b82a3962` (the fix of the control volumes) and before the records of that fix. His two technique ledgers are not taken.
+- **K1428 now runs 35 tests** (two added); the domains send `tools/aip45_source.py` to K1427 and K1428.
+- **Replay by direct calls, before and after** (rehearsal, not the case run): the cumulative copies are bounded (60 big definitions: 11 s and 647 MB before, refused in 1.8 s at 124 MB after); the amplification of one big point cited by 256 legs is NOT bounded (738 MB and 3 to 4 s on both sides, whole and by part); 3500 legs are read whole, 5000 by parts as before, with a longer time per part; the `Rsu`, `ALT` and `HEI`, wrong values and plain-text codes are not touched by the fix. Written in the SPEC with the numbers. The code is not touched.
+- Sécurisation was asked for the patch-id `660726bb4159`.
