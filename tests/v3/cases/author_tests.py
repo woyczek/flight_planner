@@ -549,10 +549,10 @@ def ka_control_volumes(c):
 
 
 @case('K1428', 'Author tests, as written: the route legs of an AIXM 4.5 snapshot — the route and both endpoints joined by their exact typed identity (mid, designator or identifier, printed position) to a definition whatever the order of the file, a datum required, a printed length in NM agreeing with the endpoints within the tolerance and never replaced by a computed one, tracks and vertical limits kept as printed (a limit with no explicit reference left unknown), a direction never deduced from a level code or a reverse track and the leg marked for review, a failed leg kept as a rejected record with its source and never bridged, duplicate definitions and legs poisoning their references, '
-      'windows of the reading (offset and limit over the source legs) reproducing the whole reading in order and refusing a bad window, a snapshot edition with its zone, every bound read at its value and one beyond (definitions, legs, the output), the shared bounded scan refusing a DTD, entities and a malformed tail, invented fixtures with their references; no entry, no call, no reading of a file', 'K', static=True,
+      'windows of the reading (offset and limit over the source legs) reproducing the whole reading in order and refusing a bad window, a snapshot edition with its zone, every bound read at its value and one beyond (definitions, legs, the output, the retained source copies, a million children of an unrelated member refused before any tree), the shared bounded scan refusing a DTD, entities and a malformed tail, invented fixtures with their references; no entry, no call, no reading of a file', 'K', static=True,
       tags=('author-tests',), rule='SPEC § 5 octies, « Separate AIXM 4.5 route-leg source contract »; the author’s unittest file is taken as it is; invented data only')
 def ka_aip45_routes(c):
-    run(c, 'test_aip45_routes.py', 33)
+    run(c, 'test_aip45_routes.py', 35)
 
 
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
