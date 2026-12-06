@@ -402,3 +402,21 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **« non envoyé »**, by the fact: through the data repository the frame sends it again by itself (`flushUnsent`, back to the foreground and after a
   successful pass): neutral. Written through the workstation's launcher it leaves only when this screen is opened again: it keeps the yellow.
 - **Not in this lot**: « drop » (a question open to the user, Q-0219).
+
+## 6 December 2026 — a search in the two lists of the Recette, one library of words (SOG-0829)
+
+- The user, on the readers to fix: « je n'ai pas de numéro de question sur les lecteurs à corriger, je n'en sais donc rien. à la limite, s'il y avait un module de recherche… » (the same need on 4 December for the
+  points to decide). The ergonomist: yes, in the two lists, not in the tests; the field of « Mes signalements » reused.
+- **One library** (`frame/lib/search_words.js`): the folding, the words, the rule « every word begins a word of the text » and the field were in `signaler.js`; the Recette needs the same, and a copy would drift. The
+  Signaler imports it at mount (`SW`), the Recette too; the highlight (`marks`) and the excerpt stay in the Signaler. The fold is named `foldText` so as not to be taken for the `<details>` fold of `frame/lib/fold.js`.
+- **The field is built by the library** (`searchField`) so that both screens have the same one; the Recette finds it by `data-find` (`data-q` already names its lines), the Signaler by `data-q` as before. The
+  attributes `autocapitalize="off"` and `autocorrect="off"` are added to both: the ergonomist asked for no correction and no capital.
+- **What a line shows is what is searched**: for a remark the file, the remark, and the sentences « Attendu : … » / « Bloque : … » as they are drawn (so « attendu » finds the remarks that have one); for a point the
+  identifier shown, the application, the question, the context and the answers offered. Never the state (« À prendre », « Pris en compte ») and never the answer given: a gesture changes them, and a search that
+  moved a line under the finger would be worse than none.
+- **A whole number finds its line, a piece of it never does**: `findIn(q, visible, hiddenId)` takes the numbers typed (`Q-0304`, `q 304`, `sog-829`) out of the words and asks each of them to be written in the
+  text shown, or to be the line's own number when the line does not show it (the remarks). « 304 » alone, « Q-03 » or a card number a remark does not have find nothing. A remark's number is still never drawn.
+- **A keystroke repaints the list and the status line only**; the field is not drawn again, so its focus and its cursor are not touched. The redraw of the whole screen (a gesture, the launcher coming back) puts the
+  text back in the field (`ui.rq`, the time of the screen) and gives the focus and the cursor back to it, as for a free text of a point. The change of tab clears it; the screen's end drops it with the rest of `ui`.
+- **The count line is a `role="status"` paragraph, always there, empty without a search** (a live region must exist before it speaks); the sentence for « none » is in it, not in the list.
+- The words of the four languages come from the words the screens already use (« remarque / remark / Anmerkung / observación », « point / Punkt / punto », « chercher / search / suchen / buscar »); no new word.

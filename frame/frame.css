@@ -2482,6 +2482,13 @@ button.f-sg-big {
   width: 100%;
   box-sizing: border-box
 }
+/* la ligne d'état de la recherche de la page recette (SOG-0829) : « 3 remarques sur 14 » ; vide sans recherche, elle ne prend aucune place */
+.f-rc-found {
+  margin: 0 0 var(--sog-gap)
+}
+.f-rc-found:empty {
+  margin: 0
+}
 /* « Mes signalements » (SOG-0410) : un champ de recherche, les groupes par priorité, une ligne = un lien vers la fiche (44 px au moins), l'état en couleur et en mots (.f-badge) ;
    la fiche d'un signalement sur deux colonnes à partir de 900 px (le texte à gauche, la priorité et les commentaires à droite) */
 .f-sg-q {

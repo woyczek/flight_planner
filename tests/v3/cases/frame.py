@@ -15146,3 +15146,180 @@ def a439(c):
     c.eq(c.doc('airline/settings.json'), settings, 'nothing written', what='airline')
     c.eq(c.js('window.SogFrame.memoryOnlyList().length'), 0, 'nothing held', what='held')
     c.check_errors()
+
+
+# SOG-0829 (the user, 6 Dec 2026: « à la limite, s'il y avait un module de recherche »): a search field in the two lists of the Recette, « Lecteurs à corriger » and « À trancher ». The remarks and the points are invented here, never read from the data.
+def _a440_fixture():
+    fx = _rc_fixture()
+    rd = lambda n, file, question, closes='', blocks='', **kw: {'id': f'Q-{n:04d}', 'file': file, 'question': question, 'closes': closes, 'blocks': blocks, 'state': 'todo', **kw}
+    fx['readers'] = [
+        rd(911, 'tools/lecteur_inventé_alpha.py', 'La ligne « ZZAA Plans de vol » est lue sans son aéroport', 'un cas sur un document inventé'),
+        rd(912, 'tools/lecteur_inventé_beta.py', 'Les rangées après un titre répété passent à l’aéroport du dessus', 'le titre refusé', 'le terrain inventé ZZZZ'),
+        rd(913, 'tools/colonnes_inventées.py', 'Une note repliée est refusée à tort', 'une rangée de tableau', state='taken', choice=0, at='2026-12-05T08:00:00Z', text=''),
+        rd(914, 'tools/décimales_inventées.py', 'Où chercher les décimales à virgule : « 5,5 NM » fait refuser la lecture', 'une ligne qui commence par un nombre'),
+        rd(915, 'tools/lecteur_inventé_delta_sans_espace_très_long_pour_le_téléphone_ZZZZZZZZZZZZZZZZZZZZ.py', 'Un nom de fichier long reste dans sa ligne', 'un nom long'),
+        rd(916, 'tools/ancien_inventé.py', 'Cette remarque est déjà livrée de nouveau', 'rien', state='redelivered', choice=1, at='2026-12-05T09:00:00Z', text='')]
+    qs = lambda n, question, options, fiche='', app='', context='', **kw: {'id': f'Q-{n:04d}', 'fiche': fiche, 'app': app, 'question': question, 'context': context, 'options': options, 'recommended': None, 'since': '2026-12-05', 'state': 'todo', **kw}
+    fx['decisions'] = [
+        qs(921, 'Faut-il chercher aussi dans la réponse ?', ['Oui, partout', 'Non, jamais dans l’état'], 'SOG-0829', 'maintenance', 'Le champ cherche dans la ligne entière, accents ignorés.', recommended=1),
+        qs(922, 'Quel ordre pour les chemins de test ?', ['Du plus court', 'Du plus long'], '', 'pilote', 'Trois chemins sont proposés dans un ordre libre.'),
+        qs(923, 'Un geste efface-t-il la recherche ?', ['Oui', 'Non'], 'SOG-0777', '', '', state='answered', choice=0, text='réponse-inventée-zorglub', at='2026-12-05T10:00:00Z'),
+        qs(924, '<img src=x onerror=window.__pwn=1> hostile', ['Oui', 'Non'])]
+    return fx
+
+
+def _a440_open(c, tab):
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_a440_fixture())))
+    seen = []
+    c.context.on('request', lambda r: seen.append(f'{r.url} {r.post_data or ""}'))
+    c.open('recette', docs=LEVEL3)
+    c.until(f"!!document.querySelector('[data-tabs] [data-tab={tab}]')", timeout=15000, what=f'the tab {tab}')
+    c.tap(f'[data-tabs] [data-tab={tab}]')
+    c.until(f"!!document.querySelector('[data-find]') && !!document.querySelector('[data-{'readers' if tab == 'readers' else 'decisions'}] li[data-q]')", what='the lines')
+    return seen
+
+
+_A440_FIELD = """(() => { const f = document.querySelector('[data-find]'); return [f.type, f.maxLength, f.placeholder, f.getAttribute('aria-label'), f.getAttribute('autocapitalize'), f.getAttribute('autocorrect'), f.spellcheck, f.autocomplete, f.className, f.value] })()"""
+_A440_FITS = """(() => { const f = document.querySelector('[data-find]'), cs = getComputedStyle(f), cv = document.createElement('canvas').getContext('2d');
+  cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const r = f.getBoundingClientRect(); return { text: cv.measureText(f.placeholder).width, room: f.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h: r.height, w: r.width, edge: document.documentElement.clientWidth } })()"""
+
+
+@case('A440', 'The Recette, « Lecteurs à corriger »: a search field, the one of « Mes signalements » (SOG-0829): every word typed begins a word of the line, in any order, without accents or capitals; a piece of a file name finds its line; a whole number finds its line and is never shown; the state line says « n remarques sur m »; the sentence when none; the order and the count of the tab stay; a gesture on a found line and a redraw keep the search, its focus and its cursor; a change of tab clears it; nothing is kept, sent or put in the address', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule="the user, 6 Dec 2026: « je n'ai pas de numéro de question sur les lecteurs à corriger, je n'en sais donc rien. à la limite, s'il y avait un module de recherche »; the ergonomist (SOG-0829): the field of « Mes signalements » reused (full width, 44 px, type search, 200 signs, no correction, no capital), a whole number finds its line and is never shown, no highlight, no filter by state, the state line « 3 remarques sur 14 », nothing kept")
+def a440(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    label = ['Chercher dans les remarques', 'Search the remarks', 'In den Anmerkungen suchen', 'Buscar en las observaciones'][i]
+    many = ['{n} remarques sur {of}', '{n} remarks of {of}', '{n} Anmerkungen von {of}', '{n} observaciones de {of}'][i]
+    one = ['{n} remarque sur {of}', '{n} remark of {of}', '{n} Anmerkung von {of}', '{n} observación de {of}'][i]
+    none = ['Aucune remarque ne contient « {q} » ({n} cherchées).', 'No remark contains “{q}” ({n} searched).', 'Keine Anmerkung enthält „{q}“ ({n} durchsucht).', 'Ninguna observación contiene «{q}» ({n} buscadas).'][i]
+    tab = ['Lecteurs à corriger ({n})', 'Readers to fix ({n})', 'Zu korrigierende Leser ({n})', 'Lectores por corregir ({n})'][i]
+    taken = ['Pris', 'Taken', 'Berücksichtigt', 'Tenido'][i]
+    seen = _a440_open(c, 'readers')
+    field, ALL = '[data-find]', ['Q-0911', 'Q-0912', 'Q-0913', 'Q-0914', 'Q-0915', 'Q-0916']
+    ids = lambda: c.js("[...document.querySelectorAll('[data-readers] li[data-q]')].map(l => l.dataset.q)")
+    status = lambda: norm(c.text('[data-found]') or '')
+    said = lambda s, **v: norm(s.format(**v))
+    tablabel = lambda: norm(c.text('[data-tabs] [data-tab=readers]'))
+
+    def look(q):
+        c.page.fill(field, q)
+        return ids()
+    c.eq(ids(), ALL, 'the six remarks, in the order of the list', what='lines')
+    c.eq(c.js(_A440_FIELD), ['search', 200, label, label, 'off', 'off', False, 'off', 'f-sg-q', ''], 'the field of « Mes signalements »: search, 200 signs, no correction, no capital, its words named for the eye and the ear', what='field')
+    c.eq(status(), '', 'no search, no sentence', what='no sentence')
+    c.eq(c.js("(() => { const s = document.querySelector('[data-found]'); return [s.getAttribute('role'), s.matches('[data-readers] *')] })()"), ['status', False], 'the state line is a status, outside the list', what='role')
+    if c.width <= 400:
+        g = c.js(_A440_FITS)
+        c.ok(g['text'] <= g['room'] + 0.5 and g['h'] >= 43.5 and g['w'] <= g['edge'], g, 'the whole sentence of the field is readable at 390, the field is 44 px high and inside the page', what='field fits')
+    c.eq(tablabel(), norm(tab.replace('{n}', '5')), 'the tab counts the remarks not delivered again', what='count')
+    # two words, out of order, an accent less, a capital: the right line and « 1 remarque sur 6 »
+    c.eq(look('virgule decimales'), ['Q-0914'], 'two words in any order, without the accent', what='disorder')
+    c.eq(status(), said(one, n=1, of=6), 'the state line', what='state line')
+    c.shot(f'A440_found_{c.width}_{c.lang}.png')
+    c.eq(look('  DÉCIMALES   Virgule '), ['Q-0914'], 'capitals, accents and spaces do not matter', what='folded')
+    c.eq(look('lecteur'), ['Q-0911', 'Q-0912', 'Q-0915'], 'several lines found, the order of the list', what='several')
+    c.eq(status(), said(many, n=3, of=6), 'the state line in the plural', what='state plural')
+    c.eq(look('beta'), ['Q-0912'], 'a piece of a file name is enough', what='file')
+    c.eq(look('decimales_inventees'), ['Q-0914'], 'the words of a file name, without accents', what='file words')
+    c.eq(look('terrain zzzz'), ['Q-0912'], 'the words of « Bloque » are searched', what='blocks')
+    c.eq(look('rangee tableau'), ['Q-0913'], 'the words of « Attendu » are searched', what='closes')
+    c.eq(look('ave'), [], 'a typed word BEGINS a word of the line: a middle of a word finds nothing', what='begins')
+    c.eq(look('Q-0913'), ['Q-0913'], 'a whole number finds its line', what='number')
+    c.eq(c.js("/Q-\\d{4}|SOG-\\d{4}/.test(document.querySelector('[data-readers]').innerText)"), False, 'and the line does not show it', what='number hidden')
+    c.eq(look('q 913'), ['Q-0913'], 'a number written with a space', what='number space')
+    c.eq(look('Q-0914 virgule'), ['Q-0914'], 'a number and a word', what='number word')
+    c.eq(look('Q-0913 virgule'), [], 'a number and a word of another line', what='number other')
+    c.eq((look('913'), look('Q-091'), look('SOG-0829')), ([], [], []), 'a piece of a number finds nothing, nor a card number a remark has not', what='partial number')
+    c.eq(look(taken), [], 'the state of a remark is not searched', what='state')
+    c.eq(look('zorglub'), [], 'nothing found', what='none')
+    c.eq(status(), said(none, q='zorglub', n=6), 'the sentence, with the number of lines searched', what='none sentence')
+    c.shot(f'A440_none_{c.width}_{c.lang}.png')
+    c.eq(look('<b>x</b> {n} $&'), [], 'a hostile text found nowhere', what='hostile')
+    c.eq((status(), c.count('[data-found] *')), (said(none, q='<b>x</b> {n} $&', n=6), 0), 'is said as it was typed: no tag, nothing replaced', what='hostile said')
+    look('x' * 80)
+    c.eq(status(), said(none, q='x' * 60, n=6), 'the words said are bounded at 60 signs', what='bounded')
+    c.eq(look(''), ALL, 'an empty search: every line again', what='empty')
+    c.eq(status(), '', 'and no sentence', what='empty sentence')
+    c.eq(tablabel(), norm(tab.replace('{n}', '5')), 'the count of the tab never moved', what='count after')
+    # the search is kept by a gesture on a found line, and by a redraw under the cursor
+    c.page.fill(field, 'beta')
+    c.js("() => { const f = document.querySelector('[data-find]'); f.focus(); f.setSelectionRange(1, 3) }")
+    c.js("() => document.querySelector('[data-rtake=\"Q-0912\"]').click()")
+    c.until("document.querySelector('[data-q=Q-0912]')?.dataset.reader === 'taken'", what='the gesture on the found line')
+    c.eq(c.js("(() => { const f = document.querySelector('[data-find]'); return [document.activeElement === f, f.value, f.selectionStart, f.selectionEnd] })()"), [True, 'beta', 1, 3], 'a redraw keeps the text, the focus and the cursor of the search', what='redraw')
+    c.eq((ids(), status(), tablabel()), (['Q-0912'], said(one, n=1, of=6), norm(tab.replace('{n}', '5'))), 'the found line stays, the search stays, the count of the tab stays', what='gesture')
+    # nothing is kept, sent or written in the address
+    c.eq(c.js("location.hash"), '#recette', 'nothing in the address', what='address')
+    c.ok(not [u for u in seen if 'zorglub' in u or 'beta' in u or 'virgule' in u], seen[-3:], 'nothing sent', what='sent')
+    c.ok('virgule' not in json.dumps(c.doc('device/recette.json') or {}) and 'beta' not in json.dumps(c.doc('device/recette.json') or {}), c.doc('device/recette.json'), 'nothing kept', what='kept')
+    # a change of tab clears the search
+    c.tap('[data-tabs] [data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions]')", what='the points')
+    c.tap('[data-tabs] [data-tab=readers]')
+    c.until("!!document.querySelector('[data-readers] li[data-q]')", what='the remarks again')
+    c.eq((c.js("document.querySelector('[data-find]').value"), ids(), status()), ('', ALL, ''), 'a change of tab clears the search', what='tab change')
+    c.check_errors()
+
+
+@case('A441', 'The Recette, « À trancher »: the same search field (SOG-0829): the question, its context, the answers offered, the identifier shown (a card number or a question number) are searched, never the state or the answer given; « n points sur m »; the sentence when none; the order and the count of the tab stay; a draft in a hidden card is kept; a change of tab clears the search', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule="the user, 4 Dec 2026: « je n'ai pas de moyen de retrouver tes questions à partir de leur numéro »; the ergonomist (SOG-0829): the same field in the two lists, the identifier shown is searched, never the state or the answer")
+def a441(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    label = ['Chercher dans les points à trancher', 'Search the points to decide', 'In den zu entscheidenden Punkten suchen', 'Buscar en los puntos por decidir'][i]
+    many = ['{n} points sur {of}', '{n} points of {of}', '{n} Punkte von {of}', '{n} puntos de {of}'][i]
+    one = ['{n} point sur {of}', '{n} point of {of}', '{n} Punkt von {of}', '{n} punto de {of}'][i]
+    none = ['Aucun point à trancher ne contient « {q} » ({n} cherchés).', 'No point to decide contains “{q}” ({n} searched).', 'Kein zu entscheidender Punkt enthält „{q}“ ({n} durchsucht).', 'Ningún punto por decidir contiene «{q}» ({n} buscados).'][i]
+    tab = ['À trancher ({n})', 'To decide ({n})', 'Zu entscheiden ({n})', 'Por decidir ({n})'][i]
+    _a440_open(c, 'decisions')
+    field, ALL = '[data-find]', ['Q-0921', 'Q-0922', 'Q-0924', 'Q-0923']
+    ids = lambda: c.js("[...document.querySelectorAll('[data-decisions] li[data-q]')].map(l => l.dataset.q)")
+    status = lambda: norm(c.text('[data-found]') or '')
+    said = lambda s, **v: norm(s.format(**v))
+    tablabel = lambda: norm(c.text('[data-tabs] [data-tab=decisions]'))
+
+    def look(q):
+        c.page.fill(field, q)
+        return ids()
+    c.eq(ids(), ALL, 'the four points, the unanswered first', what='lines')
+    c.eq(c.js(_A440_FIELD), ['search', 200, label, label, 'off', 'off', False, 'off', 'f-sg-q', ''], 'the same field', what='field')
+    if c.width <= 400:
+        g = c.js(_A440_FITS)
+        c.ok(g['text'] <= g['room'] + 0.5 and g['h'] >= 43.5 and g['w'] <= g['edge'], g, 'the whole sentence of the field is readable at 390', what='field fits')
+    c.eq(tablabel(), norm(tab.replace('{n}', '3')), 'the tab counts the points without an answer', what='count')
+    c.eq(look('sog 829'), ['Q-0921'], 'a card number, as it is shown on the card', what='card number')
+    c.eq(status(), said(one, n=1, of=4), 'the state line', what='state line')
+    c.shot(f'A441_found_{c.width}_{c.lang}.png')
+    c.eq((look('Q-0922'), look('q 921')), (['Q-0922'], ['Q-0921']), 'a question number, shown on the card, or small under the card number', what='question number')
+    c.eq(look('oui'), ['Q-0921', 'Q-0924', 'Q-0923'], 'several points found, in the order of the list', what='several')
+    c.eq(status(), said(many, n=3, of=4), 'the state line in the plural', what='state plural')
+    c.eq(look('ordre chemins'), ['Q-0922'], 'two words of the question, out of order', what='question')
+    c.eq(look('accents ignores'), ['Q-0921'], 'the words of the context, without accents', what='context')
+    c.eq(look('PLUS court'), ['Q-0922'], 'the words of an answer offered', what='option')
+    c.eq(look(['maintenance', 'maintenance', 'Wartung', 'Mantenimiento'][i]), ['Q-0921'], 'the application shown on the card', what='application')
+    c.eq(look('hostile'), ['Q-0924'], 'a hostile question is found as text', what='hostile')
+    c.ok(c.count('[data-decisions] img') == 0 and c.js('window.__pwn === undefined'), 'img', 'and stays text', what='hostile text')
+    c.eq(look('zorglub'), [], 'the answer given is not searched', what='answer')
+    c.eq(status(), said(none, q='zorglub', n=4), 'the sentence, with the number of points searched', what='none sentence')
+    c.eq(look('efface recherche'), ['Q-0923'], 'but the question of an answered point is', what='answered question')
+    c.eq(look('ave'), [], 'a typed word BEGINS a word of the line', what='begins')
+    c.eq(look(''), ALL, 'an empty search: every point again, in the same order', what='empty')
+    c.eq(tablabel(), norm(tab.replace('{n}', '3')), 'the count of the tab never moved', what='count after')
+    # a draft written in a card the search hides is still there when the search is cleared
+    c.page.fill('[data-q=Q-0922] textarea[data-dtext]', 'brouillon inventé')
+    c.eq(look('efface'), ['Q-0923'], 'the card with the draft is hidden', what='hidden')
+    c.eq((look(''), c.js("document.querySelector('[data-q=Q-0922] textarea[data-dtext]').value")), (ALL, 'brouillon inventé'), 'and its draft is kept', what='draft')
+    c.page.fill(field, 'ordre')
+    c.page.check('[data-q=Q-0922] input[value="0"]')
+    c.js("() => { const f = document.querySelector('[data-find]'); f.focus(); f.setSelectionRange(2, 4) }")
+    c.js("() => document.querySelector('[data-dok=\"Q-0922\"]').click()")
+    c.until("document.querySelector('[data-q=Q-0922]')?.dataset.state === 'answered'", what='the answer to the found point')
+    c.eq((c.js("(() => { const f = document.querySelector('[data-find]'); return [document.activeElement === f, f.value, f.selectionStart, f.selectionEnd] })()"), ids(), status()), ([True, 'ordre', 2, 4], ['Q-0922'], said(one, n=1, of=4)), 'an answer to a found point keeps the search, its focus and its cursor', what='answer kept')
+    c.tap('[data-tabs] [data-tab=readers]')
+    c.until("!!document.querySelector('[data-readers] li[data-q]')", what='the remarks')
+    c.tap('[data-tabs] [data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions]')", what='the points again')
+    c.eq((c.js("document.querySelector('[data-find]').value"), len(ids()), status()), ('', 4, ''), 'a change of tab clears the search', what='tab change')
+    c.check_errors()
