@@ -266,6 +266,47 @@
   T.rTaken = ['Pris en compte', 'Taken into account', 'Berücksichtigt', 'Tenido en cuenta'];
   T.rDone = ['Relivré', 'Delivered again', 'Neu geliefert', 'Entregado de nuevo'];
   T.rGestures = ['État de la remarque', 'State of the remark', 'Stand der Anmerkung', 'Estado de la observación'];
+  // ---- chercher dans « À trancher » et « Lecteurs à corriger » (SOG-0829, l'utilisateur, 6 déc. 2026) : le champ de « Mes signalements » ; chaque mot tapé commence un mot de la ligne, l'ordre est libre ; on cherche dans ce que la ligne
+  // montre et qu'un geste ne change pas, jamais dans l'état ni la réponse ; une seule ligne d'état (role status) dit « 3 remarques sur 14 », ou qu'aucune ne contient les mots tapés
+  T.fRLabel = ['Chercher dans les remarques', 'Search the remarks', 'In den Anmerkungen suchen', 'Buscar en las observaciones'];
+  T.fRMany = ['{n} remarques sur {of}', '{n} remarks of {of}', '{n} Anmerkungen von {of}', '{n} observaciones de {of}'];
+  T.fROne = ['{n} remarque sur {of}', '{n} remark of {of}', '{n} Anmerkung von {of}', '{n} observación de {of}'];
+  T.fRNone = ['Aucune remarque ne contient « {q} » ({n} cherchées).', 'No remark contains “{q}” ({n} searched).',
+    'Keine Anmerkung enthält „{q}“ ({n} durchsucht).',
+    'Ninguna observación contiene «{q}» ({n} buscadas).'
+  ];
+  T.fRNoneOne = ['Aucune remarque ne contient « {q} » ({n} cherchée).', 'No remark contains “{q}” ({n} searched).',
+    'Keine Anmerkung enthält „{q}“ ({n} durchsucht).',
+    'Ninguna observación contiene «{q}» ({n} buscada).'
+  ];
+  T.fDLabel = ['Chercher dans les points à trancher', 'Search the points to decide', 'In den zu entscheidenden Punkten suchen',
+    'Buscar en los puntos por decidir'
+  ];
+  T.fDMany = ['{n} points sur {of}', '{n} points of {of}', '{n} Punkte von {of}', '{n} puntos de {of}'];
+  T.fDOne = ['{n} point sur {of}', '{n} point of {of}', '{n} Punkt von {of}', '{n} punto de {of}'];
+  T.fDNone = ['Aucun point à trancher ne contient « {q} » ({n} cherchés).', 'No point to decide contains “{q}” ({n} searched).',
+    'Kein zu entscheidender Punkt enthält „{q}“ ({n} durchsucht).', 'Ningún punto por decidir contiene «{q}» ({n} buscados).'
+  ];
+  T.fDNoneOne = ['Aucun point à trancher ne contient « {q} » ({n} cherché).', 'No point to decide contains “{q}” ({n} searched).',
+    'Kein zu entscheidender Punkt enthält „{q}“ ({n} durchsucht).', 'Ningún punto por decidir contiene «{q}» ({n} buscado).'
+  ];
+  /** Les mots de la recherche de chaque onglet de liste. */
+  const FIND = {
+    readers: {
+      label: T.fRLabel,
+      many: T.fRMany,
+      one: T.fROne,
+      none: T.fRNone,
+      noneOne: T.fRNoneOne
+    },
+    decisions: {
+      label: T.fDLabel,
+      many: T.fDMany,
+      one: T.fDOne,
+      none: T.fDNone,
+      noneOne: T.fDNoneOne
+    }
+  };
   // ---- les chemins de test (frame/lib/recette_paths.js ; décision de l'ergonome, Q4 du 21 nov. 2026) : quelques parcours qui valident beaucoup de fiches d'un coup, avant les essais isolés
   T.pathsTitle = ['Chemins de test', 'Test paths', 'Testpfade', 'Rutas de prueba'];
   T.majorsTitle = ['À voir en premier', 'To see first', 'Zuerst ansehen', 'Para ver primero'];
@@ -330,7 +371,8 @@
   // la bibliothèque est chargée au début de l'écran
   let R = null,
     TM = null,
-    PA = null;
+    PA = null,
+    SW = null; // frame/lib/search_words.js : les mots d'une recherche et son champ (SOG-0829)
   const histItem = v => R.histItem(v);
   const histOf = h => R.histOf(h);
   const entryOf = v => R.entryOf(v);
@@ -501,6 +543,7 @@
       t
     } = c;
     R ||= await import(new URL('frame/lib/recette_verdicts.js', c.root).href);
+    SW ||= await import(new URL('frame/lib/search_words.js', c.root).href);
     TM ||= await import(new URL('frame/lib/time.js', c.root).href).catch(() => null);
     PA ||= await import(new URL('frame/lib/recette_paths.js', c.root).href).catch(() =>
       null); // sans elle : pas de chemins, la liste d'avant
@@ -550,6 +593,7 @@
       need: '',
       // l'onglet « À trancher » (SOG-0241)
       tab: savedD.tab,
+      rq: '', // SOG-0829 : la recherche tapée dans l'onglet ; le temps de l'écran, effacée au changement d'onglet
       dlocal: savedD.dpending,
       dunsent: new Set(savedD.dunsent),
       dfile: {},
@@ -934,19 +978,60 @@
         <div class="f-rm-bar" role="group" aria-label="${esc(t(T.rGestures))}">${gesture(0, T.rTaken, 'take')}${gesture(1, T.rDone, 'done')}</div></li>`;
     };
     const ask = (line, values) => `<p data-ask><b>${esc(t(line, values))}</b></p>`;
-    const readersPanel = () => `${keptBanner(readers)}${ask(T.askReaders, { a: t(T.rTaken), b: t(T.rDone) })}<p class="f-muted" data-how>${esc(t(T.rHow))}</p><ul class="f-rc-list" data-readers>${readers.map(readerItem).join('')}</ul>`;
-    const decisionsPanel = () => {
-      const sorted = [...questions].sort((a, b) => (answerNow(a) ? 1 : 0) - (answerNow(b) ? 1 : 0) || (b.since || '').localeCompare(a
+    // ---- SOG-0829 : chercher dans « À trancher » et « Lecteurs à corriger » (le champ de « Mes signalements », frame/lib/search_words.js) ; le texte tapé est celui de l'écran : ni gardé, ni envoyé, ni dans l'adresse
+    /** Ce que la ligne MONTRE et qu'un geste ne change pas (jamais l'état ni la réponse) : l'identifiant et l'application d'un point, la question, son contexte, ses réponses proposées ; le fichier, la remarque, « Attendu » et « Bloque »
+     *  d'un lecteur. Le numéro d'une remarque n'est pas montré : il ne la trouve que tapé en entier (le troisième argument de findIn). */
+    const seenOf = {
+      decisions: q => [q.fiche || q.id, q.fiche ? q.id : '', q.app ? appName(q.app) : '', q.question, q.context, ...q.options].join(
+        ' '),
+      readers: r => [r.file, r.question, r.closes && t(T.rClosedBy).replace('{x}', () => r.closes), r.blocks && t(T.rBlocks).replace(
+        '{x}', () => r.blocks)].filter(Boolean).join(' ')
+    };
+    /** Les lignes d'un onglet qui répondent à la recherche tapée (l'ordre et la liste de l'onglet ne changent pas). */
+    const found = (kind, list) => ui.rq.trim() ? list.filter(x => SW.findIn(ui.rq, seenOf[kind](x), kind === 'readers' ? x.id : '')) :
+      list;
+    /** La ligne d'état : combien de lignes sur combien, ou que rien ne contient les mots tapés ; vide sans recherche. */
+    const foundLine = (kind, shown, total) => !ui.rq.trim() ? '' : t(shown ? FIND[kind][shown === 1 ? 'one' : 'many'] : FIND[kind][
+      total === 1 ? 'noneOne' : 'none'
+    ], {
+      n: shown || total,
+      of: total,
+      q: text(ui.rq, 60)
+    });
+    const findBar = (kind, total, shown) => `${SW.searchField({ attr: 'data-find', label: t(FIND[kind].label), value: ui.rq })}<p class="f-muted f-rc-found" data-found role="status">${esc(foundLine(kind, shown, total))}</p>`;
+    const sortedQuestions = () => [...questions].sort((a, b) => (answerNow(a) ? 1 : 0) - (answerNow(b) ? 1 : 0) || (b.since || '')
+      .localeCompare(a
         .since || '') || a.id.localeCompare(b.id));
-      return `${keptBanner(questions)}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `<ul class="f-rc-list" data-decisions>${sorted.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
+    const readersPanel = () => `${keptBanner(readers)}${ask(T.askReaders, { a: t(T.rTaken), b: t(T.rDone) })}<p class="f-muted" data-how>${esc(t(T.rHow))}</p>${findBar('readers', readers.length, found('readers', readers).length)}<ul class="f-rc-list" data-readers>${found('readers', readers).map(readerItem).join('')}</ul>`;
+    const decisionsPanel = () => {
+      const sorted = sortedQuestions(),
+        shown = found('decisions', sorted);
+      return `${keptBanner(questions)}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `${findBar('decisions', sorted.length, shown.length)}<ul class="f-rc-list" data-decisions>${shown.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
+    };
+    /** Une frappe dans le champ : seules la liste et la ligne d'état se redessinent (le champ, son focus et son curseur ne bougent pas) ; une écriture seulement si la valeur change. */
+    const paintFind = () => {
+      const kind = tabNow(),
+        list = kind === 'readers' ? readers : kind === 'decisions' ? sortedQuestions() : null,
+        ul = list && view.querySelector(kind === 'readers' ? '[data-readers]' : '[data-decisions]'),
+        line = view.querySelector('[data-found]');
+      if (!ul || !line) return;
+      const shown = found(kind, list),
+        msg = foundLine(kind, shown.length, list.length);
+      if ([...ul.children].map(li => li.dataset.q).join() !== shown.map(x => x.id).join()) {
+        ul.innerHTML = shown.map(kind === 'readers' ? readerItem : decisionItem).join('');
+        fitAll(ul);
+      }
+      if (line.textContent !== msg) line.textContent = msg;
     };
     const draw = focus => {
       // un redessin (réponse du lanceur, retour du lanceur…) ne coupe pas la frappe : le champ où l'on écrit reprend le focus et la position du curseur (SOG-0241)
       const ae = document.activeElement,
-        typing = ae && view.contains(ae) && ae.tagName === 'TEXTAREA' ? {
-          sel: ae.hasAttribute('data-dtext') ? 'data-dtext' : ae.hasAttribute('data-comment') ? 'data-comment' : ae.hasAttribute(
+        typing = ae && view.contains(ae) && (ae.tagName === 'TEXTAREA' || ae.matches('input[data-find]')) ? {
+          sel: ae.hasAttribute('data-find') ? 'data-find' : ae.hasAttribute('data-dtext') ? 'data-dtext' : ae.hasAttribute(
+            'data-comment') ? 'data-comment' : ae.hasAttribute(
             'data-step-comment') ? 'data-step-comment' : '',
-          id: ae.getAttribute('data-dtext') ?? ae.getAttribute('data-comment') ?? ae.getAttribute('data-step-comment'),
+          id: ae.getAttribute('data-find') ?? ae.getAttribute('data-dtext') ?? ae.getAttribute('data-comment') ?? ae.getAttribute(
+            'data-step-comment'),
           from: ae.selectionStart,
           to: ae.selectionEnd
         } : null;
@@ -977,7 +1062,7 @@
       fitAll(view);
       if (focus) view.querySelector(focus)?.focus();
       else if (typing?.sel) {
-        const ta = view.querySelector(`textarea[${typing.sel}="${CSS.escape(typing.id)}"]`);
+        const ta = view.querySelector(`:is(textarea, input)[${typing.sel}="${CSS.escape(typing.id)}"]`);
         if (ta) {
           ta.focus();
           ta.setSelectionRange(typing.from, typing.to);
@@ -1415,6 +1500,7 @@
       if (!b || !view.contains(b)) return void(ui.lastGesture = '');
       if (b.dataset.tab) {
         ui.tab = TABS.includes(b.dataset.tab) ? b.dataset.tab : 'tests';
+        ui.rq = ''; // rien ne survit au changement d'onglet (SOG-0829)
         saveStore(c, {
           tab: ui.tab
         });
@@ -1519,6 +1605,11 @@
       }
     };
     view.oninput = e => {
+      const fq = e.target.closest?.('input[data-find]');
+      if (fq) {
+        ui.rq = fq.value.slice(0, 200);
+        return paintFind();
+      }
       const dt = e.target.closest?.('textarea[data-dtext]');
       if (dt && QID.test(dt.dataset.dtext)) {
         ui.ddraft[dt.dataset.dtext] = {

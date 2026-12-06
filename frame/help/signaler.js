@@ -612,57 +612,16 @@
   });
 
   // ---------------------------------------------------------------- « Mes signalements » : recherche, états, lignes (SOG-0410)
-  /** Le texte plié pour chercher : sans accents (NFKD sans les marques combinantes), en minuscules. */
-  const fold = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const WORD = /[\p{L}\p{N}]/u;
-  /** Les mots d'une recherche : pliés, coupés sur ce qui n'est ni lettre ni chiffre, 8 au plus, 60 signes chacun (les bornes du verbe signalement/lister). */
-  const wordsOf = q => [...new Set(fold(String(q || '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => w.slice(0, 60)))].slice(0, 8);
-  /** Le texte plié et, pour chaque signe plié, la plage du signe d'origine : les mots trouvés se marquent sur le texte d'origine, par indices. */
-  const folded = s => {
-    let out = '',
-      i = 0;
-    const map = [];
-    for (const ch of s) {
-      const f = fold(ch);
-      for (let k = 0; k < f.length; k++) map.push([i, i + ch.length]);
-      out += f;
-      i += ch.length;
-    }
-    return {
-      out,
-      map
-    };
-  };
-  /** Les plages [début, fin[ du texte d'origine où un mot commence un mot du texte (fusionnées, triées). */
-  const spans = (s, words) => {
-    const {
-      out,
-      map
-    } = folded(s), got = [];
-    for (const w of words)
-      for (let p = out.indexOf(w); p >= 0; p = out.indexOf(w, p + 1))
-        if (p === 0 || !WORD.test(out[p - 1])) got.push([map[p][0], map[p + w.length - 1][1], w]);
-    got.sort((a, b) => a[0] - b[0]);
-    const merged = [];
-    for (const g of got) {
-      const last = merged[merged.length - 1];
-      if (last && g[0] <= last[1]) last[1] = Math.max(last[1], g[1]);
-      else merged.push([g[0], g[1]]);
-    }
-    return {
-      merged,
-      words: new Set(got.map(g => g[2]))
-    };
-  };
-  /** Chaque mot commence un mot du texte (la règle du verbe signalement/lister, appliquée ici aux signalements de l'appareil et aux fiches). */
-  const hits = (s, words) => !words.length || spans(s, words).words.size === words.length;
+  // le pli du texte, les mots, la règle « chaque mot commence un mot du texte » et le champ viennent de frame/lib/search_words.js (SOG-0829 : la page recette cherche de la même façon) ;
+  // importée au montage de l'écran ; le surlignage (marks) reste ici
+  let SW = null;
   /** Le texte échappé, les mots trouvés entourés de <mark> : la marque est posée par indices sur le texte échappé morceau par morceau, jamais tirée du texte. */
   const marks = (s, words) => {
     s = String(s || '');
     if (!words.length) return esc(s);
     let html = '',
       at = 0;
-    for (const [a, b] of spans(s, words).merged) {
+    for (const [a, b] of SW.spans(s, words).merged) {
       html += `${esc(s.slice(at, a))}<mark>${esc(s.slice(a, b))}</mark>`;
       at = b;
     }
@@ -671,7 +630,7 @@
   /** Un extrait de 240 signes autour du premier mot trouvé (ou le début) : la même forme que l'`excerpt` du verbe, pour les signalements de l'appareil. */
   const excerptOf = (s, words) => {
     s = String(s || '').replace(/\s+/g, ' ').trim();
-    const first = words.length ? spans(s, words).merged[0]?.[0] ?? 0 : 0,
+    const first = words.length ? SW.spans(s, words).merged[0]?.[0] ?? 0 : 0,
       from = Math.max(0, first - 80);
     return `${from ? '…' : ''}${s.slice(from, from + 240)}${from + 240 < s.length ? '…' : ''}`;
   };
@@ -898,6 +857,11 @@
       return sheet(view, c, sig, mount);
     }
     const K = tools(c);
+    SW ||= await import(new URL('frame/lib/search_words.js', c.root).href);
+    const {
+      wordsOf,
+      hits
+    } = SW;
     const st = await readStore(c);
     if (mount.signal.aborted) return; // un montage plus récent a pris la place pendant la lecture
     const ui = {
@@ -958,7 +922,7 @@
         <div class="f-row"><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
       </form>
       <div data-note role="status"></div>
-      <h2>${esc(t(T.mine))}</h2><input type="search" class="f-sg-q" data-q maxlength="200" autocomplete="off" spellcheck="false" aria-label="${esc(t(T.searchMine))}" placeholder="${esc(t(T.searchMine))}"><div data-mine></div>
+      <h2>${esc(t(T.mine))}</h2>${SW.searchField({ attr: 'data-q', label: t(T.searchMine) })}<div data-mine></div>
       <section data-pilots hidden></section>`;
     const $ = s => view.querySelector(s);
     const fitText = () => {
