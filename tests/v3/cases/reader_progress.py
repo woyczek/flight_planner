@@ -264,3 +264,166 @@ def k1250(c):
     c.eq(([x['state'] for x in am], [x['referenced'] for x in am]), (['to-do', 'to-do'], [False, False]), 'Armenia, read by a reader of procedures only: known, both layers « to do »', what='another type')
     only = P.derive_spaces(space_register.READERS, 'airspace', {}, others=('qq',))
     c.eq((only['qq']['state'], only['ca']['state'], 'zz' in only), ('to-do', 'to-do', False), 'invented: a State of another reader is known; a State that nothing knows has no line', what='invented')
+
+
+@case('K1433', 'VAC reader, SOG-0836: the reporting points of a VAC chart are read from the text of an INVENTED page (`vfr_core.extract_document`) — code before or after its coordinates, nothing without the heading, nothing from an impossible latitude or minute, a conflicting duplicate kept once and said',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0836 (the ergonomist, 6 Dec 2026): a reader reads a type when a case of the repository proves it on invented data; the tests of tools/report-vfr/tests_vfr.py need pypdf and are played here on the same invented text, without the library')
+def k1433(c):
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    import importlib
+    core = importlib.import_module('vfr_core')
+    head = 'Points de compte rendu\n'
+    read = lambda text: core.extract_document('LFZZ', [{'pdfPage': 1, 'text': text}], {})
+    pts = lambda ad: {p['code']: [round(x, 6) for x in p['coordinates']] for p in ad['points']}
+    two = read(head + 'E1 45\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\nTour 48\u00b053\u201955\u201dN - 002\u00b033\u201926\u201dEE2\n')
+    c.eq(pts(two), {'E1': [-0.2525, 45.650833], 'E2': [2.557222, 48.898611]}, 'a code before its coordinates (E1) and a code after them (E2): longitude first, west negative, degrees, minutes, seconds exact', what='two points')
+    c.eq((pts(read('E1 45\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\n')), pts(read(head + 'E1 95\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\n')), pts(read(head + 'E1 45\u00b069\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\n')), pts(read(''))),
+         ({}, {}, {}, {}), 'no heading, a latitude above 90, a minute above 59 and an empty page give no point: nothing is guessed', what='refused')
+    dup = read(head + 'E1 45\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\nE1 46\u00b039\u201903\u2019\u2019N - 001\u00b015\u201909\u2019\u2019W Autre\n')
+    same = read(head + 'E1 45\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\nE1 45\u00b039\u201903\u2019\u2019N - 000\u00b015\u201909\u2019\u2019W Carrefour\n')
+    c.eq((pts(dup), len(dup['pointConflicts']), pts(same), len(same['pointConflicts'])), ({'E1': [-0.2525, 45.650833]}, 1, {'E1': [-0.2525, 45.650833]}, 0),
+         'a code printed twice with two positions is kept once and the conflict is said; the same position twice is one point and no conflict', what='duplicates')
+
+
+@case('K1434', 'Reader progress, SOG-0836: the layers « Ground », « VAC » and « VACH » from the register of the official readers — a State has a line only when the register names it; a proved sort is a case that exists; the COMMITTED layers say Ground started for France, the United Kingdom, Ireland and Sweden, VAC and VACH started for France',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0836 (the ergonomist, 6 Dec 2026): « un lecteur avec un cas du dépôt donne commencé ; aucun à écrire sans preuve ; un État qui ne publie pas ce type ne l\'a pas dans son entrée » — the evidence is a case on invented data, never a measure on the workstation')
+def k1434(c):
+    _tools()
+    import chart_register as R
+    from aip import progress as P
+    ids = set()
+    for path in sorted((ROOT / 'tests' / 'v3' / 'cases').glob('*.py')):
+        ids |= set(re.findall(r"^@case\('(\w+)'", path.read_text(encoding='utf-8'), re.M))
+    allowed = {k: R.OWED[k] + R.COUNTED[k] for k in R.TYPES}
+    entries = [(k, e) for k in R.TYPES for e in R.READERS[k]]
+    c.eq(([(k, e['id'], s, v) for k, e in entries for s, v in e['proofs'].items() if v not in ids], [(k, e['id'], s) for k, e in entries for s in e['proofs'] if s not in allowed[k]], sorted(R.READERS)), ([], [], sorted(R.TYPES)),
+         'every proof is a case of the repository, every sort is of its type, the register has the three types', what='proofs')
+    reg = {'ground': ({'id': 'a', 'zones': ('xa',), 'reader': 'r', 'publisher': 'A', 'proofs': {'NAMES': 'K0', 'POS': 'K0', 'GEOM': 'K0'}}, {'id': 'b', 'zones': ('xb',), 'reader': 'r', 'publisher': 'B', 'proofs': {'ANCHOR': 'K0'}},
+                         {'id': 'c', 'zones': ('xc',), 'reader': 'r', 'publisher': 'C', 'proofs': {'NAMES': 'K0', 'OTHER': 'K0', 'POS': 7}}, {'id': 'd', 'zones': ('xc',), 'reader': 'r2', 'publisher': 'C', 'proofs': {'POS': 'K0'}},
+                         {'id': 'e', 'zones': ('xd',), 'reader': None, 'publisher': 'E', 'proofs': {}}, {'id': 'junk', 'zones': 7, 'proofs': []}, 'junk')}
+    g = P.derive_charts(reg['ground'], 'ground')
+    brief = lambda r: (r['state'], r['cause'], r['done'], r['n'], r['read'], r['unread'])
+    c.eq((brief(g['xa']), brief(g['xb']), brief(g['xc'])), (('up-to-date', 'all-read', 3, 3, ['NAMES', 'POS', 'GEOM'], []), ('to-resume', 'kinds-unread', 1, 4, ['ANCHOR'], ['NAMES', 'POS', 'GEOM']), ('to-resume', 'kinds-unread', 2, 3, ['NAMES', 'POS'], ['GEOM'])),
+         'every owed sort proved: up to date; a counted sort alone leaves the owed ones to read; two readers of one State add their proofs; a sort of another type or a proof that is not a case name counts for nothing', what='sorts')
+    c.eq((brief(g['xd']), g['xd']['reads'], g['xa']['reads'], sorted(g), P.derive_charts(None, 'vac'), P.derive_charts(reg['ground'], 'vac')['xd']['n']), (('to-do', 'reader-to-write', 0, 3, [], ['NAMES', 'POS', 'GEOM']), None, 'sorts', ['xa', 'xb', 'xc', 'xd'], {}, 3),
+         'an entry DECLARED without proof is « to do »; a State the register does not name has no line (nothing from a junk entry); no register, no line', what='lines')
+    table = json.loads((ROOT / 'frame' / 'aerodb' / 'reader_progress.json').read_text(encoding='utf-8'))
+    got = {t: {z: (r['state'], r['cause'], r['done'], r['n'], r['read']) for z, r in table[t]['states'].items()} for t in R.TYPES}
+    c.eq(got, {'ground': {'fr': ('to-resume', 'kinds-unread', 1, 3, ['NAMES']), 'gb': ('to-resume', 'kinds-unread', 2, 3, ['NAMES', 'POS']), 'ie': ('to-resume', 'kinds-unread', 1, 3, ['NAMES']), 'se': ('to-resume', 'kinds-unread', 1, 4, ['ANCHOR'])},
+               'vac': {'fr': ('to-resume', 'kinds-unread', 2, 4, ['POINTS', 'INVENT'])}, 'vach': {'fr': ('to-resume', 'kinds-unread', 2, 4, ['POINTS', 'INVENT'])}},
+         'the committed layers: Ground started for FR, GB, IE and SE (no State finished: nowhere is the geometry of the ground read); VAC started for France (the points, the inventory); VACH started for France (the points of a heliport chart read on an invented page, the inventory); no other State has a line', what='committed')
+    c.eq(({t: table[t]['sections'] for t in R.TYPES}, table['schema']), ({'ground': ['NAMES', 'POS', 'GEOM', 'ANCHOR'], 'vac': ['POINTS', 'SEQ', 'TRACES', 'INVENT'], 'vach': ['POINTS', 'SEQ', 'TRACES', 'INVENT']}, 1), 'the closed lists of sorts of the three layers', what='sections')
+
+
+def _ground_page(icao, designators=('A', 'K1'), aprons=('AIRE NORD', 'AIRE SUD')):
+    """An INVENTED page on the model of the semantic markup of the eAIP (spans `SD` and `sdParams` TTWY / TAPRON of AD 2.8; a holding position in the prose of AD 2.9) with an effective date in its head: nothing here is a real page of the SIA."""
+    sd = lambda value, params, n: f'<span class="SD" id="ID_{n}">{value}</span><span class="sdParams" style="display: none;">{params}</span>'
+    body = ''.join(f'<p>{sd(name, f"TAPRON;TXT_NAME;{100 + i}", 10 + i)}</p>' for i, name in enumerate(aprons)) + ''.join(f'<p>{sd(d, f"TTWY;TXT_DESIG;{200 + i}", 20 + i)}</p>' for i, d in enumerate(designators))
+    return (f'<html><head><meta name="EM.effectiveDateStart" content="2026-11-26"/></head><body><div id="{icao}-AD-2.8"><h4>{icao} AD 2.8 APRONS, TAXIWAYS</h4>{body}<p>{sd("NIL", "TTWY;TXT_DESIG;299", 30)}</p></div>'
+            f'<div id="{icao}-AD-2.9"><p>{sd("Z9", "TTWY;TXT_DESIG;298", 31)}</p><p>Holding position K1 is marked.</p></div></body></html>')
+
+
+@case('K1435', 'Ground, France, SOG-0836: the names of the aprons, taxiways and holding positions are read from an INVENTED page FR-AD-2.LFZA-fr-FR.html on the semantic markup of the eAIP (TTWY / TAPRON), by `read()` and by the `FR-AD-2.*-fr-FR.html` pattern of `build` — no position, no geometry, a NIL and a field of another section ignored, a changed page refuses the batch',
+      'K', static=True, tags=('procedure-readers', 'aip-ground', 'source-atlas'),
+      rule='SOG-0836 (the ergonomist, 6 Dec 2026: « un lecteur avec un cas du dépôt → commencé »): the page is INVENTED on the semantic markup of the eAIP, in the form that K618 and K619 prove for the UK and Ireland; it is not a real page of the SIA (the repository has none of AD 2.8), so the case proves this markup read under the French pattern, not the SIA\'s own pages')
+def k1435(c):
+    _tools()
+    import hashlib
+    import aip_ground_names as G
+    page = _ground_page('LFZA')
+    doc = G.read(page, 'LFZA')
+    c.eq([(f['kind'], f['name'], f['native_id'], f['section']) for f in doc['items']],
+         [('apron', 'AIRE NORD', 'TAPRON;TXT_NAME;100', 'AD 2.8'), ('apron', 'AIRE SUD', 'TAPRON;TXT_NAME;101', 'AD 2.8'), ('twy', 'A', 'TTWY;TXT_DESIG;200', 'AD 2.8'), ('twy', 'K1', 'TTWY;TXT_DESIG;201', 'AD 2.8'), ('hold', 'K1', None, 'AD 2.9')],
+         'the printed names with their native identities; « NIL » and a taxiway field of AD 2.9 are not read; a holding position is named only by the prose of AD 2.9', what='names')
+    c.ok(all(f['position'] is None and f['geometry'] is None for f in doc['items']) and doc['installed'] is False, str(doc), 'names alone are never placed on the map')
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / 'work').mkdir()
+        file = root / 'work' / 'FR-AD-2.LFZA-fr-FR.html'
+        file.write_text(page, encoding='utf-8')
+        manifest = {'files': {'work/FR-AD-2.LFZA-fr-FR.html': {'sha256': hashlib.sha256(file.read_bytes()).hexdigest()}, 'work/FR-AD-2.LFZB-fr-FR.html': {'sha256': 'x'}}}
+        (root / 'inputs-manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+        report = G.build(root, root / 'out')
+        out = json.loads((root / 'out' / 'France' / 'LFZA.json').read_text(encoding='utf-8'))
+        c.eq((report['countries']['France'], report['airports']['LFZA']['country'], out['source']['cycle'], out['source']['authority'], sorted(p.name for p in (root / 'out').iterdir())),
+             ({'ad_inputs': 1, 'facts': {'apron': 2, 'twy': 2, 'hold': 1}}, 'France', '2026-11-26', 'France', ['France', 'report.json']), 'the French pattern finds the page, reads it and writes under France with the cycle of its head; a file that the manifest lists and that is absent is not read', what='build')
+        file.write_text(page + ' ', encoding='utf-8')
+        try:
+            G.build(root, root / 'out2')
+            refused = False
+        except ValueError as e:
+            refused = str(e) == 'changed AIP source: work/FR-AD-2.LFZA-fr-FR.html'
+        c.eq((refused, (root / 'out2').exists()), (True, False), 'a page whose bytes changed since the manifest refuses the batch and writes nothing', what='changed')
+    other = page.replace('LFZA-AD-2.8', 'LFZB-AD-2.8')
+    c.eq([(f['kind'], f['name']) for f in G.read(other, 'LFZA')['items']], [('hold', 'K1')], 'a page whose AD 2.8 is of another aerodrome gives nothing of AD 2.8 for this one (only the holding position of its AD 2.9 remains)', what='section of the aerodrome')
+
+
+@case('K1436', 'VAC and VACH, SOG-0836: the charts of heliports and aerodromes that are dropped are INVENTORIED by name (`AD-2.<code>`, `AD-3.<code>`, `FR-AD-3.<code>-fr-FR`: the chart and its chapters) and the workshop serves the chart and its chapter separately — the two bodies of tools/report-vfr that run on invented data (test_vac_auto, test_vac), replayed here; no reading of a chart',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0836 (the ergonomist, 6 Dec 2026: VACH « commencé » on condition that the tests of tools/report-vfr run on invented data of the repository and a case of tests/v3 plays them): only two of its tests do (the others read the extracts under data/ in their setUpClass), and they prove the inventory and the service, not a reading of a chart')
+def k1436(c):
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    import importlib
+    from types import SimpleNamespace
+    vp, srv = importlib.import_module('vac_parser'), importlib.import_module('vac_server')
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / 'VAC').mkdir()
+        (root / 'VACH').mkdir()
+        for kind, name in [('VAC', 'AD-2.LFAJ'), ('VAC', 'AD-2.SIV_NE'), ('VACH', 'AD-3.LF001'), ('VACH', 'FR-AD-3.FMEH-fr-FR'), ('VACH', 'AD-3.LFWM'), ('VACH', 'FR-AD-3.LFWM-fr-FR'), ('VACH', 'FR-AD-3.0-fr-FR')]:
+            (root / kind / (name + '.pdf')).write_bytes(b'filename inventory fixture')
+        entries = vp.inventory(root)
+        primary = entries['LFWM']['sources']['VACH']
+        c.eq((set(entries), primary['name'], primary['supplements'][0]['name'], sorted(entries['LFAJ']['sources']), sorted(entries['FMEH']['sources'])),
+             ({'LFAJ', 'LF001', 'FMEH', 'LFWM'}, 'AD-3.LFWM.pdf', 'FR-AD-3.LFWM-fr-FR.pdf', ['VAC'], ['VACH']),
+             'a heliport with a local identifier (LF001) and an overseas one (FMEH) is inventoried; a name that is not a code (SIV_NE, 0) is not; when the chart and its chapter coexist the chart stays primary and the chapter is a supplement', what='inventory')
+    with tempfile.TemporaryDirectory() as folder:
+        data = Path(folder)
+        main, extra = data / 'chart.pdf', data / 'chapter.pdf'
+        main.write_bytes(b'map')
+        extra.write_bytes(b'chapter')
+        vp.write(data / 'index.json', {'aerodromes': [{'icao': 'LF001', 'sources': {'VACH': {'file': str(main), 'supplements': [{'file': str(extra)}]}}}]})
+        handler = srv.make_handler(data, 'test-token')
+        got = []
+        for path in ('/source/VACH/LF001', '/source/VACH/LF001/0'):
+            obj = object.__new__(handler)
+            obj.path, obj.headers, obj.server, result = path, {'Host': '127.0.0.1:8766'}, SimpleNamespace(server_port=8766), []
+            obj.response = lambda status, value, *args, result=result: result.append((status, value))
+            obj.do_GET()
+            got.append(result[0])
+        c.eq(got, [(200, b'map'), (200, b'chapter')], 'the chart of the heliport and its chapter are served separately', what='served')
+        obj = object.__new__(handler)
+        c.eq(obj.code('/api/ad/LF001'), 'LF001', 'a local heliport identifier is accepted by the routes of the workshop', what='identifier')
+        c.eq(_raises(obj.code, '/api/ad/../../escape'), True, 'a path that climbs is refused', what='escape')
+
+
+@case('K1437', 'VACH, France, SOG-0836: the reporting points and the specific points of a HELIPORT chart are read from the text of an INVENTED page by `vac_parser.extract_points(…, \'VACH\')` — a code before or after its coordinates, the identifier `<code>:VACH:<point>` kept distinct from a VAC\'s, the page that carries them, nothing without the heading, nothing from an impossible minute, the BMC radial stuck to a code removed',
+      'K', static=True, tags=('source-atlas',),
+      rule='SOG-0836 (the ergonomist, 6 Dec 2026: « un VACH inventé lu par vac_parser, avec un contre-exemple »): the page is INVENTED (text of a heliport chart, no PDF library: `extract_points` reads the text that the bounded child gives), on the form of the reporting-point rows of the VAC; it proves the reading of the POINTS of a VACH, not its traces or its sequences')
+def k1437(c):
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    import importlib
+    vp = importlib.import_module('vac_parser')
+    head = 'VACH LFZH - points de compte rendu\n'
+    row = '45\u00b039\u203203\u2032\u2032N - 000\u00b015\u203209\u2032\u2032W'
+    brief = lambda pts: sorted((p['id'], round(p['coordinates'][0], 6), round(p['coordinates'][1], 6), p['chartKind'], p['pdfPage']) for p in pts)
+    two = vp.extract_points([head + 'HA ' + row + ' Pylone\nTour 48\u00b053\u203255\u201dN - 002\u00b033\u203226\u201dE HB\n'], 'LFZH', 'VACH')
+    c.eq(brief(two), [('LFZH:VACH:HA', -0.2525, 45.650833, 'VACH', 1), ('LFZH:VACH:HB', 2.557222, 48.898611, 'VACH', 1)],
+         'a code before its coordinates (HA) and a code after them (HB): the identifier says VACH, the longitude comes first and the west is negative, the page is kept', what='two points')
+    c.eq(vp.extract_points([head + 'HA ' + row + ' Pylone\n'], 'LFZH', 'VAC')[0]['id'], 'LFZH:VAC:HA', 'the same row on a VAC chart gives the identifier of a VAC: the two kinds stay distinct', what='kinds')
+    c.eq(brief(vp.extract_points(['page one: no heading', 'Specific points\nHC 45\u00b041\u203203\u2032\u2032N - 000\u00b017\u203209\u2032\u2032E z\n'], 'LFZH', 'VACH')), [('LFZH:VACH:HC', 0.285833, 45.684167, 'VACH', 2)],
+         'a heading in English (« Specific points ») on the second page: the point is read and says page 2', what='page 2')
+    c.eq((vp.extract_points(['HA ' + row + ' Pylone\n'], 'LFZH', 'VACH'), vp.extract_points([head + 'HA 45\u00b069\u203203\u2032\u2032N - 000\u00b015\u203209\u2032\u2032W Pylone\n'], 'LFZH', 'VACH'), vp.extract_points([], 'LFZH', 'VACH')),
+         ([], [], []), 'no heading, a minute above 59 and no page give no point: nothing is guessed', what='refused')
+    bmc = vp.extract_points([head + 'BMC ' + row + ' x\nNMNW 45\u00b040\u203203\u2032\u2032N - 000\u00b016\u203209\u2032\u2032W y\n'], 'LFZH', 'VACH')
+    c.eq([p['code'] for p in bmc], ['NW'], 'the label BMC is not a point and a BMC radial stuck to a code (NMNW) is cut off', what='BMC')
+
+
+def _raises(fn, arg):
+    try:
+        fn(arg)
+    except ValueError:
+        return True
+    return False
