@@ -436,8 +436,8 @@ export function statesHtml() {
       ${more.length ? `<details class="d-more" data-more><summary>${esc(tt(TX.moreStates, { n: more.length }))}</summary><ul class="d-states">${more.map(stateLineHtml).join('')}</ul></details>` : ''}
       <p class="f-muted" data-legend>${esc(tt(TX.legend))}</p>`;
 }
-/** À l'ouverture, avec un lanceur sur ce poste : la coche reflète SON fichier (GET personal : { certified, at }), pas le cache de la page. Une seule fois, si le lanceur n'a pas de fichier
- *  (certified:false sans `at`) et que le cache de la page est déjà coché : POST { certified: true, migrated: true } (409 'exists' : on ne réessaie pas). Sans lanceur, d'un lanceur plus ancien
+/** À l'ouverture, avec un lanceur sur ce poste : la coche reflète SON fichier (GET personal : { certified, at }), pas le cache de la page. SOG-0834 (l'ergonome, 6 déc.) : aucune déclaration n'est envoyée au lanceur sans le geste du pilote :
+ *  un lanceur sans fichier et un cache coché disent « pas cochée » (la case est vide, les pays qui en dépendent attendent), l'ancienne migration (POST { certified: true, migrated: true } à l'ouverture) n'existe plus. Sans lanceur, d'un lanceur plus ancien
  *  (404) ou d'un appareil appairé (403) : la réponse n'a pas de `certified` booléen, la coche reste celle du cache (S.tickLauncher faux). */
 async function readLauncherTick(me) {
   S.tickLauncher = false;
@@ -446,15 +446,6 @@ async function readLauncherTick(me) {
   if (S !== me || !r || r.ok === false || typeof r.certified !== 'boolean') return;
   S.tickLauncher = true;
   S.certified = r.certified;
-  if (!r.certified && !r.at && cached) {
-    const m = await S.ctx.launcher.call(PERSONAL_ROUTE, {
-      certified: true,
-      migrated: true
-    }).catch(() => null);
-    if (S !== me) return;
-    if (m && m.ok !== false && m.certified === true) S.certified = true;
-    else return; // la migration a échoué : le cache de la page garde sa coche (rien n'est écrasé), la prochaine ouverture réessaie
-  }
   if (S.certified !== cached) savePersonal(); // le cache de la page suit le fichier du lanceur
 }
 /** Mémorise la coche « je certifie utiliser les données pour mon usage personnel » (cache/data/personal.json, ce poste) : écrite à chaque changement, pour que la prochaine ouverture la retrouve cochée et que « Construire » envoie les

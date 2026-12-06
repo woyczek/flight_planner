@@ -1328,10 +1328,10 @@ export const TX = {
       'Zona sin puntos ni aerovías: la fuente no los incluye (openAIP)'
     ],
     'personal-undeclared': [
-      'Cochez « Je certifie utiliser les données pour mon usage personnel » (en bas de la liste) pour que la source {source} soit lue.',
-      'Tick “I certify that I use the data for my personal use” (at the bottom of the list) so that the {source} source is read.',
-      'Kreuzen Sie „Ich bestätige, die Daten für meinen persönlichen Gebrauch zu nutzen“ (unten in der Liste) an, damit die Quelle {source} gelesen wird.',
-      'Marque «Certifico que uso los datos para mi uso personal» (al final de la lista) para que se lea la fuente {source}.'
+      'Cochez « Je certifie utiliser les données pour mon usage personnel » (en bas de la page) pour que la source {source} soit lue.',
+      'Tick “I certify that I use the data for my personal use” (at the bottom of the page) so that the {source} source is read.',
+      'Kreuzen Sie „Ich bestätige, die Daten für meinen persönlichen Gebrauch zu nutzen“ (unten auf der Seite) an, damit die Quelle {source} gelesen wird.',
+      'Marque «Certifico que uso los datos para mi uso personal» (al final de la página) para que se lea la fuente {source}.'
     ],
     // un code que la page ne connaît pas : le code du lanceur, jamais « raison non reconnue »
     unknown: ['Raison du lanceur : {code}', 'Reason from the launcher – {code}', 'Grund des Starters: {code}',
@@ -4175,10 +4175,10 @@ export const TX = {
       'Dieses Land wartet auf eine Datei: zuerst hinterlegen (wo man sie bekommt, direkt darunter).',
       'Este país espera un archivo: deposítelo primero (dónde conseguirlo, justo debajo).'
     ],
-    tick: ['Cochez la case d’usage personnel (en bas de la liste) pour que ce pays puisse se reconstruire.',
-      'Tick the personal-use box (at the bottom of the list) so that this country can rebuild.',
-      'Kreuzen Sie das Kästchen für den persönlichen Gebrauch an (unten in der Liste), damit dieses Land neu aufgebaut werden kann.',
-      'Marque la casilla de uso personal (al final de la lista) para que este país pueda reconstruirse.'
+    tick: ['Cochez la case d’usage personnel (en bas de la page) pour que ce pays puisse se reconstruire.',
+      'Tick the personal-use box (at the bottom of the page) so that this country can rebuild.',
+      'Kreuzen Sie das Kästchen für den persönlichen Gebrauch an (unten auf der Seite), damit dieses Land neu aufgebaut werden kann.',
+      'Marque la casilla de uso personal (al final de la página) para que este país pueda reconstruirse.'
     ],
     update: ['Rien à déposer : « Mettre à jour ce pays » fait le reste.', 'Nothing to deposit: “Update this country” does the rest.',
       'Nichts zu hinterlegen: „Dieses Land aktualisieren“ erledigt den Rest.',

@@ -206,7 +206,7 @@ export function chainCount(plan = chainPlan()) {
   return sc.known ? sc.n + others : null;
 }
 /** Le bouton « Tout mettre à jour (n) » de l'en-tête : la chaîne de tous les jeux (base, procédures, points VFR, appareils : une seule question, une seule publication) ; quand seule la base a quelque chose à faire, le même bouton lance la mise à jour de la base. Rend { plan, gate, html (le bouton, son point d'attention), what (la phrase qui dit ce qu'il fait) }. */
-export function chainButton() {
+export function chainButton(off = false) {
   const plan = chainPlan(),
     only = !plan.runs.some(r => r.set !==
       'base'
@@ -217,7 +217,7 @@ export function chainButton() {
     plan,
     gate,
     only,
-    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled ? ' disabled' : ''}>${esc(n === null ? tt(TX.upd.update) : tt(TX.upd.updateN, { n }))}${attnDot(S.attn?.base || S.attn?.proc, S.attn?.base ? staleBy() : '')}</button>`,
+    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(n === null || off ? tt(TX.upd.update) : tt(TX.upd.updateN, { n }))}${attnDot(S.attn?.base || S.attn?.proc, S.attn?.base ? staleBy() : '')}</button>`,
     what: doesText(plan)
   };
 }

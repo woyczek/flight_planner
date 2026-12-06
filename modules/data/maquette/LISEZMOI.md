@@ -21,3 +21,6 @@ Fichiers : `liste_cycle.html` (autonome, bouton « état » en haut pour passer 
 3. Le Portugal « à faire » rend aussi l'Europe de l'Ouest « à faire » : un pays sans fichier compte-t-il avant la première édition ?
 4. Fiche pays sur mobile : vrai panneau qui recouvre, ou fiche dans la page comme ici ?
 5. Pays sans source (gris) : le dire « sans état » suffit-il, ou proposer d'ajouter une source ?
+
+## SOG-0834 (6 Dec 2026): the box of the personal-use tick
+- F′. The box « Je certifie… » is no longer in the fold « Pays définis »: a card of its own at the foot of the base, just above « Pays définis », never folded; a country whose only files are those of personal-licence sources waits for the tick (never « en échec »), its line carries « Aller à la coche », and so does the line « Attendent la coche d'usage personnel » under the state sentence.

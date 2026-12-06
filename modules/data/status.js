@@ -111,6 +111,8 @@ export function fetchStatus(ids) {
           ...st.zones
         }
       } : st;
+      // SOG-0834 : le lanceur dit qu'un pays attend la coche alors que sa déclaration n'a pas été lue (S.tickLauncher faux : lecture ratée) : la case est vide, quoi que dise le cache de la page ; rien n'est envoyé au lanceur sans le geste du pilote
+      if (S.certified && !S.tickLauncher && M.balanceOf(S.status, buildZones().ids).personal.length) S.certified = false;
       if (complete) {
         S.statusOld = false;
         S.statusAt = null;
@@ -347,19 +349,22 @@ function personalHtml(id, z) {
     });
   return `<p class="d-zact" data-zone-action="${esc(id)}" data-personal-wait><span class="f-muted">${esc(line)}</span> <button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>`;
 }
-/** Amène à la case « Je certifie utiliser les données pour mon usage personnel » (en bas de la liste) et lui donne le focus ; rien si elle n'est pas dessinée (aucune zone cochée ne porte de source personnelle). */
+/** Amène à la case « Je certifie utiliser les données pour mon usage personnel » (sa carte, au pied de la base, jamais repliée) et lui donne le focus ; rien si elle n'est pas dessinée (aucune zone cochée ne porte de source personnelle). */
 export function focusCertify() {
   const box = S.body?.querySelector('[data-certify]');
   if (!box) return;
-  const my = box.closest('details.d-mycov');
-  if (my) {
-    my.open = true; // « Ma couverture » est repliée : la case y est
-    S.myCovOpen = true;
-  }
   box.scrollIntoView({
     block: 'center'
   });
   box.focus();
+  // SOG-0834 : le focus donné par un geste de souris ou de doigt n'a pas d'anneau (:focus-visible) : le geste en pose un sur la case jusqu'à ce qu'elle le perde
+  const label = box.closest('label');
+  if (label && !label.hasAttribute('data-focus-shown')) {
+    label.setAttribute('data-focus-shown', '');
+    box.addEventListener('blur', () => label.removeAttribute('data-focus-shown'), {
+      once: true
+    });
+  }
 }
 /** Ce qu'une zone dit et propose SUR sa ligne (SOG-0180) : une zone qui attend un fichier que seul l'utilisateur dépose le dit (sa première raison) avec « Prendre le fichier » (la prise lance ensuite la construction de la zone) ; une zone en échec a « Réessayer » (la construction de cette zone seule) ;
  *  rien pour les autres. Les boutons sont gris pendant une opération. */

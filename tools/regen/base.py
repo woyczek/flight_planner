@@ -686,6 +686,16 @@ def build(job, args, ctx):
     data = ctx['data']
     zones = ['fr'] * ('fr' in args['zones']) + sorted(z for z in args['zones'] if z != 'fr')    # l'ordre du découpage : la France, puis l'alphabet
     inputs = list_inputs(data)
+    state = _state()        # l'état par zone (base/status) : ce que cette construction lit est gardé à part, pour dire plus tard « entrées changées » (data/local/build/<zone>.json)
+    # SOG-0834 : une zone dont les SEULS fichiers sont ceux d'une source sous licence personnelle que la coche du lanceur ne déclare pas n'a rien à lire : elle n'est pas envoyée à la page de construction (qui n'aurait aucun fichier pour elle
+    # et lèverait « Aucun fichier pour les zones actives », message fatal recopié sur toutes les zones restantes), ni écrite « en échec » : elle attend la coche, dite
+    waits = {z: w for z in zones if state and (w := state.awaiting_tick(data, z, personal, inputs))}
+    if waits:
+        for z, w in waits.items():
+            job.log(f"{z}: attend la coche « usage personnel » du lanceur (fichiers {', '.join(w)} seuls sur le poste) : non construite")
+        zones = [z for z in zones if z not in waits]
+        if not zones:
+            return {'ok': False, 'reason': 'awaits-tick', 'message': 'every zone asked has only files of personal-licence sources and the tick of the launcher is missing: nothing was sent to the build page', 'awaitsTick': [{'zone': z, 'sources': w} for z, w in waits.items()], 'excluded': excluded}
     if not inputs:
         return {'ok': False, 'reason': 'no-input', 'message': 'no input file in data/sia/', 'excluded': excluded}
     cycle = cycle_of(inputs)  # celui des fichiers du SIA (la page le vérifie contre eux), sinon le cycle en vigueur
@@ -699,7 +709,6 @@ def build(job, args, ctx):
     unread = [{'zone': z, 'source': aero_cycles.ZONE_SOURCE[z], 'cycle': sources[aero_cycles.ZONE_SOURCE[z]]['cycle'], 'why': 'personal'} for z in zones
               if z in aero_cycles.ZONE_SOURCE and aero_cycles.ZONE_SOURCE[z] not in used and sources[aero_cycles.ZONE_SOURCE[z]]['cycle']]    # des fichiers sont là, la licence n'est pas déclarée : non lus, dits
     folder = {z: own[z] or current for z in zones}
-    state = _state()        # l'état par zone (base/status) : ce que cette construction lit est gardé à part, pour dire plus tard « entrées changées » (data/local/build/<zone>.json)
     sigs = {}
     for z in zones:
         if state:
@@ -861,7 +870,7 @@ def build(job, args, ctx):
            'builtWith': {s: v['cycle'] for s, v in sources.items()},
            'previous': [{'source': s, 'cycle': v['cycle'], 'current': v['current']} for s, v in sources.items() if v['cycle'] and v['stale']],
            'siaFrom': {'new': [m['name'] for m in moved], 'legacy': sorted(rel for rel in legacy if sia_name(rel))},
-           'built': built, 'failed': failed, 'unread': [u for u in unread if u['zone'] in built], 'excluded': excluded,
+           'built': built, 'failed': failed, 'awaitsTick': [{'zone': z, 'sources': w} for z, w in waits.items()], 'unread': [u for u in unread if u['zone'] in built], 'excluded': excluded,
            'big': [b for z in built for b in st[z].get('big', [])], 'readCap': cap,
            'commits': [{'zone': z, 'commit': st[z].get('commit')} for z in built], 'zones': {z: dict(st[z]) for z in zones},
            'instances': 1, 'seconds': round(time.time() - t0, 1)}

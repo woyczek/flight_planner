@@ -381,12 +381,12 @@ def l2(c):
          'Publier is grey for the same reason, written once', what='publish reason')
     c.eq(c.count('[data-group=base] > .d-page > [data-build] + [data-publish]'), 1, 'the Publier panel follows the Construire panel', what='panel order')
     # the build panel at the top of the base group: every zone of the coverage ticked, the personal sources unticked, the reason written once
-    panel = c.js("""() => { const b = document.querySelector('[data-group=base] [data-build]'), my = document.querySelector('[data-group=base] [data-mycov-box]'); return b && {
+    panel = c.js("""() => { const b = document.querySelector('[data-group=base] [data-build]'), my = document.querySelector('[data-group=base] [data-mycov-box]'), card = document.querySelector('[data-group=base] [data-personal-card]'); return b && {
       zones: [...b.querySelectorAll('[data-build-zone]')].map(i => [i.dataset.buildZone, i.checked]),
-      personal: [[...my.querySelectorAll('[data-personal-row]')].map(r => r.dataset.personalRow), my.querySelector('[data-certify]')?.checked],
-      lines: [...my.querySelectorAll('[data-personal-line]')].map(p => p.textContent.trim()),
+      personal: [[...card.querySelectorAll('[data-personal-row]')].map(r => r.dataset.personalRow), card.querySelector('[data-certify]')?.checked],
+      lines: [...card.querySelectorAll('[data-personal-line]')].map(p => p.textContent.trim()),
       reasons: [...b.querySelectorAll('[data-reason]')].map(p => [p.dataset.reason, p.textContent.trim()]),
-      labels: [...b.querySelectorAll('label.d-opt'), ...my.querySelectorAll('label.d-opt')].filter(l => l.offsetParent).map(l => Math.round(l.getBoundingClientRect().height)),
+      labels: [...b.querySelectorAll('label.d-opt'), ...my.querySelectorAll('label.d-opt'), ...card.querySelectorAll('label.d-opt')].filter(l => l.offsetParent).map(l => Math.round(l.getBoundingClientRect().height)),
       btn: Math.round(b.querySelector('[data-verb=build]').getBoundingClientRect().height), first: b === document.querySelector('[data-group=base]').children[0].children[0],
       journal: (j => j && { open: j.open, h: Math.round(j.querySelector('summary').getBoundingClientRect().height), last: j.parentElement === document.querySelector('[data-module=data] [data-body]').lastElementChild })(document.querySelector('[data-journal]')) } }""")
     c.ok(panel and panel['first'], panel, 'the build panel is the first thing in the content of the base group')
@@ -686,6 +686,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 else:
                     st['personal'] = {'certified': b.get('certified') is True, 'at': '2026-11-11T10:00:00Z'}
                     body = {'ok': True, **st['personal']}
+            elif st.get('personal_get_fail'):   # SOG-0834: the first reading fails, the write still works
+                code, body = 500, {'ok': False}
             else:
                 st['personal_gets'] += 1
                 body = st['personal']
@@ -3912,9 +3914,9 @@ def l32(c):
     c.check_errors()
 
 
-@case('L82', 'Données: the personal-use box is held by the launcher (SOG-0238): the opening shows ITS file, the click posts the strict body, the cache of the page migrates once, a refusal puts the box back; an older launcher keeps the page’s own setting', 'L', tags=('data',), langs4=True,
+@case('L82', 'Données: the personal-use box is held by the launcher (SOG-0238): the opening shows ITS file, the click posts the strict body, the cache of the page is NEVER declared by itself (no migration: SOG-0834), a refusal puts the box back; an older launcher keeps the page’s own setting', 'L', tags=('data',), langs4=True,
       designs=('standard',), screens=False, night=False,
-      rule='AeroDB K147 / K173 (SOG-0238, 3dcc5e780): GET /__setup/personal → { certified, at } at the opening; POST { certified } at each click (nothing else); once POST { certified: true, migrated: true } when the launcher has no file and the page cache is ticked (409 exists: no retry); the route is declared by the module')
+      rule='AeroDB K147 / K173 (SOG-0238, 3dcc5e780): GET /__setup/personal → { certified, at } at the opening; POST { certified } at each click (nothing else); no POST at the opening, ever (SOG-0834: the migration { certified: true, migrated: true } is gone, the box is empty while the launcher has no declaration); the route is declared by the module')
 def l82(c):
     lang = c.lang
     box = lambda: c.js("document.querySelector('[data-certify]').checked")
@@ -3937,8 +3939,8 @@ def l82(c):
     c.until("!document.querySelector('[data-certify]').checked && !!document.querySelector('#fNotes .f-note')", timeout=6000, what='the box comes back')
     c.eq([box(), len(_notes_with(c, tx('modules/data/texts.js', 'tickRefused', lang)))], [False, 1], 'a refused write puts the box back and says it', what='refused')
     c.eq(st['personal_posts'][-1], {'certified': True}, 'what was posted is still the strict body', what='refused body')
-    # ---- the migration: no file at the launcher, the page cache ticked → one POST with migrated, then the launcher's file holds
-    # the cache says ticked, the launcher has no file: the page declares it once
+    # ---- SOG-0834 (the ergonomist, 6 Dec): NO migration any more: the cache says ticked, the launcher has no file → the box is EMPTY and nothing is posted at the opening; the click gives the launcher its file
+    # the cache says ticked, the launcher has no file
     c.page.evaluate("""() => new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ path: 'cache/data/personal.json', text: JSON.stringify({ certified: true, sources: [], updated_at: '2026-11-01T10:00:00Z' }), base: '', rev: '', at: Date.now(), policy: 'cache' }); tx.oncomplete = () => { r.result.close(); res() }; tx.onerror = () => rej(tx.error) }; r.onerror = () => rej(r.error) })""")
     st['personal'] = {'certified': False, 'at': None}
     st['personal_posts'].clear()
@@ -3946,12 +3948,15 @@ def l82(c):
     c.page.reload()
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen after the cache seed')
     c.settle()
-    c.until("document.querySelector('[data-certify]') && document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked by the migration')
-    c.eq(st['personal_posts'], [{'certified': True, 'migrated': True}], 'once: { certified: true, migrated: true }, the only second body the launcher admits', what='migration')
+    c.until("!!document.querySelector('[data-certify]')", timeout=8000, what='the box')
+    c.eq([box(), st['personal_posts']], [False, []], 'the launcher says « not declared »: the box is drawn EMPTY whatever the cache says, nothing is posted at the opening (no migration)', what='no migration')
+    _tap_certify(c)
+    c.until("document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked by the pilot')
+    c.eq(st['personal_posts'], [{'certified': True}], 'the click gives the launcher the strict body, and only the click', what='the gesture')
     c.page.reload()
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen once more')
     c.settle()
-    c.eq([box(), len(st['personal_posts'])], [True, 1], 'at the next opening the launcher has its file: no second migration', what='no retry')
+    c.eq([box(), len(st['personal_posts'])], [True, 1], 'at the next opening the launcher has its file: ticked, nothing posted again', what='no retry')
     # ---- an older launcher (404): the page’s own setting, as before, nothing posted
     st['personal'] = None
     c.page.reload()
@@ -6554,7 +6559,7 @@ def l87(c):
         line = norm(c.text(f"{row(zid)} [data-personal-wait] .f-muted"))
         pre = norm(ZR('personal-undeclared').replace('{c}', certify).split('{source}')[0])
         post = norm(ZR('personal-undeclared').replace('{c}', certify).split('{source}')[1])
-        c.ok(line.startswith(pre) and line.endswith(post), line, f'{zid}: « Cochez « {certify} » (en bas de la liste) pour que la source … soit lue. »')
+        c.ok(line.startswith(pre) and line.endswith(post), line, f'{zid}: « Cochez « {certify} » (en bas de la page) pour que la source … soit lue. »')
         c.eq([c.count(f"{row(zid)} [data-act=zone-certify]"), norm(c.text(f"{row(zid)} [data-act=zone-certify]")), c.count(f"{row(zid)} [data-verb=pickup]"), c.count(f"{row(zid)} [data-act=zone-upload]"), c.count(f"{row(zid)} [data-pick]")],
              [1, norm(_trow('toCertify', lang)), 0, 0, 0], f'{zid}: a link to the box, no file button (Portugal included, though its file is chosen by hand)', what=f'{zid} line')
     c.ok('NAV Portugal' in c.text(f"{row('pt')} [data-personal-wait]"), c.text(f"{row('pt')} [data-personal-wait]"), 'Portugal names its source')
@@ -6614,8 +6619,10 @@ def l87(c):
     _all_open(c)
     _l87_ready(c, st, 'personal only')
     c.eq(keys(), ['upToDate', 'personal'], 'only the zones that wait for the tick are left', what='keys personal')
-    c.eq([c.count('[data-all-fresh]'), c.count('[data-build] [data-verb=update]'), norm(c.text('[data-hand-alone]'))], [0, 0, norm(_trow('handAlone', lang, row=0 if _one(lang, 3) else 1).replace('{z}', z(3)))],
-         'nothing to rebuild but three zones that wait: no « Tout est à jour. », no empty button, the sentence says what they wait for', what='hand alone')
+    # SOG-0834 (the ergonomist, 6 Dec 2026): when only the zones that wait for the tick are left, « Tout mettre à jour » is OFF with the cause (« n zones attendent la coche d'usage personnel ») — the sentence « Rien à mettre à jour seul » is for the other kinds of waiting
+    sentence = norm({'fr': '3 zones attendent la coche d’usage personnel', 'en': '3 zones wait for the personal-use tick', 'de': '3 Zonen warten auf das Häkchen für den persönlichen Gebrauch', 'es': '3 zonas esperan la casilla de uso personal'}[lang])
+    c.eq([c.count('[data-all-fresh]'), c.count('[data-hand-alone]'), c.count('[data-build] [data-update-row] [data-verb=update][disabled]'), c.count('[data-build] [data-update-row] [data-verb=update]:not([disabled])'), norm(c.text('[data-update-reason=waits-tick]'))], [0, 0, 1, 0, sentence + '.'],
+         'nothing to rebuild but three zones that wait: no « Tout est à jour. », the button is off with its cause alone (the one link of the head is under the names, L241)', what='hand alone')
     st['status'] = full()
     c.page.add_init_script(_FRESH_JS)   # after the stub's own script: the published France is the cycle in force, so « Tout est à jour. » is the whole message (with it one behind the screen says to publish, L170)
     c.page.evaluate("sessionStorage.setItem('__freshFr', '1')")
@@ -7630,7 +7637,7 @@ def l94(c):
     # ---- 5. « Ma couverture »: the packs and the box « Je certifie… » are one tap away
     c.tap('[data-my-coverage] > summary')
     c.until("document.querySelector('[data-my-coverage]').open", timeout=3000, what='the fold opens')
-    c.eq([c.count('[data-my-coverage] [data-packs-fold]'), c.count('[data-my-coverage] [data-certify]')], [1, 1], 'the country packs and the box « Je certifie… » live in « Ma couverture »', what='my coverage')
+    c.eq([c.count('[data-my-coverage] [data-packs-fold]'), c.count('[data-my-coverage] [data-certify]'), c.count('[data-personal-card] [data-certify]'), c.count('[data-certify]')], [1, 0, 1, 1], 'the country packs live in « Ma couverture »; the box « Je certifie… » is NOT in the fold any more: ONE box in the page, in its own card (SOG-0834)', what='my coverage')
     c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth"), True, 'no horizontal scroll', what='no sideways scroll')
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     c.js("document.querySelector('[data-my-coverage]').open = false")
@@ -9622,7 +9629,7 @@ def l129(c):
     SN = lambda k: _trow(k, lang, after='  sn: {')
     names = {z: _l102_world()[0][z]['n'][li] for z in _L129_AMBER}
     sent = c.text('[data-state-sentence]')
-    lines = {k: c.js(f"(e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : null)(document.querySelector('[data-state-names={k}]'))") for k in ('rebuild', 'personal')}
+    lines = {k: c.js(f"(e => e ? [...e.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : null)(document.querySelector('[data-state-names={k}]'))") for k in ('rebuild', 'personal')}   # without the link « Aller à la coche » that ends the line of the tick (SOG-0834)
     c.ok(all(lines.values()), lines, 'one line under the sentence per kind that is not up to date (to rebuild, waiting for the tick)')
     want_pers = set(names[z] for z in ('es', 'gb', 'ie', 'pt', 'se'))
     want_old = set(names[z] for z in ('il', 'ps', 'sy'))
@@ -16306,3 +16313,122 @@ def l240(c):
     c.until(f"!!document.querySelector('{b.thread}[data-thread-from=journal] [data-thread-step=ead][data-st=done]')", timeout=20000, what='the reading of the other country, from the journal')
     c.eq([k for k, _s in b.steps()], ['ead', 'build'], 'a reading, then its build', what='read, from the journal')
     b.shot('L240', 'lu', b.thread)
+
+
+@case('L241', 'Données (SOG-0834): a ticked country whose only files on the workstation are those of personal-licence sources, the tick of the launcher missing, « waits for the personal-use tick » whatever its last state (a failure included) — never « failed », never sent to the build: its line carries the existing sentence and « Aller à la coche » without « Réessayer », the head line « Attendent la coche… » ends with ONE link, « Tout mettre à jour » does not take it and, when only those are left, is off with the cause and the link; the box leaves the fold « Pays définis »: its own card above it, never folded, ONE box in the page; once ticked the countries are « à reconstruire » and nothing starts by itself',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0834, the ergonomist's screen decision (6 Dec 2026), existing words only: (1) « attend la coche d'usage personnel » whatever the last state, failure included; (2) the line: the existing sentence and « Aller à la coche », no « Réessayer »; (3) the head line ends with ONE link; (4) « Tout mettre à jour » does not take these countries, off with the cause and the link when only they are left; (5) the box out of the fold, a card of its own above « Pays définis », never folded; (6) one box; (7) once ticked, « à reconstruire », nothing starts alone")
+def l241(c):
+    W = lambda fr, en, de, es: (fr, en, de, es)[['fr', 'en', 'de', 'es'].index(c.lang)]
+    box = {}
+    waiting = (('gb', 'nats'), ('es', 'enaire'), ('it', 'enav'))
+    link = norm(W('Aller à la coche', 'Go to the tick', 'Zum Häkchen', 'Ir a la casilla'))
+    title = norm(W('Attendent la coche d’usage personnel', 'Waiting for the personal-use tick', 'Warten auf das Häkchen für den persönlichen Gebrauch', 'Esperan la casilla de uso personal'))
+    n3 = norm(W('3 zones attendent la coche d’usage personnel', '3 zones wait for the personal-use tick', '3 Zonen warten auf das Häkchen für den persönlichen Gebrauch', '3 zonas esperan la casilla de uso personal'))
+    txt = lambda sel: norm(c.text(sel))
+
+    def open_world(only_those):
+        def tweak(world):
+            box['w'] = world
+            for z, src in waiting:   # never built, never built, and the one that FAILED last: what the launcher says when the page has no file for them
+                last = _zst('failed', {'code': 'failed', 'error': 'page-error'}) if z == 'it' else _zst('never-built', {'code': 'never-built'})
+                world['zs'][z] = {**last, 'awaitsTick': [src], 'buildable': False, 'builtAt': None}
+            if only_those:   # nothing else is left to do: the general button has nothing to take
+                for z in list(world['zs']):
+                    if z not in dict(waiting):
+                        world['zs'][z] = {**_zst('up-to-date'), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}}
+        st = _l102_open(c, world_tweak=tweak, personal={'certified': False})
+        real = st['status']
+
+        def status(args):   # the tick given to the launcher: the three countries are no longer waiting (they have something to build)
+            if st['personal'].get('certified'):
+                for z, _src in waiting:
+                    box['w']['zs'][z] = {**_zst('stale', {'code': 'never-built'}), 'builtAt': None}
+            return real(args)
+        st['status'] = status
+        c.until("!!document.querySelector('[data-state-names=personal]')", timeout=20000, what='the head line of the countries that wait for the tick')
+        return st
+
+    # ---- A. other countries still have something to build
+    st = open_world(False)
+    names = c.js("[...document.querySelectorAll('[data-state-names]')].map(e => e.dataset.stateNames)")
+    c.eq(['failed' in names, 'personal' in names], [False, True], 'the country that failed last is not « en échec »: it waits for the tick with the others', what='groups')
+    c.eq([txt('[data-state-names=personal] b'), c.count('[data-state-names-box] button, [data-state-names-box] a'), c.count('[data-state-head] [data-act=zone-certify]'), txt('[data-names-go] [data-act=zone-certify]')], [title, 0, 1, link], 'the head has ONE link, on its own line: nothing inside the paragraph of the names (its line spacing is the paragraph\u2019s own)', what='head line')
+    c.eq(c.js("document.querySelector('[data-state-names-box]').nextElementSibling?.matches('[data-names-go]')"), True, 'the link is the line right under the paragraph of the names', what='place')
+    c.tap('[data-act=zone-filter][data-filter=personal]')
+    c.until("document.querySelectorAll('[data-state-open=personal] [data-zone-row]').length === 3", timeout=8000, what='the three rows')
+    rows = c.js("[...document.querySelectorAll('[data-state-open=personal] [data-zone-row]')].map(r => [r.dataset.zoneRow, !!r.querySelector('[data-personal-wait]'), r.querySelectorAll('[data-act=zone-certify]').length, r.querySelectorAll('[data-verb=retry-zone]').length])")
+    c.eq(sorted(rows), [['es', True, 1, 0], ['gb', True, 1, 0], ['it', True, 1, 0]], 'each line: the sentence of the tick and « Aller à la coche », and no « Réessayer » (the one that failed too)', what='rows')
+    page = c.js("""() => { const card = document.querySelector('[data-personal-card]'), my = document.querySelector('[data-mycov-box]');
+      return [!!card && card.offsetParent !== null, !card.closest('details'), card.nextElementSibling === my, document.querySelectorAll('[data-certify]').length, !!card.querySelector('[data-certify]')] }""")
+    c.eq(page, [True, True, True, 1, True], 'the box has a card of its own, not in a fold, just above « Pays définis »; ONE box in the page', what='card')
+    c.eq(c.js("(b => !!b && !b.disabled)(document.querySelector('[data-update-row] button[data-verb]'))"), True, 'the general button stays on for the countries that have something to build', what='button on')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' })")
+        c.shot(f'L241_attente_{c.width}_{c.lang}.png')
+    c.tap('[data-names-go] [data-act=zone-certify]')
+    c.until("document.activeElement?.matches('[data-certify]')", timeout=6000, what='the link brings the box to the focus')
+    c.wait(600)
+    if c.width in (390, 1280):
+        c.shot(f'L241_carte_{c.width}_{c.lang}.png')   # the BOX, after « Aller à la coche »
+    before = len(st['posts'])
+    c.tap('[data-certify]')
+    c.until("!document.querySelector('[data-state-names=personal]')", timeout=12000, what='once ticked the countries no longer wait')
+    c.eq(st['personal_posts'], [{'certified': True}], 'the tick is given to the launcher', what='posted')
+    c.tap('[data-act=zone-filter][data-filter=rebuild]')
+    c.until("!!document.querySelector('[data-state-open=rebuild]')", timeout=8000, what='the countries to rebuild')
+    c.eq(sorted(z for z in ('es', 'gb', 'it') if c.count(f'[data-state-open=rebuild] [data-zone-row={z}]')), ['es', 'gb', 'it'], 'they pass « à reconstruire »', what='to rebuild')
+    c.eq([p.get('verb') for p in st['posts'][before:] if p.get('verb') in ('fetch', 'build', 'update', 'ead-update')], [], 'and nothing starts by itself', what='nothing started')
+    # ---- B. only those are left: the general button is off with the cause and the link
+    st = open_world(True)
+    c.eq([c.count('[data-hand-alone]'), c.count('[data-update-row] button[data-verb][disabled]'), c.count('[data-update-row] button[data-verb]:not([disabled])')], [0, 1, 0], 'nothing for « Tout mettre à jour » to take: the button is off', what='button off')
+    c.eq([txt('[data-update-reason=waits-tick]'), c.count('[data-update-reason=waits-tick] button, [data-update-reason=waits-tick] a'), c.count('[data-state-head] [data-act=zone-certify]')], [n3 + '.', 0, 1], 'under the button, the cause alone; the ONE link of the head stays where it is', what='cause')
+    if c.width in (390, 1280):
+        c.js("document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' })")
+        c.shot(f'L241_seuls_{c.width}_{c.lang}.png')
+    c.tap('[data-names-go] [data-act=zone-certify]')
+    c.until("document.activeElement?.matches('[data-certify]')", timeout=6000, what='the link brings the box to the focus')
+    c.check_errors()
+
+
+@case('L243', 'Données (SOG-0834): when the launcher says that a country waits for the personal-use tick, the box is drawn EMPTY whatever the cache of the page says, « Mémorisé… » is not written, and nothing is declared to the launcher without the pilot’s gesture — the cache ticked and the launcher without declaration (or whose first reading failed): the box is empty, the countries wait; one tap gives the launcher the tick and the countries pass « à reconstruire »', 'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="SOG-0834, the ergonomist (6 Dec 2026): (1) if the launcher says that a country waits for the tick, the box is drawn NOT ticked, whatever the cache says, and « Mémorisé… » is not written; no declaration is sent to the launcher without the pilot’s gesture")
+def l243(c):
+    box = lambda: c.js("document.querySelector('[data-certify]').checked")
+    seed = """() => new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ path: 'cache/data/personal.json', text: JSON.stringify({ certified: true, sources: [], updated_at: '2026-11-01T10:00:00Z' }), base: '', rev: '', at: Date.now(), policy: 'cache' }); tx.oncomplete = () => { r.result.close(); res() }; tx.onerror = () => rej(tx.error) }; r.onerror = () => rej(r.error) })"""
+    waiting = (('gb', 'nats'), ('es', 'enaire'))
+    holder = {}
+
+    def run(get_fails):
+        def tweak(world):
+            holder['w'] = world
+            for z, src in waiting:
+                world['zs'][z] = {**_zst('never-built', {'code': 'never-built'}), 'awaitsTick': [src], 'buildable': False, 'builtAt': None}
+        st = _l102_open(c, world_tweak=tweak, personal={'certified': False, 'at': None})
+        real = st['status']
+
+        def status(args):   # once the launcher holds the tick the countries have something to build
+            if st['personal'].get('certified'):
+                for z, _src in waiting:
+                    holder['w']['zs'][z] = {**_zst('stale', {'code': 'never-built'}), 'builtAt': None}
+            return real(args)
+        st['status'] = status
+        c.page.evaluate(seed)   # the cache of the page says ticked
+        st['personal_get_fail'] = get_fails
+        st['personal_posts'].clear()
+        c.page.reload()
+        c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen after the cache seed')
+        c.until("!!document.querySelector('[data-state-names=personal]')", timeout=20000, what='the countries that wait for the tick')
+        return st
+
+    for get_fails in (False, True):
+        what = 'the launcher has no declaration' if not get_fails else 'the first reading of the launcher failed'
+        st = run(get_fails)
+        c.eq([box(), c.count('[data-personal-kept]'), st['personal_posts']], [False, 0, []], f'{what}, the cache says ticked: the box is EMPTY, no « Mémorisé », nothing declared by itself', what=f'empty ({get_fails})')
+        c.tap('[data-certify]')
+        c.until("!document.querySelector('[data-state-names=personal]')", timeout=12000, what='once ticked the countries no longer wait')
+        c.eq([box(), st['personal_posts']], [True, [{'certified': True}]], 'one tap: the launcher receives the strict body', what=f'tap ({get_fails})')
+        c.tap('[data-act=zone-filter][data-filter=rebuild]')
+        c.until("!!document.querySelector('[data-state-open=rebuild] [data-zone-row=gb]')", timeout=8000, what='the countries to rebuild')
+        c.eq(sorted(z for z, _s in waiting if c.count(f'[data-state-open=rebuild] [data-zone-row={z}]')), ['es', 'gb'], 'the countries pass « à reconstruire »', what=f'rebuild ({get_fails})')
+    c.check_errors()

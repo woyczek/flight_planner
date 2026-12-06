@@ -452,19 +452,23 @@ function onPackDown(e) {
  *  appairé), la coche reste le réglage de cette page (cache/data/personal.json). Un refus du lanceur : la coche revient comme elle était, dite. */
 async function setCertified(want) {
   const me = S,
-    before = S.certified;
+    before = S.certified,
+    held = S.tickLauncher;
   S.certified = want;
-  if (S.tickLauncher) {
+  // SOG-0834 : si la lecture du lanceur à l'ouverture n'a pas abouti (S.tickLauncher faux), la case peut être cochée dans le cache de la page sans que le lanceur ait la déclaration : le geste la lui dit quand même ; sa réponse, si elle vient, fait foi
+  if (held || S.ctx.launcher?.call) {
     const r = await S.ctx.launcher.call(PERSONAL_ROUTE, {
       certified: want
     }).catch(() => null);
     if (S !== me) return;
-    if (!r || r.ok === false || typeof r.certified !== 'boolean') {
+    if (r && r.ok !== false && typeof r.certified === 'boolean') {
+      S.certified = r.certified;
+      S.tickLauncher = true;
+    } else if (held) {
       S.certified = before;
       S.ctx.notify(tt(TX.tickRefused), 'warn');
       return renderBuild();
     }
-    S.certified = r.certified;
   }
   if (S.certified)
     for (const [z, m] of [...S.zoneMsg]) {
