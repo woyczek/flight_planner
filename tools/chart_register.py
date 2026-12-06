@@ -12,6 +12,9 @@ Les sortes (codes de la liste fermée de l'écran : 1 à 6 majuscules) :
     géographiques des libellés d'une carte de sol, « distinctes de la géométrie opérationnelle » : comptée quand un cas la prouve, jamais manquante) ;
   · VAC et VACH : DUES POINTS (les points de compte rendu avec leurs coordonnées), SEQ (les séquences de circuit, avec leur sens), TRACES (les tracés dessinés d'après la carte) ; COMPTÉE INVENT (les cartes déposées sont INVENTORIÉES
     et servies : leurs noms, leur carte principale et ses chapitres ; ce n'est pas une lecture, comptée quand un cas la prouve, jamais manquante). VACH = les cartes d'hélistation du SIA.
+
+Règle de « fini » (SOG-0836, 6 décembre 2026) : un État n'est « fini » (`up-to-date`) que lorsque CHAQUE section du type a son cas sur données inventées, les dues ET les comptées (Sol : NAMES, POS, GEOM et ANCHOR ; VAC et VACH : POINTS, SEQ, TRACES et INVENT) ; une comptée
+n'est donc « manquante » qu'une fois toutes les dues prouvées. Le cas K1434 l'impose (dérivé et fichier commité).
 """
 
 TYPES = ('ground', 'vac', 'vach')
