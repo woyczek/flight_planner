@@ -420,3 +420,12 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
   text back in the field (`ui.rq`, the time of the screen) and gives the focus and the cursor back to it, as for a free text of a point. The change of tab clears it; the screen's end drops it with the rest of `ui`.
 - **The count line is a `role="status"` paragraph, always there, empty without a search** (a live region must exist before it speaks); the sentence for « none » is in it, not in the list.
 - The words of the four languages come from the words the screens already use (« remarque / remark / Anmerkung / observación », « point / Punkt / punto », « chercher / search / suchen / buscar »); no new word.
+
+## 6 December 2026 — the tabs of the Recette are never cut inside a word; the recommended answer is not squeezed (SOG-0830)
+
+- Seen on the captures of SOG-0829 (the German tab « Tests » cut in « Test / s »); the cause, read by the ergonomist: `.f-rm-bar[data-tabs] .f-rm-btn` had `min-width: 0` and `overflow-wrap: anywhere`, which let the browser
+  cut a name anywhere so that three tabs always fit. Both are gone: a tab can shrink down to its longest word (the browser's own minimum) and no further, and the name goes to the next line between two words.
+- If a language does not fit on one row at 390 px the fact goes back to the ergonomist with the measure; no foreign word is shortened here. A423 measures the row and the cut words in the four languages.
+- `« (proposé par l'ergonome) »` sat in a flex row next to the answer: the answer was one flex item, the mention another, so a long answer was narrowed to make room for it. The option is now a block whose text flows
+  next to the 20 px control (placed by the stylesheet, at the place it had), the mention an inline block after it: it follows the answer on its line, or goes under it whole, and the answer never loses width. A147
+  measures it (same lines and same width for the answer with and without the mention).
