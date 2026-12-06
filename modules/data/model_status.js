@@ -152,11 +152,19 @@ export function zoneStateOf(z) {
   const rs = x => typeof x === 'string' ? {
     code: x
   } : x;
+  // SOG-0834 : le lanceur dit `awaitsTick` (les sources personnelles dont les fichiers sont les seuls du pays, la coche du lanceur manquante) : le pays ATTEND la coche, quel que soit son dernier état (jamais construit, en échec) ; il est
+  // dit « à reconstruire » comme les autres pays qui attendent la coche, jamais « en échec », sa seule raison est la coche (la phrase existante), et il n'est jamais constructible : c'est ici, à la lecture, que cela se pose
+  const awaits = idsOf(z.awaitsTick),
+    waits = awaits.length > 0 && z.state !== 'up-to-date';
   return {
-    state: z.state,
-    reasons: (Array.isArray(z.reasons) ? z.reasons : []).slice(0, 8).map(x => reasonOf(rs(x))),
+    state: waits ? 'stale' : z.state,
+    awaitsTick: waits ? awaits : [],
+    reasons: waits ? awaits.map(source => reasonOf({
+      code: 'personal-undeclared',
+      source
+    })) : (Array.isArray(z.reasons) ? z.reasons : []).slice(0, 8).map(x => reasonOf(rs(x))),
     notices: (Array.isArray(z.notices) ? z.notices : []).map(rs).filter(n => NOTICE_CODES.includes(n?.code)).slice(0, 4).map(reasonOf),
-    buildable: z.buildable === true,
+    buildable: !waits && z.buildable === true,
     builtCycle: day(z.builtCycle),
     expectedCycle: day(z.expectedCycle),
     parserVersion: int(z
@@ -213,6 +221,7 @@ export function persistable(st) {
     reasons: z.reasons.map(reasonRaw),
     notices: z.notices.map(reasonRaw),
     buildable: z.buildable,
+    awaitsTick: z.awaitsTick,
     builtCycle: z.builtCycle,
     expectedCycle: z.expectedCycle,
     parserVersion: z.parserVersion,
@@ -284,7 +293,8 @@ export function updatePlan(status, ids) {
     const z = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone] : null;
     if (!z) unknown++;
     else if (z.state === 'up-to-date') upToDate++;
-    else(z.buildable ? build : EAD.includes(zone) ? ticked() ? ead : personal : PKG.includes(zone) ? pkg : waitKind(z) === 'personal' ?
+    else(z.buildable ? build : z.awaitsTick?.length ? personal : EAD.includes(zone) ? ticked() ? ead : personal : PKG.includes(zone) ? pkg :
+      waitKind(z) === 'personal' ?
       personal : waiting).push({
       zone,
       reasons: z.reasons
@@ -319,6 +329,8 @@ export function downloadPlan(status, ids) {
       out.unknown.push(id);
       out.fetch.push(id);
     } else if (z.state === 'up-to-date') out.upToDate.push(id);
+    else if (z.awaitsTick?.length) out.personal.push(
+      id); // SOG-0834 : rien que la coche du lanceur ouvre : ni téléchargée, ni construite, ni lue avec l'EAD
     else if (EAD.includes(id) && !z.buildable) out[ticked() ? 'ead' : 'personal'].push(
       id
     ); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier » ; sans la coche d'usage personnel, la zone attend la coche (SOG-0772)
@@ -383,6 +395,7 @@ export function balanceOf(status, ids) {
       ); // SOG-0773 (l'ergonome) : un fichier personal sur le poste, non lu faute de coche : le pays RESTE compté « à jour » (son état, sa liste, son vert) ET est nommé parmi ceux qui attendent la coche : l'en-tête ne se lit pas comme une somme
     } else if (z.state === 'failed') out.failed.push(id);
     else if (z.buildable) out.rebuild.push(id);
+    else if (z.awaitsTick?.length) out.personal.push(id); // SOG-0834 : la coche du lanceur manque, rien d'autre à lire
     else if (EAD.includes(id)) out[ticked() ? 'ead' : 'personal'].push(
       id
     ); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état ; sans la coche, elle attend la coche (SOG-0772)

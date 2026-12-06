@@ -4,6 +4,7 @@
     (la page les dit dans les quatre langues : frame/aerodb/INTEGRATION.md « The state per zone »). Rend { ok, current, parserVersion, scopeSorts: [sortes de base/scope], zones: { <zone>: { state, reason, reasons, buildable, builtCycle, expectedCycle, parserVersion } }, counts }.
     state : 'up-to-date' | 'stale' | 'never-built' | 'failed' ('building' est celui de la page : un travail en cours occupe le lanceur, ce verbe est alors refusé (409) et la page lit les zones du travail).
     personalUnread (SOG-0773) : [source] les sources sous licence personnelle dont le fichier est sur le poste pour la zone et que la construction en place n'a pas lues faute de coche (identifiants seulement ; toujours présent, [] par défaut) ;
+    awaitsTick (SOG-0834) : [source] les sources sous licence personnelle dont les fichiers sont, sur le poste, LES SEULS de la zone, quand la coche du lanceur ne les déclare pas ([] sinon) : rien que la construction puisse lire ; `buildable` est alors faux, quel que soit le dernier état (jamais construite, en échec) ; base/build n'envoie pas la zone à la page.
     la raison `inputs-changed` porte `modified` (les vraies modifications) et `firstRead` ([source] : premier fichier lu d'une source que la coche vient de déclarer).
     reasons : [{ code, ... }] dans l'ordre d'importance : never-built, failed, pickup-waiting, source-newer, inputs-changed, parser-old, files-missing, source-old ; reason = le premier ; buildable : une construction changerait quelque chose
     (faux pour pickup-waiting et source-old : il faut d'abord un fichier plus récent, que la reprise ou le téléchargement apporte). Rien n'est écrit.
@@ -106,6 +107,24 @@ def inputs_of(data, zone, personal):
             continue
         out[rel] = path
     return out
+
+
+def awaiting_tick(data, zone, personal, inputs=None):
+    """SOG-0834 : les sources sous licence personnelle (identifiants, triés) dont les fichiers sont, sur le poste, LES SEULS de cette zone et que la coche du lanceur ne déclare pas ; [] sinon. Une zone dans ce cas n'a rien que
+    la construction puisse lire : la page de construction n'aurait aucun fichier pour elle (« Aucun fichier pour les zones actives »). Elle ATTEND la coche : jamais construite, jamais « en échec », quel que soit son dernier état. Un fichier
+    d'une autre source (openAIP, la source du SIA…) rend la zone constructible sans les sources personnelles : elle n'attend rien (elles sont dites non lues, `personalUnread`). mora.csv ('*', à aucune zone) ne nourrit aucune zone ici."""
+    B, S = _ns(('base', 'build')), _ns(('base', 'fetch'))
+    declared = set(personal or ())
+    unread, read = set(), 0
+    for rel in (inputs if inputs is not None else B.list_inputs(data)):
+        if S.attributed_zone(rel) != zone:
+            continue
+        fs = S.file_source(rel)
+        if fs and fs['source'] in aero_cycles.PERSONAL_CYCLED and fs['source'] not in declared:
+            unread.add(fs['source'])
+        else:
+            read += 1
+    return [] if read else sorted(unread)
 
 
 def _sha(path):
@@ -385,9 +404,10 @@ def zone_states(data, zones, personal, ctx):
         read_before = {x for x in rec['personal'] if isinstance(x, str)} if rec and isinstance(rec.get('personal'), list) else set()      # idem : seules les chaînes comptent
         present = {fs['source'] for rel in inputs if S and S.attributed_zone(rel) in (z, '*') and (fs := S.file_source(rel)) and fs['source'] in aero_cycles.PERSONAL_CYCLED}
         personal_unread = sorted(x for x in present if x not in personal and x not in read_before)
+        awaits = awaiting_tick(data, z, personal, inputs) if reasons else []      # SOG-0834 : rien que la construction puisse lire sans la coche du lanceur
         first = reasons[0]['code'] if reasons else None
         state = 'up-to-date' if not reasons else 'never-built' if first == 'never-built' else 'failed' if first == 'failed' else 'stale'
-        out[z] = {'state': state, 'reason': reasons[0] if reasons else None, 'reasons': reasons, 'notices': notices, 'buildable': any(r['code'] in BUILDABLE for r in reasons), 'builtCycle': built, 'builtAt': (rec or {}).get('builtAt'),
+        out[z] = {'state': state, 'reason': reasons[0] if reasons else None, 'reasons': reasons, 'notices': notices, 'buildable': not awaits and any(r['code'] in BUILDABLE for r in reasons), 'awaitsTick': awaits, 'builtCycle': built, 'builtAt': (rec or {}).get('builtAt'),
                   'expectedCycle': own or built, 'parserVersion': _meta_version(os.path.join(data, 'sia', 'base', z, built, 'meta.json')) if built else None,
                   'download': download_state(z, current, personal, latest, S, absent) if S else None, 'gains': gains, 'personalUnread': personal_unread}
         dep = hand_deposit(z, rec, inputs, deposit_rx) if folders else ''

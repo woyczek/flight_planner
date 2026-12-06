@@ -335,6 +335,9 @@ export const LATER_STYLE = `
 [data-module="data"] .d-chg .d-verbs{margin:4px 0 0}
 [data-module="data"] .d-chg [data-act="change-act"]{min-height:var(--sog-touch);min-width:44px}
 [data-module="data"] details.d-mycov{margin:12px 0}
+[data-module="data"] [data-personal-card][hidden]{display:none}
+[data-module="data"] .d-pi button{white-space:normal;text-align:left;max-width:100%}
+[data-module="data"] label[data-focus-shown]{outline:2px solid var(--sog-accent,Highlight);outline-offset:3px;border-radius:var(--sog-radius-s,0)}
 [data-module="data"] details.d-mycov>summary{min-height:var(--sog-touch);display:flex;align-items:center;cursor:pointer}
 [data-module="data"] details.d-mycov>summary h3{margin:0}
 [data-module="data"] .d-addask{margin:8px 0}

@@ -382,6 +382,7 @@ RULES = [
     ('tools/regen/proc.py', ['K', 'I8', 'I'], "the launcher's reading job for the procedures (one job, a source table) and its aerodb cases"),
     ('frame/aerodb/build/headless.js', ['K', 'K51', 'K1431'], 'the build page of the aeronautical base: it checks the claim, reads the files and renders every zone for the launcher'),
     ('tools/regen/base.py', ['K', 'I8', 'I'], "the launcher's build job for the aeronautical base (one headless browser per zone) and its aerodb cases"),
+    ('tools/regen/base_state.py', ['K', 'I8', 'I'], "the state of the zones of the aeronautical base (base/status) and the incremental update, and their aerodb cases (SOG-0834: `awaitsTick`)"),
     ('tools/regen/base_sources.py', ['K', 'I8', 'I'], "the launcher's fetch and purge jobs for the raw sources of a zone (base/fetch, base/purge) and their aerodb cases"),
     ('tools/aero_fetch.py', ['K', 'I'], 'the raw-source downloads (base/fetch calls them) and the cases of the fetch job'),
     ('shared/aero_zones.js', ['K', 'I'], 'the zone and source catalogue (the fetch job keeps a mirror of it) and the mirror case'),

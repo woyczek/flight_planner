@@ -1004,3 +1004,38 @@ above the button, a notification per PDF).
   box the card of a source says « n documents à lire », never « seront lus »; a suspension is said once, under the button, and
   « Dernière opération » keeps the outcome alone (the reason the door already has, no date). Cases L236–L240, K191,
   K1044–K1046, K1052, K1053, K1364.
+
+- **6 Dec 2026 — SOG-0834: a country that only waits for the tick is never « failed », never sent to the build** (the user, 6 Dec:
+  « la coche est bien cachée (trop, je ne la trouve pas) », « le message n'est pas explicite »; AeroDB reproduced it on a launcher
+  of test with invented data; the words are the ergonomist's, no new word). Cause: without the tick of the LAUNCHER
+  (`data/local/personal_use.json`) the launcher empties the personal sources of what the page asks (`personal_use.guard`), the build
+  page has no file for a country whose files are all of such sources and raises « Aucun fichier pour les zones actives », which
+  `base.py` copied onto every remaining zone (« erreur dans la page de construction » on eleven countries). **The box of the page
+  can be ticked while the launcher has no declaration**: the box is the cache of the page when `readLauncherTick` got no boolean at
+  the opening (no launcher, an older one, a paired device, a failed answer); with an answer the box follows the launcher. So the
+  state of such a country is the launcher's word, never the box's: `base/status` says `awaitsTick` (the personal sources whose files
+  are the only ones of the country on the workstation, the tick missing; an openAIP file makes the country buildable without them,
+  they are then said unread as before) and no longer `buildable`; the page reads it as « waits for the tick » **whatever the last
+  state, a failure included** (`stale` with the one reason `personal-undeclared`, counted with those that wait). `base/build` leaves
+  such a country out of the offer, says it in `awaitsTick` of its result, writes no « failed » for it, copies no fatal message on
+  it, and refuses with `awaits-tick` when nothing else is left; a real error of the build page stays « page-error ». Screen: the
+  line of the country carries the existing sentence and « Aller à la coche » (no « Réessayer »); the line « Attendent la coche… »
+  of the head ends with ONE link; « Tout mettre à jour » does not take these countries and, when only they are left, is off with « n
+  zones attendent la coche d'usage personnel » and the link (SOG-0568); the box leaves the fold « Pays définis » for a card of its
+  own above it, never folded, ONE box in the page; once ticked the countries are « à reconstruire », nothing starts by itself. The
+  click on the box now tells the launcher even when its first reading failed, and its answer wins. Cases K1438, L241; L94 and the case of the fold follow the card.
+- **6 Dec 2026 — SOG-0834, the ergonomist's four retouches** (yes on the direction and on the six decisions; for (4), L87 changes only
+  when ONLY countries that wait for the tick are left). (1) **The launcher's word wins over the cache, and nothing is declared without
+  the pilot's gesture**: when the launcher says that a country waits for the tick the box is drawn EMPTY whatever the cache of the page
+  says, and « Mémorisé… » is not written (`status.js`, right after the state is read, when the declaration of the launcher was not
+  read); **the migration of SOG-0238 is gone** (`readLauncherTick` no longer posts `{ certified: true, migrated: true }` at the opening:
+  a cache ticked and a launcher without file show an empty box; one tap gives the launcher the strict body). The route and the
+  `migrated` field of the launcher stay, unused: `tools/` is not touched. L82 and the new L243 say it. (2) **ONE link « Aller à la
+  coche » in the head, always at the same place**: on its own line right under the paragraph of the names (`[data-names-go]`), in both
+  states of the button and at both widths, nothing inside that paragraph (its line spacing is its own); under the off button the cause
+  alone (« 3 zones attendent la coche d'usage personnel. »). (3) « (en bas de la liste) » becomes « (en bas de la page) » in the two
+  sentences that lead to the box (`personal-undeclared` and « Cochez la case d'usage personnel… »): « (at the bottom of the page) »,
+  « (unten auf der Seite) », « (al final de la página) ». (4) The case is K1438 (K1432 is AeroDB's host guard of SOG-0835); the
+  captures are redone on the head, L241_carte shows the BOX after « Aller à la coche ».
+  Second reading of the captures: the buttons of the state line wrap inside the card (no overflow at 390 in German) and the box shows a
+  visible focus ring after « Aller à la coche » (`data-focus-shown` on its label, removed on blur).

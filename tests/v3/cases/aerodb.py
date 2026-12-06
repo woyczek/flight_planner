@@ -27376,3 +27376,76 @@ def k1363(c):
     plain, _ = R.records_uk_app('EGYC', L.read_page('uk-coding', rows), 'fixture.pdf', '2026-10-29', layout='uk-coding')
     page = [r['partial'] for r in plain if r.get('partial')]
     c.ok(page and not any('point-track' in p['read'] for p in page), str(page), 'the function that makes the records of a reading of recognised text adds none: the builder of the pages says it', what='recognised text')
+
+
+@case('K1438', 'Build job and base/status (SOG-0834): a country whose ONLY files on the workstation are those of personal-licence sources, the tick of the launcher missing, is never sent to the build page and never written « failed » — base/status says `awaitsTick` (its sources, whatever its last state, a failure included) and no longer `buildable`; base/build leaves it out of the offer, says it in `awaitsTick` and refuses with `awaits-tick` when nothing else is left; with the tick it is built; a real page error of another country stays one',
+      'K', static=True, tags=('personal-use',),
+      rule="SOG-0834 (AeroDB 6 Dec 2026, the user: « erreur dans la page de construction » on every country; the ergonomist's screen decision): without the tick of the launcher the build page has no file for these countries and raises « Aucun fichier pour les zones actives », which base.py copied onto every remaining zone; « sans la coche, ces zones ne partent pas, et aucun message fatal n'est recopié sur elles » — played on an invented data tree and the fake browser")
+def k1431(c):
+    import importlib
+    import json
+    import tempfile
+    RJ, B, fn, check = _d5_modules()
+    SB = importlib.import_module('regen.base_state')
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = B.aero_cycles.airac_start()
+    names = {'cz': 'zones/cz/anscr_cz_enr_2026-11-26_2026-12-01.geojson', 'lt': 'zones/lt/anslt_lt_enr_2026-11-26_2026-12-01.geojson', 'pt': 'zones/pt/navpt_pt_enr_2026-11-26.geojson'}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, fake = _d5_scene(td)
+        for rel in names.values():
+            f = data / 'sia' / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text('{}', encoding='utf-8')
+        # Portugal: built once, its LAST state a failure — what the user saw on every country
+        d = data / 'sia' / 'base' / 'pt' / cur
+        d.mkdir(parents=True)
+        (d / 'meta.json').write_text(json.dumps({'schema': 2, 'zone': 'pt', 'cycle': cur, 'kind': 'meta', 'parserVersion': SB.parser_version(), 'data': {}}), encoding='utf-8')
+        SB.write_record(str(data), 'pt', cycle=cur, builtAt='2026-12-02T10:00:00Z', parserVersion=SB.parser_version(), personal=[], inputs={})
+        SB.mark_failed(str(data), 'pt', 'page-error', at='2026-12-06T20:22:00Z', message='Aucun fichier pour les zones actives et leurs sources cochées')
+        ctx = {'data': str(data), 'downloads': lambda: []}
+        zones = ['be', 'cz', 'lt', 'pt']
+
+        def read(personal):
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': zones, 'personal': personal}), ctx)['zones']
+            return {k: (z[k]['state'], z[k]['awaitsTick'], z[k]['buildable']) for k in zones}
+        c.eq(read([]), {'be': ('never-built', [], True), 'cz': ('never-built', ['anscr'], False), 'lt': ('never-built', ['anslt'], False), 'pt': ('failed', ['navpt'], False)},
+             'no tick: the three countries that have only a personal-licence file await the tick (the failed one too, its state stays « failed »), none is buildable; the one with an openAIP file is built without them', what='status')
+        c.eq(read(['anscr', 'anslt', 'navpt']), {'be': ('never-built', [], True), 'cz': ('never-built', [], True), 'lt': ('never-built', [], True), 'pt': ('failed', [], True)},
+             'the tick declaring their sources: nothing awaits, the three are buildable again', what='ticked')
+        # the build, the launcher without the tick: what the page asks (personal) is only a request, the guard empties it
+        run = _D5Run(RJ, data, fake, {'zones': zones, 'personal': ['anscr', 'anslt', 'navpt']})
+        view = run.wait()
+        offer = json.loads(_d5_lines(fake, 'claim.json')[0])
+        res = view['result']
+        c.eq((offer['zones'], res['built'], res['failed'], res['ok']), (['be'], ['be'], [], True), 'the build page is offered the country that has a file and nothing else; no failure is said for the others', what='offer')
+        c.eq(sorted((x['zone'], x['sources']) for x in res['awaitsTick']), [('cz', ['anscr']), ('lt', ['anslt']), ('pt', ['navpt'])], 'the three that wait are said, with their sources, in the result', what='result')
+        c.eq(sorted(view['zones']), ['be'], 'and are not zones of the job', what='job zones')
+        c.eq([SB.read_record(str(data), z) is None or not SB.read_record(str(data), z).get('failed') for z in ('cz', 'lt')], [True, True], 'no « failed » is written for them', what='no record')
+        c.eq(SB.read_record(str(data), 'pt')['failed']['at'], '2026-12-06T20:22:00Z', 'and the old failure of Portugal is left as it was', what='old failure')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, fake = _d5_scene(td)
+        for rel in list(names.values())[:2]:
+            f = data / 'sia' / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text('{}', encoding='utf-8')
+        run = _D5Run(RJ, data, fake, {'zones': ['cz', 'lt'], 'personal': ['anscr', 'anslt']})
+        view = run.wait()
+        res = view['result']
+        c.eq((res['ok'], res['reason'], sorted(x['zone'] for x in res['awaitsTick'])), (False, 'awaits-tick', ['cz', 'lt']), 'only countries that wait: refused with « awaits-tick », the cause said', what='refused')
+        c.eq(_d5_lines(fake, 'claim.json'), [], 'no build page was started for them', what='no browser')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, fake = _d5_scene(td, ticked=True)
+        f = data / 'sia' / names['cz']
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text('{}', encoding='utf-8')
+        view = _D5Run(RJ, data, fake, {'zones': ['cz'], 'personal': ['anscr']}).wait()
+        offer = json.loads(_d5_lines(fake, 'claim.json')[0])
+        c.eq((offer['zones'], offer['personal'], view['result']['built']), (['cz'], ['anscr'], ['cz']), 'with the tick of the launcher the country is offered with its source and built', what='ticked build')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, fake = _d5_scene(td)
+        f = data / 'sia' / names['lt']
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text('{}', encoding='utf-8')
+        _d5_modes(fake, {'be': 'error'})
+        res = _D5Run(RJ, data, fake, {'zones': ['be', 'lt'], 'personal': []}).wait()['result']
+        c.eq((res['failed'], [x['zone'] for x in res['awaitsTick']]), ([{'zone': 'be', 'error': 'page-error'}], ['lt']), 'a real error of the page for a country stays « page-error » for that country; the waiting one gets none', what='real page error')

@@ -780,7 +780,8 @@ function stateNamesHtml(groups) {
       why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : '';
     return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k]))}</b> : ${esc(names)}${esc(more)}${esc(why)}</span>`;
   });
-  return lines.length ? `<p class="f-muted d-names" data-state-names-box>${lines.join(' · ')}</p>` : '';
+  // SOG-0834 (l'ergonome, 6 déc.) : UN seul lien « Aller à la coche » en tête, toujours à la même place : sur sa propre ligne sous le paragraphe des noms (il ne change pas son interligne), dans les deux états du bouton et aux deux largeurs
+  return lines.length ? `<p class="f-muted d-names" data-state-names-box>${lines.join(' · ')}</p>${groups.personal.length ? `<p class="f-muted" data-names-go><button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>` : ''}` : '';
 }
 
 /** La ligne sous la phrase d'état quand l'état montré est le dernier connu (SOG-0511) : « Lecture de l'état des zones… » tant que la lecture du lanceur tourne (role=status), puis, si elle n'a pas abouti, la ligne d'état non lu ; '' sinon. */
@@ -818,15 +819,18 @@ function stateHeadHtml() {
     none
   } = zonesLeft(sc, all.plan),
     reason = greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain'),
-    action = none ? lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : S.attn?.base ? '' : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
+    // SOG-0834 : il ne reste que des pays qui attendent la coche d'usage personnel : « Tout mettre à jour » ne les prend pas, il est éteint avec sa cause (la phrase existante) et le lien qui mène à la coche (SOG-0568)
+    tickOnly = none && lone > 0 && sc.counts?.personal.length === lone,
+    action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : S.attn?.base ? '' : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
     `<p class="d-verbs" data-update-row>${all.html}</p>`,
-    why = !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${greyReasonHtml(all.gate.reason)}</p>` : ''; // sous le bouton et sa phrase, dans l'ordre du clavier comme dans celui de l'écran
+    why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${greyReasonHtml(all.gate.reason)}</p>` :
+    ''; // sous le bouton et sa phrase, dans l'ordre du clavier comme dans celui de l'écran
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
     leftTick = sc.counts ? sc.counts.personal.filter(id => !sc.todo.includes(id)) : [], // celles qui attendent la coche d'usage personnel
     leftPkg = sc.counts ? (sc.counts.pkg || []).filter(id => !sc.todo.includes(id)) :
   [], // celles dont le paquet se prend au geste de leur fiche (SOG-0746) : jamais « attend un fichier »
-    notes = sc.counts ? [left.length || leftTick.length || leftPkg.length ? tt(TX.upd
+    notes = sc.counts && !tickOnly ? [left.length || leftTick.length || leftPkg.length ? tt(TX.upd
       .waitNote, { // SOG-0772 : les pays lus avec l'EAD ne sont plus un groupe « pas dans cette mise à jour » : le plan de l'EAD (ligne au-dessus) dit ce qui est lu ou non
         z: [left.length ? bal('waiting', left.length) : '', leftPkg.length ? bal('pkg',
           leftPkg.length) : '', leftTick.length ? bal(
@@ -844,17 +848,7 @@ function stateHeadHtml() {
 /** Le choix d'éléments d'un panneau : les zones de la couverture à cocher puis les sources sous licence personnelle qu'elles proposent (base), les États à cocher (procédures), le cycle en
  *  vigueur (points VFR), le champ des types OACI (appareils). */
 function choiceHtml(set, busy) {
-  if (set === 'base') {
-    const pers = M.personalSources(buildZones().ticked);
-    return `<div class="d-choice">${packsHtml()}
-    ${pers.length ? `<h3>${esc(tt(TX.personalTitle))}</h3><div data-personal-box>
-      <label class="d-opt"><input type="checkbox" data-certify${S.certified ? ' checked' : ''}${busy ? ' disabled' : ''}><span><b>${esc(tt(TX.certify))}</b></span></label>
-      <p class="f-muted">${esc(tt(TX.certifyHint))} <a href="#sources" data-licences-link>${esc(tt(TX.licencesLink))}</a></p>
-      ${S.tickLauncher ? '' : `<p class="f-muted" data-tick-station>${esc(tt(TX.tickOnStation))}</p>`}
-      <ul class="d-pers-list" data-personal-list>${pers.map(p => `<li data-personal-row="${p.id}"><b>${esc(personalName(p.id))}</b> <span class="f-muted" data-personal-line>${esc(tt(TX.personalLine[p.kind]))}</span></li>`).join('')}</ul>
-      ${xplaneRowHtml(busy)}
-      ${S.certified ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : ''}</div>`;
-  }
+  if (set === 'base') return `<div class="d-choice">${packsHtml()}</div>`;
   if (set === 'proc') {
     const list = procList();
     return list.length ? `<div class="d-opts" data-items>${list.map(i => optHtml('data-item', i.id, i.name, S.picked.has(i.id), busy, heldLine(i.id))).join('')}</div>` :
@@ -916,7 +910,24 @@ function setInner(panel) {
     ${ui.hint ? `<p class="f-muted" ${ui.hint[0]}>${esc(tt(ui.hint[1]))}</p>` : ''}
     ${panel === 'base' ? '' : opAreaHtml(panel)}`;
 }
-/** « Ma couverture », au pied de la base : un pli (les paquets de pays, la case « Je certifie… ») dans une carte à part, redessinée comme un panneau (data-mycov-box). */
+/** La carte de la coche « Je certifie utiliser les données pour mon usage personnel » (SOG-0834) : les sources sous licence personnelle que les pays cochés proposent, UNE seule case dans toute la page, jamais repliée ; elle est au pied de la base, juste au-dessus de « Pays définis ». Sans source personnelle à proposer
+ *  la carte est là, cachée (`hidden`) : elle se remplit au redessin d'un panneau quand un pays qui en porte est coché. */
+function personalInner(busy) {
+  const pers = M.personalSources(buildZones().ticked);
+  return pers.length ? `<h3>${esc(tt(TX.personalTitle))}</h3><div data-personal-box>
+      <label class="d-opt"><input type="checkbox" data-certify${S.certified ? ' checked' : ''}${busy ? ' disabled' : ''}><span><b>${esc(tt(TX.certify))}</b></span></label>
+      <p class="f-muted">${esc(tt(TX.certifyHint))} <a href="#sources" data-licences-link>${esc(tt(TX.licencesLink))}</a></p>
+      ${S.tickLauncher ? '' : `<p class="f-muted" data-tick-station>${esc(tt(TX.tickOnStation))}</p>`}
+      <ul class="d-pers-list" data-personal-list>${pers.map(p => `<li data-personal-row="${p.id}"><b>${esc(personalName(p.id))}</b> <span class="f-muted" data-personal-line>${esc(tt(TX.personalLine[p.kind]))}</span></li>`).join('')}</ul>
+      ${xplaneRowHtml(busy)}
+      ${S.certified ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : '';
+}
+
+function personalCardHtml() {
+  const inner = personalInner(frozen());
+  return `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`;
+}
+/** « Ma couverture », au pied de la base : un pli (les paquets de pays) dans une carte à part, redessinée comme un panneau (data-mycov-box). */
 function myCovInner() {
   return fold({
     cls: 'd-mycov',
@@ -941,7 +952,7 @@ function setPanelHtml(panel) {
  *  les fiches publiées) ; aucun pour la météo, publiée avec le site. */
 export function panelsHtml(group) {
   if (group === 'base')
-    return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
+    return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + personalCardHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
   if (group === 'proc') return setPanelHtml('proc');
   if (group === 'vfr') return setPanelHtml('vfr');
   if (group === 'aircraft') return setPanelHtml('aircraft') + setPanelHtml('sheets');
@@ -970,7 +981,11 @@ function redrawPanel(box) {
   if (myCov) S.myCovOpen = myCov
     .open; // le pli « Ma couverture » ouvert à l'instant garde son état même si l'événement toggle n'est pas encore passé
   keepScroll(S.body, () => {
-    box.innerHTML = box.matches('[data-mycov-box]') ? myCovInner() : setInner(
+    if (box.matches('[data-personal-card]')) { // SOG-0834 : la carte de la coche : cachée sans source personnelle à proposer
+      const inner = personalInner(frozen());
+      box.hidden = !inner;
+      box.innerHTML = inner;
+    } else box.innerHTML = box.matches('[data-mycov-box]') ? myCovInner() : setInner(
       panelId(box));
     box.querySelectorAll('[data-sheet]').forEach((e, i) => {
       if (inner[i]) e.scrollTop = inner[i][0];
@@ -994,7 +1009,7 @@ function redrawPanel(box) {
 export function renderBuild() {
   renderPublish(); // le bouton « Publier » suit la construction (et l'inverse) : un seul point de redessin pour tous les panneaux
   if (!S?.body || !S.d) return;
-  for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box]')) redrawPanel(box);
+  for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card]')) redrawPanel(box);
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
   readsIdle(); // l'écran est libre : ce qui était « à relire » (la liste du cycle, la fiche ouverte) se relit
 }
