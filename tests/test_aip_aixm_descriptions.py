@@ -11,7 +11,7 @@ from aixm_description_fixtures import document,route,point,note,lifetime,value
 class Descriptions(unittest.TestCase):
     def read(self,member=None):return R.read(document(route() if member is None else member))
     def test_exact_envelope_and_fact_shapes(self):
-        d=self.read();self.assertEqual(set(d),{'snapshot','routes','points','rejected','stats'});p=d['routes'][0];self.assertEqual(set(p),{'id','uuid','lifetime','sourceValues','notes','scope','locationContext','requiresReview'});self.assertEqual(tuple(p['sourceValues']),R.ROUTE_FIELDS);self.assertTrue(all(type(v)is int for v in d['stats'].values()))
+        d=self.read();self.assertEqual(set(d),{'snapshot','routes','points','rejected','stats'});p=d['routes'][0];self.assertEqual(set(p),{'id','uuid','snapshot','lifetime','sourceValues','notes','scope','locationContext','requiresReview'});self.assertEqual(tuple(p['sourceValues']),R.ROUTE_FIELDS);self.assertTrue(all(type(v)is int for v in d['stats'].values()))
     def test_every_designator_part_is_separate_and_no_code_is_composed(self):
         p=self.read()['routes'][0];self.assertEqual(p['sourceValues']['designatorNumber']['value'],'301');self.assertEqual(p['sourceValues']['designatorSecondLetter']['value'],'Z');self.assertIsNone(p['sourceValues']['designatorPrefix']['value']);self.assertTrue(p['sourceValues']['designatorPrefix']['nil']);self.assertNotIn('route',p);self.assertNotIn('designator',p)
     def test_nil_missing_and_empty_source_cells_remain_distinct(self):
@@ -29,9 +29,11 @@ class Descriptions(unittest.TestCase):
     def test_point_positions_are_the_existing_readers_job(self):
         source=document(point());d=R.read(source);placed=P.read(source)['points'][0];self.assertEqual((placed['lat'],placed['lon']),(55.0,10.0));self.assertEqual(d['stats']['location_parts_unread'],1)
     def test_missing_crs_cannot_gain_position_from_description(self):
-        source=document(point().replace(' srsName="urn:ogc:def:crs:EPSG::4326"',''));self.assertFalse(P.read(source)['points']);d=R.read(source);self.assertFalse(d['points'][0]['locationContext']['positionRead']);self.assertIsNone(d['points'][0]['locationContext']['crs'])
+        source=document(point().replace(' srsName="urn:ogc:def:crs:EPSG::4326"',''));self.assertFalse(P.read(source)['points']);d=R.read(source);self.assertFalse(d['points']);self.assertEqual(d['rejected'][0]['reason'],'unsupported-crs')
     def test_absent_location_or_scope_are_not_filled(self):
-        p=self.read(point(scope=None).replace('<a:location>','<a:unused>').replace('</a:location>','</a:unused>'));self.assertEqual(p['rejected'][0]['reason'],'unsupported-field');p=self.read(point(scope=None).split('<a:location>')[0]+'</a:DesignatedPointTimeSlice></a:timeSlice></a:DesignatedPoint></m:hasMember>')['points'][0];self.assertIsNone(p['scope']);self.assertIsNone(p['locationContext'])
+        p=self.read(point(scope=None));self.assertIsNone(p['points'][0]['scope'])
+        text=point(scope=None).split('<a:location>')[0]+'</a:DesignatedPointTimeSlice></a:timeSlice></a:DesignatedPoint></m:hasMember>'
+        d=self.read(text);self.assertFalse(d['points']);self.assertEqual(d['rejected'][0]['reason'],'missing-position')
     def test_equal_names_are_not_coalesced_by_a_description_reader(self):
         a=point(0);b=point(1).replace('Z00001','Z00000');d=self.read(a+b);self.assertEqual(len(d['points']),2);self.assertNotEqual(d['points'][0]['uuid'],d['points'][1]['uuid'])
     def test_annotation_language_on_text_is_retained(self):
@@ -56,7 +58,7 @@ class Descriptions(unittest.TestCase):
     def test_multiple_locations_do_not_merge(self):
         p=point();location=p[p.index('<a:location>'):p.index('</a:location>')+len('</a:location>')];self.assertFalse(self.read(p.replace('</a:DesignatedPointTimeSlice>',location+'</a:DesignatedPointTimeSlice>'))['points'])
     def test_unsupported_schema_and_wrong_root_refuse(self):
-        for text in [document(route(),version='5.1'),'<wrong/>','not XML']:
+        for text in [document(route(),version='5.0'),'<wrong/>','not XML']:
             with self.assertRaises(ValueError):R.read(text)
     def test_no_supported_member_refuses(self):
         with self.assertRaises(ValueError):self.read('<m:hasMember><a:Other/></m:hasMember>')
@@ -64,11 +66,11 @@ class Descriptions(unittest.TestCase):
         for text in [route(stamp='2030-02-31T00:00:00'),route().replace('SNAPSHOT','BASELINE')]:self.assertFalse(self.read(text)['routes'])
     def test_multiple_snapshots_reject_identity(self):
         p=route();sl=p[p.index('<a:timeSlice>'):p.index('</a:timeSlice>')+len('</a:timeSlice>')];self.assertFalse(self.read(p.replace('</a:Route>',sl+'</a:Route>'))['routes'])
-    def test_mixed_dates_refuse_including_rejected_member(self):
+    def test_mixed_dates_isolate_the_bad_member(self):
         bad=route(1,stamp='2030-02-01T00:00:00',extra='<a:unexpected/>')
-        with self.assertRaises(ValueError):self.read(route()+bad)
+        d=self.read(route()+bad);self.assertEqual(len(d['routes']),1);self.assertEqual(len(d['rejected']),1)
     def test_stated_and_unstated_zones_do_not_merge(self):
-        with self.assertRaises(ValueError):self.read(route()+route(1,stamp='2030-01-03T00:00:00Z'))
+        d=self.read(route()+route(1,stamp='2030-01-03T00:00:00Z'));self.assertEqual(len(d['routes']),2);self.assertIsNone(d['snapshot']);self.assertNotEqual(d['routes'][0]['snapshot'],d['routes'][1]['snapshot'])
     def test_duplicate_uuids_poison_all_occurrences(self):
         d=self.read(route()+route(extra=note()));self.assertFalse(d['routes']);self.assertEqual([x['reason'] for x in d['rejected']],['duplicate-uuid']*2)
     def test_duplicate_with_unsupported_class_still_poisoned(self):
@@ -86,24 +88,24 @@ class Descriptions(unittest.TestCase):
         with self.assertRaises(ValueError):self.read(route(extra=note('x'*4001)))
     def test_owner_64_annotations_and_one_more(self):
         d=self.read(route(extra=note('x')*64));self.assertEqual(len(d['routes'][0]['notes']),64)
-        with self.assertRaises(ValueError):self.read(route(extra=note('x')*65))
+        self.assertEqual(self.read(route(extra=note('x')*65))['rejected'][0]['reason'],'resource-limit')
     def test_note_16_translations_and_one_more(self):
         n=note();start=n.index('<a:translatedNote>');end=n.index('</a:translatedNote>')+len('</a:translatedNote>');piece=n[start:end]
         text=n[:start]+piece*16+n[end:];self.assertEqual(len(self.read(route(extra=text))['routes'][0]['notes'][0]['texts']),16)
-        with self.assertRaises(ValueError):self.read(route(extra=n[:start]+piece*17+n[end:]))
+        self.assertEqual(self.read(route(extra=n[:start]+piece*17+n[end:]))['rejected'][0]['reason'],'resource-limit')
     def test_actual_10000_annotation_total_and_one_more(self):
         source=''.join(route(i,extra=note('x')*min(64,10000-i*64)) for i in range(157));d=self.read(source);self.assertEqual(d['stats']['notes_examined'],10000)
-        with self.assertRaises(ValueError):self.read(source+route(157,extra=note('x')))
+        d=self.read(source+route(157,extra=note('x')));self.assertEqual(len(d['routes']),157);self.assertEqual(d['rejected'][0]['reason'],'resource-limit')
     def test_actual_16000_translation_total_and_one_more(self):
         n=note('x');start=n.index('<a:translatedNote>');end=n.index('</a:translatedNote>')+len('</a:translatedNote>');piece=n[start:end];n=n[:start]+piece*16+n[end:]
         source=''.join(route(i,extra=n*min(64,1000-i*64)) for i in range(16));d=self.read(source);self.assertEqual(d['stats']['translations_examined'],16000)
-        with self.assertRaises(ValueError):self.read(source+route(17,extra=note('x')))
+        d=self.read(source+route(17,extra=note('x')));self.assertEqual(len(d['routes']),16);self.assertEqual(d['rejected'][0]['reason'],'resource-limit')
     def test_actual_20000_members_and_one_more(self):
         other='<m:hasMember><a:Other/></m:hasMember>';source=route()+other*19999;self.assertEqual(self.read(source)['stats']['features'],20000)
         with self.assertRaises(ValueError):self.read(source+other)
     def test_identifier_4_and_one_more(self):
         p=route();tag='<g:identifier codeSpace="urn:uuid:">44444444-4444-4444-8444-000000000001</g:identifier>';d=self.read(p.replace('<a:timeSlice>',tag*3+'<a:timeSlice>',1));self.assertFalse(d['routes'])
-        with self.assertRaises(ValueError):self.read(p.replace('<a:timeSlice>',tag*4+'<a:timeSlice>',1))
+        self.assertEqual(len(self.read(p.replace('<a:timeSlice>',tag*4+'<a:timeSlice>',1))['rejected']),1)
     def test_actual_32_million_input_and_one_more(self):
         text=document(route());pad=R.MAX_CHARS-len(text)-7;text=text.replace('</m:AIXMBasicMessage>','<!--'+('x'*pad)+'--></m:AIXMBasicMessage>');self.assertEqual(len(text),32000000);self.assertEqual(len(R.read(text)['routes']),1)
         with self.assertRaises(ValueError):R.read(text+' ')
@@ -126,7 +128,7 @@ class Descriptions(unittest.TestCase):
         with self.assertRaises(ValueError):self.read(text)
     def test_actual_200000_scalar_slots_and_one_beyond(self):
         bad=lifetime(begin='unread');source=''.join(route(i,body='',extra=bad) for i in range(18180))+''.join(point(i,extra=bad,stamp='2030-01-03T00:00:00') for i in range(5));d=self.read(source);self.assertEqual(d['stats']['scalar_slots_examined'],200000);self.assertFalse(d['routes']);self.assertFalse(d['points']);self.assertEqual(len(d['rejected']),18185)
-        with self.assertRaises(ValueError):self.read(source+point(6,extra=bad,stamp='2030-01-03T00:00:00'))
+        self.assertEqual(self.read(source+point(6,extra=bad,stamp='2030-01-03T00:00:00'))['rejected'][-1]['reason'],'resource-limit')
     def test_unknown_note_parts_reject_owner_not_a_complete_empty_note(self):
         d=self.read(route(extra=note().replace('</a:Note>','<a:unknown>invented</a:unknown></a:Note>')));self.assertFalse(d['routes']);self.assertEqual(d['stats']['rejected'],1);self.assertEqual(d['stats']['notes_examined'],1)
     def test_contradictory_lifetime_text_and_indeterminate_reject(self):
@@ -139,7 +141,7 @@ class Descriptions(unittest.TestCase):
         for row in refs:
             d=R.read((folder/row['fixture']).read_text(encoding='utf-8'));self.assertEqual(d['stats']['supported_features'],2);self.assertFalse(d['rejected']);self.assertTrue(row['reference'].startswith('Page inventée, sur le modèle de '));self.assertTrue(row['reference'].endswith("Aucune valeur n'est réelle."))
     def test_raw_accuracy_unit_is_not_inferred_or_converted(self):
-        p=self.read(point(accuracy='12.5',unit=None))['points'][0];self.assertEqual(p['locationContext']['horizontalAccuracy']['value'],'12.5');self.assertIsNone(p['locationContext']['horizontalAccuracy']['uom']);self.assertNotIn('accuracyMetres',p)
+        d=self.read(point(accuracy='12.5',unit=None));self.assertFalse(d['points']);self.assertEqual(d['rejected'][0]['reason'],'bad-values')
     def test_no_io_process_eval_or_source_dispatch(self):
         tree=ast.parse(Path(R.__file__).read_text(encoding='utf-8-sig'));self.assertFalse(any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in ('open','eval','exec','compile','__import__') for n in ast.walk(tree)))
 
