@@ -305,11 +305,15 @@ def k1434(c):
                          {'id': 'e', 'zones': ('xd',), 'reader': None, 'publisher': 'E', 'proofs': {}}, {'id': 'junk', 'zones': 7, 'proofs': []}, 'junk')}
     g = P.derive_charts(reg['ground'], 'ground')
     brief = lambda r: (r['state'], r['cause'], r['done'], r['n'], r['read'], r['unread'])
-    c.eq((brief(g['xa']), brief(g['xb']), brief(g['xc'])), (('up-to-date', 'all-read', 3, 3, ['NAMES', 'POS', 'GEOM'], []), ('to-resume', 'kinds-unread', 1, 4, ['ANCHOR'], ['NAMES', 'POS', 'GEOM']), ('to-resume', 'kinds-unread', 2, 3, ['NAMES', 'POS'], ['GEOM'])),
-         'every owed sort proved: up to date; a counted sort alone leaves the owed ones to read; two readers of one State add their proofs; a sort of another type or a proof that is not a case name counts for nothing', what='sorts')
+    c.eq((brief(g['xa']), brief(g['xb']), brief(g['xc'])), (('to-resume', 'kinds-unread', 3, 4, ['NAMES', 'POS', 'GEOM'], ['ANCHOR']), ('to-resume', 'kinds-unread', 1, 4, ['ANCHOR'], ['NAMES', 'POS', 'GEOM']), ('to-resume', 'kinds-unread', 2, 3, ['NAMES', 'POS'], ['GEOM'])),
+         'every owed sort proved leaves the counted one to prove (not finished); a counted sort alone leaves the owed ones to read; two readers of one State add their proofs; a sort of another type or a proof that is not a case name counts for nothing', what='sorts')
     c.eq((brief(g['xd']), g['xd']['reads'], g['xa']['reads'], sorted(g), P.derive_charts(None, 'vac'), P.derive_charts(reg['ground'], 'vac')['xd']['n']), (('to-do', 'reader-to-write', 0, 3, [], ['NAMES', 'POS', 'GEOM']), None, 'sorts', ['xa', 'xb', 'xc', 'xd'], {}, 3),
          'an entry DECLARED without proof is « to do »; a State the register does not name has no line (nothing from a junk entry); no register, no line', what='lines')
+    full = lambda kind: ({'id': 'f', 'zones': ('xf',), 'reader': 'r', 'publisher': 'F', 'proofs': {s: 'K0' for s in R.OWED[kind] + R.COUNTED[kind]}},)
+    c.eq(tuple((lambda r: (r['state'], r['cause'], r['done'], r['n'], r['unread']))(P.derive_charts(full(k), k)['xf']) for k in R.TYPES), tuple(('up-to-date', 'all-read', len(R.OWED[k]) + len(R.COUNTED[k]), len(R.OWED[k]) + len(R.COUNTED[k]), []) for k in R.TYPES),
+         'a State is finished (up to date) only when EVERY section of its type has a case, the owed ones and the counted one: Ground NAMES, POS, GEOM and ANCHOR; VAC and VACH POINTS, SEQ, TRACES and INVENT', what='finished')
     table = json.loads((ROOT / 'frame' / 'aerodb' / 'reader_progress.json').read_text(encoding='utf-8'))
+    c.eq([(k, z) for k in R.TYPES for z, r in table[k]['states'].items() if r['state'] == 'up-to-date' and sorted(r['read']) != sorted(table[k]['sections'])], [], 'in the committed file no State is finished without a case for EACH section of its type (the sections list of the layer)', what='committed finished')
     got = {t: {z: (r['state'], r['cause'], r['done'], r['n'], r['read']) for z, r in table[t]['states'].items()} for t in R.TYPES}
     c.eq(got, {'ground': {'fr': ('to-resume', 'kinds-unread', 1, 3, ['NAMES']), 'gb': ('to-resume', 'kinds-unread', 2, 3, ['NAMES', 'POS']), 'ie': ('to-resume', 'kinds-unread', 1, 3, ['NAMES']), 'se': ('to-resume', 'kinds-unread', 1, 4, ['ANCHOR'])},
                'vac': {'fr': ('to-resume', 'kinds-unread', 2, 4, ['POINTS', 'INVENT'])}, 'vach': {'fr': ('to-resume', 'kinds-unread', 2, 4, ['POINTS', 'INVENT'])}},
