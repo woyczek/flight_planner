@@ -5651,3 +5651,11 @@ Carried by the relay.
 - **K1425 runs his new file too** (35 and 10 tests); the domains send the new tool and its test there. The number is ours and provisional.
 - **Replay by direct calls on the published forms**: the closed lists and shapes are as asked (the codes, the days, the references, the events, the clock, the day and the month, the durations with their units), every non-standard form of my first note is refused, and the key says nothing of availability. **Still raised to the author**: a delta slice beside the SNAPSHOT is neither read nor checked, and a feature with only baseline slices is refused; and, to check against the standard, the form « OTHER: » followed by a text. The code is not touched.
 - Sécurisation was asked in parallel for the patch-id `b6d3b1a64ce0`.
+
+## 6 December 2026 — the author’s ENR 4.1 source records reader is taken in on the branch of train 65 (case K1426)
+
+- `tools/aip_html_navaid_records.py`, `tests/test_aip_html_navaid_records.py`, `tests/html_navaid_records_fixtures.py` and `tests/fixtures/html_navaid_records/`, byte for byte (tools `03ce6dc79828`, tests `92f9c3cbc336`), with his SPEC section and CHANGELOG line, over `25c7e936b`. His two technique ledgers are not taken. Nothing registers the reader and nothing calls it.
+- **K1426 runs his file** (24 tests, one case) and the domains send his reader, his fixtures and his folder there. The number is ours and provisional.
+- **Place beside the join of train 63**: the reader neither replaces nor uses `aip_html_navaid_join`; it doubles the reading of the seven-column table by a second pass and adds the eight and ten columns of the United Kingdom and France. On the printed forms the two agree; they differ on a longer fraction, a tail, two kinds of one identifier, the title and the header, and the filling of the route tables, which only the join does. The differences are written in the edge note under his section. A future caller must not run both without choosing which of the two says the position of an Irish navaid.
+- **Replay by direct calls on the published forms**: nothing wrong was found; the non-standard forms are refused and the records hold no decimal position, datum, frequency or schedule. The code is not touched.
+- Sécurisation was asked in parallel for the patch-id `03ce6dc79828`.
