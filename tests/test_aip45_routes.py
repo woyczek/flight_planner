@@ -113,4 +113,14 @@ class Routes(unittest.TestCase):
     def test_no_file_network_process_or_dynamic_execution(self):
         tree=ast.parse(Path(R.__file__).read_text(encoding='utf-8-sig'));self.assertFalse(any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in ('open','eval','exec','compile','__import__') for n in ast.walk(tree)))
 
+    def test_source_retention_refuses_before_unbounded_copy(self):
+        from aip45_source import SourceBudget
+        with patch.object(R,'SourceBudget',lambda:SourceBudget(1)):
+            with self.assertRaisesRegex(ValueError,'retained source JSON bound'):R.read(document(members()))
+    def test_unknown_million_child_member_refuses_during_preflight(self):
+        import aip_control_xml as X
+        text=document(members()+'<Other>'+'<x/>'*1000000+'</Other>')
+        with patch.object(X.ET,'XMLPullParser',side_effect=AssertionError('tree must not be built')):
+            with self.assertRaisesRegex(ValueError,'member node bound'):R.read(text)
+
 if __name__=='__main__':unittest.main()
