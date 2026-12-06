@@ -8026,6 +8026,14 @@
    "closes": "Un commit fix où la borne de sortie est tenue avant de copier (un volume à 1 million d'enfants refusé en moins d'1 s et sous 100 Mo), et où une limite, un horaire ou un second contour hors forme fait rejeter le volume, et où ALT et HEI donnent une limite lue.",
    "state": "todo",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire."
+  },
+  {
+   "id": "Q-0316",
+   "file": "tools/aip45_routes.py",
+   "question": "Ton lecteur neuf a00d0e8b6 est sûr (OUI de Sécurisation) et n'a pas d'appelant ; aucun sens de parcours n'est déduit, une longueur imprimée fausse, un cap 361, un point d'extrémité sans définition ou aux coordonnées différentes sont refusés avec leur raison. À corriger AVANT tout appelant — la mémoire, en pire que les volumes de contrôle : chaque segment copie le sous-arbre brut de sa voie et de ses deux points ; un point cité par beaucoup de segments est donc copié autant de fois (deux points de 2 000 éléments cités par 5 000 segments, page de 3,6 Mo : 2,3 Go ; en lecture par parties, page de 0,4 Mo : 1 Go), et la borne de sortie n'est vérifiée qu'après avoir tout construit. Ne garde dans un segment que l'identité de ses points et de sa voie (mid, nom, coordonnées) et borne à chaque fait avant de copier, comme tes autres lecteurs AIXM. Même cause, sans rien d'hostile : 5 000 segments ordinaires (3,6 Mo, données inventées) dépassent déjà la borne de sortie ; le fichier entier ne se lit pas, seulement par parties. Selon ta règle (une forme non standard se refuse), sont LUS : codeRnp, codeLvl, codeClassAcft, codeTypeFltRule en texte brut jusqu'à 4 000 signes (« ZZ<b> » gardé) ; une référence verticale « HAT » ou une valeur illisible (seule la limite le marque, pas le segment). Pertes sur des éléments publiés (rejeu d'AeroDB, sourcées par nos lecteurs) : (a) les usages de segment (Rsu) ne sont pas lus, alors que leur codeDir F ou B est publié et que notre lecteur shared/carto/aero_symbols.js le lit (SOG-0078) — lire le sens publié n'est pas le déduire ; (b) comme pour les volumes de contrôle, les limites rapportées à ALT et HEI restent non lues.",
+   "closes": "Un commit fix où un segment ne copie plus les sources de ses points et de sa voie, où la sortie est bornée avant de copier (un point de 100 000 éléments cité par 256 segments refusé en moins d'1 s et sous 100 Mo, en lecture entière et par parties), où un fichier de 5 000 segments ordinaires se lit en entier, et où un code hors liste fait rejeter le segment, où le codeDir publié des Rsu est lu et où ALT et HEI donnent une limite lue.",
+   "state": "todo",
+   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire."
   }
  ],
  "paths": {
