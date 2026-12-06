@@ -7964,22 +7964,30 @@
    "file": "tools/aip/compact_designator_cells.py",
    "question": "SÉRIEUX pour un futur appelant (déjà ainsi sur v3, pas une régression) : un nom suivi de , ; : . ) * ou entouré de ( ) [ ], puis des coordonnées en degrés avec symboles (« QAAAB, 23°00'00\"N 030°00'00\"E »), n'est ni lu, ni compté, ni refusé : unread_rows = 0, le point est perdu en silence. « Datum, ED50 » et « Datum=ED50 » sont lus en WGS84 (constaté par Sécurisation). Rouverte le 06/12 : ton fix 7af95792e tient les formes de Sécurisation, mais deux restent (AeroDB, lignes inventées) : « Datum; ED50 » (point-virgule) reste une note et les positions sont données en WGS84 avec un profil qui le déclare — fait faux ; un nom abîmé suivi de coordonnées à symboles écrites hémisphère d'abord (« QAAAB, N23°00'00\" E030°00'00\" ») est lu comme note, ni compté ni refusé — point perdu en silence.",
    "closes": "Un commit fix où ces lignes sont comptées non lues ou refusent, et ces datums refusent.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout appelant des points compacts : il devra couvrir ces formes en plus de unread_rows > 0.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-06T11:41:14Z"
+   "at": "2026-12-06T12:13:39Z"
   },
   {
    "id": "Q-0310",
    "file": "tools/aip_mixed_sections.py",
    "question": "Refus à tort (constaté par Sécurisation) : un item de liste en phrase est refusé, « 1. Pilots must file a flight plan », « A) Operators shall advise ATC » ; seuls Aircraft et Flights suivis de must, shall ou are sont exemptés. Rouverte le 06/12 : ton fix cca5b4181 lit bien « 1. Pilots must file a flight plan » ; il lit aussi, AeroDB sur lignes inventées, une phrase suivie d'un titre numéroté sur la même ligne (« 1. Pilots must file a plan 2.3. A heading ») — le titre est avalé dans la phrase ; et, moins grave, des lignes qui ne sont pas des phrases de liste (« 1. Zone are closed », « 1. The pilots must file », « 1. Where pilots must file », « 1. Pilots are to file ») ainsi que les puces « • » et « – ».",
    "closes": "Un commit fix où ces items restent lus.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Rien : le lecteur n'a pas d'appelant ; perte de lecture, pas de fait faux.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-06T11:41:13Z"
+   "at": "2026-12-06T12:13:40Z"
+  },
+  {
+   "id": "Q-0311",
+   "file": "tools/aip_aixm_descriptions.py",
+   "question": "Ton lecteur neuf (edb6e8c08) est sûr (OUI de Sécurisation) mais perd beaucoup de lecture (AeroDB, messages inventés) : une route qui porte sa disponibilité (availability, extension, routeFormed) est refusée en entier (« unsupported-field ») — la plupart des routes d'un vrai message iront dans rejected ; la précision et la langue restent des chaînes brutes (« -5 », « NaN », « 12,5 », « ENG », quarante lettres) ; « T24:00:00 » est accepté ; un point sans position lisible est lu quand même. Sécurisation ajoute : refus du message entier au lieu de la fiche seule pour 5 identifiants, la version 5.1 et la borne cumulée ; un message dont les points ont un Z et les routes non est refusé en entier.",
+   "closes": "Un commit fix où ces routes sont lues (ou leur disponibilité ignorée et comptée), la précision et la langue typées ou refusées, et le refus limité à la fiche.",
+   "state": "todo",
+   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; il devra lire rejected et requiresReview."
   }
  ],
  "paths": {
