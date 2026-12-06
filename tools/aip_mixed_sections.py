@@ -92,7 +92,7 @@ def _caption(text):
 
 def _list_sentence(text):
     # These are list-body productions, not predicate exceptions to numbered titles.
-    return bool(re.fullmatch(r'(?:Aircraft|Flights) +(?:must|shall|are) +[a-z][^\n]{0,380}',text,re.A))
+    return bool(re.fullmatch(r'[A-Z][a-z]{1,39} +(?:must|shall|are) +[a-z]{2,32}(?:[ .,:;!?][^\n]{0,400})?',text,re.A))
 
 
 def _tail(text):
@@ -144,11 +144,12 @@ def _unknown_heading(text,following=''):
     if not text:return _caption(following)
     token,_,rest=text.partition(' ')
     if bullet and _list_sentence(text):return False
+    if re.fullmatch(r'(?:[0-9]{1,3}|[A-Za-z]|[IVXLCDMivxlcdm]{1,8})[.)]',token,re.A) and _list_sentence(rest):return False
     if re.match(r'^(?:(?:section|part|chapter) +[0-9]|ENR +3[.][0-9]|[(][0-9]+[)])',text,re.I|re.A):return True
     if token.upper() in ('CIV','MIL','CIV/MIL','CD','MD','LIM'):return _caption(rest)
     if token.upper()=='M' and rest and _NUMBER.fullmatch(rest.split()[0]):return not _tail(' '.join(rest.split()[1:]))
     if token in ('1.','2.','1)','2)','1.)','2.)') or re.fullmatch(r'[A-Za-z][.)]',token,re.A):
-        return False if token[0].islower() and _list_sentence(rest) else (_caption(rest) if rest else _caption(following))
+        return _caption(rest) if rest else _caption(following)
     interval=_interval(text.split())
     if interval is not None:return not interval
     roman=token.rstrip('.:-/').upper()
