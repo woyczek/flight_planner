@@ -56,6 +56,7 @@ Rules covered
   * K1424 the author's file of the AIXM navaid systems and equipment (`tools/aip_aixm_navaid_components.py`; nothing registers it and nothing calls it).
   * K1425 the author's file of the AIXM navaid states, schedules and notes (`tools/aip_aixm_navaid_status.py`; nothing registers it and nothing calls it).
   * K1426 the author's file of the source records of the ENR 4.1 tables in seven, eight and ten columns (`tools/aip_html_navaid_records.py`; nothing registers it and nothing calls it).
+  * K1427 the author's file of the control cells and sectors of an AIXM 4.5 snapshot (`tools/aip_control_volumes.py`, `tools/aip_control_xml.py`; nothing registers it and nothing calls it).
 """
 import re
 import shutil
@@ -537,6 +538,13 @@ def ka_aixm_navaid_status(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « Annex-15 ENR 4.1 source records »; the author’s unittest file is taken as it is; invented data only')
 def ka_html_navaid_records(c):
     run(c, 'test_aip_html_navaid_records.py', 24)
+
+
+@case('K1427', 'Author tests, as written: the control cells and sectors of an AIXM 4.5 snapshot — sectors, national planning zones and FRA cells chosen by their explicit source types and never by a name, an exact identity (mid, type and code) joining a boundary to its volume whatever the order of the file, a boundary instruction other than a great-circle point (frontier, rhumb line, arcs) refusing the volume and keeping every source instruction, a failed boundary leaving the other volumes read, vertical limits left unknown when the unit, the value or the reference is not explicit (a ground-relative value never read as sea level), reversed limits and out-of-range positions rejected, a datum required, '
+      'a snapshot edition with its width and zone, a wrong root, a DTD or entities and a malformed tail refusing the whole input, every bound read at its value and one beyond (1000 volumes, 2000 boundaries, 4096 and 20000 vertices, the input, the serialised output, the nodes, the depth and the members of the file, namespaces and the text across chunks), source values never taken as instructions, duplicate identities kept as source occurrences and poisoning the join, invented fixtures with their references; no entry, no call, no reading of a file', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « Separate AIXM 4.5 control-volume source contract »; the author’s unittest file is taken as it is; invented data only')
+def ka_control_volumes(c):
+    run(c, 'test_aip_control_volumes.py', 36)
 
 
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
