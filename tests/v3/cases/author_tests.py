@@ -52,6 +52,7 @@ Rules covered
     the profile).
   * K1407 the author's file of the fix to the offline replay of the grid readers: its report is written by the shared finite encoder, and the replay guards no JSON load of its own (what K469
     counts in `tools/`).
+  * K1423 the author's file of the AIXM route identities and point descriptions (`tools/aip_aixm_descriptions.py`; nothing registers it and nothing calls it).
 """
 import re
 import shutil
@@ -502,6 +503,13 @@ def ka_aixm_indications(c):
       tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
 def ka_aixm_route_facts(c):
     run(c, 'test_aip_aixm_route_facts.py', 45)
+
+
+@case('K1423', 'Author tests, as written: the AIXM route identities and point descriptions — every designator part kept apart and no code composed, nil, missing and empty cells distinct, a unit or a code never interpreted, an unstated zone never defaulted, the lifetime kept without activation, annotations with their language, text kept whole and never an instruction, conflicting languages refused, '
+      'an unknown child, a duplicated cell, a contradictory nil or an external airport reference refusing the whole identity, duplicated identifiers poisoning every occurrence, mixed snapshots refused, positions left to the point reader, every bound read at its value and one beyond (a cell of 128 characters, a note of 4000, 64 notes an owner, 16 translations, 10000 notes, 16000 translations, 20000 members, four identifiers, 32 million characters, 200000 cells, the output and the retained budget), invented fixtures and no input or process (not registered, nothing calls it)', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route identities and point descriptions »; the author’s unittest file is taken as it is; invented data only')
+def ka_aixm_descriptions(c):
+    run(c, 'test_aip_aixm_descriptions.py', 54)
 
 
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
