@@ -4,7 +4,7 @@
 
 `cells(row)` is the text of the cells of a row. `point_of(text, bounds)` reads a point from its text (`NAME 520100N 0040000E`): the identifier is the one in brackets (a beacon) or the fix itself, the position is checked against the box of the State; the PRINTED precision is kept (a rounded coordinate and a finer one of the same point are told apart from a real conflict by `PointRegistry`).
 
-The reader of a family chooses the tables and gives the columns a meaning; nothing here knows a State. Bounds: 128 levels of tags, 64 cells a row, 400 signs a cell, the rows of `aip.common.core.MAX_SEGMENTS`, 4000 tables a page.
+The reader of a family chooses the tables and gives the columns a meaning; nothing here knows a State. Bounds: 128 levels of tags, 64 cells a row, 400 signs a cell, the rows of `aip.common.core.MAX_SEGMENTS`, 4000 tables a page, and a tag that the parser still holds unfinished after 4096 signs (`aip.package.feed_bounded`, SOG-0831).
 """
 import math
 import os
@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import eaip_annexe15 as core  # noqa: E402
 from aip.common import Refusal, lines_of  # noqa: E402
-from aip.package import text_of  # noqa: E402
+from aip.package import feed_bounded, text_of  # noqa: E402
 
 _VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
 MAX_DEPTH = 128
@@ -43,7 +43,7 @@ class Tables(HTMLParser):
         self.cell = None
         self.tables = []
         self.rows = 0
-        self.feed(str(page))
+        feed_bounded(self, str(page))
         self.close()
         if self.target is not None:
             raise Refusal('not-enr', 'an unfinished table in the page')
