@@ -108,7 +108,7 @@
   // ---------------------------------------------------------------------------------------------------- les sources
   // Une ligne par source : { id, no (ligne du tableau 1.2 de docs/technique/V3_DONNEES_REGENERATION.md, ou null), status
   // ('used' : la suite s'en sert aujourd'hui ; 'candidate' : envisagée ; 'abandoned' : écartée, avec sa raison), cycled (adresse
-  // du cycle AIRAC en vigueur), n [fr, en, de, es], url (chaîne, ou fonction du cycle), gives [4] (ce qu'elle donne et où cela
+  // du cycle AIRAC en vigueur), n [fr, en, de, es], url (chaîne, ou fonction du cycle), hosts (facultatif : l'autre hôte officiel de l'éditeur, SOG-0835, gardé par le cas K1432), gives [4] (ce qu'elle donne et où cela
   // va), lic [4] (licence ou conditions, d'après LICENSE.md), how [4] (facultatif : le geste pour l'obtenir), unavailable { since, note [4] } (SOG-0273 : l'éditeur ne publie plus le fichier : la source est rangée à part, ni « en retard » ni « à faire »), steps { why [4]? (SOG-0273 : la raison SUE de la prise à la main — rien d'inventé ; absente quand elle n'est pas connue), page: { url, home }, files: [{ name, url?, gives [4] }] } (SOG-0189, facultatif : le pas-à-pas d'une source déposée à la main, lu par stepsOf), et, facultatifs, pour la page « Sources et licences » : pub (l'éditeur, texte ou [4] ; à défaut le début du nom),
   // credit [4] (le crédit obligatoire), date (la date ou l'édition : texte), localOnly (vrai : lu sur ce poste seulement) }. Données seules :
   // l'écran (sources.js) ne fait qu'afficher des liens, aucune récupération.
@@ -129,10 +129,10 @@
       },
       files: [{
         name: 'export_xml_bd_SIA_<AAAA-MM-JJ>-v<nn>.zip',
-        what: ['la base XML du SIA (AIXM 4.5) du cycle',
-          'the SIA XML base (AIXM 4.5) of the cycle',
-          'die XML-Basis des SIA (AIXM 4.5) des Zyklus',
-          'la base XML del SIA (AIXM 4.5) del ciclo'
+        what: ['La base XML du SIA (AIXM 4.5) du cycle',
+          'The SIA XML base (AIXM 4.5) of the cycle',
+          'Die XML-Basis des SIA (AIXM 4.5) des Zyklus',
+          'La base XML del SIA (AIXM 4.5) del ciclo'
         ],
         where: [
           'SIA › Produits numériques en libre disposition › Données AIM › Données aéronautiques XML AIRAC <mm>/<aa> › « Ajouter au panier », puis valider le panier',
@@ -265,10 +265,10 @@
         name: 'MIAM_OACI_ENR 5.7.pdf',
         file: 'info_aero_dircam.zip',
         link: 'https://www.sia.aviation-civile.gouv.fr/info_dircam',
-        what: ['l\'ENR 5.7 du MIAM, dans le CD DIRCAM du SIA',
+        what: ['L’ENR 5.7 du MIAM, dans le CD DIRCAM du SIA',
           'ENR 5.7 of the MIAM, in the DIRCAM CD of the SIA site',
-          'die ENR 5.7 des MIAM, auf der DIRCAM-CD der SIA-Seite',
-          'la ENR 5.7 del MIAM, en el CD DIRCAM del SIA'
+          'Die ENR 5.7 des MIAM, auf der DIRCAM-CD der SIA-Seite',
+          'La ENR 5.7 del MIAM, en el CD DIRCAM del SIA'
         ],
         where: [
           'SIA › info_dircam › info_aero_dircam.zip (le CD DIRCAM, 1,3 Go) : l\'ENR 5.7 y est lue en place (PDF/MIAM/MIAM_OACI_ENR 5.7.pdf), rien à extraire',
@@ -337,7 +337,7 @@
       },
       files: [{
         name: 'ENR-5-2.pdf',
-        what: ['l\'ENR 5.2 de l\'AIP militaire britannique (zones d\'exercice et d\'entraînement)',
+        what: ['L’ENR 5.2 de l’AIP militaire britannique (zones d’exercice et d’entraînement)',
           'ENR 5.2 of the UK military AIP (exercise and training areas)',
           'ENR 5.2 der britischen Militär-AIP (Übungs- und Ausbildungsgebiete)',
           'ENR 5.2 de la AIP militar británica (zonas de ejercicio y entrenamiento)'
@@ -398,10 +398,10 @@
       },
       files: [{
         name: 'dah<AAAAMMJJ>.pdf',
-        what: ['le Designated Airspace Handbook (DAH) en vigueur',
-          'the Designated Airspace Handbook (DAH) in force',
-          'das gültige Designated Airspace Handbook (DAH)',
-          'el Designated Airspace Handbook (DAH) en vigor'
+        what: ['Le Designated Airspace Handbook (DAH) en vigueur',
+          'The Designated Airspace Handbook (DAH) in force',
+          'Das gültige Designated Airspace Handbook (DAH)',
+          'El Designated Airspace Handbook (DAH) en vigor'
         ],
         where: [
           'NAV CANADA › Aeronautical Information › Operational Guides › Canadian Airport Charts and Designated Airspace Handbook › Designated Airspace Handbook › « Download current issue »',
@@ -418,7 +418,7 @@
       }, {
         name: 'enreng<JJ>-<mois>-<AAAA>.pdf',
         link: 'https://www.navcanada.ca/en/aeronautical-information/aip-canada.aspx',
-        what: ['l\'AIP Canada, partie 2 (En route), en anglais',
+        what: ['L’AIP Canada, partie 2 (En route), en anglais',
           'AIP Canada, Part 2 (Enroute), in English',
           'AIP Canada, Teil 2 (Enroute), auf Englisch',
           'AIP Canadá, parte 2 (En ruta), en inglés'
@@ -438,7 +438,7 @@
       }, {
         name: 'adeng<JJ>-<mois>-<AAAA>.pdf',
         link: 'https://www.navcanada.ca/en/aeronautical-information/aip-canada.aspx',
-        what: ['l\'AIP Canada, partie 3 (Aérodromes), en anglais',
+        what: ['L’AIP Canada, partie 3 (Aérodromes), en anglais',
           'AIP Canada, Part 3 (Aerodrome), in English',
           'AIP Canada, Teil 3 (Aerodrome), auf Englisch',
           'AIP Canadá, parte 3 (Aeródromos), en inglés'
@@ -502,7 +502,7 @@
     n: ['openAIP (exports par pays)', 'openAIP (exports per country)', 'openAIP (Exporte pro Land)',
       'openAIP (exportaciones por país)'
     ],
-    url: 'https://www.openaip.net/',
+    url: 'https://www.openaip.net/data/exports',
     gives: ['Espaces, terrains, balises et points de report des zones sans source officielle ouverte.',
       'Airspaces, aerodromes, navaids and reporting points of the zones without an open official source.',
       'Lufträume, Flugplätze, Funkfeuer und Meldepunkte der Zonen ohne offene amtliche Quelle.',
@@ -674,10 +674,10 @@
         name: 'ENR 4.4 et les pages de routes de l\'ENR 3.2 (« BI-ENR 4.4-en-GB.html », « BI-ENR 3.2 <route>-en-GB.html », une page par route)',
         url: 'https://eaip.avians.is/',
         file: 'BI-ENR 4.4-en-GB.html',
-        what: ['les pages de l\'eAIP d\'Islande : l\'ENR 4.4 (points) et une page par route de l\'ENR 3.2',
-          'the pages of the Icelandic eAIP: ENR 4.4 (points) and one page per route of ENR 3.2',
-          'die Seiten des isländischen eAIP: ENR 4.4 (Punkte) und eine Seite je Strecke der ENR 3.2',
-          'las páginas del eAIP de Islandia: ENR 4.4 (puntos) y una página por ruta de la ENR 3.2'
+        what: ['Les pages de l’eAIP d’Islande : l’ENR 4.4 (points) et une page par route de l’ENR 3.2',
+          'The pages of the Icelandic eAIP: ENR 4.4 (points) and one page per route of ENR 3.2',
+          'Die Seiten des isländischen eAIP: ENR 4.4 (Punkte) und eine Seite je Strecke der ENR 3.2',
+          'Las páginas del eAIP de Islandia: ENR 4.4 (puntos) y una página por ruta de la ENR 3.2'
         ],
         where: [
           'eaip.avians.is › l\'édition en vigueur (le lien daté) › AIP › ENR 4.4 puis ENR 3.2 › chaque route (UT587 …) : Enregistrer la page sous… (le nom importe peu : la page est reconnue par son contenu)',
@@ -785,7 +785,7 @@
         ]
       }, {
         name: 'EK_ENR_3_4_en.pdf',
-        what: ['Le Danemark — les circuits d\'attente en route (ENR 3.4)',
+        what: ['Le Danemark — les circuits d’attente en route (ENR 3.4)',
           'Denmark — the en-route holdings (ENR 3.4)',
           'Dänemark — die Streckenwarteschleifen (ENR 3.4)',
           'Dinamarca — las esperas en ruta (ENR 3.4)'
@@ -920,9 +920,9 @@
       }, {
         name: 'EK_ENR_3_1_en.pdf',
         what: ['Les îles Féroé — les routes conventionnelles (ENR 3.1)',
-          'the Faroe Islands — the conventional routes (ENR 3.1)',
-          'die Färöer — die konventionellen Strecken (ENR 3.1)',
-          'las islas Feroe — las rutas convencionales (ENR 3.1)'
+          'The Faroe Islands — the conventional routes (ENR 3.1)',
+          'Die Färöer — die konventionellen Strecken (ENR 3.1)',
+          'Las islas Feroe — las rutas convencionales (ENR 3.1)'
         ],
         where: [
           'Naviair AIM (aim.naviair.dk) › 03. AIP Færøerne › AIP PART 2 - EN ROUTE (ENR) › ENR 3 ATS ROUTES › ENR 3.1 Conventional Navigation Routes',
@@ -991,7 +991,7 @@
     n: ['AIM Belgique (AIP Belgique et Luxembourg)', 'AIM Belgium (Belgium and Luxembourg AIP)',
       'AIM Belgien (AIP Belgien und Luxemburg)', 'AIM Bélgica (AIP Bélgica y Luxemburgo)'
     ],
-    url: 'https://www.ead.eurocontrol.int/',
+    url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
     gives: ['Points et tronçons RNAV de l’ENR 3.2 ; sens et disponibilité non lus.',
       'ENR 3.2 RNAV points and segments; direction and availability unread.',
       'RNAV-Punkte und -Segmente aus ENR 3.2; Richtung und Verfügbarkeit ungelesen.',
@@ -1019,7 +1019,7 @@
     no: null,
     status: 'used',
     n: ['LVNL (AIP Pays-Bas)', 'LVNL (Netherlands AIP)', 'LVNL (AIP Niederlande)', 'LVNL (AIP Países Bajos)'],
-    url: 'https://www.lvnl.nl/',
+    url: 'https://www.lvnl.nl/diensten/aip/downloads',
     gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue. Déposez le paquet complet de l’eAIP.',
       'ENR 3.2 RNAV points and segments, with their direction; availability unread. Drop the complete eAIP package.',
       'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen. Das vollständige eAIP-Paket ablegen.',
@@ -1047,7 +1047,7 @@
     no: null,
     status: 'used',
     n: ['EANS (AIP Estonie)', 'EANS (Estonia AIP)', 'EANS (AIP Estland)', 'EANS (AIP Estonia)'],
-    url: 'https://www.eans.ee/',
+    url: 'https://aim.eans.ee/en/eaip',
     gives: ['Points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue. Déposez le paquet complet de l’eAIP.',
       'ENR 3.3 RNAV points and segments, with their direction; availability unread. Drop the complete eAIP package.',
       'RNAV-Punkte und -Segmente aus ENR 3.3 mit Richtung; Verfügbarkeit ungelesen. Das vollständige eAIP-Paket ablegen.',
@@ -1133,10 +1133,10 @@
       files: [{
         name: 'ENR 4.4 et ENR 3.2 (pages HTML de l’eAIP)',
         verified: true,
-        what: ['les pages de l’eAIP de Lettonie : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
-          'the pages of the Latvian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
-          'die Seiten des lettischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
-          'las páginas del eAIP de Letonia: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
+        what: ['Les pages de l’eAIP de Lettonie : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
+          'The pages of the Latvian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
+          'Die Seiten des lettischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
+          'Las páginas del eAIP de Letonia: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
         ],
         where: ['ais.lgs.lv › l’eAIP en vigueur (« CURRENT ISSUE ») › ENR 4.4 et ENR 3.2 (pages HTML ; PDF EV_ENR_3_2_en.pdf)',
           'ais.lgs.lv › the eAIP in force (“CURRENT ISSUE”) › ENR 4.4 and ENR 3.2 (HTML pages; PDF EV_ENR_3_2_en.pdf)',
@@ -1187,10 +1187,10 @@
       files: [{
         name: 'ENR 4.4 et ENR 3.2 (pages HTML de l’eAIP)',
         verified: true,
-        what: ['les pages de l’eAIP de Norvège : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
-          'the pages of the Norwegian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
-          'die Seiten des norwegischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
-          'las páginas del eAIP de Noruega: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
+        what: ['Les pages de l’eAIP de Norvège : l’ENR 4.4 (points) et l’ENR 3.2 (routes RNAV) ; le lanceur les lit',
+          'The pages of the Norwegian eAIP: ENR 4.4 (points) and ENR 3.2 (RNAV routes); the launcher reads them',
+          'Die Seiten des norwegischen eAIP: ENR 4.4 (Punkte) und ENR 3.2 (RNAV-Strecken); der Starter liest sie',
+          'Las páginas del eAIP de Noruega: ENR 4.4 (puntos) y ENR 3.2 (rutas RNAV); el lanzador las lee'
         ],
         where: [
           'aim-prod.avinor.no › AIP Norge › l’édition en vigueur (« Gjeldende utgave », …-AIRAC) › ENR 4.4 et ENR 3.2 (pages HTML ; PDF EN-ENR-3.2-en.pdf)',
@@ -1223,7 +1223,7 @@
     n: ['Oro navigacija (AIP Lituanie)', 'Oro navigacija (Lithuania AIP)', 'Oro navigacija (AIP Litauen)',
       'Oro navigacija (AIP Lituania)'
     ],
-    url: 'https://www.ead.eurocontrol.int/',
+    url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
     gives: [
       'Les points désignés de l’ENR 4.4 de la Lituanie ; ses routes (ENR 3.1, 3.2, 3.3) sont publiées NIL. Lus avec votre accès EAD, à votre geste.',
       'The designated points of ENR 4.4 of Lithuania; its routes (ENR 3.1, 3.2, 3.3) are published NIL. Read with your EAD access, by your gesture.',
@@ -1258,7 +1258,7 @@
     n: ['HungaroControl (AIP Hongrie)', 'HungaroControl (Hungary AIP)', 'HungaroControl (AIP Ungarn)',
       'HungaroControl (AIP Hungría)'
     ],
-    url: 'https://www.ead.eurocontrol.int/',
+    url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
     gives: [
       'Les points FRA de l’ENR 4.4.1 de la Hongrie ; ses routes (ENR 3.1, 3.2, 3.3) et les points désignés de son ENR 4.4 sont publiés NIL. Lus avec votre accès EAD, à votre geste.',
       'The FRA points of ENR 4.4.1 of Hungary; its routes (ENR 3.1, 3.2, 3.3) and the designated points of its ENR 4.4 are published NIL. Read with your EAD access, by your gesture.',
@@ -1301,7 +1301,7 @@
       'ANS CR (AIP Tschechien)',
       'ANS CR (AIP República Checa)'
     ],
-    url: 'https://www.ead.eurocontrol.int/',
+    url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
     gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue.',
       'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
       'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
@@ -1321,7 +1321,7 @@
     ],
     steps: {
       page: {
-        url: 'https://www.ead.eurocontrol.int/',
+        url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
         home: 'https://www.ead.eurocontrol.int/'
       },
       files: [{
@@ -1370,7 +1370,7 @@
       'LPS SR (AIP Slowakei)',
       'LPS SR (AIP Eslovaquia)'
     ],
-    url: 'https://www.ead.eurocontrol.int/',
+    url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
     gives: ['Points et tronçons RNAV de l’ENR 3.2, avec leur sens ; disponibilité non lue.',
       'ENR 3.2 RNAV points and segments, with their direction; availability unread.',
       'RNAV-Punkte und -Segmente aus ENR 3.2 mit Richtung; Verfügbarkeit ungelesen.',
@@ -1390,7 +1390,7 @@
     ],
     steps: {
       page: {
-        url: 'https://www.ead.eurocontrol.int/',
+        url: 'https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/login/ead-basic/',
         home: 'https://www.ead.eurocontrol.int/'
       },
       files: [{
@@ -1669,10 +1669,10 @@
         name: 'AIP Portugal (eAIP hors ligne : un zip qui contient une ISO, l’ISO ou son dossier extrait)',
         url: 'https://ais.nav.pt/wp-content/uploads/AIS_Files/eAIP_Current/EAIP%20ISO.zip',
         file: 'EAIP ISO.zip',
-        what: ['l\'eAIP du Portugal hors ligne : le disque ISO complet',
-          'the offline eAIP of Portugal: the complete ISO disk',
-          'die Offline-eAIP Portugals: die komplette ISO-Disk',
-          'la eAIP de Portugal sin conexión: el disco ISO completo'
+        what: ['L’eAIP du Portugal hors ligne : le disque ISO complet',
+          'The offline eAIP of Portugal: the complete ISO disk',
+          'Die Offline-eAIP Portugals: die komplette ISO-Disk',
+          'La eAIP de Portugal sin conexión: el disco ISO completo'
         ],
         where: [
           'NAV Portugal AIS (ais.nav.pt) › AIS PRODUCTS › eAIP › eAIP downloads › Publications In Force › « eAIP - ISO Disk (complete eAIP) » (le cycle suivant : Future Publications)',
@@ -1700,6 +1700,7 @@
       'NAV Portugal (eAIP de Portugal)'
     ],
     url: 'https://www.nav.pt/ais',
+    hosts: ['ais.nav.pt'],
     gives: [
       'Les points désignés et les routes (ENR 4.4, 3.1, 3.3) du Portugal (zone pt) ; pas de procédures.',
       'The designated points and routes (ENR 4.4, 3.1, 3.3) of Portugal (zone pt); no procedures.',
@@ -1734,10 +1735,10 @@
       files: [{
         name: '28DaySubscription_Effective_<AAAA-MM-JJ>.zip',
         url: c => `https://nfdc.faa.gov/webContent/28DaySub/28DaySubscription_Effective_${dateOf(c)}.zip`,
-        what: ['l\'abonnement NASR complet du cycle (un seul fichier)',
-          'the complete NASR subscription of the cycle (one file)',
-          'das vollständige NASR-Abonnement des Zyklus (eine Datei)',
-          'la suscripción NASR completa del ciclo (un solo archivo)'
+        what: ['L’abonnement NASR complet du cycle (un seul fichier)',
+          'The complete NASR subscription of the cycle (one file)',
+          'Das vollständige NASR-Abonnement des Zyklus (eine Datei)',
+          'La suscripción NASR completa del ciclo (un solo archivo)'
         ],
         where: [
           'FAA › NASR Subscription › la page du cycle (…/NASR_Subscription/<AAAA-MM-JJ>/) › « Subscription effective <date> » (28DaySubscription_Effective_<date>.zip, serveur nfdc.faa.gov)',
@@ -1771,6 +1772,7 @@
       'FAA ADDS (espacios de uso especial, clases)'
     ],
     url: 'https://adds-faa.opendata.arcgis.com/',
+    hosts: ['www.faa.gov'],
     gives: ['Les espaces des États-Unis (zone us).', 'The airspaces of the United States (zone us).',
       'Die Lufträume der Vereinigten Staaten (Zone us).',
       'Los espacios de Estados Unidos (zona us).'
@@ -1792,10 +1794,10 @@
       },
       files: [{
         name: 'EG_AIP_DS_<AAAAMMJJ>_XML.zip',
-        what: ['le jeu de données de l\'AIP du Royaume-Uni (XML)',
-          'the UK AIP dataset (XML)',
-          'der AIP-Datensatz des Vereinigten Königreichs (XML)',
-          'el conjunto de datos de la AIP del Reino Unido (XML)'
+        what: ['Le jeu de données de l’AIP du Royaume-Uni (XML)',
+          'The UK AIP dataset (XML)',
+          'Der AIP-Datensatz des Vereinigten Königreichs (XML)',
+          'El conjunto de datos de la AIP del Reino Unido (XML)'
         ],
         where: [
           'NATS (EAD) › Publications › Digital datasets › Regular Datasets › UK ICAO AIP Dataset › l\'icône « XML » de la ligne du cycle (pas KML)',
@@ -1811,10 +1813,10 @@
         ]
       }, {
         name: 'EG_OBS_DS_AREA1_FULL_<AAAAMMJJ>_XML.zip',
-        what: ['le jeu des obstacles du Royaume-Uni, zone 1 (XML)',
-          'the UK obstacle dataset, Area 1 (XML)',
-          'der Hindernisdatensatz des Vereinigten Königreichs, Gebiet 1 (XML)',
-          'el conjunto de obstáculos del Reino Unido, zona 1 (XML)'
+        what: ['Le jeu des obstacles du Royaume-Uni, zone 1 (XML)',
+          'The UK obstacle dataset, Area 1 (XML)',
+          'Der Hindernisdatensatz des Vereinigten Königreichs, Gebiet 1 (XML)',
+          'El conjunto de obstáculos del Reino Unido, zona 1 (XML)'
         ],
         where: [
           'NATS (EAD) › Publications › Digital datasets › Regular Datasets › UK ICAO Obstacle Dataset Area 1 › l\'icône « XML » (pas XLS)',
@@ -1829,10 +1831,10 @@
       }, {
         name: 'EG_UAS_…_XML.zip',
         file: 'EG_UAS_FR_DS_AREA1_FULL_<AAAAMMJJ>_XML.zip',
-        what: ['les restrictions de vol des drones, zone 1 (XML)',
-          'the UAS flight restrictions, Area 1 (XML)',
-          'die UAS-Flugbeschränkungen, Gebiet 1 (XML)',
-          'las restricciones de vuelo de drones, zona 1 (XML)'
+        what: ['Les restrictions de vol des drones, zone 1 (XML)',
+          'The UAS flight restrictions, Area 1 (XML)',
+          'Die UAS-Flugbeschränkungen, Gebiet 1 (XML)',
+          'Las restricciones de vuelo de drones, zona 1 (XML)'
         ],
         where: [
           'NATS (EAD) › Publications › Digital datasets › Regular Datasets › UAS Flight Restrictions › l\'icône « XML » de la ligne du cycle (pas KML)',
@@ -1888,10 +1890,10 @@
       files: [{
         name: 'AIP_OFFLINE.zip',
         link: 'https://aro.lfv.se/Editorial/View/ZIP',
-        what: ['l\'AIP de Suède hors ligne (« IAIP.zip » sur la page)',
-          'the offline AIP of Sweden ("IAIP.zip" on the page)',
-          'die Offline-AIP Schwedens („IAIP.zip“ auf der Seite)',
-          'la AIP de Suecia sin conexión (« IAIP.zip » en la página)'
+        what: ['L’AIP de Suède hors ligne (« IAIP.zip » sur la page)',
+          'The offline AIP of Sweden ("IAIP.zip" on the page)',
+          'Die Offline-AIP Schwedens („IAIP.zip“ auf der Seite)',
+          'La AIP de Suecia sin conexión (« IAIP.zip » en la página)'
         ],
         where: ['LFV AROWeb › AIS › AIP › AIP Offline › le lien « IAIP.zip » (le fichier se nomme AIP_OFFLINE.zip)',
           'LFV AROWeb › AIS › AIP › AIP Offline › the "IAIP.zip" link (the file is named AIP_OFFLINE.zip)',
@@ -1984,10 +1986,10 @@
       },
       files: [{
         name: 'AD-2.<OACI>.pdf',
-        what: ['la carte VAC de l\'aérodrome (AD 2)',
-          'the VAC chart of the aerodrome (AD 2)',
-          'die VAC-Karte des Flugplatzes (AD 2)',
-          'la carta VAC del aeródromo (AD 2)'
+        what: ['La carte VAC de l’aérodrome (AD 2)',
+          'The VAC chart of the aerodrome (AD 2)',
+          'Die VAC-Karte des Flugplatzes (AD 2)',
+          'La carta VAC del aeródromo (AD 2)'
         ],
         where: ['SIA › Produits numériques en libre disposition › eAIP › Atlas VAC › <OACI>',
           'SIA › Produits numériques en libre disposition › eAIP › Atlas VAC › <ICAO>',
@@ -2252,10 +2254,10 @@
       },
       files: [{
         name: 'RAD_<cycle>_v….xlsx',
-        what: ['le classeur RAD du cycle (restrictions de la navigation en route)',
-          'the RAD workbook of the cycle (en-route restrictions)',
-          'die RAD-Arbeitsmappe des Zyklus (Streckenbeschränkungen)',
-          'el libro RAD del ciclo (restricciones en ruta)'
+        what: ['Le classeur RAD du cycle (restrictions de la navigation en route)',
+          'The RAD workbook of the cycle (en-route restrictions)',
+          'Die RAD-Arbeitsmappe des Zyklus (Streckenbeschränkungen)',
+          'El libro RAD del ciclo (restricciones en ruta)'
         ],
         where: [
           'EUROCONTROL Network Manager › RAD › RAD updates › AIRAC <cycle> › « Latest Version » (le cycle suivant : AIRAC+1)',
@@ -2271,10 +2273,10 @@
         ]
       }, {
         name: 'eurocontrol-airac-<cycle>-fra-points-….xlsx',
-        what: ['la liste des points FRA (espace à route libre) du cycle',
-          'the FRA (Free Route Airspace) points list of the cycle',
-          'die FRA-Punktliste (Free Route Airspace) des Zyklus',
-          'la lista de puntos FRA (espacio de ruta libre) del ciclo'
+        what: ['La liste des points FRA (espace à route libre) du cycle',
+          'The FRA (Free Route Airspace) points list of the cycle',
+          'Die FRA-Punktliste (Free Route Airspace) des Zyklus',
+          'La lista de puntos FRA (espacio de ruta libre) del ciclo'
         ],
         link: 'https://www.eurocontrol.int/concept/free-route-airspace',
         where: [
@@ -2700,7 +2702,7 @@
   /** SOG-0189 : le pas-à-pas d'une source que l'utilisateur dépose lui-même, ou null (une source que le lanceur télécharge n'en a pas) :
    *  { id, page: { url (le lien DIRECT de la page où est le fichier, résolu pour le cycle), home (la page d'accueil du site : le repli si le lien direct ne répond plus) },
    *  files: [{ name (le nom exact du fichier à prendre ; <…> : la partie qui change), file (le nom attendu : `name`, sauf quand celui-ci décrit plus qu'il ne nomme), url? (le lien direct du fichier lui-même, s'il y en a un), link? (le lien de LA page de ce fichier quand elle n'est pas celle de la source), gives [4] (ce qu'il apporte),
-   *  what [4] (comment le pilote le nomme : « l'ISO de l'eAIP »), where [4] (le chemin sur le site, rubrique par rubrique), verified (vrai : le chemin a été suivi sur le site ; faux : « à vérifier » — le site a refusé ou n'a pas répondu, jamais contourné) }] }.
+   *  what [4] (comment le pilote le nomme : « L’ISO de l’eAIP »), where [4] (le chemin sur le site, rubrique par rubrique), verified (vrai : le chemin a été suivi sur le site ; faux : « à vérifier » — le site a refusé ou n'a pas répondu, jamais contourné) }] }.
    *  Le troisième pas (« Prendre le fichier téléchargé ») est le bouton de la page : il n'est pas ici. Données seules : aucun contrôle de lien (la page dit un lien mort et propose `home`). */
   function stepsOf(id, cycle) {
     const s = byId(id),
