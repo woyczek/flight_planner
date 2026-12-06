@@ -26,6 +26,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831)
 import proc_geometry as G
 from proc_layouts import BY_NAME, alt_constraint, alt_ft, amdt_number, DASHES, detect_layout, dms, fingerprint, FIXLESS, _is_leg_row, KNOWN_FINGERPRINTS, MONTHS, page_date, PATH_TERMINATORS
 from proc_pdf import PDF_NAME, all_pages_rows, iac_pages_rows, first_page_rows, safe_path, pdf_pages, PdfTimeout, scan_pdf, show_page
@@ -1269,7 +1270,7 @@ def ad212_runways(html, icao=None, warnings=None):
         warn('AD 2.12: section introuvable (aucun identifiant « <OACI>-AD-2.12 » dans la page)')
         return []
     parser = _SectionTables(f'{icao}-AD-2.12')
-    parser.feed(html)
+    feed_bounded(parser, html)      # SOG-0831 : une balise restée inachevée après 4 096 signes est refusée (Refusal, une ValueError)
     out, seen_table = [], False
     for rows in parser.tables:
         head = next((r for r in rows if any(re.search(r'(?i)position', c) for c in r)), None)

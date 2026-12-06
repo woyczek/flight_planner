@@ -206,10 +206,11 @@ def procedure_charts(index):
 
 def runways(page, icao):
     """Published THR positions and true axes from the UK AD 2.12 table, no diagram measurements."""
+    from aip.package import feed_bounded
     from proc_sia import _SectionTables
     page = re.sub(r'(?is)<span\b[^>]*class="sdParams"[^>]*>.*?</span>', '', page)
     parser = _SectionTables(f'{icao}-AD-2.12')
-    parser.feed(page)
+    feed_bounded(parser, page)      # SOG-0831 : une balise restée inachevée après 4 096 signes est refusée (Refusal, une ValueError)
     out = []
     for table in parser.tables:
         head = next((row for row in table if any('co-ordinates' in cell.lower() for cell in row)), None)
