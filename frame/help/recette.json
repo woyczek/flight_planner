@@ -8043,6 +8043,22 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-06T10:14:26Z"
+  },
+  {
+   "id": "Q-0309",
+   "file": "tools/aip/compact_designator_cells.py",
+   "question": "SÉRIEUX pour un futur appelant (déjà ainsi sur v3, pas une régression) : un nom suivi de , ; : . ) * ou entouré de ( ) [ ], puis des coordonnées en degrés avec symboles (« QAAAB, 23°00'00\"N 030°00'00\"E »), n'est ni lu, ni compté, ni refusé : unread_rows = 0, le point est perdu en silence. « Datum, ED50 » et « Datum=ED50 » sont lus en WGS84 (constaté par Sécurisation).",
+   "closes": "Un commit fix où ces lignes sont comptées non lues ou refusent, et ces datums refusent.",
+   "state": "todo",
+   "blocks": "Tout appelant des points compacts : il devra couvrir ces formes en plus de unread_rows > 0."
+  },
+  {
+   "id": "Q-0310",
+   "file": "tools/aip_mixed_sections.py",
+   "question": "Refus à tort (constaté par Sécurisation) : un item de liste en phrase est refusé, « 1. Pilots must file a flight plan », « A) Operators shall advise ATC » ; seuls Aircraft et Flights suivis de must, shall ou are sont exemptés.",
+   "closes": "Un commit fix où ces items restent lus.",
+   "state": "todo",
+   "blocks": "Rien : le lecteur n'a pas d'appelant ; perte de lecture, pas de fait faux."
   }
  ],
  "paths": {
