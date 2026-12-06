@@ -23,7 +23,7 @@ REFERENCES = os.path.join(ROOT, 'frame', 'aerodb', 'source_references.json')
 MAX_REFERENCES = 8 * 1024 * 1024
 
 
-def build(profiles, references, registry=None, spaces=None):
+def build(profiles, references, registry=None, spaces=None, charts=None):
     """The table (a dict) from the profiles, the `states` of the table of the references and the register of the procedure readers: the layer « Voies et points » (`layer`, `sections`, `states`) and the layer « Procédures » (`procedures`: `layer`, `sections`, `states`)."""
     if registry is None:
         import proc_readers
@@ -31,11 +31,16 @@ def build(profiles, references, registry=None, spaces=None):
     if spaces is None:
         import space_register
         spaces = space_register.READERS
+    if charts is None:
+        import chart_register
+        charts = chart_register.READERS
+    import chart_register
     import scope_rows
     others = {p['zone'] for p in profiles.values() if isinstance(p, dict) and isinstance(p.get('zone'), str)} | {z for e in registry if isinstance(e, dict) and e.get('reader') for z in e.get('zones') or () if isinstance(z, str)}      # les États qu'un lecteur officiel d'un AUTRE type sert : connus
     return {'schema': 1, 'layer': progress.LAYER, 'sections': list(progress.SECTIONS), 'states': progress.derive(profiles, references),
             'procedures': {'layer': 'procedures', 'sections': list(progress.PROC_KINDS), 'states': progress.derive_procedures(registry, references)},
-            **{k: {'layer': k, 'sections': list(scope_rows.SPACE_OWED[k] + scope_rows.SPACE_COUNTED[k]), 'states': progress.derive_spaces(spaces, k, references, others)} for k in scope_rows.SPACE_TYPES}}
+            **{k: {'layer': k, 'sections': list(scope_rows.SPACE_OWED[k] + scope_rows.SPACE_COUNTED[k]), 'states': progress.derive_spaces(spaces, k, references, others)} for k in scope_rows.SPACE_TYPES},      # SOG-0836: the layers « Ground », « VAC » and « VACH » (the register `chart_register.READERS`): a State has a line only when the register names it
+            **{k: {'layer': k, 'sections': list(chart_register.OWED[k] + chart_register.COUNTED[k]), 'states': progress.derive_charts(charts.get(k, ()), k)} for k in chart_register.TYPES}}
 
 
 def text(table):

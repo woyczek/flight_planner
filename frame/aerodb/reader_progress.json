@@ -599,6 +599,98 @@
    }
   }
  },
+ "ground": {
+  "layer": "ground",
+  "sections": [
+   "NAMES",
+   "POS",
+   "GEOM",
+   "ANCHOR"
+  ],
+  "states": {
+   "fr": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 1,
+    "edition": null,
+    "family": "aip_ground_names",
+    "n": 3,
+    "publisher": "SIA",
+    "read": [
+     "NAMES"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "aip_ground_names",
+    "state": "to-resume",
+    "unread": [
+     "POS",
+     "GEOM"
+    ]
+   },
+   "gb": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "aip_ground_names",
+    "n": 3,
+    "publisher": "NATS",
+    "read": [
+     "NAMES",
+     "POS"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "aip_ground_names",
+    "state": "to-resume",
+    "unread": [
+     "GEOM"
+    ]
+   },
+   "ie": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 1,
+    "edition": null,
+    "family": "aip_ground_names",
+    "n": 3,
+    "publisher": "AirNav Ireland",
+    "read": [
+     "NAMES"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "aip_ground_names",
+    "state": "to-resume",
+    "unread": [
+     "POS",
+     "GEOM"
+    ]
+   },
+   "se": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 1,
+    "edition": null,
+    "family": "ground_geo",
+    "n": 4,
+    "publisher": "LFV",
+    "read": [
+     "ANCHOR"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "ground_geo",
+    "state": "to-resume",
+    "unread": [
+     "NAMES",
+     "POS",
+     "GEOM"
+    ]
+   }
+  }
+ },
  "layer": "routes-points",
  "prd": {
   "layer": "prd",
@@ -2028,6 +2120,70 @@
     "ENR 3.3",
     "ENR 4.4"
    ]
+  }
+ },
+ "vac": {
+  "layer": "vac",
+  "sections": [
+   "POINTS",
+   "SEQ",
+   "TRACES",
+   "INVENT"
+  ],
+  "states": {
+   "fr": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "vfr_core",
+    "n": 4,
+    "publisher": "SIA",
+    "read": [
+     "POINTS",
+     "INVENT"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "sia",
+    "state": "to-resume",
+    "unread": [
+     "SEQ",
+     "TRACES"
+    ]
+   }
+  }
+ },
+ "vach": {
+  "layer": "vach",
+  "sections": [
+   "POINTS",
+   "SEQ",
+   "TRACES",
+   "INVENT"
+  ],
+  "states": {
+   "fr": {
+    "cause": "kinds-unread",
+    "documents": 0,
+    "done": 2,
+    "edition": null,
+    "family": "vac_parser",
+    "n": 4,
+    "publisher": "SIA",
+    "read": [
+     "POINTS",
+     "INVENT"
+    ],
+    "reads": "sorts",
+    "referenced": false,
+    "source": "sia",
+    "state": "to-resume",
+    "unread": [
+     "SEQ",
+     "TRACES"
+    ]
+   }
   }
  }
 }

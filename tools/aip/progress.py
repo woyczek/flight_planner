@@ -164,3 +164,32 @@ def derive_spaces(register, kind, references, others=()):
         unread = [k for k in universe if k not in proven]
         out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'kinds-unread' if unread else 'all-read', 'read': read, 'unread': unread, 'done': len(read), 'n': len(universe)}
     return out
+
+
+def derive_charts(register, kind):
+    """The layers « Ground » (`kind` = 'ground'), « VAC » ('vac') and « VACH » ('vach') of the progress of the readers (SOG-0836): `{State: line}` from the register of the OFFICIAL readers of these types (`chart_register.READERS[kind]`: a list of
+    `{ id, zones, reader, publisher, proofs: { sort: case } }`). The same rules as `derive_spaces` for the sorts: the owed ones (`chart_register.OWED`) are a CAPACITY of the reader proved by a case on invented data; a counted one (`COUNTED`) enters the
+    degree when a case proves it and is never missing. A State has a line ONLY when the register names it: a reader with at least one proved sort (`up-to-date` when every owed sort is proved, else `to-resume`, cause `kinds-unread`), or an entry
+    DECLARED without proof (`proofs` empty: a source of the type is attested and no reader is proved: `to-do`, cause `reader-to-write`). A State that the register does not name has NO line (the type is not in its entry): the repository does not say that it
+    publishes none, it says nothing. Public only: codes, sorts, the identifier of the reader, the publisher."""
+    import chart_register
+    owed, counted = chart_register.OWED[kind], chart_register.COUNTED[kind]
+    order = owed + counted
+    entries = [e for e in (register or ()) if isinstance(e, dict)]
+    zones_of = lambda e: tuple(z for z in e['zones'] if isinstance(z, str)) if isinstance(e.get('zones'), (tuple, list)) else ()
+    proofs_of = lambda e: {k: v for k, v in e['proofs'].items() if k in order and isinstance(v, str)} if isinstance(e.get('proofs'), dict) else {}
+    out = {}
+    for zone in sorted({z for e in entries for z in zones_of(e)}):
+        mine = [e for e in entries if zone in zones_of(e)]
+        readers = [e for e in mine if proofs_of(e)]
+        row = {'source': None, 'family': None, 'publisher': mine[0].get('publisher') if isinstance(mine[0].get('publisher'), str) else None, 'edition': None, 'documents': 0, 'referenced': False, 'reads': 'sorts' if readers else None}
+        if not readers:
+            out[zone] = {**row, 'state': 'to-do', 'cause': 'reader-to-write', 'read': [], 'unread': list(owed), 'done': 0, 'n': len(owed)}
+            continue
+        row.update(source=readers[0].get('id'), family=readers[0].get('reader'), publisher=readers[0].get('publisher'))
+        proven = {k for e in readers for k in proofs_of(e)}
+        universe = owed + tuple(k for k in counted if k in proven)
+        read = [k for k in universe if k in proven]
+        unread = [k for k in universe if k not in proven]
+        out[zone] = {**row, 'state': 'to-resume' if unread else 'up-to-date', 'cause': 'kinds-unread' if unread else 'all-read', 'read': read, 'unread': unread, 'done': len(read), 'n': len(universe)}
+    return out
