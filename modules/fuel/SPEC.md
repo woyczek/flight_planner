@@ -440,6 +440,8 @@ before the start, in step 5 after (F11).
   « Réessayer » = `aerodb.fetchGround(icao)`, the ground alone, never the procedures); SOG-0841 (2a): « Sol pas encore lu · Lire le
   sol » when the procedures are read and the ground never tried (`{ state: none, procs: true }`; « Lire le sol » the same gesture), the
   frame's waiting sentence (`ctx.launcher.busy.text`) without a button when the launcher is busy with another job (`busy`, F413);
+  these ground lines (« pas encore lu », « non lu », busy) start their own row, never a « · » left alone at the end of a row, and the
+  link « Toutes les cartes du terrain » carries its « · » (none after the busy sentence, which fills its row; the relay, 7 Dec);
   nothing while it is neither read nor tried — the
   same words as the Map's Ground panel (modules/maps/texts.js gReading, gFailed, gWhy, gRetry, agreed with BUGS SOG; F124 compares both
   tables) —, and « Cartes » (F34, F37, F27, F42). Without data:
