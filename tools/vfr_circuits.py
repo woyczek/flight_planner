@@ -178,12 +178,19 @@ def parse_bytes(raw, current_sha=None):
     return res, {k: v for k, v in warn.items() if v}
 
 
+MAX_COMPILED_BYTES = 2_000_000      # SOG-0841 (3) : un fichier de sia/vfr/ plus gros n'est pas lu (même borne que MAX_BUILT_BYTES de regen/vfr.py) ; le verbe tourne à chaque montage de la Carte, à côté de tout
+
+
 def compiled_sha(data):
-    """L'empreinte du PDF que la compilation a lu pour un terrain : `sia/vfr/<OACI>.json`, `source.sha256` ; None sans fichier ou sans empreinte."""
+    """L'empreinte du PDF que la compilation a lu pour un terrain : `sia/vfr/<OACI>.json`, `source.sha256` ; None sans fichier ou sans empreinte,
+    ou si le fichier dépasse MAX_COMPILED_BYTES (lu d'un trait borné, MAX + 1 octets : pas de fenêtre entre la taille et la lecture ; échec fermé)."""
     def get(icao):
         try:
-            with open(os.path.join(data, 'sia', 'vfr', f'{icao}.json'), encoding='utf-8') as f:
-                s = (json.load(f) or {}).get('source')
+            with open(os.path.join(data, 'sia', 'vfr', f'{icao}.json'), 'rb') as f:
+                raw = f.read(MAX_COMPILED_BYTES + 1)
+            if len(raw) > MAX_COMPILED_BYTES:
+                return None
+            s = (json.loads(raw.decode('utf-8')) or {}).get('source')
         except (OSError, ValueError):
             return None
         v = s.get('sha256') if isinstance(s, dict) else None
