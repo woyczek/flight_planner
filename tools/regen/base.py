@@ -844,7 +844,13 @@ def build(job, args, ctx):
                 remaining.pop(0)
                 if not remaining:                         # la dernière zone est là : le navigateur n'a plus rien à faire
                     kill_tree(proc)
-                finish(zone, got, z0)
+                try:
+                    with regen_jobs.shielded(job):      # SOG-0841 (lot 2) : l'installation de la zone (fichiers, commit, état) n'est pas coupée par une cession ; refusée à l'entrée, rien n'est écrit
+                        finish(zone, got, z0)
+                except regen_jobs.Cancelled:
+                    for r in [zone, *remaining]:
+                        update(r, state='cancelled', error='cancelled', message='', seconds=round(time.time() - z0, 1))
+                    remaining = []
     finally:
         kill_tree(proc)
         if not remove_tree(profile):

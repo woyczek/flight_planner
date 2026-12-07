@@ -41,17 +41,31 @@ def _download(url, timeout=120):
 
 
 GET = _download  # remplacé par les essais : aucun appel réel dans la noreg
-SLEEP = time.sleep   # idem : les essais ne dorment pas
+_REAL_SLEEP = time.sleep
+SLEEP = _REAL_SLEEP   # idem : les essais ne dorment pas ; tel quel, le travail attend par job.pause (que l'arrêt d'une cession interrompt)
 RETRY_WAITS = (8, 20)   # SOG-0135 : un Overpass occupé (429, 502, 503, 504) ou injoignable est réessayé deux fois (8 s puis 20 s) avant de dire l'échec : un « rien » silencieux a été vu sur le poste de l'utilisateur
 STATE_FILE = ('local', 'ground_state.json')   # le dernier résultat par terrain (data/local/ : jamais commité) : la page le relit pour dire « Sol non lu : <raison> », même après un rechargement
 STATE_MAX = 300
+
+
+def _call(job, url):
+    """(statut, octets) : la requête court dans un fil d'aide, le travail l'attend par pas de 0,1 s en regardant l'arrêt (SOG-0841, lot 2) : une cession le rend en 0,1 s (`Cancelled`) et la réponse tardive n'écrit rien. Au plus un fil par verbe."""
+    wait = getattr(job, 'wait_for', None)
+    return wait(lambda: GET(url), 'ground/fetch', url) if wait else GET(url)
+
+
+def _pause(job, seconds):
+    if SLEEP is _REAL_SLEEP and hasattr(job, 'pause'):
+        job.pause(seconds)
+    else:
+        SLEEP(seconds)
 
 
 def _get(job, url):
     """(statut, octets) d'Overpass, réessayé si le serveur est occupé ou injoignable ; l'exception d'un dernier essai est relevée telle quelle."""
     for n in range(len(RETRY_WAITS) + 1):
         try:
-            status, body = GET(url)
+            status, body = _call(job, url)
         except (OSError, urllib.error.URLError) as e:
             if n >= len(RETRY_WAITS) or job.cancelled():
                 raise
@@ -61,7 +75,7 @@ def _get(job, url):
         if status not in (0, 429, 502, 503, 504) or n >= len(RETRY_WAITS) or job.cancelled():
             return status, body
         job.log(f'Overpass : {why}, nouvel essai dans {RETRY_WAITS[n]} s')
-        SLEEP(RETRY_WAITS[n])
+        _pause(job, RETRY_WAITS[n])
     return status, body
 
 
@@ -258,7 +272,8 @@ def fetch(job, args, ctx):
         result = _fetch(job, args, ctx)
     except Exception as e:      # jamais un échec muet : le travail l'aurait dit, et le fichier d'état aussi
         result = {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
-    if not args.get('dry') and isinstance(result, dict):
+    # SOG-0841 (lot 2) : un travail cédé à un geste (job.yielded) n'a pas échoué : il n'écrit PAS « cancelled » dans l'état du sol (la page dirait « Sol non lu »), l'entrée d'avant reste
+    if not args.get('dry') and isinstance(result, dict) and not (getattr(job, 'yielded', False) and result.get('reason') == 'cancelled'):
         _remember(ctx['data'], args['icao'], result)
     return result
 
@@ -287,20 +302,23 @@ def _fetch(job, args, ctx):
             return {'ok': False, 'reason': 'no-data', 'message': f'OpenStreetMap has no taxiway, stand or holding point inside the aerodrome area tagged icao={icao}', 'warnings': warnings}
         text = json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n'
         counts = {k: sum(1 for i in doc['items'] if i['kind'] == k) for k in KINDS}
-        _write(os.path.join(data, 'proc', 'ground', f'{icao}.json'), text)
-        index_path = os.path.join(data, 'proc', 'ground', 'index.json')
-        try:
-            with open(index_path, encoding='utf-8') as f:
-                index = json.load(f)
-            if not isinstance(index, dict) or not isinstance(index.get('aerodromes'), dict):
-                raise ValueError
-        except (OSError, ValueError):
-            index = {'schema': 1, 'aerodromes': {}}
-        index['aerodromes'][icao] = {'cycle': doc['cycle'], **counts, 'bytes': len(text.encode('utf-8'))}
-        _write(index_path, json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True) + '\n')
+        with regen_jobs.shielded(job):      # SOG-0841 (lot 2) : les ÉCRITURES (le fichier, l'index, le commit) tiennent dans un bouclier : une cession n'en coupe aucune, ou elle refuse l'entrée et rien n'est écrit
+            _write(os.path.join(data, 'proc', 'ground', f'{icao}.json'), text)
+            index_path = os.path.join(data, 'proc', 'ground', 'index.json')
+            try:
+                with open(index_path, encoding='utf-8') as f:
+                    index = json.load(f)
+                if not isinstance(index, dict) or not isinstance(index.get('aerodromes'), dict):
+                    raise ValueError
+            except (OSError, ValueError):
+                index = {'schema': 1, 'aerodromes': {}}
+            index['aerodromes'][icao] = {'cycle': doc['cycle'], **counts, 'bytes': len(text.encode('utf-8'))}
+            _write(index_path, json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True) + '\n')
+            done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), [f'proc/ground/{icao}.json', 'proc/ground/index.json'], f':world_map: Couche sol de {icao} (OpenStreetMap, ODbL) : {counts["twy"]} voies, {counts["park"]} postes, {counts["hold"]} points d\'attente')
+    except regen_jobs.Cancelled:      # cédé pendant la requête ou avant le bouclier : rien n'a été écrit
+        return {'ok': False, 'reason': 'cancelled'}
     except (OSError, urllib.error.URLError, regen_jobs.TooLarge) as e:
         return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
-    done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), [f'proc/ground/{icao}.json', 'proc/ground/index.json'], f':world_map: Couche sol de {icao} (OpenStreetMap, ODbL) : {counts["twy"]} voies, {counts["park"]} postes, {counts["hold"]} points d\'attente')
     if done.get('warning'):
         warnings.append('git: ' + done['warning'])
     job.log(f'{icao}: {counts["twy"]} voie(s), {counts["park"]} poste(s), {counts["hold"]} point(s) d\'attente, {len(text.encode("utf-8"))} octets')

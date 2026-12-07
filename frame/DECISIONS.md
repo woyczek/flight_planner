@@ -3656,6 +3656,50 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   One trapped file made the whole verb `vfr/circuits` fail: the layer of the circuits went mute for every aerodrome.
 - **The fix.** The file is read by `safe_json.read` (the one bounded reader of the data repository, SOG-0468: size checked before and during the read, never an exception, `RecursionError` included): a trapped file gives `None` (no fingerprint) and the next aerodrome is still read. K1464 plays a list, a string and a file of two million `[`, then a neighbour. *(First written with its own `except (…, AttributeError, RecursionError)`; the ratchet K469, which refuses a new own guard around a `json.load` in `tools/`, found it in the full sweep, and the reader of the repository does the same job.)*
 
+## 7 December 2026 — SOG-0841 lot 2 (1): a job the page starts without a gesture cedes to a gesture, and resumes alone (cases K1470–K1476; Sécurisation OUI on three points, with conditions)
+
+- **Why.** `ground/fetch` (started by the page after every read of the procedures of an aerodrome) and `base/update` of the zone `nat` (started at the opening of a screen) hold the single slot of the launcher
+  with no gesture of the pilot behind them. A gesture asked meanwhile got 409 « busy » (a route computation during the NAT update; any button of Données during the ground reading). They must cede, like the world
+  synoptic (SOG-0525, `Jobs._yield_auto`), without saying anything failed and without leaving a half-written file, then resume alone.
+- **The mark.** The POST of `regen/job` may carry `auto: true` — read only as the boolean `true` (`a.get('auto') is True`, one place in `tools/launch.py`; « true », 1, a list are not it). It counts only for the closed list
+  `AUTO_OK` = `ground/fetch` without `dry` and `base/update` of exactly `{ zones: ['nat'], personal: [], fetch: true }`, **judged on the normalised arguments** (after `check()` and the personal-use guard), never on the raw
+  JSON (`regen_jobs.auto_allowed`, K1474 plays every other shape). Anywhere else it is ignored in silence: an ordinary job, never preempted. The flag makes only its own job cede; it is copied nowhere (not in `args`, not in
+  a view, not in the journal). Until the page sends it (lot 2 commits (2) and (3)) nothing changes.
+- **The yield** (`Jobs._yield_auto(key)`). Unchanged for the synoptic. A job started without a gesture (`auto`, or a resumed one) never makes another cede: it gets « busy » (the page takes it for « not now »).
+  A route computation (`SIDE`) beside an automatic `ground/fetch` (`BACKGROUND`) still runs aside and does **not** make it cede (SOG-0206 kept; K1471). The wait for the end of the cession is 8 s, 20 s while the job writes
+  (shield), then the 409 of today — never an unbounded wait.
+- **What the ceded job says.** State `cancelled` with `yielded: true`, result `{ ok: false, reason: 'yielded' }` — not an error, not the stop of the pilot (« Arrêter » stays `cancelled` without `yielded`, K1472).
+  No entry in `last_results.json`; `ground.fetch` does not write `reason: 'cancelled'` in `data/local/ground_state.json` (the page said « Sol non lu : <raison> » from that file: the sentence to avoid). A job that had
+  finished its writes ends `done`, even if the place was asked: `cancelled` + `yielded` is never produced for finished writes.
+- **The resume queue** (`Jobs.queue`, memory only, lost at a restart of the launcher). One entry per (verb, normalised arguments), at most **8** (the oldest gives up), **5** cessions per request (the sixth gives up), **15 minutes**
+  on a **monotone clock** (`Jobs.clock`, simulated in the cases). `Jobs.resume_tick()` (a thread of the launcher calls it every 0.5 s while the queue is not empty; the cases call it by hand) starts the oldest ready entry when
+  the slot is free, nothing is held, and a quiet window has passed since the last start or end of a job: **10 s for `ground/fetch`** (Overpass), **3 s for `base/update` nat**; and, for `ground/fetch`, never less than
+  `OVERPASS_GAP_S` = 10 s after the previous Overpass request, even after repeated cessions (the 30 s floor `MIN_GAP` does not apply to a resume: this is the only rate bound). The entry restarts **through `start()`** (check,
+  personal-use guard, lanes): an entry whose check fails is dropped without being started. A restart is a NEW job (`resumedFrom` = the ceded one); a duplicate start of the same request fills the queued entry.
+- **What the page reads.** `view(id)` of a ceded job answers `{ state: 'cancelled', yielded: true, queued | resumedAs | gaveUp }` **even after other jobs took the place** (`Jobs.ceded`, 32 records): the client follows
+  `resumedAs`, waits while `queued`, and takes `gaveUp` for « busy ». *This differs from the first design* (which polled `regen/job` without id for a job whose `resumedFrom` was the old id): the no-id read returns only the
+  current or last job, so a gesture job would have hidden the resumed one. `POST regen/job/cancel` with the id of a queued origin removes **that entry only** (same id pattern as before; an unknown id: 410).
+- **No half-written file** (`Job.shield()`, a context manager; K1473 at three instants). The writes of `ground/fetch` (the file, the index, the commit), of the NAT fetch (`nat_past.json` **then** `nat_tracks.json`, under
+  `_NAT_LOCK`) and of the install of a zone in `base/build` are inside a shield: a cession does not cut them, it waits. Entry: one last test of the cession, `Cancelled` with nothing written if the place was already asked;
+  not nestable; the exit is in a `finally`. A stop by the pilot does not refuse the entry (as before: an install that has its files finishes).
+- **The helper thread** (`regen_jobs.helper_call`, `Job.wait_for`). The network read of `ground/fetch` (Overpass) and of the NAT fetch (FAA) runs in a daemon thread that the job waits for by 0.1 s steps watching the stop: a
+  cession ends the job within 0.1 s, the late answer is **kept in memory 120 s for the same request** and taken back by the resume (one request in all, K1472). The thread only reads: no file, no lock (`_NAT_LOCK` is taken
+  by the job, in its shield). **At most one live thread per verb** (a request for another thing waits for it; one for the same thing takes its answer): five cessions are not five requests nor five times `MAX_BYTES` in memory
+  (K1476). The retry pauses of `ground/fetch` are interruptible (`Job.pause`); the tests still replace `SLEEP`.
+- **No request once the place is asked** (review of Sécurisation on c886b1069d14; case K1477). A cession during the pause between two attempts of `ground/fetch` (after a 429 or a 5xx) ended the pause, and the
+  loop then called the helper again: a second Overpass request left a few hundredths of a second after the refused one, the wait of 8 s / 20 s skipped. `helper_call` now refuses to START a request when the stop
+  is already set (`Cancelled`, nothing sent), for every verb that uses it. Overpass is asked once in all.
+- **Written reserves of Sécurisation (not blocking).** (a) The resume sets aside the 30 s floor `MIN_GAP` of `ground/fetch` for the same request; `OVERPASS_GAP_S` (10 s) counts from the START of the last job
+  of the verb (`net_last`), not from the last request really sent — acceptable because the resume takes back the answer of the helper thread instead of asking again. (b) An answer kept for a request
+  that gave up is freed by `helper_purge` after `HELPER_KEEP_S` (the resume loop runs until none is kept), no longer only at the next call of the verb; the late answer of a request stopped by the
+  pilot (no queue entry) is still freed at the next call of the verb. (c) `cancelled()` is False inside a shield: an « Arrêter » of the pilot during the install of a zone (`finish`) or the writes of the
+  ground no longer cuts them — as before the lot (an install that has its files finishes), kept on purpose.
+- **Not done here.** The client (`frame/lib/launcher.js`, following `resumedAs`, bound 10 min) is the commit (2); the two call sites in `frame/aerodb/aerodb.js` (`auto: true` at `readGroundAfter` and at `natEnsure`
+  without `force`) the commit (3), by AeroDB; the Sol sheet of the Map needs a « pending » state of its own for an abandoned reading (asked of the ergonomist): until then an abandoned reading says what the sheet says for
+  « nothing read ».
+- **Red before.** K1470–K1476 cannot run on the old launcher (`Jobs.start` has no `page_auto`, `Job` no `shield`): their red is a `TypeError`, not a behaviour; the behaviour before is the 409 that K1470's second half
+  (an ordinary job) still gives.
+
 ## 7 December 2026 — a strict reader shared by `tools/`: `safe_json.loads_strict` (K469 lane (b), the relay; case K1490)
 
 - **Why.** The chart pages of the Map (`tools/aero_charts.py`, lot 2 of the Map) need a reader that refuses what `json` accepts in silence: a repeated key (the last one wins), NaN / Infinity, a number that

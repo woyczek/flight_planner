@@ -503,9 +503,14 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     p = s['provider']
     files, errors, removed, cancelled = [], [], [], False
 
+    stopped = []      # SOG-0841 (lot 2) : un travail cédé à un geste pendant la lecture du fournisseur : rien n'a été écrit, ce n'est pas un échec
+
     def call(fn, *a, **k):
         try:
             out, errs = fn(*a, **k)
+        except regen_jobs.Cancelled:
+            out, errs = [], []
+            stopped.append(1)
         except Exception as e:  # un fournisseur qui lève (réseau, forme inattendue) ne fait pas tomber le travail
             out, errs = [], [e]
         files.extend(out)
@@ -537,7 +542,8 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         call(aero_fetch.enaire, data)
         removed = [f"{FOLDERS['enaire']}/{n}" for n in sorted(before - _names(folder))]  # les amendements précédents que enaire() retire
     else:
-        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {}))      # navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
+        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
+    cancelled = cancelled or bool(stopped)
     if not files and not errors:
         if cancelled:
             return None, files, errors, [], True

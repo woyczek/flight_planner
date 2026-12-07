@@ -38,7 +38,7 @@ Usage (racine du dépôt) :
 Appelé aussi par le lanceur (POST /__setup/aero-fetch) pour les boutons de Paramètres › Maintenance › Données
 aéronautiques.
 """
-import datetime, email.utils, http.client, json, os, re, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import contextlib, datetime, email.utils, http.client, json, os, re, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import outbound  # noqa: E402 (le User-Agent du lanceur, chaque échec dit en console)
@@ -1122,10 +1122,13 @@ def nat_past(folder, new):
 _NAT_LOCK = threading.Lock()
 
 
-def nat(data, timeout=None):
-    """Tracks NAT en vigueur (FAA) → zones/nat/nat_tracks.json ; le fichier n'est réécrit que si les tracks changent."""
+def nat(data, timeout=None, job=None):
+    """Tracks NAT en vigueur (FAA) → zones/nat/nat_tracks.json ; le fichier n'est réécrit que si les tracks changent. `job` (SOG-0841, lot 2 : le travail repris seul) : la LECTURE réseau court dans un fil d'aide que le travail attend en regardant l'arrêt
+    (aucune écriture ni verrou dans ce fil) ; les ÉCRITURES (nat_past.json avant nat_tracks.json) tiennent dans son bouclier ; une cession rend `Cancelled`, sans rien avoir écrit."""
+    kw = {'timeout': timeout} if timeout else {}      # sans borne demandée : l'appel est celui d'avant le lot C (un faux réseau n'a pas à connaître `timeout`)
     try:
-        msgs = json.loads(get(NAT_URL, **({'timeout': timeout} if timeout else {})))      # sans borne demandée : l'appel est celui d'avant le lot C (un faux réseau n'a pas à connaître `timeout`)
+        raw = job.wait_for(lambda: get(NAT_URL, **kw), 'base/update', NAT_URL) if job is not None else get(NAT_URL, **kw)
+        msgs = json.loads(raw)
     except (OSError, ValueError) as e:
         return [], [f'NAT (FAA) : {e}']
     msgs = [m for m in msgs if isinstance(m, dict) and m.get('transaction_type', 'NAT_TRACK') == 'NAT_TRACK']
@@ -1137,7 +1140,7 @@ def nat(data, timeout=None):
                          'from': m.get('start_datetime') or '', 'to': m.get('end_datetime') or ''} for m in msgs]}
     body = json.dumps(doc, ensure_ascii=False, indent=1).encode('utf-8')
     folder = os.path.join(data, 'sia', 'zones', 'nat')
-    with _NAT_LOCK:      # SOG-0394 (lot C) : une seule écriture à la fois (la relecture du calcul, dépassée à 4 s, peut encore courir quand le verbe `nat` de la page écrit) : jamais deux nat_past.json qui se croisent
+    with (job.shield() if job is not None else contextlib.nullcontext()), _NAT_LOCK:      # SOG-0394 (lot C) : une seule écriture à la fois (la relecture du calcul, dépassée à 4 s, peut encore courir quand le verbe `nat` de la page écrit) : jamais deux nat_past.json qui se croisent
         try:
             nat_past(folder, tracks)      # SOG-0394 : AVANT l'écrasement
         except OSError as e:
