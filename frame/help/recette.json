@@ -7511,6 +7511,19 @@
    "state": "todo"
   },
   {
+   "id": "Q-0323",
+   "fiche": "",
+   "app": "",
+   "question": "Cartes PDF superposées sur la Carte : une carte calée AUTOMATIQUEMENT par ton outil (sur le quadrillage de la carte, sans vérification à la main) peut-elle être superposée ?",
+   "context": "L'ergonome a tranché à ta place et te le signale. Sa raison : la superposition sert à vérifier (« en alpha 50 % »), une carte mal calée se voit tout de suite, et refuser l'automatique retirerait les cartes à vue françaises jusqu'à ce que tu les recales une à une. L'avis contraire de Sécurisation : une carte mal calée posée sur une carte de navigation est un risque réel. Le tracé du vol reste celui de la base dans les deux cas.",
+   "options": [
+    "Oui, avec « calage automatique, à vérifier » écrit en clair à côté du titre (choix de l'ergonome)",
+    "Non : seulement les calages publiés dans le PDF ou faits à la main"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
    "id": "Q-0146",
    "fiche": "SOG-0695",
    "app": "maintenance",
