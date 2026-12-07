@@ -377,6 +377,8 @@ RULES = [
     ('tools/ground_positions.py', ['K', 'I'], 'the printed stand and holding coordinates of the surface charts and their aerodb cases'),
     ('tools/aip_ground_names.py', ['K', 'I'], 'the named ground facts of the AD 2.8 pages and their aerodb cases'),
     ('tools/chart_catalogue.py', ['K', 'I'], 'the catalogue of the visual and surface charts and its aerodb cases'),
+    ('tools/aero_charts.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448'], 'The per-page chart file of the Map (data/local/charts/pages.json): the validation, the builder, the reader (not wired: the verbs follow)'),
+    ('tests/v3/cases/chart_pages.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448'], 'Chart pages: shape and bounds, strict reading, the three sources, the merge, the stale pages, the links, the reader, what the build writes'),
     ('tools/proc_ie_iac.py', ['K', 'I'], 'the Irish final fixes of an ILS and their aerodb cases'),
     ('tools/proc_se.py', ['K', 'I'], 'the Swedish LFV coding tables and their aerodb cases'),
     ('tools/proc_replay.py', ['K', 'I'], 'the immutable snapshot of the local corpus inputs and the offline replay, and their aerodb cases'),

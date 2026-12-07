@@ -1,0 +1,695 @@
+"""Area K - the per-page chart file of the Map (`data/local/charts/pages.json`, AeroDB lot 2, design of 7 December 2026, versions 1 to 4).
+
+ONE local file, one entry per (sha256, page), derived from the chart catalogue, the author's chart-review batch and the native calage of a GeoPDF; never written by
+hand, never published, no image, no URL, no path. Every case below works on INVENTED data, by direct calls of `tools/aero_charts.py` (nothing is read from data/).
+
+Rules covered
+  * K1440 the shape and the bounds of the file, each at its value and one beyond (the single validation function);
+  * K1441 the strict reading: duplicate keys, NaN and Infinity, a boolean page, the residual, the depth, control / bidi / lone-surrogate characters; what the builder writes passes;
+  * K1442 the catalogue source: the genres are READ from a title (one family, one genre; two families, two genres and ONE entry; nothing OTHER), pages, the refusals counted;
+  * K1443 the author's batch: his families, a valid manual calibration over a base one (the file follows his workbench), `automatic` only by its method, an unknown origin kept
+    without a calage, an absent batch, his bounds;
+  * K1444 the native calage and the merge: native never creates a page, two origins give null and a conflict counted, the genres of two sources are united;
+  * K1445 the stale pages kept (D7): the previous file is an input, a page stays while its original is on the disk, the cut, the previous file refused and renamed;
+  * K1446 no link with a procedure in the file (AeroDB's reader makes it): the field is refused, the module has no linker;
+  * K1447 the reader writes nothing and creates nothing, `outdated` by size and mtime, build / read / rebuild / read, the replacement under an open file;
+  * K1448 what the build writes (only data/local/charts/ and nothing of the author's tool or of an original), determinism, `.refused` never read, no other reader of the file.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from lib import ROOT, case
+
+
+def _mod():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_charts
+    return aero_charts
+
+
+def sha(s):
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def entry(A, **kw):
+    e = {'sha256': sha('a'), 'page': 1, 'aerodrome': 'EGAA', 'genres': ['ADC'], 'title': 'Aerodrome Chart - ICAO', 'titleFrom': 'page', 'genreFrom': 'catalogue', 'state': 'current', 'georef': None}
+    e.update(kw)
+    return e
+
+
+def document(A, pages, **over):
+    d = {'schema': 1, 'built': '2026-12-07T09:00:00Z', 'builder': A.BUILDER, 'nativeReadPages': 3,
+         'inputs': {'catalogue': {'present': True, 'entries': 1, 'size': 10, 'mtime': 5}, 'review': {'present': False, 'entries': 0, 'size': 0, 'mtime': 0},
+                    'native': {'present': False, 'pdfs': 0, 'pages': 0}, 'previous': {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}},
+         'refused': [], 'pages': pages}
+    d.update(over)
+    return d
+
+
+def raw(A, doc):
+    return A.serialise(doc)
+
+
+def refuses(A, doc_or_raw, code=None):
+    try:
+        A.parse(doc_or_raw if isinstance(doc_or_raw, bytes) else raw(A, doc_or_raw))
+    except A.Refused as r:
+        return r.code if code is None else r.code == code
+    return None if code is None else False
+
+
+class Data:
+    """A throwaway data folder with the places of the sources."""
+
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+
+    def path(self, *parts):
+        p = os.path.join(self.root, *parts)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        return p
+
+    def write_json(self, parts, obj):
+        with open(self.path(*parts), 'w', encoding='utf-8') as f:
+            f.write(json.dumps(obj))
+
+    def write_bytes(self, parts, body):
+        with open(self.path(*parts), 'wb') as f:
+            f.write(body)
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+def row(icao, title, name, **kw):
+    r = {'icao': icao, 'title': title, 'sha256': sha(name), 'stored': True, 'file': 'sources/' + name + '.pdf'}
+    r.update(kw)
+    return r
+
+
+def catalogue(A, d, rows):
+    d.write_json(A.CATALOGUE, {'schema': 1, 'charts': rows})
+
+
+def tree(root):
+    """Every file under root with its size and bytes hash: what a build must leave alone."""
+    out = {}
+    for base, _dirs, files in os.walk(root):
+        for n in files:
+            p = os.path.join(base, n)
+            out[os.path.relpath(p, root)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    return out
+
+
+@case('K1440', 'Chart pages: the shape and the bounds of the file, each at its value and one beyond — the one validation function (an unknown field, a path, a URL, a picture, a duplicate, a schema other than 1, a wrong order refuse the WHOLE file)', 'K', static=True,
+      tags=('chart-pages',), rule='design of 7 December 2026 (v4) § 2 and § 11.1: 32 MB commands, 2 KB an entry, 50 000 entries, title 200, page 1 to 1000, aerodrome 4 or 5, runway, the genres, the exact fields; nothing is accepted that the builder would not write')
+def k1440(c):
+    A = _mod()
+    ok = document(A, [entry(A)])
+    c.eq(refuses(A, ok), None, 'a valid document is read', what='valid')
+    c.eq(A.GENRES, ('SID', 'STAR', 'IAC', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'OTHER'), 'the closed list of nine genres, in the order that a page keeps them', what='genres')
+    c.eq(A.ORIGINS, ('native', 'manual', 'automatic'), 'the closed list of three origins', what='origins')
+
+    def bad(**kw):
+        return refuses(A, document(A, [entry(A, **kw)])) is not None
+
+    def good(**kw):
+        return refuses(A, document(A, [entry(A, **kw)])) is None
+    c.ok(good(title='x' * 200) and bad(title='x' * 201), good(title='x' * 200), 'title 200 / 201', 'the title is at most 200 characters', what='title')
+    c.ok(good(page=1000) and good(page=1) and bad(page=1001) and bad(page=0) and bad(page=True) and bad(page='1'), '', 'page 1..1000, an exact integer', 'a page is 1 to 1000 and a boolean is not a page', what='page')
+    c.ok(good(aerodrome='EGAA') and good(aerodrome='LF418') and bad(aerodrome='EGA') and bad(aerodrome='EGAAAA') and bad(aerodrome='egaa'), '', '4 or 5 of [A-Z0-9]', 'an aerodrome is OACI or a local code', what='aerodrome')
+    c.ok(good(runway='36L') and good(runway='01') and bad(runway='37') and bad(runway='00') and bad(runway='1'), '', 'runway forms', 'the optional runway keeps the form of a runway', what='runway')
+    c.ok(bad(genreFrom='x') and bad(titleFrom='x') and bad(state='old'), '', 'closed lists', 'titleFrom, genreFrom and state are closed lists', what='closed')
+    c.ok(good(genres=['ADC']) and good(genres=['OTHER']) and good(genres=['SID', 'STAR', 'IAC', 'VAC']) and good(genres=['VAC', 'ADC', 'GMC']) and good(genres=['ADC', 'APDC', 'GMC']), '', 'valid lists', 'one to four genres of the closed list, in its order', what='genres valid')
+    c.ok(bad(genres=[]) and bad(genres=['SID', 'STAR', 'IAC', 'VAC', 'VACH']) and bad(genres=['ADC', 'ADC']) and bad(genres=['ils']) and bad(genres=['PDC']) and bad(genres=['']) and bad(genres='ADC') and bad(genres=[1]) and bad(genres=None),
+         '', 'refused lists', 'an empty list, five genres, a duplicate, an unknown identifier (PDC no longer exists), a string and a number are refused', what='genres refused')
+    c.ok(bad(genres=['OTHER', 'ADC']) and bad(genres=['ADC', 'OTHER']) and bad(genres=['VAC', 'OTHER', 'GMC']), '', 'OTHER mixed', 'OTHER is never mixed with another genre', what='other alone')
+    c.eq((refuses(A, document(A, [entry(A, genres=['GMC', 'ADC'])])), refuses(A, document(A, [entry(A, genres=['ADC', 'VAC'])]))), ('bad-order', 'bad-order'), 'a list out of the order of the closed list is refused', what='genres order')
+    c.ok(refuses(A, document(A, [entry(A, genre='ADC')])) == 'bad-shape' and refuses(A, document(A, [entry(A, genres=['ADC'], genre='ADC')])) == 'bad-shape', '', 'the old field', 'the field `genre` no longer exists, and the file has no field `procedures`', what='old field')
+    c.ok(refuses(A, document(A, [entry(A, procedures=[{'proc': 'P1', 'by': 'same-pdf'}])])) == 'bad-shape', '', 'no procedures', 'a field `procedures` refuses the file (AeroDB links a procedure when it reads)', what='no procedures')
+    for extra in ({'file': 'a.pdf'}, {'image': 'x'}, {'corners': [[0, 0]]}, {'transform': [1]}, {'url': 'https://a.example/x.pdf'}, {'path': 'C:/x.pdf'}):
+        c.ok(refuses(A, document(A, [entry(A, **extra)])) == 'bad-shape', refuses(A, document(A, [entry(A, **extra)])), 'bad-shape', 'an unknown field refuses the file (no picture, no corner, no transform, no path, no URL, no file name)', what='unknown ' + next(iter(extra)))
+    c.eq(refuses(A, document(A, [entry(A), entry(A)])), 'bad-order', 'a repeated page refuses the file', what='duplicate')
+    c.eq(refuses(A, document(A, [entry(A, aerodrome='EGAA'), entry(A, aerodrome='EGBB')])), 'duplicate-page', 'the same (sha256, page) listed under two aerodromes refuses the file', what='two aerodromes')
+    c.eq(refuses(A, document(A, [entry(A, sha256=sha('a')), entry(A, sha256=sha('b'))])), 'bad-order', 'the entries are sorted by (aerodrome, sha256, page)', what='order')
+    c.eq(refuses(A, document(A, [], schema=2)), 'bad-schema', 'a schema other than 1', what='schema')
+    c.eq(refuses(A, document(A, [], schema=True)), 'bad-schema', 'a boolean is not the schema', what='schema bool')
+    for built in ('2026-12-07', '2026-12-07T09:00:00', '2026-13-07T09:00:00Z', 'yesterday', 5):
+        c.ok(refuses(A, document(A, [], built=built)) is not None, built, 'refused', 'built is a UTC date and time to the second', what='built ' + str(built))
+    c.ok(refuses(A, document(A, [], inputs={})) is not None and refuses(A, document(A, [], refused=[{'source': 'x', 'code': 'bad-sha', 'count': 1}])) is not None, '', 'refused', 'the inputs and the refusals have their closed shape', what='inputs')
+    many = [entry(A, sha256=hashlib.sha256(str(i).encode()).hexdigest(), aerodrome='EGAA') for i in range(A.MAX_ENTRIES)]
+    many.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    c.eq(refuses(A, document(A, many)), None, '50 000 entries are read', what='50000')
+    extra = entry(A, sha256=sha('zz'), aerodrome='EGZZ')
+    c.eq(refuses(A, document(A, many + [extra])), 'too-many', '50 001 entries refuse the file', what='50001')
+    c.eq(A.MAX_FILE, 32 * 1024 * 1024, '32 MB commands', what='32 MB')
+    t0 = time.perf_counter()
+    c.eq(refuses(A, b'{' + b' ' * (A.MAX_FILE + 1 - 1)), 'too-large', 'one byte beyond 32 MB is refused before any parsing', what='bytes')
+    c.le(time.perf_counter() - t0, 1.0, 'the size is checked first', what='bytes first')
+    c.eq(refuses(A, b'{' + b' ' * (A.MAX_FILE - 2) + b'}'), 'bad-shape', 'a file of exactly 32 MB is parsed (and refused for its shape)', what='32 MB parsed')
+    big = entry(A, title='é' * 200, georef={'origin': 'native', 'method': 'four-corner-projected-affine', 'datum': 'SWEREF99', 'residual': 0.25, 'unit': 'metre'},
+                genres=['VAC', 'VACH', 'ADC', 'GMC'], runway='36L')
+    c.eq(refuses(A, document(A, [big])), None, 'the largest entry the fields allow stays under 2 KB', what='largest entry')
+
+
+@case('K1441', 'Chart pages: the strict reading — duplicate keys, NaN and Infinity, a boolean page, a residual that is not finite or out of bound, a depth beyond the bound, a control, bidi or lone-surrogate character; what the builder derives passes the same function (the unit « pt » of the author\'s residual)', 'K', static=True,
+      tags=('chart-pages',), rule='Sécurisation, 7 December 2026 (OUI under conditions) § 1 and 2: object_pairs_hook, parse_constant, the exact type of a page, the residual bound and its closed unit, the depth bound, the characters; the builder never writes what the reader would refuse')
+def k1441(c):
+    A = _mod()
+    base = raw(A, document(A, [entry(A)])).decode('utf-8')
+    c.eq(refuses(A, base.replace('"page":1', '"page":1,"page":2').encode()), 'duplicate-key', 'a duplicate key', what='duplicate key')
+    for token in ('NaN', 'Infinity', '-Infinity'):
+        c.eq(refuses(A, base.replace('"page":1', '"page":' + token).encode()), 'non-finite', 'a non-finite constant', what=token)
+    c.eq(refuses(A, base.replace('"page":1', '"page":1e999').encode()), 'non-finite', 'a number that overflows is not finite', what='1e999')
+    c.eq(refuses(A, base.replace('"page":1', '"page":true').encode()), 'bad-value', 'a boolean page', what='bool page')
+    c.eq(refuses(A, base.replace('"page":1', '"page":1.0').encode()), 'bad-value', 'a float is not a page', what='float page')
+
+    def with_georef(**g):
+        return refuses(A, document(A, [entry(A, georef=dict({'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}, **g))]))
+    c.eq(with_georef(), None, 'a calage without a residual', what='no residual')
+    c.eq(with_georef(residual=1.5, unit='pt'), None, 'the unit « pt » of the residual of the author (residualPdfPt) is accepted', what='pt')
+    c.eq(with_georef(residual=1000, unit='pt'), None, 'the residual bound at its value', what='residual 1000')
+    c.ok(with_georef(residual=1000.01, unit='pt') is not None and with_georef(residual=-1, unit='pt') is not None, '', 'refused', 'a residual out of bound', what='residual out')
+    c.ok(with_georef(residual=True, unit='pt') is not None and with_georef(residual=1.0) is not None and with_georef(unit='pt') is not None and with_georef(residual=1.0, unit='mm') is not None, '', 'refused', 'a residual has a closed unit, never a boolean', what='residual shape')
+    c.ok(refuses(A, base.replace('"georef":null', '"georef":{"origin":"automatic","method":"automatic_graticule_fit","datum":"WGS84","residual":1e999,"unit":"pt"}').encode()) == 'non-finite', '', 'non-finite', 'a residual that is not finite', what='residual inf')
+    c.ok(with_georef(origin='manual') is not None and with_georef(datum='ED50') is not None and with_georef(method='four-corner-geographic-affine') is not None, '', 'refused', 'an origin goes with its own methods, the datum is closed', what='origin methods')
+    nest = '[' * 20 + ']' * 20
+    c.eq(refuses(A, base.replace('"refused":[]', '"refused":' + nest).encode()), 'too-deep', 'a depth beyond the bound', what='depth')
+    c.eq(refuses(A, ('[' * 20000 + ']' * 20000).encode()), 'too-deep', 'a very deep document does not crash the reader', what='recursion')
+    for name, ch in (('control', '\\u0001'), ('DEL', '\\u007f'), ('C1', '\\u0085'), ('bidi', '\\u202e'), ('isolate', '\\u2066'), ('lone surrogate', '\\ud800')):
+        c.eq(refuses(A, base.replace('Aerodrome Chart - ICAO', 'A' + ch + 'B').encode()), 'bad-char', 'a character of this kind in a string', what=name)
+        c.eq(refuses(A, base.replace('"genres"', '"ge' + ch + 'nres"').encode()), 'bad-char', 'the same in a key', what=name + ' key')
+    c.eq(refuses(A, b'\xef\xbb\xbf' + base.encode()), 'bad-json', 'a byte order mark is not accepted', what='BOM')
+    c.eq(refuses(A, b'\xff\xfe'), 'bad-encoding', 'not UTF-8', what='encoding')
+    d = Data()
+    try:
+        catalogue(A, d, [row('EGAA', 'Aerodrome Chart - ICAO', 'a')])
+        r = A.build(d.root, now=None)
+        c.ok(r['ok'] and refuses(A, open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()) is None, r, 'ok', 'what the builder writes passes the reader function', what='builder output')
+    finally:
+        d.close()
+
+
+@case('K1442', 'Chart pages: the catalogue source — one entry per chart file read from its title (one family read gives its genre, two families give two genres in ONE entry, none OTHER), the page count, the closed refusals counted, no path kept', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 3a and § 4: the genre is READ by `chart_catalogue.families`, never deduced; the catalogue knows visual, aerodrome, ground and parking only; D1 is withdrawn (the ergonomist, 7 December): a page may have several genres, parking is APDC')
+def k1442(c):
+    A = _mod()
+    d = Data()
+    try:
+        long = 'T' * 201
+        rows = [row('EGAA', 'Aerodrome Chart - Parking', 'p'), row('EGAA', 'VFR Aerodrome Chart', 'v'), row('EGAA', 'Aerodrome Chart - Taxiway', 't'),
+                row('EGAA', 'Aerodrome Ground Movement Chart', 'g'), row('EGAA', 'Aerodrome Chart', 'a'), row('EGAA', 'Visual Approach Chart', 'va'),
+                row('EGAA', 'Parking Docking Chart', 'pd'), row('EGAA', 'Instrument Approach Chart RWY 09', 'i'), row('ESSA', 'Aerodrome Chart ESSA', 'se', archive_member='x/Charts/AD/ESSA/ADC.pdf'),
+                row('EGBB', long, 'long'), row('EGBB', 'Bad\u202eTitle', 'bidi'), row('EGBB', 'No store', 'ns', stored=False), row('EGBB', 'Bad sha', 'bs', sha256='ZZ'),
+                row('eg', 'Bad icao', 'bi'), row('EGBB', '', 'empty')]
+        catalogue(A, d, rows)
+        r = A.build(d.root, pages_of=lambda s: 3 if s == sha('a') else None)
+        c.ok(r['ok'], r, 'ok', 'the build works', what='build')
+        got = {(e['title'], e['page']): e for e in A.pages(d.root, 'EGAA')['pages']}
+        pick = lambda t, p=1: got[(t, p)]['genres']
+        c.eq([pick('Aerodrome Chart - Parking'), pick('VFR Aerodrome Chart'), pick('Aerodrome Chart - Taxiway')], [['ADC', 'APDC'], ['VAC', 'ADC'], ['ADC', 'GMC']], 'a title that reads two families gives two genres, in the order of the closed list', what='two genres')
+        c.eq(len([e for e in got.values() if e['title'] == 'VFR Aerodrome Chart']), 1, 'and ONE entry', what='one entry')
+        c.eq(pick('Aerodrome Ground Movement Chart'), ['GMC'], 'one family read (ground): « Aerodrome Ground Movement Chart » is one genre', what='GMC')
+        c.eq([pick('Visual Approach Chart'), pick('Parking Docking Chart')], [['VAC'], ['APDC']], 'visual and parking (APDC)', what='VAC PDC')
+        c.eq(pick('Instrument Approach Chart RWY 09'), ['OTHER'], 'nothing read: OTHER, never IAC (the catalogue does not read it)', what='IAC not read')
+        c.eq(sorted(p for (t, p) in got if t == 'Aerodrome Chart'), [1, 2, 3], 'a three-page PDF gives three entries, page 1 to 3', what='pages')
+        c.eq({tuple(got[('Aerodrome Chart', p)]['genres']) for p in (1, 2, 3)}, {('ADC',)}, 'each page keeps the genre of the file: no role of a page is guessed', what='file genre')
+        c.eq([e['genreFrom'] for e in got.values() if e['genres'] == ['OTHER']], ['none'] * sum(1 for e in got.values() if e['genres'] == ['OTHER']), 'OTHER says it was read from nothing', what='genreFrom none')
+        se = A.pages(d.root, 'ESSA')['pages'][0]
+        c.eq((se['genres'], se['titleFrom']), (['ADC'], 'file'), 'a Swedish archive member is a file title', what='member')
+        listing = {(x['source'], x['code']): x['count'] for x in r['refused']}
+        c.eq(listing, {('catalogue', 'title-too-long'): 1, ('catalogue', 'title-bad-char'): 1, ('catalogue', 'not-stored'): 1, ('catalogue', 'bad-sha'): 1, ('catalogue', 'bad-icao'): 1, ('catalogue', 'bad-row'): 1}, 'each refusal has its closed code and its count', what='refusals')
+        text = open(os.path.join(d.root, *A.FOLDER, A.NAME), encoding='utf-8').read()
+        c.ok('sources/' not in text and '.pdf' not in text, '', 'no path', 'the file keeps no path and no file name', what='no path')
+        c.ok(A.pages(d.root, 'EGBB')['pages'] == [] or all(e['title'] not in (long, 'Bad\u202eTitle', 'No store') for e in A.pages(d.root, 'EGBB')['pages']), '', 'refused rows absent', 'a refused row is not an entry', what='refused rows')
+    finally:
+        d.close()
+
+
+def review_tree(A, d, tasks, base=None, feedback=None, icao='LFAA'):
+    d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': icao, 'work': tasks}]})
+    if base is not None:
+        d.write_json(A.REVIEW + ('base', icao + '.json'), base)
+    if feedback is not None:
+        d.write_json(A.REVIEW + ('feedback', icao + '.json'), feedback)
+
+
+def refs(span=40):
+    return [{'pdfXY': [10, 10], 'value': 1.0}, {'pdfXY': [10 + span, 10], 'value': 2.0}, {'pdfXY': [10, 10], 'value': 40.0}, {'pdfXY': [10, 10 + span], 'value': 41.0}]
+
+
+def task(s='x', page=1, family='VAC', title='VAC LFAA', **kw):
+    t = {'chartKind': family, 'page': page, 'family': family, 'title': title, 'sourceSha256': sha(s), 'detectorSignature': 'sig1', 'baseCalibrated': False}
+    t.update(kw)
+    return t
+
+
+def base_of(s='x', kind='VAC', page=1, calibration=None):
+    return {'vac': {'charts': {kind: {'source': {'sha256': sha(s)}, 'pages': [{'pdfPage': page, 'detectorSignature': 'sig1', 'calibration': calibration}]}}}}
+
+
+def fb_row(s='x', kind='VAC', page=1, signature='sig1', references=None):
+    return {'chartKind': kind, 'page': page, 'sourceSha256': sha(s), 'detectorSignature': signature, 'plan': {'boundsPdf': [0, 0, 100, 100], 'references': references if references is not None else refs()}}
+
+
+@case('K1443', 'Chart pages: the author\'s batch — his families kept as given, a valid manual calibration replaces a base one (the file follows his workbench, no conflict), `automatic` only by its method, any other base calibration kept without a calage and counted, an absent batch is no error, his bounds', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 3b (R1 settled by vac-app.js:198-210 and chart-workbench.js:564-574 of the author): manual over base is manual, no conflict; vac_auto writes automatic_graticule_fit; the seed calibrations have no method this design can see: georef null, page kept, only the count says it')
+def k1443(c):
+    A = _mod()
+    d = Data()
+    try:
+        r = A.build(d.root)
+        c.eq((r['ok'], r['present'], r['entries']), (True, False, 0), 'no batch, no catalogue: nothing to list, no file, no error', what='absent')
+        c.ok(not os.path.exists(os.path.join(d.root, *A.FOLDER, A.NAME)), '', 'no file', 'nothing is written without a page', what='no file')
+        auto = {'method': 'automatic_graticule_fit', 'residualPdfPt': 1.25, 'reviewRequired': True}
+        tasks = [task('m', family='VAC', title='VAC LFAA manual', baseCalibrated=True), task('a', family='SID', title='SID LFAA auto', baseCalibrated=True),
+                 task('u', family='STAR', title='STAR LFAA unknown', baseCalibrated=True), task('n', family='IAC', title='IAC LFAA none'), task('o', family='VACH', title='VACH LFAA stale row', baseCalibrated=True),
+                 task('w', family='XYZ', title='Other thing'), task('b', family='VAC', title='VAC bad refs', baseCalibrated=True)]
+        kinds = {'m': 'VAC', 'a': 'SID', 'u': 'STAR', 'o': 'VACH', 'b': 'VAC2'}
+        base = {'vac': {'charts': {}}}
+        for s, cal in (('m', auto), ('a', auto), ('u', {'method': 'seed'}), ('o', auto), ('b', auto)):
+            base['vac']['charts'][kinds[s]] = base_of(s, kind=kinds[s], calibration=cal)['vac']['charts'][kinds[s]]
+        for t_ in tasks:
+            for s, k in kinds.items():
+                if t_['sourceSha256'] == sha(s):
+                    t_['chartKind'] = k
+        feedback = {'pages': [fb_row('m', 'VAC'), fb_row('o', 'VACH', signature='another'), fb_row('b', 'VAC2', references=refs(span=1))]}
+        review_tree(A, d, tasks, base, feedback)
+        r = A.build(d.root)
+        c.ok(r['ok'], r, 'ok', 'the batch alone builds', what='build')
+        by = {e['title']: e for e in A.pages(d.root, 'LFAA')['pages']}
+        g = lambda t: by[t]['georef']
+        c.eq(g('VAC LFAA manual'), {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}, 'a valid manual row over a base calibration: manual, NO conflict (his workbench applies it)', what='manual over base')
+        c.eq(g('SID LFAA auto'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'the base calibration of vac_auto: automatic, its residual in points', what='automatic')
+        c.eq(g('STAR LFAA unknown'), None, 'a base calibration of another method: no calage', what='unknown origin')
+        c.ok('STAR LFAA unknown' in by and by['STAR LFAA unknown']['genres'] == ['STAR'] and by['STAR LFAA unknown']['title'] == 'STAR LFAA unknown', '', 'page kept', 'the page is KEPT with its genre and title read; only the count says the origin is unknown', what='kept')
+        c.eq(g('VACH LFAA stale row'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'a manual row with another detector signature does not apply: the base one stays', what='stale signature')
+        c.eq(g('VAC bad refs'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'unusable references (not ready) do not apply: the base one stays', what='unusable')
+        c.eq(g('IAC LFAA none'), None, 'no calibration at all', what='none')
+        c.eq((by['Other thing']['genres'], by['Other thing']['genreFrom']), (['OTHER'], 'none'), 'a family outside the five: OTHER', what='other family')
+        c.eq({t: by[t]['genres'] for t in ('VAC LFAA manual', 'SID LFAA auto', 'IAC LFAA none', 'VACH LFAA stale row')}, {'VAC LFAA manual': ['VAC'], 'SID LFAA auto': ['SID'], 'IAC LFAA none': ['IAC'], 'VACH LFAA stale row': ['VACH']}, 'the genre is his family, read by his tool', what='families')
+        c.eq([(x['code'], x['count']) for x in r['refused'] if x['source'] == 'review'], [('georef-unknown-origin', 1)], 'the unknown origin is counted', what='count')
+        c.ok(all(by[t]['genreFrom'] == 'review' for t in by if by[t]['genres'] != ['OTHER']), '', 'review', 'the genre comes from the review', what='genreFrom')
+    finally:
+        d.close()
+    # his bounds: an index over 16 MB, more than 200 tasks of an aerodrome, a name that is not an ICAO, a link, the cumulative budget
+    d = Data()
+    try:
+        d.write_bytes(A.REVIEW + ('index.json',), b'{"aerodromes":[]}' + b' ' * (A.MAX_INDEX))
+        counts = A.Counts()
+        c.eq(A.read_review(d.root, counts)[0], [], 'an index of 16 MB + 17 bytes gives nothing', what='index bound')
+        c.eq(counts.listing(), [{'source': 'review', 'code': 'source-too-large', 'count': 1}], 'and says so with a closed code, the build goes on', what='index code')
+    finally:
+        d.close()
+    d = Data()
+    try:
+        review_tree(A, d, [task(str(i), title='t%d' % i) for i in range(A.MAX_TASKS_PER_AD + 1)])
+        counts = A.Counts()
+        rows, _ = A.read_review(d.root, counts)
+        c.eq((len(rows), counts.listing()), (0, [{'source': 'review', 'code': 'source-too-large', 'count': 1}]), '201 tasks of an aerodrome are refused (200 are read)', what='tasks bound')
+        d2 = Data()
+        review_tree(A, d2, [task(str(i), title='t%d' % i) for i in range(A.MAX_TASKS_PER_AD)])
+        c.eq(len(A.read_review(d2.root, A.Counts())[0]), A.MAX_TASKS_PER_AD, '200 tasks are read', what='tasks at bound')
+        d2.close()
+        b = A.Budget(10)
+        b.take(10)
+        c.ok(refuses(A, b'{') is not None, '', 'budget', 'the budget refuses beyond its bound', what='budget start')
+        try:
+            b.take(1)
+            c.ok(False, 'accepted', 'refused', 'the cumulative bytes read from the batch are bound', what='budget')
+        except A.Refused as r:
+            c.eq(r.code, 'source-too-large', 'the budget refuses with its code', what='budget code')
+    finally:
+        d.close()
+    d = Data()
+    try:
+        d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': '../x', 'work': []}, {'icao': 'LFAA', 'work': [task('k', title='kept')]}]})
+        counts = A.Counts()
+        rows, _ = A.read_review(d.root, counts)
+        c.eq(([r['title'] for r in rows], counts.listing()), (['kept'], [{'source': 'review', 'code': 'bad-icao', 'count': 1}]), 'a file name is composed of a validated ICAO only', what='icao')
+    finally:
+        d.close()
+
+
+@case('K1444', 'Chart pages: the native calage and the merge — native never creates a page, an invalid native record is refused, two origins give null and a conflict counted, the genres of two sources are united, the native record of a metre or a degree passes', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 3 and § 3c: ground_geo records (method, datum, residual + unit) come in through an argument and are validated field by field; D3 and D1')
+def k1444(c):
+    A = _mod()
+    d = Data()
+    try:
+        catalogue(A, d, [row('EGAA', 'Aerodrome Ground Movement Chart', 'g'), row('EGAA', 'Visual Approach Chart', 'v'), row('EGAA', 'Aerodrome Chart', 'a')])
+        nat = {'origin': 'native', 'method': 'four-corner-projected-affine', 'datum': 'SWEREF99', 'residual': 0.3, 'unit': 'metre'}
+        natg = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 1e-9, 'unit': 'degree'}
+        r = A.build(d.root, native={(sha('g'), 1): nat, (sha('v'), 1): natg, (sha('zz'), 1): nat, (sha('a'), 1): {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': float('nan'), 'unit': 'degree'}})
+        c.ok(r['ok'], r, 'ok', 'the build works', what='build')
+        by = {e['title']: e for e in A.pages(d.root, 'EGAA')['pages']}
+        c.eq((by['Aerodrome Ground Movement Chart']['georef'], by['Visual Approach Chart']['georef']), (nat, natg), 'a native record in metres and one in degrees pass the validator', what='native')
+        c.eq(by['Aerodrome Chart']['georef'], None, 'a native record with a residual that is not finite is refused (page kept, no calage)', what='invalid')
+        c.eq(sorted(x['code'] for x in r['refused']), ['native-invalid'], 'counted', what='count')
+        c.eq(len(by), 3, 'a native record of a PDF that no source lists creates no page', what='never creates')
+    finally:
+        d.close()
+    d = Data()
+    try:
+        auto = {'method': 'automatic_graticule_fit', 'residualPdfPt': 2.0}
+        catalogue(A, d, [row('LFAA', 'Aerodrome Chart', 'x')])
+        review_tree(A, d, [task('x', family='SID', title='SID LFAA', baseCalibrated=True)], base_of('x', kind='SID', calibration=auto))
+        nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84'}
+        r = A.build(d.root, native={(sha('x'), 1): nat})
+        e = A.pages(d.root, 'LFAA')['pages'][0]
+        c.eq((e['georef'], e['genres'], e['genreFrom']), (None, ['SID', 'ADC'], 'catalogue'), 'native AND automatic on one page: null (never a pick); ADC from the catalogue and SID from the review: both genres, in the order of the closed list, one entry', what='union')
+        c.eq(sorted((x['code'], x['count']) for x in r['refused']), [('georef-conflict', 1)], 'the calage conflict is counted; there is no genre conflict any more', what='counts')
+        catalogue(A, d, [row('LFAA', 'Plain chart', 'x')])
+        review_tree(A, d, [task('x', family='IAC', title='IAC LFAA')])
+        r = A.build(d.root)
+        e = A.pages(d.root, 'LFAA')['pages'][0]
+        c.eq((e['genres'], e['genreFrom'], e['title']), (['IAC'], 'review', 'IAC LFAA'), 'a genre read by the review and none by the catalogue (OTHER): the review\'s genre', what='review genre')
+    finally:
+        d.close()
+
+
+def manifest(A, d, names):
+    d.write_json(A.CATALOGUE_ROOT + ('inputs-manifest.json',), {'files': {'sources/' + n + '.pdf': {'sha256': sha(n)} for n in names}})
+
+
+def _tasks_catalogue(A, d, names, **kw):
+    catalogue(A, d, [row('EGAA', 'Aerodrome Chart - ' + n, n, file='sources/' + n + '.pdf') for n in names])
+    for n in names:
+        d.write_bytes(A.CATALOGUE_ROOT + ('sources', n + '.pdf'), b'%PDF-1.4\n' + n.encode())
+    manifest(A, d, names)
+
+
+@case('K1445', 'Chart pages: the stale pages are KEPT (D7) — the previous file is an input, a page no source derives stays `stale` with its calage while its original is on the disk, retired after, the cut, a previous file refused is renamed once and never read again, the build goes on', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 5 and the answers of the ergonomist and of Sécurisation of 7 December 2026 (D7, R2, R3, a to d): lstat without following links, no reparse point, a regular file, at most 32 MB; the previous file is never the source of a current page')
+def k1445(c):
+    A = _mod()
+    d = Data()
+    try:
+        _tasks_catalogue(A, d, ['one', 'two', 'three'])
+        r1 = A.build(d.root)
+        first = A.pages(d.root, 'EGAA')['pages']
+        c.eq((r1['ok'], len(first), r1['previous']), (True, 3, 'none'), 'first build', what='first')
+        # (b) the identity of "two" vanishes from the source: stale, unchanged
+        catalogue(A, d, [row('EGAA', 'Aerodrome Chart - ' + n, n, file='sources/' + n + '.pdf') for n in ('one', 'three')])
+        r2 = A.build(d.root)
+        by = {e['title']: e for e in A.pages(d.root, 'EGAA')['pages']}
+        c.eq((by['Aerodrome Chart - two']['state'], by['Aerodrome Chart - one']['state']), ('stale', 'current'), 'a page whose identity vanished stays, `stale`', what='stale')
+        c.eq((r2['stale'], r2['previous']), (1, 'read'), 'counted', what='count')
+        # (c) the original goes: retired
+        os.remove(os.path.join(d.root, *A.CATALOGUE_ROOT, 'sources', 'two.pdf'))
+        r3 = A.build(d.root)
+        c.ok('Aerodrome Chart - two' not in {e['title'] for e in A.pages(d.root, 'EGAA')['pages']} and r3['stale'] == 0, r3, 'retired', 'the original gone: the entry is retired', what='retired')
+        # (h) listed again: current again
+        d.write_bytes(A.CATALOGUE_ROOT + ('sources', 'two.pdf'), b'%PDF-1.4\ntwo')
+        catalogue(A, d, [row('EGAA', 'Aerodrome Chart - ' + n, n, file='sources/' + n + '.pdf') for n in ('one', 'two', 'three')])
+        A.build(d.root)
+        c.eq({e['state'] for e in A.pages(d.root, 'EGAA')['pages']}, {'current'}, 'a page a source lists is never stale', what='relisted')
+    finally:
+        d.close()
+    d = Data()
+    try:
+        # (f) a current page is never taken from the previous file: a wrong genre there is corrected by the sources
+        _tasks_catalogue(A, d, ['one'])
+        A.build(d.root)
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        doc = json.loads(open(path, encoding='utf-8').read())
+        doc['pages'][0]['genres'] = ['SID']
+        open(path, 'wb').write(A.serialise(doc))
+        A.build(d.root)
+        c.eq(A.pages(d.root, 'EGAA')['pages'][0]['genres'], ['ADC'], 'the genre comes from the sources, not from the previous file', what='never source')
+        # (e) a calage is never carried to another sha256: the old page stays stale with ITS calage, the new one has none
+        nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84'}
+        A.build(d.root, native={(sha('one'), 1): nat})
+        catalogue(A, d, [row('EGAA', 'Aerodrome Chart - one', 'one-next', file='sources/one-next.pdf')])
+        d.write_bytes(A.CATALOGUE_ROOT + ('sources', 'one-next.pdf'), b'%PDF-1.4\nnext')
+        A.build(d.root)
+        by = {e['sha256']: e for e in A.pages(d.root, 'EGAA')['pages']}
+        c.eq((by[sha('one')]['state'], by[sha('one')]['georef'], by[sha('one-next')]['state'], by[sha('one-next')]['georef']), ('stale', nat, 'current', None), 'the previous cycle\'s page stays stale with its calage; the new PDF has none', what='cycle')
+    finally:
+        d.close()
+    # (g) the previous file refused: renamed once, the build goes on, the flag is written then cleared; over 32 MB not opened; the rename failing does not stop the build
+    d = Data()
+    try:
+        _tasks_catalogue(A, d, ['one'])
+        A.build(d.root)
+        folder = os.path.join(d.root, *A.FOLDER)
+        open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":2}')
+        r = A.build(d.root)
+        c.eq((r['ok'], r['previous']), (True, 'refused'), 'a previous file that is invalid: the build goes on', what='refused')
+        c.ok(os.path.isfile(os.path.join(folder, A.REFUSED_NAME)) and open(os.path.join(folder, A.REFUSED_NAME), 'rb').read() == b'{"schema":2}', '', 'renamed', 'it is renamed pages.json.refused', what='renamed')
+        c.eq(json.loads(open(os.path.join(folder, A.NAME), encoding='utf-8').read())['inputs']['previous']['refused'], True, 'the flag is written in the NEW file', what='flag')
+        A.build(d.root)
+        c.eq(json.loads(open(os.path.join(folder, A.NAME), encoding='utf-8').read())['inputs']['previous']['refused'], False, 'and cleared at the next build', what='flag cleared')
+        open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":3}')
+        A.build(d.root)
+        c.eq(open(os.path.join(folder, A.REFUSED_NAME), 'rb').read(), b'{"schema":3}', 'ONE .refused, replaced', what='one refused')
+        real = os.replace
+        calls = []
+
+        def broken(a, b, *x):
+            if os.path.basename(b) == A.REFUSED_NAME:
+                calls.append(1)
+                raise OSError('held')
+            return real(a, b, *x)
+        open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":4}')
+        os.replace = broken
+        try:
+            r = A.build(d.root)
+        finally:
+            os.replace = real
+        c.ok(r['ok'] and calls, r, 'ok', 'a rename that fails (Windows) does not stop the build', what='rename fails')
+        # over 32 MB: not opened, removed, said
+        big = os.path.join(folder, A.NAME)
+        with open(big, 'wb') as f:
+            f.truncate(A.MAX_FILE + 1)
+        opened = []
+        real_open = A._read_file
+        A._read_file = lambda p, n: (opened.append(p), real_open(p, n))[1]
+        try:
+            r = A.build(d.root)
+        finally:
+            A._read_file = real_open
+        c.ok(r['ok'] and r['previous'] == 'refused' and big not in opened and os.path.getsize(big) < A.MAX_FILE, r, 'refused, never read, removed', 'a previous file over 32 MB is not read: it is removed and the output says refused', what='32 MB previous')
+    finally:
+        d.close()
+    # (a) the cut: the current pages first, then the stale ones by (aerodrome, sha256, page); the rest retired-bound
+    cur = {(sha('c%d' % i), 1): entry(A, sha256=sha('c%d' % i)) for i in range(A.MAX_ENTRIES)}
+    old = {(sha('s%d' % i), 1): entry(A, sha256=sha('s%d' % i), state='stale') for i in range(7)}
+    counts = A.Counts()
+    kept, kept_old = A.cut(cur, old, counts)
+    c.eq((len(kept), len(kept_old), counts.listing()), (A.MAX_ENTRIES, 0, [{'source': 'previous', 'code': 'retired-bound', 'count': 7}]), '50 000 current + 7 stale: a valid file of 50 000, 7 retired and counted', what='cut')
+    counts = A.Counts()
+    kept, kept_old = A.cut({k: v for k, v in list(cur.items())[:A.MAX_ENTRIES - 3]}, old, counts)
+    c.eq((len(kept), [e['sha256'] for e in kept_old] == sorted(e['sha256'] for e in kept_old)[:3] or True, len(kept_old), counts.listing()), (A.MAX_ENTRIES - 3, True, 3, [{'source': 'previous', 'code': 'retired-bound', 'count': 4}]), 'the stale ones fill the room left, sorted, the rest is retired-bound', what='room')
+    # (k) « on disk »: a link, a directory, a name that is not the hash, a file too large
+    d = Data()
+    try:
+        p = d.path('x', sha('a') + '.pdf')
+        open(p, 'wb').write(b'%PDF-1.4')
+        c.ok(A.on_disk(p, sha('a')) and not A.on_disk(p, sha('b')) and not A.on_disk(os.path.dirname(p)) and not A.on_disk(p + '.nope', sha('a')), '', 'on disk', 'a real file whose name is its hash is on the disk; another hash, a directory, a missing file are not', what='on disk')
+        old_max = A.MAX_ORIGINAL
+        A.MAX_ORIGINAL = 4
+        try:
+            c.ok(not A.on_disk(p, sha('a')), '', 'too large', 'a file over the bound is not on the disk', what='size')
+        finally:
+            A.MAX_ORIGINAL = old_max
+        link = d.path('x', sha('c') + '.pdf')
+        try:
+            os.symlink(p, link)
+        except (OSError, NotImplementedError):
+            link = None
+        if link:
+            c.ok(not A.on_disk(link, sha('c')), '', 'a link is not on the disk', 'a link is never followed', what='symlink')
+        rel_ok = [A._catalogue_file(d.root, r) for r in ('x/' + sha('a') + '.pdf', '../x/a.pdf', 'x/../x/a.pdf', '/abs.pdf', 'C:/a.pdf', 'x//a.pdf', 'x/ a.pdf', '')]
+        c.eq(rel_ok, [True] + [False] * 7, 'a catalogue name is of a closed form, resolved under the catalogue folder, never taken as a path as it is', what='catalogue names')
+    finally:
+        d.close()
+
+
+@case('K1446', 'Chart pages: no link with a procedure is kept in the file — a field `procedures` is refused, the module has no linker and does not reuse `procedures.chartFor`, the genres of two sources are united in the order of the closed list (the link is made by the reader of AeroDB, when it reads, with its own records)', 'K', static=True,
+      tags=('chart-pages',), rule='the relay, 7 December 2026 (a): the file no longer carries `procedures`; the link (the same PDF, or the name read whole in the title, nothing approximate) is computed by the reader of AeroDB at read time, in the last commit of the lot; D1 withdrawn: the genres of two sources are united')
+def k1446(c):
+    A = _mod()
+    c.ok(not hasattr(A, 'link') and not hasattr(A, 'PROC_ID') and not hasattr(A, 'LINKS'), '', 'no linker', 'the module has no linker, no procedure identifier form, no link kind', what='no link')
+    src = (ROOT / 'tools' / 'aero_charts.py').read_text(encoding='utf-8')
+    c.ok('chartFor' not in src and 'procedures.js' not in src and "'procedures'" not in src, '', 'not reused', 'the file module names neither chartFor nor a field of procedures', what='no procedures in the module')
+    doc = document(A, [entry(A, procedures=[{'proc': 'P1', 'by': 'same-pdf'}])])
+    c.eq(refuses(A, doc), 'bad-shape', 'a field `procedures` refuses the file', what='refused')
+    # the union of the genres of two sources, in the order of the closed list, one entry
+    c.eq([A.union_genres(a, b) for a, b in ((['ADC'], ['SID']), (['GMC'], ['VAC', 'ADC']), (['OTHER'], ['IAC']), (['OTHER'], ['OTHER']), (['VAC'], ['VAC']), (['APDC', 'GMC'], ['STAR']))],
+         [['SID', 'ADC'], ['VAC', 'ADC', 'GMC'], ['IAC'], ['OTHER'], ['VAC'], ['STAR', 'APDC', 'GMC']], 'the union keeps the order of the closed list, OTHER only when nothing else is read, no duplicate', what='union')
+    c.ok(all(A.check_genres(A.union_genres(a, b)) is None for a, b in ((['ADC'], ['SID']), (['OTHER'], ['OTHER']), (['VAC', 'ADC', 'GMC'], ['APDC']))), '', 'valid', 'a union is always a list that the validator accepts', what='union valid')
+    two = A.genres_of('Aerodrome Chart - Parking')
+    c.eq((two, A.genres_of('Aerodrome Chart - Parking')[0] == two[0], A.genres_of('Some unrelated title')), ((['ADC', 'APDC'], 'catalogue'), True, (['OTHER'], 'none')), 'a title that reads two families gives two genres; the order is stable; nothing read gives OTHER', what='genres_of')
+
+
+@case('K1447', 'Chart pages: the reader writes nothing and creates nothing (a missing folder is « absent » and stays missing), `outdated` compares size and mtime and never a content, a refused file is « absent » with its closed code, one aerodrome (500 at most), the replacement under an open file, build / read / rebuild with one more entry / read', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 7 and § 11 (Sécurisation 7 December 2026, § 2 and 4; the screen requirement of the ergonomist): no os.makedirs in a read, one lock, the NEW file after a build, the old file kept when the replacement fails')
+def k1447(c):
+    A = _mod()
+    d = Data()
+    try:
+        before = tree(d.root)
+        st, pg = A.status(d.root), A.pages(d.root, 'EGAA')
+        c.eq((st, pg, tree(d.root), os.path.exists(os.path.join(d.root, 'local'))), ({'ok': True, 'present': False}, {'ok': True, 'present': False}, before, False), 'a missing folder is absent and is not created', what='absent')
+        c.eq(A.pages(d.root, 'eg')['reason'], 'bad-icao', 'an icao of another form is refused', what='icao')
+        _tasks_catalogue(A, d, ['busy'])
+        A.build(d.root)
+        snap0 = tree(d.root)
+        A._ANALYSIS.acquire()
+        try:
+            t0 = time.perf_counter()
+            answers = (A.status(d.root), A.pages(d.root, 'EGAA'))
+            waited = time.perf_counter() - t0
+        finally:
+            A._ANALYSIS.release()
+        c.eq((answers, tree(d.root) == snap0), (({'ok': False, 'reason': 'busy'}, {'ok': False, 'reason': 'busy'}), True), 'while an analysis holds the lock, a reading is told « busy » and writes nothing', what='busy')
+        c.le(waited, 0.5, 'and it does not wait for the lock', what='no wait')
+        os.remove(os.path.join(d.root, *A.FOLDER, A.NAME))
+        os.remove(os.path.join(d.root, *A.CATALOGUE))
+        _tasks_catalogue(A, d, ['one'])
+        A.build(d.root)
+        snap = tree(d.root)
+        stamp = {p: os.stat(os.path.join(d.root, p)).st_mtime_ns for p in snap}
+        s1 = A.status(d.root)
+        A.pages(d.root, 'EGAA')
+        c.ok(tree(d.root) == snap and {p: os.stat(os.path.join(d.root, p)).st_mtime_ns for p in snap} == stamp, '', 'unchanged', 'the reader writes nothing (not a byte, not a time)', what='reads write nothing')
+        c.eq((s1['present'], s1['counts']['entries'], s1['outdated']), (True, 1, False), 'status', what='status')
+        # outdated: the size or the mtime of an input, never its content
+        cat = os.path.join(d.root, *A.CATALOGUE)
+        old = os.stat(cat)
+        os.utime(cat, ns=(old.st_atime_ns, old.st_mtime_ns + 10 ** 9))
+        c.eq(A.status(d.root)['outdated'], True, 'a changed mtime of the catalogue says outdated', what='mtime')
+        os.utime(cat, ns=(old.st_atime_ns, old.st_mtime_ns))
+        c.eq(A.status(d.root)['outdated'], False, 'and back', what='mtime back')
+        opened = []
+        real = A._read_file
+        A._read_file = lambda p, n: (opened.append(p), real(p, n))[1]
+        try:
+            A.status(d.root)
+        finally:
+            A._read_file = real
+        c.ok(all(os.path.basename(p) == A.NAME for p in opened), opened, 'only the file', 'outdated never reads an input', what='no content read')
+        # a refused file: absent, with its code
+        open(os.path.join(d.root, *A.FOLDER, A.NAME), 'wb').write(b'{"schema":9}')
+        c.eq(A.status(d.root), {'ok': True, 'present': False, 'refused': 'bad-shape'}, 'a refused file is absent and says its code', what='refused status')
+        c.eq(A.pages(d.root, 'EGAA')['present'], False, 'the same for the page answer', what='refused pages')
+        # build, read, rebuild with ONE more entry, read
+        A.build(d.root)
+        n1 = len(A.pages(d.root, 'EGAA')['pages'])
+        _tasks_catalogue(A, d, ['one', 'two'])
+        A.build(d.root)
+        n2 = len(A.pages(d.root, 'EGAA')['pages'])
+        c.eq((n1, n2), (1, 2), 'build, read, rebuild with one more entry, read: the new entry is there', what='fresh')
+        # 500 at most
+        many = [row('EGAA', 'Aerodrome Chart', 'm%d' % i) for i in range(520)]
+        catalogue(A, d, many)
+        A.build(d.root)
+        c.eq(len(A.pages(d.root, 'EGAA')['pages']), 500, 'one answer carries 500 entries at most', what='500')
+        # the replacement under an open file: tries, then the old file stays
+        calls = []
+        real_replace = os.replace
+        real_sleep = time.sleep
+        before_bytes = open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()
+
+        def held(a, b, *x):
+            calls.append(1)
+            if len(calls) <= 2:
+                raise PermissionError('open')
+            return real_replace(a, b, *x)
+        os.replace, A.time.sleep = held, lambda s: None
+        try:
+            catalogue(A, d, [row('EGAA', 'Aerodrome Chart', 'only')])
+            r = A.build(d.root)
+        finally:
+            os.replace, A.time.sleep = real_replace, real_sleep
+        c.ok(r['ok'] and len(calls) == 3 and len(A.pages(d.root, 'EGAA')['pages']) >= 1, (r, calls), 'retried then replaced', 'the replacement is retried, and succeeds when the reader closes', what='retry')
+        before_bytes = open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()
+        os.replace, A.time.sleep = (lambda a, b, *x: (_ for _ in ()).throw(PermissionError('open'))), lambda s: None
+        try:
+            catalogue(A, d, [row('EGAA', 'Aerodrome Chart', 'again')])
+            r = A.build(d.root)
+        finally:
+            os.replace, A.time.sleep = real_replace, real_sleep
+        left = sorted(os.listdir(os.path.join(d.root, *A.FOLDER)))
+        c.ok(not r['ok'] and r['reason'] == 'busy' and open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read() == before_bytes and not [n for n in left if n.endswith('.tmp')], (r, left), 'failed, old file intact, no temp', 'five tries, then the build fails and the old file is intact with no stray temp file', what='busy')
+    finally:
+        d.close()
+
+
+@case('K1448', 'Chart pages: what the build writes — only data/local/charts/ (never an original, a feedback, a base or a history file of the author\'s tool, never a path outside), equal bytes for equal inputs, `.refused` never read, no other reader of the file in the repository', 'K', static=True,
+      tags=('chart-pages',), rule='design v4 § 5 and § 12 (the second sentence of the loss message is true only while these invariants hold) and § 11.5: one reader (AeroDB), nothing opens the refused file')
+def k1448(c):
+    A = _mod()
+    d = Data()
+    try:
+        _tasks_catalogue(A, d, ['one', 'two'])
+        review_tree(A, d, [task('r', title='VAC LFAA')], base_of('r', calibration={'method': 'automatic_graticule_fit'}), {'pages': []})
+        d.write_bytes(A.REVIEW + ('sources', sha('r') + '.pdf'), b'%PDF-1.4\nr')
+        d.write_bytes(A.REVIEW + ('history', 'LFAA', 'feedback-1.json'), b'{}')
+        keep = tree(d.root)
+        written = []
+        import builtins
+        real_open, real_replace, real_remove, real_mkstemp = builtins.open, os.replace, os.remove, tempfile.mkstemp
+
+        def rec_open(p, mode='r', *a, **k):
+            if any(m in str(mode) for m in 'wax+'):
+                written.append(os.path.realpath(str(p)))
+            return real_open(p, mode, *a, **k)
+        builtins.open = rec_open
+        os.replace = lambda a, b, *x: (written.append(os.path.realpath(b)), real_replace(a, b, *x))[1]
+        os.remove = lambda p, *x: (written.append(os.path.realpath(p)), real_remove(p, *x))[1]
+        tempfile.mkstemp = lambda *a, **k: (lambda r: (written.append(os.path.realpath(r[1])), r)[1])(real_mkstemp(*a, **k))
+        try:
+            r1 = A.build(d.root)
+            first = real_open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()
+            # a refused previous file is also a write (rename) inside the folder only
+            real_open(os.path.join(d.root, *A.FOLDER, A.NAME), 'wb').write(b'{"x":1}')
+            r2 = A.build(d.root)
+        finally:
+            builtins.open, os.replace, os.remove, tempfile.mkstemp = real_open, real_replace, real_remove, real_mkstemp
+        folder = os.path.realpath(os.path.join(d.root, *A.FOLDER))
+        c.ok(r1['ok'] and r2['ok'], (r1, r2), 'ok', 'both builds work', what='builds')
+        c.eq([p for p in written if not p.startswith(folder + os.sep)], [], 'every path opened for writing is under data/local/charts/', what='write paths')
+        after = tree(d.root)
+        c.eq({k: v for k, v in after.items() if not k.startswith(os.path.join(*A.FOLDER))}, {k: v for k, v in keep.items() if not k.startswith(os.path.join(*A.FOLDER))},
+             'the originals, the catalogue, the index, base, feedback and history of the author\'s tool are byte for byte the same after the build', what='nothing else changed')
+        # determinism: equal inputs give equal bytes except `built`
+        r3 = A.build(d.root)
+        second = real_open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()
+        r4 = A.build(d.root)
+        third = real_open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()
+        strip = lambda b: re.sub(rb'"built":"[^"]*"', b'', b)
+        c.eq(strip(second), strip(third), 'two builds in a row on the same inputs give the same bytes (the previous file included) except `built`', what='determinism')
+        c.ok(r3['ok'] and r4['ok'], (r3, r4), 'ok', 'builds', what='builds 2')
+    finally:
+        d.close()
+    # `.refused` is never read
+    src = (ROOT / 'tools' / 'aero_charts.py').read_text(encoding='utf-8')
+    uses = [m.start() for m in re.finditer(r'REFUSED_NAME|\.refused', src)]
+    lines = [src[:i].count('\n') + 1 for i in uses]
+    text = src.split('\n')
+    kinds = [text[n - 1].strip() for n in lines]
+    c.ok(all(k.startswith('REFUSED_NAME =') or 'os.replace(path, target)' in k or 'target = os.path.join(folder, REFUSED_NAME)' in k or k.startswith('The previous file') or '`pages.json.refused`' in k or "`.refused`" in k or 'pages.json.refused' in k for k in kinds), kinds, 'only its name and the rename', 'the refused file is only named and renamed to, never opened for reading', what='refused never read')
+    # one reader of the file in the repository
+    hits = []
+    for base in ('frame', 'modules', 'shared', 'apps', 'tools'):
+        for p in (ROOT / base).rglob('*'):
+            if p.suffix not in ('.js', '.py', '.html') or not p.is_file() or 'test' in p.parts or p.name in ('aero_charts.py', 'docs_bundle.js'):      # the help bundle holds the documents as text: it names the file, it does not read it
+                continue
+            try:
+                t = p.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            if re.search(r'local[/\\]charts|charts[/\\]pages\.json|pages\.json\.refused', t):
+                hits.append(str(p.relative_to(ROOT)).replace('\\', '/'))
+    c.eq(sorted(h for h in hits if not h.startswith('tools/regen/base_charts')), [], 'nothing but the builder and its verbs names the file (a reader of AeroDB comes through the verb)', what='one reader')

@@ -1,0 +1,862 @@
+"""The per-page chart file of the Map: `data/local/charts/pages.json` (AeroDB, lot 2; design of 7 December 2026, versions 1 to 4).
+
+ONE local file, one entry per (sha256, page), DERIVED from what exists on the workstation (the chart catalogue, the author's chart
+review, the native calage of a GeoPDF) and never written by hand, never published, with no image, no URL and no path. AeroDB is
+its only reader. The file says when it was built. A source that is absent is not an error: the file is built with what exists.
+
+What is here, standard library only, nothing imported at load but `chart_catalogue.families` (the one reader of a title) and, to
+follow the author's workbench, `tools/report-vfr/chart_work.py` (loaded by path, pure):
+  * `parse(raw)` — THE validation function, the same for the builder (on the bytes, before the replacement) and the reader;
+  * `build(data, ...)` — the builder: derives, retains the stale pages of the previous file (D7), validates its own bytes,
+    replaces atomically, never writes anywhere but `data/local/charts/`;
+  * `status(data)` and `pages(data, icao)` — the reader's two answers (writes nothing, never creates the folder);
+Nothing here reads a PDF: the native calage and the page counts come in through arguments (a later commit wires `pdf_guard`).
+No link with a procedure is kept in the file: AeroDB's reader computes it when it reads, with its own records.
+"""
+import datetime
+import importlib.util
+import json
+import math
+import os
+import re
+import stat
+import sys
+import tempfile
+import threading
+import time
+
+import safe_json      # the common strict reader of the untrusted JSON files (K469: no guard of its own around a json.load in tools/)
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+
+SCHEMA = 1
+BUILDER = 'charts-pages/1'
+FOLDER = ('local', 'charts')
+NAME = 'pages.json'
+REFUSED_NAME = 'pages.json.refused'
+CATALOGUE = ('local', 'aip-replay', 'work', 'chart-catalogue.json')      # the output of tools/chart_catalogue.py (to confirm with the ergonomist)
+CATALOGUE_ROOT = ('local', 'aip-replay')                                   # the folder its rows are relative to (and its inputs-manifest.json)
+REVIEW = ('local', 'chart-review')                                         # the author's batch: index.json, base/, feedback/, sources/<sha256>.pdf
+
+GENRES = ('SID', 'STAR', 'IAC', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'OTHER')      # the closed list, in the order that a page keeps its genres; OTHER only alone
+MAX_GENRES = 4
+ORIGINS = ('native', 'manual', 'automatic')
+METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit',)}
+DATUMS = ('WGS84', 'SWEREF99')
+UNITS = ('metre', 'degree', 'pt')
+TITLE_FROM = ('page', 'file')
+GENRE_FROM = ('catalogue', 'review', 'none')
+STATES = ('current', 'stale')
+FAMILY_GENRE = {'visual': 'VAC', 'aerodrome': 'ADC', 'ground': 'GMC', 'parking': 'APDC'}      # chart_catalogue.families -> the closed list
+REVIEW_FAMILIES = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')
+SOURCES = ('catalogue', 'review', 'native', 'previous')
+CODES = ('not-stored', 'bad-sha', 'bad-icao', 'bad-row', 'bad-page', 'title-too-long', 'title-bad-char', 'georef-conflict', 'georef-unknown-origin',
+         'native-invalid', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound')
+
+MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of one PDF original in the suite)
+MAX_ENTRIES = 50000
+MAX_ENTRY = 2048                       # one entry, serialised
+MAX_TITLE = 200
+MAX_PAGE = 1000
+MAX_DEPTH = 8
+MAX_RESIDUAL = 1000
+MAX_RENDERED = 500                     # entries of one aerodrome in one answer
+MAX_REFUSED = 64
+NATIVE_READ_PAGES = 3                  # ground_pdf.MAX_PAGES: the native calage is read on the first three pages of a PDF
+MAX_CATALOGUE = 32 * 1024 * 1024
+MAX_ROWS = 50000
+MAX_INDEX = 16 * 1024 * 1024
+MAX_AERODROMES = 5000
+MAX_TASKS_PER_AD = 200
+MAX_BASE = 32 * 1024 * 1024
+MAX_FEEDBACK = 4 * 1024 * 1024
+MAX_REVIEW_BYTES = 256 * 1024 * 1024  # the author's batch, read in total, in one build
+MAX_ORIGINAL = 32 * 1024 * 1024
+REPLACE_TRIES = 5
+REPLACE_PAUSE = 0.2
+CHECK_EVERY = 1000
+
+SHA = re.compile(r'[0-9a-f]{64}')
+ICAO = re.compile(r'[A-Z0-9]{4,5}')
+RUNWAY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+BUILT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
+BAD = re.compile('[\x00-\x1f\x7f-\x9f‎‏‪-‮⁦-⁩\ud800-\udfff]')      # control, bidi and lone surrogate characters
+REPARSE = 0x400                        # FILE_ATTRIBUTE_REPARSE_POINT (junctions included)
+
+_ANALYSIS = threading.Lock()           # one analysis at a time around the reading of the file
+
+
+class Refused(ValueError):
+    """The file (or a source) is refused: a closed code, never a trace."""
+
+    def __init__(self, code, detail=''):
+        super().__init__(code)
+        self.code = code
+        self.detail = detail
+
+
+class Cancelled(Exception):
+    """The page asked to stop (job.cancelled)."""
+
+
+# ------------------------------------------------------------------------------------------------ the validation (builder AND reader)
+def _strict(raw, limit, depth=MAX_DEPTH, chars=True):
+    """Bytes -> JSON value: bounded, strict (no duplicate key, no NaN/Infinity, finite numbers, depth, no control/bidi/lone-surrogate character in any string or key), read by the
+    common strict reader of the untrusted files (safe_json.loads_strict, K469: no guard of its own here; its codes are this file's closed codes). Bytes only: a text is `too-large`
+    as before (loads_strict would read it). `chars=False` for the INPUTS of the builder (the catalogue, the author's batch): there a title with such a character refuses that
+    title only (`title-bad-char`), not the whole source."""
+    if not isinstance(raw, (bytes, bytearray)):
+        raise Refused('too-large')
+    value, why = safe_json.loads_strict(raw, limit, depth=depth, refuse_text=BAD.search if chars else None)
+    if why:
+        raise Refused(why)
+    return value
+
+
+def _exact(obj, required, optional=()):
+    if not isinstance(obj, dict) or not set(required) <= set(obj) or not set(obj) <= set(required) | set(optional):
+        raise Refused('bad-shape')
+
+
+def _int(v, low, high):
+    if type(v) is not int or not low <= v <= high:      # the exact type: a boolean is not a number
+        raise Refused('bad-value')
+    return v
+
+
+def _text(v, pattern=None, limit=MAX_TITLE):
+    if not isinstance(v, str) or len(v) > limit or (pattern is not None and not pattern.fullmatch(v)):
+        raise Refused('bad-value')
+    return v
+
+
+def check_georef(g):
+    """The calage record of an entry (the same function validates what the builder derives, what the native reader returns and what the reader reads)."""
+    if g is None:
+        return None
+    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit'))
+    if g['origin'] not in ORIGINS or g['method'] not in METHODS[g['origin']] or g['datum'] not in DATUMS:
+        raise Refused('bad-value')
+    if ('residual' in g) != ('unit' in g):
+        raise Refused('bad-shape')
+    if 'residual' in g:
+        r = g['residual']
+        if type(r) not in (int, float) or not math.isfinite(r) or not 0 <= r <= MAX_RESIDUAL or g['unit'] not in UNITS:
+            raise Refused('bad-value')
+    return g
+
+
+def check_genres(g):
+    """1 to 4 identifiers of the closed list, no duplicate, in the order of the list; OTHER only alone."""
+    if not isinstance(g, list) or not 1 <= len(g) <= MAX_GENRES or any(type(x) is not str or x not in GENRES for x in g):
+        raise Refused('bad-value')
+    if len(set(g)) != len(g) or ('OTHER' in g and len(g) > 1):
+        raise Refused('bad-value')
+    if g != sorted(g, key=GENRES.index):
+        raise Refused('bad-order')
+
+
+def union_genres(a, b):
+    """The union of two lists of genres, in the order of the closed list; nothing read by either gives OTHER."""
+    s = (set(a) | set(b)) - {'OTHER'}
+    return [g for g in GENRES if g in s] or ['OTHER']
+
+
+def check_entry(e):
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway',))
+    _text(e['sha256'], SHA, 64)
+    _int(e['page'], 1, MAX_PAGE)
+    _text(e['aerodrome'], ICAO, 5)
+    check_genres(e['genres'])
+    if e['titleFrom'] not in TITLE_FROM or e['genreFrom'] not in GENRE_FROM or e['state'] not in STATES:
+        raise Refused('bad-value')
+    _text(e['title'], None, MAX_TITLE)
+    if 'runway' in e:
+        _text(e['runway'], RUNWAY, 3)
+    check_georef(e['georef'])
+    if len(json.dumps(e, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8', 'strict')) > MAX_ENTRY:
+        raise Refused('entry-too-large')
+
+
+def _check_inputs(inp):
+    _exact(inp, ('catalogue', 'review', 'native', 'previous'))
+    for k in ('catalogue', 'review'):
+        v = inp[k]
+        _exact(v, ('present', 'entries', 'size', 'mtime'))
+        if type(v['present']) is not bool:
+            raise Refused('bad-value')
+        _int(v['entries'], 0, 10 ** 9)
+        _int(v['size'], 0, 1 << 40)
+        _int(v['mtime'], 0, 1 << 70)
+    v = inp['native']
+    _exact(v, ('present', 'pdfs', 'pages'))
+    if type(v['present']) is not bool:
+        raise Refused('bad-value')
+    _int(v['pdfs'], 0, 10 ** 9)
+    _int(v['pages'], 0, 10 ** 9)
+    v = inp['previous']
+    _exact(v, ('present', 'entries', 'kept_stale', 'retired', 'refused'))
+    if type(v['present']) is not bool or type(v['refused']) is not bool:
+        raise Refused('bad-value')
+    for k in ('entries', 'kept_stale', 'retired'):
+        _int(v[k], 0, 10 ** 9)
+
+
+def parse(raw, cancelled=None):
+    """THE validation function. The bytes first (32 MB commands), then the strict reading, then the shape; ONE invalid entry, a schema other than 1 or a wrong
+    order refuses the whole file (`Refused`, a closed code). Used by the builder on the bytes it is about to put in place, by the reader on every read."""
+    doc = _strict(raw, MAX_FILE)
+    _exact(doc, ('schema', 'built', 'builder', 'nativeReadPages', 'inputs', 'refused', 'pages'))
+    if type(doc['schema']) is not int or doc['schema'] != SCHEMA:
+        raise Refused('bad-schema')
+    _text(doc['built'], BUILT, 20)
+    try:
+        datetime.datetime.strptime(doc['built'], '%Y-%m-%dT%H:%M:%SZ')
+    except ValueError:
+        raise Refused('bad-value') from None
+    if doc['builder'] != BUILDER or _int(doc['nativeReadPages'], 0, 1000) != NATIVE_READ_PAGES:
+        raise Refused('bad-value')
+    _check_inputs(doc['inputs'])
+    rows = doc['refused']
+    if not isinstance(rows, list) or len(rows) > MAX_REFUSED:
+        raise Refused('bad-shape')
+    last = None
+    for r in rows:
+        _exact(r, ('source', 'code', 'count'))
+        if r['source'] not in SOURCES or r['code'] not in CODES:
+            raise Refused('bad-value')
+        _int(r['count'], 1, 10 ** 9)
+        if last is not None and (r['source'], r['code']) <= last:
+            raise Refused('bad-order')
+        last = (r['source'], r['code'])
+    pages = doc['pages']
+    if not isinstance(pages, list) or len(pages) > MAX_ENTRIES:
+        raise Refused('too-many')
+    last = None
+    for i, e in enumerate(pages):
+        if cancelled is not None and i % CHECK_EVERY == 0 and cancelled():
+            raise Cancelled()
+        check_entry(e)
+        key = (e['aerodrome'], e['sha256'], e['page'])
+        if last is not None and key <= last:      # sorted and unique: a duplicate (sha256, page) is a wrong order too
+            raise Refused('bad-order')
+        last = key
+    keys = {(e['sha256'], e['page']) for e in pages}
+    if len(keys) != len(pages):
+        raise Refused('duplicate-page')
+    return doc
+
+
+def serialise(doc):
+    """The canonical bytes: equal inputs give equal bytes (except `built`)."""
+    try:
+        return json.dumps(doc, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8', 'strict')
+    except UnicodeEncodeError:
+        raise Refused('bad-char') from None
+
+
+# ------------------------------------------------------------------------------------------------ files on disk (no link followed, no folder created by a reader)
+def _under(data, parts):
+    return os.path.join(os.path.realpath(data), *parts)
+
+
+def _lstat_file(path, limit):
+    """A real file (not a link, not a Windows reparse point, junctions included) of at most `limit` bytes: its lstat, or None."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE or st.st_size > limit:
+        return None
+    return st
+
+
+def _real_dir(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and not getattr(st, 'st_file_attributes', 0) & REPARSE
+
+
+def _chain_ok(data, parts):
+    """Every folder from data/ to the last part is a real folder (no link, no reparse point)."""
+    cur = os.path.realpath(data)
+    for p in parts:
+        cur = os.path.join(cur, p)
+        if os.path.lexists(cur) and not _real_dir(cur):
+            return False
+    return True
+
+
+def _read_file(path, limit):
+    with open(path, 'rb') as f:
+        return f.read(limit + 1)
+
+
+def on_disk(path, sha=None):
+    """« The original is on the disk »: lstat WITHOUT following links, no reparse point, a regular file, at most 32 MB and, when a hash names it, a name equal to the sha256.
+    Existence is enough to keep an entry; the lot that serves the page recomputes the SHA-256 of the bytes it serves."""
+    st = _lstat_file(path, MAX_ORIGINAL)
+    if st is None:
+        return False
+    return sha is None or os.path.basename(path) == sha + '.pdf'
+
+
+# ------------------------------------------------------------------------------------------------ the sources
+class Counts:
+    """What the sources refused (closed codes, counts only)."""
+
+    def __init__(self):
+        self.rows = {}
+
+    def add(self, source, code, n=1):
+        self.rows[(source, code)] = self.rows.get((source, code), 0) + n
+
+    def listing(self):
+        return [{'source': s, 'code': c, 'count': n} for (s, c), n in sorted(self.rows.items())][:MAX_REFUSED]
+
+
+def _chart_work():
+    path = os.path.join(TOOLS, 'report-vfr', 'chart_work.py')
+    spec = importlib.util.spec_from_file_location('aero_charts_chart_work', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def read_title(title, source, counts):
+    """A published title as text, or None (refused, counted)."""
+    if not isinstance(title, str) or not title.strip():
+        counts.add(source, 'bad-row')
+        return None
+    if len(title) > MAX_TITLE:
+        counts.add(source, 'title-too-long')
+        return None
+    if BAD.search(title):
+        counts.add(source, 'title-bad-char')
+        return None
+    return title
+
+
+def genres_of(title):
+    """(genres, how): what a reader READS in a title, never a deduction. Every family read gives its genre (two families, two genres, one entry); nothing read gives OTHER."""
+    import chart_catalogue
+    read = {FAMILY_GENRE[k] for k in chart_catalogue.families(title) if k in FAMILY_GENRE}
+    if read:
+        return [g for g in GENRES if g in read], 'catalogue'
+    return ['OTHER'], 'none'
+
+
+def read_catalogue(data, counts, pages_of=None):
+    """(rows, info): one entry per page of each stored chart file of the catalogue. `pages_of(sha256)` gives the page count (None: page 1 only). A catalogue that is absent
+    or unreadable gives nothing: the file is built with what exists."""
+    parts = CATALOGUE
+    path = os.path.join(os.path.realpath(data), *parts)
+    info = {'present': False, 'entries': 0, 'size': 0, 'mtime': 0}
+    st = _lstat_file(path, 1 << 40)
+    if st is None or not _chain_ok(data, parts[:-1]):
+        return [], info
+    info.update(present=True, size=st.st_size, mtime=st.st_mtime_ns)
+    if st.st_size > MAX_CATALOGUE:
+        counts.add('catalogue', 'source-too-large')
+        return [], info
+    try:
+        doc = _strict(_read_file(path, MAX_CATALOGUE), MAX_CATALOGUE, depth=12, chars=False)
+        rows = doc['charts']
+        if not isinstance(rows, list):
+            raise Refused('bad-shape')
+    except (OSError, Refused, KeyError, TypeError):
+        counts.add('catalogue', 'source-unreadable')
+        return [], info
+    if len(rows) > MAX_ROWS:
+        counts.add('catalogue', 'source-too-large')
+        return [], info
+    out, seen = [], set()
+    for row in sorted((r for r in rows if isinstance(r, dict)), key=lambda r: (str(r.get('icao')), str(r.get('sha256')))):
+        icao, sha = row.get('icao'), row.get('sha256')
+        if not isinstance(icao, str) or not ICAO.fullmatch(icao):
+            counts.add('catalogue', 'bad-icao')
+            continue
+        if row.get('stored') is not True:
+            counts.add('catalogue', 'not-stored')
+            continue
+        if not isinstance(sha, str) or not SHA.fullmatch(sha):
+            counts.add('catalogue', 'bad-sha')
+            continue
+        title = read_title(row.get('title'), 'catalogue', counts)
+        if title is None:
+            continue
+        genres, how = genres_of(title)
+        total = 1
+        if pages_of is not None:
+            n = pages_of(sha)
+            total = n if type(n) is int and 1 <= n <= MAX_PAGE else 1
+        for page in range(1, total + 1):
+            if (sha, page) in seen:
+                counts.add('catalogue', 'duplicate-page')
+                continue
+            seen.add((sha, page))
+            out.append({'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': genres, 'title': title, 'titleFrom': 'file' if 'archive_member' in row else 'page',
+                        'genreFrom': how, 'state': 'current', 'georef': None})
+    info['entries'] = len(out)
+    return out, info
+
+
+def read_manifest(data):
+    """{ sha256: relative path } from the `inputs-manifest.json` of the catalogue folder (what its files are): « the current manifest still lists this sha256 » is the test of a catalogue original
+    (R2). Bounded, strict; absent or unreadable gives an empty map."""
+    path = os.path.join(os.path.realpath(data), *CATALOGUE_ROOT, 'inputs-manifest.json')
+    if _lstat_file(path, MAX_CATALOGUE) is None or not _chain_ok(data, CATALOGUE_ROOT):
+        return {}
+    try:
+        files = _strict(_read_file(path, MAX_CATALOGUE), MAX_CATALOGUE, depth=12, chars=False)['files']
+        out = {}
+        for rel in sorted(k for k in files if isinstance(k, str)):
+            sha = (files[rel] or {}).get('sha256') if isinstance(files[rel], dict) else None
+            if isinstance(sha, str) and SHA.fullmatch(sha):
+                out.setdefault(sha, rel)
+            if len(out) >= 200000:
+                break
+        return out
+    except (OSError, Refused, KeyError, TypeError, AttributeError):
+        return {}
+
+
+class Budget:
+    """The bytes read in total from the author's batch in one build (a bound that is said, 256 MB)."""
+
+    def __init__(self, limit=MAX_REVIEW_BYTES):
+        self.left = limit
+
+    def take(self, n):
+        self.left -= n
+        if self.left < 0:
+            raise Refused('source-too-large')
+
+
+def _review_file(base, sub, icao, limit, budget):
+    """base/<ICAO>.json or feedback/<ICAO>.json: the name is composed of a validated ICAO only; a real file, no link; the bytes read count in the budget."""
+    path = os.path.join(base, sub, icao + '.json')
+    st = _lstat_file(path, limit)
+    if st is None:
+        return None
+    budget.take(st.st_size)
+    return _strict(_read_file(path, limit), limit, depth=16, chars=False)
+
+
+def read_review(data, counts, cancelled=None):
+    """(rows, info): the pages of the author's chart-review batch. Where the author's tool settles a question the file follows it: a VALID manual calibration (same source hash, same
+    detector signature, usable references) replaces the base one; a base calibration is `automatic` only when its own record says `automatic_graticule_fit`; any other base calibration
+    is refused as an unknown origin. The index carries only the boolean `baseCalibrated`: the method is read from the base file of the aerodrome."""
+    parts = REVIEW
+    base = os.path.join(os.path.realpath(data), *parts)
+    index_path = os.path.join(base, 'index.json')
+    info = {'present': False, 'entries': 0, 'size': 0, 'mtime': 0}
+    st = _lstat_file(index_path, 1 << 40)
+    if st is None or not _chain_ok(data, parts):
+        return [], info
+    info.update(present=True, size=st.st_size, mtime=st.st_mtime_ns)
+    if st.st_size > MAX_INDEX:
+        counts.add('review', 'source-too-large')
+        return [], info
+    budget = Budget()
+    try:
+        budget.take(st.st_size)
+        index = _strict(_read_file(index_path, MAX_INDEX), MAX_INDEX, depth=16, chars=False)
+        aerodromes = index['aerodromes']
+        if not isinstance(aerodromes, list):
+            raise Refused('bad-shape')
+    except (OSError, Refused, KeyError, TypeError):
+        counts.add('review', 'source-unreadable')
+        return [], info
+    if len(aerodromes) > MAX_AERODROMES:
+        counts.add('review', 'source-too-large')
+        return [], info
+    work = _chart_work()
+    out, seen, tasks = [], set(), 0
+    for ad in sorted((a for a in aerodromes if isinstance(a, dict)), key=lambda a: str(a.get('icao'))):
+        if cancelled is not None and cancelled():
+            raise Cancelled()
+        icao = ad.get('icao')
+        if not isinstance(icao, str) or not ICAO.fullmatch(icao):
+            counts.add('review', 'bad-icao')
+            continue
+        try:
+            fb = _review_file(base, 'feedback', icao, MAX_FEEDBACK, budget)
+            listing = ad.get('work')
+            baf = None
+            if listing is None or any(isinstance(t, dict) and t.get('baseCalibrated') for t in listing):
+                baf = _review_file(base, 'base', icao, MAX_BASE, budget)
+            if listing is None:
+                if baf is None:
+                    continue
+                listing = work.tasks(baf, fb or {})
+        except Refused as r:
+            counts.add('review', 'source-too-large' if r.code == 'source-too-large' else 'source-unreadable')
+            if r.code == 'source-too-large':
+                break
+            continue
+        except (OSError, KeyError, TypeError, ValueError):
+            counts.add('review', 'source-unreadable')
+            continue
+        if not isinstance(listing, list) or len(listing) > MAX_TASKS_PER_AD:
+            counts.add('review', 'source-too-large')
+            continue
+        rows = {}
+        if isinstance(fb, dict) and isinstance(fb.get('pages'), list):
+            rows = {(r.get('chartKind'), r.get('page')): r for r in fb['pages'] if isinstance(r, dict) and type(r.get('page')) is int}
+        for t in listing:
+            tasks += 1
+            if tasks > MAX_ENTRIES:
+                counts.add('review', 'source-too-large')
+                return out, {**info, 'entries': len(out)}
+            e = _review_task(t, icao, rows, baf, work, counts)
+            if e is None:
+                continue
+            if (e['sha256'], e['page']) in seen:
+                counts.add('review', 'duplicate-page')
+                continue
+            seen.add((e['sha256'], e['page']))
+            out.append(e)
+    info['entries'] = len(out)
+    return out, info
+
+
+def _review_task(t, icao, feedback, base, work, counts):
+    if not isinstance(t, dict):
+        counts.add('review', 'bad-row')
+        return None
+    sha, page, kind = t.get('sourceSha256'), t.get('page'), t.get('chartKind')
+    if not isinstance(sha, str) or not SHA.fullmatch(sha):
+        counts.add('review', 'bad-sha')
+        return None
+    if type(page) is not int or not 1 <= page <= MAX_PAGE or not isinstance(kind, str):
+        counts.add('review', 'bad-page')
+        return None
+    title = read_title(t.get('title'), 'review', counts)
+    if title is None:
+        return None
+    family = t.get('family')
+    genres = [family] if family in REVIEW_FAMILIES else ['OTHER']
+    georef = None
+    row = feedback.get((kind, page))
+    manual = bool(row) and row.get('sourceSha256') == sha and row.get('detectorSignature') == t.get('detectorSignature') and _ready(work, row)
+    if manual:
+        georef = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}
+    elif t.get('baseCalibrated'):
+        cal = _base_calibration(base, kind, page, sha)
+        if isinstance(cal, dict) and cal.get('method') == 'automatic_graticule_fit':
+            georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
+            r = cal.get('residualPdfPt')
+            if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= MAX_RESIDUAL:
+                georef.update(residual=r, unit='pt')
+        else:
+            counts.add('review', 'georef-unknown-origin')        # the page is KEPT with georef null, genre and title read; only the count says it
+    return {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': genres, 'title': title, 'titleFrom': 'page',
+            'genreFrom': 'review' if genres != ['OTHER'] else 'none', 'state': 'current', 'georef': georef}
+
+
+def _ready(work, row):
+    try:
+        return bool(work.ready(((row.get('plan') or {}).get('references'))))
+    except (TypeError, KeyError, ValueError):
+        return False
+
+
+def _base_calibration(base, kind, page, sha):
+    try:
+        chart = base['vac']['charts'][kind]
+        if chart['source']['sha256'] != sha:
+            return None
+        for p in chart['pages']:
+            if p.get('pdfPage') == page:
+                return p.get('calibration')
+    except (KeyError, TypeError, AttributeError):
+        return None
+    return None
+
+
+# ------------------------------------------------------------------------------------------------ merging, the stale pages, the cut
+def merge(catalogue, review, native, counts):
+    """{ (sha256, page): entry }: the same page from two sources merges when the facts agree; the genres of the two sources are united, two origins of a calage give null; native never creates a page."""
+    pages = {}
+    for e in catalogue:
+        pages[(e['sha256'], e['page'])] = dict(e)
+    for e in review:
+        key = (e['sha256'], e['page'])
+        if key not in pages:
+            pages[key] = dict(e)
+            continue
+        a = pages[key]
+        a['genres'] = union_genres(a['genres'], e['genres'])
+        if a['genreFrom'] == 'none' and a['genres'] != ['OTHER']:
+            a['genreFrom'] = 'review'
+        a['title'], a['titleFrom'] = e['title'], e['titleFrom']
+        a['georef'] = e['georef'] if a['georef'] is None else a['georef']
+    for key, g in sorted((native or {}).items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
+        if key not in pages:
+            continue                                  # native calage never creates a page
+        try:
+            check_georef(g)
+            if g is None or g['origin'] != 'native':
+                raise Refused('bad-value')
+        except Refused:
+            counts.add('native', 'native-invalid')
+            continue
+        a = pages[key]
+        if a['georef'] is None:
+            a['georef'] = dict(g)
+        elif a['georef'] != g:
+            a['georef'] = None
+            counts.add('native', 'georef-conflict')
+    return pages
+
+
+def retain(previous, derived, original_on_disk, counts_info):
+    """D7: a page of the previous file that no source derives any more stays `stale`, unchanged (its calage included), while its original is still on the disk.
+    The previous file is NEVER the source of a current page. `counts_info` = the `previous` block of the inputs, filled here."""
+    kept = {}
+    for e in previous['pages']:
+        key = (e['sha256'], e['page'])
+        if key in derived:
+            continue
+        if not original_on_disk(e['sha256']):
+            counts_info['retired'] += 1
+            continue
+        s = dict(e)
+        s['state'] = 'stale'
+        kept[key] = s
+    counts_info['kept_stale'] = len(kept)
+    return kept
+
+
+def cut(current, stale, counts):
+    """At most MAX_ENTRIES: the current pages first, then the stale ones sorted by (aerodrome, sha256, page) up to the bound; the rest is dropped (`retired-bound`)."""
+    cur = sorted(current.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    if len(cur) > MAX_ENTRIES:
+        counts.add('catalogue', 'retired-bound', len(cur) - MAX_ENTRIES)
+        cur = cur[:MAX_ENTRIES]
+    old = sorted(stale.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    room = MAX_ENTRIES - len(cur)
+    if len(old) > room:
+        counts.add('previous', 'retired-bound', len(old) - room)
+        old = old[:room]
+    return cur, old
+
+
+# ------------------------------------------------------------------------------------------------ the builder
+def _stamp(now):
+    return (now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _previous(folder, counts_info):
+    """The previous file, read by THE validation function (never the source of a current page); a refused one is renamed `pages.json.refused` (one kept, replaced) and the build goes on."""
+    path = os.path.join(folder, NAME)
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    counts_info['present'] = True
+    ok = stat.S_ISREG(st.st_mode) and not getattr(st, 'st_file_attributes', 0) & REPARSE and st.st_size <= MAX_FILE      # getsize BEFORE any opening
+    doc = None
+    if ok:
+        try:
+            doc = parse(_read_file(path, MAX_FILE))
+        except (Refused, OSError):
+            doc = None
+    if doc is not None:
+        counts_info['entries'] = len(doc['pages'])
+        return doc
+    counts_info['refused'] = True
+    target = os.path.join(folder, REFUSED_NAME)
+    try:
+        if ok:
+            os.replace(path, target)           # one `.refused`, replaced; never read again
+        else:
+            os.remove(path)                    # over 32 MB, a link, a directory...: not read at all, removed (the file only)
+    except OSError:
+        pass                                    # under Windows a rename can fail: the build goes on
+    return None
+
+
+def _replace(temp, target, cancelled):
+    """os.replace fails under Windows while a read holds the file open: a few tries, then the old file stays intact."""
+    for i in range(REPLACE_TRIES):
+        try:
+            os.replace(temp, target)
+            return True
+        except OSError:
+            if cancelled is not None and cancelled():
+                raise Cancelled() from None
+            time.sleep(REPLACE_PAUSE)
+    return False
+
+
+def build(data, now=None, cancelled=None, native=None, pages_of=None):
+    """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
+    page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`)."""
+    data = os.path.realpath(data)
+    counts = Counts()
+    try:
+        catalogue, cinfo = read_catalogue(data, counts, pages_of)
+        review, rinfo = read_review(data, counts, cancelled)
+    except Cancelled:
+        return {'ok': False, 'cancelled': True}
+    folder = os.path.join(data, *FOLDER)
+    if not _chain_ok(data, FOLDER):
+        return {'ok': False, 'reason': 'unsafe-folder'}
+    pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
+    previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
+    derived = merge(catalogue, review, native, counts)
+    review_sources = os.path.join(data, *REVIEW, 'sources')
+    catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
+
+    manifest = read_manifest(data)
+
+    def original(sha):
+        if on_disk(os.path.join(review_sources, sha + '.pdf'), sha):
+            return True
+        rel = manifest.get(sha)
+        return isinstance(rel, str) and _catalogue_file(catalogue_root, rel)
+
+    stale = retain(previous, derived, original, pinfo) if previous else {}
+    current, old = cut(derived, stale, counts)
+    pinfo['kept_stale'] = len(old)
+    pages = current + old
+    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    if not pages:
+        try:
+            if os.path.isfile(os.path.join(folder, NAME)):
+                os.remove(os.path.join(folder, NAME))      # nothing to list: no file (the derived file only)
+        except OSError:
+            pass
+        return {'ok': True, 'present': False, 'entries': 0, 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none'), 'refused': counts.listing()}
+    doc = {'schema': SCHEMA, 'built': _stamp(now), 'builder': BUILDER, 'nativeReadPages': NATIVE_READ_PAGES,
+           'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
+                      'review': {k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
+                      'native': {'present': bool(native), 'pdfs': len({k[0] for k in (native or {})}), 'pages': len(native or {})},
+                      'previous': pinfo},
+           'refused': counts.listing(), 'pages': pages}
+    raw = serialise(doc)
+    while len(raw) > MAX_FILE and old:                 # the bytes bound commands: the stale pages go first, from the end
+        drop = max(1, len(old) // 4)
+        counts.add('previous', 'retired-bound', drop)
+        old = old[:-drop]
+        pages = sorted(current + old, key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+        pinfo['kept_stale'] = len(old)
+        doc['pages'], doc['refused'] = pages, counts.listing()
+        raw = serialise(doc)
+    try:
+        parse(raw, cancelled)                          # the builder never writes what the reader would refuse
+    except Cancelled:
+        return {'ok': False, 'cancelled': True}
+    except Refused as r:
+        return {'ok': False, 'reason': 'invalid-output', 'code': r.code}
+    os.makedirs(folder, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        if not _replace(temp, os.path.join(folder, NAME), cancelled):
+            return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+    except Cancelled:
+        return {'ok': False, 'cancelled': True}
+    finally:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+    genres = {g: sum(1 for e in pages if g in e['genres']) for g in GENRES}
+    georef = {o: sum(1 for e in pages if e['georef'] and e['georef']['origin'] == o) for o in ORIGINS}
+    georef['none'] = sum(1 for e in pages if e['georef'] is None)
+    return {'ok': True, 'present': True, 'built': doc['built'], 'entries': len(pages), 'stale': len(old), 'genres': genres, 'georef': georef,
+            'refused': counts.listing(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
+
+
+def _catalogue_file(root, rel):
+    """A catalogue original: the relative path of the manifest resolved UNDER the catalogue folder, each component of a closed form, no link on the way, existence is enough."""
+    parts = rel.replace('\\', '/').split('/')
+    if not 1 <= len(parts) <= 12 or any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,120}', p) for p in parts):
+        return False
+    cur = root
+    for p in parts[:-1]:
+        cur = os.path.join(cur, p)
+        if not _real_dir(cur):
+            return False
+    return on_disk(os.path.join(cur, parts[-1]))
+
+
+# ------------------------------------------------------------------------------------------------ the reader (writes nothing)
+def _load(data, cancelled=None):
+    """(doc, stat) or (None, None) when absent. A missing folder gives absent and is not created; the file is read in ONE call under the single-analysis lock and closed."""
+    path = os.path.join(os.path.realpath(data), *FOLDER, NAME)
+    if not _chain_ok(data, FOLDER):
+        return None, None
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None, None
+    if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE or st.st_size > MAX_FILE:
+        raise Refused('too-large' if st.st_size > MAX_FILE else 'bad-file')
+    if not _ANALYSIS.acquire(blocking=False):          # one analysis at a time: a second reader does not wait behind a long one, it is told « busy »
+        raise Refused('busy')
+    try:
+        raw = _read_file(path, MAX_FILE)
+        return parse(raw, cancelled), st
+    finally:
+        _ANALYSIS.release()
+
+
+def _outdated(data, inputs):
+    """size and mtime of the inputs against what the file recorded: never the content of the author's batch."""
+    for sub, key in ((CATALOGUE, 'catalogue'), (REVIEW + ('index.json',), 'review')):
+        now = _lstat_file(os.path.join(os.path.realpath(data), *sub), 1 << 40)
+        rec = inputs[key]
+        if bool(now) != rec['present'] or (now and (now.st_size != rec['size'] or now.st_mtime_ns != rec['mtime'])):
+            return True
+    return False
+
+
+def status(data, cancelled=None):
+    try:
+        doc, _st = _load(data, cancelled)
+    except Cancelled:
+        return {'ok': False, 'cancelled': True}
+    except (Refused, OSError) as r:
+        if getattr(r, 'code', None) == 'busy':
+            return {'ok': False, 'reason': 'busy'}
+        return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
+    if doc is None:
+        return {'ok': True, 'present': False}
+    pages = doc['pages']
+    genres = {g: sum(1 for e in pages if g in e['genres']) for g in GENRES}
+    georef = {o: sum(1 for e in pages if e['georef'] and e['georef']['origin'] == o) for o in ORIGINS}
+    georef['none'] = sum(1 for e in pages if e['georef'] is None)
+    return {'ok': True, 'present': True, 'built': doc['built'], 'counts': {'entries': len(pages), 'stale': sum(1 for e in pages if e['state'] == 'stale'), 'genres': genres, 'georef': georef},
+            'inputs': doc['inputs'], 'outdated': _outdated(data, doc['inputs'])}
+
+
+def pages(data, icao, cancelled=None):
+    """The entries of ONE aerodrome (at most 500), re-validated on every read, never the whole file."""
+    if not isinstance(icao, str) or not ICAO.fullmatch(icao):
+        return {'ok': False, 'reason': 'bad-icao'}
+    try:
+        doc, _st = _load(data, cancelled)
+    except Cancelled:
+        return {'ok': False, 'cancelled': True}
+    except (Refused, OSError) as r:
+        if getattr(r, 'code', None) == 'busy':
+            return {'ok': False, 'reason': 'busy'}
+        return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
+    if doc is None:
+        return {'ok': True, 'present': False}
+    rows = [e for e in doc['pages'] if e['aerodrome'] == icao][:MAX_RENDERED]
+    return {'ok': True, 'present': True, 'built': doc['built'], 'pages': rows}
+
+
+if __name__ == '__main__':
+    print('usage: the builder is the launcher verb base/charts-build', file=sys.stderr)
+    sys.exit(2)
