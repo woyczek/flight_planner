@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- **Launcher tools: one strict JSON reader for the untrusted files** (K469, case K1490) — `safe_json.loads_strict` refuses a repeated key, NaN / Infinity / 1e999, a nesting deeper than the bound, a file over its size, bad UTF-8 and malformed JSON, each with its own stable reason, and never raises: the chart pages of the Map use it instead of a guard of their own.
 - Fix collection assembly: hash-check each reserved PDF and stage an owned temporary copy inside the existing pdf_guard roots before identification and conversion. Preserve original bytes and cleanup on failure without weakening the guard. Six invented path/hash/boundary tests pass; retained Finnish collection replay now assembles through the ordinary writer in an isolated data folder.
 - **Launcher: one trapped compiled file no longer silences the circuits of every aerodrome** (SOG-0841 (4); case K1464) — `sia/vfr/<ICAO>.json` holding `[1]` or two million `[` is set aside alone (no fingerprint for that aerodrome) instead of failing the whole `vfr/circuits` verb.
 - **Données › map of the countries: the hatches keep one pitch on the screen** (SOG-0842; case L251) — « à relire » 6 px and « vert et orange » 10 px, the pitch of the legend, at any starting frame, any zoom (wheel, pinch, buttons) and any size of the map, on a computer and on a phone; before, the pitch followed the starting frame and the zoom (2.5 px at the start).
