@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-06",
+  "at": "2026-12-07",
   "tests": 525,
   "verdicts": 315
  },
@@ -8042,7 +8042,7 @@
   {
    "id": "Q-0315",
    "file": "tools/aip_control_volumes.py",
-   "question": "État du 06/12 après ton fix 1b82a3962 (OUI de Sécurisation ; rejeu d'AeroDB). Tient : la mémoire (un volume à 1 million d'éléments refusé en 0,02 s et 32 Mo, au lieu de 1 Go) ; ALT et HEI donnent des limites lues (HEI 0 = sol), comme notre lecteur SIA ; « abc », « YARD », « HAT », « H99 » font rejeter le volume. Reste un point, et c'est une erreur de notre remarque d'avant : nous t'avions dit que deux contours pour un même volume étaient une forme non standard à refuser. C'est faux : notre lecteur de la base SIA (shared/sia_base.js, parseAixmAirspaces) lit les contours (Abd) d'un même volume comme autant d'anneaux d'un espace en plusieurs parties. Depuis ton fix, un tel volume est rejeté (« unsupported-field ») : il faut le lire, avec ses pièces, comme avant.",
+   "question": "État du 07/12 après ton fix c53c111db (rejoué par AeroDB sur données inventées ; contre-épreuve de Sécurisation à venir). Tient : un volume à deux ou trois contours publiés est lu sans refus, ses parties gardées dans l'ordre de la source, sans union, avec la marque « boundary-partition-unqualified » ; une partie fautive (FNT, datum ED50, mauvaise référence, champ inconnu, identifiant en double) fait refuser tout le volume ; un volume simple est inchangé ; tes 50 tests passent. Cohérent avec notre lecteur SIA (un anneau par contour, aucun perdu). Rien ne t'est demandé : la ligne se ferme quand Sécurisation aura fait sa contre-épreuve.",
    "closes": "Un commit fix où un volume à plusieurs contours publiés est lu avec ses pièces, la mémoire et les refus de ce fix restant tenus.",
    "state": "taken",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire.",
