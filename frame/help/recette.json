@@ -7496,6 +7496,21 @@
    "recommended": 0
   },
   {
+   "id": "Q-0322",
+   "fiche": "",
+   "app": "",
+   "question": "D'où vient la liste des hélistations hospitalières (ta demande du 07/12, missions HEMS et MEDEVAC) ?",
+   "context": "Aucun de nos lecteurs ne garde le caractère « hôpital » : openAIP, la DFS et le SIA ne donnent que « hélistation ». Trier par le nom (« CH », « CHU », « clinique », « Krankenhaus ») ne se vaut dans aucune langue et ne peut pas être compté. « Un fichier à moi » est le choix de l'ergonome si aucune liste officielle n'existe. Tant que tu n'as pas répondu, la case n'existe pas : le groupe « Selon la mission » sort avec les axes de ravitaillement et les pélicandromes.",
+   "options": [
+    "Une liste officielle, que je vous indique",
+    "Un fichier à moi, importé comme les pélicandromes",
+    "Le nom seul, avec réserve",
+    "Plus tard"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
    "id": "Q-0146",
    "fiche": "SOG-0695",
    "app": "maintenance",
