@@ -3790,8 +3790,8 @@ def f124(c):
     # the two tables say the same words (BUGS SOG changes a word → this case is red, and Fuel follows)
     same = c.js("""async () => { const M = (await import('/modules/maps/texts.js')).TX, P = (await import('/modules/fuel/procedures_texts.js')).TX;
       const j = JSON.stringify; return [j(M.gReading) === j(P.groundReading), j(M.gFailed) === j(P.groundFailed), j(M.gRetry) === j(P.groundRetry),
-        j(M.gWhy) === j(P.groundWhy)] }""")
-    c.eq(same, [True, True, True, True], 'the same four sentences as the Map\'s Ground panel', what='texts')
+        j(M.gWhy) === j(P.groundWhy), j(M.gNotYet) === j(P.groundNotYet), j(M.gRead) === j(P.groundRead)] }""")
+    c.eq(same, [True] * 6, 'the same sentences as the Map\'s Ground panel (SOG-0841 (2a): « Sol pas encore lu », « Lire le sol »)', what='texts')
     wait_rows(c, 'arr')
     arr = f'{FUEL} [data-proc="arr"] .fu-procmeta'
     c.until(f"!!document.querySelector('{arr} [data-ground=\"failed\"]')", timeout=8000, what='the failed ground reading is said on the line')
@@ -15131,3 +15131,57 @@ def f408(c):
     c.eq(c.js(cells), ['180 kt', '—', '090°', 'FL085'], 'two positions 0.5 NM apart: the track flown, 090°', what='two positions')
     c.shot(f'F408_{c.design}_390_{c.lang}.png')
     c.check_errors()
+
+
+# SOG-0841 (2a): the arrival's procedures read, its ground never tried (groundStatus { state: none, procs: true }); fetchGround records the
+# number of its arguments (a gesture passes one: never the internal « sans geste » flag) and leaves the launcher busy with another job
+_F413_INIT = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+    real = v && { ...v, create: (...a) => { const db = v.create(...a);
+      try { window.__gst = { LFML: { state: 'none', procs: true } }; window.__gargs = []; window.__ptries = 0; window.__gon = [];
+        db.groundStatus = async icao => ({ ...(window.__gst[icao] || { state: 'none' }) });
+        db.fetchGround = async function (icao) { window.__gargs.push(arguments.length); window.__gst[icao] = { state: 'reading' };
+          await new Promise(r => setTimeout(r, 900));
+          window.__gst[icao] = { state: 'busy', reason: 'busy', running: { set: 'base', verb: 'update' } }; return { ok: false, reason: 'busy' } };
+        const fp = db.fetchProcedures; db.fetchProcedures = (...x) => { window.__ptries++; return fp.apply(db, x) };
+        const on = db.on; db.on = (ev, fn) => { if (ev === 'change') window.__gon.push(fn); return on.call(db, ev, fn) };
+      } catch (e) {}
+      return db } } } }) })()"""
+
+
+@case('F413', 'Procedures card: an aerodrome whose procedures are read and whose ground was never tried says « Sol pas encore lu · Lire le sol »; '
+      '« Lire le sol » reads the ground alone, by a gesture (fetchGround without the internal flag), never the procedures; the launcher busy '
+      'with another job: the frame\'s waiting sentence on the line, without a button; an aerodrome neither read nor tried: nothing', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0841 (2a) (the ergonomist\'s words, the relay\'s lot of 7 Dec; AeroDB b8d548e74: groundStatus { state: none, procs: true } and '
+      '{ state: busy, running }, the waiting sentence ctx.launcher.busy.text); an invented aerodrome state and job')
+def f413(c):
+    c.page.add_init_script(_F413_INIT)
+    # a fake launcher's status only: the frame gives ctx.launcher (its busy.text); no job is ever posted (fetchGround is the stand-in)
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_LAUNCHER_STATUS)))
+    open_proc(c)
+    wait_rows(c, 'arr')
+    arr = f'{FUEL} [data-proc="arr"] .fu-procmeta'
+    c.until(f"!!document.querySelector('{arr} [data-ground=\"notyet\"]')", timeout=8000, what='« Sol pas encore lu » (red before: nothing)')
+    c.eq([norm(c.text(f'{arr} [data-ground="notyet"]')), norm(c.text(f'{arr} [data-groundread]') or '')], ['Sol pas encore lu', 'Lire le sol'],
+         'the sentence and its button, word for word', what='not yet')
+    c.eq(c.count(f'{FUEL} [data-proc="dep"] [data-ground]'), 0, 'nothing on a line whose procedures and ground are neither read nor tried',
+         what='departure')
+
+    def shots(state):
+        for w in (390, 1280):
+            c.page.set_viewport_size({'width': w, 'height': 844 if w == 390 else 900})
+            open_foot(c, 'arr')
+            c.js(f"document.querySelector('{arr}').scrollIntoView({{block: 'center'}})")
+            c.settle()
+            c.shot(f'F413_{c.design}_{w}_{c.lang}_{state}.png')
+    shots('notyet')
+    c.tap(f'{arr} [data-groundread]')
+    c.until(f"!!document.querySelector('{arr} [data-ground=\"reading\"]')", timeout=3000, what='« Lecture du sol en cours… » at once')
+    c.eq(norm(c.text(f'{arr} [data-ground="reading"]')), 'Lecture du sol en cours…', 'the reading said', what='reading')
+    c.until(f"!!document.querySelector('{arr} [data-ground=\"busy\"]')", timeout=8000, what='the launcher busy with another job: said')
+    c.eq(norm(c.text(f'{arr} [data-ground="busy"]')),
+         'Le poste est occupé : Base · Mettre à jour. Votre demande partira dès qu’il aura fini.',
+         'the frame\'s waiting sentence (ctx.launcher.busy.text), never « Sol non lu »', what='busy')
+    c.eq([c.count(f'{arr} [data-do="groundretry"]'), c.js('[window.__gargs, window.__ptries]')], [0, [[1], 0]],
+         'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument), not the procedures', what='[button, [calls, procedures]]')
+    shots('busy')

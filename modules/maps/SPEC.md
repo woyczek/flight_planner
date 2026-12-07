@@ -701,7 +701,14 @@ written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source li
   with a file it says « Ground read with the procedures of <date> » (the file's `cycle`, the day it was read) above the rows. The
   the state of the reading is `AeroDb.groundStatus(icao)` (`reading`, `ok`, `failed` with `reason` busy / too-soon / failed / no-data and the launcher's `message`, kept by the
   launcher across reloads; `change { ground, groundFailed }`): « Reading the ground… », or « Ground not read: <reason> (<message>) » with a « Try again » button
-  (`AeroDb.fetchGround`, the ground alone, not the procedures); `none` keeps the sentence and the link. Noreg D135. (Refusals of the reading used to belong to Fuel's notification.) AeroDB says `on('change', { ground: ICAO })` when
+  (`AeroDb.fetchGround`, the ground alone, not the procedures); `none` keeps the sentence and the link. Noreg D135. SOG-0841 (2a, the
+  ergonomist's words): `none` with `procs: true` (the procedures of the aerodrome read, its ground never tried) says « Sol pas encore lu »
+  with « Lire le sol » (the same gesture as « Try again », drawn only where it would be; no link to the procedures, they are read);
+  « Lisez les procédures… » stays for an aerodrome whose procedures are not read; `busy` (the launcher busy with another job: « not now »)
+  says the frame's waiting sentence (`ctx.launcher.busy.text(status)`), without a button, never « Ground not read ». The Map's own read of
+  a flight aerodrome in view (SOG-0203, D155) is kept, as a read WITHOUT a gesture: `AeroDb.readGroundAuto(icao)` (AeroDB marks it, it
+  cedes to any gesture of the pilot, a busy launcher keeps it silent), never `fetchGround`; the state said is AeroDB's (`groundStatus`,
+  asked again once the read has left), never deduced by the Map; an aerodrome that is busy is not asked again. Noreg D374. (Refusals of the reading used to belong to Fuel's notification.) AeroDB says `on('change', { ground: ICAO })` when
   it has read the ground after the procedures: the Map reads the file again (`groundChanged`), so an open panel shows it at once. Noreg D120.
 
 ### 5.2 bis The world view (SOG-0156)

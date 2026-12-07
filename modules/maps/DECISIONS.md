@@ -3780,3 +3780,12 @@ Case D366 (1280; invented):
   contact »). The value is passed as `{v}`: the frame substitutes once (`frame/app.js` `t`), a value read from `data/` is never read
   again as a pattern. F404 expects the three lines in clear in four languages (red before in the eight cells of its grid: « Limits : »,
   « Grenzen : », « Límites : », the plain space in French). Captures: `F404_standard_390_fr_sheet.png`, `…_1280_fr_…`, `…_390_en_…`, `…_1280_en_…`.
+- **7 Dec 2026 — « Sol pas encore lu · Lire le sol », and a busy launcher said as « not now »** (SOG-0841 (2a); the ergonomist's words,
+  the relay's lot; AeroDB b8d548e74: `groundStatus` gives `{ state: none, procs: true }` and `{ state: busy, running }`). An aerodrome
+  whose procedures are read and whose ground was never tried no longer says « Lisez les procédures… » (they are read) nor nothing: it
+  says « Sol pas encore lu » and offers « Lire le sol », drawn only where « Réessayer » would be, the same gesture (`fetchGround`, never
+  the internal flag of a read without a gesture). A launcher busy with another job of the pilot is not a failure: the frame's waiting
+  sentence (`ctx.launcher.busy.text`), no button. The Map and Fuel say the same words (F124 compares the two tables, two keys more).
+  The Map keeps its own read of the flight's aerodromes in view (SOG-0203, validated by the user on 13 Nov, D155; the ergonomist's
+  answer D), but it no longer passes for a gesture: it calls AeroDB's named entry `readGroundAuto(icao)` (66c4cc305, marked by AeroDB,
+  no flag exposed to the screen), and does not ask again an aerodrome that is busy; the state said is AeroDB's, never deduced. Case D374 (red before: « Lisez les procédures… »).

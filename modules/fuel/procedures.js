@@ -28,8 +28,10 @@
 //   api = { sync, render, reset, choose, read, onChange, focus, applyFocus, textModel, snapshot, applyOfp, groundRetry, stop }
 //
 // La lecture du sol (SOG-0135, AeroDb.groundStatus) : la ligne discrète d'un terrain lu dit « Lecture du sol en cours… », « Sol lu » ou
-// « Sol non lu : <raison> · Réessayer » (fetchGround, le sol seul) dans les mots du panneau Sol de la Carte ; rien tant qu'il n'est ni
-// lu ni tenté.
+// « Sol non lu : <raison> · Réessayer » (fetchGround, le sol seul) dans les mots du panneau Sol de la Carte ; SOG-0841 (2a) : ses
+// procédures lues et son sol jamais tenté (procs: true), « Sol pas encore lu · Lire le sol » (le même geste) ; le poste occupé (busy),
+// la phrase d'attente du cadre (ctx.launcher.busy.text), sans bouton ; rien tant qu'il n'est ni lu ni tenté et que ses procédures ne
+// le sont pas.
 //
 // État : un seul objet par terrain (ads : fiches montrées au dernier dessin, comptes de la dernière lecture). La carte se met à
 // jour sur place : quand seules les listes changent, les options des listes existantes sont remplacées, le focus n'est jamais
@@ -931,9 +933,12 @@ export function createProcedures(host) {
     groundTimers.delete(k);
     Promise.resolve().then(() => ctx.aerodb.groundStatus(k)).catch(() => null).then(st => {
       if (host.gone()) return;
-      const state = ['reading', 'failed', 'ok', 'none'].includes(st?.state) ? st.state : 'none';
+      const state = ['reading', 'failed', 'ok', 'none', 'busy'].includes(st?.state) ? st.state : 'none';
       grounds.set(k, {
         state,
+        procs: st?.procs === true, // SOG-0841 (2a) : les procédures lues, le sol jamais tenté
+        running: st?.running && typeof st.running === 'object' ? st.running :
+        null, // lu par busy.text du cadre seulement (champs bornés)
         reason: GROUND_WHY.includes(st?.reason) ? st.reason : 'failed',
         message: typeof st?.message === 'string' ? st.message.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(
           0, 160) : ''
@@ -942,7 +947,8 @@ export function createProcedures(host) {
       if (state === 'reading') groundTimers.set(k, setTimeout(() => askGround(k), 3000));
     });
   }
-  /** La part « sol » de la ligne discrète d'un terrain (précédée de « · ») ; '' tant que l'état n'est pas connu, et pour « none ». */
+  /** La part « sol » de la ligne discrète d'un terrain (précédée de « · ») ; '' tant que l'état n'est pas connu, et pour « none » sans
+   *  procédures lues. */
   function groundHtml(icao) {
     const k = String(icao || '').toUpperCase();
     if (typeof ctx.aerodb?.groundStatus !== 'function') return '';
@@ -952,13 +958,19 @@ export function createProcedures(host) {
     }
     const g = grounds.get(k),
       sep = '<span class="fu-sep" aria-hidden="true"> · </span>';
-    if (!g || g.state === 'none') return '';
+    if (!g) return '';
+    const read = typeof ctx.aerodb?.fetchGround === 'function',
+      busy = g.state === 'busy' && typeof ctx.launcher?.busy?.text === 'function' ? ctx.launcher.busy.text(g) : '';
+    if (busy) return `${sep}<span class="fu-procground" data-ground="busy" aria-live="polite">${esc(busy)}</span>`;
+    // SOG-0841 (2a) : « Sol pas encore lu · Lire le sol », le bouton là seulement où « Réessayer » serait (fetchGround, un geste)
+    if (g.state === 'none' && g.procs && read) return `${sep}<span class="fu-procgroundline"><span class="fu-procground" data-ground="notyet">${esc(tt(TX.groundNotYet))}</span>${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-groundread data-icao="${esc(k)}">${esc(tt(TX.groundRead))}</button></span>`;
+    if (g.state === 'none' || g.state === 'busy') return '';
     if (g.state === 'reading') return `${sep}<span class="fu-procground" data-ground="reading" aria-live="polite">${esc(tt(TX.groundReading))}</span>`;
     if (g.state === 'ok') return `${sep}<span class="fu-procground" data-ground="ok">${esc(tt(TX.groundOk))}</span>`;
     // l'échec et « Réessayer » dans un seul élément de la ligne : sur un téléphone, « Réessayer » suit la phrase au lieu d'aller seul à la ligne
     return `${sep}<span class="fu-procgroundline"><span class="fu-procground fu-procgroundfail" data-ground="failed"${g.message ? ` title="${esc(g.message)}"` : ''}>${esc(tt(TX.groundFailed, {
       r: tt(TX.groundWhy[g.reason] || TX.groundWhy.failed)
-    }))}</span>${typeof ctx.aerodb?.fetchGround === 'function' ? `${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-icao="${esc(k)}">${esc(tt(TX.groundRetry))}</button>` : ''}</span>`;
+    }))}</span>${read ? `${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-icao="${esc(k)}">${esc(tt(TX.groundRetry))}</button>` : ''}</span>`;
   }
   /** Les emplacements « sol » d'un terrain, refaits sur place (le focus des listes n'est pas touché). */
   function refillGround(k) {

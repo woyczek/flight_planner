@@ -74,7 +74,7 @@ const G = () => S.ground ||= {
     hold: true
   },
   icao: '', // terrain du panneau
-  st: new Map(), // ICAO → { state: 'reading' | 'failed' | 'ok' | 'none', reason, message } : la lecture du sol (AeroDb.groundStatus)
+  st: new Map(), // ICAO → { state: 'reading' | 'failed' | 'ok' | 'none' | 'busy', reason, message, procs, running } : la lecture du sol (AeroDb.groundStatus)
   auto: new Set(), // terrains dont la Carte a déjà demandé la lecture d'elle-même (une fois : un échec se dit, il ne se rejoue pas tout seul)
   drawn: new Map(), // id → vrai si son nom a trouvé une place au dernier dessin
   hits: [] // { id, x, y | segs } en coordonnées de la vue
@@ -237,7 +237,9 @@ async function status(icao) {
   }
   if (S?.ctx !== ctx || !st || typeof st !== 'object') return;
   G().st.set(icao, {
-    state: ['reading', 'failed', 'ok', 'none'].includes(st.state) ? st.state : 'none',
+    state: ['reading', 'failed', 'ok', 'none', 'busy'].includes(st.state) ? st.state : 'none',
+    procs: st.procs === true, // SOG-0841 (2a) : les procédures du terrain lues, son sol jamais tenté
+    running: st.running && typeof st.running === 'object' ? st.running : null, // lu par busy.text du cadre seulement (champs bornés)
     reason: ['busy', 'too-soon', 'failed', 'no-data'].includes(st.reason) ? st.reason : 'failed',
     message: typeof st.message === 'string' ? st.message.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0,
       160) : ''
@@ -249,17 +251,24 @@ async function status(icao) {
   render();
 }
 /** Le sol d'un terrain du vol qui doit être dessiné n'a jamais été lu (état « none », SOG-0203 : procédures lues avant SOG-0135) : la Carte le demande d'elle-même, une
- *  seule fois par terrain, sauf si le lanceur dit qu'une lecture est en cours ou qu'elle a échoué (le panneau dit alors pourquoi et offre « Réessayer »). */
+ *  seule fois par terrain, sauf si le lanceur dit qu'une lecture est en cours ou qu'elle a échoué (le panneau dit alors pourquoi et offre « Réessayer »).
+ *  SOG-0841 (2a, D) : une lecture SANS geste, par l'entrée d'AeroDB (readGroundAuto : il la marque, elle cède à tout geste du pilote, un poste
+ *  occupé la tait) ; l'état dit est celui d'AeroDB (groundStatus, redemandé une fois la lecture partie), jamais déduit ici. */
 function autoRead(icao) {
   const g = G(),
     api = S.ctx.aerodb;
-  if (g.auto.has(icao) || typeof api?.fetchGround !== 'function') return;
+  if (g.auto.has(icao) || typeof api?.readGroundAuto !== 'function') return;
   g.auto.add(icao);
   const ctx = S.ctx;
   status(icao).then(() => {
     if (S?.ctx !== ctx) return;
     const st = g.st.get(icao)?.state;
-    if (st !== 'failed' && st !== 'reading' && st !== 'ok') retry(icao);
+    // SOG-0841 (2a) : « busy » est « pas maintenant » (le lanceur reprend la lecture sans geste) : la Carte ne la redemande pas
+    if (['failed', 'reading', 'ok', 'busy'].includes(st)) return;
+    const done = (async () => api.readGroundAuto(icao))().catch(() => null); // partie tout de suite : l'état redemandé la voit
+    status(icao);
+    setTimeout(() => S?.ctx === ctx && status(icao), 1500);
+    done.then(() => S?.ctx === ctx && groundChanged(icao, false));
   });
 }
 /** « Réessayer » : la lecture du sol seule (AeroDb.fetchGround), sans relire les procédures ; l'état dit « en cours » tout de suite. */
@@ -842,9 +851,14 @@ const notDrawn = r => {
   return d.length > 0 && d.every(i => G().drawn.get(i) === false);
 };
 const rowHtml = r => `<button type="button" class="mp-gd-row" data-id="${esc(r.id)}" data-kind="${r.kind}" data-hl="${G().hl === r.id ? 1 : 0}" data-hover="${G().hover === r.id ? 1 : 0}" data-drawn="${notDrawn(r) ? 0 : 1}"><span class="mp-gd-k">${esc(r.kind === 'rwy' ? tt(TX.gRunway) : kindText(r.kind))}</span><b>${esc(r.name)}</b><span class="mp-gd-no">${esc(tt(TX.gNotDrawn))}</span></button>`;
-/** Pas de fichier du sol : il se lit avec les procédures du terrain (SOG-0135), un seul geste, dans Carburant : la phrase et le lien. */
+/** Pas de fichier du sol : il se lit avec les procédures du terrain (SOG-0135), un seul geste, dans Carburant : la phrase et le lien.
+ *  SOG-0841 (2a) : ses procédures lues et son sol jamais tenté, « Sol pas encore lu » et « Lire le sol » (fetchGround, un geste exprès),
+ *  là où « Réessayer » serait ; le poste occupé (busy), la phrase d'attente du cadre (ctx.launcher.busy.text), sans bouton. */
 const noneHtml = icao => {
-  const st = G().st.get(icao);
+  const st = G().st.get(icao),
+    busy = st?.state === 'busy' && typeof S.ctx?.launcher?.busy?.text === 'function' ? S.ctx.launcher.busy.text(st) : '';
+  if (busy) return `<p class="mp-gd-msg mp-gd-none" data-gbusy aria-live="polite">${esc(busy)}</p>`;
+  if (st?.state === 'none' && st.procs && typeof S.ctx?.aerodb?.fetchGround === 'function') return `<p class="mp-gd-msg mp-gd-none" data-gnotyet>${esc(tt(TX.gNotYet))} <button type="button" class="f-btn mp-gd-retry" data-gretry="${esc(icao)}" data-gread>${esc(tt(TX.gRead))}</button></p>`;
   if (st?.state === 'reading') return `<p class="mp-gd-msg mp-gd-none" aria-live="polite">${esc(tt(TX.gReading))}</p>`;
   if (st?.state === 'failed') return `<p class="mp-gd-msg mp-gd-none mp-gd-fail" role="alert">${esc(tt(TX.gFailed, {
     r: tt(TX.gWhy[st.reason] || TX.gWhy.failed)

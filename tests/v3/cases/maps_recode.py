@@ -5852,7 +5852,9 @@ _AUTO_JS = """async (mode) => { const S = window.__mp.S, fx = await (await fetch
   window.__fg = []; window.__got = false;
   S.ctx.aerodb.ground = async icao => window.__got && icao === 'LFPO' ? fx : null;
   S.ctx.aerodb.groundStatus = async () => window.__busy ? { state: 'reading' } : mode === 'failed' && window.__tried ? { state: 'failed', reason: 'busy', message: 'Overpass busy' } : { state: 'none' };
-  S.ctx.aerodb.fetchGround = async icao => { window.__fg.push(icao); window.__busy = true; await new Promise(r => setTimeout(r, 2500)); window.__busy = false; window.__tried = true; if (mode === 'failed') throw new Error('busy'); window.__got = true; return { ok: true } };
+  // SOG-0841 (2a, D): the Map's own read goes through AeroDB's entry for a read without a gesture (readGroundAuto), never fetchGround
+  S.ctx.aerodb.fetchGround = async () => { window.__gesture = (window.__gesture || 0) + 1; return { ok: true } };
+  S.ctx.aerodb.readGroundAuto = async icao => { window.__fg.push(icao); window.__busy = true; await new Promise(r => setTimeout(r, 2500)); window.__busy = false; window.__tried = true; if (mode === 'failed') throw new Error('busy'); window.__got = true; return { ok: true } };
   return true }"""
 
 
@@ -5868,7 +5870,9 @@ def d_auto(c):
     c.until("() => (window.__mp.S.ground.hits || []).length > 50", timeout=12000, what='the ground is drawn once read')
     _ground_at(c, 14, 600)
     _ground_at(c, 13, 600)
-    c.eq(c.js("() => window.__fg"), ['LFPO'], 'asked once, not at each drawing', what='calls')
+    c.eq([c.js("() => window.__fg"), c.js("() => window.__gesture || 0")], [['LFPO'], 0],
+         'asked once, not at each drawing, through readGroundAuto (a read without a gesture), never fetchGround (SOG-0841 (2a))',
+         what='[readGroundAuto calls, fetchGround calls]')
     # a failure: said, not replayed
     _ground_open(c, aerodb=False)
     c.js(_AUTO_JS, 'failed')
@@ -13314,3 +13318,52 @@ def d357(c):
     c.eq(c.js("() => !!window.__mp.S.route.flight.started"), False, 'while the route is being edited the copy of the Map is not replaced (an input in progress is never overwritten)', what='edit mode')
     c.js("() => { window.__mp.S.edit.on = false; return true }")
     c.check_errors()
+
+
+_D374_JS = """async () => { const a = window.__mp.S.ctx.aerodb; window.__gargs = []; window.__st = { state: 'none', procs: true };
+  a.ground = async () => null;
+  a.readGroundAuto = undefined;   // the Map's own read of a flight aerodrome is D155's: here the panel alone
+  a.groundStatus = async () => ({ ...window.__st });
+  a.fetchGround = async function () { window.__gargs.push(arguments.length); await new Promise(r => setTimeout(r, 600));
+    window.__st = { state: 'busy', reason: 'busy', running: { set: 'base', verb: 'update' } }; return { ok: false, reason: 'busy' } };
+  return true }"""
+
+
+@case('D374', 'Ground panel of an aerodrome whose procedures are read and whose ground was never tried: « Sol pas encore lu » and « Lire le sol » '
+      '(where « Réessayer » would be), no link to the procedures; the button reads the ground by a gesture (fetchGround without the internal '
+      'flag); the launcher busy with another job: the frame\'s waiting sentence, no button, never « Sol non lu »', 'D',
+      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False,
+      rule='SOG-0841 (2a) (the ergonomist\'s words, the relay\'s lot of 7 Dec; AeroDB b8d548e74: groundStatus { state: none, procs: true } and '
+      '{ state: busy, running }, ctx.launcher.busy.text); the own read of the Map for a flight aerodrome (SOG-0203) belongs to D155, absent '
+      'here; the status of a fake launcher (ctx.launcher), invented states')
+def d374(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    _ground_open(c, aerodb=False)
+    c.js(_D374_JS)
+    _ground_at(c, 15, 1200)
+    c.js("async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFPO', name: 'LFPO TEST', lat: 48.7233, lon: 2.3794 }) }")
+    c.until("() => !!document.querySelector('.mp-ad-ground')", timeout=8000, what='the aerodrome card offers the ground list')
+    c.tap('.mp-ad-ground')
+    c.until("() => !!document.querySelector('[data-gnotyet]')", timeout=8000, what='« Sol pas encore lu » (red before: « Lisez les procédures… »)')
+    c.eq([norm(c.js("() => document.querySelector('[data-gnotyet]').firstChild.textContent")),
+          norm(c.js("() => document.querySelector('[data-gread]')?.textContent || ''")),
+          c.js("() => !!document.querySelector('.mp-gd-procs')")], ['Sol pas encore lu', 'Lire le sol', False],
+         'the sentence, its button, no link to the procedures (they are read)', what='not yet')
+
+    def shots(state):
+        for w in (390, 1280):
+            c.page.set_viewport_size({'width': w, 'height': 844 if w == 390 else 900})
+            c.settle()
+            c.shot(f'D374_{c.design}_{w}_{c.lang}_{state}.png')
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+    shots('notyet')
+    c.tap('[data-gread]')
+    c.until("() => !!document.querySelector('[data-gbusy]')", timeout=8000, what='the launcher busy with another job: said')
+    c.eq(norm(c.js("() => document.querySelector('[data-gbusy]').textContent")),
+         'Le poste est occupé : Base · Mettre à jour. Votre demande partira dès qu’il aura fini.',
+         'the frame\'s waiting sentence, never « Sol non lu »', what='busy')
+    c.eq([c.js("() => document.querySelectorAll('.mp-gd-retry, .mp-gd-fail').length"), c.js("() => window.__gargs")], [0, [1]],
+         'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument)', what='[buttons, calls]')
+    shots('busy')
