@@ -3700,6 +3700,18 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Red before.** K1470–K1476 cannot run on the old launcher (`Jobs.start` has no `page_auto`, `Job` no `shield`): their red is a `TypeError`, not a behaviour; the behaviour before is the 409 that K1470's second half
   (an ordinary job) still gives.
 
+## 7 December 2026 — SOG-0841 lot 2 (2): the client follows a ceded job to the job that resumes it (bench A29)
+
+- **What.** `frame/lib/launcher.js` `follow()`: when the poll of a job reads `cancelled` + `yielded` (the launcher ceded it to a gesture, lot 2 (1)), the call does **not** return: it keeps its promise pending, polls the
+  ceded id (the launcher answers for it even after other jobs took the slot: `queued`, then `resumedAs`), switches to the id in `resumedAs` and returns the final view of THAT job as if it were the first (the progress starts
+  again). The code of the pages (`fetchGround`, `natEnsure` and their revalidation of the cache after a success) is unchanged.
+- **Bounds.** `YIELD_FOLLOW_MAX_MS` = 10 minutes waiting for a resume; `gaveUp` (the launcher dropped the request), the bound, and a ceded job the launcher forgot (410) all return `{ ok: false, status: 409, reason: 'busy' }`, the
+  answer both call sites already read as « not now » (ground: silent; NAT: `{ busy }`) — never a failure sentence. An abort of the caller's signal stops the following and posts the existing `cancel` with the id being
+  followed: for a request still in the queue that id is the ceded one, and the launcher drops that entry only.
+- **The screen sees nothing.** `onProgress` is not called with the `cancelled` state of a cession (no « cancelled », no failure), only with the progress of the resumed job.
+- **Bench.** A29 plays a fake launcher that cedes: followed to the resumed job and its result (red before: the old client returned `cancelled`), no `cancelled` handed to the screen, `gaveUp` → busy, forgotten (410) → busy,
+  abort → one `cancel` with the id of origin, ten minutes → busy (the clock is shifted). Red before: the 6 new assertions fail on the client of the commit (1) (the 63 others pass).
+
 ## 7 December 2026 — a strict reader shared by `tools/`: `safe_json.loads_strict` (K469 lane (b), the relay; case K1490)
 
 - **Why.** The chart pages of the Map (`tools/aero_charts.py`, lot 2 of the Map) need a reader that refuses what `json` accepts in silence: a repeated key (the last one wins), NaN / Infinity, a number that

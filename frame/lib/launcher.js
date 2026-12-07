@@ -25,6 +25,9 @@ import {
 } from './time.js';
 
 const ROUTE_RX = /^[a-z0-9][a-z0-9/_-]*$/i;
+// SOG-0841 (lot 2) : un travail que le lanceur a CÉDÉ à un geste du pilote (état `cancelled` + `yielded`, jamais un échec) est repris seul ; le suivi attend sa reprise au plus ce temps (ms), puis rend « occupé »
+export const YIELD_FOLLOW_MAX_MS = 10 * 60 * 1000;
+const JOB_ID_RX = /^[A-Za-z0-9]{1,40}$/;
 
 /** Route nue (sans « /__setup/ » ni requête) ; '' si elle sort du lanceur (« .. », caractères hors liste). */
 export function routeOf(route) {
@@ -219,6 +222,18 @@ export function launcherClient({
       onProgress,
       signal
     }) {
+      const busy = () =>
+        ({ // SOG-0841 : « pas maintenant » (409 occupé), la réponse que les écrans lisent déjà : le sol se tait, le NAT dit { busy }, jamais un échec
+          ok: false,
+          status: 409,
+          route: r,
+          reason: 'busy',
+          message: 'a job is already running',
+          yielded: true,
+          job: id
+        });
+      let ceded =
+        0; // SOG-0841 : l'heure à laquelle le travail suivi a été cédé (0 : pas cédé) ; le suivi passe au travail qui le reprend (`resumedAs`)
       for (;;) {
         await sleep(poll, AbortSignal.any ? AbortSignal.any([signal, life].filter(Boolean)) : signal || life);
         if (signal?.aborted) {
@@ -242,10 +257,23 @@ export function launcherClient({
         const st = await call(`${r}?id=${encodeURIComponent(id)}`);
         if (st.ok === false && !st.state) {
           if (st.offline) continue; // lanceur un instant injoignable : on réessaie au tour suivant
+          if (ceded && st.status === 410)
+            return busy();
           return {
             ...st,
             job: id
           };
+        }
+        if (st.state === 'cancelled' && st.yielded === true) {
+          // cédé à un geste : ni échec ni arrêt à dire. Le lanceur le remet en file et le reprend seul sous un autre identifiant : on le suit (progression depuis le début) ; abandonné ou trop long : la réponse « occupé »
+          // que les écrans lisent déjà comme « pas maintenant » (le sol : silence ; le NAT : { busy })
+          ceded ||= Date.now();
+          if (st.gaveUp === true || Date.now() - ceded > YIELD_FOLLOW_MAX_MS) return busy();
+          if (typeof st.resumedAs === 'string' && JOB_ID_RX.test(st.resumedAs)) {
+            id = st.resumedAs;
+            ceded = 0;
+          }
+          continue;
         }
         try {
           onProgress?.(st);
