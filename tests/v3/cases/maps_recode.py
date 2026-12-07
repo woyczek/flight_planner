@@ -13332,7 +13332,7 @@ _D374_JS = """async () => { const a = window.__mp.S.ctx.aerodb; window.__gargs =
 @case('D374', 'Ground panel of an aerodrome whose procedures are read and whose ground was never tried: « Sol pas encore lu » and « Lire le sol » '
       '(where « Réessayer » would be), no link to the procedures; the button reads the ground by a gesture (fetchGround without the internal '
       'flag); the launcher busy with another job: the frame\'s waiting sentence, no button, never « Sol non lu »', 'D',
-      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False,
+      tags=('maps',), designs=('standard',), night=False, phone=False,  # screens left True: its one run, 1280 standard (phone=False with screens=False gives no run at all)
       rule='SOG-0841 (2a) (the ergonomist\'s words, the relay\'s lot of 7 Dec; AeroDB b8d548e74: groundStatus { state: none, procs: true } and '
       '{ state: busy, running }, ctx.launcher.busy.text); the own read of the Map for a flight aerodrome (SOG-0203) belongs to D155, absent '
       'here; the status of a fake launcher (ctx.launcher), invented states')
@@ -13371,7 +13371,7 @@ def d374(c):
 
 @case('D375', 'Layers of the Map: every box has the same rendered size, with the mouse as with a finger; a box whose words run on two lines '
       'no longer shrinks', 'D',
-      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False,
+      tags=('maps',), designs=('standard',), night=False, phone=False,  # screens left True: its one run, 1280 standard (phone=False with screens=False gives no run at all)
       rule='SOG-0845 (the user, on a capture of Layers: « discrepancy sur les tailles de coches »; the relay: flex:none was given to the box '
       'only under pointer:coarse or max-width:700px)')
 def d375(c):
