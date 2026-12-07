@@ -13,7 +13,9 @@ Rules covered
   * K1445 the stale pages kept (D7): the previous file is an input, a page stays while its original is on the disk, the cut, the previous file refused and renamed;
   * K1446 no link with a procedure in the file (AeroDB's reader makes it): the field is refused, the module has no linker;
   * K1447 the reader writes nothing and creates nothing, `outdated` by size and mtime, build / read / rebuild / read, the replacement under an open file;
-  * K1448 what the build writes (only data/local/charts/ and nothing of the author's tool or of an original), determinism, `.refused` never read, no other reader of the file.
+  * K1448 what the build writes (only data/local/charts/ and nothing of the author's tool or of an original), determinism, `.refused` never read, no other reader of the file;
+  * K1449 the two verbs of the launcher (`base/charts-build` a work verb, `base/charts` read only and parallel): the arguments, a pending merge, a stop at the request of the page, nothing written by a read;
+  * K1450 the publication roots: the file is not served (HTTP), not in the pool of the synchronisation, not in the delivery archive, and no answer carries a path.
 """
 import hashlib
 import json
@@ -693,3 +695,150 @@ def k1448(c):
             if re.search(r'local[/\\]charts|charts[/\\]pages\.json|pages\.json\.refused', t):
                 hits.append(str(p.relative_to(ROOT)).replace('\\', '/'))
     c.eq(sorted(h for h in hits if not h.startswith('tools/regen/base_charts')), [], 'nothing but the builder and its verbs names the file (a reader of AeroDB comes through the verb)', what='one reader')
+
+
+class _Job:
+    """What the launcher hands to a verb: step, log, cancelled."""
+
+    def __init__(self, stop=False):
+        self.stop = stop
+        self.steps = []
+
+    def step(self, *a):
+        self.steps.append(a)
+
+    def log(self, *a):
+        pass
+
+    def cancelled(self):
+        return self.stop
+
+
+def _verbs():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as RJ
+    RJ.load_verbs()
+    return RJ
+
+
+def _paths_in(obj):
+    """Every string of an answer, to look for a path or a URL in it."""
+    return json.dumps(obj, ensure_ascii=False)
+
+
+@case('K1449', 'Chart pages: the two verbs of the launcher — `base/charts-build` is a work verb (neither read only nor parallel, refused during a pending merge, stops at the request of the page), `base/charts` is read only and parallel (status, one aerodrome), the arguments are closed, a read writes nothing',
+      'K', tags=('chart-pages',), rule='design v4 § 9 and § 12: the verbs are `base/charts-build` {} (a work verb) and `base/charts` { action: status | page + icao } (READ_ONLY and PARALLEL); the reader writes nothing and creates nothing; a stop at the request of the page leaves the old file intact',
+      static=True)
+def k1449(c):
+    A = _mod()
+    RJ = _verbs()
+    build, check_build = RJ.REGISTRY[('base', 'charts-build')]
+    read, check_read = RJ.REGISTRY[('base', 'charts')]
+    c.ok(('base', 'charts-build') not in RJ.READ_ONLY and ('base', 'charts-build') not in RJ.PARALLEL, '', 'the build is a work verb: it writes, it replaces the last job that wrote, nothing runs beside it')
+    c.ok(('base', 'charts') in RJ.READ_ONLY and ('base', 'charts') in RJ.PARALLEL, '', 'the reading is read only and parallel')
+    c.eq((check_build({}), check_build(None), check_build({'x': 1}), check_build({'force': True})), ({}, {}, None, None), 'build: no argument, nothing else', what='build arguments')
+    c.eq((check_read({'action': 'status'}), check_read({'action': 'page', 'icao': 'EGAA'}), check_read({'action': 'page', 'icao': 'LFAA1'})),
+         ({'action': 'status'}, {'action': 'page', 'icao': 'EGAA'}, {'action': 'page', 'icao': 'LFAA1'}), 'read: the two forms', what='read arguments')
+    bad = [None, {}, 'status', {'action': 'status', 'icao': 'EGAA'}, {'action': 'page'}, {'action': 'page', 'icao': 'egaa'}, {'action': 'page', 'icao': 'EGA'}, {'action': 'page', 'icao': 'EGAAAA'},
+           {'action': 'page', 'icao': 7}, {'action': 'page', 'icao': 'EG/A'}, {'action': 'page', 'icao': 'EGAA', 'path': 'x'}, {'action': 'pages', 'icao': 'EGAA'}, {'action': 'status', 'x': 1}]
+    c.eq([b for b in bad if check_read(b) is not None], [], 'read: every other form is refused', what='refused')
+    d = Data()
+    try:
+        _tasks_catalogue(A, d, ['one', 'two'])
+        ctx = {'data': d.root}
+        file = os.path.join(d.root, *A.FOLDER, A.NAME)
+        # absent: the reader says so and creates nothing
+        before = tree(d.root)
+        st = read(_Job(), {'action': 'status'}, ctx)
+        pg = read(_Job(), {'action': 'page', 'icao': 'EGAA'}, ctx)
+        c.eq((st['ok'], st['present'], pg['ok'], pg['present'], tree(d.root) == before, os.path.exists(os.path.join(d.root, *A.FOLDER))), (True, False, True, False, True, False),
+             'no file: « absent » for the status and for a page, nothing written, no folder created', what='absent')
+        # a pending merge: refused, nothing written
+        os.makedirs(os.path.join(d.root, '.git'))
+        open(os.path.join(d.root, '.git', 'MERGE_HEAD'), 'w').close()
+        r = build(_Job(), {}, ctx)
+        c.eq((r, os.path.exists(file)), ({'ok': False, 'reason': 'merge-pending'}, False), 'a merge waits in data/: the verb refuses and writes nothing', what='merge')
+        os.remove(os.path.join(d.root, '.git', 'MERGE_HEAD'))
+        # the build
+        job = _Job()
+        r = build(job, {}, ctx)
+        c.eq((r['ok'], r['entries'], os.path.isfile(file), bool(job.steps)), (True, 2, True, True), 'the build writes the file and reports its steps', what='build')
+        st = read(_Job(), {'action': 'status'}, ctx)
+        pg = read(_Job(), {'action': 'page', 'icao': 'EGAA'}, ctx)
+        none = read(_Job(), {'action': 'page', 'icao': 'LFAA'}, ctx)
+        c.eq((st['present'], st['counts']['entries'], st['outdated'], pg['present'], len(pg['pages']), none['present'], none['pages']), (True, 2, False, True, 2, True, []),
+             'status, one aerodrome, an aerodrome without a page', what='read')
+        # a read writes nothing
+        before = tree(d.root)
+        for _ in range(3):
+            read(_Job(), {'action': 'status'}, ctx)
+            read(_Job(), {'action': 'page', 'icao': 'EGAA'}, ctx)
+        c.ok(tree(d.root) == before, '', 'three readings of each kind leave the whole folder as it was')
+        # a stop at the request of the page leaves the old file intact (the author\'s batch is read in steps: the stop is looked at there)
+        review_tree(A, d, [task('r', title='VAC LFAA')], base_of('r'), {'pages': []})
+        keep = open(file, 'rb').read()
+        r = build(_Job(stop=True), {}, ctx)
+        c.eq((r.get('ok'), r.get('cancelled'), open(file, 'rb').read() == keep), (False, True, True), 'stopped at the request of the page: nothing replaced', what='cancel')
+        # a failure inside is a closed reason, never a traceback
+        real = A.build
+        A.build = lambda *a, **k: (_ for _ in ()).throw(OSError('disk'))
+        try:
+            r = build(_Job(), {}, ctx)
+        finally:
+            A.build = real
+        c.eq(r, {'ok': False, 'reason': 'failed'}, 'an exception of the module becomes a closed reason', what='failure')
+        real = A.pages
+        A.pages = lambda *a, **k: (_ for _ in ()).throw(ValueError('x'))
+        try:
+            r = read(_Job(), {'action': 'page', 'icao': 'EGAA'}, ctx)
+        finally:
+            A.pages = real
+        c.eq(r, {'ok': False, 'reason': 'unreadable'}, 'the same for a read', what='failure')
+        c.ok(d.root not in _paths_in([st, pg, none]), '', 'no answer carries the path of the data folder')
+    finally:
+        d.close()
+
+
+@case('K1450', 'Chart pages: the publication roots — the file is not served over HTTP, not in the pool of the synchronisation (the pool, the outside changes), not in the delivery archive, and no key of an answer is a path, a file or a URL',
+      'K', tags=('chart-pages',), rule='design v4 § 5 and § 11.8 (case 8: « never published » is a property of every root, checked here, not a sentence): launch.hidden refuses data/local/, data_sync excludes local/ from the pool and from the outside changes, publish_dist leaves data/ out; the temporary file and the refused one are in the same folder',
+      static=True)
+def k1450(c):
+    import subprocess
+    A = _mod()
+    RJ = _verbs()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import launch as L
+    import data_sync as DS
+    import publish_dist as PD
+    c.eq([L.hidden(['data', 'local', 'charts', n]) for n in ('pages.json', 'pages.json.refused', 'pages.json.tmp')], [True, True, True], 'HTTP: data/local/charts/* is not served', what='http')
+    c.ok('data/' in PD.EXCLUS, str(PD.EXCLUS), 'the delivery archive leaves data/ out')
+    d = Data()
+    try:
+        git = lambda *a: subprocess.run(['git', *a], cwd=d.root, check=True, capture_output=True)
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.name', 'essai')
+        git('config', 'user.email', 'essai@example.invalid')
+        _tasks_catalogue(A, d, ['one'])
+        d.write_bytes(A.FOLDER + (A.NAME + '.refused',), b'{}')
+        r = RJ.REGISTRY[('base', 'charts-build')][0](_Job(), {}, {'data': d.root})
+        c.ok(r['ok'] and os.path.isfile(os.path.join(d.root, *A.FOLDER, A.NAME)), str(r)[:200], 'the file is written inside a data repository')
+        c.eq((DS.pool_changes(d.root), DS.outside_changes(d.root)), ([], []), 'the pool and the changes outside the pool do not list the file (the synchronisation never sends it)', what='sync')
+        answers = [r, RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'status'}, {'data': d.root}), RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'page', 'icao': 'EGAA'}, {'data': d.root})]
+        keys = set()
+
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    keys.add(k)
+                    walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+        walk(answers)
+        c.eq(sorted(keys & {'file', 'path', 'url', 'uri', 'folder', 'dir', 'href', 'src', 'image'}), [], 'no key of an answer names a file, a path or a URL', what='keys')
+        text = _paths_in(answers)
+        c.ok(d.root not in text and 'local/charts' not in text and 'local\\\\charts' not in text and 'http' not in text, text[:200], 'and no value looks like one')
+    finally:
+        d.close()
