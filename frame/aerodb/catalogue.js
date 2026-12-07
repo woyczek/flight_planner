@@ -1035,9 +1035,12 @@
     id: 'eans',
     rhythm: 'airac',
     group: 'base',
-    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    zones: [
+      'ee'
+    ], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
     fetch: {
-      how: 'none'
+      how: 'launcher',
+      provider: 'eans'
     },
     build: {
       runtime: 'worker',
@@ -1047,11 +1050,12 @@
     no: null,
     status: 'used',
     n: ['EANS (AIP Estonie)', 'EANS (Estonia AIP)', 'EANS (AIP Estland)', 'EANS (AIP Estonia)'],
-    url: 'https://aim.eans.ee/en/eaip',
-    gives: ['Points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue. Déposez le paquet complet de l’eAIP.',
-      'ENR 3.3 RNAV points and segments, with their direction; availability unread. Drop the complete eAIP package.',
-      'RNAV-Punkte und -Segmente aus ENR 3.3 mit Richtung; Verfügbarkeit ungelesen. Das vollständige eAIP-Paket ablegen.',
-      'Puntos y tramos RNAV de ENR 3.3, con su sentido; disponibilidad sin leer. Deposite el paquete completo del eAIP.'
+    url: 'https://eaip.eans.ee/',
+    gives: [
+      'Points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue. Prise sur l’eAIP public ; paquet complet en repli.',
+      'ENR 3.3 RNAV points and segments, with their direction; availability unread. Read from the public eAIP; complete package as fallback.',
+      'RNAV-Punkte und -Segmente aus ENR 3.3 mit Richtung; Verfügbarkeit ungelesen. Öffentliches eAIP; vollständiges Paket als Ersatz.',
+      'Puntos y tramos RNAV de ENR 3.3, con su sentido; disponibilidad sin leer. eAIP público; paquete completo como alternativa.'
     ],
     pub: 'EANS',
     credit: ['Source : EANS eAIP', 'Source: EANS eAIP', 'Quelle: EANS eAIP', 'Fuente: EANS eAIP'],
@@ -1077,7 +1081,7 @@
     n: ['Slovenia Control (AIP Slovénie)', 'Slovenia Control (Slovenia AIP)', 'Slovenia Control (AIP Slowenien)',
       'Slovenia Control (AIP Eslovenia)'
     ],
-    url: 'https://aim.sloveniacontrol.si/',
+    url: 'https://aim.sloveniacontrol.si/aim/products/eAIP-CD-Content/',
     gives: [
       'Points désignés (ENR 4.4) et tronçons RNAV de l’ENR 3.2, lus dans le paquet complet de l’eAIP ; les sens non lus sont dits, le dépôt est refusé tant qu’ils le sont. Déposez le paquet complet de l’eAIP.',
       'Designated points (ENR 4.4) and RNAV segments of ENR 3.2, read in the complete eAIP package; unread directions are said, and the deposit is refused while any is. Drop the complete eAIP package.',

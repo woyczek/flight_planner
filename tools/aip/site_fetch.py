@@ -12,6 +12,7 @@ import re
 import sys
 import urllib.error
 import urllib.parse
+from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import eaip_annexe15 as core  # noqa: E402
@@ -47,13 +48,39 @@ def _get(get, url, limit, exact=True, full=False):
         raise SiteError('network', 'the site does not answer') from None
     if not isinstance(body, (bytes, bytearray)) or len(body) > limit:
         raise SiteError('too-large', 'a page of the site is larger than the bound')
-    asked, got = urllib.parse.urlsplit(url), urllib.parse.urlsplit(str(final))
+    try:
+        asked, got = urllib.parse.urlsplit(url), urllib.parse.urlsplit(str(final))
+        asked.port;got.port
+    except ValueError:raise SiteError('changed','invalid publisher address') from None
     if got.scheme != 'https' or got.hostname != asked.hostname or got.port != asked.port or got.username or got.password or (exact and got.path != asked.path):
         raise SiteError('changed', 'the site sent the page from another address than the one asked')
     text = bytes(body[:8192]).decode('utf-8', 'ignore')
     if _PROTECTION.search(text):
         raise SiteError('refused', 'the site answers with a page of protection: nothing more is asked of it')
     return (bytes(body), str(final)) if full else bytes(body)
+
+
+class _IssueLinks(HTMLParser):
+    """Bounded anchor labels, including nested spans and icon-only links."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links=[];self.href=None;self.parts=[];self.size=0
+    def handle_starttag(self, tag, attrs):
+        if tag!='a':return
+        if self.href is not None or len(attrs)>32 or len(self.links)>=1024:
+            raise SiteError('changed','invalid or excessive issue links')
+        values=[v for k,v in attrs if k=='href']
+        if len(values)!=1 or not values[0] or len(values[0])>1600:
+            raise SiteError('changed','invalid issue link')
+        self.href=values[0];self.parts=[];self.size=0
+    def handle_data(self, data):
+        if self.href is not None:
+            self.size+=len(data)
+            if self.size>4000:raise SiteError('changed','issue link label exceeds bound')
+            self.parts.append(data)
+    def handle_endtag(self, tag):
+        if tag=='a' and self.href is not None:
+            self.links.append((self.href,' '.join(''.join(self.parts).split())));self.href=None
 
 
 def discover(profile, page, today=None, url=None):
@@ -63,20 +90,38 @@ def discover(profile, page, today=None, url=None):
         raise SiteError('changed', 'the host of the profile has no site in the table')
     current, index = sites.compiled(site)
     found = current.search(page)
-    here = url or site['home'] + '/'
-    for attrs, label in _LINK.findall(found[1][:MAX_LIST]) if found else []:
-        match = _HREF.search(attrs)
-        if not match:
-            continue
-        href = match[1]
-        target = urllib.parse.urljoin(here, html.unescape(href).strip().replace('\\', '/'))
-        u = urllib.parse.urlsplit(target)
+    here = url or site['home']
+    fragment=found[1] if found else ''
+    fragment=fragment[:MAX_LIST]
+    # Only complete bounded tags reach HTMLParser; junk after a good link is irrelevant.
+    start=0
+    while True:
+        left=fragment.find('<',start)
+        if left<0:break
+        right=fragment.find('>',left+1);nested=fragment.find('<',left+1)
+        if right<0 or right-left>4096 or 0<=nested<right:
+            fragment=fragment[:left];break
+        start=right+1
+    parser=_IssueLinks();parser.feed(fragment);parser.close()
+    if parser.href is not None:raise SiteError('changed','unfinished issue link')
+    redirect_day=None
+    if site.get('redirect'):
+        match=re.fullmatch(site['base']+re.escape(site['redirect']),urllib.parse.urlsplit(here).path)
+        if not match:raise SiteError('changed','publisher did not select a dated issue')
+        redirect_day=match.groups()
+    for href, label in parser.links:
+        try:
+            target = urllib.parse.urljoin(here, html.unescape(href).strip().replace('\\', '/'))
+            u = urllib.parse.urlsplit(target);port=u.port
+        except ValueError:continue
         m = index.fullmatch(u.path)
-        if u.scheme != 'https' or u.hostname != profile['host'] or u.username or u.password or u.query or u.fragment or not m:
+        if u.scheme != 'https' or u.hostname != profile['host'] or u.username or u.password or u.query or u.fragment or port not in (None,443) or not m:
             continue
         try:
             day = datetime.date(*map(int, m.groups()))
         except ValueError:
+            continue
+        if redirect_day is not None and m.groups()!=redirect_day:
             continue
         if day > (today or datetime.date.today()):
             continue

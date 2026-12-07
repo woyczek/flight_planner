@@ -5807,6 +5807,10 @@ Carried by the relay.
 - **Non-blocking reserves taken**: (a) a deadline for the whole native read, `DEADLINE` = 7200 s, looked at before each PDF (`source-too-large` for the PDFs left; the build goes on); (b) a hard stop (the process killed) leaves one `aip-reader-*.pdf` under `data/local/upload/` — the same pattern as the national readers, noted in the SPEC.
 - **For lot 4** (SPEC § 5 septies): at the ceiling the reader holds its lock for about a second, so a burst of `pages()` calls gets `busy`: the Map side retries or queues.
 
+### Public Estonian eAIP host
+
+The ergonomist's decision of 7 December 2026, relayed by the user in Q-0325, authorizes eaip.eans.ee as EANS's read-only publication host. The reported URL and a code comment are not authorization. Dated same-host redirect and exact English index select the issue. Keep existing annex-package reading and manual fallback; add no cookies, credentials, protection bypass or cross-host redirects. Cache retention is separately reviewed.
+
 ## 7 December 2026 — the search of the aircraft sheet: « DASH » brings out the DHC-8 family (case K1466)
 
 - **Request** (the user, in recette, through the relay): « DASH 8 et DH8D sont possiblement les mêmes… mais DH8D ne sort pas à la recherche de DASH ».

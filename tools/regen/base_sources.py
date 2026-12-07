@@ -146,6 +146,7 @@ SOURCES = {
             'Austro Control GmbH - AIP AUSTRIA',
             'Austro Control GmbH - AIP AUSTRIA',
             'Austro Control GmbH - AIP AUSTRIA'), personal='licence'),
+    'eans': _src('download', ('EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estland', 'EANS - AIP Estonia'), personal='licence', provider='eans'),
     'fintraffic': _src('download', (      # SOG-0743 : un État qui n'est qu'un profil (frame/aerodb/sources/fintraffic.json) ; les mots de shared/aero_zones.js (K52)
             'FINTRAFFIC ANS - AIP FINLAND',
             'FINTRAFFIC ANS - AIP FINLAND',
@@ -399,7 +400,7 @@ def _step(job, done, total):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/fetch
 # où aero_fetch écrit, par fournisseur (data/sia/…) : la même arborescence que file_source lit (le banc K52 le vérifie)
-FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'lgs': 'sia/zones/lv', 'avinor': 'sia/zones/no', 'fintraffic': 'sia/zones/fi', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
+FOLDERS = {'openaip': 'sia/openaip', 'faa': 'sia/geojson', 'enaire': 'sia/aixm5', 'ukmil': 'sia/zones/gb', 'dfs': 'sia/zones/de', 'enr51': 'sia/zones/fr', 'airnav': 'sia/zones/ie', 'navpt': 'sia/zones/pt', 'avians': 'sia/zones/is', 'lgs': 'sia/zones/lv', 'avinor': 'sia/zones/no', 'fintraffic': 'sia/zones/fi', 'eans': 'sia/zones/ee', 'navcan': 'sia/zones/ca', 'nat': 'sia/zones/nat'}
 # les messages de tools/aero_fetch.py (des textes, pas des codes) rangés en codes ; HTTP d'abord, puis ce qui est une forme de réponse inattendue
 HTTP_RE = re.compile(r'\bHTTP(?: Error)? (\d{3})\b')
 PARSE_RE = re.compile(r'illisible|aucun|introuvable|chang[ée]|invalide|inconnu|service FAA|Expecting|JSON|decod|Extra data|Unterminated', re.I)
@@ -556,7 +557,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     else:
         entry = {'state': 'downloaded' if any(not f.get('unchanged') for f in files) else 'unchanged', 'files': len(files),
                  'bytes': sum(f.get('bytes', 0) for f in files)}
-    for k in ('edition', 'from', 'datedBy', 'future', 'older_than_cycle', 'skipped', 'refused', 'pages', 'stopped'):      # SOG-0244 : ce que l'écran dit d'un eAIP pris à la main (l'édition lue, le nom du fichier, à venir, plus ancienne que le cycle, routes sans nom, fichiers non pris)
+    for k in ('edition', 'from', 'datedBy', 'future', 'older_than_cycle', 'skipped', 'refused', 'pages', 'stopped', 'cache'):      # SOG-0244 : ce que l'écran dit d'un eAIP pris à la main (l'édition lue, le nom du fichier, à venir, plus ancienne que le cycle, routes sans nom, fichiers non pris)
         v = next((f[k] for f in files if f.get(k) not in (None, False, [], {})), None)
         if v is not None:
             entry[k] = v

@@ -4,7 +4,7 @@
   "kind": "enr",
   "publisher": "EANS",
   "country": "Estonia",
-  "host": "aim.eans.ee",
+  "host": "eaip.eans.ee",
   "contents": [
     "points",
     "airways"
