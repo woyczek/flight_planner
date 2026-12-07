@@ -8060,6 +8060,14 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-06T19:24:04Z"
+  },
+  {
+   "id": "Q-0318",
+   "file": "tools/aip45_frontier_paths.py",
+   "question": "Ton lecteur des parcours FNT (bc8372e18), rejoué par AeroDB sur données inventées : tes 40 tests passent, la forme standard est lue dans les deux sens, les bornes tiennent (4 096 sommets cités par 2 000 contours : 1,4 s et 73 Mo). Deux formes publiées sont refusées à tort : (a) un contour qui mêle le parcours FNT et un arc CWA ou CCA avec son centre (geoLatArc, geoLongArc) est refusé en entier (« unsupported-field ») ; notre lecteur SIA (shared/sia_base.js) lit ce mélange, une CTR bornée par un arc et la frontière en est un exemple ; (b) une frontière (Gbr) qui porte un txtRmk, champ prévu par AIXM 4.5, est refusée, et avec elle tout contour qui la cite (« invalid-border »). L'ancre exacte sans tolérance (« unmatched-anchor ») reste ton choix, nous ne le remettons pas en cause.",
+   "closes": "Un commit fix où un contour qui mêle un parcours FNT et un arc CWA/CCA avec son centre est lu, et où une frontière (Gbr) portant un txtRmk est lue, les bornes et les refus actuels restant tenus.",
+   "state": "todo",
+   "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière."
   }
  ],
  "paths": {
