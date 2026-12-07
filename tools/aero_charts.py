@@ -57,7 +57,7 @@ MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of o
 MAX_ENTRIES = 50000
 MAX_ENTRY = 2048                       # one entry, serialised
 MAX_TITLE = 200
-MAX_PAGE = 1000
+MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -392,7 +392,13 @@ def read_catalogue(data, counts, pages_of=None):
         if pages_of is not None:
             n = pages_of(sha)
             total = n if type(n) is int and 1 <= n <= MAX_PAGE else 1
+        if len(out) >= MAX_ENTRIES:      # the bound is met: nothing more is PRODUCED (a PDF of 2000 pages, 5000 originals: 10 million entries before the cut); what is left is counted, page by page
+            counts.add('catalogue', 'retired-bound', total)
+            continue
         for page in range(1, total + 1):
+            if len(out) >= MAX_ENTRIES:
+                counts.add('catalogue', 'retired-bound', total - page + 1)
+                break
             if (sha, page) in seen:
                 counts.add('catalogue', 'duplicate-page')
                 continue
