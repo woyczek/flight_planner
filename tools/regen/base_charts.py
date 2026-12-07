@@ -2,7 +2,8 @@
 
   · `base/charts-build` {} — a WORK verb (neither READ_ONLY nor PARALLEL: it writes `data/local/charts/` and replaces the last job that wrote). Refused with `reason: 'merge-pending'` while a merge waits in data/ (nothing
     writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason } or
-    { ok: False, cancelled: True }. The native calage and the procedures are not wired yet (they come in as arguments of `aero_charts.build`): nothing here reads a PDF.
+    { ok: False, cancelled: True }. The native calage of the originals is read through `pdf_guard` (`tools/aero_chart_native.py`: a hashed, owned copy, one bounded child per PDF; without the PDF libraries the build goes on
+    without it and counts `native-unavailable`). The procedures are not wired.
   · `base/charts` { action: 'status' } or { action: 'page', icao } — READ ONLY and PARALLEL (it writes nothing, creates nothing, one analysis at a time inside the module): `status` gives the counts, the inputs and
     `outdated`; `page` gives the entries of ONE aerodrome (at most 500), re-validated on every read. Without the file the answer is `present: false`, never an error.
 
@@ -41,10 +42,14 @@ def build(job, args, ctx):
     import regen_jobs
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'merge-pending'}
+    import aero_chart_native
+
+    def reader(originals, cancelled):
+        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} PDF sur {total}', done, total, 'PDF'))
     job.step('chart pages', 0, 1, 'steps')
     try:
-        result = aero_charts.build(ctx['data'], cancelled=job.cancelled)
-    except Exception:  # noqa: BLE001  (a source or a disk failure is a closed reason, not a traceback)
+        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader)
+    except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')
     return result

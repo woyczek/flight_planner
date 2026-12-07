@@ -15,7 +15,10 @@ Rules covered
   * K1447 the reader writes nothing and creates nothing, `outdated` by size and mtime, build / read / rebuild / read, the replacement under an open file;
   * K1448 what the build writes (only data/local/charts/ and nothing of the author's tool or of an original), determinism, `.refused` never read, no other reader of the file;
   * K1449 the two verbs of the launcher (`base/charts-build` a work verb, `base/charts` read only and parallel): the arguments, a pending merge, a stop at the request of the page, nothing written by a read;
-  * K1450 the publication roots: the file is not served (HTTP), not in the pool of the synchronisation, not in the delivery archive, and no answer carries a path.
+  * K1450 the publication roots: the file is not served (HTTP), not in the pool of the synchronisation, not in the delivery archive, and no answer carries a path;
+  * K1451 the native calage: what the child writes is revalidated field by field, one calibration or none or invalid, nothing else of the PDF reaches the file;
+  * K1452 the native reader: a hashed, owned copy under data/local/upload/ read through pdf_guard, a mismatch or a missing library or a stop, and how the build takes it (pages, counts, originals);
+  * K1453 the real thing, when the PDF library is there: a generated GeoPDF read by the real child, then the verb builds the file from it (skipped without pypdf).
 """
 import hashlib
 import json
@@ -840,5 +843,277 @@ def k1450(c):
         c.eq(sorted(keys & {'file', 'path', 'url', 'uri', 'folder', 'dir', 'href', 'src', 'image'}), [], 'no key of an answer names a file, a path or a URL', what='keys')
         text = _paths_in(answers)
         c.ok(d.root not in text and 'local/charts' not in text and 'local\\\\charts' not in text and 'http' not in text, text[:200], 'and no value looks like one')
+    finally:
+        d.close()
+
+
+def _native():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_native
+    return aero_chart_native
+
+
+GEO = {'/BBox': [0, 0, 100, 100], '/Measure': {'/Subtype': '/GEO', '/GCS': {'/Type': '/GEOGCS', '/EPSG': 4326}, '/LPTS': [0, 0, 1, 0, 0, 1, 1, 1], '/GPTS': [57, 12, 57, 13, 58, 12, 58, 13]}}
+
+
+def _text(*viewports):
+    return json.dumps({'viewports': list(viewports)})
+
+
+@case('K1451', 'Chart pages: the native calage — the answer of the child is revalidated field by field (a closed shape, finite numbers, bounded arrays), a page has one calibration, none or an invalid one (two different viewports: no pick), and what the child keeps of a PDF is only what the calibration reads',
+      'K', tags=('chart-pages',), rule='design v4 § 3c and § 12 (the native calage through pdf_guard only; the answer of the child is an untrusted input revalidated field by field): ground_geo.calibration is the only judge, the record is closed (origin native, method, datum, residual + unit)',
+      static=True)
+def k1451(c):
+    import copy
+    N = _native()
+    A = _mod()
+    # the revalidation
+    good = N.viewports_of(_text(GEO))
+    c.eq(good, [GEO], 'a viewport as the child writes it is read back as it is', what='roundtrip')
+    nan = '{"viewports": [{"/BBox": [0, 0, NaN, 1]}]}'
+    huge = json.dumps({'viewports': [{'/BBox': [0, 0, 1, 1]}] * 17})
+    bad = {'NaN': nan, 'Infinity': nan.replace('NaN', 'Infinity'), 'boolean': _text({'/BBox': [True, 0, 1, 1]}), 'extra key': _text({'/BBox': [0, 0, 1, 1], '/Foo': 1}),
+           'extra measure key': _text({'/Measure': {'/Subtype': '/GEO', '/Evil': 1}}), '17 viewports': huge, 'long array': _text({'/BBox': list(range(17))}), 'string number': _text({'/BBox': ['1', 0, 1, 1]}),
+           'not a list': json.dumps({'viewports': {}}), 'other top key': json.dumps({'viewports': [], 'x': 1}), 'not json': 'x', 'too long': ' ' * (N.MAX_TEXT + 1), 'gcs extra': _text({'/Measure': {'/GCS': {'/X': 1}}}),
+           'epsg boolean': _text({'/Measure': {'/GCS': {'/EPSG': True}}}), 'epsg huge': _text({'/Measure': {'/GCS': {'/EPSG': 10 ** 9}}}), 'subtype long': _text({'/Measure': {'/Subtype': 'x' * 40}}), 'a list': '[]'}
+    refused = []
+    for name, text in bad.items():
+        try:
+            N.viewports_of(text)
+        except ValueError:
+            refused.append(name)
+    c.eq(sorted(set(bad) - set(refused)), [], 'every malformed answer is refused', what='refused')
+    # the judgement of a page
+    state, rec = N.record_of(N.viewports_of(_text(GEO)))
+    c.eq((state, rec), ('ok', {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'degree'}), 'one geographic viewport: one closed record', what='ok')
+    c.ok(A.check_georef(rec) is rec, '', 'and the validator of the file accepts it')
+    c.eq(N.record_of(N.viewports_of(_text(GEO, copy.deepcopy(GEO)))), (state, rec), 'two identical viewports: the same record', what='identical')
+    other = copy.deepcopy(GEO)
+    other['/BBox'] = [0, 0, 50, 50]
+    c.eq(N.record_of(N.viewports_of(_text(GEO, other))), ('invalid', None), 'two different calibrations on one page (an inset): invalid, no pick', what='two')
+    rl = {'/BBox': [0, 0, 100, 100], '/Measure': {'/Subtype': '/RL'}}
+    c.eq((N.record_of([]), N.record_of(N.viewports_of(_text(rl)))), (('none', None), ('none', None)), 'no viewport, or a relative one: no record', what='none')
+    broken = copy.deepcopy(GEO)
+    broken['/Measure']['/GPTS'][0] += 0.01
+    unsupported = copy.deepcopy(GEO)
+    unsupported['/Measure']['/GCS']['/EPSG'] = 9999
+    c.eq([N.record_of(N.viewports_of(_text(v))) for v in (broken, unsupported, {'/Measure': {'/Subtype': '/GEO'}})], [('invalid', None)] * 3,
+         'a geographic viewport that cannot be calibrated (corners that disagree, a CRS that is not supported, nothing else): invalid', what='invalid')
+    # what the child keeps
+    import pdf_geo_child as G
+
+    class Page(dict):
+        pass
+    big = Page({'/VP': [dict(GEO, **{'/Name': 'x', '/Secret': 'y' * 10, '/Measure': dict(GEO['/Measure'], **{'/X': [1] * 50, '/PDU': {'/a': 1}})})] * 20})
+    keep = json.loads(G.page_text(big))
+    c.eq((len(keep['viewports']), sorted(keep['viewports'][0])), (16, ['/BBox', '/Measure']), 'the child keeps at most 16 viewports, and of each only its box and its measure', what='child viewports')
+    c.eq(sorted(keep['viewports'][0]['/Measure']), ['/Bounds', '/GCS', '/GPTS', '/LPTS', '/Subtype'], 'and of a measure only the five keys the calibration reads (no name, no other key, no text of the PDF)', what='child keys')
+    deep = {}
+    cur = deep
+    for _ in range(14):
+        cur['/a'] = {}
+        cur = cur['/a']
+    c.eq(json.loads(G.read_one(type('R', (), {'__init__': lambda s, p: setattr(s, 'pages', [Page({'/VP': [deep]})] * 5)}), 'x', 0, 3, 1000)[1][0]), {'viewports': []},
+         'a page whose metadata is too deep reads as a page without viewport (the others are read)', what='deep')
+    total, texts = G.read_one(type('R', (), {'__init__': lambda s, p: setattr(s, 'pages', [Page({'/VP': [GEO]})] * 5)}), 'x', 0, 400, 100000)
+    c.eq((total, len(texts)), (5, 3), 'five pages: the total is said, three are read', what='three pages')
+    # the whole child, with a stand-in for the PDF library
+    tmp = tempfile.TemporaryDirectory()
+    try:
+        out = os.path.join(tmp.name, 'o.json')
+
+        class Reader:
+            def __init__(self, path):
+                if path == 'bad':
+                    raise ValueError('damaged')
+                self.pages = [Page({'/VP': [GEO]})] * 4
+        real_setup, real_argv = G._setup, sys.argv
+        G._setup = lambda dirs: (Reader, None)
+        sys.argv = ['child', '--many', out, '200000', '400', '1000', '[]', 'good', 'bad']
+        try:
+            G.main()
+        finally:
+            G._setup, sys.argv = real_setup, real_argv
+        items = json.load(open(out, encoding='utf-8'))['items']
+        c.eq((items[0]['ok'], items[0]['pages'], len(items[0]['texts']), items[1]), (True, 4, 3, {'ok': False}), 'the --many form: a PDF read, a damaged one said and the others kept', what='main')
+    finally:
+        tmp.cleanup()
+
+
+class _Guard:
+    """A stand-in for pdf_guard.read_many: records the call and answers from a script; the copy it is asked to read is checked while it exists."""
+
+    def __init__(self, pdf_guard, answers, raises=None):
+        self.pdf_guard, self.answers, self.raises, self.calls, self.seen = pdf_guard, list(answers), raises, [], []
+
+    def __enter__(self):
+        self.real = self.pdf_guard.read_many
+
+        def fake(root, paths, pack=25, timeout=None, memory=None, versions_of=None, child=None, on_pack=None):
+            self.calls.append((root, list(paths), pack, timeout, child))
+            self.seen.append([(os.path.dirname(p), open(p, 'rb').read(), os.path.basename(p)) for p in paths])
+            if self.raises is not None:
+                raise self.raises
+            return [self.answers.pop(0)]
+        self.pdf_guard.read_many = fake
+        return self
+
+    def __exit__(self, *a):
+        self.pdf_guard.read_many = self.real
+
+
+@case('K1452', 'Chart pages: the native reader — a real file whose bytes hash to its name, an owned copy under data/local/upload/ removed after, one child per PDF through pdf_guard, a mismatch or a missing library or a stop, and how the build takes the pages and the counts',
+      'K', tags=('chart-pages',), rule='design v4 § 12 (pdf_guard only, a hashed own copy under data/local/upload/, 32 MB, three pages, a timeout per PDF, the result revalidated, a missing library is not an error of the build)',
+      static=True)
+def k1452(c):
+    N = _native()
+    A = _mod()
+    import pdf_guard
+    d = Data()
+    try:
+        body = b'%PDF-1.4\nnative'
+        good = hashlib.sha256(body).hexdigest()
+        other = hashlib.sha256(b'%PDF-1.4\nother').hexdigest()
+        miss = hashlib.sha256(b'missing').hexdigest()
+        second = hashlib.sha256(b'%PDF-1.4\nsecond').hexdigest()
+        d.write_bytes(('o', second + '.pdf'), b'%PDF-1.4\nsecond')
+        d.write_bytes(('o', good + '.pdf'), body)
+        d.write_bytes(('o', other + '.pdf'), b'%PDF-1.4\nnot the same bytes')
+        paths = {good: os.path.join(d.root, 'o', good + '.pdf'), second: os.path.join(d.root, 'o', second + '.pdf'), other: os.path.join(d.root, 'o', other + '.pdf'), miss: os.path.join(d.root, 'o', miss + '.pdf')}
+        texts = [_text(GEO), _text(), _text(GEO, dict(GEO, **{'/BBox': [0, 0, 50, 50]}))]
+        before = tree(d.root)
+        with _Guard(pdf_guard, [{'pages': 7, 'texts': texts, 'fonts': 0}]) as g:
+            r = N.read(d.root, {k: v for k, v in paths.items() if k != second})
+        folder, seen_body, name = g.seen[0][0]
+        c.eq((len(g.calls), g.calls[0][2], g.calls[0][3], g.calls[0][4], os.path.realpath(folder) == os.path.realpath(os.path.join(d.root, 'local', 'upload')), seen_body, name.endswith('.pdf')),
+             (1, 1, N.TIMEOUT, N.CHILD, True, body, True), 'one call, one PDF, the timeout of one PDF, the child of this repository, an owned copy under data/local/upload/ holding exactly the bytes that hash to the name', what='call')
+        c.eq(sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))), [], 'the owned copy is removed after the read', what='removed')
+        c.eq((sorted(r['native']), r['pages'], r['counts']), ([(good, 1), (good, 3)], {good: 7}, [('native', 'native-unreadable', 1), ('native', 'original-mismatch', 1)]),
+             'the page count, the pages with a viewport, and the counts: a file that is not there, bytes that do not hash to their name (never read)', what='result')
+        c.eq((r['native'][(good, 1)]['origin'], r['native'][(good, 3)]), ('native', None), 'page 1 has its record, page 3 (two different viewports) has none: the merge counts it', what='records')
+        # a missing library stops everything
+        with _Guard(pdf_guard, [], raises=pdf_guard.PdfError('missing', 'pypdf absent')) as g:
+            r = N.read(d.root, {good: paths[good], second: paths[second]})
+        c.eq((r['native'], r['pages'], r['counts'], len(g.calls)), ({}, {}, [('native', 'native-unavailable', 1)], 1), 'a missing PDF library: said once, nothing else is read', what='unavailable')
+        c.eq(sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))), [], 'and the copy is removed', what='removed after a failure')
+        # the child answers badly
+        for bad in ({'error': 'failed'}, {'error': 'timeout'}, {'pages': 0, 'texts': []}, {'pages': True, 'texts': []}, {'pages': 3, 'texts': 'x'}, 'x'):
+            with _Guard(pdf_guard, [bad]):
+                r = N.read(d.root, {good: paths[good]})
+            c.eq((r['native'], r['pages'], r['counts']), ({}, {}, [('native', 'native-unreadable', 1)]), 'a failed or malformed answer: unreadable, no record, no page count ' + str(bad)[:30], what='bad answer')
+        with _Guard(pdf_guard, [{'pages': 2, 'texts': ['{"viewports": [{"/Bad": 1}]}', 'x']}]):
+            r = N.read(d.root, {good: paths[good]})
+        c.eq((sorted(r['native'].items()), r['pages']), ([((good, 1), None), ((good, 2), None)], {good: 2}), 'a page whose text is malformed is invalid (kept, no calage), not an error of the PDF', what='malformed page')
+        # the stop, the bound, the unchanged tree
+        stops = []
+        try:
+            N.read(d.root, {good: paths[good]}, cancelled=lambda: True)
+        except A.Cancelled:
+            stops.append(True)
+        c.eq(stops, [True], 'a stop of the page is looked at before each PDF', what='cancel')
+        real = N.MAX_ORIGINALS
+        N.MAX_ORIGINALS = 1
+        try:
+            with _Guard(pdf_guard, [{'pages': 1, 'texts': [_text()]}]) as g:
+                r = N.read(d.root, {good: paths[good], second: paths[second]})
+        finally:
+            N.MAX_ORIGINALS = real
+        c.eq((len(g.calls), r['counts']), (1, [('native', 'source-too-large', 1)]), 'more originals than the bound: the first ones are read, the rest is counted', what='bound')
+        c.eq(tree(d.root), before, 'nothing of the data folder changed (no copy left, no file written)', what='tree')
+    finally:
+        d.close()
+    # the build takes the arguments from the reader
+    d = Data()
+    try:
+        _tasks_catalogue(A, d, ['one', 'two'])
+        review_tree(A, d, [task('r', title='VAC LFAA')], base_of('r', calibration={'method': 'automatic_graticule_fit', 'residualPdfPt': 2.0}), {'pages': []})
+        d.write_bytes(A.REVIEW + ('sources', sha('r') + '.pdf'), b'%PDF-1.4\nr')
+        asked = []
+        nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'degree'}
+
+        def reader(originals, cancelled):
+            asked.append(dict(originals))
+            return {'native': {(sha('one'), 2): nat, (sha('two'), 1): None}, 'pages': {sha('one'): 3}, 'counts': [('native', 'native-unreadable', 2), ('bogus', 'x', 1)]}
+        r = A.build(d.root, reader=reader)
+        c.eq((len(asked), sorted(asked[0]), {k: os.path.basename(v) for k, v in asked[0].items()}),
+             (1, sorted([sha('one'), sha('two'), sha('r')]), {sha('one'): 'one.pdf', sha('two'): 'two.pdf', sha('r'): sha('r') + '.pdf'}),
+             'the reader is asked for the originals of the pages the sources list: the catalogue ones through the manifest, the author\'s retained copy by its hash', what='asked')
+        by = {(e['sha256'], e['page']): e for e in A.pages(d.root, 'EGAA')['pages']}
+        c.eq((sorted(p for s, p in by if s == sha('one')), by[(sha('one'), 2)]['georef'], by[(sha('one'), 1)]['georef'], by[(sha('two'), 1)]['georef']), ([1, 2, 3], nat, None, None),
+             'the page count of the reader expands the pages of a multi-page PDF; the native record lands on its page only; a None record leaves the page without calage', what='pages')
+        c.eq(sorted((x['source'], x['code'], x['count']) for x in r['refused']), [('native', 'native-invalid', 1), ('native', 'native-unreadable', 2)],
+             'the counts of the reader and of the merge are listed; a source or a code that is not in the closed lists is dropped', what='counts')
+        c.eq(A.status(d.root)['inputs']['native'], {'present': True, 'pdfs': 2, 'pages': 2}, 'the inputs say what the native source gave', what='inputs')
+        # arguments win over the reader (the cases, or a caller that read the PDFs itself)
+        asked.clear()
+        A.build(d.root, native={}, reader=reader)
+        c.eq(asked, [], 'a native argument given: the reader is not called', what='no reader')
+    finally:
+        d.close()
+
+
+def _geo_pdf():
+    """A four-page PDF made here: pages 1 and 3 carry a geographic viewport (WGS 84, four corners), pages 2 and 4 nothing."""
+    import io
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject
+
+    def nums(v):
+        return ArrayObject([FloatObject(x) if isinstance(x, float) else NumberObject(x) for x in v])
+    w = PdfWriter()
+    for i in range(4):
+        page = w.add_blank_page(width=200, height=200)
+        if i in (0, 2):
+            gcs = DictionaryObject({NameObject('/Type'): NameObject('/GEOGCS'), NameObject('/EPSG'): NumberObject(4326)})
+            measure = DictionaryObject({NameObject('/Subtype'): NameObject('/GEO'), NameObject('/GCS'): gcs, NameObject('/LPTS'): nums([0, 0, 1, 0, 0, 1, 1, 1]), NameObject('/GPTS'): nums([57, 12, 57, 13, 58, 12, 58, 13])})
+            vp = DictionaryObject({NameObject('/Type'): NameObject('/Viewport'), NameObject('/BBox'): nums([0, 0, 200, 200]), NameObject('/Measure'): measure})
+            page[NameObject('/VP')] = ArrayObject([w._add_object(vp)])
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+@case('K1453', 'Chart pages: the real child — a generated GeoPDF is read through pdf_guard (a hashed owned copy, one bounded child) and the verb builds the file from it: four pages, the calage native on the two pages that carry a viewport, nothing left behind; a PDF that is not one is unreadable and the build goes on',
+      'K', tags=('chart-pages',), rule='design v4 § 12 (the native calage through pdf_guard, never proc_pdf.limited): the one case that starts the real child; skipped where the PDF library is not usable (the cases K1451 and K1452 cover the rest with stand-ins)',
+      static=True)
+def k1453(c):
+    A = _mod()
+    N = _native()
+    import pdf_guard
+    try:
+        import pypdf  # noqa: F401
+        body = _geo_pdf()
+    except Exception:  # noqa: BLE001
+        c.skip('the PDF library is not usable here (the real child cannot start)')
+        return
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here (PDF preview unavailable)')
+        return
+    digest = hashlib.sha256(body).hexdigest()
+    d = Data()
+    try:
+        d.write_json(A.CATALOGUE, {'schema': 1, 'charts': [{'icao': 'ESSA', 'title': 'Aerodrome Chart - ADC', 'sha256': digest, 'stored': True, 'file': 'sources/g.pdf'}]})
+        d.write_bytes(A.CATALOGUE_ROOT + ('sources', 'g.pdf'), body)
+        d.write_json(A.CATALOGUE_ROOT + ('inputs-manifest.json',), {'files': {'sources/g.pdf': {'sha256': digest}}})
+        before = tree(d.root)
+        RJ = _verbs()
+        r = RJ.REGISTRY[('base', 'charts-build')][0](_Job(), {}, {'data': d.root})
+        c.ok(r['ok'] and r['entries'] == 4, str(r)[:300], 'the verb builds four pages from the one PDF (the page count comes from the real read)')
+        by = {e['page']: e for e in A.pages(d.root, 'ESSA')['pages']}
+        c.eq({p: (e['georef'] or {}).get('origin') for p, e in by.items()}, {1: 'native', 2: None, 3: 'native', 4: None}, 'the calage is native on the pages that carry a viewport, and only there', what='native')
+        c.eq(by[1]['georef'], {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'degree'}, 'a closed record: method, datum, the residual of the four corners with its unit', what='record')
+        after = tree(d.root)
+        c.eq({k: v for k, v in after.items() if not k.startswith(os.path.join(*A.FOLDER))}, {k: v for k, v in before.items() if not k.startswith(os.path.join(*A.FOLDER))},
+             'nothing but data/local/charts/ changed: the owned copy under data/local/upload/ is gone, the original is as it was', what='nothing else')
+        c.eq(sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))) if os.path.isdir(os.path.join(d.root, 'local', 'upload')) else [], [], 'no copy left', what='upload')
+        junk = b'%PDF-1.4\nthis is not a PDF at all'
+        jd = hashlib.sha256(junk).hexdigest()
+        res = N.read(d.root, {jd: os.path.join(d.root, 'j.pdf')})
+        c.eq(res['counts'], [('native', 'native-unreadable', 1)], 'a file that does not exist is unreadable', what='missing')
+        d.write_bytes(('j.pdf',), junk)
+        res = N.read(d.root, {jd: os.path.join(d.root, 'j.pdf')})
+        c.eq((res['native'], res['pages'], res['counts']), ({}, {}, [('native', 'native-unreadable', 1)]), 'a PDF the library cannot read is unreadable: no record, no page count, the build goes on', what='junk')
     finally:
         d.close()

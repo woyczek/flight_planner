@@ -10,7 +10,7 @@ follow the author's workbench, `tools/report-vfr/chart_work.py` (loaded by path,
   * `build(data, ...)` — the builder: derives, retains the stale pages of the previous file (D7), validates its own bytes,
     replaces atomically, never writes anywhere but `data/local/charts/`;
   * `status(data)` and `pages(data, icao)` — the reader's two answers (writes nothing, never creates the folder);
-Nothing here reads a PDF: the native calage and the page counts come in through arguments (a later commit wires `pdf_guard`).
+Nothing here reads a PDF: the native calage and the page counts come in through arguments, or through `reader` (the verb wires `tools/aero_chart_native.py`, which goes through `pdf_guard`).
 No link with a procedure is kept in the file: AeroDB's reader computes it when it reads, with its own records.
 """
 import datetime
@@ -51,7 +51,7 @@ FAMILY_GENRE = {'visual': 'VAC', 'aerodrome': 'ADC', 'ground': 'GMC', 'parking':
 REVIEW_FAMILIES = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')
 SOURCES = ('catalogue', 'review', 'native', 'previous')
 CODES = ('not-stored', 'bad-sha', 'bad-icao', 'bad-row', 'bad-page', 'title-too-long', 'title-bad-char', 'georef-conflict', 'georef-unknown-origin',
-         'native-invalid', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound')
+         'native-invalid', 'native-unreadable', 'native-unavailable', 'original-mismatch', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound')
 
 MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of one PDF original in the suite)
 MAX_ENTRIES = 50000
@@ -693,14 +693,25 @@ def _replace(temp, target, cancelled):
     return False
 
 
-def build(data, now=None, cancelled=None, native=None, pages_of=None):
+def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None):
     """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
-    page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`)."""
+    page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
+    `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
+    the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`)."""
     data = os.path.realpath(data)
     counts = Counts()
+    manifest = read_manifest(data)
     try:
-        catalogue, cinfo = read_catalogue(data, counts, pages_of)
         review, rinfo = read_review(data, counts, cancelled)
+        if reader is not None and native is None and pages_of is None:
+            first, _info = read_catalogue(data, Counts(), None)
+            got = reader(original_paths(data, {e['sha256'] for e in first + review}, manifest), cancelled) or {}
+            native, pages = got.get('native'), got.get('pages') or {}
+            pages_of = pages.get
+            for source, code, n in got.get('counts', ()):
+                if source in SOURCES and code in CODES:
+                    counts.add(source, code, n)
+        catalogue, cinfo = read_catalogue(data, counts, pages_of)
     except Cancelled:
         return {'ok': False, 'cancelled': True}
     folder = os.path.join(data, *FOLDER)
@@ -711,8 +722,6 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None):
     derived = merge(catalogue, review, native, counts)
     review_sources = os.path.join(data, *REVIEW, 'sources')
     catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
-
-    manifest = read_manifest(data)
 
     def original(sha):
         if on_disk(os.path.join(review_sources, sha + '.pdf'), sha):
@@ -776,17 +785,40 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None):
             'refused': counts.listing(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
 
 
-def _catalogue_file(root, rel):
-    """A catalogue original: the relative path of the manifest resolved UNDER the catalogue folder, each component of a closed form, no link on the way, existence is enough."""
+def _catalogue_path(root, rel):
+    """A catalogue original: the relative path of the manifest resolved UNDER the catalogue folder, each component of a closed form, no link on the way, existence is enough. The path, or None."""
     parts = rel.replace('\\', '/').split('/')
     if not 1 <= len(parts) <= 12 or any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,120}', p) for p in parts):
-        return False
+        return None
     cur = root
     for p in parts[:-1]:
         cur = os.path.join(cur, p)
         if not _real_dir(cur):
-            return False
-    return on_disk(os.path.join(cur, parts[-1]))
+            return None
+    path = os.path.join(cur, parts[-1])
+    return path if on_disk(path) else None
+
+
+def _catalogue_file(root, rel):
+    return _catalogue_path(root, rel) is not None
+
+
+def original_paths(data, shas, manifest=None):
+    """{ sha256: path } of the originals that are on the disk: the author's retained copy `sources/<sha256>.pdf` first, then the file the current catalogue manifest lists under that sha256. The paths are for
+    a reader that recomputes the hash of the bytes it reads (`tools/aero_chart_native.py`); nothing here opens a file."""
+    data = os.path.realpath(data)
+    manifest = read_manifest(data) if manifest is None else manifest
+    review_sources = os.path.join(data, *REVIEW, 'sources')
+    catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
+    out = {}
+    for sha in sorted(shas):
+        path = os.path.join(review_sources, sha + '.pdf')
+        if not on_disk(path, sha):
+            rel = manifest.get(sha)
+            path = _catalogue_path(catalogue_root, rel) if isinstance(rel, str) else None
+        if path is not None:
+            out[sha] = path
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ the reader (writes nothing)
