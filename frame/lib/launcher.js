@@ -104,7 +104,7 @@ const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/
   'route/levels', 'route/fra-points', 'ground/state', 'stats/output', 'base/ead-plan',
   'proc/lnm', 'signalement/lister', 'signalement/detail',
   // SOG-0841 : les cinq lectures qui partent à côté d'un travail long (tools/regen_jobs.py PARALLEL) ne passent plus par l'envoi de ce qui attend dans data/
-  'vfr/circuits', 'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status'
+  'vfr/circuits', 'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status', 'base/charts'
 ];
 // les travaux en lecture seule du lanceur qui PEUVENT lire ce que des pages écrivent : ils gardent l'attente bornée (liste nommée, retirée de la table « sans attente » ; A250 la compare)
 export const READ_ONLY_EXCLUDED = ['stats/output'];

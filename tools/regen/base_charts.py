@@ -1,0 +1,64 @@
+"""The verbs of the per-page chart file of the Map (lot 2, `tools/aero_charts.py`, SPEC § 5 septies): the launcher is the only place that builds or reads `data/local/charts/pages.json`.
+
+  · `base/charts-build` {} — a WORK verb (neither READ_ONLY nor PARALLEL: it writes `data/local/charts/` and replaces the last job that wrote). Refused with `reason: 'merge-pending'` while a merge waits in data/ (nothing
+    writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason } or
+    { ok: False, cancelled: True }. The native calage and the procedures are not wired yet (they come in as arguments of `aero_charts.build`): nothing here reads a PDF.
+  · `base/charts` { action: 'status' } or { action: 'page', icao } — READ ONLY and PARALLEL (it writes nothing, creates nothing, one analysis at a time inside the module): `status` gives the counts, the inputs and
+    `outdated`; `page` gives the entries of ONE aerodrome (at most 500), re-validated on every read. Without the file the answer is `present: false`, never an error.
+
+No path, no URL and no corner in any answer. Standard library only."""
+import os
+import re
+import sys
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+ICAO = re.compile(r'^[A-Z0-9]{4,5}$')
+
+
+def check_build(a):
+    """Argument check (→ 400 if None): none, nothing else."""
+    return {} if a == {} or a is None else None
+
+
+def check_read(a):
+    """{ action: 'status' } or { action: 'page', icao } and nothing else."""
+    if not isinstance(a, dict):
+        return None
+    if a.get('action') == 'status' and set(a) == {'action'}:
+        return {'action': 'status'}
+    icao = a.get('icao')
+    if a.get('action') == 'page' and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
+        return {'action': 'page', 'icao': icao}
+    return None
+
+
+def build(job, args, ctx):
+    """`base/charts-build`: derive, retain, validate, replace. Never an exception towards the launcher."""
+    import aero_charts
+    import regen_jobs
+    if regen_jobs.merge_pending(ctx):
+        return {'ok': False, 'reason': 'merge-pending'}
+    job.step('chart pages', 0, 1, 'steps')
+    try:
+        result = aero_charts.build(ctx['data'], cancelled=job.cancelled)
+    except Exception:  # noqa: BLE001  (a source or a disk failure is a closed reason, not a traceback)
+        return {'ok': False, 'reason': 'failed'}
+    job.step('chart pages', 1, 1, 'steps')
+    return result
+
+
+def read(job, args, ctx):
+    """`base/charts`: the state of the file, or the pages of one aerodrome."""
+    import aero_charts
+    try:
+        if args['action'] == 'status':
+            return aero_charts.status(ctx['data'], cancelled=job.cancelled)
+        return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
+    except Exception:  # noqa: BLE001
+        return {'ok': False, 'reason': 'unreadable'}
+
+
+VERBS = {('base', 'charts-build'): (build, check_build), ('base', 'charts'): (read, check_read)}
