@@ -556,6 +556,12 @@ def ka_aip45_routes(c):
     run(c, 'test_aip45_routes.py', 35)
 
 
+@case('K1439', 'Author tests, as written: the exact-anchor FNT source paths of an AIXM 4.5 snapshot — the open GRC/END borders read with their full definitions and the airspace boundaries that cite them by an exact printed identity, a path of source vertex indexes from the exact start anchor to the exact end anchor in both directions and never a shortest path or a tolerance, an anchor missing or repeated in the border refusing the frontier and the whole boundary with its evidence kept, a closed chain, a rhumb line or arc, an unknown field or another datum refusing the border, nearest-vertex gaps kept as diagnostics only, every bound read at its value and one beyond (borders, vertices, boundaries, references, path indexes, distance comparisons, the output), the shared bounded scan refusing a DTD, entities and a malformed tail, invented fixtures with their references; not registered, no call, no reading of a file', 'K', static=True,
+      tags=('author-tests',), rule='SPEC « Exact FNT source paths over open GRC/END borders (aip45_frontier_paths, schema 1) »; the author’s unittest file is taken as it is; invented data only (its number is provisional)')
+def ka_aip45_frontier_paths(c):
+    run(c, 'test_aip45_frontier_paths.py', 40)
+
+
 @case('K1397', 'Author tests, as written: the cumulative budget of retained facts', 'K', static=True,
       tags=('author-tests',), rule='SPEC § 5 octies, « AIXM route availability and explicit cruising-level facts »; the author’s unittest file is taken as it is; invented data only')
 def ka_fact_budget(c):
