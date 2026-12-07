@@ -31,6 +31,7 @@ ROOT = HERE.parent
 ASSETS = HERE / 'source-atlas'
 MAX_FILES = 40000
 MAX_JSON = 16 * 1024 * 1024
+MAX_ENRICHED_CHARS = 16000000
 MAX_FILE = 1024 * 1024 * 1024
 MAX_PREVIEW_FILE = 32 * 1024 * 1024
 SHA = re.compile(r'[a-f0-9]{64}\Z', re.A)
@@ -627,7 +628,9 @@ class Atlas:
                         continue
                 try:self.document(path, value, label)
                 except (ValueError,TypeError,KeyError,OSError):self.notes.append('linked-data-unread: '+path.name)
-                if any(isinstance(value.get(k),list) for k in ('features','procedures','segments','points','records','accepted')):
+                # Generated reader JSON belongs to data, not a second source original.
+                meta=self.metadata.get((str(path.parent),path.name),{})
+                if meta.get('sha256') and meta.get('publisherUrl') and meta['sha256']==self.digest(path):
                     self.original(path,label)
         grouped=defaultdict(list);today=datetime.now(timezone.utc).date().isoformat()
         for row in self.originals.values():
@@ -748,7 +751,7 @@ class Atlas:
         count = 0
         for ident in self.data:
             from aip_fact_encoding import measure,encoded
-            value=self.enriched(ident,base);measure(value,MAX_JSON);body=encoded(value)
+            value=self.enriched(ident,base);measure(value,MAX_ENRICHED_CHARS);body=encoded(value)
             target = folder / (ident + '.json'); temp = target.with_suffix('.json.part')
             if target.is_symlink() or temp.is_symlink():
                 raise ValueError('linked JSON output cannot be a symbolic link')
@@ -818,13 +821,32 @@ def handler(atlas, preview_root=None):
                 if match and match[1] == 'data':
                     base = 'http://127.0.0.1:' + str(self.server.server_port)
                     from aip_fact_encoding import measure,encoded
-                    value=atlas.enriched(match[2],base);measure(value,MAX_JSON);body=encoded(value).encode()
+                    value=atlas.enriched(match[2],base);measure(value,MAX_ENRICHED_CHARS);body=encoded(value).encode()
                     return self.send(200, body, 'application/json; charset=utf-8')
             except (OSError, KeyError, ValueError, TypeError):
                 return self.send(422, b'Source absent, ambiguous or changed', 'text/plain')
             return self.send(404, b'Not found', 'text/plain')
 
     return Handler
+
+
+def private_output(path):
+    """Allow an explicit private standalone output, never a tracked source tree."""
+    out=Path(path).absolute()
+    for node in (out,*out.parents):
+        if node.is_symlink() or getattr(node,'is_junction',lambda:False)():
+            raise ValueError('linked atlas output path')
+    out=out.resolve()
+    for node in (out,*out.parents):
+        if (node/'.git').exists() and not out.is_relative_to(node/'data/local'):
+            raise ValueError('atlas output must be private, outside a repository or under data/local')
+    parent=out
+    while not parent.exists():parent=parent.parent
+    from aip.site_cache import confined
+    confined(parent,out)
+    for name in ('hash-cache.json','catalogue.json','server.json'):
+        confined(parent,out/name)
+    return out
 
 
 def main(argv=None):
@@ -836,11 +858,8 @@ def main(argv=None):
     args = parser.parse_args(argv); config = load_json(args.config)
     if not isinstance(config, dict) or not isinstance(config.get('roots'), dict):
         parser.error('configuration must declare source roots')
-    out = Path(args.out)
-    from aip.site_cache import confined
-    local = ROOT/'data/local'
-    if not out.absolute().is_relative_to(local):raise ValueError('atlas output must be under data/local')
-    confined(ROOT/'data',out);out.mkdir(parents=True,exist_ok=True)
+    out = private_output(args.out)
+    out.mkdir(parents=True,exist_ok=True)
     atlas = Atlas(config['roots'],hash_cache=out/'hash-cache.json').build()
     (out/'hash-cache.json').write_text(json.dumps(atlas.content_hashes),encoding='utf-8')
     public = atlas.public(); (out / 'catalogue.json').write_text(json.dumps(public, ensure_ascii=False, indent=2), encoding='utf-8')
