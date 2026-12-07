@@ -27521,6 +27521,36 @@ def k1431(c):
         c.eq((res['failed'], [x['zone'] for x in res['awaitsTick']]), ([{'zone': 'be', 'error': 'page-error'}], ['lt']), 'a real error of the page for a country stays « page-error » for that country; the waiting one gets none', what='real page error')
 
 
+@case('K1466', 'Aircraft search: « DASH » (and « DHC ») brings out the four sheets of the DHC-8 family, DH8A to DH8D, even when the model written in the base has no word « Dash » (the model of DH8D is « DHC-8-400 », its only alias « Q400 ») — by the names of use of the family, the base needs nothing more; a search that matches one sheet by two ways lists it once; an invented base, the page code run under node',
+      'K', static=True, tags=('aerodb', 'aircraft'),
+      rule='the user, in recette (7 December 2026: « DASH 8 et DH8D sont possiblement les mêmes… mais DH8D ne sort pas à la recherche de DASH »): `search()` of frame/aerodb/aircraft.js finds a type by its designator, by an alias or a name of use, or by a word of its model; the family DHC-8 had a name of use for none of its members')
+def k1466(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = """
+global.window = {};
+require(process.argv[1]);
+const A = window.AeroDBAircraft;
+const db = { DH8A: { tdesig: 'DH8A', model: 'DHC-8-100' }, DH8B: { tdesig: 'DH8B', model: 'DHC-8-200' }, DH8C: { tdesig: 'DH8C', model: 'DHC-8-300 Dash 8' },
+  DH8D: { tdesig: 'DH8D', model: 'DHC-8-400' }, AT72: { tdesig: 'AT72', model: 'ATR 72' }, __aliases: { Q400: 'DH8D' } };
+const lib = A.create({ db });
+const codes = t => lib.search(t).map(x => x.code);
+console.log(JSON.stringify({ dash: codes('DASH'), dash8: codes('Dash 8'), dhc: codes('DHC'), q400: codes('Q400'), atr: codes('ATR'), words: [codes('DHC 8 300'), codes('Dash 8Q')], size: lib.search('DH8').length }));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'aircraft.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    got = json.loads(r.stdout)
+    family = ['DH8A', 'DH8B', 'DH8C', 'DH8D']
+    c.eq((sorted(got['dash']), sorted(got['dash8']), sorted(got['dhc'])), (family, family, family), '« DASH », « Dash 8 » and « DHC » bring out the four sheets of the family, DH8D included', what='family')
+    c.eq(got['words'], [['DH8C'], ['DH8D']], 'words typed apart are joined as the text is: « DHC 8 300 » finds the model « DHC-8-300 Dash 8 », « Dash 8Q » the name of use of the Q400', what='words')
+    c.eq((got['q400'], got['atr']), (['DH8D'], ['AT72']), 'the other searches are as before: an alias, a word of a model', what='others')
+    c.eq(len(got['dash']), len(set(got['dash'])), 'a sheet found by two ways (DH8C: the word of its model and a name of use) is listed once', what='once')
+
+
 @case('K1481', 'SOG-0841 lot 2 (3) (a): the reads the page starts WITHOUT a gesture of the pilot carry `auto: true` in the body of the job (the ground after the procedures, the NAT routes at the opening of a screen); « Lire le sol », « Réessayer » and natEnsure({ force }) stay ordinary jobs', 'K', tags=('aerodb',), phone=False,
       rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): the launcher lets a job marked `auto: true` (body of the POST of regen/job, closed list AUTO_OK) yield to a gesture and resumes it alone (cf53d00e5); the page must mark the two reads it starts by itself — readGroundAfter (ground/fetch after the procedures of an aerodrome) and natEnsure called without `force` (base/update of the zone nat) — and only those: a gesture keeps the place it asked for. A dry run never carries the flag (the launcher ignores it there anyway).')
 def k1481(c):

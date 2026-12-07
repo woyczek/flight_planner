@@ -40,7 +40,17 @@
     MQ9: 'Q9',
     REAPER: 'Q9',
     CAIMAN: 'NH90',
-    TIGRE: 'TIGR'
+    TIGRE: 'TIGR',
+    // la famille DHC-8 (« Dash 8 », nom du constructeur) : une recherche « DASH » ou « DHC » sort les quatre fiches même si le modèle de la base n'écrit pas ce mot
+    DASH8100: 'DH8A',
+    DASH8200: 'DH8B',
+    DASH8300: 'DH8C',
+    DASH8400: 'DH8D',
+    DASH8Q400: 'DH8D',
+    DHC8100: 'DH8A',
+    DHC8200: 'DH8B',
+    DHC8300: 'DH8C',
+    DHC8400: 'DH8D'
   };
   // consommations de croisière de référence (shared/fuel_reference.js) : types nommés [kg/h, TAS kt, alias, source] et
   // classes OACI { L | M | H : [kg/h, TAS kt] } — ordres de grandeur, une estimation affichée comme telle par le module
@@ -347,6 +357,11 @@
       }
       return null;
     }
+    /** Vrai si le modèle COMMENCE, à un début de mot, par le texte plié : « DASH 8 » (plié DASH8) trouve « DHC-8-400 Dash 8Q » — les mots qui suivent le début sont joints, comme le texte l'a été. */
+    function modelStarts(model, q) {
+      const words = String(model || '').split(/[\s/-]+/).map(fold).filter(Boolean);
+      return words.some((_, i) => words.slice(i).join('').startsWith(q));
+    }
     /** Types qui répondent au texte, dans cet ordre : désignateur qui commence par le texte ; alias ou nom d'usage
      *  (RAFALE, H145) qui commence par lui ; mot du modèle qui commence par lui ; [{ code, label }], n au plus. */
     function search(text, n = 20) {
@@ -361,7 +376,7 @@
       for (const k of Object.keys(db)) {
         if (k.startsWith('__') || !db[k] || typeof db[k] !== 'object') continue;
         if (k.startsWith(q)) put(0, k);
-        else if (String(db[k].model || '').split(/[\s/-]+/).some(w => fold(w).startsWith(q))) put(2, k);
+        else if (modelStarts(db[k].model, q)) put(2, k);
       }
       for (const [a, b] of [...Object.entries(al), ...Object.entries(USAGE)])
         if (a.startsWith(q)) put(1, chase(b));
