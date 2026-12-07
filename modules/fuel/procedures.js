@@ -169,6 +169,10 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-procmeta .fu-linkbtn{padding:0 2px}
 [data-module="fuel"] .fu-appaid{font-variant-numeric:tabular-nums} /* l'aide de l'approche (SOG-0176) : « ILS 25 · DO 109.35 · axe 246° » */
 [data-module="fuel"] .fu-procmeta [data-ground-slot]{display:contents} /* la part « sol » : chaque morceau est un élément de la ligne, la phrase longue passe seule à la ligne (SOG-0135) */
+[data-module="fuel"] .fu-procmeta .fu-procbreak{flex-basis:100%;height:0} /* SOG-0841 (2a) : une ligne du sol commence sa rangée, sans « · » laissé seul en fin de la rangée d'avant */
+[data-module="fuel"] .fu-procmeta .fu-procgroundrow{flex-basis:100%} /* la phrase d'attente du poste occupé : sa rangée */
+[data-module="fuel"] .fu-procmeta [data-source-slot]{display:inline-flex;column-gap:.45em;white-space:nowrap} /* « · Toutes les cartes du terrain » : le « · » suit son lien */
+[data-module="fuel"] .fu-procmeta:has(.fu-procgroundrow) [data-source-slot]>.fu-sep{display:none} /* après une rangée pleine, le lien commence la sienne */
 [data-module="fuel"] .fu-proc .f-field{margin:6px 0 0;min-width:0}
 [data-module="fuel"] .fu-proc select{width:100%;min-width:0}
 [data-module="fuel"] .fu-proc option.outdated{color:var(--sog-muted)}
@@ -918,7 +922,8 @@ export function createProcedures(host) {
       });
     }
     const url = charts.get(k);
-    return url ? `<a class="fu-procsrc" data-charts href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.procCharts))}</a>` : '';
+    // SOG-0841 (2a) : le lien porte son « · », dans son emplacement (rien sans lien) : il ne reste jamais seul en fin de rangée
+    return url ? `<span class="fu-sep" aria-hidden="true"> · </span><a class="fu-procsrc" data-charts href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.procCharts))}</a>` : '';
   }
   /** Remplit à nouveau l'emplacement « Cartes » / « Carte » des côtés d'un terrain (une réponse d'aerodb est venue). */
   // l'état de la lecture du sol de chaque terrain (AeroDb.groundStatus) : { state: none | reading | ok | failed, reason, message } ;
@@ -957,18 +962,20 @@ export function createProcedures(host) {
       askGround(k);
     }
     const g = grounds.get(k),
-      sep = '<span class="fu-sep" aria-hidden="true"> · </span>';
+      sep = '<span class="fu-sep" aria-hidden="true"> · </span>',
+      // SOG-0841 (2a) : une ligne du sol (pas encore lu, non lu, poste occupé) commence sa rangée, sans « · » devant
+      brk = '<span class="fu-procbreak" aria-hidden="true"></span>';
     if (!g) return '';
     const read = typeof ctx.aerodb?.fetchGround === 'function',
       busy = g.state === 'busy' && typeof ctx.launcher?.busy?.text === 'function' ? ctx.launcher.busy.text(g) : '';
-    if (busy) return `${sep}<span class="fu-procground" data-ground="busy" aria-live="polite">${esc(busy)}</span>`;
+    if (busy) return `${brk}<span class="fu-procground fu-procgroundrow" data-ground="busy" aria-live="polite">${esc(busy)}</span>`;
     // SOG-0841 (2a) : « Sol pas encore lu · Lire le sol », le bouton là seulement où « Réessayer » serait (fetchGround, un geste)
-    if (g.state === 'none' && g.procs && read) return `${sep}<span class="fu-procgroundline"><span class="fu-procground" data-ground="notyet">${esc(tt(TX.groundNotYet))}</span>${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-groundread data-icao="${esc(k)}">${esc(tt(TX.groundRead))}</button></span>`;
+    if (g.state === 'none' && g.procs && read) return `${brk}<span class="fu-procgroundline"><span class="fu-procground" data-ground="notyet">${esc(tt(TX.groundNotYet))}</span>${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-groundread data-icao="${esc(k)}">${esc(tt(TX.groundRead))}</button></span>`;
     if (g.state === 'none' || g.state === 'busy') return '';
     if (g.state === 'reading') return `${sep}<span class="fu-procground" data-ground="reading" aria-live="polite">${esc(tt(TX.groundReading))}</span>`;
     if (g.state === 'ok') return `${sep}<span class="fu-procground" data-ground="ok">${esc(tt(TX.groundOk))}</span>`;
     // l'échec et « Réessayer » dans un seul élément de la ligne : sur un téléphone, « Réessayer » suit la phrase au lieu d'aller seul à la ligne
-    return `${sep}<span class="fu-procgroundline"><span class="fu-procground fu-procgroundfail" data-ground="failed"${g.message ? ` title="${esc(g.message)}"` : ''}>${esc(tt(TX.groundFailed, {
+    return `${brk}<span class="fu-procgroundline"><span class="fu-procground fu-procgroundfail" data-ground="failed"${g.message ? ` title="${esc(g.message)}"` : ''}>${esc(tt(TX.groundFailed, {
       r: tt(TX.groundWhy[g.reason] || TX.groundWhy.failed)
     }))}</span>${read ? `${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-icao="${esc(k)}">${esc(tt(TX.groundRetry))}</button>` : ''}</span>`;
   }

@@ -15166,6 +15166,16 @@ def f413(c):
          'the sentence and its button, word for word', what='not yet')
     c.eq(c.count(f'{FUEL} [data-proc="dep"] [data-ground]'), 0, 'nothing on a line whose procedures and ground are neither read nor tried',
          what='departure')
+    # the relay (7 Dec): a « · » before « Toutes les cartes du terrain », none left alone at the end of a row (after « Relire »)
+    seps = f"""() => [...document.querySelectorAll('{arr} .fu-sep')].filter(s => s.getClientRects().length).map(s => {{
+      const n = s.nextElementSibling, a = s.getBoundingClientRect(), b = n && n.getBoundingClientRect();
+      return [!!n && a.bottom > b.top && b.bottom > a.top, !!s.closest('[data-source-slot]')] }})   // same row: the boxes overlap"""
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': 844 if w == 390 else 900})
+        open_foot(c, 'arr')
+        got = c.js(seps)
+        c.ok(got and all(x[0] for x in got) and any(x[1] for x in got), got,
+             f'at {w}: every « · » on the row of what follows it, one before « Toutes les cartes du terrain »')
 
     def shots(state):
         for w in (390, 1280):
