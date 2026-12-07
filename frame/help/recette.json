@@ -8173,6 +8173,14 @@
    "closes": "Un commit fix où : le cache a une borne par source (octets et fichiers, dites), une éviction déterministe de l'ancien hors édition courante et un contrôle d'espace libre avant écriture ; une réponse n'est écrite qu'APRÈS les contrôles de _get (ou retirée sur refus) et un rejeu périme au plus en un cycle ; le nom du manifeste a la forme ^[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\\.(pdf|html?)$, sinon un nom tiré de l'empreinte ; le confinement sous data est vérifié avant tout mkdir. Dans frame/aerodb/DECISIONS.md, la phrase « The user's reported public eAIP entry authorizes eaip.eans.ee » cite la décisi",
    "state": "todo",
    "blocks": "L'intégration de ta livraison ae99a26ab (éditions publiques, Estonie) ; 4b4208b3a n'est pas bloqué."
+  },
+  {
+   "id": "Q-0326",
+   "file": "tools/aip_chart_index.py",
+   "question": "Ton index des cartes publiées (cdbe53dcf), relu par Sécurisation sur données inventées : le ZIP, les liens de l'atlas (nouvel onglet, aucune requête à l'éditeur) et tes bornes déclarées tiennent. Un point bloque : sous ta borne de 16 Mio, html.parser construit les attributs avant ton refus des 32, et il est quadratique sur d'autres formes. Mesuré : « <a » répété (15 Mo) = 8,7 s et 3 Go ; « href=\" » non fermé = 3,7 s et 1,5 Go ; « < » répété = 23,6 s. L'atlas relit chaque page conservée à chaque construction : une page piégée coûte cela à chaque fois. En plus : une chart_manifest mal formée lève hors de tout try et fait tomber l'atlas ; --out écrit n'importe où ; la branche « .bin » montre comme originaux des objets du cache encore sans borne (Q-0325).",
+   "closes": "Un commit fix où un pré-contrôle LINÉAIRE précède html.parser (nombre de « < » et de « & » sous un seuil réaliste, plus long segment sans « > » de quelques dizaines de Ko), ou une borne MAX_HTML abaissée ; la page la plus coûteuse admise reste sous ~2 s et ~200 Mo, avec un cas au seuil et un octet de plus refusé ; une chart_manifest mal formée est écartée seule (note « chart-manifest-unread ») sans faire tomber l'atlas ; --out de chart_link_catalogue écrit sous data/local ; et la branche « .bin » de l'atlas attend le correctif du cache (Q-0325) ou est retirée avec son test.",
+   "state": "todo",
+   "blocks": "L'intégration de l'index des cartes publiées (cdbe53dcf) ; il passe après le correctif du cache (Q-0325)."
   }
  ],
  "paths": {
