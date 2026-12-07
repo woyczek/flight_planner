@@ -25,7 +25,7 @@ export const meta = {
     'model_countries.js', 'countries.js', 'model_todo.js', 'todo.js', 'later.js', 'registry.js', 'tours.js', 'model_tours.js',
     'model_setstate.js', 'setstate.js', 'xplane.js',
     'zipmember.js', 'belgium.js', 'model_mapview.js', 'sources_index.js', '../../frame/aerodb/sources/index.json',
-    'mapview.js',
+    'mapview.js', 'hatch.js', // SOG-0842 : le pas fixe des hachures de la carte des pays
     'model_thread.js',
     'model_readers.js', 'readers.js', 'model_scope.js', 'scope.js',
     '../../frame/aerodb/reader_progress.json', // SOG-0754 : le calque « Lecteurs » (l'avancement des lecteurs officiels)

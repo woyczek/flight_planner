@@ -93,6 +93,13 @@ import {
   framesOf
 } from './mapview.js';
 import {
+  hatchDefsHtml
+} from './hatch.js';
+import {
+  HATCH_PX,
+  unitsPerPx
+} from './model_mapview.js';
+import {
   BE_PAGE,
   BE_PDF,
   BE_SOURCE,
@@ -342,8 +349,7 @@ function mapHtml() {
       null) || M.frameOf(all.map(p => p.box)),
     rank = p => open.has(p.id) ? 2 : cov.has(p.id) ? 1 : 0,
     list = [...all].sort((a, b) => rank(a) - rank(b)),
-    fr = framesOf(frame), // la vue (le zoom et le déplacement gardés), le cadre de départ et le monde (mapview.js)
-    cell = Math.max(frame[2] / 110, .3);
+    fr = framesOf(frame); // la vue (le zoom et le déplacement gardés), le cadre de départ et le monde (mapview.js)
   let unread = 0,
     busy = 0;
   const rdMode = readersOn(); // le calque « Lecteurs » : mêmes gestes (survol, focus, toucher), une autre teinte et une autre infobulle
@@ -372,7 +378,7 @@ function mapHtml() {
   return `<section class="d-wmapbox d-mapsec" data-world-map${readersBusy() ? ' aria-busy="true"' : ''}><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : scopeTitleHtml()}
     <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : rdMode ? '' : esc(tt(TX.d2.mapNone))}</span>
       <span class="d-maplinks" data-map-links><button type="button" class="d-link" data-act="world-toggle" aria-pressed="${S.cw.world}">${esc(tt(TX.zx.mvWorld))}</button> <button type="button" class="d-link" data-act="map-home" aria-pressed="${!S.cw.world}">${esc(tt(TX.zx.mvHome))}</button></span></div>
-    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs><pattern id="d-redo" width="${(cell * 1.1).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(cell * .55).toFixed(2)}" height="${(cell * 1.1).toFixed(2)}" fill="var(--sog-ok)"></rect></pattern><pattern id="d-mix" width="${(cell * 2.4).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="${(cell * 1.2).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" fill="var(--sog-ok)"></rect><rect x="${(cell * 1.2).toFixed(2)}" width="${(cell * 1.2).toFixed(2)}" height="${(cell * 2.4).toFixed(2)}" fill="var(--sog-warn)"></rect></pattern></defs><g data-wz>${paths}</g></svg>
+    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs>${hatchDefsHtml(unitsPerPx(fr.view[2], S.cw.hatch))}</defs><g data-wz>${paths}</g></svg>
 </div>
     <p class="d-lgd" data-cw-legend><span class="d-lgl">${rdMode ? legendItemsHtml(list.map(p => p.id)) : `${['ok', 'warn', 'err'].map(t => `<span class="d-lgi"${t === 'ok' && lg.dnSw ? ' data-dn-legend' : ''}>${t === 'ok' && lg.dnSw ? lg.dnSw : t === 'ok' && lg.reserve ? '<span class="d-sw d-swwide" data-tone="ok"></span>' : sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>`).join('')}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span>`}</span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
     ${rdMode ? '' : scopeCountHtml()}
@@ -1820,7 +1826,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-sw[data-dn="2"]{background:color-mix(in srgb,var(--sog-ok) 40%,var(--d-sea))}
 [data-module="data"] .d-sw[data-dn="3"]{background:color-mix(in srgb,var(--sog-ok) 60%,var(--d-sea))}
 [data-module="data"] .d-sw[data-dn="4"]{background:color-mix(in srgb,var(--sog-ok) 80%,var(--d-sea))}
-[data-module="data"] .d-sw[data-mix]{background:repeating-linear-gradient(-45deg,var(--sog-ok) 0 5px,var(--sog-warn) 5px 10px);border-color:var(--sog-ok)}
+[data-module="data"] .d-sw[data-mix]{background:repeating-linear-gradient(-45deg,var(--sog-ok) 0 ${HATCH_PX.mix / 2}px,var(--sog-warn) ${HATCH_PX.mix / 2}px ${HATCH_PX.mix}px);border-color:var(--sog-ok)}
 [data-module="data"] .d-rdtitle.d-dntitle{min-height:2lh}
 @container data (min-width:900px){
 [data-module="data"] [data-dn-count]{display:none}
@@ -1832,9 +1838,9 @@ export const CW_STYLE = `
 [data-module="data"] .d-rdtitle.d-dntitle{min-height:1lh}
 }
 [data-module="data"] .f-dot[data-redo]{background:transparent;box-shadow:inset 0 0 0 2px var(--sog-ok)}
-[data-module="data"] .d-sw[data-redo]{background:repeating-linear-gradient(135deg,var(--sog-ok) 0 3px,var(--sog-surface) 3px 6px);border-color:var(--sog-ok)}
+[data-module="data"] .d-sw[data-redo]{background:repeating-linear-gradient(135deg,var(--sog-ok) 0 ${HATCH_PX.redo / 2}px,var(--sog-surface) ${HATCH_PX.redo / 2}px ${HATCH_PX.redo}px);border-color:var(--sog-ok)}
 [data-module="data"] .d-gcb[data-redo]{position:relative;border-left-color:transparent}
-[data-module="data"] .d-gcb[data-redo]::before{content:"";position:absolute;left:-6px;top:-1px;bottom:-1px;width:6px;background:repeating-linear-gradient(135deg,var(--sog-ok) 0 3px,var(--sog-surface) 3px 6px)}
+[data-module="data"] .d-gcb[data-redo]::before{content:"";position:absolute;left:-6px;top:-1px;bottom:-1px;width:6px;background:repeating-linear-gradient(135deg,var(--sog-ok) 0 ${HATCH_PX.redo / 2}px,var(--sog-surface) ${HATCH_PX.redo / 2}px ${HATCH_PX.redo}px)}
 [data-module="data"] .d-gains .d-gain{border-left:3px solid var(--sog-border);padding:2px 0 2px 9px;margin:0 0 8px}
 [data-module="data"] .d-gains .d-gain p{margin:0 0 6px}
 [data-module="data"] .d-wz[data-tone=err]{stroke:var(--sog-err);fill:var(--sog-err)}

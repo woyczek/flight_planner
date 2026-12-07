@@ -13,6 +13,9 @@ import {
   zoomAt
 } from './model_mapview.js';
 import {
+  fitHatch
+} from './hatch.js';
+import {
   renderBuild
 } from './panels.js';
 import {
@@ -52,6 +55,8 @@ function toUnits(svg, x, y) {
 /** Pose la vue : l'attribut du SVG, et le cadre gardé pour les redessins (avec le cadre de départ qu'il suppose : un autre cadre de départ l'annule). */
 function setView(m, box) {
   m.svg.setAttribute('viewBox', box.join(' '));
+  if (Math.abs(box[2] - m.view[2]) > 1e-9) fitHatch(m
+    .svg); // SOG-0842 : le pas des hachures reste celui de la légende à chaque cran de zoom (un déplacement ne change pas l'échelle)
   S.cw.view = {
     box,
     key: m.base.join(' ')
