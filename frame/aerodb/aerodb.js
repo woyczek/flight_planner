@@ -3056,12 +3056,12 @@
       /** Lit la couche sol d'un terrain dans OpenStreetMap par le lanceur (travail ground/fetch : UNE requête Overpass, ~30 s, jamais depuis la page) et l'installe dans proc/ground/ (un commit, sans envoi) :
        *  le geste du pilote depuis Données. Rend { ok: true, icao, items: { twy, park, hold }, bytes, truncated, warnings, commit, ground } ou { ok: false, reason, message?, wait? } — reason : 'bad-icao', 'no-launcher',
        *  'paired' (le geste se fait sur le poste), 'busy', 'too-soon' (30 s entre deux lectures ; `wait`), 'no-data' (rien d'OpenStreetMap dans l'aérodrome), 'cancelled', 'failed'. `onProgress({ step, done, total })`,
-       *  `signal` (AbortSignal). `{ dry: true }` : à blanc, le plan seulement, rien d'appelé ni d'écrit. */
+       *  `signal` (AbortSignal). `{ dry: true }` : à blanc, le plan seulement, rien d'appelé ni d'écrit. SOG-0841 (lot 2) : `auto` (3e argument, interne : readGroundAfter seulement, jamais « Lire le sol » ni « Réessayer ») marque la lecture SANS geste (`auto: true` au corps du travail : elle cède à un geste, le lanceur la reprend) ; `busy` porte `running`, l'opération que le lanceur dit (ctx.launcher.busy.text) : « pas maintenant », jamais un échec. */
       async fetchGround(icao, {
         onProgress,
         signal,
         dry
-      } = {}) {
+      } = {}, auto = false) {
         const k = String(icao || '').trim().toUpperCase(),
           no = (reason, more = {}) => ({
             ok: false,
@@ -3077,6 +3077,7 @@
           const r = await launcher.job('regen/job', {
             set: 'ground',
             verb: 'fetch',
+            auto: auto === true && dry !== true || undefined,
             args: dry === true ? {
               icao: k,
               dry: true
@@ -3101,7 +3102,7 @@
           const res = r.result;
           if (r.cancelled) return no('cancelled');
           if (res?.ok !== true) {
-            if (r.status === 409) return no('busy');
+            if (r.status === 409) return no('busy', Object.fromEntries(Object.entries(r).filter(([key]) => key === 'running')));
             if (r.status === 429 || r.reason === 'too-soon') return no('too-soon', {
               wait: Number.isFinite(r.wait) ? r.wait : null
             });
@@ -3153,7 +3154,7 @@
       },
       /** Où en est la couche sol d'un terrain (SOG-0135, refus de recette du 10 nov. : une lecture du sol qui échoue ne se tait plus) : { state: 'none' (rien lu, rien tenté) | 'reading' | 'ok' | 'failed', reason?, message?, at?, wait? }. `failed` garde la raison
        *  (`busy` : le lanceur faisait autre chose ou envoyait ; `too-soon`, `failed` : Overpass occupé ou injoignable, `no-data` : OpenStreetMap n'a rien sur ce terrain…) et le texte du lanceur, tels que le dernier essai les a dits ; le lanceur garde le dernier résultat de chaque terrain
-       *  (data/local/ground_state.json, travail ground/state) : ils survivent à un rechargement de la page. Le panneau Sol de la Carte et la ligne des procédures disent « Sol non lu : <raison> · Réessayer » (Réessayer : fetchGround). */
+       *  (data/local/ground_state.json, travail ground/state) : ils survivent à un rechargement de la page. Le panneau Sol de la Carte et la ligne des procédures disent « Sol non lu : <raison> · Réessayer » (Réessayer : fetchGround). SOG-0841 (lot 2) : `busy` { reason: 'busy', running?, at } — la dernière lecture a trouvé le poste occupé par une autre opération (409, ou une lecture sans geste cédée puis abandonnée) : « pas maintenant », la phrase d'attente du cadre (ctx.launcher.busy.text(état)), jamais « Sol non lu », gardé dans la page seulement ; `none` porte `procs: true` quand les procédures du terrain sont lues (son fichier publié ou lu à la main) mais que son sol n'a jamais été tenté : un fait lu à chaque appel, jamais gardé ni écrit. */
       async groundStatus(icao) {
         const k = String(icao || '').trim().toUpperCase();
         if (!/^[A-Z0-9]{4}$/.test(k)) return {
@@ -3166,8 +3167,10 @@
         if (groundSt.has(k)) return {
           ...groundSt.get(k)
         };
+        const had = !!(await api.ground(k).catch(() => null));
         return {
-          state: (await api.ground(k).catch(() => null)) ? 'ok' : 'none'
+          state: had ? 'ok' : 'none',
+          procs: !had && await procSource(k).then(s => !!(valueOf(s.pub) || valueOf(s.man)), () => false) || undefined
         };
       },
       /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste,
@@ -3398,7 +3401,7 @@
           refreshed: false,
           retryAt: new Date(natRefresh.failedAt + 300000).toISOString()
         };
-        // SOG-0470 : un travail a déjà tourné il y a peu — cinq minutes entre deux relances d'un appelant, une minute pour le geste exprès
+        // SOG-0470 : un travail a déjà tourné il y a peu — cinq minutes entre deux relances d'un appelant, une minute pour le geste exprès ; SOG-0841 (lot 2, a) : sans `force` (un écran qui s'ouvre), le travail porte `auto: true` et cède la place à un geste du pilote, `force` (le geste « Relire ») jamais
         const gap = force ? 60000 : 300000;
         if (now() - natRefresh.lastAt < gap) return {
           ...s0,
@@ -3411,6 +3414,7 @@
             const r = await launcher.job('regen/job', {
               set: 'base',
               verb: 'update',
+              auto: !force || undefined,
               args: {
                 zones: ['nat'],
                 personal: [],
@@ -3887,7 +3891,7 @@
       groundLoad = {
         at: -Infinity
       },
-      /** Garde le résultat d'une lecture du sol (ni un « à blanc » ni une annulation) et annonce l'échec : on('change', { ground, groundFailed: true }). */
+      /** Garde le résultat d'une lecture du sol (ni un « à blanc » ni une annulation) et annonce l'échec : on('change', { ground, groundFailed: true }). SOG-0841 (lot 2, c) : le poste occupé par une autre opération (409) n'est pas un échec du sol : `busy` (avec l'opération que le lanceur dit), annoncé { ground, groundBusy: true }, jamais « Sol non lu ». */
       noteGround = (k, out) => {
         if (out?.ok === true && out.dry !== true) groundSt.set(k, {
           state: 'ok',
@@ -3895,17 +3899,18 @@
         });
         else if (out?.ok === false && out.reason !== 'cancelled') {
           groundSt.set(k, {
-            state: 'failed',
+            state: out.reason === 'busy' ? 'busy' : 'failed',
             reason: String(out.reason || 'failed'),
             message: String(out.message || '').slice(0, 300),
             at: now(),
+            running: out.reason === 'busy' && out.running || undefined,
             ...(Number.isFinite(out.wait) ? {
               wait: out.wait
             } : {})
           });
           emit({
             ground: k,
-            groundFailed: true
+            [out.reason === 'busy' ? 'groundBusy' : 'groundFailed']: true
           });
         }
       },
@@ -3938,7 +3943,7 @@
             const had = await api.ground(k).catch(() => null),
               current = window.AeroAirac?.cycleOf?.(now())?.date || '';
             if (had?.cycle && had.cycle >= current) return; // le fichier du cycle en vigueur : rien à relire
-            await api.fetchGround(k);
+            await api.fetchGround(k, undefined, true); // SOG-0841 (lot 2, a) : sans geste du pilote, elle lui cède la place
           })().catch(() => {});
         },
         fraLocal = {
