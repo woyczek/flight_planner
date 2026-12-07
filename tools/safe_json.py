@@ -63,7 +63,9 @@ def loads_strict(raw, limit, *, depth=64, refuse_text=None):
       'duplicate-key' une clé répétée dans un même objet (json garde la dernière en silence : deux lecteurs verraient deux fichiers) ;
       'non-finite'   NaN, Infinity, -Infinity, ou un nombre qui déborde en flottant infini (1e999) ;
       'too-deep'     plus de `depth` niveaux sous la racine (la racine est au niveau 0), y compris l'imbrication qui ferait tomber `json` (RecursionError) ;
-      'bad-char'     `refuse_text(s)` vrai pour une clé ou une chaîne (les caractères de contrôle, bidi… que l'appelant refuse)."""
+      'bad-char'     `refuse_text(s)` vrai pour une clé ou une chaîne (les caractères de contrôle, bidi… que l'appelant refuse).
+    Le prédicat `refuse_text` est le code de l'APPELANT : une exception qu'il lève n'est PAS attrapée et remonte telle quelle (Sécurisation, relecture de
+    2ec3d78a9). Il doit donc être sûr pour toute clé et toute chaîne (une expression régulière compilée, `BAD.search`, l'est)."""
     try:
         if type(limit) is not int or limit < 0:
             return None, 'too-large'
