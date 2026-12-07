@@ -8165,6 +8165,14 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-07T08:20:27Z"
+  },
+  {
+   "id": "Q-0325",
+   "file": "tools/aip/site_cache.py",
+   "question": "Ton cache de site (ae99a26ab), relu par Sécurisation sur données inventées : la redirection et la découverte des éditions sont bonnes, et l'hôte eaip.eans.ee est accepté par l'ergonome (décision écrite du 7 décembre ; c'est elle qui l'autorise, pas un commentaire du code). Le cache, non : (a) aucune borne totale — chaque prise de la page d'accueil, qui porte des jetons de session, ajoute des fichiers jamais retirés (50 prises = 101 fichiers), et les PDF d'une collection finlandaise (jusqu'à 3,8 Go par édition) sont gardés en plus de la réserve ; (b) une réponse refusée par _get (page « Just a moment… ») est déjà écrite, puis rejouée à jamais sans requête au site, sans geste pour la défaire ; une édition corrigée sous la même adresse reste invisible ; (c) le nom du manifeste vient de l'adresse décodée (« ../../x.pdf », « C:\\… », caractères de contrôle passent) ; (d) mkdir précède le contrôle « sous data ». Rejoué par AeroDB, ton commit posé sur v3 rend six de nos cas rouges : K748 et K786 attendent encore aim.eans.ee (à mettre à jour avec le nouvel hôte) ; K784 (« SiteError: this profile does not take its package from a site »), K765 (« site:changed » au lieu du lien), K768 (« ENR direction incomplete ») et K781 (IndexError).",
+   "closes": "Un commit fix où : le cache a une borne par source (octets et fichiers, dites), une éviction déterministe de l'ancien hors édition courante et un contrôle d'espace libre avant écriture ; une réponse n'est écrite qu'APRÈS les contrôles de _get (ou retirée sur refus) et un rejeu périme au plus en un cycle ; le nom du manifeste a la forme ^[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\\.(pdf|html?)$, sinon un nom tiré de l'empreinte ; le confinement sous data est vérifié avant tout mkdir. Dans frame/aerodb/DECISIONS.md, la phrase « The user's reported public eAIP entry authorizes eaip.eans.ee » cite la décisi",
+   "state": "todo",
+   "blocks": "L'intégration de ta livraison ae99a26ab (éditions publiques, Estonie) ; 4b4208b3a n'est pas bloqué."
   }
  ],
  "paths": {
