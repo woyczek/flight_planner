@@ -2964,6 +2964,18 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   debt of SOG-0680 for the manuals' es pages. F407 (Little Navmap moved 0.5 NM east: « 090° », and the rule on the module's own
   functions) and F408 (an invented IVAO feed through a route of the test browser, heading 000 sent while flying east) red on
   a71724c0b.
+- **7 Dec 2026 — the weather of the alternate: never the text of an exception, and a failed read is not « asked »** (the
+  ergonomist; case F409). The user read « ?Weather: not checked — could not be read (Failed to execute 'transaction' on
+  'IDBDatabase': The database connection is closing.) »: `wxFetch` put `e.message` into {why} and into the notification of the
+  gesture. The cause (a closed IndexedDB connection) is fixed by V3 Frame (SOG-0839); what remains here: {why} takes a cause of a
+  closed list (`wxCause`: `offline` or `unreachable` → « source météo injoignable »; the frame's own sentence of an offline
+  device no longer goes in brackets), any other cause the existing sentence without brackets, in four languages from the words
+  of the file; the exception goes to the console and `ctx.readFailure`. `wxMarkAsked` marks the needs before the read (so that
+  the opening does not read twice, SOG-0527 (2)); a failure now unmarks them and notes the hour of the failure: the automatic
+  read tries again after a minute, not after an hour, and never in a loop (a read ends by `wxAutoSoon`). The gesture never went
+  through the marks: it reads at once. F409 wraps the frame's weather store by a route of the test browser (its METAR and TAF
+  throw the user's text, then `{ store: true }` with the browser's text in `cause`); red on origin/v3: the text in brackets.
+  module.js is at its ceiling (11 142 lines): the change was written within it.
 - **7 Dec 2026 — « Sol pas encore lu · Lire le sol », and a busy launcher said as « not now »** (SOG-0841 (2a); the ergonomist's words,
   the relay's lot; AeroDB b8d548e74: `groundStatus` gives `{ state: none, procs: true }` and `{ state: busy, running }`). An aerodrome
   whose procedures are read and whose ground was never tried no longer says « Lisez les procédures… » (they are read) nor nothing: it

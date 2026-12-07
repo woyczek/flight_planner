@@ -15133,6 +15133,68 @@ def f408(c):
     c.check_errors()
 
 
+# F409: the weather store of the frame, wrapped by a route of the TEST browser (the module the frame imports, frame/lib/weather_store.js?v=0):
+# its METAR and TAF throw what window.__wxThrow names — the text the user saw (an IndexedDB connection closing), or the frame's error of an
+# unavailable local store ({ store: true }, the browser's text in `cause`, SOG-0839) — and count the reads. Nothing changes in the product.
+_F409_STORE = """export * from '/frame/lib/weather_store.js?v=real';
+import { weatherStore as real } from '/frame/lib/weather_store.js?v=real';
+const IDB = "Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.";
+export function weatherStore(o) {
+  const w = real(o), boom = () => { window.__wxReads = (window.__wxReads || 0) + 1; const k = window.__wxThrow;
+    if (k === 'store') throw Object.assign(new Error('local store unavailable'), { store: true, cause: new Error(IDB) });
+    if (k) throw new Error(IDB); };
+  return { ...w, metar: async (...a) => { boom(); return w.metar(...a) }, taf: async (...a) => { boom(); return w.taf(...a) } };
+}
+"""
+_F409_PLAIN = {'fr': 'Météo : non vérifiée — lecture impossible.', 'en': 'Weather: not checked — could not be read.',
+               'de': 'Wetter: nicht geprüft — konnte nicht gelesen werden.', 'es': 'Meteorología: no comprobada — no se pudo leer.'}
+_F409_WORDS = ('transaction', 'IDBDatabase', 'connection is closing', 'local store unavailable', 'Failed to execute')
+
+
+@case('F409', 'Flight step, the line of the alternate: a weather read that THROWS says « Météo : non vérifiée — lecture impossible. », '
+      'without brackets and without one word of the exception (an IndexedDB connection closing, or the frame\'s local store unavailable); '
+      'the reading gesture then reads again at once, in the same page, and the weather is judged', 'F', tags=('fuel', 'weather'),
+      designs=('standard',), langs4=True,
+      rule='the ergonomist, 7 Dec 2026 (the user saw « ?Weather: not checked — could not be read (Failed to execute \'transaction\' on '
+      '\'IDBDatabase\': The database connection is closing.) »; the cause is fixed by V3 Frame, SOG-0839): the text of an exception never reaches '
+      'the screen, {why} takes a cause of a closed list only (« source météo injoignable »), any other the sentence without brackets; the '
+      'exception goes to the console and the diagnostic; a FAILED read does not count as asked for the hour. Red before: the exception\'s text '
+      'in brackets. The weather store is wrapped by a route of the test browser; invented aerodrome XQAL')
+def f409(c):
+    import re as _re
+    plain = _F409_PLAIN[c.lang]
+    W = f'{FUEL} [data-altnchk] li[data-crit=wx]'
+    c.context.route(_re.compile(r'/frame/lib/weather_store\.js\?v=0$'),
+                    lambda r: r.fulfill(status=200, content_type='text/javascript', body=_F409_STORE))
+    c.context.add_init_script("window.__wxThrow = 'idb'")
+    _altn_open(c, 2500, 2, 'VFR', 5000)   # the gesture « Lire la météo » is played: it throws
+    said = "() => (document.querySelector('" + W + "')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')"
+    c.until(f"({said})().includes({json.dumps(norm(plain))})", timeout=25000, what='the failed read said by the sentence without brackets '
+            '(red before: the text of the exception in brackets)')
+    screen = "() => [document.querySelector('[data-module=fuel]')?.textContent || '', document.querySelector('#fNotes')?.textContent || ''].join(' ')"
+    for kind in ('idb', 'store'):
+        if kind == 'store':   # the frame's error of an unavailable local store: { store: true }, the browser's text in `cause`
+            c.js("() => { window.__wxThrow = 'store'; window.__r0 = window.__wxReads || 0; return true }")
+            c.js(f"document.querySelector('{FUEL} [data-do=wx]').click()")
+            c.until("() => (window.__wxReads || 0) > window.__r0", timeout=10000, what='the gesture reads again at once after a failure')
+            c.until(f"({said})().includes({json.dumps(norm(plain))})", timeout=15000, what='{ store: true }: the sentence without brackets')
+        txt = norm(c.js(said))
+        c.ok(norm(plain) in txt and norm(plain)[:-1] + ' (' not in txt, txt, f'{kind}: the sentence ends with its full stop, no cause in brackets')
+        shown = c.js(screen)
+        c.eq([w for w in _F409_WORDS if w in shown], [], f'{kind}: not one word of the exception on the screen (the line, the notes)', what=kind)
+        if kind == 'idb':
+            c.js(f"document.querySelector('{FUEL} [data-altnchk] details[data-altnfold]').open = true")
+            c.js(_F281_NOTES_OFF)
+            c.js(f"document.querySelector('{FUEL} [data-altnchk]').scrollIntoView({{block: 'center'}})")
+            c.shot(f'F409_{c.design}_{c.width}_{c.lang}_failed.png')
+    # the source answers again: the gesture reads at once, in the same page, and the weather of the alternate is judged
+    c.js("() => { window.__wxThrow = null; window.__r0 = window.__wxReads || 0; return true }")
+    c.js(f"document.querySelector('{FUEL} [data-do=wx]').click()")
+    c.until(f"document.querySelector('{W}')?.dataset.state === 'ok'", timeout=25000, what='a read again in the same page: the weather judged')
+    c.ok(c.js("() => (window.__wxReads || 0) > window.__r0"), 'no read', 'the store was asked again (a failed read did not count as asked)')
+    c.check_errors()
+
+
 # SOG-0841 (2a): the arrival's procedures read, its ground never tried (groundStatus { state: none, procs: true }); fetchGround records the
 # number of its arguments (a gesture passes one: never the internal « sans geste » flag) and leaves the launcher busy with another job
 _F413_INIT = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {

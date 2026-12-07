@@ -662,6 +662,13 @@ No field, import, preview or removal here (F79).
   and keeps no copy of its own (an old `cache/fuel/weather.json` is removed from the device once). The TAF is read only when the
   flight has a date, for the departure, arrival, alternate and the stations that have a METAR; without a launcher or a weather key
   the card says « TAF unavailable » and the METAR answers. The card says the source (F80 METAR bench; the layer: frame cases).
+- **A read that fails** (the ergonomist, 7 Dec 2026; F409): the alternate's weather criterion says « Météo : non vérifiée — lecture
+  impossible ({why}) » with a cause of a CLOSED list only (`wxCause`: today « source météo injoignable », for a source that does not
+  answer, the frame's `offline` or `unreachable`); any other error — the frame's unavailable local store (`store: true`) included —
+  says « Météo : non vérifiée — lecture impossible. » (`wxFailedPlain`). The text of the exception never reaches the screen, neither
+  the line nor the notification of the gesture: it goes to the console and to the diagnostic (`ctx.readFailure`). A failed read does
+  not count as asked for the hour (`wxUnmark`): the gesture « Lire la météo » reads again at once; the automatic read waits one
+  minute after a failure (`WX_RETRY_MS`, never in a loop).
 - **Stations**: the departure, the aerodromes of the route's corridor, the arrival and the alternate. **Corridor**: aerodb
   `aerodromes({ bbox, lite: true })` of each leg's box widened by the radius of the quote settings (`wxRadiusNm`, default 10 NM, 0 to
   50), kept within that radius of the route (projection on the nearest leg), departure and arrival excluded, sorted by distance
