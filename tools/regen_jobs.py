@@ -13,6 +13,7 @@ Routes (tools/launch.py, ce poste seulement : refusées à un appareil du résea
 POST /__setup/regen/job { set, verb, args } → { job }, GET /__setup/regen/job[?id=], POST /__setup/regen/job/cancel { id }.
 """
 import collections
+import contextlib
 import hmac
 import importlib.util
 import json
@@ -133,6 +134,74 @@ PUT_ZONE = re.compile(r'[a-z0-9_-]{1,32}')
 PUT_MAX = 64 * 1024 * 1024  # octets, tous les fichiers d'un envoi
 
 
+class Cancelled(Exception):
+    """Le travail cède (ou son attente est interrompue) AVANT d'écrire : le verbe rend { ok: False, reason: 'cancelled' } et n'a rien laissé."""
+
+
+HELPER_KEEP_S = 120      # une réponse arrivée après le départ du travail est gardée en mémoire ce temps-là, pour la même demande (la reprise la reprend au lieu de redemander)
+_HELPERS = {}      # verbe → { tag, done, result, error, at } : UN fil d'aide par verbe, jamais deux (Sécurisation : cinq cessions ne font pas cinq requêtes ni 5 × MAX_BYTES en mémoire)
+_HELPERS_LOCK = threading.Lock()
+
+
+def helper_call(job, key, tag, fn, step=0.1):
+    """SOG-0841 (lot 2) : `fn` (la LECTURE réseau d'un verbe, en mémoire, sans écriture ni verrou) court dans un fil d'aide (daemon, borné par le délai de la lecture) pendant que le travail attend par pas de `step` en regardant l'arrêt ;
+    une cession le rend aussitôt (`Cancelled`) et le fil, qui n'écrit rien, finit seul : sa réponse tardive reste en mémoire HELPER_KEEP_S pour la MÊME demande (même `tag`). Un fil encore vivant pour une AUTRE demande du verbe est attendu, pas doublé."""
+    if job._cancel.is_set():      # Sécurisation : l'arrêt est déjà posé (une cession pendant la pause entre deux essais) : AUCUNE requête ne part, le délai du serveur n'est jamais sauté
+        raise Cancelled('yielded before the request')
+    while True:
+        with _HELPERS_LOCK:
+            h = _HELPERS.get(key)
+            if h is not None and h['done'].is_set() and (h['tag'] != tag or time.monotonic() - h['at'] > HELPER_KEEP_S):
+                _HELPERS.pop(key, None)      # finie, d'une autre demande ou trop vieille : oubliée
+                h = None
+            if h is None:
+                h = {'tag': tag, 'done': threading.Event(), 'result': None, 'error': None, 'at': 0.0}
+
+                def body(h=h):
+                    try:
+                        h['result'] = fn()
+                    except BaseException as e:      # la lecture échoue : l'erreur est rendue à qui attend
+                        h['error'] = e
+                    finally:
+                        h['at'] = time.monotonic()
+                        h['done'].set()
+                _HELPERS[key] = h
+                threading.Thread(target=body, name=f'helper-{key}', daemon=True).start()
+                break
+            if h['tag'] == tag:      # la même demande : on prend ce fil (ou sa réponse déjà là)
+                break
+        if job._cancel.is_set():      # un autre fil du verbe vit encore : attendu, jamais doublé
+            raise Cancelled('yielded while waiting for the previous request')
+        h['done'].wait(step)
+        job.beat()
+    while not h['done'].wait(step):
+        job.beat()
+        if job._cancel.is_set():
+            raise Cancelled('yielded during the request')
+    with _HELPERS_LOCK:
+        if _HELPERS.get(key) is h:
+            _HELPERS.pop(key, None)      # la réponse est prise une seule fois
+    if h['error'] is not None:
+        raise h['error']
+    return h['result']
+
+
+def helper_purge():
+    """Oublie les réponses gardées plus de HELPER_KEEP_S (une demande qui a renoncé ne les reprendra jamais) ; rend le nombre de fils ou de réponses encore tenus. Appelée par la boucle de reprise, qui tourne tant qu'il en reste."""
+    now = time.monotonic()
+    with _HELPERS_LOCK:
+        for k, h in list(_HELPERS.items()):
+            if h['done'].is_set() and now - h['at'] > HELPER_KEEP_S:
+                _HELPERS.pop(k, None)
+        return len(_HELPERS)
+
+
+def shielded(job):
+    """Le bouclier du travail (Job.shield), ou un bloc sans effet pour un travail qui n'en a pas (les essais, les verbes appelés hors du lanceur)."""
+    f = getattr(job, 'shield', None)
+    return f() if f else contextlib.nullcontext()
+
+
 class Job:
     """Un travail : son état lisible par la page, ses aides (étape, journal), l'annulation demandée, et la sortie des zones
     rendue par une page sans fenêtre (token, put, take)."""
@@ -155,7 +224,12 @@ class Job:
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
         self.cancel_at = None     # l'heure de la demande d'arrêt, si elle a été faite
-        self.auto = False         # lancé par le lanceur lui-même (le gardien du synoptique), pas par une page : il cède la place (Jobs._yield_auto)
+        self.auto = False         # lancé par le lanceur lui-même (le gardien du synoptique) ou par une page SANS geste du pilote (AUTO_OK) : il cède la place (Jobs._yield_auto)
+        self.resumable = False    # SOG-0841 (lot 2) : un travail de AUTO_OK : cédé à un geste, il est remis en file et repris seul (Jobs.resume_tick) ; le drapeau ne rend préemptible QUE ce travail
+        self.yielded = False      # la place lui a été demandée par un geste (posé avec l'arrêt, sous _sl)
+        self.tries, self.first = 0, None      # les cessions déjà subies par cette demande, et l'heure (horloge monotone) de la première : les bornes de la file
+        self._shield = False      # vrai tant que le travail écrit (shield) : l'arrêt demandé par une cession n'est pas lu, la cession attend
+        self._sl = threading.Lock()   # l'entrée du bouclier et la demande de cession se croisent sous ce verrou : l'une ou l'autre gagne, jamais les deux
         self.polled = time.time() # la dernière fois que la page a demandé où il en est (Jobs.view) : une lecture que plus personne ne suit est arrêtée (Jobs._sweep, SOG-0432)
 
     def offer(self, payload=None):
@@ -222,7 +296,38 @@ class Job:
         del lg[:-LOG_MAX]
 
     def cancelled(self):
-        return self._cancel.is_set()
+        """L'arrêt est demandé ET le travail n'écrit pas : dans un bouclier (shield) l'arrêt n'est pas lu, les écritures vont à leur terme."""
+        return self._cancel.is_set() and not self._shield
+
+    @property
+    def shielded(self):
+        return self._shield
+
+    @contextlib.contextmanager
+    def shield(self):
+        """SOG-0841 (lot 2, Sécurisation) : les ÉCRITURES du verbe (les fichiers, l'index, le commit) tiennent dans ce bloc : une cession (Jobs._yield_auto) ne les coupe pas, elle attend leur fin (20 s au plus). Non imbriquable ; la sortie est dans
+        un `finally` (jamais « tenu » après une exception). Entrée : un dernier test de la cession, et `Cancelled` SANS rien écrire si la place a déjà été demandée. Un arrêt du pilote ne refuse pas l'entrée (comme avant)."""
+        with self._sl:
+            if self._shield:
+                raise RuntimeError('shield: not nestable')
+            if self.yielded:
+                raise Cancelled('yielded before the writes')
+            self._shield = True
+        try:
+            yield
+        finally:
+            with self._sl:
+                self._shield = False
+
+    def pause(self, seconds):
+        """Une attente (le délai d'un nouvel essai) que l'arrêt interrompt : elle rend la main dès qu'il est demandé."""
+        self._cancel.wait(seconds)
+        self.beat()
+
+    def wait_for(self, fn, key, tag, step=0.1):
+        """Le travail attend, par pas de 0,1 s, la réponse de `fn` (une LECTURE réseau, en mémoire : aucune écriture, aucun verrou) qui court dans un fil d'aide ; l'arrêt demandé (une cession) la rend aussitôt : `Cancelled`.
+        Voir helper_call : au plus UN fil d'aide vivant par verbe."""
+        return helper_call(self, key, tag, fn, step)
 
     def view(self):
         return {**self.data, 'log': list(self.data['log'])}
@@ -256,6 +361,32 @@ PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base'
             ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
 BACKGROUND = {('ground', 'fetch')}
+# SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote
+# était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
+# La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
+# la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
+AUTO_OK = {('ground', 'fetch'), ('base', 'update')}
+AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
+
+
+def auto_allowed(key, a):
+    """Vrai si ce verbe, avec ces arguments NORMALISÉS, peut être lancé `auto` : ground/fetch (pas à blanc), ou base/update de la zone nat seule, sans source personnelle, avec téléchargement."""
+    if not isinstance(a, dict):
+        return False
+    if key == ('ground', 'fetch'):
+        return a.get('dry') is False
+    if key == ('base', 'update'):
+        return a == AUTO_NAT
+    return False
+
+
+RESUME_MAX = 8                 # demandes cédées gardées en file (la plus ancienne s'en va, dite « gaveUp »)
+RESUME_TRIES = 5               # cessions supportées par une demande ; la sixième : abandon
+RESUME_TTL_S = 900             # horloge monotone : une demande cédée il y a plus de quinze minutes n'est plus reprise
+RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0}      # silence exigé après le dernier départ ou la dernière fin de travail : une rafale de gestes n'est pas interrompue de nouveau ; ground/fetch : 10 s (Overpass, Sécurisation)
+OVERPASS_GAP_S = 10.0          # jamais deux requêtes d'Overpass parties à moins de 10 s l'une de l'autre, même cédées et reprises à la chaîne : le plancher de 30 s (MIN_GAP) ne s'applique pas à une reprise, c'est la seule borne de débit
+YIELD_WAIT_S, YIELD_SHIELD_WAIT_S = 8, 20      # l'attente d'une cession (le geste reçoit « occupé » au-delà, comme avant) ; 20 s tant que le travail écrit (bouclier)
+CEDED_KEPT = 32                # les cessions dont la page peut encore demander des nouvelles (view)
 SIDE = {('route', 'compute'), ('route', 'levels')}      # SOG-0529 : route/levels lit comme route/compute (relecture de Sécurisation : ni « dernier travail qui a écrit », ni 409 à côté de ground/fetch)
 
 
@@ -287,7 +418,7 @@ class Jobs:
     """Un travail à la fois ; REGISTRY : (jeu, verbe) → (fonction(job, args, ctx) → résultat, contrôle(args) → args | None) ;
     MIN_GAP : délai minimal entre deux départs d'un verbe (refus 'too-soon', 429, avec `wait` en secondes)."""
 
-    def __init__(self, registry, ctx=None, min_gap=None, store=None, quiet_s=None, stale_s=None, read_orphan_s=None, read_grace_s=None):
+    def __init__(self, registry, ctx=None, min_gap=None, store=None, quiet_s=None, stale_s=None, read_orphan_s=None, read_grace_s=None, clock=None, resume_quiet_s=None, auto_resume=True, yield_wait_s=None, shield_wait_s=None):
         self.quiet_s = QUIET_S if quiet_s is None else quiet_s      # sans signe de vie depuis tant de secondes : « silencieux »
         self.stale_s = STALE_S if stale_s is None else stale_s      # depuis tant de secondes : « ne répond plus » (libérable)
         self.read_orphan_s = READ_ORPHAN_S if read_orphan_s is None else read_orphan_s    # une lecture que la page n'interroge plus depuis tant de secondes : arrêtée
@@ -306,6 +437,16 @@ class Jobs:
         self.work = None  # la vue du dernier travail qui n'est pas une simple lecture (une construction, une reprise…) : un base/status juste après ne l'écrase pas
         self.held = ''  # raison d'une suspension des départs (la mise à jour de la suite) ; vide : les travaux partent
         self.reads = collections.OrderedDict()  # SOG-0384 : les dernières lectures parallèles (PARALLEL), par identifiant : view et cancel les trouvent ; au plus READS_KEPT
+        self.clock = clock or time.monotonic      # SOG-0841 (lot 2) : horloge MONOTONE des bornes de la file de reprise (les essais en passent une simulée)
+        self.resume_quiet = dict(RESUME_QUIET_S if resume_quiet_s is None else resume_quiet_s)
+        self.auto_resume = auto_resume      # faux : les essais appellent resume_tick à la main
+        self.yield_wait_s = YIELD_WAIT_S if yield_wait_s is None else yield_wait_s
+        self.shield_wait_s = YIELD_SHIELD_WAIT_S if shield_wait_s is None else shield_wait_s
+        self.queue = []      # les demandes cédées à un geste, à reprendre : { key, args, author, tries, born, origin } ; au plus RESUME_MAX, une par (verbe, arguments) ; perdue à l'arrêt du lanceur
+        self.ceded = collections.OrderedDict()      # identifiant du travail cédé → { queued, resumedAs?, gaveUp? } : ce que la page qui le suivait lit (view) pour aller au travail repris
+        self.activity = self.clock()      # le dernier départ ou la dernière fin d'un travail (la fenêtre de silence de la reprise)
+        self.net_last = {}      # verbe → heure (horloge monotone) du dernier départ d'un travail qui demande au réseau d'Overpass (OVERPASS_GAP_S)
+        self._resumer = None
         self._load()
 
     def _load(self):
@@ -392,8 +533,10 @@ class Jobs:
                 job.data['state'] = 'error'
                 job.data['ended'] = job.data['ended'] or int(time.time())
 
-    def start(self, set_, verb, args, author='', auto=False):
-        """auto : le travail est lancé par le lanceur LUI-MÊME (le gardien du synoptique, tools/weather_keep.py), jamais par une page : il cède la place à tout geste qui n'est pas une lecture à côté (SOG-0525 (3))."""
+    def start(self, set_, verb, args, author='', auto=False, page_auto=False, _resume=None):
+        """auto : le travail est lancé par le lanceur LUI-MÊME (le gardien du synoptique, tools/weather_keep.py) : il cède la place à tout geste qui n'est pas une lecture à côté (SOG-0525 (3)).
+        page_auto : la page a posé `auto: true` (le booléen, POST de regen/job) : pris en compte SEULEMENT pour AUTO_OK sur ses arguments normalisés (auto_allowed), sinon ignoré en silence ; le travail cède alors la place ET est repris seul
+        (SOG-0841, lot 2). _resume : une entrée de la file (jamais un champ du POST) : la même demande relancée par resume_tick, par CE chemin (contrôle, garde, voies) ; seul le plancher MIN_GAP n'est pas opposé."""
         key = (str(set_ or ''), str(verb or ''))
         author = author if isinstance(author, str) and TRIGRAM.fullmatch(author) else ''
         if key not in self.registry:
@@ -419,8 +562,9 @@ class Jobs:
                 return {'ok': False, 'status': 409, 'reason': held, 'message': f'no job starts now ({held})'}
             if running:      # une lecture pure à côté du travail qui tient la place (ou d'une autre lecture qui la tient) : jamais refusée. Seule, elle se comporte comme avant (le dernier travail, le fichier du dernier travail)
                 return self._start_read(key, fn, a, author)
-        if key != ('weather', 'world'):
-            self._yield_auto()
+        resumable = bool(page_auto is True or _resume) and auto_allowed(key, a)      # jugé sur les arguments normalisés, après la garde
+        if key != ('weather', 'world') and not (auto or resumable):      # un travail lancé sans geste ne fait jamais céder un autre : il reçoit « occupé » (la page le prend pour « pas maintenant »)
+            self._yield_auto(key)
         with self.lock:
             if self.held:
                 return {'ok': False, 'status': 409, 'reason': self.held, 'message': f'no job starts now ({self.held})'}
@@ -432,14 +576,24 @@ class Jobs:
                     return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': self.cur.id, 'running': self._summary(self.cur)}
             free = _gap_free(key, a)      # SOG-0666 : la lecture de l'état (sans réseau) ne compte pas dans l'attente et n'y est pas soumise
             gap, now = None if free else self.min_gap.get(key), time.time()
-            if gap and key in self.last and now - self.last[key] < gap:
+            if gap and key in self.last and now - self.last[key] < gap and not (_resume and resumable):
                 wait = max(1, int(gap - (now - self.last[key]) + 0.999))
                 return {'ok': False, 'status': 429, 'reason': 'too-soon', 'wait': wait, 'message': f'too soon: wait {wait} s'}
             prev = self.last.get(key)
             if not free:
                 self.last[key] = now
             job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author)
-            job.auto = bool(auto)
+            job.auto = bool(auto) or resumable
+            job.resumable = resumable
+            if _resume and resumable:
+                job.tries, job.first = _resume['tries'], _resume['born']
+                job.data['resumedFrom'] = _resume['origin']
+                self._settle(_resume['origin'], queued=False, resumedAs=job.id)
+            elif resumable:
+                self._absorb(key, a, job.id)      # la même demande attendait en file : ce travail la remplit
+            self.activity = self.clock()
+            if key == ('ground', 'fetch'):
+                self.net_last[key] = self.clock()
             job.gap = None if free else (key, prev, now)      # le départ rendu si le travail dit qu'il n'a pas atteint le réseau (_run)
             if side:
                 self.side = job
@@ -450,26 +604,44 @@ class Jobs:
         job.thread.start()
         return {'ok': True, 'job': job.id}
 
-    def _yield_auto(self):
+    def _yield_auto(self, key=None):
         """SOG-0525 (3) : le travail courant a été lancé par le lanceur lui-même (le synoptique monde, jusqu'à deux minutes) : un geste de la page ne reçoit JAMAIS « occupé » à cause de lui. Il est arrêté (ses échéances déjà lues sont gardées et reprises, SOG-0429) et la place revient ; au plus huit secondes d'attente, au-delà le refus habituel. Les lectures pures (PARALLEL) ne passent pas par ici : elles partent à côté sans l'arrêter."""
         with self.lock:
             cur = self.cur
         if cur is None or not getattr(cur, 'auto', False) or cur.data['state'] != 'running':
             return
-        cur._cancel.set()
+        if key in SIDE and (cur.data.get('set'), cur.data.get('verb')) in BACKGROUND:
+            return      # SOG-0841 : un calcul de route court à côté d'une lecture du sol (SOG-0206) : il ne la fait pas céder
+        with cur._sl:      # la demande de cession et l'entrée du bouclier se croisent ici : l'une ou l'autre gagne
+            cur.yielded = True
+            cur._cancel.set()
         cur.cancel_at = cur.cancel_at or time.time()
-        end = time.time() + 8
-        while cur.data['state'] == 'running' and time.time() < end:
+        t0 = time.time()
+        end = t0 + self.yield_wait_s
+        while cur.data['state'] == 'running':
+            if cur.shielded:      # le travail écrit : on attend la fin de ses écritures, plus longtemps, jamais sans borne
+                end = max(end, t0 + self.shield_wait_s)
+            if time.time() >= end:
+                break
             time.sleep(0.05)
 
     def _run(self, job, fn, a):
         try:
             try:
-                res = fn(job, a, self.ctx)
+                try:
+                    res = fn(job, a, self.ctx)
+                except Cancelled:      # SOG-0841 : cédé avant la première écriture
+                    res = {'ok': False, 'reason': 'cancelled'}
                 if job.released:       # libéré (Jobs.release_job) pendant qu'il tournait : ce qu'il rend maintenant est perdu
                     return
-                job.data['state'] = 'cancelled' if job.cancelled() else 'done'
-                job.data['result'] = res
+                gave_way = job.yielded and job.resumable
+                if gave_way and not (isinstance(res, dict) and res.get('ok') is True):
+                    # cédé à un geste : ni un échec, ni un arrêt du pilote, ni une entrée du journal ; la demande est remise en file (_queue_yielded)
+                    job.data['state'], job.data['yielded'] = 'cancelled', True
+                    job.data['result'] = {'ok': False, 'reason': 'yielded'}
+                else:      # un travail qui a fini ses écritures finit « done », même si la place lui était demandée
+                    job.data['state'] = 'done' if gave_way else 'cancelled' if job.cancelled() else 'done'
+                    job.data['result'] = res
             except Exception as e:  # le travail s'arrête, le lanceur continue : l'erreur est dite à la page, nettoyée
                 if job.released:
                     return
@@ -487,8 +659,91 @@ class Jobs:
                 job.data['state'] = 'error'
                 job.data['ended'] = job.data['ended'] or int(time.time())
         with self.lock:
+            self.activity = self.clock()
             self._save()
-        self._remember(job)
+        if job.data.get('yielded'):
+            self._queue_yielded(job)
+        else:
+            self._remember(job)
+        self._kick()
+
+    # ------------------------------------------------------------------------------------------------------------------- SOG-0841 (lot 2) : la file de reprise
+    def _settle(self, origin, **kw):
+        """Sous le verrou : ce que la page qui suivait le travail `origin` lit ensuite (view) : { queued, resumedAs?, gaveUp? }."""
+        e = self.ceded.pop(origin, {})
+        e.update(kw)
+        self.ceded[origin] = e
+        while len(self.ceded) > CEDED_KEPT:
+            self.ceded.popitem(last=False)
+
+    def _absorb(self, key, a, new_id):
+        """Sous le verrou : un travail de la même demande part (la page a redemandé, ou le pilote a relancé) : l'entrée de la file, s'il y en a une, est remplie par lui ; qui la suivait suit le nouveau travail."""
+        for e in [e for e in self.queue if e['key'] == key and e['args'] == a]:
+            self.queue.remove(e)
+            self._settle(e['origin'], queued=False, resumedAs=new_id)
+
+    def _queue_yielded(self, job):
+        """Un travail cédé à un geste est remis en file (bornes : RESUME_MAX entrées, RESUME_TRIES cessions, RESUME_TTL_S) ; au-delà, abandon dit (`gaveUp`) : la page reçoit « occupé », jamais un échec."""
+        key, a, now = (job.data['set'], job.data['verb']), job.data['args'], self.clock()
+        with self.lock:
+            tries, born = job.tries + 1, job.first if job.first is not None else now
+            for e in [e for e in self.queue if e['key'] == key and e['args'] == a]:      # une entrée par (verbe, arguments) : rafraîchie, jamais doublée
+                self.queue.remove(e)
+                tries, born = max(tries, e['tries']), min(born, e['born'])
+                self._settle(e['origin'], queued=False, resumedAs=job.id)
+            if tries > RESUME_TRIES or now - born >= RESUME_TTL_S:
+                self._settle(job.id, queued=False, gaveUp=True)
+                return
+            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id})
+            self._settle(job.id, queued=True)
+            while len(self.queue) > RESUME_MAX:
+                self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
+
+    def resume_tick(self):
+        """Une passe de la reprise : rend l'identifiant du travail repris, ou None. Les entrées expirées partent (gaveUp). Rien ne part tant que la place est prise, qu'une suspension est posée, ou que le silence exigé (resume_quiet, par verbe) depuis le dernier
+        départ ou la dernière fin n'est pas passé ; ground/fetch attend de plus OVERPASS_GAP_S depuis la dernière requête. La demande repart par start() : contrôle des arguments, garde de l'usage personnel, voies ; une entrée dont le contrôle échoue est jetée SANS être lancée."""
+        now = self.clock()
+        with self.lock:
+            for e in [e for e in self.queue if now - e['born'] >= RESUME_TTL_S]:
+                self.queue.remove(e)
+                self._settle(e['origin'], queued=False, gaveUp=True)
+            if not self.queue or self.held or any(j and j.data['state'] == 'running' for j in (self.cur, self.side)):
+                return None
+            e = next((c for c in self.queue if now - self.activity >= self.resume_quiet.get(c['key'], 3.0)
+                      and (c['key'] != ('ground', 'fetch') or now - self.net_last.get(c['key'], -1e9) >= OVERPASS_GAP_S)), None)
+            if e is None:
+                return None
+            self.queue.remove(e)
+        r = self.start(e['key'][0], e['key'][1], e['args'], author=e['author'], auto=True, page_auto=True, _resume=e)
+        with self.lock:
+            if r.get('ok'):
+                return r['job']
+            if r.get('status') in (409, 429):      # la place est reprise ou la suspension posée entre-temps : l'entrée reste, en tête
+                self.queue.insert(0, e)
+            else:      # le contrôle des arguments échoue (400) : jetée sans être lancée
+                self._settle(e['origin'], queued=False, gaveUp=True)
+        return None
+
+    def _kick(self):
+        """Un seul fil de reprise, vivant tant que la file n'est pas vide (il se retire sous le verrou, une entrée qui arrive ensuite en relance un)."""
+        with self.lock:
+            if not self.auto_resume or not self.queue or (self._resumer and self._resumer.is_alive()):
+                return
+            self._resumer = threading.Thread(target=self._resume_loop, name='launcher-resume', daemon=True)
+            self._resumer.start()
+
+    def _resume_loop(self):
+        while True:
+            time.sleep(0.5)
+            try:
+                self.resume_tick()
+            except Exception:      # la reprise ne fait jamais tomber le lanceur
+                pass
+            kept = helper_purge()      # une réponse gardée pour une demande qui a renoncé est libérée au bout de HELPER_KEEP_S, pas au prochain appel du verbe
+            with self.lock:
+                if not self.queue and not kept:
+                    self._resumer = None
+                    return
 
     LAST_VERBS = {('base', 'pickup'), ('base', 'fetch'), ('base', 'build'), ('base', 'update'), ('base', 'ead-update'), ('weather', 'world')}
     LAST_LIST, LAST_TEXT, LAST_DEPTH = 50, 300, 6
@@ -600,11 +855,20 @@ class Jobs:
                 return {**r.view(), **(self.vitals(r) if r.data['state'] == 'running' else {})}
             if s and s.id == id_ and not (v and v.get('id') == id_):
                 return {**s.view(), **(self.vitals(s) if s.data['state'] == 'running' else {})}
+            with self.lock:
+                c = self.ceded.get(id_)
+            if c is not None:      # SOG-0841 (lot 2) : un travail cédé à un geste : la page qui le suivait lit où en est sa demande (en file, reprise comme tel travail, abandonnée), même quand d'autres travaux ont pris la place
+                return {**(v if v and v.get('id') == id_ else {'id': id_, 'state': 'cancelled', 'yielded': True, 'result': {'ok': False, 'reason': 'yielded'}}), **c}
             return v if v and v.get('id') == id_ else {'ok': False, 'status': 410, 'message': 'no such job'}
         return {'job': v}
 
     def cancel(self, id_):
         with self.lock:
+            queued = next((e for e in self.queue if e['origin'] == id_), None)
+            if queued is not None:      # SOG-0841 : le pilote (ou la page qui part) retire sa demande cédée de la file ; seulement l'entrée dont CET identifiant est l'origine, jamais un autre travail
+                self.queue.remove(queued)
+                self._settle(id_, queued=False, gaveUp=True)
+                return {'ok': True, 'job': id_, 'dropped': True}
             j = self.cur
             if self.side and self.side.id == id_:
                 j = self.side

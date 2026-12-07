@@ -1713,7 +1713,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         elif path.endswith('/release'):       # SOG-0245 : un travail qui ne répond plus (Jobs.release_job : le lanceur vérifie, arrête ses processus, libère la place)
             v = regen().release_job(str(a.get('id') or '')[:40])
         else:
-            v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '')
+            v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '', page_auto=a.get('auto') is True)      # `auto: true` (le booléen, ce corps seulement) : la liste fermée AUTO_OK, ignoré ailleurs (SOG-0841, tools/regen_jobs.py)
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
     @route('GET', '/__setup/personal', public='poste')
