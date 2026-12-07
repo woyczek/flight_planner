@@ -657,7 +657,10 @@ def aip_site(data, source, today=None, get=None):
             seen['name'] = max(names)
         return bool(names) and not transport.needs_revalidation(edition)
     try:
-        transport = site_cache.cached_get(data, source, get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        try:
+            transport = site_cache.cached_get(data, source, get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        except (OSError, ValueError):
+            return [], [failure(f'{label} : le cache local refuse la prise ; rien n’a été téléchargé ni installé')]
         got = site_fetch.acquire(profile, transport, day, held)
     except site_fetch.SiteError as e:
         return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]
@@ -703,7 +706,10 @@ def fintraffic(data, today=None, get=None):
     if data_sync.merge_pending(data):
         return [], [f'{label} : une fusion interrompue attend dans data/ : rien n\'est pris']
     try:
-        transport = site_cache.cached_get(data, 'fintraffic', get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        try:
+            transport = site_cache.cached_get(data, 'fintraffic', get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        except (OSError, ValueError):
+            return [], [failure(f'{label} : le cache local refuse la prise ; rien n’a été téléchargé ni installé')]
         got = site_collection.take(profile, data, transport, today)
     except site_fetch.SiteError as e:
         return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]

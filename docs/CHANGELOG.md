@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `aero_fetch`: report a local-cache refusal when construction raises OSError or ValueError, for both ordinary site and Finnish collection providers. Keep link/junction/quota refusals, make no publisher request and preserve installed data.
+
 ### V3
 - **Fuel: the weather of the alternate never shows the text of an error** (Fuel, case F409) — a read that fails says « Météo : non vérifiée — lecture impossible. », or « (source météo injoignable) » when the source does not answer, never the browser's message (the user saw an IndexedDB text); the detail goes to the console and the diagnostic; a failed read is tried again a minute later instead of an hour, and « Lire la météo » reads again at once.
 - **Aircraft sheet: searching « DASH » now brings out DH8D, and the whole DHC-8 family** (AeroDB, case K1466; the user, in recette) — the search of the ICAO sheets found a type by its designator, an alias or a name of use, or a word of its model: DH8D (model « DHC-8-400 », alias « Q400 ») had none that starts with « DASH », and a text typed in two words (« DASH 8 ») never matched a model written « Dash 8Q ». The four sheets DH8A to DH8D now have the names of use of their family (« Dash 8 » and « DHC-8 », the names of the manufacturer) and the words typed apart are joined as the text is, so « DASH », « Dash 8 » and « DHC 8 300 » find them.
