@@ -60,7 +60,7 @@ class ControlVolumes(unittest.TestCase):
         text=''.join(volume(i)+boundary(i) for i in range(1,1001));self.assertEqual(len(self.read(text)['volumes']),1000)
         with self.assertRaises(ValueError):self.read(text+volume(1001))
     def test_actual_2000_boundaries_and_one_more(self):
-        text=volume()+''.join(boundary(boundary_id=i+1) for i in range(2000));self.assertEqual(self.read(text)['stats']['boundaries'],2000)
+        text=volume()+''.join(boundary(boundary_id=i+1) for i in range(2000));self.assertEqual(self.read(text)['stats']['boundaries'],2000);self.assertEqual(len(self.read(text)['volumes'][0]['boundaries']),2000)
         with self.assertRaises(ValueError):self.read(text+boundary(boundary_id=2001))
     def test_actual_4096_vertices_and_one_more(self):
         text=volume()+boundary(body=vertex()*4096);self.assertEqual(len(self.read(text)['volumes'][0]['boundaries'][0]['vertices']),4096)
@@ -135,8 +135,8 @@ class ControlVolumes(unittest.TestCase):
         for code in ('H24','HJ','HN','HX','HO','NOTAM','TIMSH'):
             v=self.read((volume()+boundary()).replace('<codeWorkHr>HX','<codeWorkHr>'+code))['volumes'][0];self.assertTrue(v['requiresReview']);self.assertIn('activity-unqualified',v['unread'])
         self.assertEqual(self.read((volume()+boundary()).replace('<codeWorkHr>HX','<codeWorkHr>H99'))['rejected'][0]['reason'],'bad-values')
-    def test_second_boundary_is_not_an_implied_multipart_volume(self):
-        d=self.read(volume()+boundary()+boundary(boundary_id=2));self.assertFalse(d['volumes']);self.assertEqual(d['rejected'][0]['reason'],'unsupported-field');self.assertEqual(len(d['rejected'][0]['volume']['boundaries']),2)
+    def test_second_published_boundary_is_kept_without_polygon_union(self):
+        d=self.read(volume()+boundary()+boundary(boundary_id=2));self.assertFalse(d['rejected']);v=d['volumes'][0];self.assertEqual([b['id'] for b in v['boundaries']],['10001','2']);self.assertIn('boundary-partition-unqualified',v['unread']);self.assertTrue(v['requiresReview']);self.assertNotIn('rings',v)
     def test_exact_member_node_preflight_and_one_more(self):
         text=document('<x>'+'<y/>'*(X.MAX_MEMBER_NODES-1)+'</x>');X.scan(text,lambda e:None)
         with patch.object(X.ET,'XMLPullParser',side_effect=AssertionError('tree must not be built')):

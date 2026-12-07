@@ -142,7 +142,6 @@ def read(text):
         pieces=boundaries.get(key,[]);volume['boundaries']=[p for p,error in pieces]
         if metadata_counts[key]>1 or code_counts[volume.get('code')]>1:reason='duplicate-identity'
         elif not pieces:reason=reason or 'missing-boundary'
-        elif len(pieces)>1:reason=reason or 'unsupported-field'
         else:
             for piece,error in pieces:
                 if abd_ids[piece['id']]>1:reason=reason or 'duplicate-identity'
@@ -150,7 +149,9 @@ def read(text):
         if reason:
             if reason not in REASONS:raise ValueError('unexpected control refusal')
             rejected.append({'reason':reason,'volume':volume,'occurrences':selected_sources[key]})
-        else:volumes.append(volume)
+        else:
+            if len(pieces)>1:volume['unread'].append('boundary-partition-unqualified')
+            volumes.append(volume)
     stats['volumes']=len(volumes);stats['rejected']=len(rejected)
     result={'schema':1,'source':{'attributes':attributes,'inputTextSha256':hashlib.sha256(text.encode('utf-8')).hexdigest()},'volumes':volumes,'rejected':rejected,'stats':stats}
     if len(encoded(result))>MAX_OUTPUT_CHARS:raise ValueError('control output bound')
