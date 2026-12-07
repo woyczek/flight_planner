@@ -4933,3 +4933,15 @@ def i77(c):
         c.eq(('iasKt' in r, r['iasKt'], r['gsKt']), (True, None, 140), 'Little Navmap: the field is there and None, whatever else it says', what='lnm')
     finally:
         S._get = saved
+
+@case('I78', 'Every case of the bench has at least one run: a case that is neither static, nor on the phone (390), nor on a wide screen '
+      '(1280) has an empty grid, and run.py leaves it out without a word, even with --all', 'I', static=True,
+      rule='Essais, pass of train 3 (7 Dec 2026): D374 and D375 (phone=False, screens=False) were never run, L250 neither; the relay: '
+      'a static case so that run.py can no longer leave a case out in silence')
+def i78(c):
+    import lib as L
+    reg = L.load_cases()  # every file of CASE_FILES, whatever a replay has imported
+    c.ok(len(reg) > 1000, len(reg), 'the cases of the bench are loaded')
+    empty = sorted(k for k, v in reg.items() if not v.runs())
+    c.eq(empty, [], 'no case without a run (give it phone=True or screens=True, or static=True when it needs no browser)',
+         what='cases with an empty grid')
