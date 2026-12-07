@@ -14,12 +14,13 @@ Un attribut absent est « inconnu », jamais zéro. Rien n'est inventé : pas de
 Bornes (le fichier est déposé par l'utilisateur, jamais de confiance) : fichier ≤ MAX_BYTES ; ≤ MAX_AERODROMES terrains, MAX_CIRCUITS circuits par terrain, MAX_POINTS points par circuit (au-delà : le fichier est REFUSÉ, dit) ; UTF-8 seulement ; aucun DOCTYPE ni ENTITY (une entité se dilate ; refusé par l'analyseur lui-même, pas seulement par une recherche dans les octets) ;
 nombres finis, latitude ±90, longitude ±180 ; noms réduits à `[A-Za-z0-9 _.-]` ; un élément mal formé (un circuit, un point) est ÉCARTÉ et compté dans `warnings`, jamais corrigé.
 Périmé : l'empreinte `sha256` d'un terrain est comparée à celle du PDF que la compilation a lu (`sia/vfr/<OACI>.json`, `source.sha256`) : différente → `obsolete` (ses circuits ne sont PAS rendus), égale → `current`, inconnue d'un côté ou de l'autre → `unchecked`."""
-import json
 import math
 import os
 import re
 import xml.etree.ElementTree as ET
 from xml.parsers import expat
+
+import safe_json  # le lecteur borné des JSON du dépôt de données (SOG-0468) : une seule garde, jamais une exception
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_AERODROMES = 200
@@ -185,14 +186,9 @@ def compiled_sha(data):
     """L'empreinte du PDF que la compilation a lu pour un terrain : `sia/vfr/<OACI>.json`, `source.sha256` ; None sans fichier ou sans empreinte,
     ou si le fichier dépasse MAX_COMPILED_BYTES (lu d'un trait borné, MAX + 1 octets : pas de fenêtre entre la taille et la lecture ; échec fermé)."""
     def get(icao):
-        try:
-            with open(os.path.join(data, 'sia', 'vfr', f'{icao}.json'), 'rb') as f:
-                raw = f.read(MAX_COMPILED_BYTES + 1)
-            if len(raw) > MAX_COMPILED_BYTES:
-                return None
-            s = (json.loads(raw.decode('utf-8')) or {}).get('source')
-        except (OSError, ValueError):
-            return None
+        # SOG-0841 (4) : le lecteur borné du dépôt (safe_json : taille avant et pendant la lecture, jamais d'exception) ; « [1] » (pas un objet) et deux millions de « [ » (trop profond) écartent CE fichier, pas tout le verbe
+        doc, _ = safe_json.read(os.path.join(data, 'sia', 'vfr', f'{icao}.json'), MAX_COMPILED_BYTES)
+        s = doc.get('source') if isinstance(doc, dict) else None
         v = s.get('sha256') if isinstance(s, dict) else None
         return v.lower() if isinstance(v, str) and SHA.fullmatch(v.lower()) else None
     return get

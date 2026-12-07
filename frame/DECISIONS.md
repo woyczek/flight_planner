@@ -3633,3 +3633,9 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   fingerprint is « unknown »). No `getsize` first: reading `MAX + 1` leaves no window between the size and the read. K1463: a file of exactly 2 000 000 bytes is read, one byte more is not.
 - **Not changed (reserve of Sécurisation, for later).** `proc/status` re-reads `_index_of` (≤ 20 MB) for every State and every cycle folder; to be memoised by folder within one call. The note on the seventh read
   (the Map's `vfr/circuits` after the six of Données) and on the 150 s of `proc/lnm` stay in the SPEC.
+
+## 7 December 2026 — SOG-0841 (4): a trapped compiled file is set aside alone, not the whole `vfr/circuits` (case K1464; reserve of Sécurisation on the commit (2))
+
+- **Why.** `vfr_circuits.compiled_sha` caught `(OSError, ValueError)` only. A file of `sia/vfr/` holding `[1]` (valid JSON, not an object) raised `AttributeError` at `.get`; two million `[` raised `RecursionError`.
+  One trapped file made the whole verb `vfr/circuits` fail: the layer of the circuits went mute for every aerodrome.
+- **The fix.** The file is read by `safe_json.read` (the one bounded reader of the data repository, SOG-0468: size checked before and during the read, never an exception, `RecursionError` included): a trapped file gives `None` (no fingerprint) and the next aerodrome is still read. K1464 plays a list, a string and a file of two million `[`, then a neighbour. *(First written with its own `except (…, AttributeError, RecursionError)`; the ratchet K469, which refuses a new own guard around a `json.load` in `tools/`, found it in the full sweep, and the reader of the repository does the same job.)*
