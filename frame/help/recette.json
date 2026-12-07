@@ -7508,7 +7508,10 @@
     "Autre (je colle la phrase ou une capture en commentaire)"
    ],
    "since": "2026-11-27",
-   "state": "todo"
+   "state": "answered",
+   "choice": 3,
+   "text": "je n’en sais rien",
+   "at": "2026-12-07T08:30:13Z"
   },
   {
    "id": "Q-0147",
@@ -7522,77 +7525,10 @@
     "Je ne peux pas refaire le test maintenant"
    ],
    "since": "2026-11-27",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0219",
-   "fiche": "SOG-0699",
-   "app": "pilote",
-   "question": "Dans « Mes signalements », vous avez écrit qu'il manque « drop ». Que doit faire ce geste ?",
-   "context": "Aujourd'hui, un signalement ne peut qu'être repris : aucun geste ne le fait sortir d'une liste. Votre demande est du 14/11 ; la maquette des états de « Mes signalements » attend votre réponse pour ce geste.",
-   "options": [
-    "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
-    "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
-    "Les deux"
-   ],
-   "since": "2026-12-04",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0317",
-   "fiche": "",
-   "app": "",
-   "question": "Liens directs vers les sources (ta demande du 06/12) : six sources n'ont que la page d'accueil de leur site, faute d'adresse connue dans le dépôt (Austro Control, Slovenia Control, avians, météo, CIFP X-Plane, ENR 5.1). Comment trouver leur page directe ?",
-   "context": "Recherche : AeroDB cherche la page directe sur le site de l'éditeur seulement (pas d'annuaire tiers), l'écrit au catalogue, et un cas vérifie que l'hôte du lien est celui de la source ; tu relis les six liens dans la fiche d'un pays. Je donne les adresses : tu colles les six adresses ici ou dans une note, AeroDB les reporte telles quelles. La page d'accueil suffit : rien ne change, la fiche dit « Ouvrez la page d'accueil du site ». Les autres sources ont déjà leur lien direct (commit d47cb237d, en essai).",
-   "options": [
-    "Recherche sur les sites officiels (recommandé)",
-    "Je donne les adresses",
-    "La page d'accueil suffit"
-   ],
-   "since": "2026-12-06",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0319",
-   "fiche": "",
-   "app": "",
-   "question": "Cartes PDF superposées (ta demande du 07/12) : le programme qui prépare le lot de cartes de ton outil de vérification (chart_review.py) n'est ni dans la suite ni en tête de ton clone ; il n'est que sur ton commit du 30/11 (06b321459). Sans lui, la page de suivi des cartes n'a aucun lot à montrer. Qui l'apporte ?",
-   "context": "Ton outil est le seul à caler une carte : la Carte posera ce qu'il a calé, elle ne cale jamais elle-même. « AeroDB le reprend » : il intègre ce fichier tel que tu l'as écrit, avec ses tests, relu par Sécurisation ; aucune session ne le recode.",
-   "options": [
-    "Je le livre moi-même",
-    "AeroDB le reprend de ce commit",
-    "Autre"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0320",
-   "fiche": "",
-   "app": "",
-   "question": "Refaire la page de suivi des cartes (chart-review) ?",
-   "context": "Recommandation de l'ergonome : c'est ton outil, un seul écrivain par fichier ; on ne juge pas une page qu'on n'a pas vue marcher. Aujourd'hui : BUGS reproduit l'échec sur un lanceur d'essai, sans ton poste ; la page reçoit un accès depuis Données › Lecteurs.",
-   "options": [
-    "Non : la réparer et l'alimenter d'abord, décider sur pièces (recommandé)",
-    "Oui, maquette d'abord par une session",
-    "C'est mon outil, je la refais moi-même"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0321",
-   "fiche": "",
-   "app": "",
-   "question": "Carré vide en mer du Nord (ta capture du 07/12) : sur cette capture, les deux couches « voies basses » et « voies hautes » étaient-elles cochées ? Et en les cochant toutes les deux, le carré reste-t-il vide ?",
-   "context": "Piste d'AeroDB, sur le dépôt seulement : pour les Pays-Bas, nous ne lisons que l'ENR 3.2 et l'ENR 4.4 (pas l'ENR 3.1 ni l'ENR 3.3) ; le Danemark et la Belgique, l'ENR 3.2 seule ; l'Allemagne, aucune section ; le Royaume-Uni, tout. Si le carré reste vide avec les deux couches, c'est un manque de lecteur (fiche pour AeroDB) ; s'il se remplit, c'est l'affichage.",
-   "options": [
-    "Les deux cochées, le carré reste vide",
-    "Une seule était cochée ; avec les deux, il se remplit",
-    "Une seule était cochée ; avec les deux, il reste vide"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
+   "state": "answered",
+   "choice": 2,
+   "text": "je n’en sais rien",
+   "at": "2026-12-07T08:30:31Z"
   },
   {
    "id": "Q-0155",
@@ -7920,6 +7856,23 @@
    "at": "2026-12-05T14:52:41Z"
   },
   {
+   "id": "Q-0219",
+   "fiche": "SOG-0699",
+   "app": "pilote",
+   "question": "Dans « Mes signalements », vous avez écrit qu'il manque « drop ». Que doit faire ce geste ?",
+   "context": "Aujourd'hui, un signalement ne peut qu'être repris : aucun geste ne le fait sortir d'une liste. Votre demande est du 14/11 ; la maquette des états de « Mes signalements » attend votre réponse pour ce geste.",
+   "options": [
+    "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
+    "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
+    "Les deux"
+   ],
+   "since": "2026-12-04",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-07T08:24:42Z"
+  },
+  {
    "id": "Q-0220",
    "fiche": "SOG-0826",
    "app": "compagnie",
@@ -7968,6 +7921,74 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-06T11:31:02Z"
+  },
+  {
+   "id": "Q-0317",
+   "fiche": "",
+   "app": "",
+   "question": "Liens directs vers les sources (ta demande du 06/12) : six sources n'ont que la page d'accueil de leur site, faute d'adresse connue dans le dépôt (Austro Control, Slovenia Control, avians, météo, CIFP X-Plane, ENR 5.1). Comment trouver leur page directe ?",
+   "context": "Recherche : AeroDB cherche la page directe sur le site de l'éditeur seulement (pas d'annuaire tiers), l'écrit au catalogue, et un cas vérifie que l'hôte du lien est celui de la source ; tu relis les six liens dans la fiche d'un pays. Je donne les adresses : tu colles les six adresses ici ou dans une note, AeroDB les reporte telles quelles. La page d'accueil suffit : rien ne change, la fiche dit « Ouvrez la page d'accueil du site ». Les autres sources ont déjà leur lien direct (commit d47cb237d, en essai).",
+   "options": [
+    "Recherche sur les sites officiels (recommandé)",
+    "Je donne les adresses",
+    "La page d'accueil suffit"
+   ],
+   "since": "2026-12-06",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T08:24:16Z"
+  },
+  {
+   "id": "Q-0319",
+   "fiche": "",
+   "app": "",
+   "question": "Cartes PDF superposées (ta demande du 07/12) : le programme qui prépare le lot de cartes de ton outil de vérification (chart_review.py) n'est ni dans la suite ni en tête de ton clone ; il n'est que sur ton commit du 30/11 (06b321459). Sans lui, la page de suivi des cartes n'a aucun lot à montrer. Qui l'apporte ?",
+   "context": "Ton outil est le seul à caler une carte : la Carte posera ce qu'il a calé, elle ne cale jamais elle-même. « AeroDB le reprend » : il intègre ce fichier tel que tu l'as écrit, avec ses tests, relu par Sécurisation ; aucune session ne le recode.",
+   "options": [
+    "Je le livre moi-même",
+    "AeroDB le reprend de ce commit",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 2,
+   "text": "AeroDB le reprend, je vais livrer un index. il est possible que cet outil évolue, mais c’est ton périmètre.",
+   "at": "2026-12-07T08:21:27Z"
+  },
+  {
+   "id": "Q-0320",
+   "fiche": "",
+   "app": "",
+   "question": "Refaire la page de suivi des cartes (chart-review) ?",
+   "context": "Recommandation de l'ergonome : c'est ton outil, un seul écrivain par fichier ; on ne juge pas une page qu'on n'a pas vue marcher. Aujourd'hui : BUGS reproduit l'échec sur un lanceur d'essai, sans ton poste ; la page reçoit un accès depuis Données › Lecteurs.",
+   "options": [
+    "Non : la réparer et l'alimenter d'abord, décider sur pièces (recommandé)",
+    "Oui, maquette d'abord par une session",
+    "C'est mon outil, je la refais moi-même"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 0,
+   "text": "cette page fonctionnait avec un lecteur dédié, c’est probabelement la cause de l’échec",
+   "at": "2026-12-07T08:22:24Z"
+  },
+  {
+   "id": "Q-0321",
+   "fiche": "",
+   "app": "",
+   "question": "Carré vide en mer du Nord (ta capture du 07/12) : sur cette capture, les deux couches « voies basses » et « voies hautes » étaient-elles cochées ? Et en les cochant toutes les deux, le carré reste-t-il vide ?",
+   "context": "Piste d'AeroDB, sur le dépôt seulement : pour les Pays-Bas, nous ne lisons que l'ENR 3.2 et l'ENR 4.4 (pas l'ENR 3.1 ni l'ENR 3.3) ; le Danemark et la Belgique, l'ENR 3.2 seule ; l'Allemagne, aucune section ; le Royaume-Uni, tout. Si le carré reste vide avec les deux couches, c'est un manque de lecteur (fiche pour AeroDB) ; s'il se remplit, c'est l'affichage.",
+   "options": [
+    "Les deux cochées, le carré reste vide",
+    "Une seule était cochée ; avec les deux, il se remplit",
+    "Une seule était cochée ; avec les deux, il reste vide"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": null,
+   "text": "Les deux.",
+   "at": "2026-12-07T08:24:04Z"
   }
  ],
  "readers": [
@@ -8082,17 +8103,6 @@
    "at": "2026-12-06T19:24:02Z"
   },
   {
-   "id": "Q-0315",
-   "file": "tools/aip_control_volumes.py",
-   "question": "État du 07/12 après ton fix c53c111db (rejoué par AeroDB sur données inventées ; contre-épreuve de Sécurisation à venir). Tient : un volume à deux ou trois contours publiés est lu sans refus, ses parties gardées dans l'ordre de la source, sans union, avec la marque « boundary-partition-unqualified » ; une partie fautive (FNT, datum ED50, mauvaise référence, champ inconnu, identifiant en double) fait refuser tout le volume ; un volume simple est inchangé ; tes 50 tests passent. Cohérent avec notre lecteur SIA (un anneau par contour, aucun perdu). Rien ne t'est demandé : la ligne se ferme quand Sécurisation aura fait sa contre-épreuve.",
-   "closes": "Un commit fix où un volume à plusieurs contours publiés est lu avec ses pièces, la mémoire et les refus de ce fix restant tenus.",
-   "state": "taken",
-   "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-06T19:24:04Z"
-  },
-  {
    "id": "Q-0316",
    "file": "tools/aip45_routes.py",
    "question": "État du 06/12 après ton fix c1746f02a (Sécurisation : intégrable ; rejeu d'AeroDB). Tient : les copies cumulées sont bornées (60 définitions lourdes refusées en 1,8 s au lieu de 647 Mo lus). Ne tient pas, à corriger AVANT tout appelant : l'amplification par segment est entière (2,3 Go pour 3,6 Mo, comme avant). Ton budget compte les copies, mais route, a et b d'un segment sont les MÊMES objets que la définition, avec leur 'source', et la sortie les écrit une fois par segment, puis n'est mesurée qu'après json.dumps. Correction exacte (Sécurisation) : dans un segment, route, a et b sans 'source' (mid, nom, coordonnées) ; les sources brutes une seule fois, au premier niveau, par mid, ou pas du tout ; la sortie mesurée au fil des segments, refus dès 16 M. Même cause, sans rien d'hostile : au-delà de 3 500 segments ordinaires, le fichier ne se lit plus en entier ; par parties, le temps passe de 16 à 24 s pour 5 000. Non traités, déjà dits : le codeDir publié des Rsu (lu par notre shared/carto/aero_symbols.js) ; ALT et HEI (ton lecteur des volumes les lit maintenant, celui des voies non) ; codeLvl, codeType, codeRnp sans liste fermée (« ZZZ », « 99 » lus) ; « abc », « YARD », « HAT » laissent le segment lu, alors que tes volumes rejettent le volume.",
@@ -8108,8 +8118,11 @@
    "file": "tools/aip45_frontier_paths.py",
    "question": "Ton lecteur des parcours FNT (bc8372e18), rejoué par AeroDB sur données inventées : tes 40 tests passent, la forme standard est lue dans les deux sens, les bornes tiennent (4 096 sommets cités par 2 000 contours : 1,4 s et 73 Mo). Deux formes publiées sont refusées à tort : (a) un contour qui mêle le parcours FNT et un arc CWA ou CCA avec son centre (geoLatArc, geoLongArc) est refusé en entier (« unsupported-field ») ; notre lecteur SIA (shared/sia_base.js) lit ce mélange, une CTR bornée par un arc et la frontière en est un exemple ; (b) une frontière (Gbr) qui porte un txtRmk, champ prévu par AIXM 4.5, est refusée, et avec elle tout contour qui la cite (« invalid-border »). (c) À l'inverse, une forme non standard est lue (Sécurisation, contre-épreuve du 07/12) : l'identifiant de volume cité dans l'Abd est lu avec CODE = ^[ -_]{1,10}$, qui admet espaces, guillemets, « < » et « & », alors que ton lecteur des volumes de contrôle ne lit que ^[A-Z0-9]{2,32}$ ; le type de volume, le nom et le type de frontière n'ont aucune forme imposée. Reprendre exactement la forme du lecteur des volumes (A–Z, 0–9) et refuser le reste. L'ancre exacte sans tolérance (« unmatched-anchor ») reste ton choix, nous ne le remettons pas en cause.",
    "closes": "Un commit fix où un contour qui mêle un parcours FNT et un arc CWA/CCA avec son centre est lu, et où une frontière (Gbr) portant un txtRmk est lue, les bornes et les refus actuels restant tenus, et où l'identifiant de volume a la forme de celle du lecteur des volumes de contrôle (A–Z, 0–9), le reste refusé.",
-   "state": "todo",
-   "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière."
+   "state": "taken",
+   "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T08:20:27Z"
   }
  ],
  "paths": {
