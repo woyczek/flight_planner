@@ -8169,18 +8169,72 @@
   {
    "id": "Q-0325",
    "file": "tools/aip/site_cache.py",
-   "question": "Ton cache de site (ae99a26ab), relu par Sécurisation sur données inventées : la redirection et la découverte des éditions sont bonnes, et l'hôte eaip.eans.ee est accepté par l'ergonome (décision écrite du 7 décembre ; c'est elle qui l'autorise, pas un commentaire du code). Le cache, non : (a) aucune borne totale — chaque prise de la page d'accueil, qui porte des jetons de session, ajoute des fichiers jamais retirés (50 prises = 101 fichiers), et les PDF d'une collection finlandaise (jusqu'à 3,8 Go par édition) sont gardés en plus de la réserve ; (b) une réponse refusée par _get (page « Just a moment… ») est déjà écrite, puis rejouée à jamais sans requête au site, sans geste pour la défaire ; une édition corrigée sous la même adresse reste invisible ; (c) le nom du manifeste vient de l'adresse décodée (« ../../x.pdf », « C:\\… », caractères de contrôle passent) ; (d) mkdir précède le contrôle « sous data ». Rejoué par AeroDB, ton commit posé sur v3 rend six de nos cas rouges : K748 et K786 attendent encore aim.eans.ee (à mettre à jour avec le nouvel hôte) ; K784 (« SiteError: this profile does not take its package from a site »), K765 (« site:changed » au lieu du lien), K768 (« ENR direction incomplete ») et K781 (IndexError).",
-   "closes": "Un commit fix où : le cache a une borne par source (octets et fichiers, dites), une éviction déterministe de l'ancien hors édition courante et un contrôle d'espace libre avant écriture ; une réponse n'est écrite qu'APRÈS les contrôles de _get (ou retirée sur refus) et un rejeu périme au plus en un cycle ; le nom du manifeste a la forme ^[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\\.(pdf|html?)$, sinon un nom tiré de l'empreinte ; le confinement sous data est vérifié avant tout mkdir. Dans frame/aerodb/DECISIONS.md, la phrase « The user's reported public eAIP entry authorizes eaip.eans.ee » cite la décisi",
-   "state": "todo",
-   "blocks": "L'intégration de ta livraison ae99a26ab (éditions publiques, Estonie) ; 4b4208b3a n'est pas bloqué."
+   "question": "Ton cache de site (2697ff687) n'a aucune borne TOTALE : chaque prise de la page d'accueil, qui porte des jetons de session, ajoute des fichiers jamais retirés (50 prises = 101 fichiers), et les PDF d'une collection finlandaise (jusqu'à 3,8 Go par édition) sont gardés en plus de la réserve.",
+   "closes": "Un commit fix où le cache a une borne par source (octets et fichiers, dites), une éviction déterministe de l'ancien hors édition courante, un contrôle d'espace libre avant écriture et des compteurs dans « cache ».",
+   "state": "taken",
+   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T08:47:27Z"
   },
   {
    "id": "Q-0326",
    "file": "tools/aip_chart_index.py",
-   "question": "Ton index des cartes publiées (cdbe53dcf), relu par Sécurisation sur données inventées : le ZIP, les liens de l'atlas (nouvel onglet, aucune requête à l'éditeur) et tes bornes déclarées tiennent. Un point bloque : sous ta borne de 16 Mio, html.parser construit les attributs avant ton refus des 32, et il est quadratique sur d'autres formes. Mesuré : « <a » répété (15 Mo) = 8,7 s et 3 Go ; « href=\" » non fermé = 3,7 s et 1,5 Go ; « < » répété = 23,6 s. L'atlas relit chaque page conservée à chaque construction : une page piégée coûte cela à chaque fois. En plus : une chart_manifest mal formée lève hors de tout try et fait tomber l'atlas ; --out écrit n'importe où ; la branche « .bin » montre comme originaux des objets du cache encore sans borne (Q-0325).",
-   "closes": "Un commit fix où un pré-contrôle LINÉAIRE précède html.parser (nombre de « < » et de « & » sous un seuil réaliste, plus long segment sans « > » de quelques dizaines de Ko), ou une borne MAX_HTML abaissée ; la page la plus coûteuse admise reste sous ~2 s et ~200 Mo, avec un cas au seuil et un octet de plus refusé ; une chart_manifest mal formée est écartée seule (note « chart-manifest-unread ») sans faire tomber l'atlas ; --out de chart_link_catalogue écrit sous data/local ; et la branche « .bin » de l'atlas attend le correctif du cache (Q-0325) ou est retirée avec son test.",
+   "question": "Ton index des cartes publiées (cdbe53dcf) : sous ta borne de 16 Mio, html.parser construit les attributs avant ton refus des 32 et il est quadratique sur d'autres formes. Mesuré : « <a » répété (15 Mo) = 8,7 s et 3 Go ; « href=\" » non fermé = 3,7 s et 1,5 Go ; « < » répété = 23,6 s. L'atlas relit chaque page conservée à chaque construction.",
+   "closes": "Un commit fix où un pré-contrôle LINÉAIRE précède html.parser (nombre de « < » et de « & » sous un seuil réaliste, plus long segment sans « > » de quelques dizaines de Ko), ou une borne MAX_HTML abaissée ; la page la plus coûteuse admise reste sous ~2 s et ~200 Mo, avec un cas au seuil et un octet de plus refusé.",
+   "state": "taken",
+   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf).",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T08:47:29Z"
+  },
+  {
+   "id": "Q-0327",
+   "file": "tools/aip/site_cache.py",
+   "question": "Ton cache de site (2697ff687) écrit une réponse AVANT les contrôles de _get : une page de protection (« Just a moment… ») refusée est ensuite rejouée à jamais, sans requête au site et sans geste pour la défaire ; une édition corrigée sous la même adresse reste invisible.",
+   "closes": "Un commit fix où une réponse n'est écrite qu'après les contrôles de _get (ou retirée sur refus) et où un rejeu périme au plus en un cycle.",
    "state": "todo",
-   "blocks": "L'intégration de l'index des cartes publiées (cdbe53dcf) ; il passe après le correctif du cache (Q-0325)."
+   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
+  },
+  {
+   "id": "Q-0328",
+   "file": "tools/aip/site_cache.py",
+   "question": "Ton cache de site (2697ff687) : le nom du manifeste vient de l'adresse décodée (« ../../x.pdf », « C:\\… », caractères de contrôle passent), et le dossier est créé (mkdir) avant le contrôle « sous data ».",
+   "closes": "Un commit fix où le nom a la forme ^[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\\.(pdf|html?)$, sinon un nom tiré de l'empreinte, jamais joint à un chemin, et où le confinement sous data est vérifié sur le plus proche parent existant avant tout mkdir.",
+   "state": "todo",
+   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
+  },
+  {
+   "id": "Q-0329",
+   "file": "tests (cas de la suite)",
+   "question": "Ta livraison 2697ff687, posée sur v3 et rejouée par AeroDB sans réseau, rend six de nos cas rouges : K748 et K786 attendent encore aim.eans.ee seul (à mettre à jour avec le nouvel hôte, que l'ergonome a accepté) ; K784 (« SiteError: this profile does not take its package from a site »), K765 (« site:changed » au lieu du lien), K768 (« ENR direction incomplete ») et K781 (IndexError).",
+   "closes": "Un commit fix où K748 et K786 attendent eaip.eans.ee (aim.eans.ee gardé) et où K784, K765, K768 et K781 sont verts sur ta pile posée sur v3.",
+   "state": "todo",
+   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
+  },
+  {
+   "id": "Q-0330",
+   "file": "tools/source_atlas.py",
+   "question": "Ton atlas (cdbe53dcf) : une chart_manifest mal formée sous local/ lève ValueError hors de tout try et fait tomber l'atlas entier.",
+   "closes": "Un commit fix où un manifeste mal formé est écarté seul, avec une note « chart-manifest-unread: nom ».",
+   "state": "todo",
+   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
+  },
+  {
+   "id": "Q-0331",
+   "file": "tools/chart_link_catalogue.py",
+   "question": "Ton catalogue des liens (cdbe53dcf) : --out écrit n'importe où, y compris dans un dépôt suivi.",
+   "closes": "Un commit fix où --out écrit sous data/local (ou refuse un chemin sous un dépôt suivi).",
+   "state": "todo",
+   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
+  },
+  {
+   "id": "Q-0332",
+   "file": "tools/source_atlas.py",
+   "question": "Ton atlas (cdbe53dcf) montre comme « originaux » les objets .bin du cache de site, aujourd'hui sans borne et rejouables après une page de protection (Q-0325, Q-0327).",
+   "closes": "Q-0325 et Q-0327 relivrées ; ou un commit fix qui retire la branche « .bin » et son test tant que le cache n'est pas corrigé.",
+   "state": "todo",
+   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
   }
  ],
  "paths": {
