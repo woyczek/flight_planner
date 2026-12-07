@@ -646,7 +646,16 @@ def aip_site(data, source, today=None, get=None):
 
     def held(edition):
         seen['edition'] = edition
-        return os.path.isfile(os.path.join(folder, rule.file_name(**{rule.start: edition})))
+        try:
+            names = [name for name in os.listdir(folder)
+                     if (dates := rule.dates_of(name)) is not None
+                     and dates[rule.start].isoformat() == edition
+                     and os.path.isfile(os.path.join(folder, name))]
+        except OSError:
+            names = []
+        if names:
+            seen['name'] = max(names)
+        return bool(names)
     try:
         got = site_fetch.acquire(profile, get or _site_get, day, held)
     except site_fetch.SiteError as e:
@@ -654,10 +663,10 @@ def aip_site(data, source, today=None, get=None):
     except common.Refusal as r:
         return [], [f'{label} : {r.message} ({r.reason})']
     if got is None:
-        name = rule.file_name(**{rule.start: seen['edition']})
+        name = seen['name']
         return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': seen['edition'], 'unchanged': True}], []
     g, n_points, n_legs, info, (eff, dep), proof = got
-    name = rule.file_name(**{rule.start: eff})
+    name = rule.file_name(**{rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})})
     packet = {'source': source, 'zone': profile['zone'], 'name': name, source: {'geojson': g, 'points': n_points, 'segments': n_legs, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
     try:
         base_upload._write_pdf_enr(os.path.realpath(data), packet, sum(f['bytes'] for f in proof['files']), proof['signature'], source)
@@ -674,6 +683,11 @@ def lgs(data, today=None, get=None):
 def avinor(data, today=None, get=None):
     """Norvège (Avinor, aim-prod.avinor.no) : l'eAIP par son profil (aip_site)."""
     return aip_site(data, 'avinor', today, get)
+
+
+def eans(data, today=None, get=None):
+    """Estonian public eAIP pages; existing package reader and ordinary writer."""
+    return aip_site(data, 'eans', today, get)
 
 
 def fintraffic(data, today=None, get=None):
@@ -1166,7 +1180,7 @@ def fetch(data, provider, args=()):
         files, errors = airnav(data)
     elif provider == 'avians':
         files, errors = avians(data)
-    elif provider in ('lgs', 'avinor', 'fintraffic'):      # SOG-0744 lot C : un eAIP (ou une collection de PDF : la Finlande) pris sur le site de son éditeur par son profil, UNE requête à la fois
+    elif provider in ('lgs', 'avinor', 'fintraffic', 'eans'):      # SOG-0744 lot C : un eAIP (ou une collection de PDF : la Finlande) pris sur le site de son éditeur par son profil, UNE requête à la fois
         files, errors = globals()[provider](data)
     elif provider == 'dfs':
         files, errors = dfs(data)

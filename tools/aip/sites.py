@@ -7,6 +7,14 @@ The decision of the ergonomist (1 Dec 2026), host by host: read only, the host i
 import re
 
 SITES = {
+    'eaip.eans.ee': {
+        'home': 'https://eaip.eans.ee/',
+        'current': r'\A',
+        'after': r'(?!)',
+        'base': r'/(20\d{2})-(\d{2})-(\d{2})/',
+        'cut': 'html/index-en-GB.html',
+        'redirect': 'html/',
+    },
     'ais.lgs.lv': {
         'home': 'https://ais.lgs.lv/aiseaip',
         'current': r'CURRENT ISSUE:',
@@ -67,4 +75,4 @@ PACKAGES = {      # SOG-0746 (lot E): the sites whose COMPLETE eAIP package (a z
 
 def package_of(host):
     """The row of the table of the packages for a host, or None."""
-    return PACKAGES.get(host) if isinstance(host, str) else None
+    return PACKAGES.get('aim.eans.ee' if host == 'eaip.eans.ee' else host) if isinstance(host, str) else None

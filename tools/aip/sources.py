@@ -22,6 +22,7 @@ HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a 
     'www.ais.fi': 'FINTRAFFIC ANS',      # the publisher of the Finnish AIP (read-only eAIP pages and PDFs; decision of 1 Dec 2026, lot C)
     'www.lvnl.nl': 'LVNL',      # the publisher of the Dutch AIP: the page of the downloads of its complete package (read-only, by the gesture of the user; decision of 1 Dec 2026, lot E)
     'eaip.lvnl.nl': 'LVNL',      # the second host of the SAME publisher: the files of its packages (the link of the page of the downloads leads there)
+    'eaip.eans.ee': 'EANS',      # Public eAIP host supplied by the user, 7 December 2026.
     'aim.eans.ee': 'EANS',      # the publisher of the Estonian AIP: the page of its eAIP and the packages (read-only, by the gesture of the user; decision of 1 Dec 2026, lot E)
     'ais.lgs.lv': 'Latvijas Gaisa Satiksme',      # the publisher of the Latvian AIP (read-only eAIP pages; decision of 1 Dec 2026, lot C)
     'eaip.isavia.is': 'Avians',      # the second host of the SAME publisher, same pages (the page of the editions of Avians links its editions there): never the host of a profile of another publisher
