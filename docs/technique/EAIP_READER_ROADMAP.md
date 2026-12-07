@@ -1,5 +1,11 @@
 # eAIP reader roadmap and session handoff
 
+## Current author lot: retained sources and chart identity
+
+Cache and FNT corrections are author-ready, 146 focused methods and six direct static checks passed; rebased for delivery, pending owner review. No country stage is advanced by an inventory or retained package. France: original AD chart identity and direct parking links; Netherlands: reuse the retained complete edition and index its chart members; Latvia: retain the published whole VFR map, without claiming traces read; Estonia: keep current and future complete editions separate; Finland: preserve indexed collection assembly and bounded replay; Slovenia: retain chart links and existing missing-direction/blank-source debt. No numeric installation or new source registry wiring.
+
+Standing identity rule: actual byte sha256 everywhere, physical PDF page 1-2000 only, no path identity or edition migration. All new source provenance uses sha256/page; decoded-text APIs leave raw identity unknown. No commits until the end of the lot. Re-read current origin/v3 SPEC and invented-fixture rules before each writing iteration, rebase again before delivery, and run focused invented tests without noreg/browser. Remaining next reader work: published route usage/direction and unqualified altitude bases; SID/STAR/APP follow routes/FRA, spaces and PRD remain last.
+
 Updated: 4 December 2026. This is the canonical, living roadmap for this reader session. Read it at every start or recovery and update it before stopping, after each meaningful delivery, or when the user changes priorities. Do not rely on chat history alone. A new task reported by the user enters the queue here, with its status and next action.
 
 ## Country-by-country completion ledger

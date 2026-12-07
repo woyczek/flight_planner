@@ -30,7 +30,7 @@ Create a private configuration under local data:
 Run with the workstation's Python:
 
 ```text
-python tools/source_atlas.py --config PRIVATE_CONFIG.json --out PRIVATE_OUTPUT --port 8779 --export-json
+python tools/source_atlas.py --config PRIVATE_CONFIG.json --out data/local/source-atlas --port 8779 --export-json
 ```
 
 Only directories explicitly declared in `roots` are scanned. The tool writes
@@ -103,3 +103,52 @@ numbers, persistent enriched copies, ambiguous editions, changed originals,
 escaped paths, opaque public URLs, session URL refusal, sandbox/foreign origins,
 collection ambiguity, existing procedure chart contracts, malformed counts,
 bounded raster envelopes and preview-page refusals.
+
+
+## Published chart links
+
+The inventory also lists publisher PDF links found in retained AD chart indexes.
+Search an ICAO or title and filter SID, STAR, IAC, VAC/VACH, aerodrome (ADC),
+parking (APDC) or ground movement (GMC). Unknown published titles stay OTHER.
+The PDF button opens the publisher URL; the source-page button opens the page
+that printed it. Selecting a link alone does not download or preview a PDF.
+Published links and retained originals have separate counts. Directory presence
+inside an archive does not prove a PDF was read, and an index does not prove the
+current edition or complete national chart coverage.
+
+To inventory an already retained national eAIP ZIP, without downloading charts:
+
+```text
+python tools/chart_link_catalogue.py RETAINED_PACKAGE.zip --base https://publisher.invalid/ISSUE/ --country zz --cycle 2026-01-22 --out data/local/chart-index-manifest.json
+```
+
+Use the verified edition base, actual country and date. Place the report under
+an explicitly configured local root, then restart the atlas. The wrapper reads
+English AD 2/4 HTML and tests PDF directory membership only. Explicit chart
+sections exclude unrelated forms. Split title/PDF rows keep their published
+rowspan context. Script callbacks, cross-publisher links and unreadable pages
+remain rejected rather than being fetched or guessed. The same pure parser
+can inventory retained HTML for any country with this layout; other layouts
+remain explicit debt. There is no national PDF crawl or new numeric reader.
+
+The pure schema and all bounds are documented in frame/aerodb/SPEC.md under
+Publisher chart links. Lightweight checks: test_aip_chart_index.py,
+test_atlas_chart_links.py and test_atlas_chart_links.mjs. They use invented
+pages, including the actual limit cases, and require no browser or noreg.
+
+## Document identity and direct navigation
+
+Every public document id is SHA256 of its actual bytes, including archive members.
+Copies merge their locations; changed editions remain distinct, and future editions
+do not supersede today's document. Private hash memoization speeds subsequent builds.
+Unknown hashes show document unknown. Use `?document=SHA256&page=3` for physical
+PDF page 3 (range 1-2000). HTML/XML have no page; neither filenames nor URLs are ids.
+
+Filter country, chart kind and AIP section separately, enter an AD and combine
+words in the text search. Select the resulting single chart, then use its direct
+local download or publisher link. Publisher pages open outside frames; no remote
+fetch occurs on selection. A link-only entry is not a retained document.
+Malformed manifests and unsupported/bounded-out pages remain inventory debt.
+All output and hash memo files stay under data/local. A complete national ZIP
+is read locally without downloading each chart. Large originals stream directly;
+the separate guarded PDF preview remains limited to 32 MiB.

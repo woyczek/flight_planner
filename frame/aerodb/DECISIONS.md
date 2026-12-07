@@ -5807,13 +5807,15 @@ Carried by the relay.
 - **Non-blocking reserves taken**: (a) a deadline for the whole native read, `DEADLINE` = 7200 s, looked at before each PDF (`source-too-large` for the PDFs left; the build goes on); (b) a hard stop (the process killed) leaves one `aip-reader-*.pdf` under `data/local/upload/` — the same pattern as the national readers, noted in the SPEC.
 - **For lot 4** (SPEC § 5 septies): at the ceiling the reader holds its lock for about a second, so a burst of `pages()` calls gets `busy`: the Map side retries or queues.
 
-### Public Estonian eAIP host
+### 7 December 2026 — public Estonian eAIP host and retained publisher responses
 
-The ergonomist's decision of 7 December 2026, relayed by the user in Q-0325, authorizes eaip.eans.ee as EANS's read-only publication host. The reported URL and a code comment are not authorization. Dated same-host redirect and exact English index select the issue. Keep existing annex-package reading and manual fallback; add no cookies, credentials, protection bypass or cross-host redirects. Cache retention is separately reviewed.
+The ergonomist's decision of 7 December 2026, relayed by the user in Q-0325, authorizes `eaip.eans.ee` as EANS's read-only publication host; the URL supplied by the user and a code comment are not the authorization. Its dated same-host redirect and exact English index select the issue; the ordinary existing annex-package reader processes its members. Keep manual package intake. No cookie, credentials, protection bypass or cross-host redirect is added. Publisher update jobs retain responses under local source data and reuse verified dated members; the user update refreshes discovery explicitly. Nested visible anchor markup is supported without relaxing URL/date/protection guards. The Slovenian source remains a package intake with its existing missing-direction gate; source/card links and chart indexing do not grant an automatic transport or a permission inferred from blank cells.
 
-### Publisher replay expiry and quota
+### Source identity and retained-response limits
 
-Retention follows validation, is confined before directory creation and is bounded to 576 MiB/2048 files per source, with deterministic eviction outside the pinned current edition and 64 MiB free-space margin. Replays expire after 28 non-sliding days. Refused protection responses never become reusable originals; changed document versions retain distinct byte identities. Discovery remains independently usable.
+Document identity is the actual raw-byte SHA256, shared by every retained copy. A PDF source page is its physical page 1-2000 (user decision, confirmed for AeroDB lot 2 c7f8a8693); HTML/XML/archive members have no invented page. New writes use sha256/page; old aliases remain readable. Future editions and replacement documents inherit no data links, qualification or calibration. Publisher references without retained bytes remain distinct from documents. The atlas is a standalone index with country/type/AD search and direct local/upstream links outside frames.
+
+Publisher cache persistence follows validation, is confined before directory creation and is bounded to 576 MiB/2048 files per source with deterministic eviction outside the pinned current edition, free-space checks and non-sliding 28-day expiry. The discovery/host correction does not require accepting an unbounded cache. HTML chart extraction requires linear lexical preflight before parsing; malformed individual manifests are isolated. These author corrections do not install numeric data or register a new reader consumer.
 
 ## 7 December 2026 — the search of the aircraft sheet: « DASH » brings out the DHC-8 family (case K1466)
 
