@@ -29,7 +29,8 @@
   import {
     launcherClient,
     routeOf,
-    dataPathOf
+    dataPathOf,
+    YIELD_FOLLOW_MAX_MS
   } from '../launcher.js?v=0';
   const rows = [],
     out = document.getElementById('out');
@@ -179,7 +180,8 @@
             total: 3,
             step: '',
             fail: b.verb === 'fail',
-            cancelled: false
+            cancelled: false,
+            cede: /^cede-/.test(b.verb) ? b.verb : ''
           });
           return json({
             ok: true,
@@ -208,6 +210,53 @@
             ok: false,
             message: 'no such job'
           }, 410);
+          if (j
+            .cede
+          ) { // SOG-0841 (lot 2) : un travail CÉDÉ à un geste du pilote : le lanceur le dit `cancelled` + `yielded`, puis où il en est (en file, repris sous un autre identifiant, abandonné, oublié)
+            j.reads = (j.reads || 0) + 1;
+            const base = {
+              id: j.id,
+              state: 'cancelled',
+              yielded: true,
+              result: {
+                ok: false,
+                reason: 'yielded'
+              }
+            };
+            if (j.cede === 'cede-forget' && j.reads > 1) return json({
+              ok: false,
+              message: 'no such job'
+            }, 410);
+            if (j.cede === 'cede-giveup' && j.reads > 2) return json({
+              ...base,
+              queued: false,
+              gaveUp: true
+            });
+            if (j.cede === 'cede-resume' && j.reads > 2) {
+              if (!j.rid) {
+                j.rid = `r${++n}`;
+                jobs.set(j.rid, {
+                  id: j.rid,
+                  state: 'running',
+                  done: 0,
+                  total: 3,
+                  step: '',
+                  fail: false,
+                  cancelled: false,
+                  resumedFrom: j.id
+                });
+              }
+              return json({
+                ...base,
+                queued: false,
+                resumedAs: j.rid
+              });
+            }
+            return json({
+              ...base,
+              queued: true
+            });
+          }
           if (j.state === 'running') {
             j.done++;
             j.step = `step ${j.done}`;
@@ -390,6 +439,63 @@
       busy: true
     }).c.forModule(DECL).job('regen/job', {});
     ck('job : un travail déjà en cours (409) → refus rendu', busy.ok === false && busy.status === 409);
+    // ---------------------------------------------------------------- SOG-0841 (lot 2) : un travail cédé à un geste est suivi jusqu'au travail qui le reprend
+    S = mk();
+    const Mc = S.c.forModule(DECL),
+      seen = [];
+    const cd1 = await Mc.job('regen/job', {
+      set: 'ground',
+      verb: 'cede-resume'
+    }, {
+      onProgress: st => seen.push(`${st.id}:${st.state}`)
+    });
+    ck('job cédé : le suivi ne rend PAS « cancelled » : il passe au travail repris (resumedAs) et rend SON résultat', cd1.ok === true && cd1
+      .state === 'done' && cd1.result?.files === 7 && cd1.job !== 'j1' && cd1.job.startsWith('r') && !cd1.cancelled,
+      JSON.stringify(cd1));
+    ck('job cédé : l\'écran ne reçoit aucun état « cancelled » (ni échec ni arrêt à dire), seulement l\'avancement du travail repris', seen
+      .length === 3 && seen.every(s => s.startsWith('r') && s.endsWith(':running') || s.endsWith(':done')), seen.join());
+    S = mk();
+    const cd2 = await S.c.forModule(DECL).job('regen/job', {
+      set: 'ground',
+      verb: 'cede-giveup'
+    });
+    ck('job cédé puis abandonné par le lanceur (gaveUp) : la réponse « occupé » (409, busy) que les écrans lisent comme « pas maintenant », jamais « cancelled » ni un échec',
+      cd2.ok === false && cd2.status === 409 && cd2.reason === 'busy' && !cd2.cancelled && !cd2.state, JSON.stringify(cd2));
+    S = mk();
+    const cd3 = await S.c.forModule(DECL).job('regen/job', {
+      set: 'ground',
+      verb: 'cede-forget'
+    });
+    ck('job cédé que le lanceur a oublié (410) : « occupé » aussi, pas une erreur', cd3.ok === false && cd3.status === 409 && cd3.reason ===
+      'busy', JSON.stringify(cd3));
+    S = mk();
+    const ac2 = new AbortController();
+    setTimeout(() => ac2.abort(), 60);
+    const cd4 = await S.c.forModule(DECL).job('regen/job', {
+      set: 'ground',
+      verb: 'cede-stay'
+    }, {
+      signal: ac2.signal
+    });
+    ck('job cédé, en file : l\'abandon de l\'appelant arrête le suivi et demande au lanceur de retirer SA demande (POST …/cancel avec l\'identifiant d\'origine)',
+      cd4.cancelled === true && S.f.calls.filter(c => c.route === 'regen/job/cancel').length === 1 && JSON.parse(S.f.calls.find(c => c
+        .route === 'regen/job/cancel').body).id === 'j1', JSON.stringify(cd4));
+    S = mk();
+    const realNow = Date.now;
+    let skew = 0;
+    Date.now = () => realNow() + skew;
+    setTimeout(() => skew = YIELD_FOLLOW_MAX_MS + 1000, 60);
+    let cd5;
+    try {
+      cd5 = await S.c.forModule(DECL).job('regen/job', {
+        set: 'ground',
+        verb: 'cede-stay'
+      });
+    } finally {
+      Date.now = realNow;
+    }
+    ck('job cédé resté en file plus de dix minutes : le suivi se borne et rend « occupé »', cd5.ok === false && cd5.status === 409 && cd5
+      .reason === 'busy' && YIELD_FOLLOW_MAX_MS === 600000, JSON.stringify(cd5));
     // SOG-0279 : le cadre envoie ce qui attend AVANT de lancer un travail (qui lit data/) ; un envoi qui échoue ne bloque pas le travail
     {
       const order = [],
