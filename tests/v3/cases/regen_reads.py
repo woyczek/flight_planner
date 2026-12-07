@@ -168,7 +168,7 @@ def _long_job(R):
 
 
 @case('L250', 'Données opened while a long job runs: the lines of Procédures, Points VFR and Aéronefs say what the launcher says of them (read beside the job), they are not left « busy »',
-      'L', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=False, phone=False, night=False,
+      'L', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='SOG-0841 (lot 1): proc/status, vfr/status and aircraft/status are served beside a long job (PARALLEL, tools/regen_jobs.py: the fake launcher takes its lanes from that file) and the page no longer refuses itself the read while an operation runs; red before: the three lines stayed unread (state « busy »), no read left')
 def l250(c):
     import importlib
