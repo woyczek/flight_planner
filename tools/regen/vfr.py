@@ -78,10 +78,17 @@ def text_dir(data, cycle):
     return os.path.join(data, 'local', 'vac-text', cycle)
 
 
+MAX_BASE_BYTES = 20_000_000      # SOG-0841 : la base des terrains de la France (sia/base/fr/<cycle>/aerodromes.json), même borne que MAX_INDEX de proc.py
+MAX_STATE_BYTES = 1_048_576      # SOG-0841 : _state.json du cache d'un cycle
+
+
 def base_icaos(data, cycle):
-    """Les codes LF… des terrains de la base SIA du poste pour ce cycle ; [] sans elle."""
+    """Les codes LF… des terrains de la base SIA du poste pour ce cycle ; [] sans elle (ou si le fichier dépasse MAX_BASE_BYTES, 20 Mio : SOG-0841, échec fermé — vfr/status dit alors « no-base »)."""
     try:
-        with open(os.path.join(data, 'sia', 'base', 'fr', cycle, 'aerodromes.json'), encoding='utf-8') as f:
+        path = os.path.join(data, 'sia', 'base', 'fr', cycle, 'aerodromes.json')
+        if os.path.getsize(path) > MAX_BASE_BYTES:
+            return []
+        with open(path, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return []
@@ -95,7 +102,10 @@ STATE = '_state.json'  # dans le cache du cycle : { cycle, expected, absent: [OA
 def read_state(data, cycle):
     """Les terrains que le SIA ne publie pas (404) lors d'un téléchargement de ce cycle : [OACI] ; [] sans état ou état d'un autre cycle (jamais pris tel quel)."""
     try:
-        with open(os.path.join(cache_dir(data, cycle), STATE), encoding='utf-8') as f:
+        path = os.path.join(cache_dir(data, cycle), STATE)
+        if os.path.getsize(path) > MAX_STATE_BYTES:
+            return []      # SOG-0841 : un état de plus de 1 Mio n'est pas lu (échec fermé)
+        with open(path, encoding='utf-8') as f:
             st = json.load(f)
     except (OSError, ValueError):
         return []
