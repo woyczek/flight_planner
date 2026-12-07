@@ -41,6 +41,10 @@ import {
   drawAtc
 } from './atc.js';
 import {
+  drawPelican,
+  pelAvail
+} from './pelican.js';
+import {
   layersNow,
   detailShift,
   fillLayers
@@ -242,7 +246,7 @@ function blank() {
   S.lightSrc = null;
   S.lightPaths = null;
   S.frame = null;
-  for (const k of ['awHits', 'zoneHits', 'adHits', 'navHits', 'vrpHits', 'altHits', 'windHits', 'vfrHits', 'atcHits']) S[k] = [];
+  for (const k of ['awHits', 'zoneHits', 'adHits', 'navHits', 'vrpHits', 'altHits', 'windHits', 'vfrHits', 'atcHits', 'pelHits']) S[k] = [];
 }
 /** Le dessin léger (light.js) à la vue de la carte, gardé comme image à recopier jusqu'au suivant ; les chemins refaits seulement
  *  quand les listes du dernier dessin complet ont changé (mesure à part : maps:light:paths). */
@@ -907,6 +911,8 @@ function draw() {
     }));
   S.windHits = !mission && !pick && !world && L.wind && zoomOn('wind') ? drawWinds(ctx, toC) : [];
   S.atcHits = !mission && !pick && L.atc ? drawAtc(ctx, toC) : []; // les contrôleurs en ligne, une teinte par réseau (SOG-0094)
+  // les pélicandromes (la case du groupe « Selon la mission ») : sur la carte d'un vol comme sur celle d'une mission
+  S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
   if (S.windHits
     .length) { // les points de repère et les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
     const col = MapsRender.palette(!!S.theme?.dark).route;

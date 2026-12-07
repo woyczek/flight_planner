@@ -54,6 +54,9 @@ import {
   atcAt
 } from './atc.js';
 import {
+  pelicanTap
+} from './pelican.js';
+import {
   groundTap,
   groundHover
 } from './ground.js';
@@ -113,10 +116,12 @@ function freeBand(box, top, h) {
   };
 }
 /** Carte posée dans un cadre à (x, y), au-dessus du doigt sinon dessous (la carte d'un point de la route), jamais sous les boutons de la carte (elle se range à côté, plus étroite au besoin : son texte entier se lit) ;
- *  reste jusqu'au toucher suivant ; écrite seulement si elle change. */
+ *  reste jusqu'au toucher suivant ; écrite seulement si elle change. html : le HTML de la carte, ou un nœud déjà rempli par textContent
+ *  (les textes d'un fichier de data/, la fiche d'un pélicandrome) qui la remplace. */
 export function showTip(tip, box, x, y, html) {
   if (tip.classList.contains('mp-hover')) tip.classList.remove('mp-hover');
-  if (tip.innerHTML !== html) tip.innerHTML = html;
+  if (typeof html !== 'string') tip.replaceChildren(html);
+  else if (tip.innerHTML !== html) tip.innerHTML = html;
   tip.hidden = false;
   const r = box.getBoundingClientRect(),
     put = (k, v) => {
@@ -357,6 +362,7 @@ export function tapAt(x, y, lat, lon) {
   ); // les contrôleurs en ligne d'un terrain (de petites pastilles sur lui) gardent leur infobulle : la zone de 44 px du terrain ne les couvre pas
   const end = onMission() ? null : endAt(x, y);
   if (end) return pinAd(end);
+  if (pelicanTap(x, y)) return; // un pélicandrome de la case « Pélicandromes » : sa fiche (le nom, le code, la catégorie, le statut)
   if (!onMission() && vrpTap(x, y)) return;
   if (altnTap(x, y)) return; // un terrain de dégagement proposé par Carburant : sa fiche, « Proposer à Carburant » (SOG-0398, lot 2)
   if (altsTap(x, y)) return; // un tracé proposé par Carburant touché : « Prendre » (SOG-0134 a)

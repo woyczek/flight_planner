@@ -52,6 +52,9 @@ import {
   covAvail,
   covShown
 } from './coverage.js';
+import {
+  pelAvail
+} from './pelican.js';
 
 // ---------------------------------------------------------------- modes
 /** Modes de carte : [clé, icône, classe du choix] (SPEC § 6.1). */
@@ -131,6 +134,9 @@ const ZOOM_IFR = {
     citiesSmall: [8.5, 24],
     graticule: [0, 24],
     aar: [0, 24],
+    // les pélicandromes : le symbole dès la vue régionale, le nom de près (l'ergonome, 7 déc. 2026 : « le nom écrit de près »)
+    pelican: [6, 24],
+    pelicanNames: [8.5, 24],
     nat: [0, 24],
     wind: [0, 24],
     contours: [9, 24],
@@ -281,8 +287,15 @@ const flightProfile = () => withRepo(builtinProfile());
 const asGroups = () => window.SiaAero.LAYER_GROUPS;
 /** Cases du contenu Couches, dans l'ordre de la SPEC § 6.7 (« Autour de la route seulement » en dernier). */
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp',
-  'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'aar', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
+  'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
 ];
+/** Le groupe « Selon la mission », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
+ *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers). */
+const MISSION_KEYS = ['aar', 'pelican'].slice(0, 7),
+  MISSION_AVAIL = {
+    aar: () => typeof S?.ctx.aerodb?.aarTracks === 'function', // les axes : une table de la base aéronautique compilée
+    pelican: () => pelAvail() // les pélicandromes : data/pelicandromes/<pays>.json lu par aerodb (pelican.js)
+  };
 /** Couche du contenu Couches qui commande chaque ligne de la page de réglage (une famille d'espaces : une seule case). */
 export const LAYER_OF = {
   asFir: 'asFir',
@@ -308,6 +321,8 @@ export const LAYER_OF = {
   citiesSmall: 'cities',
   graticule: 'graticule',
   aar: 'aar',
+  pelican: 'pelican',
+  pelicanNames: 'pelican',
   nat: 'nat',
   wind: 'wind',
   contours: 'contours',
@@ -338,6 +353,7 @@ export function layerDefaults(B) {
     // axes AAR et tracks NAT : d'origine en CAM seulement
     aar: B.id === 'v3-cam',
     nat: B.id === 'v3-cam',
+    pelican: false, // un vol sans mission : décochée (la carte d'une mission feu la coche, baseLayers)
     atc: false, // les contrôleurs en ligne IVAO / VATSIM : éteints d'origine (SOG-0094)
     wind: true,
     // couche « Couverture » (ce que l'appareil sait donner des procédures de chaque terrain, coverage.js) : éteinte d'origine,
@@ -362,8 +378,10 @@ export const baseLayers = () => ({
   ...(S.missionId ? {} : S.repoProfiles?.[S.preset]?.layers || {}),
   ...(S.missionId ? {
     detail: 4,
-    aar: !!S.mmil && S.mtheme !==
-      'base' // les missions militaires : les axes de ravitaillement (et le RTBA, des espaces) allumés d'origine (SOG-0184 d)
+    // les cases « Selon la mission » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
+    // mission militaire (et le RTBA, des espaces ; SOG-0184 d), hors de la vue « fond seul » ; les pélicandromes d'une mission feu
+    aar: !!S.mwants?.includes('aar') && S.mtheme !== 'base',
+    pelican: !!S.mwants?.includes('pelican')
   } : {})
 });
 /** Le profil dont les couches partent : celui du vol, ou la vue de la carte de mission (S.mbase, posé par mission_view). */
@@ -445,7 +463,9 @@ export function setLayer(key, value, keep = false) {
     delete S.noted.contoursFar;
   }
   saveUi();
-  if (key === 'cov') { // la couche n'entre pas dans le profil d'affichage : ni données relues ni profil refait
+  if (key === 'cov' || key ===
+    'pelican'
+  ) { // la couche n'entre pas dans le profil d'affichage : ni données relues ni profil refait (les pélicandromes sont lus au montage)
     schedule();
     return got('tune')?.tuneVis();
   }
@@ -479,11 +499,22 @@ export function layersHtml(ctx) {
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}
+<div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
+${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
 }
-/** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. */
+/** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon la mission » ne dessine
+ *  que les cases dont la donnée est sur l'appareil, et se cache sans aucune. */
 export function fillLayers() {
   const L = layersNow();
+  let any = false;
+  for (const lab of S.layersEl.querySelectorAll('[data-lm]')) {
+    const on = !!MISSION_AVAIL[lab.dataset.lm]?.();
+    any ||= on;
+    if (lab.hidden === on) lab.hidden = !on;
+  }
+  const grp = S.layersEl.querySelector('.mp-layer-mission');
+  if (grp && grp.hidden === any) grp.hidden = !any;
   for (const c of S.layersEl.querySelectorAll('input[data-layer]')) {
     if (c.type === 'range') {
       const max = String(MapsRender.DETAIL_MAX),
