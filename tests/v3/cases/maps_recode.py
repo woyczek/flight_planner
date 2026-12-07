@@ -13367,3 +13367,25 @@ def d374(c):
     c.eq([c.js("() => document.querySelectorAll('.mp-gd-retry, .mp-gd-fail').length"), c.js("() => window.__gargs")], [0, [1]],
          'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument)', what='[buttons, calls]')
     shots('busy')
+
+
+@case('D375', 'Layers of the Map: every box has the same rendered size, with the mouse as with a finger; a box whose words run on two lines '
+      'no longer shrinks', 'D',
+      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False,
+      rule='SOG-0845 (the user, on a capture of Layers: « discrepancy sur les tailles de coches »; the relay: flex:none was given to the box '
+      'only under pointer:coarse or max-width:700px)')
+def d375(c):
+    c.open('maps', flight=True, aero=True)
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!document.querySelector('.mp-layers input[data-layer=detail]')", timeout=8000, what='the Layers content')
+    for w in (1280, 390):
+        c.page.set_viewport_size({'width': w, 'height': 900 if w == 1280 else 844})
+        c.wait(600)
+        g = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]'))
+          .map(l => { const i = l.querySelector('input[type=checkbox]').getBoundingClientRect(), r = l.getBoundingClientRect();
+            return [l.querySelector('input').dataset.layer || '', Math.round(i.width * 10) / 10, Math.round(i.height * 10) / 10, Math.round(r.height)] })""")
+        c.ok(len(g) >= 8, str(g), f'{w}: the Layers tab has its boxes')
+        sizes = sorted({(x[1], x[2]) for x in g})
+        c.eq(len(sizes), 1, f'{w}: one size for every box (red before at 1280: the boxes of the words on two lines were narrower) — {g}',
+             what='distinct sizes')
+        c.shot(f'D375_{c.design}_{w}_{c.lang}_layers.png')

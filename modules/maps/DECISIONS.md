@@ -3789,3 +3789,7 @@ Case D366 (1280; invented):
   The Map keeps its own read of the flight's aerodromes in view (SOG-0203, validated by the user on 13 Nov, D155; the ergonomist's
   answer D), but it no longer passes for a gesture: it calls AeroDB's named entry `readGroundAuto(icao)` (66c4cc305, marked by AeroDB,
   no flag exposed to the screen), and does not ask again an aerodrome that is busy; the state said is AeroDB's, never deduced. Case D374 (red before: « Lisez les procédures… »).
+- **7 Dec 2026 — the boxes of Layers keep their size with the mouse** (SOG-0845; the user, on a capture of Layers: « discrepancy sur
+  les tailles de coches »). `flex:none` on the box leaves the media query of the finger and narrow screens (which keeps its 24 px
+  size): a box beside words on two lines no longer shrinks. The « transit » view of the mission maps is untouched. Case D375
+  (red before at 1280: more than one size).
