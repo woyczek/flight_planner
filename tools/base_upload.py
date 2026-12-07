@@ -626,6 +626,30 @@ def _known_routes(base, zone):
     return sorted({r['route'] for r in rows if isinstance(r, dict) and isinstance(r.get('route'), str) and len(r['route']) <= 12}) if isinstance(rows, list) else []
 
 
+def _collection_staged(base, source, digest):
+    """One hash-checked reserve original, owned staging in pdf_guard's roots."""
+    from contextlib import contextmanager
+    from aip_capture import staged_pdf
+
+    @contextmanager
+    def owned():
+        if not isinstance(digest, str) or not re.fullmatch(r'[a-f0-9]{64}', digest):
+            raise Refused('unrecognised', 'empreinte de pièce invalide', EXPECTED, code='bad-values')
+        folder = _reserve(base, source)
+        path = os.path.join(folder, digest + '.pdf')
+        if os.path.islink(path) or not os.path.realpath(path).startswith(os.path.realpath(folder) + os.sep):
+            raise Refused('unrecognised', 'pièce liée hors de sa réserve', EXPECTED, code='pdf-path')
+        with open(path, 'rb') as stream:
+            body = stream.read(COLLECT_PIECE + 1)
+        if len(body) > COLLECT_PIECE or not body.startswith(b'%PDF-'):
+            raise Refused('unrecognised', 'pièce PDF hors limite', EXPECTED, code='bad-values')
+        if hashlib.sha256(body).hexdigest() != digest:
+            raise Refused('unrecognised', 'la pièce a changé depuis sa mise en réserve', EXPECTED, code='bad-values')
+        with staged_pdf(body, base) as (_root, staged):
+            yield str(staged)
+    return owned()
+
+
 def assemble(data, source, today=None, cancelled=None, evidence=None):
     """The ASSEMBLY of a collection (a job of the launcher: `base/collect`): reads each piece of the reserve (its hash recomputed: a piece that changed is left out), chooses the pieces by route (`aip.collection.select`), reads them through the bounded child with their native evidence, merges them (`aip.collection.merge`) and installs ONE set by the ordinary writer (`unread-direction` and the atomic write included); the reserve is emptied AFTER, of the pieces of the snapshot taken at the start only (a piece dated after the day stays). Returns the result of the writer with the notes of the assembly: the pieces replaced, the pieces not installed (future), the routes left out, the points in conflict, the pieces left out and why, and the routes known to the workstation that the collection lacks (a warning, never a refusal)."""
     from aip import collection as C, common, readers, sets, sources
@@ -665,7 +689,8 @@ def assemble(data, source, today=None, cancelled=None, evidence=None):
                 if _sha(path) != digest:
                     discarded.append({'sha256': digest, 'why': 'changed'})
                     continue
-                info = reader.identify(pages_of(path)[0], p)
+                with _collection_staged(base, source, digest) as staged:
+                    info = reader.identify(pages_of(staged)[0], p)
                 if info.get('part') not in (p.get('layout') or {}).get('parts', ['3.2']):
                     discarded.append({'sha256': digest, 'why': 'not-routes'})
                     continue
@@ -684,12 +709,13 @@ def assemble(data, source, today=None, cancelled=None, evidence=None):
                     return {'ok': False, 'cancelled': True}
                 path = os.path.join(folder, item['sha'] + '.pdf')
                 try:
-                    texts, total = pages_of(path)
-                    if shutil.disk_usage(base).free < COLLECT_FREE:      # the native evidence of a piece is cached (up to 128 MB): the disk is looked at before each reading
+                    if shutil.disk_usage(base).free < COLLECT_FREE:
                         raise Refused('disk', 'pas assez de place sur le disque', EXPECTED, code='disk')
-                    native = _direction_native(path, base, keep=len(snapshot) + 2)      # the cache of the native evidence must hold every piece, or each one is read twice
-                    converted[item['sha']] = common.convert(reader, p, rule, texts, day, native=native)[0]
-                    pages[item['sha']] = total
+                    with _collection_staged(base, source, item['sha']) as staged:
+                        texts, total = pages_of(staged)
+                        native = _direction_native(staged, base, keep=len(snapshot) + 2)
+                        converted[item['sha']] = common.convert(reader, p, rule, texts, day, native=native)[0]
+                        pages[item['sha']] = total
                 except Refused as r:
                     if r.code == 'disk':
                         raise

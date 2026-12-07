@@ -1030,3 +1030,9 @@ def ka_points_bounds(c):
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 calls.add(node.func.id)
         c.eq((sorted(found - expected), sorted(calls & {'open', 'eval', 'exec', 'compile', '__import__', 'input'})), ([], []), 'nothing beyond the pure helpers: no module that opens a file, a process or a network', what=rel)
+
+
+@case('K1465', 'Author tests, as written: a collection assembled through the guarded PDF perimeter — a reserve original checked by its digest syntax, its place in the reserve (no link, no path outside), its size bound (exactly the bound and one more), the PDF magic and its full hash, then lent as one owned staged copy under local/upload that pdf_guard accepts, the original kept in the reserve and the copy removed after success and after a failure, a changed original never staged, the reserve path itself still refused by the guard; invented bytes only', 'K', static=True,
+      tags=('author-tests',), rule='SPEC § 5, « A COLLECTION » (the guarded perimeter of the assembler); the author’s unittest file is taken as it is; invented data only')
+def ka_collection_staging(c):
+    run(c, 'test_collection_staging.py', 6)
