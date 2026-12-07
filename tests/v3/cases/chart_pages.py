@@ -116,7 +116,7 @@ def tree(root):
 
 
 @case('K1440', 'Chart pages: the shape and the bounds of the file, each at its value and one beyond — the one validation function (an unknown field, a path, a URL, a picture, a duplicate, a schema other than 1, a wrong order refuse the WHOLE file)', 'K', static=True,
-      tags=('chart-pages',), rule='design of 7 December 2026 (v4) § 2 and § 11.1: 32 MB commands, 2 KB an entry, 50 000 entries, title 200, page 1 to 1000, aerodrome 4 or 5, runway, the genres, the exact fields; nothing is accepted that the builder would not write')
+      tags=('chart-pages',), rule='design of 7 December 2026 (v4) § 2 and § 11.1: 32 MB commands, 2 KB an entry, 50 000 entries, title 200, page 1 to 2000, aerodrome 4 or 5, runway, the genres, the exact fields; nothing is accepted that the builder would not write')
 def k1440(c):
     A = _mod()
     ok = document(A, [entry(A)])
@@ -130,7 +130,7 @@ def k1440(c):
     def good(**kw):
         return refuses(A, document(A, [entry(A, **kw)])) is None
     c.ok(good(title='x' * 200) and bad(title='x' * 201), good(title='x' * 200), 'title 200 / 201', 'the title is at most 200 characters', what='title')
-    c.ok(good(page=1000) and good(page=1) and bad(page=1001) and bad(page=0) and bad(page=True) and bad(page='1'), '', 'page 1..1000, an exact integer', 'a page is 1 to 1000 and a boolean is not a page', what='page')
+    c.ok(good(page=2000) and good(page=1) and bad(page=2001) and bad(page=0) and bad(page=True) and bad(page='1'), '', 'page 1..2000, an exact integer', 'a page is 1 to 2000 (the bound of the atlas) and a boolean is not a page', what='page')
     c.ok(good(aerodrome='EGAA') and good(aerodrome='LF418') and bad(aerodrome='EGA') and bad(aerodrome='EGAAAA') and bad(aerodrome='egaa'), '', '4 or 5 of [A-Z0-9]', 'an aerodrome is OACI or a local code', what='aerodrome')
     c.ok(good(runway='36L') and good(runway='01') and bad(runway='37') and bad(runway='00') and bad(runway='1'), '', 'runway forms', 'the optional runway keeps the form of a runway', what='runway')
     c.ok(bad(genreFrom='x') and bad(titleFrom='x') and bad(state='old'), '', 'closed lists', 'titleFrom, genreFrom and state are closed lists', what='closed')
@@ -236,6 +236,18 @@ def k1442(c):
         text = open(os.path.join(d.root, *A.FOLDER, A.NAME), encoding='utf-8').read()
         c.ok('sources/' not in text and '.pdf' not in text, '', 'no path', 'the file keeps no path and no file name', what='no path')
         c.ok(A.pages(d.root, 'EGBB')['pages'] == [] or all(e['title'] not in (long, 'Bad\u202eTitle', 'No store') for e in A.pages(d.root, 'EGBB')['pages']), '', 'refused rows absent', 'a refused row is not an entry', what='refused rows')
+        # the bound is met in the PRODUCTION of the entries, not after the merge: 500 originals of 2000 pages never put more than 50 000 entries in memory (Sécurisation, 7 December)
+        big = Data()
+        try:
+            catalogue(A, big, [row('EGAA', 'Aerodrome Chart', 'n%d' % i) for i in range(500)])
+            counts = A.Counts()
+            started = time.monotonic()
+            rows_out, _info = A.read_catalogue(big.root, counts, lambda s: A.MAX_PAGE)
+            c.eq((len(rows_out), [(x['source'], x['code'], x['count']) for x in counts.listing()]), (A.MAX_ENTRIES, [('catalogue', 'retired-bound', 500 * A.MAX_PAGE - A.MAX_ENTRIES)]),
+                 'the production stops at the bound of the file and the pages left are counted, page by page', what='production bound')
+            c.ok(time.monotonic() - started < 30, '', 'a short time', 'and the stop is quick', what='quick')
+        finally:
+            big.close()
     finally:
         d.close()
 
@@ -1021,6 +1033,10 @@ def k1452(c):
         finally:
             N.MAX_ORIGINALS = real
         c.eq((len(g.calls), r['counts']), (1, [('native', 'source-too-large', 1)]), 'more originals than the bound: the first ones are read, the rest is counted', what='bound')
+        ticks = iter([0, 1, 11])      # the clock: start, before the first PDF, before the second (past the limit of 10 seconds)
+        with _Guard(pdf_guard, [{'pages': 1, 'texts': [_text()]}]) as g:
+            r = N.read(d.root, {good: paths[good], second: paths[second]}, deadline=10, clock=lambda: next(ticks))
+        c.eq((len(g.calls), r['counts']), (1, [('native', 'source-too-large', 1)]), 'a deadline for the whole read: past it the PDFs not read are counted source-too-large and the build goes on', what='deadline')
         c.eq(tree(d.root), before, 'nothing of the data folder changed (no copy left, no file written)', what='tree')
     finally:
         d.close()

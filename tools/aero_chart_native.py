@@ -14,6 +14,7 @@ import json
 import math
 import os
 import sys
+import time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
@@ -28,6 +29,7 @@ MAX_TEXT = 100_000                     # characters of the answer of one page
 MAX_VIEWPORTS = 16
 MAX_NUMBERS = 16
 MAX_PAGES_OF = 100_000
+DEADLINE = 7200                        # seconds for ALL the PDFs of one build (two hours): past it the PDFs not yet read are counted `source-too-large` and the build goes on without them
 MAX_ORIGINALS = 5000                   # PDFs read in one build: one child process each; the rest is counted `source-too-large`, not read
 VIEWPORT_KEYS = {'/BBox', '/Measure'}
 MEASURE_KEYS = {'/Subtype', '/GCS', '/LPTS', '/GPTS', '/Bounds'}
@@ -127,15 +129,17 @@ def _bytes(path, sha):
     return body
 
 
-def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None):
+def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None, deadline=None, clock=None):
     """Read the native calage of every original ({ sha256: path }, at most MAX_ORIGINALS of them); see the header for what is returned. `cancelled()` is looked at before each PDF (raises
-    `aero_charts.Cancelled`); `progress(done, total)` is told before each PDF; `versions_of` and `child` are for the cases only (the child script is always one of this repository in the launcher)."""
+    `aero_charts.Cancelled`); `progress(done, total)` is told before each PDF; `deadline` (seconds, DEADLINE by default) bounds the whole read; `versions_of`, `child` and `clock` are for the cases only (the child script is always one of this repository in the launcher)."""
     import aip_capture
     import pdf_guard
     native, pages, counts = {}, {}, {}
 
     def count(code, n=1):
         counts[code] = counts.get(code, 0) + n
+    clock = clock or time.monotonic
+    limit = clock() + (DEADLINE if deadline is None else deadline)
     shas = sorted(originals)
     if len(shas) > MAX_ORIGINALS:
         count('source-too-large', len(shas) - MAX_ORIGINALS)
@@ -143,6 +147,9 @@ def read(data, originals, cancelled=None, versions_of=None, child=None, progress
     for i, sha in enumerate(shas):
         if cancelled is not None and cancelled():
             raise A.Cancelled()
+        if clock() > limit:      # one PDF is bounded by its own timeout; the whole read by this one
+            count('source-too-large', len(shas) - i)
+            break
         if progress is not None:
             progress(i, len(shas))
         body = _bytes(originals[sha], sha)
