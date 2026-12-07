@@ -7,7 +7,7 @@
 // Le lien (documentation officielle d'IVAO, lue par Sécurisation le 30/11) : https://fpl.ivao.aero/flight-plans/create?flightPlan=<JSON
 // en base64>, le JSON aux champs de l'API de plan de vol d'IVAO (CreateFlightPlanDto, api.ivao.aero/docs/fpl-json), tous facultatifs :
 // seuls les champs du plan sont écrits. Le JSON est encodé en UTF-8 puis en base64, puis échappé pour l'adresse. Une adresse plus
-// longue que MAX_URL n'est pas faite (jamais une route tronquée) : le bouton est alors grisé.
+// longue que MAX_URL n'est pas faite (jamais une route tronquée) : le lien est refait sans la route (linkOf).
 //
 // API :
 //   HOST, MAX_URL ; TX : les mots (français seul, dette SOG-0680).
@@ -17,10 +17,27 @@
 //     pieds, le niveau de la case 15), route (la case 15 sans son groupe vitesse-niveau de tête), arrivalId, eet (s), alternativeId,
 //     remarks (la case 18 ; REG/ retiré quand l'immatriculation est la neutre de la copie).
 //   b64(text) → le base64 de son UTF-8.
-//   urlOf(fields) → l'adresse, ou '' (pas de plan, ou adresse trop longue).
+//   urlOf(fields, drop) → l'adresse, ou '' (pas de plan, ou adresse trop longue) ; drop : les champs du plan à ne pas écrire.
+//   linkOf(m, cause) → { url, gone, doubt, rest } (SOG-0752 rouverte ; l'utilisateur, 07/12 : « le bouton ivao existe toujours,
+//     mais avec un warn que le plan ne sera pas copié/collé. Le reste (appareil, date de vol, etc...) le sera. », « une route périmée
+//     est une route. libre à ivao d'accepter ou non. ok pour le warn, mais tu envoies. », puis « champ refusé par le contrôle (mal
+//     formé) ne part pas. ») ; m = fpl.js message (même sans route ni terrains). OMIS (gone, dans cet ordre) : faute de donnée, la
+//     route et sa durée sans route (cause « noRoute » : pas de texte de route ; ou « route vide »), la route seule quand l'adresse
+//     serait trop longue avec elle (jamais tronquée) ; puis chaque champ refusé par sa règle de forme (OMIT), dans l'ordre du plan ;
+//     un caractère hors de l'alphabet est cherché dans chacun des deux champs libres, la route et les remarques, et seul celui qui le
+//     contient est omis (les deux si aucun). DOUTEUX (doubt), écrit tel quel : la route périmée (cause « stale »). Listes de [clé] ;
+//     rest : un champ du pilote reste écrit.
+//   listText(items, tt) → la liste dite, sans article : « route et durée (pas encore de route) », « route (trop longue pour
+//     l’adresse) », « route (périmée) », « {nom} (forme refusée) » (le nom du champ tel que fpl.js TX.err le dit).
+//   warnLine(lk, h) → les lignes d'avertissement (l'ergonome, 07/12), deux au plus, celle de l'omission d'abord : « Ne sera pas
+//     prérempli sur IVAO : {liste}. Le reste du plan le sera. » (la seconde phrase tombe quand rien d'autre n'est écrit) ; « Prérempli
+//     tel quel, à vérifier sur la page d’IVAO : route (périmée). » ; '' pour un plan sain ; h = { tt, esc }.
+//   saidOf(lk) → la phrase après le geste : un champ omis, « incomplet » ; la route périmée, « à vérifier » ; sinon la tête de la copie.
 //   rowParts({ show, online, url }, h) → { btn, line } : le bouton (à côté de la copie) et sa ligne dessous ; h = { tt, esc }.
 //   open(url) → ouvre l'onglet (noopener, noreferrer : la page d'IVAO ne voit pas la suite) ; à appeler DANS le geste.
 //   watchNet(redraw) → redessine quand la connexion change ; rend la fonction qui arrête.
+
+import * as FPL from './fpl.js';
 
 export const HOST = 'https://fpl.ivao.aero/flight-plans/create';
 /** La longueur au plus de l'adresse (les navigateurs et les serveurs en acceptent bien plus ; un plan réel en fait moins de 1 500). */
@@ -30,12 +47,47 @@ export const TX = {
   button: ['Déposer sur IVAO ↗'],
   line: ['Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien n’est déposé sans votre validation sur la page d’IVAO.'],
   offline: ['Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'],
+  // SOG-0752 (l'ergonome, 07/12) : sous le bouton, deux lignes au plus (warnLine) ; la liste : listText
+  gone: ['Ne sera pas prérempli sur IVAO : {l}.'],
+  rest: ['Le reste du plan le sera.'],
+  doubt: ['Prérempli tel quel, à vérifier sur la page d’IVAO : {l}.'],
+  item: {
+    // SOG-0752 (l'ergonome, 07/12) : un champ ABSENT n'est jamais « forme refusée » ; les champs groupés par cause, la plus en amont
+    // emporte ceux qui en découlent ; « pas de devis » : le mot de l'écran (TX.noFuel du module)
+    noRoute: ['route et durée (pas encore de route)'],
+    noRouteSpeed: ['route, durée et vitesse de croisière (pas encore de route)'],
+    noQuote: ['durée et vitesse de croisière (pas de devis)'],
+    noQuoteEet: ['durée (pas de devis)'],
+    long: ['route (trop longue pour l’adresse)'],
+    stale: ['route (périmée)']
+  },
+  refused: ['{n} (forme refusée)'],
+  // le nom de chaque champ, tel que le contrôle le dit (fpl.js TX.err) ; « remarques » : aucun texte du contrôle ne les nomme
+  name: {
+    id: ['identifiant'],
+    type: ['type OACI de l’aéronef'],
+    dep: ['départ'],
+    arr: ['arrivée'],
+    altn: ['dégagement'],
+    speed: ['vitesse de croisière'],
+    level: ['niveau de croisière'],
+    routeword: ['route'],
+    alphaRoute: ['route'],
+    reg: ['immatriculation'],
+    eet: ['durée estimée'],
+    alphaRemarks: ['remarques']
+  },
+  // après le geste : un champ omis ; du douteux (rien d'omis) ; un plan sain : les phrases de la copie (said)
+  saidPartial: ['Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.'],
+  saidDoubt: ['Plan de vol ouvert sur IVAO : à vérifier avant de déposer.'],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol ouvert sur IVAO » à la place de « Route copiée »
   said: {
     copied: ['Plan de vol ouvert sur IVAO.'], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
-    copyChecked: ['Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir sous la route.'],
+    copyChecked: [
+      'Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.'
+    ], // SOG-0752 (07/12) : {s}, TX.stepNames
     copyCheckOk: ['Plan de vol ouvert sur IVAO. Contrôle : aucun écart détecté.'],
-    copyIncomplete: ['Plan de vol ouvert sur IVAO. Contrôle incomplet faute de données : à vérifier sous la route.'],
+    copyIncomplete: ['Plan de vol ouvert sur IVAO. Contrôle incomplet faute de données : à vérifier à l’étape {s}.'],
     copyNoCheck: ['Plan de vol ouvert sur IVAO sans contrôle : {cause}.']
   }
 };
@@ -47,11 +99,36 @@ const codes = v => String(v ?? '').toUpperCase().match(/[A-Z]\d?/g) || [];
 /** Un texte du plan : dans l'alphabet du message, borné. */
 const word = (v, n) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9/ ]+/g, ' ').replace(/ +/g, ' ').trim().slice(0, n);
 
-/** Le plan d'IVAO d'après les cases du message (voir l'en-tête). */
-export function planOf(f) {
+/** Les champs du plan qu'une règle de forme en échec (fpl.js errors) retire de l'adresse ; 'reg' : REG/ des remarques ; « route vide »
+ *  est l'absence de route (linkOf) ; l'alphabet est cherché par champ libre (linkOf). */
+const OMIT = {
+  id: ['callsign'],
+  type: ['aircraftId'],
+  dep: ['departureId'],
+  arr: ['arrivalId'],
+  altn: ['alternativeId'],
+  speed: ['cruisingSpeedType', 'cruisingSpeed'],
+  level: ['altitudeType', 'altitude'],
+  routeword: ['route'],
+  reg: ['reg'],
+  eet: ['eet']
+};
+/** L'ordre du plan, pour la liste des champs refusés. */
+const ORDER = ['id', 'type', 'dep', 'speed', 'level', 'routeword', 'alphaRoute', 'arr', 'eet', 'altn', 'reg', 'alphaRemarks'];
+/** Les champs du pilote : l'un d'eux écrit, « Le reste du plan le sera. » est vrai. */
+const PILOT = ['callsign', 'aircraftId', 'departureId', 'departureTime', 'cruisingSpeed', 'altitude', 'route', 'arrivalId', 'eet',
+  'alternativeId'
+];
+/** Les remarques du plan (la case 18 ; REG/ retiré quand l'immatriculation est la neutre de la copie, ou refusée). */
+const remarksOf = (f, drop) => (Array.isArray(f.item18) ? f.item18 : []).filter(x => !((f.regNeutral || drop.has('reg')) && /^REG\//.test(
+    x)))
+  .join(' ');
+
+/** Le plan d'IVAO d'après les cases du message (voir l'en-tête) ; drop : les champs à ne pas écrire. */
+export function planOf(f, drop = new Set()) {
   if (!f || typeof f !== 'object') return null;
   const at = f.at instanceof Date && Number.isFinite(f.at.getTime()) ? f.at : null,
-    remarks = (Array.isArray(f.item18) ? f.item18 : []).filter(x => !(f.regNeutral && /^REG\//.test(x))).join(' '),
+    remarks = remarksOf(f, drop),
     p = {
       ...(f.neutralId ? {} : {
         callsign: word(f.id, 7)
@@ -80,6 +157,9 @@ export function planOf(f) {
         remarks
       } : {})
     };
+  for (const k of drop) delete p[k];
+  for (const k of ['aircraftId', 'departureId', 'arrivalId', 'route'])
+    if (p[k] === '') delete p[k]; // vide : pas écrit
   return p;
 }
 
@@ -92,15 +172,86 @@ export function b64(text) {
 }
 
 /** L'adresse du dépôt prérempli, ou '' (voir l'en-tête). */
-export function urlOf(f) {
-  const p = planOf(f);
+export function urlOf(f, drop) {
+  const p = planOf(f, drop);
   if (!p) return '';
   const u = `${HOST}?flightPlan=${encodeURIComponent(b64(JSON.stringify(p)))}`;
   return u.length <= MAX_URL ? u : '';
 }
 
+/** La liste dite (voir l'en-tête). */
+export const listText = (items, tt) => items.map(([k]) => TX.item[k] ? tt(TX.item[k]) : tt(TX.refused, {
+  n: tt(TX.name[k])
+})).join(', ');
+
+/** SOG-0752 : les règles qui tombent d'elles-mêmes sans route (sans devis : la durée et la vitesse), dites par leur cause, jamais
+ *  « (forme refusée) ». */
+const NOROUTE = ['eet', 'routeword', 'speed'],
+  NOQUOTE = ['eet', 'speed'];
+
+/** Le lien d'IVAO : ce qui existe et tient sa forme écrit, l'omis et le douteux dits (voir l'en-tête). */
+export function linkOf(m, cause = '') {
+  const f = m?.fields;
+  if (!f) return {
+    url: '',
+    gone: [],
+    doubt: [],
+    rest: false
+  };
+  const all = m.errors || [],
+    none = cause === 'noRoute' || all.includes('route'),
+    // une route sans devis : la durée manque (elle ne vient que du devis), et la vitesse avec elle quand elle manque aussi
+    quoteless = !none && all.includes('eet'),
+    fold = none ? NOROUTE : quoteless ? NOQUOTE : [],
+    errs = all.filter(e => OMIT[e] && !fold.includes(e)),
+    drop = new Set([...all.filter(e => OMIT[e]).flatMap(e => OMIT[e]), ...(none ? ['route', 'eet'] : [])]),
+    refused = errs.map(e => [e]);
+  if (all.includes('alphabet')) { // le champ libre qui contient le caractère ; aucun des deux trouvé : les deux
+    const inR = !FPL.ALPHABET.test(String(f.route ?? '')),
+      inM = !FPL.ALPHABET.test(remarksOf(f, drop));
+    if ((inR || !inM) && !drop.has('route')) drop.add('route'), refused.push(['alphaRoute']);
+    if (inM || !inR) drop.add('remarks'), refused.push(['alphaRemarks']);
+  }
+  let url = urlOf(f, drop),
+    long = false;
+  if (!url && !drop.has('route')) {
+    drop.add('route');
+    url = urlOf(f, drop);
+    long = !!url;
+  }
+  const p = planOf(f, drop) || {};
+  return {
+    url,
+    gone: [...(none ? [
+      [all.includes('speed') ? 'noRouteSpeed' : 'noRoute']
+    ] : long ? [
+      ['long']
+    ] : []), ...(quoteless ? [
+      [all.includes('speed') ? 'noQuote' : 'noQuoteEet']
+    ] : []), ...refused.sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]))],
+    doubt: cause === 'stale' && !drop.has('route') ? [
+      ['stale']
+    ] : [],
+    rest: PILOT.some(k => p[k] !== undefined && p[k] !== '' && p[k] !== 0)
+  };
+}
+
+/** La phrase après le geste (voir l'en-tête). */
+export const saidOf = lk => lk?.gone?.length ? TX.saidPartial : lk?.doubt?.length ? TX.saidDoubt : TX.said.copied;
+
+/** Les lignes d'avertissement sous le bouton (voir l'en-tête). */
+export function warnLine(lk, h) {
+  const gone = lk?.gone?.length ? [h.tt(TX.gone, {
+      l: listText(lk.gone, h.tt)
+    }), lk.rest ? h.tt(TX.rest) : ''].filter(Boolean).join(' ') : '',
+    doubt = lk?.doubt?.length ? h.tt(TX.doubt, {
+      l: listText(lk.doubt, h.tt)
+    }) : '';
+  return `${gone ? `<p class="f-warn" data-ivaowarn>${h.esc(gone)}</p>` : ''}${doubt ? `<p class="f-warn" data-ivaodoubt>${h.esc(doubt)}</p>` : ''}`;
+}
+
 /** Le bouton « Déposer sur IVAO ↗ », à poser à côté de « Copier pour Eurocontrol » (btn), et sa ligne dessous (line) ; hors
- *  connexion, grisé avec sa raison à côté ; { btn: '', line: '' } quand show est faux (pas d'identifiant IVAO dans Mon profil). */
+ *  connexion, grisé avec sa raison à côté ; { btn: '', line: '' } quand show est faux (pas d'identifiant IVAO dans Réglages › Identité). */
 export function rowParts({
   show,
   online,

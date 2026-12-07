@@ -3055,6 +3055,7 @@ function renderPlanBody() {
       <div class="f-row" data-startrow></div>
       <p class="fu-startnote" data-startnote aria-live="polite"></p>
       <p class="f-muted">${esc(tt(TX.startHint))}</p>
+      <div class="fu-net" data-netrow></div>
       <div class="fu-send" data-send hidden aria-live="polite"></div></div>
     <div class="f-card" data-block="direct" hidden><h2>${esc(tt(TX.directTitle))}</h2><div class="f-row fu-directrow"><label class="f-field">${esc(tt(TX.directField))}<input data-k="direct" list="fu-directlist" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="11"></label><button type="button" data-do="directprep">${esc(tt(TX.directPrep))}</button></div><datalist id="fu-directlist"></datalist><div data-directpanel aria-live="polite"></div></div>
     <div class="f-card" data-block="aids"><h2>${esc(tt(TX.aidsTitle))}</h2><div data-aids></div></div>
@@ -5352,55 +5353,15 @@ function radListFill(fold) {
     li = x => `<li><b>${esc(x.id)}</b>${x.reason ? ` · ${esc(x.reason)}` : ''}</li>`;
   box.innerHTML = `${R.unknown_spaces.length ? `<p class="f-muted"><b>${esc(tt(TX.rRadSpaces))}</b></p><ul class="fu-faultlist" data-radspaces>${R.unknown_spaces.map(u => `<li><b>${esc(u.space)}</b>${u.rules.length ? ` · ${esc(u.rules.join(', '))}` : ''}</li>`).join('')}</ul>` : ''}${rev.length ? `<p class="f-muted"><b>${esc(tt(TX.rRadReview))}</b></p><ul class="fu-faultlist" data-radreview>${rev.slice(0, 100).map(li).join('')}</ul>${rev.length > 100 ? `<p class="f-muted">${esc(tt(TX.rMore, { n: rev.length - 100 }))}</p>` : ''}` : ''}${R.cut ? `<p class="f-muted">${esc(tt(TX.rRadCut, { n: R.listed, t: R.total }))}</p>` : ''}`;
 }
-/** SOG-0402 : le message de plan de vol du vol courant (modules/fuel/fpl.js) — identifiant de la page (neutre par défaut), type OACI et
- *  sillage (catalogue d'aerodb), départ à l'heure du vol (sinon maintenant, arrondi), vitesse vraie et niveau du devis, route du
- *  vol, durée estimée (en vol), dégagement ; null sans départ, arrivée ni route. */
-/** SOG-0483 : les lieux en clair du départ, de l'arrivée et du dégagement pour la case 18 (DEP/, DEST/, ALTN/) : le nom gardé par le
- *  champ de terrain (S.AD.nameKnown), la position du premier ou du dernier point de la route quand il porte ce code. */
-function fplPlaces(r) {
-  const pts = Array.isArray(r.points) ? r.points : [],
-    at = (code, p) => ({
-      name: (code && S.AD?.nameKnown?.(code)) || '',
-      lat: p && String(p.id || '').toUpperCase() === code ? +p.lat : NaN,
-      lon: p && String(p.id || '').toUpperCase() === code ? +p.lon : NaN
-    }),
-    up = v => String(v || '').toUpperCase();
-  return {
-    dep: at(up(r.dep), pts[0]),
-    arr: at(up(r.arr), pts.at(-1)),
-    altn: at(up(r.altn), null)
-  };
-}
-
-function fplOf(C) {
-  const f = S.flight,
-    r = f.route || {},
-    q = C?.q;
-  if (!r.dep || !r.arr || !String(r.text || '').trim()) return null;
-  const type = String(f.aircraft?.type || C?.sheet?.icao || '').toUpperCase(),
-    T = FPL.typeFor(type, S.A), // SOG-0733 : le désignateur de la liste OACI en case 9, sinon ZZZZ et TYP/ (fpl.js)
-    eobt = FPL.eobtOf(f.planned_at);
-  return {
-    eobt,
-    m: FPL.message({
-      id: S.fplId || FPL.NEUTRAL_ID,
-      type: T.type,
-      typeOfficial: T.official,
-      wake: S.A?.classify?.(type)?.wtc || '',
-      dep: r.dep,
-      arr: r.arr,
-      altn: r.altn,
-      // SOG-0483 : le lieu d'une hélistation (pas d'indicateur OACI) — le nom que la base donne, la position du point de la route
-      places: fplPlaces(r),
-      reg: f.aircraft?.registration || '',
-      eobt,
-      speedKt: +q?.cruise?.tas || +C?.sheet?.cruise?.tasKt || 0,
-      levelFt: +C?.levelFt || 0,
-      routeText: r.text,
-      eetMin: +q?.minutes || 0
-    })
-  };
-}
+/** SOG-0402 : le message de plan de vol du vol courant (fpl.js ofFlight, extrait de ce module pour I65) ; null sans départ, arrivée ni
+ *  route, sauf `any` (le plan même incomplet : le lien d'IVAO, SOG-0752). */
+const fplOf = (C, any = false) => FPL.ofFlight({
+  flight: S.flight,
+  C,
+  id: S.fplId,
+  A: S.A,
+  nameKnown: code => S.AD?.nameKnown?.(code)
+}, any);
 /** SOG-0402 : « Copier pour Eurocontrol » et son pli : le texte à relire, l'identifiant à changer, ce qui est supposé (équipement,
  *  identifiant, heure), ce qui n'est pas contrôlé (procédures absentes, routes océaniques), et les règles de forme qui échouent.
  *  `textOnly` : le texte et les notes seulement (la saisie de l'identifiant garde son champ et son curseur). */
@@ -5408,6 +5369,7 @@ function fplDraw(C, textOnly = false) {
   const box = S.body?.querySelector('[data-fpl]');
   if (!box) return;
   const F = fplOf(C);
+  netDraw(C, F);
   if (!F) {
     box.innerHTML = '';
     return;
@@ -5452,15 +5414,21 @@ function fplDraw(C, textOnly = false) {
     vio = routeViolations(), // SOG-0532 (4) : dit avant de copier, pour une route qui enfreint des règles connues
     // SOG-0734 (un plan copié en « DCT » de plus de 2 000 NM : l'avertissement n'était que dans le pli fermé) : une route qui n'est qu'un
     // direct le dit avant le bouton, avec les mêmes phrases que la notification de la copie ; la copie reste possible
-    dl = fplDirectNotes(F.m).join(' '),
-    // SOG-0752 : IVAO et VATSIM à côté de la copie, chacun avec son identifiant dans Mon profil (fpl_vatsim.js netRow)
-    iv = VS.netRow(S.ctx, bad ? '' : IV.urlOf(F.m.fields), tt, esc);
+    dl = fplDirectNotes(F.m).join(' ');
   if (stale) {
     // SOG-0572 (l'ergonome) : l'état est dit sous la route (staleDraw) ; ici une ligne courte, sans bouton
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-err" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button>${iv.btn}</div>${iv.line}${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-err" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+}
+/** SOG-0752 (l'ergonome et l'utilisateur, 07/12) : IVAO et VATSIM à l'étape Départ ; la route périmée envoyée et dite, l'absent et le
+ *  mal formé omis et dits (fpl_ivao.js linkOf) ; VATSIM éteint sans plan ou par un champ mal formé (fpl_vatsim.js departHtml). */
+const ivLink = C => IV.linkOf(fplOf(C, true).m, String(S.flight.route?.text || '').trim() ? routeStale(C) ? 'stale' : '' : 'noRoute');
+
+function netDraw(C, F) {
+  const box = S.body?.querySelector('[data-netrow]');
+  if (box) box.innerHTML = VS.departHtml(S.ctx, ivLink(C), F && [F.m.errors, fplErrs(F.m), routeStale(C)], tt, esc, TX.stepNames);
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
@@ -5493,8 +5461,12 @@ function fplErrs(m) {
  *  'vatsim' — le texte copié, puis la page de VATSIM ouverte dans le même geste, le contrôle dit avec ses mots. */
 async function fplCopy(net = '') {
   const F = fplOf(S.C),
-    fold = S.body?.querySelector('details[data-fplfold]');
-  if (!F || routeStale(S.C)) return; // SOG-0572 : jamais la copie d'une route prise périmée
+    fold = S.body?.querySelector('details[data-fplfold]'),
+    lk = net === 'ivao' && ivLink(S.C); // SOG-0752 (07/12) : un champ omis ou douteux, la page d'IVAO s'ouvre, dite ; IVAO juge
+  if ((lk?.gone?.length || lk?.doubt?.length) && lk.url && S.ctx.net?.online?.() !== false) return IV.open(lk.url), S.ctx.notify(tt(IV
+    .saidOf(lk)), 'warn');
+  // SOG-0572 : jamais la copie d'une route périmée ; VATSIM (SOG-0752) : une route périmée copiée telle quelle, un champ mal formé éteint
+  if (!F || !net && routeStale(S.C) || net === 'vatsim' && F.m.errors.length) return;
   if (F.m.errors.length) {
     if (fold) fold.open = true;
     return S.ctx.notify(tt(TX.fplBad, {
@@ -5502,7 +5474,7 @@ async function fplCopy(net = '') {
     }), 'warn');
   }
   const ivao = net === 'ivao',
-    url = ivao ? IV.urlOf(F.m.fields) : net && VS.HOST;
+    url = ivao ? lk.url : net && VS.HOST;
   if (net && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
   const how = ivao ? IV.open(url) : await VS.copyOpen(copyText(F.m.text), url), // SOG-0752 : l'onglet dans le geste, la copie partie
     shown = how === 'shown', // SOG-0468 (1) : le texte seulement montré — jamais « copié »
@@ -5539,7 +5511,7 @@ async function copyCheck(say, rows, more = '') {
   S.ctx.notify(`${copySaid(out, rows)}${more}`, CS.good(out) && !more ? 'ok' : 'warn');
 }
 /** SOG-0736 (3) : la phrase du résultat (copy_said.js) ; rows : les phrases d'IVAO (SOG-0752), sinon celles de la copie. */
-const copySaid = (out, rows) => CS.copySaid(out, tt, tt(TX.rFail), rows);
+const copySaid = (out, rows) => CS.copySaid(out, tt, tt(TX.rFail), rows, TX.stepNames[1]);
 /** SOG-0398 : l'attente au plus des lectures de la base pour la ligne du dégagement (terrain, couverture). */
 const ALTN_CHK_WAIT_MS = 4000;
 /** SOG-0398 : l'enregistrement COMPLET d'un terrain (hardLen, runways) ; sur une zone découpée, aerodromes({ icao }) peut rendre l'élément

@@ -122,7 +122,7 @@ const PROC_BARE = /^[A-Z]{3,5}[1-9]$/;
  *  et chiffres), avec au plus un groupe vitesse-niveau (« /N0450F350 »). */
 const ITEM15_WORD = /^[A-Z0-9]{2,11}(?:\/[NKM]\d{4}[FAMS]\d{3,4})?$/;
 /** L'alphabet du message (majuscules, chiffres, espace, « / - ( ) », retour à la ligne). */
-const ALPHABET = /^[A-Z0-9 /()\-\n]*$/;
+export const ALPHABET = /^[A-Z0-9 /()\-\n]*$/; // SOG-0752 : aussi par champ libre (fpl_ivao.js)
 /** SOG-0422 : la marque d'immatriculation de la case 18 (REG/) : lettres et chiffres seulement (« F-ABCD » s'écrit « FABCD »). */
 export const regWord = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -362,5 +362,61 @@ export function message(o = {}) {
       rounded: r.rounded,
       typ // SOG-0733 : le type écrit en TYP/ (ZZZZ en case 9), '' sinon
     }
+  };
+}
+
+/** SOG-0483 : les lieux en clair du départ, de l'arrivée et du dégagement pour la case 18 (DEP/, DEST/, ALTN/) : le nom gardé par le
+ *  champ de terrain (nameKnown), la position du premier ou du dernier point de la route quand il porte ce code. */
+function placesOf(r, nameKnown) {
+  const pts = Array.isArray(r.points) ? r.points : [],
+    at = (code, p) => ({
+      name: (code && nameKnown?.(code)) || '',
+      lat: p && String(p.id || '').toUpperCase() === code ? +p.lat : NaN,
+      lon: p && String(p.id || '').toUpperCase() === code ? +p.lon : NaN
+    }),
+    up = v => String(v || '').toUpperCase();
+  return {
+    dep: at(up(r.dep), pts[0]),
+    arr: at(up(r.arr), pts.at(-1)),
+    altn: at(up(r.altn), null)
+  };
+}
+
+/** SOG-0402 : le message de plan de vol d'un vol (extrait de module.js, I65) — identifiant de la page (neutre par défaut), type OACI et
+ *  sillage (catalogue d'aerodb `A`), départ à l'heure du vol (sinon maintenant, arrondi), vitesse vraie et niveau du devis (`C`), route
+ *  du vol, durée estimée (en vol), dégagement ; null sans départ, arrivée ni route, sauf `any` (le plan même incomplet : le lien
+ *  d'IVAO, SOG-0752). `nameKnown(code)` : le nom gardé d'un terrain (SOG-0483). */
+export function ofFlight({
+  flight: f,
+  C,
+  id,
+  A,
+  nameKnown
+}, any = false) {
+  const r = f.route || {},
+    q = C?.q;
+  if (!any && (!r.dep || !r.arr || !String(r.text || '').trim())) return null;
+  const type = String(f.aircraft?.type || C?.sheet?.icao || '').toUpperCase(),
+    T = typeFor(type, A), // SOG-0733 : le désignateur de la liste OACI en case 9, sinon ZZZZ et TYP/
+    eobt = eobtOf(f.planned_at);
+  return {
+    eobt,
+    m: message({
+      id: id || NEUTRAL_ID,
+      type: T.type,
+      typeOfficial: T.official,
+      wake: A?.classify?.(type)?.wtc || '',
+      dep: r.dep,
+      arr: r.arr,
+      altn: r.altn,
+      // SOG-0483 : le lieu d'une hélistation (pas d'indicateur OACI) — le nom que la base donne, la position du point de la route
+      places: placesOf(r, nameKnown),
+      reg: f.aircraft?.registration || '',
+      eobt,
+      speedKt: +q?.cruise?.tas || +C?.sheet?.cruise?.tasKt || 0,
+      levelFt: +C?.levelFt || 0,
+      routeText: r.text,
+      eetMin: +q?.minutes || 0
+    })
   };
 }

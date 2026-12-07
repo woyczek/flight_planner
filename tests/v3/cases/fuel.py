@@ -14090,18 +14090,19 @@ def f374(c):
     # `identity`: with flight=True the identifier was erased and the button never came)
     c.open('fuel', docs=[d for d in flight_docs() if d[0] != 'device/identity.json'], identity={'ivao': '123456'})
     wait_quote(c)
-    to_step(c, 1)
-    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]')", timeout=15000, what='« Déposer sur IVAO ↗ » (red before: absent)')
-    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]').parentElement.children].map(b => b.dataset.do || '')")
-    c.eq(row[:2], ['fplcopy', 'fplivao'], 'beside « Copier pour Eurocontrol », in its row', what='place')
-    c.eq(norm(c.text(f'{FUEL} [data-fpl] [data-do=fplivao]') or ''), 'Déposer sur IVAO ↗', 'the words of the button', what='button')
-    c.eq(norm(c.text(f'{FUEL} [data-fpl] [data-ivaoline]') or ''), 'Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien '
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-do=fplivao]')", timeout=15000, what='« Déposer sur IVAO ↗ » (red before: absent)')
+    row = c.js(f"[...document.querySelector('{FUEL} [data-netrow] [data-do=fplivao]').parentElement.children].map(b => b.dataset.do || '')")
+    # SOG-0752 (the ergonomist, 7 Dec): at the Départ step, near « Démarrer »; « Copier pour Eurocontrol » stays at the Route step
+    c.eq(row, ['fplivao'], 'at the Départ step, its own row', what='place')
+    c.eq(norm(c.text(f'{FUEL} [data-netrow] [data-do=fplivao]') or ''), 'Déposer sur IVAO ↗', 'the words of the button', what='button')
+    c.eq(norm(c.text(f'{FUEL} [data-netrow] [data-ivaoline]') or ''), 'Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien '
          'n’est déposé sans votre validation sur la page d’IVAO.', 'the line below', what='line')
-    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F374_{c.design}_390_{c.lang}.png')
     # the gesture: the tab opens IN it (before any wait), then the check, said with IVAO's words
     c.js("window.__n0 = (window.__notes || []).length")
-    opened = c.js(f"(() => {{ document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
+    opened = c.js(f"(() => {{ document.querySelector('{FUEL} [data-netrow] [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
     c.eq(len(opened), 1, 'the tab opened within the click itself (a tab opened after a wait is blocked on a phone)', what='in the gesture')
     c.eq(opened[0][1:], ['_blank', 'noopener,noreferrer'], 'a new tab that does not see the suite', what='noopener')
     text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
@@ -14115,9 +14116,9 @@ def f374(c):
     # offline: greyed, its reason beside it, nothing opens
     c.context.set_offline(True)
     try:
-        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-ivaooff]')", timeout=8000, what='offline: the reason beside the button')
+        c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-ivaooff]')", timeout=8000, what='offline: the reason beside the button')
         c.eq([c.js(f"document.querySelector('{FUEL} [data-do=fplivao]').getAttribute('aria-disabled')"),
-              norm(c.text(f'{FUEL} [data-fpl] [data-ivaooff]') or '')],
+              norm(c.text(f'{FUEL} [data-netrow] [data-ivaooff]') or '')],
              ['true', 'Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'], 'greyed, with its reason', what='offline')
         n = c.js(f"(() => {{ document.querySelector('{FUEL} [data-do=fplivao]').click(); return window.__opened.length; }})()")
         c.eq(n, 1, 'offline, the click opens nothing', what='offline click')
@@ -14125,7 +14126,7 @@ def f374(c):
         c.context.set_offline(False)
     c.page.set_viewport_size({'width': 1280, 'height': 900})
     c.settle()
-    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F374_{c.design}_1280_{c.lang}.png')
 
 
@@ -14148,23 +14149,23 @@ def f378(c):
     docs = [d for d in flight_docs() if d[0] != 'device/identity.json']
     c.open('fuel', docs=docs, identity={'ivao': '123456'})
     wait_quote(c)
-    to_step(c, 1)
-    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplivao]')", timeout=15000, what='the IVAO button')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-do=fplivao]')", timeout=15000, what='the IVAO button')
     c.eq(c.count(f'{FUEL} [data-do=fplvatsim]'), 0, 'no VATSIM identifier in the profile: no VATSIM button', what='hidden')
     c.open('fuel', docs=docs, identity={'vatsim': '1234567'})
     wait_quote(c)
-    to_step(c, 1)
-    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]')", timeout=15000,
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]')", timeout=15000,
             what='« Copier et ouvrir VATSIM ↗ » (red before: absent)')
-    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
-    c.eq(row, ['fplcopy', 'fplvatsim'], 'beside « Copier pour Eurocontrol », in its row; no IVAO button without its identifier', what='place')
-    c.eq([norm(c.text(f'{FUEL} [data-fpl] [data-do=fplvatsim]') or ''), norm(c.text(f'{FUEL} [data-fpl] [data-vatsimline]') or '')],
+    row = c.js(f"[...document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
+    c.eq(row, ['fplvatsim'], 'at the Départ step (SOG-0752, 7 Dec); no IVAO button without its identifier', what='place')
+    c.eq([norm(c.text(f'{FUEL} [data-netrow] [data-do=fplvatsim]') or ''), norm(c.text(f'{FUEL} [data-netrow] [data-vatsimline]') or '')],
          ['Copier et ouvrir VATSIM ↗', 'VATSIM n’a pas de préremplissage officiel : le plan est copié, à saisir sur sa page.'],
          'the words of the button and of its line', what='words')
-    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F378_{c.design}_390_{c.lang}.png')
     c.js("window.__n0 = (window.__notes || []).length")
-    acts = c.js(f"(() => {{ document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').click(); return window.__acts.slice(); }})()")
+    acts = c.js(f"(() => {{ document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]').click(); return window.__acts.slice(); }})()")
     text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
     c.eq([a[0] for a in acts], ['copy', 'open'], 'the copy started, then the tab, both within the click itself', what='in the gesture')
     c.eq(acts[0][1], text, 'the copied text is the plan of the copy for Eurocontrol', what='same text')
@@ -14178,9 +14179,9 @@ def f378(c):
     # offline: greyed, its reason beside it, nothing is copied nor opened
     c.context.set_offline(True)
     try:
-        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-vatsimoff]')", timeout=8000, what='offline: the reason beside the button')
+        c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-vatsimoff]')", timeout=8000, what='offline: the reason beside the button')
         c.eq([c.js(f"document.querySelector('{FUEL} [data-do=fplvatsim]').getAttribute('aria-disabled')"),
-              norm(c.text(f'{FUEL} [data-fpl] [data-vatsimoff]') or '')],
+              norm(c.text(f'{FUEL} [data-netrow] [data-vatsimoff]') or '')],
              ['true', 'Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'], 'greyed, with its reason', what='offline')
         n = c.js(f"(() => {{ document.querySelector('{FUEL} [data-do=fplvatsim]').click(); return window.__acts.length; }})()")
         c.eq(n, 2, 'offline, the click copies and opens nothing', what='offline click')
@@ -14189,13 +14190,13 @@ def f378(c):
     # both identifiers: the two networks beside the copy, IVAO first
     c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
     wait_quote(c)
-    to_step(c, 1)
-    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]')", timeout=15000, what='the VATSIM button')
-    row = c.js(f"[...document.querySelector('{FUEL} [data-fpl] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
-    c.eq(row, ['fplcopy', 'fplivao', 'fplvatsim'], 'both identifiers: the two networks in the row of the copy', what='both')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]')", timeout=15000, what='the VATSIM button')
+    row = c.js(f"[...document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
+    c.eq(row, ['fplivao', 'fplvatsim'], 'both identifiers: the two networks, IVAO first, at the Départ step', what='both')
     c.page.set_viewport_size({'width': 1280, 'height': 900})
     c.settle()
-    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'center'}})")
+    c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F378_{c.design}_1280_{c.lang}.png')
 
 
@@ -14943,10 +14944,11 @@ def f406(c):
     docs = [d for d in _f405_flight('X-902A', 'convoyage') if d[0] != 'device/identity.json']
     c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
     wait_quote(c)
-    to_step(c, 1)
-    for k in ('fplcopy', 'fplivao', 'fplvatsim'):
-        c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do={k}]')", timeout=15000, what=f'the gesture {k}')
-        c.js(f"document.querySelector('{FUEL} [data-fpl] [data-do={k}]').click()")
+    # SOG-0752 (7 Dec): the copy at the Route step, the two networks at the Départ step
+    for n, k in ((1, 'fplcopy'), (4, 'fplivao'), (4, 'fplvatsim')):
+        to_step(c, n)
+        c.until(f"!!document.querySelector('{FUEL} [data-do={k}]')", timeout=15000, what=f'the gesture {k}')
+        c.js(f"document.querySelector('{FUEL} [data-do={k}]').click()")
         c.wait(300)
     outs = c.js("window.__acts.map(a => a.join(' '))")
     c.eq(sorted({o.split(' ')[0] for o in outs}), ['copy', 'open'], 'the plan was copied and the filing pages opened', what='ways out')
@@ -15257,3 +15259,237 @@ def f413(c):
     c.eq([c.count(f'{arr} [data-do="groundretry"]'), c.js('[window.__gargs, window.__ptries]')], [0, [[1], 0]],
          'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument), not the procedures', what='[button, [calls, procedures]]')
     shots('busy')
+
+
+_F410_NONE = 'Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans Réglages › Identité.'
+_F410_GONE = 'Ne sera pas prérempli sur IVAO\u202f: '
+_F410_DOUBT = 'Prérempli tel quel, à vérifier sur la page d’IVAO\u202f: '
+# the window.open of the page, recorded (nothing leaves the page) — and the plan of IVAO's address, read back
+_F410_OPEN = """window.__opened = []; window.open = (u, t, f) => { window.__opened.push([String(u), t, f]); return null; };"""
+
+
+def _f410_plan(url):
+    """The plan written in IVAO's address (the JSON in base64 of ?flightPlan=), as a dict."""
+    import base64
+    import urllib.parse
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('flightPlan', [''])[0]
+    return json.loads(base64.b64decode(q).decode('utf-8'))
+
+
+def _f410_net(c):
+    """What the Départ step says of the networks: the buttons (name, greyed), the two warnings of IVAO (left out, doubtful), the cause and
+    the warning of VATSIM."""
+    return c.js(f"""(() => {{ const n = document.querySelector('{FUEL} [data-netrow]'), t = s => (n.querySelector(s)?.textContent || '')
+        .replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+      return {{ btn: [...n.querySelectorAll('button')].map(b => [b.dataset.do, b.getAttribute('aria-disabled') === 'true']),
+        warn: t('[data-ivaowarn]'), doubt: t('[data-ivaodoubt]'), cause: t('[data-netcause]'), vdoubt: t('[data-vatsimdoubt]') }} }})()""")
+
+
+@case('F410', 'Départ step: « Déposer sur IVAO ↗ » and « Copier et ouvrir VATSIM ↗ » are near « Démarrer », no longer at the Route step '
+      '(« Copier pour Eurocontrol » stays there); without any network identifier one line « Pour déposer le plan sur IVAO ou VATSIM, '
+      'renseignez votre identifiant dans Réglages › Identité. » with its link; with an IVAO identifier its button alone, its address the whole plan; '
+      'without a route IVAO stays active, its address WITHOUT the route nor its time, ONE warning line « Ne sera pas prérempli sur IVAO : '
+      '… », the gesture says « incomplet »; VATSIM, whose gesture is the copy, greyed with its cause (no plan to copy)', 'F', tags=('fuel',), designs=('standard',),
+      screens=True, langs4=False,
+      rule='SOG-0752 reopened (the user, 7 Dec: « ivao existe … mais il n\'est pas sur l\'écran « départ » », then « le bouton ivao existe '
+      'toujours, mais avec un warn que le plan ne sera pas copié/collé. Le reste (appareil, date de vol, etc...) le sera. », and « une '
+      'route périmée est une route. libre à ivao d\'accepter ou non. ok pour le warn, mais tu envoies. », « champ refusé par le contrôle '
+      '(mal formé) ne part pas. »; the ergonomist\'s decisions of 7 Dec); French only (SOG-0680); invented identifiers')
+def f410(c):
+    c.page.add_init_script(script=_F410_OPEN)
+    net = f'{FUEL} [data-netrow]'
+    # the flight WITHOUT its own identity document (flight_docs writes device/identity.json with the trigram alone, F374)
+    docs = [d for d in flight_docs() if d[0] != 'device/identity.json']
+
+    def shots(state):
+        for w in (390, 1280):
+            c.page.set_viewport_size({'width': w, 'height': 844 if w == 390 else 900})
+            to_step(c, 4)
+            c.js(f"document.querySelector('{net}').scrollIntoView({{block: 'center'}})")
+            c.settle()
+            c.shot(f'F410_{c.design}_{w}_{c.lang}_{state}.png')
+        c.page.set_viewport_size({'width': 390, 'height': 844})
+
+    # 1. no identifier of any network: the line and its link to the profile, no button (red before: no line)
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-netnone]')", timeout=15000, what='the line without identifier (red before: absent)')
+    c.eq(norm(c.text(f'{net} [data-netnone]') or ''), norm(_F410_NONE), 'the line, word for word', what='line')
+    c.eq(c.js(f"(() => {{ const a = document.querySelector('{net} [data-netnone] a'); return [a.getAttribute('href'), a.textContent] }})()"),
+         ['#settings?card=identity', 'Réglages › Identité'], 'its link: the Identity card of the settings, by its title', what='link')
+    c.eq([c.count(f'{FUEL} [data-do=fplivao]'), c.count(f'{FUEL} [data-do=fplvatsim]')], [0, 0], 'no network button', what='no button')
+    shots('none')
+    # 2. an IVAO identifier, a whole plan: its button alone, at the Départ step after « Démarrer », no warning, the address with the route;
+    # no longer at the Route step (red before: there)
+    c.open('fuel', docs=docs, identity={'ivao': '123456'})
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=15000, what='« Copier pour Eurocontrol » at Route')
+    c.eq(c.count(f'{FUEL} section.fu-step[data-s="1"] [data-do=fplivao]'), 0, 'no IVAO button at the Route step (red before: beside the copy)',
+         what='not at Route')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-do=fplivao]')", timeout=15000, what='the IVAO button at the Départ step (red before: absent)')
+    c.eq(c.js(f"""(() => {{ const b = document.querySelector('{net} [data-do=fplivao]'), s = b.closest('section.fu-step'),
+        st = s && s.querySelector('[data-startrow]');
+        return [s && s.dataset.s, !!st && !!(st.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)] }})()"""),
+         ['4', True], 'in the Départ step, after « Démarrer »', what='place')
+    c.eq(_f410_net(c), {'btn': [['fplivao', False]], 'warn': '', 'doubt': '', 'cause': '', 'vdoubt': ''}, 'its button alone, active, no warning',
+         what='whole plan')
+    opened = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
+    plan = _f410_plan(opened[0][0]) if opened else {}
+    c.eq([bool(plan.get('route')), plan.get('eet', 0) > 0, plan.get('departureId'), plan.get('arrivalId')], [True, True, 'LFRS', 'LFML'],
+         'the address holds the whole plan, its route and its time', what='address')
+    shots('ivao')
+    # 3. no route, both identifiers: IVAO active, the warning, the address without the route nor its time, the gesture said « sans la
+    # route »; VATSIM greyed with its cause (red before: IVAO greyed or absent)
+    for d in docs:
+        if d[0].endswith('current_flight.json'):   # no route chosen yet: its terminals only, neither text nor points
+            d[1]['route'] = {k: d[1]['route'][k] for k in ('dep', 'arr', 'altn')}
+    c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
+    c.until(f"!!document.querySelector('{FUEL} [data-step=\"4\"]')", timeout=15000, what='the steps drawn (no quote without a route)')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-ivaowarn]')", timeout=15000, what='the warning of IVAO without a route')
+    c.eq(_f410_net(c), {'btn': [['fplivao', False], ['fplvatsim', True]],
+                        'warn': norm(_F410_GONE + 'route, durée et vitesse de croisière (pas encore de route). Le reste du plan le sera.'), 'doubt': '',
+                        'cause': norm('Pas encore de plan de vol\u202f: choisissez une route à l’étape Route.'), 'vdoubt': ''},
+         'IVAO active with its warning; VATSIM greyed with its cause', what='no route')
+    c.js("window.__n0 = (window.__notes || []).length")
+    opened = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
+    plan = _f410_plan(opened[0][0]) if opened else {}
+    c.eq(['route' in plan, 'eet' in plan, plan.get('departureId'), plan.get('arrivalId'), plan.get('aircraftId'), 'departureTime' in plan],
+         [False, False, 'LFRS', 'LFML', 'C30J', True], 'the address without the route nor its time; the rest written', what='address')
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    c.until(f"{said}.some(n => n === 'Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.')", timeout=8000,
+            what='the gesture said « incomplet »')
+    n = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplvatsim]').click(); return window.__opened.length; }})()")
+    c.eq(n, 1, 'VATSIM greyed: its click opens nothing', what='VATSIM click')
+    shots('noroute')
+    c.check_errors()
+
+
+@case('F411', 'Départ step, a route taken then made stale (the level changed) with an alternate the form refuses: « Déposer sur IVAO ↗ » '
+      'active; its address WITH the stale route and its time, WITHOUT the refused alternate; two lines, the left-out first « Ne sera pas '
+      'prérempli sur IVAO : dégagement (forme refusée). Le reste du plan le sera. », then « Prérempli tel quel, à vérifier sur la page '
+      'd’IVAO : route (périmée). »; the gesture says « incomplet »; « Copier et ouvrir VATSIM ↗ » (the whole text) greyed, its cause '
+      'names the field and the step where it is corrected', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0752 reopened (the user, 7 Dec: « une route périmée est une route. libre à ivao d\'accepter ou non. ok pour le warn, mais '
+      'tu envoies. », then « champ refusé par le contrôle (mal formé) ne part pas. »; the ergonomist\'s rule 4); a fake launcher, an '
+      'invented sheet and identifiers')
+def f411(c):
+    c.page.add_init_script(script=_F410_OPEN)
+    net = f'{FUEL} [data-netrow]'
+    st = _route_launcher(c, ['route/compute'])
+    segs = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
+    st['alts'] = [_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN/N0330F270 UN10 NEPIX MEN1A LFML', 370, 270, segs)]
+    docs = [d for d in proc_flight() if d[0] != 'device/identity.json']
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'C30J'}
+            d[1]['route']['altn'] = 'X1'   # an alternate the form refuses (four letters)
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    c.open('fuel', docs=proc_docs() + docs, airfields=True, identity={'ivao': '123456', 'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 1)
+    _compute_now(c, st)
+    c.tap(f'{FUEL} [data-altlist] [data-alt="0"] [data-do="rtake"]')
+    cf_doc(c, lambda d: (d.get('route') or {}).get('from') == 'engine', 'the route taken, written')
+    to_step(c, 0)
+    c.page.fill(f'{FUEL} input[data-k="fl"]', '250')
+    c.page.locator(f'{FUEL} input[data-k="fl"]').dispatch_event('change')
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-rstale]:not([hidden])')", timeout=8000, what='the route marked stale')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-ivaodoubt]')", timeout=15000, what='the doubtful line of IVAO on a stale route')
+    c.eq(_f410_net(c), {'btn': [['fplivao', False], ['fplvatsim', True]],
+                        'warn': norm(_F410_GONE + 'dégagement (forme refusée). Le reste du plan le sera.'),
+                        'doubt': norm(_F410_DOUBT + 'route (périmée).'),
+                        'cause': norm('Le plan ne peut pas être copié pour VATSIM\u202f: dégagement (quatre lettres). À corriger à l’étape Vol.'),
+                        'vdoubt': ''},
+         'IVAO active, the refused alternate left out and the stale route sent, two lines; VATSIM greyed with its cause', what='lines')
+    c.js("window.__n0 = (window.__notes || []).length")
+    opened = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
+    plan = _f410_plan(opened[0][0]) if opened else {}
+    c.eq([bool(plan.get('route')), plan.get('eet', 0) > 0, 'alternativeId' in plan, plan.get('departureId'), plan.get('arrivalId')],
+         [True, True, False, 'LFRS', 'LFML'], 'the address WITH the stale route and its time, WITHOUT the refused alternate', what='address')
+    said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
+    c.until(f"{said}.some(n => n === 'Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.')", timeout=8000,
+            what='the gesture said « incomplet »')
+    n = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplvatsim]').click(); return window.__opened.length; }})()")
+    c.eq(n, 1, 'VATSIM greyed: its click opens nothing', what='VATSIM click')
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': 844 if w == 390 else 900})
+        to_step(c, 4)
+        c.js(f"document.querySelector('{net}').scrollIntoView({{block: 'center'}})")
+        c.settle()
+        c.shot(f'F411_{c.design}_{w}_{c.lang}_stale_refused.png')
+    c.check_errors()
+
+
+@case('F412', 'The link to IVAO\'s filing page (the pure builder, fpl_ivao.js linkOf, warnLine and saidOf, on invented messages): a sound '
+      'plan → no line; a stale route → the route and its time IN the address, « Prérempli tel quel, à vérifier sur la page d’IVAO : la '
+      'route (périmée). »; no route → neither route nor time, « Ne sera pas prérempli sur IVAO : route et durée (pas encore de '
+      'route). Le reste du plan le sera. »; a refused level → no altitude in the address, « niveau de croisière (forme refusée) »; a '
+      'character outside the alphabet in the remarks only → the route written, not the remarks; a route without a quote → « durée et vitesse '
+      'de croisière (pas de devis) », an absent field never « (forme refusée) »; a route too long AND a refused level → '
+      'one line, the missing before the refused; nothing of the pilot written → the line without « Le reste du plan le sera. »', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0752 reopened (the user, 7 Dec: « tu envoies », then « champ refusé par le contrôle (mal formé) ne part pas. »; the '
+      'ergonomist\'s rule 4); invented plans, no page of IVAO loaded')
+def f412(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'),
+        at = new Date(Date.UTC(2031, 2, 4, 9, 35)),
+        base = { id: 'XQT12', type: 'C30J', typeOfficial: true, wake: 'M', dep: 'XQAA', arr: 'XQZZ', reg: 'FXQAB', eobt: { at, now: false },
+          speedKt: 330, levelFt: 27000, routeText: 'XQAA LUGEN UN10 NEPIX XQZZ', eetMin: 72 },
+        tt = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? ''),
+        sp = x => String(x || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+        decode = u => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(new URL(u).searchParams.get('flightPlan')), ch => ch.charCodeAt(0)))),
+        one = (m, cause) => { const lk = IV.linkOf(m, cause), d = document.createElement('div'); d.innerHTML = IV.warnLine(lk, { tt, esc: x => x });
+          return { plan: lk.url ? decode(lk.url) : null, lines: [...d.children].map(e => [Object.keys(e.dataset)[0], sp(e.textContent)]),
+            said: sp(tt(IV.saidOf(lk))) }; },
+        m0 = FPL.message(base), lv = FPL.message({ ...base, levelFt: 0 });
+      return { sound: one(m0, ''), stale: one(m0, 'stale'), noRoute: one(FPL.message({ ...base, routeText: '' }), 'noRoute'),
+        level: one(lv, ''), noQuote: one(FPL.message({ ...base, speedKt: 0, eetMin: 0 }), ''),
+        remarks: one({ ...m0, errors: ['alphabet'], fields: { ...m0.fields, item18: [...m0.fields.item18, 'RMK/É'] } }, ''),
+        longLevel: one({ ...lv, fields: { ...lv.fields, route: 'N0330F270 ' + Array(1500).fill('XQPNT DCT').join(' ') } }, ''),
+        nothing: one({ fields: { id: FPL.NEUTRAL_ID, neutralId: true, type: '', dep: '', arr: '', route: '', item18: [], speedKt: 0,
+          levelFl: 0, eetMin: 0 }, errors: ['type', 'dep', 'arr', 'speed', 'level', 'route'], notes: {} }, 'noRoute') };
+    }""")
+    gone = 'Ne sera pas prérempli sur IVAO : '
+    doubt = 'Prérempli tel quel, à vérifier sur la page d’IVAO : '
+    partial = 'Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.'
+    so = got['sound']
+    c.eq([so['lines'], 'route' in so['plan'], 'eet' in so['plan'], so['said']], [[], True, True, 'Plan de vol ouvert sur IVAO.'],
+         'a sound plan: no line, the whole address', what='sound')
+    sl = got['stale']
+    c.eq([sl['lines'], 'route' in sl['plan'], 'eet' in sl['plan'], sl['said']],
+         [[['ivaodoubt', doubt + 'route (périmée).']], True, True, 'Plan de vol ouvert sur IVAO : à vérifier avant de déposer.'],
+         'a stale route: sent, with its time, said doubtful', what='stale')
+    nr = got['noRoute']
+    c.eq([nr['lines'], 'route' in nr['plan'], 'eet' in nr['plan'], nr['said']],
+         [[['ivaowarn', gone + 'route et durée (pas encore de route). Le reste du plan le sera.']], False, False, partial],
+         'no route: neither route nor time, said left out', what='no route')
+    nq = got['noQuote']
+    c.eq([nq['lines'], 'route' in nq['plan'], 'eet' in nq['plan'], 'cruisingSpeed' in nq['plan']],
+         [[['ivaowarn', gone + 'durée et vitesse de croisière (pas de devis). Le reste du plan le sera.']], True, False, False],
+         'a route without a quote: the time and the speed absent, named by their cause, never « (forme refusée) »', what='no quote')
+    le = got['level']
+    c.eq([le['lines'], 'altitude' in le['plan'], 'route' in le['plan'], le['said']],
+         [[['ivaowarn', gone + 'niveau de croisière (forme refusée). Le reste du plan le sera.']], False, True, partial],
+         'a refused level: not in the address, named « (forme refusée) »; the rest written', what='level')
+    r = got['remarks']
+    c.eq([r['lines'], 'route' in r['plan'], 'remarks' in r['plan']],
+         [[['ivaowarn', gone + 'remarques (forme refusée). Le reste du plan le sera.']], True, False],
+         'a character outside the alphabet in the remarks only: the route written, not the remarks', what='alphabet')
+    ll = got['longLevel']
+    c.eq([ll['lines'], 'route' in ll['plan'], 'eet' in ll['plan']],
+         [[['ivaowarn', gone + 'route (trop longue pour l’adresse), niveau de croisière (forme refusée). Le reste du plan le sera.']],
+          False, True], 'a route too long AND a refused level: one line, the missing before the refused; the time kept, never a route cut',
+         what='long')
+    no = got['nothing']
+    c.ok(len(no['lines']) == 1 and no['lines'][0][1].startswith(gone + 'route, durée et vitesse de croisière (pas encore de route), ')
+         and not no['lines'][0][1].endswith('Le reste du plan le sera.'), no['lines'],
+         'nothing of the pilot written: the line without « Le reste du plan le sera. »')

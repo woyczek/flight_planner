@@ -2985,3 +2985,25 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   The Map keeps its own read of the flight's aerodromes in view (SOG-0203, validated by the user on 13 Nov, D155; the ergonomist's
   answer D), but it no longer passes for a gesture: it calls AeroDB's named entry `readGroundAuto(icao)` (66c4cc305, marked by AeroDB,
   no flag exposed to the screen), and does not ask again an aerodrome that is busy; the state said is AeroDB's, never deduced. Case F413 (red before: nothing on the line).
+- **7 Dec 2026 — IVAO and VATSIM move to the Départ step; what exists is sent, what is malformed is not** (SOG-0752 reopened;
+  the user: « sur l'onglet départ, on avait demandé de pouvoir saisir sur ivao / vatsim… ivao existe … mais il n'est pas sur
+  l'écran « départ » », then « le bouton ivao existe toujours, mais avec un warn que le plan ne sera pas copié/collé », « une route
+  périmée est une route. libre à ivao d'accepter ou non. ok pour le warn, mais tu envoies. », « champ refusé par le contrôle (mal
+  formé) ne part pas. »; the ergonomist's rules of 7 Dec; cases F410, F411, F412). One gesture, one place: the two buttons leave the
+  Route step for the Départ step, under « Démarrer »; the copy for Eurocontrol stays at Route, unchanged. IVAO is never greyed by the
+  state of the plan (offline only): `linkOf` writes what exists and holds its form; a stale route is sent and said; no route, an
+  address too long, a field refused by its form rule are left out and said in one line, in the order of the plan, the missing
+  before the refused (`listText`: the field named as fpl.js TX.err names it, « (forme refusée) » after it). The alphabet rule is
+  tested per free field (route, remarks): fpl.js exports ALPHABET, one word. VATSIM copies the whole text, nothing can be taken
+  out of it: a stale route is copied with its warning, a refused field greys it with the step where it is corrected (a closed
+  table, `STEP`). The sentences after the gesture send to « l’étape Route » (« voir sous la route » was no longer true from the
+  Départ step). The values of the address are only those of `planOf` (words of the message alphabet, bounded, as in lot 1), inside
+  the encoded JSON; nothing in it is read back by the suite — the point for the review of Sécurisation, due before the push. The
+  frame's card title is « Identité », not « Mon profil »: the line and the comments of the files touched name « Réglages ›
+  Identité ». Every step named in these sentences is the name of the bar of steps (`TX.stepNames`, passed to `departHtml` and to
+  `copySaid`), never retyped; the items of the lists carry no article (« route (périmée) », « route et durée (pas encore de
+  route) »), the ergonomist's word. An ABSENT field is never « forme refusée » (the ergonomist, answer A): the fields are grouped by
+  cause, one parenthesis per group, the most upstream cause carrying the fields that follow from it — no route, hence no quote: « route,
+  durée et vitesse de croisière (pas encore de route) »; a route without a quote (an aircraft without a known fuel flow): « durée et
+  vitesse de croisière (pas de devis) », the word the screen already says (« Aucun débit connu : pas de devis. »). module.js stays under its ceiling (I65): the link, its lists and lines live in fpl_ivao.js and fpl_vatsim.js; on train 3 (with the weather of f85095c04), the flight's plan message (fplPlaces, fplOf) moved to fpl.js (`ofFlight`, pure, its inputs given), no change of behaviour. New
+  words in French only, debt of SOG-0680.
