@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sources et cartes lues</title>
+  <title>Atlas des sources et des cartes</title>
   <link rel="stylesheet" href="atlas.css">
   <script defer src="atlas.js"></script>
 </head>
 <body>
   <header>
-    <div><p class="eyebrow">SO GROUP VIRTUAL · AERODB</p><h1 data-t="title">Sources et cartes lues</h1></div>
+    <div><p class="eyebrow">SO GROUP VIRTUAL · AERODB</p><h1 data-t="title">Atlas des sources et des cartes</h1></div>
     <label><span data-t="language">Langue</span><select id="language"><option value="0">Français</option><option value="1">English</option><option value="2">Deutsch</option><option value="3">Español</option></select></label>
   </header>
   <main>
@@ -24,7 +24,9 @@
       <h2 id="documents-title" data-t="documents">Tous les documents</h2>
       <div class="filters">
         <label><span data-t="country">Pays</span><select id="country"></select></label>
-        <label><span data-t="family">Rubrique</span><select id="family"><option value="all" data-t="all">Toutes</option><option value="ENR">ENR</option><option>SID</option><option>STAR</option><option>IAC</option><option>VAC</option><option>VACH</option><option>ADC</option><option>APDC</option><option>GMC</option><option>DATA</option></select></label>
+        <label><span data-t="family">Rubrique</span><select id="family"><option value="all" data-t="all">Toutes</option><option>SID</option><option>STAR</option><option>IAC</option><option>VAC</option><option>VACH</option><option>ADC</option><option>APDC</option><option>GMC</option><option>OTHER</option></select></label>
+        <label><span data-t="section">Rubrique AIP</span><select id="section"><option value="all" data-t="all">Toutes</option><option>ENR</option><option>AD</option><option>GEN</option><option>DATA</option><option>AIP</option></select></label>
+        <label><span data-t="airport">Terrain (OACI)</span><input id="airport" type="search" maxlength="4" placeholder="LFPO"></label>
         <label class="search"><span data-t="search">Rechercher un terrain ou un document</span><input id="search" type="search" placeholder="LFBD, EGLL, ENR 3.2…"></label>
         <label class="checkbox"><input id="with-data" type="checkbox"><span data-t="withData">Avec données reliées</span></label>
       </div>

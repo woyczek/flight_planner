@@ -5,6 +5,10 @@ explicit roots can be served. Derived JSON is enriched in the response, never
 installed or written over its original. No State-specific reader is dispatched.
 """
 import argparse
+from contextlib import contextmanager, ExitStack
+import zip_guard
+import zipfile
+import aip_chart_index
 import ast
 import base64
 from collections import defaultdict
@@ -27,7 +31,8 @@ ROOT = HERE.parent
 ASSETS = HERE / 'source-atlas'
 MAX_FILES = 40000
 MAX_JSON = 16 * 1024 * 1024
-MAX_FILE = 32 * 1024 * 1024
+MAX_FILE = 1024 * 1024 * 1024
+MAX_PREVIEW_FILE = 32 * 1024 * 1024
 SHA = re.compile(r'[a-f0-9]{64}\Z', re.A)
 HASH_NAME = re.compile(r'(?:^|[-_])([a-f0-9]{64})(?:[-_.]|$)', re.A)
 ENR = re.compile(r'ENR[ _.-]?([1-6])[ _.-]?([0-9])(?:[ _.-]([0-9]))?', re.I | re.A)
@@ -106,7 +111,7 @@ def walk(root):
             if count > MAX_FILES:
                 raise ValueError('source atlas file bound exceeded')
             path = Path(folder) / name
-            if path.suffix.lower() not in ('.pdf', '.html', '.htm', '.json', '.geojson') or path.is_symlink():
+            if path.suffix.lower() not in ('.pdf', '.html', '.htm', '.xml', '.zip', '.iso', '.aixm', '.csv', '.dat', '.xlsx', '.kml', '.gml', '.json', '.geojson', '.bin') or path.is_symlink():
                 continue
             if not path.resolve().is_relative_to(root):
                 continue
@@ -128,17 +133,15 @@ def section(name):
     found = ENR.search(name)
     if found:
         return 'ENR ' + '.'.join(v for v in found.groups() if v)
-    upper = name.upper().replace('_', ' ').replace('-', ' ')
-    for kind in ('VACH', 'VAC', 'SID', 'STAR', 'IAC', 'ADC', 'APDC', 'GMC', 'DATA'):
-        if re.search(r'\b' + kind + r'\b', upper):
-            return kind
-    return 'AD' if AD.search(name) else 'AIP'
+    if AD.search(name):return 'AD 2'
+    if re.search(r'GEN[ _.-]?[0-9]',name,re.I):return 'GEN'
+    return 'AIP'
 
 
 class Atlas:
     """Read-only private registry of originals, data documents and explicit links."""
 
-    def __init__(self, roots, repo=ROOT):
+    def __init__(self, roots, repo=ROOT, hash_cache=None):
         """Validate configured roots and initialise derived metadata registries."""
         self.roots = {label: Path(path).resolve(strict=True) for label, path in roots.items()}
         if not self.roots or len(self.roots) > 12 or any(not p.is_dir() for p in self.roots.values()):
@@ -146,8 +149,14 @@ class Atlas:
         self.states, self.zone_names, self.profiles = countries(repo)
         self.originals = {}; self.data = {}; self.aliases = defaultdict(set)
         self.hashes = {}; self.metadata = {}; self.replay_hashes = defaultdict(set); self.notes = []
-        self.content_hashes = {}
+        self.hash_cache = Path(hash_cache) if hash_cache else None
+        self.content_hashes = load_json(self.hash_cache) if self.hash_cache else {}
+        if not isinstance(self.content_hashes, dict):self.content_hashes = {}
+        self.chart_refs = {}
+        self.archive_contexts = {}
+        self.chart_cost = 0
         self.preview_lock = threading.Lock()
+        self.valid_cache_sets = {}
 
     def state(self, name, path=None):
         """Resolve display country from existing ICAO/zone tables and provenance."""
@@ -180,7 +189,12 @@ class Atlas:
             return
         digest = row.get('sha256'); digest = digest if isinstance(digest, str) and SHA.fullmatch(digest) else None
         value = {'name': canonical_name(row.get('name') or raw), 'sha256': digest,
-                 'publisherUrl': https(row.get('url') or row.get('source_url')), 'bytes': row.get('bytes')}
+                 'publisherUrl': https(row.get('url') or row.get('source_url')), 'bytes': row.get('bytes'),
+                 'country':row.get('country') if isinstance(row.get('country'),str) and row.get('country') in self.zone_names else None,
+                 'cycle':row.get('cycle') if isinstance(row.get('cycle'),str) and re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',row['cycle']) else None,
+                 'title':row.get('title') if isinstance(row.get('title'),str) and len(row['title'])<=400 else None,
+                 'status':row.get('status') if row.get('status')=='superseded' else None, 'supersededBy':row.get('supersededBy') if isinstance(row.get('supersededBy'),str) and SHA.fullmatch(row['supersededBy']) else None,
+                 'keywords':[v for v in row.get('keywords',[])[:16] if isinstance(v,str) and len(v)<=160] if isinstance(row.get('keywords'),list) else []}
         if row.get('archive_member'):
             value['archiveMember'] = str(row['archive_member'])[:400]
         self.metadata[(str(parent), filename(raw))] = value
@@ -205,7 +219,7 @@ class Atlas:
                     self.meta(dict(row, file=relative) if isinstance(row, dict) else {}, path.parent, relative)
             elif isinstance(entries, list):
                 for row in entries[:MAX_FILES]:
-                    self.meta(row, path.parent)
+                    self.meta({**{k:value[k] for k in ('country','cycle') if k in value},**row} if isinstance(row,dict) else row, path.parent)
         source = value.get('source')
         if isinstance(source, str) and re.fullmatch(r'[a-z][a-z0-9_]{1,23}', source):
             for document in value.get('documents', [])[:2000] if isinstance(value.get('documents'), list) else []:
@@ -215,45 +229,213 @@ class Atlas:
                 if SHA.fullmatch(str(digest)):
                     self.replay_hashes[source].add(digest)
 
+    def valid_cache_object(self,path):
+        """Only schema-2 validated objects, indexed once per bounded folder."""
+        if path.parent not in self.valid_cache_sets:
+            from aip.site_cache import META_BYTES,MAX_ENTRIES
+            known=set()
+            for i,candidate in enumerate(path.parent.glob('*.json')):
+                if i>=MAX_ENTRIES:raise ValueError('cache metadata count bound')
+                if candidate.name.endswith('-manifest.json'):continue
+                v=load_json(candidate,META_BYTES)
+                if isinstance(v,dict) and v.get('schema')==2 and v.get('original') is True and SHA.fullmatch(str(v.get('sha256',''))):known.add(v['sha256'])
+            self.valid_cache_sets[path.parent]=known
+        return path.stem in self.valid_cache_sets[path.parent]
+
+    def chart_manifest(self,value):
+        if not isinstance(value,dict) or value.get('kind')!='publisher-chart-index':return
+        previous,cost,notes=self.chart_refs,self.chart_cost,self.notes
+        self.chart_refs={};self.chart_cost=0;self.notes=[]
+        try:
+            self._chart_manifest(value);pending=self.chart_refs;charge=self.chart_cost;extra_notes=self.notes
+        finally:self.chart_refs,self.chart_cost,self.notes=previous,cost,notes
+        archive=(obj(value,'archive').get('sha256') or value.get('archiveSha256')) if isinstance(value,dict) else None
+        if archive is not None and not SHA.fullmatch(str(archive)):raise ValueError('invalid archive identity')
+        if len(previous)+len(pending)>20000 or cost+charge>MAX_JSON:raise ValueError('global chart link bound')
+        for key,row in pending.items():
+            if key not in previous:previous[key]=row
+            else:
+                old=previous[key];old['kinds']=sorted(set(old['kinds']+row['kinds']));old['unread']=sorted(set(old['unread']+row['unread']))
+                if old['airport']!=row['airport']:old['airport']=None;old['unread']=sorted(set(old['unread']+['airport-association-conflict']))
+        if archive is not None and pending:self.archive_contexts[archive]={'country':value.get('country'),'cycle':value.get('cycle')}
+        self.chart_cost+=charge;self.notes.extend(extra_notes)
+
+    def _chart_manifest(self, value):
+        """Published links stay separate from hash-checked retained originals."""
+        import aip_chart_index as index
+        if type(value.get('schema')) is not int or value.get('schema') != 1:raise ValueError('invalid chart manifest schema')
+        country, base = value.get('country'), value.get('base')
+        if not isinstance(country, str) or country not in self.zone_names or not index.https(base):
+            raise ValueError('unowned chart manifest')
+        cycle = value.get('cycle')
+        if cycle is not None and (not isinstance(cycle, str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}', cycle)):
+            raise ValueError('invalid chart edition')
+        if cycle is not None:datetime.strptime(cycle, '%Y-%m-%d')
+        entries = value.get('items')
+        if not isinstance(entries, list) or len(entries) > 20000:
+            raise ValueError('chart manifest count bound')
+        debts = value.get('rejected', [])
+        if not isinstance(debts, list) or len(debts) > 20000:raise ValueError('invalid chart index debts')
+        if debts:self.notes.append('chart-index-unread:' + country + ':' + str(len(debts)))
+        for item in entries:
+            if not isinstance(item, dict):raise ValueError('invalid chart record')
+            url = https(item.get('url')); source = obj(item, 'source'); page = https(source.get('url'))
+            if not url or not page or urlsplit(url).hostname != urlsplit(base).hostname or urlsplit(page).hostname != urlsplit(base).hostname:
+                raise ValueError('chart link outside its publisher')
+            for field in ('pdfArchiveMember','archiveMember'):
+                v=item.get(field)
+                if v is not None and (not isinstance(v,str) or len(v)>1000 or any(ord(c)<32 for c in v) or v.startswith(('/',chr(92))) or '..' in Path(v).parts):raise ValueError('invalid chart member reference')
+            if source.get('section') is not None and (not isinstance(source['section'],str) or len(source['section'])>160):raise ValueError('invalid chart section')
+            if not index.https(url) or not index.https(page):raise ValueError('invalid chart address')
+            title = item.get('label'); kinds = item.get('kinds'); airport = item.get('icao')
+            if not isinstance(title, str) or len(title) > index.MAX_TEXT or not isinstance(kinds, list) or not 1 <= len(kinds) <= len(index.KINDS) or any(not isinstance(k, str) for k in kinds) or len(set(kinds)) != len(kinds) or any(k not in index.KINDS for k in kinds):
+                raise ValueError('invalid chart label or family')
+            if airport is not None and (not isinstance(airport, str) or not re.fullmatch(r'[A-Z]{4}', airport, re.A)):
+                raise ValueError('invalid chart airport')
+            unread = item.get('unread')
+            if not isinstance(unread, list) or len(unread) > 8 or any(v not in ('current-status-unqualified','airport-association-conflict') for v in unread):
+                raise ValueError('invalid chart review markers')
+            ident = url
+            row = {'name': title, 'country': country, 'countryNames': self.zone_names[country],
+                   'section': source.get('section') or 'AD 2.24', 'kinds': kinds, 'airport': airport, 'url': url, 'publisherUrl': url,
+                   'sourcePageUrl': page, 'source': ({'sha256':source['sha256']} if SHA.fullmatch(str(source.get('sha256',''))) else {}),
+                   '_archive': obj(value,'archive').get('sha256') or value.get('archiveSha256'), '_member': item.get('pdfArchiveMember'), '_sourceMember':item.get('archiveMember'), 'stored': False, 'storedInArchive': item.get('storedInArchive') is True, 'format': 'link', 'unread': list(unread),
+                   'bytes': None, 'data': [], 'pagesRead': [], 'cycle': value.get('cycle'), 'requiresReview': True}
+            if ident in self.chart_refs:
+                prior = self.chart_refs[ident]
+                prior['kinds'] = sorted(set(prior['kinds'] + kinds))
+                prior['unread'] = sorted(set(prior['unread'] + unread))
+                if prior['airport'] != airport:
+                    prior['airport'] = None
+                    prior['unread'] = sorted(set(prior['unread'] + ['airport-association-conflict']))
+                continue
+            size = len(json.dumps(row, ensure_ascii=False).encode('utf-8'))
+            if len(self.chart_refs) >= 20000 or self.chart_cost + size > MAX_JSON:
+                raise ValueError('global chart link bound')
+            self.chart_refs[ident] = row; self.chart_cost += size
+
     def original(self, path, label):
-        """Register a confined original with an opaque URL and available provenance."""
+        """The public identity is always the SHA256 of the original bytes."""
         if not 0 < path.stat().st_size <= MAX_FILE:
-            return None
-        match = HASH_NAME.search(path.name); digest = match[1] if match else None
-        meta = self.metadata.get((str(path.parent), path.name), {})
-        if not digest:
-            digest = meta.get('sha256')
-        if digest:
-            meta = {**self.hashes.get(digest, {}), **meta}
-        name = meta.get('name') or canonical_name(path.name)
-        if path.suffix.lower() == '.pdf' and section(name).startswith('ENR '):
-            actual = self.digest(path)
-            if digest and digest != actual:
-                self.notes.append('original-hash-mismatch:' + name)
-                return None
-            digest = actual
-        country, names = self.state(name, path)
-        if not country:
-            return None
-        ident = digest or hashlib.sha256((label + '/' + path.relative_to(self.roots[label]).as_posix()).encode()).hexdigest()
-        if ident not in self.originals:
-            self.originals[ident] = {'id': ident, 'name': name, 'country': country, 'countryNames': names,
-                                    'section': section(name), 'sha256': digest, 'bytes': path.stat().st_size,
-                                    'publisherUrl': meta.get('publisherUrl'), 'path': path, 'root': label,
-                                    'url': '/original/' + ident, 'data': [], 'pagesRead': set(), 'copies': 0,
-                                    'format': 'pdf' if path.suffix.lower() == '.pdf' else 'html',
-                                    'airport': (AD.search(name)[1] if AD.search(name) else None)}
-        row = self.originals[ident]; row['copies'] += 1
-        if re.fullmatch(r'[a-f0-9]{64}\.pdf', row['name']) and not re.fullmatch(r'[a-f0-9]{64}\.pdf', name):
-            row.update(name=name, section=section(name), path=path, root=label)
-        for alias in (path.name, name, canonical_name(path.name)):
-            self.aliases[alias].add(ident)
-        return ident
+            self.notes.append('original-unread:'+path.name+':byte-bound');return None
+        meta=self.metadata.get((str(path.parent),path.name),{});actual=self.digest(path)
+        meta={**self.archive_contexts.get(actual,{}),**meta}
+        declared=meta.get('sha256')
+        if declared and declared!=actual:
+            self.notes.append('original-hash-mismatch:'+path.name);meta={}
+        name=meta.get('name') or canonical_name(path.name)
+        country,names=self.state(name,path)
+        if meta.get('country'):country,names=meta['country'],self.zone_names[meta['country']]
+        if not country:country,names='unknown',['Pays non identifié','Unidentified country','Unbekannter Staat','País sin identificar']
+        location={'path':path,'root':label,'name':name,'publisherUrl':meta.get('publisherUrl')}
+        suffix=Path(name).suffix.lower();fmt={'.pdf':'pdf','.html':'html','.htm':'html','.xml':'xml','.zip':'zip','.iso':'iso','.json':'json','.geojson':'json'}.get(suffix,'binary')
+        if actual not in self.originals:
+            self.originals[actual]={'id':actual,'sha256':actual,'name':name,'country':country,'countryNames':names,
+                'section':section(name),'kinds':aip_chart_index.kinds(name),'bytes':path.stat().st_size,'publisherUrl':meta.get('publisherUrl'),
+                'path':path,'root':label,'url':'/original/'+actual,'data':[],'pagesRead':set(),'copies':0,
+                'format':fmt,'airport':(AD.search(name)[1] if AD.search(name) else None),'locations':[],'names':[], 'status':'unqualified'}
+        row=self.originals[actual]
+        if row.get('airport') is None and AD.search(name):row['airport']=AD.search(name)[1]
+        if row['country']=='unknown' and country!='unknown':row['country'],row['countryNames']=country,names
+        if row['section']=='AIP' and section(name)!='AIP':row['section']=section(name)
+        row['kinds']=sorted(set(row['kinds']+aip_chart_index.kinds(name)))
+        if re.fullmatch(r'[a-f0-9]{64}[.](?:pdf|html?)',row['name']) and not re.fullmatch(r'[a-f0-9]{64}[.](?:pdf|html?)',name):row['name']=name
+        if not any(x['path']==path for x in row['locations']):row['locations'].append(location);row['copies']+=1
+        if name not in row['names']:row['names'].append(name)
+        if meta.get('status')=='superseded':row['status']='superseded';row['supersededBy']=[meta['supersededBy']] if meta.get('supersededBy') else []
+        if meta.get('cycle'):row['editions']=sorted(set(row.get('editions',[])+[meta['cycle']]));row['cycle']=meta['cycle']
+        if meta.get('title'):row['name']=meta['title'];row['names']=sorted(set(row['names']+[meta['title']]))
+        row['names']=sorted(set(row['names']+meta.get('keywords',[])))
+        if not row.get('publisherUrl') and meta.get('publisherUrl'):row['publisherUrl']=meta['publisherUrl']
+        for alias in (path.name,name,canonical_name(path.name)):self.aliases[alias].add(actual)
+        return actual
+
+    def archive_members(self,path,label):
+        """Hash source members in-place; never extract them or download charts."""
+        archive=self.digest(path);directory=zip_guard.directory(path)
+        if not directory or directory[0]>20000 or directory[1]>8*1024*1024:raise ValueError('atlas ZIP directory bound')
+        if any(row.get('archiveIndexed') for row in [self.originals.get(archive,{})]):return
+        mapped={r['_member']:r for r in self.chart_refs.values() if r.get('_archive')==archive and r.get('_member')}
+        allowed={'.pdf','.html','.htm','.xml','.json','.geojson','.csv','.txt','.aixm'}
+        with zip_guard.open_zip(path) as z:
+            entries=[];seen=set();total=0
+            for info in z.infolist():
+                if info.is_dir():continue
+                if info.filename in seen:raise ValueError('duplicate archive member')
+                seen.add(info.filename);parts=Path(info.filename).parts
+                if len(info.filename)>1000 or '..' in parts or info.filename.startswith(('/','\\')) or '\\' in info.filename or info.flag_bits&1:raise ValueError('unsafe archive member')
+                if Path(info.filename).suffix.lower() not in allowed:continue
+                if info.file_size>64*1024*1024:raise ValueError('atlas archive member byte bound')
+                total+=info.file_size
+                if total>1024*1024*1024:raise ValueError('atlas archive expanded byte bound')
+                entries.append(info)
+            for info in entries:
+                if not info.file_size:continue
+                key='archive:'+archive+'/'+info.filename;stamp=[archive,info.file_size,info.CRC];cached=self.content_hashes.get(key)
+                if isinstance(cached,list) and len(cached)==2 and cached[0]==stamp and SHA.fullmatch(str(cached[1])):digest=cached[1]
+                else:
+                    h=hashlib.sha256();count=0
+                    with z.open(info) as stream:
+                        for block in iter(lambda:stream.read(1024*1024),b''):
+                            count+=len(block)
+                            if count>info.file_size or count>64*1024*1024:raise ValueError('archive member changed size')
+                            h.update(block)
+                    if count!=info.file_size:raise ValueError('short archive member')
+                    digest=h.hexdigest();self.content_hashes[key]=[stamp,digest]
+                chart=mapped.get(info.filename);name=Path(info.filename).name
+                country,names=self.state(name,path)
+                if chart:country,names=chart['country'],chart['countryNames']
+                if not country:country,names=self.originals[archive]['country'],self.originals[archive]['countryNames']
+                location={'path':path,'root':label,'member':info.filename,'archive':archive,'name':name,'publisherUrl':chart['url'] if chart else None}
+                if digest not in self.originals:
+                    fmt=Path(name).suffix.lower().lstrip('.');fmt='html' if fmt=='htm' else 'json' if fmt=='geojson' else fmt
+                    self.originals[digest]={'id':digest,'sha256':digest,'name':chart['name'] if chart else name,'names':[name],
+                        'country':country,'countryNames':names,'section':chart['section'] if chart else section(name),
+                        'kinds':chart['kinds'] if chart else aip_chart_index.kinds(name),'bytes':info.file_size,'publisherUrl':chart['url'] if chart else None,
+                        'path':path,'root':label,'member':info.filename,'archive':archive,'url':'/original/'+digest,'data':[],
+                        'pagesRead':set(),'copies':0,'format':fmt,'airport':chart['airport'] if chart else (AD.search(name)[1] if AD.search(name) else None),'locations':[],'status':'unqualified','cycle':self.originals[archive].get('cycle')}
+                row=self.originals[digest]
+                if chart:
+                    row['publisherUrl']=row.get('publisherUrl') or chart['url'];row['kinds']=sorted(set(row['kinds']+chart['kinds']));row['section']=chart['section'];row['names']=sorted(set(row['names']+[chart['name']]))
+                    if row['country']=='unknown':row['country'],row['countryNames']=chart['country'],chart['countryNames']
+                    row['airport']=row.get('airport') or chart['airport']
+                editions=self.originals[archive].get('editions',[])
+                if editions:row['editions']=sorted(set(row.get('editions',[])+editions));row['cycle']=row['editions'][-1]
+                if not any(x['path']==path and x.get('member')==info.filename for x in row['locations']):row['locations'].append(location);row['copies']+=1
+                for alias in (name,info.filename,canonical_name(name)):self.aliases[alias].add(digest)
+        self.originals[archive]['archiveIndexed']=True
+
+    @contextmanager
+    def opened(self,ident):
+        """Use any still-valid location of exactly the requested document."""
+        row=self.originals[ident]
+        for location in row['locations']:
+            stack=ExitStack()
+            try:
+                path=location['path'];root=self.roots[location['root']]
+                if path.is_symlink() or not path.resolve(strict=True).is_relative_to(root):raise ValueError('source outside root')
+                if location.get('member'):
+                    if self.digest(path)!=location['archive']:raise ValueError('archive changed')
+                    z=stack.enter_context(zip_guard.open_zip(path));stream=stack.enter_context(z.open(location['member']))
+                else:stream=stack.enter_context(path.open('rb'))
+                h=hashlib.sha256();count=0
+                for block in iter(lambda:stream.read(1024*1024),b''):
+                    count+=len(block)
+                    if count>row['bytes'] or count>MAX_FILE:raise ValueError('source exceeds bound')
+                    h.update(block)
+                if count!=row['bytes'] or h.hexdigest()!=ident:raise ValueError('source differs from identity')
+                stream.seek(0)
+            except (OSError,ValueError,KeyError,zipfile.BadZipFile,RuntimeError):stack.close();continue
+            kind={'pdf':'application/pdf','html':'text/html; charset=utf-8','xml':'application/xml','json':'application/json','zip':'application/zip','csv':'text/plain; charset=utf-8','txt':'text/plain; charset=utf-8'}.get(row['format'],'application/octet-stream')
+            try:yield stream,kind,count
+            finally:stack.close()
+            return
+        raise ValueError('document has no unchanged retained location')
 
     def resolve(self, name, country=None, digest=None):
         """Resolve exact hashes or unambiguous same-country names; never pick a first match."""
-        if digest and digest in self.originals:
-            return [digest]
+        if digest is not None:
+            return [digest] if isinstance(digest,str) and SHA.fullmatch(digest) and digest in self.originals else []
         found = self.aliases.get(filename(name), set()) | self.aliases.get(canonical_name(name), set())
         short = re.fullmatch(r'(.+)_([a-f0-9]{8})\.pdf', filename(name), re.A)
         if not found and short:
@@ -268,24 +450,20 @@ class Atlas:
 
 
     def digest(self, path):
-        """Hash a bounded source once when a name collision needs content proof."""
-        key = str(path)
-        cached = self.content_hashes.get(key)
-        if cached:
-            return cached[1]
-        stamp = (path.stat().st_size, path.stat().st_mtime_ns)
-        if not 0 < stamp[0] <= MAX_FILE:
-            raise ValueError('source hash input exceeds bound')
-        h = hashlib.sha256()
-        read = 0
+        """Private path/stat memoization; only a content digest is public."""
+        stat=path.stat();stamp=[stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns,stat.st_ino]
+        if not 0<stamp[0]<=MAX_FILE:raise ValueError('source hash input exceeds bound')
+        cached=self.content_hashes.get(str(path))
+        if isinstance(cached,list) and len(cached)==2 and cached[0]==stamp and SHA.fullmatch(str(cached[1])):return cached[1]
+        h=hashlib.sha256();read=0
         with path.open('rb') as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b''):
-                read += len(block)
-                if read > MAX_FILE:
-                    raise ValueError('source grew beyond its hash input bound')
+            for block in iter(lambda:stream.read(1024*1024),b''):
+                read+=len(block)
+                if read>MAX_FILE:raise ValueError('source grew beyond hash input bound')
                 h.update(block)
-        value = h.hexdigest(); self.content_hashes[key] = (stamp, value)
-        return value
+        after=path.stat()
+        if [after.st_size,after.st_mtime_ns,after.st_ctime_ns,after.st_ino]!=stamp or read!=stamp[0]:raise ValueError('source changed while hashing')
+        digest=h.hexdigest();self.content_hashes[str(path)]=[stamp,digest];return digest
 
     def uk_aliases(self, paths):
         """Reuse the existing package index to connect numeric PDFs to chart labels."""
@@ -307,16 +485,16 @@ class Atlas:
                 ident = self.original(target, label)
                 if ident:
                     row = self.originals[ident]
-                    row.update(name=chart['label'] + '.pdf', airport=match[1], section=chart['kind'])
+                    row.update(name=chart['label'] + '.pdf', airport=match[1], kinds=[chart['kind']], section='AD 2')
                     self.aliases[uk_package.canonical(match[1], chart)].add(ident)
                     base = uk_package.online_base(uk_package.page_date(markup))
                     row['publisherUrl'] = https(urljoin(base, uk_package.chart_path(chart))) if base else None
 
     def document(self, path, value, label):
         """Connect a derived document using its declared originals and chart list."""
-        if not isinstance(value, dict) or not (any(isinstance(value.get(k), list) for k in ('procedures', 'features', 'segments')) or obj(value, 'vac')):
+        if not isinstance(value, dict) or not (any(isinstance(value.get(k), list) for k in ('procedures', 'features', 'segments','records','points','accepted')) or obj(value, 'vac')):
             return
-        ident = hashlib.sha256((label + '/' + path.relative_to(self.roots[label]).as_posix()).encode()).hexdigest()
+        ident = self.digest(path)
         source_name = value.get('name', '')
         match = re.fullmatch(r'([a-z0-9_]+)_([a-z]{2})_enr', source_name) if isinstance(source_name, str) else None
         icao = value.get('icao') or value.get('ad')
@@ -332,7 +510,7 @@ class Atlas:
                 linked.update(got); methods.add(method)
             return got
 
-        digest = value.get('pdfSha256')
+        digest = value.get('sha256') or value.get('sourceSha256') or value.get('pdfSha256') or value.get('packageSha256') or obj(value,'source').get('sha256')
         if isinstance(digest, str):
             link(digest=digest, method='pdfSha256')
         hashed = HASH_NAME.search(path.name)
@@ -360,7 +538,7 @@ class Atlas:
                 self.originals[key]['section'] = chart.get('family') or source.get('family') or self.originals[key]['section']
         for record in items(value, 'procedures'):
             if isinstance(record, dict):
-                link(obj(record, 'source').get('file', ''))
+                link(obj(record, 'source').get('file', ''), obj(record,'source').get('sha256') or obj(record,'source').get('sourceSha256'))
         source_files = obj(obj(value, 'source_build'), 'files')
         if isinstance(source_files, dict):
             for name in list(source_files)[:3000]:
@@ -371,11 +549,11 @@ class Atlas:
             got = link(entry.get('file', ''))
             if entry.get('ok') and type(entry.get('page')) is int:
                 for key in got:
-                    self.originals[key]['pagesRead'].add(entry['page'])
+                    if self.originals[key]['format']=='pdf' and 1<=entry['page']<=2000:self.originals[key]['pagesRead'].add(entry['page'])
         if not linked:
             return
         counts = {k: len(value[k]) for k in ('procedures', 'features', 'segments', 'points') if isinstance(value.get(k), list)}
-        self.data[ident] = {'id': ident, 'name': path.name, 'country': country, 'path': path, 'root': label, 'originals': sorted(linked),
+        self.data[ident] = {'id': ident, 'name': path.name, 'country': country, 'path': path, 'root': label, 'originals': sorted(linked), 'sources': [{'sha256':key} for key in sorted(linked)],
                             'url': '/data/' + ident, 'counts': counts, 'methods': sorted(methods)}
         for key in linked:
             self.originals[key]['data'].append(ident)
@@ -385,11 +563,48 @@ class Atlas:
         paths = [(p, label) for label, root in self.roots.items() for p in walk(root)]
         for path, _ in paths:
             if path.suffix.lower() in ('.json', '.geojson') and ('manifest' in path.name or 'acquisition' in path.name or 'replay' in path.name or 'audit' in path.name):
-                self.manifest(path, load_json(path))
+                value = load_json(path)
+                try:self.manifest(path, value)
+                except (ValueError,TypeError,KeyError):self.notes.append('source-manifest-unread: '+path.name)
+                try:self.chart_manifest(value)
+                except (ValueError,TypeError,KeyError):self.notes.append('chart-manifest-unread: '+path.name)
         for path, label in paths:
-            if path.suffix.lower() in ('.pdf', '.html', '.htm'):
+            meta = self.metadata.get((str(path.parent), path.name), {})
+            cached = path.suffix.lower() == '.bin' and str(meta.get('name','')).lower().endswith(('.pdf','.html','.htm')) and self.valid_cache_object(path)
+            if path.suffix.lower() in ('.pdf', '.html', '.htm', '.xml', '.zip', '.iso', '.aixm', '.csv', '.dat', '.xlsx', '.kml', '.gml') or cached:
                 self.original(path, label)
+        for path,label in paths:
+            if path.suffix.lower()=='.zip':
+                try:
+                    if path.stat().st_size<=MAX_FILE and self.digest(path) in self.originals:self.archive_members(path,label)
+                except (ValueError,OSError,zipfile.BadZipFile,RuntimeError) as error:self.notes.append('archive-unread:'+path.name+':'+str(error)[:80])
         self.uk_aliases(paths)
+        import aip_chart_index as chart_index
+        for path, _label in paths:
+            meta = self.metadata.get((str(path.parent), path.name), {})
+            logical = str(meta.get('name') or path.name)
+            if not logical.lower().endswith(('.html', '.htm')) or path.stat().st_size > chart_index.MAX_HTML:
+                continue
+            page_url = https(meta.get('publisherUrl'))
+            country, _names = self.state(meta.get('name') or path.name, path)
+            if not page_url or not country:
+                continue
+            if chart_index.airport(page_url) is None and 'menu' not in logical.lower():
+                continue
+            try:
+                with path.open('rb') as stream:body = stream.read(chart_index.MAX_HTML + 1)
+                if len(body) > chart_index.MAX_HTML or meta.get('sha256') and hashlib.sha256(body).hexdigest() != meta['sha256']:
+                    raise ValueError('chart index differs from retained provenance')
+                result = chart_index.read_bytes(body,page_url)
+                if result['charts'] or result['rejected']:
+                    self.chart_manifest({'schema':1, 'kind':'publisher-chart-index', 'country':country, 'base':page_url, 'items':result['charts'], 'rejected':result['rejected']})
+            except (ValueError, UnicodeError) as error:
+                self.notes.append('chart-page-unread:' + path.name + ':' + str(error)[:80])
+        for chart in self.chart_refs.values():
+            matches=[row for row in self.originals.values() if row.get('publisherUrl')==chart['url']]
+            if len(matches)==1:
+                row=matches[0];row['kinds']=sorted(set(row['kinds']+chart['kinds']));row['section']=chart['section'];row['names']=sorted(set(row['names']+[chart['name']]))
+                if row['country']=='unknown':row['country'],row['countryNames']=chart['country'],chart['countryNames']
         # A review original is named only by its hash; its name and country
         # come from the review record, never from a PDF parser in this process.
         for path, label in paths:
@@ -410,61 +625,83 @@ class Atlas:
                             self.original(original, owner)
                     except (ValueError, OSError):
                         continue
-                self.document(path, value, label)
+                try:self.document(path, value, label)
+                except (ValueError,TypeError,KeyError,OSError):self.notes.append('linked-data-unread: '+path.name)
+                if any(isinstance(value.get(k),list) for k in ('features','procedures','segments','points','records','accepted')):
+                    self.original(path,label)
+        grouped=defaultdict(list);today=datetime.now(timezone.utc).date().isoformat()
+        for row in self.originals.values():
+            editions=row.get('editions',[]);published=[d for d in editions if d<=today]
+            if editions:row['cycle']=max(published) if published else min(editions)
+            cycle=row.get('cycle')
+            if cycle:
+                try:datetime.strptime(cycle,'%Y-%m-%d')
+                except ValueError:row.pop('cycle',None);continue
+                if row.get('status')!='superseded':row['status']='future' if cycle>today else 'unqualified'
+                for name in row['names']:grouped[(row['country'],name)].append(row)
+        for rows in grouped.values():
+            dated=[row for row in rows if row['cycle']<=today]
+            if not dated:continue
+            latest=max(row['cycle'] for row in dated)
+            for row in dated:
+                if row['cycle']<latest:row['status']='superseded';row['supersededBy']=sorted({r['sha256'] for r in dated if r['cycle']==latest})
         return self
 
     def public(self):
         """Return page data with opaque local URLs and no absolute workstation path."""
         originals = []
         for row in self.originals.values():
-            clean = {k: v for k, v in row.items() if k not in ('path', 'pagesRead')}
-            clean['pagesRead'] = sorted(row['pagesRead']); originals.append(clean)
+            clean = {k: v for k, v in row.items() if k not in ('path', 'pagesRead','locations','member','archive','archiveIndexed')}
+            clean['pagesRead'] = sorted(row['pagesRead']);clean['locations']=[{'name':x['name'],'root':x['root'],'url':row['url'],'publisherUrl':x.get('publisherUrl'), **({'archive':{'sha256':x['archive']},'member':x['member']} if x.get('member') else {})} for x in row['locations']]; originals.append(clean)
         data = [{k: v for k, v in row.items() if k != 'path'} for row in self.data.values()]
+        kept_urls = {row.get('publisherUrl') for row in originals}
+        charts = [{k:v for k,v in row.items() if not k.startswith('_')} for row in self.chart_refs.values() if row['url'] not in kept_urls]
         grouped = defaultdict(list)
-        for row in originals:
+        for row in originals + charts:
             grouped[row['country']].append(row)
         states = []
         for code, rows in sorted(grouped.items()):
-            chosen = min(rows, key=lambda row: (0 if row['section'] == 'ENR 3.2' else 1 if row['section'].startswith('ENR ') else 2, not bool(row['data']), row['name']))
-            states.append({'id': code, 'names': chosen['countryNames'], 'documents': len(rows),
-                           'withData': sum(bool(row['data']) for row in rows), 'reference': chosen['id']})
+            chosen = min(rows, key=lambda row: (0 if row['section'] == 'ENR 3.2' else 1 if row['section'].startswith('ENR ') else 2, row.get('format') == 'link', not bool(row['data']), row['name']))
+            states.append({'id': code, 'names': chosen['countryNames'], 'documents': sum(row.get('format') != 'link' for row in rows), 'chartLinks': sum(row.get('format') == 'link' for row in rows),
+                           'withData': sum(bool(row['data']) for row in rows), 'reference': chosen.get('id'), 'referenceUrl':chosen['url']})
         return {'schema': 1, 'generatedAt': datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 'countries': states, 'originals': sorted(originals, key=lambda row: (row['country'], row['section'], row['name'])),
-                'data': data, 'notes': self.notes}
+                'data': data, 'charts': charts, 'notes': self.notes}
 
     def file(self, ident):
         """Read a registered original, confined again at request time and hash checked."""
-        row = self.originals[ident]; path = row['path']; root = self.roots[row['root']]
-        if path.is_symlink() or not path.resolve(strict=True).is_relative_to(root) or not 0 < path.stat().st_size <= MAX_FILE:
-            raise ValueError('original outside its registered root or size bound')
-        with path.open('rb') as stream:
-            body = stream.read(MAX_FILE + 1)
-        if len(body) > MAX_FILE or row['sha256'] and hashlib.sha256(body).hexdigest() != row['sha256']:
-            raise ValueError('original differs from retained provenance')
-        return body, 'application/pdf' if path.suffix.lower() == '.pdf' else 'text/html; charset=utf-8'
+        if self.originals[ident]['bytes']>MAX_PREVIEW_FILE:raise ValueError('large source requires streaming')
+        with self.opened(ident) as (stream,kind,size):return stream.read(size+1),kind
+
 
     def enriched(self, ident, base=''):
         """Add visual provenance to a response copy, keeping every numeric fact intact."""
         row = self.data[ident]; path = row['path']
         if path.is_symlink() or not path.resolve(strict=True).is_relative_to(self.roots[row['root']]):
             raise ValueError('derived JSON outside its registered root')
-        value = load_json(path)
+        with path.open('rb') as stream:body=stream.read(MAX_JSON+1)
+        if len(body)>MAX_JSON or hashlib.sha256(body).hexdigest()!=ident:raise ValueError('derived source changed')
+        value=json.loads(body.decode('utf-8-sig'))
         if not isinstance(value, dict):
             raise ValueError('derived JSON unreadable')
-        links = [{k: self.originals[key][k] for k in ('id', 'name', 'url', 'sha256', 'section', 'publisherUrl')} for key in row['originals']]
+        links = [{k: self.originals[key][k] for k in ('name', 'url', 'sha256', 'section', 'publisherUrl')} for key in row['originals']]
         for link in links:
-            link['url'] = base + link['url']
+            link['url'] = base + link['url'];link['atlasUrl']=base+'/?document='+link['sha256']
+        value['sources']=[{'sha256':key} for key in row['originals']]
         value['chartLinks'] = {'schema': 1, 'dataUrl': base + row['url'], 'items': links, 'matchMethods': row['methods']}
         for record in items(value, 'procedures'):
             if not isinstance(record, dict):
                 continue
-            source = obj(record, 'source'); matching = self.resolve(source.get('file', ''), row['country'])
+            source = obj(record, 'source'); matching = self.resolve(source.get('file', ''), row['country'], source.get('sha256') or source.get('sourceSha256'))
             if len(matching) == 1 and matching[0] in row['originals']:
-                source['chartUrl'] = base + self.originals[matching[0]]['url']; record['source'] = source
+                source['sha256']=matching[0];source['atlasUrl']=base+'/?document='+matching[0]+('&page='+str(source['page']) if self.originals[matching[0]]['format']=='pdf' and type(source.get('page'))is int and 1<=source['page']<=2000 else '');source['chartUrl'] = base + self.originals[matching[0]]['url']; record['source'] = source
         if len(links) == 1:
             for feature in items(value, 'features', 50000):
                 props = obj(feature, 'properties'); page = props.get('page')
-                if props.get('sog') == 'airway' and type(page) is int and 1 <= page <= 2000:
+                if props.get('sog') == 'airway':
+                    props['source']={'sha256':links[0]['sha256']}
+                    if self.originals[row['originals'][0]]['format']=='pdf' and type(page)is int and 1<=page<=2000:props['source']['page']=page
+                if props.get('sog') == 'airway' and self.originals[row['originals'][0]]['format']=='pdf' and type(page) is int and 1 <= page <= 2000:
                     props['chartUrl'] = links[0]['url'] + '#page=' + str(page)
         return value
 
@@ -473,6 +710,7 @@ class Atlas:
         """Render one verified original via the existing isolated PDF guard only."""
         if type(number) is not int or not 1 <= number <= 2000 or cache is None:
             raise ValueError('invalid preview page or cache')
+        if self.originals[ident]['bytes']>MAX_PREVIEW_FILE:raise ValueError('preview input byte bound')
         body, kind = self.file(ident)
         if kind != 'application/pdf':
             raise ValueError('not a PDF preview')
@@ -509,7 +747,8 @@ class Atlas:
             raise ValueError('linked JSON output cannot be a symbolic link')
         count = 0
         for ident in self.data:
-            body = json.dumps(self.enriched(ident, base), ensure_ascii=False, allow_nan=False, indent=2)
+            from aip_fact_encoding import measure,encoded
+            value=self.enriched(ident,base);measure(value,MAX_JSON);body=encoded(value)
             target = folder / (ident + '.json'); temp = target.with_suffix('.json.part')
             if target.is_symlink() or temp.is_symlink():
                 raise ValueError('linked JSON output cannot be a symbolic link')
@@ -554,7 +793,9 @@ def handler(atlas, preview_root=None):
         def do_GET(self):
             """Refuse foreign Host/Origin and unknown or traversal-shaped object IDs."""
             allowed = {'127.0.0.1:' + str(self.server.server_port), 'localhost:' + str(self.server.server_port)}
-            if self.headers.get('Host') not in allowed or self.headers.get('Origin') not in (None, *('http://' + host for host in allowed)) or self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site'):      # a page of another site can make the browser ask (an image tag has no Origin): the browser says so, and a preview is never rendered for it
+            path = urlsplit(self.path).path
+            navigation = (path == '/' or re.fullmatch(r'/original/[a-f0-9]{64}',path)) and self.headers.get('Sec-Fetch-Mode') == 'navigate' and self.headers.get('Sec-Fetch-Dest') == 'document' and self.headers.get('Sec-Fetch-User') == '?1'
+            if self.headers.get('Host') not in allowed or self.headers.get('Origin') not in (None, *('http://' + host for host in allowed)) or self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site') and not navigation:      # a page of another site can make the browser ask (an image tag has no Origin): the browser says so, and a preview is never rendered for it
                 return self.send(403, b'Forbidden', 'text/plain')
             path = urlsplit(self.path).path
             try:
@@ -569,11 +810,15 @@ def handler(atlas, preview_root=None):
                     return self.send(200, json.dumps(value).encode(), 'application/json; charset=utf-8')
                 match = re.fullmatch(r'/(original|data)/([a-f0-9]{64})', path, re.A)
                 if match and match[1] == 'original':
-                    body, kind = atlas.file(match[2])
-                    return self.send(200, body, kind, kind.startswith('text/html'))
+                    if match[2] not in atlas.originals:return self.send(404,b'Unknown document','text/plain')
+                    with atlas.opened(match[2]) as (stream,kind,size):
+                        self.send_response(200);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(size));self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"sandbox; default-src 'none'; style-src 'unsafe-inline'");self.end_headers()
+                        for block in iter(lambda:stream.read(65536),b''):self.wfile.write(block)
+                    return
                 if match and match[1] == 'data':
                     base = 'http://127.0.0.1:' + str(self.server.server_port)
-                    body = json.dumps(atlas.enriched(match[2], base), ensure_ascii=False, allow_nan=False, indent=2).encode()
+                    from aip_fact_encoding import measure,encoded
+                    value=atlas.enriched(match[2],base);measure(value,MAX_JSON);body=encoded(value).encode()
                     return self.send(200, body, 'application/json; charset=utf-8')
             except (OSError, KeyError, ValueError, TypeError):
                 return self.send(422, b'Source absent, ambiguous or changed', 'text/plain')
@@ -591,7 +836,13 @@ def main(argv=None):
     args = parser.parse_args(argv); config = load_json(args.config)
     if not isinstance(config, dict) or not isinstance(config.get('roots'), dict):
         parser.error('configuration must declare source roots')
-    atlas = Atlas(config['roots']).build(); out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    out = Path(args.out)
+    from aip.site_cache import confined
+    local = ROOT/'data/local'
+    if not out.absolute().is_relative_to(local):raise ValueError('atlas output must be under data/local')
+    confined(ROOT/'data',out);out.mkdir(parents=True,exist_ok=True)
+    atlas = Atlas(config['roots'],hash_cache=out/'hash-cache.json').build()
+    (out/'hash-cache.json').write_text(json.dumps(atlas.content_hashes),encoding='utf-8')
     public = atlas.public(); (out / 'catalogue.json').write_text(json.dumps(public, ensure_ascii=False, indent=2), encoding='utf-8')
     server = ThreadingHTTPServer(('127.0.0.1', args.port), handler(atlas, out))
     address = 'http://127.0.0.1:' + str(server.server_port) + '/'
