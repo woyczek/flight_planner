@@ -3608,7 +3608,7 @@ def a93(c):
     c.until("!!window.FrameData", timeout=15000, what='the frame after the reload')
     c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['dfa', 'DEFA Virtual'], 'the choice survives a reload (a setting of the device)', what='after reload')
     # without an index (before the migration): the airline of today, code default
-    c.js("() => FrameData.reset()")   # the cache and the device's choices of the first part gone
+    c.js("() => FrameData.reset({ erase: 'sogFrame' })")   # the cache and the device's choices of the first part gone
     c.open('flightlog', flight=False, docs=[['airline/settings.json', {'name': 'DEFA Virtual'}, 'document']])
     c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['default', 'DEFA Virtual'], 'without index.json: the airline of today (default)', what='default')
 
@@ -7519,7 +7519,7 @@ def a139(c):
     c.until("document.getElementById('fCo').dataset.differs === undefined", what='no difference left')
     c.eq(c.js("document.getElementById('fCo').textContent"), 'DFA', 'back to the code alone', what='cleared')
     # seven at most, « Personnel » included
-    c.js("() => FrameData.reset()")
+    c.js("() => FrameData.reset({ erase: 'sogFrame' })")
     c.open('atmosphere', docs=_co_docs(9), wait=False)
     c.until('!!window.__ctx && !document.getElementById("fCo").hidden', timeout=20000, what='nine airlines')
     c.tap('#fCo')
@@ -7527,7 +7527,7 @@ def a139(c):
     codes = c.js("[...document.querySelectorAll('.f-tabpop [data-co]')].map(b => b.dataset.co)")
     c.eq([len(codes), codes[-1]], [7, 'perso'], 'nine airlines known: seven rows, « Personnel » is the last', what='seven')
     # without an index (one airline, code default): no chip
-    c.js("() => FrameData.reset()")
+    c.js("() => FrameData.reset({ erase: 'sogFrame' })")
     c.open('atmosphere', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', {'name': 'DEFA Virtual'}, 'document']], wait=False)
     c.until('!!window.__ctx', timeout=20000, what='the module, no index')
     c.wait(1200)
@@ -15335,4 +15335,99 @@ def a441(c):
     c.tap('[data-tabs] [data-tab=decisions]')
     c.until("!!document.querySelector('[data-decisions]')", what='the points again')
     c.eq((c.js("document.querySelector('[data-find]').value"), len(ids()), status()), ('', 4, ''), 'a change of tab clears the search', what='tab change')
+    c.check_errors()
+
+
+# SOG-0839 (the pilot, Fuel, the alternate's weather: « Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing. »): the browser
+# closes the connection itself (an event « close »: the base erased by another tab or by « Clear », storage pressure, a suspended tab). The init script keeps the
+# connections the page opens, counts the transactions that throw, and can make every transaction throw the browser's error.
+_A442_TAP = """(() => {
+  window.__conns = []; window.__tx = { throws: 0, fail: false }; window.__opens = 0;
+  const O = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (...a) { window.__opens++; const r = O.apply(this, a); r.addEventListener('success', () => { if (a[0] === 'sogFrame') window.__conns.push(r.result) }); return r };
+  const T = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (...a) {
+    if (window.__tx.fail) { window.__tx.throws++; throw new DOMException("Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.", 'InvalidStateError') }
+    try { return T.apply(this, a) } catch (e) { window.__tx.throws++; throw e }
+  };
+})()"""
+_A442_READ = """async () => {
+  try {
+    const paths = (await FrameData.cached('device/')).map(x => x.path), dump = await FrameData.dump();
+    return { ok: true, paths, dump: String(dump.text).includes('device/level.json'), throws: window.__tx.throws, opens: window.__opens }
+  } catch (e) { return { ok: false, name: e?.name || '', message: String(e?.message || e), store: e?.store === true, cause: String(e?.cause?.message || ''), throws: window.__tx.throws, opens: window.__opens } }
+}"""
+
+
+@case('A442', 'The local store is closed by the browser (SOG-0839): the next read forgets the dead connection, reopens once and succeeds; an event « close » makes the page forget the connection at once; when it cannot reopen, the failure is ours (the browser\'s text is not quoted) and the next read works again', 'A',
+      tags=('store',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0839 (the user, 7 Dec: « Weather: not checked — could not be read (Failed to execute \'transaction\' on \'IDBDatabase\': The database connection is closing.) »): dbP kept a closed connection; every transaction threw until the page was reloaded')
+def a442(c):
+    c.context.add_init_script(_A442_TAP)
+    c.open('fuel', docs=LEVEL3, wait=False)
+    c.until("!!window.FrameData && window.__conns.length > 0", timeout=20000, what='the data layer, its connection')
+    first = c.js(_A442_READ)
+    c.eq((first['ok'], 'device/level.json' in first['paths'], first['dump']), (True, True, True), 'a read before anything is closed', what='baseline')
+    # (b) the connection is closed by the browser: no event, the next transaction throws
+    c.js("() => { const n = window.__tx.throws; window.__before = { throws: n, opens: window.__opens }; window.__conns.forEach(d => d.close()) }")
+    r = c.js(_A442_READ)
+    c.eq((r['ok'], 'device/level.json' in (r.get('paths') or []), r.get('dump')), (True, True, True), 'a closed connection: the read succeeds after a reopening', what='reopened')
+    b = c.js("() => window.__before")
+    c.ok(r['throws'] - b['throws'] >= 1 and r['opens'] - b['opens'] == 1, f"{b} -> {r['throws']} throws, {r['opens']} opens", 'the dead connection threw, then ONE reopening (the read before had failed)')
+    # (a) the browser says it closed the connection: the page forgets it at once, no transaction is tried on it
+    c.js("() => { window.__before = { throws: window.__tx.throws, opens: window.__opens }; for (const d of window.__conns) { d.close(); d.dispatchEvent(new Event('close')) } }")
+    r = c.js(_A442_READ)
+    b = c.js("() => window.__before")
+    c.eq((r['ok'], 'device/level.json' in (r.get('paths') or []), r['throws'] - b['throws']), (True, True, 0), 'an event « close »: forgotten at once, the next read opens a new connection without a failed transaction', what='close event')
+    c.ok(r['opens'] - b['opens'] == 1, f"{b} -> {r['opens']} opens", 'one new connection')
+    # (c) it cannot reopen: the failure is ours, the browser\'s text stays in the console
+    c.js("() => { window.__tx.fail = true }")
+    r = c.js(_A442_READ)
+    c.eq((r['ok'], r['store'], r['name']), (False, True, 'Error'), 'a store that cannot be reopened: an error flagged « store », not the browser\'s exception', what='our error')
+    c.ok(not re.search(r'transaction|closing|IDBDatabase', r['message'], re.I), r['message'], 'the text of the browser is never the message')
+    c.ok('The database connection is closing' in r['cause'], r['cause'], 'the cause is kept (the console), not lost')
+    c.js("() => { window.__tx.fail = false }")
+    r = c.js(_A442_READ)
+    c.eq((r['ok'], 'device/level.json' in (r.get('paths') or [])), (True, True), 'the store works again once it can reopen', what='recovered')
+    c.check_errors()
+
+
+# SOG-0840 (the user: « tous mes settings locaux ont sauté », right after the error above): FrameData.reset() closes and ERASES the database « sogFrame », and the test
+# pages served with the application (frame/store/test, frame/aerodb, modules/maps/test) call it on the SAME database and origin. A test page names its own
+# database (window.SOG_FRAME_DB) and reset() refuses the application\'s unless the caller names it.
+_A443_RAW = """async (k) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  let row = null; try { row = await new Promise(res => { const q = db.transaction('docs').objectStore('docs').get(k); q.onsuccess = () => res(q.result || null) }) } catch (e) {} db.close(); return row ? row.text : null }"""
+
+
+@case('A443', 'A test page never erases the application\'s database (SOG-0840): the pages served with the application work on their own database; reset() refuses « sogFrame » unless the caller names it; the device\'s files stay', 'A',
+      tags=('store',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0840 (the user, 7 Dec: « tous mes settings locaux ont sauté »): the bench pages called FD.reset() on the application\'s own IndexedDB « sogFrame », same origin on the launcher')
+def a443(c):
+    c.open('fuel', docs=LEVEL3 + [['device/a443.json', {'mark': 'kept'}, 'cache']], wait=False)
+    c.until("!!window.FrameData", timeout=20000, what='the data layer')
+    seen = c.js("""async () => { for (let i = 0; i < 40; i++) { const l = (await FrameData.cached('device/')).map(x => x.path); if (l.includes('device/a443.json')) return true; await new Promise(r => setTimeout(r, 250)) } return false }""")
+    c.ok(seen, '', 'the seeded file is in the store of the application')
+    raw = lambda: c.js(_A443_RAW, 'device/a443.json')
+    c.ok('kept' in str(raw()), str(raw()), 'the application\'s database holds the file before')
+    # the application itself: reset() without a name refuses, nothing is closed or erased
+    r = c.js("""async () => { try { await FrameData.reset(); return 'erased' } catch (e) { return String(e.message) } }""")
+    c.ok('refuses' in r and 'sogFrame' in r, r, 'reset() on the application\'s database, without its name: refused')
+    c.ok('kept' in str(raw()), str(raw()), 'and the file is still there')
+    # a bench page of the repository, served with the application, plays its tests (reset included)
+    for page in ('frame/store/test/revalidate.html', 'frame/store/test/index.html'):
+        c.page.goto(f'{c.base}/{page}', wait_until='load')
+        c.eq(c.js("() => FrameData.database"), 'sogFrame-test', f'{page}: the page names its own database', what=page)
+    c.page.goto(f'{c.base}/frame/store/test/revalidate.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__revalidateBench && window.__revalidateBench.done', timeout=60000)
+    except Exception:
+        raise Fail('the bench never reported done', 'window.__revalidateBench.done', 'frame/store/test/revalidate.html') from None
+    r = c.js("() => ({ pass: window.__revalidateBench.pass, fail: window.__revalidateBench.fail })")
+    c.eq(r['fail'], 0, f'the bench ran and passed on its own database ({r})', what='bench')
+    c.ok('kept' in str(raw()), str(raw()), 'the application\'s database is intact after the bench page\'s reset()')
+    # the explicit name still erases (the cases that play the application itself)
+    c.page.goto(f'{c.base}/frame/index.html', wait_until='load')
+    c.until("!!window.FrameData", timeout=20000, what='the data layer again')
+    c.js("() => FrameData.reset({ erase: 'sogFrame' })")
+    c.eq(raw(), None, 'with the name, the database is erased: what the cases that play the application rely on', what='named erase')
     c.check_errors()

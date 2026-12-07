@@ -24,17 +24,32 @@
   //   (sauvegarde de l’appareil),
   //   gitSha(texte), merge, transports.local().
   if (window.FrameData) return;
-  const DB = 'sogFrame',
+  // SOG-0840 (le pilote : « tous mes settings locaux ont sauté ») : la base de l'appli est « sogFrame » ; une page d'essai travaille sur la sienne,
+  // CHOISIE par la page avant ce fichier (window.SOG_FRAME_DB = 'sogFrame-test') : ses lectures, ses écritures, son reset(), ses canaux et son verrou
+  // ne touchent jamais ceux de l'appli, même servie sur la même origine (le lanceur du poste). Un nom qui n'est pas « sogFrame-… » est ignoré.
+  const DEFAULT_DB = 'sogFrame',
+    DB = /^sogFrame-[a-z0-9-]{1,40}$/.test(window.SOG_FRAME_DB) ? window.SOG_FRAME_DB : DEFAULT_DB,
+    OWN = DB === DEFAULT_DB ? '' : `:${DB}`,
     DB_VERSION = 2, // 2 (29 Oct 2026) : index « policy » des docs (list sans charger les textes)
     EVERY = 10 * 60e3, // synchronisation de fond (en ligne)
     TRIES = 3; // poussées refusées (le dépôt a bougé entre-temps) : tirer puis repousser, au plus 3 fois
-  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('sog-frame-data') : null;
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`sog-frame-data${OWN}`) : null;
 
   // ---------------------------------------------------------------- IndexedDB
   // docs : { path, text, base (texte reçu à la dernière synchro), rev, at, policy } · pending : { path, text (null :
   // suppression), at, author } · meta : { key, … } (remote : tête, arbre ; status) · conflicts : { id, path, kept,
   // lost, side, at }
-  let dbP = null;
+  // SOG-0839 : la connexion ouverte, oubliée dès que le navigateur la ferme (événement « close » : base effacée par un autre onglet ou par « Vider »,
+  // pression de stockage, onglet suspendu) ou qu'une autre page change la version ; sans cela dbP gardait une connexion fermée et CHAQUE transaction
+  // levait « The database connection is closing » jusqu'au rechargement de la page.
+  let dbP = null,
+    dbConn = null;
+  const forget = d => {
+    if (dbConn === d) {
+      dbConn = null;
+      dbP = null;
+    }
+  };
   const open = () => dbP ||= new Promise((res, rej) => {
     const r = indexedDB.open(DB, DB_VERSION);
     r.onupgradeneeded = () => {
@@ -60,24 +75,46 @@
       if (!docs.indexNames.contains('policy')) docs.createIndex('policy', 'policy');
     };
     r.onsuccess = () => {
-      r.result.onversionchange = () => {
-        r.result.close();
-        dbP = null;
+      const d = dbConn = r.result;
+      d.onversionchange = () => {
+        d.close();
+        forget(d);
       };
-      res(r.result);
+      d.onclose = () => forget(d);
+      res(d);
     };
     r.onerror = () => {
       dbP = null;
       rej(r.error);
     };
   });
+  /** Une transaction sur la connexion ouverte (SOG-0839). Fermée par le navigateur (InvalidStateError : « The database connection is closing »), la connexion est
+   *  oubliée et rouverte UNE fois ; si elle l'est encore, l'échec porte `store: true` et un texte à nous : le texte du navigateur reste dans `cause` et la
+   *  console, jamais cité à l'écran. */
+  const begin = async (stores, mode) => {
+    for (let again = true;; again = false) {
+      const d = await open();
+      try {
+        return d.transaction(stores, mode);
+      } catch (e) {
+        if (e?.name !== 'InvalidStateError') throw e;
+        forget(d);
+        if (!again) {
+          console.warn('frame/store: the local store is closed and did not reopen', e);
+          throw Object.assign(new Error('local store unavailable'), {
+            store: true,
+            cause: e
+          });
+        }
+      }
+    }
+  };
   /** Requête sur un magasin : op (get, getAll, put, delete, clear) ; promesse de son résultat. */
   const idb = async (store, op, arg) => {
-    const d = await open();
+    const write = !/^get/.test(op),
+      tx = await begin(store, write ? 'readwrite' : 'readonly');
     return new Promise((res, rej) => {
-      const write = !/^get/.test(op),
-        tx = d.transaction(store, write ? 'readwrite' : 'readonly'),
-        q = tx.objectStore(store)[op](arg);
+      const q = tx.objectStore(store)[op](arg);
       // SOG-0606 : une écriture n'est tenue pour faite qu'à la fin de sa transaction — un disque plein l'abandonne APRÈS le succès de la requête (tx.onabort,
       // QuotaExceededError) : promettre au succès de la requête perdrait l'échec en silence
       if (write) tx.oncomplete = () => res(q.result);
@@ -88,10 +125,10 @@
   };
   /** Clés seules d'un magasin (ou d'un index : « magasin.index »), dans une borne : jamais les textes. */
   const idbKeys = async (store, query) => {
-    const d = await open(),
-      [s, index] = store.split('.');
+    const [s, index] = store.split('.'),
+      tx = await begin(s, 'readonly');
     return new Promise((res, rej) => {
-      const os = d.transaction(s, 'readonly').objectStore(s),
+      const os = tx.objectStore(s),
         q = (index ? os.index(index) : os).getAllKeys(query);
       q.onsuccess = () => res(q.result);
       q.onerror = () => rej(q.error);
@@ -105,7 +142,7 @@
   // et à reset(). Les appelants ne modifient jamais l'objet lu (ils en font une copie).
   const BIG_META = new Set(['remote', 'refs']),
     metaMem = new Map(),
-    metaBC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sog-frame-meta') : null;
+    metaBC = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`sog-frame-meta${OWN}`) : null;
   if (metaBC) metaBC.onmessage = e => metaMem.delete(e.data);
   const getMeta = async key => {
     if (BIG_META.has(key) && metaMem.has(key)) return metaMem.get(key);
@@ -1385,7 +1422,7 @@
     include = null
   } = {}) {
     if (syncing) return syncing;
-    const lock = fn => navigator.locks?.request ? navigator.locks.request('sog-frame-sync', fn) : fn();
+    const lock = fn => navigator.locks?.request ? navigator.locks.request(`sog-frame-sync${OWN}`, fn) : fn();
     const t0 = Date.now();
     syncing = lock(async () => {
       await rulesReady;
@@ -2565,10 +2602,16 @@
     merge,
     mergeText,
     transports,
-    // pour les essais : le cache entier oublié (base fermée et effacée)
-    async reset() {
+    database: DB, // le nom de la base de cette page (« sogFrame », ou celui qu'une page d'essai a choisi)
+    // pour les essais : le cache entier oublié (base fermée et effacée). SOG-0840 : jamais la base de l'appli par mégarde — elle ne s'efface que si
+    // l'appelant la NOMME (reset({ erase: 'sogFrame' }), les essais qui jouent l'appli elle-même) ; une page d'essai a sa propre base (window.SOG_FRAME_DB)
+    async reset({
+      erase
+    } = {}) {
+      if (DB === DEFAULT_DB && erase !== DEFAULT_DB) throw new Error(`frame/store: reset() refuses to erase the device cache of the application (database « ${DEFAULT_DB} »): a test page names its own with window.SOG_FRAME_DB`);
       const d = await open().catch(() => null);
       d?.close();
+      forget(d);
       dbP = null;
       await new Promise(res => {
         const r = indexedDB.deleteDatabase(DB);

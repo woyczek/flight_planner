@@ -46,6 +46,9 @@
     return realFetch(input, init);
   };
 </script>
+<script>
+window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'essai n'est jamais celle de l'appli (frame/store/frame_data.js)
+</script>
 <script src="../store/frame_data.js?v=0"></script>
 <script src="../store/transport_git.js?v=0"></script>
 <script src="../store/transport_github.js?v=0"></script>

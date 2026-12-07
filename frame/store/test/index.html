@@ -31,6 +31,9 @@
 <h1>frame/store — tests</h1>
 <p><button type="button" id="run">Run</button> <span id="state"></span></p>
 <ol id="out"></ol>
+<script>
+window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'essai n'est jamais celle de l'appli (frame/store/frame_data.js)
+</script>
 <script src="../frame_data.js"></script>
 <script src="../transport_git.js"></script>
 <script src="../transport_github.js"></script>
@@ -651,7 +654,7 @@
       window.removeEventListener('frame-data-airline', on);
       // the choice is the device’s: kept in the device store, never in the repository
       const meta = await new Promise((res, rej) => {
-        const r = indexedDB.open('sogFrame');
+        const r = indexedDB.open(FD.database);
         r.onsuccess = () => {
           const q = r.result.transaction('meta').objectStore('meta').get('airline');
           q.onsuccess = () => res(q.result);
@@ -1810,7 +1813,7 @@
       check('after the pass the copy is the new one', (await a.get(p))?.airlines?.length === 2, await a.get(p));
       // the state found on the user’s device: the old text under the old revision, written BEFORE the tree was read, nothing pending
       await new Promise((res, rej) => {
-        const r = indexedDB.open('sogFrame');
+        const r = indexedDB.open(FD.database);
         r.onsuccess = async () => {
           const db = r.result,
             rev = await FD.gitSha(v1);
@@ -1851,7 +1854,7 @@
           iso = ms => new Date(Date.now() - ms).toISOString();
         await FD.conflicts(); // opens the store of the layer (its stores exist)
         await new Promise((res, rej) => {
-          const r = indexedDB.open('sogFrame');
+          const r = indexedDB.open(FD.database);
           r.onsuccess = () => {
             const db = r.result,
               tx = db.transaction('conflicts', 'readwrite'),

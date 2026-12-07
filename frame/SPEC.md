@@ -26,6 +26,10 @@ exchange happens in batches, explicitly or periodically, through a transport the
   `base` = the text received at the last synchronisation, `rev`, date, policy), `pending` (writes not yet sent:
   text, or null for a removal, date, author), `meta` (last known head and tree of the repository, status), `conflicts`
   (losing versions kept).
+  The connection is the one the browser keeps open: when the browser closes it (event `close`: the base erased by another tab or by « Clear », storage pressure, a suspended tab) or another page changes
+  its version, the page forgets it, and a transaction on a connection found closed reopens it ONCE; if it still cannot, the failure is a `store` error of ours (`e.store === true`, the browser's text in
+  `e.cause` and the console, never in the message a screen quotes) (SOG-0839, case A442). The name `sogFrame` is the application's: a test page names its own, `window.SOG_FRAME_DB = 'sogFrame-test'`, set
+  before `frame_data.js` (`FrameData.database` says which), and then its reads, writes, `reset()`, broadcast channels and synchronisation lock are all its own (SOG-0840, case A443).
 - **Revision** (`rev`): the git blob sha of a file's text, computed locally as SHA-1 of `blob <bytes>\0<content>`, so
   it is comparable with the repository tree. A revision is compared, never interpreted.
 - **Transport**: the object that talks to the outside. **Policy**: how a path prefix is read (2.4).
@@ -320,6 +324,8 @@ used alone:
 4. A version is never overwritten without being kept: a losing version goes to `conflicts`.
 5. A module writes only under its declared prefixes.
 6. No key or token is ever written to a file, a backup or the repository.
+7. The application's database is never erased by mistake: `FrameData.reset()` on `sogFrame` refuses unless the caller names it (`reset({ erase: 'sogFrame' })`, the cases that play the application
+   itself); a test page served with the application works on its own database (SOG-0840: « tous mes settings locaux ont sauté »).
 
 ## 3. Application skeleton (`frame/index.html`, `frame/app.js`, `frame/frame.css`)
 
