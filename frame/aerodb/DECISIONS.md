@@ -5811,6 +5811,10 @@ Carried by the relay.
 
 The ergonomist's decision of 7 December 2026, relayed by the user in Q-0325, authorizes eaip.eans.ee as EANS's read-only publication host. The reported URL and a code comment are not authorization. Dated same-host redirect and exact English index select the issue. Keep existing annex-package reading and manual fallback; add no cookies, credentials, protection bypass or cross-host redirects. Cache retention is separately reviewed.
 
+### Publisher replay expiry and quota
+
+Retention follows validation, is confined before directory creation and is bounded to 576 MiB/2048 files per source, with deterministic eviction outside the pinned current edition and 64 MiB free-space margin. Replays expire after 28 non-sliding days. Refused protection responses never become reusable originals; changed document versions retain distinct byte identities. Discovery remains independently usable.
+
 ## 7 December 2026 — the search of the aircraft sheet: « DASH » brings out the DHC-8 family (case K1466)
 
 - **Request** (the user, in recette, through the relay): « DASH 8 et DH8D sont possiblement les mêmes… mais DH8D ne sort pas à la recherche de DASH ».

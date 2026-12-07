@@ -28,7 +28,12 @@ class IssueDiscovery(unittest.TestCase):
   import aero_fetch
   with tempfile.TemporaryDirectory() as root:
    folder=pathlib.Path(root)/'sia/zones/ee';folder.mkdir(parents=True);name='eans_ee_enr_20300103_20300104.geojson';(folder/name).write_text('{}',encoding='utf-8')
+   # Isolate filename-template reuse from response lifetime: retained members are fresh.
+   from aip import site_cache
+   real=site_cache.cached_get
+   def fresh(*args,**kwargs):
+    get=real(*args,**kwargs);get.needs_revalidation=lambda edition:False;return get
    def acquire(profile,get,today,held):self.assertTrue(held('2030-01-03'));return None
-   with patch.object(site_fetch,'acquire',acquire):files,errors=aero_fetch.eans(root,datetime.date(2030,1,5),lambda *args:self.fail('unexpected request'))
+   with patch.object(site_cache,'cached_get',fresh),patch.object(site_fetch,'acquire',acquire):files,errors=aero_fetch.eans(root,datetime.date(2030,1,5),lambda *args:self.fail('unexpected request'))
    self.assertEqual(errors,[]);self.assertEqual(files[0]['name'],name);self.assertTrue(files[0]['unchanged'])
 if __name__=='__main__':unittest.main()

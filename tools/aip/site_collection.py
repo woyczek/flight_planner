@@ -48,7 +48,11 @@ def take(profile, data, get, today=None):
     day = today or datetime.date.today()
     home, here = _get(get, site['home'], site_fetch.MAX_HOME, exact=False, full=True)
     edition, base = discover(profile, home.decode('utf-8', 'replace'), day, here)
-    if _held(data, profile, edition):
+    pin=getattr(get,'pin_edition',None)
+    if callable(pin):
+        try:pin(edition)
+        except (OSError,ValueError):raise SiteError('changed','the source cache cannot retain the edition safely') from None
+    if _held(data, profile, edition) and not getattr(get,'needs_revalidation',lambda day:False)(edition):
         return {'ok': True, 'edition': edition, 'pieces': 0, 'unchanged': True, 'result': None}
     try:
         menu = _get(get, base + site['menu'], MAX_MENU).decode('utf-8', 'strict')
