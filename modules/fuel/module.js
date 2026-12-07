@@ -798,6 +798,9 @@ const TX = {
     wxFailed: ['Météo : non vérifiée — lecture impossible ({why})', 'Weather: not checked — could not be read ({why})',
       'Wetter: nicht geprüft — konnte nicht gelesen werden ({why})', 'Meteorología: no comprobada — no se pudo leer ({why})'
     ],
+    wxFailedPlain: ['Météo : non vérifiée — lecture impossible.', 'Weather: not checked — could not be read.',
+      'Wetter: nicht geprüft — konnte nicht gelesen werden.', 'Meteorología: no comprobada — no se pudo leer.'
+    ],
     wxNoTaf: ['Météo : non vérifiée — aucun TAF lu pour ce terrain.', 'Weather: not checked — no TAF read for this aerodrome.',
       'Wetter: nicht geprüft — kein TAF für diesen Flugplatz gelesen.',
       'Meteorología: no comprobada — ningún TAF leído para este aeródromo.'
@@ -3733,7 +3736,7 @@ function wxNeeds() {
  *  par heure (S.wxAsked), jamais en boucle ; la lecture passe par la couche météo du cadre (ctx.weather : son cache et ses sources, la clé
  *  de l'appareil jamais vue ici). Hors ligne : rien n'est demandé. */
 function wxAuto() {
-  if (!S?.flight || S.wxBusy || S.ctx.net?.online?.() === false) return;
+  if (!S?.flight || S.wxBusy || S.ctx.net?.online?.() === false || Date.now() - (S.wxFailAt || 0) < WX_RETRY_MS) return;
   const hour = Math.floor(Date.now() / 3600e3),
     asked = S.wxAsked ||= new Set(),
     fresh = wxNeeds().filter(n => !asked.has(`${n.id}|${n.kind}|${hour}`));
@@ -3752,7 +3755,15 @@ function wxMarkAsked() {
 /** SOG-0527 (2) : un METAR plus vieux est relu (une heure : une observation par heure au moins) ; un TAF valide depuis plus longtemps est
  *  relu (sept heures : un TAF s'émet toutes les six heures). */
 const WX_METAR_OLD_S = 3600,
-  WX_TAF_OLD_S = 7 * 3600;
+  WX_TAF_OLD_S = 7 * 3600,
+  WX_RETRY_MS = 60e3; // après une lecture en ÉCHEC, l'automatique attend une minute (jamais en boucle) ; elle ne compte pas pour l'heure
+/** L'ergonome (7 déc.) : {why} ne reçoit qu'une cause de cette liste close, toute autre erreur (e.store compris) wxFailedPlain ; wxUnmark rend why. */
+const wxCause = e => e?.offline || e?.unreachable ? tt(TX.altnWhy.wxUnreachable) : true,
+  wxUnmark = (s, why) => {
+    s.wxFailAt = Date.now();
+    for (const n of wxNeeds()) s.wxAsked?.delete(`${n.id}|${n.kind}|${Math.floor(Date.now() / 3600e3)}`);
+    return why;
+  };
 /** METAR et TAF des terrains du couloir par la couche météo du cadre (ctx.weather.metar / taf : aviationweather.gov
  *  relayé par le lanceur, sinon metar.vatsim.net et avwx.rest avec la clé de l'appareil ; gardés 30 min par terrain) ;
  *  hors ligne, sa réserve. Les TAF des terrains avec METAR, du départ, de l'arrivée et du dégagement (SOG-0690 : un vol sans date part
@@ -3789,7 +3800,7 @@ async function wxFetch(loud = false) {
       }) : null;
     if (gone(s)) return;
     // une source qui ne répond pas rend un résultat « offline » (aucune exception) : un échec, dit avec sa cause, jamais « pas encore lue »
-    if (!cacheOnly && (m.offline || t?.offline)) s.wxFail = tt(TX.altnWhy.wxUnreachable);
+    if (!cacheOnly && (m.offline || t?.offline)) s.wxFail = wxUnmark(s, tt(TX.altnWhy.wxUnreachable));
     const newest = Math.max(0, ...Object.values(m.items).map(x => +x?.obsTime || 0)); // heure du plus récent METAR gardé
     S.wx = {
       metar: m.items,
@@ -3802,10 +3813,12 @@ async function wxFetch(loud = false) {
   } catch (e) {
     if (gone(s)) return;
     if (S.wx) S.wx.cached = true;
-    s.wxFail = String(e.offline ? tt(TX.offline) : e.unreachable ? tt(TX.wxRelay) : e?.message || '?').slice(0, 160);
-    if (loud) S.ctx.notify(e.offline ? tt(TX.offline) : e.unreachable ? tt(TX.wxRelay) : tt(TX.sbError, {
-      e: e.message
-    }), 'warn');
+    s.wxFail = wxUnmark(s, wxCause(e)); // true : une cause hors de la liste close, la phrase sans parenthèse
+    console.warn('fuel: weather of the aerodromes not read', e); // le texte de l'exception : la console et le diagnostic, jamais l'écran
+    s.ctx.readFailure?.(e, {
+      head: tt(TX.altnWhy.wxFailedPlain)
+    });
+    if (loud) S.ctx.notify(e.offline ? tt(TX.offline) : e.unreachable ? tt(TX.wxRelay) : tt(TX.altnWhy.wxFailedPlain), 'warn');
   } finally {
     s.wxBusy = false;
   }
@@ -5620,8 +5633,8 @@ async function altnChkDraw(C) {
  *  de la météo en cours ou en échec dite telle ; sinon sa phrase, les longueurs dans la langue de l'écran, le revêtement de la fiche. */
 function altnWhyText(c, sheet) {
   const fmt = n => Number(n).toLocaleString(S.ctx.lang());
-  if (['wxNotRead', 'wxNoTaf', 'wxNoKey'].includes(c.code) && (S.wxBusy || S.wxFail)) return S.wxBusy ? tt(TX.altnWhy.wxReading) : tt(TX
-    .altnWhy.wxFailed, {
+  if (['wxNotRead', 'wxNoTaf', 'wxNoKey'].includes(c.code) && (S.wxBusy || S.wxFail)) return S.wxBusy ? tt(TX.altnWhy.wxReading) : S
+    .wxFail === true ? tt(TX.altnWhy.wxFailedPlain) : tt(TX.altnWhy.wxFailed, {
       why: S.wxFail
     });
   const v = c.v || {}; // un critère sans valeur (météo wxNotRead, wxNoTaf…, F262) : sa phrase, sans nombre
