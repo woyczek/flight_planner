@@ -6615,7 +6615,8 @@ def k128(c):
       out.bad = (await c2.db.groundStatus('x')).state;
       return out;
     }""")
-    c.eq((r['afterBusy']['state'], r['afterBusy']['reason'], r['changeBusy']), ('failed', 'busy', [['LFPO', True]]), 'after the procedures, the background reading of the ground meets a busy launcher: the status says failed / busy and the change is announced (it was silent)', what='busy')
+    # SOG-0841 lot 2 (c), 7 Dec 2026: a busy launcher is « not now », no longer a failure (K1483): still said and announced, never silent
+    c.eq((r['afterBusy']['state'], r['afterBusy']['reason'], r['changeBusy']), ('busy', 'busy', [['LFPO', False]]), 'after the procedures, the background reading of the ground meets a busy launcher: the status says busy (not failed, SOG-0841) and the change is announced (it was silent)', what='busy')
     c.eq((r['beforeTry']['state'], r['failed']['state'], r['failed']['reason'], '429' in r['failed']['message']), ('none', 'failed', 'failed', True), 'nothing tried: none; a failed job: failed with the launcher’s text', what='failed')
     c.eq(([x['state'] for x in r['reloaded']], r['reloaded'][0].get('message'), r['reloadCalls'], r['bad']), (['failed', 'ok', 'none'], 'Overpass answered HTTP 429', ['ground/state'], 'none'),
          'a reloaded page asks the launcher once (ground/state): the last failure of LFPO is there, EGLL is ok, LFMN none; a bad code is none', what='reloaded')
@@ -8776,8 +8777,8 @@ def k186(c):
     c.eq((r['expired']['present'], r['expired']['expired'], r['expired']['count'], r['expired']['current'], r['expired']['validUntil']), (True, True, 2, 0, '2026-11-10T19:00:00.000Z'), 'two days later: the routes are expired, 0 valid, until when they were', what='expired')
     c.eq((r['valid']['expired'], r['valid']['current'], r['valid']['from']), (False, 2, '2026-11-10T11:30:00.000Z'), 'inside their validity: not expired, both valid now', what='valid')
     c.eq((r['validEnsure'], r['callsAfterValid']), (False, 0), 'valid routes: natEnsure asks nothing', what='no call')
-    c.eq((r['ensure'], len(r['calls']), r['calls'][0]), ({'refreshed': True, 'ok': True, 'expired': False, 'count': 1, 'validUntil': '2026-11-12T19:00:00.000Z', 'second': False}, 1, '{"set":"base","verb":"update","args":{"zones":["nat"],"personal":[],"fetch":true}}'),
-         'expired: ONE job (two simultaneous calls share it), base/update on the nat zone, then the new routes are read', what='refresh')
+    c.eq((r['ensure'], len(r['calls']), r['calls'][0]), ({'refreshed': True, 'ok': True, 'expired': False, 'count': 1, 'validUntil': '2026-11-12T19:00:00.000Z', 'second': False}, 1, '{"set":"base","verb":"update","auto":true,"args":{"zones":["nat"],"personal":[],"fetch":true}}'),
+         'expired: ONE job (two simultaneous calls share it), base/update on the nat zone (without force: `auto: true`, it cedes to a gesture, SOG-0841 lot 2, K1481), then the new routes are read', what='refresh')
     c.eq((r['paired'], r['pairedCalls']), (False, 0), 'a paired workstation (not the launcher\'s own): nothing is asked', what='paired')
     c.eq(r['fail'], {'first': [True, False], 'second': False, 'third': True, 'calls': 2}, 'a failure is said (ok false); no new try within 5 minutes; after that, one more', what='failure')
     c.eq(r['busy'], {'refreshed': False, 'busy': True, 'running': {'set': 'base', 'verb': 'build'}, 'expired': True}, 'a busy launcher (409): not swallowed, not a failure: `busy` and `running` say which operation runs (the « operation in progress » card)', what='busy')
@@ -27517,3 +27518,107 @@ def k1431(c):
         _d5_modes(fake, {'be': 'error'})
         res = _D5Run(RJ, data, fake, {'zones': ['be', 'lt'], 'personal': []}).wait()['result']
         c.eq((res['failed'], [x['zone'] for x in res['awaitsTick']]), ([{'zone': 'be', 'error': 'page-error'}], ['lt']), 'a real error of the page for a country stays « page-error » for that country; the waiting one gets none', what='real page error')
+
+
+@case('K1481', 'SOG-0841 lot 2 (3) (a): the reads the page starts WITHOUT a gesture of the pilot carry `auto: true` in the body of the job (the ground after the procedures, the NAT routes at the opening of a screen); « Lire le sol », « Réessayer » and natEnsure({ force }) stay ordinary jobs', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): the launcher lets a job marked `auto: true` (body of the POST of regen/job, closed list AUTO_OK) yield to a gesture and resumes it alone (cf53d00e5); the page must mark the two reads it starts by itself — readGroundAfter (ground/fetch after the procedures of an aerodrome) and natEnsure called without `force` (base/update of the zone nat) — and only those: a gesture keeps the place it asked for. A dry run never carries the flag (the launcher ignores it there anyway).')
+def k1481(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
+      const mk = () => {
+        const bodies = [];
+        const launcher = { info: () => ({}), job: async (route, body) => {
+          bodies.push(JSON.parse(JSON.stringify(body)));
+          if (body.set === 'proc') return { state: 'done', result: { ok: true, icao: 'LFPO', procedures: 1, warnings: [], commit: null, source: 'eaip' } };
+          if (body.verb === 'state') return { state: 'done', result: { ok: true, aerodromes: {} } };
+          return { state: 'done', result: { ok: false, reason: 'no-data', message: '' } };
+        } };
+        const reader = { read: async () => null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+        return { db: AeroDB.create({ reader, launcher, lnmperf: false, now: () => day }), bodies };
+      };
+      const pick = (bodies, set, verb) => bodies.filter(b => b.set === set && b.verb === verb).map(b => b.auto === true ? 'auto' : 'auto' in b ? 'other' : 'gesture');
+      const out = {};
+      const a = mk();
+      await a.db.fetchProcedures('LFPO');
+      await new Promise(r => setTimeout(r, 300));
+      out.after = pick(a.bodies, 'ground', 'fetch');
+      const b = mk();
+      await b.db.fetchGround('LFPG');
+      await b.db.fetchGround('LFMN', { dry: true }, true);
+      await b.db.fetchGround('LFBD', { auto: true });
+      out.gesture = pick(b.bodies, 'ground', 'fetch');
+      const n = mk();
+      await n.db.natEnsure();
+      out.natOpen = pick(n.bodies, 'base', 'update');
+      out.natArgs = n.bodies.filter(x => x.set === 'base').map(x => x.args);
+      const f = mk();
+      await f.db.natEnsure({ force: true });
+      out.natForce = pick(f.bodies, 'base', 'update');
+      return out;
+    }""")
+    c.eq(r['after'], ['auto'], 'the ground read after the procedures (readGroundAfter, no gesture) carries auto: true in the body of the job', what='ground-after')
+    c.eq(r['gesture'], ['gesture', 'gesture', 'gesture'], '« Lire le sol » / « Réessayer » (fetchGround without the internal third argument), a dry run (even asked auto) and an `auto` slipped into the options carry no flag', what='gesture')
+    c.eq((r['natOpen'], r['natArgs']), (['auto'], [{'zones': ['nat'], 'personal': [], 'fetch': True}]), 'natEnsure() without force (a screen that opens) carries auto: true, with the arguments of AUTO_NAT unchanged', what='nat-open')
+    c.eq(r['natForce'], ['gesture'], 'natEnsure({ force: true }) (the gesture « Relire ») carries no flag', what='nat-force')
+
+
+@case('K1482', 'SOG-0841 lot 2 (2a): AeroDb.groundStatus tells « nothing read » from « procedures read, ground never tried » — `none` carries `procs: true` when the procedures file of the aerodrome is there; nothing kept or written for it', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): both cases answered { state: none }, the screens could not say that the ground of an aerodrome whose procedures are read was never tried. The fact is READ (the procedures file of the aerodrome, published or read by hand, through the memo of procedures()), never kept in the page nor written in data/local/ground_state.json: the only job asked is the read-only ground/state.')
+def k1482(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
+      const pt = (id, lat, lon) => ({ id, lat, lon, leg: 'TF', alt: null, seq: 1, phase: 'main' });
+      const file = { schema: 1, icao: 'LFST', cycle: '2026-10-29', updated_at: '2026-11-01T00:00:00Z', procedures: [
+        { id: 'LFST.APP.RNPRWY05.RW05', icao: 'LFST', kind: 'APP', name: 'RNP RWY 05', runways: ['05'], transition: null, points: [pt('A', 48.6, 7.8), pt('B', 48.5, 7.7)], source: { kind: 'eaip', file: 'AD_2_LFST_DATA_RWY05_FNA_RNP_CODE.pdf' }, status: 'check' }] };
+      const files = { 'proc/manual/LFST.json': file, 'proc/manual/index.json': { schema: 1, aerodromes: { LFST: { SID: 0, STAR: 0, APP: 1, status: 'check' } } } };
+      const calls = [];
+      const launcher = { info: () => ({}), job: async (route, body) => {
+        calls.push(body.set + '/' + body.verb);
+        return body.verb === 'state' ? { state: 'done', result: { ok: true, aerodromes: {} } } : null;
+      } };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, revalidate: async () => null };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+      return { read: await db.groundStatus('LFST'), nothing: await db.groundStatus('LFPO'), bad: await db.groundStatus('x'), again: await db.groundStatus('LFST'), calls };
+    }""")
+    c.eq((r['read'], r['again']), ({'state': 'none', 'procs': True}, {'state': 'none', 'procs': True}), 'procedures read (proc/manual/LFST.json), ground never tried: none with procs: true, the same at the next call', what='procs')
+    c.eq((r['nothing'], r['bad']), ({'state': 'none'}, {'state': 'none'}), 'nothing read: none, without procs; a bad code: none', what='none')
+    c.eq(r['calls'], ['ground/state'], 'the only job asked is the read-only ground/state (nothing written, no ground/fetch)', what='nothing-written')
+
+
+@case('K1483', 'SOG-0841 lot 2 (3) (c): a « Lire le sol » while the launcher runs another job of the pilot (409 « busy », or a read without gesture ceded then given up) is « not now »: fetchGround gives `busy` with the operation the launcher names (`running`, what ctx.launcher.busy.text says), groundStatus says `busy`, never the failed state « Sol non lu »', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): a 409 « busy » was kept as { state: failed, reason: busy } and announced { groundFailed }: the Map and Fuel said « Sol non lu : … · Réessayer » while the launcher was only busy with another job. It is now { state: busy, reason: busy, running? } (kept in the page only), announced { ground, groundBusy }; the screens say the waiting sentence of the frame (frame/lib/busy.js) from `running`. A real failure of the job stays « failed ».')
+def k1483(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z'), changes = [];
+      const running = { id: 'abc123', set: 'base', verb: 'update', args: { zones: ['fr'] } };
+      const mk = answer => {
+        const launcher = { info: () => ({}), job: async (route, body) => body.verb === 'state' ? { state: 'done', result: { ok: true, aerodromes: {} } } : answer };
+        const reader = { read: async () => null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+        const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+        db.on('change', e => { if (e && e.ground) changes.push([e.ground, e.groundFailed === true, e.groundBusy === true]); });
+        return db;
+      };
+      const out = {};
+      // the gesture while another job of the pilot runs: the refusal of the launcher as launcher.js gives it (409, reason, running)
+      const a = mk({ ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running', running });
+      out.res = await a.fetchGround('LFPO');
+      out.st = await a.groundStatus('LFPO');
+      // a read ceded to a gesture then given up (launcher.js busy(): 409, yielded, no running)
+      const b = mk({ ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running', yielded: true, job: 'x1' });
+      const rb = await b.fetchGround('LFPG');
+      out.gaveUp = [rb.reason, 'running' in rb, (await b.groundStatus('LFPG')).state];
+      // a real failure of the job stays a failure
+      const f = mk({ state: 'done', result: { ok: false, reason: 'failed', message: 'Overpass answered HTTP 429' } });
+      await f.fetchGround('LFMN');
+      out.failed = (await f.groundStatus('LFMN')).state;
+      out.changes = changes;
+      return out;
+    }""")
+    c.eq((r['res']['ok'], r['res']['reason'], r['res'].get('running')), (False, 'busy', {'id': 'abc123', 'set': 'base', 'verb': 'update', 'args': {'zones': ['fr']}}), 'the gesture during another job: busy, with the operation the launcher names (what ctx.launcher.busy.text reads)', what='answer')
+    c.eq((r['st']['state'], r['st']['reason'], r['st'].get('running', {}).get('id')), ('busy', 'busy', 'abc123'), 'groundStatus: busy (the waiting sentence of the frame), never failed / « Sol non lu »', what='status')
+    c.eq(r['gaveUp'], ['busy', False, 'busy'], 'a read ceded then given up: busy too, without an operation to name', what='gave-up')
+    c.eq(r['failed'], 'failed', 'a real failure of the job stays failed', what='failed')
+    c.eq(r['changes'], [['LFPO', False, True], ['LFPG', False, True], ['LFMN', True, False]], 'busy is announced { ground, groundBusy } (the panels read the status again), a failure { ground, groundFailed }', what='change')

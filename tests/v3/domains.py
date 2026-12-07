@@ -410,6 +410,7 @@ RULES = [
     ('tools/regen/aircraft.py', ['K1460', 'K1462'], 'SOG-0841: the bound of the fleet file; aircraft/status is one of the reads beside a long job'),
     ('tools/vfr_circuits.py', ['K1463', 'K1464', 'K1462', 'K469', 'K', 'I'], 'SOG-0841: the bound of the compiled file that vfr/circuits opens at each mount of the Map'),
     ('tools/regen/vfr.py', ['K1460', 'K1462'], 'SOG-0841: the bounds of the base of the French aerodromes and of the state of a cache; vfr/circuits and vfr/status are reads beside a long job'),
+    ('frame/aerodb/aerodb.js', ['K128', 'K186', 'K1481', 'K1482', 'K1483'], 'SOG-0841 lot 2 (3): the reads without a gesture marked auto, a busy launcher is « not now », groundStatus none with procs'),
     ('tools/regen/ground.py', ['K128', 'K1470', 'K1472', 'K1473', 'K1477'], 'SOG-0841 lot 2: the request in a helper thread, the writes in a shield, a ceded reading is not recorded as « cancelled »'),
     ('tools/regen/base_sources.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the NAT source read by a resumed job (helper thread, shield)'),
     ('tools/regen/base.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the install of a zone under the shield'),
