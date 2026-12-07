@@ -34,6 +34,7 @@ OUTPUTS = ('aircraft_db.js', 'aircraft_perf.js')
 CACHES = ('aircraft_http_cache.json', 'icao_doc8643_cache')  # sous AircraftDB/ : ce que fetch remplit et que purge retire
 CODE = re.compile(r'[A-Z0-9]{2,8}')
 MAX_CODES = 200
+MAX_FLEET_BYTES = 1_048_576      # SOG-0841 : airline/fleet.json, que n'importe quel pilote peut écrire : au-delà, la flotte est illisible (échec fermé : [])
 STEPS = ('types', 'apd', 'simbrief')
 MIN_GAP = {('aircraft', 'fetch'): 30}  # OACI, EUROCONTROL, SimBrief : pas deux départs coup sur coup
 
@@ -56,9 +57,12 @@ def check_dry(a):
 
 
 def fleet_codes(data):
-    """Les types de la flotte de la compagnie (airline/fleet.json : { aircraft: [{ type }] }), triés ; [] sans flotte lisible."""
+    """Les types de la flotte de la compagnie (airline/fleet.json : { aircraft: [{ type }] }), triés ; [] sans flotte lisible (un fichier de plus de MAX_FLEET_BYTES, 1 Mio, n'est pas lu : SOG-0841)."""
     try:
-        with open(os.path.join(data, 'airline', 'fleet.json'), encoding='utf-8') as f:
+        path = os.path.join(data, 'airline', 'fleet.json')
+        if os.path.getsize(path) > MAX_FLEET_BYTES:
+            return []
+        with open(path, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return []

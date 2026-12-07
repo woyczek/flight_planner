@@ -3592,3 +3592,16 @@ the page does not see it. The launcher only says that there is a `data/`, and wh
 `ctx.dataPlace` does not either, and a work not yet written would be written into the new repository. A change of the repository
 setting made in the page is seen. Closing it needs the launcher to give an opaque mark of the repository behind its `data/`.
 
+## 7 December 2026 — SOG-0841 (1): three reads of files of `data/` are bounded in size (case K1460; Sécurisation, relecture before code)
+
+- **Why.** The lot 1 of SOG-0841 lets six brief reads of the launcher run beside a long job (up to `MAX_READS` = 6 at a time). Three of the files they open are files of `data/` that
+  any pilot can write, and were read with `json.load` and no bound: `airline/fleet.json` (`aircraft.fleet_codes`), `sia/base/fr/<cycle>/aerodromes.json` (`vfr.base_icaos`) and the
+  `_state.json` of a cache of VAC (`vfr.read_state`). Alone they were already there; six at a time they are worse. They are bounded first, in their own commit.
+- **The bounds.** 1 MiB (1 048 576 bytes) for the fleet and for `_state.json` (`MAX_FLEET_BYTES`, `MAX_STATE_BYTES`); 20 000 000 bytes for the base of the French aerodromes
+  (`MAX_BASE_BYTES`, the bound of `MAX_INDEX` of `tools/regen/proc.py`). `os.path.getsize` before the open; **a file at the bound is read, one byte more is not** (case K1460 tests both
+  sides, each bound, on files padded with spaces so that only the size can refuse them). Failure is closed, as in `_db_codes` and `_index_of`: `[]`.
+- **What the user sees if a real file is over its bound.** `fleet_codes` gives no fleet (`aircraft/status` then has no fleet type to require: its fleet check passes); `read_state` gives no « not published » aerodrome (the
+  cache of the cycle reads as if every aerodrome were still to take); **`base_icaos` gives no base: `vfr/status` says « no-base »** — whoever sees « no-base » with a base of the French
+  aerodromes on the workstation should look at the size of `data/sia/base/fr/<cycle>/aerodromes.json` first. The real file was not measured (no session reads the `data/` of the user);
+  the bound is the one of the indexes of the procedures.
+- **Not changed.** `vfr/fetch`, `vfr/build` and `aircraft/*` use the same three functions and get the same closed failure.
