@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Fix `aero_fetch`: report a local-cache refusal when construction raises OSError or ValueError, for both ordinary site and Finnish collection providers. Keep link/junction/quota refusals, make no publisher request and preserve installed data.
 - Fix `source_atlas`: separate generated JSON from original sources, restore explicit private standalone output outside repositories and use the supported enriched-output ceiling. Keep raw-byte identities, output confinement and the original-count assertions; update only approved provenance/title/hash-memo expectations.
+- Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
 - **Fuel: the weather of the alternate never shows the text of an error** (Fuel, case F409) — a read that fails says « Météo : non vérifiée — lecture impossible. », or « (source météo injoignable) » when the source does not answer, never the browser's message (the user saw an IndexedDB text); the detail goes to the console and the diagnostic; a failed read is tried again a minute later instead of an hour, and « Lire la météo » reads again at once.
