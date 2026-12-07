@@ -8215,31 +8215,20 @@
    "at": "2026-12-07T14:01:18Z"
   },
   {
-   "id": "Q-0340",
-   "file": "tools/aero_fetch.py",
-   "question": "Ton cache de site (df8a4b5ca) refuse à raison un lien ou une jonction dans son dossier, et des fichiers étrangers qui dépassent à eux seuls le quota ; mais ces deux refus sortent du verbe en exception (ValueError), car aero_fetch.py:660 et :706 n'attrapent que SiteError et Refusal : le pilote n'a pas de phrase.",
-   "closes": "Un commit fix où aero_fetch.py attrape (OSError, ValueError) autour de la construction de cached_get (lignes 660 et 706) et le dit comme un refus du cache, avec une phrase ; les deux refus eux-mêmes restent.",
-   "state": "taken",
-   "blocks": "Rien : remarque non bloquante.",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-07T17:03:12Z"
-  },
-  {
-   "id": "Q-0341",
-   "file": "tools/regen/base_sources.py",
-   "question": "Source eans : ta relivraison (661dc2690) passe le miroir du lanceur (tools/regen/base_sources.py:149) en kind 'download', provider 'eans', libellé « EANS - AIP Estland » ; la page (shared/aero_zones.js:479) garde 'manual', sans provider, « EANS - AIP Estonia ». Les deux tables divergent.",
-   "closes": "Un commit fix où les deux tables disent la même chose : soit la page passe aussi en download, provider eans, consigne « Mettre à jour… » comme fintraffic, libellé « Estonia » ; soit aucune ne change.",
-   "state": "todo",
-   "blocks": "Ton commit 661dc2690 dans le train : les cas K52 sont rouges dessus (Essais, 07/12 au soir), donc il ne part pas tant que ce n'est pas corrigé."
-  },
-  {
-   "id": "Q-0342",
+   "id": "Q-0343",
    "file": "tools/source_atlas.py",
-   "question": "Atlas des sources (4600c8b87) : un JSON dérivé (liste features, procedures, segments, points, records ou accepted) est aussi inscrit comme original (source_atlas.py:630-631). Dossier inventé XZ_ENR_3_2_en.pdf + manifest.json + model.geojson (FeatureCollection, pdfSha256 = empreinte du PDF) : 2 pays, 2 originaux, 1 donnée, dont un « Pays non identifié ».",
-   "closes": "Un commit fix où un résultat dérivé reste une donnée, jamais un original : sur ce dossier, 1 pays, 1 original (le PDF), 1 donnée, comme le disent ton SPEC (SPEC.md:2174) et ton propre test test_derived_json_has_own_byte_identity.",
+   "question": "Ton atlas (ebca10995) : export() crée linked-json/ dans la sortie avant de le contrôler, et is_symlink ne voit pas une jonction Windows ; une jonction linked-json/ déjà posée dans --out redirigerait les écritures ailleurs.",
+   "closes": "Un commit fix où 'linked-json' est dans les noms vérifiés par private_output, ou confined() est appelé avant le mkdir d'export, avec un cas sur une jonction inventée.",
    "state": "todo",
-   "blocks": "Ton commit 4600c8b87 dans le train : les cas K880, K885, K792 sont rouges dessus (Essais, 07/12 au soir), donc il ne part pas tant que ce n'est pas corrigé."
+   "blocks": "Rien : remarque non bloquante."
+  },
+  {
+   "id": "Q-0344",
+   "file": "tools/source-atlas/README.md",
+   "question": "Ton atlas (ebca10995) accepte désormais une sortie privée hors dépôt ; le README ne dit pas que catalogue.json contient les noms et chemins de tes originaux privés, ce qui compte si la sortie est dans un dossier synchronisé.",
+   "closes": "Un commit fix où le README de l'atlas le dit en une phrase, à l'endroit où il décrit --out.",
+   "state": "todo",
+   "blocks": "Rien : remarque non bloquante."
   }
  ],
  "paths": {
