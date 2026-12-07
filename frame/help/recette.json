@@ -7553,6 +7553,48 @@
    "state": "todo"
   },
   {
+   "id": "Q-0319",
+   "fiche": "",
+   "app": "",
+   "question": "Cartes PDF superposées (ta demande du 07/12) : le programme qui prépare le lot de cartes de ton outil de vérification (chart_review.py) n'est ni dans la suite ni en tête de ton clone ; il n'est que sur ton commit du 30/11 (06b321459). Sans lui, la page de suivi des cartes n'a aucun lot à montrer. Qui l'apporte ?",
+   "context": "Ton outil est le seul à caler une carte : la Carte posera ce qu'il a calé, elle ne cale jamais elle-même. « AeroDB le reprend » : il intègre ce fichier tel que tu l'as écrit, avec ses tests, relu par Sécurisation ; aucune session ne le recode.",
+   "options": [
+    "Je le livre moi-même",
+    "AeroDB le reprend de ce commit",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0320",
+   "fiche": "",
+   "app": "",
+   "question": "Refaire la page de suivi des cartes (chart-review) ?",
+   "context": "Recommandation de l'ergonome : c'est ton outil, un seul écrivain par fichier ; on ne juge pas une page qu'on n'a pas vue marcher. Aujourd'hui : BUGS reproduit l'échec sur un lanceur d'essai, sans ton poste ; la page reçoit un accès depuis Données › Lecteurs.",
+   "options": [
+    "Non : la réparer et l'alimenter d'abord, décider sur pièces (recommandé)",
+    "Oui, maquette d'abord par une session",
+    "C'est mon outil, je la refais moi-même"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0321",
+   "fiche": "",
+   "app": "",
+   "question": "Carré vide en mer du Nord (ta capture du 07/12) : sur cette capture, les deux couches « voies basses » et « voies hautes » étaient-elles cochées ? Et en les cochant toutes les deux, le carré reste-t-il vide ?",
+   "context": "Piste d'AeroDB, sur le dépôt seulement : pour les Pays-Bas, nous ne lisons que l'ENR 3.2 et l'ENR 4.4 (pas l'ENR 3.1 ni l'ENR 3.3) ; le Danemark et la Belgique, l'ENR 3.2 seule ; l'Allemagne, aucune section ; le Royaume-Uni, tout. Si le carré reste vide avec les deux couches, c'est un manque de lecteur (fiche pour AeroDB) ; s'il se remplit, c'est l'affichage.",
+   "options": [
+    "Les deux cochées, le carré reste vide",
+    "Une seule était cochée ; avec les deux, il se remplit",
+    "Une seule était cochée ; avec les deux, il reste vide"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
    "id": "Q-0155",
    "fiche": "SOG-0756",
    "app": "pilote",
@@ -8064,8 +8106,8 @@
   {
    "id": "Q-0318",
    "file": "tools/aip45_frontier_paths.py",
-   "question": "Ton lecteur des parcours FNT (bc8372e18), rejoué par AeroDB sur données inventées : tes 40 tests passent, la forme standard est lue dans les deux sens, les bornes tiennent (4 096 sommets cités par 2 000 contours : 1,4 s et 73 Mo). Deux formes publiées sont refusées à tort : (a) un contour qui mêle le parcours FNT et un arc CWA ou CCA avec son centre (geoLatArc, geoLongArc) est refusé en entier (« unsupported-field ») ; notre lecteur SIA (shared/sia_base.js) lit ce mélange, une CTR bornée par un arc et la frontière en est un exemple ; (b) une frontière (Gbr) qui porte un txtRmk, champ prévu par AIXM 4.5, est refusée, et avec elle tout contour qui la cite (« invalid-border »). L'ancre exacte sans tolérance (« unmatched-anchor ») reste ton choix, nous ne le remettons pas en cause.",
-   "closes": "Un commit fix où un contour qui mêle un parcours FNT et un arc CWA/CCA avec son centre est lu, et où une frontière (Gbr) portant un txtRmk est lue, les bornes et les refus actuels restant tenus.",
+   "question": "Ton lecteur des parcours FNT (bc8372e18), rejoué par AeroDB sur données inventées : tes 40 tests passent, la forme standard est lue dans les deux sens, les bornes tiennent (4 096 sommets cités par 2 000 contours : 1,4 s et 73 Mo). Deux formes publiées sont refusées à tort : (a) un contour qui mêle le parcours FNT et un arc CWA ou CCA avec son centre (geoLatArc, geoLongArc) est refusé en entier (« unsupported-field ») ; notre lecteur SIA (shared/sia_base.js) lit ce mélange, une CTR bornée par un arc et la frontière en est un exemple ; (b) une frontière (Gbr) qui porte un txtRmk, champ prévu par AIXM 4.5, est refusée, et avec elle tout contour qui la cite (« invalid-border »). (c) À l'inverse, une forme non standard est lue (Sécurisation, contre-épreuve du 07/12) : l'identifiant de volume cité dans l'Abd est lu avec CODE = ^[ -_]{1,10}$, qui admet espaces, guillemets, « < » et « & », alors que ton lecteur des volumes de contrôle ne lit que ^[A-Z0-9]{2,32}$ ; le type de volume, le nom et le type de frontière n'ont aucune forme imposée. Reprendre exactement la forme du lecteur des volumes (A–Z, 0–9) et refuser le reste. L'ancre exacte sans tolérance (« unmatched-anchor ») reste ton choix, nous ne le remettons pas en cause.",
+   "closes": "Un commit fix où un contour qui mêle un parcours FNT et un arc CWA/CCA avec son centre est lu, et où une frontière (Gbr) portant un txtRmk est lue, les bornes et les refus actuels restant tenus, et où l'identifiant de volume a la forme de celle du lecteur des volumes de contrôle (A–Z, 0–9), le reste refusé.",
    "state": "todo",
    "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière."
   }
