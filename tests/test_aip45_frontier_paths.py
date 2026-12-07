@@ -98,10 +98,11 @@ class FrontierPaths(unittest.TestCase):
     def test_internal_repeated_vertices_are_preserved_but_ambiguous_anchor_refuses(self):
         b=border(count=5).replace(pos(2),pos(1));d=self.read(b+boundary(start=0,end=4));self.assertEqual(d['resolved'][0]['frontiers'][0]['path']['indices'],[0,1,2,3,4]);self.assertIn('repeated-source-vertices',d['borders'][0]['unread'])
         d=self.read(b+boundary(start=1,end=4));self.assertFalse(d['resolved']);f=d['rejected'][0]['boundary']['frontiers'][0];self.assertEqual(f['reason'],'ambiguous-anchor');self.assertEqual(f['diagnostics']['start']['exactMatches'],2)
-    def test_source_punctuation_in_volume_identifiers_and_full_remarks_are_preserved(self):
-        for code in ('ZZA.1','ZZAA-F','ZZA_B','Z'):
+    def test_volume_identifier_uses_the_control_volume_form_and_keeps_remarks(self):
+        for code in ('ZZSECTOR1','ZZ','Z'*32):
             text=(border()+boundary()).replace('ZZSECTOR1',code).replace('</AbdUid>','</AbdUid><txtRmk>Invented restricted use note.</txtRmk>');v=self.read(text)['resolved'][0];self.assertEqual(v['volume']['code'],code);self.assertIn('remarks-uninterpreted',v['unread']);self.assertIn('Invented restricted use note.',encoded(v['source']))
-        self.assertEqual(self.read((border()+boundary()).replace('ZZSECTOR1','Z'*11))['rejected'][0]['reason'],'bad-volume-reference')
+        for code in ('ZZA.1','ZZAA-F','ZZA_B','Z','Z'*33,'AA AA','&quot;','&lt;','&amp;'):
+            self.assertEqual(self.read((border()+boundary()).replace('ZZSECTOR1',code))['rejected'][0]['reason'],'bad-volume-reference')
     def test_uid_names_are_not_repaired_by_whitespace_normalization(self):
         d=self.read(border()+boundary().replace('INVENTED_BORDER_1',' INVENTED_BORDER_1 '));self.assertFalse(d['resolved']);self.assertEqual(d['rejected'][0]['reason'],'bad-identity')
 

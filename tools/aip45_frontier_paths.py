@@ -18,7 +18,9 @@ MAX_PATH_INDICES = 100000
 MAX_DISTANCE_CHECKS = 2000000
 MAX_OUTPUT_CHARS = 16000000
 MID = re.compile(r'^[0-9]{1,12}$')
-CODE = re.compile(r'^[ -_]{1,10}$')
+CODE = re.compile(r'^[A-Z0-9]{2,32}$')
+TYPE = re.compile(r'^[A-Z0-9]{1,32}$')
+NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 _./()\-]{0,127}$')
 DMS = re.compile(r'^([0-9]{2,3})([0-9]{2})([0-9]{2}(?:[.][0-9]{1,6})?)([NSEW])$')
 EDITION = re.compile(r'^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})$')
 REASONS = ('bad-identity','bad-coordinate','unsupported-datum','unsupported-field',
@@ -55,7 +57,7 @@ def border_uid(node):
     identifier=mid(node)
     if {c.tag for c in node}!={'txtName'} or (node.text or '').strip() or any((c.tail or '').strip() for c in node):raise Rejection('bad-identity')
     name=scalar(node,'txtName')
-    if not name or len(name)>128 or node.find('txtName').text!=name:raise Rejection('bad-identity')
+    if not name or not NAME.fullmatch(name) or node.find('txtName').text!=name:raise Rejection('bad-identity')
     return identifier,name
 
 def ordinate(raw, latitude):
@@ -95,6 +97,11 @@ def bounded_output(value):
     walk(value)
     return used
 
+def read_bytes(body):
+    """Bind the original-byte identity; XML has no PDF page number."""
+    if not isinstance(body,bytes) or not 0<len(body)<=64000000:raise ValueError('frontier byte input bound')
+    result=read(body.decode('utf-8-sig','strict'));result['source']['sha256']=hashlib.sha256(body).hexdigest();bounded_output(result);return result
+
 def read(text):
     with localcontext() as context:
         context.prec=64
@@ -117,9 +124,9 @@ def _read(text):
         original=budget.raw(e);identifier=e.find('GbrUid');identifier=identifier.get('mid') if identifier is not None else None
         record=None;reason=None;keys=[];coordinates=[]
         try:
-            clean(e,{'GbrUid','codeType','Gbv'})
+            clean(e,{'GbrUid','codeType','Gbv','txtRmk'});scalar(e,'txtRmk')
             identifier,name=border_uid(one(e,'GbrUid'));kind=scalar(e,'codeType')
-            if not kind or len(kind)>128:raise Rejection('bad-identity')
+            if not kind or not TYPE.fullmatch(kind):raise Rejection('bad-identity')
             vertices=e.findall('Gbv');stats['border_vertices']+=len(vertices)
             if stats['border_vertices']>MAX_VERTICES:raise ValueError('frontier examined border vertex bound')
             if not 2<=len(vertices)<=MAX_PER_CHAIN:raise Rejection('resource-limit')
@@ -133,7 +140,7 @@ def _read(text):
             if keys[0]==keys[-1]:raise Rejection('ambiguous-border-chain')
             record={'mid':identifier,'name':name,'type':kind,'vertices':points,'source':original,'requiresReview':True,'unread':REVIEW.copy()+['border-type-uninterpreted']}
             if len(set(keys))!=len(keys):record['unread'].append('repeated-source-vertices')
-            if any(v.find('txtRmk') is not None for v in vertices):record['unread'].append('remarks-uninterpreted')
+            if e.find('txtRmk') is not None or any(v.find('txtRmk') is not None for v in vertices):record['unread'].append('remarks-uninterpreted')
         except Rejection as error:reason=str(error)
         border_candidates.append((identifier,record,reason,original,keys,coordinates))
     report=scan(text,collect);stats['members']=report['members'];attributes=report['attributes'];effective=attributes.get('effective')
@@ -178,16 +185,22 @@ def _read(text):
             uid=holder[0];volume_mid=mid(uid)
             if {c.tag for c in uid}!={'codeType','codeId'} or (uid.text or '').strip() or any((c.tail or '').strip() for c in uid):raise Rejection('bad-volume-reference')
             kind,code=scalar(uid,'codeType'),scalar(uid,'codeId')
-            if not kind or len(kind)>32 or not code or not CODE.fullmatch(code) or uid.find('codeId').text!=code:raise Rejection('bad-volume-reference')
+            if not kind or not TYPE.fullmatch(kind) or not code or not CODE.fullmatch(code) or uid.find('codeId').text!=code:raise Rejection('bad-volume-reference')
             record['volume']={'mid':volume_mid,'type':kind,'code':code}
             if not 2<=len(vertices)<=MAX_PER_CHAIN:raise Rejection('resource-limit')
             positions=[]
             for v in vertices:
-                clean(v,VERTEX_FIELDS|{'GbrUid'})
-                for field in VERTEX_FIELDS:scalar(v,field)
+                clean(v,VERTEX_FIELDS|{'GbrUid','geoLatArc','geoLongArc'})
+                for field in VERTEX_FIELDS|{'geoLatArc','geoLongArc'}:scalar(v,field)
                 instruction=scalar(v,'codeType')
-                if instruction not in ('GRC','FNT'):raise Rejection('unsupported-instruction')
-                if instruction=='GRC' and v.findall('GbrUid'):raise Rejection('unsupported-field')
+                if instruction not in ('GRC','FNT','CWA','CCA'):raise Rejection('unsupported-instruction')
+                arcs=[scalar(v,'geoLatArc'),scalar(v,'geoLongArc')]
+                if instruction in ('CWA','CCA'):
+                    if not all(arcs):raise Rejection('unsupported-instruction')
+                    ordinate(arcs[0],True);ordinate(arcs[1],False)
+                    if 'arc-instructions-uninterpreted' not in record['unread']:record['unread'].append('arc-instructions-uninterpreted')
+                elif any(x is not None for x in arcs):raise Rejection('unsupported-field')
+                if instruction!='FNT' and v.findall('GbrUid'):raise Rejection('unsupported-field')
                 positions.append(position(v))
             for i in selected:
                 j=(i+1)%len(vertices);a,key_a,xy_a=positions[i];b,key_b,xy_b=positions[j]
@@ -217,6 +230,6 @@ def _read(text):
     scan(text,boundary)
     if not stats['boundaries']:raise ValueError('no frontier instructions')
     stats['resolved']=len(resolved);stats['rejected']=len(rejected)
-    result={'schema':1,'source':{'attributes':attributes,'inputTextSha256':hashlib.sha256(text.encode('utf-8')).hexdigest()},'borders':borders,'borderRejected':border_rejected,'resolved':resolved,'rejected':rejected,'stats':stats}
+    result={'schema':1,'source':{'attributes':attributes,'sha256':None},'borders':borders,'borderRejected':border_rejected,'resolved':resolved,'rejected':rejected,'stats':stats}
     bounded_output(result)
     return result
