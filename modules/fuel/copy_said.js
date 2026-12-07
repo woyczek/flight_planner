@@ -4,7 +4,8 @@
 //
 // API :
 //   TX : les quatre phrases, français seul (dette SOG-0680).
-//   copySaid(out, tt, fail, rows = TX) → la phrase du résultat (rows : les quatre phrases ; SOG-0752 : celles d'IVAO) : out = { n, incomplete } (le contrôle fait, n écarts dits sous la route ; 0 : aucun,
+//   copySaid(out, tt, fail, rows = TX, step) → la phrase du résultat (rows : les quatre phrases ; SOG-0752 : celles d'IVAO et de
+//     VATSIM, où {s} est step, le nom de l'étape Route tel que la barre des étapes le dit) : out = { n, incomplete } (le contrôle fait, n écarts dits sous la route ; 0 : aucun,
 //     dit « aucun écart détecté » seulement d'un contrôle COMPLET, SOG-0081) ou { cause } (pas de contrôle : une phrase déjà dite à
 //     l'écran, reprise sans son point final ; `fail` sans cause) ; tt(rangée, valeurs).
 //   keptOf(route, rcheck, violations) → le résultat d'une route déjà contrôlée et inchangée, ou null : prise du calcul (route.from
@@ -84,13 +85,15 @@ export const KEPT = {
 };
 
 /** SOG-0736 (3) : la phrase du résultat (voir l'en-tête) ; une cause qui commence par une majuscule suivie d'une minuscule passe en
- *  minuscule après les deux-points (« Le poste… » → « le poste… »), un sigle reste tel quel. */
-export function copySaid(out, tt, fail = '', rows = TX) {
+ *  minuscule après les deux-points (« Le poste… » → « le poste… »), un sigle reste tel quel. step : le nom de l'étape Route
+ *  (TX.stepNames du module), {s} des phrases d'IVAO et de VATSIM (SOG-0752), jamais retapé. */
+export function copySaid(out, tt, fail = '', rows = TX, step = null) {
   // SOG-0771 : un verdict gardé de l'état 2 se redit daté, tel que l'écran le dit, après la tête de la copie
   if (out?.redo) return `${tt(rows.copied || KEPT.copied)} ${tt(out.d ? KEPT.redoLast : KEPT.redoNoDay, { d: out.d })}`; // SOG-0771
   if (out?.d) return `${tt(rows.copied || KEPT.copied)} ${keptLine({ state: 2, out, d: out.d, r: out.r }, tt)}`;
   if (Number.isFinite(out?.n)) return tt(out.n ? rows.copyChecked : out.incomplete ? rows.copyIncomplete : rows.copyCheckOk, {
-    n: out.n
+    n: out.n,
+    s: step && tt(step)
   });
   const c = String(out?.cause || fail).trim().replace(/[\s.…]+$/, '');
   return tt(rows.copyNoCheck, {
