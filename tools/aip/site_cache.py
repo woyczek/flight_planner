@@ -32,18 +32,33 @@ def cached_get(data,source,get,refresh_urls=(),clock=time.time,refresh_all=False
  if not isinstance(source,str) or not re.fullmatch(r'[a-z][a-z0-9_]{1,23}',source):raise ValueError('invalid cache source')
  folder=confined(data,Path(data)/'local/sources'/source/'http')
  folder.mkdir(parents=True,exist_ok=True)
- stats={'reused':0,'downloaded':0,'identical':0,'evicted':0}
+ stats={'reused':0,'downloaded':0,'identical':0,'evicted':0,'ignored':0}
  current=None;pending=None;deferred=None
- def files():
-  rows=[]
-  with os.scandir(folder) as entries:
-   for i,e in enumerate(entries):
+ # One bounded snapshot belongs to this transport. Writers update it in place.
+ entries={};metas={};references={};size=0;count=0
+ def inventory():
+  nonlocal size,count
+  with os.scandir(folder) as rows:
+   for i,e in enumerate(rows):
     if i>=MAX_ENTRIES:raise ValueError('cache directory entry bound')
-    if e.is_symlink() or getattr(Path(e.path),'is_junction',lambda:False)():raise ValueError('linked cache entry')
-    if re.fullmatch(r'[.]cache-[a-f0-9]{16}[.]part',e.name):Path(e.path).unlink();continue
-    if not OWN.fullmatch(e.name):raise ValueError('unexpected cache entry')
-    rows.append(Path(e.path))
-  return rows
+    path=Path(e.path)
+    if e.is_symlink() or getattr(path,'is_junction',lambda:False)():raise ValueError('linked cache entry')
+    if re.fullmatch(r'[.]cache-[a-f0-9]{16}[.]part',e.name):path.unlink();continue
+    if not OWN.fullmatch(e.name):
+     stats['ignored']+=1
+     if e.is_file(follow_symlinks=False):size+=e.stat(follow_symlinks=False).st_size;count+=1
+     continue
+    if not e.is_file(follow_symlinks=False):raise ValueError('non-file cache entry')
+    entries[path]=e.stat(follow_symlinks=False).st_size
+  size+=sum(entries.values());count+=len(entries)
+  for path in list(entries):
+   if path.suffix=='.json' and not path.name.endswith('-manifest.json'):
+    d=metadata(path)
+    if d is None:remove(path);remove(folder/(path.stem+'-manifest.json'))
+    else:remember(path,d)
+  for path in list(entries):
+   if path.suffix=='.bin' and path.stem not in references:remove(path)
+   if path.name.endswith('-manifest.json') and folder/(path.name[:-14]+'.json') not in metas:remove(path)
  def metadata(path):
   d,why=safe_json.read(str(path),META_BYTES,encoding='utf-8')
   if why or not isinstance(d,dict) or d.get('schema')!=2:return None
@@ -52,35 +67,40 @@ def cached_get(data,source,get,refresh_urls=(),clock=time.time,refresh_all=False
   if type(d.get('bytes'))is not int or not 0<d['bytes']<=32*1024*1024:return None
   return d
  def remove(path):
-  if path.exists():path.unlink();stats['evicted']+=1
- def collect():
-  rows=files();metas={p:metadata(p) for p in rows if p.suffix=='.json' and not p.name.endswith('-manifest.json')}
-  # Version 1 entries were stored before validation and must never be replayed.
-  for p,d in list(metas.items()):
-   if d is None:remove(p);remove(folder/(p.stem+'-manifest.json'));del metas[p]
-  live={d['sha256']+'.bin' for d in metas.values()}
-  for p in rows:
-   if p.suffix=='.bin' and p.name not in live:remove(p)
-   if p.name.endswith('-manifest.json') and folder/(p.name[:-14]+'.json') not in metas:remove(p)
-  return metas
- def usage():
-  rows=files();return sum(p.stat().st_size for p in rows),len(rows)
+  nonlocal size,count
+  if path not in entries:return
+  confined(data,path);path.unlink(missing_ok=True)
+  size-=entries.pop(path);count-=1;stats['evicted']+=1
+ def remember(path,d):
+  previous=metas.get(path)
+  if previous is not None:
+   owners=references[previous['sha256']];owners.discard(path)
+   if not owners:del references[previous['sha256']]
+  metas[path]=d;references.setdefault(d['sha256'],set()).add(path)
+ def forget(path):
+  d=metas.pop(path)
+  owners=references[d['sha256']];owners.remove(path)
+  if not owners:del references[d['sha256']]
+  remove(path);remove(folder/(path.stem+'-manifest.json'))
+  if d['sha256'] not in references:remove(folder/(d['sha256']+'.bin'))
  def room(extra_bytes,extra_files,exclude):
-  metas=collect()
-  def fits():
-   size,count=usage();return size+extra_bytes<=MAX_BYTES and count+extra_files<=MAX_FILES
-  victims=sorted(((d['validatedAt'],p.name,p,d) for p,d in metas.items() if p!=exclude and current is not None and d.get('edition')!=current),key=lambda x:x[:2])
-  while not fits() and victims:
-   _,_,p,d=victims.pop(0);remove(p);remove(folder/(p.stem+'-manifest.json'));collect()
+  def fits():return size+extra_bytes<=MAX_BYTES and count+extra_files<=MAX_FILES
+  if not fits():
+   victims=sorted(((d['validatedAt'],p.name,p) for p,d in metas.items() if p!=exclude and current is not None and d.get('edition')!=current),key=lambda x:x[:2])
+   for _,_,path in victims:
+    if fits():break
+    forget(path)
   if not fits():raise ValueError('current edition exceeds source cache quota')
   if shutil.disk_usage(folder).free<extra_bytes+FREE_MARGIN:raise ValueError('insufficient source cache disk space')
  def write(path,body):
+  nonlocal size,count
   confined(data,path)
   if path.is_symlink():raise ValueError('linked cache file')
   temp=folder/('.cache-'+secrets.token_hex(8)+'.part')
   try:
    with temp.open('xb') as stream:stream.write(body)
    os.replace(temp,path)
+   size+=len(body)-entries.get(path,0);count+=int(path not in entries);entries[path]=len(body)
   finally:temp.unlink(missing_ok=True)
  def pin(edition):
   nonlocal current,pending,deferred
@@ -90,7 +110,7 @@ def cached_get(data,source,get,refresh_urls=(),clock=time.time,refresh_all=False
    url,body,final,old=deferred;deferred=None;pending=(url,hashlib.sha256(body).hexdigest(),final,old);validated(url,body,final)
  def needs_revalidation(edition):
   records=[]
-  for path,d in collect().items():
+  for path,d in metas.items():
    if d.get('edition')==edition and d['url'] not in discovery_urls and path.stem==hashlib.sha256(d['url'].encode()).hexdigest():records.append(d)
   if not records:return True
   for d in records:
@@ -100,9 +120,9 @@ def cached_get(data,source,get,refresh_urls=(),clock=time.time,refresh_all=False
  def fetch(url,limit):
   nonlocal pending
   if not isinstance(url,str) or len(url)>2000 or type(limit)is not int or not 1<=limit<=32*1024*1024:raise ValueError('invalid cached request')
-  collect();key=hashlib.sha256(url.encode()).hexdigest();meta=folder/(key+'.json');d=metadata(meta);old=None;pending=None
+  key=hashlib.sha256(url.encode()).hexdigest();meta=folder/(key+'.json');d=metas.get(meta);old=None;pending=None
   if d and d.get('url')==url:
-   path=folder/(d['sha256']+'.bin')
+   path=folder/(d['sha256']+'.bin');confined(data,path)
    if path.is_file() and 0<path.stat().st_size<=limit:
     with path.open('rb') as stream:body=stream.read(limit+1)
     if len(body)<=limit and hashlib.sha256(body).hexdigest()==d['sha256']:old=(body,d['final'])
@@ -127,23 +147,27 @@ def cached_get(data,source,get,refresh_urls=(),clock=time.time,refresh_all=False
    if value.get('supersededBy'):row['status']='superseded';row['supersededBy']=value['supersededBy']
    return {'schema':1,'source':source,'cycle':value.get('edition'),'files':[row] if value['original'] else []}
   a=json.dumps(d,ensure_ascii=False).encode();b=json.dumps(provenance(d),ensure_ascii=False).encode();history=[]
-  previous=metadata(meta)
+  previous=metas.get(meta)
   if previous and previous['sha256']!=digest and url not in discovery_urls:
    previous={**previous,'supersededBy':digest};key_old=hashlib.sha256((url+'\0'+previous['sha256']).encode()).hexdigest()
    history=[(folder/(key_old+'.json'),json.dumps(previous,ensure_ascii=False).encode()),(folder/(key_old+'-manifest.json'),json.dumps(provenance(previous),ensure_ascii=False).encode())]
   if max([len(a),len(b)]+[len(v) for _,v in history])>META_BYTES:raise ValueError('source cache metadata bound')
   # Discovery is a replaceable control page; AIP document revisions stay retained.
-  if previous and url in discovery_urls:remove(meta);remove(manifest);collect()
+  if previous and url in discovery_urls:forget(meta)
   extra=len(body)+len(a)+len(b)+sum(len(v) for _,v in history)
   room(extra,3+len(history),meta)
   for target,value in history:write(target,value)
+  confined(data,blob)
   if not blob.exists():write(blob,body)
   else:
    with blob.open('rb') as stream:present=stream.read(len(body)+1)
    if hashlib.sha256(present).hexdigest()!=digest:write(blob,body)
-  write(meta,a);write(manifest,b);collect()
+  write(meta,a);write(manifest,b)
+  if history:remember(history[0][0],previous)
+  remember(meta,d)
+  if previous and previous['sha256'] not in references:remove(folder/(previous['sha256']+'.bin'))
   stats['downloaded']+=1
   if old and old[0]==body:stats['identical']+=1
- collect();room(0,0,None)
+ inventory();room(0,0,None)
  fetch.record_validated=validated;fetch.pin_edition=pin;fetch.needs_revalidation=needs_revalidation;fetch.cache_stats=stats
  return fetch
