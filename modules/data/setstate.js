@@ -8,7 +8,6 @@ import {
   setStateOf
 } from './model_setstate.js';
 import {
-  busyNow,
   esc,
   ROUTE,
   S,
@@ -85,13 +84,11 @@ function autoPick(data) {
       S.picked?.add(prefix);
     }
 }
-/** Un travail de lecture du lanceur pour un jeu, passé à la file de l'écran ; refusé (`{ status: 409 }`, sans appel) quand une opération tourne ; null sans réponse. */
+/** Un travail de lecture du lanceur pour un jeu, passé à la file de l'écran ; une lecture part à côté d'une opération qui tourne (SOG-0841 : le lanceur la sert en PARALLEL) ; `{ status: 409 }` seulement si le lanceur la refuse (plafond des lectures) ; null sans réponse. */
 async function readSetJob(set, args) {
   const L = S?.ctx?.launcher;
   try {
-    return await serial(() => busyNow() ? {
-      status: 409
-    } : L.job(ROUTE, {
+    return await serial(() => L.job(ROUTE, {
       set,
       verb: 'status',
       args

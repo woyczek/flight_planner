@@ -102,7 +102,9 @@ const sleep = (ms, signal) => new Promise(r => {
 // pour un envoi de 40 s) alors que le calcul de route ne lit que la base, les procédures et les performances construites.
 const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/cycle', 'base/last', 'aircraft/registry', 'route/compute',
   'route/levels', 'route/fra-points', 'ground/state', 'stats/output', 'base/ead-plan',
-  'proc/lnm', 'signalement/lister', 'signalement/detail'
+  'proc/lnm', 'signalement/lister', 'signalement/detail',
+  // SOG-0841 : les cinq lectures qui partent à côté d'un travail long (tools/regen_jobs.py PARALLEL) ne passent plus par l'envoi de ce qui attend dans data/
+  'vfr/circuits', 'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status'
 ];
 // les travaux en lecture seule du lanceur qui PEUVENT lire ce que des pages écrivent : ils gardent l'attente bornée (liste nommée, retirée de la table « sans attente » ; A250 la compare)
 export const READ_ONLY_EXCLUDED = ['stats/output'];
