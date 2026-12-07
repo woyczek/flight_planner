@@ -3061,12 +3061,15 @@
         }
         return null;
       },
-      /** La couche sol d'un terrain (V3 § 10.40) : ground(icao), fetchGround(icao, { onProgress, signal, dry }), groundStatus(icao) — frame/aerodb/ground.js (son contrat y est écrit), chargé au premier appel. */
+      /** La couche sol d'un terrain (V3 § 10.40) : ground(icao), fetchGround(icao, { onProgress, signal, dry }), readGroundAuto(icao) (la lecture sans geste : SOG-0203), groundStatus(icao) — frame/aerodb/ground.js (son contrat y est écrit), chargé au premier appel. */
       async ground(icao) {
         return (await groundLib()).ground(icao);
       },
-      async fetchGround(icao, o, auto) {
-        return (await groundLib()).fetchGround(icao, o, auto);
+      async fetchGround(icao, o) {
+        return (await groundLib()).fetchGround(icao, o);
+      },
+      async readGroundAuto(icao) {
+        return (await groundLib()).readGroundAuto(icao);
       },
       async groundStatus(icao) {
         return (await groundLib()).groundStatus(icao);
