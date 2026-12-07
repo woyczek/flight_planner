@@ -3,6 +3,7 @@
 Rules covered
   * K1460 (SOG-0841, commit 1) the three reads of files of data/ that any pilot can write are bounded in size and fail closed: `aircraft.fleet_codes` (airline/fleet.json, 1 MiB),
     `vfr.base_icaos` (sia/base/fr/<cycle>/aerodromes.json, 20 MB) and `vfr.read_state` (the `_state.json` of a cache, 1 MiB); at the bound the file is read, one byte more it is not.
+  * K1463 (SOG-0841, commit 3) `vfr_circuits.compiled_sha`, which `vfr/circuits` runs at each mount of the Map, reads a file of sia/vfr/ of 2 000 000 bytes at most (read bounded to MAX + 1 bytes, closed failure None).
   * K1461 (SOG-0841, commit 2) the lanes, read by `ast`: every verb of PARALLEL is READ_ONLY (no exception), the five reads (vfr/circuits, vfr/status, aircraft/status, proc/status, proc/lnm) are
     PARALLEL, weather/world is not, and READ_ONLY is the list of the client (frame/lib/launcher.js) plus its one named exclusion (stats/output).
   * K1462 (SOG-0841, commit 2) the six reads (the five above and pdf/status) write NOTHING: played through the launcher's jobs on an invented tree, the tree (directories and files, sizes, times) is
@@ -214,3 +215,23 @@ def d372(c):
     posts = [(p.get('set'), p.get('verb')) for p in st['posts']]
     c.ok(('vfr', 'circuits') in posts, str(posts), 'the read went to the launcher through the real client')
     c.check_errors()
+
+
+@case('K1463', 'The compiled file of an aerodrome that vfr/circuits opens at each mount of the Map is bounded: sia/vfr/<ICAO>.json of 2 000 000 bytes is read (its source.sha256 is given), one byte more is not (None)',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0841 (Sécurisation, 7 Dec 2026, condition of the commit 2): vfr/circuits runs beside everything now and called json.load on a file any pilot can write, with no bound; the bound is that of MAX_BUILT_BYTES of tools/regen/vfr.py and the read is one bounded read (no window between the size and the read)')
+def k1463(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import vfr_circuits as V
+    sha = 'ab' * 32
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        c.eq(V.MAX_COMPILED_BYTES, 2_000_000, 'the bound: 2 000 000 bytes, that of MAX_BUILT_BYTES', what='bound')
+        _padded(data / 'sia' / 'vfr' / 'LFRS.json', {'source': {'sha256': sha}}, V.MAX_COMPILED_BYTES)
+        _padded(data / 'sia' / 'vfr' / 'LFRN.json', {'source': {'sha256': sha}}, V.MAX_COMPILED_BYTES + 1)
+        get = V.compiled_sha(str(data))
+        c.eq(get('LFRS'), sha, 'the file of exactly 2 000 000 bytes is read: its fingerprint is given', what='at the bound')
+        c.eq(get('LFRN'), None, 'one byte more: not read (closed failure)', what='over the bound')
+        c.eq(get('LFZZ'), None, 'no file: None, as before', what='no file')

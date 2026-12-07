@@ -3624,3 +3624,12 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   on a real base of Little Navmap says it matters; not done, no session reads the base of the user).
 - **Cases.** L250 and D372 play the real client against a fake launcher whose lanes are read from `tools/regen_jobs.py` (any job outside PARALLEL is refused 409 while a long job « runs »); red before verified on
   the old lanes (Données: the lines never leave « busy »; the Map: no circuit).
+
+## 7 December 2026 — SOG-0841 (3): the compiled file read by `vfr/circuits` is bounded (case K1463; condition of Sécurisation for the commit (2))
+
+- **Why.** `vfr/circuits` now runs beside any job, at each mount of the Map. It calls `vfr_circuits.compiled_sha(data)`, which did `json.load` on `sia/vfr/<ICAO>.json` with no bound: a file of several GB written by a pilot
+  was enough to bring the launcher down.
+- **The bound.** `MAX_COMPILED_BYTES` = 2 000 000 (that of `MAX_BUILT_BYTES` of `tools/regen/vfr.py`). The file is read in ONE bounded read of `MAX + 1` bytes: more than `MAX` is refused (closed failure: `None`, the
+  fingerprint is « unknown »). No `getsize` first: reading `MAX + 1` leaves no window between the size and the read. K1463: a file of exactly 2 000 000 bytes is read, one byte more is not.
+- **Not changed (reserve of Sécurisation, for later).** `proc/status` re-reads `_index_of` (≤ 20 MB) for every State and every cycle folder; to be memoised by folder within one call. The note on the seventh read
+  (the Map's `vfr/circuits` after the six of Données) and on the 150 s of `proc/lnm` stay in the SPEC.
