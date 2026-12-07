@@ -98,6 +98,7 @@ RULES = [
     ('tools/aip_control_xml.py', ['K1427', 'K1428'], 'The bounded scan of the control snapshot (not registered, nothing calls it)'),
     ('tools/aip45_source.py', ['K1427', 'K1428'], 'The retained-source budget of the AIXM 4.5 readers (not registered, nothing calls it)'),
     ('tests/test_aip_control_volumes.py', ['K1427'], 'Author tests taken as they are'),
+    ('tests/test_aip_control_volumes_parts.py', ['K1427'], 'Author tests taken as they are'),
     ('tests/control_volume_fixtures.py', ['K1427'], 'Invented AIXM 4.5 control snapshots built by the author'),
     ('tests/fixtures/control_volumes/**', ['K1427'], 'Invented control snapshots with their references'),
     ('tools/aip45_routes.py', ['K1428'], 'The route legs of an AIXM 4.5 snapshot (not registered, nothing calls it)'),
