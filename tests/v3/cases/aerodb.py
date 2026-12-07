@@ -6615,8 +6615,9 @@ def k128(c):
       out.bad = (await c2.db.groundStatus('x')).state;
       return out;
     }""")
-    # SOG-0841 lot 2 (c), 7 Dec 2026: a busy launcher is « not now », no longer a failure (K1483): still said and announced, never silent
-    c.eq((r['afterBusy']['state'], r['afterBusy']['reason'], r['changeBusy']), ('busy', 'busy', [['LFPO', False]]), 'after the procedures, the background reading of the ground meets a busy launcher: the status says busy (not failed, SOG-0841) and the change is announced (it was silent)', what='busy')
+    # SOG-0841 lot 2, 7 Dec 2026: the read that follows the procedures is a read WITHOUT a gesture (readGroundAuto, K1484): a busy launcher (409) is not a failure of the ground and
+    # that read gives up without a sentence (the launcher does not queue it; the next request reads again); a real failure stays said (below)
+    c.eq((r['afterBusy']['state'], r['afterBusy'].get('reason'), r['changeBusy']), ('none', None, []), 'after the procedures, the background reading of the ground meets a busy launcher: nothing kept, nothing announced (SOG-0841: busy is not a failure, a read without a gesture gives up silently)', what='busy')
     c.eq((r['beforeTry']['state'], r['failed']['state'], r['failed']['reason'], '429' in r['failed']['message']), ('none', 'failed', 'failed', True), 'nothing tried: none; a failed job: failed with the launcher’s text', what='failed')
     c.eq(([x['state'] for x in r['reloaded']], r['reloaded'][0].get('message'), r['reloadCalls'], r['bad']), (['failed', 'ok', 'none'], 'Overpass answered HTTP 429', ['ground/state'], 'none'),
          'a reloaded page asks the launcher once (ground/state): the last failure of LFPO is there, EGLL is ok, LFMN none; a bad code is none', what='reloaded')
@@ -27622,3 +27623,86 @@ def k1483(c):
     c.eq(r['gaveUp'], ['busy', False, 'busy'], 'a read ceded then given up: busy too, without an operation to name', what='gave-up')
     c.eq(r['failed'], 'failed', 'a real failure of the job stays failed', what='failed')
     c.eq(r['changes'], [['LFPO', False, True], ['LFPG', False, True], ['LFMN', True, False]], 'busy is announced { ground, groundBusy } (the panels read the status again), a failure { ground, groundFailed }', what='change')
+
+@case('K1484', 'SOG-0841 / SOG-0203: AeroDb.readGroundAuto(icao), the named entry of the automatic ground read the Map asks — AeroDB marks it `auto: true` (no flag for the screens: the third argument of fetchGround is not passed on), it cedes to a gesture, and when it finds the launcher busy it is silent (no status, no announce); nothing asked when the file of the cycle in force is there', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0841 lot 2 (the relay, 7 Dec 2026, the ergonomist choosing D for the read of the ground by the Map, SOG-0203): the Map reads the ground of the aerodrome it shows without a gesture of the pilot; it calls ONE named entry that AeroDB marks itself, like the read that follows the procedures: it cedes to every gesture, the launcher resumes it, and it gives up without a sentence (the launcher does not queue a read refused at the POST: « Votre demande partira » would be false). A real failure is still said (SOG-0135). The flag is never exposed to the screens.')
+def k1484(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z'), changes = [];
+      const running = { id: 'abc123', set: 'base', verb: 'update', args: { zones: ['fr'] } };
+      const mk = (answer, files = {}) => {
+        const bodies = [];
+        const launcher = { info: () => ({}), job: async (route, body) => {
+          bodies.push(JSON.parse(JSON.stringify(body)));
+          return body.verb === 'state' ? { state: 'done', result: { ok: true, aerodromes: {} } } : answer;
+        } };
+        const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+        const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+        db.on('change', e => { if (e && e.ground) changes.push([e.ground, e.groundFailed === true, e.groundBusy === true]); });
+        return { db, bodies };
+      };
+      const fetches = x => x.bodies.filter(b => b.set === 'ground' && b.verb === 'fetch').map(b => [b.args.icao, b.auto === true]);
+      const out = { has: typeof mk().db.readGroundAuto === 'function' };
+      const readAuto = async (db, icao) => typeof db.readGroundAuto === 'function' ? db.readGroundAuto(icao) : { reason: 'no entry' };
+      // the flag is not exposed: a third argument given to fetchGround does nothing
+      const d = mk({ state: 'done', result: { ok: false, reason: 'no-data', message: '' } });
+      await d.db.fetchGround('LFRS', {}, true);
+      out.exposed = fetches(d);
+      // a missing ground: one job, marked auto, its answer given back; a real failure is said
+      const a = mk({ state: 'done', result: { ok: false, reason: 'no-data', message: '' } });
+      out.missing = [(await readAuto(a.db, 'lfml')).reason, fetches(a), (await a.db.groundStatus('LFML')).state];
+      // the launcher busy with another job (409): silent, no status, no announce
+      const b = mk({ ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running', running });
+      const rb = await readAuto(b.db, 'LFPO');
+      out.busy = [rb.reason, fetches(b), (await b.db.groundStatus('LFPO')).state];
+      // ceded then given up (launcher.js busy(): 409, yielded, no running): silent too
+      const g = mk({ ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running', yielded: true, job: 'x1' });
+      out.gaveUp = [(await readAuto(g.db, 'LFPG')).reason, (await g.db.groundStatus('LFPG')).state];
+      // the file of the cycle in force is there: nothing asked
+      const cur = mk(null, { 'proc/ground/LFBD.json': { icao: 'LFBD', cycle: '2099-01-01', source: 'osm', items: [] } });
+      const rc = await readAuto(cur.db, 'LFBD');
+      out.current = [rc.ok, rc.current, fetches(cur)];
+      out.bad = (await readAuto(cur.db, 'x')).reason;
+      out.changes = changes;
+      return out;
+    }""")
+    c.eq(r['exposed'], [['LFRS', False]], 'fetchGround(icao, o, true) from a screen carries no flag: the flag is AeroDB’s', what='not exposed')
+    c.ok(r['has'], r['has'], 'AeroDb.readGroundAuto exists', what='entry')
+    c.eq(r['missing'], ['no-data', [['LFML', True]], 'failed'], 'a missing ground: one ground/fetch marked auto (the code folded to capitals), the answer given back, a real failure kept', what='auto')
+    c.eq((r['busy'], r['gaveUp']), (['busy', [['LFPO', True]], 'none'], ['busy', 'none']), 'the launcher busy, or the read ceded then given up: busy is answered, nothing is kept (the status stays none)', what='silent')
+    c.eq(r['current'], [True, True, []], 'the file of the cycle in force: { ok, current }, no job', what='current')
+    c.eq(r['bad'], 'bad-icao', 'a bad code: bad-icao, no exception', what='bad')
+    c.eq(r['changes'], [['LFRS', True, False], ['LFML', True, False]], 'only the real failures are announced (the gesture above, the automatic read); the busy reads say nothing', what='announce')
+
+
+@case('K1485', 'SOG-0841 lot 2 (2a): the fact « procedures read » (`procs: true`) is filled at each read of groundStatus, whatever the state — a failure kept by the launcher before this field, a read busy, a ground read — and never taken away while the procedures file is there', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): `procs: true` was given with `none` only; an aerodrome whose last read failed (data/local/ground_state.json, written before the field existed), was busy, or whose ground is read, lost the fact. AeroDB fills it when it reads (the procedures file of the aerodrome, published or read by hand), never keeps it, never takes away a true fact.')
+def k1485(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
+      const pt = (id, lat, lon) => ({ id, lat, lon, leg: 'TF', alt: null, seq: 1, phase: 'main' });
+      const proc = k => ({ schema: 1, icao: k, cycle: '2026-10-29', updated_at: '2026-11-01T00:00:00Z', procedures: [
+        { id: k + '.APP.RNPRWY05.RW05', icao: k, kind: 'APP', name: 'RNP RWY 05', runways: ['05'], transition: null, points: [pt('A', 48.6, 7.8), pt('B', 48.5, 7.7)], source: { kind: 'eaip', file: 'AD_2_' + k + '_DATA_RWY05_FNA_RNP_CODE.pdf' }, status: 'check' }] });
+      const files = { 'proc/manual/LFST.json': proc('LFST'), 'proc/manual/LFSB.json': proc('LFSB'), 'proc/manual/LFML.json': proc('LFML'),
+        'proc/ground/LFSB.json': { icao: 'LFSB', cycle: '2026-10-29', source: 'osm', items: [] } };
+      const launcher = { info: () => ({}), job: async (route, body) => body.verb === 'state'
+        ? { state: 'done', result: { ok: true, aerodromes: { LFST: { at: '2026-11-10T10:00:55Z', ok: false, reason: 'failed', message: 'Overpass answered HTTP 429' } } } }
+        : { ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running' } };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, revalidate: async () => null };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+      const pick = s => [s.state, s.procs === true];
+      const out = {};
+      out.failedOld = pick(await db.groundStatus('LFST'));
+      out.ok = pick(await db.groundStatus('LFSB'));
+      await db.fetchGround('LFML');
+      out.busy = pick(await db.groundStatus('LFML'));
+      out.none = await db.groundStatus('LFPO');
+      out.again = pick(await db.groundStatus('LFST'));
+      return out;
+    }""")
+    c.eq(r['failedOld'], ['failed', True], 'a failure kept by the launcher before the field (ground_state.json): failed, and procs: true filled at the read', what='old failure')
+    c.eq(r['ok'], ['ok', True], 'a ground read, procedures read: ok with procs: true', what='ok')
+    c.eq(r['busy'], ['busy', True], 'a gesture that met a busy launcher: busy with procs: true', what='busy')
+    c.eq((r['none'], r['again']), ({'state': 'none'}, ['failed', True]), 'no procedures file: no procs; the fact is never taken away at the next read', what='none')

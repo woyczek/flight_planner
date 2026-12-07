@@ -71,12 +71,14 @@
         at: -Infinity
       },
       /** Garde le résultat d'une lecture du sol (ni un « à blanc » ni une annulation) et annonce l'échec : on('change', { ground, groundFailed: true }). SOG-0841 (lot 2, c) : le poste occupé par une autre opération (409) n'est pas un échec du sol : `busy` (avec l'opération que le lanceur dit), annoncé { ground, groundBusy: true }, jamais « Sol non lu ». */
-      noteGround = (k, out) => {
+      noteGround = (k, out, auto = false) => {
         if (out?.ok === true && out.dry !== true) groundSt.set(k, {
           state: 'ok',
           at: now()
         });
-        else if (out?.ok === false && out.reason !== 'cancelled') {
+        // SOG-0841 / SOG-0203 : une lecture SANS geste qui trouve le poste occupé (409, ou cédée puis abandonnée) se tait : rien de gardé, rien d'annoncé (le lanceur ne la met pas en
+        // file ; la prochaine demande la refait) ; « Votre demande partira » serait faux. Un vrai échec reste dit (SOG-0135)
+        else if (out?.ok === false && out.reason !== 'cancelled' && !(auto && out.reason === 'busy')) {
           groundSt.set(k, {
             state: out.reason === 'busy' ? 'busy' : 'failed',
             reason: String(out.reason || 'failed'),
@@ -118,14 +120,22 @@
         },
         /** La couche sol d'un terrain, lue à la suite de ses procédures (SOG-0135) si son fichier manque ou date d'avant le cycle en vigueur ; en arrière-plan : la réponse des procédures ne l'attend pas, un échec (lanceur occupé, rien dans OpenStreetMap, trop tôt) est sans suite. fetchGround dit le changement (on('change', { ground })). */
         readGroundAfter = k => {
-          (async () => {
-            const had = await api.ground(k).catch(() => null),
-              current = window.AeroAirac?.cycleOf?.(now())?.date || '';
-            if (had?.cycle && had.cycle >= current) return; // le fichier du cycle en vigueur : rien à relire
-            await api.fetchGround(k, undefined, true); // SOG-0841 (lot 2, a) : sans geste du pilote, elle lui cède la place
-          })().catch(() => {});
+          svc.readGroundAuto(k);
+        },
+        /** L'état de la lecture du sol d'un terrain, sans le fait « procédures lues » (groundStatus le comble). */
+        stateOf = async k => {
+          if (groundBusy.has(k)) return {
+            state: 'reading'
+          };
+          if (!groundSt.has(k)) await loadGroundState();
+          if (groundSt.has(k)) return {
+            ...groundSt.get(k)
+          };
+          return {
+            state: (await api.ground(k).catch(() => null)) ? 'ok' : 'none'
+          };
         };
-    return {
+    const svc = {
       /** La couche sol d'un terrain (V3 § 10.40, SOG-0046) : { icao, cycle, source: 'osm', attribution, items [{ id, kind: 'twy' | 'park' | 'hold', name, line: [[lon, lat]…] | point: [lon, lat] }] } lue dans
        *  proc/ground/<OACI>.json (écrit par le travail ground/fetch du lanceur : OpenStreetMap, ODbL), ou null sans fichier, pour un code mal formé ou un fichier qui n'est pas celui du terrain. Le fichier
        *  est une entrée non fiable : copie bornée (5 000 éléments, 2 000 points par ligne, noms de 16 signes sans < > & " '), les éléments invalides retirés. L'attribution est à montrer tant que la couche est dessinée. */
@@ -137,7 +147,7 @@
       /** Lit la couche sol d'un terrain dans OpenStreetMap par le lanceur (travail ground/fetch : UNE requête Overpass, ~30 s, jamais depuis la page) et l'installe dans proc/ground/ (un commit, sans envoi) :
        *  le geste du pilote depuis Données. Rend { ok: true, icao, items: { twy, park, hold }, bytes, truncated, warnings, commit, ground } ou { ok: false, reason, message?, wait? } — reason : 'bad-icao', 'no-launcher',
        *  'paired' (le geste se fait sur le poste), 'busy', 'too-soon' (30 s entre deux lectures ; `wait`), 'no-data' (rien d'OpenStreetMap dans l'aérodrome), 'cancelled', 'failed'. `onProgress({ step, done, total })`,
-       *  `signal` (AbortSignal). `{ dry: true }` : à blanc, le plan seulement, rien d'appelé ni d'écrit. SOG-0841 (lot 2) : `auto` (3e argument, interne : readGroundAfter seulement, jamais « Lire le sol » ni « Réessayer ») marque la lecture SANS geste (`auto: true` au corps du travail : elle cède à un geste, le lanceur la reprend) ; `busy` porte `running`, l'opération que le lanceur dit (ctx.launcher.busy.text) : « pas maintenant », jamais un échec. */
+       *  `signal` (AbortSignal). `{ dry: true }` : à blanc, le plan seulement, rien d'appelé ni d'écrit. SOG-0841 (lot 2) : `auto` (3e argument, interne au service du sol : readGroundAuto seulement ; aerodb.js ne le transmet pas, aucun écran ne le pose, jamais « Lire le sol » ni « Réessayer ») marque la lecture SANS geste (`auto: true` au corps du travail : elle cède à un geste, le lanceur la reprend) ; `busy` porte `running`, l'opération que le lanceur dit (ctx.launcher.busy.text) : « pas maintenant », jamais un échec (et, pour une lecture sans geste, rien de gardé ni d'annoncé). */
       async fetchGround(icao, {
         onProgress,
         signal,
@@ -227,7 +237,7 @@
         groundBusy.set(k, run);
         try {
           const out = await run;
-          noteGround(k, out);
+          noteGround(k, out, auto === true && dry !== true);
           return out;
         } finally {
           groundBusy.delete(k);
@@ -241,21 +251,44 @@
         if (!/^[A-Z0-9]{4}$/.test(k)) return {
           state: 'none'
         };
-        if (groundBusy.has(k)) return {
-          state: 'reading'
+        // SOG-0841 (2a) : le fait « procédures lues » est comblé à CHAQUE lecture, quel que soit l'état, y compris un état venu du lanceur ou gardé avant ce champ ; jamais gardé,
+        // jamais retiré tant que le fichier des procédures est là (les fichiers seulement : ni fiches construites, ni lanceur)
+        const st = await stateOf(k),
+          procs = await procSource(k).then(s => !!(valueOf(s.pub) || valueOf(s.man)), () => false);
+        return procs ? {
+          ...st,
+          procs: true
+        } : st;
+      },
+      /** La lecture du sol SANS geste du pilote (SOG-0203 : la Carte la demande quand elle montre un terrain ; SOG-0135 : celle qui suit les procédures) : rien si le fichier du
+       *  terrain est du cycle en vigueur ({ ok: true, icao, current: true }), sinon le travail ground/fetch marqué `auto: true` par AeroDB (aucun drapeau pour les écrans) : il cède à
+       *  tout geste du pilote, le lanceur le reprend seul ; s'il trouve le poste occupé ou est abandonné, il se tait (ni état, ni annonce). Rend la réponse de fetchGround ; jamais
+       *  d'exception ; 'bad-icao' pour un code mal formé. */
+      async readGroundAuto(icao) {
+        const k = String(icao || '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{4}$/.test(k)) return {
+          ok: false,
+          reason: 'bad-icao'
         };
-        if (!groundSt.has(k)) await loadGroundState();
-        if (groundSt.has(k)) return {
-          ...groundSt.get(k)
-        };
-        const had = !!(await api.ground(k).catch(() => null));
-        return {
-          state: had ? 'ok' : 'none',
-          procs: !had && await procSource(k).then(s => !!(valueOf(s.pub) || valueOf(s.man)), () => false) || undefined
-        };
+        try {
+          const had = await api.ground(k).catch(() => null),
+            current = window.AeroAirac?.cycleOf?.(now())?.date || '';
+          if (had?.cycle && had.cycle >= current) return {
+            ok: true,
+            icao: k,
+            current: true
+          };
+          return await svc.fetchGround(k, undefined, true);
+        } catch {
+          return {
+            ok: false,
+            reason: 'failed'
+          };
+        }
       },
       readGroundAfter
     };
+    return svc;
   }
 
   window.AeroDBGround = {
