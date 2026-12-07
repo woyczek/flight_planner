@@ -57,6 +57,7 @@ def k880(c):
         c.eq(got['chartLinks']['items'][0]['sha256'], digest, what='same original')
         c.eq(got['features'][0]['properties']['chartUrl'], 'http://127.0.0.1:8800/original/' + digest + '#page=3', what='page link')
         props = got['features'][0]['properties']; props.pop('chartUrl')
+        c.eq(props.pop('source'), {'sha256': digest, 'page': 3}, what='explicit raw-byte source and physical page')
         c.eq(got['features'], value['features'], what='numeric facts unchanged')
         c.eq(json.loads((Path(folder) / 'model.geojson').read_text()), value, what='source JSON untouched')
         c.eq(atlas.export(Path(folder) / 'export', 'http://127.0.0.1:8800'), 1, what='enriched copy retained')
@@ -215,16 +216,17 @@ def k790(c):
             line = {}
             reader = threading.Thread(target=lambda: line.setdefault('v', proc.stdout.readline()), daemon=True); reader.start(); reader.join(30)
             started = json.loads(line.get('v') or '{}')
+            c.ok('url' in started, str(started), 'the standalone process must report its address')
             port = int(started['url'].rsplit(':', 1)[1].strip('/'))
             client = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
             client.request('GET', '/catalogue.json'); response = client.getresponse(); body = json.loads(response.read())
             c.eq((started['url'].startswith('http://127.0.0.1:'), response.status, len(body['originals']) >= 1), (True, 200, True), 'the tool starts alone on the loopback and answers its catalogue', what='autonomous')
             client.request('GET', '/'); page = client.getresponse(); html = page.read().decode('utf-8')
-            c.eq((page.status, 'Sources et cartes lues' in html), (200, True), 'its page is served', what='page')
+            c.eq((page.status, 'Atlas des sources et des cartes' in html), (200, True), 'its page is served', what='page')
             foreign = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
             foreign.request('GET', '/catalogue.json', headers={'Host': 'evil.example.org'}); refused = foreign.getresponse(); refused.read()
             c.ok(refused.status >= 400, str(refused.status), 'a request with a foreign Host is refused')
-            c.eq((json.loads((out / 'server.json').read_text(encoding='utf-8'))['pid'] == proc.pid, sorted(p.name for p in roots.iterdir()) == before, sorted(p.name for p in out.iterdir())), (True, True, ['catalogue.json', 'server.json']), 'it writes only its catalogue and its address in `--out`, and leaves the folders of the sources as they were', what='writes')
+            c.eq((json.loads((out / 'server.json').read_text(encoding='utf-8'))['pid'] == proc.pid, sorted(p.name for p in roots.iterdir()) == before, sorted(p.name for p in out.iterdir())), (True, True, ['catalogue.json', 'hash-cache.json', 'server.json']), 'it writes only its catalogue and its address in `--out`, and leaves the folders of the sources as they were', what='writes')
         finally:
             proc.terminate()
             try:

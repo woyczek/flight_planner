@@ -152,3 +152,16 @@ Malformed manifests and unsupported/bounded-out pages remain inventory debt.
 All output and hash memo files stay under data/local. A complete national ZIP
 is read locally without downloading each chart. Large originals stream directly;
 the separate guarded PDF preview remains limited to 32 MiB.
+
+## Standalone output and source counts
+
+The source inventory excludes generated reader JSON; that JSON keeps its own
+byte identity in linked data. An explicitly retained publisher JSON can be a
+source original when its original-byte provenance matches. This distinction
+prevents a numeric result from inflating original or country counts.
+
+An explicit private --out outside repositories is supported for standalone use.
+Inside a repository, output stays under data/local. Linked ancestors and owned
+output files refuse before directory creation. Expected files are catalogue.json,
+server.json and the private hash-cache.json; --export-json additionally produces
+linked-json. Chart-link-catalogue output retains its stricter data/local rule.
