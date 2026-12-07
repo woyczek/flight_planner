@@ -1,5 +1,11 @@
 # eAIP reader roadmap and session handoff
 
+## Publisher availability catalogue and cache follow-up
+
+User clarification: catalogue every chart announced by publisher indexes with its direct link, even when never downloaded/read. This is a notice that a chart exists and can be processed on demand; document-byte identity applies only after retention. Publisher-advertised existence, local presence, reader result and generated base data remain separate. Do not fetch the PDF merely to catalogue its link. The existing locally derived link list is not an exhaustive publisher inventory. Next atlas work must acquire/replay publisher tables of contents, report the covered issues/sections and retain unresolved layouts explicitly.
+
+Cache follow-up: one inventory per transport replaces repeated folder scans; foreign ordinary files are preserved/counted and still spend quota. The full-bound invented measurement covers 300 evicting writes; country reader stages are unchanged. EANS host authority is the ergonomist's written 7 December decision, not a reported address or a recipe remark.
+
 ## Current author lot: retained sources and chart identity
 
 Cache and FNT corrections are author-ready, 146 focused methods and six direct static checks passed; rebased for delivery, pending owner review. No country stage is advanced by an inventory or retained package. France: original AD chart identity and direct parking links; Netherlands: reuse the retained complete edition and index its chart members; Latvia: retain the published whole VFR map, without claiming traces read; Estonia: keep current and future complete editions separate; Finland: preserve indexed collection assembly and bounded replay; Slovenia: retain chart links and existing missing-direction/blank-source debt. No numeric installation or new source registry wiring.
