@@ -7524,6 +7524,20 @@
    "state": "todo"
   },
   {
+   "id": "Q-0324",
+   "fiche": "",
+   "app": "",
+   "question": "Ton outil de cartes : un calage de base vient soit de vac_auto (method « automatic_graticule_fit »), soit de ta graine relue (vac_parser.py:204-206, vac-reviews.json), dont la méthode n'est pas écrite. Veux-tu que ces calages de graine portent une méthode à eux, par exemple « reviewed_seed », pour être comptés comme calés à la main ?",
+   "context": "Le fichier des cartes par page suit ton outil sans rien deviner : une calibration à la main valide remplace la base (vac-app.js:198-210). Une base dont la méthode est inconnue n'est pas superposable sur la Carte ; elle est comptée « origine inconnue ». Rien n'est changé dans ton outil sans ta réponse.",
+   "options": [
+    "Oui, je l'ajoute dans mon outil",
+    "Non : ce sont des calages automatiques",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "todo"
+  },
+  {
    "id": "Q-0146",
    "fiche": "SOG-0695",
    "app": "maintenance",
