@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from decimal import Decimal, localcontext
 from aip_control_xml import scan
-from aip_fact_encoding import encoded
+from aip_fact_encoding import encoded,measure
 from aip45_source import SourceBudget
 
 MAX_PART_SEGMENTS = 256
@@ -72,6 +72,12 @@ def vertical(fields,side):
             feet=float(Decimal(number)*{'FT':Decimal(1),'M':Decimal('3.280839895013123'),'FL':Decimal(100)}[unit])
             if not -2000<=feet<=100000:raise Rejection('bad-values')
     return {'value':number,'unit':unit,'reference':reference,'feet':feet,'unread':unread}
+
+def read_bytes(body, *, offset=None, limit=MAX_PART_SEGMENTS):
+    if not isinstance(body,bytes) or not 0<len(body)<=64000000:raise ValueError('route byte input bound')
+    text=body.decode('utf-8-sig','strict')
+    result=read(text) if offset is None else read_part(text,offset=offset,limit=limit)
+    result['source']['sha256']=hashlib.sha256(body).hexdigest();measure(result,MAX_OUTPUT_CHARS);return result
 
 def read(text):
     with localcontext() as context:
@@ -170,9 +176,9 @@ def _read(text,window):
         if record is None:rejected.append({'mid':identifier,'reason':reason,'source':original})
         else:segments.append(record)
     stats['segments']=len(segments);stats['rejected']=len(rejected)
-    result={'schema':1,'source':{'attributes':attributes,'inputTextSha256':hashlib.sha256(text.encode('utf-8')).hexdigest()},'segments':segments,'rejected':rejected,'stats':stats}
+    result={'schema':1,'source':{'attributes':attributes,'sha256':None},'segments':segments,'rejected':rejected,'stats':stats}
     if window is not None:
         offset,maximum=window;following=offset+maximum
         result['part']={'offset':offset,'limit':maximum,'totalSegments':stats['segment_occurrences'],'nextOffset':following if following<stats['segment_occurrences'] else None}
-    if len(encoded(result))>MAX_OUTPUT_CHARS:raise ValueError('route source output bound')
+    measure(result,MAX_OUTPUT_CHARS)
     return result
