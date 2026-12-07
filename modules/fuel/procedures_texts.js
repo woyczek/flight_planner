@@ -293,6 +293,10 @@ export const TX = {
   groundOk: ['Sol lu', 'Ground read', 'Boden gelesen', 'Suelo leído'],
   groundFailed: ['Sol non lu : {r}', 'Ground not read: {r}', 'Boden nicht gelesen: {r}', 'Suelo no leído: {r}'],
   groundRetry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+  // SOG-0841 (2a, l'ergonome) : les procédures du terrain lues, son sol jamais tenté (groundStatus { state: none, procs: true }) ; le
+  // bouton lit le sol par un geste exprès (fetchGround, jamais la lecture sans geste)
+  groundNotYet: ['Sol pas encore lu', 'Ground not read yet', 'Boden noch nicht gelesen', 'Suelo aún no leído'],
+  groundRead: ['Lire le sol', 'Read the ground', 'Boden lesen', 'Leer el suelo'],
   groundWhy: {
     busy: ['le service ou le lanceur est occupé', 'the service or the launcher is busy', 'der Dienst oder der Launcher ist beschäftigt',
       'el servicio o el lanzador está ocupado'

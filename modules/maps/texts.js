@@ -651,6 +651,10 @@ export const TX = {
   gReading: ['Lecture du sol en cours…', 'Reading the ground…', 'Boden wird gelesen…', 'Leyendo el suelo…'],
   gFailed: ['Sol non lu : {r}', 'Ground not read: {r}', 'Boden nicht gelesen: {r}', 'Suelo no leído: {r}'],
   gRetry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+  // SOG-0841 (2a, l'ergonome) : les procédures du terrain lues, son sol jamais tenté (groundStatus { state: none, procs: true }) ; le
+  // bouton lit le sol par un geste exprès (fetchGround, jamais la lecture sans geste)
+  gNotYet: ['Sol pas encore lu', 'Ground not read yet', 'Boden noch nicht gelesen', 'Suelo aún no leído'],
+  gRead: ['Lire le sol', 'Read the ground', 'Boden lesen', 'Leer el suelo'],
   gWhy: {
     busy: ['le service ou le lanceur est occupé', 'the service or the launcher is busy', 'der Dienst oder der Launcher ist beschäftigt',
       'el servicio o el lanzador está ocupado'

@@ -2964,3 +2964,12 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   debt of SOG-0680 for the manuals' es pages. F407 (Little Navmap moved 0.5 NM east: « 090° », and the rule on the module's own
   functions) and F408 (an invented IVAO feed through a route of the test browser, heading 000 sent while flying east) red on
   a71724c0b.
+- **7 Dec 2026 — « Sol pas encore lu · Lire le sol », and a busy launcher said as « not now »** (SOG-0841 (2a); the ergonomist's words,
+  the relay's lot; AeroDB b8d548e74: `groundStatus` gives `{ state: none, procs: true }` and `{ state: busy, running }`). An aerodrome
+  whose procedures are read and whose ground was never tried no longer says « Lisez les procédures… » (they are read) nor nothing: it
+  says « Sol pas encore lu » and offers « Lire le sol », drawn only where « Réessayer » would be, the same gesture (`fetchGround`, never
+  the internal flag of a read without a gesture). A launcher busy with another job of the pilot is not a failure: the frame's waiting
+  sentence (`ctx.launcher.busy.text`), no button. The Map and Fuel say the same words (F124 compares the two tables, two keys more).
+  The Map keeps its own read of the flight's aerodromes in view (SOG-0203, validated by the user on 13 Nov, D155; the ergonomist's
+  answer D), but it no longer passes for a gesture: it calls AeroDB's named entry `readGroundAuto(icao)` (66c4cc305, marked by AeroDB,
+  no flag exposed to the screen), and does not ask again an aerodrome that is busy; the state said is AeroDB's, never deduced. Case F413 (red before: nothing on the line).
