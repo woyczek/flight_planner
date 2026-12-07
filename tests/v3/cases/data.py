@@ -743,6 +743,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             if req.method == 'POST':
                 st['posts'].append(json.loads(req.post_data or '{}'))
                 code, body = st['start']
+                if callable(st.get('refuse')):   # SOG-0841: a launcher whose lanes are those of tools/regen_jobs.py (a long job is running): the function answers (status, body) for the post it is given, or None
+                    code, body = st['refuse'](st['posts'][-1]) or (code, body)
                 if st['posts'][-1].get('set') == 'xplane' and code == 200:   # the reading of the X-Plane network is a job of its own (`jxp`): no other read can take its answer
                     body = {'job': 'jxp'}
                 if code == 409 and busy_view:
@@ -8292,7 +8294,7 @@ def _l102_cycle(world, labels):
 _WORLD_DAY = datetime.datetime(2026, 11, 10, 10, 0, 0)   # a day of the cycle 2611, the one of the world of the bench (SOG-0776 c)
 
 
-def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0, today=None, scope=None, scope_hold=False):
+def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0, today=None, scope=None, scope_hold=False, launcher_kw=None, st_set=None):
     """The Données screen of the capture: real outlines, real names, real packs, real catalogue; invented states."""
     labels = _l102_labels()
     geo, packs, cover = _l102_world()
@@ -8309,7 +8311,7 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
         world['zs'][z] = {**_zst('stale', {**_NEWER, 'source': {'fr': 'sia', 'gb': 'nats', 'de': 'dfs'}[z]}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-10-30T12:00:00Z'}}   # each country's OWN source is the newer one (SOG-0368: the sheet of the United Kingdom said « Source SIA France … »)
     world['zs']['it'] = {**_zst('failed', {'code': 'failed', 'error': 'x'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
     procs = {z: {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']} for z in ('fr', 'es', 'gb', 'ie', 'nl', 'de', 'ch', 'it')}
-    st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': procs})], verbs=_VERBS + ['base/pickup', 'base/cycle', 'base/coverage'] + list(extra_verbs) + (['base/scope'] if scope is not None else []), cycle=(wrap or (lambda a: a))(_l102_cycle(world, labels)), last_results=last_results, personal=personal)
+    st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': procs})], verbs=_VERBS + ['base/pickup', 'base/cycle', 'base/coverage'] + list(extra_verbs) + (['base/scope'] if scope is not None else []), cycle=(wrap or (lambda a: a))(_l102_cycle(world, labels)), last_results=last_results, personal=personal, **(launcher_kw or {}))
     if world_tweak:
         world_tweak(world)   # SOG-0318: what the launcher says of one country
     # SOG-0782: base/status says the measured sorts (`scopeSorts`, the same array as `scope.sorts` of base/scope); a bench whose table says none (a failed read) says the eight of the launcher of today
@@ -8320,6 +8322,7 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
         st['scope_hold'] = scope_hold   # True: the table never arrives (the line of the title says « lecture… »): the layout of the opening, before the table
     if setstate is not None:
         st['setstate'] = setstate   # the state verbs of the other sets (SOG-0119)
+    st.update(st_set or {})   # SOG-0841: what the launcher does from the first request of the page (`refuse`: its lanes while a long job runs)
     if tweak:
         tweak(cfg)   # D4: a case adds its own sub-zone names or catalogue steps
     # SOG-0776 (c): `today` is the day of the page when a case shows the screen to the ergonomist: the day of the WORLD of the bench (the cycle 2611 is in force: 29 Oct to 25 Nov 2026), so that the header (« en vigueur 2611 ») does not contradict the states that say « à jour » on 2611; the cases that measure the layout (L87, L102, L108, L179…) keep the real day, their numbers were taken on it

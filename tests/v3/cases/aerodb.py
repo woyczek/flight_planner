@@ -8213,7 +8213,7 @@ def k408(c):
     RJ = _regen()
     fake = 'import time\nprint("@etape 1/3", flush=True)\ntime.sleep(60)\n'
     ok = (lambda job, a, ctx: {'ok': True}, lambda a: {})
-    keys = [('route', 'compute'), ('proc', 'lnm'), ('stats', 'output'), ('ground', 'fetch'), ('aircraft', 'build'), ('base', 'status')]
+    keys = [('route', 'compute'), ('stats', 'output'), ('ground', 'fetch'), ('aircraft', 'build'), ('base', 'status'), ('proc', 'lnm')]      # the last two are pure reads (PARALLEL): proc/lnm joined them with SOG-0841 (lot 1)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         os.makedirs(data)
@@ -8228,7 +8228,7 @@ def k408(c):
             while jobs.view()['job']['step'] == '' and time.time() < end:
                 time.sleep(0.05)
             return jobs, s
-        for key in keys[:-1]:
+        for key in keys[:-2]:
             jobs, s = begin(True)
             auto_job = jobs.cur
             t0 = time.time()
@@ -8237,10 +8237,11 @@ def k408(c):
             end = time.time() + 10
             while jobs.cur.data['state'] == 'running' and time.time() < end:
                 time.sleep(0.05)
-        jobs, s = begin(True)
-        r = jobs.start('base', 'status', {})
-        c.ok(s.get('ok') and r.get('ok') and jobs.cur.data['state'] == 'running' and jobs.cur.data['verb'] == 'world', str(r), 'a pure read (PARALLEL) goes beside the automatic read, which keeps running')
-        jobs.cancel(jobs.cur.id)
+        for key in keys[-2:]:
+            jobs, s = begin(True)
+            r = jobs.start(key[0], key[1], {})
+            c.ok(s.get('ok') and r.get('ok') and jobs.cur.data['state'] == 'running' and jobs.cur.data['verb'] == 'world', str(r), 'a pure read (PARALLEL: ' + key[0] + '/' + key[1] + ') goes beside the automatic read, which keeps running')
+            jobs.cancel(jobs.cur.id)
         jobs, s = begin(False)
         r = jobs.start('route', 'compute', {})
         c.ok(s.get('ok') and r.get('status') == 409 and r.get('reason') == 'busy', str(r), 'a read started by the user (the button) is not stopped: the usual 409')

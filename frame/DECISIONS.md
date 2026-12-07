@@ -3605,3 +3605,22 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   aerodromes on the workstation should look at the size of `data/sia/base/fr/<cycle>/aerodromes.json` first. The real file was not measured (no session reads the `data/` of the user);
   the bound is the one of the indexes of the procedures.
 - **Not changed.** `vfr/fetch`, `vfr/build` and `aircraft/*` use the same three functions and get the same closed failure.
+
+## 7 December 2026 — SOG-0841 (2): five reads of the launcher run beside a long job (cases K1461, K1462, L250, D372)
+
+- **Why.** The launcher holds one job at a time; a read asked while a long job runs got a 409 « busy ». The Map asks `vfr/circuits` once per mount (a 409 left it with no circuit for the whole mount),
+  Données asks `proc/status`, `vfr/status` and `aircraft/status` when it opens (a 409 left three lines unread), and a base of Little Navmap is read by `proc/lnm`. All five only read.
+- **The lanes** (`tools/regen_jobs.py`). `vfr/circuits`, `vfr/status`, `aircraft/status`, `proc/status`, `proc/lnm` join `PARALLEL` (and `READ_ONLY`, so they are not journalled as « last work »).
+  **Rule: a verb is PARALLEL only if it writes NOTHING, not even a cache; every verb of PARALLEL is READ_ONLY with no exception** (K1461 reads both lists by `ast`; K1462 plays the six reads through the
+  jobs of the launcher on an invented tree and compares the tree — directories, sizes, times — before and after). Each verb was read line by line by Sécurisation.
+- **`pdf/status` fixed on the way.** It was PARALLEL but not READ_ONLY: a read beside a job wrote `data/local/last_results.json`. It is now READ_ONLY (red before: K1462 found the journal changed).
+- **The client** (`frame/lib/launcher.js`). The five reads and `pdf/status` join `LAUNCHER_READ_ONLY` (they do not wait ≤ 4 s for the send of what waits in `data/`); A250 and K1461 keep the client list equal to
+  `READ_ONLY` minus its one named exclusion (`stats/output`). `modules/data/setstate.js` no longer refuses itself the read while the page runs an operation (`busyNow()` guard removed): the launcher serves it.
+  That removal has no red-before case of its own: a bench could not make `busyNow()` true at the opening short of driving a build of the page (a running job given at the opening broke the opening of the screen of the bench); it is read in the diff.
+- **`weather/world` stays apart.** Its `run` calls `_migrate` (moves and deletes folders) BEFORE the `status` branch, and a lane is a key (set, verb), not an action. A distinct `weather/status` verb, with `_migrate`
+  moved out of the read, is a card of its own.
+- **Facts to know.** `MAX_READS` is 6: Données opens with `base/status`, `base/cycle`, `pdf/status` plus the three above = six; the Map's `vfr/circuits` is then the 7th and still gets a 409 « busy » if it
+  arrives in the same moment (the page keeps its closed failure: no circuit). `proc/lnm` duration was not measured: it may hold a slot up to `READ_ORPHAN_S` + `READ_GRACE_S` = 150 s (a bound only if a measurement
+  on a real base of Little Navmap says it matters; not done, no session reads the base of the user).
+- **Cases.** L250 and D372 play the real client against a fake launcher whose lanes are read from `tools/regen_jobs.py` (any job outside PARALLEL is refused 409 while a long job « runs »); red before verified on
+  the old lanes (Données: the lines never leave « busy »; the Map: no circuit).
