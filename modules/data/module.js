@@ -6,6 +6,9 @@ import {
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
 import * as M from './model.js';
 import {
+  unwatchHatch
+} from './hatch.js';
+import {
   loadSourcesIndex
 } from './sources_index.js';
 import {
@@ -744,6 +747,7 @@ export function unmount() {
   window.removeEventListener('online', S.onNet);
   window.removeEventListener('offline', S.onNet);
   window.removeEventListener('resize', S.onResize);
+  unwatchHatch();
   cancelAnimationFrame(S.rz);
   clearTimeout(S.again);
   clearTimeout(S.statusRetry); // la relance de la lecture de l'état ne part plus

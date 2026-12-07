@@ -28,5 +28,14 @@ export function zoomAt(view, px, py, factor, base, world) {
 }
 /** Déplacement de la vue de (dx, dy) unités du chemin ; borné au monde. */
 export const panBy = (view, dx, dy, base, world) => clampView([view[0] + dx, view[1] + dy, view[2], view[3]], base, world);
+/** Le pas des deux hachures de la carte des pays, en pixels CSS : celui des pastilles de la légende (SOG-0842) — « à relire » (d-redo) et « vert et orange » (d-mix). */
+export const HATCH_PX = {
+  redo: 6,
+  mix: 10
+};
+/** Le pas d'un motif en unités du chemin, en texte à 3 décimales (la valeur de l'attribut), pour `u` unités du chemin par pixel CSS. */
+export const hatchUnits = (px, u) => (px * u).toFixed(3);
+/** Les unités du chemin par pixel CSS d'une carte dont la vue fait `vw` de large : l'estimation du dessin, d'après la dernière mesure `last` { u, vw } ; sans mesure, une carte de 640 px. */
+export const unitsPerPx = (vw, last) => last && last.u > 0 && last.vw > 0 ? last.u * vw / last.vw : vw / 640;
 /** Zoom en nombre de fois le cadre de départ (1 = le cadre de départ) : pour dire si la vue est celle de départ. */
 export const zoomOf = (view, base) => base[2] / view[2];

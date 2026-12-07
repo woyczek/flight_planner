@@ -2,6 +2,9 @@
 // (follow.js) et ne lit rien du lanceur.
 import * as M from './model.js';
 import {
+  watchHatch
+} from './hatch.js';
+import {
   eadPlanHtml
 } from './ead.js';
 import {
@@ -1010,6 +1013,7 @@ export function renderBuild() {
   renderPublish(); // le bouton « Publier » suit la construction (et l'inverse) : un seul point de redessin pour tous les panneaux
   if (!S?.body || !S.d) return;
   for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card]')) redrawPanel(box);
+  watchHatch(); // la carte des pays peut être neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
   readsIdle(); // l'écran est libre : ce qui était « à relire » (la liste du cycle, la fiche ouverte) se relit
 }

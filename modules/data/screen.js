@@ -2,6 +2,9 @@
 // Ne lance aucune opération et ne dessine pas les panneaux de jeux (panels.js).
 import * as M from './model.js';
 import {
+  watchHatch
+} from './hatch.js';
+import {
   TX
 } from './texts.js';
 import {
@@ -399,6 +402,7 @@ function render() {
   syncPackSwitches(S
     .body); // « à moitié » ne s'écrit pas en HTML : posé après chaque dessin, aussi celui d'un pays coché dans un paquet (SOG-0186)
   attachMaps(); // les panneaux sont neufs : les cartes MapLibre reprennent la place de leur emplacement
+  watchHatch(); // la carte des pays est neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
   afterDraw(); // les procédures par pays (la hachure) et, fiche ouverte, la liste du cycle : lues une fois
 }
 /** En-tête, UNE ligne : le cycle AIRAC en vigueur avec ses dates et le prochain, puis le lanceur du poste (la maquette n'a qu'un titre et sa barre ; ces trois lignes doublaient l'en-tête, elles tiennent en une). */

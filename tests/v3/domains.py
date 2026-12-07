@@ -353,6 +353,8 @@ RULES = [
     ('modules/maps/**', ['D', 'B', 'C', 'I'], 'the map module and the primitives it uses'),
     ('modules/atmosphere/**', ['E', 'B', 'C', 'I'], 'the atmosphere module and the primitives it uses'),
     ('modules/fuel/**', ['F', 'I', 'A7'] + TITLED, 'fuel (in the Preparer group: the popover)'),
+    ('modules/data/hatch.js', ['L251', 'L', 'I'], 'the fixed pitch of the hatches of the map of the countries (SOG-0842)'),
+    ('tests/v3/cases/data_hatch.py', ['L251'], 'SOG-0842: the case of the hatches'),
     ('modules/data/**', ['L', 'I'], 'the Données module (read-only screen) and its model'),
     ('modules/flightlog/**', ['G', 'I', 'A8', 'A9'] + TITLED, 'flightlog (the Status block and the gear read its pending file)'),
     ('modules/report/**', ['G', 'I', 'A8', 'A9'] + TITLED, 'report (the Status block hands over to it)'),
