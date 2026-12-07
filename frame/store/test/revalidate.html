@@ -25,6 +25,9 @@
 <body>
 <h1 style="font-size:16px">FrameData.revalidate — bench</h1>
 <pre id="out"></pre>
+<script>
+window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'essai n'est jamais celle de l'appli (frame/store/frame_data.js)
+</script>
 <script src="../frame_data.js?v=0"></script>
 <script type="module">
   const FD = window.FrameData,

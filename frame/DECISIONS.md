@@ -3592,6 +3592,22 @@ the page does not see it. The launcher only says that there is a `data/`, and wh
 `ctx.dataPlace` does not either, and a work not yet written would be written into the new repository. A change of the repository
 setting made in the page is seen. Closing it needs the launcher to give an opaque mark of the repository behind its `data/`.
 
+- **7 Dec 2026 — A connection the browser closed is forgotten and reopened once (SOG-0839)**: the user's Fuel screen said « Weather: not checked — could not be read (Failed to execute 'transaction' on 'IDBDatabase': The
+  database connection is closing.) ». `open()` kept the connection in `dbP` and forgot it only on `versionchange` and in `reset()`: a connection the browser closed itself (event `close`) stayed in `dbP` and every
+  transaction threw until the page was reloaded. Now: `onclose` forgets it like `onversionchange` (`forget(d)` only if `d` is still the connection kept, so a late event never drops a newer one); `begin()` creates every
+  transaction (`idb`, `idbKeys`) and, on `InvalidStateError` at creation, forgets the dead connection and reopens ONCE, then fails with an error of ours (`store: true`, message « local store unavailable », the browser's
+  exception in `cause` and a `console.warn`). Case A442: the connection closed by the page, the event `close`, and a store that cannot reopen (the browser's text is not the message; the next read works again).
+  The screens that quote `e.message` (Fuel's weather line, `wxFail`) must say their own sentence for `e.store` in the four languages: Fuel's (frame/ does not write that sentence).
+
+- **7 Dec 2026 — A test page never erases the application's database (SOG-0840, priority)**: the user wrote « relance du lanceur … mais toujours pas d'erreur. tous mes settings locaux ont sauté. je remets tout… »
+  right after the error above. `FrameData.reset()` closes and ERASES `sogFrame`; the bench pages served with the application (`frame/store/test/*`, `frame/aerodb/*`, `modules/maps/test/`, `modules/missions/test/`)
+  call it on the SAME database and the SAME origin (the launcher's). It is a hypothesis for his case, not a fact (nobody read his browser). Chosen, the cheapest that cannot be forgotten: (a) the page chooses its
+  database before the script (`window.SOG_FRAME_DB`, a name `sogFrame-…` only, else ignored) and the broadcast channels and the synchronisation lock take the same suffix, so a bench page and the application on one
+  origin do not talk to each other; all ten pages that load `frame_data.js` name `sogFrame-test`; (b) `reset()` refuses the application's database unless the caller names it, so a page that forgets (a) fails loudly
+  instead of erasing; the three cases that play the application call `reset({ erase: 'sogFrame' })`; (c) NOT done: refusing to serve the test pages on the launcher — with (a) and (b) a test page on the launcher
+  cannot reach `sogFrame`, and Essais' ports and the static server keep serving them unchanged. Left as it is, and told: `frame/lib/test/sw_update.html` deletes the caches `sog-frame-*` (the shell's, not data) and
+  `frame/settings/test/pilot_tokens.html` removes `localStorage` `sogFrame:tokenExpiry` (the marker of a token's expiry): they belong to the same family and are for the sessions that own them. Case A443.
+
 ## 7 December 2026 — SOG-0841 (1): three reads of files of `data/` are bounded in size (case K1460; Sécurisation, relecture before code)
 
 - **Why.** The lot 1 of SOG-0841 lets six brief reads of the launcher run beside a long job (up to `MAX_READS` = 6 at a time). Three of the files they open are files of `data/` that
