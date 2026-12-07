@@ -3655,3 +3655,14 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Why.** `vfr_circuits.compiled_sha` caught `(OSError, ValueError)` only. A file of `sia/vfr/` holding `[1]` (valid JSON, not an object) raised `AttributeError` at `.get`; two million `[` raised `RecursionError`.
   One trapped file made the whole verb `vfr/circuits` fail: the layer of the circuits went mute for every aerodrome.
 - **The fix.** The file is read by `safe_json.read` (the one bounded reader of the data repository, SOG-0468: size checked before and during the read, never an exception, `RecursionError` included): a trapped file gives `None` (no fingerprint) and the next aerodrome is still read. K1464 plays a list, a string and a file of two million `[`, then a neighbour. *(First written with its own `except (…, AttributeError, RecursionError)`; the ratchet K469, which refuses a new own guard around a `json.load` in `tools/`, found it in the full sweep, and the reader of the repository does the same job.)*
+
+## 7 December 2026 — a strict reader shared by `tools/`: `safe_json.loads_strict` (K469 lane (b), the relay; case K1490)
+
+- **Why.** The chart pages of the Map (`tools/aero_charts.py`, lot 2 of the Map) need a reader that refuses what `json` accepts in silence: a repeated key (the last one wins), NaN / Infinity, a number that
+  overflows to an infinite float (`1e999`), a nesting deeper than the file allows. It had its own `try … except RecursionError` around `json.loads`: the ratchet K469 refuses a new own guard in `tools/`, and the
+  relay decided that its list `LEGACY_JSON_GUARDS` does not grow. The strict reader goes where the bounded reader already is (SOG-0468).
+- **What.** `loads_strict(raw, limit, *, depth=64, refuse_text=None)` → `(value, reason)`, never an exception. `raw` is bytes (strict UTF-8, no byte-order mark) or a text (counted in UTF-8 bytes). One distinct,
+  stable code per refusal, kept as they are by the callers (the same codes as the reader of the chart pages): `too-large` (over `limit`, a bound that is not a non-negative integer, a value that is neither bytes
+  nor text, memory), `bad-encoding`, `bad-json`, `duplicate-key`, `non-finite`, `too-deep` (levels under the root, the root at 0; also the nesting that would raise `RecursionError`), `bad-char` (the caller's
+  predicate, true for a key or a string it refuses: control or bidi characters…). It reads, it does not validate a shape: each caller checks its own fields after.
+- **Not done here.** The call in `tools/aero_charts.py` is AeroDB's (its commit on top of this one changes only the call); `read`, `load` and `loads` are unchanged.

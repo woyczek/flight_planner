@@ -16333,6 +16333,36 @@ def k469(c):
     c.eq(found, LEGACY_JSON_GUARDS, 'the files of tools/ that guard a json.load themselves are exactly the list of the sites still to migrate to safe_json (a new site is refused; a migrated one leaves the list)', what='own guards')
 
 
+@case('K1490', 'tools/safe_json.py, the STRICT reader `loads_strict` (K469 lane (b), the relay, 7 Dec 2026): one distinct, stable reason per refusal — duplicate-key, non-finite (NaN, Infinity, 1e999), too-deep (the bound and the nesting that would raise RecursionError), too-large (the bound, exactly at it and one over), bad-encoding, bad-json, bad-char (the caller\'s predicate) — and it never raises, even on hostile arguments',
+      'K', static=True,
+      rule='SOG-0468 (one bounded reader for the untrusted files of the data repository) and K469 (no new own guard around a json.load in tools/): a reader that must refuse what `json` accepts in silence (a repeated key keeps the last value; NaN; 1e999 becomes inf) gets it from safe_json instead of its own try/except. Red before: `loads_strict` does not exist, and plain `json.loads` accepts the duplicate key, NaN and 1e999')
+def k1490(c):
+    import importlib
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    SJ = importlib.import_module('safe_json')
+    c.eq((json.loads('{"a": 1, "a": 2}'), json.loads('[NaN]')[0] != json.loads('[NaN]')[0], json.loads('[1e999]')[0] == float('inf')), ({'a': 2}, True, True),
+         'what the strict reader is for: plain json keeps the last of two keys, takes NaN and turns 1e999 into an infinite float, in silence', what='plain json')
+    L = SJ.loads_strict
+    c.eq(L(b'{"a": [1, 2.5, {"b": null}], "c": "x"}', 1000), ({'a': [1, 2.5, {'b': None}], 'c': 'x'}, ''), 'a good document is read: the value and an empty reason', what='good')
+    c.eq(L('{"a": "é"}', 1000), ({'a': 'é'}, ''), 'a text is read too (its size counted in UTF-8 bytes)', what='text')
+    c.eq((L(b'{"a": 1, "a": 2}', 100), L(b'{"x": {"k": 1, "k": 1}}', 100)), ((None, 'duplicate-key'), (None, 'duplicate-key')), 'a repeated key, at the root or deeper, even with the same value: duplicate-key', what='duplicate-key')
+    c.eq([L(t, 100)[1] for t in (b'[NaN]', b'{"a": Infinity}', b'[-Infinity]', b'[1e999]', b'[-1e999]')], ['non-finite'] * 5, 'NaN, Infinity, -Infinity, and a number that overflows to an infinite float: non-finite', what='non-finite')
+    c.eq((L(b'[[[1]]]', 100, depth=3), L(b'[[[1]]]', 100, depth=2), L(b'{"a": {"b": 1}}', 100, depth=1), L(b'[' * 200000 + b']' * 200000, 1_000_000)),
+         (([[[1]]], ''), (None, 'too-deep'), (None, 'too-deep'), (None, 'too-deep')), 'the depth is counted under the root (level 0): at the bound read, one over refused; 200,000 levels do not raise RecursionError: too-deep', what='too-deep')
+    ok = b'{"a": 1}'
+    c.eq((L(ok, len(ok))[1], L(ok, len(ok) - 1)[1], L('é', 1)[1], L(ok, -1)[1], L(ok, None)[1], L(ok, 1.5)[1], L(None, 100)[1], L(42, 100)[1]),
+         ('', 'too-large', 'too-large', 'too-large', 'too-large', 'too-large', 'too-large', 'too-large'),
+         'exactly at the bound read, one byte over refused (a text counted in bytes: « é » is two); a hostile bound (negative, None, a float) or a value that is neither bytes nor text: too-large, no exception', what='too-large')
+    c.eq((L(b'{"a": "\xe9"}', 100)[1], L(b'\xef\xbb\xbf{"a": 1}', 100)[1], L('["\ud800"]', 100)[1]), ('bad-encoding', 'bad-json', 'bad-encoding'),
+         'bytes that are not UTF-8, and a text with a lone surrogate: bad-encoding; a byte-order mark is not accepted by the strict reader (bad-json)', what='bad-encoding')
+    c.eq([L(t, 100)[1] for t in (b'{"a": ', b'[1,]', b'', b'{"a" 1}', b'["\x01"]')], ['bad-json'] * 5, 'truncated, a trailing comma, empty, a missing colon, a raw control character: bad-json', what='bad-json')
+    bad = lambda s: '\u202e' in s
+    c.eq((L('{"\u202ex": 1}', 100, refuse_text=bad)[1], L('["ok", ["\u202e"]]', 100, refuse_text=bad)[1], L('["\u202e"]', 100)[1]), ('bad-char', 'bad-char', ''),
+         'the caller\'s predicate refuses a key or a string at any depth: bad-char; without a predicate the same text is read', what='bad-char')
+
+
 @case('K345', 'Route engine, SOG-0468 review by Security: two NAT systems of the same end date, one with no start (a `nat_tracks.json` read from the repository is NOT trusted) are ordered, never compared as « str » and « None » — the previous system is taken, no exception (`sections._previous_system`: max, min and sorted on the key (from or \'\', to or \'\'))',
       'K', static=True,
       rule='Security, 18 Nov (review after the push of the NAT chain): `max(previous)`, `min(upcoming)` and `sorted(systems)` compared tuples (date, (from, to)) where `from` can be None (`nat_layer._date`): two systems of the same `to`, one without `from`, raised TypeError (« > not supported between str and NoneType ») and `plan` catches only ValueError, KeyError and SearchBudget: a track without `from` made every dated calculation without a valid route fail. Red before: the TypeError.')
