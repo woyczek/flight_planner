@@ -477,18 +477,20 @@
       age: 'file'
     },
     eans: {
-      kind: 'manual',
+      kind: 'download',
+      provider: 'eans',
+      args: [],
       readable: true,
-      label: L4('EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estonia'),
+      label: L4('EANS - AIP Estonia', 'EANS - AIP Estonia', 'EANS - AIP Estland', 'EANS - AIP Estonia'),
       gives: L4('points et tronçons RNAV de l’ENR 3.3, avec leur sens ; disponibilité non lue',
         'RNAV points and segments of ENR 3.3, with their direction; availability unread',
         'RNAV-Punkte und -Segmente der ENR 3.3 mit Richtung; Verfügbarkeit ungelesen',
         'puntos y tramos RNAV de la ENR 3.3, con su sentido; disponibilidad sin leer'),
       howto: L4(
-        'Déposez le paquet complet de l’eAIP de l’Estonie avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
-        'Drop the complete eAIP package of Estonia with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
-        'Legen Sie das vollständige eAIP-Paket Estlands mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
-        'Deposite el paquete completo del eAIP de Estonia con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+        '« Mettre à jour » lit l’édition publique en vigueur chez EANS. Si le site refuse la prise, déposez le paquet ZIP complet avec « Choisir le fichier… ». Vérifiez son édition auprès du fournisseur.',
+        '“Update” reads the current public issue from EANS. If the site refuses the capture, drop the complete ZIP package with “Choose the file…”. Check its edition with the publisher.',
+        '„Aktualisieren“ liest die aktuelle öffentliche Ausgabe von EANS. Verweigert die Website den Abruf, legen Sie das vollständige ZIP-Paket mit „Datei wählen…“ ab. Prüfen Sie die Ausgabe beim Herausgeber.',
+        '«Actualizar» lee la edición pública vigente de EANS. Si el sitio rechaza la descarga, deposite el paquete ZIP completo con «Elegir el archivo…». Compruebe la edición con el editor.'
       ),
       licence: 'EANS (usage personnel)',
       personal: 'licence',

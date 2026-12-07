@@ -1,5 +1,9 @@
 # eAIP reader roadmap and session handoff
 
+## Cache refusal and atlas regression follow-up
+
+Five reported failures were reproduced independently: EANS frontend/backend metadata diverged; generated JSON was registered as another original; standalone private output was rejected. The fixes preserve original-count assertions, generated numeric facts and refusal guards. Explicit raw-source provenance, the renamed atlas title and its private hash memo are checked separately. Enriched export/HTTP also use the supported JSON ceiling. Cache-construction link/quota/OS refusals now produce a local-cache sentence without publisher requests or installation. EANS existing transport/fallback metadata is aligned; no country reader stage advances. The publisher-announcement catalogue remains the next atlas scope; its local corpus is still not an exhaustive publisher inventory.
+
 ## Publisher availability catalogue and cache follow-up
 
 User clarification: catalogue every chart announced by publisher indexes with its direct link, even when never downloaded/read. This is a notice that a chart exists and can be processed on demand; document-byte identity applies only after retention. Publisher-advertised existence, local presence, reader result and generated base data remain separate. Do not fetch the PDF merely to catalogue its link. The existing locally derived link list is not an exhaustive publisher inventory. Next atlas work must acquire/replay publisher tables of contents, report the covered issues/sections and retain unresolved layouts explicitly.
