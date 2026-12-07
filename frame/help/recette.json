@@ -7492,50 +7492,11 @@
     "Autre (dans le texte)"
    ],
    "since": "2026-11-23",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0322",
-   "fiche": "",
-   "app": "",
-   "question": "D'où vient la liste des hélistations hospitalières (ta demande du 07/12, missions HEMS et MEDEVAC) ?",
-   "context": "Aucun de nos lecteurs ne garde le caractère « hôpital » : openAIP, la DFS et le SIA ne donnent que « hélistation ». Trier par le nom (« CH », « CHU », « clinique », « Krankenhaus ») ne se vaut dans aucune langue et ne peut pas être compté. « Un fichier à moi » est le choix de l'ergonome si aucune liste officielle n'existe. Tant que tu n'as pas répondu, la case n'existe pas : le groupe « Selon la mission » sort avec les axes de ravitaillement et les pélicandromes.",
-   "options": [
-    "Une liste officielle, que je vous indique",
-    "Un fichier à moi, importé comme les pélicandromes",
-    "Le nom seul, avec réserve",
-    "Plus tard"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0323",
-   "fiche": "",
-   "app": "",
-   "question": "Cartes PDF superposées sur la Carte : une carte calée AUTOMATIQUEMENT par ton outil (sur le quadrillage de la carte, sans vérification à la main) peut-elle être superposée ?",
-   "context": "L'ergonome a tranché à ta place et te le signale. Sa raison : la superposition sert à vérifier (« en alpha 50 % »), une carte mal calée se voit tout de suite, et refuser l'automatique retirerait les cartes à vue françaises jusqu'à ce que tu les recales une à une. L'avis contraire de Sécurisation : une carte mal calée posée sur une carte de navigation est un risque réel. Le tracé du vol reste celui de la base dans les deux cas.",
-   "options": [
-    "Oui, avec « calage automatique, à vérifier » écrit en clair à côté du titre (choix de l'ergonome)",
-    "Non : seulement les calages publiés dans le PDF ou faits à la main"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0324",
-   "fiche": "",
-   "app": "",
-   "question": "Ton outil de cartes : un calage de base vient soit de vac_auto (method « automatic_graticule_fit »), soit de ta graine relue (vac_parser.py:204-206, vac-reviews.json), dont la méthode n'est pas écrite. Veux-tu que ces calages de graine portent une méthode à eux, par exemple « reviewed_seed », pour être comptés comme calés à la main ?",
-   "context": "Le fichier des cartes par page suit ton outil sans rien deviner : une calibration à la main valide remplace la base (vac-app.js:198-210). Une base dont la méthode est inconnue n'est pas superposable sur la Carte ; elle est comptée « origine inconnue ». Rien n'est changé dans ton outil sans ta réponse.",
-   "options": [
-    "Oui, je l'ajoute dans mon outil",
-    "Non : ce sont des calages automatiques",
-    "Autre"
-   ],
-   "since": "2026-12-07",
-   "state": "todo"
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T09:01:50Z"
   },
   {
    "id": "Q-0146",
@@ -8031,6 +7992,93 @@
    "choice": null,
    "text": "Les deux.",
    "at": "2026-12-07T08:24:04Z"
+  },
+  {
+   "id": "Q-0323",
+   "fiche": "",
+   "app": "",
+   "question": "Cartes PDF superposées sur la Carte : une carte calée AUTOMATIQUEMENT par ton outil (sur le quadrillage de la carte, sans vérification à la main) peut-elle être superposée ?",
+   "context": "L'ergonome a tranché à ta place et te le signale. Sa raison : la superposition sert à vérifier (« en alpha 50 % »), une carte mal calée se voit tout de suite, et refuser l'automatique retirerait les cartes à vue françaises jusqu'à ce que tu les recales une à une. L'avis contraire de Sécurisation : une carte mal calée posée sur une carte de navigation est un risque réel. Le tracé du vol reste celui de la base dans les deux cas.",
+   "options": [
+    "Oui, avec « calage automatique, à vérifier » écrit en clair à côté du titre (choix de l'ergonome)",
+    "Non : seulement les calages publiés dans le PDF ou faits à la main"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T08:49:32Z"
+  },
+  {
+   "id": "Q-0324",
+   "fiche": "",
+   "app": "",
+   "question": "Ton outil de cartes : un calage de base vient soit de vac_auto (method « automatic_graticule_fit »), soit de ta graine relue (vac_parser.py:204-206, vac-reviews.json), dont la méthode n'est pas écrite. Veux-tu que ces calages de graine portent une méthode à eux, par exemple « reviewed_seed », pour être comptés comme calés à la main ?",
+   "context": "Le fichier des cartes par page suit ton outil sans rien deviner : une calibration à la main valide remplace la base (vac-app.js:198-210). Une base dont la méthode est inconnue n'est pas superposable sur la Carte ; elle est comptée « origine inconnue ». Rien n'est changé dans ton outil sans ta réponse.",
+   "options": [
+    "Oui, je l'ajoute dans mon outil",
+    "Non : ce sont des calages automatiques",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-07T08:49:51Z"
+  },
+  {
+   "id": "Q-0333",
+   "fiche": "",
+   "app": "",
+   "question": "Tu as écrit : « l'une des deux pointe vers un PDF vide, ce sont des sous-sections uniquement qui donnent les routes ». Laquelle ? Le profil de l'Estonie lit un seul fichier, ENR 3.3 ; celui de la Slovénie lit un seul fichier, ENR 3.2. Si c'est un parent sans route, le lecteur répond « aucune route ».",
+   "context": "Constat d'AeroDB d'après le code, sur des pages inventées, sans lire ton data/ : la Finlande a déjà cette forme (un fichier par route) et elle est lue. Avec ta réponse, AeroDB fait lire les sous-sections au profil de ce pays. Pour la Slovénie, un autre défaut est déjà connu (SOG-0765, 1er décembre) : 5 tronçons ont un sens illisible et le jeu est refusé, plutôt que d'inventer le sens. Une fois le lecteur corrigé, il faudra redéposer l'archive de ce pays : une mise à jour ne relit pas une archive déjà déposée.",
+   "options": [
+    "Estonie (ENR 3.3)",
+    "Slovénie (ENR 3.2)",
+    "Les deux",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": null,
+   "text": "déjà, je n’ai pas d’archive pour ces pays, on ne récupère que du one shot. estonie, 3.3, c’est bon, le reste est NIL. slovénie : c’est ok aussi pour le 3.2 c’était pour un autre, je ne sais plus.  BTW : pour EANS, on a un download global : https://aim.eans.ee/sites/default/files/forms/aim_published_aip/eAIP%202026-11-26.zip Je le télécharge. il faut adapter le lanceur.",
+   "at": "2026-12-07T10:57:12Z"
+  },
+  {
+   "id": "Q-0334",
+   "fiche": "",
+   "app": "",
+   "question": "Tu as écrit : « le lecteur ne prenait pas en compte une balise qui encadre les fichiers (fichiers EV_* dans downloads) ». EV est la Lettonie. AeroDB constate dans le code qu'une archive lettone déposée à la main n'est pas reconnue. Son profil ne prend pas de dépôt, et la recherche attend un dossier eAIP/html/, alors que l'archive range ses pages directement sous eAIP/. Est-ce ta « balise » ?",
+   "context": "Constat d'AeroDB d'après le code (lgs.json, aero_fetch.py), sur des pages inventées, sans lire ton data/. Si c'est oui, AeroDB fait accepter le dépôt et ce dossier, avec un cas. Si c'est une balise dans les pages, AeroDB a besoin de son nom. Une fois le lecteur corrigé, il faudra redéposer l'archive : une mise à jour ne relit pas une archive déjà déposée.",
+   "options": [
+    "Oui, c'est ce dossier",
+    "Non, une balise dans les pages",
+    "Je l'ai déjà corrigé dans ma livraison",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-07T11:12:10Z"
+  },
+  {
+   "id": "Q-0335",
+   "fiche": "",
+   "app": "",
+   "question": "Personne n'a lu la liste du SIA des hélistations : comment le lecteur en apprend-il les colonnes ?",
+   "context": "Ta liste (codes des hélistations de métropole, 12 juin 2025) est acceptée par l'ergonome, pour ce document seul. Le lecteur d'AeroDB se teste sur un PDF fabriqué de même forme : il faut donc connaître cette forme. Aucune session ne lit le PDF sans ta réponse. La première lecture réelle reste ton geste dans Données.",
+   "options": [
+    "Une session la lit une fois, avec l'accord de l'ergonome",
+    "Je la dépose dans un dossier d'essai",
+    "Je décris les colonnes",
+    "Autre"
+   ],
+   "since": "2026-12-07",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-07T11:12:39Z"
   }
  ],
  "readers": [
@@ -8127,114 +8175,71 @@
    "file": "tools/aip_aixm_navaid_status.py",
    "question": "État du 06/12 après ton fix 9c3eda75c (OUI de Sécurisation ; rejeu d'AeroDB). Tient : chaque champ d'état et d'horaire a sa grammaire fermée (statuts, UTC±n, jours, heures 00:00–24:00, dates JJ-MM, durées avec unité) et une valeur hors liste fait rejeter la fiche ; la clé s'appelle publishedStatuses, plus aucune « availability ». Reste, selon ta règle (une forme non standard se refuse) : (1) en recul sur ton commit d'avant, un élément inconnu dans la tranche (<a:foo>, un designator répété) est maintenant lu et seulement compté, au lieu de rejeter la fiche ; Sécurisation mesure le pire pic mémoire de tous tes lecteurs AIXM (460 Mo pour une fiche de 4,6 Mo) — rejette tout nom absent de la liste des champs du type ; (2) les cellules des notes (propertyName, purpose) restent brutes (« ANYTHING » lu) ; une durée de 99 999 999 HR, avec zéros de tête (« 00015 ») ou signe « + », est lue ; (3) « OTHER:TEST » est refusé, alors que ta fixture du lecteur des conditions de voies (tests/fixtures/aixm_route_facts/availability.xml) porte « OTHER:CDR1 » comme statut : tes deux lecteurs ne disent pas la même chose de « OTHER: ». Tes listes de codes n'ont pas été confrontées à la norme AIXM 5.1.1 par nous (aucune recherche web) : elles valent sur ta source.",
    "closes": "Un commit fix où un élément inconnu fait rejeter la fiche, où les notes et les durées ont leur forme bornée, et où « OTHER: » est traité pareil dans tes deux lecteurs.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) : un état ou un horaire n'est jamais une disponibilité certifiée ; un cas devra échouer si un écran affiche « disponible ».",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-06T19:24:01Z"
+   "at": "2026-12-07T14:01:21Z"
   },
   {
    "id": "Q-0314",
    "file": "tools/aip_html_navaid_records.py",
    "question": "Ton lecteur neuf 345f12356 est sûr (OUI de Sécurisation) et n'a pas d'appelant ; AeroDB n'a trouvé aucun fait faux sur les formes publiées (en-têtes fermés, refus par ligne, conflits de position tenus). Mais ta règle n'est pas tenue (une forme non standard se refuse) — Sécurisation, pages inventées : (1) les cellules sont lues sans grammaire : une fréquence « 1 Hz », « ZZZ » ou « 99999 THz » est gardée (seulement marquée) ; horaires, altitude et remarques de même — il faut une grammaire par colonne (MHz, kHz ou canal ; horaires ; altitude) et le rejet de la ligne hors forme ; (2) la fin de ligne après les coordonnées est gardée brute jusqu'à 4 000 signes (« ED50 », une seconde paire de coordonnées) ; des positions hors usage sont lues (sans séparateur « 520000N0110000E », latitude compacte puis longitude à symboles, six décimales de secondes) ; (3) rowspan et colspan sont ignorés : une cellule fusionnée est lue comme une colonne ; deux lignes identiques donnent deux fiches ; (4) l'identifiant des lignes rejetées n'est ni borné ni nettoyé (1,9 million de signes, caractères bidi gardés). Fait à connaître (AeroDB) : il double, sans s'en servir, la lecture des 7 colonnes irlandaises que fait déjà aip_html_navaid_join (sur v3) ; leurs écarts (fractions de 5 à 6 chiffres, fins de ligne, deux sortes d'un même identifiant) devront être tranchés avant qu'un appelant choisisse l'un des deux.",
    "closes": "Un commit fix où chaque colonne a sa grammaire et une ligne hors forme est rejetée, où la fin de ligne est fermée, où un span différent de 1 est refusé et où l'identifiant rejeté est borné.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; le choix entre ce lecteur et la jointure irlandaise.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-06T19:24:02Z"
+   "at": "2026-12-07T14:01:22Z"
   },
   {
    "id": "Q-0316",
    "file": "tools/aip45_routes.py",
    "question": "État du 06/12 après ton fix c1746f02a (Sécurisation : intégrable ; rejeu d'AeroDB). Tient : les copies cumulées sont bornées (60 définitions lourdes refusées en 1,8 s au lieu de 647 Mo lus). Ne tient pas, à corriger AVANT tout appelant : l'amplification par segment est entière (2,3 Go pour 3,6 Mo, comme avant). Ton budget compte les copies, mais route, a et b d'un segment sont les MÊMES objets que la définition, avec leur 'source', et la sortie les écrit une fois par segment, puis n'est mesurée qu'après json.dumps. Correction exacte (Sécurisation) : dans un segment, route, a et b sans 'source' (mid, nom, coordonnées) ; les sources brutes une seule fois, au premier niveau, par mid, ou pas du tout ; la sortie mesurée au fil des segments, refus dès 16 M. Même cause, sans rien d'hostile : au-delà de 3 500 segments ordinaires, le fichier ne se lit plus en entier ; par parties, le temps passe de 16 à 24 s pour 5 000. Non traités, déjà dits : le codeDir publié des Rsu (lu par notre shared/carto/aero_symbols.js) ; ALT et HEI (ton lecteur des volumes les lit maintenant, celui des voies non) ; codeLvl, codeType, codeRnp sans liste fermée (« ZZZ », « 99 » lus) ; « abc », « YARD », « HAT » laissent le segment lu, alors que tes volumes rejettent le volume.",
    "closes": "Un commit fix où un segment ne porte plus les sources de ses points et de sa voie et où la sortie est mesurée au fil (un point de 30 000 éléments cité par 256 segments refusé en moins d'1 s et sous 100 Mo), où 5 000 segments ordinaires se lisent en entier, où le codeDir des Rsu, ALT et HEI sont lus, et où un code ou une limite hors forme fait rejeter le segment, comme pour les volumes.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Tout appelant de ce lecteur (aucun aujourd'hui) ; en particulier tout appel depuis le lanceur, avant la correction de mémoire.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-06T19:24:04Z"
+   "at": "2026-12-07T14:01:19Z"
   },
   {
    "id": "Q-0318",
    "file": "tools/aip45_frontier_paths.py",
    "question": "Ton lecteur des parcours FNT (bc8372e18), rejoué par AeroDB sur données inventées : tes 40 tests passent, la forme standard est lue dans les deux sens, les bornes tiennent (4 096 sommets cités par 2 000 contours : 1,4 s et 73 Mo). Deux formes publiées sont refusées à tort : (a) un contour qui mêle le parcours FNT et un arc CWA ou CCA avec son centre (geoLatArc, geoLongArc) est refusé en entier (« unsupported-field ») ; notre lecteur SIA (shared/sia_base.js) lit ce mélange, une CTR bornée par un arc et la frontière en est un exemple ; (b) une frontière (Gbr) qui porte un txtRmk, champ prévu par AIXM 4.5, est refusée, et avec elle tout contour qui la cite (« invalid-border »). (c) À l'inverse, une forme non standard est lue (Sécurisation, contre-épreuve du 07/12) : l'identifiant de volume cité dans l'Abd est lu avec CODE = ^[ -_]{1,10}$, qui admet espaces, guillemets, « < » et « & », alors que ton lecteur des volumes de contrôle ne lit que ^[A-Z0-9]{2,32}$ ; le type de volume, le nom et le type de frontière n'ont aucune forme imposée. Reprendre exactement la forme du lecteur des volumes (A–Z, 0–9) et refuser le reste. L'ancre exacte sans tolérance (« unmatched-anchor ») reste ton choix, nous ne le remettons pas en cause.",
    "closes": "Un commit fix où un contour qui mêle un parcours FNT et un arc CWA/CCA avec son centre est lu, et où une frontière (Gbr) portant un txtRmk est lue, les bornes et les refus actuels restant tenus, et où l'identifiant de volume a la forme de celle du lecteur des volumes de contrôle (A–Z, 0–9), le reste refusé.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-07T08:20:27Z"
+   "at": "2026-12-07T14:01:18Z"
   },
   {
-   "id": "Q-0325",
-   "file": "tools/aip/site_cache.py",
-   "question": "Ton cache de site (2697ff687) n'a aucune borne TOTALE : chaque prise de la page d'accueil, qui porte des jetons de session, ajoute des fichiers jamais retirés (50 prises = 101 fichiers), et les PDF d'une collection finlandaise (jusqu'à 3,8 Go par édition) sont gardés en plus de la réserve.",
-   "closes": "Un commit fix où le cache a une borne par source (octets et fichiers, dites), une éviction déterministe de l'ancien hors édition courante, un contrôle d'espace libre avant écriture et des compteurs dans « cache ».",
+   "id": "Q-0340",
+   "file": "tools/aero_fetch.py",
+   "question": "Ton cache de site (df8a4b5ca) refuse à raison un lien ou une jonction dans son dossier, et des fichiers étrangers qui dépassent à eux seuls le quota ; mais ces deux refus sortent du verbe en exception (ValueError), car aero_fetch.py:660 et :706 n'attrapent que SiteError et Refusal : le pilote n'a pas de phrase.",
+   "closes": "Un commit fix où aero_fetch.py attrape (OSError, ValueError) autour de la construction de cached_get (lignes 660 et 706) et le dit comme un refus du cache, avec une phrase ; les deux refus eux-mêmes restent.",
    "state": "taken",
-   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie).",
+   "blocks": "Rien : remarque non bloquante.",
    "choice": 0,
    "text": "",
-   "at": "2026-12-07T08:47:27Z"
+   "at": "2026-12-07T17:03:12Z"
   },
   {
-   "id": "Q-0326",
-   "file": "tools/aip_chart_index.py",
-   "question": "Ton index des cartes publiées (cdbe53dcf) : sous ta borne de 16 Mio, html.parser construit les attributs avant ton refus des 32 et il est quadratique sur d'autres formes. Mesuré : « <a » répété (15 Mo) = 8,7 s et 3 Go ; « href=\" » non fermé = 3,7 s et 1,5 Go ; « < » répété = 23,6 s. L'atlas relit chaque page conservée à chaque construction.",
-   "closes": "Un commit fix où un pré-contrôle LINÉAIRE précède html.parser (nombre de « < » et de « & » sous un seuil réaliste, plus long segment sans « > » de quelques dizaines de Ko), ou une borne MAX_HTML abaissée ; la page la plus coûteuse admise reste sous ~2 s et ~200 Mo, avec un cas au seuil et un octet de plus refusé.",
-   "state": "taken",
-   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf).",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-07T08:47:29Z"
-  },
-  {
-   "id": "Q-0327",
-   "file": "tools/aip/site_cache.py",
-   "question": "Ton cache de site (2697ff687) écrit une réponse AVANT les contrôles de _get : une page de protection (« Just a moment… ») refusée est ensuite rejouée à jamais, sans requête au site et sans geste pour la défaire ; une édition corrigée sous la même adresse reste invisible.",
-   "closes": "Un commit fix où une réponse n'est écrite qu'après les contrôles de _get (ou retirée sur refus) et où un rejeu périme au plus en un cycle.",
+   "id": "Q-0341",
+   "file": "tools/regen/base_sources.py",
+   "question": "Source eans : ta relivraison (661dc2690) passe le miroir du lanceur (tools/regen/base_sources.py:149) en kind 'download', provider 'eans', libellé « EANS - AIP Estland » ; la page (shared/aero_zones.js:479) garde 'manual', sans provider, « EANS - AIP Estonia ». Les deux tables divergent.",
+   "closes": "Un commit fix où les deux tables disent la même chose : soit la page passe aussi en download, provider eans, consigne « Mettre à jour… » comme fintraffic, libellé « Estonia » ; soit aucune ne change.",
    "state": "todo",
-   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
+   "blocks": "Ton commit 661dc2690 dans le train : les cas K52 sont rouges dessus (Essais, 07/12 au soir), donc il ne part pas tant que ce n'est pas corrigé."
   },
   {
-   "id": "Q-0328",
-   "file": "tools/aip/site_cache.py",
-   "question": "Ton cache de site (2697ff687) : le nom du manifeste vient de l'adresse décodée (« ../../x.pdf », « C:\\… », caractères de contrôle passent), et le dossier est créé (mkdir) avant le contrôle « sous data ».",
-   "closes": "Un commit fix où le nom a la forme ^[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\\.(pdf|html?)$, sinon un nom tiré de l'empreinte, jamais joint à un chemin, et où le confinement sous data est vérifié sur le plus proche parent existant avant tout mkdir.",
-   "state": "todo",
-   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
-  },
-  {
-   "id": "Q-0329",
-   "file": "tests (cas de la suite)",
-   "question": "Ta livraison 2697ff687, posée sur v3 et rejouée par AeroDB sans réseau, rend six de nos cas rouges : K748 et K786 attendent encore aim.eans.ee seul (à mettre à jour avec le nouvel hôte, que l'ergonome a accepté) ; K784 (« SiteError: this profile does not take its package from a site »), K765 (« site:changed » au lieu du lien), K768 (« ENR direction incomplete ») et K781 (IndexError).",
-   "closes": "Un commit fix où K748 et K786 attendent eaip.eans.ee (aim.eans.ee gardé) et où K784, K765, K768 et K781 sont verts sur ta pile posée sur v3.",
-   "state": "todo",
-   "blocks": "L'intégration de ta livraison 2697ff687 (éditions publiques : Finlande, Lettonie, Estonie, Slovénie)."
-  },
-  {
-   "id": "Q-0330",
+   "id": "Q-0342",
    "file": "tools/source_atlas.py",
-   "question": "Ton atlas (cdbe53dcf) : une chart_manifest mal formée sous local/ lève ValueError hors de tout try et fait tomber l'atlas entier.",
-   "closes": "Un commit fix où un manifeste mal formé est écarté seul, avec une note « chart-manifest-unread: nom ».",
+   "question": "Atlas des sources (4600c8b87) : un JSON dérivé (liste features, procedures, segments, points, records ou accepted) est aussi inscrit comme original (source_atlas.py:630-631). Dossier inventé XZ_ENR_3_2_en.pdf + manifest.json + model.geojson (FeatureCollection, pdfSha256 = empreinte du PDF) : 2 pays, 2 originaux, 1 donnée, dont un « Pays non identifié ».",
+   "closes": "Un commit fix où un résultat dérivé reste une donnée, jamais un original : sur ce dossier, 1 pays, 1 original (le PDF), 1 donnée, comme le disent ton SPEC (SPEC.md:2174) et ton propre test test_derived_json_has_own_byte_identity.",
    "state": "todo",
-   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
-  },
-  {
-   "id": "Q-0331",
-   "file": "tools/chart_link_catalogue.py",
-   "question": "Ton catalogue des liens (cdbe53dcf) : --out écrit n'importe où, y compris dans un dépôt suivi.",
-   "closes": "Un commit fix où --out écrit sous data/local (ou refuse un chemin sous un dépôt suivi).",
-   "state": "todo",
-   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
-  },
-  {
-   "id": "Q-0332",
-   "file": "tools/source_atlas.py",
-   "question": "Ton atlas (cdbe53dcf) montre comme « originaux » les objets .bin du cache de site, aujourd'hui sans borne et rejouables après une page de protection (Q-0325, Q-0327).",
-   "closes": "Q-0325 et Q-0327 relivrées ; ou un commit fix qui retire la branche « .bin » et son test tant que le cache n'est pas corrigé.",
-   "state": "todo",
-   "blocks": "L'intégration de ton index des cartes publiées (cdbe53dcf)."
+   "blocks": "Ton commit 4600c8b87 dans le train : les cas K880, K885, K792 sont rouges dessus (Essais, 07/12 au soir), donc il ne part pas tant que ce n'est pas corrigé."
   }
  ],
  "paths": {
