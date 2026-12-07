@@ -3821,3 +3821,14 @@ Case D366 (1280; invented):
   `height: 36px`, no padding and a line height of 1.15 so two lines fit; the box 18 px.
 - **D236 amended**, not removed: its 44 px / 22 px floors become 36 px / 18 px for the grid (44 px for the two main rows); D377 measures the exact values, the 36 px step
   between rows, a two-line label, the width of the target, and a tap at the end of a row.
+- **7 Dec 2026 — the group « Selon la mission » of Layers and the pelican sites** (the ergonomist, lot A of the relay; cases
+  D378, D373). The group ends the list, before « Tout remettre », with two layers only: the refuelling tracks (the box
+  moved, same key and label, SOG-0184 d) and the pelican sites (`aerodb.pelicandromes()`, its only reader; no drawing
+  existed). A box exists only when its data is on the device; the default follows a closed table family → layers in
+  `mission_view.js` (fire: pelican sites; military, i.e. any other non-commercial family as before: refuelling tracks;
+  none or commercial: nothing). A fire mission therefore no longer lights the refuelling tracks by default (they were
+  lit for every non-commercial family). The table applies to the mission MAP, where the refuelling-tracks rule applied
+  before; a flight that names a mission keeps the flight's defaults (the relay is asked). Words: « Pélicandromes » and
+  its translations from `frame/legacy.js`; « Selon la mission » and the warning are new: en, de, es are the debt of
+  the French-only regime. The `MISSION_AVAIL` lookup calls `pelAvail` through an arrow: `layers.js` and `pelican.js`
+  import each other, a binding read at evaluation would be in its dead zone.

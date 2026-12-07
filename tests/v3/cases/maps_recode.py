@@ -13498,3 +13498,104 @@ def d377(c):
     c.page.touchscreen.tap(bb['x'] + bb['width'] - 4, bb['y'] + bb['height'] / 2)
     c.until(f"() => document.querySelector('.mp-layers input[data-layer=\"{k}\"]').checked === {'false' if before else 'true'}", timeout=3000, what=f'a tap at the end of the row of {k} toggles its box')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- the group « Selon la mission » and the pelican sites (the ergonomist, 7 Dec 2026)
+# INVENTED sites (invented names and XX codes, positions around the synthetic mission of the fixture): never the user's file.
+_PEL_SITES = [{'name': 'Base Essai Nord', 'icao': 'XXPA', 'category': 'principal', 'lat': 45.62, 'lon': 2.78, 'status': 'actif'},
+              {'name': 'Base Essai Sud', 'icao': 'XXPB', 'category': 'à confirmer', 'lat': 45.45, 'lon': 2.92, 'status': 'à vérifier'}]
+_PEL_JS = """() => { const S = window.__mp.S, g = document.querySelector('.mp-layer-mission'), r = document.querySelector('[data-layers-reset]'),
+  boxes = [...document.querySelectorAll('.mp-layers input[data-layer]')].filter(i => window.__t.shown(i)), last = boxes[boxes.length - 1],
+  inG = [...g.querySelectorAll('input[data-layer]')].filter(i => window.__t.shown(i));
+  return { shown: window.__t.shown(g), title: g.querySelector('.mp-lm-title').textContent, role: g.getAttribute('role'), label: g.getAttribute('aria-labelledby'),
+    keys: inG.map(i => i.dataset.layer), checked: inG.map(i => i.checked), aar: document.querySelectorAll('input[data-layer=aar]').length,
+    lastIsGroup: !!last && g.contains(last), beforeReset: !!(g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),
+    pelicanLabel: !!document.querySelector('label[data-lm=pelican]') && window.__t.shown(document.querySelector('label[data-lm=pelican]')) } }"""
+_PEL_HITS_JS = """() => (window.__mp.S.pelHits || []).map(h => ({ name: h.s.name, x: Math.round(h.x), y: Math.round(h.y) }))"""
+_PEL_CARD_JS = """() => { const c = window.__mp.S.cardEl; return { shown: !c.hidden && !!c.querySelector('[data-pelican]'), text: c.textContent,
+  rows: [...c.querySelectorAll('[data-pelican] > div')].map(d => d.textContent), elements: [...c.querySelectorAll('[data-pelican] *')].map(e => e.tagName).join(','),
+  polluted: ({}).polluted === true } }"""
+_PEL_WARN = 'Position de chargement à vérifier\u202f; pas pour la navigation réelle.'
+
+
+def _pel_file(sites, extra=''):
+    """The text of an invented data/pelicandromes/fr.json (schema of SOG-0083); `extra`: raw JSON members added to the file."""
+    return '{"schema": "pelicandromes", "version": 1, "country": "fr", "datum": "WGS84", "note": "positions inventées", ' + extra + '"sites": ' + json.dumps(sites, ensure_ascii=False) + '}'
+
+
+def _pel_tap(c, name):
+    """Taps the pelican site `name` where it is drawn (its place in the Map's box)."""
+    h = next(h for h in c.js(_PEL_HITS_JS) if h['name'] == name)
+    o = c.js("() => { const r = window.__mp.S.box.getBoundingClientRect(); return [r.left, r.top] }")
+    c.page.mouse.click(o[0] + h['x'], o[1] + h['y'])
+
+
+@case('D378', 'A fire mission map: the Layers tab ends with the group « Selon la mission » (refuelling tracks, then pelican sites) before « Tout remettre », the pelican sites ticked by the family of the mission; one symbol, the card of a site says its name, code, category and status, then once the warning of loading positions', 'D',
+      tags=('maps',), designs=('standard',),
+      rule='the ergonomist, 7 Dec 2026 (lot A of the relay): one group « Selon la mission » at the end of Layers, before « Tout remettre » — the refuelling tracks moved there (same key, same label, SOG-0184 d), then « Pélicandromes »; ticked from a CLOSED table family → layers written in the code (fire: pelican sites; military: refuelling tracks; no mission: nothing); the card by textContent, then once « Position de chargement à vérifier ; pas pour la navigation réelle. ». Red before: no group, no pelican site. The file is INVENTED.')
+def d378(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, ['pelicandromes/fr.json', _pel_file(_PEL_SITES)])
+    _themed(c, 'F_FIRE', 'FEU1', 'maps?mission=FEU1&map=carte_cible.png')
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!document.querySelector('.mp-layer-mission') && window.__t.shown(document.querySelector('label[data-lm=pelican]'))", timeout=10000,
+            what='the group « Selon la mission » with its box of the pelican sites (red before: no group)')
+    g = c.js(_PEL_JS)
+    c.eq([g['title'], g['role'], g['label'], g['keys'], g['checked']], ['Selon la mission', 'group', 'mp-lm-title', ['aar', 'pelican'], [False, True]],
+         'the group, named for the screen reader; the refuelling tracks then the pelican sites; a fire mission ticks the pelican sites, not the refuelling tracks', what='group')
+    c.eq([g['aar'], g['lastIsGroup'], g['beforeReset']], [1, True, True], 'the refuelling tracks are moved (one box only), the group ends the list, before « Tout remettre »', what='place')
+    c.tap('.f-sheet-close')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [2.85, 45.54], zoom: 9.5 }); return true }")
+    c.until("() => (window.__mp.S.pelHits || []).length === 2", timeout=12000, what='the two pelican sites are drawn')
+    _pel_tap(c, 'Base Essai Sud')   # (the north one is under the mission window at 390 px)
+    c.until("() => !window.__mp.S.cardEl.hidden && !!window.__mp.S.cardEl.querySelector('[data-pelican]')", timeout=6000, what='the card of the site')
+    k = c.js(_PEL_CARD_JS)
+    c.eq(k['rows'], ['Base Essai Sud', 'XXPB · à confirmer · à vérifier', _PEL_WARN], 'the name, then the code, the category and the status, then the warning once', what='card')
+    c.eq(k['text'].count('Position de chargement'), 1, 'the warning is written once', what='warning')
+    c.shot(f'D378_{c.width}.png')
+    c.check_errors()
+
+
+@case('D373', 'Layers « Selon la mission » on a flight: without a pelican file there is no box for it; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
+      tags=('maps',), designs=('standard',),
+      rule='the ergonomist, 7 Dec 2026 (lot A of the relay): a box is drawn only when its data is on the device, like « Couverture »; the file of data/ is an untrusted input (aerodb.pelicandromes cleans it, SOG-0521), the card writes by textContent, the category and the status never choose a style; a flight without a mission ticks nothing of the group, but the CAM mode keeps its refuelling tracks (SOG-0184 d). Red before: no group. The file is INVENTED.')
+def d373(c):
+    cam = [['cache/maps/ui.json', {'preset': 'cam', 'layers': {}}, 'cache']]
+    # 1. no pelican file: the group has the refuelling tracks only, ticked in CAM
+    c.open('maps', docs=fdocs(flight()) + cam, airfields=True)
+    c.js(_STATE_JS)
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!document.querySelector('.mp-layer-mission') && window.__t.shown(document.querySelector('.mp-layer-mission input[data-layer=aar]'))", timeout=10000,
+            what='the group « Selon la mission » (red before: no group)')
+    c.wait(800)
+    g = c.js(_PEL_JS)
+    c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar'], [True], False, 1, True, True],
+         'no file, no box for the pelican sites; the refuelling tracks moved, still ticked in CAM; the group ends the list', what='no file')
+    c.ok(c.js("() => window.__mp.S.profile.elements.aarTracks === true"), 'aarTracks off', 'the refuelling tracks are drawn in CAM')
+    c.tap('.f-sheet-close')
+    # 2. a hostile file: a __proto__ key (of the file and of a site), 501 sites, texts with tags
+    many = [{'name': f'Site {i:03d}', 'icao': '', 'category': 'principal', 'lat': 47.0 + (i % 20) * .01, 'lon': -1.9 + (i // 20) * .01, 'status': 'actif'} for i in range(499)]
+    bad = [{'name': '<img src=x onerror=alert(1)>Base balise', 'icao': 'XXPC', 'category': '<b>gras</b>', 'lat': 46.5, 'lon': -0.5, 'status': '<script>x</script>'}]
+    text = _pel_file(bad + many + [{'name': 'Fin', 'icao': 'XXPD', 'lat': 46.6, 'lon': -0.4}], extra='"__proto__": {"polluted": true}, ')
+    text = text.replace('{"name": "Fin"', '{"__proto__": {"polluted": true}, "name": "Fin"')
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, ['pelicandromes/fr.json', text])
+    c.open('maps', docs=fdocs(flight()) + cam, airfields=True)
+    c.js(_STATE_JS)
+    c.tap('[data-mp="layers"]')
+    c.until("() => window.__t.shown(document.querySelector('label[data-lm=pelican]'))", timeout=10000, what='the file read: its box is drawn')
+    g = c.js(_PEL_JS)
+    c.eq([g['keys'], g['checked']], [['aar', 'pelican'], [True, False]], 'a flight without a mission: the pelican sites unticked; CAM keeps the refuelling tracks', what='file')
+    c.tap('label[data-lm=pelican]')
+    c.until("() => window.__mp.S.layersEl.querySelector('input[data-layer=pelican]').checked", timeout=6000, what='the box ticked by hand')
+    c.tap('.f-sheet-close')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.5, 46.5], zoom: 10 }); return true }")
+    c.until("() => (window.__mp.S.pelHits || []).some(h => h.s.icao === 'XXPC')", timeout=12000, what='the site with tags is drawn')
+    c.ok(c.js("() => window.__mp.S.pel.sites.length") <= 500, c.js("() => window.__mp.S.pel.sites.length"), 'at most 500 sites are kept')
+    _pel_tap(c, next(h['name'] for h in c.js(_PEL_HITS_JS) if 'Base balise' in h['name']))
+    c.until("() => !window.__mp.S.cardEl.hidden && !!window.__mp.S.cardEl.querySelector('[data-pelican]')", timeout=6000, what='the card of the site')
+    k = c.js(_PEL_CARD_JS)
+    c.eq([k['elements'], k['polluted']], ['DIV,B,DIV,DIV', False], 'only the elements of the card (no element from the file), nothing polluted by __proto__', what='hostile')
+    c.ok('Base balise' in k['rows'][0] and 'gras' in k['rows'][1] and k['rows'][2] == _PEL_WARN, str(k['rows']), 'the texts of the file are written as text')
+    c.shot(f'D373_{c.width}.png')
+    c.check_errors()

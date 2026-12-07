@@ -70,6 +70,9 @@ import {
   atcStart
 } from './atc.js';
 import {
+  pelRead
+} from './pelican.js';
+import {
   makeSheet,
   sheetEvents,
   escapeKey,
@@ -397,6 +400,7 @@ export async function mount(el, ctx) {
   S.stops.push(altnStart()); // les terrains de dégagement que Carburant propose (SOG-0398, lot 2)
   S.stops.push(pilotStart()); // les tiroirs ouverts de la mission montrée (SOG-0448 : le document d'Affectation)
   S.stops.push(atcStart()); // les contrôleurs en ligne IVAO / VATSIM, lus tant que leur couche est allumée (SOG-0094)
+  pelRead(); // les pélicandromes de l'appareil : sans fichier, leur case n'est pas dessinée
   S.stops.push(lvEvents()); // la fiche d'un espace de la liste (SOG-0163)
   S.stops.push(followStart()); // le suivi du vol (SOG-0304) : sous la carte au téléphone, une colonne de 340 px dès 1 000 px
   S.stops.push(

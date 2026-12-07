@@ -425,6 +425,8 @@ export const TX = {
     aar: ['Axes de ravitaillement (AAR)', 'Air refuelling tracks (AAR)', 'Luftbetankungsstrecken (AAR)',
       'Pistas de reabastecimiento (AAR)'
     ],
+    // les mots de frame/legacy.js (« Canadair et pélicandromes »)
+    pelican: ['Pélicandromes', 'Pelican sites', 'Löschwasserstellen', 'Puntos de carga de agua'],
     nat: ['Tracks NAT', 'NAT tracks', 'NAT-Tracks', 'Tracks NAT'],
     wind: ['Vents en altitude', 'Winds aloft', 'Höhenwinde', 'Vientos en altura'],
     atc: ['Contrôleurs en ligne (IVAO / VATSIM)', 'Online controllers (IVAO / VATSIM)', 'Online-Lotsen (IVAO / VATSIM)',
@@ -439,6 +441,13 @@ export const TX = {
     ]
   },
   layersReset: ['Tout remettre', 'Reset all', 'Alles zurücksetzen', 'Restablecer todo'],
+  // le groupe de Couches dont les cases suivent la famille de la mission (l'ergonome, 7 déc. 2026 ; en, de, es : la dette du français seul)
+  byMission: ['Selon la mission', 'By mission', 'Je nach Mission', 'Según la misión'],
+  // la fiche d'un pélicandrome : la position du fichier est une position de chargement (la note du fichier, SOG-0521)
+  pelWarn: ['Position de chargement à vérifier\u202f; pas pour la navigation réelle.',
+    'Loading position to be checked; not for real navigation.',
+    'Ladeposition zu prüfen; nicht für die echte Navigation.', 'Posición de carga por verificar; no apta para la navegación real.'
+  ],
   detail: ['Complexité', 'Complexity', 'Komplexität', 'Complejidad'],
   zoomNames: {
     asFir: ['FIR / UIR', 'FIR / UIR', 'FIR / UIR', 'FIR / UIR'],
@@ -475,6 +484,10 @@ export const TX = {
     graticule: ['Canevas', 'Graticule', 'Gradnetz', 'Retícula'],
     aar: ['Axes de ravitaillement (AAR)', 'Air refuelling tracks (AAR)', 'Luftbetankungsstrecken (AAR)',
       'Pistas de reabastecimiento (AAR)'
+    ],
+    pelican: ['Pélicandromes', 'Pelican sites', 'Löschwasserstellen', 'Puntos de carga de agua'],
+    pelicanNames: ['Noms des pélicandromes', 'Pelican site names', 'Namen der Löschwasserstellen',
+      'Nombres de los puntos de carga de agua'
     ],
     nat: ['Tracks NAT', 'NAT tracks', 'NAT-Tracks', 'Tracks NAT'],
     wind: ['Barbules de vent', 'Wind barbs', 'Windfiedern', 'Barbas de viento'],

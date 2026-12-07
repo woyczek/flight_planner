@@ -414,8 +414,7 @@ export async function applyMission(reuse = false) {
   const M = S.mission,
     m = M ? M.maps.find(x => x.file === q.map) || M.maps[0] || null : null;
   S.mapDef = m;
-  S.mmil = !!familyOf(S.missionId) && !COMMERCIAL.test(familyOf(S
-    .missionId)); // une mission opérationnelle (hors commercial) : axes de ravitaillement allumés d'origine
+  S.mwants = missionLayers(familyOf(S.missionId)); // les cases « Selon la mission » cochées d'origine, selon la famille (layers.js)
   S.mthemeAuto = themeOf(m, familyOf(S.missionId)); // la vue de l'usage de la carte, ou celle que l'appareil a retenue pour elle
   const kept = S.mthemes?.[themeKey()];
   S.mtheme = kept && (kept !== 'yaml' || S.mthemeAuto === 'yaml') ? kept : S.mthemeAuto;
@@ -473,6 +472,16 @@ const RESCUE = /^(medevac|sar|fire|le|maritime|douane|customs|secours|recherche|
     rescue: ['vfr', 'topo', 'ifrlow', 'ifrhigh']
   };
 export const viewsOf = fam => VIEWS[!fam || COMMERCIAL.test(fam) ? 'civil' : RESCUE.test(fam) ? 'rescue' : 'military'];
+/** Les cases du groupe « Selon la mission » de Couches cochées d'origine sur la carte d'une mission, selon sa famille (l'ergonome,
+ *  7 déc. 2026) : une table CLOSE, écrite ici, jamais lue d'un fichier. Feu (le dossier F_FIRE) : les pélicandromes ; toute autre
+ *  famille opérationnelle, hors commercial : les axes de ravitaillement (SOG-0184 d, comme avant) ; commercial, ou sans famille : rien. */
+const FIRE = /^fire$/i,
+  MISSION_LAYERS = Object.freeze({
+    fire: Object.freeze(['pelican']),
+    military: Object.freeze(['aar']),
+    none: Object.freeze([])
+  });
+export const missionLayers = fam => MISSION_LAYERS[!fam || COMMERCIAL.test(fam) ? 'none' : FIRE.test(fam) ? 'fire' : 'military'];
 /** Le YAML de la carte porte-t-il un profil d'affichage (sa copie, ou l'id d'un profil intégré) ? Il l'emporte alors. */
 const ownProfile = m => !!(m?.profileDef || (m?.profileId && window.MAPS_PROFILES.some(p => p.id === m.profileId)));
 /** La vue d'une carte de mission, d'après son usage : son profil (YAML) ; sinon VFR topo pour les cartes cible / détail / rendez-vous / zone

@@ -808,7 +808,7 @@ range; the base map's own names hidden while ours are drawn (§ 5).
   range is always shown). Keys (`ZOOM_KEYS`): `asFir` (FIR, UIR, UTA, LTA, OCA, FRA), `asTma`, `asCta`, `asCtr`, `asR`,
   `asD`, `asP`, `asTsa` (TSA, TRA, CBA), `asOther`; `zoneLabels`; `awLow`, `awHigh`, `awLabels` (segment distance and
   tracks); `navaids`, `fixes`, `vrp`, `obstacles`, `mora`; `citiesBig`, `citiesMid`, `citiesSmall`; `graticule`, `aar`,
-  `nat`, `wind`, `contours`.
+  `pelican` (the symbol, from 6) and `pelicanNames` (the name, from 8.5), `nat`, `wind`, `contours`.
 - `atZoom(profile, z)` cuts the elements out of their range; `byZoom(data, profile, z, tier)` keeps the data shown
   (families, beacons, VRP, obstacles, MORA, towns); from afar (tier far) only the large aerodromes. Mission maps are not
   concerned.
@@ -880,9 +880,12 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
 2. **the layer boxes**, a grid of two columns on a phone: airspace families (TMA / CTR: TMA, CTR, CTA, TMZ, RMZ; D / R /
    P: R, D, P, TRA, TSA, CBA, PJE, TRVL, TRPVL, ZIT; FIR: FIR, UIR, UTA, LTA, OCA, FRA; others: every other type present),
    airspace names, lower and upper airways, airway names, beacons, airway points, VRP, obstacles, MORA, towns, graticule,
-   alternate, AAR, NAT, winds aloft, contour lines, aerodrome procedures (§ 6.11; only when aerodb can say the coverage);
-   "Reset all"; "Around the flight only (faster)" heads the content (above Complexity, sub-label "otherwise the whole
-   view");
+   alternate, NAT, winds aloft, contour lines, aerodrome procedures (§ 6.11; only when aerodb can say the coverage); then
+   the group **"Selon la mission"** (`role="group"`, its title on the whole width; seven boxes at most): "Air refuelling
+   tracks (AAR)" (moved here, same key `aar`, same label) and "Pélicandromes" (`pelican`) — a box is drawn only when its
+   data is on the device (the AAR table of aerodb; for the pelican sites, `aerodb.pelicandromes()` gives at least one
+   site), the group is hidden without any; "Reset all"; "Around the flight only (faster)" heads the content (above
+   Complexity, sub-label "otherwise the whole view");
    **on a phone** (`(pointer: coarse), (max-width: 700px)`; the ergonomist, 8 Dec 2026, D377): a row of the grid every
    **36 px**, a box of **18 px** with a finer line; the row is the `<label>`, so the target is the whole row (box and words, the
    width of its column), never the box alone; a label on two lines stays in its 36 px. The 36 px floor holds only for this list of
@@ -892,7 +895,10 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
    address (`#maps?mission=<ID>&map=<file>`), the frame mounts the module again. On a mission map the content holds only
    the selector.
 - Defaults come from the mode's profile (a family is on when the profile names one of its types) and the airline's
-  `profiles[mode].layers`; the device's choices are kept per mode in `cache/maps/ui.json`, only where they differ from the
+  `profiles[mode].layers`; on a mission map the boxes of "Selon la mission" follow a CLOSED table family → layers written
+  in `mission_view.js` (`missionLayers`, never read from a file): fire (folder `F_FIRE`) the pelican sites, any other
+  family but commercial the refuelling tracks (not in the « base only » view), commercial or none nothing; a flight
+  ticks no pelican site, its CAM mode keeps the refuelling tracks (D378, D373); the device's choices are kept per mode in `cache/maps/ui.json`, only where they differ from the
   defaults; "Reset all" removes them.
 - **Around the flight only** (30 Oct 2026): on by default when the mode's profile has a corridor (IFR), off in VFR; ticked,
   the pane title ends "· around the flight" and the "i" chip says nothing is read outside the corridor; unticked, the whole
@@ -970,6 +976,16 @@ Layers content like the others, **off by default**, kept per mode on the device 
   part not read): the level "Procedures: partly held", the reason, " · n pages not read" and " · n records to check" (from
   `partial { pages, doubt }`, a zero left out, singular or plural), then the counts as for green. The card is made again when the
   answer, or the texts, arrive.
+
+### 6.12 The pelican sites (the ergonomist, 7 Dec 2026)
+
+`pelican.js` reads at the mount `aerodb.pelicandromes({ country, limit: 500 })` for each country of a closed list (`fr`:
+the file of the `pelican/import` job, SOG-0083; the cleaning is aerodb's, SOG-0521). One symbol (a drop, one tint, never
+a tint chosen by the category or the status), the name beside it from `pelicanNames`; on a flight map and on a mission
+map. A touch (22 px at the finger, 12 px at the mouse) opens a card filled by `textContent` (`showTip` takes a node):
+the name, then « code · category · status » for three sites at most (« + n autre(s) » beyond), then once « Position de
+chargement à vérifier ; pas pour la navigation réelle. ». The category and the status are free texts of an untrusted
+file: shown, never used to choose a style. Cases D378, D373.
 
 ## 7. The sheet
 
