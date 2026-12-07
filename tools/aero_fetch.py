@@ -634,7 +634,7 @@ SITE_SAYS = {'refused':'le site refuse la requête (403, 429 ou page de protecti
 
 def aip_site(data, source, today=None, get=None):
     """L'eAIP d'un État pris sur le site de son éditeur par son PROFIL (SOG-0744, lot C ; aip/site_fetch.py) : l'édition COURANTE lue sur la page des éditions, les pages du profil UNE À LA FOIS (jamais en parallèle), arrêt au premier refus, DIT ; le jeu est écrit comme tout jeu d'un profil (`base_upload._write_pdf_enr`). L'édition déjà présente n'est pas relue : seule la page des éditions est demandée. `get` : l'ouvreur (les cas en donnent un faux)."""
-    from aip import common, sets, site_fetch, sources
+    from aip import common, sets, site_fetch, sources, site_cache, sites
     import base_upload
     profile = sources.load().get(source)
     label = (profile or {}).get('publisher', source)
@@ -655,16 +655,17 @@ def aip_site(data, source, today=None, get=None):
             names = []
         if names:
             seen['name'] = max(names)
-        return bool(names)
+        return bool(names) and not transport.needs_revalidation(edition)
     try:
-        got = site_fetch.acquire(profile, get or _site_get, day, held)
+        transport = site_cache.cached_get(data, source, get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        got = site_fetch.acquire(profile, transport, day, held)
     except site_fetch.SiteError as e:
         return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]
     except common.Refusal as r:
         return [], [f'{label} : {r.message} ({r.reason})']
     if got is None:
         name = seen['name']
-        return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': seen['edition'], 'unchanged': True}], []
+        return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': seen['edition'], 'unchanged': True, 'cache': dict(transport.cache_stats)}], []
     g, n_points, n_legs, info, (eff, dep), proof = got
     name = rule.file_name(**{rule.start: eff, **({'deposit': dep} if 'deposit' in rule.names else {})})
     packet = {'source': source, 'zone': profile['zone'], 'name': name, source: {'geojson': g, 'points': n_points, 'segments': n_legs, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
@@ -672,7 +673,7 @@ def aip_site(data, source, today=None, get=None):
         base_upload._write_pdf_enr(os.path.realpath(data), packet, sum(f['bytes'] for f in proof['files']), proof['signature'], source)
     except base_upload.Refused as r:
         return [], [f'{label} : {r.message or r.reason} ({r.code or r.reason})']
-    return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'features': n_points + n_legs, 'edition': proof['edition'], 'unchanged': False}], []
+    return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'features': n_points + n_legs, 'edition': proof['edition'], 'unchanged': False, 'cache': dict(transport.cache_stats)}], []
 
 
 def lgs(data, today=None, get=None):
@@ -692,7 +693,7 @@ def eans(data, today=None, get=None):
 
 def fintraffic(data, today=None, get=None):
     """Finlande (Fintraffic ANS, www.ais.fi) : la COLLECTION des PDF de l'ENR 3.2 prise sur le site de l'éditeur, dans la MÊME réserve que le dépôt, puis assemblée comme un dépôt (SOG-0744 lot C ; aip/site_collection.py) : l'index de l'éditeur (le menu) dit les voies, les PDF sont pris UNE requête à la fois, le jeu dit « vérifiée contre l'index » quand les voies lues sont celles de l'index. Les conditions de Sécurisation : ce fournisseur n'est appelé que par un travail d'ÉCRITURE du lanceur (base/fetch), jamais par une route de lecture ; il refuse tant qu'une fusion interrompue attend dans data/ (une réserve et un jeu y sont écrits) ; l'ouvreur est celui des autres sites (`_site_get`) ; un refus du site arrête la prise et est dit."""
-    from aip import site_collection, site_fetch, sets, sources
+    from aip import site_collection, site_fetch, sets, sources, site_cache, sites
     import base_upload
     import data_sync
     profile = sources.load().get('fintraffic')
@@ -702,7 +703,8 @@ def fintraffic(data, today=None, get=None):
     if data_sync.merge_pending(data):
         return [], [f'{label} : une fusion interrompue attend dans data/ : rien n\'est pris']
     try:
-        got = site_collection.take(profile, data, get or _site_get, today)
+        transport = site_cache.cached_get(data, 'fintraffic', get or _site_get, refresh_urls=(sites.site_of(profile['host'])['home'],), refresh_all=True, discovery_urls=(sites.site_of(profile['host'])['home'],))
+        got = site_collection.take(profile, data, transport, today)
     except site_fetch.SiteError as e:
         return [], [failure(f'{label} : {SITE_SAYS.get(e.reason, e.reason)}', stopped=e.reason == 'refused' and e.message or None)]
     except base_upload.Refused as r:
@@ -713,11 +715,11 @@ def fintraffic(data, today=None, get=None):
         try:
             names = [n for n in os.listdir(folder) if rule.dates_of(n) is not None]
             name = max(names, key=lambda n: (rule.dates_of(n)[rule.start].isoformat(), n))
-            return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': got['edition'], 'unchanged': True}], []
+            return [{'name': name, 'bytes': os.path.getsize(os.path.join(folder, name)), 'edition': got['edition'], 'unchanged': True, 'cache': dict(transport.cache_stats)}], []
         except (OSError, ValueError):      # le jeu posé a disparu entre le test et la liste (nettoyé par ailleurs) : une erreur dite, jamais une exception du travail
             return [], [f'{label} : le jeu installé n\'est plus dans data/ ; relancez la mise à jour']
     result = got['result']
-    return [{'name': result['name'], 'bytes': os.path.getsize(os.path.join(folder, result['name'])), 'features': result['points'] + result['segments'], 'edition': got['edition'], 'pieces': got['pieces'], 'unchanged': False}], []
+    return [{'name': result['name'], 'bytes': os.path.getsize(os.path.join(folder, result['name'])), 'features': result['points'] + result['segments'], 'edition': got['edition'], 'pieces': got['pieces'], 'unchanged': False, 'cache': dict(transport.cache_stats)}], []
 
 
 def eaip_candidates(prof, downloads):

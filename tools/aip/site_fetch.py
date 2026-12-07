@@ -57,6 +57,10 @@ def _get(get, url, limit, exact=True, full=False):
     text = bytes(body[:8192]).decode('utf-8', 'ignore')
     if _PROTECTION.search(text):
         raise SiteError('refused', 'the site answers with a page of protection: nothing more is asked of it')
+    retain=getattr(get,'record_validated',None)
+    if callable(retain):
+        try:retain(url,bytes(body),str(final))
+        except (OSError,ValueError):raise SiteError('changed','the original cannot be retained safely') from None
     return (bytes(body), str(final)) if full else bytes(body)
 
 
@@ -158,6 +162,10 @@ def acquire(profile, get, today=None, held=None):
     if site.get('history') and not re.fullmatch(site['history'], urllib.parse.urlsplit(here).path):
         raise SiteError('changed', 'the site did not send us to the page of the editions')
     edition, base = discover(profile, home.decode('utf-8', 'replace'), day, here)
+    pin=getattr(get,'pin_edition',None)
+    if callable(pin):
+        try:pin(edition)
+        except (OSError,ValueError):raise SiteError('changed','the source cache cannot retain the edition safely') from None
     if held is not None and held(edition):
         return None
     members, files, total = {}, [{'key': 'history', 'url': site['home'], 'sha256': hashlib.sha256(home).hexdigest(), 'bytes': len(home)}], 0
