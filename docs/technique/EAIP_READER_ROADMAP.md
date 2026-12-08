@@ -1,5 +1,9 @@
 # eAIP reader roadmap and session handoff
 
+## Atlas export confinement follow-up — 8 December 2026
+
+The export directory linked-json is checked before any mkdir, including Windows junctions, at both standalone preflight and direct export. The README describes the private names/location references and hash-memo paths carried into the selected --out, including synchronized folders. No reader coverage stage or numeric base changes. The previous author branch remains preserved; these narrow corrections start from the delivered origin/v3 rather than replaying previously integrated author commits. Publisher-advertised chart links remain the next atlas scope.
+
 ## Cache refusal and atlas regression follow-up
 
 Five reported failures were reproduced independently: EANS frontend/backend metadata diverged; generated JSON was registered as another original; standalone private output was rejected. The fixes preserve original-count assertions, generated numeric facts and refusal guards. Explicit raw-source provenance, the renamed atlas title and its private hash memo are checked separately. Enriched export/HTTP also use the supported JSON ceiling. Cache-construction link/quota/OS refusals now produce a local-cache sentence without publisher requests or installation. EANS existing transport/fallback metadata is aligned; no country reader stage advances. The publisher-announcement catalogue remains the next atlas scope; its local corpus is still not an exhaustive publisher inventory.
