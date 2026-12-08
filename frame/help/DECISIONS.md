@@ -488,3 +488,15 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
   with the device's verdicts only, erasing those of the other devices of the trigram; it now uses the sentinel of the answers (`LATE`): nothing is written, the gesture says « not recorded » in the
   repository's words, the verdict stays on the device. Red before: A449.
 - **Read by Sécurisation before the push (condition 6):** the lot writes a file of the data repository that any pilot can write.
+
+## 8 December 2026 — lot (C): an entry of the repository dated more than 5 minutes ahead never wins (Sécurisation's condition on lot B; case A451)
+
+- **Why.** The reading of the repository files caps a time at now + 24 h; `checkWrite` is only a check of the client, and any pilot who can push to `data/` can write these files. An entry dated a few
+  hours ahead was folded on the workstation and masked, for up to 24 h, the answer or the verdict the user gives afterwards on the workstation (Sécurisation: « une entrée datée dans le futur ne doit pas
+  l'emporter pendant 24 h sur la réponse que l'utilisateur donne ensuite au poste »).
+- **What.** An entry of `decisions.json` or `verdicts.json` dated more than 5 minutes ahead (`AHEAD_MS`) is neither shown nor folded, for the answers and the verdicts; it is counted in the ignored line,
+  whose words now give both reasons (×4); it stays in the repository file (a device that rewrites the file keeps it: nothing of the file is lost). 5 minutes leave room for a clock a little early.
+- **Not a clamp.** Bringing the time back to « now + 5 min » was set aside: that ceiling moves with the clock, so the entry would come back on top of every answer given later, at each reading.
+- **Tests.** The fixtures of A211, A212, A447, A448 and A450 no longer carry a time that can be ahead on the morning of a run (« today 09:00 », « 8 Dec 10:00 »).
+- **After (C).** The origin of each folded entry in `organisation/` (`from: 'repo'`) needs the verbs of `tools/regen/recette.py` to admit the field: SOG-0847, its own branch, read by Sécurisation. The loss of
+  the verdicts by a read that did not answer is SOG-0848, closed by lot (B) and A449.

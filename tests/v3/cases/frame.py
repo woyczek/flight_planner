@@ -8178,13 +8178,13 @@ def a446(c):
       rule='Recette, lot (B) (the ergonomist, 8 Dec 2026, conditions 3 and 5): identifier Q-nnnn, choice 0 to 9, text bounded without control characters, keys own, display escaped; an answer to a question that this list does not hold is ignored and counted (« n answer(s) from the repository ignored: closed or unknown question »); the answers kept on the device before the lot leave at the first send, nothing is removed from the device before the repository answered; the adapter of the frame (frame/lib/recette_verdicts.js checkWrite) refuses another trigram, another file, a shape or an entry not to the rules')
 def a447(c):
     lang = c.lang
-    IGN = {'fr': '2 réponses du dépôt ignorées : question fermée ou inconnue.', 'en': '2 answers from the repository ignored: closed or unknown question.',
-           'de': '2 Antworten aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage.', 'es': '2 respuestas del repositorio ignoradas: pregunta cerrada o desconocida.'}
+    IGN = {'fr': '2 réponses du dépôt ignorées : question fermée ou inconnue, ou datée de plus de 5 min dans le futur.', 'en': '2 answers from the repository ignored: closed or unknown question, or dated more than 5 min ahead.',
+           'de': '2 Antworten aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage oder mehr als 5 Min. in der Zukunft datiert.', 'es': '2 respuestas del repositorio ignoradas: pregunta cerrada o desconocida, o fechada más de 5 min en el futuro.'}
     key = 'pilot/ABC/recette/decisions.json'
     fx = _dq_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    held = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T09:00:00Z', 'items': {
-        'Q-0002': {'choice': 1, 'text': 'depuis le Mac', 'at': '2026-12-08T09:00:00Z'},
+    held = {'schema': 'sog-decisions/1', 'updated': '2026-12-07T09:00:00Z', 'items': {
+        'Q-0002': {'choice': 1, 'text': 'depuis le Mac', 'at': '2026-12-07T09:00:00Z'},
         'Q-0999': {'choice': 0, 'text': 'question fermée depuis', 'at': '2026-12-01T09:00:00Z'},
         '__proto__': {'choice': 0, 'text': 'x'}, '../../x': {'choice': 0}, 'Q-0004': {'choice': 12}, 'Q-0005': {'text': '<img src=x onerror=window.__pwn=1>', 'choice': 'a'}}}
     seed = {'dpending': {'Q-0001': {'choice': 1, 'text': 'gardée avant le lot', 'at': '2026-12-08T07:00:00Z'}}, 'dunsent': ['Q-0001'], 'tab': 'decisions'}
@@ -8235,12 +8235,12 @@ def a448(c):
     T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
     fx = _dq_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    mine = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T10:00:00Z', 'items': {
-        'Q-0001': {'choice': 2, 'text': 'au téléphone, plus récent', 'at': '2026-12-08T10:00:00Z'},
+    mine = {'schema': 'sog-decisions/1', 'updated': '2026-12-07T10:00:00Z', 'items': {
+        'Q-0001': {'choice': 2, 'text': 'au téléphone, plus récent', 'at': '2026-12-07T10:00:00Z'},
         'Q-0002': {'choice': 0, 'text': 'au téléphone, plus ancien', 'at': '2026-12-01T10:00:00Z'}}}
-    other = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T11:00:00Z', 'items': {
-        'Q-0004': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'},
-        'Q-0002': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'}}}
+    other = {'schema': 'sog-decisions/1', 'updated': '2026-12-07T11:00:00Z', 'items': {
+        'Q-0004': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-07T11:00:00Z'},
+        'Q-0002': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-07T11:00:00Z'}}}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         root = Path(td)
         (root / 'organisation').mkdir()
@@ -8339,13 +8339,13 @@ def a450(c):
     T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
     fx = _rc_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    mine = {'schema': 'sog-recette/1', 'updated': '2026-12-08T10:00:00Z', 'items': {
-        'SOG-0313': {'verdict': 'ok', 'comment': 'corrigé, vu au téléphone', 'at': '2026-12-08T10:00:00Z'},
+    mine = {'schema': 'sog-recette/1', 'updated': '2026-12-07T10:00:00Z', 'items': {
+        'SOG-0313': {'verdict': 'ok', 'comment': 'corrigé, vu au téléphone', 'at': '2026-12-07T10:00:00Z'},
         'SOG-0310': {'verdict': 'ko', 'comment': 'au téléphone, plus ancien', 'at': '2026-12-01T10:00:00Z'},
-        'SOG-0999': {'verdict': 'ok', 'at': '2026-12-08T10:01:00Z'}}}
-    other = {'schema': 'sog-recette/1', 'updated': '2026-12-08T11:00:00Z', 'items': {
-        'SOG-0301': {'verdict': 'ok', 'comment': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'},
-        'SOG-0310': {'verdict': 'ko', 'comment': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'}}}
+        'SOG-0999': {'verdict': 'ok', 'at': '2026-12-07T10:01:00Z'}}}
+    other = {'schema': 'sog-recette/1', 'updated': '2026-12-07T11:00:00Z', 'items': {
+        'SOG-0301': {'verdict': 'ok', 'comment': 'un autre pilote', 'at': '2026-12-07T11:00:00Z'},
+        'SOG-0310': {'verdict': 'ko', 'comment': 'un autre pilote', 'at': '2026-12-07T11:00:00Z'}}}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         root = Path(td)
         (root / 'organisation').mkdir()
@@ -8368,9 +8368,80 @@ def a450(c):
         c.until("!!document.querySelector('[data-id=\"SOG-0313\"] [data-origin]')", timeout=15000, what='the origin of the folded verdict')
         o = c.js("""() => ({ q: document.querySelector('[data-id="SOG-0313"] [data-origin]')?.textContent || null, here: document.querySelector('[data-id="SOG-0310"] [data-origin]')?.textContent || null })""")
         c.eq([norm(o['q'] or ''), o['here']], [norm(T('fromRepo')), None], 'the verdict that came from the repository says so; the one of the workstation says nothing', what='origin')
-        IGN = {'fr': '1 verdict du dépôt ignoré : test inconnu de cette liste.', 'en': '1 verdict from the repository ignored: test unknown to this list.', 'de': '1 Urteil aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt.', 'es': '1 veredicto del repositorio ignorado: prueba desconocida en esta lista.'}
+        IGN = {'fr': '1 verdict du dépôt ignoré : test inconnu de cette liste, ou daté de plus de 5 min dans le futur.', 'en': '1 verdict from the repository ignored: test unknown to this list, or dated more than 5 min ahead.', 'de': '1 Urteil aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt oder mehr als 5 Min. in der Zukunft datiert.', 'es': '1 veredicto del repositorio ignorado: prueba desconocida en esta lista, o fechada más de 5 min en el futuro.'}
         c.eq(norm(c.text('[data-ignored]')), norm(IGN[lang]), 'the verdict for a test this list does not hold is counted and said', what='ignored')
         c.ok(c.js("!document.querySelector('[data-id=\"SOG-0999\"]') && !document.querySelector('[data-noorg]')"), '', 'it is not shown; the workstation has its folder: no route line')
+    c.check_errors()
+
+
+@case('A451', 'An entry of the data repository dated more than 5 minutes ahead never wins: on the workstation it is neither folded into organisation/ nor shown, for the answers and for the verdicts, it is counted and said; an entry 2 minutes ahead (a clock a little early) is folded', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule='Recette, lot (C) (Sécurisation, 8 Dec 2026, on lot B: « une entrée datée dans le futur ne doit pas l\'emporter pendant 24 h sur la réponse que l\'utilisateur donne ensuite au poste »; the relay: now + 5 min, answers and verdicts): the reading caps a time at now + 24 h, so an entry of the repository dated a few hours ahead was folded and masked the answer or verdict the user gives later on the workstation; now an entry more than 5 min ahead is ignored (kept in the repository file, never folded, never shown), counted in the ignored line; red before: the entry 2 h ahead is folded')
+def a451(c):
+    import datetime as _dt
+    import tempfile
+    from pathlib import Path
+    now = _dt.datetime.now(_dt.timezone.utc)
+    at = lambda m: (now + _dt.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    # the answers
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    repo = {'schema': 'sog-decisions/1', 'updated': at(0), 'items': {
+        'Q-0001': {'choice': 2, 'text': 'daté dans le futur', 'at': at(120)},
+        'Q-0002': {'choice': 1, 'text': 'deux minutes en avance', 'at': at(2)}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'DECISIONS_REPONSES.json'
+        f.write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': at(-60), 'items': {
+            'Q-0001': {'choice': 0, 'text': 'au poste', 'at': at(-60)}, 'Q-0002': {'choice': 0, 'text': 'au poste', 'at': at(-60)}}}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        _prio_launcher(c, root, verb=('recette', 'decision'))
+        c.open('recette', docs=LEVEL3 + [['pilot/ABC/recette/decisions.json', repo, 'document']])
+        got = None
+        for _ in range(60):
+            got = written()
+            if got.get('Q-0002', {}).get('choice') == 1:
+                break
+            c.wait(250)
+        c.wait(1000)
+        got = written()
+        c.eq([got.get('Q-0001', {}).get('text'), got.get('Q-0002', {}).get('text')], ['au poste', 'deux minutes en avance'],
+             'the answer dated 2 h ahead is not folded (the workstation keeps its own); the one 2 min ahead is', what='answers folded')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-q=Q-0001] [data-answer]')", what='the answered cards')
+        q1 = norm(c.text('[data-q=Q-0001] [data-answer]'))
+        c.ok('au poste' in q1 and 'futur' not in q1 and not c.js("!!document.querySelector('[data-q=Q-0001] [data-origin]')"), q1, 'the card shows the answer of the workstation, not the one dated ahead')
+        c.eq(norm(c.text('[data-dignored]')), norm('1 réponse du dépôt ignorée : question fermée ou inconnue, ou datée de plus de 5 min dans le futur.'), 'the answer dated ahead is counted and said', what='answers ignored')
+    # the verdicts
+    fx2 = _rc_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx2)))
+    vrepo = {'schema': 'sog-recette/1', 'updated': at(0), 'items': {
+        'SOG-0313': {'verdict': 'ok', 'comment': 'daté dans le futur', 'at': at(120)},
+        'SOG-0310': {'verdict': 'ko', 'comment': 'deux minutes en avance', 'at': at(2)}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'RECETTE.json'
+        f.write_text(json.dumps({'schema': 'sog-recette/1', 'updated': at(-60), 'items': {
+            'SOG-0313': {'verdict': 'ko', 'comment': 'au poste', 'at': at(-60)}, 'SOG-0310': {'verdict': 'ok', 'at': at(-60)}}}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        _prio_launcher(c, root, verb=('recette', 'verdict'))
+        forget(c.page, ['pilot/ABC/recette/decisions.json', 'device/recette.json'], base=c.base)
+        c.open('recette', docs=LEVEL3 + [['pilot/ABC/recette/verdicts.json', vrepo, 'document']])
+        got = None
+        for _ in range(60):
+            got = written()
+            if got.get('SOG-0310', {}).get('verdict') == 'ko':
+                break
+            c.wait(250)
+        c.wait(1000)
+        got = written()
+        c.eq([got.get('SOG-0313', {}).get('comment'), got.get('SOG-0310', {}).get('comment')], ['au poste', 'deux minutes en avance'],
+             'the verdict dated 2 h ahead is not folded (the workstation keeps its own); the one 2 min ahead is', what='verdicts folded')
+        c.until("!!document.querySelector('[data-ignored]')", what='the ignored line')
+        c.eq(norm(c.text('[data-ignored]')), norm('1 verdict du dépôt ignoré : test inconnu de cette liste, ou daté de plus de 5 min dans le futur.'), 'the verdict dated ahead is counted and said', what='verdicts ignored')
+        c.ok(c.js("!document.querySelector('[data-id=\"SOG-0313\"] [data-origin]')"), '', 'the verdict shown for SOG-0313 is the workstation\'s, not the one dated ahead')
     c.check_errors()
 
 
@@ -10556,14 +10627,17 @@ def a211(c):
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
     key = 'pilot/ABC/recette/verdicts.json'
     import datetime as _dt
-    today = _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')   # the day of the run: « today » is the real day (a fixed date would turn « the day's tests » into « older » tomorrow)
+    _now = _dt.datetime.now(_dt.timezone.utc)
+    _t0 = max(_now.replace(hour=0, minute=0, second=0, microsecond=0), _now - _dt.timedelta(minutes=5))   # a few minutes ago, the same day: never ahead (lot C refuses an entry more than 5 min ahead)
+    at = lambda k: (_t0 + _dt.timedelta(seconds=k)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    today = _now.strftime('%Y-%m-%d')   # the day of the run: « today » is the real day (a fixed date would turn « the day's tests » into « older » tomorrow)
     docs_js = """(k) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const s = r.result.transaction('docs').objectStore('docs'), g = s.get(k); g.onsuccess = () => res(g.result ? g.result.text : null) } })"""
     # a verdict of ANOTHER device of this trigram already in the repository (later than the generated one), and hostile entries
-    other = {'schema': 'sog-recette/1', 'updated': f'{today}T09:00:00Z', 'items': {
-        'SOG-0312': {'verdict': 'ko', 'comment': 'refusé depuis le téléphone', 'at': f'{today}T09:00:00Z'},
-        'SOG-0999': {'verdict': 'ok', 'at': f'{today}T09:01:00Z'},
+    other = {'schema': 'sog-recette/1', 'updated': at(0), 'items': {
+        'SOG-0312': {'verdict': 'ko', 'comment': 'refusé depuis le téléphone', 'at': at(0)},
+        'SOG-0999': {'verdict': 'ok', 'at': at(1)},
         '../../x': {'verdict': 'ok'}, 'SOG-0305': {'verdict': 'meh'}, 'SOG-0306': {'verdict': 'ko'},
-        'SOG-0307': {'verdict': 'ok', 'comment': '<img src=x onerror=window.__pwn=1>' + 'x' * 5000, 'at': f'{today}T09:02:00Z'}}}
+        'SOG-0307': {'verdict': 'ok', 'comment': '<img src=x onerror=window.__pwn=1>' + 'x' * 5000, 'at': at(2)}}}
     c.open('recette', docs=LEVEL3 + [[key, other, 'document']])
     c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=20000, what='the tests')
     c.until("!!document.querySelector('[data-section=seen] [data-id=\"SOG-0312\"][data-state=ko]')", timeout=15000, what='the repository file read')
@@ -10642,8 +10716,10 @@ def a212(c):
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
     key = 'pilot/ABC/recette/verdicts.json'
     import datetime as _dt
-    today = _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')
-    other = {'schema': 'sog-recette/1', 'updated': f'{today}T09:00:00Z', 'items': {'SOG-0312': {'verdict': 'ko', 'comment': 'refusé depuis le téléphone', 'at': f'{today}T09:00:00Z'}}}
+    _now = _dt.datetime.now(_dt.timezone.utc)
+    _t0 = max(_now.replace(hour=0, minute=0, second=0, microsecond=0), _now - _dt.timedelta(minutes=5))   # never ahead (lot C)
+    today = _t0.strftime('%Y-%m-%dT%H:%M:%SZ')
+    other = {'schema': 'sog-recette/1', 'updated': today, 'items': {'SOG-0312': {'verdict': 'ko', 'comment': 'refusé depuis le téléphone', 'at': today}}}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         root = Path(td)
         (root / 'organisation').mkdir()
