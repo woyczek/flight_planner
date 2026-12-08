@@ -441,8 +441,9 @@ export const TX = {
     ]
   },
   layersReset: ['Tout remettre', 'Reset all', 'Alles zurücksetzen', 'Restablecer todo'],
-  // le groupe de Couches dont les cases suivent la famille de la mission (l'ergonome, 7 déc. 2026 ; en, de, es : la dette du français seul)
-  byMission: ['Selon la mission', 'By mission', 'Je nach Mission', 'Según la misión'],
+  // le groupe de Couches dont chaque case est cochée d'origine par un fait du vol, la famille de la mission ou l'appareil (l'ergonome, 7 déc. 2026 ;
+  // titre « Selon le vol » le 8 déc., la clé inchangée)
+  byMission: ['Selon le vol', 'By flight', 'Je nach Flug', 'Según el vuelo'],
   // la fiche d'un pélicandrome : la position du fichier est une position de chargement (la note du fichier, SOG-0521)
   pelWarn: ['Position de chargement à vérifier\u202f; pas pour la navigation réelle.',
     'Loading position to be checked; not for real navigation.',

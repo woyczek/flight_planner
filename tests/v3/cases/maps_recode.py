@@ -13500,7 +13500,7 @@ def d377(c):
     c.check_errors()
 
 
-# ---------------------------------------------------------------- the group « Selon la mission » and the pelican sites (the ergonomist, 7 Dec 2026)
+# ---------------------------------------------------------------- the group « Selon le vol » and the pelican sites (the ergonomist, 7 Dec 2026)
 # INVENTED sites (invented names and XX codes, positions around the synthetic mission of the fixture): never the user's file.
 _PEL_SITES = [{'name': 'Base Essai Nord', 'icao': 'XXPA', 'category': 'principal', 'lat': 45.62, 'lon': 2.78, 'status': 'actif'},
               {'name': 'Base Essai Sud', 'icao': 'XXPB', 'category': 'à confirmer', 'lat': 45.45, 'lon': 2.92, 'status': 'à vérifier'}]
@@ -13524,24 +13524,32 @@ def _pel_file(sites, extra=''):
 
 
 def _pel_tap(c, name):
-    """Taps the pelican site `name` where it is drawn (its place in the Map's box)."""
-    h = next(h for h in c.js(_PEL_HITS_JS) if h['name'] == name)
-    o = c.js("() => { const r = window.__mp.S.box.getBoundingClientRect(); return [r.left, r.top] }")
+    """Taps the pelican site `name` where it is drawn (its place in the Map's box), once that place and the box hold still: the sheet that
+    closes and the map that settles move them for a few frames (D378 at 390 missed the site once in three)."""
+    at = lambda: (next(h for h in c.js(_PEL_HITS_JS) if h['name'] == name), c.js("() => { const r = window.__mp.S.box.getBoundingClientRect(); return [r.left, r.top] }"))
+    last = at()
+    for _ in range(20):
+        c.wait(150)
+        now = at()
+        if now == last:
+            break
+        last = now
+    h, o = last
     c.page.mouse.click(o[0] + h['x'], o[1] + h['y'])
 
 
-@case('D378', 'A fire mission map: the Layers tab ends with the group « Selon la mission » (refuelling tracks, then pelican sites) before « Tout remettre », the pelican sites ticked by the family of the mission; one symbol, the card of a site says its name, code, category and status, then once the warning of loading positions', 'D',
+@case('D378', 'A fire mission map: the Layers tab ends with the group « Selon le vol » (refuelling tracks, then pelican sites) before « Tout remettre », the pelican sites ticked by the family of the mission; one symbol, the card of a site says its name, code, category and status, then once the warning of loading positions', 'D',
       tags=('maps',), designs=('standard',),
-      rule='the ergonomist, 7 Dec 2026 (lot A of the relay): one group « Selon la mission » at the end of Layers, before « Tout remettre » — the refuelling tracks moved there (same key, same label, SOG-0184 d), then « Pélicandromes »; ticked from a CLOSED table family → layers written in the code (fire: pelican sites; military: refuelling tracks; no mission: nothing); the card by textContent, then once « Position de chargement à vérifier ; pas pour la navigation réelle. ». Red before: no group, no pelican site. The file is INVENTED.')
+      rule='the ergonomist, 7 Dec 2026 (lot A of the relay): one group « Selon le vol » at the end of Layers, before « Tout remettre » — the refuelling tracks moved there (same key, same label, SOG-0184 d), then « Pélicandromes »; ticked from a CLOSED table family → layers written in the code (fire: pelican sites; military: refuelling tracks; no mission: nothing); the card by textContent, then once « Position de chargement à vérifier ; pas pour la navigation réelle. ». Red before: no group, no pelican site. The file is INVENTED.')
 def d378(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_RAW_JS, ['pelicandromes/fr.json', _pel_file(_PEL_SITES)])
     _themed(c, 'F_FIRE', 'FEU1', 'maps?mission=FEU1&map=carte_cible.png')
     c.tap('[data-mp="layers"]')
     c.until("() => !!document.querySelector('.mp-layer-mission') && window.__t.shown(document.querySelector('label[data-lm=pelican]'))", timeout=10000,
-            what='the group « Selon la mission » with its box of the pelican sites (red before: no group)')
+            what='the group « Selon le vol » with its box of the pelican sites (red before: no group)')
     g = c.js(_PEL_JS)
-    c.eq([g['title'], g['role'], g['label'], g['keys'], g['checked']], ['Selon la mission', 'group', 'mp-lm-title', ['aar', 'pelican'], [False, True]],
+    c.eq([g['title'], g['role'], g['label'], g['keys'], g['checked']], ['Selon le vol', 'group', 'mp-lm-title', ['aar', 'pelican'], [False, True]],
          'the group, named for the screen reader; the refuelling tracks then the pelican sites; a fire mission ticks the pelican sites, not the refuelling tracks', what='group')
     c.eq([g['aar'], g['lastIsGroup'], g['beforeReset']], [1, True, True], 'the refuelling tracks are moved (one box only), the group ends the list, before « Tout remettre »', what='place')
     c.tap('.f-sheet-close')
@@ -13556,7 +13564,7 @@ def d378(c):
     c.check_errors()
 
 
-@case('D373', 'Layers « Selon la mission » on a flight: without a pelican file there is no box for it; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
+@case('D373', 'Layers « Selon le vol » on a flight: without a pelican file there is no box for it; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
       tags=('maps',), designs=('standard',),
       rule='the ergonomist, 7 Dec 2026 (lot A of the relay): a box is drawn only when its data is on the device, like « Couverture »; the file of data/ is an untrusted input (aerodb.pelicandromes cleans it, SOG-0521), the card writes by textContent, the category and the status never choose a style; a flight without a mission ticks nothing of the group, but the CAM mode keeps its refuelling tracks (SOG-0184 d). Red before: no group. The file is INVENTED.')
 def d373(c):
@@ -13566,7 +13574,7 @@ def d373(c):
     c.js(_STATE_JS)
     c.tap('[data-mp="layers"]')
     c.until("() => !!document.querySelector('.mp-layer-mission') && window.__t.shown(document.querySelector('.mp-layer-mission input[data-layer=aar]'))", timeout=10000,
-            what='the group « Selon la mission » (red before: no group)')
+            what='the group « Selon le vol » (red before: no group)')
     c.wait(800)
     g = c.js(_PEL_JS)
     c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar'], [True], False, 1, True, True],

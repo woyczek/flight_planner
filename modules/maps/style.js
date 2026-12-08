@@ -113,7 +113,7 @@ export const STYLE = `
 [data-module="maps"] .mp-layer-set,[data-module="maps"] .mp-layer-cx{display:contents}
 [data-module="maps"] .mp-layers .mp-layer-set[hidden]{display:none}
 [data-module="maps"] .mp-layers [data-layers-reset]{grid-column:1/-1;justify-self:start;margin-top:8px}
-/* le groupe « Selon la mission » : ses cases dans la grille, son titre sur toute la largeur, au-dessus d'un filet */
+/* le groupe « Selon le vol » : ses cases dans la grille, son titre sur toute la largeur, au-dessus d'un filet */
 [data-module="maps"] .mp-layers .mp-layer-mission{display:contents}
 [data-module="maps"] .mp-layers .mp-layer-mission[hidden],[data-module="maps"] .mp-layers [data-lm][hidden]{display:none}
 [data-module="maps"] .mp-layers .mp-lm-title{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px solid var(--sog-border);font-weight:600}

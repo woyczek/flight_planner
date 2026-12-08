@@ -881,10 +881,11 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
    P: R, D, P, TRA, TSA, CBA, PJE, TRVL, TRPVL, ZIT; FIR: FIR, UIR, UTA, LTA, OCA, FRA; others: every other type present),
    airspace names, lower and upper airways, airway names, beacons, airway points, VRP, obstacles, MORA, towns, graticule,
    alternate, NAT, winds aloft, contour lines, aerodrome procedures (§ 6.11; only when aerodb can say the coverage); then
-   the group **"Selon la mission"** (`role="group"`, its title on the whole width; seven boxes at most): "Air refuelling
+   the group **"Selon le vol"** (`role="group"`, its title on the whole width; seven boxes at most): "Air refuelling
    tracks (AAR)" (moved here, same key `aar`, same label) and "Pélicandromes" (`pelican`) — a box is drawn only when its
    data is on the device (the AAR table of aerodb; for the pelican sites, `aerodb.pelicandromes()` gives at least one
-   site), the group is hidden without any; "Reset all"; "Around the flight only (faster)" heads the content (above
+   site), the group is hidden without any. **The rule of the group** (the ergonomist, 8 Dec 2026; title « Selon le vol », renamed from « Selon la mission », key `byMission` unchanged): each box of it is ticked by default by a fact of the flight, either the family of its mission or its aircraft — never by a choice of the pilot elsewhere; a layer that no fact of the flight ticks is not in this group. Today both boxes follow the family (the table below); a box following the aircraft (the seaplane water areas, « Hydrosurfaces ») waits for its sources;
+   "Reset all"; "Around the flight only (faster)" heads the content (above
    Complexity, sub-label "otherwise the whole view");
    **on a phone** (`(pointer: coarse), (max-width: 700px)`; the ergonomist, 8 Dec 2026, D377): a row of the grid every
    **36 px**, a box of **18 px** with a finer line; the row is the `<label>`, so the target is the whole row (box and words, the
@@ -895,7 +896,7 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
    address (`#maps?mission=<ID>&map=<file>`), the frame mounts the module again. On a mission map the content holds only
    the selector.
 - Defaults come from the mode's profile (a family is on when the profile names one of its types) and the airline's
-  `profiles[mode].layers`; on a mission map the boxes of "Selon la mission" follow a CLOSED table family → layers written
+  `profiles[mode].layers`; on a mission map the boxes of "Selon le vol" follow a CLOSED table family → layers written
   in `mission_view.js` (`missionLayers`, never read from a file): fire (folder `F_FIRE`) the pelican sites, any other
   family but commercial the refuelling tracks (not in the « base only » view), commercial or none nothing; a flight
   ticks no pelican site, its CAM mode keeps the refuelling tracks (D378, D373); the device's choices are kept per mode in `cache/maps/ui.json`, only where they differ from the
