@@ -27882,3 +27882,37 @@ def k1532(c):
     c.eq((B.fold('  HYDROSURFACE   privee.\tAutorisation obligatoire '), B.fold('Ｈｙｄｒｏ'), B.fold('x' * 300) == 'x' * 200),
          (B.fold('HydroSurface privée. Autorisation OBLIGATOIRE'), 'hydro', True), 'case, accents, repeated spaces and compatibility forms fold alike; the text is bounded at 200 signs first', what='fold')
     c.eq(sorted(B.LABELS.values()), ['HAOV', 'HCOF', 'HOOO', 'HPOO', 'HROO'], 'the closed table of the ergonomist (8 Dec)', what='table')
+
+
+@case('K1533', 'Job basulm/import (SOG-0846, Sécurisation 8 Dec): the data/hydro/basulm.json already there comes from the data repository, so it is untrusted: '
+      'a file that is not UTF-8, or a huge one, never stops the read — it is compared as bounded bytes and rewritten', 'K', static=True,
+      rule='Sécurisation, 8 Dec 2026 (non-blocking follow-up of 1a4e3012ec2a): read the old file as bytes, at most len(body) + 1, compare the bytes, catch ValueError too')
+def k1533(c):
+    import datetime
+    import json
+    import os
+    import tempfile
+    RJ = _regen()
+    fn, check = RJ.REGISTRY[('basulm', 'import')]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'Downloads'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(os.path.join(data, 'hydro'))
+        ctx = {'data': data, 'downloads': lambda: [dl], 'today': datetime.date(2026, 12, 8)}
+        gpx = os.path.join(dl, 'basulm.gpx')
+        open(gpx, 'w', encoding='utf-8', newline='').write(_basulm_gpx(_BASULM_POINTS))
+        run = lambda **a: fn(RJ.Job('basulm', 'import', {}, author='TST'), check(a), ctx)
+        out = os.path.join(data, 'hydro', 'basulm.json')
+        got = {}
+        for what, body in (('not utf-8', b'{"schema": "basulm-hydro", "x": "\xff\xfe\xfd"}\n'), ('huge', b'{' + b' ' * (3 * 1024 * 1024) + b'}')):
+            open(out, 'wb').write(body)
+            try:
+                r = run(dry=False, file={'name': 'basulm.gpx', 'size': os.path.getsize(gpx)})
+                doc = json.load(open(out, encoding='utf-8'))
+                got[what] = (r['ok'], r['written'], doc['schema'], doc['count'])
+            except Exception as e:      # the bug: the read stops on the old file
+                got[what] = type(e).__name__
+        c.eq(got, {'not utf-8': (True, True, 'basulm-hydro', 6), 'huge': (True, True, 'basulm-hydro', 6)},
+             'an old file that is not UTF-8, or far larger than the new one: the pilot\'s read rewrites it', what='old file')
+        r = run(dry=False, file={'name': 'basulm.gpx', 'size': os.path.getsize(gpx)})
+        c.eq((r['ok'], r['written']), (True, False), 'the same file again: the bytes are the same, nothing written', what='again')

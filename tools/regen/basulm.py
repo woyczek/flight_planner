@@ -226,14 +226,15 @@ def run(job, args, ctx):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
     today = (ctx.get('today') or datetime.date.today()).isoformat()      # ctx['today']: a date, fixed by the test benches
     doc = {'schema': 'basulm-hydro', 'version': 1, 'source': SOURCE, 'exportDate': date, 'readAt': today, 'file': meta, 'count': len(sites), 'unknown': unknown, 'closed': closed, 'invalid': invalid, 'sites': sites}
-    body = json.dumps(doc, ensure_ascii=False, indent=1) + '\n'
-    try:
-        old = open(out, encoding='utf-8').read()
-    except OSError:
+    body = (json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+    try:      # the file already there comes from the data repository, so untrusted (Sécurisation, 8 Dec): bytes, bounded, never decoded
+        with open(out, 'rb') as f:
+            old = f.read(len(body) + 1)
+    except (OSError, ValueError):
         old = None
     if old != body:
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
+        with open(out + '.tmp', 'wb') as f:
             f.write(body)
         os.replace(out + '.tmp', out)
         res['written'] = True
