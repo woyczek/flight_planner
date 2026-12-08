@@ -7481,22 +7481,6 @@
  ],
  "decisions": [
   {
-   "id": "Q-0346",
-   "fiche": "SOG-0843",
-   "app": "pilote",
-   "question": "Carte › Couches, « Selon la mission » : où as-tu donné les sources des plans d'eau hydravions ?",
-   "context": "Tu as écrit le 08/12 avoir donné des sources pour les plans d'eau hydravions, parmi les couches. Je n'en trouve trace ni dans le journal, ni dans le BACKLOG, ni dans tes réponses de cette page, ni dans les sessions. Dès que je les ai, l'ergonome décide de chaque source (hôte) et de la famille de mission qui affiche la couche ; aucune fiche n'est ouverte avant. Les axes d'écopage, eux, n'ont pas de couche : ils sont ce que certaines cartes dessinent, ailleurs indéfinis.",
-   "options": [
-    "Dans une réponse de cette page (dis laquelle, ou un mot de la phrase)",
-    "Dans une session (dis laquelle)",
-    "Dans un fichier (dis lequel)",
-    "Je les redonne ici (colle les liens)"
-   ],
-   "since": "2026-12-08",
-   "state": "todo",
-   "recommended": 3
-  },
-  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
