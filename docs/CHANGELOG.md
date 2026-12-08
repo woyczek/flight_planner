@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `source_atlas`: reject a linked-json symbolic link or Windows junction before export-directory creation, both at standalone preflight and through the direct export API. Document private inventory names/location references and local paths at --out. Invented tests cover a real Windows junction, preflight order and ordinary export.
+
 - Fix `aero_fetch`: report a local-cache refusal when construction raises OSError or ValueError, for both ordinary site and Finnish collection providers. Keep link/junction/quota refusals, make no publisher request and preserve installed data.
 - Fix `source_atlas`: separate generated JSON from original sources, restore explicit private standalone output outside repositories and use the supported enriched-output ceiling. Keep raw-byte identities, output confinement and the original-count assertions; update only approved provenance/title/hash-memo expectations.
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.

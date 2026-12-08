@@ -149,7 +149,7 @@ words in the text search. Select the resulting single chart, then use its direct
 local download or publisher link. Publisher pages open outside frames; no remote
 fetch occurs on selection. A link-only entry is not a retained document.
 Malformed manifests and unsupported/bounded-out pages remain inventory debt.
-All output and hash memo files stay under data/local. A complete national ZIP
+Output normally stays under data/local; private standalone output is described below. A complete national ZIP
 is read locally without downloading each chart. Large originals stream directly;
 the separate guarded PDF preview remains limited to 32 MiB.
 
@@ -161,6 +161,7 @@ source original when its original-byte provenance matches. This distinction
 prevents a numeric result from inflating original or country counts.
 
 An explicit private --out outside repositories is supported for standalone use.
+The --out folder is private: catalogue.json exposes original names and location references (including archive-member paths), and hash-cache.json stores local file paths, so a synchronized/shared output folder also shares this inventory.
 Inside a repository, output stays under data/local. Linked ancestors and owned
 output files refuse before directory creation. Expected files are catalogue.json,
 server.json and the private hash-cache.json; --export-json additionally produces

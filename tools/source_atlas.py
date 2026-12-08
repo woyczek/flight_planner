@@ -745,9 +745,10 @@ class Atlas:
 
     def export(self, out, base):
         """Keep enriched copies beside the catalogue, never over source JSON."""
-        folder = Path(out) / 'linked-json'; folder.mkdir(parents=True, exist_ok=True)
-        if folder.is_symlink():
-            raise ValueError('linked JSON output cannot be a symbolic link')
+        from aip.site_cache import confined
+        root = Path(out).absolute()
+        folder = confined(root, root / 'linked-json')
+        folder.mkdir(parents=True, exist_ok=True)
         count = 0
         for ident in self.data:
             from aip_fact_encoding import measure,encoded
@@ -844,7 +845,7 @@ def private_output(path):
     while not parent.exists():parent=parent.parent
     from aip.site_cache import confined
     confined(parent,out)
-    for name in ('hash-cache.json','catalogue.json','server.json'):
+    for name in ('hash-cache.json','catalogue.json','server.json','linked-json'):
         confined(parent,out/name)
     return out
 
