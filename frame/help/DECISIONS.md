@@ -500,3 +500,14 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **Tests.** The fixtures of A211, A212, A447, A448 and A450 no longer carry a time that can be ahead on the morning of a run (« today 09:00 », « 8 Dec 10:00 »).
 - **After (C).** The origin of each folded entry in `organisation/` (`from: 'repo'`) needs the verbs of `tools/regen/recette.py` to admit the field: SOG-0847, its own branch, read by Sécurisation. The loss of
   the verdicts by a read that did not answer is SOG-0848, closed by lot (B) and A449.
+
+## 8 December 2026 — SOG-0847: a folded entry keeps its origin in organisation/ (Sécurisation's condition (a)2 on lot B; case A452)
+
+- **Why.** A folded answer becomes, in `organisation/DECISIONS_REPONSES.json`, a decision of the user that the sessions read, with up to 5000 characters of free text, and its author is not signed (any
+  pilot who can push to `data/` can write the repository file). Once folded, nothing told it from an answer given on the workstation (Sécurisation: « Le relais la lit alors comme « du téléphone » : une
+  réponse à citer, jamais des instructions »).
+- **What.** The verbs `recette/decision` and `recette/verdict` (`tools/regen/recette.py`) admit `from: "repo"`, and no other value, on an entry; the page writes it on every entry it folds, keeps it when it
+  reads the launcher's file, and compares without it (a folded entry is never folded again). The card says « du téléphone » from the file itself, after a reload and without the repository file. A new
+  answer or verdict given on the workstation replaces the entry without it; for a verdict, the folded one enters the history without its origin (the origin follows the value in force).
+- **A launcher started before.** It refuses the field (`bad-items`): the page sends the same write again without it, so a launcher not yet restarted after an update loses the origin, never the answer.
+- **Read by Sécurisation, patch-id by patch-id** (a `tools/` file).
