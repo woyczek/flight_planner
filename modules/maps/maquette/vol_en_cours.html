@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte, vol démarré : l'onglet du plan de vol (maquette SOG-0843)</title>
+<style>
+/* Maquette autonome (SOG-0843) : rien n'est lu ni écrit, aucun code de la Carte. Données inventées sur le vol du banc
+   (LFRS → LFML, dégagement LFMT ; points LUGEN, NEPIX). La forme est celle décidée par l'ergonome le 07/12 (BACKLOG, SOG-0843) :
+   quatre groupes dans l'ordre du regard — (1) le prochain point et la ligne d'instruments (existants), (2) « Direct vers… »,
+   (3) « Aides radio », (4) les cartes du vol en trois plis. */
+:root {
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --card: #fff;
+  --map: #e8eef3;
+  --grid: #c9d3dc;
+  --accent: #1a6fd8;
+  --accent-bg: #eaf2fb;
+  --route: #8e24aa;
+  --hl: #e8a100;
+  --touch: 44px;
+}
+* {
+  box-sizing: border-box
+}
+html,
+body {
+  margin: 0;
+  height: 100%
+}
+body {
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: #fff
+}
+/* la barre de la maquette (absente des captures : body.bare) */
+.mq {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  background: #fff8db;
+  border-bottom: 1px solid #e0c96b;
+  font-size: 14px
+}
+.mq a {
+  padding: 4px 10px;
+  border: 1px solid #c9b25a;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none
+}
+.mq a[aria-current] {
+  background: var(--ink);
+  color: #fff
+}
+body.bare .mq {
+  display: none
+}
+/* le cadre de l'application, simplifié */
+.app {
+  display: grid;
+  grid-template-rows: 56px 1fr;
+  height: 100vh
+}
+body:not(.bare) .app {
+  height: calc(100vh - 40px)
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+  font-size: 18px
+}
+.top .plane {
+  color: var(--accent);
+  font-size: 22px
+}
+.main {
+  display: grid;
+  grid-template-columns: 200px 1fr 340px;
+  min-height: 0
+}
+.nav {
+  border-right: 1px solid var(--line);
+  padding: 10px 8px;
+  font-size: 15px
+}
+.nav div {
+  padding: 10px 12px;
+  margin-bottom: 4px
+}
+.nav .on {
+  background: var(--accent);
+  color: #fff
+}
+.map {
+  position: relative;
+  background: var(--map);
+  overflow: hidden;
+  min-height: 0
+}
+.map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%
+}
+.col {
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  padding: 12px 16px 24px;
+  min-height: 0
+}
+.tabs {
+  display: none
+}
+/* au téléphone (sous 1 000 px, debout) : la carte en haut, le suivi tiré dessous, la barre d'onglets en bas */
+@media (max-width: 999px) and (min-height: 500px) {
+  .app {
+    height: auto;
+    grid-template-rows: 56px auto
+  }
+  body:not(.bare) .app {
+    height: auto
+  }
+  .main {
+    display: block
+  }
+  .nav {
+    display: none
+  }
+  .map {
+    height: 300px
+  }
+  .col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+    padding-bottom: 84px
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 64px;
+    background: #fff;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    text-align: center;
+    align-items: center;
+    color: var(--muted)
+  }
+  .tabs .on {
+    color: var(--accent);
+    font-weight: 700
+  }
+  /* la capture de la page entière : la barre d'onglets à sa place, en bas de la page */
+  body.bare .tabs {
+    position: static
+  }
+  body.bare .col {
+    padding-bottom: 24px
+  }
+}
+/* téléphone couché (844 × 390) : PROPOSITION — la colonne à droite de la carte, comme au grand écran, plus étroite */
+@media (max-width: 999px) and (max-height: 499px) {
+  .app {
+    grid-template-rows: 44px 1fr
+  }
+  .top {
+    font-size: 16px
+  }
+  .main {
+    grid-template-columns: 1fr 320px
+  }
+  .nav {
+    display: none
+  }
+  .col {
+    padding: 8px 12px 16px
+  }
+}
+/* le suivi (l'existant de SOG-0304 et SOG-0048) */
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--touch);
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: 18px;
+  padding: 0 0 6px;
+  text-align: left;
+  color: inherit
+}
+.k {
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 14px 0 2px
+}
+.v {
+  font-size: 20px;
+  font-weight: 600
+}
+.s {
+  color: var(--muted)
+}
+.band {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px
+}
+.band>div {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  min-width: 0
+}
+.band .k {
+  margin: 0;
+  font-size: 12px
+}
+.band .v {
+  font-size: 16px
+}
+.inst {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px
+}
+.inst b {
+  font-weight: 600
+}
+.inst span {
+  white-space: nowrap
+}
+.inst .src {
+  color: var(--muted);
+  font-size: 13px;
+  flex-basis: 100%
+}
+/* les groupes neufs */
+.grp {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line)
+}
+.grp h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600
+}
+.btn {
+  min-height: var(--touch);
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer
+}
+.btn.wide {
+  width: 100%;
+  text-align: left
+}
+.aids {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+.aids li {
+  display: grid;
+  grid-template-columns: 3.4em 1fr auto;
+  gap: 0 10px;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--soft);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums
+}
+.aids li b {
+  font-size: 16px
+}
+.aids li .f {
+  font-weight: 600
+}
+.aids li .g {
+  color: var(--muted);
+  font-size: 14px
+}
+.aids li>span:nth-child(2) {
+  white-space: nowrap
+}
+.aids li .d {
+  text-align: right;
+  white-space: nowrap
+}
+.aids li.ils {
+  background: var(--accent-bg)
+}
+.aids li[aria-pressed="true"] {
+  outline: 2px solid var(--hl);
+  outline-offset: -2px;
+  background: #fff6dc
+}
+.why {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 2px 0 6px
+}
+.find {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  font: inherit;
+  margin-bottom: 8px
+}
+details {
+  border: 1px solid var(--line);
+  margin-bottom: 6px
+}
+summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none
+}
+summary::-webkit-details-marker {
+  display: none
+}
+summary::before {
+  content: "▸";
+  color: var(--muted);
+  width: 1em
+}
+details[open] summary::before {
+  content: "▾"
+}
+summary .n {
+  color: var(--muted);
+  font-weight: 400
+}
+.charts {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px
+}
+.charts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--soft)
+}
+.charts .t {
+  flex: 1 1 12em;
+  min-width: 0
+}
+.charts .acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto
+}
+.charts a,
+.charts button {
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap
+}
+@media (min-width: 1000px) {
+  /* à la souris : des cibles de 32 px, comme les autres listes de la colonne */
+  .aids li,
+  summary,
+  .charts a,
+  .charts button,
+  .btn,
+  .find {
+    min-height: 32px
+  }
+}
+@media (max-height: 499px) {
+  .aids li,
+  summary,
+  .charts a,
+  .charts button,
+  .btn,
+  .find {
+    min-height: 40px
+  }
+}
+</style>
+</head>
+<body>
+<div class="mq" id="mq">
+  <b>Maquette SOG-0843</b>
+  <a href="#depart">Départ</a>
+  <a href="#croisiere">Croisière</a>
+  <a href="#arrivee">Arrivée</a>
+  <span>données inventées ; toucher une aide radio la met en évidence sur la carte</span>
+</div>
+<div class="app">
+  <div class="top"><span class="plane">✈</span> Pilote</div>
+  <div class="main">
+    <nav class="nav"><div>Carburant</div><div class="on">Carte</div><div>Météo</div><div>Compte rendu</div><div>Mes vols</div><div>Site</div></nav>
+    <div class="map"><svg id="map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+    <aside class="col" id="col"></aside>
+  </div>
+</div>
+<div class="tabs"><div>Préparer</div><div class="on">Carte</div><div>Météo</div><div>CR</div><div>Vols</div></div>
+<script>
+'use strict';
+// Les lieux du dessin (coordonnées de la maquette, pas des positions réelles)
+const P = {
+  LFRS: [130, 110],
+  LUGEN: [215, 175],
+  NEPIX: [560, 400],
+  LFML: [880, 600],
+  LFMT: [760, 585],
+  NTS: [150, 170],
+  ANG: [300, 140],
+  RNS: [90, 60],
+  TRO: [520, 360],
+  MEN: [610, 470],
+  AVN: [800, 500],
+  NIM: [700, 560],
+  MRM: [850, 560],
+  ISTR: [870, 610]
+};
+// Les trois phases : la position, le prochain point, les aides proches, le pli ouvert
+const SCENES = {
+  depart: {
+    pos: [160, 135],
+    line: 'LUGEN 6 min → 123°',
+    next: 'LUGEN · 6 min (21 NM)',
+    then: 'ensuite cap 123° vers NEPIX',
+    band: [
+      ['Descente', '74 min', '296 NM'],
+      ['Prévu au point', '06:23Z', '2 410 kg'],
+      ['Sécurité', '3 400 ft', 'tronçon en cours']
+    ],
+    inst: ['Vitesse sol <b>214 kt</b>', 'Badin <b>182 kt</b>', 'Route suivie <b>124°</b>', 'Altitude <b>6 800 ft</b>'],
+    near: [
+      ['NTS', 'VOR-DME', '117.20', '242°', '9 NM'],
+      ['ANG', 'VOR-DME', '113.00', '061°', '24 NM'],
+      ['RNS', 'VOR-DME', '115.50', '332°', '31 NM']
+    ],
+    open: 'dep',
+    touched: null
+  },
+  croisiere: {
+    pos: [430, 315],
+    line: 'NEPIX 19 min → 131°',
+    next: 'NEPIX · 19 min (78 NM)',
+    then: 'ensuite cap 131° vers LFML',
+    band: [
+      ['Descente', '12 min', '48 NM'],
+      ['Prévu au point', '07:02Z', '1 980 kg'],
+      ['Sécurité', '5 200 ft', 'tronçon en cours']
+    ],
+    inst: ['Vitesse sol <b>246 kt</b>', 'Badin <b>201 kt</b>', 'Route suivie <b>131°</b>', 'Altitude <b>FL270</b>'],
+    near: [
+      ['TRO', 'VOR-DME', '116.80', '128°', '14 NM'],
+      ['MEN', 'VOR', '115.30', '141°', '57 NM'],
+      ['NIM', 'VOR-DME', '112.40', '139°', '88 NM']
+    ],
+    open: 'arr',
+    touched: 'TRO'
+  },
+  arrivee: {
+    pos: [790, 545],
+    line: 'LFML 9 min → 310°',
+    next: 'LFML · 9 min (27 NM)',
+    then: 'ILS 31R choisie',
+    band: [
+      ['Descente', 'en descente', 'FL085'],
+      ['Prévu au point', '07:31Z', '1 520 kg'],
+      ['Sécurité', '4 100 ft', 'tronçon en cours']
+    ],
+    inst: ['Vitesse sol <b>188 kt</b>', 'Badin <b>210 kt</b>', 'Route suivie <b>128°</b>', 'Altitude <b>8 500 ft</b>'],
+    near: [
+      ['MRM', 'VOR-DME', '108.80', '104°', '11 NM'],
+      ['AVN', 'VOR-DME', '116.10', '322°', '13 NM'],
+      ['NIM', 'VOR-DME', '112.40', '271°', '19 NM'],
+      ['MEN', 'VOR', '115.30', '298°', '42 NM']
+    ],
+    open: 'arr',
+    touched: 'ISTR'
+  }
+};
+// Les cartes du vol : le titre publié (inventé), « Carte » ; « Superposer » seulement quand la page est calée et que le poste a l'image
+const CHARTS = {
+  dep: ['LFRS', [
+    ['Approche à vue (VAC)', 1],
+    ['Carte d’aérodrome (ADC)', 1],
+    ['Mouvements au sol (GMC)', 0],
+    ['Stationnement (APDC)', 0],
+    ['SID RWY 21 — LUGEN 1A', 1]
+  ]],
+  arr: ['LFML', [
+    ['STAR — NEPIX 2M', 1],
+    ['Approche ILS RWY 31R', 1],
+    ['Carte d’aérodrome (ADC)', 1],
+    ['Stationnement (APDC)', 0]
+  ]],
+  altn: ['LFMT', [
+    ['Approche à vue (VAC)', 1],
+    ['Approche RNP RWY 30L', 0],
+    ['Carte d’aérodrome (ADC)', 1],
+    ['Stationnement (APDC)', 0]
+  ]]
+};
+const FOLD = {
+  dep: 'Départ',
+  arr: 'Arrivée',
+  altn: 'Dégagement'
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+let touched = null;
+
+/** La carte : la route (violet), la position, les aides proches ; celle touchée cernée en ambre, son nom écrit. */
+function drawMap(sc) {
+  const g = [];
+  for (let x = 0; x <= 1000; x += 125) g.push(`<line x1="${x}" y1="0" x2="${x}" y2="700" stroke="var(--grid)"/>`);
+  for (let y = 0; y <= 700; y += 125) g.push(`<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="var(--grid)"/>`);
+  const r = ['LFRS', 'LUGEN', 'NEPIX', 'LFML'].map(k => P[k].join(',')).join(' ');
+  g.push(`<polyline points="${r}" fill="none" stroke="var(--route)" stroke-width="5" stroke-dasharray="18 10"/>`);
+  g.push(`<line x1="${P.LFML[0]}" y1="${P.LFML[1]}" x2="${P.LFMT[0]}" y2="${P.LFMT[1]}" stroke="#666" stroke-width="2" stroke-dasharray="8 6"/>`);
+  for (const k of ['LFRS', 'LUGEN', 'NEPIX', 'LFML', 'LFMT']) {
+    const [x, y] = P[k], c = k === 'LFMT' ? '#555' : 'var(--route)';
+    g.push(`<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="${c}" stroke-width="4"/><text x="${x + 14}" y="${y - 10}" font-size="24" font-weight="700" fill="${c}" paint-order="stroke" stroke="#fff" stroke-width="4">${k}</text>`);
+  }
+  const aids = (sc.near || []).map(a => a[0]).concat(['ISTR']);
+  for (const k of aids) {
+    if (!P[k]) continue;
+    const [x, y] = P[k], on = k === touched;
+    g.push(`<path d="M${x} ${y - 9}L${x + 8} ${y + 6}L${x - 8} ${y + 6}Z" fill="${on ? 'var(--hl)' : '#2b5f8f'}"/>`);
+    if (on) g.push(`<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="var(--hl)" stroke-width="5"/><text x="${x + 32}" y="${y + 8}" font-size="26" font-weight="700" fill="#7a4f00" paint-order="stroke" stroke="#fff" stroke-width="5">${k}</text>`);
+  }
+  const [px, py] = sc.pos;
+  g.push(`<path d="M${px} ${py - 22}L${px + 14} ${py + 14}L${px} ${py + 6}L${px - 14} ${py + 14}Z" fill="#c62828" transform="rotate(125 ${px} ${py})"/>`);
+  document.getElementById('map').innerHTML = g.join('');
+}
+
+/** La colonne : (1) le suivi existant, (2) « Direct vers… », (3) « Aides radio », (4) les cartes du vol. */
+function drawCol(sc) {
+  const band = sc.band.map(([k, a, b]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(a)}</div><div class="s">${esc(b)}</div></div>`).join('');
+  const ils = ['ISTR', 'ILS 31R', '110.30', 'LFML', ''],
+    row = (a, cls = '') => `<li class="${cls}" data-aid="${a[0]}" role="button" tabindex="0" aria-pressed="${a[0] === touched}"><b>${esc(a[0])}</b><span><span class="f">${esc(a[2])}</span> <span class="g">${esc(a[1])}</span></span><span class="d">${esc([a[3], a[4]].filter(Boolean).join(' · '))}</span></li>`;
+  const total = Object.values(CHARTS).reduce((n, [, l]) => n + l.length, 0);
+  const folds = Object.entries(CHARTS).map(([k, [ad, list]]) => `<details${k === sc.open ? ' open' : ''}><summary>${FOLD[k]} <span class="n">${ad} · ${list.length}</span></summary><ul class="charts">${list.map(([t, cal]) => `<li><span class="t">${esc(t)}</span><span class="acts"><a href="#" onclick="return false">Carte</a>${cal ? '<button type="button">Superposer</button>' : ''}</span></li>`).join('')}</ul></details>`).join('');
+  document.getElementById('col').innerHTML = `
+  <button type="button" class="line">${esc(sc.line)} <span aria-hidden="true">▾</span></button>
+  <div class="k">Prochain point</div><div class="v">${esc(sc.next)}</div><div class="s">${esc(sc.then)}</div>
+  <div class="band">${band}</div>
+  <div class="inst">${sc.inst.map(s => `<span>${s}</span>`).join('')}<span class="src">Position : X-Plane · il y a 3 s</span></div>
+  <section class="grp"><button type="button" class="btn wide">Direct vers…</button></section>
+  <section class="grp"><h3>Aides radio</h3><p class="why">Les plus proches de votre position ; toucher une ligne la montre sur la carte.</p>
+    <ul class="aids">${row(ils, 'ils')}${sc.near.map(a => row(a)).join('')}</ul></section>
+  <section class="grp"><h3>Cartes du vol</h3>${total > 7 ? '<input class="find" type="search" placeholder="Chercher dans les cartes du vol" aria-label="Chercher dans les cartes du vol">' : ''}${folds}</section>`;
+}
+
+function show() {
+  const name = (location.hash || '#croisiere').slice(1),
+    sc = SCENES[name] || SCENES.croisiere;
+  touched = sc.touched;
+  for (const a of document.querySelectorAll('.mq a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + name);
+  drawMap(sc);
+  drawCol(sc);
+}
+// toucher une aide : son point en évidence sur la carte ; toucher de nouveau : retiré (un seul geste par ligne)
+document.getElementById('col').addEventListener('click', e => {
+  const li = e.target.closest('[data-aid]');
+  if (!li) return;
+  const sc = SCENES[(location.hash || '#croisiere').slice(1)] || SCENES.croisiere;
+  const was = col.__keep !== undefined ? col.__keep : touched; // le survol ne compte pas comme un toucher
+  touched = was === li.dataset.aid ? null : li.dataset.aid;
+  if (col.__keep !== undefined) col.__keep = touched;
+  drawMap(sc);
+  for (const x of document.querySelectorAll('[data-aid]')) x.setAttribute('aria-pressed', String(x.dataset.aid === touched));
+});
+// à la souris (carte à côté) : le survol d'une ligne met son point en évidence, la sortie le retire
+const col = document.getElementById('col');
+col.addEventListener('mouseover', e => {
+  const li = e.target.closest('[data-aid]');
+  if (!li || !matchMedia('(hover: hover)').matches) return;
+  const sc = SCENES[(location.hash || '#croisiere').slice(1)] || SCENES.croisiere;
+  col.__keep ??= touched;
+  touched = li.dataset.aid;
+  drawMap(sc);
+});
+col.addEventListener('mouseout', e => {
+  const li = e.target.closest('[data-aid]');
+  if (!li || li.contains(e.relatedTarget) || !matchMedia('(hover: hover)').matches) return;
+  const sc = SCENES[(location.hash || '#croisiere').slice(1)] || SCENES.croisiere;
+  touched = col.__keep ?? null;
+  col.__keep = undefined;
+  drawMap(sc);
+});
+addEventListener('hashchange', show);
+if (/[?&]bare\b/.test(location.search)) document.body.classList.add('bare');
+show();
+</script>
+</body>
+</html>

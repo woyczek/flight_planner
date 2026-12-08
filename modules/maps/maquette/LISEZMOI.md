@@ -36,3 +36,32 @@ Invented data (two imaginary aerodromes, LFXA and LFXB); nothing is read or writ
 - **Changing the runway keeps the choices that serve the new one and removes the others** (decision of the ergonomist, 26 Nov): one floating line per removal, « {procedure} ne dessert pas la piste {n} : choix retiré. » (scene `#change`: NORTH 1B serves 27 and 09 and stays, LOC 27 is removed). « Aucune » serves everything and stays.
 - **The inverse way**: choosing a procedure that serves only ONE runway chooses that runway, and the runway's row says so (« Piste 27 · celle de BRAVO 3A », scene `#inverse`); a procedure that serves several leaves the runway to be chosen (scene `#plusieurs`). Removing a chosen procedure goes only through « Aucune » (decision of the ergonomist).
 - **Captures**: `choisir_v3_<scene>_<width>_<tone>.png` — widths 390 and 1280, day and night, for `huit`, `plus`, `piste`, `choisie`, `aucune`, `change`, `inverse`, `plusieurs`.
+
+# Mock-up of the flight tab of the Map, flight started (SOG-0843)
+
+`vol_en_cours.html` (standalone file, invented data on the bench's flight LFRS → LFML, alternate LFMT; nothing read or written, no
+code of the Map). The form is the ergonomist's of 7 Dec (BACKLOG, SOG-0843): four groups in the order of the eye, three reuses, no
+invented block. Scenes by `#depart`, `#croisiere`, `#arrivee`; `?bare` hides the bar of the mock-up.
+
+- **(1) The follow panel as it is** (SOG-0304, `follow.js`: the closed line, NEXT POINT, the band of three boxes), with the
+  instruments line of SOG-0048 under the band (its words: « Vitesse sol », « Badin », « Route suivie », « Altitude », « Position : … »).
+- **(2) « Direct vers… »**: ONE button, which opens the existing panel of SOG-0088 (not drawn here).
+- **(3) « Aides radio »**: the block of SOG-0200: the ILS of the chosen approach first (its aerodrome on the right), then up to five
+  aids nearest to the real position: identifier, frequency, kind, bearing · distance. Touching a row highlights its point on the
+  map (amber ring, its name written) and brings the map to it; touching it again removes it. With the mouse, hovering a row
+  highlights it and leaving removes it. One sentence under the title: « Les plus proches de votre position ; toucher une ligne la
+  montre sur la carte. »
+- **(4) « Cartes du vol »**: one block, three folds « Départ », « Arrivée », « Dégagement » (aerodrome · number of charts), only the
+  fold of the phase open (departure before and during the climb, arrival afterwards). Kinds in the decided order. Each row: the
+  published title, « Carte », and « Superposer » only when the page is set and the workstation has the image (otherwise nothing is
+  drawn, SOG-0568). Search field « Chercher dans les cartes du vol » (the field and word rules of « Mes signalements »,
+  `frame/lib/search_words.js`), drawn only beyond seven charts (here 13).
+- **Layouts**: 390 (the panel pulled under the map, the page scrolls), **844 × 390 (proposal: the column on the right of the map,
+  320 px, as on a wide screen; under 1 000 px the code puts the panel under the map, which leaves no room at 390 px high)**, 1280
+  (the column of 340 px beside the map).
+- **Lots**: L1 = (2) and (3); L2 = the charts of the CHOSEN procedures only (SID, STAR, approach) in the three folds; the mock-up
+  shows the full content of L3 (all the charts of the aerodrome, the search); « Superposer » after AeroDB's lot of the image.
+- **Captures**: `vol_en_cours_<scene>_390.png` (whole page) for `depart`, `croisiere`, `arrivee`; `vol_en_cours_croisiere_844x390.png`
+  and `…_844x390_bas.png` (the column scrolled to the charts); `vol_en_cours_<scene>_1280.png` and `…_1280_bas.png`.
+- **Points left to the ergonomist and the user**: the 844 × 390 layout; the sentence under « Aides radio »; the word of the search
+  field; the count in the head of a fold; the ILS row giving its aerodrome instead of bearing and distance.
