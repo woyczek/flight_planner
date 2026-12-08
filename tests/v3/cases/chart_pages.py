@@ -2031,3 +2031,121 @@ def k1545(c):
             setattr(m, n, v)
         G['_cycle'] = old[-1]
         d.close()
+
+
+def _package(where, cycle, files):
+    """An invented SIA eAIP package (a zip) in `where`, as the disc is laid out: eAIP_<cycle>/FRANCE/AIRAC-<cycle>/html/eAIP/ and eAIP_<cycle>/Atlas-VAC/…; `files` { name under the disc: bytes }."""
+    import zipfile
+    from pathlib import Path
+    p = Path(where) / f'eAIP {cycle}.zip'
+    with zipfile.ZipFile(p, 'w') as z:
+        for n, b in files.items():
+            z.writestr(f'eAIP_{cycle}/{n}', b)
+    return p
+
+
+@case('K1546', "The charts of the SIA eAIP package left in Downloads (ADC, SID, STAR, a non-ILS IAC and the VAC of the atlas) are copied by charts-build into the cycle cache and listed, with ZERO network "
+      "request, nothing copied twice, no half file under a final name after an interrupted copy; « Construire » with every State « à jour » still rebuilds the chart file",
+      'K', tags=('chart-pages', 'procedures', 'eaip-local'), static=True,
+      rule="SOG-0843 (the relay's GO, 9 Dec 2026): « charts-build prenne aussi, dans ce paquet déjà sur le poste, les cartes AD 2 (ADC, SID, STAR, IAC, VAC, GMC, APDC), sans réseau » ; « une copie "
+           "interrompue ne laisse aucun fichier à moitié écrit sous un nom final » ; « un paquet fabriqué qui contient ADC, SID, STAR, VAC et une IAC non ILS, et qui compte zéro appel »")
+def k1546(c):
+    import os
+    import urllib.request
+    from pathlib import Path
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    import eaip_fr_package as E
+    import proc_sia
+    c.eq(E.CHART_NAME.pattern, L.EAIP_NAME.pattern, 'the package copies exactly the names the chart file lists', what='same names')
+    cyc = L.in_force(_today())
+    base = f'FRANCE/AIRAC-{cyc}/html/eAIP/'
+    charts = ['AD_2_LFZK_ADC.pdf', 'AD_2_LFZK_SID_RWY09_RNAV.pdf', 'AD_2_LFZK_STAR_RWY27_RNAV.pdf', 'AD_2_LFZK_IAC_RWY09_RNP.pdf']
+    other = ['AD_2_LFZK_DATA_RWY09_RNAV_CODE.pdf', 'AD_2_LFZZ_ADC.pdf', 'AD_2_LFZK_TEXT_01.pdf']      # not a chart, another aerodrome's name, not a chart kind
+    page = ''.join(f'<a href="Cartes/LFZK/{n}">x</a>' for n in charts + other) + '<a href="Cartes/LFZK/../../x.pdf">h</a>'
+    files = {base + 'FR-menu-fr-FR.html': b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>', base + 'FR-AD-2.LFZK-fr-FR.html': page.encode()}
+    for i, n in enumerate(charts + other):
+        files[base + 'Cartes/LFZK/' + n] = _blank_pdf(1, n)
+    files['Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZK.pdf'] = _blank_pdf(2, 'vac')
+    files['Atlas-VAC/PDF_AIPparSSection/VAC/AD/notes.pdf'] = _blank_pdf(1, 'notes')
+    files[f'FRANCE/AIRAC-{cyc}/x.pdf'] = b'%PDF-1.4 outside'
+    d = Data()
+    calls = []
+    G = RJ.REGISTRY[('proc', 'build')][0].__globals__
+    saved = [(proc_sia, 'fetch'), (proc_sia, 'url_exists'), (RJ, 'download'), (urllib.request, 'urlopen'), (RJ, 'commit_outputs')]
+    old = [getattr(m, n) for m, n in saved] + [G['_cycle'], G['_built_current'], G['_cached_of'], Path.write_bytes]
+    try:
+        proc_sia.fetch = lambda *a, **k: calls.append(('fetch', a)) or b''
+        proc_sia.url_exists = lambda *a, **k: calls.append(('url_exists', a)) or False
+        RJ.download = lambda *a, **k: calls.append(('download', a)) or (404, b'')
+        urllib.request.urlopen = lambda *a, **k: calls.append(('urlopen', a)) or (_ for _ in ()).throw(OSError('no network in this case'))
+        RJ.commit_outputs = lambda ctx, author, paths, message: {'commit': None}
+        dl = Path(d.root) / 'Downloads'
+        dl.mkdir()
+        _package(dl, cyc, files)
+        data = Path(d.root) / 'data'
+        data.mkdir()
+        logs = []
+
+        class Job(_Job):
+            author = 'T'
+
+            def __init__(self, stop=False):
+                super().__init__(stop)
+                self.data = {}
+
+            def log(self, *a):
+                logs.append(' '.join(map(str, a)))
+        ctx = {'data': str(data), 'downloads': lambda: [str(dl)]}
+        res = RJ.REGISTRY[('base', 'charts-build')][0](Job(), {}, ctx)
+        c.eq(calls, [], 'not one network request, from the package to the chart file', what='network')
+        eaip, vac = data / 'local' / 'eaip' / cyc, data / 'local' / 'vac' / cyc
+        got = sorted(os.listdir(eaip)) if eaip.is_dir() else []
+        c.eq((got, sorted(os.listdir(vac)) if vac.is_dir() else []), (sorted(charts), ['AD-2.LFZK.pdf']),
+             'the ADC, the SID, the STAR and the non-ILS IAC in the eAIP cache, the VAC of the atlas in the VAC cache; no coding table, no other name, no hostile path', what='copied')
+        c.ok(all((eaip / n).read_bytes() == files[base + 'Cartes/LFZK/' + n] for n in got), 'bytes', 'each copy is the published file, byte for byte')
+        c.ok(not any(p.name == 'x.pdf' for p in Path(d.root).rglob('x.pdf') if 'Downloads' not in p.parts), 'outside', 'nothing written outside the caches')
+        titles = sorted(e['title'] for e in A.pages(str(data), 'LFZK')['pages']) if res.get('ok') else []
+        c.eq(titles, sorted([n[:-4] for n in charts] + ['AD-2.LFZK', 'AD-2.LFZK']), str(res)[:300], what='listed')
+        c.ok(any(x.startswith(f'paquet eAIP du cycle {cyc} : 5 carte(s) copiée(s)') for x in logs), str(logs[-3:]), 'said in one line of the journal')
+        logs.clear()
+        RJ.REGISTRY[('base', 'charts-build')][0](Job(), {}, ctx)
+        c.ok(any(x.startswith(f'paquet eAIP du cycle {cyc} : 0 carte(s) copiée(s), 5 déjà là') for x in logs), str(logs[-3:]), 'a second build copies nothing again')
+        # an interrupted copy: the second file fails half written
+        data2 = Path(d.root) / 'data2'
+        data2.mkdir()
+        real, seen = old[-1], []
+
+        def half(self, body):
+            seen.append(self.name)
+            if len(seen) == 2:
+                real(self, body[:len(body) // 2])
+                raise OSError('disk full in this case')
+            return real(self, body)
+        Path.write_bytes = half
+        try:
+            E.take_charts(str(data2), [str(dl)], cyc)
+            c.ok(False, 'went through', 'the failing write raises', what='raised')
+        except OSError:
+            pass
+        finally:
+            Path.write_bytes = real
+        left = sorted(p.name for p in (data2 / 'local' / 'eaip' / cyc).iterdir())
+        c.eq((len(seen), [n.endswith('.part') for n in seen], left), (2, [True, True], [seen[0][:-5]]),
+             'written under a temporary name: the complete file kept, the half file neither under its final name nor left behind', what='interrupted')
+        r = E.take_charts(str(data2), [str(dl)], cyc, cancelled=lambda: True)
+        c.eq((r['stopped'], r['copied']), (True, 0), 'stopped by the page between two files', what='stopped')
+        r = E.take_charts(str(data2), [str(dl)], cyc)
+        c.eq((r['copied'], r['unchanged']), (4, 1), 'taken again, the copy goes on where it stopped', what='resumed')
+        # « Construire » with every State « à jour » (built for the cycle in force, nothing to read here) still rebuilds the chart file
+        G['_cycle'] = lambda data: cyc
+        G['_built_current'] = lambda data, states, cycle: {'LF': 3}
+        G['_cached_of'] = lambda data, s, cycle: {'state': 'missing', 'files': 0}
+        logs.clear()
+        res = G['states_build'](Job(), {'states': ['LF']}, ctx)
+        c.eq((res.get('upToDate'), (res.get('charts') or {}).get('ok'), calls), (['LF'], True, []), str(res)[:300], what='up to date')
+    finally:
+        for (m, n), v in zip(saved, old):
+            setattr(m, n, v)
+        G['_cycle'], G['_built_current'], G['_cached_of'], Path.write_bytes = old[-4:]
+        d.close()

@@ -5,6 +5,10 @@ Recognised by its FORM, as the Portugal eAIP is (aero_fetch.eaip_candidates): an
 date of that AIRAC folder; the package taken is the most recent one that is not later than the cycle in force (never a future cycle). An ISO image is not read.
 What is copied: the menu, the AD 2 page of each aerodrome of the menu (or of the aerodromes asked), and only the PDFs proc_sia reads (procedure_files) — never every chart. A file already in the cache is not
 copied again. When the disc holds the VAC atlas (`<disc>/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.<ICAO>.pdf`), the aerodromes it covers are written to vac-index.json in the cycle cache (the VAC itself is not copied).
+The CHARTS of the package (`take_charts`, SOG-0843, the relay's GO of 9 Dec 2026: the user's Downloads may lose the package) are copied by the per-page chart file (base/charts-build), never by the
+procedure readers: the AD 2 charts each AD 2 page cites whose published name says a kind of the closed list (CHART_NAME, the same as aero_chart_local.EAIP_NAME: ADC APDC GMC SID STAR IAC VAC) into
+data/local/eaip/<cycle>/, and the VAC of the atlas (AD-2.<ICAO>.pdf) into data/local/vac/<cycle>/. Same filters, same bounds; a file already there is not copied again; every file is written under a
+temporary name and renamed when complete (an interrupted copy never leaves a half file under a final name).
 The package is an UNTRUSTED input: aerodrome and PDF names come from its pages and go through the same filters as those of the site (icao_list, pdf_names, safe_path); every file read is bounded (PAGE_MAX,
 PDF_MAX, and TOTAL_MAX for all that one taking copies, pages included); in a folder, a link or a file outside the package folder is not read; in a zip, only members whose names are built here are read, after zip_guard. Standard library only."""
 import json
@@ -32,6 +36,8 @@ REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT: a link or a 
 LISTDIR = os.listdir                # every listing of this module goes through it (the cases count them)
 _SEEN = {}                          # the last look: { signature of the launcher's folders: candidates } — one look while nothing changes at their top
 MAX_VAC = 2000
+CHART_NAME = re.compile(r'AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_[A-Za-z0-9.-]+)*\.pdf', re.A)      # = aero_chart_local.EAIP_NAME (K1546)
+MAX_CHARTS = 200                    # charts of one aerodrome copied by take_charts
 DEPTH = 3
 
 
@@ -193,24 +199,38 @@ def _vac_prefix(base):
 
 
 def _write(path, body):
-    tmp = path.with_suffix('.tmp')
-    tmp.write_bytes(body)
-    tmp.replace(path)
+    """Written under a temporary name, renamed when complete: an interrupted copy never leaves a half file under a final name."""
+    tmp = path.with_name(path.name + '.part')
+    try:
+        tmp.write_bytes(body)
+        tmp.replace(path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def _pick(dirs, calendar):
+    """The package taken: the most recent one in force (cycle ≤ `calendar`, never a future cycle); None without one."""
+    found = [c for c in candidates(dirs) if c['cycle'] <= calendar]
+    return max(found, key=lambda c: (c['cycle'], c['mtime'])) if found else None
+
+
+def _source(pick):
+    return _ZipSource(pick['path']) if pick['kind'] == 'zip' else _FolderSource(pick['path'])
 
 
 def take(data, dirs, calendar, icaos=None):
     """Copies the most recent package in force (cycle ≤ `calendar`) into data/local/eaip/<its cycle>/: the menu, the AD 2 pages and the PDFs proc_sia reads, for every aerodrome of the menu or for `icaos` only.
     Returns None without a package in force, else { name (the file or folder name, never a path), cycle, copied, unchanged, bytes, aerodromes, vac }. ValueError if the package cannot be read."""
-    found = [c for c in candidates(dirs) if c['cycle'] <= calendar]
-    if not found:
+    pick = _pick(dirs, calendar)
+    if pick is None:
         return None
-    pick = max(found, key=lambda c: (c['cycle'], c['mtime']))
     cache = Path(data) / 'local' / 'eaip' / pick['cycle']
     cache.mkdir(parents=True, exist_ok=True)
     html = pick['base'] + 'html/eAIP/'
     copied = unchanged = total = 0
     try:
-        with (_ZipSource(pick['path']) if pick['kind'] == 'zip' else _FolderSource(pick['path'])) as src:
+        with _source(pick) as src:
             menu = src.read(html + proc_sia.MENU_NAME, PAGE_MAX)
             if menu is None:
                 raise ValueError('no-menu')
@@ -264,3 +284,66 @@ def take(data, dirs, calendar, icaos=None):
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # a damaged zip (bad deflate data), deflate64 (Windows' Explorer) or an encrypted one: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
     return {'name': pick['name'], 'cycle': pick['cycle'], 'copied': copied, 'unchanged': unchanged, 'bytes': total, 'aerodromes': done, 'vac': len(vac)}
+
+
+def take_charts(data, dirs, calendar, cancelled=None, progress=None):
+    """Copies the CHARTS of the package in force (the one `take` picks) for the per-page chart file: for every aerodrome of the menu, the AD 2 charts its page cites whose name is a CHART_NAME of
+    that aerodrome (at most MAX_CHARTS) into data/local/eaip/<cycle>/, and the VAC of the atlas into data/local/vac/<cycle>/. Nothing asked on the network; a file already there is not copied again.
+    Stops between two files when `cancelled()`; `progress(done, total)` after each aerodrome. Returns None without a package in force, else { name (never a path), cycle, copied, unchanged, bytes,
+    stopped }. ValueError if the package cannot be read or exceeds TOTAL_MAX."""
+    pick = _pick(dirs, calendar)
+    if pick is None:
+        return None
+    stop = cancelled or (lambda: False)
+    eaip = Path(data) / 'local' / 'eaip' / pick['cycle']
+    vac = Path(data) / 'local' / 'vac' / pick['cycle']
+    html = pick['base'] + 'html/eAIP/'
+    n = {'copied': 0, 'unchanged': 0, 'bytes': 0}
+
+    def put(src, folder, name, member):
+        target = safe_path(folder, name)
+        if target.is_file():
+            n['unchanged'] += 1
+            return
+        body = src.read(member, PDF_MAX)
+        if body is None:
+            return
+        n['bytes'] += len(body)
+        if n['bytes'] > TOTAL_MAX:
+            raise ValueError('too-large')
+        folder.mkdir(parents=True, exist_ok=True)
+        _write(target, body)
+        n['copied'] += 1
+    stopped = False
+    try:
+        with _source(pick) as src:
+            menu = src.read(html + proc_sia.MENU_NAME, PAGE_MAX)
+            if menu is None:
+                raise ValueError('no-menu')
+            codes = proc_sia.icao_list(menu.decode('utf-8', 'replace'))[:MAX_AERODROMES]
+            for i, icao in enumerate(codes):
+                if stop():
+                    stopped = True
+                    break
+                page = src.read(html + proc_sia.page_name(icao), PAGE_MAX)
+                if page is not None:
+                    names = [x for x in proc_sia.pdf_names(icao, page.decode('utf-8', 'replace')) if (m := CHART_NAME.fullmatch(x)) and m.group(1) == icao][:MAX_CHARTS]
+                    for name in names:
+                        if stop():
+                            stopped = True
+                            break
+                        put(src, eaip, name, f'{html}Cartes/{icao}/{name}')
+                if stopped:
+                    break
+                if progress:
+                    progress(i + 1, len(codes))
+            prefix = _vac_prefix(pick['base'])
+            if prefix and not stopped:
+                for name in [x for x in src.names(prefix) if VAC_NAME.fullmatch(x)]:
+                    if stop():
+                        stopped = True
+                        break
+                    put(src, vac, name, prefix + name)
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # as in take: said as unreadable
+        raise ValueError(f'unreadable: {type(e).__name__}') from None
+    return {'name': pick['name'], 'cycle': pick['cycle'], **n, 'stopped': stopped}

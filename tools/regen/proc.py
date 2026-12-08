@@ -752,7 +752,7 @@ def states_build(job, args, ctx):
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
-    if built and not job.cancelled():
+    if (built or res.get('upToDate')) and not job.cancelled():      # « à jour » too: the charts of the workstation may have come since (the eAIP package, SOG-0843)
         res['charts'] = _charts_after(job, ctx)
     return res
 
