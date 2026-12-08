@@ -7481,21 +7481,6 @@
  ],
  "decisions": [
   {
-   "id": "Q-0345",
-   "fiche": "SOG-0843",
-   "app": "pilote",
-   "question": "Carte, vol démarré : la maquette de l'onglet du vol (cartes du vol, « Superposer », aides radio) te convient-elle ?",
-   "context": "Maquette sur données inventées (LFRS vers LFML, dégagement LFMT), relue par l'ergonome. La carte posée, à 50 % et calée sur ses coins, une pastille avec son titre et « × », « Retirer » sur sa ligne : http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_pose_390.png et http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_pose_1280.png ; la même, périmée : http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_perime_390.png. L'onglet en arrivée, départ et croisière : http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_arrivee_390.png, http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_depart_390.png, http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_croisiere_390.png ; à 1280 : http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_arrivee_1280.png ; téléphone couché : http://127.0.0.1:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_croisiere_844x390.png. Ordre : prochain point, « Direct vers… », Cartes du vol (Départ, Arrivée, Dégagement, le pli de la phase ouvert), Aides radio. « Superposer » n'apparaît que sur une page calée ; une seule carte posée à la fois. Calendrier visé : les cartes rangées dans l'onglet d'abord, « Superposer » jeudi soir. Ces liens s'ouvrent sur le poste seulement ; au téléphone, les huit captures sont dans la session de l'ergonome, et elles rejoignent le dépôt (modules/maps/maquette/) ce soir.",
-   "options": [
-    "Oui, on la code",
-    "Oui, avec une retouche (dis laquelle)",
-    "Non, à reprendre (dis pourquoi)"
-   ],
-   "since": "2026-12-08",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
