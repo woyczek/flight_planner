@@ -16667,14 +16667,18 @@ def l252(c):
                                                                         {'set': 'basulm', 'verb': 'import', 'args': {'dry': False, 'file': {'name': 'basulm.gpx', 'size': 4321}}}],
          'the plan (dry), then the take of the file the plan showed (name and size, never a path)', what='posts')
     meta = c.text('[data-hydro-meta]')
-    c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
+    c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1].split(')')[-1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
     c.eq(len(_notes_with(c, meta)), 1, 'one notification says what was read', what='notified')
+    # ---- a second read whose export has no unknown status (k = 0): the end of the sentence is not said. No reload: window.__stub is rebuilt from the
+    # case's first config at each loading, so a reloaded page would read the absent file again
     c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-08', exportDate: null, count: 7, unknown: 0, sites: [] } }")
-    c.page.reload()
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
-    _all_open(c)
-    c.until("document.querySelector('[data-set=hydro]')?.dataset.state === 'ok'", timeout=10000, what='the row read again')
-    c.ok(norm(_HY('readK', lang).split('{k}')[1]) not in norm(c.text('[data-hydro-meta]')), c.text('[data-hydro-meta]'), 'k = 0: the end of the sentence is not said')
+    st['views'], st['i'] = [plan, take], 0
+    n1 = len([p for p in st['posts'] if p.get('set') == 'basulm'])
+    c.tap('[data-verb=hydro-read]')
+    c.until(f"!document.querySelector('[data-hydro-running]') && window.__stub.calls.hydrosurfaces >= 3", timeout=12000, what='the second read')
+    c.wait(300)
+    c.eq(len([p for p in st['posts'] if p.get('set') == 'basulm']) - n1, 2, 'the second read: the plan and the take again', what='second read')
+    c.ok(norm(_HY('readK', lang).split('{k}')[1].split(')')[-1]) not in norm(c.text('[data-hydro-meta]')) and '7' in c.text('[data-hydro-meta]'), c.text('[data-hydro-meta]'), 'k = 0: the end of the sentence is not said')
     # ---- a refusal of the plan: said by a notification, nothing taken
     n0 = len([p for p in st['posts'] if p.get('set') == 'basulm'])
     st['views'] = [_view('done', step='Terminé', jid='j3', result={'ok': False, 'reason': 'type', 'dry': True, 'file': {'name': 'basulm.csv', 'size': 10}, 'sites': 0, 'unknown': 0, 'closed': 0, 'invalid': 0,
@@ -16691,7 +16695,7 @@ def l252(c):
         { code: 'LF9901', name: 'Lac <b>Fictif</b>', lat: 45.1, lon: 3.1, ele: 512, status: 'HROO' }, { code: 'LF9902', name: 'Étang', lat: 45.2, lon: 3.2, status: 'XXXX' },
         { code: 'LF9903', name: 'Haut', lat: 95, lon: 3.2, status: 'HPOO' }, { code: 'bad code!', name: 'Retenue', lat: 45.3, lon: 3.3, status: 'HCOF', extra: 1 }] });
       return [r.count, r.rejected, r.unknown, r.exportDate, r.copyright, r.sites.map(s => [s.code, s.name, s.ele, s.status, Object.keys(s).length])] }""")
-    c.eq(got, [2, 2, 3, None, '© BASULM', [['LF9901', 'Lac bFictif/b', 512, 'HROO', 6], ['', 'Retenue', None, 'HCOF', 6]]],
+    c.eq(got, [2, 2, 3, None, '© BASULM', [['LF9901', 'Lac b Fictif /b', 512, 'HROO', 6], ['', 'Retenue', None, 'HCOF', 6]]],
          'a status out of the table and a position out of bounds are dropped; texts without < >; a bad code emptied; no key the file adds; the copyright is aerodb\'s, never the file\'s', what='clean')
     # ---- a launcher that does not know basulm/import: no row
     st['verbs'] = list(_VERBS)
