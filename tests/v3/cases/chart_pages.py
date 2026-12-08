@@ -1133,3 +1133,145 @@ def k1453(c):
         c.eq((res['native'], res['pages'], res['counts']), ({}, {}, [('native', 'native-unreadable', 1)]), 'a PDF the library cannot read is unreadable: no record, no page count, the build goes on', what='junk')
     finally:
         d.close()
+
+
+# ------------------------------------------------------------------------------------------------ the reader of AeroDB (end of lot 2): frame/aerodb/chart_pages.js
+def _cp_run(c, body):
+    """Runs `body` (JS, it returns a JSON-able value) with window.AeroDBChartPages loaded in node exactly as the page loads it (one script, no module): the printed JSON value."""
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    path = ROOT / 'frame' / 'aerodb' / 'chart_pages.js'
+    c.ok(path.is_file(), str(path), 'frame/aerodb/chart_pages.js exists (the reader of AeroDB)', what='file')
+    script = ("const fs=require('fs'),vm=require('vm');const ctx={setTimeout,Promise,console};ctx.window=ctx;vm.createContext(ctx);"
+              "vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),ctx,{filename:'chart_pages.js'});const CP=ctx.AeroDBChartPages;"
+              "(async()=>{const out=await (async()=>{" + body + "})();process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(path)], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the script runs in node', what='node')
+    return json.loads(out.stdout)
+
+
+_CP_PAGE = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFPG', 'genres': ['IAC'], 'title': 'ILS Z RWY 27R - LGL5A', 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current',
+            'georef': {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}}
+
+
+@case('K1500', 'The reader of AeroDB reads the answer of base/charts as the file is read: a closed entry, one invalid entry refuses the whole answer, `busy` is never « no chart »',
+      'K', static=True,
+      rule='SOG-0843 end of lot 2 (the relay, 8 Dec 2026: « busy n\'est jamais lu comme aucune carte ; aucune écriture ») and SPEC § 5 septies (the same validation as tools/aero_charts.py check_entry)')
+def k1500(c):
+    good = dict(_CP_PAGE)
+    bad = {
+        'unknown field': {**good, 'procedures': []},
+        'corners': {**good, 'georef': {**good['georef'], 'corners': [[0, 0]] * 4}},
+        'upper-case sha': {**good, 'sha256': 'A' * 64},
+        'short sha': {**good, 'sha256': 'a' * 63},
+        'page 0': {**good, 'page': 0},
+        'page 2001': {**good, 'page': 2001},
+        'boolean page': {**good, 'page': True},
+        'float page': {**good, 'page': 1.5},
+        'genre PDC': {**good, 'genres': ['PDC']},
+        'OTHER mixed': {**good, 'genres': ['IAC', 'OTHER']},
+        'genres out of order': {**good, 'genres': ['IAC', 'SID']},
+        'origin unknown': {**good, 'georef': {'origin': 'guess', 'method': 'manual-references', 'datum': 'WGS84'}},
+        'method of another origin': {**good, 'georef': {'origin': 'manual', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}},
+        'residual without unit': {**good, 'georef': {**good['georef'], 'residual': 1}},
+        'residual 1001': {**good, 'georef': {**good['georef'], 'residual': 1001, 'unit': 'pt'}},
+        'title 201': {**good, 'title': 'x' * 201},
+        'bidi title': {**good, 'title': 'ILS‮27'},
+        'other aerodrome': {**good, 'aerodrome': 'LFPO'},
+        'state unknown': {**good, 'state': 'old'},
+        'bad runway': {**good, 'runway': '37'},
+    }
+    body = ("const good=" + json.dumps(good) + ",bad=" + json.dumps(bad) + ";const ok=(pages)=>({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages});"
+            "return {good:CP.accept(ok([good,{...good,page:2,georef:null,state:'stale'}]),'LFPG'),"
+            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.accept(ok([good,e]),'LFPG')])),"
+            "dup:CP.accept(ok([good,good]),'LFPG'),busy:CP.accept({ok:false,reason:'busy'},'LFPG'),absent:CP.accept({ok:true,present:false},'LFPG'),"
+            "cancelled:CP.accept({ok:false,cancelled:true},'LFPG'),refusedFile:CP.accept({ok:true,present:false,refused:'bad-shape'},'LFPG'),"
+            "badIcao:CP.accept({ok:false,reason:'bad-icao'},'LFPG'),garbage:CP.accept('x','LFPG'),noBuilt:CP.accept({ok:true,present:true,pages:[]},'LFPG'),"
+            "many:CP.accept(ok(Array.from({length:501},(_, i)=>({...good,page:i+1}))),'LFPG').state};")
+    r = _cp_run(c, body)
+    c.eq((r['good']['state'], len(r['good']['pages']), r['good']['pages'][1]['georef']), ('ok', 2, None), 'a valid answer is read, a page without calage keeps georef null', what='good')
+    c.eq(r['good']['pages'][0], good, 'an entry is read field for field, nothing added', what='entry')
+    c.eq({k: v for k, v in r['bad'].items() if v != {'state': 'refused', 'reason': 'bad-entry'}}, {}, 'each invalid entry refuses the whole answer (no page is kept)', what='refused')
+    c.eq(r['dup'], {'state': 'refused', 'reason': 'bad-entry'}, 'a (sha256, page) listed twice refuses the answer', what='duplicate')
+    c.eq(r['busy'], {'state': 'busy'}, 'busy is busy: no `pages`, never read as « no chart »', what='busy')
+    c.eq((r['absent'], r['refusedFile']), ({'state': 'absent'}, {'state': 'absent'}), 'no file (or a refused file) is « absent »', what='absent')
+    c.eq((r['cancelled'], r['garbage']), ({'state': 'unavailable'}, {'state': 'unavailable'}), 'a cancelled read or a reply that is not one: unavailable', what='unavailable')
+    c.eq((r['badIcao'], r['noBuilt'], r['many']), ({'state': 'refused', 'reason': 'bad-icao'}, {'state': 'refused', 'reason': 'bad-shape'}, 'refused'),
+         'a refusal of the verb is said with its code; an answer without `built` or over 500 entries is refused', what='shape')
+
+
+@case('K1501', 'The link of a page with a procedure, by two read facts only: the PDF named by its sha256 (all its pages), the printed name read whole in the title; both listed, never chosen',
+      'K', static=True,
+      rule='SPEC § 5 septies (the relay, 7 Dec 2026, option (a)): case-sensitive, bounded by non-alphanumerics, three characters or more, not a generic word; no distance, no word subset')
+def k1501(c):
+    body = ("const n=CP.nameIn;return {names:{whole:n('LGL5A','ILS Z RWY 27R - LGL5A'),start:n('LGL5A','LGL5A arrival'),inWord:n('LGL5A','XLGL5A'),"
+            "suffix:n('LGL5A','LGL5AB'),accent:n('ABC','éABC'),lower:n('LGL5A','lgl5a'),short:n('AB','AB 12'),generic:n('ILS','ILS Z RWY 27R'),"
+            "generic2:n('RNAV','RNAV 27'),space:n('ILS Z RWY 27R','APPROACH ILS Z RWY 27R (CAT I)'),subset:n('ILS Z RWY 27R','ILS RWY 27R'),"
+            "empty:n('', 'x'),notStr:n(5,'5 5 5')},"
+            "link:(()=>{const P=(page,sha,title,georef,state='current')=>({sha256:sha.repeat(64),page,aerodrome:'LFPG',genres:['IAC'],title,titleFrom:'page',genreFrom:'review',state,georef});"
+            "const G={origin:'native',method:'four-corner-geographic-affine',datum:'WGS84'};"
+            "const read={state:'ok',built:'2026-12-08T10:00:00Z',pages:[P(1,'a','ILS Z RWY 27R',G),P(2,'a','ILS Z RWY 27R continued',null),P(1,'b','LGL5A',null),P(1,'c','STAR LGL5A',G)]};"
+            "const procs=[{id:'LFPG.APP.ILSZ27R.RW27R',name:'ILS Z RWY 27R',source:{sha256:'a'.repeat(64)}},{id:'LFPG.STAR.LGL5A.RWALL',name:'LGL5A'},"
+            "{id:'LFPG.STAR.LGL5A.RWALL',name:'LGL5A',source:{sha256:'b'.repeat(64)}},{id:'LFPG.SID.RNAV.RWALL',name:'RNAV',source:{sha256:'A'.repeat(64)}},{id:'LFPG.SID.ZZZ1A.RWALL',name:'ZZZ1A'}];"
+            "return CP.link(read,procs);})()};")
+    r = _cp_run(c, body)
+    c.eq(r['names'], {'whole': True, 'start': True, 'inWord': False, 'suffix': False, 'accent': False, 'lower': False, 'short': False, 'generic': False, 'generic2': False,
+                      'space': True, 'subset': False, 'empty': False, 'notStr': False},
+         'the name is read WHOLE, case-sensitive, bounded by what is neither letter nor digit, three characters or more, never a generic word, no subset of words', what='names')
+    lk = r['link']
+    c.eq({k: v['pages'] for k, v in lk['procedures'].items()},
+         {'LFPG.APP.ILSZ27R.RW27R': [{'sha256': 'a' * 64, 'page': 1, 'by': ['pdf', 'name']}, {'sha256': 'a' * 64, 'page': 2, 'by': ['pdf', 'name']}],
+          'LFPG.STAR.LGL5A.RWALL': [{'sha256': 'b' * 64, 'page': 1, 'by': ['name']}, {'sha256': 'c' * 64, 'page': 1, 'by': ['name']}]},
+         'a procedure naming a PDF by its sha256 takes ALL its pages; a name read whole links too; both facts are listed; an id is linked once (the first record); an upper-case sha or a generic name links nothing',
+         what='by procedure')
+    c.eq([[p['sha256'][0], p['page'], p['procedures']] for p in lk['pages']],
+         [['a', 1, [{'id': 'LFPG.APP.ILSZ27R.RW27R', 'by': ['pdf', 'name']}]], ['a', 2, [{'id': 'LFPG.APP.ILSZ27R.RW27R', 'by': ['pdf', 'name']}]],
+          ['b', 1, [{'id': 'LFPG.STAR.LGL5A.RWALL', 'by': ['name']}]], ['c', 1, [{'id': 'LFPG.STAR.LGL5A.RWALL', 'by': ['name']}]]],
+         'each page lists the procedures it is linked to', what='by page')
+    c.eq((lk['state'], lk['built']), ('ok', '2026-12-08T10:00:00Z'), 'the answer keeps its state and its build date', what='state')
+
+
+@case('K1502', '« Superposer » only when exactly ONE calibrated current page (any of the three origins) is linked to the procedure: none or two give nothing, a stale page never counts',
+      'K', static=True, rule='SPEC § 5 septies (the relay, 7 Dec 2026): the screen offers « Superposer » only for one calibrated current page; the reader never chooses between two')
+def k1502(c):
+    body = ("const G=o=>({origin:o,method:{native:'four-corner-geographic-affine',manual:'manual-references',automatic:'automatic_graticule_fit'}[o],datum:'WGS84'});"
+            "const P=(page,georef,state='current')=>({sha256:'d'.repeat(64),page,state,georef});const o=CP.overlay;"
+            "return {one:o([P(1,G('automatic')),P(2,null)]),none:o([P(1,null),P(2,null)]),two:o([P(1,G('native')),P(2,G('manual'))]),"
+            "stale:o([P(1,G('manual'),'stale'),P(2,G('native'))]),staleOnly:o([P(1,G('manual'),'stale')]),empty:o([])};")
+    r = _cp_run(c, body)
+    c.eq(r, {'one': {'sha256': 'd' * 64, 'page': 1, 'origin': 'automatic'}, 'none': None, 'two': None, 'stale': {'sha256': 'd' * 64, 'page': 2, 'origin': 'native'},
+             'staleOnly': None, 'empty': None},
+         'the page to lay over is the ONLY calibrated current page; its origin is given (the screen says « calage automatique, à vérifier » for automatic)', what='rule')
+
+
+@case('K1503', 'AeroDB reads base/charts on the workstation only, retries `busy` then says busy, writes nothing; the reader asks exactly { set: base, verb: charts, args: { action: page, icao } }',
+      'K', static=True, rule='SOG-0843 end of lot 2 (the relay, 8 Dec 2026): busy is never « no chart »; no write; the verb is the read-only verb of tools/regen/base_charts.py')
+def k1503(c):
+    body = ("const P={sha256:'e'.repeat(64),page:1,aerodrome:'EGLL',genres:['SID'],title:'BPK7G',titleFrom:'page',genreFrom:'review',state:'current',georef:null};"
+            "const run=async(answers)=>{const asked=[],waits=[];let i=0;const job=async b=>{asked.push(b);const a=answers[Math.min(i++,answers.length-1)];if(a==='throw')throw new Error('x');return a};"
+            "const r=await CP.read(job,'EGLL',{wait:async ms=>{waits.push(ms)}});return {r,asked:asked.length,body:asked[0]||null,waits}};"
+            "const busy={ok:false,reason:'busy'},ok={ok:true,present:true,built:'2026-12-08T10:00:00Z',pages:[P]};"
+            "return {late:await run([busy,busy,ok]),always:await run([busy]),thrown:await run(['throw']),"
+            "badIcao:await (async()=>{let n=0;const r=await CP.read(async()=>{n++},'egll');return {r,n}})()};")
+    r = _cp_run(c, body)
+    c.eq((r['late']['r']['state'], r['late']['asked'], r['late']['waits']), ('ok', 3, [250, 500]), 'busy twice, then the pages: asked three times, waiting 250 then 500 ms', what='retry')
+    c.eq(r['late']['body'], {'set': 'base', 'verb': 'charts', 'args': {'action': 'page', 'icao': 'EGLL'}}, 'the request is exactly the read-only verb base/charts for one aerodrome', what='body')
+    c.eq((r['always']['r'], r['always']['asked'], r['always']['waits']), ({'state': 'busy'}, 4, [250, 500, 1000]), 'always busy: four tries, then « busy » with no pages', what='busy')
+    c.eq((r['thrown']['r'], r['badIcao']), ({'state': 'unavailable'}, {'r': {'state': 'refused', 'reason': 'bad-icao'}, 'n': 0}),
+         'a launcher that fails is « unavailable »; a bad code asks nothing', what='errors')
+    src = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
+    code = re.sub(r'/\*.*?\*/|//[^\n]*', '', src, flags=re.S)
+    c.eq([w for w in ('fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'document', 'charts-build', 'importScripts') if w in code], [],
+         'the reader has no network, no storage, no DOM and never names the build verb', what='writes nothing')
+    adb = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    i = adb.find('async chartPages(icao)')
+    block = adb[i:adb.find('\n      },', i)] if i >= 0 else ''
+    c.ok(i >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in block and "launcher.job('regen/job', body)" in block and 'launcher.info().lan' in block
+         and "state: 'paired'" in block and "state: 'no-launcher'" in block and 'CP.link(r, await api.procedures(k)' in block, block[:300],
+         'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')

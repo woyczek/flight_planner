@@ -246,6 +246,23 @@ than `COMPAT` would be ignored; this one is not.
   A record with `local: true` comes from the workstation's X-Plane: label it « X-Plane, local » (four languages), never
   copy it into the flight's files or a shared document; keep its identifier only.
 
+### The chart pages of an aerodrome: `chartPages(icao)` (SOG-0843, end of lot 2, 8 Dec 2026) — for the Map (lots 3 and 4)
+
+`await AeroDB.chartPages('LFPG')` reads, on THIS workstation only, the per-page chart file that the launcher built (SPEC § 5 septies) and links it with the
+aerodrome's procedures. Read the `state` first:
+
+- `ok`: `{ built, pages, procedures }`. A page is `{ sha256, page, aerodrome, genres, title, titleFrom, genreFrom, state, georef, runway?, procedures: [{ id, by }] }`;
+  `procedures[id]` is `{ pages: [{ sha256, page, by }], overlay }`. Offer « Superposer » for a procedure only when `overlay` is not `null` (its ONLY current
+  calibrated page); with `overlay.origin === 'automatic'` the badge says « calage automatique, à vérifier » (the screen's words, four languages, `K.t`).
+- `busy`: the launcher is reading the file for another request and AeroDB has already asked four times. **This is not « no chart »**: keep « Carte »
+  as it is, say nothing or « en cours », and ask again later.
+- `absent` (no file yet: « Construire les cartes » in the Données module builds it), `unavailable`, `refused` (`reason` is a code), `no-launcher`, `paired`:
+  no « Superposer »; nothing to show the pilot beyond what the Map already shows.
+
+Nothing is kept between two calls and nothing is written; no image, no corner and no URL are in the answer (lot 3 brings the image and its corners together).
+`by` says why a page is linked (`pdf`: the record names the PDF by its sha256; `name`: its printed name is read whole in the title); both are listed,
+never chosen. Cases K1500 to K1503.
+
 ### Coverage of the procedures (§ 10.22 of the specification) — what aerodb gives the Map and the Données module
 
 The Map's « Procédures » layer colours aerodrome pins by what this device can give; the Données module shows the same three colours per State.
