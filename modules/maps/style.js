@@ -22,7 +22,9 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-a{flex:1 1 auto;min-width:0}
 [data-module="maps"] .mp-fl-gps{flex:none;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)}
 [data-module="maps"] .mp-fl-ch{flex:none;color:var(--sog-muted);font-size:14px}
-[data-module="maps"] .mp-follow{max-height:50%;min-height:0}
+/* SOG-0363 : déplié au téléphone, le suivi laisse à la carte la moitié de la hauteur utile du module (D239) : la moitié de la zone de la carte, moins la demi-poignée du volet replié
+   qui est hors de cette zone (SOG-0843 L1 : « Direct vers… » et « Aides radio » l'allongent assez pour atteindre ce plafond ; il défile dedans) */
+[data-module="maps"] .mp-follow{max-height:calc(50% - 28px);min-height:0}
 [data-module="maps"] .mp-fl-full{padding:0 14px 12px;overflow:auto;min-height:0;flex:1 1 auto}
 [data-module="maps"] .mp-fl-sec{border-top:1px solid var(--sog-border);padding:9px 0}
 [data-module="maps"] .mp-fl-k{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}

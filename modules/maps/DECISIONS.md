@@ -3809,3 +3809,4 @@ Case D366 (1280; invented):
 - **Mouse and finger**: the hover acts only for a mouse (`pointerType`), a touched aid stays until the second touch (the hover does not move it); after the second click the
   mouse still on the row lights it again, as any hover. The amber of the row and of the ring is the mock-up's (#e8a100); the route point keeps its accent ring.
 - Kept for L2: « Cartes du vol » between the two groups, and the 844 × 390 criterion (the column on the right) in this SPEC with its case.
+- **The follow-up stays within half on a phone** (D239): the two groups make the unfolded panel taller than the half of the useful height (the map had 254 px of 553). Its `max-height` was 50 % of the map area, but the folded sheet's half-handle lies outside that area: it is now `calc(50% - 28px)`, and the panel scrolls inside.
