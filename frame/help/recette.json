@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-07",
+  "at": "2026-12-08",
   "tests": 525,
   "verdicts": 315
  },
@@ -7481,6 +7481,21 @@
  ],
  "decisions": [
   {
+   "id": "Q-0345",
+   "fiche": "SOG-0843",
+   "app": "pilote",
+   "question": "Carte, vol démarré : la maquette de l'onglet du vol (cartes du vol, « Superposer », aides radio) te convient-elle ?",
+   "context": "Maquette sur données inventées (LFRS vers LFML, dégagement LFMT), relue par l'ergonome. La carte posée, à 50 % et calée sur ses coins, une pastille avec son titre et « × », « Retirer » sur sa ligne : http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_pose_390.png et http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_pose_1280.png ; la même, périmée : http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_perime_390.png. L'onglet en arrivée, départ et croisière : http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_arrivee_390.png, http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_depart_390.png, http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_croisiere_390.png ; à 1280 : http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_arrivee_1280.png ; téléphone couché : http://localhost:8000/organisation/captures_maquette_vol_en_cours/vol_en_cours_croisiere_844x390.png. Ordre : prochain point, « Direct vers… », Cartes du vol (Départ, Arrivée, Dégagement, le pli de la phase ouvert), Aides radio. « Superposer » n'apparaît que sur une page calée ; une seule carte posée à la fois. Calendrier visé : les cartes rangées dans l'onglet d'abord, « Superposer » jeudi soir.",
+   "options": [
+    "Oui, on la code",
+    "Oui, avec une retouche (dis laquelle)",
+    "Non, à reprendre (dis pourquoi)"
+   ],
+   "since": "2026-12-08",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
@@ -8212,23 +8227,7 @@
    "blocks": "Aucun écran (le lecteur n'a pas d'appelant) ; tout futur appelant qui afficherait des contours le long d'une frontière.",
    "choice": 1,
    "text": "",
-   "at": "2026-12-07T14:01:18Z"
-  },
-  {
-   "id": "Q-0343",
-   "file": "tools/source_atlas.py",
-   "question": "Ton atlas (ebca10995) : export() crée linked-json/ dans la sortie avant de le contrôler, et is_symlink ne voit pas une jonction Windows ; une jonction linked-json/ déjà posée dans --out redirigerait les écritures ailleurs.",
-   "closes": "Un commit fix où 'linked-json' est dans les noms vérifiés par private_output, ou confined() est appelé avant le mkdir d'export, avec un cas sur une jonction inventée.",
-   "state": "todo",
-   "blocks": "Rien : remarque non bloquante."
-  },
-  {
-   "id": "Q-0344",
-   "file": "tools/source-atlas/README.md",
-   "question": "Ton atlas (ebca10995) accepte désormais une sortie privée hors dépôt ; le README ne dit pas que catalogue.json contient les noms et chemins de tes originaux privés, ce qui compte si la sortie est dans un dossier synchronisé.",
-   "closes": "Un commit fix où le README de l'atlas le dit en une phrase, à l'endroit où il décrit --out.",
-   "state": "todo",
-   "blocks": "Rien : remarque non bloquante."
+   "at": "2026-12-08T06:03:22Z"
   }
  ],
  "paths": {
