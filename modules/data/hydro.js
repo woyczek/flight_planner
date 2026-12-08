@@ -11,6 +11,9 @@ import {
   greyReasonHtml
 } from './busy.js';
 import {
+  fold
+} from '../../frame/lib/fold.js'; // le pli de la suite (SOG-0719) : jamais un pli écrit à la main
+import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne bouge ni le défilement ni la frappe
 import {
@@ -98,16 +101,25 @@ export function hydroRowHtml() {
     ok = !!(st?.ok && st.readAt),
     gate = hydroGate(),
     pill = `<span class="f-badge"${kind(ok ? 'ok' : '')} data-pill>${esc(tt(ok ? TX.hydro.pill.ok : TX.hydro.pill.none))}</span>`;
-  return `<details class="f-card" data-set="hydro" data-status="used" data-phase="${esc(S.hydro.phase || '')}" data-state="${ok ? 'ok' : 'none'}"${S.hydro.phase ? ' open' : ''}>
-    <summary><span class="d-sum"><b>${esc(tt(TX.hydro.name))}</b><span class="f-muted" data-hydro-meta>${esc(stateText(st))}</span></span>${pill}</summary>
-    <p class="f-muted" data-hydro-sub>${esc(tt(TX.hydro.sub))}</p>
+  return fold({
+    cls: 'f-card',
+    attrs: {
+      'data-set': 'hydro',
+      'data-status': 'used',
+      'data-phase': S.hydro.phase || '',
+      'data-state': ok ? 'ok' : 'none'
+    },
+    open: !!S.hydro.phase,
+    head: `<span class="d-sum"><b>${esc(tt(TX.hydro.name))}</b><span class="f-muted" data-hydro-meta>${esc(stateText(st))}</span></span>${pill}`,
+    body: `<p class="f-muted" data-hydro-sub>${esc(tt(TX.hydro.sub))}</p>
     <p class="f-muted" data-hydro-licence>${esc(tt(TX.hydro.licence))} <span data-hydro-source>${esc(tt(TX.hydro.source))}</span></p>
     <p data-hydro-how>${esc(tt(TX.hydro.how))}</p>
     <p><a class="f-btn" data-hydro-open href="${esc(BASULM_URL)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.hydro.open))}</a>
       <button type="button" data-verb="hydro-read"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.hydro.read))}</button></p>
     ${gate.reason && !S.hydro.phase ? `<p class="f-muted" data-reason="${gate.reason}">${greyReasonHtml(gate.reason)}</p>` : ''}
     ${S.hydro.phase === 'running' ? `<div data-hydro-running><span>${esc(S.hydro.step || tt(TX.hydro.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : ''}
-    <p class="f-warn" data-hydro-remind>${esc(tt(TX.hydro.remind))}</p></details>`;
+    <p class="f-warn" data-hydro-remind>${esc(tt(TX.hydro.remind))}</p>`
+  });
 }
 /** Redessine la ligne seule ; l'état ouvert ou replié laissé à la main est gardé hors d'une marche. */
 export function renderHydro() {
