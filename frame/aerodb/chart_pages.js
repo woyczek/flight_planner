@@ -1,0 +1,255 @@
+/* aerodb — les pages de cartes d'un terrain (SPEC § 5 septies, fin du lot 2) : la réponse du verbe base/charts du lanceur
+   revalidée, la liaison aux fiches de procédures et la règle « Superposer ». Code pur (ni DOM, ni réseau, ni stockage, ni texte
+   d'interface) ; aerodb.js le charge à la première demande et lui donne le travail du lanceur et ses fiches. Définit
+   window.AeroDBChartPages. Rien n'est écrit : la réponse vit le temps de l'appel. */
+(() => {
+  'use strict';
+  if (window.AeroDBChartPages) return;
+  // les listes fermées de tools/aero_charts.py (mêmes valeurs, même ordre) : une valeur hors liste refuse TOUTE la réponse
+  const GENRES = ['SID', 'STAR', 'IAC', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'OTHER'],
+    METHODS = {
+      native: ['four-corner-projected-affine', 'four-corner-geographic-affine'],
+      manual: ['manual-references'],
+      automatic: ['automatic_graticule_fit']
+    },
+    DATUMS = ['WGS84', 'SWEREF99'],
+    UNITS = ['metre', 'degree', 'pt'],
+    KEYS = ['sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'],
+    SHA = /^[0-9a-f]{64}$/,
+    ICAO = /^[A-Z0-9]{4,5}$/,
+    RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
+    BUILT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/,
+    BAD = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+    MAX_PAGE = 2000,
+    MAX_TITLE = 200,
+    MAX_ROWS = 500,
+    MAX_RESIDUAL = 1000,
+    // les mots qui ne nomment pas UNE procédure (codes du programme, pas des phrases) : un nom de fiche égal à l'un d'eux ne lie rien
+    GENERIC = new Set(['SID', 'STAR', 'IAC', 'APP', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'ILS', 'LOC', 'VOR', 'NDB', 'DME', 'RNP', 'RNAV',
+      'GNSS', 'GPS', 'LPV', 'LNAV', 'VNAV', 'TACAN', 'RWY', 'CAT', 'ARR', 'DEP', 'ICAO', 'OACI', 'CHART', 'CARTE', 'AREA', 'FINAL',
+      'MISSED', 'INITIAL', 'CONV', 'NONAME'
+    ]),
+    own = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
+    plain = o => Object.prototype.toString.call(o) === '[object Object]',
+    text = (v, max) => typeof v === 'string' && v.length <= max && !BAD.test(v),
+    int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+
+  /** Le calage d'une entrée revalidé (check_georef) : une copie, ou undefined s'il est refusé ; null reste null. */
+  function georef(g) {
+    if (g === null) return null;
+    if (!plain(g)) return undefined;
+    const keys = Object.keys(g);
+    if (!['origin', 'method', 'datum'].every(k => own(g, k)) || keys.some(k => !['origin', 'method', 'datum', 'residual', 'unit']
+        .includes(k)))
+      return undefined;
+    if (!own(METHODS, g.origin) || !METHODS[g.origin].includes(g.method) || !DATUMS.includes(g.datum)) return undefined;
+    if (own(g, 'residual') !== own(g, 'unit')) return undefined;
+    const out = {
+      origin: g.origin,
+      method: g.method,
+      datum: g.datum
+    };
+    if (own(g, 'residual')) {
+      if (typeof g.residual !== 'number' || !Number.isFinite(g.residual) || g.residual < 0 || g.residual > MAX_RESIDUAL || !UNITS
+        .includes(g.unit)) return undefined;
+      out.residual = g.residual;
+      out.unit = g.unit;
+    }
+    return out;
+  }
+
+  /** Une entrée revalidée (check_entry) : une copie aux seuls champs connus, ou null si elle est refusée. */
+  function entry(e, icao) {
+    if (!plain(e)) return null;
+    const keys = Object.keys(e);
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && k !== 'runway')) return null;
+    if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
+      !ICAO.test(e.aerodrome) || e.aerodrome !== icao) return null;
+    const g = e.genres;
+    if (!Array.isArray(g) || g.length < 1 || g.length > 4 || g.some(x => !GENRES.includes(x)) || new Set(g).size !== g.length ||
+      (g.includes('OTHER') && g.length > 1) || g.some((x, i) => i && GENRES.indexOf(g[i - 1]) > GENRES.indexOf(x))) return null;
+    if (!['page', 'file'].includes(e.titleFrom) || !['catalogue', 'review', 'none'].includes(e.genreFrom) || !['current', 'stale']
+      .includes(e.state) || !text(e.title, MAX_TITLE)) return null;
+    if (own(e, 'runway') && (typeof e.runway !== 'string' || !RUNWAY.test(e.runway))) return null;
+    const cal = georef(e.georef);
+    if (cal === undefined) return null;
+    const out = {
+      sha256: e.sha256,
+      page: e.page,
+      aerodrome: e.aerodrome,
+      genres: [...g],
+      title: e.title,
+      titleFrom: e.titleFrom,
+      genreFrom: e.genreFrom,
+      state: e.state,
+      georef: cal
+    };
+    if (own(e, 'runway')) out.runway = e.runway;
+    return out;
+  }
+
+  /** La réponse du verbe base/charts { action: 'page', icao } lue : { state: 'ok', built, pages } | { state: 'absent' } |
+   *  { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a
+   *  pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
+  function accept(res, icao) {
+    if (!plain(res)) return {
+      state: 'unavailable'
+    };
+    if (res.ok === false) {
+      if (res.reason === 'busy') return {
+        state: 'busy'
+      };
+      if (res.cancelled === true) return {
+        state: 'unavailable'
+      };
+      return {
+        state: 'refused',
+        reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
+      };
+    }
+    if (res.ok !== true) return {
+      state: 'unavailable'
+    };
+    if (res.present === false) return {
+      state: 'absent'
+    };
+    if (res.present !== true || typeof res.built !== 'string' || !BUILT.test(res.built) || !Array.isArray(res.pages) || res.pages
+      .length > MAX_ROWS) return {
+      state: 'refused',
+      reason: 'bad-shape'
+    };
+    const pages = [],
+      seen = new Set();
+    for (const e of res.pages) {
+      const p = entry(e, icao),
+        key = p && `${p.sha256}:${p.page}`;
+      if (!p || seen.has(key)) return {
+        state: 'refused',
+        reason: 'bad-entry'
+      };
+      seen.add(key);
+      pages.push(p);
+    }
+    return {
+      state: 'ok',
+      built: res.built,
+      pages
+    };
+  }
+
+  /** Le nom imprimé d'une fiche lu ENTIER dans un titre : sensible à la casse, borné par ce qui n'est ni lettre ni chiffre, trois
+   *  caractères au moins, jamais un mot générique. Ni distance, ni sous-ensemble de mots (procedures.chartFor n'est pas repris). */
+  function nameIn(name, title) {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (n.length < 3 || GENERIC.has(n) || typeof title !== 'string') return false;
+    const word = /[\p{L}\p{N}]/u;
+    for (let i = title.indexOf(n); i >= 0; i = title.indexOf(n, i + 1)) {
+      const before = i ? title[i - 1] : '',
+        after = title[i + n.length] || '';
+      if (!word.test(before) && !word.test(after)) return true;
+    }
+    return false;
+  }
+
+  /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont
+   *  liées ; null s'il n'y en a aucune ou plusieurs (jamais choisie). */
+  function overlay(attached) {
+    const cal = attached.filter(p => p.state === 'current' && p.georef !== null);
+    return cal.length === 1 ? {
+      sha256: cal[0].sha256,
+      page: cal[0].page,
+      origin: cal[0].georef.origin
+    } : null;
+  }
+
+  /** Les pages lues liées aux fiches du terrain, par deux faits seulement : le PDF que la fiche nomme par son empreinte
+   *  (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
+   *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }],
+   *  procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. */
+  function link(read, procs) {
+    const pages = read.pages.map(p => ({
+        ...p,
+        procedures: []
+      })),
+      byProc = {};
+    for (const r of Array.isArray(procs) ? procs : []) {
+      if (!r || typeof r.id !== 'string' || !r.id || own(byProc, r.id)) continue;
+      const sha = typeof r.source?.sha256 === 'string' && SHA.test(r.source.sha256) ? r.source.sha256 : null,
+        attached = [];
+      for (const p of pages) {
+        const by = [];
+        if (sha && p.sha256 === sha) by.push('pdf');
+        if (nameIn(r.name, p.title)) by.push('name');
+        if (!by.length) continue;
+        p.procedures.push({
+          id: r.id,
+          by
+        });
+        attached.push({
+          p,
+          by
+        });
+      }
+      if (!attached.length) continue;
+      byProc[r.id] = {
+        pages: attached.map(a => ({
+          sha256: a.p.sha256,
+          page: a.p.page,
+          by: a.by
+        })),
+        overlay: overlay(attached.map(a => a.p))
+      };
+    }
+    pages.forEach(p => p.procedures.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+    return {
+      state: 'ok',
+      built: read.built,
+      pages,
+      procedures: byProc
+    };
+  }
+
+  /** Lit les pages d'un terrain par le travail du lanceur `job(corps)` → résultat du verbe. Un lanceur occupé (`busy`) est
+   *  redemandé (250, 500, 1000 ms) puis dit `busy`, jamais lu comme « aucune carte ». Rien n'est gardé entre deux appels. */
+  async function read(job, icao, o = {}) {
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
+      state: 'refused',
+      reason: 'bad-icao'
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'page',
+            icao
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = accept(res, icao);
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
+  window.AeroDBChartPages = {
+    GENRES,
+    GENERIC,
+    accept,
+    nameIn,
+    overlay,
+    link,
+    read
+  };
+})();

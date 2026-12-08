@@ -3114,6 +3114,23 @@
         }
         return withSourceUrl(k, file, proc)?.source?.url || null;
       },
+      /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts,
+       *  lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu entier dans le titre ; la page à
+       *  superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' |
+       *  'busy' | 'unavailable' | 'no-launcher' | 'paired' } | { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
+      async chartPages(icao) {
+        const k = String(icao || '').trim().toUpperCase();
+        if (typeof launcher?.job !== 'function' || !launcher.info?.()) return {
+          state: 'no-launcher'
+        };
+        if (launcher.info().lan) return {
+          state: 'paired'
+        };
+        await loadOwn('chart_pages.js', 'AeroDBChartPages');
+        const CP = window.AeroDBChartPages,
+          r = await CP.read(body => Promise.resolve(launcher.job('regen/job', body)).then(x => x?.result), k);
+        return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => [])) : r;
+      },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.
        *  `{ kind: 'STAR' | 'SID' }` : les cartes de départs ou d'arrivées CONVENTIONNELS (mot « CONV » du nom de la carte), qui n'ont jamais de table de codage. L'adresse est composée ICI, comme chartUrl (`charts.base` du fichier sous l'hôte du SIA + le chemin d'une carte listée par ce même fichier) ; [] hors de la France, sans fichier du terrain ou sans carte IAC. Rien n'est lu de la carte.
