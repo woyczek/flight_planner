@@ -1764,6 +1764,77 @@ export const TX = {
     }
   },
   // la ligne « Synoptique monde (GFS) » (world.js, SOG-0138)
+  // SOG-0846, lot 1 : la ligne « Plans d'eau hydravions (BASULM) » du groupe Procédures (hydro.js) ; mots de l'ergonome (BACKLOG, 08/12)
+  hydro: {
+    name: ['Plans d’eau hydravions (BASULM)', 'Seaplane water areas (BASULM)', 'Wasserflächen für Wasserflugzeuge (BASULM)',
+      'Superficies de agua para hidroaviones (BASULM)'
+    ],
+    sub: ['Hydrosurfaces de BASULM, la base de terrains de la Fédération française d’ULM. Source non officielle.',
+      'Water areas of BASULM, the field database of the French microlight federation. Unofficial source.',
+      'Wasserflächen aus BASULM, der Geländedatenbank des französischen UL-Verbands. Keine amtliche Quelle.',
+      'Hidrosuperficies de BASULM, la base de terrenos de la Federación francesa de ULM. Fuente no oficial.'
+    ],
+    licence: ['© BASULM (FFPLUM) : utilisation libre, copyright mentionné.', '© BASULM (FFPLUM): free use, copyright stated.',
+      '© BASULM (FFPLUM): freie Nutzung, Urheberrecht genannt.', '© BASULM (FFPLUM): uso libre, con mención del copyright.'
+    ],
+    source: ['© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '© BASULM, French microlight federation (basulm.ffplum.fr)',
+      '© BASULM, Französischer UL-Verband (basulm.ffplum.fr)', '© BASULM, Federación francesa de ULM (basulm.ffplum.fr)'
+    ],
+    how: ['Connectez-vous à votre compte BASULM, téléchargez l’export KML ou GPX, puis lisez-le ici.',
+      'Sign in to your BASULM account, download the KML or GPX export, then read it here.',
+      'Melden Sie sich bei Ihrem BASULM-Konto an, laden Sie den KML- oder GPX-Export herunter und lesen Sie ihn dann hier ein.',
+      'Inicie sesión en su cuenta de BASULM, descargue la exportación KML o GPX y léala aquí.'
+    ],
+    open: ['Ouvrir BASULM', 'Open BASULM', 'BASULM öffnen', 'Abrir BASULM'],
+    read: ['Lire l’export', 'Read the export', 'Export einlesen', 'Leer la exportación'],
+    reading: ['Lecture de l’export…', 'Reading the export…', 'Export wird gelesen…', 'Leyendo la exportación…'],
+    none: ['Pas encore lu', 'Not read yet', 'Noch nicht gelesen', 'Aún no leído'],
+    readN: ['Lu le {date} : {n} hydrosurface(s)', 'Read on {date}: {n} water area(s)', 'Gelesen am {date}: {n} Wasserfläche(n)',
+      'Leído el {date}: {n} hidrosuperficie(s)'
+    ],
+    readK: [', {k} écartée(s) pour statut inconnu', ', {k} left out for an unknown status', ', {k} wegen unbekanntem Status ausgelassen',
+      ', {k} descartada(s) por estado desconocido'
+    ],
+    readZero: ['Lu le {date} : aucune hydrosurface', 'Read on {date}: no water area', 'Gelesen am {date}: keine Wasserfläche',
+      'Leído el {date}: ninguna hidrosuperficie'
+    ],
+    remind: ['Source non officielle : à vérifier avant le vol.', 'Unofficial source: check before the flight.',
+      'Keine amtliche Quelle: vor dem Flug prüfen.', 'Fuente no oficial: verificar antes del vuelo.'
+    ],
+    pill: {
+      ok: ['Lu', 'Read', 'Gelesen', 'Leído'],
+      none: ['Pas encore lu', 'Not read yet', 'Noch nicht gelesen', 'Aún no leído']
+    },
+    why: {
+      'no-file': ['Aucun export BASULM dans Téléchargements (basulm….gpx ou basulm….kml).',
+        'No BASULM export in Downloads (basulm….gpx or basulm….kml).',
+        'Kein BASULM-Export im Download-Ordner (basulm….gpx oder basulm….kml).',
+        'Ninguna exportación de BASULM en Descargas (basulm….gpx o basulm….kml).'
+      ],
+      type: ['Ce fichier n’est pas un export BASULM (KML ou GPX attendu).', 'This file is not a BASULM export (KML or GPX expected).',
+        'Diese Datei ist kein BASULM-Export (KML oder GPX erwartet).',
+        'Este archivo no es una exportación de BASULM (se espera KML o GPX).'
+      ],
+      'too-large': ['Fichier trop gros ({s} Mo pour {c} Mo au plus) : il n’a pas été lu.',
+        'File too large ({s} MB for {c} MB at most): it was not read.',
+        'Datei zu groß ({s} MB bei höchstens {c} MB): sie wurde nicht gelesen.',
+        'Archivo demasiado grande ({s} MB para {c} MB como máximo): no se ha leído.'
+      ],
+      'too-many': ['Trop de terrains dans ce fichier ({n} pour {c} au plus) : il n’a pas été lu.',
+        'Too many fields in this file ({n} for {c} at most): it was not read.',
+        'Zu viele Gelände in dieser Datei ({n} bei höchstens {c}): sie wurde nicht gelesen.',
+        'Demasiados terrenos en este archivo ({n} para {c} como máximo): no se ha leído.'
+      ],
+      'too-many-hydro': ['Trop d’hydrosurfaces dans ce fichier ({n} pour {c} au plus) : il n’a pas été lu.',
+        'Too many water areas in this file ({n} for {c} at most): it was not read.',
+        'Zu viele Wasserflächen in dieser Datei ({n} bei höchstens {c}): sie wurde nicht gelesen.',
+        'Demasiadas hidrosuperficies en este archivo ({n} para {c} como máximo): no se ha leído.'
+      ],
+      unreadable: ['L’export n’a pas pu être lu : rien n’a changé.', 'The export could not be read: nothing changed.',
+        'Der Export konnte nicht gelesen werden: nichts wurde geändert.', 'No se ha podido leer la exportación: nada ha cambiado.'
+      ]
+    }
+  },
   world: {
     name: ['Synoptique monde (GFS)', 'World synoptic (GFS)', 'Welt-Synoptik (GFS)', 'Sinóptico mundial (GFS)'],
     none: ['Aucun synoptique sur ce poste', 'No synoptic on this workstation', 'Keine Synoptik auf diesem Rechner',

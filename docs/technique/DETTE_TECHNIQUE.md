@@ -36,6 +36,7 @@ keep it, what should be done. Updated: 23 October 2026.
 | 05/10/2026 | Cabinet folder rack in layers | the Cabinet animation uses three layers cut out of the cover (`tools/cabinet_layers.py`) | — | rerun the script if the cover image changes (measurements carried over into `mes_missions.html`, constant `CAB`) |
 | 09/10/2026 | **Styles moved into a layer after the fact** (`shared/kit.js`) | every `<style>` added by a module is rewritten into `@layer app` by an observer, after its insertion | some thirty modules inject their styles; rewriting them one by one is a redesign | write `@layer app { … }` at the source (shared helper `K.style(css)`), then remove the observer |
 | 09/10/2026 | **Status areas relayed after the fact** (`shared/app_framework.js`, `watchStatus`) | one observer per `[data-status]` area detects a displayed error message and turns it into a notification (the inline message is hidden) | all pages write their errors into these areas | call `AppFramework.notify` where the error is produced, page by page, then remove the relay |
+| 08/12/2026 | **Spanish translation to verify against a source** (SOG-0846, status HCOF of the BASULM water areas) | the es phrase « Hidrobase abierta al tránsito aéreo público y a los ULM » was written from memory; `apps/cpco/sia_i18n.js:597` says « Civiles abiertos a la aviación pública », which can read as state aviation | no source read, and reading the web needs the user's word | verify both phrases together on a source when the user gives the word |
 
 ## V3 — map module (`modules/maps`)
 

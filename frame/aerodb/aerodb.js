@@ -20,6 +20,7 @@
   //   on('change' | 'state', fn), airspaces(q), aerodromes(q), navaids(q), points(q), airways(q), vrp(q),
   //   obstacles(q), mora(lat, lon), moraCells(q), aar(), nat(), natState(), natEnsure({ force }), aarTracks(), natTracks(), vfrRoutes(oaci), vfrIndex(), procedures(oaci, q), procedure(id), runways(oaci), procedureStats(), procedureIndex(), coverage(oaci), coverageByState(), procedureFromOfp(ofp), rememberOfp(ofp), cities(q),
   //   find(texte, n), coords(ident), pelicandromes({ country, near, limit }) (SOG-0521 : data/pelicandromes/<pays>.json, nettoyé et gelé),
+  //   hydrosurfaces() (SOG-0846 : data/hydro/basulm.json, les hydrosurfaces BASULM nettoyées par basulm.js, gelées),
   //   coordsAll(ident), aircraft() → registre des aéronefs (types : frame/aerodb/aircraft.js ; fiches, flotte, référence,
   //   recherche unique : registry.js ; logique des fiches : sheets.js, AeroDBSheets), stats(),
   //   offline : { supported(), zones(), keep(zone, { onProgress }), release(zone), common(), aircraft() } — données
@@ -459,6 +460,8 @@
   };
   const sizeOf = r => (r?.text ?? (typeof r?.value === 'string' ? r.value : '')).length || 0;
   const PELICAN_MAX_BYTES = 262144; // pelicandromes() : au-delà, le fichier n'est pas lu (nettoyage : pelican.js)
+  const BASULM_MAX_BYTES =
+    262144; // hydrosurfaces() : 500 sites au plus en font moins de 100 ko ; au-delà, le fichier n'est pas lu (nettoyage : basulm.js)
   const ownKey = (o, k) => o !== null && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] :
     undefined;
 
@@ -1788,6 +1791,7 @@
 
     // ---- base des types (JSON en V3 ; .js de la V2 lu comme littéral tant que le lanceur l'écrit)
     const pelicanKept = new Map(); // pays → { rev, clean } : le fichier nettoyé, tant que la révision lue est la même
+    let basulmKept = null; // { rev, clean } : data/hydro/basulm.json nettoyé, tant que la révision lue est la même
     let aircraftBusy = false; // registre en cours de lecture
     let fleetMoved = false; // la compagnie a changé pendant cette lecture : le registre lu l'est de l'ancienne flotte, le suivant relit
     function aircraft() {
@@ -3002,6 +3006,30 @@
         }
         return hit.clean.ok ? P.select(hit.clean, ownKey(q, 'near'), ownKey(q, 'limit'), distNm) : hit.clean;
       },
+      /** Les hydrosurfaces de BASULM (SOG-0846, lot 1) : `await aerodb.hydrosurfaces()` → { ok: true, readAt, exportDate, count, unknown, copyright, url,
+       *  sites: [{ code, name, lat, lon, ele, status }] } ; `status` est une clé de la table close (HROO, HPOO, HOOO, HAOV, HCOF : ses mots sont ceux de
+       *  l'écran, jamais le libellé de BASULM), `ele` en mètres ou null, `unknown` les hydrosurfaces écartées pour statut inconnu (k) ;
+       *  { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. Lu de data/hydro/basulm.json (le travail basulm/import du lanceur l'écrit, « Publier »
+       *  le pousse ; sans écrire, sans le lanceur) : au plus 256 ko et 500 sites, champs connus seulement, nombres bornés, textes nettoyés ; le
+       *  consommateur les pose avec `textContent` et dit « © BASULM » et « à vérifier avant le vol ». Le résultat est gelé ; « absent » n'est pas gardé. */
+      async hydrosurfaces() {
+        const r = await read('hydro/basulm.json', true);
+        if (!r) return {
+          ok: false,
+          reason: 'absent'
+        };
+        if (sizeOf(r) > BASULM_MAX_BYTES) return {
+          ok: false,
+          reason: 'too-large'
+        };
+        await loadOwn('basulm.js', 'AeroDBBasulm');
+        const key = r.rev || '';
+        if (!basulmKept || basulmKept.rev !== key || !key) basulmKept = {
+          rev: key,
+          clean: window.AeroDBBasulm.clean(valueOf(r))
+        };
+        return basulmKept.clean;
+      },
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */
       async zones() {
@@ -3972,6 +4000,9 @@
       policy: 'reference'
     }, {
       prefix: 'pelicandromes/',
+      policy: 'reference'
+    }, {
+      prefix: 'hydro/',
       policy: 'reference'
     }, 'airline/', 'planner/', 'aircraft/', 'proc-seen/', 'cache/aerodb/'],
     writes: [{

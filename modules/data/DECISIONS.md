@@ -1074,3 +1074,9 @@ above the button, a notification per PDF).
   or button (`setView`; a pan does not change the scale), each drawing of the panel (`watchHatch`), each change of size of the map (a `ResizeObserver`, an event). A write happens only if the value changes.
   The pitch is thus the same during the gesture too (no stretching); `d-redo` and `d-mix` keep their own pattern.
 - **Not done.** No reference zoom; no timer. The hatches of the legend and of the lists (`.d-gcb[data-redo]`) were already in pixels.
+
+## 8 December 2026 — SOG-0846 lot 1: the BASULM row of Données (case L252)
+
+- **What.** One row in the Procédures group, « Plans d'eau hydravions (BASULM) », with the words of the ergonomist (BACKLOG SOG-0846, 8 Dec 2026) in four languages; the reader is AeroDB's job `basulm/import` (frame/aerodb/INTEGRATION.md).
+- **One gesture.** « Lire l'export » chains the plan and the take, as the user asked (« la page enchaîne »): no question in between, since the plan only shows one file and the take refuses any other.
+- **Only with the verb.** The row is drawn only where the launcher knows `basulm/import`: an older launcher, or no launcher, shows nothing (no grey row to explain).

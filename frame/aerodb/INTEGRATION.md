@@ -648,6 +648,29 @@ Result: `{ ok, dry, file: { name, size, sha256 } | null, sites, categories: { <c
 
 Case K398 (browser; an invented file and hostile ones).
 
+### The seaplane water areas of BASULM: the job `basulm/import` and `hydrosurfaces()` (SOG-0846, lot 1)
+
+**Source.** BASULM, the field database of the French microlight federation (FFPLUM): an unofficial source, free use with the copyright stated (« © BASULM »). The pilot signs in to their own BASULM account, downloads the GPX or KML export (https://basulm.ffplum.fr/fichiers-kml-gpx.html) and reads it in Données. The export's CSV is **never read**: it carries personal data (the contacts of the managers of the fields).
+
+**The job `basulm/import`** (`tools/regen/basulm.py`), on the model of `pelican/import`. `args` (closed): `{ dry?: true (default), file?: { name, size } }`. The file is the most recent of Downloads named `basulm*.gpx`, `basulm*.kml` or `basulm*.csv` (case ignored; never a path from the page). A `.csv` is refused **on its name, never opened** (`reason: 'type'`). The size is bounded before anything is read (20 MB, `too-large` with `size` and `cap`). A GPX or a KML is read in a **bounded child process** (`tools/basulm_child.py`, started by `pdf_guard._run_child`: `python -I`, empty temporary folder, cleaned environment, 512 MB and 60 s, the whole tree stopped): the type is judged by the content (a `gpx` or `kml` root), a `DOCTYPE` or an `ENTITY` anywhere refuses the file before parsing, more than 5,000 points refuses it (`too-many`, `n` = all the points). The child's answer is untrusted: a shape out of its closed forms is `unreadable`.
+**Selection.** A point is of the seaplane genre when its folded status starts with « hydro »; the **closed table** decides. The fold is fixed (Sécurisation, 8 Dec 2026): the text bounded at 200 signs, NFKD, combining marks removed, casefold, white space folded, stripped; it is injective on the table (case K1532). « Hydrosurface fermée. » is dropped and counted nowhere; any other « hydro… » status out of the table is dropped and counted in `unknown` (k); a known status without a position or a name is dropped and counted in `invalid`. More than 500 water areas refuses the file (`too-many-hydro`). The name « CODE - Toponyme » is split; the elevation is kept in metres (GPX `ele`; KML altitude, 0 meaning none).
+**Plan and take.** The plan (`dry`) writes nothing; the take refuses a file that is not the one the plan showed (`changed`), writes `data/hydro/basulm.json` and commits it (`hydro/` is an output of `regen_jobs.OUTPUTS`); « Publier » pushes it. Result `{ ok, dry, file: { name, size, sha256 } | null, kind, sites, unknown, closed, invalid, exportDate, written, commit, reason? }`; reasons `no-file`, `type`, `too-large`, `too-many`, `too-many-hydro`, `unreadable`, `not-shown`, `changed`, `failed`.
+**The compiled file**: `{ schema: 'basulm-hydro', version: 1, source: { name: 'BASULM', copyright: '© BASULM', url }, exportDate, readAt, file, count, unknown, closed, invalid, sites: [{ code, name, lat, lon, ele?, status }] }`. `status` is a key of the table, **never BASULM's label**; `exportDate` is the date of the GPX header (`metadata/time`), `null` without one (a KML has none); `readAt` the day of the read.
+
+| Key | BASULM label (folded before comparison) | fr | en | de | es |
+|---|---|---|---|---|---|
+| HROO | HydroSurface Restreinte Autorisation OBLIGATOIRE | Restreinte, sur autorisation | Restricted, permission required | Eingeschränkt, nur mit Genehmigung | Restringida, con autorización |
+| HPOO | HydroSurface privée. Autorisation OBLIGATOIRE | Privée, sur autorisation | Private, permission required | Privat, nur mit Genehmigung | Privada, con autorización |
+| HOOO | HydroSurface Libre Ouvert aux ULM Autorisation OBLIGATOIRE | Ouverte aux ULM, sur autorisation | Open to microlights, permission required | Für UL offen, nur mit Genehmigung | Abierta a ULM, con autorización |
+| HAOV | HydroSurface Réglementé Ouvert aux ULM  Utilisation EPISODIQUE | Réglementée, ouverte aux ULM, usage occasionnel | Regulated, open to microlights, occasional use | Reglementiert, für UL offen, gelegentliche Nutzung | Reglamentada, abierta a ULM, uso ocasional |
+| HCOF | Hydrobase C.A.P. Ouvert aux ULM | Hydrobase ouverte à la CAP et aux ULM | Seaplane base open to public air traffic and microlights | Wasserflugplatz, offen für öffentlichen Luftverkehr und UL | Hidrobase abierta al tránsito aéreo público y a los ULM |
+
+The words are the screen's (the Map's fiche, lot 2, by `K.t` in its own texts): fiche = the name; « code · status »; « Export BASULM du {date}. » only when `exportDate` is set; « © BASULM »; « Source non officielle (BASULM) : à vérifier avant le vol. ». The en and de words of HCOF follow `apps/cpco/sia_i18n.js`; the es one is to verify (docs/technique/DETTE_TECHNIQUE.md).
+
+**`await aerodb.hydrosurfaces()`** is the one reader of `data/hydro/basulm.json` (a `reference` read, prefix `hydro/`; `frame/aerodb/basulm.js`, `AeroDBBasulm.clean`). Answer `{ ok: true, readAt, exportDate, count, unknown, rejected, copyright: '© BASULM', url, sites: [{ code, name, lat, lon, ele, status }] }` (frozen; `ele` metres or null); refusals `{ ok: false, reason: 'absent' | 'too-large' | 'invalid' }` (256 kB at most). The file is untrusted: known fields only, a status out of the table drops the site, texts without control characters nor `<` `>` (120 signs), numbers bounded, the copyright aerodb's own. Kept while the revision is the same.
+
+Cases K1531 (the job, on fabricated GPX and KML exports), K1532 (the fold and the table), L252 (browser: the row of Données and the cleaning).
+
 The Map layer (beta.1) is BUGS SOG's and may keep reading the file through the data repository; the other consumers ask this function.
 
 ### The state per zone and « Mettre à jour »: the verbs `base/status` and `base/update` (SOG-0071, V3 § 10.44, alpha.5)

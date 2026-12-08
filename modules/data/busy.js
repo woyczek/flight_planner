@@ -79,7 +79,8 @@ export function greyReasonHtml(reason) {
 /** Le lien « Voir son avancement » : la carte de l'opération, ou son avancement, vient sous les yeux. */
 export function seeBusy() {
   const at = [...(S.body?.querySelectorAll(
-    '[data-busy-card], [data-running], [data-publishing], [data-route-running], [data-world-running]') || [])].find(el => el
+    '[data-busy-card], [data-running], [data-publishing], [data-route-running], [data-world-running], [data-hydro-running]') || [])].find(
+    el => el
     .getClientRects().length);
   at?.scrollIntoView({
     block: 'center'
