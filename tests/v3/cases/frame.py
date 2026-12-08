@@ -8069,80 +8069,310 @@ def a148(c):
     c.check_errors()
 
 
-@case('A445', 'An answer of « À trancher » given on a device without a launcher (the phone, GitHub Pages) is SAID by a notification, each time: « kept on this device only: without a launcher it is not sent » — never a silent refusal (the user, 8 Dec: « le lanceur local ne peut pas écrire les réponses »)', 'A',
+_DQ_DOCS_JS = """(k) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const s = r.result.transaction('docs').objectStore('docs'), g = s.get(k); g.onsuccess = () => res(g.result ? g.result.text : null) } })"""
+
+
+def _dq_repo_doc(c, key, want, what):
+    """The answers file of the data repository as the device keeps it (IndexedDB of the frame), once `want(doc)` holds; the last one read otherwise."""
+    doc = None
+    for _ in range(60):
+        txt = c.js(_DQ_DOCS_JS, key)
+        doc = json.loads(txt) if txt else None
+        if doc and want(doc):
+            return doc
+        c.wait(250)
+    raise Fail(f'{key} never became: {what}; last read: {json.dumps(doc, ensure_ascii=False)[:200]}; notes: {c.note_log()[-3:]}', what)
+
+
+@case('A445', 'An answer of « À trancher » given on a device without a launcher (the phone, GitHub Pages) leaves through the data repository, like a verdict: pilot/<trigram>/recette/decisions.json, no warning; without a trigram nothing can leave and the gesture SAYS it by a notification, each time — never a silent refusal (the user, 8 Dec: « le lanceur local ne peut pas écrire les réponses »)', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
-      rule='Recette (8 Dec 2026, the relay; screen requirement of the ergonomist: an answer that is not written says so by a notification): without a launcher, recette/decision is never called and the answer stays in device/recette.json; frame/help/recette.js notified only `if (!quiet && launcher())`, so the gesture said nothing (a banner in the tab, « no launcher answers on this workstation », wrong on a phone). Now every gesture whose answer is not written notifies, with or without a launcher, and the send chain never stays rejected (a second answer is said too); red before: no notification')
+      rule='Recette (8 Dec 2026, the relay; the ergonomist: an answer that is not written says so by a notification; lot (B): « même voie, mêmes gardes, mêmes phrases que les verdicts »): without a launcher an answer was kept on the device with no request and no note; now it is written in the file of the trigram of the device in the data repository (sog-decisions/1, the form of organisation/DECISIONS_REPONSES.json) and sent at once; when it cannot leave (no trigram) each gesture is said in the verdicts\' words (« the data repository did not get the answers ») and the head of the tab never says « no launcher answers on this workstation »')
 def a445(c):
     lang = c.lang
-    HERE = {'fr': 'Réponse gardée sur cet appareil seulement : sans lanceur, elle n’est pas envoyée. Répondez depuis le poste qui a le lanceur.',
-            'en': 'Answer kept on this device only: without a launcher it is not sent. Answer from the workstation that runs the launcher.',
-            'de': 'Antwort nur auf diesem Gerät behalten: Ohne Starter wird sie nicht gesendet. Antworten Sie vom Arbeitsplatz mit dem Starter.',
-            'es': 'Respuesta guardada solo en este dispositivo: sin lanzador no se envía. Responda desde el puesto que tiene el lanzador.'}
+    NOREPO = {'fr': 'Le dépôt des données n’a pas reçu les réponses : elles restent sur cet appareil et repartiront.', 'en': 'The data repository did not get the answers: they stay on this device and will leave again.',
+              'de': 'Das Datenarchiv hat die Antworten nicht erhalten: Sie bleiben auf diesem Gerät und gehen erneut.', 'es': 'El repositorio de datos no recibió las respuestas: se quedan en este dispositivo y volverán a salir.'}
     OLD = {'fr': 'Non envoyé : aucun lanceur ne répond sur ce poste.', 'en': 'Not sent: no launcher answers on this workstation.',
            'de': 'Nicht gesendet: Auf diesem Arbeitsplatz antwortet kein Starter.', 'es': 'No enviado: ningún lanzador responde en este puesto.'}
-    here = norm(HERE[lang])
+    norepo = norm(NOREPO[lang])
+    key = 'pilot/ABC/recette/decisions.json'
     fx = _dq_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    # with the trigram ABC: the answer leaves through the repository, nothing to warn about
     c.open('recette', docs=LEVEL3)                                    # the bench serves no launcher: the phone's case
     c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs')
     c.tap('[data-tab=decisions]')
     c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards')
-    said = lambda: sum(1 for x in c.note_log() if norm(x) == here)
     c.page.check('[data-q=Q-0001] input[value="0"]')
     c.tap('[data-dok=Q-0001]')
-    c.until("!!document.querySelector('[data-q=Q-0001] [data-unsent]')", what='the card says it is not sent')
-    for _ in range(40):
-        if said():
-            break
-        c.wait(100)
-    c.eq(said(), 1, 'the gesture is said by a notification: kept on this device only, not sent without a launcher', what='note')
+    doc = _dq_repo_doc(c, key, lambda d: 'Q-0001' in d.get('items', {}), 'the answer in the file of the trigram')
+    c.eq([doc['schema'], doc['items']['Q-0001']['choice'], sorted(doc)], ['sog-decisions/1', 0, ['items', 'schema', 'updated']], 'the answer is in pilot/ABC/recette/decisions.json, the form of DECISIONS_REPONSES.json', what='file')
+    c.until("document.querySelector('[data-q=Q-0001]')?.dataset.state === 'answered' && !document.querySelector('[data-unsent]')", what='answered, nothing « not sent »')
+    c.eq([x for x in c.note_log() if norm(x) == norepo], [], 'no warning: the answer left', what='no note')
+    # without a trigram: nothing can leave, each gesture says so (the chain of sends is not stuck)
+    forget(c.page, ['device/identity.json', key, 'device/recette.json'], base=c.base)
+    c.open('recette', docs=LEVEL3, trigram='')
+    c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs (no trigram)')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards (no trigram)')
+    said = lambda: sum(1 for x in c.note_log() if norm(x) == norepo)
+    for n, (q, v) in enumerate((('Q-0001', '1'), ('Q-0002', '1')), 1):
+        c.page.check(f'[data-q={q}] input[value="{v}"]')
+        c.tap(f'[data-dok={q}]')
+        c.until(f"!!document.querySelector('[data-q={q}] [data-unsent]')", what=f'{q}: the card says it is not sent')
+        for _ in range(40):
+            if said() >= n:
+                break
+            c.wait(100)
+        c.eq(said(), n, f'gesture {n} is said by a notification, in the words of the verdicts', what=f'note {n}')
     banner = norm(c.text('[data-dbanner]'))
-    c.ok(here in banner and norm(OLD[lang]) not in banner, banner, 'the head of the tab says the same, not « no launcher answers on this workstation »')
-    c.page.check('[data-q=Q-0002] input[value="1"]')
-    c.tap('[data-dok=Q-0002]')
-    c.until("document.querySelectorAll('[data-unsent]').length === 2", what='two kept')
-    for _ in range(40):
-        if said() >= 2:
-            break
-        c.wait(100)
-    c.eq(said(), 2, 'a second answer is said too: the send chain did not stay stuck', what='second note')
+    c.ok(norepo in banner and norm(OLD[lang]) not in banner, banner, 'the head of the tab says the same, never « no launcher answers on this workstation »')
+    c.eq(c.js(_DQ_DOCS_JS, key), None, 'a device without trigram writes nothing in the repository', what='no file')
     kept = c.doc('device/recette.json') or {}
     c.eq(sorted((kept.get('dpending') or {}).keys()), ['Q-0001', 'Q-0002'], 'both answers are kept on the device', what='dpending')
     c.check_errors()
 
-@case('A446', 'An answer of « À trancher » on a computer whose launcher answers but has no folder organisation/ (any computer other than the one of the sessions: the folder is outside git) says WHY by a notification and at the head of the tab: « No “organisation” folder on this computer: the answers stay on this device » (the user, 8 Dec, two photos: « 1 answer kept on this device, not sent yet », no reason)', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='Recette (8 Dec 2026, the relay; the ergonomist read it on two photos of the user: a Mac, Chrome, 127.0.0.1:8000, launcher up to date, « To decide (0) » and « 1 answer kept on this device, not sent yet. »): recette/decision answers { ok: false, reason: no-organisation } to the read, the screen never sends; the job ended « done », so the reason was dropped (dwhy empty) and the gesture said only « the launcher could not write the answers »; now the reason of the launcher is kept as for the verdicts and said in the words of the verdicts (« answers » for « verdicts »); red before: the note and the banner do not name the folder')
+
+@case('A446', 'An answer of « À trancher » on a computer whose launcher answers but has no folder organisation/ (any computer other than the one of the sessions: the folder is outside git) leaves through the data repository, like on the phone; nothing is asked of the launcher, no folder is made (the user, 8 Dec, two photos: « 1 answer kept on this device, not sent yet »)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule='Recette (8 Dec 2026, the relay; the ergonomist read it on two photos of the user: a Mac, Chrome, 127.0.0.1:8000, launcher up to date, « To decide (0) » and « 1 answer kept on this device, not sent yet. »): recette/decision answers { ok: false, reason: no-organisation } to the read and the screen never sent; lot (B): such a computer writes its answers in the file of its trigram in the data repository, as a device without launcher does; red before: the answer stays on the device')
 def a446(c):
     import tempfile
     from pathlib import Path
-    lang = c.lang
-    NOORG = {'fr': 'Pas de dossier « organisation » sur ce poste : les réponses restent sur cet appareil.', 'en': 'No “organisation” folder on this computer: the answers stay on this device.',
-             'de': 'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten bleiben auf diesem Gerät.', 'es': 'No hay carpeta «organisation» en este equipo: las respuestas se quedan en este dispositivo.'}
-    noorg = norm(NOORG[lang])
+    key = 'pilot/ABC/recette/decisions.json'
     fx = _dq_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         root = Path(td)                                   # NO organisation/: the clone of another computer
         st = _prio_launcher(c, root, verb=('recette', 'decision'))
+        batches = []
+
+        def on_batch(route):                              # the launcher's write of data/ (a commit, then the exchange): what it is given is what reaches the repository
+            batches.append(route.request.post_data or '')
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'head': f'h{len(batches) + 1}'}))
+        c.context.route(re.compile(r'/__setup/batch'), on_batch)
+        c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': f'h{len(batches) + 1}', 'tree': {}})))
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs')
         c.tap('[data-tab=decisions]')
         c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards')
-        c.page.check('[data-q=Q-0001] input[value="0"]')
+        c.page.check('[data-q=Q-0001] input[value="2"]')
         c.tap('[data-dok=Q-0001]')
-        c.until("!!document.querySelector('[data-q=Q-0001] [data-unsent]')", what='the card says it is not sent')
-        said = lambda: [norm(x) for x in c.note_log() if norm(x) == noorg]
-        for _ in range(40):
-            if said():
+        sent = None
+        for _ in range(60):
+            sent = next((b for b in batches if key in b and 'Q-0001' in b), None)
+            if sent:
                 break
-            c.wait(100)
-        c.eq(len(said()), 1, 'the gesture is said with its reason: no folder organisation on this computer', what='note')
-        banner = norm(c.text('[data-dbanner]'))
-        c.ok(noorg in banner, banner, 'the head of the tab gives the same reason')
-        c.eq([p.get('args', {}).get('action') for p in st['posts'] if p.get('verb') == 'decision'].count('set'), 0, 'nothing was asked to write without having read', what='no set')
+            c.wait(250)
+        c.ok(bool(sent), str(batches)[:300], 'the answer of this computer leaves in pilot/ABC/recette/decisions.json, through its launcher (the commit of data/)')
+        ch = next(x for x in json.loads(sent)['changes'] if x.get('path') == key)
+        doc = json.loads(ch['text'])
+        c.eq([doc['schema'], doc['items']['Q-0001']['choice']], ['sog-decisions/1', 2], 'with its choice, in the form of DECISIONS_REPONSES.json', what='file')
+        c.until("document.querySelector('[data-q=Q-0001]')?.dataset.state === 'answered' && !document.querySelector('[data-unsent]')", what='answered, nothing « not sent »')
+        c.eq([p.get('args', {}).get('action') for p in st['posts'] if p.get('verb') == 'decision'].count('set'), 0, 'nothing was asked of the launcher that has no folder', what='no set')
         c.eq((root / 'organisation').exists(), False, 'and no folder was made', what='no folder')
     c.check_errors()
+
+
+@case('A447', 'The answers file of the data repository is an UNTRUSTED input and nothing of it is lost: on a phone, answers kept on the device before (lot B) leave at the opening without a gesture, merged with what the file holds; an answer to a closed or unknown question is neither shown nor dropped from the file, it is counted and said; hostile entries are not read; the adapter writes only the file of the trigram, to the rules', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Recette, lot (B) (the ergonomist, 8 Dec 2026, conditions 3 and 5): identifier Q-nnnn, choice 0 to 9, text bounded without control characters, keys own, display escaped; an answer to a question that this list does not hold is ignored and counted (« n answer(s) from the repository ignored: closed or unknown question »); the answers kept on the device before the lot leave at the first send, nothing is removed from the device before the repository answered; the adapter of the frame (frame/lib/recette_verdicts.js checkWrite) refuses another trigram, another file, a shape or an entry not to the rules')
+def a447(c):
+    lang = c.lang
+    IGN = {'fr': '2 réponses du dépôt ignorées : question fermée ou inconnue.', 'en': '2 answers from the repository ignored: closed or unknown question.',
+           'de': '2 Antworten aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage.', 'es': '2 respuestas del repositorio ignoradas: pregunta cerrada o desconocida.'}
+    key = 'pilot/ABC/recette/decisions.json'
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    held = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T09:00:00Z', 'items': {
+        'Q-0002': {'choice': 1, 'text': 'depuis le Mac', 'at': '2026-12-08T09:00:00Z'},
+        'Q-0999': {'choice': 0, 'text': 'question fermée depuis', 'at': '2026-12-01T09:00:00Z'},
+        '__proto__': {'choice': 0, 'text': 'x'}, '../../x': {'choice': 0}, 'Q-0004': {'choice': 12}, 'Q-0005': {'text': '<img src=x onerror=window.__pwn=1>', 'choice': 'a'}}}
+    seed = {'dpending': {'Q-0001': {'choice': 1, 'text': 'gardée avant le lot', 'at': '2026-12-08T07:00:00Z'}}, 'dunsent': ['Q-0001'], 'tab': 'decisions'}
+    c.open('recette', docs=LEVEL3 + [[key, held, 'document'], ['device/recette.json', seed, 'cache']])
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0002]')", timeout=20000, what='the cards')
+    doc = _dq_repo_doc(c, key, lambda d: 'Q-0001' in d.get('items', {}), 'the answer kept before, sent at the opening')
+    c.eq([sorted(doc['items']), doc['items']['Q-0001']['text'], doc['items']['Q-0999']['text']], [['Q-0001', 'Q-0002', 'Q-0005', 'Q-0999'], 'gardée avant le lot', 'question fermée depuis'],
+         'the answer kept before the lot left without a gesture, merged: the file keeps its answers (those to a closed or unknown question too: Q-0999, and Q-0005 whose single option drops it from the list), the entries off the rules are not written back', what='merged')
+    c.until("!document.querySelector('[data-unsent]')", what='nothing « not sent » any more')
+    c.eq((c.doc('device/recette.json') or {}).get('dpending') or {}, {}, 'the device forgets it once the repository took it', what='dpending')
+    q2 = norm(c.text('[data-q=Q-0002] [data-answer]'))
+    c.ok('depuis le Mac' in q2, q2, "the repository's answer to Q-0002 is shown")
+    c.eq(norm(c.text('[data-dignored]')), norm(IGN[lang]), 'the answers to a question this list does not hold (Q-0999, Q-0005) are counted and said, not shown', what='ignored')
+    c.eq(c.js("() => [window.__pwn === undefined, !document.querySelector('#fView img'), !document.querySelector('[data-q=Q-0999]')]"), [True, True, True], 'nothing executed, nothing foreign shown', what='untrusted')
+    url = c.js("(() => document.querySelector('script[src*=\"app.js\"]').src.replace(/app\\.js.*$/, 'lib/recette_verdicts.js'))()")
+    r = c.js("""async (url) => { const RV = await import(url), ok = { schema: 'sog-decisions/1', updated: '2026-12-08T09:00:00Z', items: { 'Q-0001': { choice: 1, text: 'oui', at: '2026-12-08T09:00:00Z' } } }, out = {};
+      const w = (p, v, t = 'ABC') => { const k = RV.checkWrite(p, v, t); return k.ok ? 'ok' : k.why };
+      const P = 'pilot/ABC/recette/decisions.json';
+      out.good = w(P, ok);
+      out.otherTri = w('pilot/XYZ/recette/decisions.json', ok);
+      out.noTri = w(P, ok, '');
+      out.verdictSchema = w(P, { ...ok, schema: 'sog-recette/1' });
+      out.inVerdicts = w('pilot/ABC/recette/verdicts.json', ok);
+      out.badId = w(P, { ...ok, items: { 'SOG-0001': { choice: 1, text: '' } } });
+      out.choice = w(P, { ...ok, items: { 'Q-0001': { choice: 10, text: '' } } });
+      out.empty = w(P, { ...ok, items: { 'Q-0001': { choice: null, text: '' } } });
+      out.ctrl = w(P, { ...ok, items: { 'Q-0001': { choice: 1, text: 'a\\u0007b' } } });
+      out.long = w(P, { ...ok, items: { 'Q-0001': { choice: null, text: 'x'.repeat(5001) } } });
+      out.extraKey = w(P, { ...ok, items: { 'Q-0001': { choice: 1, text: '', path: 'x' } } });
+      const fut = RV.readAnswers(JSON.stringify({ schema: 'sog-decisions/1', items: { 'Q-0001': { choice: 1, text: '', at: '2099-01-01T00:00:00Z' } } })).items['Q-0001'];
+      out.future = fut.at <= new Date(Date.now() + 86400000 + 5000).toISOString();
+      out.read = Object.keys(RV.readAnswers(JSON.stringify({ schema: 'sog-decisions/1', items: { 'Q-0001': { choice: 1 }, 'Q-1': { choice: 1 }, '__proto__': { choice: 1 } } })).items);
+      out.readHuge = Object.keys(RV.readAnswers('x'.repeat(1600000)).items).length;
+      return out }""", url)
+    c.eq(r, {'good': 'ok', 'otherTri': 'path', 'noTri': 'path', 'verdictSchema': 'shape', 'inVerdicts': 'shape', 'badId': 'entry', 'choice': 'entry', 'empty': 'entry', 'ctrl': 'entry', 'long': 'entry',
+             'extraKey': 'entry', 'future': True, 'read': ['Q-0001'], 'readHuge': 0},
+         'the adapter writes only the answers file of the device\'s trigram, to the rules; the reading keeps only what is to the rules', what='bounds')
+    c.check_errors()
+
+
+@case('A448', 'The workstation (launcher and organisation/) folds into organisation/DECISIONS_REPONSES.json the answers of the data repository of ITS trigram only — never those of another pilot/ folder; the most recent answer wins and the card says it comes from the repository (« du téléphone »)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Recette, lot (B) (the ergonomist, 8 Dec 2026, conditions 2 and 4): the page of the workstation reads pilot/<its trigram>/recette/decisions.json only (the trigram of the identity of the device, none written in the code) and writes in the launcher\'s file the answers more recent than its own, without a gesture; an older one does not replace the file\'s; the shown answer that comes from the repository carries the origin mark of the verdicts; counter-test: reading another trigram\'s folder makes this case red')
+def a448(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    mine = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T10:00:00Z', 'items': {
+        'Q-0001': {'choice': 2, 'text': 'au téléphone, plus récent', 'at': '2026-12-08T10:00:00Z'},
+        'Q-0002': {'choice': 0, 'text': 'au téléphone, plus ancien', 'at': '2026-12-01T10:00:00Z'}}}
+    other = {'schema': 'sog-decisions/1', 'updated': '2026-12-08T11:00:00Z', 'items': {
+        'Q-0004': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'},
+        'Q-0002': {'choice': 1, 'text': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'DECISIONS_REPONSES.json'
+        f.write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': '2026-12-05T10:00:00Z', 'items': {
+            'Q-0001': {'choice': 0, 'text': 'au poste', 'at': '2026-12-05T10:00:00Z'},
+            'Q-0002': {'choice': 1, 'text': 'au poste, plus récent', 'at': '2026-12-05T10:00:00Z'}}}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        _prio_launcher(c, root, verb=('recette', 'decision'))
+        c.open('recette', docs=LEVEL3 + [['pilot/ABC/recette/decisions.json', mine, 'document'], ['pilot/XYZ/recette/decisions.json', other, 'document']])
+        got = None
+        for _ in range(60):
+            got = written()
+            if got.get('Q-0001', {}).get('choice') == 2:
+                break
+            c.wait(250)
+        c.eq([got.get('Q-0001', {}).get('text'), got.get('Q-0002', {}).get('text'), 'Q-0004' in got], ['au téléphone, plus récent', 'au poste, plus récent', False],
+             "folded without a gesture: the more recent answer of the trigram's repository file replaces the workstation's; an older one does not; another pilot's folder is never read", what='folded')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-q=Q-0001] [data-answer]')", what='the answered cards')
+        o = c.js("""() => ({ q1: document.querySelector('[data-q="Q-0001"] [data-origin]')?.textContent || null, q2: document.querySelector('[data-q="Q-0002"] [data-origin]')?.textContent || null })""")
+        c.eq([norm(o['q1'] or ''), o['q2']], [norm(T('fromRepo')), None], 'the answer that came from the repository says so; the one of the workstation says nothing', what='origin')
+    c.check_errors()
+
+@case('A449', 'A verdict on a computer whose launcher has no folder organisation/ leaves through the data repository, like on the phone, and the page says this route under the tabs; a read of the repository file that does not answer is never taken for an empty file: nothing is written (the other devices\' verdicts are kept) and the gesture says it is not recorded', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule='Recette, lot (B) (the ergonomist, 8 Dec 2026: « les verdicts entrent dans (B), sous une seule règle pour les verdicts et les réponses »: through the repository when there is no launcher OR when the launcher answers « no-organisation »): red before: on such a computer the verdict stayed on the device (« Pas de dossier organisation sur ce poste : les verdicts restent sur cet appareil »); and the read of pilot/<trigram>/recette/verdicts.json bounded to 4 s returned an empty file when it did not answer, so the next send rewrote the file with this device\'s verdicts only')
+def a449(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
+    key = 'pilot/ABC/recette/verdicts.json'
+    fx = _rc_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)                                   # NO organisation/: the clone of another computer
+        st = _prio_launcher(c, root, verb=('recette', 'verdict'))
+        batches, tree = [], {}
+
+        def on_batch(route):
+            batches.append(route.request.post_data or '')
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'head': f'h{len(batches) + 1}'}))
+        c.context.route(re.compile(r'/__setup/batch'), on_batch)
+        c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': f'h{len(batches) + 1}', 'tree': tree})))
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=20000, what='the tests')
+        first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
+        c.tap(f'[data-ok="{first}"]')
+        sent = None
+        for _ in range(60):
+            sent = next((b for b in batches if key in b and first in b), None)
+            if sent:
+                break
+            c.wait(250)
+        c.ok(bool(sent), str(batches)[:300], 'the verdict of this computer leaves in pilot/ABC/recette/verdicts.json, through its launcher (the commit of data/)')
+        doc = json.loads(next(x for x in json.loads(sent)['changes'] if x.get('path') == key)['text'])
+        c.eq([doc['schema'], doc['items'][first]['verdict']], ['sog-recette/1', 'ok'], 'with its verdict, in the form of RECETTE.json', what='file')
+        c.js("document.querySelector('[data-section=seen]').open = true")
+        c.until(f"!!document.querySelector('[data-section=seen] [data-id=\"{first}\"] [data-sent]')", timeout=15000, what='« envoyé »')
+        c.eq([p.get('args', {}).get('action') for p in st['posts'] if p.get('verb') == 'verdict'].count('set'), 0, 'nothing was asked of the launcher that has no folder', what='no set')
+        c.eq((root / 'organisation').exists(), False, 'and no folder was made', what='no folder')
+        c.until("!!document.querySelector('[data-noorg]')", what='the route said under the tabs')
+        c.eq(norm(c.text('[data-noorg]')), norm(T('noOrg')), 'the page says that answers and verdicts leave through the data repository', what='noorg')
+        c.eq([x for x in c.note_log() if norm(T('noRepo')) in norm(x)], [], 'no warning: the verdict left', what='no note')
+        # the repository file of the trigram is in the tree but its read never answers: nothing is written over it
+        forget(c.page, [key, 'device/recette.json'], base=c.base)
+        tree[key] = 'f' * 40
+        c.context.route(re.compile(r'/data/pilot/ABC/recette/verdicts\.json'), lambda r: None)   # never answered
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=20000, what='the tests (hanging read)')
+        before = sum(1 for b in batches if key in b)
+        second = c.js(f"[...document.querySelectorAll('[data-section=today] li[data-id]')].map(l => l.dataset.id).find(i => i !== '{first}')")
+        c.tap(f'[data-ok="{second}"]')
+        said = None
+        for _ in range(60):
+            said = next((x for x in c.note_log() if norm(T('noRepo')) in norm(x)), None)
+            if said:
+                break
+            c.wait(250)
+        c.ok(bool(said), str(c.note_log()[-3:]), 'the gesture says the verdict is not recorded, in the words of the repository route')
+        c.wait(1500)
+        c.eq(sum(1 for b in batches if key in b), before, 'a read that did not answer is never taken for an empty file: the repository file is not rewritten', what='not erased')
+        c.js("document.querySelector('[data-section=seen]').open = true")
+        c.until(f"!!document.querySelector('[data-section=seen] [data-id=\"{second}\"] [data-unsent]')", timeout=15000, what='« pas encore envoyé »')
+    c.check_errors()
+
+
+@case('A450', 'The workstation (launcher and organisation/) folds into organisation/RECETTE.json the verdicts of the data repository of ITS trigram only, without a gesture: the more recent one wins, an older one does not replace the file\'s, a verdict for a test this list does not hold is neither folded nor shown but counted and said, another pilot\'s folder is never read; the folded verdict says it comes from the repository', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Recette, lot (B) (the ergonomist, 8 Dec 2026: one rule for the verdicts and the answers; condition 2: only the computer\'s own trigram, from its identity, none written in the code; condition 3: unknown entries ignored and counted; condition 4: the most recent wins, and the page says so): red before: the verdicts of the repository were shown on the workstation but never written in RECETTE.json; counter-test: reading another trigram\'s folder makes this case red')
+def a450(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
+    fx = _rc_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    mine = {'schema': 'sog-recette/1', 'updated': '2026-12-08T10:00:00Z', 'items': {
+        'SOG-0313': {'verdict': 'ok', 'comment': 'corrigé, vu au téléphone', 'at': '2026-12-08T10:00:00Z'},
+        'SOG-0310': {'verdict': 'ko', 'comment': 'au téléphone, plus ancien', 'at': '2026-12-01T10:00:00Z'},
+        'SOG-0999': {'verdict': 'ok', 'at': '2026-12-08T10:01:00Z'}}}
+    other = {'schema': 'sog-recette/1', 'updated': '2026-12-08T11:00:00Z', 'items': {
+        'SOG-0301': {'verdict': 'ok', 'comment': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'},
+        'SOG-0310': {'verdict': 'ko', 'comment': 'un autre pilote', 'at': '2026-12-08T11:00:00Z'}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'RECETTE.json'
+        f.write_text(json.dumps({'schema': 'sog-recette/1', 'updated': '2026-12-05T10:00:00Z', 'items': {
+            'SOG-0313': {'verdict': 'ko', 'comment': 'le bouton reste gris', 'at': '2026-11-09T18:05:00Z'},
+            'SOG-0310': {'verdict': 'ok', 'comment': 'au poste, plus récent', 'at': '2026-12-05T10:00:00Z'}}}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        _prio_launcher(c, root, verb=('recette', 'verdict'))
+        c.open('recette', docs=LEVEL3 + [['pilot/ABC/recette/verdicts.json', mine, 'document'], ['pilot/XYZ/recette/verdicts.json', other, 'document']])
+        got = None
+        for _ in range(60):
+            got = written()
+            if got.get('SOG-0313', {}).get('verdict') == 'ok':
+                break
+            c.wait(250)
+        c.eq([got.get('SOG-0313', {}).get('comment'), got.get('SOG-0310', {}).get('comment'), 'SOG-0999' in got, 'SOG-0301' in got],
+             ['corrigé, vu au téléphone', 'au poste, plus récent', False, False],
+             "folded without a gesture: the more recent verdict of the trigram's repository file replaces the workstation's; an older one does not; a test unknown to this list is not folded; another pilot's folder is never read", what='folded')
+        c.until("!!document.querySelector('[data-id=\"SOG-0313\"] [data-origin]')", timeout=15000, what='the origin of the folded verdict')
+        o = c.js("""() => ({ q: document.querySelector('[data-id="SOG-0313"] [data-origin]')?.textContent || null, here: document.querySelector('[data-id="SOG-0310"] [data-origin]')?.textContent || null })""")
+        c.eq([norm(o['q'] or ''), o['here']], [norm(T('fromRepo')), None], 'the verdict that came from the repository says so; the one of the workstation says nothing', what='origin')
+        IGN = {'fr': '1 verdict du dépôt ignoré : test inconnu de cette liste.', 'en': '1 verdict from the repository ignored: test unknown to this list.', 'de': '1 Urteil aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt.', 'es': '1 veredicto del repositorio ignorado: prueba desconocida en esta lista.'}
+        c.eq(norm(c.text('[data-ignored]')), norm(IGN[lang]), 'the verdict for a test this list does not hold is counted and said', what='ignored')
+        c.ok(c.js("!document.querySelector('[data-id=\"SOG-0999\"]') && !document.querySelector('[data-noorg]')"), '', 'it is not shown; the workstation has its folder: no route line')
+    c.check_errors()
+
 
 @case('A153', 'The answers already written are never lost: with a read that failed, the screen sends nothing (« not sent ») instead of replacing the file with its own answers; at the launcher’s return it reads, then sends; a drop takes only the entry taken back (SOG-0241, 11 Nov)', 'A',
       designs=('standard',), screens=True, night=False,

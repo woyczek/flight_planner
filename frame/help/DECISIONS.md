@@ -459,3 +459,32 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **Two silent paths closed on the way.** The chain of sends (`dsending`, and `sending` for the verdicts) had no catch: one exception left it rejected and every later answer was silent until a reload; it now
   recovers, and an exception of the send is said (« rechargez la page pour réessayer »). The device store (`c.own.get` / `put`) is waited for 3 s at most: a gesture no longer waits for a silent base.
 - **Not done here.** Even said, an answer given on another device than the computer of the sessions never reaches it: sending the answers through the data repository like the verdicts (`pilot/<TRI>/recette/`) is the lot (B), on its own branch, read by Sécurisation first (the ergonomist's yes, 8 December, six conditions).
+
+## 8 December 2026 — lot (B): the answers and the verdicts of the Recette leave through the data repository, under one rule (the ergonomist's yes and six conditions; cases A445–A450)
+
+- **Why.** Even said (lot A), an answer given on another device than the computer of the sessions never reached it: the phone has no launcher, and every other computer lacks `organisation/` (outside git).
+- **Same way, same guards, same words as the verdicts (condition 1).** A device without a launcher, or a computer whose launcher answers `no-organisation`, writes its answers in `pilot/<trigram>/recette/decisions.json`
+  (schema `sog-decisions/1`, the form of `organisation/DECISIONS_REPONSES.json`), through the adapter of the verdicts (`frame-recette`, prefix `pilot/<trigram>/recette/`); `checkWrite` of
+  `frame/lib/recette_verdicts.js` admits that one more path, of the SAME trigram only, and an entry only if it is to the rules as it is (`answerOf`: choice 0 to 9 or none, text bounded without control
+  characters, at least one, the time ISO UTC). The words are those of the verdicts with « answers »: « The data repository did not get the answers: they stay on this device and will leave again. »
+  The head of the tab no longer says « no launcher answers on this workstation » on a page without a launcher; the two sentences of lot (A) for those cases (« kept on this device only », « no organisation
+  folder ») are no longer said: the answer leaves.
+- **Its own trigram only (condition 2).** The computer that has the launcher and the folder reads `pilot/<the trigram of its identity>/recette/decisions.json`, never another `pilot/` folder (no trigram written
+  in the code), and adds to the launcher's file, without a gesture, the answers more recent than its own (`foldOf`); an older one does not replace it. Counter-test: reading another trigram's folder turns A448 (answers) and A450 (verdicts) red.
+- **An untrusted input (condition 3).** `readAnswers`: a file over 1.5 MB, of another schema or unreadable gives nothing; identifiers `Q-nnnn` (own keys), choice bounded, text bounded and stripped of control
+  characters, the time capped at now + 24 h; everything shown is escaped. An answer to a question this list does not hold (closed, or unknown) is neither shown nor folded: it is counted and said
+  (« n answer(s) from the repository ignored: closed or unknown question »), and kept in the file when the device rewrites it (nothing of the file is lost).
+- **The most recent wins, and the page says it (condition 4).** The answer shown is the most recent of the launcher's file, the repository's and the generated list; when it is the repository's, the card
+  carries the verdicts' origin mark (« du téléphone »).
+- **Nothing lost (condition 5).** The answers kept on a device before this lot leave at the first send, at the opening, without a gesture. The repository's file is always read before it is written (a read that
+  does not answer within 4 s writes nothing); an answer leaves the device only once the repository took it (`put`, then `sendNow`).
+- **The verdicts under the same rule (the ergonomist, 8 Dec: « les verdicts entrent dans (B), sous une seule règle pour les verdicts et les réponses »).** Before, a verdict went through the repository only
+  without a launcher (SOG-0357); a computer whose launcher answers `no-organisation` kept it on the device. Now both go through the repository when there is no launcher OR when the launcher answers
+  `no-organisation`, with the same guards: `pilot/<trigram>/recette/verdicts.json` of the device's trigram; the computer that has the folder folds the more recent verdicts of ITS trigram into
+  `organisation/RECETTE.json` (`foldRec`, through `recette/verdict set`; no tools/ file changed), a verdict for a test this list does not hold is neither folded nor shown but counted and said; the origin
+  mark « du téléphone » is shown only on the computer that has its own file, compared by value (it stays after the fold). The head of the screen says the route on such a computer: « No “organisation”
+  folder on this computer: the answers and the verdicts leave through the data repository. » (×4; the phrase of lot (A), « the verdicts stay on this device », became false). A449, A450.
+- **A read that does not answer is not an empty file (the verdicts' block).** `readRepo` of the verdicts took a read that did not answer within 4 s for an empty file, and `sendRepo` then rewrote the file
+  with the device's verdicts only, erasing those of the other devices of the trigram; it now uses the sentinel of the answers (`LATE`): nothing is written, the gesture says « not recorded » in the
+  repository's words, the verdict stays on the device. Red before: A449.
+- **Read by Sécurisation before the push (condition 6):** the lot writes a file of the data repository that any pilot can write.

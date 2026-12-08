@@ -17,6 +17,13 @@ export const LIMITS = {
 };
 export const READ_MAX = 1500000;
 export const pathOf = tri => /^[A-Za-z0-9]{2,8}$/.test(tri || '') ? `pilot/${tri}/recette/verdicts.json` : '';
+// ---- les RÉPONSES aux points à trancher (Recette, lot (B), 8 déc. 2026 ; l'ergonome : « même voie, mêmes gardes, mêmes phrases que les verdicts ») : sans lanceur, ou avec un lanceur sans dossier
+// organisation/, une réponse part dans le MÊME dossier du trigramme, UN fichier `pilot/<trigramme>/recette/decisions.json`, de la forme de organisation/DECISIONS_REPONSES.json :
+//   { schema: 'sog-decisions/1', updated, items: { 'Q-nnnn': { choice: 0 à 9 | null, text, at? } } }
+// Le poste qui a le lanceur et le dossier organisation/ lit le fichier de SON trigramme seulement et en verse les réponses dans organisation/DECISIONS_REPONSES.json (frame/help/recette.js).
+export const QID = /^Q-\d{4}$/;
+export const DSCHEMA = 'sog-decisions/1';
+export const dpathOf = tri => /^[A-Za-z0-9]{2,8}$/.test(tri || '') ? `pilot/${tri}/recette/decisions.json` : '';
 
 /** La taille d'un texte en OCTETS (UTF-8), pas en caractères : les bornes de taille se comptent ainsi. */
 const bytes = t => new TextEncoder().encode(String(t)).length;
@@ -118,8 +125,9 @@ export function docOf(items, nowIso) {
 const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v);
 /** Les bornes d'une ÉCRITURE de l'adaptateur : seulement le fichier du trigramme de l'appareil, un document aux règles (rien n'est refusé en silence : { ok, why }). */
 export function checkWrite(path, value, tri) {
-  const want = pathOf(tri);
-  if (!want || path !== want) return {
+  const want = pathOf(tri),
+    dec = !!dpathOf(tri) && path === dpathOf(tri); // le fichier des réponses du MÊME trigramme, seul autre chemin admis
+  if (!dec && (!want || path !== want)) return {
     ok: false,
     why: 'path'
   };
@@ -132,7 +140,8 @@ export function checkWrite(path, value, tri) {
       why: 'shape'
     };
   }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.schema !== SCHEMA || !doc.items || typeof doc.items !== 'object' || Array
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.schema !== (dec ? DSCHEMA : SCHEMA) || !doc.items || typeof doc.items !==
+    'object' || Array
     .isArray(doc.items)) return {
     ok: false,
     why: 'shape'
@@ -149,7 +158,7 @@ export function checkWrite(path, value, tri) {
   };
   // chaque entrée doit être AUX RÈGLES telle quelle (rien n'est « nettoyé » en silence à l'écriture : un document hors règles est refusé)
   for (const k of keys) {
-    const e = ID.test(k) ? entryOf(doc.items[k]) : null;
+    const e = dec ? QID.test(k) ? answerOf(doc.items[k]) : null : ID.test(k) ? entryOf(doc.items[k]) : null;
     if (!e || canon(e) !== canon(doc.items[k])) return {
       ok: false,
       why: 'entry'
@@ -161,6 +170,72 @@ export function checkWrite(path, value, tri) {
     ok: false,
     why: 'size'
   };
+}
+/** Une réponse { choice: 0 à 9 | null, text, at? } aux règles (au moins un choix ou un texte ; le texte borné, sans caractère de commande), sinon null — les règles de l'écran et du verbe recette/decision. */
+export function answerOf(v) {
+  if (!v || typeof v !== 'object') return null;
+  const choice = Number.isInteger(v.choice) && v.choice >= 0 && v.choice <= 9 ? v.choice : null,
+    tx = text(v.text, LIMITS.comment);
+  if (choice === null && !tx) return null;
+  return {
+    choice,
+    text: tx,
+    ...(typeof v.at === 'string' && AT.test(v.at) ? {
+      at: v.at
+    } : {})
+  };
+}
+/** Une carte de réponses lue d'ailleurs : seules les entrées aux règles (identifiant Q-nnnn), 1000 au plus. */
+export function cleanAnswers(m) {
+  const out = {};
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+  let n = 0;
+  for (const k of Object.keys(m)) {
+    const e = QID.test(k) && n < LIMITS.items ? answerOf(m[k]) : null;
+    if (e) {
+      out[k] = e;
+      n++;
+    }
+  }
+  return out;
+}
+/** Les réponses d'un fichier du dépôt (texte, ou objet déjà lu) : { items, updated } aux règles, l'heure bornée à maintenant + 24 h comme pour les verdicts ; rien d'un fichier trop gros, d'un autre schéma ou illisible. */
+export function readAnswers(raw) {
+  let d = raw;
+  const none = {
+    items: {},
+    updated: ''
+  };
+  try {
+    if (typeof raw === 'string') {
+      if (bytes(raw) > READ_MAX) return none;
+      d = JSON.parse(raw);
+    }
+  } catch {
+    return none;
+  }
+  if (!d || typeof d !== 'object' || Array.isArray(d) || d.schema !== DSCHEMA) return none;
+  const cap = new Date(Date.now() + 864e5).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    items = cleanAnswers(d.items);
+  for (const k of Object.keys(items))
+    if (items[k].at && items[k].at > cap) items[k] = {
+      ...items[k],
+      at: cap
+    };
+  return {
+    items,
+    updated: typeof d.updated === 'string' && AT.test(d.updated) ? d.updated : ''
+  };
+}
+/** Le fichier des réponses à écrire (triées par identifiant), ou null s'il dépasse les bornes. */
+export function answersDocOf(items, nowIso) {
+  const clean = cleanAnswers(items),
+    doc = {
+      schema: DSCHEMA,
+      updated: AT.test(nowIso || '') ? nowIso : new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+      items: Object.fromEntries(Object.keys(clean).sort().map(k => [k, clean[k]]))
+    };
+  return bytes(JSON.stringify(doc)) <= LIMITS.doc ? doc : null;
 }
 /** De deux entrées (celle du lanceur, celle du dépôt, celle de l'appareil…), la plus récente par son heure ; une entrée sans heure compte pour la plus ancienne. */
 export function latest(...entries) {
