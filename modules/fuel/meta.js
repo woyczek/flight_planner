@@ -50,6 +50,7 @@ export const meta = {
     'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
     'ceiling.js',
     'simbrief_fetch.js',
+    'aids.js', // SOG-0843 L1 : le bloc « Aides radio », un seul composant avec la Carte
     'route_refused.js',
     'altn_wx.js', 'auto_limits.js', 'proc_partial.js', 'route_bounds.js',
     'instruments.js',

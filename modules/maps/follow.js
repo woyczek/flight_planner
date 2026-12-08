@@ -3,6 +3,10 @@
 // vol démarré (la position réelle et son âge, progress.phase, les heures prévues du cadre, la route volée, la coupe).
 // Tranche a : la ligne fermée (prochain point, temps, cap qui suit), PROCHAIN POINT, et le bandeau de trois cases (DESCENTE, PRÉVU AU POINT, SÉCURITÉ). Le contrôle (cercle de portée, « Contacté », gros
 // bouton au sol), la radionav et le lien de la procédure sont les tranches b et c.
+// SOG-0843 L1 (la maquette modules/maps/maquette/vol_en_cours.html, validée par l'utilisateur le 08/12) : sous le bandeau, « Direct vers… » (UN geste : le panneau
+// du direct de Carburant, SOG-0088, jamais un second moteur) puis « Aides radio » (le composant de Carburant, modules/fuel/aids.js : l'ILS de l'approche choisie, puis les
+// cinq aides les plus proches de la position réelle, sinon du prochain point) ; survoler une ligne à la souris ou la toucher met son point en évidence sur la carte
+// (la mise en évidence d'un point de la route, S.hlPoint, reprise) ; toucher l'amène au centre, toucher de nouveau la retire. L2 posera « Cartes du vol » entre les deux.
 
 import {
   S,
@@ -18,8 +22,13 @@ import {
 } from './texts.js';
 import {
   isStarted,
-  etaOf
+  etaOf,
+  proceduresOf
 } from '../../frame/lib/current_flight.js';
+import * as AIDS from '../fuel/aids.js'; // SOG-0843 L1 : le bloc « Aides radio », un seul composant avec Carburant
+import {
+  schedule
+} from './draw.js';
 import {
   progressState,
   isArrived,
@@ -82,7 +91,15 @@ export function followState(now = Date.now()) {
     descent,
     fuelKg: Number.isFinite(+f.progress?.fuelRemainingKg) ? Math.round(+f.progress.fuelRemainingKg) : null,
     gps: !!st.actual,
-    stale: st.stale
+    stale: st.stale,
+    // SOG-0843 L1 : d'où se mesurent les aides radio proches — la position réelle, sinon le prochain point
+    from: st.actual ? {
+      lat: +st.actual.lat,
+      lon: +st.actual.lon
+    } : {
+      lat: +pts[i].lat,
+      lon: +pts[i].lon
+    }
   };
 }
 /** Un téléphone (sous 1 000 px) : le suivi part replié sur UNE ligne, et un seul panneau est déplié sous la carte à la fois (SOG-0363) ; sur un grand écran, la colonne est dépliée. */
@@ -107,7 +124,85 @@ function fullHtml(s) {
     h: s.next.hdg,
     id: s.next.then
   }))}</div>` : ''}</div>
-  <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>`;
+  <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
+  <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${aidsHtml(s)}`;
+}
+/** SOG-0843 L1 : les aides du suivi { ils, near }, ou null tant que la base n'a pas répondu. La base est lue (aids.js) quand le lieu change d'un dixième de degré, que
+ *  l'approche ou la base changent ; le tri des plus proches est refait à chaque dessin, depuis la position du moment. */
+function aidsOf(s) {
+  const A = S.ctx?.aerodb,
+    f = S.route.flight,
+    arr = String(f?.route?.arr || '').toUpperCase(),
+    kind = AIDS.ilsKindOf(S.procs?.app, proceduresOf(f).arr?.appChart),
+    key = `${s.from.lat.toFixed(1)},${s.from.lon.toFixed(1)}|${arr}|${kind ? kind.kind + kind.rwy : ''}|${S.dataEpoch || 0}`;
+  if (S.followAids?.key !== key) {
+    const me = S;
+    S.followAids = {
+      key,
+      list: null,
+      ils: null
+    };
+    // le rayon lu passe celui du tri : la position avance dans le même dixième de degré sans perdre une aide du bord
+    Promise.all([AIDS.aidsAround(s.from, A?.navaids?.bind(A), AIDS.NEAR_NM + 15), AIDS.approachIls(arr, kind, A?.navaidsOf?.bind(A))]).then(
+      ([list,
+        ils
+      ]) => {
+        if (S !== me || S.followAids?.key !== key) return;
+        S.followAids = {
+          key,
+          list,
+          ils
+        };
+        followRender();
+      }, () => {});
+  }
+  const a = S.followAids;
+  return a.list ? {
+    ils: a.ils,
+    near: AIDS.nearestOf(s.from, a.list)
+  } : null;
+}
+/** SOG-0843 L1 : le groupe « Aides radio » (la maquette) : une ligne par aide — indicatif ; fréquence et genre ; relèvement et distance (l'ILS : son terrain) ; la
+ *  ligne touchée est marquée (aria-pressed). La phrase dit d'où se mesurent les aides ; rien en base : la phrase de Carburant. */
+function aidsHtml(s) {
+  const a = aidsOf(s),
+    pin = S.aidPin || null,
+    row = (x, mid, right) => `<li><button type="button" class="mp-fl-aid" data-aid="${esc(x.id)}" data-lat="${x.lat.toFixed(5)}" data-lon="${x.lon.toFixed(5)}" aria-pressed="${pin === x.id}"><b>${esc(x.id)}</b><span><span class="mp-fl-f">${esc(x.freq)}</span> <span class="mp-fl-g">${esc(mid)}</span></span><span class="mp-fl-d">${esc(right)}</span></button></li>`,
+    rows = a ? [...(a.ils ? [row(a.ils, `${a.ils.kind} ${a.ils.rwy}`, a.ils.ad)] : []), ...a.near.map(x => row(x, AIDS.kindText(x.kind),
+      `${String(x.brg).padStart(3, '0')}° · ${Math.round(x.nm)} NM`))] : [],
+    say = a && !rows.length ? tt(TX.followAidsNone) : `${tt(s.gps ? TX.followAidsPos : TX.followAidsNext)} ${tt(TX.followAidsTap)}`;
+  return `<section class="mp-fl-grp" data-follow-aids><h3 class="mp-fl-h">${esc(tt(TX.followAids))}</h3><p class="mp-fl-say">${esc(say)}</p>${rows.length ? `<ul class="mp-fl-aids">${rows.join('')}</ul>` : ''}</section>`;
+}
+/** SOG-0843 L1 : le point d'une aide mis en évidence sur la carte (null : plus rien) — la mise en évidence d'un point de la route (S.hlPoint, draw.js), avec sa
+ *  position quand l'aide n'est pas sur la route (S.hlAt). */
+function aidLight(a) {
+  S.hlAt = a;
+  S.hlPoint = a ? a.id : null;
+  schedule();
+}
+const aidAt = b => ({
+  id: b.dataset.aid,
+  lat: +b.dataset.lat,
+  lon: +b.dataset.lon
+});
+/** Toucher une aide : son point en évidence et la carte amenée sur lui ; toucher la même : retirée. */
+function aidTap(b) {
+  const a = aidAt(b);
+  if (S.aidPin === a.id) {
+    S.aidPin = null;
+    aidLight(null);
+  } else {
+    S.aidPin = a.id;
+    aidLight(a);
+    if (S.map && Number.isFinite(a.lat) && Number.isFinite(a.lon)) {
+      S.userMoved = true; // un geste du pilote : la carte ne revient pas d'elle-même sur le vol
+      S.map.easeTo({
+        center: [a.lon, a.lat],
+        animate: false
+      });
+    }
+  }
+  followRender();
 }
 /** SOG-0756 : POURQUOI le suivi n'a rien à dire d'un vol démarré — la raison, jamais une disparition muette. Les conditions sont celles de followState ;
  *  null quand aucun vol n'est démarré (rien à dire) ou quand le suivi parle. Valeurs fermées : 'mission' (une carte de mission est affichée), 'arrived' (le vol est
@@ -181,6 +276,13 @@ export function followStart() {
       followCheck();
     }, 15000),
     click = e => {
+      if (e.target.closest('[data-follow-direct]')) { // SOG-0843 L1 : le panneau du direct de Carburant (SOG-0088), son champ prêt
+        const q = S.ctx?.query || {};
+        location.hash = `#fuel?focus=direct${q.pane === '1' || q.with ? '&with=maps' : ''}`;
+        return;
+      }
+      const aid = e.target.closest('[data-aid]');
+      if (aid) return aidTap(aid);
       if (!e.target.closest('[data-follow-toggle]')) return;
       S.followOpen = !(S.followOpen ?? !phone());
       if (S.followOpen && phone() && S.sh && S.sh.pos !==
@@ -201,11 +303,24 @@ export function followStart() {
       followRender();
     }
   };
+  // SOG-0843 L1 : à la souris, survoler une aide la met en évidence, en sortir la retire (une aide touchée reste, jusqu'au second toucher)
+  const over = e => {
+      const b = e.pointerType === 'mouse' && !S.aidPin ? e.target.closest?.('[data-aid]') : null;
+      if (b) aidLight(aidAt(b));
+    },
+    out = e => {
+      const b = e.pointerType === 'mouse' && !S.aidPin ? e.target.closest?.('[data-aid]') : null;
+      if (b && !b.contains(e.relatedTarget)) aidLight(null);
+    };
   S.followEl?.addEventListener('click', click);
+  S.followEl?.addEventListener('pointerover', over);
+  S.followEl?.addEventListener('pointerout', out);
   followRender();
   followCheck();
   return () => {
     clearInterval(tick);
     S?.followEl?.removeEventListener('click', click);
+    S?.followEl?.removeEventListener('pointerover', over);
+    S?.followEl?.removeEventListener('pointerout', out);
   };
 }

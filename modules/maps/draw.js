@@ -575,7 +575,7 @@ const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 function drawPointHl(ctx, toC) {
   const pts = S.route.points || [],
     i = pts.findIndex(p => String(p.id || '').toUpperCase() === S.hlPoint);
-  if (i < 0) return;
+  if (i < 0) return drawAidHl(ctx, toC);
   const at = p => toC(+p.lat, nearLon(+p.lon, +pts[0].lon)),
     q = at(pts[i]);
   ctx.save();
@@ -600,6 +600,28 @@ function drawPointHl(ctx, toC) {
   ctx.beginPath();
   ctx.arc(q.x, q.y, 11, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+/** SOG-0843 L1 : une aide radio du suivi, survolée ou touchée, qui n'est pas un point de la route (S.hlAt, posé par follow.js) : un anneau ambré autour
+ *  d'elle et son indicatif (la maquette validée) ; rien quand la mise en évidence est passée à un autre point. */
+function drawAidHl(ctx, toC) {
+  const a = S.hlAt;
+  if (!a || a.id !== S.hlPoint || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
+  const q = toC(a.lat, nearLon(a.lon, Number.isFinite(+S.route.points?.[0]?.lon) ? +S.route.points[0].lon : a.lon));
+  if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return;
+  ctx.save();
+  ctx.strokeStyle = '#e8a100';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(q.x, q.y, 16, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = '700 15px system-ui, sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = S.theme.dark ? '#111' : '#fff';
+  ctx.strokeText(a.id, q.x + 21, q.y + 5);
+  ctx.fillStyle = S.theme.dark ? '#ffcf5c' : '#7a4f00';
+  ctx.fillText(a.id, q.x + 21, q.y + 5);
   ctx.restore();
 }
 /** Relief ombré (mode Topo, profil hillshade) : couche hillshade posée sous les libellés du fond, retirée hors du mode ; rien

@@ -34,6 +34,7 @@ import * as CF from '../../frame/lib/current_flight.js';
 import * as MS from '../../frame/lib/mission.js'; // le vol qu'une mission donne (modules/missions SPEC § 4)
 // SOG-0617 : la puce « Mission <ID> », un seul composant (la Carte l'importe aussi)
 import * as MCH from './mission_chip.js';
+import * as AIDS from './aids.js'; // SOG-0843 L1 : le bloc « Aides radio », un seul composant (la Carte l'importe aussi)
 import * as MT from '../../frame/lib/mission_themes.js'; // thème et sous-thème du vol (SOG-0202 T2, § 10.48)
 import {
   kindOf
@@ -9770,6 +9771,9 @@ export async function mount(el, ctx) {
     lat: q.lat,
     lon: q.lon
   };
+  else if (asked === 'direct') S.directAsk = {
+    open: true
+  }; // SOG-0843 L1 : « Direct vers… » de la Carte, #fuel?focus=direct : le panneau, son champ prêt
   if ((asked === 'dep' || asked === 'arr') && PROPOSAL_KEYS.some(k => q[k] != null && q[k] !== '')) S.P.mapChoice(asked, {
     rwy: q.rwy,
     sid: q.sid,
@@ -10437,6 +10441,23 @@ function directUndo() {
 /** L'adresse de la Carte (#fuel?direct=<ID>[&lat=&lon=]) : un vol démarré ouvre l'étape Départ sur le panneau ; sinon l'étape Route,
  *  le nom dans « Ajouter un point », et la ligne le dit. */
 function directAsked(q) {
+  if (q
+    ?.open) { // SOG-0843 L1 : le panneau du direct, sans point (le pilote le cherche dans le champ) ; un vol non démarré n'a pas de panneau
+    if (!S.flight.started?.at) return;
+    goStep(4);
+    const s = S;
+    return setTimeout(() => { // après le dessin qui suit le montage (completeMount) : le panneau montré (directDraw), puis son champ
+      if (gone(s)) return;
+      directDraw();
+      const inp = S.body?.querySelector('[data-k="direct"]');
+      inp?.closest('[data-block="direct"]')?.scrollIntoView?.({
+        block: 'start'
+      });
+      inp?.focus({
+        preventScroll: true
+      });
+    }, 0);
+  }
   const id = String(q?.direct || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{2,11}$/.test(id)) return;
   const lat = q.lat != null && q.lat !== '' ? +q.lat : NaN,
@@ -10881,8 +10902,8 @@ function altnRow(q, unit) {
 // d'œil, les infos utiles ». En premier l'ILS de l'approche choisie (la ligne de la carte des procédures), dessous, replié, les VOR / DME
 // de la route dans l'ordre du vol (indicatif, sorte, fréquence, tronçon où ils servent), lus dans aerodb près de chaque point de la route
 // qui porte leur nom (1,5 NM) ; rien d'inventé quand la base ne porte pas l'aide.
-const AID_KINDS = /^(VOR|VORDME|VOR-DME|DME|TACAN|VORTAC)$/i;
-/** Les VOR / DME de la route, lus une fois par route (une clé : les identifiants et positions des points), puis le bloc redessiné. */
+/** Les VOR / DME de la route, lus une fois par route (une clé : les identifiants et positions des points) par le composant partagé
+ *  (aids.js, SOG-0843 L1), puis le bloc redessiné. */
 function routeAids() {
   const pts = (S.flight.route?.points || []).filter(p => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon)),
     key = pts.map(p => `${p.id}@${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`).join(' ');
@@ -10890,31 +10911,15 @@ function routeAids() {
   const s = S;
   S.aidsKey = key;
   S.aidsList = null;
-  if (typeof S.ctx.aerodb?.navaids !== 'function' || pts.length < 3) {
-    S.aidsList = [];
-    return S.aidsList;
-  }
-  Promise.all(pts.slice(1, -1).map((p, i) => Promise.resolve().then(() => S.ctx.aerodb.navaids({
-    lat: +p.lat,
-    lon: +p.lon,
-    radiusNm: 5
-  })).then(list => {
-    // le même nom à 1,5 NM au plus du point de la route (un homonyme plus loin n'est pas l'aide de ce point)
-    const n = (list || []).find(x => String(x?.id || '').toUpperCase() === String(p.id || '').toUpperCase() && AID_KINDS.test(
-        String(x?.kind || '')) &&
-      Number.isFinite(+x.lat) && Number.isFinite(+x.lon) && gcNm(p, x) <= 1.5);
-    return n && /^\d{3}\.\d{1,3}$/.test(String(n.freq || '')) ? {
-      id: String(n.id).toUpperCase().slice(0, 5),
-      kind: String(n.kind).toUpperCase().slice(0, 8),
-      freq: String(n.freq),
-      leg: tt(TX.aidsLeg, {
-        a: pts[i].id,
-        b: pts[i + 2].id
-      })
-    } : null;
-  }, () => null))).then(list => {
+  AIDS.routeAids(pts, S.ctx.aerodb?.navaids?.bind(S.ctx.aerodb)).then(list => {
     if (gone(s) || S.aidsKey !== key) return;
-    S.aidsList = list.filter(Boolean);
+    S.aidsList = list.map(v => ({
+      ...v,
+      leg: tt(TX.aidsLeg, {
+        a: v.a,
+        b: v.b
+      })
+    }));
     aidsDraw();
   });
   return null;

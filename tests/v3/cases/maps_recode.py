@@ -8663,6 +8663,74 @@ def _d234(c):
     c.eq(c.js("() => { const F = document.querySelector('.mp-follow'); return !F || F.hidden }"), True, 'no follow-up for a flight not started', what='hidden')
 
 
+# SOG-0843 L1: invented aids around the invented position 46.87 N 1.404 W (distance great circle, bearing true, from aidcalc of the session):
+# TSA 7.7 NM 309°, TSF 16.7 NM 084°, TSB 23.2 NM 134°, TSC 28.5 NM 335°, TSG 54.7 NM 223°, TSH 81.4 NM (the sixth), TSJ 109 NM (beyond 100);
+# an NDB (kHz) and a VOR without a readable frequency are not aids of the block.
+_D376_AIDS = [
+    {'id': 'TSH', 'kind': 'VOR', 'freq': '114.10', 'lat': 45.80, 'lon': -0.20}, {'id': 'TSB', 'kind': 'VOR', 'freq': '113.00', 'lat': 46.60, 'lon': -1.00},
+    {'id': 'TSJ', 'kind': 'VORDME', 'freq': '116.60', 'lat': 47.80, 'lon': 0.90}, {'id': 'TSA', 'kind': 'VORDME', 'freq': '117.20', 'lat': 46.95, 'lon': -1.55},
+    {'id': 'TSG', 'kind': 'VORDME', 'freq': '112.40', 'lat': 46.20, 'lon': -2.30}, {'id': 'TSC', 'kind': 'DME', 'freq': '115.50', 'lat': 47.30, 'lon': -1.70},
+    {'id': 'TSF', 'kind': 'VORDME', 'freq': '110.40', 'lat': 46.90, 'lon': -1.00}, {'id': 'TSN', 'kind': 'NDB', 'freq': '345', 'lat': 46.88, 'lon': -1.41},
+    {'id': 'TSE', 'kind': 'VORDME', 'freq': 'abc', 'lat': 46.89, 'lon': -1.40}]
+_D376_ILS = [{'icao': 'LFML', 'rwy': '31R', 'id': 'ISTX', 'type': 'ILS', 'freq': '110.30', 'lat': 43.44, 'lon': 5.23, 'dme': True}]
+_D376_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-aids] .mp-fl-aid')].map(b => [...b.children].map(e => e.textContent.replace(/\s+/g, ' ').trim()).concat(b.getAttribute('aria-pressed')))"""
+
+
+@case('D376', 'In flight, the flight panel of the Map gives « Direct vers… » (the panel of the direct in Fuel, its field ready) and « Aides radio »: the ILS of the chosen approach, then the five nearest aids with bearing and distance; a hover with the mouse or a tap puts the point in evidence on the map, a tap brings the map to it, a second tap removes it (SOG-0843 L1)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 (the user, 7 Dec: « on doit pouvoir trouver la zone « direct vers » et les aides radio à proximité » ; « un survol fait apparaître le point associé en surlignance sur la carte » ; the mock-up modules/maps/maquette/vol_en_cours.html, « Oui pour toute la maquette », 8 Dec): the ergonomist's criteria of 7 Dec — « Direct vers… » is ONE gesture that opens the existing panel of SOG-0088 (no second engine); « Aides radio » is the block of the Départ step (SOG-0200), ONE shared component (modules/fuel/aids.js): the ILS of the chosen approach first, then five aids at most, by distance to the real position (else the next point): ident, kind, frequency, bearing, distance; hover = the point in evidence, out = removed; touch = in evidence and the map brought to it, touch again = removed")
+def d376(c):
+    start = now() - datetime.timedelta(minutes=12)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'arr': {'appChart': {'name': 'ILS RWY 31R', 'runway': '31R'}}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 2340, 'actual': {'lat': 46.87, 'lon': -1.404, 'at': iso(now()), 'gsKt': 240, 'altFt': 9000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js(_HOOK_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    # the base of this case: invented aids (aerodb's navaids and navaidsOf answer them), read again by the panel
+    c.js("""([aids, ils]) => { const S = window.__mp.S; S.ctx.aerodb.navaids = async () => aids; S.ctx.aerodb.navaidsOf = async icao => icao === 'LFML' ? ils : []; S.followAids = null; return true }""", [_D376_AIDS, _D376_ILS])
+    phone = c.width < 1000
+    if not phone:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow [data-follow-aids] .mp-fl-aid').length >= 6", timeout=8000, what='the aids of the case drawn')
+    g = c.js("""() => { const F = document.querySelector('.mp-follow .mp-fl-full'), kids = [...F.children].map(e => e.matches('[data-follow-aids]') ? 'aids' : e.querySelector('[data-follow-direct]') ? 'direct' : e.className);
+      return { order: kids, direct: (F.querySelector('[data-follow-direct]') || {}).textContent, title: (F.querySelector('[data-follow-aids] h3') || {}).textContent, say: (F.querySelector('[data-follow-aids] .mp-fl-say') || {}).textContent } }""")
+    c.eq(g['order'], ['mp-fl-sec', 'mp-fl-band', 'direct', 'aids'], 'in the open panel: the next point, the band, then « Direct vers… », then « Aides radio » (the order of the mock-up)', what='groups')
+    c.eq([g['direct'], g['title'], g['say']], ['Direct vers…', 'Aides radio', 'Les plus proches de votre position. Touchez une ligne pour la voir sur la carte.'],
+         'the words of the validated mock-up (a real position: « de votre position »)', what='words')
+    rows = c.js(_D376_ROWS)
+    c.eq(rows, [['ISTX', '110.30 ILS 31R', 'LFML', 'false'], ['TSA', '117.20 VOR-DME', '309° · 8 NM', 'false'], ['TSF', '110.40 VOR-DME', '084° · 17 NM', 'false'],
+                ['TSB', '113.00 VOR', '134° · 23 NM', 'false'], ['TSC', '115.50 DME', '335° · 29 NM', 'false'], ['TSG', '112.40 VOR-DME', '223° · 55 NM', 'false']],
+         'the ILS of the chosen approach first (its aerodrome on the right), then the five nearest aids, nearest first, with bearing and distance; the sixth, the one beyond 100 NM, the NDB and the aid without a frequency are not there', what='rows')
+    if not phone:   # with a mouse: the hover puts the point in evidence, leaving the row removes it
+        c.page.hover('.mp-fl-aid[data-aid="TSB"]')
+        c.until("() => window.__mp.S.hlPoint === 'TSB' && window.__mp.S.hlAt && window.__mp.S.hlAt.lat === 46.6", timeout=3000, what='hover: TSB in evidence')
+        c.page.mouse.move(5, 5)
+        c.until("() => window.__mp.S.hlPoint === null", timeout=3000, what='out of the row: no more evidence')
+    c.tap('.mp-fl-aid[data-aid="TSB"]')
+    c.until("() => window.__mp.S.hlPoint === 'TSB'", timeout=3000, what='tap: TSB in evidence')
+    t = c.js("""() => { const m = window.__mpMap.getCenter(); return [+m.lat.toFixed(2), +m.lng.toFixed(2), document.querySelector('.mp-fl-aid[data-aid="TSB"]').getAttribute('aria-pressed')] }""")
+    c.eq(t, [46.6, -1.0, 'true'], 'a tap brings the map to the aid (its centre) and marks the row', what='tap')
+    c.js("() => { document.querySelector('.mp-fl-aid[data-aid=\"TSB\"]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(400)
+    c.shot(f'D376_standard_{c.width}_fr_aids.png')
+    c.tap('.mp-fl-aid[data-aid="TSB"]')
+    if not phone:   # the mouse still on the row hovers it again: out of it, nothing stays
+        c.page.mouse.move(5, 5)
+    c.until("() => window.__mp.S.hlPoint === null && document.querySelector('.mp-fl-aid[data-aid=\"TSB\"]').getAttribute('aria-pressed') === 'false'", timeout=3000, what='a second tap removes it')
+    # « Direct vers… »: the panel of the direct in Fuel (step Départ), its field ready
+    c.tap('[data-follow-direct]')
+    c.until("() => location.hash.startsWith('#fuel')", timeout=5000, what='to Fuel')
+    c.until("() => { const b = document.querySelector('[data-block=direct]'); return !!b && !b.hidden && b.offsetParent !== null }", timeout=20000, what='the panel of the direct shown')
+    c.until("() => !!document.activeElement && document.activeElement.matches('[data-k=direct]')", timeout=5000, what='its field ready')
+    c.shot(f'D376_standard_{c.width}_fr_direct.png')
+    c.check_errors()
+
+
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0348 (the user, 14 Nov, accepting SOG-0224 with a reserve: « sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic »)')

@@ -32,12 +32,34 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-band>div{border:1px solid var(--sog-border);border-radius:8px;padding:6px 8px;min-width:0}
 [data-module="maps"] .mp-fl-band .mp-fl-k{font-size:11px}
 [data-module="maps"] .mp-fl-band .mp-fl-v{font-size:14px;line-height:1.25}
+/* SOG-0843 L1 (la maquette modules/maps/maquette/vol_en_cours.html) : « Direct vers… » et « Aides radio » sous le bandeau ; une ligne d'aide : indicatif, fréquence et genre,
+   relèvement et distance ; la ligne touchée : un contour et un fond ambrés (le point de la carte a le même anneau) */
+[data-module="maps"] .mp-fl-grp{margin-top:18px;padding-top:12px;border-top:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-h{margin:0 0 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted);font-weight:600}
+[data-module="maps"] .mp-fl-btn{width:100%;min-height:var(--sog-touch,44px);padding:0 16px;text-align:left;font:inherit;color:var(--sog-fg);background:var(--sog-surface);border:1px solid var(--sog-border);cursor:pointer}
+[data-module="maps"] .mp-fl-say{margin:2px 0 6px;color:var(--sog-muted);font-size:14px}
+[data-module="maps"] .mp-fl-aids{list-style:none;margin:0;padding:0}
+[data-module="maps"] .mp-fl-aid{display:grid;grid-template-columns:3.4em 1fr auto;gap:0 10px;align-items:center;width:100%;min-height:var(--sog-touch,44px);padding:4px 8px;font:inherit;color:var(--sog-fg);text-align:left;background:none;border:0;border-bottom:1px solid var(--sog-border);cursor:pointer;font-variant-numeric:tabular-nums}
+[data-module="maps"] .mp-fl-aid b{font-size:16px}
+[data-module="maps"] .mp-fl-aid>span:nth-child(2){white-space:nowrap}
+[data-module="maps"] .mp-fl-f{font-weight:600}
+[data-module="maps"] .mp-fl-g{color:var(--sog-muted);font-size:14px}
+[data-module="maps"] .mp-fl-d{text-align:right;white-space:nowrap}
+[data-module="maps"] .mp-fl-aid[aria-pressed="true"]{outline:2px solid #e8a100;outline-offset:-2px;background:#fff6dc;color:#1b1f24}
+[data-module="maps"] .mp-fl-aid[aria-pressed="true"] .mp-fl-g{color:#4a3500}
+@media (hover:hover) and (pointer:fine){
+  [data-module="maps"] .mp-fl-aid:hover{background:var(--sog-hover,rgba(127,127,127,.12))}
+}
 @media (min-width:1000px){
   [data-module="maps"] .mp-main{flex-direction:row}
   [data-module="maps"] .mp-main>.mp-box{flex:1 1 0;min-width:0}
   [data-module="maps"] .mp-follow{max-height:none;width:340px;border-top:0;border-left:1px solid var(--sog-border);overflow:auto}
   [data-module="maps"] .mp-fl-line{font-size:15px;flex-wrap:nowrap}
   [data-module="maps"] .mp-fl-full{max-height:none;flex:1}
+}
+/* à la souris, sur la colonne : des cibles de 32 px, comme les autres listes de la colonne (la maquette) ; au doigt elles gardent 44 px */
+@media (min-width:1000px) and (pointer:fine){
+  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid{min-height:32px}
 }
 [data-module="maps"] .mp-box{position:relative;flex:1 1 0;min-height:0;border:solid var(--sog-border);border-width:1px 0;overflow:hidden;background:var(--mp-base,var(--sog-bg));touch-action:none}
 [data-module="maps"] .mp-map{position:absolute;inset:0}
