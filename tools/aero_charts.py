@@ -1,7 +1,7 @@
 """The per-page chart file of the Map: `data/local/charts/pages.json` (AeroDB, lot 2; design of 7 December 2026, versions 1 to 4).
 
 ONE local file, one entry per (sha256, page), DERIVED from what exists on the workstation (the chart catalogue, the author's chart
-review, the native calage of a GeoPDF) and never written by hand, never published, with no image, no URL and no path. AeroDB is
+review, the charts the readers of the eAIP put in data/local/ (`tools/aero_chart_local.py`, zero network), the native calage of a GeoPDF) and never written by hand, never published, with no image, no URL and no path. AeroDB is
 its only reader. The file says when it was built. A source that is absent is not an error: the file is built with what exists.
 
 What is here, standard library only, nothing imported at load but `chart_catalogue.families` (the one reader of a title) and, to
@@ -49,13 +49,14 @@ FRAMES = ('bl',)                       # the frame of a calage in the file: PDF 
 MAX_COORD = 1e6                        # points: the bound of a coordinate of a box (PDF pages are at most 14 400 user units a side)
 UNITS = ('metre', 'degree', 'pt')
 TITLE_FROM = ('page', 'file')
-GENRE_FROM = ('catalogue', 'review', 'none')
+GENRE_FROM = ('catalogue', 'review', 'published', 'none')      # published: the kind a published file name says (the local charts of the eAIP)
 STATES = ('current', 'stale')
 FAMILY_GENRE = {'visual': 'VAC', 'aerodrome': 'ADC', 'ground': 'GMC', 'parking': 'APDC'}      # chart_catalogue.families -> the closed list
 REVIEW_FAMILIES = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')
-SOURCES = ('catalogue', 'review', 'native', 'previous')
+SOURCES = ('catalogue', 'review', 'local', 'native', 'previous')
 CODES = ('not-stored', 'bad-sha', 'bad-icao', 'bad-row', 'bad-page', 'title-too-long', 'title-bad-char', 'georef-conflict', 'georef-unknown-origin',
-         'native-invalid', 'native-unreadable', 'native-unavailable', 'original-mismatch', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound')
+         'native-invalid', 'native-unreadable', 'native-unavailable', 'original-mismatch', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound',
+         'auto-unavailable', 'auto-unreadable', 'auto-invalid')
 
 MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of one PDF original in the suite)
 MAX_ENTRIES = 50000
@@ -215,7 +216,14 @@ def check_entry(e):
 
 
 def _check_inputs(inp):
-    _exact(inp, ('catalogue', 'review', 'native', 'previous'))
+    _exact(inp, ('catalogue', 'review', 'native', 'previous'), ('local',))
+    if 'local' in inp:
+        v = inp['local']
+        _exact(v, ('present', 'files', 'entries'))
+        if type(v['present']) is not bool:
+            raise Refused('bad-value')
+        _int(v['files'], 0, 10 ** 9)
+        _int(v['entries'], 0, 10 ** 9)
     for k in ('catalogue', 'review'):
         v = inp[k]
         _exact(v, ('present', 'entries', 'size', 'mtime'))
@@ -730,8 +738,9 @@ def framed(rows, frames, geometry):
 
 
 # ------------------------------------------------------------------------------------------------ merging, the stale pages, the cut
-def merge(catalogue, review, native, counts):
-    """{ (sha256, page): entry }: the same page from two sources merges when the facts agree; the genres of the two sources are united, two origins of a calage give null; native never creates a page."""
+def merge(catalogue, review, native, counts, local=()):
+    """{ (sha256, page): entry }: the same page from two sources merges when the facts agree; the genres of the two sources are united, two origins of a calage give null; native never creates a page.
+    A local chart of the eAIP (`local`) adds its page, or its genre and its calage to the same page of another source (which keeps its title)."""
     pages = {}
     for e in catalogue:
         pages[(e['sha256'], e['page'])] = dict(e)
@@ -745,6 +754,16 @@ def merge(catalogue, review, native, counts):
         if a['genreFrom'] == 'none' and a['genres'] != ['OTHER']:
             a['genreFrom'] = 'review'
         a['title'], a['titleFrom'] = e['title'], e['titleFrom']
+        a['georef'] = e['georef'] if a['georef'] is None else a['georef']
+    for e in local:
+        key = (e['sha256'], e['page'])
+        if key not in pages:
+            pages[key] = dict(e)
+            continue
+        a = pages[key]
+        a['genres'] = union_genres(a['genres'], e['genres'])
+        if a['genreFrom'] == 'none' and a['genres'] != ['OTHER']:
+            a['genreFrom'] = 'published'
         a['georef'] = e['georef'] if a['georef'] is None else a['georef']
     for key, g in sorted((native or {}).items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         if key not in pages:
@@ -845,35 +864,69 @@ def _replace(temp, target, cancelled):
     return False
 
 
-def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None):
+def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None):
     """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
     page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
     `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
-    the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`)."""
+    the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`).
+    The local charts of the eAIP (`tools/aero_chart_local.py`) are listed and hashed here; a PDF already read with the same readers is taken from the file of local sources, the others go to `reader`;
+    `auto(originals, cancelled)` gives the author's automatic calage of the VACs not yet calibrated ({ sha256: [page] }, counts)."""
+    import aero_chart_local as L
     data = os.path.realpath(data)
     counts = Counts()
     manifest = read_manifest(data)
     frames, geometry = {}, {}
+    lman, tool = L.read_manifest(data), L.tool_print()
+    known = lman['read'] if lman['tool'] == tool else {}
+    lrows, lfiles = L.scan(data, _stamp(now)[:10], lman, counts)
+    lpaths = {r[0]: r[4] for r in lrows}
+    lread = {s: known[s] for s in lpaths if s in known}
     try:
         review, rinfo = read_review(data, counts, cancelled, frames)
         if reader is not None and native is None and pages_of is None:
             first, _info = read_catalogue(data, Counts(), None)
-            got = reader(original_paths(data, {e['sha256'] for e in first + review}, manifest), cancelled) or {}
-            native, pages = got.get('native'), got.get('pages') or {}
+            want = original_paths(data, {e['sha256'] for e in first + review}, manifest)
+            want.update({s: p for s, p in lpaths.items() if s not in lread and s not in want})
+            got = reader(want, cancelled) or {}
+            native, pages, geometry = dict(got.get('native') or {}), dict(got.get('pages') or {}), dict(got.get('geometry') or {})
+            for s in lpaths:
+                r = lread.get(s) or L.stored(s, got)
+                if r is not None:
+                    lread[s] = r
+                    old = L.restored(s, r)
+                    pages.update(old['pages'])
+                    native.update(old['native'])
+                    geometry.update(old['geometry'])
             pages_of = pages.get
-            geometry = got.get('geometry') or {}
             for source, code, n in got.get('counts', ()):
+                if source in SOURCES and code in CODES:
+                    counts.add(source, code, n)
+        elif pages_of is not None:
+            for s in lpaths:
+                n = pages_of(s)
+                if s not in lread and type(n) is int and 1 <= n <= MAX_PAGE:
+                    lread[s] = {'pages': n, 'boxes': {}, 'native': {}}
+        vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' not in lread[r[0]]}
+        if auto is not None and vacs:
+            got, acounts = auto(vacs, cancelled)
+            for s, pg in (got or {}).items():
+                if s in vacs:
+                    lread[s] = {**lread[s], 'auto': pg}
+            for source, code, n in acounts:
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
         catalogue, cinfo = read_catalogue(data, counts, pages_of)
     except Cancelled:
         return {'ok': False, 'cancelled': True}
+    lframes = {}
+    local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
+    lman_out = {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}}
     folder = os.path.join(data, *FOLDER)
     if not _chain_ok(data, FOLDER):
         return {'ok': False, 'reason': 'unsafe-folder'}
     pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
     previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
-    derived = merge(catalogue, framed(review, frames, geometry), native, counts)
+    derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
     review_sources = os.path.join(data, *REVIEW, 'sources')
     catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
 
@@ -881,15 +934,16 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         if on_disk(os.path.join(review_sources, sha + '.pdf'), sha):
             return True
         rel = manifest.get(sha)
-        return isinstance(rel, str) and _catalogue_file(catalogue_root, rel)
+        return (isinstance(rel, str) and _catalogue_file(catalogue_root, rel)) or sha in lpaths
 
     stale = retain(previous, derived, original, pinfo) if previous else {}
     current, old = cut(derived, stale, counts)
     pinfo['kept_stale'] = len(old)
     pages = current + old
     pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
-    sized(data, pages, manifest)
+    sized(data, pages, manifest, lpaths)
     if not pages:
+        L.write_manifest(data, lman_out)
         try:
             if os.path.isfile(os.path.join(folder, NAME)):
                 os.remove(os.path.join(folder, NAME))      # nothing to list: no file (the derived file only)
@@ -900,6 +954,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
            'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
                       'review': {k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
                       'native': {'present': bool(native), 'pdfs': len({k[0] for k in (native or {})}), 'pages': len(native or {})},
+                      'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local)},
                       'previous': pinfo},
            'refused': counts.listing(), 'pages': pages}
     raw = serialise(doc)
@@ -926,6 +981,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             os.fsync(f.fileno())
         if not _replace(temp, os.path.join(folder, NAME), cancelled):
             return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+        L.write_manifest(data, lman_out)
     except Cancelled:
         return {'ok': False, 'cancelled': True}
     finally:
@@ -940,10 +996,10 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             'refused': counts.listing(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
 
 
-def sized(data, pages, manifest=None):
+def sized(data, pages, manifest=None, local=None):
     """`bytes` of every page whose original is on the disk (the author's retained copy, else the catalogue's file): its size at the build, so that « Superposer » knows its bound before any
     request (SOG-0843 lot 3); no `bytes` without an original. lstat only: nothing is opened."""
-    paths = original_paths(data, {e['sha256'] for e in pages}, manifest)
+    paths = original_paths(data, {e['sha256'] for e in pages}, manifest, local)
     for e in pages:
         st = _lstat_file(paths[e['sha256']], MAX_ORIGINAL) if e['sha256'] in paths else None
         if st is not None and st.st_size >= 1:
@@ -979,7 +1035,7 @@ def _catalogue_file(root, rel):
     return _catalogue_path(root, rel) is not None
 
 
-def original_paths(data, shas, manifest=None):
+def original_paths(data, shas, manifest=None, local=None):
     """{ sha256: path } of the originals that are on the disk: the author's retained copy `sources/<sha256>.pdf` first, then the file the current catalogue manifest lists under that sha256. The paths are for
     a reader that recomputes the hash of the bytes it reads (`tools/aero_chart_native.py`); nothing here opens a file."""
     data = os.path.realpath(data)
@@ -992,6 +1048,8 @@ def original_paths(data, shas, manifest=None):
         if not on_disk(path, sha):
             rel = manifest.get(sha)
             path = _catalogue_path(catalogue_root, rel) if isinstance(rel, str) else None
+        if path is None and local:
+            path = local.get(sha)                     # a local chart of the eAIP (aero_chart_local.scan: a real file, its hash taken at this build)
         if path is not None:
             out[sha] = path
     return out
@@ -1023,17 +1081,23 @@ def _plain_file(data, parts):
 
 
 def _original_bytes(data, sha, size):
-    """(None, bytes) from the first of the two places that holds the original — the author's retained copy chart-review/sources/<sha256>.pdf (built from the hash), then the file the
-    catalogue manifest lists under that hash (confined under aip-replay/) — or (code, None). The bytes are read ONCE (at most 32 MB + 1), and they are what is hashed and what is served: a file
+    """(None, bytes) from the first of the three places that holds the original — the author's retained copy chart-review/sources/<sha256>.pdf (built from the hash), then the file the
+    catalogue manifest lists under that hash (confined under aip-replay/), then the local chart of the eAIP the file of local sources names (under local/eaip/ or local/vac/) — or (code, None). The bytes are read ONCE (at most 32 MB + 1), and they are what is hashed and what is served: a file
     swapped between the lstat and the read can only give bytes that hash to the indexed sha256."""
     parts = REVIEW + ('sources', sha + '.pdf')
     st = _plain_file(data, parts)
     if st == 'not-on-disk':
         rel = read_manifest(data).get(sha)
         rel = _catalogue_parts(rel) if isinstance(rel, str) else None
-        if rel is None:
+        if rel is not None:
+            parts = CATALOGUE_ROOT + tuple(rel)
+            st = _plain_file(data, parts)
+    if st == 'not-on-disk':                            # the third place: a local chart of the eAIP, named by its hash in the file of local sources (a closed relative path under data/local/eaip|vac)
+        import aero_chart_local
+        local = aero_chart_local.rel_of(data, sha)
+        if local is None:
             return 'not-on-disk', None
-        parts = CATALOGUE_ROOT + tuple(rel)
+        parts = local
         st = _plain_file(data, parts)
     if isinstance(st, str):
         return st, None

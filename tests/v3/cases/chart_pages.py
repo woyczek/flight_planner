@@ -1741,3 +1741,293 @@ def k1510(c):
         c.ok(not any('original' in v for _s, v in RJ.READ_ONLY | RJ.PARALLEL), '', 'not a regen verb: neither READ_ONLY nor PARALLEL (K1461 unchanged)')
     finally:
         d.close()
+
+
+# ------------------------------------------------------------------------------------------------ the charts the readers of the eAIP put on this workstation (SOG-0843, the relay's GO of 9 Dec 2026)
+def _local():
+    _mod()
+    import aero_chart_local
+    return aero_chart_local
+
+
+def _blank_pdf(n=1, tag=''):
+    """A small PDF made here, n blank pages; `tag` changes its bytes (a comment after the end)."""
+    import io
+    try:
+        from pypdf import PdfWriter
+        w = PdfWriter()
+        for _ in range(n):
+            w.add_blank_page(width=420, height=595)
+        buf = io.BytesIO()
+        w.write(buf)
+        return buf.getvalue() + (b'\n%' + tag.encode() if tag else b'')
+    except Exception:  # noqa: BLE001  (no PDF library here: bytes that only start like a PDF, enough for the listing and the hash)
+        return b'%PDF-1.4\n%' + tag.encode() + b'\n%%EOF\n'
+
+
+def _today():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+
+
+def _local_tree(d, cycle=None):
+    """The eAIP cache of one aerodrome as the procedure reader leaves it, and the VAC of the VFR atlas, in the folders of `cycle` (the cycle in force today by default: `d.cycle`); returns
+    { name: bytes } of the charts."""
+    cycle = d.cycle = cycle or _local().in_force(_today())
+    charts = {('eaip', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf'): _blank_pdf(1, 'iac'), ('eaip', 'AD_2_LFZZ_SID_RWY09_RNAV.pdf'): _blank_pdf(1, 'sid'),
+              ('vac', 'AD-2.LFZZ.pdf'): _blank_pdf(2, 'vac')}
+    for (root, name), body in charts.items():
+        d.write_bytes(('local', root, cycle, name), body)
+    d.write_bytes(('local', 'eaip', cycle, 'AD_2_LFZZ_DATA_RWY09_FNA_ILS_Z_CODE.pdf'), _blank_pdf(1, 'data'))      # a coding table: not a chart
+    d.write_bytes(('local', 'eaip', cycle, 'FR-AD-2.LFZZ-fr-FR.html'), b'<html></html>')
+    d.write_bytes(('local', 'eaip', cycle, 'ad_2_lfzz_iac_rwy27.pdf'), _blank_pdf(1, 'lower'))                      # not the published form
+    return {name: body for (_root, name), body in charts.items()}
+
+
+@case('K1542', "Chart pages, the local charts of the eAIP: the PDFs the readers already put in data/local/eaip/<cycle>/ and data/local/vac/<cycle>/ are originals of the file — the cycle in force only, the chart kinds of the published names only (never a coding table), their title and genre as published, without calage; the file of local sources keeps the hashes",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the relay's GO, 9 Dec 2026; the user: « J'attends toujours les cartes des procédures (y compris vfr) »): charts-build takes the PDFs already on the workstation as originals, title and genre published, no calage, zero network; before, pages.json listed only the catalogue and the author's batch")
+def k1542(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        bodies = _local_tree(d, '2026-11-26')
+        d.write_bytes(('local', 'eaip', '2026-12-24', 'AD_2_LFZZ_IAC_RWY27_FNA_RNP.pdf'), _blank_pdf(1, 'ahead'))     # a cycle downloaded ahead: not in force
+        d.write_bytes(('local', 'eaip', '2026-10-29', 'AD_2_LFZZ_ADC_01.pdf'), _blank_pdf(1, 'old'))                  # an older cycle: not read
+        h = {n: hashlib.sha256(b).hexdigest() for n, b in bodies.items()}
+        asked = []
+
+        def reader(originals, cancelled):
+            asked.append(sorted(originals))
+            return {'native': {}, 'pages': {s: (2 if s == h['AD-2.LFZZ.pdf'] else 1) for s in originals}, 'geometry': {}, 'counts': []}
+        now = __import__('datetime').datetime(2026, 12, 9, 8, 0, tzinfo=__import__('datetime').timezone.utc)
+        r = A.build(d.root, now=now, reader=reader)
+        c.ok(r.get('ok') and r.get('present'), str(r)[:300], 'the file is built from the local charts alone (no catalogue, no batch of the author)')
+        got = sorted((e['title'], e['page'], e['genres'], e['genreFrom'], e['titleFrom'], e['georef'], e['state']) for e in A.pages(d.root, 'LFZZ')['pages'])
+        c.eq(got, [('AD-2.LFZZ', 1, ['VAC'], 'published', 'file', None, 'current'), ('AD-2.LFZZ', 2, ['VAC'], 'published', 'file', None, 'current'),
+                   ('AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 1, ['IAC'], 'published', 'file', None, 'current'), ('AD_2_LFZZ_SID_RWY09_RNAV', 1, ['SID'], 'published', 'file', None, 'current')],
+             'one entry per page of each chart of the cycle in force: the IAC and the SID of the eAIP cache, the two pages of the VAC; title = the published name, genre = the kind it says; no calage; '
+             'not the coding table, not the AD 2 page, not a name in another form, not the cycle ahead nor the older one', what='entries')
+        c.eq(asked, [sorted(h.values())], 'the readers are asked for the local originals (page count, geometry)', what='asked')
+        by = {e['sha256']: e for e in A.pages(d.root, 'LFZZ')['pages']}
+        c.eq({by[s]['bytes'] for s in h.values()} == {len(b) for b in bodies.values()}, True, 'each entry carries the size of its original', what='bytes')
+        c.eq(A.status(d.root)['inputs']['local'], {'present': True, 'files': 3, 'entries': 4}, 'the inputs say what the local source gave', what='inputs')
+        man = L.read_manifest(d.root)
+        c.eq((sorted(man['files']), sorted(v['sha256'] for v in man['files'].values()), man['tool'] == L.tool_print()),
+             (['eaip/2026-11-26/AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf', 'eaip/2026-11-26/AD_2_LFZZ_SID_RWY09_RNAV.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], sorted(h.values()), True),
+             'the file of local sources: the relative path, the hash, the readers that read them', what='manifest')
+        # a second build: nothing is read again (same files, same readers), the same pages
+        asked.clear()
+        A.build(d.root, now=now, reader=reader)
+        c.eq((asked, len(A.pages(d.root, 'LFZZ')['pages'])), ([[]], 4), 'a second build reads no PDF again: the page counts come from the file of local sources', what='cached')
+        # a reader changed (the author's tool, a child): everything is read again
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            asked.clear()
+            A.build(d.root, now=now, reader=reader)
+        finally:
+            L.tool_print = real
+        c.eq(asked, [sorted(h.values())], 'another version of the readers: every local PDF is read again', what='tool')
+        # the charts gone: their pages go stale, then out once the originals are gone
+        import shutil
+        shutil.rmtree(os.path.join(d.root, 'local', 'eaip', '2026-11-26'))
+        A.build(d.root, now=now, reader=reader)
+        c.eq(sorted((e['title'], e['state']) for e in A.pages(d.root, 'LFZZ')['pages']), [('AD-2.LFZZ', 'current'), ('AD-2.LFZZ', 'current')],
+             'a chart no longer on the disk is retired (its original is gone): the VAC stays, and the older cycle of the eAIP cache is NOT read in its place (an outdated chart is never laid on the map)', what='retired')
+    finally:
+        d.close()
+
+
+@case('K1543', "Chart pages, the VAC calibrated by the author's tool: vac_auto.automatic_seed runs in a bounded child (pdf_guard, a hashed owned copy), its answer is revalidated field by field; a calibrated page carries the automatic calage and its frame, a page it does not calibrate stays without; the libraries missing say it once; a VAC already read is not read again",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the relay's GO, 9 Dec 2026): vac_auto in a bounded child for the VACs, the author's tool called, never changed; a VAC it does not calibrate stays listed without calage; Q-0323: an automatic calage may be superposed, « à vérifier »")
+def k1543(c):
+    A, L = _mod(), _local()
+    import pdf_guard
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+    # 1. the answer of the child, page by page
+    ok = L.auto_of(json.dumps({'size': [420, 595], 'cal': cal}), 1)
+    c.eq(ok, {'page': 1, 'size': [420, 595], 'cal': {'lon': cal['longitude'], 'lat': cal['latitude'], 'residual': 0.8}}, 'a page with its calage: the two axis fits, the residual in points', what='good')
+    c.eq(L.auto_of('{"size": [420, 595], "cal": null}', 2)['cal'], None, 'a page that the tool does not calibrate: no calage', what='none')
+    c.eq(L.auto_of(json.dumps({'size': [420, 595], 'cal': dict(cal, residualPdfPt=5000)}), 1)['cal'].get('residual'), None, 'a residual out of the bound is dropped, the calage kept', what='residual')
+    bad = []
+    for text in ('{"size": [420, NaN], "cal": null}', json.dumps({'size': [420, 595], 'cal': cal, 'features': []}), json.dumps({'size': [420, 595], 'cal': dict(cal, longitude=[1, 2, 1, 3])}),
+                 json.dumps({'size': [420, 595], 'cal': dict(cal, extra=1)}), json.dumps({'size': [0, 595], 'cal': None}), 'x' * (L.MAX_TEXT + 1), '[' * 5000, 7):
+        try:
+            L.auto_of(text, 1)
+            bad.append(str(text)[:40])
+        except ValueError:
+            pass
+    c.eq(bad, [], 'refused: NaN, a field of more, two equal points of an axis, an unknown key in the calage, a size of zero, a text too long or too deep, not a text', what='refused')
+    # 2. the reader: pdf_guard only, a hashed owned copy, the libraries
+    d = Data()
+    try:
+        body = _blank_pdf(2, 'vac')
+        s = hashlib.sha256(body).hexdigest()
+        d.write_bytes(('o', 'AD-2.LFZZ.pdf'), body)
+        path = os.path.join(d.root, 'o', 'AD-2.LFZZ.pdf')
+        page = json.dumps({'size': [420, 595], 'cal': cal})
+        real = pdf_guard.require
+        pdf_guard.require = lambda purpose, versions_of=None: None      # the libraries are there (this machine may not have them: the stand-in of read_many answers)
+        try:
+            with _Guard(pdf_guard, [{'pages': 2, 'texts': [page, '{"size": [420, 595], "cal": null}'], 'fonts': 0}]) as g:
+                got, counts = L.auto_read(d.root, {s: path})
+        finally:
+            pdf_guard.require = real
+        c.eq((len(g.calls), g.calls[0][2], g.calls[0][3], g.calls[0][4], g.seen[0][0][1], os.path.realpath(g.seen[0][0][0]) == os.path.realpath(os.path.join(d.root, 'local', 'upload'))),
+             (1, 1, L.TIMEOUT, L.CHILD, body, True), 'one call, one PDF, its own timeout, the child of this repository, an owned copy under data/local/upload/ holding the bytes that hash to the name', what='call')
+        c.eq((sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))), [p['cal'] is not None for p in got[s]], counts), ([], [True, False], []), 'the copy removed; page 1 calibrated, page 2 not', what='read')
+        pdf_guard.require = lambda purpose, versions_of=None: None
+        try:
+            with _Guard(pdf_guard, [], raises=pdf_guard.PdfError('missing', 'pdfplumber absent')) as g:
+                got, counts = L.auto_read(d.root, {s: path})
+        finally:
+            pdf_guard.require = real
+        c.eq((got, counts), ({}, [('local', 'auto-unavailable', 1)]), 'a library missing in the child: said once, nothing read', what='unavailable')
+        real = pdf_guard.require
+        pdf_guard.require = lambda purpose, versions_of=None: (_ for _ in ()).throw(pdf_guard.PdfError('missing', 'x')) if purpose == 'vectors' else None
+        try:
+            with _Guard(pdf_guard, []) as g:
+                got, counts = L.auto_read(d.root, {s: path})
+        finally:
+            pdf_guard.require = real
+        c.eq((got, counts, g.calls), ({}, [('local', 'auto-unavailable', 1)], []), 'the vectors libraries (pdfplumber…) are required before any child starts', what='vectors')
+        for answer in ({'error': 'failed'}, {'pages': 13, 'texts': []}, 'x'):
+            pdf_guard.require = lambda purpose, versions_of=None: None
+            try:
+                with _Guard(pdf_guard, [answer]):
+                    got, counts = L.auto_read(d.root, {s: path})
+            finally:
+                pdf_guard.require = real
+            c.eq((got, counts), ({}, [('local', 'auto-unreadable', 1)]), 'a failed or malformed answer, or more pages than a VAC: unreadable ' + str(answer)[:20], what='bad answer')
+    finally:
+        d.close()
+    # 3. the build: the automatic calage of the VAC with its frame; cached; a VAC not calibrated stays
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+
+        def reader(originals, cancelled):
+            return {'native': {}, 'pages': {x: (2 if x == hv else 1) for x in originals}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+        calls = []
+
+        def auto(originals, cancelled):
+            calls.append(sorted(originals))
+            return {hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': {'lon': cal['longitude'], 'lat': cal['latitude'], 'residual': 0.8}}, {'page': 2, 'size': [420.0, 595.0], 'cal': None}]}, [('local', 'auto-invalid', 1)]
+        r = A.build(d.root, reader=reader, auto=auto)
+        by = {(e['title'], e['page']): e for e in A.pages(d.root, 'LFZZ')['pages']}
+        f = A.author_frame(A._frame_record('media', (cal['longitude'], cal['latitude']), None, {'widthPt': 420.0, 'heightPt': 595.0}), geometry)
+        c.eq(by[('AD-2.LFZZ', 1)]['georef'], {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.8, 'unit': 'pt', **f},
+             'the VAC page the tool calibrated: the automatic calage, its residual, and its frame in the frame of the drawn page (the author\'s top-left frame converted)', what='calage')
+        c.ok(A.drawable(by[('AD-2.LFZZ', 1)]) and not A.drawable(by[('AD-2.LFZZ', 2)]) and not A.drawable(by[('AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 1)]), '',
+             'page 1 of the VAC can be superposed; page 2 (not calibrated) and the IAC (never calibrated here) cannot')
+        c.eq((calls, [(x['source'], x['code'], x['count']) for x in r['refused']]), ([[hv]], [('local', 'auto-invalid', 1)]), 'only the VAC goes to the tool; its counts are listed', what='auto asked')
+        calls.clear()
+        A.build(d.root, reader=reader, auto=auto)
+        c.eq((calls, by[('AD-2.LFZZ', 1)]['georef'] == {e['page']: e for e in A.pages(d.root, 'LFZZ')['pages'] if e['title'] == 'AD-2.LFZZ'}[1]['georef']), ([], True),
+             'a VAC already calibrated with the same tool is not read again; its calage is the same', what='auto cached')
+    finally:
+        d.close()
+
+
+@case('K1544', "Chart pages, the original of a local chart: the route of the original serves a calibrated page of a VAC of data/local/vac/ through the file of local sources (a closed relative path, every link of the chain a real folder, the hash of the bytes served); a hostile file of local sources is not trusted",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 lot 3 (the route of the original) extended to the local charts (the relay's GO, 9 Dec 2026): the third place after the author's retained copy and the catalogue; never a path from the request")
+def k1544(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        hi = hashlib.sha256(bodies['AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []},
+                auto=lambda o, cancelled: ({hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': cal}]}, []))
+        c.eq(A.original(d.root, hv, 1), (None, bodies['AD-2.LFZZ.pdf']), 'the calibrated VAC page: the bytes of data/local/vac/<cycle>/AD-2.LFZZ.pdf', what='served')
+        c.eq(A.original(d.root, hi, 1), ('not-calibrated', None), 'an IAC of the eAIP cache: listed, not calibrated, not served', what='IAC')
+        man_path = os.path.join(d.root, *L.MANIFEST)
+        good = open(man_path, 'rb').read()
+        doc = json.loads(good)
+        # the bytes changed on the disk (same name): the hash of what would be served is not the indexed one
+        vac = os.path.join(d.root, 'local', 'vac', d.cycle, 'AD-2.LFZZ.pdf')
+        with open(vac, 'wb') as f:
+            f.write(bodies['AD-2.LFZZ.pdf'][:-1] + b'X')
+        c.eq(A.original(d.root, hv, 1), ('hash-mismatch', None), 'bytes that do not hash to the indexed sha256 are not served', what='mismatch')
+        with open(vac, 'wb') as f:
+            f.write(bodies['AD-2.LFZZ.pdf'])
+        # a hostile file of local sources: a path that leaves the two places, or any malformed record, is not trusted at all
+        outside = os.path.join(d.root, 'local', 'secret', 'x.pdf')
+        d.write_bytes(('local', 'secret', 'x.pdf'), bodies['AD-2.LFZZ.pdf'])
+        for rel in ('../secret/x.pdf', f'secret/{d.cycle}/x.pdf', f'vac/{d.cycle}/../../secret/x.pdf', 'vac'+chr(92)+d.cycle+chr(92)+'AD-2.LFZZ.pdf', f'vac/{d.cycle}/AD-2.LFZZ.exe'):
+            bad = {**doc, 'files': {rel: {'sha256': hv, 'size': len(bodies['AD-2.LFZZ.pdf']), 'mtime': 1}}}
+            with open(man_path, 'w', encoding='utf-8') as f:
+                f.write(json.dumps(bad))
+            c.eq((L.read_manifest(d.root)['files'], L.rel_of(d.root, hv), A.original(d.root, hv, 1)), ({}, None, ('not-on-disk', None)), 'refused: ' + rel, what='hostile path')
+        with open(man_path, 'wb') as f:
+            f.write(good.replace(b'"schema":1', b'"schema":1,"schema":1'))
+        c.eq(L.read_manifest(d.root)['files'], {}, 'a duplicate key: the whole file is refused (the strict reader)', what='duplicate')
+        c.ok(os.path.isfile(outside), '', 'the file outside the two places was never touched')
+        with open(man_path, 'wb') as f:
+            f.write(good)
+        c.eq(A.original(d.root, hv, 1)[0], None, 'the file of local sources as the build wrote it: served again', what='restored')
+    finally:
+        d.close()
+
+
+@case('K1545', "Construire the procedures (proc/build) ends by rebuilding the chart file of the workstation from the charts on the disk, with ZERO network request (a counting fake get sees 0 calls), said in one line; its failure is never a failure of the procedures",
+      'K', tags=('chart-pages', 'procedures'), static=True,
+      rule="SOG-0843 (the relay's GO, 9 Dec 2026): « charts-build se lance tout seul à la fin de Construire les procédures » ; zero network: « un cas avec un faux get qui compte les appels doit en voir 0 »")
+def k1545(c):
+    import urllib.request
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    import proc_sia
+    G = RJ.REGISTRY[('proc', 'build')][0].__globals__      # the module of the verb, as the launcher loaded it
+    d = Data()
+    calls = []
+    saved = [(proc_sia, 'fetch'), (proc_sia, 'url_exists'), (RJ, 'download'), (urllib.request, 'urlopen'), (RJ, 'commit_outputs')]
+    old = [getattr(m, n) for m, n in saved] + [G['_cycle']]
+    try:
+        _local_tree(d)
+        proc_sia.fetch = lambda *a, **k: calls.append(('fetch', a)) or b''
+        proc_sia.url_exists = lambda *a, **k: calls.append(('url_exists', a)) or False
+        RJ.download = lambda *a, **k: calls.append(('download', a)) or (404, b'')
+        urllib.request.urlopen = lambda *a, **k: calls.append(('urlopen', a)) or (_ for _ in ()).throw(OSError('no network in this case'))
+        RJ.commit_outputs = lambda ctx, author, paths, message: {'commit': None}
+        G['_cycle'] = lambda data: d.cycle
+        logs = []
+
+        class Job(_Job):
+            author = 'T'
+
+            def __init__(self, stop=False):
+                super().__init__(stop)
+                self.data = {}
+
+            def log(self, *a):
+                logs.append(' '.join(map(str, a)))
+        res = G['states_build'](Job(), {'states': ['LF']}, {'data': d.root})
+        c.eq(calls, [], 'not one network request, from the procedures to the chart file', what='network')
+        c.eq((res.get('charts') or {}).get('ok'), True, str(res)[:300], what='charts built')
+        c.eq(sorted(e['title'] for e in A.pages(d.root, 'LFZZ')['pages']), ['AD-2.LFZZ', 'AD-2.LFZZ', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 'AD_2_LFZZ_SID_RWY09_RNAV'] if res['charts']['entries'] == 4
+             else ['AD-2.LFZZ', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 'AD_2_LFZZ_SID_RWY09_RNAV'], 'the chart file lists the charts of the eAIP cache and the VAC', what='pages')
+        c.ok(any(x.startswith('Cartes du poste : index refait') for x in logs), str(logs[-3:]), 'said in one line of the journal')
+        # the verb fails: the procedures stay built
+        real = RJ.REGISTRY[('base', 'charts-build')]
+        RJ.REGISTRY[('base', 'charts-build')] = (lambda job, args, ctx: 1 / 0, real[1])
+        try:
+            res = G['states_build'](Job(), {'states': ['LF']}, {'data': d.root})
+        finally:
+            RJ.REGISTRY[('base', 'charts-build')] = real
+        c.eq((res['ok'], res['charts']), (True, {'ok': False, 'reason': 'failed'}), 'a chart file that cannot be rebuilt is said; the build of the procedures is not a failure', what='failure')
+        res = G['states_build'](Job(stop=True), {'states': ['LF']}, {'data': d.root})
+        c.eq('charts' in res, False, 'a build stopped by the page does not start the chart file', what='stopped')
+    finally:
+        for (m, n), v in zip(saved, old):
+            setattr(m, n, v)
+        G['_cycle'] = old[-1]
+        d.close()
