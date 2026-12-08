@@ -2967,8 +2967,8 @@ def k32(c):
             S.fetch, S.all_pages_rows, S.url_exists = saved
         names = sorted(p.name for p in Path(td).rglob('*'))
         c.ok(len([u for u in asked if u.endswith('.pdf')]) == 1 and sum('nom de PDF refusé' in s for s in said) == 3 and 'x.pdf' not in names
-             and sorted(p.name for p in cache.iterdir()) == ['AD_2_LFXX_DATA_RWY09_RNAV_CODE.pdf'], f'{asked} {said} {names}',
-             'read_aerodrome asks for the plain name only, says the three refusals, and writes nothing but that file in the cache')
+             and sorted(p.name for p in cache.iterdir()) == ['AD_2_LFXX_DATA_RWY09_RNAV_CODE.pdf', 'FR-AD-2.LFXX-fr-FR.html'], f'{asked} {said} {names}',
+             'read_aerodrome asks for the plain name only, says the three refusals, and writes nothing but that file and its AD 2 page (kept since 9 Dec 2026: a local source first) in the cache')
         # a bad ICAO code never reaches an address or a file name
         bad = []
         for code in ('lf/../x', 'LFB', 'LFBDX', 'L F', ''):
@@ -27916,3 +27916,346 @@ def k1533(c):
              'an old file that is not UTF-8, or far larger than the new one: the pilot\'s read rewrites it', what='old file')
         r = run(dry=False, file={'name': 'basulm.gpx', 'size': os.path.getsize(gpx)})
         c.eq((r['ok'], r['written']), (True, False), 'the same file again: the bytes are the same, nothing written', what='again')
+
+
+# ---- a local source comes before the network: the French eAIP (relay, 8 Dec 2026, on the user's words: « si on a une source locale, on l'utilise sans download (surtout via ead) »)
+_EAIPL_CODE = 'AD_2_LFZK_DATA_RWY09_RNAV_CODE.pdf'
+_EAIPL_PAGE = ('<a href="Cartes/LFZK/' + _EAIPL_CODE + '">c</a><a href="Cartes/LFZK/AD_2_LFZK_ADC.pdf">a</a><a href="Cartes/LFZK/../../x.pdf">h</a>').encode()
+_EAIPL_MENU = b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>'
+
+
+def _eaipl_modules():
+    """proc_sia, regen.proc, regen_jobs, the invented calendar cycle (2026-11-26), and a restore function."""
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    S = importlib.import_module('proc_sia')
+    P = importlib.import_module('regen.proc')
+    RJ = importlib.import_module('regen_jobs')
+    E = importlib.import_module('proc_ead')
+    kept = (S.fetch, S.url_exists, S.all_pages_rows, S.iac_pages_rows, P.GET, P.EAIP_PAUSE, P._cycle, E.lib_cycle)
+    calls = []
+
+    def count(url, *a, **k):
+        calls.append(url)
+        if url.endswith('FR-menu-fr-FR.html'):
+            return _EAIPL_MENU
+        if url.endswith('FR-AD-2.LFZK-fr-FR.html'):
+            return _EAIPL_PAGE
+        if url.endswith('.pdf'):
+            return b'%PDF-1.4 invented'
+        raise OSError('http-404')
+
+    def head(url, *a, **k):
+        calls.append('HEAD ' + url)
+        return True
+    S.fetch, S.url_exists, S.all_pages_rows, S.iac_pages_rows = count, head, (lambda p: [[]]), (lambda p: [[]])
+    P.GET, P.EAIP_PAUSE, P._cycle, E.lib_cycle = count, 0, (lambda d: '2026-11-26'), (lambda d: '2026-11-26')
+
+    def restore():
+        S.fetch, S.url_exists, S.all_pages_rows, S.iac_pages_rows, P.GET, P.EAIP_PAUSE, P._cycle, E.lib_cycle = kept
+    return S, P, RJ, calls, restore
+
+
+def _eaipl_read(P, RJ, data, icao='LFZK', downloads=None):
+    """_read_eaip of one aerodrome (the body of proc/eaip-fetch, without installing nor committing)."""
+    ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, **({'downloads': downloads} if downloads else {})}
+    return P._read_eaip(P.Env(RJ.Job('proc', 'eaip-fetch', {}), icao, ctx))
+
+
+@case('K1534', 'A local source first (1): an aerodrome whose AD 2 page and PDFs are in the cycle cache is read with no request at all — neither the page, nor a PDF, nor a HEAD for the VAC', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='Relay, 8 Dec 2026, point 1: read_aerodrome asked the AD 2 page without looking at the cache, and vac_exists made a HEAD even with the VAC in the cache')
+def k1534(c):
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            cache = data / 'local' / 'eaip' / '2026-11-26'
+            cache.mkdir(parents=True)
+            (cache / 'FR-AD-2.LFZK-fr-FR.html').write_bytes(_EAIPL_PAGE)
+            (cache / _EAIPL_CODE).write_bytes(b'%PDF-1.4 invented')
+            vac = data / 'local' / 'vac' / '2026-11-26'
+            vac.mkdir(parents=True)
+            (vac / 'AD-2.LFZK.pdf').write_bytes(b'%PDF-1.4 invented vac')
+            got = _eaipl_read(P, RJ, data)
+            doc = got['docs'][0]
+            c.eq(calls, [], 'a complete cache: no request (the page, the coding table and the VAC are on the disk)', what='complete cache')
+            c.ok(bool((doc.get('charts') or {}).get('vac')), str(doc.get('charts')), 'the VAC is said from the cache of the VAC charts of the same cycle')
+            (vac / 'AD-2.LFZK.pdf').unlink()
+            calls.clear()
+            doc = _eaipl_read(P, RJ, data)['docs'][0]
+            c.eq((calls, (doc.get('charts') or {}).get('vac')), ([], None), 'the page from the disk and no VAC on the disk: no HEAD, no VAC link', what='no vac')
+            # an empty cache: what is asked once is kept, the second read asks nothing
+            for p in cache.iterdir():
+                p.unlink()
+            calls.clear()
+            _eaipl_read(P, RJ, data)
+            first = list(calls)
+            calls.clear()
+            _eaipl_read(P, RJ, data)
+            c.eq((len([u for u in first if not u.startswith('HEAD')]), calls), (2, []), 'the page and the coding table asked once and kept; the second read asks nothing', what='second read')
+            c.eq(sorted(p.name for p in cache.iterdir()), sorted(['FR-AD-2.LFZK-fr-FR.html', _EAIPL_CODE]), 'the page is kept in the cache beside its PDF; the chart and the hostile name are not', what='cache')
+    finally:
+        restore()
+
+
+@case('K1535', 'A local source first (2): proc/fetch keeps the menu of the eAIP in the cycle cache; a complete cycle folder makes no request at all', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='Relay, 8 Dec 2026, point 2: states_fetch always asked FR-menu-fr-FR.html to list the aerodromes, even with the cycle folder complete')
+def k1535(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            r1 = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            first = list(calls)
+            calls.clear()
+            r2 = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            c.eq((r1['ok'], len(first), r2['ok'], calls, r2['fetched']), (True, 3, True, [], 0), 'the menu, the page and the coding table asked once; the second fetch asks nothing, the menu included', what='second fetch')
+            cache = data / 'local' / 'eaip' / '2026-11-26'
+            done = getattr(S, 'cache_complete', None)
+            c.ok(done is not None and done(cache), json.dumps(sorted(p.name for p in cache.iterdir())), 'the cycle folder is complete: the menu, the page of each aerodrome of the menu, the PDFs it reads')
+            (cache / _EAIPL_CODE).unlink()
+            c.ok(done is not None and not done(cache), 'missing PDF', 'a missing coding table: not complete')
+    finally:
+        restore()
+
+
+@case('K1536', 'A local source first (3): the cycle read is the most recent one on the disk that is not later than the calendar\'s — never a future one; the result says it', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='Relay, 8 Dec 2026, point 3: the cache was looked for in data/local/eaip/<calendar cycle> only, no other folder')
+def k1536(c):
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            for cycle in ('2026-09-03', '2026-10-29', '2026-12-24'):
+                folder = data / 'local' / 'eaip' / cycle
+                folder.mkdir(parents=True)
+                (folder / 'FR-AD-2.LFZK-fr-FR.html').write_bytes(_EAIPL_PAGE)
+                (folder / _EAIPL_CODE).write_bytes(b'%PDF-1.4 invented')
+            (data / 'local' / 'eaip' / 'not-a-cycle').mkdir()
+            got = _eaipl_read(P, RJ, data)
+            c.eq((calls, got.get('extra'), got['docs'][0].get('cycle')), ([], {'cycle': '2026-10-29'}, '2026-10-29'),
+                 'the calendar cycle (2026-11-26) is not on the disk: 2026-10-29 is read with no request, 2026-12-24 (future) and 2026-09-03 (older) are not', what='cycle read')
+            pick = getattr(S, 'local_cycle', None)
+            root = data / 'local' / 'eaip'
+            c.eq(pick and (pick(root, '2026-11-26', 'LFZK'), pick(root, '2026-11-26', 'LFZZ'), pick(root, '2026-12-24'), pick(root, '2026-08-06')),
+                 ('2026-10-29', None, '2026-12-24', None), 'local_cycle: the most recent folder holding the page, never past the calendar; None without one', what='local_cycle')
+    finally:
+        restore()
+
+
+def _eaipl_package(where, form, cycle='2026-11-26', vac=True):
+    """An invented SIA eAIP package in `where`: eAIP_<disc>/FRANCE/AIRAC-<cycle>/html/eAIP/ with the menu, the page of LFZK, its coding table and a chart, and (vac) the VAC atlas of the disc.
+    form: 'zip' or 'folder'. Returns its path."""
+    import zipfile
+    from pathlib import Path
+    disc = f'eAIP_{cycle}'
+    base = f'{disc}/FRANCE/AIRAC-{cycle}/html/eAIP/'
+    files = {base + 'FR-menu-fr-FR.html': _EAIPL_MENU, base + 'FR-AD-2.LFZK-fr-FR.html': _EAIPL_PAGE,
+             base + 'Cartes/LFZK/' + _EAIPL_CODE: b'%PDF-1.4 invented package', base + 'Cartes/LFZK/AD_2_LFZK_ADC.pdf': b'%PDF-1.4 chart',
+             'x.pdf': b'outside'}
+    if vac:
+        files[f'{disc}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZK.pdf'] = b'%PDF-1.4 vac'
+    if form == 'zip':
+        p = Path(where) / f'eAIP {cycle} (1).zip'
+        with zipfile.ZipFile(p, 'w') as z:
+            for n, b in files.items():
+                z.writestr(n, b)
+        return p
+    p = Path(where) / f'eAIP-{cycle}'
+    for n, b in files.items():
+        (p / n).parent.mkdir(parents=True, exist_ok=True)
+        (p / n).write_bytes(b)
+    return p
+
+
+@case('K1537', 'A local source first (4): the SIA eAIP package left in Downloads (zip or extracted folder) is recognised by its form and taken into the cycle cache; proc/fetch and the read of one aerodrome then ask nothing', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='Relay, 8 Dec 2026, point 4: a complete French eAIP downloaded by the user was never taken, unlike the Portugal eAIP and the NATS package')
+def k1537(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            # the zip, through proc/fetch LF
+            dl = Path(td) / 'Downloads'
+            dl.mkdir()
+            _eaipl_package(dl, 'zip')
+            _eaipl_package(dl, 'zip', cycle='2026-12-24')              # a future disc beside it: never taken
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: [str(dl)]}
+            r = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            cache = data / 'local' / 'eaip' / '2026-11-26'
+            names = sorted(p.name for p in cache.iterdir()) if cache.is_dir() else []
+            c.eq((r['ok'], calls), (True, []), 'proc/fetch LF with the zip of the cycle in Downloads: no request', what='zip fetch')
+            c.eq(names, sorted(['FR-menu-fr-FR.html', 'FR-AD-2.LFZK-fr-FR.html', _EAIPL_CODE, 'vac-index.json']),
+                 'the menu, the page and the coding table taken (not the chart, not the hostile name); the VAC atlas noted', what='zip taken')
+            c.ok(not (data / 'local' / 'eaip' / '2026-12-24').exists() and not (Path(td) / 'x.pdf').exists(), 'future', 'the future disc is not taken; nothing is written outside the cache')
+            idx = json.loads((cache / 'vac-index.json').read_text(encoding='utf-8')) if (cache / 'vac-index.json').is_file() else {}
+            c.eq(idx.get('icaos'), ['LFZK'], 'the aerodromes whose VAC the disc carries', what='vac index')
+            # the extracted folder, through the read of one aerodrome
+            dl2 = Path(td) / 'Downloads2'
+            dl2.mkdir()
+            _eaipl_package(dl2, 'folder')
+            data2 = Path(td) / 'data2'
+            data2.mkdir()
+            calls.clear()
+            got = _eaipl_read(P, RJ, data2, downloads=lambda: [str(dl2)])
+            doc = got['docs'][0]
+            c.eq((calls, got.get('extra'), bool((doc.get('charts') or {}).get('vac'))), ([], {'cycle': '2026-11-26'}, True),
+                 'one aerodrome read with the extracted eAIP in Downloads: no request, the VAC said from the disc', what='folder read')
+            # nothing in Downloads: the network stays the source (the rule takes nothing away)
+            data3 = Path(td) / 'data3'
+            data3.mkdir()
+            calls.clear()
+            _eaipl_read(P, RJ, data3, downloads=lambda: [str(Path(td) / 'empty')])
+            c.eq(len([u for u in calls if not u.startswith('HEAD')]), 2, 'without a package: the page and the coding table asked on the network, as before', what='no package')
+    finally:
+        restore()
+
+
+@case('K1538', 'A local source first (5): on a new workstation whose procedures of the cycle in force are already built (data/proc/<cycle>/, from the data repository), « Télécharger » and « Construire » ask nothing for that State and say « à jour » in one line', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule="Relay, 8 Dec 2026, on the user's words (« c'est sur UN AUTRE POSTE ») : the State row said « À jour » (built procedures) while proc/fetch walked the 144 aerodromes of the menu on the network, its raw cache being empty")
+def k1538(c):
+    import json
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            built = data / 'proc' / '2026-11-26'
+            built.mkdir(parents=True)
+            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'LFZK': {'SID': 1, 'STAR': 0, 'APP': 1}, 'KJFK': {'SID': 2}}}), encoding='utf-8')
+            sia = data / 'local' / 'sources' / 'sia' / '2026-11-26'
+            sia.mkdir(parents=True)
+            (sia / 'XML_SIA_2026-11-26.xml').write_text('<SiaExport/>', encoding='utf-8')      # the base of the zone, taken from the SIA export zip
+            dl = Path(td) / 'Downloads'
+            dl.mkdir()
+            with zipfile.ZipFile(dl / 'export_xml_bd_SIA_2026-11-26.zip', 'w') as z:
+                z.writestr('XML_SIA_2026-11-26.xml', '<SiaExport/>')
+                z.writestr('AIXM4.5_all_FR_OM_2026-11-26.xml', '<AIXM/>')
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: [str(dl)]}
+            job = RJ.Job('proc', 'fetch', {})
+            r = P.states_fetch(job, {'states': ['K', 'LF']}, ctx)
+            said = [l for l in job.data['log'] if 'à jour' in l]
+            c.eq((calls, r.get('ok'), r.get('upToDate'), r.get('fetched')), ([], True, ['K', 'LF'], 0), 'both States built for the cycle in force: no request at all', what='fetch up to date')
+            c.ok(len(said) == 2 and all('rien à télécharger' in l for l in said), json.dumps(job.data['log'], ensure_ascii=False), 'one line per State: « à jour … rien à télécharger »')
+            c.ok(not (data / 'local' / 'eaip').exists() or not any((data / 'local' / 'eaip').iterdir()), 'cache', 'nothing written in the raw cache (the SIA export zip holds no AD 2 page: nothing taken from it)')
+            job = RJ.Job('proc', 'build', {})
+            r = P.states_build(job, {'states': ['LF']}, ctx)
+            c.eq((calls, r.get('ok'), r.get('failed'), r.get('upToDate')), ([], True, [], ['LF']), 'build: up to date, not a « no-cache » failure', what='build up to date')
+            # the same workstation with France not built: the rule takes nothing away, the network is asked
+            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'KJFK': {'SID': 2}}}), encoding='utf-8')
+            r = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            c.eq((r.get('upToDate'), len(calls)), (None, 3), 'France not built: the menu, the page and the coding table asked, as before', what='not built')
+    finally:
+        restore()
+
+
+@case('K1539', 'A local source first (6): the look at the launcher folders for an eAIP package is bounded in all (VISIT_MAX folders listed), never follows a junction, and is done once while their top does not change', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule="Sécurisation, 8 Dec 2026, on 8f1d62c37a51 (a): MAX_ENTRIES bounded each folder, not the look; a junction is not a link for os.path.islink; _read_eaip looked again for each aerodrome without a page on the disk")
+def k1539(c):
+    import os
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    import importlib
+    F = importlib.import_module('eaip_fr_package')
+    kept, real = getattr(F, 'LISTDIR', None), os.listdir
+    listed = []
+    td = tempfile.mkdtemp(prefix='sog-k1539-')
+
+    def counting(p):
+        if str(p).startswith(td):
+            listed.append(p)
+        return real(p)
+    F.LISTDIR = os.listdir = counting          # the listings of this case's folders, by the module's hook or by os.listdir itself (before the hook existed)
+    try:
+        if True:
+            dl = Path(td) / 'Downloads'
+            for i in range(50):
+                for j in range(50):
+                    (dl / 'tree' / f'a{i:02d}' / f'b{j:02d}').mkdir(parents=True)
+            F.candidates([str(dl)])
+            c.ok(len(listed) <= getattr(F, 'VISIT_MAX', 2000), f'{len(listed)} listings', 'a folder of 50 × 50 folders: the look lists at most VISIT_MAX folders in all')
+            # two reads of aerodromes with no page on the disk: one look
+            listed.clear()
+            for k in (1, 2):
+                data = Path(td) / f'data{k}'
+                data.mkdir()
+                _eaipl_read(P, RJ, data, downloads=lambda: [str(dl)])
+            first_top = [p for p in listed if Path(p) == dl]
+            c.eq((len(first_top), len(listed) <= getattr(F, 'VISIT_MAX', 2000) + 2), (2, True), 'two reads: the top of Downloads listed twice, the deep look done once', what='one look')
+            # a junction to a folder holding a package: not followed
+            if os.name == 'nt':
+                outside = Path(td) / 'outside'
+                outside.mkdir()
+                _eaipl_package(outside, 'folder')
+                dl2 = Path(td) / 'Downloads2'
+                dl2.mkdir()
+                made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(dl2 / 'junction'), str(outside)], capture_output=True)
+                if made.returncode == 0:
+                    got = F.candidates([str(dl2)])
+                    os.rmdir(dl2 / 'junction')
+                    c.eq(got, [], 'a junction in Downloads to a folder holding a package: not followed', what='junction')
+    finally:
+        os.listdir = real
+        if kept is not None:
+            F.LISTDIR = kept
+        restore()
+        import shutil
+        shutil.rmtree(td, ignore_errors=True)
+
+
+@case('K1540', 'A local source first (7): a damaged eAIP zip (bad deflate data) is said in one line of the job and the network stays the source; the read of the aerodrome does not fail', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule="Sécurisation, 8 Dec 2026, on 8f1d62c37a51 (b): zlib.error and NotImplementedError (deflate64) went through take() and _take_package")
+def k1540(c):
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            dl = Path(td) / 'Downloads'
+            dl.mkdir()
+            base = 'eAIP_x/FRANCE/AIRAC-2026-11-26/html/eAIP/'
+            zp = dl / 'eAIP.zip'
+            with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
+                z.writestr(base + 'FR-menu-fr-FR.html', _EAIPL_MENU)
+                z.writestr(base + 'FR-AD-2.LFZK-fr-FR.html', _EAIPL_PAGE)
+                z.writestr(base + 'Cartes/LFZK/' + _EAIPL_CODE, b'%PDF-1.4 ' * 400)
+            with zipfile.ZipFile(zp) as z:
+                info = z.getinfo(base + 'Cartes/LFZK/' + _EAIPL_CODE)
+            raw = bytearray(zp.read_bytes())
+            name_len, extra_len = int.from_bytes(raw[info.header_offset + 26:info.header_offset + 28], 'little'), int.from_bytes(raw[info.header_offset + 28:info.header_offset + 30], 'little')
+            raw[info.header_offset + 30 + name_len + extra_len] = 0xFF        # the first byte of the deflate stream: a reserved block type
+            zp.write_bytes(bytes(raw))
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: [str(dl)]}
+            job = RJ.Job('proc', 'eaip-fetch', {})
+            try:
+                got = P._read_eaip(P.Env(job, 'LFZK', ctx))
+                err = None
+            except Exception as e:
+                got, err = None, type(e).__name__
+            said = [l for l in job.data['log'] if 'paquet eAIP non repris' in l]
+            c.eq((err, bool(got and got.get('docs')), len(said)), (None, True, 1), 'the damaged zip said in one line; the aerodrome read all the same', what='read')
+            c.ok(any(u.endswith(_EAIPL_CODE) for u in calls), str(calls), 'the coding table the zip could not give is asked on the network')
+    finally:
+        restore()
+
