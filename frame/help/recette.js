@@ -430,20 +430,42 @@
   // SOG-0323 (Q-0048 : « truncated by design ») : 300 / 500 / 200 avant ; la question, son contexte et chaque réponse s'affichent en entier (tools/recette_build.py dit les mêmes bornes)
   const MAX_QUESTION = 2000,
     MAX_OPT = 600;
-  /** Un texte de la feuille pour l'écran : échappé, et une adresse http(s) écrite dedans devient un lien qui s'ouvre dans un autre onglet (rien d'autre ne devient lien : ni javascript:, ni balise). */
-  const rich = s => {
+  /** Le chemin d'une maquette du dépôt, de forme fermée (décision de l'ergonome du 08/12 : au téléphone, ni localhost ni organisation/) :
+   * il commence par modules/, frame/ ou apps/, il contient /maquette/, il finit par .png ou .html, sans « .. » ni « // ». */
+  const MOCKUP = /^(?:modules|frame|apps)\/(?:[\w.-]+\/)*?maquette\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|html)$/;
+  /** L'adresse d'un chemin de maquette, résolue contre la racine de la suite ; null si la forme n'est pas la sienne ou si l'adresse sort de la racine (même origine vérifiée après la résolution). */
+  const mockupUrl = (p, root) => {
+    if (!MOCKUP.test(p) || p.includes('..') || p.includes('//')) return null;
+    try {
+      const base = new URL(root),
+        u = new URL(p, base);
+      return u.origin === base.origin && u.href.startsWith(base.href) ? u.href : null;
+    } catch {
+      return null; // pas de racine lisible : le chemin reste du texte
+    }
+  };
+  /** Une adresse http(s) lisible, telle qu'elle est écrite ; sinon null. */
+  const webUrl = u => {
+    try {
+      new URL(u);
+      return u;
+    } catch {
+      return null; // pas une adresse : du texte
+    }
+  };
+  /** Un texte de la feuille pour l'écran : échappé ; une adresse http(s) écrite dedans devient un lien, et le chemin d'une maquette du dépôt
+   * aussi (résolu contre root, la racine de la suite), l'un et l'autre dans un autre onglet. Rien d'autre ne devient lien : ni javascript:, ni balise, ni un autre chemin. */
+  const richText = (s, root) => {
     s = String(s ?? '');
     let out = '',
       i = 0;
-    for (const m of s.matchAll(/https?:\/\/[^\s<>"'`]+/g)) {
-      const u = m[0].replace(/[.,;:!?)\]]+$/, '');
-      try {
-        new URL(u);
-      } catch {
-        continue;
-      }
-      out += `${esc(s.slice(i, m.index))}<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`;
-      i = m.index + u.length;
+    for (const m of s.matchAll(/https?:\/\/[^\s<>"'`]+|(?<![\w./-])(?:modules|frame|apps)\/[\w./-]+/g)) {
+      const raw = m[0].replace(/[.,;:!?)\]]+$/, ''),
+        web = /^https?:/.test(raw);
+      const href = web ? webUrl(raw) : mockupUrl(raw, root);
+      if (!href) continue;
+      out += `${esc(s.slice(i, m.index))}<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${web ? '' : ' data-mockup'}>${esc(raw)}</a>`;
+      i = m.index + raw.length;
     }
     return out + esc(s.slice(i));
   };
@@ -542,6 +564,7 @@
     const {
       t
     } = c;
+    const rich = s => richText(s, c.root); // les chemins de maquette résolus contre la racine de cette suite
     R ||= await import(new URL('frame/lib/recette_verdicts.js', c.root).href);
     SW ||= await import(new URL('frame/lib/search_words.js', c.root).href);
     TM ||= await import(new URL('frame/lib/time.js', c.root).href).catch(() => null);

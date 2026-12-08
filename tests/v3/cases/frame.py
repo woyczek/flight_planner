@@ -8829,6 +8829,28 @@ def a177(c):
     c.check_errors()
 
 
+@case('A444', 'In the Recette screen, the path of a mock-up of the repository written in a question is a link to the suite itself (new tab); a path with « .. » or outside a maquette/ folder stays text', 'A',
+      designs=('standard',), screens=True, night=False,
+      rule="the ergonomist, 8 Dec 2026: on his phone the user opens neither http://localhost / 127.0.0.1 links nor the captures under organisation/ (outside git); a question gives the repository path of its mock-up, and the page resolves it against the root of the suite. Closed form only: it starts with modules/, frame/ or apps/, contains /maquette/, ends with .png or .html, holds no « .. »; same origin checked after the resolution; nothing else becomes a link, http(s) addresses unchanged (A177)")
+def a444(c):
+    fx = _dq_fixture()
+    good, up, outside = 'modules/maps/maquette/vol_en_cours.html', 'modules/maps/maquette/../../../tools/launch.py.html', 'modules/maps/captures/vol_en_cours_390.png'
+    fx['decisions'][1].update(context=f'La maquette : {good}. Pas un lien : {up} ni {outside}.')
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    c.open('recette', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-tab=decisions]')", timeout=20000, what='the tab « À trancher »')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]')", what='the question with the mock-up paths')
+    g = c.js("""() => { const ctx = document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]');
+      return { links: [...ctx.querySelectorAll('a')].map(a => [a.textContent, a.href, a.target, a.rel]), text: ctx.textContent } }""")
+    c.eq(g['links'], [[good, f'{c.base}/modules/maps/maquette/vol_en_cours.html', '_blank', 'noopener noreferrer']],
+         'only the mock-up path of the closed form is a link, to the suite itself, in a new tab', what='links of the context')
+    c.ok(up in g['text'] and outside in g['text'], g['text'], 'the path with « .. » and the path outside maquette/ stay plain text, whole')
+    c.js("document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]').scrollIntoView({block: 'center'})")
+    c.shot(f'A444_{c.width}_{c.lang}_delivered.png')
+    c.check_errors()
+
+
 @case('A178', 'A card marked `f-float` (a panel that floats over something) has a full background and a full border in every design, day and night, whatever the design does to a page card; the plain card keeps its design (SOG-0299, token for the floating panels)', 'A',
       designs=('standard', 'metro', 'swiss', 'cupertino', 'material'), screens=False, night=True,
       rule='SOG-0299 (BUGS SOG: « un jeton de fond pour les panneaux flottants »): swiss.css draws `.f-card` as a rule (transparent, a line on top only), right for a page, wrong for a panel over a map; frame/design/primitives.css gives `.f-card.f-float` a background `--sog-float-bg` (default `--sog-surface`) and a border `--sog-float-border` (default a full `--sog-border` line), more specific than the design rules, so a module writes the class instead of repeating the rule; a plain `.f-card` is untouched')

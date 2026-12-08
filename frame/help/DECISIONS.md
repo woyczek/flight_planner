@@ -429,3 +429,14 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - `« (proposé par l'ergonome) »` sat in a flex row next to the answer: the answer was one flex item, the mention another, so a long answer was narrowed to make room for it. The option is now a block whose text flows
   next to the 20 px control (placed by the stylesheet, at the place it had), the mention an inline block after it: it follows the answer on its line, or goes under it whole, and the answer never loses width. A147
   measures it (same lines and same width for the answer with and without the mention).
+
+## 8 December 2026 — a mock-up path written in the Recette is a link to the suite (the ergonomist; case A444)
+
+- The user, on his phone, opens neither the `http://localhost` / `127.0.0.1` links of a question nor the captures under `organisation/` (outside git). The ergonomist: a question gives the repository path of its
+  mock-up, and the page makes it a link resolved against the root of the suite — on the workstation the launcher, on the phone GitHub Pages.
+- **Closed form**, read by one expression (`MOCKUP` in `recette.js`): `modules/`, `frame/` or `apps/` first, a folder `maquette/` on the way, `.png` or `.html` at the end, letters, digits, `_`, `-` and `.` in
+  between; a path holding `..` or `//` is refused before any resolution, and after it the address must keep the origin of the root and start with it. A path glued to a word or to a `/` before it (`a/modules/…`)
+  is not taken. Nothing else becomes a link; the `http(s)` addresses are unchanged (A177).
+- `rich()` is made in the screen from `richText(s, root)`, so that every text of the screen (questions, contexts, answers, remarks) follows the same rule with the root of its suite; no root, no link.
+- Fact read on GitHub Pages (8 December): `frame/help/maquette/ecran_fiche_390.png` comes as `image/png`, 129 742 bytes, its sha256 equal to the oid of its LFS pointer — the build takes the LFS images
+  (`lfs: true`, `tools/build_pages.py` stops on a pointer left). A mock-up `.html` gets the page CSP of Pages, which allows inline scripts (`script-src 'self' 'unsafe-inline'`).
