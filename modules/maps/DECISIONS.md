@@ -3810,3 +3810,14 @@ Case D366 (1280; invented):
   mouse still on the row lights it again, as any hover. The amber of the row and of the ring is the mock-up's (#e8a100); the route point keeps its accent ring.
 - Kept for L2: « Cartes du vol » between the two groups, and the 844 × 390 criterion (the column on the right) in this SPEC with its case.
 - **The follow-up stays within half on a phone** (D239): the two groups make the unfolded panel taller than the half of the useful height (the map had 254 px of 553). Its `max-height` was 50 % of the map area, but the folded sheet's half-handle lies outside that area: it is now `calc(50% - 28px)`, and the panel scrolls inside.
+
+## 8 December 2026 — the boxes of Layers on a phone: a row every 36 px, 18 px boxes (D377; D236 amended)
+
+- The user's real capture (a box of about 22 px, a row every 44 px, three rows visible): « les coches […] sont beaucoup trop espacées et imposantes sur tel ».
+  The ergonomist's rule: at the phone width, a row every 36 px and an 18 px box with a finer line; the target is the whole row, never the box alone; a label on two
+  lines does not shift its row; the 36 px floor holds only for this list.
+- **Where the rule was**: in `modules/maps/style.js` (SOG-0350, 14 Nov: rows of `--sog-touch`, boxes of 24 px under `(pointer: coarse), (max-width: 700px)`), not in the
+  frame (its primitives give a checkbox 20 × 20 px and no row height). It stays in the Map: the grid rows (not « Autour du vol », not the detail, which keep 44 px) get
+  `height: 36px`, no padding and a line height of 1.15 so two lines fit; the box 18 px.
+- **D236 amended**, not removed: its 44 px / 22 px floors become 36 px / 18 px for the grid (44 px for the two main rows); D377 measures the exact values, the 36 px step
+  between rows, a two-line label, the width of the target, and a tap at the end of a row.

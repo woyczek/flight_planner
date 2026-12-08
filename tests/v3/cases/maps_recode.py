@@ -8759,9 +8759,9 @@ def d235(c):
         c.ok(c.js("() => !!window.__mp.S.alts && window.__mp.S.altShow === 1"), 'altShow', f'{w}: the Map’s shown route is the second')
 
 
-@case('D236', 'The boxes of the Layers sheet are easy to hit on a phone: every row of the sheet (the box and its words, the whole line) is at least 44 px high, the box itself at least 22 px, and touching the words toggles the box', 'D',
+@case('D236', 'The boxes of the Layers sheet are easy to hit on a phone: every row of the sheet (the box and its words, the whole line) is a target of at least 36 px in the grid of boxes and 44 px for « Autour du vol » and the detail, the box itself at least 18 px, and touching the words toggles the box', 'D',
       tags=('maps', 'sheet'), screens=False, designs=('standard',), night=False,
-      rule='SOG-0350 (the user, from his phone, 14 Nov: « volet bas - taille des coches. je parle du calque de préférences sur l’écran fuel »): the rows of the Layers sheet were 32 px high with the browser’s 13 px boxes')
+      rule='SOG-0350 (the user, from his phone, 14 Nov: « volet bas - taille des coches. je parle du calque de préférences sur l’écran fuel »): the rows of the Layers sheet were 32 px high with the browser’s 13 px boxes. Amended by the ergonomist, 8 Dec 2026 (D377): the rows of the grid of boxes are 36 px with 18 px boxes, the whole row being the target — the 36 px floor holds only for this list')
 def d236(c):
     c.page.set_viewport_size({'width': 390, 'height': 844})
     c.open('maps', flight=True, aero=True)
@@ -8769,12 +8769,12 @@ def d236(c):
     c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=detail]'))", what='the Layers content')
     c.wait(600)
     g = c.js("""() => [...document.querySelectorAll('.mp-dbody .mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]')).map(l => { const r = l.getBoundingClientRect(), i = l.querySelector('input').getBoundingClientRect();
-      return [l.querySelector('input').dataset.layer, Math.round(r.height), Math.round(Math.min(i.width, i.height))] })""")
+      return [l.querySelector('input').dataset.layer, Math.round(r.height), Math.round(Math.min(i.width, i.height)), l.matches('.mp-l-main, .mp-l-detail') ? 44 : 36] })""")
     c.ok(len(g) >= 8, str(g), 'the sheet has its boxes')
-    low = [x for x in g if x[1] < 44]
-    small = [x for x in g if x[2] < 22]
-    c.ok(not low, str(low), 'every row is at least 44 px high (the whole line is the target)')
-    c.ok(not small, str(small), 'every box is at least 22 px')
+    low = [x for x in g if x[1] < x[3]]
+    small = [x for x in g if x[2] < 18]
+    c.ok(not low, str(low), 'every row is at least 36 px high in the grid of boxes, 44 px for « Autour du vol » and the detail (the whole line is the target)')
+    c.ok(not small, str(small), 'every box is at least 18 px')
     # touching the words (not the box) toggles it
     key = 'asTma'
     before = c.js(f"() => document.querySelector('input[data-layer={key}]').checked")
@@ -13457,3 +13457,44 @@ def d375(c):
         c.eq(len(sizes), 1, f'{w}: one size for every box (red before at 1280: the boxes of the words on two lines were narrower) — {g}',
              what='distinct sizes')
         c.shot(f'D375_{c.design}_{w}_{c.lang}_layers.png')
+
+
+_D377_ROWS = r"""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
+  .map(l => { const i = l.querySelector('input[type=checkbox]').getBoundingClientRect(), r = l.getBoundingClientRect(), cell = l.parentElement.getBoundingClientRect(),
+    t = [...l.childNodes].filter(n => n.nodeType === 3 || n.tagName === 'SPAN').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(),
+    tops = [...l.childNodes].filter(n => (n.nodeType === 3 && n.textContent.trim()) || n.tagName === 'SPAN').flatMap(n => { const rg = document.createRange(); rg.selectNodeContents(n); return [...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 4)) }), lines = new Set(tops).size;
+    return { k: l.querySelector('input').dataset.layer || t.slice(0, 18), box: [Math.round(i.width * 10) / 10, Math.round(i.height * 10) / 10], h: Math.round(r.height * 10) / 10,
+      top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines } })"""
+
+
+@case('D377', 'Layers of the Map on a phone: a row every 36 px, a box of 18 px, the whole row (box and words) is the target, and words on two lines do not shift their row', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="the ergonomist, 8 Dec 2026, on the user's real capture (box of about 22 px, a row every 44 px, three rows visible; the user: « les coches […] sont beaucoup trop espacées et imposantes sur tel »): at the phone width, a row every 36 px and a box of 18 px with a finer line; the target is the whole row (box and words, the width of its column), never the box alone; a label on two lines does not shift its row; the 36 px floor holds only for a list of boxes whose target is the whole row. The rule was modules/maps/style.js (24 px box, rows of --sog-touch under pointer:coarse or 700 px), not the frame (20 px box, no row height)")
+def d377(c):
+    c.open('maps', flight=True, aero=True)
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!document.querySelector('.mp-layers input[data-layer=detail]')", timeout=8000, what='the Layers content')
+    # the list scrolled to its first row of boxes (the sheet is at most half the view): the capture shows the rows of boxes
+    c.js("() => document.querySelector('.mp-layers label:not(.mp-l-main):not(.mp-l-detail):has(input[type=checkbox])').scrollIntoView({block: 'start'})")
+    c.wait(300)
+    c.shot(f'D377_{c.design}_{c.width}_{c.lang}_layers.png')
+    g = c.js(_D377_ROWS)
+    c.ok(len(g) >= 8, str(g), 'the Layers tab has its rows of boxes')
+    c.eq(sorted({tuple(x['box']) for x in g}), [(18, 18)], f'one box of 18 px for every row (24 px before) — {g}', what='boxes')
+    c.eq(sorted({x['h'] for x in g}), [36], f'every row is 36 px high, a two-line label included (44 px before, more for two lines) — {g}', what='row heights')
+    c.ok(any(x['lines'] == 2 for x in g), str([(x['k'], x['lines']) for x in g]), 'at least one label runs on two lines (the case looks at it)')
+    tops = sorted({x['top'] for x in g})
+    steps = sorted({b - a for a, b in zip(tops, tops[1:])})
+    c.eq(steps, [36], f'the rows follow each other every 36 px, two-line labels included — tops {tops}', what='row steps')
+    cells = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
+      .map(l => { const r = l.getBoundingClientRect(), g = l.closest('.mp-layers').getBoundingClientRect(), cols = getComputedStyle(l.closest('.mp-layers')).gridTemplateColumns.split(' ').length;
+        return [Math.round(r.width), Math.round((g.width - (cols - 1) * 16) / cols)] })""")
+    c.ok(all(abs(a - b) <= 2 for a, b in cells), str(cells), 'the label (the target) takes the whole width of its column')
+    # the whole row is the target: a tap on the right end of a label's row, away from the box, toggles its box
+    k = g[0]['k']
+    lab = c.page.locator(f'.mp-layers label:has(input[data-layer="{k}"])').first
+    before = lab.locator('input').is_checked()
+    bb = lab.bounding_box()
+    c.page.touchscreen.tap(bb['x'] + bb['width'] - 4, bb['y'] + bb['height'] / 2)
+    c.until(f"() => document.querySelector('.mp-layers input[data-layer=\"{k}\"]').checked === {'false' if before else 'true'}", timeout=3000, what=f'a tap at the end of the row of {k} toggles its box')
+    c.check_errors()
