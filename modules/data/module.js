@@ -60,6 +60,10 @@ import {
   worldInit
 } from './world.js';
 import {
+  hydroInit,
+  startHydro
+} from './hydro.js';
+import {
   togglePack,
   togglePackZone,
   setPackTab
@@ -382,6 +386,7 @@ function onClick(e) {
   if (v.dataset.verb === 'update') return startUpdate();
 
   if (v.dataset.verb === 'world-build') return startWorld();
+  if (v.dataset.verb === 'hydro-read') return startHydro();
   if (v.dataset.verb === 'route-import') return startRoute();
   if (v.dataset.verb === 'route-yes' || v.dataset.verb === 'route-no') return answerRoute(v.dataset.verb === 'route-yes');
   const op = opOf(v);
@@ -610,6 +615,7 @@ export async function mount(el, ctx) {
     whyOpen: new Set(),
     zoneFilter: null, // le nombre de la phrase d'état déplié (upToDate, rebuild, failed, waiting, unknown) : ses zones sont listées sous la phrase ; null : rien de déplié
     world: worldInit(), // la ligne « Synoptique monde (GFS) » : phase, état lu, dernière fin (world.js)
+    hydro: hydroInit(), // la ligne « Plans d'eau hydravions (BASULM) » : phase, état lu d'aerodb (hydro.js, SOG-0846)
     zoneAsked: false, // le lien #data?zone=<id> a été lu (update.js)
     zoneLink: null,
     myCovOpen: false, // le pli « Ma couverture » (les paquets de pays et la case « Je certifie… »)

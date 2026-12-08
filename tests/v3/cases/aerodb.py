@@ -27736,3 +27736,149 @@ def k1485(c):
     c.eq(r['ok'], ['ok', True], 'a ground read, procedures read: ok with procs: true', what='ok')
     c.eq(r['busy'], ['busy', True], 'a gesture that met a busy launcher: busy with procs: true', what='busy')
     c.eq((r['none'], r['again']), ({'state': 'none'}, ['failed', True]), 'no procedures file: no procs; the fact is never taken away at the next read', what='none')
+
+
+def _basulm_gpx(points, date='2026-12-01T10:00:00Z'):
+    """A FABRICATED BASULM export in GPX 1.1 (no real export in the repository): points [(name, desc, lat, lon, ele)]; `date` None: no header date."""
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="fabricated" xmlns="http://www.topografix.com/GPX/1/1">\n'
+    meta = f'<metadata><name>export</name><time>{date}</time></metadata>\n' if date else ''
+    body = ''.join(f'<wpt lat="{la}" lon="{lo}">' + (f'<ele>{e}</ele>' if e is not None else '') + f'<name>{n}</name><desc>{d}</desc></wpt>\n' for n, d, la, lo, e in points)
+    return head + meta + body + '</gpx>\n'
+
+
+def _basulm_kml(points):
+    """The same points in a FABRICATED KML 2.1 export (lon,lat,alt)."""
+    body = ''.join(f'<Placemark><name>{n}</name><description>{d}</description><Point><coordinates>{lo},{la},{e or 0}</coordinates></Point></Placemark>\n' for n, d, la, lo, e in points)
+    return f'<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://earth.google.com/kml/2.1"><Document>\n{body}</Document></kml>\n'
+
+
+# the fabricated points: every status of the table, two sharing one, a closed one, an unknown « hydro… », two of other genres, a known status without position
+_BASULM_POINTS = [
+    ('LF9901 - Lac Fictif', 'HydroSurface Restreinte Autorisation OBLIGATOIRE', 45.1, 3.1, 512),
+    ('LF9902 - Étang Inventé', 'HydroSurface privée. Autorisation OBLIGATOIRE', 45.2, 3.2, 300),
+    ('LF9903 - Retenue Exemple', 'HydroSurface Libre Ouvert aux ULM Autorisation OBLIGATOIRE', 45.3, 3.3, None),
+    ('LF9904 - Plan Modèle', 'HydroSurface Réglementé Ouvert aux ULM  Utilisation EPISODIQUE', 45.4, 3.4, 150),
+    ('ZZ99001 - Hydrobase Témoin', 'Hydrobase C.A.P. Ouvert aux ULM', 45.5, 3.5, 2),
+    ('LF9906 - Lac Jumeau', 'hydrosurface  restreinte autorisation obligatoire', 45.6, 3.6, 640),
+    ('LF9907 - Lac Fermé', 'Hydrosurface fermée.', 45.7, 3.7, 100),
+    ('LF9908 - Lac Inconnu', 'HydroSurface Nouvelle catégorie', 45.8, 3.8, 100),
+    ('LF9909 - Terrain Fictif', 'Aérodrome privé', 46.1, 3.1, 200),
+    ('LF9910 - Terrain Flou', '!! Type de terrain mal défini !!', 46.2, 3.2, 200),
+    ('LF9911 - Lac Hors Bornes', 'HydroSurface privée. Autorisation OBLIGATOIRE', 95.0, 3.2, 10),
+]
+
+
+@case('K1531', 'Job basulm/import (SOG-0846 lot 1): the BASULM export of Downloads (GPX, or KML) is read in a bounded child, only the seaplane genre kept, the closed table deciding; '
+      'a CSV refused on its name, a DOCTYPE refused, the caps said; plan then take into data/hydro/basulm.json', 'K', static=True,
+      rule='SOG-0846 (the ergonomist, 8 Dec 2026; the relay confirmed: Downloads as the pelican sites, data/hydro/basulm.json published by « Publier », the « hydro » prefix only recognises the genre): '
+           '« Hydrosurface fermée. » is drawn nowhere and counted nowhere; a « hydro… » status out of the table is never drawn and counts in k; the CSV of BASULM is NEVER read (personal data); '
+           '« Export BASULM du {date} » only from the GPX header. Fabricated exports only: no account of the real export in the repository.')
+def k1531(c):
+    import datetime
+    import importlib
+    import json
+    import os
+    import tempfile
+    RJ = _regen()
+    from regen import basulm as B
+    child = importlib.import_module('basulm_child')
+    fn, check = RJ.REGISTRY[('basulm', 'import')]
+    c.eq((check({}), check({'dry': False, 'file': {'name': 'basulm.gpx', 'size': 5}}) is not None, check({'path': '/x'}), check({'file': {'name': '../basulm.gpx', 'size': 1}}), check({'dry': 'no'})),
+         ({'dry': True}, True, None, None, None), 'the closed request: dry by default, the file shown (name, size), nothing else, never a path', what='check')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'Downloads'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(data)
+        ctx = {'data': data, 'downloads': lambda: [dl], 'today': datetime.date(2026, 12, 8)}
+        run = lambda **a: fn(RJ.Job('basulm', 'import', {}, author='TST'), check(a), ctx)
+        r = run()
+        c.eq((r['ok'], r['reason']), (False, 'no-file'), 'nothing in Downloads: said (no-file)', what='no file')
+
+        def put(name, text, age=0):
+            p = os.path.join(dl, name)
+            open(p, 'w', encoding='utf-8', newline='').write(text) if isinstance(text, str) else open(p, 'wb').write(text)
+            t = 1_800_000_000 - age
+            os.utime(p, (t, t))
+            return p
+        gpx = put('basulm.gpx', _basulm_gpx(_BASULM_POINTS), age=100)
+        r = run()
+        c.eq((r['ok'], r['dry'], r['kind'], r['sites'], r['unknown'], r['closed'], r['invalid'], r['exportDate'], r['written'], os.path.exists(os.path.join(data, 'hydro'))),
+             (True, True, 'gpx', 6, 1, 1, 1, '2026-12-01', False, False),
+             'the plan of the GPX: six sites of the table (two sharing a status, folded), the closed one counted nowhere, the unknown « hydro… » in k, the other genres ignored, '
+             'the bad position apart; the header date; nothing written', what='plan gpx')
+        c.eq((run(dry=False)['reason'], run(dry=False, file={'name': 'basulm.gpx', 'size': 1})['reason']), ('not-shown', 'changed'), 'a take without the plan, or of another file: refused', what='take guard')
+        r3 = run(dry=False, file={'name': 'basulm.gpx', 'size': os.path.getsize(gpx)})
+        got = json.load(open(os.path.join(data, 'hydro', 'basulm.json'), encoding='utf-8'))
+        s = {x['code']: x for x in got['sites']}
+        c.eq((r3['ok'], r3['written'], got['schema'], got['version'], got['source']['copyright'], got['readAt'], got['exportDate'], got['count'], got['unknown'],
+              sorted(s), s['LF9901'], s['LF9906']['status'], s['ZZ99001']['name'], 'ele' in s['LF9903']),
+             (True, True, 'basulm-hydro', 1, '© BASULM', '2026-12-08', '2026-12-01', 6, 1,
+              ['LF9901', 'LF9902', 'LF9903', 'LF9904', 'LF9906', 'ZZ99001'], {'code': 'LF9901', 'name': 'Lac Fictif', 'lat': 45.1, 'lon': 3.1, 'status': 'HROO', 'ele': 512}, 'HROO', 'Hydrobase Témoin', False),
+             'the take writes data/hydro/basulm.json: code and name split, the status as OUR key (never BASULM\'s label), the elevation in metres when the export has one, © BASULM, '
+             'the read date and the export date', what='take')
+        c.ok(not any(lab in json.dumps(got, ensure_ascii=False) for lab in B.LABELS), 'no label of BASULM is in the compiled file', 'labels out of the file')
+        c.eq(run(dry=False, file={'name': 'basulm.gpx', 'size': os.path.getsize(gpx)})['written'], False, 'the same file again the same day: nothing written', what='again')
+        os.remove(gpx)
+        put('basulm.gpx', _basulm_gpx(_BASULM_POINTS[:2], date=None), age=50)
+        r = run()
+        c.eq((r['ok'], r['sites'], r['exportDate']), (True, 2, None), 'a GPX without a header date: no export date (the line of the fiche disappears)', what='no date')
+        put('basulm.kml', _basulm_kml(_BASULM_POINTS), age=10)
+        r = run()
+        c.eq((r['ok'], r['kind'], r['sites'], r['unknown'], r['closed'], r['exportDate']), (True, 'kml', 6, 1, 1, None), 'the KML: the same sites and counts, never a date', what='kml')
+        p = put('basulm (1).csv', _basulm_gpx(_BASULM_POINTS), age=5)
+        r = run()
+        c.eq((r['ok'], r['reason'], r['file']['name']), (False, 'type', 'basulm (1).csv'), 'a CSV (the most recent file) is refused on its NAME, even with a GPX inside: never opened', what='csv')
+        os.remove(p)
+        p = put('basulm_doctype.gpx', '<?xml version="1.0"?>\n<!DOCTYPE gpx [<!ENTITY x "y">]>\n<gpx version="1.1"><wpt lat="1" lon="1"><name>&x;</name></wpt></gpx>\n', age=4)
+        c.eq(run()['reason'], 'type', 'a DOCTYPE (or an ENTITY): refused before any parsing', what='doctype')
+        os.remove(p)
+        p = put('basulm_csv_inside.gpx', 'Code;Toponyme;Latitude\nLF9901;Lac;45.1\n', age=3)
+        c.eq(run()['reason'], 'type', 'a .gpx whose content is not a GPX nor a KML: refused by its content', what='content')
+        os.remove(p)
+        p = put('basulm_other.gpx', '<?xml version="1.0"?><rss><item/></rss>', age=2)
+        c.eq(run()['reason'], 'type', 'another XML root: refused', what='root')
+        os.remove(p)
+        G = fn.__globals__      # the module the launcher loaded (load_verbs), not the one imported above: its caps are the ones the job reads
+        saved = G['MAX_BYTES']
+        try:
+            G['MAX_BYTES'] = 100
+            c.eq((run()['reason'], run()['cap']), ('too-large', 100), 'a file over the size cap: refused before it is read, the cap said', what='too large')
+        finally:
+            G['MAX_BYTES'] = saved
+        saved = G['MAX_HYDRO']
+        try:
+            G['MAX_HYDRO'] = 5
+            r = run()
+            c.eq((r['reason'], r['n'], r['cap']), ('too-many-hydro', 6, 5), 'more seaplane sites than the cap: refused, the count and the cap said', what='too many hydro')
+        finally:
+            G['MAX_HYDRO'] = saved
+    saved = child.MAX_POINTS
+    try:
+        child.MAX_POINTS = 3
+        c.eq(child.read(_basulm_gpx(_BASULM_POINTS).encode('utf-8')), {'error': 'too-many', 'n': len(_BASULM_POINTS)}, 'more points than the cap: the child counts them all and keeps none', what='too many')
+    finally:
+        child.MAX_POINTS = saved
+    c.eq([B.Refused.__name__ for x in [{'error': 'too-many', 'n': 2}, {'kind': 'gpx', 'date': '<b>', 'points': 0, 'rows': []}, {'kind': 'gpx', 'date': None, 'points': 0, 'rows': [['a', 'b', 1, 2]]}, []]
+          if _basulm_refused(B, x)], ['Refused'] * 4, 'the answer of the child is untrusted: a shape out of the closed forms is refused', what='child shape')
+
+
+def _basulm_refused(B, x):
+    try:
+        B.child_output(x)
+    except B.Refused:
+        return True
+    return False
+
+
+@case('K1532', 'BASULM statuses (SOG-0846 lot 1): the fixed fold (bounded, NFKD, marks removed, casefold, spaces) stays injective on the closed table, '
+      'every label is of the seaplane genre, the closed one is out of the table', 'K', static=True,
+      rule='Sécurisation, 8 Dec 2026: the fold is fixed, the input bounded at 200 signs before folding, a case proves it injective on the table; the screen shows only the label of the table')
+def k1532(c):
+    RJ = _regen()
+    from regen import basulm as B
+    folded = [B.fold(k) for k in B.LABELS]
+    c.eq((len(set(folded)), len(B.LABELS), len(set(B.LABELS.values()))), (5, 5, 5), 'five labels, five folded keys, five statuses: the fold is injective on the table', what='injective')
+    c.ok(all(f.startswith(B.GENRE) for f in folded) and B.CLOSED not in B.STATUS and B.CLOSED.startswith(B.GENRE), f'{folded}', 'every label is of the genre; « Hydrosurface fermée. » is not in the table')
+    c.eq((B.fold('  HYDROSURFACE   privee.\tAutorisation obligatoire '), B.fold('Ｈｙｄｒｏ'), B.fold('x' * 300) == 'x' * 200),
+         (B.fold('HydroSurface privée. Autorisation OBLIGATOIRE'), 'hydro', True), 'case, accents, repeated spaces and compatibility forms fold alike; the text is bounded at 200 signs first', what='fold')
+    c.eq(sorted(B.LABELS.values()), ['HAOV', 'HCOF', 'HOOO', 'HPOO', 'HROO'], 'the closed table of the ergonomist (8 Dec)', what='table')

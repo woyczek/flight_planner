@@ -59,6 +59,7 @@ export async function ask(name) {
  *  publication de fiches, une publication, la lecture du réseau X-Plane : une opération à la fois, tous panneaux confondus. */
 export function busyNow() {
   return !!S.run || !!S.zop || !!S.other || !!S.asking || !!S.pub.phase || !!S.chain || !!S.route?.phase || S.world?.phase === 'running' ||
+    !!S.hydro?.phase ||
     !!S
     .updating || !!S.collect?.job || !!S.ead?.job || !!S.pkg?.job || !!S.upload || !!S.move
     ?.phase || S.xp?.build?.state ===

@@ -283,6 +283,7 @@ def _stub(cfg):
     A.refresh = () => { const k = window.__stub.calls = window.__stub.calls || {}; k.refresh = (k.refresh || 0) + 1; window.__stub.memoPub = null };
     if (cfg.nat) { const cnt = n => { const k = window.__stub.calls = window.__stub.calls || {}; k[n] = (k[n] || 0) + 1 }; A.natState = async () => { cnt('natState'); return window.__stub.nat.state }; A.natEnsure = async () => { cnt('natEnsure'); const n = window.__stub.nat; if (n.busy) return { ...n.state, refreshed: false, busy: true, running: n.running }; if (n.ensure && n.ok !== false) n.state = n.ensure; return { ...n.state, refreshed: true, ok: n.ok !== false } } }   // the NAT tracks of aerodb (SOG-0263): natState() says the validity, natEnsure() takes them again
     if (cfg.stale) A.staleOf = async id => { const k = window.__stub.calls = window.__stub.calls || {}; k.staleOf = (k.staleOf || 0) + 1; return cfg.stale[id] ?? null };   // SOG-0735 (2): the kinds of a zone read at an older cycle
+    if ('hydro' in cfg) A.hydrosurfaces = async () => { const k = window.__stub.calls = window.__stub.calls || {}; k.hydrosurfaces = (k.hydrosurfaces || 0) + 1; return window.__stub.hydro };   // SOG-0846: what aerodb reads of data/hydro/basulm.json
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
@@ -16627,4 +16628,75 @@ def l246(c):
         c.js("document.querySelector('[data-sheet=fr] [data-sheet-readers]').scrollIntoView({ block: 'start' })")
         c.wait(300)
         c.shot(f'L246_sheet_fr_{c.width}_{lang}.png')
+    c.check_errors()
+
+
+_HY = lambda key, lang: _trow(key, lang, after='  hydro: {')
+
+
+@case('L252', 'Données: the « Plans d\'eau hydravions (BASULM) » row (SOG-0846 lot 1) — drawn only with a launcher that knows basulm/import; « Lire l\'export » sends the plan then the take of the file the plan showed; '
+      'the state read from aerodb, k said when > 0; a refusal said by a notification; © BASULM, the link to the exports, the reminder; the cleaning of aerodb', 'L', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0846 (the ergonomist, 8 Dec 2026; the relay confirmed Downloads and data/hydro/basulm.json): « Lu le {date} : {n} hydrosurface(s), {k} écartée(s) pour statut inconnu », the end only if k > 0; '
+           'the refusals by notification; « © BASULM (FFPLUM) : utilisation libre, copyright mentionné. »; « Source non officielle : à vérifier avant le vol. »; the line only where a launcher answers. '
+           'Fabricated values only: no account of the real export.')
+def l252(c):
+    lang = c.lang
+    plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'file': {'name': 'basulm.gpx', 'size': 4321, 'sha256': '0' * 64}, 'kind': 'gpx', 'sites': 7, 'unknown': 2, 'closed': 1, 'invalid': 0,
+                                                 'exportDate': None, 'written': False, 'commit': None})
+    take = _view('done', step='Terminé', jid='j2', result={**plan['result'], 'dry': False, 'written': True, 'commit': 'abc1234'})
+    st = _launcher(c, [plan, take], verbs=_VERBS + ['basulm/import'])
+    cfg, _ = _fixture()
+    cfg['hydro'] = {'ok': False, 'reason': 'absent'}
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set=hydro]')", timeout=10000, what='the BASULM row')
+    c.eq(c.js("(() => { const r = document.querySelector('[data-set=hydro]'); return [r.dataset.state, r.closest('details.f-group').dataset.group] })()"), ['none', 'proc'],
+         'one more row in the procedures group, not read yet', what='row')
+    c.eq([norm(c.text('[data-set=hydro] summary b')), norm(c.text('[data-hydro-meta]'))], [norm(_HY('name', lang)), norm(_HY('none', lang))], 'its name and « Pas encore lu »', what='name')
+    c.js("document.querySelector('[data-set=hydro]').open = true")
+    c.eq(c.js("[...document.querySelectorAll('[data-hydro-open]')].map(a => [a.getAttribute('href'), a.target, a.rel])"),
+         [['https://basulm.ffplum.fr/fichiers-kml-gpx.html', '_blank', 'noopener noreferrer']], 'the link to the exports of BASULM: https, new tab, noopener noreferrer', what='link')
+    c.ok('© BASULM' in c.text('[data-hydro-licence]') and 'basulm.ffplum.fr' in c.text('[data-hydro-source]'), c.text('[data-hydro-licence]'), 'the copyright is said: © BASULM and the federation')
+    c.eq(norm(c.text('[data-hydro-remind]')), norm(_HY('remind', lang)), 'the reminder: unofficial source, to check before the flight', what='remind')
+    # ---- « Lire l'export »: the plan, then the take of THAT file, in one gesture; the state is read again from aerodb
+    c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-08', exportDate: null, count: 7, unknown: 2, sites: [] } }")
+    c.tap('[data-verb=hydro-read]')
+    c.until("document.querySelector('[data-set=hydro]').dataset.state === 'ok'", timeout=12000, what='the row read')
+    c.eq([{k: p[k] for k in ('set', 'verb', 'args')} for p in st['posts']], [{'set': 'basulm', 'verb': 'import', 'args': {'dry': True}},
+                                                                        {'set': 'basulm', 'verb': 'import', 'args': {'dry': False, 'file': {'name': 'basulm.gpx', 'size': 4321}}}],
+         'the plan (dry), then the take of the file the plan showed (name and size, never a path)', what='posts')
+    meta = c.text('[data-hydro-meta]')
+    c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
+    c.eq(len(_notes_with(c, meta)), 1, 'one notification says what was read', what='notified')
+    c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-08', exportDate: null, count: 7, unknown: 0, sites: [] } }")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
+    _all_open(c)
+    c.until("document.querySelector('[data-set=hydro]')?.dataset.state === 'ok'", timeout=10000, what='the row read again')
+    c.ok(norm(_HY('readK', lang).split('{k}')[1]) not in norm(c.text('[data-hydro-meta]')), c.text('[data-hydro-meta]'), 'k = 0: the end of the sentence is not said')
+    # ---- a refusal of the plan: said by a notification, nothing taken
+    n0 = len(st['posts'])
+    st['views'] = [_view('done', step='Terminé', jid='j3', result={'ok': False, 'reason': 'type', 'dry': True, 'file': {'name': 'basulm.csv', 'size': 10}, 'sites': 0, 'unknown': 0, 'closed': 0, 'invalid': 0,
+                                                                   'exportDate': None, 'written': False, 'commit': None})]
+    st['i'] = 0
+    st['start'] = (200, {'job': 'j3'})
+    c.tap('[data-verb=hydro-read]')
+    c.until("!document.querySelector('[data-hydro-running]')", timeout=12000, what='the end of the plan')
+    c.wait(300)
+    c.eq([len(st['posts']) - n0, len(_notes_with(c, _HY('type', lang)))], [1, 1], 'a CSV (or anything but a KML or a GPX): the plan alone, refused, said by ONE notification with the words of the ergonomist', what='refused')
+    # ---- the cleaning of aerodb (frame/aerodb/basulm.js): only the closed table, texts cleaned, © fixed
+    got = c.js("""async () => { await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/frame/aerodb/basulm.js?v=0'; s.onload = ok; s.onerror = ko; document.head.append(s) });
+      const r = window.AeroDBBasulm.clean({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-08', exportDate: 'x', unknown: 3, copyright: 'autre', sites: [
+        { code: 'LF9901', name: 'Lac <b>Fictif</b>', lat: 45.1, lon: 3.1, ele: 512, status: 'HROO' }, { code: 'LF9902', name: 'Étang', lat: 45.2, lon: 3.2, status: 'XXXX' },
+        { code: 'LF9903', name: 'Haut', lat: 95, lon: 3.2, status: 'HPOO' }, { code: 'bad code!', name: 'Retenue', lat: 45.3, lon: 3.3, status: 'HCOF', extra: 1 }] });
+      return [r.count, r.rejected, r.unknown, r.exportDate, r.copyright, r.sites.map(s => [s.code, s.name, s.ele, s.status, Object.keys(s).length])] }""")
+    c.eq(got, [2, 2, 3, None, '© BASULM', [['LF9901', 'Lac bFictif/b', 512, 'HROO', 6], ['', 'Retenue', None, 'HCOF', 6]]],
+         'a status out of the table and a position out of bounds are dropped; texts without < >; a bad code emptied; no key the file adds; the copyright is aerodb\'s, never the file\'s', what='clean')
+    # ---- a launcher that does not know basulm/import: no row
+    st['verbs'] = list(_VERBS)
+    c.page.reload()
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen, older launcher')
+    c.wait(500)
+    c.eq(c.count('[data-set=hydro]'), 0, 'a launcher without basulm/import: the row is not drawn', what='older launcher')
     c.check_errors()

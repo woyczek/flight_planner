@@ -51,6 +51,10 @@ import {
   worldRowHtml
 } from './world.js';
 import {
+  hydroRowHtml,
+  readHydro
+} from './hydro.js';
+import {
   covTableHtml
 } from './covtable.js';
 import {
@@ -382,6 +386,10 @@ export async function load(fresh = false) {
   render();
   showRoute();
   showZone();
+  if (!S.hydro.read) { // l'état des hydrosurfaces BASULM lues (aerodb, data/hydro/basulm.json), lu une fois à l'ouverture (SOG-0846)
+    S.hydro.read = true;
+    readHydro();
+  }
   if (!S.world.read) { // l'état du synoptique monde que le lanceur tient (sans réseau), lu une fois à l'ouverture (SOG-0138)
     S.world.read = true;
     readWorld();
@@ -734,7 +742,7 @@ function groupsHtml() {
     wx = gid('weather'),
     src = gid('base'),
     srcRows = rows(src).filter(r => r.kind !== 'vfr');
-  const procBody = `${panelsHtml('proc')}${body(proc)}${routeRowHtml()}`,
+  const procBody = `${panelsHtml('proc')}${body(proc)}${routeRowHtml()}${hydroRowHtml()}`,
     airBody = `${panelsHtml('aircraft')}${body(air)}`,
     wxBody = `${body(wx)}${worldRowHtml()}`,
     srcBody = body(src) || `<p class="f-muted">${esc(tt(TX.groupEmpty))}</p>`;
