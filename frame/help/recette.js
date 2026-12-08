@@ -159,10 +159,17 @@
       'Das Datenarchiv hat die Urteile nicht erhalten: Sie bleiben auf diesem Gerät und gehen erneut.',
       'El repositorio de datos no recibió los veredictos: se quedan en este dispositivo y volverán a salir.'
     ],
-    noOrg: ['Pas de dossier « organisation » sur ce poste : les verdicts restent sur cet appareil.',
-      'No “organisation” folder on this computer: the verdicts stay on this device.',
-      'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Urteile bleiben auf diesem Gerät.',
-      'No hay carpeta «organisation» en este equipo: los veredictos se quedan en este dispositivo.'
+    // lot (B) : un poste dont le lanceur n'a pas de dossier organisation/ envoie réponses et verdicts par le dépôt des données (les mots de SOG-0357 pour cette voie)
+    noOrg: ['Pas de dossier « organisation » sur ce poste : les réponses et les verdicts partent par le dépôt des données.',
+      'No “organisation” folder on this computer: the answers and the verdicts leave through the data repository.',
+      'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten und die Urteile gehen über das Datenarchiv.',
+      'No hay carpeta «organisation» en este equipo: las respuestas y los veredictos salen por el repositorio de datos.'
+    ],
+    // un verdict du dépôt pour un test que cette liste ne porte pas n'est ni montré ni versé : compté, et dit (la règle des réponses)
+    ignored: ['{n} verdict(s) du dépôt ignoré(s) : test inconnu de cette liste.',
+      '{n} verdict(s) from the repository ignored: test unknown to this list.',
+      '{n} Urteil(e) aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt.',
+      '{n} veredicto(s) del repositorio ignorado(s): prueba desconocida en esta lista.'
     ],
     noWrite: ['Le lanceur n’a pas pu écrire les verdicts : ils restent sur cet appareil.',
       'The launcher could not write the verdicts: they stay on this device.',
@@ -239,18 +246,17 @@
     'Der Starter konnte die Antworten nicht schreiben: Sie bleiben auf diesem Gerät.',
     'El lanzador no pudo escribir las respuestas: se quedan en este dispositivo.'
   ];
-  // un appareil sans lanceur (le téléphone, GitHub Pages) : la réponse ne part nulle part, la note le dit au geste (avant : un bandeau seul, « aucun lanceur ne répond sur ce poste », et aucune note)
-  T.dHere = [
-    'Réponse gardée sur cet appareil seulement : sans lanceur, elle n’est pas envoyée. Répondez depuis le poste qui a le lanceur.',
-    'Answer kept on this device only: without a launcher it is not sent. Answer from the workstation that runs the launcher.',
-    'Antwort nur auf diesem Gerät behalten: Ohne Starter wird sie nicht gesendet. Antworten Sie vom Arbeitsplatz mit dem Starter.',
-    'Respuesta guardada solo en este dispositivo: sin lanzador no se envía. Responda desde el puesto que tiene el lanzador.'
+  // lot (B) : sans lanceur, ou avec un lanceur sans dossier organisation/, une réponse part dans le dépôt des données comme un verdict (SOG-0357) ; la phrase des verdicts, dite des réponses
+  T.dNoRepo = ['Le dépôt des données n’a pas reçu les réponses : elles restent sur cet appareil et repartiront.',
+    'The data repository did not get the answers: they stay on this device and will leave again.',
+    'Das Datenarchiv hat die Antworten nicht erhalten: Sie bleiben auf diesem Gerät und gehen erneut.',
+    'El repositorio de datos no recibió las respuestas: se quedan en este dispositivo y volverán a salir.'
   ];
-  // le lanceur répond mais n'a pas de dossier organisation/ (un autre poste que celui des sessions : le dossier est hors de git) : la phrase des verdicts, dite des réponses
-  T.dNoOrg = ['Pas de dossier « organisation » sur ce poste : les réponses restent sur cet appareil.',
-    'No “organisation” folder on this computer: the answers stay on this device.',
-    'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten bleiben auf diesem Gerät.',
-    'No hay carpeta «organisation» en este equipo: las respuestas se quedan en este dispositivo.'
+  // une réponse du dépôt à une question fermée ou inconnue de cette liste n'est ni montrée ni versée : elle est comptée, et dite
+  T.dIgnored = ['{n} réponse(s) du dépôt ignorée(s) : question fermée ou inconnue.',
+    '{n} answer(s) from the repository ignored: closed or unknown question.',
+    '{n} Antwort(en) aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage.',
+    '{n} respuesta(s) del repositorio ignorada(s): pregunta cerrada o desconocida.'
   ];
   // l'envoi a échoué dans la page elle-même (une exception) : la réponse est gardée, le geste le dit au lieu de se taire
   T.dRetry = ['Réponse gardée sur cet appareil, pas envoyée : rechargez la page pour réessayer.',
@@ -632,6 +638,8 @@
       fileRead: false,
       repo: {}, // SOG-0357 : les verdicts du fichier du dépôt (pilot/<trigramme>/recette/verdicts.json), entrée non fiable
       repoRead: false,
+      ignored: 0, // lot (B) : ses verdicts pour un test inconnu de cette liste, comptés et dits, jamais versés
+      noOrg: false, // lot (B) : le lanceur de ce poste a répondu « no-organisation » : réponses et verdicts partent par le dépôt des données
       local: saved.pending,
       // ceux de cet appareil, pas encore envoyés (null : à retirer)
       unsent: new Set(saved.unsent),
@@ -648,10 +656,14 @@
       dunsent: new Set(savedD.dunsent),
       dfile: {},
       dfileRead: false,
+      drepo: {}, // lot (B) : les réponses du fichier du dépôt de CE trigramme (pilot/<trigramme>/recette/decisions.json), entrée non fiable, aux questions de cette liste seulement
+      drepoAll: {}, // le même fichier entier (aux règles) : ce qui est réécrit, rien n'y est perdu
+      drepoRead: false,
+      dignored: 0, // ses réponses à une question fermée ou inconnue : comptées, dites, jamais versées
       dedit: new Set(),
       ddraft: {},
       dneed: '',
-      dwhy: '', // pourquoi la dernière réponse n'est pas partie : unknown (le lanceur n'a pas ce verbe), offline, busy, failed, none (pas de lanceur sur cet appareil), no-organisation (et les autres raisons du lanceur), thrown (exception de l'envoi)
+      dwhy: '', // pourquoi la dernière réponse n'est pas partie : unknown (le lanceur n'a pas ce verbe), offline, busy, failed, none (pas de lanceur sur cet appareil), no-organisation (et les autres raisons du lanceur), repo (le dépôt n'a pas reçu), thrown (exception de l'envoi)
       // les chemins de test : les états de pas (clé « C1:3 »), le pas dont on écrit les mots, les chemins repliés ou dépliés, les replis ouverts (le temps de l'écran)
       steps: PA && P ? PA.stepsOf(saved.steps, P.paths) : {},
       sdraft: {},
@@ -668,7 +680,8 @@
     const fileEntry = x => R.latest(ui.fileRead ? ui.file[x.id] : null, ui.repoRead ? ui.repo[x.id] : null, x.gen) || null;
     const rawEntry = x => Object.hasOwn(ui.local, x.id) ? ui.local[x.id] : fileEntry(x);
     /** Le verdict en vigueur vient-il du fichier du DÉPÔT (le téléphone), sur un poste qui a son propre fichier (un lanceur) ? Il le dit : « du téléphone » — il ne passe pas pour un verdict donné ici. */
-    const fromRepoOf = x => !!launcher() && !Object.hasOwn(ui.local, x.id) && !!ui.repo[x.id] && rawEntry(x) === ui.repo[x.id];
+    const fromRepoOf = x => ui.fileRead && !Object.hasOwn(ui.local, x.id) && !!ui.repo[x.id] && JSON.stringify(rawEntry(x)) === JSON
+      .stringify(ui.repo[x.id]);
     const rawVerdict = x => {
       const e = rawEntry(x);
       return e && e.verdict ? e : null; // une fiche remise à tester n'a plus de verdict en vigueur (SOG-0351)
@@ -990,15 +1003,20 @@
     const answered = () => questions.length || readers.length; // ce qui se lit et s'écrit par recette/decision
     const tabNow = () => ui.tab === 'decisions' && questions.length || ui.tab === 'readers' && readers.length ? ui.tab : 'tests';
     // SOG-0497 : la réponse du fichier du lanceur et celle de la liste générée se départagent par l'heure (la plus récente) ; la liste n'est recompilée qu'à l'intégration
-    const answerNow = q => Object.hasOwn(ui.dlocal, q.id) ? ui.dlocal[q.id] : R.latest(ui.dfileRead ? ui.dfile[q.id] : null, q.gen) ||
-      null;
+    const answerNow = q => Object.hasOwn(ui.dlocal, q.id) ? ui.dlocal[q.id] : R.latest(ui.dfileRead && Object.hasOwn(ui.dfile, q.id) ?
+      ui
+      .dfile[q.id] : null, ui.drepoRead && Object.hasOwn(ui.drepo, q.id) ? ui.drepo[q.id] : null, q.gen) || null;
+    // lot (B), condition 4 de l'ergonome : la même question répondue sur un autre appareil et sur ce poste — la plus récente l'emporte, et la carte dit qu'elle vient du dépôt (la marque des verdicts)
+    const fromRepoDec = q => ui.dfileRead && !Object.hasOwn(ui.dlocal, q.id) && Object.hasOwn(ui.drepo, q.id) && JSON.stringify(
+        answerNow(q)) ===
+      JSON.stringify(ui.drepo[q.id]);
     const undecided = () => questions.filter(q => !answerNow(q)).length;
     const decisionItem = q => {
       const a = answerNow(q),
         editing = !a || ui.dedit.has(q.id),
         head = `<p><button type="button" class="f-rm-id" data-copy="${esc(q.fiche || q.id)}" title="${esc(t(T.dCopy))}">${esc(q.fiche || q.id)}</button> <small class="f-muted">${esc([q.fiche ? q.id : '', q.app ? appName(q.app) : ''].filter(Boolean).join(' · '))}</small>${Object.hasOwn(ui.dlocal, q.id) ? ` <small class="f-warn" data-unsent>${esc(t(ui.dwhy === 'unknown' ? T.dUnknown : T.unsent))}</small>` : ''}</p>
         <p><b>${rich(q.question)}</b></p>${q.context ? `<p class="f-muted" data-context>${rich(q.context)}</p>` : ''}`;
-      if (!editing) return `<li class="f-rc-item" data-q="${esc(q.id)}" data-state="answered">${head}<p data-answer><b>${esc(t(T.dYours))}</b> : ${a.choice !== null && q.options[a.choice] ? rich(q.options[a.choice]) : ''}${a.choice !== null && a.text ? ' · ' : ''}${esc(a.text)}${a.at ? ` <small class="f-muted">${esc(a.at.slice(0, 10))}</small>` : ''}</p>
+      if (!editing) return `<li class="f-rc-item" data-q="${esc(q.id)}" data-state="answered">${head}<p data-answer><b>${esc(t(T.dYours))}</b> : ${a.choice !== null && q.options[a.choice] ? rich(q.options[a.choice]) : ''}${a.choice !== null && a.text ? ' · ' : ''}${esc(a.text)}${fromRepoDec(q) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}${a.at ? ` <small class="f-muted">${esc(a.at.slice(0, 10))}</small>` : ''}</p>
         <div class="f-row"><button type="button" data-dmod="${esc(q.id)}">${esc(t(T.dModify))}</button></div></li>`;
       const dr = ui.ddraft[q.id] || {
         choice: a?.choice ?? null,
@@ -1014,7 +1032,7 @@
     const readerState = r => ['taken', 'redelivered'][answerNow(r)?.choice] || 'todo';
     const unsentOf = list => list.filter(x => ui.dlocal[x.id]).length;
     /** Le bandeau des réponses gardées sur l'appareil, en tête d'un onglet qui en attend. */
-    const keptBanner = list => unsentOf(list) ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: unsentOf(list) }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'none' ? ` ${esc(t(T.dHere))}` : ui.dwhy === 'no-organisation' ? ` ${esc(t(T.dNoOrg))}` : ui.dwhy === 'offline' ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
+    const keptBanner = list => unsentOf(list) ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: unsentOf(list) }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'repo' ? ` ${esc(t(T.dNoRepo))}` : ui.dwhy === 'offline' && launcher() ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
     const readerItem = r => {
       const st = readerState(r),
         look = {
@@ -1052,11 +1070,12 @@
     const sortedQuestions = () => [...questions].sort((a, b) => (answerNow(a) ? 1 : 0) - (answerNow(b) ? 1 : 0) || (b.since || '')
       .localeCompare(a
         .since || '') || a.id.localeCompare(b.id));
-    const readersPanel = () => `${keptBanner(readers)}${ask(T.askReaders, { a: t(T.rTaken), b: t(T.rDone) })}<p class="f-muted" data-how>${esc(t(T.rHow))}</p>${findBar('readers', readers.length, found('readers', readers).length)}<ul class="f-rc-list" data-readers>${found('readers', readers).map(readerItem).join('')}</ul>`;
+    const ignoredLine = () => ui.dignored ? `<p class="f-muted" data-dignored>${esc(t(T.dIgnored, { n: ui.dignored }))}</p>` : '';
+    const readersPanel = () => `${keptBanner(readers)}${ignoredLine()}${ask(T.askReaders, { a: t(T.rTaken), b: t(T.rDone) })}<p class="f-muted" data-how>${esc(t(T.rHow))}</p>${findBar('readers', readers.length, found('readers', readers).length)}<ul class="f-rc-list" data-readers>${found('readers', readers).map(readerItem).join('')}</ul>`;
     const decisionsPanel = () => {
       const sorted = sortedQuestions(),
         shown = found('decisions', sorted);
-      return `${keptBanner(questions)}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `${findBar('decisions', sorted.length, shown.length)}<ul class="f-rc-list" data-decisions>${shown.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
+      return `${keptBanner(questions)}${ignoredLine()}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `${findBar('decisions', sorted.length, shown.length)}<ul class="f-rc-list" data-decisions>${shown.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
     };
     /** Une frappe dans le champ : seules la liste et la ligne d'état se redessinent (le champ, son focus et son curseur ne bougent pas) ; une écriture seulement si la valeur change. */
     const paintFind = () => {
@@ -1105,7 +1124,7 @@
           n: readers.filter(r => readerState(r) !== 'redelivered').length
         });
       const tabs = answered() ? `<div class="f-rm-bar" role="tablist" data-tabs>${TABS.filter(k => k === 'tests' || (k === 'decisions' ? questions : readers).length).map(k => `<button type="button" class="f-rm-btn" data-tab="${k}" aria-pressed="${shownTab === k}">${esc(tabLabel(k))}</button>`).join('')}</div>` : '';
-      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
+      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${ui.noOrg ? `<p class="f-muted" data-noorg role="status">${esc(t(T.noOrg))}</p>` : ''}${shownTab === 'tests' && ui.ignored ? `<p class="f-muted" data-ignored>${esc(t(T.ignored, { n: ui.ignored }))}</p>` : ''}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
         <p data-summary>${esc([sumPart(t, 'todo', n('today') + n('older')), sumPart(t, 'ok', verdictN('ok') + verdictN('reserve')) + (verdictN('reserve') ? ` (${t(T.withReserves, { r: verdictN('reserve') })})` : ''), sumPart(t, 'ko', verdictN('ko')), sumPart(t, 'known', n('known'))].join(' · '))}</p>
         <div class="f-rm-bar" data-apps>${[''].concat(apps).map(a => `<button type="button" class="f-rm-btn" data-app="${esc(a)}" aria-pressed="${ui.app === a}">${esc(a ? appName(a) : t(T.all))}</button>`).join('')}</div>
         ${pathsPart}${mine.length ? SECTIONS.map(k => sectionHtml(k, shown[k])).join('') : !pathsPart ? `<p class="f-muted" data-nothing>${esc(t(T.nothing))}</p>` : ''}${noTestPart}`}`;
@@ -1150,7 +1169,8 @@
     const callRec = async args => {
       if (!launcher()) return null;
       const r = await job('verdict', args);
-      ui.why = r?.ok ? r.result?.ok === false ? String(r.result.reason || 'failed') : '' : whyOf(r);
+      ui.why = r?.ok ? r.result?.ok === false ? String(r.result.reason || 'failed').slice(0, 40) : '' : whyOf(r);
+      if (ui.why === 'no-organisation') ui.noOrg = true;
       return r?.ok && r.result && typeof r.result === 'object' ? r.result : null;
     };
     let sending = Promise.resolve(); // les envois se suivent : jamais deux à la fois
@@ -1172,12 +1192,17 @@
           ui.fileRead = true;
         }
       }
+      if (!ui.fileRead && ui.why === 'no-organisation') return sendRepo(
+        quiet); // lot (B) : un lanceur sans dossier organisation/, le dépôt des données
       if (!ui.fileRead) return notSent(quiet, null);
+      const fold = foldRec();
+      if (!Object.keys(ui.local).length && !Object.keys(fold).length) return true; // rien à porter : pas d'écriture sans geste
       const mine = {
           ...ui.local
         },
         all = {
-          ...ui.file
+          ...ui.file,
+          ...fold
         },
         drop = [];
       for (const [k, v] of Object.entries(mine)) {
@@ -1209,6 +1234,7 @@
       }
       return notSent(quiet, r);
     });
+    const LATE = {}; // une lecture du dépôt qui n'a pas répondu à temps
     /** Le fichier du dépôt pour cet appareil : `pilot/<trigramme>/recette/verdicts.json`, ou '' sans trigramme. */
     const repoPath = () => R.pathOf(c.trigram?.() || '');
     /** Relit le fichier du dépôt (entrée non fiable : aux règles, borné) ; les verdicts qu'il porte sont ceux de tout appareil de ce trigramme. */
@@ -1216,11 +1242,15 @@
       const path = repoPath();
       if (!path || !c.recData?.read) return false;
       try {
-        const r = await Promise.race([Promise.resolve(c.recData.read(path, {
+        const r = await bounded(c.recData.read(path, {
           wait: true
-        })), new Promise(res => setTimeout(() => res(null), 4000))]);
-        const doc = R.readDoc(r?.value ?? r?.text ?? null);
+        }), 4000, LATE);
+        if (r === LATE)
+          return false; // lot (B) : avant, 4 s sans réponse valaient un fichier vide, et l'envoi suivant effaçait les verdicts des autres appareils
+        const doc = R.readDoc(r?.value ?? r?.text ?? null),
+          ids = new Set(tests.map(x => x.id));
         ui.repo = doc.items;
+        ui.ignored = Object.keys(doc.items).filter(k => !ids.has(k)).length;
         ui.repoRead = true;
         return true;
       } catch {
@@ -1229,9 +1259,14 @@
     };
     /** Sans lanceur : les verdicts du dépôt avec ceux de l'appareil (un retrait : `null`), écrits dans le fichier du trigramme, envoyés tout de suite (sendNow, borné à cette écriture) ; vrai si partis. */
     const sendRepo = async quiet => {
+      const fail = () => {
+        ui.why = 'repo';
+        if (!quiet) c.notify?.(t(T.noRepo), 'warn');
+        return false;
+      };
       const path = repoPath();
-      if (!path || !c.recData?.put) return quiet ? false : (c.notify?.(t(T.noRepo), 'warn'), false);
-      await readRepo();
+      if (!path || !c.recData?.put || !await readRepo()) return fail(); // jamais écrit sans l'avoir lu
+      if (!Object.keys(ui.local).length) return true;
       const mine = {
           ...ui.local
         },
@@ -1243,7 +1278,7 @@
         else delete all[k];
       }
       const doc = R.docOf(all, now());
-      if (!doc) return quiet ? false : (c.notify?.(t(T.noRepo), 'warn'), false);
+      if (!doc) return fail();
       try {
         await c.recData.put(path, doc, {
           force: true
@@ -1251,11 +1286,10 @@
         const r = await c.recData.sendNow?.([path]);
         if (r && r.ok === false) throw new Error(r.error || 'send');
       } catch {
-        if (!quiet) c.notify?.(t(T.noRepo), 'warn');
-        return false;
+        return fail();
       }
-      ui.repo = R.cleanMap(all);
-      ui.repoRead = true;
+      ui.why = '';
+      await readRepo(); // ce qui vient d'être écrit, relu aux règles (les ignorés recomptés)
       for (const k of Object.keys(mine)) {
         if (!Object.hasOwn(ui.local, k) || JSON.stringify(ui.local[k]) === JSON.stringify(mine[k])) delete ui.local[k];
         if (!Object.hasOwn(ui.local, k)) ui.unsent.delete(k);
@@ -1266,8 +1300,21 @@
       });
       return true;
     };
+    /** Lot (B) : les verdicts du fichier du dépôt de CE trigramme plus récents que ceux du fichier du lanceur (ou absents de lui), pour un test de cette liste : ce que le poste qui a organisation/ y verse. */
+    const foldRec = () => {
+      const out = {};
+      if (!ui.repoRead || !ui.fileRead) return out;
+      const ids = new Set(tests.map(x => x.id));
+      for (const [k, v] of Object.entries(ui.repo)) {
+        if (!ids.has(k)) continue;
+        const f = Object.hasOwn(ui.file, k) ? ui.file[k] : null;
+        if (R.latest(f, v) === v && JSON.stringify(f) !== JSON.stringify(v)) out[k] = v;
+      }
+      return out;
+    };
     /** Ce qu'on dit d'un verdict que le lanceur n'a pas écrit (SOG-0497 : jamais rien). */
-    const whyText = () => t(!launcher() ? T.noRepo : ui.why === 'no-organisation' ? T.noOrg : ui.why === 'busy' ? T.busy : ui.why ===
+    const whyText = () => t(!launcher() || ui.why === 'repo' ? T.noRepo : ui.why === 'no-organisation' ? T.noOrg : ui.why === 'busy' ? T
+      .busy : ui.why ===
       'offline' ? T.down : T.noWrite);
     const notSent = (quiet, r) => {
       if (r?.reason) ui.why = String(r.reason);
@@ -1321,15 +1368,23 @@
       }
     };
     pulling = pulling.then(repoLoad);
+    /** Lot (B) : le fichier des réponses du dépôt a changé (un autre appareil de ce trigramme y a écrit) : relu, montré, et versé par le poste qui a le lanceur. */
+    const drepoLoad = async () => {
+      if (!answered() || !await readRepoDec()) return;
+      draw();
+      if (launcher() && Object.keys(foldOf()).length && await sendDec(true)) draw();
+    };
     try {
       const dir = repoPath().replace(/verdicts\.json$/, '');
       if (dir && c.recData?.watch) {
-        const off = c.recData.watch(dir, () => view.isConnected ? repoLoad() : off?.());
+        const off = c.recData.watch(dir, () => view.isConnected ? (repoLoad().then(foldNow), drepoLoad()) : off?.());
       }
     } catch {
       /* sans observation : la lecture de l'ouverture suffit */
     }
-    pulling.then(() => Object.keys(ui.local).length ? send(true).then(ok => ok && draw()) : null);
+    /** Lot (B) : le poste qui a le lanceur et organisation/ verse sans geste les verdicts plus récents du dépôt de son trigramme. */
+    const foldNow = () => launcher() && Object.keys(foldRec()).length ? send(true).then(ok => ok && draw()) : null;
+    pulling.then(() => Object.keys(ui.local).length || Object.keys(foldRec()).length ? send(true).then(ok => ok && draw()) : null);
     /** Garde le verdict d'un test (`null` : le retirer) : sur l'appareil d'abord, puis on tente l'envoi. */
     /** Le verdict qui était là (ou la fiche remise à tester), avant un geste : de quoi « Annuler ». */
     const snapshot = id => {
@@ -1412,6 +1467,7 @@
       const r = await job('decision', args);
       // la raison du lanceur (no-organisation, bad-items, …) est gardée comme pour les verdicts : avant, un travail fini sur un refus laissait dwhy vide, et la page ne disait pas pourquoi
       ui.dwhy = r?.ok ? r.result?.ok === false ? String(r.result.reason || 'failed').slice(0, 40) : '' : whyOf(r);
+      if (ui.dwhy === 'no-organisation') ui.noOrg = true;
       if (!r?.ok) heal();
       return r?.ok && r.result && typeof r.result === 'object' ? r.result : null;
     };
@@ -1420,13 +1476,96 @@
     /** La note d'une réponse qui ne s'est pas écrite (jamais un refus muet, avec ou sans lanceur) ; `quiet` : la relance sans geste, qui ne dit rien. */
     const decNote = (quiet, r) => {
       if (quiet) return;
-      const why = r?.reason === 'no-organisation' ? r.reason : ui.dwhy;
       c.notify?.(t({
-        none: T.dHere,
-        'no-organisation': T.dNoOrg,
+        repo: T.dNoRepo,
         unknown: T.dUnknown,
         thrown: T.dRetry
-      } [why] || T.dNoWrite), 'warn');
+      } [ui.dwhy] || T.dNoWrite), 'warn');
+    };
+    // ---- lot (B) (l'ergonome, 8 déc. 2026 : « même voie, mêmes gardes, mêmes phrases que les verdicts ») : les réponses par le dépôt des données. Un appareil sans lanceur, ou un poste dont le lanceur n'a pas
+    // de dossier organisation/ (tout autre poste que celui des sessions), écrit ses réponses dans pilot/<trigramme>/recette/decisions.json ; le poste qui a le lanceur et le dossier lit le fichier de SON trigramme
+    // (jamais un autre dossier pilot/) et en verse les réponses plus récentes que les siennes dans organisation/DECISIONS_REPONSES.json.
+    const drepoPath = () => R.dpathOf(c.trigram?.() || '');
+    const knownIds = () => new Set([...questions.map(q => q.id), ...readers.map(r => r.id)]);
+    /** Relit le fichier des réponses du dépôt de ce trigramme (entrée non fiable : aux règles, bornée) ; faux s'il n'a pas répondu (rien n'est alors écrit). */
+    const readRepoDec = async () => {
+      const path = drepoPath();
+      if (!path || !c.recData?.read) return false;
+      try {
+        const r = await bounded(c.recData.read(path, {
+          wait: true
+        }), 4000, LATE);
+        if (r === LATE) return false;
+        const all = R.readAnswers(r?.value ?? r?.text ?? null).items,
+          ids = knownIds(),
+          mine = {};
+        let ignored = 0;
+        for (const k of Object.keys(all)) {
+          if (ids.has(k)) mine[k] = all[k];
+          else ignored++;
+        }
+        ui.drepoAll = all;
+        ui.drepo = mine;
+        ui.dignored = ignored;
+        ui.drepoRead = true;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    /** Les réponses du dépôt plus récentes que celles du fichier du lanceur (ou absentes de lui) : ce que ce poste y verse. */
+    const foldOf = () => {
+      const out = {};
+      if (!ui.drepoRead || !ui.dfileRead) return out;
+      for (const [k, v] of Object.entries(ui.drepo)) {
+        const f = Object.hasOwn(ui.dfile, k) ? ui.dfile[k] : null;
+        if (R.latest(f, v) === v && JSON.stringify(f) !== JSON.stringify(v)) out[k] = v;
+      }
+      return out;
+    };
+    /** Les réponses de l'appareil versées dans le fichier du dépôt (lu d'abord : jamais écrit sans l'avoir lu), envoyées tout de suite (sendNow) ; vrai si parties. Rien n'est retiré de l'appareil avant. */
+    const sendDecRepo = async quiet => {
+      const fail = () => {
+        ui.dwhy = 'repo';
+        decNote(quiet);
+        draw();
+        return false;
+      };
+      const path = drepoPath();
+      if (!path || !c.recData?.put || !await readRepoDec()) return fail();
+      if (!Object.keys(ui.dlocal).length) return true;
+      const mine = {
+          ...ui.dlocal
+        },
+        all = {
+          ...ui.drepoAll
+        };
+      for (const [k, v] of Object.entries(mine)) {
+        if (v) all[k] = v;
+        else delete all[k];
+      }
+      const doc = R.answersDocOf(all, now());
+      if (!doc) return fail();
+      try {
+        await c.recData.put(path, doc, {
+          force: true
+        });
+        const r = await c.recData.sendNow?.([path]);
+        if (r && r.ok === false) throw new Error(r.error || 'send');
+      } catch {
+        return fail();
+      }
+      ui.dwhy = '';
+      await readRepoDec(); // ce qui vient d'être écrit, relu aux règles (les ignorées recomptées)
+      for (const k of Object.keys(mine)) {
+        if (!Object.hasOwn(ui.dlocal, k) || JSON.stringify(ui.dlocal[k]) === JSON.stringify(mine[k])) delete ui.dlocal[k];
+        if (!Object.hasOwn(ui.dlocal, k)) ui.dunsent.delete(k);
+      }
+      await saveStore(c, {
+        dpending: ui.dlocal,
+        dunsent: [...ui.dunsent]
+      });
+      return true;
     };
     // la chaîne des envois ne reste jamais rejetée (avant : une seule exception taisait tous les envois suivants jusqu'au rechargement) ; une exception de l'envoi est dite
     const sendDec = quiet => dsending = dsending.catch(() => {}).then(() => sendDecNow(quiet)).catch(() => {
@@ -1436,6 +1575,7 @@
     });
     const sendDecNow = async quiet => {
       await dpulling.catch(() => {}); // ce que le fichier porte déjà est lu avant d'écrire
+      if (!launcher()) return sendDecRepo(quiet); // lot (B) : sans lanceur, le dépôt des données
       if (!ui
         .dfileRead
       ) { // la lecture a échoué (lanceur occupé, redémarré, ou aucune question ouverte) : on la refait ; jamais d'envoi sans avoir lu — SOG-0241 : 14 réponses du matin perdues
@@ -1447,18 +1587,22 @@
           ui.dfileRead = true;
         }
       }
+      if (!ui.dfileRead && ui.dwhy === 'no-organisation') return sendDecRepo(
+        quiet); // lot (B) : un lanceur sans dossier organisation/, le dépôt des données
       if (!ui.dfileRead) {
         draw();
         decNote(quiet);
         return false;
       }
+      const fold = foldOf();
       // un envoi en file derrière un autre qui a déjà tout porté n'a plus rien à dire : réécrire le fichier à l'identique serait une écriture sans geste
-      if (!Object.keys(ui.dlocal).length) return true;
+      if (!Object.keys(ui.dlocal).length && !Object.keys(fold).length) return true;
       const mine = {
           ...ui.dlocal
         },
         all = {
-          ...ui.dfile
+          ...ui.dfile,
+          ...fold
         },
         drop = [];
       for (const [k, v] of Object.entries(mine)) {
@@ -1495,6 +1639,7 @@
     /** Lit les réponses du fichier du lanceur, puis envoie celles que cet appareil garde : à l'ouverture, et au retour du lanceur (le verbe peut être connu depuis un redémarrage). */
     const syncDec = () => {
       dpulling = !answered() ? Promise.resolve() : (async () => { // ni question ni remarque : le lanceur n'est pas interrogé
+        if (await readRepoDec()) draw(); // lot (B) : le fichier du dépôt de ce trigramme
         const r = await callDec({
           action: 'get'
         });
@@ -1503,7 +1648,8 @@
         ui.dfileRead = true;
         draw();
       })();
-      return dpulling.then(() => Object.keys(ui.dlocal).length ? sendDec(true).then(ok => ok && draw()) : null);
+      return dpulling.then(() => Object.keys(ui.dlocal).length || Object.keys(foldOf()).length ? sendDec(true).then(ok => ok &&
+        draw()) : null);
     };
     syncDec();
     const onLauncher = e => {
