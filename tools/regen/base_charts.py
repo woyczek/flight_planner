@@ -4,7 +4,9 @@
     writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason } or
     { ok: False, cancelled: True }. The native calage of the originals is read through `pdf_guard` (`tools/aero_chart_native.py`: a hashed, owned copy, one bounded child per PDF; without the PDF libraries the build goes on
     without it and counts `native-unavailable`). The charts the readers of the eAIP put in data/local/ are a source (`tools/aero_chart_local.py`, zero network), a VAC calibrated by the author's `vac_auto` in a
-    bounded child (`tools/pdf_vac_child.py`; without the `vectors` libraries: `auto-unavailable`, the VAC listed without calage). « Construire » the procedures (proc/build) ends with this verb.
+    bounded child (`tools/pdf_vac_child.py`; without the `vectors` libraries: `auto-unavailable`, the VAC listed without calage). Before that, the charts of the SIA eAIP package left in a folder the
+    launcher knows (ctx['downloads'], never a path from the page) are copied into those folders (`eaip_fr_package.take_charts`: the AD 2 charts and the VAC of the atlas, zero network, nothing copied
+    twice; a package that cannot be read is said in the journal and the build goes on). « Construire » the procedures (proc/build) ends with this verb.
   · `base/charts` { action: 'status' } or { action: 'page', icao } — READ ONLY and PARALLEL (it writes nothing, creates nothing, one analysis at a time inside the module): `status` gives the counts, the inputs and
     `outdated`; `page` gives the entries of ONE aerodrome (at most 500), re-validated on every read. Without the file the answer is `present: false`, never an error.
 
@@ -51,6 +53,9 @@ def build(job, args, ctx):
 
     def auto(originals, cancelled):
         return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} VAC sur {total}', done, total, 'VAC'))
+    _take_package(job, ctx)
+    if job.cancelled():
+        return {'ok': False, 'cancelled': True}
     job.step('chart pages', 0, 1, 'steps')
     try:
         result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto)
@@ -58,6 +63,25 @@ def build(job, args, ctx):
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')
     return result
+
+
+def _take_package(job, ctx):
+    """The charts of the eAIP package of the cycle in force left in the launcher's folders, copied into data/local/ (eaip_fr_package.take_charts); said in one line, never an exception."""
+    import datetime
+    import aero_chart_local
+    import eaip_fr_package
+    dirs = list((ctx.get('downloads') or (lambda: []))())
+    if not dirs:
+        return None
+    try:
+        r = eaip_fr_package.take_charts(ctx['data'], dirs, aero_chart_local.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')), cancelled=job.cancelled,
+                                        progress=lambda done, total: job.step(f'paquet eAIP : {done} terrain(s) sur {total}', done, total, 'terrains'))
+    except (OSError, ValueError) as e:
+        job.log(f'paquet eAIP : cartes non reprises ({str(e)[:60] if isinstance(e, ValueError) else type(e).__name__})')
+        return None
+    if r:
+        job.log(f"paquet eAIP du cycle {r['cycle']} : {r['copied']} carte(s) copiée(s), {r['unchanged']} déjà là" + (' ; arrêté' if r['stopped'] else ''))
+    return r
 
 
 def read(job, args, ctx):
