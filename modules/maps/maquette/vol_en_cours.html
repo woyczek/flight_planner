@@ -322,13 +322,59 @@ body:not(.bare) .app {
   text-align: right;
   white-space: nowrap
 }
-.aids li.ils {
-  background: var(--accent-bg)
-}
 .aids li[aria-pressed="true"] {
   outline: 2px solid var(--hl);
   outline-offset: -2px;
   background: #fff6dc
+}
+/* la carte posée : sa pastille sur la Carte (titre, « périmé » s'il l'est, « × ») */
+.chip {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 0 0 0 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  font-weight: 600
+}
+.chip .tt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+.chip .old {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #b26a00;
+  color: #7a4f00;
+  font-size: 13px;
+  font-weight: 600
+}
+.chip button {
+  flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer
+}
+@media (min-width: 1000px) {
+  .chip button {
+    min-width: 32px;
+    min-height: 32px
+  }
+}
+.line .s {
+  font-weight: 400;
+  font-size: 14px
 }
 .why {
   color: var(--muted);
@@ -436,13 +482,15 @@ summary .n {
   <a href="#depart">Départ</a>
   <a href="#croisiere">Croisière</a>
   <a href="#arrivee">Arrivée</a>
+  <a href="#pose">Carte posée</a>
+  <a href="#perime">Posée, périmée</a>
   <span>données inventées ; toucher une aide radio la met en évidence sur la carte</span>
 </div>
 <div class="app">
   <div class="top"><span class="plane">✈</span> Pilote</div>
   <div class="main">
     <nav class="nav"><div>Carburant</div><div class="on">Carte</div><div>Météo</div><div>Compte rendu</div><div>Mes vols</div><div>Site</div></nav>
-    <div class="map"><svg id="map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+    <div class="map"><svg id="map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><div id="chip"></div></div>
     <aside class="col" id="col"></aside>
   </div>
 </div>
@@ -478,7 +526,8 @@ const SCENES = {
       ['Prévu au point', '06:23Z', '2 410 kg'],
       ['Sécurité', '3 400 ft', 'tronçon en cours']
     ],
-    inst: ['Vitesse sol <b>214 kt</b>', 'Badin <b>182 kt</b>', 'Route suivie <b>124°</b>', 'Altitude <b>6 800 ft</b>'],
+    live: false,
+    inst: [],
     near: [
       ['NTS', 'VOR-DME', '117.20', '242°', '9 NM'],
       ['ANG', 'VOR-DME', '113.00', '061°', '24 NM'],
@@ -527,6 +576,16 @@ const SCENES = {
     touched: 'ISTR'
   }
 };
+// 1. la carte posée (une seule à la fois ; en poser une autre la remplace) : la scène d'arrivée, rien de mis en évidence
+SCENES.pose = {
+  ...SCENES.arrivee,
+  touched: null,
+  laid: 'Approche ILS RWY 31R'
+};
+SCENES.perime = {
+  ...SCENES.pose,
+  stale: true
+};
 // Les cartes du vol : le titre publié (inventé), « Carte » ; « Superposer » seulement quand la page est calée et que le poste a l'image
 const CHARTS = {
   dep: ['LFRS', [
@@ -555,13 +614,29 @@ const FOLD = {
   altn: 'Dégagement'
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-let touched = null;
+let touched = null,
+  laid = null;
 
 /** La carte : la route (violet), la position, les aides proches ; celle touchée cernée en ambre, son nom écrit. */
 function drawMap(sc) {
   const g = [];
-  for (let x = 0; x <= 1000; x += 125) g.push(`<line x1="${x}" y1="0" x2="${x}" y2="700" stroke="var(--grid)"/>`);
-  for (let y = 0; y <= 700; y += 125) g.push(`<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="var(--grid)"/>`);
+  // la carte posée : la Carte se cadre sur ses quatre coins, avec une marge ; sinon le vol entier
+  document.getElementById('map').setAttribute('viewBox', laid ? '650 360 400 380' : '0 0 1000 700');
+  document.getElementById('chip').innerHTML = laid ? `<div class="chip"><span class="tt">${esc(laid)}</span>${sc.stale ? '<span class="old">périmé</span>' : ''}<button type="button" aria-label="Retirer la carte posée">×</button></div>` : '';
+  for (let x = 0; x <= 1125; x += 125) g.push(`<line x1="${x}" y1="0" x2="${x}" y2="750" stroke="var(--grid)"/>`);
+  for (let y = 0; y <= 750; y += 125) g.push(`<line x1="0" y1="${y}" x2="1125" y2="${y}" stroke="var(--grid)"/>`);
+  if (laid) {
+    // la page calée sur ses coins : un papier à 50 %, son dessin inventé, une marque à chaque coin
+    const c = [
+        [700, 430],
+        [985, 410],
+        [1000, 690],
+        [715, 700]
+      ],
+      pts = c.map(q => q.join(',')).join(' ');
+    g.push(`<g opacity=".5"><polygon points="${pts}" fill="#fffdf4" stroke="#333" stroke-width="2"/><line x1="790" y1="560" x2="900" y2="640" stroke="#111" stroke-width="10"/><circle cx="850" cy="600" r="70" fill="none" stroke="#333" stroke-width="2"/><circle cx="850" cy="600" r="120" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="6 6"/><path d="M760 470L850 600" stroke="#333" stroke-width="2"/><text x="725" y="460" font-size="20" fill="#111">${esc(laid)}</text></g>`);
+    for (const [x, y] of c) g.push(`<path d="M${x - 12} ${y}H${x + 12}M${x} ${y - 12}V${y + 12}" stroke="#1b1f24" stroke-width="3"/>`);
+  }
   const r = ['LFRS', 'LUGEN', 'NEPIX', 'LFML'].map(k => P[k].join(',')).join(' ');
   g.push(`<polyline points="${r}" fill="none" stroke="var(--route)" stroke-width="5" stroke-dasharray="18 10"/>`);
   g.push(`<line x1="${P.LFML[0]}" y1="${P.LFML[1]}" x2="${P.LFMT[0]}" y2="${P.LFMT[1]}" stroke="#666" stroke-width="2" stroke-dasharray="8 6"/>`);
@@ -581,28 +656,29 @@ function drawMap(sc) {
   document.getElementById('map').innerHTML = g.join('');
 }
 
-/** La colonne : (1) le suivi existant, (2) « Direct vers… », (3) « Aides radio », (4) les cartes du vol. */
+/** La colonne : (1) le suivi existant, (2) « Direct vers… », (3) les cartes du vol, (4) « Aides radio » (l'ordre repris de l'ergonome, 08/12). */
 function drawCol(sc) {
   const band = sc.band.map(([k, a, b]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(a)}</div><div class="s">${esc(b)}</div></div>`).join('');
   const ils = ['ISTR', 'ILS 31R', '110.30', 'LFML', ''],
     row = (a, cls = '') => `<li class="${cls}" data-aid="${a[0]}" role="button" tabindex="0" aria-pressed="${a[0] === touched}"><b>${esc(a[0])}</b><span><span class="f">${esc(a[2])}</span> <span class="g">${esc(a[1])}</span></span><span class="d">${esc([a[3], a[4]].filter(Boolean).join(' · '))}</span></li>`;
   const total = Object.values(CHARTS).reduce((n, [, l]) => n + l.length, 0);
-  const folds = Object.entries(CHARTS).map(([k, [ad, list]]) => `<details${k === sc.open ? ' open' : ''}><summary>${FOLD[k]} <span class="n">${ad} · ${list.length}</span></summary><ul class="charts">${list.map(([t, cal]) => `<li><span class="t">${esc(t)}</span><span class="acts"><a href="#" onclick="return false">Carte</a>${cal ? '<button type="button">Superposer</button>' : ''}</span></li>`).join('')}</ul></details>`).join('');
+  const folds = Object.entries(CHARTS).map(([k, [ad, list]]) => `<details${k === sc.open ? ' open' : ''}><summary>${FOLD[k]} <span class="n">${ad} · ${list.length}</span></summary><ul class="charts">${list.map(([t, cal]) => `<li><span class="t">${esc(t)}</span><span class="acts"><a href="#" onclick="return false">Carte</a>${t === laid ? '<button type="button" data-lay="">Retirer</button>' : cal ? `<button type="button" data-lay="${esc(t)}">Superposer</button>` : ''}</span></li>`).join('')}</ul></details>`).join('');
   document.getElementById('col').innerHTML = `
-  <button type="button" class="line">${esc(sc.line)} <span aria-hidden="true">▾</span></button>
+  <button type="button" class="line"><span>${esc(sc.line)}${sc.live === false ? ' <span class="s">D’après le plan — GPS ou réseau non activé</span>' : ''}</span> <span aria-hidden="true">▾</span></button>
   <div class="k">Prochain point</div><div class="v">${esc(sc.next)}</div><div class="s">${esc(sc.then)}</div>
   <div class="band">${band}</div>
-  <div class="inst">${sc.inst.map(s => `<span>${s}</span>`).join('')}<span class="src">Position : X-Plane · il y a 3 s</span></div>
+  ${sc.live === false ? '' : `<div class="inst">${sc.inst.map(s => `<span>${s}</span>`).join('')}<span class="src">Position : X-Plane · il y a 3 s</span></div>`}
   <section class="grp"><button type="button" class="btn wide">Direct vers…</button></section>
-  <section class="grp"><h3>Aides radio</h3><p class="why">Les plus proches de votre position ; toucher une ligne la montre sur la carte.</p>
-    <ul class="aids">${row(ils, 'ils')}${sc.near.map(a => row(a)).join('')}</ul></section>
-  <section class="grp"><h3>Cartes du vol</h3>${total > 7 ? '<input class="find" type="search" placeholder="Chercher dans les cartes du vol" aria-label="Chercher dans les cartes du vol">' : ''}${folds}</section>`;
+  <section class="grp"><h3>Cartes du vol</h3>${total > 7 ? '<input class="find" type="search" placeholder="Chercher dans les cartes du vol" aria-label="Chercher dans les cartes du vol">' : ''}${folds}</section>
+  <section class="grp"><h3>Aides radio</h3><p class="why">${sc.live === false ? 'Les plus proches du prochain point.' : 'Les plus proches de votre position.'} Touchez une ligne pour la voir sur la carte.</p>
+    <ul class="aids">${row(ils)}${sc.near.map(a => row(a)).join('')}</ul></section>`;
 }
 
 function show() {
   const name = (location.hash || '#croisiere').slice(1),
     sc = SCENES[name] || SCENES.croisiere;
   touched = sc.touched;
+  laid = sc.laid || null;
   for (const a of document.querySelectorAll('.mq a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + name);
   drawMap(sc);
   drawCol(sc);
@@ -635,6 +711,14 @@ col.addEventListener('mouseout', e => {
   touched = col.__keep ?? null;
   col.__keep = undefined;
   drawMap(sc);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lay], .chip button');
+  if (!b) return;
+  const sc = SCENES[(location.hash || '#croisiere').slice(1)] || SCENES.croisiere;
+  laid = b.dataset.lay || null;
+  drawMap(sc);
+  drawCol(sc);
 });
 addEventListener('hashchange', show);
 if (/[?&]bare\b/.test(location.search)) document.body.classList.add('bare');
