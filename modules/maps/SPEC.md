@@ -986,7 +986,9 @@ a tint chosen by the category or the status), the name beside it from `pelicanNa
 map. A touch (22 px at the finger, 12 px at the mouse) opens a card filled by `textContent` (`showTip` takes a node):
 the name, then « code · category · status » for three sites at most (« + n autre(s) » beyond), then once « Position de
 chargement à vérifier ; pas pour la navigation réelle. ». The category and the status are free texts of an untrusted
-file: shown, never used to choose a style. Cases D378, D373.
+file: shown, never used to choose a style. The sites are drawn BEFORE the core pass, as the first drawing of the
+alternate: under the airspaces, the route and the objects of the mission (a supplementary layer gives way to the mission;
+the ergonomist, 8 Dec 2026; no placer for their names). Cases D378, D373, D379.
 
 ## 7. The sheet
 

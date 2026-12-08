@@ -3840,3 +3840,15 @@ Case D366 (1280; invented):
 - **The rule of the group**, now in the SPEC § 6.7: each box is ticked by default by a fact of the flight, the family of its mission or its aircraft. The two
   boxes of today follow the family; the aircraft is named so that a box such as the seaplane water areas (« Hydrosurfaces ») has its place when its sources are
   decided. No layer for the « axes d'écopage », nothing for the water areas in this lot.
+
+## 8 December 2026 — the pelican sites under the mission objects (case D379)
+
+- The ergonomist, on the capture of D378 (an invented site's name over « Cible »): the object of the mission comes in front of a supplementary layer. If the Map
+  already had an order or an avoidance, use it; else the drawing order only, in one line; no avoidance mechanism made for this.
+- What exists: the core pass (render.js) has a placer with closed ranks (`RANK`, the mission points reserve their labels), but the pelican sites are drawn by the
+  screen, outside that pass. Entering the placer would be a new road into the core: not taken. The line `S.pelHits = … drawPelican(…)` moves from after the pass
+  to just before it (`onCanvas()`), next to the first drawing of the alternate: the sites are now under the airspaces, the route and the mission (its zones, its
+  points and their names). Their own names keep no avoidance: a line of the route may cross one, as for any layer under the route.
+- The refuelling tracks already follow the rule: the core pass paints its layer `aar` before `missionZones` and `missionPoints`. The water areas (SOG-0846) will
+  take the place of the pelican sites.
+- D378's invented sites: the second one moved to a free corner (« Base Essai Ouest », 45.38 / 2.70) so that the capture reads both names.
