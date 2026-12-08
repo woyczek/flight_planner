@@ -40,6 +40,7 @@ import xplane_net  # le dossier d'X-Plane de l'utilisateur et le réseau de repl
 import personal_use  # la coche « usage personnel » tenue par le lanceur (data/local/personal_use.json, SOG-0238)
 import regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste
 import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par le lanceur (un fil, plancher et attente gardés dans data/local)
+from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 DATA = os.path.join(ROOT, 'data')
@@ -960,6 +961,12 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         return self._json({'error': 'inconnu'}, 404)
 
     # ---------------------------------------------------------------- routes /__setup/ (table ROUTES)
+    @route('GET', '/__setup/chart-original', public='poste')
+    def _get_chart_original(self, path):
+        # SOG-0843 lot 3 : l'original d'une page calée de l'index des cartes, pour « Superposer » — ce poste seulement (gardes, clé, lecture : tools/chart_original.py)
+        import chart_original
+        return chart_original.serve(self, DATA)
+
     @route('GET', '/__setup/lnmperf-folder', '/__setup/lnmperf', public='lan')
     def _get_lnmperf_folder(self, path):
         return self._lnmperf(b'')
@@ -3917,25 +3924,6 @@ def _hhmm(seconds):
     except (TypeError, ValueError):
         return ''
     return f'{m // 60 % 100:02d}{m % 60:02d}' if m >= 0 else ''
-
-
-def _fpl_clean(v):
-    """Champ de plan de vol sans tiret (séparateur des cases OACI) ni retour à la ligne."""
-    return re.sub(r'\s+', ' ', str(v or '').replace('-', ' ').replace('(', ' ').replace(')', ' ')).strip()
-
-
-def _fpl_text(callsign, rules, ftype, acft, count=1, wake='', equip='', dep='', eobt='', speed='', level='', route='', arr='',
-              eet='', altn='', altn2='', item18='', endurance='', pob=None):
-    """Plan de vol au format OACI « (FPL-…) », lu par text_import.js › parseFpl (même analyse qu'un plan collé)."""
-    c = _fpl_clean
-    item9 = f"{f'{count}/' if (count or 1) > 1 else ''}{c(acft) or 'ZZZZ'}{f'/{c(wake)}' if wake else ''}"
-    item19 = ' '.join(x for x in (f'E/{endurance}' if endurance else '', f'P/{pob}' if pob else '') if x)
-    parts = [f'FPL-{c(callsign)}', f'{c(rules)[:1] or "I"}{c(ftype)[:1]}', item9, c(equip) or 'Z/Z', f'{c(dep) or "ZZZZ"}{eobt}',
-             f'{c(speed)}{c(level)} {c(route)}'.strip(), ' '.join(x for x in (f'{c(arr) or "ZZZZ"}{eet}', c(altn), c(altn2)) if x),
-             c(item18) or '0']
-    if item19:
-        parts.append(item19)
-    return '(' + ' -'.join(parts) + ')'
 
 
 def _cached(kind, key, maxage):

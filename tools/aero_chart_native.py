@@ -12,7 +12,6 @@ Returns { native: { (sha256, page): record | None }, pages: { sha256: page count
 `aero_charts.build`. A native record carries the frame of its viewport (`frame: 'bl'`, `box`, `corners`) when it has one; `geometry` (the first three pages) lets the build put the author's calages in the same
 frame (SOG-0843 lot 3). Standard library only."""
 import hashlib
-import json
 import math
 import os
 import sys
@@ -24,6 +23,7 @@ if TOOLS not in sys.path:
 
 import aero_charts as A  # noqa: E402
 import ground_geo  # noqa: E402
+import safe_json  # noqa: E402
 
 CHILD = os.path.join(TOOLS, 'pdf_geo_child.py')
 TIMEOUT = 60                           # seconds for ONE PDF (the child of one PDF)
@@ -54,7 +54,9 @@ def viewports_of(text):
     """The viewports of one page from the text the child wrote, revalidated: [ { '/BBox': [...], '/Measure': { ... } } ] in the form `ground_geo.calibration` reads; ValueError on anything else."""
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         raise ValueError('bad text')
-    doc = json.loads(text, parse_constant=lambda name: (_ for _ in ()).throw(ValueError(name)))
+    doc, why = safe_json.loads(text)      # the common reader: NaN, Infinity, a text nested too deep (the child bounds it; the parent does not trust that) are unreadable
+    if why:
+        raise ValueError('unreadable')
     if not isinstance(doc, dict) or not {'viewports'} <= set(doc) <= {'viewports', 'box'} or not isinstance(doc['viewports'], list) or len(doc['viewports']) > MAX_VIEWPORTS:
         raise ValueError('bad shape')
     out = []
@@ -96,9 +98,10 @@ def box_of(text):
     """The geometry of one page from the text the child wrote, revalidated (SOG-0843 lot 3): { 'media': [x0, y0, x1, y1], 'crop': [x0, y0, x1, y1], 'rotate': 0 | 90 | 180 | 270 } in PDF user space,
     the CropBox cut to the MediaBox as a viewer draws it; None when the page has none or when anything is not exactly that (nine finite numbers, ordered boxes of at least one point, a /Rotate that is a whole
     multiple of 90). Never an error of the page: its calage is kept, only the frame of the drawn page is missing."""
-    try:
-        doc = json.loads(text, parse_constant=lambda name: (_ for _ in ()).throw(ValueError(name)))
-    except (TypeError, ValueError):
+    if not isinstance(text, str) or len(text) > MAX_TEXT:
+        return None
+    doc, why = safe_json.loads(text)
+    if why:
         return None
     v = doc.get('box') if isinstance(doc, dict) else None
     if not isinstance(v, list) or len(v) != 9 or any(type(x) not in (int, float) or not math.isfinite(x) or abs(x) > A.MAX_COORD for x in v):

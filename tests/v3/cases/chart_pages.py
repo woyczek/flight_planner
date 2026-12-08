@@ -1431,6 +1431,15 @@ def k1506(c):
            [0, 0, 600, 800, 700, 100, 800, 700, 0], [0, 0, 1e7, 800, 0, 0, 600, 800, 0], [0, 0, True, 800, 0, 0, 600, 800, 0], 'x']
     c.eq([N.box_of(json.dumps({'viewports': [], 'box': b})) for b in bad] + [N.box_of('{"viewports": []}'), N.box_of('not json')], [None] * (len(bad) + 2),
          'eight numbers, a turn of 45 or 90.0, a flat box, a crop outside the page, a huge or boolean number, no box, no JSON: no geometry', what='refused')
+    deep = '[' * 50000 + ']' * 50000
+
+    def vp(text):
+        try:
+            return N.viewports_of(text)
+        except ValueError:
+            return 'refused'
+    c.eq((N.box_of(deep[:N.MAX_TEXT]), N.box_of('{"box": 1, "x": "' + 'y' * N.MAX_TEXT + '"}'), vp(deep[:N.MAX_TEXT])), (None, None, 'refused'),
+         'a text nested too deep or too long: no geometry, and the viewports refused (never a RecursionError; Sécurisation, 8 Dec 2026)', what='deep')
     # the author's libraries, measured in a child process (never imported here)
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'r90.pdf')
@@ -1534,3 +1543,201 @@ def k1508(c):
     r = _cp_run(c, body)
     c.eq(r['good'], {'state': 'ok', 'built': '2026-12-08T10:00:00Z', 'pages': [good]}, 'a page with its frame and its size is read field for field', what='good')
     c.eq({k: v for k, v in r['bad'].items() if v != 'refused'}, {}, 'a partial frame, another frame, a value out of its bounds or a size that is not an exact integer up to 32 MB refuses the answer', what='refused')
+
+
+_ORIG_GEOREF = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84', **_FRAME}
+
+
+def _orig_pdf(tag, size=None):
+    """An invented PDF body (only its first bytes matter to the server: it never parses it)."""
+    body = b'%PDF-1.4\n% ' + tag.encode() + b'\n'
+    return body + b'x' * (size - len(body)) if size else body
+
+
+def _orig_data(A, d, rows):
+    """The file of pages of an invented data folder: rows = [(sha256, page, state, georef, bytes or None)]."""
+    pages = []
+    for s, page, state, georef, size in rows:
+        e = entry(A, sha256=s, page=page, state=state, georef=georef, aerodrome='LFAA')
+        if size is not None:
+            e['bytes'] = size
+        pages.append(e)
+    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    d.write_bytes(A.FOLDER + (A.NAME,), raw(A, document(A, pages)))
+
+
+def _junction(target, link):
+    """A Windows junction (a symbolic link elsewhere) from `link` to the folder `target`; False when the system makes neither."""
+    try:
+        if os.name == 'nt':
+            import _winapi
+            _winapi.CreateJunction(target, link)
+        else:
+            os.symlink(target, link, target_is_directory=True)
+        return True
+    except (OSError, AttributeError, NotImplementedError):
+        return False
+
+
+def _dirs(root):
+    return sorted(os.path.relpath(os.path.join(b, x), root) for b, ds, _f in os.walk(root) for x in ds)
+
+
+@case('K1509', 'Chart pages: the original of ONE drawable page is read by its key in the file of pages — a strict sha256 and a bounded page, only a current page with the frame of its calage and its size, two places only (the author\'s sources/<sha256>.pdf, then the catalogue manifest confined under aip-replay/), no link or junction on the chain and one name only, 32 MB at most, %PDF- at the start, the size and the SHA-256 of the very bytes served; closed codes; nothing written',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (Sécurisation\'s single list of 8 Dec 2026 and its conditions for commit B: the lock of the file released before the original is read, two originals at a time taken without waiting, « busy » a closed « not now »; the cases red before: an uppercase / « .. » / 63-character sha, a page out of bounds, a junction on sources/, a catalogue row in ../, bytes that do not match the name, 32 MB + 1, the tree of data/ the same before and after)')
+def k1509(c):
+    A = _mod()
+    d = Data()
+    try:
+        ok, cat, notpdf, swapped, big, linked, nolink = (_orig_pdf(t) for t in ('ok', 'catalogue', 'x', 'swapped', 'big', 'linked', 'nolink'))
+        notpdf = b'NOT A PDF ' + notpdf
+        S = {k: hashlib.sha256(v).hexdigest() for k, v in (('ok', ok), ('cat', cat), ('notpdf', notpdf), ('big', big), ('linked', linked), ('nolink', nolink))}
+        S['swapped'] = sha('swapped-name')
+        S['dotdot'] = hashlib.sha256(_orig_pdf('dotdot')).hexdigest()
+        S['nobytes'] = sha('nobytes')
+        G = _ORIG_GEOREF
+        _orig_data(A, d, [(S['ok'], 1, 'current', G, len(ok)), (S['ok'], 2, 'current', None, len(ok)), (S['ok'], 3, 'stale', G, len(ok)),
+                          (S['ok'], 4, 'current', {k: v for k, v in G.items() if k in ('origin', 'method', 'datum')}, len(ok)),
+                          (S['cat'], 1, 'current', G, len(cat)), (S['notpdf'], 1, 'current', G, len(notpdf)), (S['swapped'], 1, 'current', G, len(swapped)),
+                          (S['big'], 1, 'current', G, A.MAX_ORIGINAL), (S['dotdot'], 1, 'current', G, 30), (S['nobytes'], 1, 'current', G, None),
+                          (S['linked'], 1, 'current', G, len(linked)), (S['nolink'], 1, 'current', G, len(nolink) + 1)])
+        src = A.REVIEW + ('sources',)
+        for k, body in (('ok', ok), ('notpdf', notpdf), ('swapped', swapped), ('nolink', nolink)):
+            d.write_bytes(src + (S[k] + '.pdf',), body)
+        with open(d.path(*src, S['big'] + '.pdf'), 'wb') as f:
+            f.truncate(A.MAX_ORIGINAL + 1)
+        d.write_bytes(A.CATALOGUE_ROOT + ('pdfs', 'one.pdf'), cat)
+        d.write_bytes(('local', 'outside.pdf'), _orig_pdf('dotdot'))
+        d.write_json(A.CATALOGUE_ROOT + ('inputs-manifest.json',), {'files': {'pdfs/one.pdf': {'sha256': S['cat']}, '../outside.pdf': {'sha256': S['dotdot']}}})
+        before, dirs = tree(d.root), _dirs(d.root)
+        get = lambda s, p='1': A.original(d.root, s, p)
+        c.eq(get(S['ok']), (None, ok), 'the author\'s copy of a drawable page: its bytes', what='served')
+        c.eq(A.original(d.root, S['ok'], 1), (None, ok), 'the page as a number too', what='page int')
+        c.eq(get(S['cat']), (None, cat), 'the catalogue\'s file listed under that sha256 in the manifest, confined under aip-replay/', what='catalogue')
+        bad_sha = [S['ok'].upper(), S['ok'][:63], S['ok'] + '0', '..' + S['ok'][2:], '../' + S['ok'][3:], ' ' + S['ok'][1:], None, 7]
+        c.eq([get(s)[0] for s in bad_sha], ['bad-sha'] * len(bad_sha), 'a sha256 in capitals, of 63 or 65 characters, with « .. » or « ../ » or a space, not a string', what='bad sha')
+        bad_page = ['0', '01', '-1', '1.0', '+1', ' 1', '1 ', '2001', '10000', '', True, 1.0, 0, 2001]
+        c.eq([get(S['ok'], p)[0] for p in bad_page], ['bad-page'] * len(bad_page), 'a page that is not 1 to 2000 written plainly', what='bad page')
+        c.eq([get(S['ok'], '9')[0], get(sha('never'))[0]], ['bad-page', 'unknown'], 'a page the file does not hold for a known original; an original the file does not know', what='not in the file')
+        c.eq([get(S['ok'], '2')[0], get(S['ok'], '3')[0], get(S['ok'], '4')[0]], ['not-calibrated'] * 3, 'no calage, a stale page, a calage without its frame: not calibrated (never served)', what='not drawable')
+        c.eq(get(S['nobytes'])[0], 'not-on-disk', 'a page without the size of its original: no original at the build', what='no bytes')
+        c.eq(get(S['dotdot'])[0], 'not-on-disk', 'a manifest row in ../ is never followed (the file beside aip-replay/ is not read)', what='dotdot')
+        c.eq(get(S['notpdf'])[0], 'not-pdf', 'bytes that do not start with %PDF-', what='not pdf')
+        c.eq(get(S['swapped'])[0], 'hash-mismatch', 'bytes that do not hash to their name', what='mismatch')
+        c.eq(get(S['nolink'])[0], 'hash-mismatch', 'bytes of another size than the file of pages says', what='size')
+        c.eq(get(S['big'])[0], 'too-large', '32 MB + 1 on the disk: refused before any read', what='too large')
+        held = [A._ORIGINALS.acquire(blocking=False) for _ in range(2)]
+        try:
+            c.eq((held, get(S['ok'])[0]), ([True, True], 'busy'), 'two originals already being read: « busy », without waiting', what='semaphore')
+        finally:
+            for h in held:
+                h and A._ORIGINALS.release()
+        A._ANALYSIS.acquire()
+        try:
+            c.eq(get(S['ok'])[0], 'busy', 'the file of pages being read by another reader: « busy »', what='lock')
+        finally:
+            A._ANALYSIS.release()
+        c.eq((tree(d.root), _dirs(d.root)), (before, dirs), 'the tree of data/ is the same before and after (nothing written, no folder made)', what='tree')
+        c.ok(set(A.ORIGINAL_CODES) == {'bad-sha', 'bad-page', 'unknown', 'not-calibrated', 'not-on-disk', 'linked', 'too-large', 'not-pdf', 'hash-mismatch', 'busy'}, sorted(A.ORIGINAL_CODES),
+             'the closed list of the codes')
+        # links: a hard link (two names), a junction on sources/, a junction on chart-review/
+        d.write_bytes(('elsewhere', 'keep.pdf'), linked)
+        try:
+            os.link(d.path('elsewhere', 'keep.pdf'), d.path(*src, S['linked'] + '.pdf'))
+            c.eq(get(S['linked'])[0], 'linked', 'a file with two names (nlink 2) is refused', what='hard link')
+            os.remove(d.path(*src, S['linked'] + '.pdf'))
+        except OSError:
+            c.skip('no hard link on this disk')
+        outside = d.path('elsewhere', 'sources', S['ok'] + '.pdf')
+        with open(outside, 'wb') as f:
+            f.write(ok)
+        moved = os.path.join(d.root, *A.REVIEW, 'sources.real')
+        os.rename(os.path.join(d.root, *src), moved)
+        if _junction(os.path.dirname(outside), os.path.join(d.root, *src)):
+            c.eq(get(S['ok'])[0], 'linked', 'a junction on chart-review/sources/: refused, the file behind it is not read', what='junction sources')
+            os.rmdir(os.path.join(d.root, *src))
+        else:
+            c.skip('no junction or symbolic link on this system')
+        os.rename(moved, os.path.join(d.root, *src))
+        c.eq(get(S['ok']), (None, ok), 'the real folder back: served again', what='back')
+    finally:
+        d.close()
+
+
+def _route(L, data, path, headers=None, client='127.0.0.1', lan=False, seen=None):
+    """One GET through the launcher's handler (launch.Setup.do_GET) on a socket-less request: (status, headers, body); `seen` gets, at each write, the tokens of the
+    two originals still free."""
+    import io
+    A = _mod()
+
+    class Out(io.BytesIO):
+        def write(self, b):
+            if seen is not None:
+                seen.append(A._ORIGINALS._value)
+            return super().write(b)
+    h = L.Setup.__new__(L.Setup)
+    h.command, h.path, h.port, h.client_address, h.request_version, h.requestline = 'GET', path, 8000, (client, 50000), 'HTTP/1.1', 'GET ' + path + ' HTTP/1.1'
+    h.server = type('Srv', (), {'lan': lan})()
+    h.headers = {'Host': '127.0.0.1:8000', 'Sec-Fetch-Site': 'same-origin', 'X-SOG-Setup': '1', **(headers or {})}
+    h.headers = {k: v for k, v in h.headers.items() if v is not None}
+    h.wfile, h.close_connection = Out(), False
+    kept = L.DATA
+    try:
+        L.DATA = data
+        h.do_GET()
+    finally:
+        L.DATA = kept
+    head, _, body = h.wfile.getvalue().partition(b'\r\n\r\n')
+    lines = head.decode('latin-1').split('\r\n')
+    hd = {}
+    for x in lines[1:]:
+        k, _, v = x.partition(':')
+        hd.setdefault(k.strip().lower(), []).append(v.strip())
+    return int(lines[0].split()[1]), hd, body
+
+
+@case('K1510', 'The launcher\'s route GET /__setup/chart-original serves the original of a drawable page to the page of THIS workstation only — loopback address, Host and port of the workstation, same origin, X-SOG-Setup, never the local network or a foreign Origin; exactly { sha256, page }; application/pdf, exact length, attachment <sha256>.pdf, nosniff, no-store, CSP sandbox, no ACAO; a refusal is a closed code without a path',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (Sécurisation\'s single list of 8 Dec 2026, points 1, 2 and 7: the cases a foreign Host and an address that is not loopback; a binary GET route rather than base64 in JSON; outside the regen verbs, so neither READ_ONLY nor PARALLEL)')
+def k1510(c):
+    A = _mod()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import launch as L
+    c.eq(L.ROUTES.get(('GET', '/__setup/chart-original')), ('_get_chart_original', 'poste', False), 'the route is in the table, for this workstation only, never the relay', what='table')
+    d = Data()
+    try:
+        body = _orig_pdf('route')
+        s = hashlib.sha256(body).hexdigest()
+        _orig_data(A, d, [(s, 1, 'current', _ORIG_GEOREF, len(body))])
+        d.write_bytes(A.REVIEW + ('sources', s + '.pdf'), body)
+        before = tree(d.root)
+        url = '/__setup/chart-original?sha256=' + s + '&page=1'
+        seen = []
+        st, hd, got = _route(L, d.root, url, seen=seen)
+        c.eq((st, got), (200, body), 'the page of this workstation gets the bytes', what='served')
+        c.eq((seen[-1], A._ORIGINALS._value), (1, 2), 'one of the two tokens is held while the bytes are written, and given back after (Sécurisation, 8 Dec 2026: a slow client keeps its bytes inside the bound)',
+             what='token')
+        one = {k: v[-1] for k, v in hd.items()}
+        c.eq((one.get('content-type'), one.get('content-length'), one.get('content-disposition'), one.get('x-content-type-options')),
+             ('application/pdf', str(len(body)), 'attachment; filename=' + s + '.pdf', 'nosniff'), 'its headers: the type, the exact length, an attachment named by the hash, nosniff', what='headers')
+        c.ok('no-store' in hd.get('cache-control', []) and any(v.startswith('sandbox') for v in hd.get('content-security-policy', [])) and 'access-control-allow-origin' not in hd,
+             hd, 'no-store, a CSP that starts with sandbox, no Access-Control-Allow-Origin')
+        c.eq(_route(L, d.root, url, {'Origin': 'http://127.0.0.1:8000'})[0], 200, 'its own Origin is heard', what='own origin')
+        refused = {'foreign Host': {'Host': 'evil.example:8000'}, 'other port': {'Host': '127.0.0.1:9999'}, 'foreign Origin': {'Origin': 'http://evil.example'},
+                   'cross-site': {'Sec-Fetch-Site': 'cross-site'}, 'no X-SOG-Setup': {'X-SOG-Setup': None}, 'origin of another port': {'Origin': 'http://127.0.0.1:9999'}}
+        c.eq({k: _route(L, d.root, url, v)[0] for k, v in refused.items()}, {k: 403 for k in refused}, 'a foreign Host or Origin, another port, another site, no X-SOG-Setup: refused', what='guards')
+        c.eq(_route(L, d.root, url, client='192.168.1.20')[0], 403, 'an address that is not loopback (with the headers of the workstation): refused', what='not loopback')
+        c.ok(_route(L, d.root, url, client='192.168.1.20', lan=True)[0] in (401, 403), '', 'the local network server: refused', what='lan')
+        shapes = ['/__setup/chart-original?sha256=' + s, '/__setup/chart-original?page=1', url + '&page=2', url + '&x=1', url + '&sha256=' + s, '/__setup/chart-original']
+        c.eq([_route(L, d.root, p)[0] for p in shapes], [403] * len(shapes), 'not exactly { sha256, page } one value each: refused', what='query')
+        st, hd, msg = _route(L, d.root, '/__setup/chart-original?sha256=' + s.upper() + '&page=1')
+        c.eq((st, json.loads(msg)), (400, {'error': 'bad-sha'}), 'a refusal is its closed code', what='code')
+        st, hd, msg = _route(L, d.root, '/__setup/chart-original?sha256=' + sha('nope') + '&page=1')
+        c.eq((st, json.loads(msg)), (404, {'error': 'unknown'}), 'an unknown original', what='unknown')
+        c.ok(d.root.encode() not in msg and b'\\' not in msg, msg, 'no path in a refusal')
+        c.eq(tree(d.root), before, 'nothing written in data/', what='tree')
+        RJ = _verbs()
+        c.ok(not any('original' in v for _s, v in RJ.READ_ONLY | RJ.PARALLEL), '', 'not a regen verb: neither READ_ONLY nor PARALLEL (K1461 unchanged)')
+    finally:
+        d.close()
