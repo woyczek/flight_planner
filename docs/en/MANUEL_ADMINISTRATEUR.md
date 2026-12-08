@@ -581,7 +581,7 @@ The suite is served by a small local server, supplied with it. The data lives in
 ### Start the suite
 
 - **Windows**: double-click `lancer.cmd`. **macOS / Linux**: `sh lancer.sh`. Both call `tools/launch.py`, which follows three steps:
-  1. **Python**: it is looked for, and installed if needed (version 3.8 at least).
+  1. **Python**: it is looked for, and installed if needed (versions 3.11 to 3.14; on macOS, an older Python is replaced by `brew install python@3.14`; a 3.15 starts the suite with a warning, without OCR). The OCR of the workstation builders needs Python 3.11 or 3.12 for now.
   2. **Data**: if `data/` is present, it is updated without `git pull`: the pool files changed on this computer are committed first (“Modifications du poste <TRI>”), then the remote branch is merged record by record as with the “Synchronise” button, sending nothing. A file outside the pool changed locally (for example `sia/mora.csv`) is left as it is; if the update would overwrite it, the update is put off and the console names it. The console says what was done (files committed, received, reception put off and why); never blocking. Otherwise, a `.zip` archive dropped next to the launcher is extracted; failing that, the data repository is cloned.
   3. **Server and browser**: the server starts on `http://127.0.0.1`, on the first free port from 8000, then the browser opens. If the suite is already running, only the browser opens.
 - Leave the launcher window open while you use the suite; close it (or Ctrl+C) to stop the suite.

@@ -429,6 +429,8 @@ RULES = [
     ('tools/pdf_guard.py', ['K', 'I'], 'The guard of every PDF read by a bounded child: shared by the wired readers (ENR deposits and EAD, procedures, VAC)'),
     ('tools/faa_nasr.py', ['K54', 'K131', 'K153', 'K166', 'K184', 'K286', 'K501', 'K717', 'I'], 'the FAA NASR tool: the cases that import it'),
     ('tools/regen/recette.py', ['I', 'A147', 'A148', 'A153', 'A154', 'A211', 'A212', 'A445', 'A446', 'A447', 'A448', 'A449', 'A450', 'A451', 'A452'], "the launcher's verbs recette/verdict and recette/decision (organisation/RECETTE.json, DECISIONS_REPONSES.json): the bounds of an entry, the merge, SOG-0847 the origin of a folded entry"),
+    ('lancer.sh', ['I', 'K284'], 'the launcher for macOS / Linux: Python 3.11 at least, python3 then python3.14 to python3.11, Homebrew on a Mac (I79); the same search as installer_bibliotheques.sh (K284)'),
+    ('installer_bibliotheques.sh', ['I', 'K284'], 'the optional libraries for macOS / Linux: the search for Python of lancer.sh (K284, I79)'),
     ('tools/**', ['I'], 'tooling'),
     ('tests/**', ['I'], 'tooling'),
     ('.github/**', ['I'], 'tooling'),

@@ -4945,3 +4945,102 @@ def i78(c):
     empty = sorted(k for k, v in reg.items() if not v.runs())
     c.eq(empty, [], 'no case without a run (give it phone=True or screens=True, or static=True when it needs no browser)',
          what='cases with an empty grid')
+
+
+
+@case('I79', 'The suite takes Python 3.11 to 3.14 and says so before loading anything: under 3.10 tools/launch.py says one sentence (on macOS « brew install python@3.14 », elsewhere the page of python.org) and stops with 1, before its modules and options; under 3.15 it warns (no OCR) and starts; lancer.sh tries python3.14 to python3.11 before python3 and python, names a Python too old, installs python@3.14 by Homebrew on a Mac that has it; installer_bibliotheques refuses a 3.10 and offers the OCR group only under 3.11 or 3.12', 'I', static=True,
+      rule='The user, 8 Dec 2026 (through the relay): « brew install Python3.11 si 3.10 », « macOS livre 3.15 qui ne fonctionne pas non plus », « 3.12 max pour rapidocr-onnxruntime qui devient rapidocr »; facts read by the relay on PyPI and Homebrew: Pillow 13 needs 3.11, onnxruntime has no wheel for 3.15, rapidocr-onnxruntime needs <3.13, the formula python (python3) of Homebrew is 3.15, python@3.14 exists. The guard of the launcher said 3.8 and came after every module and after the options; lancer.sh took python3 whatever python3.1x was there. Now tools/python_floor.py (MIN 3.11, MAX 3.14 as a warning, OCR 3.11–3.12 until the move to rapidocr) is read at the head of tools/launch.py; red before: under a 3.10 tools/launch.py --help printed the help and loaded the suite, lancer.sh with a python3 3.10 next to a python3.11 said « Python 3 est introuvable »')
+def i79(c):
+    import importlib
+    if str(c.root / 'tools') not in sys.path:
+        sys.path.insert(0, str(c.root / 'tools'))
+    F = importlib.import_module('python_floor')
+    c.eq((getattr(F, 'MIN_PYTHON', None), getattr(F, 'MAX_PYTHON', None), getattr(F, 'OCR_PYTHON', None)), ((3, 11), (3, 14), ((3, 11), (3, 12))), 'Python 3.11 to 3.14; the OCR 3.11 and 3.12', what='bounds')
+    old_mac, old_other = F.too_old((3, 10, 12), 'darwin'), F.too_old((3, 10, 12), 'linux')
+    c.ok(old_mac and '3.10.12' in old_mac and 'brew install python@3.14' in old_mac and 'sh lancer.sh' in old_mac, old_mac, 'on macOS the sentence names the version found and the command of Homebrew (ASCII @: the user copies it)', what='3.10 macOS')
+    c.ok(old_other and '3.10.12' in old_other and 'https://www.python.org/downloads/' in old_other and 'brew' not in old_other, old_other, 'elsewhere it gives the page of python.org', what='3.10 elsewhere')
+    new_mac = F.too_new((3, 15, 2), 'darwin')
+    c.ok(new_mac and '3.15.2' in new_mac and 'pas encore pris en charge' in new_mac and 'OCR' in new_mac and 'brew install python@3.14' in new_mac, new_mac, '3.15 is not yet supported: a warning that names the OCR and the command of Homebrew', what='3.15 macOS')
+    c.eq([F.too_old((3, 11, 0)), F.too_new((3, 11, 0)), F.too_old((3, 14, 4)), F.too_new((3, 14, 4)), F.too_old((3, 15, 2))], [None] * 5, '3.11 to 3.14 pass without a word; 3.15 is not refused', what='supported')
+
+    # tools/launch.py run under a 3.10 and a 3.15: before the modules of the suite and before the options (--help)
+    def probe(v):
+        code = ("import sys, runpy\n"
+                "sys.version_info = %r\n"
+                "sys.argv = ['launch.py', '--help']\n"
+                "try:\n"
+                "    runpy.run_path(%r, run_name='__main__')\n"
+                "    code = 0\n"
+                "except SystemExit as e:\n"
+                "    code = e.code\n"
+                "print('EXIT', code, 'data_sync' in sys.modules)\n") % (v, str(c.root / 'tools' / 'launch.py'))
+        r = subprocess.run([sys.executable, '-X', 'utf8', '-c', code], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=120)
+        out = r.stdout.strip().splitlines()
+        return [out[-1] if out else r.stderr[-300:], any('est trop ancien' in l for l in out), any('pas encore pris en charge' in l for l in out), any('usage:' in l for l in out)]
+    c.eq(probe((3, 10, 12, 'final', 0)), ['EXIT 1 False', True, False, False], 'under a 3.10 the launcher says the sentence and stops with 1 before loading its modules and before reading its options', what='launch.py under 3.10')
+    c.eq(probe((3, 15, 2, 'final', 0)), ['EXIT 0 True', False, True, True], 'under a 3.15 it warns and goes on (here to its --help)', what='launch.py under 3.15')
+    c.eq(probe((3, 12, 8, 'final', 0)), ['EXIT 0 True', False, False, True], 'under a 3.12 not a word', what='launch.py under 3.12')
+
+    # lancer.sh with fake interpreters (only the shell's builtins and the stubs on the PATH)
+    if os.name == 'nt':
+        git = shutil.which('git')
+        cands = [up / d / 'bash.exe' for up in Path(git).resolve().parents for d in ('usr/bin', 'bin')] if git else []
+        bash = next((str(p) for p in cands if p.exists()), None)                  # Git's own bash (usr/bin: bin/bash.exe puts /usr/bin before the PATH given), never C:/Windows/System32/bash.exe (WSL)
+    else:
+        bash = shutil.which('bash')
+    if not bash:
+        c.skip('no bash on this workstation')
+    sh = (c.root / 'lancer.sh').read_text(encoding='utf-8')
+
+    def run(mac, python3, others=(), brew=False):
+        """python3: its version ('3.10.12', '3.15.2' or None: absent); others: the python3.1x present; brew: Homebrew present (it « installs » python3.14)."""
+        with tempfile.TemporaryDirectory() as td:
+            root, stubs = Path(td) / 'suite', Path(td) / 'bin'
+            root.mkdir()
+            stubs.mkdir()
+            (root / 'lancer.sh').write_text(sh, encoding='utf-8', newline='\n')
+            stub = {'dirname': 'case "$1" in */*) echo "${1%/*}" ;; *) echo . ;; esac', 'uname': 'echo ' + ('Darwin' if mac else 'Linux'), 'open': 'echo "open $*"'}
+            if python3:
+                ok = 0 if tuple(int(x) for x in python3.split('.')[:2]) >= (3, 11) else 1
+                stub['python3'] = f'case "$*" in *sys.exit*) exit {ok} ;; *print*) echo {python3} ;; *) echo "RAN python3 $*" ;; esac'
+            for name in ('python3.11', 'python3.12', 'python3.13', 'python3.14'):
+                mark = (Path(td) / name).as_posix()
+                if name in others:
+                    Path(mark).write_text('', encoding='utf-8')
+                stub[name] = f'case "$*" in *sys.exit*) [ -e "{mark}" ] && exit 0; exit 1 ;; *) echo "RAN {name} $*" ;; esac'
+            if brew:
+                stub['brew'] = ': > "{0}"; echo "brew $*"'.format((Path(td) / 'python3.14').as_posix())
+            for name, body in stub.items():
+                f = stubs / name
+                f.write_text('#!/bin/sh\n' + body + '\n', encoding='utf-8', newline='\n')
+                f.chmod(0o755)
+            env = {k: v for k, v in os.environ.items() if k.upper() not in ('PATH', 'BASH_ENV', 'ENV')}
+            env['PATH'] = str(stubs)
+            p = subprocess.run([bash, '--noprofile', '--norc', 'lancer.sh', '--no-browser'], cwd=str(root), env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, stdin=subprocess.DEVNULL)
+            return p.returncode, p.stdout + p.stderr
+    code, out = run(True, '3.10.12', ('python3.11',))
+    c.ok(code == 0 and 'RAN python3.11 tools/launch.py --no-browser' in out, (code, out[-300:]), 'a python3 3.10 and a python3.11: the launcher runs with python3.11', what='3.10 + 3.11')
+    code, out = run(True, '3.15.2', ('python3.14', 'python3.12'))
+    c.ok(code == 0 and 'RAN python3.14 tools/launch.py' in out, (code, out[-300:]), 'a python3 3.15 (Homebrew\'s python3), a python3.14 and a python3.12: python3.14, tried before python3', what='3.15 + 3.14')
+    code, out = run(True, '3.15.2')
+    c.ok(code == 0 and 'RAN python3 tools/launch.py' in out, (code, out[-300:]), 'only a python3 3.15: the suite starts with it (tools/launch.py warns: no OCR)', what='3.15 alone')
+    code, out = run(True, '3.10.12')
+    c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'brew install python@3.14' in out and 'RAN' not in out, (code, out[-400:]), 'a Mac with only a python3 3.10 and no Homebrew: the version found is named, with the command of Homebrew; nothing is run', what='Mac, too old')
+    code, out = run(True, '3.10.12', brew=True)
+    c.ok(code == 0 and 'brew install python@3.14' in out and 'RAN python3.14 tools/launch.py' in out, (code, out[-400:]), 'a Mac with Homebrew: python@3.14 is installed, then the launcher runs with it', what='Mac, Homebrew')
+    code, out = run(False, '3.10.12')
+    c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'python.org' in out and 'RAN' not in out and 'sudo' not in out, (code, out[-400:]), 'Linux with a python3 3.10: the version is named, a package or python.org is suggested, nothing is installed without a word', what='Linux, too old')
+    inst = (c.root / 'installer_bibliotheques.sh').read_text(encoding='utf-8')
+    c.ok("sys.version_info >= (3, 11)" in inst and 'for c in python3.14 python3.13 python3.12 python3.11 python3 python; do' in inst, 'installer_bibliotheques.sh', 'installer_bibliotheques.sh looks for the same versions, in the same order', what='installer')
+
+    # tools/install_libs.py: a 3.10 is refused; the OCR group is offered under 3.11 and 3.12 only (rapidocr-onnxruntime), the PDF group from 3.11 on
+    IL = importlib.import_module('install_libs')
+
+    def libs(v):
+        out = []
+        r = IL.main(['--lang', 'en', '--dry-run'], out=out.append, have_of=lambda names: {}, admin=False, version=v)
+        cmds = [l for l in out if ' pip install ' in l]
+        return [r, any('is too old' in l for l in out), any('Pillow>=' in l for l in cmds), any('rapidocr' in l for l in cmds), any('it needs Python 3.11 or 3.12 for now' in l for l in out)]
+    c.eq([libs((3, 10, 12)), libs((3, 12, 8)), libs((3, 14, 4)), libs((3, 15, 2))],
+         [[2, True, False, False, False], [0, False, True, True, False], [0, False, True, False, True], [0, False, True, False, True]],
+         'installer_bibliotheques: a 3.10 is refused; the PDF group from 3.11 on; the OCR group under 3.11 or 3.12 only, otherwise it is said and not offered', what='install_libs')

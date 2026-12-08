@@ -11738,8 +11738,8 @@ def k284(c):
     order = lambda t: re.findall(r'set "PY=([^"]+)"', t)
     c.eq((order(inst_cmd), order(inst_cmd) == order(lancer_cmd)[:3], 'NoDefaultCurrentDirectoryInExePath=1' in inst_cmd, 'tools\\install_libs.py' in inst_cmd), (['py -3', 'python', 'python3'], True, True, True),
          'installer_bibliotheques.cmd looks for Python in the order of lancer.cmd (py -3, python, python3, the PATH only, never this folder) and calls tools\\install_libs.py', what='cmd order')
-    shfind = lambda t: (re.search(r'for c in ([a-z0-9 ]+); do', t).group(1), re.search(r"-c '(import sys[^']+)'", t).group(1))
-    c.eq((shfind(inst_sh) == shfind(lancer_sh), shfind(inst_sh)[0], 'tools/install_libs.py' in inst_sh), (True, 'python3 python', True), 'installer_bibliotheques.sh looks for Python as lancer.sh does (python3, python, 3.8 at least) and calls tools/install_libs.py', what='sh order')
+    shfind = lambda t: (re.search(r'for c in ([a-z0-9. ]+); do', t).group(1), re.search(r"-c '(import sys[^']+)'", t).group(1))
+    c.eq((shfind(inst_sh) == shfind(lancer_sh), shfind(inst_sh)[0], 'tools/install_libs.py' in inst_sh), (True, 'python3.14 python3.13 python3.12 python3.11 python3 python', True), 'installer_bibliotheques.sh looks for Python as lancer.sh does (python3.14 to python3.11, then python3 and python; 3.11 at least, I79) and calls tools/install_libs.py', what='sh order')
     c.ok(not re.search(r'\bpip\b', re.sub(r'(?im)^(rem|#).*$', '', inst_cmd + inst_sh)), 'pip', 'the two scripts at the root do not call pip themselves: tools/install_libs.py does, with its checks')
     r = subprocess.run(['git', 'ls-files', '-s', 'installer_bibliotheques.sh', 'installer_bibliotheques.cmd', 'tools/requirements-optional.txt'], cwd=str(ROOT), capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
