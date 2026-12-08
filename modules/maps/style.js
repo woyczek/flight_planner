@@ -77,6 +77,9 @@ export const STYLE = `
   html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning)>.mp-data{grid-column:1;grid-row:2;min-width:0}
 }
 /* à la souris, sur la colonne : des cibles de 32 px, comme les autres listes de la colonne (la maquette) ; au doigt elles gardent 44 px */
+/* SOG-0843 (paysage) : le suivi est le contenu au repos de la colonne de la feuille ; il défile dedans ; écarté quand autre chose la prend */
+html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;border-top:0}
+[data-module="maps"] .mp-follow.mp-fl-away{display:none}
 @media (min-width:1000px) and (pointer:fine){
   [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary,[data-module="maps"] .mp-fl-open{min-height:32px}
 }

@@ -8836,6 +8836,52 @@ def d380(c):
     c.check_errors()
 
 
+_D381_STATE = """() => { const d = document.querySelector('.mp-data'), f = document.querySelector('.mp-follow'), seen = e => !!e && !!e.offsetParent;
+  return [document.documentElement.classList.contains('f-land'), f.parentNode === d ? 'sheet' : f.parentNode.className, seen(f), seen(document.querySelector('.mp-dprof')),
+    seen(document.querySelector('.mp-dbody')), seen(document.querySelector('.mp-dclose'))] }"""
+
+
+@case('D381', 'A phone turned (844 x 390), flight started: the follow-up of the flight is the content at rest of the sheet\u2019s column on the right; the profile by its chip, or Layers, takes the column while it is read, « × » gives it back to the flight; in portrait nothing changes (SOG-0843, landscape)', 'D',
+      tags=('maps',), designs=('standard',), screens=False, night=False,
+      rule="SOG-0843, the ergonomist's choice (b) of 9 Dec: no second column; in landscape (html.f-land) a started flight makes the follow-up the content AT REST of the sheet the frame "
+           'already sets on the right (its widths, its handle); what opened the sheet (Layers, the card of a touched object, the profile by its chip) takes the column while it is read, '
+           '« × » gives it back to the flight; one thing at a time. Without a started flight, and in portrait, nothing changes')
+def d381(c):
+    start = now() - datetime.timedelta(minutes=30)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 1980, 'actual': {'lat': 45.6, 'lon': 0.6, 'at': iso(now()), 'gsKt': 246, 'altFt': 27000, 'source': 'device'}}
+    c.page.set_viewport_size({'width': 844, 'height': 390})
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    c.until("() => document.querySelector('.mp-follow').parentNode === document.querySelector('.mp-data')", timeout=5000, what='the follow-up in the sheet')
+    c.eq(c.js(_D381_STATE), [True, 'sheet', True, False, False, False], 'at rest, in landscape: the follow-up is in the sheet\u2019s column, shown; no profile, no content, no « × »', what='rest')
+    g = c.js("""() => { const r = s => document.querySelector(s).getBoundingClientRect(), d = r('.mp-data'), b = r('.mp-box'), f = r('.mp-follow');
+      return [Math.round(d.left - b.right) >= -1, Math.round(f.left) >= Math.round(d.left), !!document.querySelector('.mp-follow .mp-fl-full'), document.querySelector('.mp-follow .mp-fl-k').textContent] }""")
+    c.eq(g, [True, True, True, 'Prochain point'], 'the column is on the right of the map (the frame\u2019s sheet, no second column), the follow-up open in it: NEXT POINT first', what='column')
+    c.shot(f'D381_standard_844_fr_repos.png')
+    # the profile by its chip takes the column; « × » gives it back
+    c.tap('.mp-chip[data-view="profile"]')
+    c.until("() => !!document.querySelector('.mp-dprof').offsetParent", timeout=3000, what='the profile shown')
+    c.eq(c.js(_D381_STATE), [True, 'sheet', False, True, False, True], 'the profile chip: the profile takes the column, the follow-up is away, « × » shown', what='profile')
+    c.tap('.mp-dclose')
+    c.until("() => !!document.querySelector('.mp-follow').offsetParent", timeout=3000, what='back to the flight')
+    c.eq(c.js(_D381_STATE), [True, 'sheet', True, False, False, False], '« × »: the column goes back to the flight', what='after the profile')
+    # Layers takes it too
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!document.querySelector('.mp-dbody').offsetParent", timeout=3000, what='Layers shown')
+    c.eq(c.js(_D381_STATE), [True, 'sheet', False, False, True, True], 'Layers: the content takes the column, the follow-up is away', what='layers')
+    c.tap('.mp-dclose')
+    c.until("() => !!document.querySelector('.mp-follow').offsetParent", timeout=3000, what='back to the flight after Layers')
+    c.eq(c.js(_D381_STATE), [True, 'sheet', True, False, False, False], '« × » after Layers: the flight again', what='after layers')
+    # turned back to portrait: as before (the follow-up under the map, the profile in the sheet)
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.until("() => !document.documentElement.classList.contains('f-land') && document.querySelector('.mp-follow').parentNode === document.querySelector('.mp-main')", timeout=5000,
+            what='portrait: the follow-up back beside the map')
+    c.eq(c.js(_D381_STATE)[1:], ['mp-main', True, True, False, False], 'in portrait nothing changes: the follow-up under the map, the profile in the sheet', what='portrait')
+    c.check_errors()
+
+
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0348 (the user, 14 Nov, accepting SOG-0224 with a reserve: « sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic »)')

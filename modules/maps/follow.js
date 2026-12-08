@@ -32,6 +32,9 @@ import {
   foldTap
 } from './flight_charts.js'; // SOG-0843 L2 : « Cartes du vol »
 import {
+  landSync
+} from './sheet_view.js'; // SOG-0843 (paysage) : le suivi est le contenu au repos de la feuille
+import {
   schedule
 } from './draw.js';
 import {
@@ -114,7 +117,8 @@ export function followState(now = Date.now()) {
   };
 }
 /** Un téléphone (sous 1 000 px) : le suivi part replié sur UNE ligne, et un seul panneau est déplié sous la carte à la fois (SOG-0363) ; sur un grand écran, la colonne est dépliée. */
-const phone = () => innerWidth < 1000;
+const phone = () => innerWidth < 1000 && !document.documentElement.classList.contains(
+  'f-land'); // en paysage, le suivi est dans la colonne de la feuille : déplié
 const mins = m => m < 1 ? '< 1 min' : `${Math.round(m)} min`;
 /** La ligne fermée : toujours lisible (la seconde moitié, le contrôle, est la tranche b). */
 function lineHtml(s) {
@@ -279,6 +283,7 @@ export function followRender() {
     el.dataset.html = html;
     el.innerHTML = html;
   }
+  landSync(); // SOG-0843 (paysage) : sa place (la feuille ou la carte) et ce que la feuille montre
 }
 /** Écoute du geste unique du suivi : replier / déplier ; rend l'arrêt. */
 export function followStart() {
@@ -329,6 +334,8 @@ export function followStart() {
       const b = e.pointerType === 'mouse' && !S.aidPin ? e.target.closest?.('[data-aid]') : null;
       if (b && !b.contains(e.relatedTarget)) aidLight(null);
     };
+  const turned = () => requestAnimationFrame(() => S && followRender()); // l'écran tourné : le cadre a posé ou retiré html.f-land
+  addEventListener('resize', turned);
   S.followEl?.addEventListener('click', click);
   S.followEl?.addEventListener('pointerover', over);
   S.followEl?.addEventListener('pointerout', out);
@@ -336,6 +343,7 @@ export function followStart() {
   followCheck();
   return () => {
     clearInterval(tick);
+    removeEventListener('resize', turned);
     S?.followEl?.removeEventListener('click', click);
     S?.followEl?.removeEventListener('pointerover', over);
     S?.followEl?.removeEventListener('pointerout', out);
