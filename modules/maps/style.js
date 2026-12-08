@@ -52,16 +52,33 @@ export const STYLE = `
 @media (hover:hover) and (pointer:fine){
   [data-module="maps"] .mp-fl-aid:hover{background:var(--sog-hover,rgba(127,127,127,.12))}
 }
+/* SOG-0843 L2 : « Cartes du vol », trois plis (la maquette) : le titre du pli et « terrain · nombre » ; une ligne : le titre publié, « Carte » à droite */
+[data-module="maps"] .mp-fl-fold{border:1px solid var(--sog-border);margin-bottom:6px}
+/* le chevron du pli est celui de la suite (frame/design/primitives.css, summary::before) */
+[data-module="maps"] .mp-fl-fold>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-weight:600;list-style:none}
+[data-module="maps"] .mp-fl-n{color:var(--sog-muted);font-weight:400}
+[data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
+[data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}
+[data-module="maps"] .mp-fl-open{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center;margin-left:auto;padding:0 12px;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);text-decoration:none;white-space:nowrap}
 @media (min-width:1000px){
   [data-module="maps"] .mp-main{flex-direction:row}
   [data-module="maps"] .mp-main>.mp-box{flex:1 1 0;min-width:0}
   [data-module="maps"] .mp-follow{max-height:none;width:340px;border-top:0;border-left:1px solid var(--sog-border);overflow:auto}
   [data-module="maps"] .mp-fl-line{font-size:15px;flex-wrap:nowrap}
   [data-module="maps"] .mp-fl-full{max-height:none;flex:1}
+  /* SOG-0843 L2 : la colonne du vol prend toute la hauteur du module, à côté de la carte ET de la feuille (le profil ouvert ne la coupe plus) :
+     la racine devient une grille de deux colonnes, .mp-main s'efface (display: contents) et la feuille reste sous la carte seule ; jamais en
+     paysage (html.f-land : la feuille y est déjà une colonne à droite, primitives.css) */
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning)>.mp-main{display:contents}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning) .mp-main>.mp-box{grid-column:1;grid-row:1}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning) .mp-main>.mp-follow{grid-column:2;grid-row:1/span 2;min-height:0}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning)>.mp-data{grid-column:1;grid-row:2;min-width:0}
 }
 /* à la souris, sur la colonne : des cibles de 32 px, comme les autres listes de la colonne (la maquette) ; au doigt elles gardent 44 px */
 @media (min-width:1000px) and (pointer:fine){
-  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid{min-height:32px}
+  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary,[data-module="maps"] .mp-fl-open{min-height:32px}
 }
 [data-module="maps"] .mp-box{position:relative;flex:1 1 0;min-height:0;border:solid var(--sog-border);border-width:1px 0;overflow:hidden;background:var(--mp-base,var(--sog-bg));touch-action:none}
 [data-module="maps"] .mp-map{position:absolute;inset:0}

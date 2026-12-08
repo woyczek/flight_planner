@@ -1020,6 +1020,19 @@ export const TX = {
   // SOG-0843 L1 (la maquette validée) : « Direct vers… » (le libellé du champ du direct de Carburant) et « Aides radio » (le titre du bloc de Carburant) ; « Aucune aide… » : sa phrase
   followDirect: ['Direct vers…', 'Direct to…', 'Direkt zu…', 'Directo a…'],
   followAids: ['Aides radio', 'Radio aids', 'Funknavigationshilfen', 'Radioayudas'],
+  // SOG-0843 L2 (la maquette validée) : « Cartes du vol », le pli du dégagement (« Départ », « Arrivée » : adProcDep, adProcArr ; « Carte » : adProcChart) ; les
+  // titres quand l'index des pages n'en donne pas : la sorte, ou la procédure choisie par son nom ({r} : « RWY 21  » ou rien)
+  flCharts: ['Cartes du vol', 'Flight charts', 'Karten des Flugs', 'Cartas del vuelo'],
+  flFoldAltn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
+  flChartKind: {
+    VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
+    ADC: ['Carte d’aérodrome (ADC)', 'Aerodrome chart (ADC)', 'Flugplatzkarte (ADC)', 'Plano de aeródromo (ADC)'],
+    GMC: ['Mouvements au sol (GMC)', 'Ground movement (GMC)', 'Rollverkehr (GMC)', 'Movimiento en tierra (GMC)'],
+    APDC: ['Stationnement (APDC)', 'Parking (APDC)', 'Abstellflächen (APDC)', 'Estacionamiento (APDC)']
+  },
+  flChartSid: ['SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}'],
+  flChartStar: ['STAR — {n}', 'STAR — {n}', 'STAR — {n}', 'STAR — {n}'],
+  flChartApp: ['Approche {n}', 'Approach {n}', 'Anflug {n}', 'Aproximación {n}'],
   followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',
     'Las más cercanas a su posición.'
   ],

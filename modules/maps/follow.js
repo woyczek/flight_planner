@@ -6,7 +6,8 @@
 // SOG-0843 L1 (la maquette modules/maps/maquette/vol_en_cours.html, validée par l'utilisateur le 08/12) : sous le bandeau, « Direct vers… » (UN geste : le panneau
 // du direct de Carburant, SOG-0088, jamais un second moteur) puis « Aides radio » (le composant de Carburant, modules/fuel/aids.js : l'ILS de l'approche choisie, puis les
 // cinq aides les plus proches de la position réelle, sinon du prochain point) ; survoler une ligne à la souris ou la toucher met son point en évidence sur la carte
-// (la mise en évidence d'un point de la route, S.hlPoint, reprise) ; toucher l'amène au centre, toucher de nouveau la retire. L2 posera « Cartes du vol » entre les deux.
+// (la mise en évidence d'un point de la route, S.hlPoint, reprise) ; toucher l'amène au centre, toucher de nouveau la retire.
+// SOG-0843 L2 : « Cartes du vol » entre les deux (flight_charts.js) : trois plis, celui de la phase ouvert (followState().phase).
 
 import {
   S,
@@ -26,6 +27,10 @@ import {
   proceduresOf
 } from '../../frame/lib/current_flight.js';
 import * as AIDS from '../fuel/aids.js'; // SOG-0843 L1 : le bloc « Aides radio », un seul composant avec Carburant
+import {
+  chartsHtml,
+  foldTap
+} from './flight_charts.js'; // SOG-0843 L2 : « Cartes du vol »
 import {
   schedule
 } from './draw.js';
@@ -86,9 +91,15 @@ export function followState(now = Date.now()) {
       ft: Number.isFinite(+st.actual?.altFt) ? +st.actual.altFt : null
     };
   }
+  // SOG-0843 L2 : la phase des cartes du vol — le départ jusqu'au sommet de montée (le TOC de la coupe ramené sur la route volée), l'arrivée ensuite ;
+  // sans coupe, le départ tant que le prochain point est le premier après le départ
+  const tocFt = S.prof?.plan?.toc?.s,
+    phase = Number.isFinite(tocFt) && S.prof.total > 0 && total > 0 ? (nm < tocFt / S.prof.total * total ? 'dep' : 'arr') : i <= 1 ? 'dep' :
+    'arr';
   return {
     next,
     descent,
+    phase,
     fuelKg: Number.isFinite(+f.progress?.fuelRemainingKg) ? Math.round(+f.progress.fuelRemainingKg) : null,
     gps: !!st.actual,
     stale: st.stale,
@@ -125,7 +136,7 @@ function fullHtml(s) {
     id: s.next.then
   }))}</div>` : ''}</div>
   <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
-  <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${aidsHtml(s)}`;
+  <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
 }
 /** SOG-0843 L1 : les aides du suivi { ils, near }, ou null tant que la base n'a pas répondu. La base est lue (aids.js) quand le lieu change d'un dixième de degré, que
  *  l'approche ou la base changent ; le tri des plus proches est refait à chaque dessin, depuis la position du moment. */
@@ -283,6 +294,12 @@ export function followStart() {
       }
       const aid = e.target.closest('[data-aid]');
       if (aid) return aidTap(aid);
+      // SOG-0843 L2 : un pli des cartes du vol s'ouvre et ferme les autres (le dessin seul dit lequel est ouvert)
+      const fold = e.target.closest('[data-fold-tap]');
+      if (fold) {
+        e.preventDefault();
+        return foldTap(fold.dataset.foldTap, followState()?.phase || 'dep', followRender);
+      }
       if (!e.target.closest('[data-follow-toggle]')) return;
       S.followOpen = !(S.followOpen ?? !phone());
       if (S.followOpen && phone() && S.sh && S.sh.pos !==
