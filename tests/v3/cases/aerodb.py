@@ -4374,6 +4374,51 @@ def k83(c):
     c.eq(r['words'], [{'runways': ['17L', '17R'], 'words': ['INA', 'RNAV']}, {'runways': [], 'words': ['EAST', 'INA', 'RNAV', 'MOLBA']}], 'the runways of a chart name (« 17L_17R » too); a direction is not a runway', what='chartWords')
 
 
+
+@case('K1541', "chartUrl({ icao, kind: VAC | GMC | APDC }) (SOG-0843 L2): the VAC of the file whether or not the aerodrome has an ADC; the ONE GMC / APDC chart of charts.items, null for zero or several", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 L2 (relay, 9 Dec 2026): Features asks a chart of the aerodrome with no record; before, chartUrl gave the VAC only as the fallback of the runway without ADC, and no GMC / APDC at all; never guessed, SIA host only")
+def k1541(c):
+    import json
+    import types
+    shim = types.SimpleNamespace(root=ROOT)
+    P, fx, rows = _eaip(shim)
+    names = _eaip_names(shim, 'LFPO', 'AD_2_LFPO_DATA_*')
+    charts = ['ADC_01', 'GMC_01', 'APDC_01', 'APDC_02', 'IAC_RWY20_FNA_RNP']
+    files = [n + '.pdf' for n in names] + [f'AD_2_LFPO_{n}.pdf' for n in charts]
+    vac = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    doc = P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), P.eaip_url('2026-10-29'), '2026-10-29', None, vac, None)
+    bare = json.loads(json.dumps(doc))                         # no GMC, one APDC
+    bare['charts']['items'] = [i for i in bare['charts']['items'] if i['kind'] != 'GMC' and not i['path'].endswith('APDC_02.pdf')]
+    other = json.loads(json.dumps(doc))                        # a GMC path of ANOTHER aerodrome listed in this file: not ours, so none
+    other['charts']['items'] = [i for i in other['charts']['items'] if i['kind'] != 'GMC'] + [{'path': 'Cartes/LFPG/AD_2_LFPG_GMC_01.pdf', 'kind': 'GMC'}]
+    hostile = json.loads(json.dumps(doc))
+    hostile['charts']['vac'] = 'https://evil.example.org/AD-2.LFPO.pdf'
+    novac = json.loads(json.dumps(doc))
+    novac['charts'].pop('vac', None)
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async (docs) => {
+      const day = Date.parse('2026-11-06T12:00:00Z');
+      const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => day });
+      const out = {};
+      for (const [tag, doc] of Object.entries(docs)) {
+        const db = mk({ 'proc/manual/LFPO.json': doc });
+        out[tag] = { vac: await db.chartUrl({ icao: 'LFPO', kind: 'VAC' }), lower: await db.chartUrl({ icao: 'lfpo', kind: 'VAC' }), gmc: await db.chartUrl({ icao: 'LFPO', kind: 'GMC' }),
+          apdc: await db.chartUrl({ icao: 'LFPO', kind: 'APDC' }), rwy: await db.chartUrl({ icao: 'LFPO', kind: 'RWY', id: 'LFPO.RWY.20', name: 'RWY 20', runways: ['20'] }),
+          spain: await db.chartUrl({ icao: 'LEMD', kind: 'VAC' }), junk: [await db.chartUrl({ icao: 'LFPO', kind: 'ADC' }), await db.chartUrl({ icao: 'LF', kind: 'VAC' }), await db.chartUrl({ kind: 'GMC' })] };
+      }
+      return out;
+    }""", {'good': doc, 'bare': bare, 'other': other, 'hostile': hostile, 'novac': novac})
+    base = P.eaip_url('2026-10-29') + '/html/eAIP/Cartes/LFPO/'
+    g = r['good']
+    c.eq((g['vac'], g['lower']), (vac, vac), 'VAC: charts.vac of the file, although the aerodrome HAS an aerodrome chart (before: null, the VAC was only the runway fallback without ADC)', what='VAC')
+    c.eq(g['rwy'], base + 'AD_2_LFPO_ADC_01.pdf', 'the runway keeps its aerodrome chart (unchanged)', what='RWY')
+    c.eq((g['gmc'], g['apdc']), (base + 'AD_2_LFPO_GMC_01.pdf', None), 'GMC: the one ground chart of charts.items; APDC: two parking charts, so null, never the first', what='GMC/APDC')
+    b = r['bare']
+    c.eq((b['gmc'], b['apdc'], b['vac']), (None, base + 'AD_2_LFPO_APDC_01.pdf', vac), 'no GMC listed: null; one APDC: its address', what='bare')
+    c.eq(r['other']['gmc'], None, 'a GMC path under another aerodrome folder is not this aerodrome chart: null', what='other')
+    c.eq((r['hostile']['vac'], r['novac']['vac']), (None, None), 'a VAC outside the SIA host, or no VAC in the file: null (nothing composed)', what='hostile')
+    c.eq((g['spain'], g['junk']), (None, [None] * 3), 'another State, a kind outside VAC / GMC / APDC, a bad ICAO: null', what='null')
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util

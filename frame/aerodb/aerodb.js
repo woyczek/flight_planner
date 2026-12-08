@@ -3107,7 +3107,9 @@
        *  dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage
        *  (`source.url`, § 10.25) ; ENAIRE et AirNav : null tant que leurs adresses ne sont pas connues. Jamais composée ailleurs (même contrat que chartsUrl) : l'adresse est `charts.base` du
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce même fichier. Rien n'est lu ni téléchargé de la carte.
-       *  Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement, NATS_EAIP_BASE) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier (natsChartUrl). */
+       *  Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement, NATS_EAIP_BASE) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier (natsChartUrl).
+       *  Une carte du terrain sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier, qu'il ait une carte d'aérodrome ou non ; GMC / APDC = la SEULE carte
+       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée). */
       async chartUrl(proc) {
         const k = String(proc?.icao || '').trim().toUpperCase();
         await api.sources().catch(() => null);
@@ -3123,7 +3125,9 @@
           pub,
           manual
         } = e.files || {}, mine = (f, lists) => f && lists.some(p => p && p.id === proc.id), cycle = proc.source?.cycle;
-        const file = proc.kind === 'RWY' ? [pub, manual].find(f => f?.charts?.items?.length) :
+        const sheet = ['VAC', 'GMC', 'APDC'].includes(proc.kind) ? proc.kind : '',
+          listed = f => (sheet === 'VAC' ? f?.charts?.vac : f?.charts?.items?.length);
+        const file = proc.kind === 'RWY' || sheet ? [pub, manual].find(listed) :
           mine(pub, e.lists.pub) ? pub : mine(manual, e.lists.manual) ? manual : [pub, manual].find(f => f && cycle && f.cycle ===
             cycle);
         const base = file?.charts?.base;
@@ -3134,8 +3138,13 @@
             icao: k
           }, file.charts.items),
           at = p => `${base}Cartes/${k}/${encodeURIComponent(p.split('/').pop())}`;
-        if (path) return at(path);
-        if (proc.kind === 'RWY') {
+        if (sheet && sheet !== 'VAC') {
+          const named = /^Cartes\/[A-Z0-9]{4}\/[A-Za-z0-9._ -]+\.pdf$/,
+            own = file.charts.items.filter(i => i?.kind === sheet && named.test(i.path) && i.path.startsWith(`Cartes/${k}/`));
+          return own.length === 1 ? at(own[0].path) : null;
+        }
+        if (path && !sheet) return at(path);
+        if (proc.kind === 'RWY' || sheet === 'VAC') {
           const vac = file.charts.vac;
           return typeof vac === 'string' && /^https:\/\/www\.sia\.aviation-civile\.gouv\.fr\/[A-Za-z0-9._~%/-]+\.pdf$/.test(vac) && !
             vac.includes('..') ? vac : null;
