@@ -418,7 +418,26 @@
     return e;
   };
   /** Une carte de verdicts lue d'ailleurs : seules les entrées aux règles (identifiant SOG-nnnn), 1000 au plus. */
-  const cleanMap = m => R.cleanMap(m);
+  // SOG-0847 : une entrée du fichier du LANCEUR versée depuis le dépôt garde sa provenance (`from: 'repo'`, seule valeur) ; les comparaisons se font sans elle (bare)
+  const bare = e => {
+    if (!e || typeof e !== 'object' || !Object.hasOwn(e, 'from')) return e;
+    const {
+      from,
+      ...rest
+    } = e;
+    return rest;
+  };
+  const same = (a, b) => JSON.stringify(bare(a) ?? null) === JSON.stringify(bare(b) ?? null);
+  const noFrom = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, bare(v)]));
+  const withFrom = (out, m) => {
+    for (const k of Object.keys(out))
+      if (m?.[k]?.from === 'repo') out[k] = {
+        ...out[k],
+        from: 'repo'
+      };
+    return out;
+  };
+  const cleanMap = m => withFrom(R.cleanMap(m), m);
   /** Le magasin de l'appareil (device/recette.json) : { pending (id → verdict, ou null : à retirer), unsent, open (sections dépliées) }. */
   const readStore = async c => {
     let s = null;
@@ -527,7 +546,10 @@
     for (const k of Object.keys(m)) {
       const a = QID.test(k) && n < MAX_ITEMS ? answerOf(m[k]) : null;
       if (a) {
-        out[k] = a;
+        out[k] = m[k].from === 'repo' ? {
+          ...a,
+          from: 'repo'
+        } : a;
         n++;
       }
     }
@@ -685,8 +707,9 @@
     const fileEntry = x => R.latest(ui.fileRead ? ui.file[x.id] : null, ui.repoRead ? ui.repo[x.id] : null, x.gen) || null;
     const rawEntry = x => Object.hasOwn(ui.local, x.id) ? ui.local[x.id] : fileEntry(x);
     /** Le verdict en vigueur vient-il du fichier du DÉPÔT (le téléphone), sur un poste qui a son propre fichier (un lanceur) ? Il le dit : « du téléphone » — il ne passe pas pour un verdict donné ici. */
-    const fromRepoOf = x => ui.fileRead && !Object.hasOwn(ui.local, x.id) && !!ui.repo[x.id] && JSON.stringify(rawEntry(x)) === JSON
-      .stringify(ui.repo[x.id]);
+    const fromRepoOf = x => ui.fileRead && !Object.hasOwn(ui.local, x.id) && (rawEntry(x)?.from === 'repo' || !!ui.repo[x.id] && same(
+      rawEntry(
+        x), ui.repo[x.id]));
     const rawVerdict = x => {
       const e = rawEntry(x);
       return e && e.verdict ? e : null; // une fiche remise à tester n'a plus de verdict en vigueur (SOG-0351)
@@ -1012,9 +1035,9 @@
       ui
       .dfile[q.id] : null, ui.drepoRead && Object.hasOwn(ui.drepo, q.id) ? ui.drepo[q.id] : null, q.gen) || null;
     // lot (B), condition 4 de l'ergonome : la même question répondue sur un autre appareil et sur ce poste — la plus récente l'emporte, et la carte dit qu'elle vient du dépôt (la marque des verdicts)
-    const fromRepoDec = q => ui.dfileRead && !Object.hasOwn(ui.dlocal, q.id) && Object.hasOwn(ui.drepo, q.id) && JSON.stringify(
-        answerNow(q)) ===
-      JSON.stringify(ui.drepo[q.id]);
+    const fromRepoDec = q => ui.dfileRead && !Object.hasOwn(ui.dlocal, q.id) && (answerNow(q)?.from === 'repo' || Object.hasOwn(ui
+      .drepo, q
+      .id) && same(answerNow(q), ui.drepo[q.id]));
     const undecided = () => questions.filter(q => !answerNow(q)).length;
     const decisionItem = q => {
       const a = answerNow(q),
@@ -1217,12 +1240,20 @@
           drop.push(k); // une entrée ne sort du fichier que reprise par l'utilisateur
         }
       }
-      const r = await callRec({
-        action: 'set',
-        items: Object.fromEntries(Object.entries(all).slice(0, MAX_ITEMS)),
-        ...(drop.length ? {
+      const items = Object.fromEntries(Object.entries(all).slice(0, MAX_ITEMS)),
+        extra = drop.length ? {
           drop
-        } : {})
+        } : {};
+      let r = await callRec({
+        action: 'set',
+        items,
+        ...extra
+      });
+      // SOG-0847 : un lanceur démarré avant la provenance refuse le champ `from` (bad-items) : le même envoi repart sans lui
+      if (r?.reason === 'bad-items' && Object.values(items).some(v => v?.from)) r = await callRec({
+        action: 'set',
+        items: noFrom(items),
+        ...extra
       });
       if (r?.ok) {
         ui.file = cleanMap(all);
@@ -1314,7 +1345,10 @@
       for (const [k, v] of Object.entries(ui.repo)) {
         if (!ids.has(k)) continue;
         const f = Object.hasOwn(ui.file, k) ? ui.file[k] : null;
-        if (R.latest(f, v) === v && JSON.stringify(f) !== JSON.stringify(v)) out[k] = v;
+        if (R.latest(f, v) === v && !same(f, v)) out[k] = {
+          ...v,
+          from: 'repo'
+        }; // SOG-0847 : la provenance entre dans organisation/
       }
       return out;
     };
@@ -1525,7 +1559,10 @@
       if (!ui.drepoRead || !ui.dfileRead) return out;
       for (const [k, v] of Object.entries(ui.drepo)) {
         const f = Object.hasOwn(ui.dfile, k) ? ui.dfile[k] : null;
-        if (R.latest(f, v) === v && JSON.stringify(f) !== JSON.stringify(v)) out[k] = v;
+        if (R.latest(f, v) === v && !same(f, v)) out[k] = {
+          ...v,
+          from: 'repo'
+        }; // SOG-0847 : la provenance entre dans organisation/
       }
       return out;
     };
@@ -1618,12 +1655,20 @@
           drop.push(k);
         }
       }
-      const r = await callDec({
-        action: 'set',
-        items: Object.fromEntries(Object.entries(all).slice(0, MAX_ITEMS)),
-        ...(drop.length ? {
+      const items = Object.fromEntries(Object.entries(all).slice(0, MAX_ITEMS)),
+        extra = drop.length ? {
           drop
-        } : {})
+        } : {};
+      let r = await callDec({
+        action: 'set',
+        items,
+        ...extra
+      });
+      // SOG-0847 : un lanceur démarré avant la provenance refuse le champ `from` (bad-items) : le même envoi repart sans lui
+      if (r?.reason === 'bad-items' && Object.values(items).some(v => v?.from)) r = await callDec({
+        action: 'set',
+        items: noFrom(items),
+        ...extra
       });
       if (r?.ok) {
         ui.dfile = answerMap(all);

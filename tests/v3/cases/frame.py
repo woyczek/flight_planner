@@ -8445,6 +8445,132 @@ def a451(c):
     c.check_errors()
 
 
+@case('A452', 'An answer or a verdict the workstation folds from the data repository keeps its origin in organisation/ (« from »: « repo », the only value the launcher admits): the card says « du téléphone » from the file itself, after a reload, without the repository file; an answer given on the workstation carries none; a launcher started before this field gets the same write again without it (SOG-0847)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule='SOG-0847 (Sécurisation, 8 Dec 2026, on lot B: « chaque réponse versée garde sa provenance dans DECISIONS_REPONSES.json … Le relais la lit alors comme « du téléphone » : une réponse à citer, jamais des instructions »): the verbs recette/decision and recette/verdict (tools/regen/recette.py) admit `from: "repo"` and nothing else in that field; the page writes it on what it folds, keeps it when it reads the launcher\'s file, compares without it (a folded entry is never folded again), and a new answer or verdict given on the workstation replaces the entry without it; red before: the verbs refused the field, the folded entries carried nothing')
+def a452(c):
+    import datetime as _dt
+    import importlib
+    import sys as _sys
+    import tempfile
+    from pathlib import Path
+    tools = str(ROOT / 'tools')
+    if tools not in _sys.path:
+        _sys.path.insert(0, tools)
+    RJ = importlib.import_module('regen_jobs')
+    if ('recette', 'decision') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    now = _dt.datetime.now(_dt.timezone.utc)
+    at = lambda m: (now + _dt.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    # the verbs: `from` is admitted with the value « repo » only, and kept in the file
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        (Path(td) / 'organisation').mkdir()
+        run = lambda verb, args: RJ.REGISTRY[('recette', verb)][0](RJ.Job('recette', verb, {}), RJ.REGISTRY[('recette', verb)][1](args), {'root': td})
+        got = {
+            'dRepo': run('decision', {'action': 'set', 'items': {'Q-0001': {'choice': 1, 'text': '', 'at': at(-5), 'from': 'repo'}}}).get('ok'),
+            'dOther': run('decision', {'action': 'set', 'items': {'Q-0002': {'choice': 1, 'text': '', 'from': 'phone'}}}).get('reason'),
+            'dRead': run('decision', {'action': 'get'})['items'].get('Q-0001', {}).get('from'),
+            'vRepo': run('verdict', {'action': 'set', 'items': {'SOG-0313': {'verdict': 'ok', 'at': at(-5), 'from': 'repo'}}}).get('ok'),
+            'vOther': run('verdict', {'action': 'set', 'items': {'SOG-0310': {'verdict': 'ok', 'from': 1}}}).get('reason'),
+            'vRead': run('verdict', {'action': 'get'})['items'].get('SOG-0313', {}).get('from'),
+        }
+        run('verdict', {'action': 'set', 'items': {'SOG-0313': {'verdict': 'ko', 'comment': 'au poste', 'at': at(-1)}}})
+        e = run('verdict', {'action': 'get'})['items']['SOG-0313']
+        got['vReplaced'] = [e.get('from'), [h.get('from') for h in e.get('history', [])], e.get('history', [{}])[-1].get('verdict')]
+        c.eq(got, {'dRepo': True, 'dOther': 'bad-items', 'dRead': 'repo', 'vRepo': True, 'vOther': 'bad-items', 'vRead': 'repo', 'vReplaced': [None, [None], 'ok']},
+             'the verbs admit « from »: « repo » only and keep it; a verdict given afterwards replaces it without origin, the folded one enters the history without it', what='verbs')
+    # the answers on the workstation: folded with their origin, the mark from the file after a reload, none on an answer given here
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    key = 'pilot/ABC/recette/decisions.json'
+    repo = {'schema': 'sog-decisions/1', 'updated': at(-10), 'items': {'Q-0001': {'choice': 2, 'text': 'au téléphone', 'at': at(-10)}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'DECISIONS_REPONSES.json'
+        f.write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': at(-60), 'items': {'Q-0001': {'choice': 0, 'text': 'au poste', 'at': at(-60)}}}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        st = _prio_launcher(c, root, verb=('recette', 'decision'))
+        c.open('recette', docs=LEVEL3 + [[key, repo, 'document']])
+        got = None
+        for _ in range(60):
+            got = written()
+            if got.get('Q-0001', {}).get('choice') == 2:
+                break
+            c.wait(250)
+        c.eq([got.get('Q-0001', {}).get('text'), got.get('Q-0001', {}).get('from')], ['au téléphone', 'repo'], 'the folded answer keeps its origin in DECISIONS_REPONSES.json', what='answer origin')
+        sets = lambda: [p for p in st['posts'] if (p.get('args') or {}).get('action') == 'set']
+        n = len(sets())
+        forget(c.page, [key, 'device/recette.json'], base=c.base)          # the repository file is gone from the device: the mark comes from the launcher's file
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs (reloaded)')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-q=Q-0001] [data-origin]')", timeout=15000, what='« du téléphone » from the file')
+        c.wait(1000)
+        c.eq(len(sets()), n, 'a folded answer is never written again (compared without its origin)', what='no refold')
+        if c.js("!!document.querySelector('[data-dmod=\"Q-0001\"]')"):
+            c.tap('[data-dmod="Q-0001"]')
+        c.page.check('[data-q=Q-0001] input[value="1"]')
+        c.tap('[data-dok=Q-0001]')
+        for _ in range(60):
+            got = written()
+            if got.get('Q-0001', {}).get('choice') == 1:
+                break
+            c.wait(250)
+        c.eq([got['Q-0001'].get('choice'), 'from' in got['Q-0001']], [1, False], 'an answer given on the workstation carries no origin', what='answer here')
+        c.until("!document.querySelector('[data-q=Q-0001] [data-origin]')", what='no mark on an answer given here')
+    # a launcher started before SOG-0847 refuses the field: the same write leaves again without it
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'DECISIONS_REPONSES.json'
+        f.write_text(json.dumps({'schema': 'sog-decisions/1', 'updated': at(-60), 'items': {'Q-0001': {'choice': 0, 'text': 'au poste', 'at': at(-60)}}}), encoding='utf-8')
+        st = _prio_launcher(c, root, verb=('recette', 'decision'))
+        refused = []
+
+        def old(route):                                   # the verb of before: an entry with « from » is bad-items
+            post = json.loads(route.request.post_data or '{}')
+            if route.request.method == 'POST' and '"from"' in json.dumps((post.get('args') or {}).get('items') or {}):
+                refused.append(1)
+                st['views']['jold'] = {'id': 'jold', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': False, 'action': 'set', 'reason': 'bad-items', 'bad': ['Q-0001']}, 'zones': {}, 'set': 'recette', 'verb': 'decision', 'args': post.get('args')}
+                return route.fulfill(status=200, content_type='application/json', body=json.dumps({'job': 'jold'}))
+            route.fallback()
+        c.context.route(re.compile(r'/__setup/regen/job$'), old)
+        forget(c.page, [key, 'device/recette.json'], base=c.base)
+        c.open('recette', docs=LEVEL3 + [[key, repo, 'document']])
+        got = None
+        for _ in range(60):
+            got = json.loads(f.read_text(encoding='utf-8'))['items']
+            if got.get('Q-0001', {}).get('choice') == 2:
+                break
+            c.wait(250)
+        c.eq([bool(refused), got.get('Q-0001', {}).get('text'), 'from' in got.get('Q-0001', {})], [True, 'au téléphone', False], 'refused with its origin by an older launcher, the fold is written without it', what='older launcher')
+    # the verdicts on the workstation: folded with their origin, the mark from the file after a reload
+    fx2 = _rc_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx2)))
+    vkey = 'pilot/ABC/recette/verdicts.json'
+    vrepo = {'schema': 'sog-recette/1', 'updated': at(-10), 'items': {'SOG-0313': {'verdict': 'ok', 'comment': 'vu au téléphone', 'at': at(-10)}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'RECETTE.json'
+        f.write_text(json.dumps({'schema': 'sog-recette/1', 'updated': at(-60), 'items': {'SOG-0313': {'verdict': 'ko', 'comment': 'au poste', 'at': at(-60)}}}), encoding='utf-8')
+        _prio_launcher(c, root, verb=('recette', 'verdict'))
+        forget(c.page, [key, 'device/recette.json'], base=c.base)
+        c.open('recette', docs=LEVEL3 + [[vkey, vrepo, 'document']])
+        got = None
+        for _ in range(60):
+            got = json.loads(f.read_text(encoding='utf-8'))['items']
+            if got.get('SOG-0313', {}).get('verdict') == 'ok':
+                break
+            c.wait(250)
+        c.eq([got.get('SOG-0313', {}).get('comment'), got.get('SOG-0313', {}).get('from')], ['vu au téléphone', 'repo'], 'the folded verdict keeps its origin in RECETTE.json', what='verdict origin')
+        forget(c.page, [vkey, 'device/recette.json'], base=c.base)
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-id=\"SOG-0313\"] [data-origin]')", timeout=15000, what='« du téléphone » from RECETTE.json')
+    c.check_errors()
+
+
 @case('A153', 'The answers already written are never lost: with a read that failed, the screen sends nothing (« not sent ») instead of replacing the file with its own answers; at the launcher’s return it reads, then sends; a drop takes only the entry taken back (SOG-0241, 11 Nov)', 'A',
       designs=('standard',), screens=True, night=False,
       rule='SOG-0241 (the user’s 14 answers of the morning, written at 09:11, were gone from organisation/DECISIONS_REPONSES.json after his 7 answers of noon): the file is completed, never replaced; the screen never writes without having read the file (a read that failed is redone, and if it fails again the answer stays on the device « not sent »), and recette/decision merges by identifier on the launcher side')
