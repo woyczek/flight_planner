@@ -752,7 +752,27 @@ def states_build(job, args, ctx):
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
+    if built and not job.cancelled():
+        res['charts'] = _charts_after(job, ctx)
     return res
+
+
+def _charts_after(job, ctx):
+    """SOG-0843 (the relay's GO, 9 Dec 2026): « Construire » ends by rebuilding the per-page chart file of this workstation (the verb base/charts-build, as it is: the charts already on the disk, zero
+    network). Said in one line; its failure is never a failure of the procedures. { ok, entries, georef } or { ok: False, reason }."""
+    verb = regen_jobs.REGISTRY.get(('base', 'charts-build'))
+    if not verb:
+        return {'ok': False, 'reason': 'unavailable'}
+    try:
+        r = verb[0](job, {}, ctx) or {}
+    except Exception:  # noqa: BLE001  (the verb never raises; a failure here stays a line of the journal)
+        r = {'ok': False, 'reason': 'failed'}
+    if r.get('ok'):
+        g = r.get('georef') or {}
+        job.log(f"Cartes du poste : index refait, {r.get('entries', 0)} page(s), {sum(g.get(k, 0) for k in ('native', 'manual', 'automatic'))} calée(s)")
+        return {'ok': True, 'entries': r.get('entries', 0), 'georef': g}
+    job.log(f"Cartes du poste : index non refait ({r.get('reason') or 'arrêté'})")
+    return {'ok': False, 'reason': r.get('reason') or 'cancelled'}
 
 
 def _build_eaip(job, view, s, data, cycle, out):

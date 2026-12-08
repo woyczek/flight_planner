@@ -1,0 +1,391 @@
+"""The charts that the readers of the eAIP have already put on this workstation, as a source of the per-page chart file (`tools/aero_charts.py`; SOG-0843, the relay's GO of 9 Dec 2026:
+« charts-build prend comme originaux les PDF déjà sur le poste »). ZERO network: nothing here asks anything of anybody; it lists, hashes and reads files that exist.
+
+Two places under data/local/ (never published, never synchronised):
+  * `eaip/<cycle>/`, the cache of the French procedure reader (tools/proc_sia.py: the AD 2 pages, the coding tables, the final ILS / LOC approach charts). Only the files whose PUBLISHED name says
+    a chart kind of the closed list are listed: `AD_2_<ICAO>_<KIND>_….pdf` with KIND in ADC APDC GMC SID STAR IAC VAC. The coding tables (`DATA`) and anything else are not charts and are not listed;
+  * `vac/<cycle>/`, the VAC of the VFR atlas (tools/regen/vfr.py, the eAIP package): `AD-2.<ICAO>.pdf`, genre VAC.
+For each place, ONE cycle: the folder `AAAA-MM-JJ` of the cycle in force (the 28-day calendar of proc_ead.lib_cycle, AIRAC 2401 = 2024-01-25). A cycle downloaded ahead is not yet in force; an older
+one is never read, even when the cycle in force is missing (an outdated chart is never laid on the map). Every folder on the way is a real folder and
+every file a real file (no link, no junction, no reparse point) of at most 32 MB; at most MAX_FILES names are listed per folder.
+The title of an entry is the published file name without `.pdf` (`titleFrom: 'file'`), its genre the kind that this name says (`genreFrom: 'published'`). Nothing is calibrated here except a VAC:
+  * a VAC goes through `automatic_seed` of the author's `vac_auto` (tools/report-vfr, called as it is, never changed) in a bounded child (`tools/pdf_vac_child.py`, through pdf_guard: a hashed owned
+    copy under data/local/upload/, one child per PDF, the `vectors` libraries required). Its answer is revalidated here field by field. A VAC that it does not calibrate stays listed, without calage;
+    the calage is `automatic` (« calage automatique, à vérifier » on the Map, Q-0323);
+  * an IAC, a SID, a STAR, an ADC… is listed without calage, and never superposable until a calage exists (the author's workbench, or a GeoPDF).
+The file of local sources, `local-sources.json` in the folder of the chart file (aero_charts.FOLDER), is written by the build next to it, never published, and read back by the builder and by the route of the original:
+{ schema, tool, files: { <rel>: { sha256, size, mtime } }, read: { <sha256>: { pages, boxes, native, auto? } } }. The hash of a file is recomputed only when its size or its mtime changed; a PDF is read
+again (page count, geometry, native and automatic calage) only when its hash or the readers changed (`tool`). Read back, it is an UNTRUSTED input: strict JSON, closed shapes, a relative path of a
+closed form under eaip/ or vac/ only; the route recomputes the hash of the bytes it serves. Standard library only."""
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+import time
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+import aero_charts as A  # noqa: E402
+import safe_json  # noqa: E402
+
+ROOTS = ('eaip', 'vac')
+KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC')
+CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
+EAIP_NAME = re.compile(r'AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_[A-Za-z0-9.-]+)*\.pdf')
+VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf')
+REL = re.compile(r'(eaip|vac)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9][A-Za-z0-9._-]{0,159}\.pdf)')
+NAME_MAX = 160
+MAX_FILES = 20000                      # names listed in one folder of a cycle
+MANIFEST = A.FOLDER + ('local-sources.json',)
+MAX_MANIFEST = 16 * 1024 * 1024
+AUTO_PAGES = 12                        # pdf_vac_child.AUTO_PAGES: a PDF of more pages is not a VAC
+CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
+TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
+DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
+MAX_TEXT = 10_000
+TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',))
+
+
+def tool_print():
+    """The hash of the readers: a change of the author's tool or of a child reads every PDF again."""
+    h = hashlib.sha256()
+    for parts in TOOL_FILES:
+        try:
+            with open(os.path.join(TOOLS, *parts), 'rb') as f:
+                h.update(hashlib.sha256(f.read()).digest())
+        except OSError:
+            h.update(b'-')
+    return h.hexdigest()
+
+
+# ------------------------------------------------------------------------------------------------ the files on the disk
+def in_force(today):
+    """The first day of the AIRAC cycle in force on `today` ('AAAA-MM-JJ'), by the 28-day calendar (the same as proc_ead.lib_cycle)."""
+    import datetime
+    ref, day = datetime.date(2024, 1, 25), datetime.date.fromisoformat(today)
+    return (ref + datetime.timedelta(days=28 * ((day - ref).days // 28))).isoformat()
+
+
+def _cycle_dir(data, root, today):
+    """The folder data/local/<root>/<cycle in force> when it is a real folder (every link of the chain), or None."""
+    cycle = in_force(today)
+    parts = ('local', root, cycle)
+    return cycle if A._chain_ok(data, parts) and A._real_dir(os.path.join(data, *parts)) else None
+
+
+def listing(data, today, counts):
+    """[(rel, icao, kind, title)] of the charts of the cycle in force in the two places, sorted by rel."""
+    out = []
+    for root in ROOTS:
+        cycle = _cycle_dir(data, root, today)
+        if cycle is None:
+            continue
+        names = []
+        try:
+            with os.scandir(os.path.join(data, 'local', root, cycle)) as it:
+                for i, e in enumerate(it):
+                    if i >= MAX_FILES:
+                        counts.add('local', 'source-too-large')
+                        break
+                    names.append(e.name)
+        except OSError:
+            counts.add('local', 'source-unreadable')
+            continue
+        for name in sorted(names):
+            m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
+            if m:
+                out.append((f'{root}/{cycle}/{name}', m.group(1), m.group(2) if root == 'eaip' else 'VAC', name[:-4]))
+    return out
+
+
+def path_of(data, rel):
+    return os.path.join(os.path.realpath(data), 'local', *rel.split('/'))
+
+
+def _digest(path, known):
+    """(sha256, size, mtime) of a real file of 1 byte to 32 MB, the hash taken from `known` when its size and mtime are the ones recorded; None otherwise."""
+    st = A._lstat_file(path, A.MAX_ORIGINAL)
+    if st is None or st.st_size < 1:
+        return None
+    if isinstance(known, dict) and known.get('size') == st.st_size and known.get('mtime') == st.st_mtime_ns:
+        return known['sha256'], st.st_size, st.st_mtime_ns
+    try:
+        with open(path, 'rb') as f:
+            body = f.read(A.MAX_ORIGINAL + 1)
+    except OSError:
+        return None
+    if len(body) != st.st_size:
+        return None
+    return hashlib.sha256(body).hexdigest(), st.st_size, st.st_mtime_ns
+
+
+def scan(data, today, manifest, counts):
+    """(rows, files): rows [(sha256, icao, kind, title, path)] of the charts on the disk, files { rel: { sha256, size, mtime } } for the file of local sources."""
+    rows, files = [], {}
+    for rel, icao, kind, title in listing(data, today, counts):
+        if not A._chain_ok(data, ('local',) + tuple(rel.split('/')[:2])):
+            counts.add('local', 'source-unreadable')
+            continue
+        path = path_of(data, rel)
+        got = _digest(path, manifest['files'].get(rel))
+        if got is None:
+            counts.add('local', 'source-unreadable')
+            continue
+        files[rel] = {'sha256': got[0], 'size': got[1], 'mtime': got[2]}
+        rows.append((got[0], icao, kind, title, path))
+    return rows, files
+
+
+# ------------------------------------------------------------------------------------------------ the file of local sources (written by the build, read back as an untrusted input)
+def _empty(tool=''):
+    return {'schema': 1, 'tool': tool, 'files': {}, 'read': {}}
+
+
+def check_geometry(g):
+    A._exact(g, ('media', 'crop', 'rotate'))
+    for b in (g['media'], g['crop']):
+        if not isinstance(b, list) or len(b) != 4:
+            raise A.Refused('bad-value')
+        for v in b:
+            A._number(v, -A.MAX_COORD, A.MAX_COORD)
+        if b[2] - b[0] < 1 or b[3] - b[1] < 1:
+            raise A.Refused('bad-value')
+    if A._int(g['rotate'], 0, 270) % 90:
+        raise A.Refused('bad-value')
+    return g
+
+
+def check_auto(pages):
+    """The author's calage of the pages of one VAC: [{ page, size: [w, h], cal: { lon, lat, residual? } | None }], at most AUTO_PAGES."""
+    if not isinstance(pages, list) or len(pages) > AUTO_PAGES:
+        raise A.Refused('bad-shape')
+    seen = set()
+    for p in pages:
+        A._exact(p, ('page', 'size', 'cal'))
+        if A._int(p['page'], 1, AUTO_PAGES) in seen:
+            raise A.Refused('bad-value')
+        seen.add(p['page'])
+        if not isinstance(p['size'], list) or len(p['size']) != 2:
+            raise A.Refused('bad-value')
+        for v in p['size']:
+            A._number(v, 1, A.MAX_COORD)
+        cal = p['cal']
+        if cal is not None:
+            A._exact(cal, ('lon', 'lat'), ('residual',))
+            for fit in (cal['lon'], cal['lat']):
+                if not A._finite(fit, 4) or fit[0] == fit[2]:
+                    raise A.Refused('bad-value')
+            if 'residual' in cal:
+                A._number(cal['residual'], 0, A.MAX_RESIDUAL)
+    return pages
+
+
+def check_read(r):
+    """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
+    A._exact(r, ('pages', 'boxes', 'native'), ('auto',))
+    A._int(r['pages'], 1, A.MAX_PAGE)
+    for key in ('boxes', 'native'):
+        if not isinstance(r[key], dict) or len(r[key]) > A.NATIVE_READ_PAGES:
+            raise A.Refused('bad-shape')
+        for k, v in r[key].items():
+            if k not in ('1', '2', '3'):
+                raise A.Refused('bad-value')
+            if key == 'boxes':
+                check_geometry(v)
+            elif v is not None and A.check_georef(v)['origin'] != 'native':
+                raise A.Refused('bad-value')
+    if 'auto' in r:
+        check_auto(r['auto'])
+    return r
+
+
+def read_manifest(data):
+    """The file of local sources, validated as a whole (one bad record: none of it is trusted), or an empty one."""
+    path = os.path.join(os.path.realpath(data), *MANIFEST)
+    if not A._chain_ok(data, MANIFEST[:-1]) or A._lstat_file(path, MAX_MANIFEST) is None:
+        return _empty()
+    try:
+        doc = A._strict(A._read_file(path, MAX_MANIFEST), MAX_MANIFEST, depth=8)
+        A._exact(doc, ('schema', 'tool', 'files', 'read'))
+        if doc['schema'] != 1 or not isinstance(doc['files'], dict) or not isinstance(doc['read'], dict) or len(doc['files']) > A.MAX_ENTRIES or len(doc['read']) > A.MAX_ENTRIES:
+            raise A.Refused('bad-shape')
+        A._text(doc['tool'], re.compile(r'[0-9a-f]{64}|'), 64)
+        for rel, v in doc['files'].items():
+            A._text(rel, REL, 200)
+            A._exact(v, ('sha256', 'size', 'mtime'))
+            A._text(v['sha256'], A.SHA, 64)
+            A._int(v['size'], 1, A.MAX_ORIGINAL)
+            A._int(v['mtime'], 0, 1 << 70)
+        for s, r in doc['read'].items():
+            A._text(s, A.SHA, 64)
+            check_read(r)
+        return doc
+    except (A.Refused, OSError, KeyError, TypeError, ValueError):
+        return _empty()
+
+
+def write_manifest(data, doc):
+    """Replace the file of local sources (its folder is the one of the chart file); nothing to list removes it. Written only when its bytes change."""
+    folder = os.path.join(os.path.realpath(data), *MANIFEST[:-1])
+    target = os.path.join(folder, MANIFEST[-1])
+    if not A._chain_ok(data, MANIFEST[:-1]):
+        return False
+    if not doc['files']:
+        try:
+            if A._lstat_file(target, MAX_MANIFEST) is not None:
+                os.remove(target)
+        except OSError:
+            pass
+        return True
+    raw = json.dumps(doc, ensure_ascii=False, separators=(',', ':'), sort_keys=True, allow_nan=False).encode('utf-8')
+    if len(raw) > MAX_MANIFEST:
+        return False
+    try:
+        if A._lstat_file(target, MAX_MANIFEST) is not None and A._read_file(target, MAX_MANIFEST) == raw:
+            return True
+    except OSError:
+        pass
+    os.makedirs(folder, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix='.local-sources-', suffix='.tmp', dir=folder)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+        return A._replace(temp, target, None)
+    finally:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+
+
+def rel_of(data, sha):
+    """The parts under data/ of a local original named by its hash in the file of local sources (the first in order), or None: for the route of the original, which checks the chain and the hash."""
+    files = read_manifest(data)['files']
+    rel = next((r for r in sorted(files) if files[r]['sha256'] == sha), None)
+    return ('local',) + tuple(rel.split('/')) if rel else None
+
+
+# ------------------------------------------------------------------------------------------------ the author's automatic calage of a VAC (a bounded child)
+def auto_of(text, number):
+    """One page of the answer of the child, revalidated: { page, size, cal } (check_auto); ValueError on anything else."""
+    if not isinstance(text, str) or len(text) > MAX_TEXT:
+        raise ValueError('page')
+    doc, why = safe_json.loads(text)
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'cal'}:
+        raise ValueError('page')
+    cal = doc['cal']
+    rec = {'page': number, 'size': doc['size'], 'cal': None}
+    if cal is not None:
+        if not isinstance(cal, dict) or set(cal) != {'longitude', 'latitude', 'residualPdfPt'}:
+            raise ValueError('page')
+        rec['cal'] = {'lon': cal['longitude'], 'lat': cal['latitude']}
+        r = cal['residualPdfPt']
+        if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= A.MAX_RESIDUAL:
+            rec['cal']['residual'] = r
+    try:
+        check_auto([rec])
+    except A.Refused:
+        raise ValueError('page') from None
+    return rec
+
+
+def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None):
+    """({ sha256: [page] }, [(source, code, n)]): the author's calage of every VAC ({ sha256: path }); see the header. A missing `vectors` library is said once and nothing is read."""
+    import aero_chart_native as N
+    import aip_capture
+    import pdf_guard
+    out, counts = {}, {}
+
+    def count(code, n=1):
+        counts[code] = counts.get(code, 0) + n
+    try:
+        pdf_guard.require('vectors', versions_of)
+    except pdf_guard.PdfError:
+        return {}, [('local', 'auto-unavailable', 1)] if originals else []
+    clock = clock or time.monotonic
+    limit = clock() + (DEADLINE if deadline is None else deadline)
+    shas = sorted(originals)
+    for i, sha in enumerate(shas):
+        if cancelled is not None and cancelled():
+            raise A.Cancelled()
+        if clock() > limit:
+            count('source-too-large', len(shas) - i)
+            break
+        if progress is not None:
+            progress(i, len(shas))
+        body = N._bytes(originals[sha], sha)
+        if not body:
+            count('original-mismatch' if body == b'' else 'auto-unreadable')
+            continue
+        try:
+            with aip_capture.staged_pdf(body, data) as (root, path):
+                res = pdf_guard.read_many(str(root), [str(path)], pack=1, timeout=TIMEOUT, child=child or CHILD, versions_of=versions_of)[0]
+        except pdf_guard.PdfError as e:
+            if e.reason in ('missing', 'version', 'failed'):
+                count('auto-unavailable')
+                break
+            count('auto-unreadable')
+            continue
+        except (OSError, ValueError):
+            count('auto-unreadable')
+            continue
+        if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
+            count('auto-unreadable')
+            continue
+        pages = []
+        for number, text in enumerate(res['texts'][:AUTO_PAGES], 1):
+            try:
+                pages.append(auto_of(text, number))
+            except ValueError:
+                count('auto-invalid')
+        out[sha] = pages
+    return out, [('local', code, n) for code, n in sorted(counts.items())]
+
+
+# ------------------------------------------------------------------------------------------------ what the build takes
+def entries(rows, read, frames):
+    """The entries of the local charts: one per page of each PDF (its page count read, else page 1), genre and title as published, the author's automatic calage on the pages of a VAC that it
+    calibrated (`frames` is filled with its frame, put in the frame of the drawn page by the build). The same PDF in the two places gives one entry per page."""
+    out, seen = [], set()
+    for sha, icao, kind, title, _path in rows:
+        if sha in seen:
+            continue
+        seen.add(sha)
+        r = read.get(sha) or {}
+        total = r.get('pages') if type(r.get('pages')) is int else 1
+        auto = {p['page']: p for p in r.get('auto') or []} if kind == 'VAC' else {}
+        for page in range(1, total + 1):
+            e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None}
+            a = auto.get(page)
+            if a and a['cal']:
+                e['georef'] = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
+                if 'residual' in a['cal']:
+                    e['georef'].update(residual=a['cal']['residual'], unit='pt')
+                f = A._frame_record('media', (a['cal']['lon'], a['cal']['lat']), None, {'widthPt': a['size'][0], 'heightPt': a['size'][1]})
+                if f is not None:
+                    frames[(sha, page)] = f
+            out.append(e)
+    return out
+
+
+def stored(sha, got):
+    """What the readers gave for ONE PDF, in the form of the file of local sources, or None when its page count was not read."""
+    pages = (got.get('pages') or {}).get(sha)
+    if type(pages) is not int or not 1 <= pages <= A.MAX_PAGE:
+        return None
+    r = {'pages': pages, 'boxes': {str(p): g for (s, p), g in (got.get('geometry') or {}).items() if s == sha and 1 <= p <= A.NATIVE_READ_PAGES},
+         'native': {str(p): g for (s, p), g in (got.get('native') or {}).items() if s == sha and 1 <= p <= A.NATIVE_READ_PAGES}}
+    try:
+        return check_read(json.loads(json.dumps(r, allow_nan=False)))
+    except (A.Refused, ValueError, TypeError):
+        return None
+
+
+def restored(sha, r):
+    """The reader's form ({ native, pages, geometry }) of what the file of local sources keeps for one PDF."""
+    return {'pages': {sha: r['pages']}, 'native': {(sha, int(k)): v for k, v in r['native'].items()}, 'geometry': {(sha, int(k)): v for k, v in r['boxes'].items()}}

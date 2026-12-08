@@ -14,6 +14,8 @@
     },
     DATUMS = ['WGS84', 'SWEREF99'],
     UNITS = ['metre', 'degree', 'pt'],
+    // published: the kind that a published file name says (the local charts of the eAIP, SOG-0843)
+    GENRE_FROM = ['catalogue', 'review', 'published', 'none'],
     KEYS = ['sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'],
     SHA = /^[0-9a-f]{64}$/,
     ICAO = /^[A-Z0-9]{4,5}$/,
@@ -87,8 +89,8 @@
     const g = e.genres;
     if (!Array.isArray(g) || g.length < 1 || g.length > 4 || g.some(x => !GENRES.includes(x)) || new Set(g).size !== g.length ||
       (g.includes('OTHER') && g.length > 1) || g.some((x, i) => i && GENRES.indexOf(g[i - 1]) > GENRES.indexOf(x))) return null;
-    if (!['page', 'file'].includes(e.titleFrom) || !['catalogue', 'review', 'none'].includes(e.genreFrom) || !['current', 'stale']
-      .includes(e.state) || !text(e.title, MAX_TITLE)) return null;
+    if (!['page', 'file'].includes(e.titleFrom) || !GENRE_FROM.includes(e.genreFrom) || !['current', 'stale'].includes(e.state) || !
+      text(e.title, MAX_TITLE)) return null;
     if (own(e, 'runway') && (typeof e.runway !== 'string' || !RUNWAY.test(e.runway))) return null;
     const cal = georef(e.georef);
     if (cal === undefined) return null;
