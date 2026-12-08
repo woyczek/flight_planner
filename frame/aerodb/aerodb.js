@@ -3360,7 +3360,9 @@
             const r = await launcher.job('regen/job', {
               set: 'base',
               verb: 'update',
-              auto: !force || undefined,
+              ...(force ? {} : {
+                auto: true
+              }), // la clé n'existe que sans « force » (lecture sans geste)
               args: {
                 zones: ['nat'],
                 personal: [],
