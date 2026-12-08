@@ -3852,3 +3852,24 @@ Case D366 (1280; invented):
 - The refuelling tracks already follow the rule: the core pass paints its layer `aar` before `missionZones` and `missionPoints`. The water areas (SOG-0846) will
   take the place of the pelican sites.
 - D378's invented sites: the second one moved to a free corner (« Base Essai Ouest », 45.38 / 2.70) so that the capture reads both names.
+
+## 9 December 2026 — « Cartes du vol » in the follow-up (SOG-0843 L2; case D380)
+
+- The user, 8 Dec 23:50: « pas de carte en surimpression, mais directe et aides radio ok. J'attend toujours les cartes des procédures (y compris vfr) ». L1 is confirmed on
+  screen; L2 brings the charts. The mock-up `maquette/vol_en_cours.html` is the visual contract (three folds, the fold of the phase open, « Carte » on each row).
+- **Gap to the mock-up, wanted**: the VAC heads the ARRIVAL fold too (the mock-up has it for the departure and the alternate only) — « y compris vfr »: the chart a VFR pilot
+  needs at the arrival first. Agreed by the relay (9 Dec).
+- **Where each row comes from** (read before coding, 9 Dec): the index of the pages (`AeroDB.chartPages`, `tools/aero_charts.py`) lists the VAC and gives published titles,
+  but it has « no image, no URL and no path » and is refused when paired (never on the phone); the base's procedures file gives the addresses (`charts.items`, `charts.vac`). So
+  the ADDRESS is AeroDB's `chartUrl` (AeroDB added `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` on 9 Dec), the TITLE is the index's when it is read here and gives ONE title for that
+  chart, else the mock-up's words. No reader of a file path in the Map.
+- **Before AeroDB's kinds reach the train**, the runway's chart (`kind: 'RWY'`, the ADC, else the VFR atlas' VAC) still gives the ADC row, or the VAC row for a terrain without
+  ADC (its address lies under `/Atlas-VAC/`, the folder `vac_url` of `tools/proc_sia.py` writes); GMC and APDC rows appear with AeroDB's commit. A row never appears without an
+  address (no greyed button without a cause, SOG-0568).
+- **The fold of the phase**: the departure until the top of climb, the arrival afterwards (the mock-up's notes). The pilot's tap opens one fold and closes the others; it holds
+  for the phase, and the next phase opens its own fold again.
+- **Not in L2**: « Superposer » and the laid chart (AeroDB's lot 3), the search field beyond seven charts and all the charts of a terrain (L3).
+- **The column at 1280** (the gap seen on 8 Dec): the profile open under the map cut the column at the sheet's top. The root becomes a grid (map and sheet on the left, the column
+  over both rows); `.mp-main` is `display: contents`, so D234 now measures the map against the module's root.
+- **844 × 390 left open**: the mock-up puts the column on the right of the map at that size, but there the frame already turns the sheet into a column on the right
+  (`html.f-land`, `frame/design/primitives.css`): two columns would leave the map about 150 px. The criterion waits for the ergonomist's choice; nothing changed in landscape.

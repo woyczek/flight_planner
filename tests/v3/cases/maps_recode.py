@@ -8638,7 +8638,7 @@ def _d234(c):
         c.until("() => !!document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='opened by its line')
         c.wait(500)
     g = c.js("""() => { const r = e => { const q = e.getBoundingClientRect(); return [Math.round(q.left), Math.round(q.top), Math.round(q.right), Math.round(q.bottom)] }, F = document.querySelector('.mp-follow');
-      return { follow: r(F), box: r(document.querySelector('.mp-box')), main: r(document.querySelector('.mp-main')), line: F.querySelector('.mp-fl-line').textContent.replace(/\\s+/g, ' ').trim(),
+      return { follow: r(F), box: r(document.querySelector('.mp-box')), main: r(document.querySelector('[data-module=maps]')), line: F.querySelector('.mp-fl-line').textContent.replace(/\\s+/g, ' ').trim(),
         sec: (F.querySelector('.mp-fl-sec') || {}).textContent || '', cells: F.querySelectorAll('.mp-fl-band > div').length, full: !!F.querySelector('.mp-fl-full') } }""")
     c.ok(g['line'].startswith('LUGEN') and 'min' in g['line'] and '→' in g['line'] and '°' in g['line'], g['line'], 'the closed line: the next point, the time to it, the heading after it')
     c.ok('LUGEN' in g['sec'] and 'NM' in g['sec'] and 'NEPIX' in g['sec'], g['sec'], 'open: NEXT POINT with its time and distance, and the heading that follows')
@@ -8728,6 +8728,111 @@ def d376(c):
     c.until("() => { const b = document.querySelector('[data-block=direct]'); return !!b && !b.hidden && b.offsetParent !== null }", timeout=20000, what='the panel of the direct shown')
     c.until("() => !!document.activeElement && document.activeElement.matches('[data-k=direct]')", timeout=5000, what='its field ready')
     c.shot(f'D376_standard_{c.width}_fr_direct.png')
+    c.check_errors()
+
+
+# SOG-0843 L2: an invented base for the charts of the flight. chartUrl answers by « aerodrome|kind »: LFRS has its VAC, its aerodrome chart only through the
+# runway (no « ADC » answer yet), its parking chart, no ground movement chart, and the chart of the chosen SID; LFML answers the runway with the VFR atlas'
+# VAC (no ADC), the chart of the chosen STAR, nothing for the chosen approach; LFMT (the alternate) has nothing. The index of the pages (chartPages) is read
+# for LFRS (one VAC title, two different aerodrome titles, one page linked to the SID) and refused for LFML (paired).
+_D380_URLS = {
+    'LFRS|VAC': 'https://charts.example.test/LFRS/vac.pdf',
+    'LFRS|RWY': 'https://charts.example.test/eAIP/Cartes/LFRS/AD_2_LFRS_ADC_01.pdf',
+    'LFRS|APDC': 'https://charts.example.test/eAIP/Cartes/LFRS/AD_2_LFRS_APDC_01.pdf',
+    'LFRS|SID': 'https://charts.example.test/eAIP/Cartes/LFRS/AD_2_LFRS_SID_RWY21_LUGEN.pdf',
+    'LFML|RWY': 'https://charts.example.test/eAIP_01_JAN_2027/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFML.pdf',
+    'LFML|STAR': 'https://charts.example.test/eAIP/Cartes/LFML/AD_2_LFML_STAR_RWY31R_NEPIX.pdf',
+}
+_D380_RECS = {
+    'sid': {'id': 'LFRS.SID.LUGEN1A.21', 'icao': 'LFRS', 'kind': 'SID', 'name': 'LUGEN 1A', 'runways': ['21']},
+    'star': {'id': 'LFML.STAR.NEPIX2M.31R', 'icao': 'LFML', 'kind': 'STAR', 'name': 'NEPIX 2M', 'runways': ['31R']},
+    'app': {'id': 'LFML.APP.ILS31R.31R', 'icao': 'LFML', 'kind': 'APP', 'name': 'ILS RWY 31R', 'runways': ['31R']},
+}
+_D380_PAGES = {
+    'state': 'ok', 'built': '2026-12-08T10:00:00Z',
+    'pages': [
+        {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['VAC'], 'title': 'NANTES ATLANTIQUE — carte d’approche à vue (inventée)', 'state': 'current', 'georef': None},
+        {'sha256': 'b' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['ADC'], 'title': 'Carte inventée A', 'state': 'current', 'georef': None},
+        {'sha256': 'b' * 64, 'page': 2, 'aerodrome': 'LFRS', 'genres': ['ADC'], 'title': 'Carte inventée B', 'state': 'current', 'georef': None},
+        {'sha256': 'c' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['SID'], 'title': 'SID RWY 21 — LUGEN 1A, carte inventée', 'state': 'current', 'georef': None},
+    ],
+    'procedures': {'LFRS.SID.LUGEN1A.21': {'pages': [{'sha256': 'c' * 64, 'page': 1, 'by': ['name']}], 'overlay': None}},
+}
+_D380_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details')].map(d => [d.dataset.fold, d.open, d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(),
+  [...d.querySelectorAll('li')].map(li => [li.querySelector('.mp-fl-t').textContent, li.querySelector('a').textContent, li.querySelector('a').getAttribute('href'), li.querySelector('a').target])])"""
+_D380_SET = """([urls, recs, pages, pos]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  A.chartUrl = async p => urls[`${p.icao}|${p.kind}`] || null;
+  A.chartPages = async icao => icao === 'LFRS' ? pages : { state: 'paired' };
+  A.chartOnly = async () => [];
+  S.procs = recs; S.flCharts = null; S.flChartsOpen = null;
+  S.route.flight.progress.actual = { ...S.route.flight.progress.actual, ...pos, at: new Date().toISOString() };
+  return true }"""
+
+
+@case('D380', 'In flight, « Cartes du vol » in the flight panel, between « Direct vers… » and « Aides radio »: three folds (departure, arrival, alternate), the fold of the phase open, the VAC first, then the decided order; each row its published title (or the words of the mock-up) and « Carte »; a chart without an address has no row, a fold without a row is not drawn (SOG-0843 L2)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 L2 (the mock-up modules/maps/maquette/vol_en_cours.html, « Oui pour toute la maquette », 8 Dec; the user, 8 Dec: « J'attend toujours les cartes des procédures (y compris vfr) »): "
+           'the departure fold open until the top of climb, the arrival fold afterwards; one fold open at a time; the addresses come from AeroDB.chartUrl only, the titles from AeroDB.chartPages when '
+           'one current page of that chart is in the index read on this workstation')
+def d380(c):
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    # just after the departure (before the top of climb): the departure fold
+    c.js(_D380_SET, [_D380_URLS, _D380_RECS, _D380_PAGES, {'lat': 47.0, 'lon': -1.5}])
+    phone = c.width < 1000
+    if not phone:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details').length === 2", timeout=8000, what='the charts of the flight drawn')
+    g = c.js("""() => { const F = document.querySelector('.mp-follow .mp-fl-full'); return { order: [...F.children].map(e => e.matches('[data-follow-aids]') ? 'aids' : e.matches('[data-follow-charts]') ? 'charts' : e.querySelector('[data-follow-direct]') ? 'direct' : e.className),
+      title: F.querySelector('[data-follow-charts] h3').textContent } }""")
+    c.eq([g['order'], g['title']], [['mp-fl-sec', 'mp-fl-band', 'direct', 'charts', 'aids'], 'Cartes du vol'],
+         'the open panel: the next point, the band, « Direct vers… », « Cartes du vol », « Aides radio » (the order of the mock-up)', what='groups')
+    U = _D380_URLS
+    dep = ['dep', True, 'Départ LFRS · 4', [
+        ['NANTES ATLANTIQUE — carte d’approche à vue (inventée)', 'Carte', U['LFRS|VAC'], '_blank'],
+        ['Carte d’aérodrome (ADC)', 'Carte', U['LFRS|RWY'], '_blank'],
+        ['Stationnement (APDC)', 'Carte', U['LFRS|APDC'], '_blank'],
+        ['SID RWY 21 — LUGEN 1A, carte inventée', 'Carte', U['LFRS|SID'], '_blank']]]
+    arr = ['arr', False, 'Arrivée LFML · 2', [
+        ['Approche à vue (VAC)', 'Carte', U['LFML|RWY'], '_blank'],
+        ['STAR — NEPIX 2M', 'Carte', U['LFML|STAR'], '_blank']]]
+    c.eq(c.js(_D380_ROWS), [dep, arr],
+         'before the top of climb the departure fold is open: its VAC first (title of the index), the aerodrome chart (two titles in the index: the words), the parking chart, the chosen SID '
+         '(title of the index); no ground movement chart: no row. The arrival: the VFR atlas VAC given for the runway (no ADC) first, the chosen STAR; the approach has no chart: no row. '
+         'The alternate has none: no fold', what='departure')
+    c.shot(f'D380_standard_{c.width}_fr_depart.png')
+    if not phone:   # the gap seen on 8 Dec: the profile open under the map cut the column; the column now runs down to the bottom of the module, beside the sheet
+        lay = c.js("""() => { const r = s => document.querySelector(s).getBoundingClientRect(), f = r('.mp-follow'), d = r('.mp-data'), m = r('[data-module=maps]');
+          return [!document.querySelector('.mp-data').hidden && d.height > 100, Math.abs(Math.round(m.bottom - f.bottom)) <= 1, Math.round(f.left - d.right) >= 0] }""")
+        c.eq(lay, [True, True, True], 'at 1280 with the profile open: the column of the flight runs to the bottom of the module, beside the sheet (the sheet stays under the map)', what='column height')
+    # a tap on « Arrivée » opens it and closes the departure; a second tap closes it
+    c.tap('.mp-follow [data-fold-tap="arr"]')
+    c.until("() => document.querySelector('.mp-follow details[data-fold=arr]').open && !document.querySelector('.mp-follow details[data-fold=dep]').open", timeout=3000, what='arrival opened by a tap')
+    c.tap('.mp-follow [data-fold-tap="arr"]')
+    c.until("() => ![...document.querySelectorAll('.mp-follow details[data-fold]')].some(d => d.open)", timeout=3000, what='a second tap closes it')
+    # near the arrival (after the top of climb): the arrival fold, whatever was touched in the other phase
+    c.js(_D380_SET, [_D380_URLS, _D380_RECS, _D380_PAGES, {'lat': 43.9, 'lon': 4.6}])
+    c.js("() => { window.__mp.S.flChartsOpen = { phase: 'dep', open: null }; return true }")
+    c.js("async () => { (await import('/modules/maps/follow.js')).followRender(); return true }")
+    c.until("() => { const a = document.querySelector('.mp-follow details[data-fold=arr]'); return !!a && a.open && !document.querySelector('.mp-follow details[data-fold=dep]').open }", timeout=8000,
+            what='after the top of climb: the arrival fold open')
+    c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
+    c.wait(400)
+    c.shot(f'D380_standard_{c.width}_fr_arrivee.png')
+    # an empty index and a base without any chart: no fold, no block, the panel stays (« Aides radio » drawn)
+    c.js(_D380_SET, [{}, {}, {'state': 'absent'}, {'lat': 43.9, 'lon': 4.6}])
+    c.js("async () => { (await import('/modules/maps/follow.js')).followRender(); return true }")
+    c.wait(800)
+    c.js("async () => { (await import('/modules/maps/follow.js')).followRender(); return true }")
+    c.eq([c.count('.mp-follow [data-follow-charts]'), c.count('.mp-follow [data-follow-aids]')], [0, 1], 'no chart in the base: no block « Cartes du vol », the panel stays', what='empty')
     c.check_errors()
 
 
