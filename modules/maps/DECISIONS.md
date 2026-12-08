@@ -3873,3 +3873,18 @@ Case D366 (1280; invented):
   over both rows); `.mp-main` is `display: contents`, so D234 now measures the map against the module's root.
 - **844 × 390 left open**: the mock-up puts the column on the right of the map at that size, but there the frame already turns the sheet into a column on the right
   (`html.f-land`, `frame/design/primitives.css`): two columns would leave the map about 150 px. The criterion waits for the ergonomist's choice; nothing changed in landscape.
+  Decided on 9 Dec: see « A phone turned » below.
+
+## 9 December 2026 — a phone turned: the flight is the sheet's column at rest (SOG-0843, landscape; case D381)
+
+- **The ergonomist's choice (b)** among three (the follow-up under the map as before; the flight column replacing the sheet; the sheet under the flight column): no second
+  column coded. In landscape, flight started, the follow-up is the content AT REST of the sheet that the frame already sets on the right (`html.f-land`); its widths are the
+  frame's (`--f-sheet-side`, wider at a touch of the handle); nothing new in `frame/design/primitives.css` (any change there would need its owner's word first).
+- **One thing at a time**: what opened the sheet (Layers, the card of a touched object, the profile or the weather by their chip) takes the column while it is read; « × » gives
+  it back to the flight. The profile at rest is no longer drawn in landscape during a flight: it is one touch away (its chip), as the ergonomist asked.
+- **The element moves, it is not drawn twice**: `.mp-follow` is the same element (its listeners, its state), placed under the sheet's head in landscape and beside the map in
+  portrait; `landSync()` runs at each drawing of the follow-up (every 15 s and at each reading of the position) and when the screen turns (the frame sets `html.f-land` at the
+  resize). In landscape the follow-up is open (`phone()` is false there) and does not take a phone's height from the sheet (`followRoom`).
+- **Not in this lot**: the instruments line (ground speed, track, altitude) and the age of the position of the mock-up `vol_en_cours_croisiere_844x390.png` are absent from the
+  Map's follow-up at every size (Fuel only, `modules/fuel/instruments.js`, SOG-0048): the next lot, at every size, with Fuel's component (the relay, 9 Dec).
+- D381 is played with a finger (the run at 390, a touch context) turned to 844 × 390: at the mouse, 844 × 390 is a computer (`html.f-desk`, SOG-0793), not a phone turned.

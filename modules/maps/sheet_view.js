@@ -142,7 +142,27 @@ const FIT_KEYS = ['--f-sheet-default', '--f-sheet-default-min', '--f-sheet-expan
 const tokLen = (v, h) => String(v).includes('%') ? (parseFloat(v) || 0) * h / 100 : parseFloat(v) || 0;
 /** Un téléphone en portrait montre la liste des espaces d'un point (SOG-0364) : la feuille y grandit avec son contenu jusqu'à la moitié de la vue (la ligne du suivi du vol en moins), la pile en haut, la fiche dessous. */
 const lvOnPhone = () => innerWidth < 1000 && innerHeight > innerWidth && S.dpanel === 'lv';
-const followRoom = () => S.followEl && !S.followEl.hidden && innerWidth < 1000 ? S.followEl.offsetHeight : 0;
+const followRoom = () => S.followEl && !S.followEl.hidden && innerWidth < 1000 && !isLand() ? S.followEl.offsetHeight : 0;
+/** Le paysage d'un téléphone (html.f-land, posé par le cadre) : la feuille y est une colonne à droite de la carte. */
+const isLand = () => document.documentElement.classList.contains('f-land');
+/** SOG-0843 (paysage, le choix (b) de l'ergonome, 09/12) : en paysage, un vol démarré dont le suivi a quelque chose à dire fait du suivi le
+ *  contenu AU REPOS de la feuille (la colonne que le cadre range déjà à droite, ses largeurs, sa poignée) : aucune seconde colonne. Ce qui
+ *  ouvrait la feuille (Couches, la fiche d'un objet touché, le profil ou la météo par leur puce) prend la colonne le temps de sa lecture,
+ *  « × » la rend au vol ; une chose à la fois. Sans vol démarré, et en portrait, rien ne change. */
+export const landFollow = () => isLand() && !!S?.followEl && !S.followEl.hidden;
+/** Le suivi à sa place : dans la feuille (sous sa ligne d'en-tête) en paysage, sinon à côté de la carte ; puis la feuille suit (dataHead). */
+export function landSync() {
+  const el = S?.followEl;
+  if (!el || !S.dataEl || !S.dheadEl) return;
+  if (isLand()) {
+    if (el.previousElementSibling !== S.dheadEl) S.dheadEl.after(el);
+  } else {
+    const main = S.el.querySelector('.mp-main');
+    if (main && el.parentNode !== main) main.append(el);
+    S.landProfile = false;
+  }
+  dataHead();
+}
 /** La hauteur de ce que la feuille montre (SPEC § 7.1, sixième lecture) : jamais plus haute que son contenu ni que la moitié de la
  *  vue, la carte prend le reste. Un dessin (profil, coupe) remplit le corps, la position agrandie à la moitié de la vue ; un contenu
  *  fait de la position agrandie son en-tête et sa propre hauteur, plafonnée, et de la normale la plus petite de celle du cadre et
@@ -347,7 +367,11 @@ export function dataHead() {
     coming = !S.prof && !S.missionId && (S.route?.points?.length || 0) >= 2,
     bareBox = !S.boxOn && !S.dpanel && !S.prof && !coming && !!S.layersBtn && !S.layersBtn.hidden,
     has = !!S.dpanel || !!S.prof || coming || bareBox,
-    bare = view && keep.sheet === 'default' && !document.documentElement.classList.contains('f-land') ? wx ? wxName() : tt(TX
+    // SOG-0843 (paysage) : la colonne montre le vol au repos ; le profil choisi par sa puce, la météo ou un contenu la prennent, « × » la rend
+    lf = landFollow(),
+    rest = lf && !S.dpanel && !S.landProfile,
+    bare = rest ? 'flight' : view && keep.sheet === 'default' && !document.documentElement.classList.contains('f-land') ? wx ? wxName() :
+    tt(TX
       .dataProfile) : '',
     own = !!S.dpanel && !wx, // contenu ouvert par openData : son titre
     lay = S.dpanel === 'layers', // « Couches · <vol> » : le contexte comme le profil
@@ -387,7 +411,9 @@ export function dataHead() {
   S.dtitleEl.dataset.full = bare ? '' : title;
   fitTitle();
   if (S.dtitleEl.title !== (bare ? '' : tip)) S.dtitleEl.title = bare ? '' : tip;
-  show(S.dcloseEl, own);
+  show(S.dcloseEl, own || (lf && !rest));
+  if (S.followEl && S.followEl.classList.contains('mp-fl-away') !== (lf && !rest)) S.followEl.classList.toggle('mp-fl-away', lf && !rest);
+  if (!S.dpanel) show(S.dprofEl, !rest);
   // la fiche d'un espace (« n espaces sur ce point ») est une vue du profil, pas des Couches (SOG-0185) : les puces du dessin restent dans la ligne, celle du profil
   // pressée, et le titre et la croix sont ceux de la fiche ; les autres contenus (Couches, terrain, choix) gardent leur ligne titrée
   const lvView = S.dpanel === 'lv';
@@ -395,7 +421,7 @@ export function dataHead() {
   for (const b of S.segBtns) {
     show(b, !lvView || b.dataset.view ===
       'profile'); // la fiche garde la puce du profil seule : le titre prend la place des autres, qui reviennent à la fermeture
-    setPressed(b, lvView ? b.dataset.view === 'profile' : (b.dataset.view === 'weather') === wx);
+    setPressed(b, rest ? false : lvView ? b.dataset.view === 'profile' : (b.dataset.view === 'weather') === wx);
     setOff(b, b.dataset.view === 'weather' ? !canWeather() : !S.prof); // jamais retirée : désactivée sans objet
     if (b.dataset.view === 'weather') {
       const n = wxName(); // le nom du bouton suit la prévision lue (« · AROME 12 h »)
@@ -479,6 +505,10 @@ export function endData(kind = null) {
 }
 /** Fermeture voulue (✕, Échap) : le contenu quel qu'il soit ; la coupe ferme sur le profil (et le choix suit). */
 export function closeData() {
+  if (landFollow()) { // SOG-0843 (paysage) : « × » rend la colonne au vol, quoi qu'elle montrait
+    S.landProfile = false;
+    if (!S.dpanel && !S.vfrPin) return dataHead();
+  }
   if (S.dpanel === 'choose') return chooseClose(); // ✕ ou Échap : comme « Terminer », la seule sortie du volet
   if (S.dpanel === 'ad' || S.vfrPin) return unpinAd();
   if (S.dpanel === 'weather') keep.view = 'profile';
@@ -520,7 +550,8 @@ export function escapeKey() {
     const layers = S.dpanel === 'layers';
     closeData();
     if (layers) S.layersBtn.focus();
-  } else if (!S.cardEl.hidden) hideTips();
+  } else if (landFollow() && S.landProfile) closeData(); // SOG-0843 (paysage) : le profil choisi par sa puce rend la colonne au vol
+  else if (!S.cardEl.hidden) hideTips();
   else if (S.edit.adding) E?.setAdding(false);
   else if (S.edit.on) E?.setEdit(false);
   else return false;
@@ -546,6 +577,14 @@ export function sheetEvents() {
       v = b?.dataset.view;
     if (S.dpanel === 'lv' && v === 'profile' && !b.disabled)
       return closeLv(); // la puce du profil est celle de la fiche : la refermer rend le profil
+    if (landFollow() && v === 'profile' && !b
+      .disabled) { // SOG-0843 (paysage) : la puce du profil lui donne la colonne, « × » la rend au vol
+      S.landProfile = true;
+      if (!S.dpanel) {
+        dataHead();
+        return drawProfile();
+      }
+    }
     if (!v || b.disabled || (v === 'weather') === (S.dpanel === 'weather')) return;
     if (S.sh.pos === 'collapsed') S.sh.set('default', true);
     keep.view = v;
