@@ -236,8 +236,27 @@
   ];
   T.dNoWrite = ['Le lanceur n’a pas pu écrire les réponses : elles restent sur cet appareil.',
     'The launcher could not write the answers: they stay on this device.',
-    'Der Launcher konnte die Antworten nicht schreiben: Sie bleiben auf diesem Gerät.',
+    'Der Starter konnte die Antworten nicht schreiben: Sie bleiben auf diesem Gerät.',
     'El lanzador no pudo escribir las respuestas: se quedan en este dispositivo.'
+  ];
+  // un appareil sans lanceur (le téléphone, GitHub Pages) : la réponse ne part nulle part, la note le dit au geste (avant : un bandeau seul, « aucun lanceur ne répond sur ce poste », et aucune note)
+  T.dHere = [
+    'Réponse gardée sur cet appareil seulement : sans lanceur, elle n’est pas envoyée. Répondez depuis le poste qui a le lanceur.',
+    'Answer kept on this device only: without a launcher it is not sent. Answer from the workstation that runs the launcher.',
+    'Antwort nur auf diesem Gerät behalten: Ohne Starter wird sie nicht gesendet. Antworten Sie vom Arbeitsplatz mit dem Starter.',
+    'Respuesta guardada solo en este dispositivo: sin lanzador no se envía. Responda desde el puesto que tiene el lanzador.'
+  ];
+  // le lanceur répond mais n'a pas de dossier organisation/ (un autre poste que celui des sessions : le dossier est hors de git) : la phrase des verdicts, dite des réponses
+  T.dNoOrg = ['Pas de dossier « organisation » sur ce poste : les réponses restent sur cet appareil.',
+    'No “organisation” folder on this computer: the answers stay on this device.',
+    'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten bleiben auf diesem Gerät.',
+    'No hay carpeta «organisation» en este equipo: las respuestas se quedan en este dispositivo.'
+  ];
+  // l'envoi a échoué dans la page elle-même (une exception) : la réponse est gardée, le geste le dit au lieu de se taire
+  T.dRetry = ['Réponse gardée sur cet appareil, pas envoyée : rechargez la page pour réessayer.',
+    'Answer kept on this device, not sent: reload the page to try again.',
+    'Antwort auf diesem Gerät behalten, nicht gesendet: Laden Sie die Seite neu, um es erneut zu versuchen.',
+    'Respuesta guardada en este dispositivo, no enviada: recargue la página para volver a intentarlo.'
   ];
   // ---- « Lecteurs à corriger » (l'utilisateur, 3 déc. 2026) : une LISTE des remarques sur les lecteurs, qui ne disparaissent pas sous les messages ; deux gestes, écrits comme la réponse
   // d'un point à trancher (recette/decision → organisation/DECISIONS_REPONSES.json : choix 0 « Pris en compte », choix 1 « Relivré »), aucune écriture de plus ; l'ergonome ferme l'entrée
@@ -414,13 +433,21 @@
       steps: s?.steps ?? null // les états de pas de l'appareil, relus par PA.stepsOf
     };
   };
+  const STORE_MAX_MS = 3000;
+  /** Une promesse bornée : sa valeur, ou `late` passé ms (une base de l'appareil qui ne répond pas ne retient jamais un geste). */
+  const bounded = (p, ms, late) => {
+    let timer;
+    return Promise.race([Promise.resolve(p).finally(() => clearTimeout(timer)), new Promise(res => timer = setTimeout(() => res(late),
+      ms))]);
+  };
   const saveStore = async (c, part) => {
     try {
-      const s = (await c.own?.get(STORE).catch(() => null)) || {};
-      await c.own?.put(STORE, {
+      // Recette (8 déc.) : la lecture et l'écriture de la base de l'appareil sont bornées ; un geste attendait sans fin une base muette, sans envoi ni note
+      const s = (await bounded(c.own?.get(STORE), STORE_MAX_MS, null).catch(() => null)) || {};
+      await bounded(c.own?.put(STORE, {
         ...s,
         ...part
-      });
+      }), STORE_MAX_MS, null);
     } catch {
       /* le choix vaut pour cet affichage seulement */
     }
@@ -624,7 +651,7 @@
       dedit: new Set(),
       ddraft: {},
       dneed: '',
-      dwhy: '', // pourquoi la dernière réponse n'est pas partie : unknown (le lanceur n'a pas ce verbe), offline, failed
+      dwhy: '', // pourquoi la dernière réponse n'est pas partie : unknown (le lanceur n'a pas ce verbe), offline, busy, failed, none (pas de lanceur sur cet appareil), no-organisation (et les autres raisons du lanceur), thrown (exception de l'envoi)
       // les chemins de test : les états de pas (clé « C1:3 »), le pas dont on écrit les mots, les chemins repliés ou dépliés, les replis ouverts (le temps de l'écran)
       steps: PA && P ? PA.stepsOf(saved.steps, P.paths) : {},
       sdraft: {},
@@ -987,7 +1014,7 @@
     const readerState = r => ['taken', 'redelivered'][answerNow(r)?.choice] || 'todo';
     const unsentOf = list => list.filter(x => ui.dlocal[x.id]).length;
     /** Le bandeau des réponses gardées sur l'appareil, en tête d'un onglet qui en attend. */
-    const keptBanner = list => unsentOf(list) ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: unsentOf(list) }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'offline' ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
+    const keptBanner = list => unsentOf(list) ? `<p class="f-warn" data-dbanner role="status">${esc(t(T.dKept, { n: unsentOf(list) }))}${ui.dwhy === 'unknown' ? ` ${esc(t(T.dUnknown))}` : ui.dwhy === 'none' ? ` ${esc(t(T.dHere))}` : ui.dwhy === 'no-organisation' ? ` ${esc(t(T.dNoOrg))}` : ui.dwhy === 'offline' ? ` ${esc(t(T.dNoLauncher))}` : ''}</p>` : '';
     const readerItem = r => {
       const st = readerState(r),
         look = {
@@ -1129,7 +1156,8 @@
     let sending = Promise.resolve(); // les envois se suivent : jamais deux à la fois
     let pulling = Promise.resolve();
     /** Les verdicts du fichier avec ceux de l'appareil (un retrait : `null`) ; vrai si le lanceur les a écrits (les « non envoyé » disparaissent), faux sinon (avec la raison dite). */
-    const send = quiet => sending = sending.then(async () => {
+    // un envoi en échec ne laisse jamais la chaîne rejetée : les suivants partent
+    const send = quiet => sending = sending.catch(() => {}).then(async () => {
       await pulling; // ce que le fichier porte déjà est lu avant d'écrire
       if (!launcher()) return sendRepo(
         quiet); // SOG-0357 : sans lanceur, le verdict part dans le dépôt des données, dans le fichier du trigramme de l'appareil
@@ -1378,18 +1406,36 @@
     const callDec = async args => {
       const L = launcher();
       if (!L) {
-        ui.dwhy = 'offline';
+        ui.dwhy = 'none'; // pas de lanceur sur cet appareil (le téléphone) : rien ne part, la note le dit
         return null;
       }
       const r = await job('decision', args);
-      ui.dwhy = r?.ok ? '' : whyOf(r);
+      // la raison du lanceur (no-organisation, bad-items, …) est gardée comme pour les verdicts : avant, un travail fini sur un refus laissait dwhy vide, et la page ne disait pas pourquoi
+      ui.dwhy = r?.ok ? r.result?.ok === false ? String(r.result.reason || 'failed').slice(0, 40) : '' : whyOf(r);
       if (!r?.ok) heal();
       return r?.ok && r.result && typeof r.result === 'object' ? r.result : null;
     };
     let dsending = Promise.resolve();
     let dpulling = Promise.resolve();
-    const sendDec = quiet => dsending = dsending.then(async () => {
-      await dpulling; // ce que le fichier porte déjà est lu avant d'écrire
+    /** La note d'une réponse qui ne s'est pas écrite (jamais un refus muet, avec ou sans lanceur) ; `quiet` : la relance sans geste, qui ne dit rien. */
+    const decNote = (quiet, r) => {
+      if (quiet) return;
+      const why = r?.reason === 'no-organisation' ? r.reason : ui.dwhy;
+      c.notify?.(t({
+        none: T.dHere,
+        'no-organisation': T.dNoOrg,
+        unknown: T.dUnknown,
+        thrown: T.dRetry
+      } [why] || T.dNoWrite), 'warn');
+    };
+    // la chaîne des envois ne reste jamais rejetée (avant : une seule exception taisait tous les envois suivants jusqu'au rechargement) ; une exception de l'envoi est dite
+    const sendDec = quiet => dsending = dsending.catch(() => {}).then(() => sendDecNow(quiet)).catch(() => {
+      ui.dwhy = 'thrown';
+      decNote(quiet);
+      return false;
+    });
+    const sendDecNow = async quiet => {
+      await dpulling.catch(() => {}); // ce que le fichier porte déjà est lu avant d'écrire
       if (!ui
         .dfileRead
       ) { // la lecture a échoué (lanceur occupé, redémarré, ou aucune question ouverte) : on la refait ; jamais d'envoi sans avoir lu — SOG-0241 : 14 réponses du matin perdues
@@ -1403,7 +1449,7 @@
       }
       if (!ui.dfileRead) {
         draw();
-        if (!quiet && launcher()) c.notify?.(t(ui.dwhy === 'unknown' ? T.dUnknown : T.dNoWrite), 'warn');
+        decNote(quiet);
         return false;
       }
       // un envoi en file derrière un autre qui a déjà tout porté n'a plus rien à dire : réécrire le fichier à l'identique serait une écriture sans geste
@@ -1442,11 +1488,10 @@
         });
         return true;
       }
-      if (!quiet && launcher()) c.notify?.(t(r?.reason === 'no-organisation' ? T.noOrg : ui.dwhy === 'unknown' ? T.dUnknown : T
-        .dNoWrite), 'warn');
+      decNote(quiet, r);
       draw(); // la raison se dit sur les cartes et en tête de l'onglet
       return false;
-    });
+    };
     /** Lit les réponses du fichier du lanceur, puis envoie celles que cet appareil garde : à l'ouverture, et au retour du lanceur (le verbe peut être connu depuis un redémarrage). */
     const syncDec = () => {
       dpulling = !answered() ? Promise.resolve() : (async () => { // ni question ni remarque : le lanceur n'est pas interrogé

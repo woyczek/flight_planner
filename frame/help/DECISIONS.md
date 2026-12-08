@@ -440,3 +440,22 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - `rich()` is made in the screen from `richText(s, root)`, so that every text of the screen (questions, contexts, answers, remarks) follows the same rule with the root of its suite; no root, no link.
 - Fact read on GitHub Pages (8 December): `frame/help/maquette/ecran_fiche_390.png` comes as `image/png`, 129 742 bytes, its sha256 equal to the oid of its LFS pointer — the build takes the LFS images
   (`lfs: true`, `tools/build_pages.py` stops on a pointer left). A mock-up `.html` gets the page CSP of Pages, which allows inline scripts (`script-src 'self' 'unsafe-inline'`).
+
+## 8 December 2026 — an answer of the Recette that is not written is said by a notification, with or without a launcher (the relay, the ergonomist; cases A445, A446)
+
+- **The report.** The user, 8 December: « the local launcher cannot write the answers, no Python or shell log; git ok ». `organisation/DECISIONS_REPONSES.json` was last written at 07:03; he read the page on the phone
+  (GitHub Pages) and on the workstation.
+- **The cause found.** On a page served without a launcher, `recette/decision` is never called: the answer stays in `device/recette.json`, no request leaves, and the notes of `sendDec` were given only
+  `if (!quiet && launcher())` — so nothing was said; only the head of the tab said « no launcher answers on this workstation », which is wrong on a phone. Answers have no route through the data repository (the
+  verdicts have one, SOG-0357). On the workstation, with a launcher, the write works (127.0.0.1 and localhost, a first answer and « Modifier », on a test launcher); the user's launcher answered and had run no
+  `recette/decision` since 10:30 at least.
+- **The same with a launcher (two photos of the user, read by the ergonomist).** A Mac, Chrome, `127.0.0.1:8000`, interface in English, launcher up to date, « Transport: launcher »; « To decide (0) » and « 1 answer
+  kept on this device, not sent yet. », no reason. Replayed on a test launcher without `organisation/` (the folder is outside git, so every clone but the one of the sessions lacks it): the read answers
+  `{ ok: false, reason: 'no-organisation' }`, the screen never sends (it never writes without having read), and since the job itself ended `done` the reason was dropped — `dwhy` stayed empty, the head of the tab said
+  no reason and the gesture only « the launcher could not write the answers ». The reason of the launcher is now kept as for the verdicts (`callRec`), and said in the verdicts' words with « answers »: « Pas de
+  dossier « organisation » sur ce poste : les réponses restent sur cet appareil. » (×4). The old code also used the verdicts' phrase itself (« les verdicts ») for an answer refused on `set`.
+- **The rule (the ergonomist).** An answer that is not written says so by a notification, never by a silent refusal. Without a launcher: « Réponse gardée sur cet appareil seulement : sans lanceur, elle n’est
+  pas envoyée. Répondez depuis le poste qui a le lanceur. » (×4), at each gesture and at the head of the tab. With a launcher the reasons stay those of before (not known, no `organisation/`, not written).
+- **Two silent paths closed on the way.** The chain of sends (`dsending`, and `sending` for the verdicts) had no catch: one exception left it rejected and every later answer was silent until a reload; it now
+  recovers, and an exception of the send is said (« rechargez la page pour réessayer »). The device store (`c.own.get` / `put`) is waited for 3 s at most: a gesture no longer waits for a silent base.
+- **Not done here.** Even said, an answer given on another device than the computer of the sessions never reaches it: sending the answers through the data repository like the verdicts (`pilot/<TRI>/recette/`) is the lot (B), on its own branch, read by Sécurisation first (the ergonomist's yes, 8 December, six conditions).
