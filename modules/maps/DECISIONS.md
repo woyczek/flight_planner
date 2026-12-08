@@ -3832,3 +3832,11 @@ Case D366 (1280; invented):
   its translations from `frame/legacy.js`; « Selon la mission » and the warning are new: en, de, es are the debt of
   the French-only regime. The `MISSION_AVAIL` lookup calls `pelAvail` through an arrow: `layers.js` and `pelican.js`
   import each other, a binding read at evaluation would be in its dead zone.
+
+## 8 December 2026 — the group of Layers is « Selon le vol »; its rule
+
+- The ergonomist, 8 Dec (the pelican sites released): the title « Selon la mission » becomes **« Selon le vol »** in the four languages (« By flight »,
+  « Je nach Flug », « Según el vuelo »); the key `byMission`, the attributes (`data-lm`, `.mp-layer-mission`) and the cases' keys are unchanged.
+- **The rule of the group**, now in the SPEC § 6.7: each box is ticked by default by a fact of the flight, the family of its mission or its aircraft. The two
+  boxes of today follow the family; the aircraft is named so that a box such as the seaplane water areas (« Hydrosurfaces ») has its place when its sources are
+  decided. No layer for the « axes d'écopage », nothing for the water areas in this lot.

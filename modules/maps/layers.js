@@ -289,7 +289,7 @@ const asGroups = () => window.SiaAero.LAYER_GROUPS;
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
 ];
-/** Le groupe « Selon la mission », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
+/** Le groupe « Selon le vol », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
  *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers). */
 const MISSION_KEYS = ['aar', 'pelican'].slice(0, 7),
   MISSION_AVAIL = {
@@ -378,7 +378,7 @@ export const baseLayers = () => ({
   ...(S.missionId ? {} : S.repoProfiles?.[S.preset]?.layers || {}),
   ...(S.missionId ? {
     detail: 4,
-    // les cases « Selon la mission » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
+    // les cases « Selon le vol » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
     // mission militaire (et le RTBA, des espaces ; SOG-0184 d), hors de la vue « fond seul » ; les pélicandromes d'une mission feu
     aar: !!S.mwants?.includes('aar') && S.mtheme !== 'base',
     pelican: !!S.mwants?.includes('pelican')
@@ -503,7 +503,7 @@ ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k 
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
 }
-/** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon la mission » ne dessine
+/** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon le vol » ne dessine
  *  que les cases dont la donnée est sur l'appareil, et se cache sans aucune. */
 export function fillLayers() {
   const L = layersNow();

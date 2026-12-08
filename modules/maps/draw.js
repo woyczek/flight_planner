@@ -911,7 +911,7 @@ function draw() {
     }));
   S.windHits = !mission && !pick && !world && L.wind && zoomOn('wind') ? drawWinds(ctx, toC) : [];
   S.atcHits = !mission && !pick && L.atc ? drawAtc(ctx, toC) : []; // les contrôleurs en ligne, une teinte par réseau (SOG-0094)
-  // les pélicandromes (la case du groupe « Selon la mission ») : sur la carte d'un vol comme sur celle d'une mission
+  // les pélicandromes (la case du groupe « Selon le vol ») : sur la carte d'un vol comme sur celle d'une mission
   S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
   if (S.windHits
     .length) { // les points de repère et les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)

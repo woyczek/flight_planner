@@ -1,4 +1,4 @@
-// V3 maps — les pélicandromes sur la Carte (l'ergonome, 7 déc. 2026 : la case « Pélicandromes » du groupe « Selon la mission » de
+// V3 maps — les pélicandromes sur la Carte (l'ergonome, 7 déc. 2026 : la case « Pélicandromes » du groupe « Selon le vol » de
 // Couches). Les sites viennent d'aerodb.pelicandromes() (SOG-0521, le seul lecteur de data/pelicandromes/<pays>.json, écrit par le
 // travail pelican/import, SOG-0083) : nettoyés, bornés à 500, gelés ; un fichier de data/ reste une entrée non fiable. Ce fichier :
 // la lecture au montage (sans fichier lisible, la case n'est pas dessinée), le dessin (un seul symbole, le nom de près ; seuils

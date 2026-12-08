@@ -414,7 +414,7 @@ export async function applyMission(reuse = false) {
   const M = S.mission,
     m = M ? M.maps.find(x => x.file === q.map) || M.maps[0] || null : null;
   S.mapDef = m;
-  S.mwants = missionLayers(familyOf(S.missionId)); // les cases « Selon la mission » cochées d'origine, selon la famille (layers.js)
+  S.mwants = missionLayers(familyOf(S.missionId)); // les cases « Selon le vol » cochées d'origine, selon la famille (layers.js)
   S.mthemeAuto = themeOf(m, familyOf(S.missionId)); // la vue de l'usage de la carte, ou celle que l'appareil a retenue pour elle
   const kept = S.mthemes?.[themeKey()];
   S.mtheme = kept && (kept !== 'yaml' || S.mthemeAuto === 'yaml') ? kept : S.mthemeAuto;
@@ -472,7 +472,7 @@ const RESCUE = /^(medevac|sar|fire|le|maritime|douane|customs|secours|recherche|
     rescue: ['vfr', 'topo', 'ifrlow', 'ifrhigh']
   };
 export const viewsOf = fam => VIEWS[!fam || COMMERCIAL.test(fam) ? 'civil' : RESCUE.test(fam) ? 'rescue' : 'military'];
-/** Les cases du groupe « Selon la mission » de Couches cochées d'origine sur la carte d'une mission, selon sa famille (l'ergonome,
+/** Les cases du groupe « Selon le vol » de Couches cochées d'origine sur la carte d'une mission, selon sa famille (l'ergonome,
  *  7 déc. 2026) : une table CLOSE, écrite ici, jamais lue d'un fichier. Feu (le dossier F_FIRE) : les pélicandromes ; toute autre
  *  famille opérationnelle, hors commercial : les axes de ravitaillement (SOG-0184 d, comme avant) ; commercial, ou sans famille : rien. */
 const FIRE = /^fire$/i,
