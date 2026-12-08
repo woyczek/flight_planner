@@ -883,6 +883,10 @@ Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), no
    alternate, AAR, NAT, winds aloft, contour lines, aerodrome procedures (§ 6.11; only when aerodb can say the coverage);
    "Reset all"; "Around the flight only (faster)" heads the content (above Complexity, sub-label "otherwise the whole
    view");
+   **on a phone** (`(pointer: coarse), (max-width: 700px)`; the ergonomist, 8 Dec 2026, D377): a row of the grid every
+   **36 px**, a box of **18 px** with a finer line; the row is the `<label>`, so the target is the whole row (box and words, the
+   width of its column), never the box alone; a label on two lines stays in its 36 px. The 36 px floor holds only for this list of
+   boxes (« Around the flight only » and the detail keep `--sog-touch`, 44 px); the rule is the Map's (`style.js`), not the frame's;
 3. **the flight selector**, last (rarely used): a `select` "Planned flight" with every mission of the repository, and for a
    mission with two maps or more a second `select` with its maps (description, else file name); choosing changes the
    address (`#maps?mission=<ID>&map=<file>`), the frame mounts the module again. On a mission map the content holds only

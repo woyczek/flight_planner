@@ -117,8 +117,12 @@ export const STYLE = `
 /* SOG-0845 : la case garde sa taille, à la souris comme au doigt (un libellé sur deux lignes la faisait rétrécir) */
 [data-module="maps"] .mp-layers input[type="checkbox"]{flex:none}
 @media (pointer:coarse),(max-width:700px){
+  /* l'ergonome, 08/12 (l'utilisateur : « les coches […] sont beaucoup trop espacées et imposantes sur tel ») : une ligne tous les 36 px et une case de 18 px ; la cible est la ligne
+     entière (le libellé, sur toute la largeur de sa colonne), jamais la case seule ; un libellé sur deux lignes tient dans ses 36 px et ne décale pas sa ligne. Le plancher de 36 px
+     vaut pour cette liste de cases seulement ; la case principale garde --sog-touch */
   [data-module="maps"] .mp-layers label{min-height:var(--sog-touch)}
-  [data-module="maps"] .mp-layers input[type="checkbox"]{width:24px;height:24px;margin:0}
+  [data-module="maps"] .mp-layers label:not(.mp-l-main):not(.mp-l-detail){height:36px;min-height:36px;padding:0;line-height:1.15;box-sizing:border-box}
+  [data-module="maps"] .mp-layers input[type="checkbox"]{width:18px;height:18px;margin:0}
 }
 [data-module="maps"] .mp-layers .mp-l-main{grid-column:1/-1;align-items:flex-start;border-bottom:1px solid var(--sog-border);margin-bottom:4px;padding-bottom:4px;font-weight:600}
 [data-module="maps"] .mp-layers .mp-l-main small{display:block;font-weight:400}
