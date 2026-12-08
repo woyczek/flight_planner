@@ -2,8 +2,9 @@
 by its parent), never by a page and never by a path that comes from a page. The same two forms as `pdf_child.py` (one PDF: path, output, first page, last page (excluded), characters per page, package folders; several PDFs:
 `--many`, output, characters per page, pages per PDF, characters for the pack, package folders, then the paths), each writing ONE JSON file.
 
-For each page read (the first three at most: `NATIVE_PAGES`), the text of the page is the JSON of `{ 'viewports': [...] }`: only what the calibration needs, whatever else the PDF holds is dropped here — the /BBox of the viewport
-and, of its /Measure, the /Subtype, the /GCS (/Type, /EPSG), the /LPTS, the /GPTS and the /Bounds. Counts are bounded (16 viewports, 16 numbers an array). The answer of this process is an UNTRUSTED input: the parent revalidates it
+For each page read (the first three at most: `NATIVE_PAGES`), the text of the page is the JSON of `{ 'viewports': [...], 'box': [...] }`: only what the calibration needs, whatever else the PDF holds is dropped here — the /BBox of the viewport
+and, of its /Measure, the /Subtype, the /GCS (/Type, /EPSG), the /LPTS, the /GPTS and the /Bounds; `box` is the geometry of the page (MediaBox, CropBox, /Rotate: nine numbers) that puts a calage in the frame of the
+drawn page (SOG-0843 lot 3). Counts are bounded (16 viewports, 16 numbers an array). The answer of this process is an UNTRUSTED input: the parent revalidates it
 field by field (`tools/aero_chart_native.py`). It opens no network and no file other than the PDFs and its output."""
 import json
 import sys
@@ -62,11 +63,26 @@ def viewport(vp):
     return out
 
 
+def box(page):
+    """The geometry of the page (SOG-0843 lot 3): its MediaBox and CropBox (left, bottom, right, top, inherited, as the library normalises them) and its /Rotate, nine plain numbers, or None
+    when the library gives no such thing (the parent revalidates them and draws nothing from a page without them)."""
+    try:
+        m, c = page.mediabox, page.cropbox
+        out = [float(v) for v in (m.left, m.bottom, m.right, m.top, c.left, c.bottom, c.right, c.top)] + [int(page.rotation)]
+    except Exception:      # noqa: BLE001  (a stand-in, a damaged box: no geometry for this page)
+        return None
+    return out if all(v == v and abs(v) < 1e9 for v in out) else None
+
+
 def page_text(page):
     vps = plain(page.get('/VP', []))
     if not isinstance(vps, list):
         vps = [vps]
-    return json.dumps({'viewports': [v for v in (viewport(x) for x in vps[:MAX_VIEWPORTS]) if v is not None]}, allow_nan=False)
+    out = {'viewports': [v for v in (viewport(x) for x in vps[:MAX_VIEWPORTS]) if v is not None]}
+    geometry = box(page)
+    if geometry is not None:
+        out['box'] = geometry
+    return json.dumps(out, allow_nan=False)
 
 
 def read_one(PdfReader, path, first, last, max_chars):

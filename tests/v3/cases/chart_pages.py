@@ -1119,7 +1119,12 @@ def k1453(c):
         c.ok(r['ok'] and r['entries'] == 4, str(r)[:300], 'the verb builds four pages from the one PDF (the page count comes from the real read)')
         by = {e['page']: e for e in A.pages(d.root, 'ESSA')['pages']}
         c.eq({p: (e['georef'] or {}).get('origin') for p, e in by.items()}, {1: 'native', 2: None, 3: 'native', 4: None}, 'the calage is native on the pages that carry a viewport, and only there', what='native')
-        c.eq(by[1]['georef'], {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'degree'}, 'a closed record: method, datum, the residual of the four corners with its unit', what='record')
+        # SOG-0843 lot 3 (the relay, 8 Dec 2026, lifting « never corners, never a transform » on the user's words: « faites les modifs et amendez la spec de fabrication des lecteurs ») : the
+        # record gains the frame of its viewport, in PDF user space, and the longitude and latitude of its four corners
+        c.eq(by[1]['georef'], {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'degree', 'frame': 'bl', 'box': [0.0, 0.0, 200.0, 200.0],
+                               'corners': [[12.0, 57.0], [13.0, 57.0], [13.0, 58.0], [12.0, 58.0]]},
+             'a closed record: method, datum, the residual of the four corners with its unit, and the frame of the viewport (its box in user space, the longitude and latitude of its corners)', what='record')
+        c.eq(by[1]['bytes'], len(body), 'the size of the original is in the file (the bound of « Superposer » is known before any request)', what='bytes')
         after = tree(d.root)
         c.eq({k: v for k, v in after.items() if not k.startswith(os.path.join(*A.FOLDER))}, {k: v for k, v in before.items() if not k.startswith(os.path.join(*A.FOLDER))},
              'nothing but data/local/charts/ changed: the owned copy under data/local/upload/ is gone, the original is as it was', what='nothing else')
@@ -1240,14 +1245,17 @@ def k1501(c):
 @case('K1502', '« Superposer » only when exactly ONE calibrated current page (any of the three origins) is linked to the procedure: none or two give nothing, a stale page never counts',
       'K', static=True, rule='SPEC § 5 septies (the relay, 7 Dec 2026): the screen offers « Superposer » only for one calibrated current page; the reader never chooses between two')
 def k1502(c):
-    body = ("const G=o=>({origin:o,method:{native:'four-corner-geographic-affine',manual:'manual-references',automatic:'automatic_graticule_fit'}[o],datum:'WGS84'});"
-            "const P=(page,georef,state='current')=>({sha256:'d'.repeat(64),page,state,georef});const o=CP.overlay;"
+    body = ("const F={frame:'bl',box:[0,0,100,100],corners:[[1,50],[2,50],[2,51],[1,51]]};"
+            "const G=(o,f=true)=>({origin:o,method:{native:'four-corner-geographic-affine',manual:'manual-references',automatic:'automatic_graticule_fit'}[o],datum:'WGS84',...(f?F:{})});"
+            "const P=(page,georef,state='current',bytes=1000)=>({sha256:'d'.repeat(64),page,state,georef,...(bytes?{bytes}:{})});const o=CP.overlay;"
             "return {one:o([P(1,G('automatic')),P(2,null)]),none:o([P(1,null),P(2,null)]),two:o([P(1,G('native')),P(2,G('manual'))]),"
-            "stale:o([P(1,G('manual'),'stale'),P(2,G('native'))]),staleOnly:o([P(1,G('manual'),'stale')]),empty:o([])};")
+            "stale:o([P(1,G('manual'),'stale'),P(2,G('native'))]),staleOnly:o([P(1,G('manual'),'stale')]),empty:o([]),"
+            "noFrame:o([P(1,G('manual',false)),P(2,null)]),noFrameAndOne:o([P(1,G('manual',false)),P(2,G('native'))]),noBytes:o([P(1,G('native'),'current',0)])};")
     r = _cp_run(c, body)
     c.eq(r, {'one': {'sha256': 'd' * 64, 'page': 1, 'origin': 'automatic'}, 'none': None, 'two': None, 'stale': {'sha256': 'd' * 64, 'page': 2, 'origin': 'native'},
-             'staleOnly': None, 'empty': None},
-         'the page to lay over is the ONLY calibrated current page; its origin is given (the screen says « calage automatique, à vérifier » for automatic)', what='rule')
+             'staleOnly': None, 'empty': None, 'noFrame': None, 'noFrameAndOne': None, 'noBytes': None},
+         'the page to lay over is the ONLY calibrated current page; its origin is given (the screen says « calage automatique, à vérifier » for automatic); lot 3: that page must carry the frame of '
+         'its calage and the size of its original, or nothing is laid over — never another calibrated page in its place', what='rule')
 
 
 @case('K1503', 'AeroDB reads base/charts on the workstation only, retries `busy` then says busy, writes nothing; the reader asks exactly { set: base, verb: charts, args: { action: page, icao } }',
@@ -1275,3 +1283,254 @@ def k1503(c):
     c.ok(i >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in block and "launcher.job('regen/job', body)" in block and 'launcher.info().lan' in block
          and "state: 'paired'" in block and "state: 'no-launcher'" in block and 'CP.link(r, await api.procedures(k)' in block, block[:300],
          'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')
+
+
+# ------------------------------------------------------------------------------------------------ SOG-0843 lot 3: the frame of a calage and the size of the original in the file
+_FRAME = {'frame': 'bl', 'box': [10.0, 20.0, 410.0, 620.0], 'corners': [[1.5, 45.0], [2.5, 45.0], [2.5, 46.0], [1.5, 46.0]]}
+
+
+@case('K1504', 'Chart pages: the frame of a calage is in the file whole or not at all — frame « bl », a box in points, the longitude and latitude of its four corners, finite and in their bounds — and the size of the original is an exact integer up to 32 MB',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (the relay, 8 Dec 2026, lifting § 5 septies « never corners, never a transform » on the user\'s words « faites les modifs et amendez la spec de fabrication des lecteurs le cas échéant »; Sécurisation: corners from the georef of the index, validated by check_georef, finite numbers, lat in [-90, 90], lon in [-180, 180]; a new size field written at the build)')
+def k1504(c):
+    A = _mod()
+    base = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}
+    ok = dict(base, **_FRAME)
+    c.ok(A.check_georef(dict(ok)) == ok, '', 'a calage with its whole frame is accepted', what='accepted')
+    c.ok(A.parse(raw(A, document(A, [entry(A, georef=dict(ok), bytes=1234)]))) is not None, '', 'and a file that carries it, with the size of the original, is read', what='file')
+
+    def refused(g):
+        try:
+            A.check_georef(g)
+        except A.Refused:
+            return True
+        return False
+    bad = {'frame alone': dict(base, frame='bl'), 'no corners': dict(base, frame='bl', box=_FRAME['box']), 'no box': dict(base, frame='bl', corners=_FRAME['corners']),
+           'frame tl': dict(ok, frame='tl'), 'box of 3': dict(ok, box=[0, 0, 1]), 'box upside down': dict(ok, box=[410, 20, 10, 620]), 'box flat': dict(ok, box=[0, 0, 0.5, 100]),
+           'box infinite': dict(ok, box=[0, 0, float('inf'), 100]), 'box NaN': dict(ok, box=[0, 0, float('nan'), 100]), 'box 1e7': dict(ok, box=[0, 0, 1e7, 100]),
+           'box boolean': dict(ok, box=[True, 0, 10, 100]), 'three corners': dict(ok, corners=_FRAME['corners'][:3]), 'lat 91': dict(ok, corners=[[1, 91]] + _FRAME['corners'][1:]),
+           'lon 181': dict(ok, corners=[[181, 45]] + _FRAME['corners'][1:]), 'corner NaN': dict(ok, corners=[[float('nan'), 45]] + _FRAME['corners'][1:]),
+           'corner string': dict(ok, corners=[['1', 45]] + _FRAME['corners'][1:]), 'corner of 3': dict(ok, corners=[[1, 45, 0]] + _FRAME['corners'][1:]), 'transform': dict(ok, transform=[1, 0, 0, 1, 0, 0])}
+    c.eq(sorted(k for k, g in bad.items() if not refused(g)), [], 'a partial frame, another frame, a box or a corner out of its bounds, or any other key refuses the calage', what='refused')
+    for v, want in ((1, True), (A.MAX_ORIGINAL, True), (0, False), (A.MAX_ORIGINAL + 1, False), (True, False), (12.0, False), ('12', False)):
+        c.eq(refuses(A, document(A, [entry(A, bytes=v)])) is None, want, f'bytes {v!r}: ' + ('read' if want else 'refused'), what='bytes')
+    c.ok(refuses(A, document(A, [entry(A, corners=_FRAME['corners'])])) == 'bad-shape', '', 'bad-shape', 'corners outside the georef still refuse the file (the entry itself is unchanged)', what='entry corners')
+
+
+@case('K1505', 'Chart pages: the author\'s calages are put in PDF user space at the build — automatic (pdfplumber: the MediaBox after /Rotate, top-left) and manual (his workbench: the CropBox after /Rotate, stretched to his page size) — on pages turned 0, 90, 180 and 270 degrees whose CropBox differs from the MediaBox; his page of another size is not drawn',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (the relay, 8 Dec 2026: « si ton cas sur un PDF inventé (Rotate 90, CropBox différente de la MediaBox) montre un écart, corrige-le à la lecture dans aero_charts.py »; the ergonomist: the corners of the page as pdf.js draws it, rotation and crop box included)')
+def k1505(c):
+    A = _mod()
+    media, crop = [0.0, 0.0, 600.0, 800.0], [50.0, 100.0, 550.0, 700.0]
+
+    def drawn(rot, x, y):                 # the page as a viewer draws it: the CropBox after /Rotate, from its top-left
+        return A._from_user(rot, crop, x, y)
+
+    def truth(rot, x, y):                 # an invented map, linear on the drawn page: longitude to the right, latitude upward
+        u, v = drawn(rot, x, y)
+        return [10 + 0.002 * u, 50 - 0.001 * v]
+    errors = []
+    for rot in (0, 90, 180, 270):
+        geometry = {'media': media, 'crop': crop, 'rotate': rot}
+        turn = rot in (90, 270)
+        size = [800.0, 600.0] if turn else [600.0, 800.0]          # the author's widthPt x heightPt: the MediaBox after /Rotate (pdfplumber)
+        cw, ch = (600.0, 500.0) if turn else (500.0, 600.0)        # the drawn CropBox after /Rotate
+        p, q = (150.0, 250.0), (450.0, 650.0)                      # two points of the page, in user space
+        for kind in ('media', 'crop'):
+            def author(x, y):
+                if kind == 'media':
+                    return A._from_user(rot, media, x, y)          # pdfplumber
+                u, v = drawn(rot, x, y)
+                return (u * size[0] / cw, v * size[1] / ch)        # a click on the picture of the CropBox stretched to widthPt x heightPt
+            ap, aq = author(*p), author(*q)
+            lon = [ap[0], truth(rot, *p)[0], aq[0], truth(rot, *q)[0]]
+            lat = [ap[1], truth(rot, *p)[1], aq[1], truth(rot, *q)[1]]
+            f = A._frame_record(kind, (lon, lat), None, {'widthPt': size[0], 'heightPt': size[1]})
+            got = A.author_frame(f, geometry)
+            box = crop if kind == 'crop' else media
+            want = [truth(rot, x, y) for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]))]
+            if got is None or got['box'] != box or any(abs(a - b) > 1e-6 for g, w in zip(got['corners'], want) for a, b in zip(g, w)):
+                errors.append((rot, kind, got and got['box'], got and got['corners'], want))
+            else:
+                A.check_georef(dict({'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}, **got))
+    c.eq(errors, [], 'every calage lands on the corners of the page it was made on (the whole page: his app\'s rule when the calage names no panel), whatever the turn and the crop', what='corners')
+    # the gap the conversion corrects: read as if pdfplumber's frame were the drawn page, a calage is off by the crop offset
+    f = A._frame_record('media', ([100, 10.0, 300, 11.0], [100, 50.0, 300, 49.0]), None, {'widthPt': 600, 'heightPt': 800})
+    naive = A.author_frame(dict(f, kind='crop'), {'media': media, 'crop': media, 'rotate': 0})
+    right = A.author_frame(f, {'media': media, 'crop': crop, 'rotate': 0})
+    c.ok(naive is not None and right is not None and right['corners'] == naive['corners'], (naive, right), 'pdfplumber\'s frame is the MediaBox: the crop box changes nothing of an automatic calage in user space', what='media frame')
+    # a panel of his workbench: only that part, in user space
+    g = A._frame_record('crop', ([0, 10.0, 500, 11.0], [0, 50.0, 600, 49.0]), [100, 200, 300, 400], {'widthPt': 500, 'heightPt': 600})
+    got = A.author_frame(g, {'media': crop, 'crop': crop, 'rotate': 0})
+    c.eq(got and (got['box'], got['corners']), ([150.0, 300.0, 350.0, 500.0], [[10.2, 49.33333333], [10.6, 49.33333333], [10.6, 49.66666667], [10.2, 49.66666667]]),
+         'a panel (boundsPdf) is the box of the frame: its corners, in user space', what='panel')
+    # his page is not this page
+    f = A._frame_record('media', ([0, 10.0, 600, 11.0], [0, 50.0, 800, 49.0]), None, {'widthPt': 595, 'heightPt': 842})
+    c.eq(A.author_frame(f, {'media': media, 'crop': media, 'rotate': 0}), None, 'a page of another size (A4 against 600 x 800): no frame, the page is kept and not drawn', what='other page')
+    c.eq([A._frame_record('manual', ([0, 1, 0, 2], [0, 1, 1, 2]), None, {'widthPt': 10, 'heightPt': 10}), A._frame_record('crop', ([0, 1, 1, 2], [0, 1, 1, 2]), None, {'widthPt': 10}),
+          A._frame_record('crop', ([0, 1, 1, float('nan')], [0, 1, 1, 2]), None, {'widthPt': 10, 'heightPt': 10}), A._manual_axes([{'pdfXY': [0, 0], 'value': 1}] * 4)],
+         [None, None, None, None], 'a fit that cannot be read, a page without its size, a number that is not finite, references too close: no frame', what='unreadable')
+
+
+def _rotated_pdf(rotate, crop):
+    """A one-page PDF made here: MediaBox 0 0 600 800, an optional CropBox and /Rotate, a red line from (100, 200) to (300, 200) in user space and a blue one from (100, 200) to (100, 500)."""
+    content = b'1 0 0 RG 2 w 100 200 m 300 200 l S 0 0 1 RG 100 200 m 100 500 l S'
+    page = b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] ' + (b'/CropBox [%d %d %d %d] ' % crop if crop else b'') + (b'/Rotate %d ' % rotate if rotate else b'') + b'/Contents 4 0 R >>'
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>', page, b'<< /Length %d >>\nstream\n' % len(content) + content + b'\nendstream']
+    out, offs = b'%PDF-1.4\n', []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+
+
+_MEASURE = r'''
+import json, sys
+path = sys.argv[1]
+out = {}
+try:
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        p = pdf.pages[0]
+        out['plumber'] = [p.width, p.height, sorted([round(o['x0'], 1), round(o['top'], 1), round(o['x1'], 1), round(o['bottom'], 1)] for o in p.lines)]
+except Exception as e:
+    out['plumber'] = None
+try:
+    import pypdfium2 as pdfium
+    d = pdfium.PdfDocument(path)
+    img = d[0].render(scale=1).to_pil().convert('RGB')
+    px = img.load()
+    w, h = img.size
+    red = [(x, y) for y in range(h) for x in range(w) if px[x, y][0] > 200 and px[x, y][1] < 80 and px[x, y][2] < 80]
+    out['pdfium'] = [w, h, min(a for a, _ in red), min(b for _, b in red), max(a for a, _ in red), max(b for _, b in red)]
+    d.close()
+except Exception:
+    out['pdfium'] = None
+print(json.dumps(out))
+'''
+
+
+@case('K1506', 'Chart pages: on a PDF made here (/Rotate 90, CropBox 50 100 550 700 in a MediaBox 0 0 600 800), the real child gives the geometry of the page; the author\'s two libraries, where they are installed, are measured: pdfplumber in the MediaBox after /Rotate, pdfium in the CropBox after /Rotate (the gap that the build corrects)',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (the relay, 8 Dec 2026: a case on an invented PDF with Rotate 90 and a CropBox other than the MediaBox; Sécurisation: the server never parses the PDF, the geometry comes from the native child through pdf_guard); each part is skipped where its library is not usable')
+def k1506(c):
+    import subprocess
+    A = _mod()
+    N = _native()
+    body = _rotated_pdf(90, (50, 100, 550, 700))
+    # the revalidation of the box the child writes
+    good = json.dumps({'viewports': [], 'box': [0, 0, 600, 800, 50, 100, 550, 700, 90]})
+    c.eq(N.box_of(good), {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [50.0, 100.0, 550.0, 700.0], 'rotate': 90}, 'the box as the child writes it', what='box')
+    c.eq(N.viewports_of(good), [], 'and the viewports of the same text are read as before', what='viewports')
+    c.eq(N.box_of(json.dumps({'viewports': [], 'box': [0, 0, 600, 800, -50, 100, 700, 700, -90]})), {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [0.0, 100.0, 600.0, 700.0], 'rotate': 270},
+         'a CropBox beyond the MediaBox is cut to it (as a viewer draws it); /Rotate -90 is 270', what='cut')
+    bad = [[0, 0, 600, 800, 50, 100, 550, 700], [0, 0, 600, 800, 50, 100, 550, 700, 45], [0, 0, 600, 800, 50, 100, 550, 700, 90.0], [0, 0, 0.5, 800, 0, 0, 0.5, 800, 0],
+           [0, 0, 600, 800, 700, 100, 800, 700, 0], [0, 0, 1e7, 800, 0, 0, 600, 800, 0], [0, 0, True, 800, 0, 0, 600, 800, 0], 'x']
+    c.eq([N.box_of(json.dumps({'viewports': [], 'box': b})) for b in bad] + [N.box_of('{"viewports": []}'), N.box_of('not json')], [None] * (len(bad) + 2),
+         'eight numbers, a turn of 45 or 90.0, a flat box, a crop outside the page, a huge or boolean number, no box, no JSON: no geometry', what='refused')
+    # the author's libraries, measured in a child process (never imported here)
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'r90.pdf')
+        with open(path, 'wb') as f:
+            f.write(body)
+        script = os.path.join(td, 'measure.py')
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write(_MEASURE)
+        out = subprocess.run([sys.executable, script, path], capture_output=True, encoding='utf-8', timeout=120, cwd=td)
+        got = json.loads(out.stdout or '{}')
+    media, crop = [0, 0, 600, 800], [50, 100, 550, 700]
+    if got.get('plumber'):
+        x0, top0 = A._from_user(90, media, 100, 200)
+        x1, top1 = A._from_user(90, media, 300, 200)
+        c.eq(got['plumber'], [800, 600, sorted([[x0, top0, x0, top1], [x0, top0, A._from_user(90, media, 100, 500)[0], top0]])],
+             'pdfplumber (vac_auto, automatic): the MediaBox after /Rotate, from its top-left; the CropBox is ignored', what='pdfplumber')
+        c.ok(A._from_user(90, crop, 100, 200) != (x0, top0), '', 'the gap', 'its frame is not the drawn page (the gap the build corrects)', what='gap')
+    if got.get('pdfium'):
+        u0, v0 = A._from_user(90, crop, 100, 200)
+        u1, v1 = A._from_user(90, crop, 300, 200)
+        w, h, rx0, ry0, rx1, ry1 = got['pdfium']
+        c.eq((w, h), (600, 500), 'pdfium (the picture of his workbench, manual): the CropBox after /Rotate', what='pdfium size')
+        c.ok(abs(rx0 - min(u0, u1)) <= 1.5 and abs(ry0 - min(v0, v1)) <= 1.5 and abs(ry1 - max(v0, v1)) <= 1.5, got['pdfium'], (u0, v0, u1, v1), 'the red line where the drawn frame puts it', what='pdfium line')
+    # the real child, through pdf_guard
+    import pdf_guard
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here: the real child is not started')
+        return
+    d = Data()
+    try:
+        digest = hashlib.sha256(body).hexdigest()
+        d.write_bytes(('o', digest + '.pdf'), body)
+        r = N.read(d.root, {digest: os.path.join(d.root, 'o', digest + '.pdf')})
+        c.eq((r['pages'], r['geometry'], r['native']), ({digest: 1}, {(digest, 1): {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [50.0, 100.0, 550.0, 700.0], 'rotate': 90}}, {}),
+             'the real child gives the page count and the geometry of the page; no viewport, no native calage', what='child')
+    finally:
+        d.close()
+
+
+@case('K1507', 'Chart pages: the build writes the frame of the author\'s calages in user space (the geometry from the reader) and the size of every original on the disk; his files are left as they were; without the geometry the calage is kept without its frame',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0843 lot 3 (the relay, 8 Dec 2026: the corners and the size enter pages.json at the build, done on our side; no reading of data/: invented files)')
+def k1507(c):
+    A = _mod()
+    d = Data()
+    try:
+        auto = {'method': 'automatic_graticule_fit', 'longitude': [100, 10.0, 300, 11.0], 'latitude': [100, 50.0, 500, 48.0], 'residualPdfPt': 1.5}
+        base = {'vac': {'charts': {'VAC': {'source': {'sha256': sha('a')}, 'pages': [{'pdfPage': 1, 'detectorSignature': 'sig1', 'calibration': auto, 'widthPt': 800, 'heightPt': 600}]},
+                                   'IAC': {'source': {'sha256': sha('m')}, 'pages': [{'pdfPage': 1, 'detectorSignature': 'sig1', 'calibration': None, 'widthPt': 600, 'heightPt': 800}]}}}}
+        manual_refs = [{'pdfXY': [0, 10], 'value': 3.0}, {'pdfXY': [500, 10], 'value': 4.0}, {'pdfXY': [10, 0], 'value': 45.0}, {'pdfXY': [10, 600], 'value': 44.0}]
+        feedback = {'pages': [{'chartKind': 'IAC', 'page': 1, 'sourceSha256': sha('m'), 'detectorSignature': 'sig1', 'plan': {'references': manual_refs}}]}
+        review_tree(A, d, [task('a', family='VAC', baseCalibrated=True), task('m', family='IAC', title='IAC LFAA', chartKind='IAC'), task('n', family='VAC', title='VAC LFAA 2', baseCalibrated=True)],
+                    base, feedback)
+        for s in ('a', 'm'):
+            d.write_bytes(A.REVIEW + ('sources', sha(s) + '.pdf'), b'%PDF-1.4\n' + s.encode() * 10)
+        before = tree(d.root)
+        geometry = {(sha('a'), 1): {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [0.0, 0.0, 600.0, 800.0], 'rotate': 90},
+                    (sha('m'), 1): {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [50.0, 100.0, 550.0, 700.0], 'rotate': 0}}
+
+        def reader(originals, cancelled):
+            return {'native': {}, 'pages': {}, 'geometry': geometry, 'counts': []}
+        r = A.build(d.root, reader=reader)
+        c.ok(r['ok'], str(r)[:300], 'the build runs', what='build')
+        by = {e['sha256']: e for e in A.pages(d.root, 'LFAA')['pages']}
+        ga, gm = by[sha('a')]['georef'], by[sha('m')]['georef']
+        # automatic, /Rotate 90: his x is user y, his top is user x
+        c.eq((ga['origin'], ga['frame'], ga['box']), ('automatic', 'bl', [0.0, 0.0, 600.0, 800.0]), 'the automatic calage gets the whole MediaBox in user space', what='automatic box')
+        lon = lambda t: round(10 + (t - 100) / 200, 8)
+        lat = lambda t: round(50 - 2 * (t - 100) / 400, 8)
+        c.eq(ga['corners'], [[lon(0), lat(0)], [lon(0), lat(600)], [lon(800), lat(600)], [lon(800), lat(0)]], 'its corners: the user corner (x, y) is his (y, x) on a page turned 90 degrees', what='automatic corners')
+        # manual, CropBox 50 100 550 700 stretched to 600 x 800
+        c.eq((gm['origin'], gm['frame'], gm['box']), ('manual', 'bl', [50.0, 100.0, 550.0, 700.0]), 'the manual calage gets the CropBox (what his picture shows), in user space', what='manual box')
+        mlon = lambda u: round(3 + u / 500, 8)        # u in his frame: 600 points for 500 of the crop
+        mlat = lambda v: round(45 - v / 600, 8)
+        c.eq(gm['corners'], [[mlon(0), mlat(800)], [mlon(600), mlat(800)], [mlon(600), mlat(0)], [mlon(0), mlat(0)]], 'its corners: his picture of the CropBox stretched to his page size, the bottom of the page is his v = 800',
+             what='manual corners')
+        c.eq((by[sha('a')]['bytes'], by[sha('m')]['bytes'], 'bytes' in by[sha('n')]), (19, 19, False), 'the size of each original on the disk; no size without an original', what='bytes')
+        c.eq('frame' in (by[sha('n')]['georef'] or {}), False, 'a page without geometry keeps no frame', what='no geometry')
+        after = tree(d.root)
+        c.eq({k: v for k, v in after.items() if not k.startswith(os.path.join(*A.FOLDER))}, before, 'nothing of the author\'s files changed: only data/local/charts/ was written', what='author files')
+        # no reader: no geometry, the calage is kept without its frame
+        A.build(d.root, native={}, pages_of=lambda s: 1)
+        g = {e['sha256']: e['georef'] for e in A.pages(d.root, 'LFAA')['pages']}
+        c.eq((g[sha('a')], g[sha('m')]), ({'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.5, 'unit': 'pt'},
+                                          {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}), 'without the geometry of the page the calage is kept, without a frame', what='no reader')
+    finally:
+        d.close()
+
+
+@case('K1508', 'AeroDB\'s reader takes the frame of a calage and the size of the original with the rules of the file: whole or absent, « bl », a box and four corners in their bounds, an exact size up to 32 MB',
+      'K', static=True, rule='SOG-0843 lot 3: the same validation in JS as tools/aero_charts.py check_georef and check_entry (one invalid entry refuses the whole answer)')
+def k1508(c):
+    g = dict(_CP_PAGE['georef'], **_FRAME)
+    good = dict(_CP_PAGE, georef=g, bytes=4096)
+    bad = {'frame alone': dict(_CP_PAGE, georef=dict(_CP_PAGE['georef'], frame='bl')), 'frame tl': dict(good, georef=dict(g, frame='tl')),
+           'box flat': dict(good, georef=dict(g, box=[0, 0, 0.5, 9])), 'lat 91': dict(good, georef=dict(g, corners=[[1, 91]] + _FRAME['corners'][1:])),
+           'lon 181': dict(good, georef=dict(g, corners=[[181, 4]] + _FRAME['corners'][1:])), 'three corners': dict(good, georef=dict(g, corners=_FRAME['corners'][:3])),
+           'bytes 0': dict(good, bytes=0), 'bytes too big': dict(good, bytes=32 * 1024 * 1024 + 1), 'bytes float': dict(good, bytes=1.5), 'bytes string': dict(good, bytes='1')}
+    body = ("const good=" + json.dumps(good) + ",bad=" + json.dumps(bad) + ";const ok=(pages)=>({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages});"
+            "return {good:CP.accept(ok([good]),'LFPG'),bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.accept(ok([e]),'LFPG').state]))};")
+    r = _cp_run(c, body)
+    c.eq(r['good'], {'state': 'ok', 'built': '2026-12-08T10:00:00Z', 'pages': [good]}, 'a page with its frame and its size is read field for field', what='good')
+    c.eq({k: v for k, v in r['bad'].items() if v != 'refused'}, {}, 'a partial frame, another frame, a value out of its bounds or a size that is not an exact integer up to 32 MB refuses the answer', what='refused')

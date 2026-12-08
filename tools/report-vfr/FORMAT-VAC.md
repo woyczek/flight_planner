@@ -79,3 +79,14 @@ Un point de report publié peut être corrigé même si le calage de la page n'a
 `base/<OACI>.json` est la sortie avant corrections, régénérée par le parseur. Le rafraîchissement relit `corrections` et produit le JSON cible. `history/<OACI>/` conserve les versions antérieures aux écritures du lecteur. Les corrections obsolètes sont listées et non appliquées.
 
 Le serveur écoute uniquement `127.0.0.1`, refuse les origines étrangères, exige un jeton de session pour écrire et un SHA-256 de version pour prévenir les écrasements concurrents. Les deux actions de sauvegarde ont chacune leur propre contrôle de version. Aucun endpoint d’exécution de commande ni de chemin d’écriture arbitraire.
+
+## The frame of the page coordinates (added by the suite, 8 December 2026, SOG-0843)
+
+*Amended on our side, on the user's words of 8 December 2026 (« faites les modifs et amendez la spec de fabrication des lecteurs le cas échéant »); no change of the tool is asked.*
+
+The coordinates of a page (`widthPt`, `heightPt`, `calibration.longitude` / `latitude` `[p0, v0, p1, v1]`, `mapBoundsPdf`, `boundsPdf`, the `pdfXY` of the workbench references) are in points from the **top-left** of the page. Measured on PDFs made for the cases of the suite (K1505, K1506: /Rotate 90, a CropBox inside the MediaBox):
+
+- `vac_auto.py` and `vac_parser.py` read **pdfplumber**: the frame is the **MediaBox after /Rotate**; the CropBox is ignored. `widthPt` x `heightPt` is the MediaBox after /Rotate.
+- The workbench (`chart-review-ui.js`, `chart-workbench.js`) takes the clicks on the picture of the page rendered by **pdfium**, which is the **CropBox after /Rotate**, stretched to `widthPt` x `heightPt`.
+
+The two are the same frame only when the CropBox equals the MediaBox. A viewer (pdf.js, the Map) draws the CropBox after /Rotate. The suite does not change these files: at the build of its per-page chart file (`tools/aero_charts.py`, `author_frame`) it puts both calages in PDF user space with the geometry of the page (MediaBox, CropBox, /Rotate) read by its own child (`tools/pdf_geo_child.py`, first three pages). A reader that writes page coordinates in the future should write them in PDF user space, or name its frame.

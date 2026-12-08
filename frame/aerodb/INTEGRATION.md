@@ -251,7 +251,7 @@ than `COMPAT` would be ignored; this one is not.
 `await AeroDB.chartPages('LFPG')` reads, on THIS workstation only, the per-page chart file that the launcher built (SPEC § 5 septies) and links it with the
 aerodrome's procedures. Read the `state` first:
 
-- `ok`: `{ built, pages, procedures }`. A page is `{ sha256, page, aerodrome, genres, title, titleFrom, genreFrom, state, georef, runway?, procedures: [{ id, by }] }`;
+- `ok`: `{ built, pages, procedures }`. A page is `{ sha256, page, aerodrome, genres, title, titleFrom, genreFrom, state, georef, runway?, bytes?, procedures: [{ id, by }] }`;
   `procedures[id]` is `{ pages: [{ sha256, page, by }], overlay }`. Offer « Superposer » for a procedure only when `overlay` is not `null` (its ONLY current
   calibrated page); with `overlay.origin === 'automatic'` the badge says « calage automatique, à vérifier » (the screen's words, four languages, `K.t`).
 - `busy`: the launcher is reading the file for another request and AeroDB has already asked four times. **This is not « no chart »**: keep « Carte »
@@ -259,7 +259,10 @@ aerodrome's procedures. Read the `state` first:
 - `absent` (no file yet: « Construire les cartes » in the Données module builds it), `unavailable`, `refused` (`reason` is a code), `no-launcher`, `paired`:
   no « Superposer »; nothing to show the pilot beyond what the Map already shows.
 
-Nothing is kept between two calls and nothing is written; no image, no corner and no URL are in the answer (lot 3 brings the image and its corners together).
+Nothing is kept between two calls and nothing is written; no image and no URL are in the answer. **Lot 3**: the `georef` of a page drawable on the map carries
+`frame: 'bl'`, `box` `[x0, y0, x1, y1]` (points, PDF user space) and `corners`, the `[longitude, latitude]` of (x0, y0), (x1, y0), (x1, y1), (x0, y1); `bytes` is the
+size of its original. To lay the page over: draw it with pdf.js, put `box` on the canvas with `viewport.convertToViewportPoint` (rotation and crop box
+included) and place that part of the canvas on the map by its four corners. `overlay` is `null` when the one calibrated page lacks its frame or its size.
 `by` says why a page is linked (`pdf`: the record names the PDF by its sha256; `name`: its printed name is read whole in the title); both are listed,
 never chosen. Cases K1500 to K1503.
 

@@ -24,6 +24,8 @@
     MAX_TITLE = 200,
     MAX_ROWS = 500,
     MAX_RESIDUAL = 1000,
+    MAX_COORD = 1e6,
+    MAX_BYTES = 32 * 1024 * 1024,
     // les mots qui ne nomment pas UNE procédure (codes du programme, pas des phrases) : un nom de fiche égal à l'un d'eux ne lie rien
     GENERIC = new Set(['SID', 'STAR', 'IAC', 'APP', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'ILS', 'LOC', 'VOR', 'NDB', 'DME', 'RNP', 'RNAV',
       'GNSS', 'GPS', 'LPV', 'LNAV', 'VNAV', 'TACAN', 'RWY', 'CAT', 'ARR', 'DEP', 'ICAO', 'OACI', 'CHART', 'CARTE', 'AREA', 'FINAL',
@@ -39,8 +41,9 @@
     if (g === null) return null;
     if (!plain(g)) return undefined;
     const keys = Object.keys(g);
-    if (!['origin', 'method', 'datum'].every(k => own(g, k)) || keys.some(k => !['origin', 'method', 'datum', 'residual', 'unit']
-        .includes(k)))
+    if (!['origin', 'method', 'datum'].every(k => own(g, k)) || keys.some(k => !['origin', 'method', 'datum', 'residual', 'unit',
+        'frame', 'box', 'corners'
+      ].includes(k)))
       return undefined;
     if (!own(METHODS, g.origin) || !METHODS[g.origin].includes(g.method) || !DATUMS.includes(g.datum)) return undefined;
     if (own(g, 'residual') !== own(g, 'unit')) return undefined;
@@ -55,6 +58,21 @@
       out.residual = g.residual;
       out.unit = g.unit;
     }
+    // le cadre du calage (lot 3) : entier ou absent ; boîte en points de l'espace utilisateur du PDF, coins [lon, lat] de
+    // (x0, y0), (x1, y0), (x1, y1), (x0, y1)
+    const group = ['frame', 'box', 'corners'].map(k => own(g, k));
+    if (group.some(Boolean) && !group.every(Boolean)) return undefined;
+    if (group[0]) {
+      const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi,
+        b = g.box,
+        c = g.corners;
+      if (g.frame !== 'bl' || !Array.isArray(b) || b.length !== 4 || !b.every(v => num(v, -MAX_COORD, MAX_COORD)) || !(b[2] - b[0] >=
+          1 && b[3] - b[1] >= 1) || !Array.isArray(c) || c.length !== 4 || !c.every(p => Array.isArray(p) && p.length === 2 && num(p[0],
+          -180, 180) && num(p[1], -90, 90))) return undefined;
+      out.frame = 'bl';
+      out.box = [...b];
+      out.corners = c.map(p => [p[0], p[1]]);
+    }
     return out;
   }
 
@@ -62,7 +80,8 @@
   function entry(e, icao) {
     if (!plain(e)) return null;
     const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && k !== 'runway')) return null;
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && k !== 'runway' && k !== 'bytes')) return null;
+    if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
     if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
       !ICAO.test(e.aerodrome) || e.aerodrome !== icao) return null;
     const g = e.genres;
@@ -85,6 +104,7 @@
       georef: cal
     };
     if (own(e, 'runway')) out.runway = e.runway;
+    if (own(e, 'bytes')) out.bytes = e.bytes;
     return out;
   }
 
@@ -152,10 +172,13 @@
   }
 
   /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont
-   *  liées ; null s'il n'y en a aucune ou plusieurs (jamais choisie). */
+   *  liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a
+   *  aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
   function overlay(attached) {
     const cal = attached.filter(p => p.state === 'current' && p.georef !== null);
-    return cal.length === 1 ? {
+    // lot 3 : la seule page calée doit aussi porter le cadre de son calage et la taille de son original, sinon elle n'est pas
+    // dessinée (jamais une autre à sa place)
+    return cal.length === 1 && cal[0].georef.corners && cal[0].bytes ? {
       sha256: cal[0].sha256,
       page: cal[0].page,
       origin: cal[0].georef.origin

@@ -43,6 +43,8 @@ MAX_GENRES = 4
 ORIGINS = ('native', 'manual', 'automatic')
 METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit',)}
 DATUMS = ('WGS84', 'SWEREF99')
+FRAMES = ('bl',)                       # the frame of a calage in the file: PDF user space (SOG-0843 lot 3; the author's top-left frames are converted at the build)
+MAX_COORD = 1e6                        # points: the bound of a coordinate of a box (PDF pages are at most 14 400 user units a side)
 UNITS = ('metre', 'degree', 'pt')
 TITLE_FROM = ('page', 'file')
 GENRE_FROM = ('catalogue', 'review', 'none')
@@ -130,11 +132,19 @@ def _text(v, pattern=None, limit=MAX_TITLE):
     return v
 
 
+def _number(v, low, high):
+    if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
+        raise Refused('bad-value')
+    return v
+
+
 def check_georef(g):
-    """The calage record of an entry (the same function validates what the builder derives, what the native reader returns and what the reader reads)."""
+    """The calage record of an entry (the same function validates what the builder derives, what the native reader returns and what the reader reads). Its frame (SOG-0843 lot 3) comes whole or not
+    at all: `frame` ('bl': PDF user space, as the page's own content is drawn, before /Rotate and the CropBox), `box` [x0, y0, x1, y1] in points (x0 < x1, y0 < y1) and `corners`, the
+    [longitude, latitude] of (x0, y0), (x1, y0), (x1, y1), (x0, y1): finite numbers, the longitude in [-180, 180], the latitude in [-90, 90]."""
     if g is None:
         return None
-    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit'))
+    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit', 'frame', 'box', 'corners'))
     if g['origin'] not in ORIGINS or g['method'] not in METHODS[g['origin']] or g['datum'] not in DATUMS:
         raise Refused('bad-value')
     if ('residual' in g) != ('unit' in g):
@@ -143,7 +153,29 @@ def check_georef(g):
         r = g['residual']
         if type(r) not in (int, float) or not math.isfinite(r) or not 0 <= r <= MAX_RESIDUAL or g['unit'] not in UNITS:
             raise Refused('bad-value')
+    group = [k in g for k in ('frame', 'box', 'corners')]
+    if any(group) and not all(group):
+        raise Refused('bad-shape')
+    if all(group):
+        box, corners = g['box'], g['corners']
+        if g['frame'] not in FRAMES or not isinstance(box, list) or len(box) != 4 or not isinstance(corners, list) or len(corners) != 4:
+            raise Refused('bad-value')
+        for v in box:
+            _number(v, -MAX_COORD, MAX_COORD)
+        if not (box[2] - box[0] >= 1 and box[3] - box[1] >= 1):
+            raise Refused('bad-value')
+        for p in corners:
+            if not isinstance(p, list) or len(p) != 2:
+                raise Refused('bad-value')
+            _number(p[0], -180, 180)
+            _number(p[1], -90, 90)
     return g
+
+
+def drawable(e):
+    """A page that « Superposer » may draw: current, calibrated, with the frame of its calage (lot 3; the verb of the image and AeroDB's reader apply the same test)."""
+    g = e.get('georef')
+    return e.get('state') == 'current' and isinstance(g, dict) and 'corners' in g
 
 
 def check_genres(g):
@@ -163,7 +195,9 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway',))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes'))
+    if 'bytes' in e:
+        _int(e['bytes'], 1, MAX_ORIGINAL)       # the size of the original on the disk at the build (lot 3: the bound of « Superposer » is known before any request)
     _text(e['sha256'], SHA, 64)
     _int(e['page'], 1, MAX_PAGE)
     _text(e['aerodrome'], ICAO, 5)
@@ -451,10 +485,12 @@ def _review_file(base, sub, icao, limit, budget):
     return _strict(_read_file(path, limit), limit, depth=16, chars=False)
 
 
-def read_review(data, counts, cancelled=None):
+def read_review(data, counts, cancelled=None, frames=None):
     """(rows, info): the pages of the author's chart-review batch. Where the author's tool settles a question the file follows it: a VALID manual calibration (same source hash, same
     detector signature, usable references) replaces the base one; a base calibration is `automatic` only when its own record says `automatic_graticule_fit`; any other base calibration
-    is refused as an unknown origin. The index carries only the boolean `baseCalibrated`: the method is read from the base file of the aerodrome."""
+    is refused as an unknown origin. The index carries only the boolean `baseCalibrated`: the method is read from the base file of the aerodrome.
+    `frames` (a dict, given by the build): filled with { (sha256, page): the author's frame of the calage } (author_frame), what the build puts in the frame of the drawn page once it knows the
+    geometry of the PDF page (SOG-0843 lot 3); the entries themselves never carry it."""
     parts = REVIEW
     base = os.path.join(os.path.realpath(data), *parts)
     index_path = os.path.join(base, 'index.json')
@@ -492,7 +528,7 @@ def read_review(data, counts, cancelled=None):
             fb = _review_file(base, 'feedback', icao, MAX_FEEDBACK, budget)
             listing = ad.get('work')
             baf = None
-            if listing is None or any(isinstance(t, dict) and t.get('baseCalibrated') for t in listing):
+            if listing is None or any(isinstance(t, dict) and t.get('baseCalibrated') for t in listing) or (frames is not None and isinstance(fb, dict) and fb.get('pages')):
                 baf = _review_file(base, 'base', icao, MAX_BASE, budget)
             if listing is None:
                 if baf is None:
@@ -517,7 +553,7 @@ def read_review(data, counts, cancelled=None):
             if tasks > MAX_ENTRIES:
                 counts.add('review', 'source-too-large')
                 return out, {**info, 'entries': len(out)}
-            e = _review_task(t, icao, rows, baf, work, counts)
+            e = _review_task(t, icao, rows, baf, work, counts, frames)
             if e is None:
                 continue
             if (e['sha256'], e['page']) in seen:
@@ -529,7 +565,7 @@ def read_review(data, counts, cancelled=None):
     return out, info
 
 
-def _review_task(t, icao, feedback, base, work, counts):
+def _review_task(t, icao, feedback, base, work, counts, frames=None):
     if not isinstance(t, dict):
         counts.add('review', 'bad-row')
         return None
@@ -550,6 +586,11 @@ def _review_task(t, icao, feedback, base, work, counts):
     manual = bool(row) and row.get('sourceSha256') == sha and row.get('detectorSignature') == t.get('detectorSignature') and _ready(work, row)
     if manual:
         georef = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}
+        if frames is not None:
+            plan = row.get('plan') or {}
+            f = _frame_record('crop', _manual_axes(plan.get('references')), plan.get('boundsPdf'), _base_page(base, kind, page, sha))
+            if f is not None:
+                frames[(sha, page)] = f
     elif t.get('baseCalibrated'):
         cal = _base_calibration(base, kind, page, sha)
         if isinstance(cal, dict) and cal.get('method') == 'automatic_graticule_fit':
@@ -557,6 +598,10 @@ def _review_task(t, icao, feedback, base, work, counts):
             r = cal.get('residualPdfPt')
             if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= MAX_RESIDUAL:
                 georef.update(residual=r, unit='pt')
+            if frames is not None:
+                f = _frame_record('media', (cal.get('longitude'), cal.get('latitude')), cal.get('boundsPdf'), _base_page(base, kind, page, sha))
+                if f is not None:
+                    frames[(sha, page)] = f
         else:
             counts.add('review', 'georef-unknown-origin')        # the page is KEPT with georef null, genre and title read; only the count says it
     return {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': genres, 'title': title, 'titleFrom': 'page',
@@ -570,17 +615,116 @@ def _ready(work, row):
         return False
 
 
-def _base_calibration(base, kind, page, sha):
+def _base_page(base, kind, page, sha):
+    """The record of a page in the author's base file of the aerodrome (vac.charts.<kind>.pages[], its source of the same sha256), or None."""
     try:
         chart = base['vac']['charts'][kind]
         if chart['source']['sha256'] != sha:
             return None
         for p in chart['pages']:
             if p.get('pdfPage') == page:
-                return p.get('calibration')
+                return p
     except (KeyError, TypeError, AttributeError):
         return None
     return None
+
+
+def _base_calibration(base, kind, page, sha):
+    p = _base_page(base, kind, page, sha)
+    return p.get('calibration') if isinstance(p, dict) else None
+
+
+# ------------------------------------------------------------------------------------------------ the frame of a calage (SOG-0843 lot 3)
+# The author's calages are two axis fits, longitude = f(x) and latitude = g(y), each [p0, v0, p1, v1] (the value v at the coordinate p), in points from the TOP-LEFT of a page of `widthPt` x `heightPt`
+# (his base file). Measured on PDFs made for the cases (K1505): `vac_auto` (automatic) reads pdfplumber, whose frame is the MediaBox after /Rotate (the CropBox is ignored); his workbench (manual) takes
+# the clicks on a picture rendered by pdfium, which is the CropBox after /Rotate, stretched to widthPt x heightPt. A viewer (pdf.js) draws the CropBox after /Rotate. The build puts both in PDF user
+# space (frame 'bl') with the geometry of the page read by the native child, so that the page drawn and its corners can never disagree. Identical when CropBox = MediaBox and /Rotate = 0.
+def _finite(v, n):
+    return isinstance(v, (list, tuple)) and len(v) == n and all(type(x) in (int, float) and math.isfinite(x) and abs(x) <= MAX_COORD for x in v)
+
+
+def _manual_axes(refs):
+    """The two axis fits of the author's workbench from his four references (chart-workbench.js transform()): longitude from the x of the first two, latitude from the y of the last two; None when
+    they do not make two fits (his own rule: 5 points apart at least, two different values)."""
+    if not isinstance(refs, list) or len(refs) != 4 or not all(isinstance(r, dict) and _finite(r.get('pdfXY'), 2) and _finite([r.get('value')], 1) for r in refs):
+        return None
+    a, b, c, d = refs
+    if abs(b['pdfXY'][0] - a['pdfXY'][0]) < 5 or abs(d['pdfXY'][1] - c['pdfXY'][1]) < 5 or a['value'] == b['value'] or c['value'] == d['value']:
+        return None
+    return [a['pdfXY'][0], a['value'], b['pdfXY'][0], b['value']], [c['pdfXY'][1], c['value'], d['pdfXY'][1], d['value']]
+
+
+def _frame_record(kind, axes, bounds, base_page):
+    """{ kind: 'media' | 'crop', lon, lat, bounds, size } — the author's frame of one calage, all finite numbers — or None."""
+    if not axes or not isinstance(base_page, dict):
+        return None
+    lon, lat = axes
+    size = [base_page.get('widthPt'), base_page.get('heightPt')]
+    if not (_finite(lon, 4) and _finite(lat, 4) and _finite(size, 2) and lon[0] != lon[2] and lat[0] != lat[2] and size[0] >= 1 and size[1] >= 1):
+        return None
+    if bounds is None:
+        bounds = [0, 0, size[0], size[1]]            # his app: the whole page when the calage names no panel (vac-app.js)
+    if not _finite(bounds, 4) or not (-1 <= bounds[0] < bounds[2] <= size[0] + 1 and -1 <= bounds[1] < bounds[3] <= size[1] + 1):
+        return None
+    return {'kind': kind, 'lon': [float(x) for x in lon], 'lat': [float(x) for x in lat], 'bounds': [float(x) for x in bounds], 'size': [float(x) for x in size]}
+
+
+def _to_user(rot, box, u, v):
+    """A point (u right, v down) from the top-left of `box` drawn after a clockwise /Rotate of `rot` degrees -> PDF user space."""
+    x0, y0, x1, y1 = box
+    return {0: (x0 + u, y1 - v), 90: (x0 + v, y0 + u), 180: (x1 - u, y0 + v), 270: (x1 - v, y1 - u)}[rot]
+
+
+def _from_user(rot, box, x, y):
+    x0, y0, x1, y1 = box
+    return {0: (x - x0, y1 - y), 90: (y - y0, x - x0), 180: (x1 - x, y - y0), 270: (y1 - y, x1 - x)}[rot]
+
+
+def author_frame(f, geometry):
+    """The frame 'bl' of an author's calage on a page of known geometry ({ media, crop, rotate }, aero_chart_native.box_of): { frame, box, corners }, or None when his page is not this page (its
+    size differs from the MediaBox after /Rotate by more than a point) or a fit cannot be read."""
+    rot, media = geometry['rotate'], geometry['media']
+    box = geometry['crop'] if f['kind'] == 'crop' else media
+    turn = rot in (90, 270)
+
+    def dims(b):
+        w, h = b[2] - b[0], b[3] - b[1]
+        return (h, w) if turn else (w, h)
+    mw, mh = dims(media)
+    sw, sh = f['size']
+    if abs(sw - mw) > 1 or abs(sh - mh) > 1:
+        return None
+    bw, bh = dims(box)
+    kx, ky = (bw / sw, bh / sh) if f['kind'] == 'crop' else (1.0, 1.0)
+
+    def value(fit, p):
+        p0, v0, p1, v1 = fit
+        return v0 + (p - p0) * (v1 - v0) / (p1 - p0)
+    u0, v0, u1, v1 = f['bounds']
+    pts = [_to_user(rot, box, u * kx, v * ky) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+    x0, y0, x1, y1 = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+    corners = []
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        u, v = _from_user(rot, box, x, y)
+        corners.append([round(value(f['lon'], u / kx), 8), round(value(f['lat'], v / ky), 8)])
+    return {'frame': 'bl', 'box': [round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)], 'corners': corners}
+
+
+def framed(rows, frames, geometry):
+    """The author's rows with the frame of their calage where the geometry of the page is known; a frame that cannot be made, or that the file would refuse, leaves the calage without it (the page
+    is kept, calibrated, and is not drawn)."""
+    for e in rows:
+        key = (e['sha256'], e['page'])
+        f, g = frames.get(key), geometry.get(key)
+        if e['georef'] is None or f is None or g is None:
+            continue
+        try:
+            frame = author_frame(f, g)
+            if frame is not None:
+                e['georef'] = check_georef({**e['georef'], **frame})
+        except (Refused, ZeroDivisionError, KeyError, TypeError, ValueError):
+            pass
+    return rows
 
 
 # ------------------------------------------------------------------------------------------------ merging, the stale pages, the cut
@@ -707,13 +851,15 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     data = os.path.realpath(data)
     counts = Counts()
     manifest = read_manifest(data)
+    frames, geometry = {}, {}
     try:
-        review, rinfo = read_review(data, counts, cancelled)
+        review, rinfo = read_review(data, counts, cancelled, frames)
         if reader is not None and native is None and pages_of is None:
             first, _info = read_catalogue(data, Counts(), None)
             got = reader(original_paths(data, {e['sha256'] for e in first + review}, manifest), cancelled) or {}
             native, pages = got.get('native'), got.get('pages') or {}
             pages_of = pages.get
+            geometry = got.get('geometry') or {}
             for source, code, n in got.get('counts', ()):
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
@@ -725,7 +871,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         return {'ok': False, 'reason': 'unsafe-folder'}
     pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
     previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
-    derived = merge(catalogue, review, native, counts)
+    derived = merge(catalogue, framed(review, frames, geometry), native, counts)
     review_sources = os.path.join(data, *REVIEW, 'sources')
     catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
 
@@ -740,6 +886,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     pinfo['kept_stale'] = len(old)
     pages = current + old
     pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    sized(data, pages, manifest)
     if not pages:
         try:
             if os.path.isfile(os.path.join(folder, NAME)):
@@ -789,6 +936,19 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     georef['none'] = sum(1 for e in pages if e['georef'] is None)
     return {'ok': True, 'present': True, 'built': doc['built'], 'entries': len(pages), 'stale': len(old), 'genres': genres, 'georef': georef,
             'refused': counts.listing(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
+
+
+def sized(data, pages, manifest=None):
+    """`bytes` of every page whose original is on the disk (the author's retained copy, else the catalogue's file): its size at the build, so that « Superposer » knows its bound before any
+    request (SOG-0843 lot 3); no `bytes` without an original. lstat only: nothing is opened."""
+    paths = original_paths(data, {e['sha256'] for e in pages}, manifest)
+    for e in pages:
+        st = _lstat_file(paths[e['sha256']], MAX_ORIGINAL) if e['sha256'] in paths else None
+        if st is not None and st.st_size >= 1:
+            e['bytes'] = st.st_size
+        else:
+            e.pop('bytes', None)
+    return pages
 
 
 def _catalogue_path(root, rel):
