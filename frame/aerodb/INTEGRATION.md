@@ -263,6 +263,7 @@ Nothing is kept between two calls and nothing is written; no image and no URL ar
 `frame: 'bl'`, `box` `[x0, y0, x1, y1]` (points, PDF user space) and `corners`, the `[longitude, latitude]` of (x0, y0), (x1, y0), (x1, y1), (x0, y1); `bytes` is the
 size of its original. To lay the page over: draw it with pdf.js, put `box` on the canvas with `viewport.convertToViewportPoint` (rotation and crop box
 included) and place that part of the canvas on the map by its four corners. `overlay` is `null` when the one calibrated page lacks its frame or its size.
+The original of that page: `GET /__setup/chart-original?sha256=<sha256>&page=<page>` with the header `X-SOG-Setup: 1`, from the page of the workstation (cases K1509, K1510): `application/pdf` bytes, or `{ error }` with a closed code (`busy` is « not now »: try again later, never « unreadable »). Give the ArrayBuffer to `getDocument({ data })`, never a URL; keep no copy (no service worker cache, no IndexedDB).
 `by` says why a page is linked (`pdf`: the record names the PDF by its sha256; `name`: its printed name is read whole in the title); both are listed,
 never chosen. Cases K1500 to K1503.
 

@@ -13,7 +13,9 @@ follow the author's workbench, `tools/report-vfr/chart_work.py` (loaded by path,
 Nothing here reads a PDF: the native calage and the page counts come in through arguments, or through `reader` (the verb wires `tools/aero_chart_native.py`, which goes through `pdf_guard`).
 No link with a procedure is kept in the file: AeroDB's reader computes it when it reads, with its own records.
 """
+import contextlib
 import datetime
+import hashlib
 import importlib.util
 import json
 import math
@@ -951,10 +953,18 @@ def sized(data, pages, manifest=None):
     return pages
 
 
-def _catalogue_path(root, rel):
-    """A catalogue original: the relative path of the manifest resolved UNDER the catalogue folder, each component of a closed form, no link on the way, existence is enough. The path, or None."""
+def _catalogue_parts(rel):
+    """The components of a relative path of the catalogue manifest (untrusted data), each of a closed form (no '..', no drive, no separator of its own), or None."""
     parts = rel.replace('\\', '/').split('/')
     if not 1 <= len(parts) <= 12 or any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,120}', p) for p in parts):
+        return None
+    return parts
+
+
+def _catalogue_path(root, rel):
+    """A catalogue original: the relative path of the manifest resolved UNDER the catalogue folder, each component of a closed form, no link on the way, existence is enough. The path, or None."""
+    parts = _catalogue_parts(rel)
+    if parts is None:
         return None
     cur = root
     for p in parts[:-1]:
@@ -985,6 +995,109 @@ def original_paths(data, shas, manifest=None):
         if path is not None:
             out[sha] = path
     return out
+
+
+# ------------------------------------------------------------------------------------------------ the original of one drawable page (SOG-0843 lot 3: the launcher's GET route; writes nothing)
+ORIGINAL_CODES = {'bad-sha': 400, 'bad-page': 400, 'unknown': 404, 'not-calibrated': 404, 'not-on-disk': 404, 'linked': 403, 'too-large': 413, 'not-pdf': 415, 'hash-mismatch': 409, 'busy': 503}
+PAGE_ARG = re.compile(r'[1-9][0-9]{0,3}')
+_ORIGINALS = threading.BoundedSemaphore(2)      # two originals read at a time at most, taken without waiting (else « busy »: not now, never a failure)
+
+
+def _plain_file(data, parts):
+    """The lstat of data/<parts> when EVERY link of the chain from data/ is a real folder and the last a regular file with one name (no link, junction or reparse point, nlink 1) of at most
+    32 MB; else a closed code: 'linked', 'too-large' or 'not-on-disk'."""
+    cur, st = os.path.realpath(data), None
+    for i, p in enumerate(parts):
+        cur = os.path.join(cur, p)
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            return 'not-on-disk'
+        if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE:
+            return 'linked'
+        if not (stat.S_ISDIR(st.st_mode) if i < len(parts) - 1 else stat.S_ISREG(st.st_mode)):
+            return 'not-on-disk'
+    if st.st_nlink > 1:
+        return 'linked'
+    return 'too-large' if st.st_size > MAX_ORIGINAL else st
+
+
+def _original_bytes(data, sha, size):
+    """(None, bytes) from the first of the two places that holds the original — the author's retained copy chart-review/sources/<sha256>.pdf (built from the hash), then the file the
+    catalogue manifest lists under that hash (confined under aip-replay/) — or (code, None). The bytes are read ONCE (at most 32 MB + 1), and they are what is hashed and what is served: a file
+    swapped between the lstat and the read can only give bytes that hash to the indexed sha256."""
+    parts = REVIEW + ('sources', sha + '.pdf')
+    st = _plain_file(data, parts)
+    if st == 'not-on-disk':
+        rel = read_manifest(data).get(sha)
+        rel = _catalogue_parts(rel) if isinstance(rel, str) else None
+        if rel is None:
+            return 'not-on-disk', None
+        parts = CATALOGUE_ROOT + tuple(rel)
+        st = _plain_file(data, parts)
+    if isinstance(st, str):
+        return st, None
+    try:
+        buf = _read_file(os.path.join(os.path.realpath(data), *parts), MAX_ORIGINAL)
+    except OSError:
+        return 'not-on-disk', None
+    if len(buf) > MAX_ORIGINAL:
+        return 'too-large', None
+    if not buf.startswith(b'%PDF-'):
+        return 'not-pdf', None
+    if len(buf) != size or hashlib.sha256(buf).hexdigest() != sha:
+        return 'hash-mismatch', None
+    return None, buf
+
+
+@contextlib.contextmanager
+def original_read(data, sha, page):
+    """`with original_read(data, sha, page) as (code, body):` the original of ONE drawable page, for « Superposer »: (None, bytes) or (code, None), the code from ORIGINAL_CODES. The key
+    { sha256, page } is looked up in the file of pages (never a path or a name from the request); only a current page with the frame of its calage and the size of its original is served, and
+    only when the bytes read have that size and that hash. The lock of the file is released before the original is read; the token of the two originals is held until the block ends (the
+    answer written: a slow client keeps its bytes inside the bound); the server never parses the PDF."""
+    code, size = _drawable_original(data, sha, page)
+    if code:
+        yield code, None
+        return
+    if not _ORIGINALS.acquire(blocking=False):
+        yield 'busy', None
+        return
+    try:
+        yield _original_bytes(data, sha, size)
+    finally:
+        _ORIGINALS.release()
+
+
+def original(data, sha, page):
+    """The same as `original_read`, the token released when it returns: (None, bytes) or (code, None)."""
+    with original_read(data, sha, page) as got:
+        return got
+
+
+def _drawable_original(data, sha, page):
+    """(None, the size of its original) for a drawable page of the file, else (code, None); the lock of the file is taken and released here."""
+    if type(sha) is not str or not SHA.fullmatch(sha):
+        return 'bad-sha', None
+    if type(page) is str and PAGE_ARG.fullmatch(page):
+        page = int(page)
+    if type(page) is not int or not 1 <= page <= MAX_PAGE:
+        return 'bad-page', None
+    try:
+        doc, _st = _load(data)
+    except Refused as r:
+        return ('busy' if r.code == 'busy' else 'unknown'), None
+    except (OSError, Cancelled):
+        return 'unknown', None
+    rows = [e for e in (doc or {}).get('pages', []) if e['sha256'] == sha]
+    entry = next((e for e in rows if e['page'] == page), None)
+    if entry is None:
+        return ('bad-page' if rows else 'unknown'), None
+    if not drawable(entry):
+        return 'not-calibrated', None
+    if 'bytes' not in entry:
+        return 'not-on-disk', None
+    return None, entry['bytes']
 
 
 # ------------------------------------------------------------------------------------------------ the reader (writes nothing)
