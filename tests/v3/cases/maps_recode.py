@@ -13574,7 +13574,7 @@ _PIX_JS = """([x, y]) => { const S = window.__mp.S, c = S.canvas, r = c.getBound
 
 
 @case('D379', 'A pelican site on the target of a fire mission is drawn UNDER the mission objects: the round of the target stays on top of the drop', 'D',
-      tags=('maps',), designs=('standard',), screens=False,
+      tags=('maps',), designs=('standard',),
       rule="the ergonomist, 8 Dec 2026, on the capture of D378 (an invented site over « Cible »): the object of the mission comes in front of a supplementary layer; no avoidance mechanism made for it, the drawing order only (one line). Red before: the drop was painted after the mission, over the round of the target. The file is INVENTED.")
 def d379(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
