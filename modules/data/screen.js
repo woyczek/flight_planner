@@ -302,6 +302,7 @@ export const STYLE = `
 [data-module="data"] .d-cellnote b{font-size:.7rem;font-weight:400;letter-spacing:.03em;text-transform:uppercase;color:var(--sog-muted)}
 [data-module="data"] .d-why{margin:4px 0 6px;font-size:.85rem;overflow-wrap:anywhere}
 [data-module="data"] .d-why b{display:block;font-size:.7rem;font-weight:400;letter-spacing:.03em;text-transform:uppercase;color:var(--sog-muted)}
+[data-module="data"] details[data-target]{outline:2px solid var(--sog-accent);outline-offset:2px}
 `;
 /** Les opérations que le lanceur connaît (GET regen/verbs), lues une fois au montage : M.knownVerbs de sa réponse ; sans lanceur, sans réponse, sur
  *  un 404 ou un refus : celles d'un lanceur ancien (base/fetch, base/build, base/purge). Ne lève jamais. */

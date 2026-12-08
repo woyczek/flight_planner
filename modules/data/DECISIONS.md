@@ -1080,3 +1080,17 @@ above the button, a notification per PDF).
 - **What.** One row in the Procédures group, « Plans d'eau hydravions (BASULM) », with the words of the ergonomist (BACKLOG SOG-0846, 8 Dec 2026) in four languages; the reader is AeroDB's job `basulm/import` (frame/aerodb/INTEGRATION.md).
 - **One gesture.** « Lire l'export » chains the plan and the take, as the user asked (« la page enchaîne »): no question in between, since the plan only shows one file and the take refuses any other.
 - **Only with the verb.** The row is drawn only where the launcher knows `basulm/import`: an older launcher, or no launcher, shows nothing (no grey row to explain).
+
+## 9 December 2026 — the EAD line and the RAD link (cases L253, L35; the user's report of 8 Dec)
+
+- **The report.** A fresh install with its launcher: the route computation was refused, its link led to Données, and the user started the procedures' download and build
+  (France and the United States, from the panel's small map): « RAD était en dessous, j'ai mal vu » ; and the panel said « États lus par EAD Basic… » though neither State
+  goes through EAD (« ça devrait être pris dans l'eaip »).
+- **The EAD line.** It was written under the procedures panel whatever was ticked. Now only when a ticked State is read through EAD Basic (reason `ead` in
+  coverageByState(): `M.eadPicked`), with the same sentence and the names of those States; else no line. The panel offers LF and K only (BULK_STATES): today the line is
+  not written; it stays ready for a bulk State that coverageByState() would say read by EAD. The error of a result (`itemError['ead-per-aerodrome']`) keeps its sentence.
+- **The RAD link.** The address already opened the group and the row and scrolled to it once, after the first drawing. Every later drawing (the launcher's readings at the
+  opening) keeps the scroll (`keepScroll`), so what it adds above pushes the row down — and the procedures panel, just above the row, takes its place on screen. The row is now
+  brought back after each change of the screen's size (a ResizeObserver on the screen, at the next frame, after keepScroll's own frames) until the first gesture (wheel, touch,
+  mouse, key) or the unmount; it carries `data-target`, the outline of the roadmap's link target (`.f-rm-item[data-target]`), no new mark. L35 grows the screen by 1500 px
+  through keepScroll (a bare insertion would be held by the browser's scroll anchoring, which a real redraw defeats), then checks that a gesture gives the scroll back.

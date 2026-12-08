@@ -2656,12 +2656,12 @@ export const TX = {
     'Veröffentlichen der Datenblätter unterbrochen (der Starter wurde beendet)',
     'Publicación de las fichas interrumpida (el lanzador se detuvo)'
   ],
-  // les États lus par EAD Basic ne se lisent jamais en bloc (EAD_BASIC.md § 1) : la phrase sous le panneau des procédures, et celle d'un résultat qui porte encore
-  // l'erreur ead-per-aerodrome
-  eadNote: ['États lus par EAD Basic : un terrain à la fois, par « Relire » dans Carburant ou sur la Carte',
-    'States read through EAD Basic: one aerodrome at a time, with “Read again” in Fuel or on the Map',
-    'Über EAD Basic gelesene Staaten: ein Flugplatz nach dem anderen, mit „Erneut lesen“ in Treibstoff oder auf der Karte',
-    'Estados leídos por EAD Basic: un aeródromo a la vez, con «Volver a leer» en Combustible o en el Mapa'
+  // les États lus par EAD Basic ne se lisent jamais en bloc (EAD_BASIC.md § 1) : la phrase sous le panneau des procédures quand un État coché l'est ({s} : leurs noms) ;
+  // celle d'un résultat qui porte encore l'erreur ead-per-aerodrome est itemError['ead-per-aerodrome']
+  eadNote: ['États lus par EAD Basic ({s}) : un terrain à la fois, par « Relire » dans Carburant ou sur la Carte',
+    'States read through EAD Basic ({s}): one aerodrome at a time, with “Read again” in Fuel or on the Map',
+    'Über EAD Basic gelesene Staaten ({s}): ein Flugplatz nach dem anderen, mit „Erneut lesen“ in Treibstoff oder auf der Karte',
+    'Estados leídos por EAD Basic ({s}): un aeródromo a la vez, con «Volver a leer» en Combustible o en el Mapa'
   ],
   // les codes d’erreur d’un élément que le lanceur donne aux jeux autres que la base (les autres s’écrivent tels quels)
   itemError: {
