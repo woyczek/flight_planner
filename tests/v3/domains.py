@@ -302,6 +302,7 @@ RULES = [
     ('tools/route_engine/directions.py', ['K717', 'K718', 'K687', 'K724', 'I'], 'Validation of the direction metadata of a segment (the engine does not read it yet)'),
     ('docs/**', ['I'], 'documents only'),
     ('**/*.md', ['I'], 'documents only'),
+    ('frame/help/recette.js', HELP + ['A147', 'A148', 'A153', 'A154', 'A445', 'A446'], 'the Recette screen: an answer is written by the launcher, or a notification says it is not'),
     ('frame/help/**', HELP, 'manuals of the frame'),
     ('apps/aide/**', HELP, 'online help bundle'),
     ('modules/*/help/**', HELP, 'manuals of a module'),

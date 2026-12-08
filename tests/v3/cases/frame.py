@@ -8069,6 +8069,81 @@ def a148(c):
     c.check_errors()
 
 
+@case('A445', 'An answer of « À trancher » given on a device without a launcher (the phone, GitHub Pages) is SAID by a notification, each time: « kept on this device only: without a launcher it is not sent » — never a silent refusal (the user, 8 Dec: « le lanceur local ne peut pas écrire les réponses »)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Recette (8 Dec 2026, the relay; screen requirement of the ergonomist: an answer that is not written says so by a notification): without a launcher, recette/decision is never called and the answer stays in device/recette.json; frame/help/recette.js notified only `if (!quiet && launcher())`, so the gesture said nothing (a banner in the tab, « no launcher answers on this workstation », wrong on a phone). Now every gesture whose answer is not written notifies, with or without a launcher, and the send chain never stays rejected (a second answer is said too); red before: no notification')
+def a445(c):
+    lang = c.lang
+    HERE = {'fr': 'Réponse gardée sur cet appareil seulement : sans lanceur, elle n’est pas envoyée. Répondez depuis le poste qui a le lanceur.',
+            'en': 'Answer kept on this device only: without a launcher it is not sent. Answer from the workstation that runs the launcher.',
+            'de': 'Antwort nur auf diesem Gerät behalten: Ohne Starter wird sie nicht gesendet. Antworten Sie vom Arbeitsplatz mit dem Starter.',
+            'es': 'Respuesta guardada solo en este dispositivo: sin lanzador no se envía. Responda desde el puesto que tiene el lanzador.'}
+    OLD = {'fr': 'Non envoyé : aucun lanceur ne répond sur ce poste.', 'en': 'Not sent: no launcher answers on this workstation.',
+           'de': 'Nicht gesendet: Auf diesem Arbeitsplatz antwortet kein Starter.', 'es': 'No enviado: ningún lanzador responde en este puesto.'}
+    here = norm(HERE[lang])
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    c.open('recette', docs=LEVEL3)                                    # the bench serves no launcher: the phone's case
+    c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards')
+    said = lambda: sum(1 for x in c.note_log() if norm(x) == here)
+    c.page.check('[data-q=Q-0001] input[value="0"]')
+    c.tap('[data-dok=Q-0001]')
+    c.until("!!document.querySelector('[data-q=Q-0001] [data-unsent]')", what='the card says it is not sent')
+    for _ in range(40):
+        if said():
+            break
+        c.wait(100)
+    c.eq(said(), 1, 'the gesture is said by a notification: kept on this device only, not sent without a launcher', what='note')
+    banner = norm(c.text('[data-dbanner]'))
+    c.ok(here in banner and norm(OLD[lang]) not in banner, banner, 'the head of the tab says the same, not « no launcher answers on this workstation »')
+    c.page.check('[data-q=Q-0002] input[value="1"]')
+    c.tap('[data-dok=Q-0002]')
+    c.until("document.querySelectorAll('[data-unsent]').length === 2", what='two kept')
+    for _ in range(40):
+        if said() >= 2:
+            break
+        c.wait(100)
+    c.eq(said(), 2, 'a second answer is said too: the send chain did not stay stuck', what='second note')
+    kept = c.doc('device/recette.json') or {}
+    c.eq(sorted((kept.get('dpending') or {}).keys()), ['Q-0001', 'Q-0002'], 'both answers are kept on the device', what='dpending')
+    c.check_errors()
+
+@case('A446', 'An answer of « À trancher » on a computer whose launcher answers but has no folder organisation/ (any computer other than the one of the sessions: the folder is outside git) says WHY by a notification and at the head of the tab: « No “organisation” folder on this computer: the answers stay on this device » (the user, 8 Dec, two photos: « 1 answer kept on this device, not sent yet », no reason)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Recette (8 Dec 2026, the relay; the ergonomist read it on two photos of the user: a Mac, Chrome, 127.0.0.1:8000, launcher up to date, « To decide (0) » and « 1 answer kept on this device, not sent yet. »): recette/decision answers { ok: false, reason: no-organisation } to the read, the screen never sends; the job ended « done », so the reason was dropped (dwhy empty) and the gesture said only « the launcher could not write the answers »; now the reason of the launcher is kept as for the verdicts and said in the words of the verdicts (« answers » for « verdicts »); red before: the note and the banner do not name the folder')
+def a446(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    NOORG = {'fr': 'Pas de dossier « organisation » sur ce poste : les réponses restent sur cet appareil.', 'en': 'No “organisation” folder on this computer: the answers stay on this device.',
+             'de': 'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten bleiben auf diesem Gerät.', 'es': 'No hay carpeta «organisation» en este equipo: las respuestas se quedan en este dispositivo.'}
+    noorg = norm(NOORG[lang])
+    fx = _dq_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)                                   # NO organisation/: the clone of another computer
+        st = _prio_launcher(c, root, verb=('recette', 'decision'))
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs')
+        c.tap('[data-tab=decisions]')
+        c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards')
+        c.page.check('[data-q=Q-0001] input[value="0"]')
+        c.tap('[data-dok=Q-0001]')
+        c.until("!!document.querySelector('[data-q=Q-0001] [data-unsent]')", what='the card says it is not sent')
+        said = lambda: [norm(x) for x in c.note_log() if norm(x) == noorg]
+        for _ in range(40):
+            if said():
+                break
+            c.wait(100)
+        c.eq(len(said()), 1, 'the gesture is said with its reason: no folder organisation on this computer', what='note')
+        banner = norm(c.text('[data-dbanner]'))
+        c.ok(noorg in banner, banner, 'the head of the tab gives the same reason')
+        c.eq([p.get('args', {}).get('action') for p in st['posts'] if p.get('verb') == 'decision'].count('set'), 0, 'nothing was asked to write without having read', what='no set')
+        c.eq((root / 'organisation').exists(), False, 'and no folder was made', what='no folder')
+    c.check_errors()
+
 @case('A153', 'The answers already written are never lost: with a read that failed, the screen sends nothing (« not sent ») instead of replacing the file with its own answers; at the launcher’s return it reads, then sends; a drop takes only the entry taken back (SOG-0241, 11 Nov)', 'A',
       designs=('standard',), screens=True, night=False,
       rule='SOG-0241 (the user’s 14 answers of the morning, written at 09:11, were gone from organisation/DECISIONS_REPONSES.json after his 7 answers of noon): the file is completed, never replaced; the screen never writes without having read the file (a read that failed is redone, and if it fails again the answer stays on the device « not sent »), and recette/decision merges by identifier on the launcher side')
