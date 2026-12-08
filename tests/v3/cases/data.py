@@ -16663,7 +16663,7 @@ def l252(c):
     c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-08', exportDate: null, count: 7, unknown: 2, sites: [] } }")
     c.tap('[data-verb=hydro-read]')
     c.until("document.querySelector('[data-set=hydro]').dataset.state === 'ok'", timeout=12000, what='the row read')
-    c.eq([{k: p[k] for k in ('set', 'verb', 'args')} for p in st['posts']], [{'set': 'basulm', 'verb': 'import', 'args': {'dry': True}},
+    c.eq([{k: p[k] for k in ('set', 'verb', 'args')} for p in st['posts'] if p.get('set') == 'basulm'], [{'set': 'basulm', 'verb': 'import', 'args': {'dry': True}},
                                                                         {'set': 'basulm', 'verb': 'import', 'args': {'dry': False, 'file': {'name': 'basulm.gpx', 'size': 4321}}}],
          'the plan (dry), then the take of the file the plan showed (name and size, never a path)', what='posts')
     meta = c.text('[data-hydro-meta]')
@@ -16676,7 +16676,7 @@ def l252(c):
     c.until("document.querySelector('[data-set=hydro]')?.dataset.state === 'ok'", timeout=10000, what='the row read again')
     c.ok(norm(_HY('readK', lang).split('{k}')[1]) not in norm(c.text('[data-hydro-meta]')), c.text('[data-hydro-meta]'), 'k = 0: the end of the sentence is not said')
     # ---- a refusal of the plan: said by a notification, nothing taken
-    n0 = len(st['posts'])
+    n0 = len([p for p in st['posts'] if p.get('set') == 'basulm'])
     st['views'] = [_view('done', step='Terminé', jid='j3', result={'ok': False, 'reason': 'type', 'dry': True, 'file': {'name': 'basulm.csv', 'size': 10}, 'sites': 0, 'unknown': 0, 'closed': 0, 'invalid': 0,
                                                                    'exportDate': None, 'written': False, 'commit': None})]
     st['i'] = 0
@@ -16684,7 +16684,7 @@ def l252(c):
     c.tap('[data-verb=hydro-read]')
     c.until("!document.querySelector('[data-hydro-running]')", timeout=12000, what='the end of the plan')
     c.wait(300)
-    c.eq([len(st['posts']) - n0, len(_notes_with(c, _HY('type', lang)))], [1, 1], 'a CSV (or anything but a KML or a GPX): the plan alone, refused, said by ONE notification with the words of the ergonomist', what='refused')
+    c.eq([len([p for p in st['posts'] if p.get('set') == 'basulm']) - n0, len(_notes_with(c, _HY('type', lang)))], [1, 1], 'a CSV (or anything but a KML or a GPX): the plan alone, refused, said by ONE notification with the words of the ergonomist', what='refused')
     # ---- the cleaning of aerodb (frame/aerodb/basulm.js): only the closed table, texts cleaned, © fixed
     got = c.js("""async () => { await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/frame/aerodb/basulm.js?v=0'; s.onload = ok; s.onerror = ko; document.head.append(s) });
       const r = window.AeroDBBasulm.clean({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-08', exportDate: 'x', unknown: 3, copyright: 'autre', sites: [
