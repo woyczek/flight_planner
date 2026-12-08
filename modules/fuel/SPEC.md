@@ -635,6 +635,8 @@ before the start, in step 5 after (F11).
   de la route (n) »: each route point (between departure and arrival) that carries the name of a VOR / DME / TACAN of the base within
   1.5 NM (`aerodb.navaids`), in the order of the flight, with its kind, frequency and leg (« LFRS → NEPIX »); nothing invented: without
   any, « Aucune aide radio en base pour ce vol. ». F140.
+  The route aids are read by the component shared with the Map, `aids.js` (SOG-0843 L1: `aidOf`, `routeAids`; the Map adds `nearestOf` and `approachIls`): the same kinds, frequency and 1.5 NM, one place for both screens.
+- **`#fuel?focus=direct`** (SOG-0843 L1, « Direct vers… » of the Map's flight panel; case D376): on a started flight, step 5 Departure, the card of the direct (SOG-0088) shown, scrolled to and its field focused, empty — the pilot names the point; on a flight not started, nothing (the Map shows the link only in flight). `#fuel?direct=<ID>` is unchanged.
 
 - **Summary**: one page — aircraft, departure and arrival named in full (`LFRS` and its name, before and after the start), normalised
   route, level and steps, wind and source, block fuel; the planned times name the first and last point when they are those aerodromes

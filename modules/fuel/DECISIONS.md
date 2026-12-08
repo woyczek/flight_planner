@@ -3007,3 +3007,11 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   durée et vitesse de croisière (pas encore de route) »; a route without a quote (an aircraft without a known fuel flow): « durée et
   vitesse de croisière (pas de devis) », the word the screen already says (« Aucun débit connu : pas de devis. »). module.js stays under its ceiling (I65): the link, its lists and lines live in fpl_ivao.js and fpl_vatsim.js; on train 3 (with the weather of f85095c04), the flight's plan message (fplPlaces, fplOf) moved to fpl.js (`ofFlight`, pure, its inputs given), no change of behaviour. New
   words in French only, debt of SOG-0680.
+
+## 8 December 2026 — the radio aids in one component with the Map; `#fuel?focus=direct` (SOG-0843 L1; case D376)
+
+- The ergonomist, 7 Dec: « Aides radio » is « le bloc de l'étape Départ (SOG-0200), UN composant partagé ». The reading of the route aids moves from `module.js` to
+  `aids.js` (`AID_KINDS`, `aidOf`, `routeAids`), unchanged: same kinds, frequency, name within 1.5 NM, legs; the texts stay in `module.js` (`aidsLeg`). One small difference: an
+  ident longer than five signs is now left out instead of cut (a navaid ident has at most four). module.js: 11 114 → 11 119 lines (ceiling 11 142, I65).
+- « Direct vers… » of the Map opens THIS panel (no second engine): `focus=direct` joins the keys of the address (`ctx.consume`), and `directAsked({ open: true })` shows step 5,
+  draws the card (`directDraw`) and focuses its empty field after the drawing of the mount (a focus given before it was lost: the card was still hidden).

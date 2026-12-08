@@ -1003,6 +1003,21 @@ export const TX = {
   followDescending: ['en descente', 'descending', 'im Sinkflug', 'en descenso'],
   followPlanned: ['Prévu au point', 'Planned at the point', 'Geplant am Punkt', 'Previsto en el punto'],
   followSafety: ['Sécurité', 'Safety', 'Sicherheit', 'Seguridad'],
+  // SOG-0843 L1 (la maquette validée) : « Direct vers… » (le libellé du champ du direct de Carburant) et « Aides radio » (le titre du bloc de Carburant) ; « Aucune aide… » : sa phrase
+  followDirect: ['Direct vers…', 'Direct to…', 'Direkt zu…', 'Directo a…'],
+  followAids: ['Aides radio', 'Radio aids', 'Funknavigationshilfen', 'Radioayudas'],
+  followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',
+    'Las más cercanas a su posición.'
+  ],
+  followAidsNext: ['Les plus proches du prochain point.', 'The nearest to the next point.', 'Die nächsten zum nächsten Punkt.',
+    'Las más cercanas al próximo punto.'
+  ],
+  followAidsTap: ['Touchez une ligne pour la voir sur la carte.', 'Tap a line to see it on the map.',
+    'Tippen Sie auf eine Zeile, um sie auf der Karte zu sehen.', 'Toque una línea para verla en el mapa.'
+  ],
+  followAidsNone: ['Aucune aide radio en base pour ce vol.', 'No radio aid in the base for this flight.',
+    'Keine Funknavigationshilfe in der Basis für diesen Flug.', 'Ninguna radioayuda en la base para este vuelo.'
+  ],
   // SOG-0756 : pourquoi le suivi d'un vol démarré n'a rien à dire (jamais une disparition muette) ; {r} : la raison
   followWhy: ['Suivi du vol indisponible : {r}.', 'Flight follow-up unavailable: {r}.', 'Flugverfolgung nicht verfügbar: {r}.',
     'Seguimiento del vuelo no disponible: {r}.'

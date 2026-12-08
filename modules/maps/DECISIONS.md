@@ -3793,3 +3793,19 @@ Case D366 (1280; invented):
   les tailles de coches »). `flex:none` on the box leaves the media query of the finger and narrow screens (which keeps its 24 px
   size): a box beside words on two lines no longer shrinks. The « transit » view of the mission maps is untouched. Case D375
   (red before at 1280: more than one size).
+
+## 8 December 2026 — « Direct vers… » and « Aides radio » in the follow-up (SOG-0843 L1; case D376)
+
+- The user, 7 Dec: « on doit pouvoir trouver la zone « direct vers » et les aides radio à proximité » ; « un survol fait apparaître le point associé en surlignance sur la
+  carte ». The mock-up `maquette/vol_en_cours.html` was validated on 8 Dec (« Oui pour toute la maquette »); it is the visual contract of the code.
+- **Three reuses, no block invented** (the ergonomist, 7 Dec). « Direct vers… » opens the panel of Fuel (SOG-0088) by `#fuel?focus=direct`: the Map never computes a direct.
+  « Aides radio » is ONE component with Fuel, `modules/fuel/aids.js` (as `mission_chip.js`): what an aid is (kind, frequency, position), the route aids, the nearest ones, the ILS
+  of the chosen approach. The evidence on the map is the one that already links a list to the map, `S.hlPoint` (SOG-0321).
+- **The nearest aids are read rarely and sorted often**: `aidsAround` asks aerodb for the aids within 115 NM of the place rounded to a tenth of a degree (a new read every 6 NM
+  or so, and when the approach or the base changes); `nearestOf` keeps the five within 100 NM, from the position of the moment, at each drawing (every 15 s).
+- **The ILS of the Map** is read without the procedures' card of Fuel: the type and runway of the chosen approach (`arincApp` of the record of `S.procs.app`, or the title and
+  runway of the chart chosen), then `aerodb.navaidsOf(arrival)` for that runway. Nothing in the base for that runway: no ILS line, nothing invented.
+- **The bearing is true**, as the heading « → 123° » of the same panel; a magnetic bearing needs a declination model the suite does not have (to be decided if wanted).
+- **Mouse and finger**: the hover acts only for a mouse (`pointerType`), a touched aid stays until the second touch (the hover does not move it); after the second click the
+  mouse still on the row lights it again, as any hover. The amber of the row and of the ring is the mock-up's (#e8a100); the route point keeps its accent ring.
+- Kept for L2: « Cartes du vol » between the two groups, and the 844 × 390 criterion (the column on the right) in this SPEC with its case.

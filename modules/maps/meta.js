@@ -47,6 +47,7 @@ export const meta = {
     '../../frame/lib/hit_target.js?v=0', // (a1) : importé par choose.js (cible commune du doigt)
     '../../frame/lib/untrusted.js?v=0', '../../frame/lib/altn_sign.js?v=0', '../../frame/lib/theme.js?v=0',
     '../fuel/mission_chip.js?v=0', // SOG-0617 : la puce « Mission <ID> » de la ligne d'en-tête, celle de Carburant
+    '../fuel/aids.js?v=0', // SOG-0843 L1 : « Aides radio » du suivi, le composant de Carburant
     '../../frame/lib/precision.js?v=0', // SOG-0516 : importé par missions/drawers.js
     '../../frame/lib/mission.js?v=0', '../../frame/lib/mission_events.js?v=0',
     'weather.js?v=0', 'wx_run.js?v=0',
