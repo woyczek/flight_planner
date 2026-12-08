@@ -1,0 +1,266 @@
+"""The SIA eAIP package (France) the user left in a folder the launcher knows (Downloads, data/local/upload/: ctx['downloads'], never a path from the page), taken into the workstation's cycle cache
+(data/local/eaip/<cycle>/) so that the procedure readers ask nothing on the network (frame/aerodb/DECISIONS.md, 9 Dec 2026: a local source comes before the network).
+
+Recognised by its FORM, as the Portugal eAIP is (aero_fetch.eaip_candidates): an extracted folder or a zip holding `…/AIRAC-<YYYY-MM-DD>/html/eAIP/FR-menu-fr-FR.html` at most three folders deep. The cycle is the
+date of that AIRAC folder; the package taken is the most recent one that is not later than the cycle in force (never a future cycle). An ISO image is not read.
+What is copied: the menu, the AD 2 page of each aerodrome of the menu (or of the aerodromes asked), and only the PDFs proc_sia reads (procedure_files) — never every chart. A file already in the cache is not
+copied again. When the disc holds the VAC atlas (`<disc>/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.<ICAO>.pdf`), the aerodromes it covers are written to vac-index.json in the cycle cache (the VAC itself is not copied).
+The package is an UNTRUSTED input: aerodrome and PDF names come from its pages and go through the same filters as those of the site (icao_list, pdf_names, safe_path); every file read is bounded (PAGE_MAX,
+PDF_MAX, and TOTAL_MAX for all that one taking copies, pages included); in a folder, a link or a file outside the package folder is not read; in a zip, only members whose names are built here are read, after zip_guard. Standard library only."""
+import json
+import os
+import re
+import zipfile
+import zlib
+from pathlib import Path
+
+import proc_sia
+import zip_guard
+from proc_pdf import safe_path
+
+MENU = re.compile(r'((?:[^/]+/){0,3})AIRAC-(\d{4}-\d{2}-\d{2})/html/eAIP/FR-menu-fr-FR\.html', re.A)
+AIRAC_DIR = re.compile(r'AIRAC-(\d{4}-\d{2}-\d{2})', re.A)
+VAC_DIR = 'Atlas-VAC/PDF_AIPparSSection/VAC/AD/'
+VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf', re.A)
+PAGE_MAX = 8 * 1024 * 1024          # a menu or an AD 2 page
+PDF_MAX = 64 * 1024 * 1024          # a coding table, a DATA page or an IAC
+TOTAL_MAX = 4 * 1024 ** 3           # all that one taking copies
+MAX_AERODROMES = 1000
+MAX_ENTRIES = 400                   # entries looked at in one folder
+VISIT_MAX = 2000                    # folders listed in one look at the launcher's folders, all levels and all folders together (Sécurisation, 8 Dec 2026)
+REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT: a link or a junction (Windows)
+LISTDIR = os.listdir                # every listing of this module goes through it (the cases count them)
+_SEEN = {}                          # the last look: { signature of the launcher's folders: candidates } — one look while nothing changes at their top
+MAX_VAC = 2000
+DEPTH = 3
+
+
+class _FolderSource:
+    """An extracted package: files read under its folder only (a link that leads elsewhere is not followed)."""
+
+    def __init__(self, path):
+        self.root = os.path.realpath(path)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def _path(self, rel):
+        real = os.path.realpath(os.path.join(self.root, *rel.split('/')))
+        return real if os.path.normcase(real).startswith(os.path.normcase(self.root) + os.sep) else None
+
+    def read(self, rel, cap):
+        p = self._path(rel)
+        if not p or not os.path.isfile(p):
+            return None
+        if os.path.getsize(p) > cap:
+            raise ValueError('too-large')
+        with open(p, 'rb') as f:
+            body = f.read(cap + 1)
+        if len(body) > cap:
+            raise ValueError('too-large')
+        return body
+
+    def names(self, rel_dir):
+        p = self._path(rel_dir.rstrip('/'))
+        try:
+            return sorted(LISTDIR(p))[:MAX_VAC] if p and os.path.isdir(p) else []
+        except OSError:
+            return []
+
+
+class _ZipSource:
+    """A zipped package: only members whose names are built here are read, each bounded."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __enter__(self):
+        self.zf = zip_guard.open_zip(self.path)
+        self.members = {i.filename.replace('\\', '/'): i for i in self.zf.infolist()}
+        return self
+
+    def __exit__(self, *a):
+        self.zf.close()
+        return False
+
+    def read(self, rel, cap):
+        info = self.members.get(rel)
+        if info is None or info.is_dir():
+            return None
+        if info.file_size > cap:
+            raise ValueError('too-large')
+        with self.zf.open(info) as f:
+            body = f.read(cap + 1)
+        if len(body) > cap:
+            raise ValueError('too-large')
+        return body
+
+    def names(self, rel_dir):
+        return sorted(n[len(rel_dir):] for n in self.members if n.startswith(rel_dir) and '/' not in n[len(rel_dir):])[:MAX_VAC]
+
+
+def _linked(p):
+    """A link or a junction (os.path.islink does not see a junction): never followed."""
+    try:
+        return os.path.islink(p) or bool(getattr(os.lstat(p), 'st_file_attributes', 0) & REPARSE)
+    except OSError:
+        return True
+
+
+def _list(p, budget):
+    """The names of a folder (at most MAX_ENTRIES), counted against the budget of the look ([folders left]); [] once it is spent."""
+    if budget[0] <= 0:
+        return []
+    budget[0] -= 1
+    try:
+        return sorted(LISTDIR(p))[:MAX_ENTRIES]
+    except OSError:
+        return []
+
+
+def _menus_in_folder(path, budget):
+    """[(cycle, base)] : the AIRAC folders holding html/eAIP/FR-menu-fr-FR.html, the folder itself and at most DEPTH levels below it; base is relative to `path`, ending with « / »."""
+    found, level = [], [(path, '')]
+    for _ in range(DEPTH + 1):
+        below = []
+        for p, rel in level:
+            m = AIRAC_DIR.fullmatch(os.path.basename(p))
+            if m and os.path.isfile(os.path.join(p, 'html', 'eAIP', proc_sia.MENU_NAME)):
+                found.append((m.group(1), rel))
+                continue
+            for n in _list(p, budget):
+                q = os.path.join(p, n)
+                if not _linked(q) and os.path.isdir(q):
+                    below.append((q, rel + n + '/'))
+        level = below
+    return found
+
+
+def candidates(dirs):
+    """The SIA eAIP packages present in the launcher's folders: [{ kind: 'folder' | 'zip', path, name, cycle, base, mtime }] (base: the path of the AIRAC folder inside the package, ending with « / »).
+    One look lists at most VISIT_MAX folders in all; a link or a junction is never followed. The look is kept while the top of the launcher's folders does not change (the names, dates and sizes
+    of their entries): the read of each aerodrome does not look again."""
+    tops, sign = [], []
+    for folder in dirs:
+        try:
+            names = sorted(LISTDIR(folder))[:MAX_ENTRIES]
+        except OSError:
+            continue
+        tops.append((folder, names))
+        for n in names:
+            try:
+                st = os.lstat(os.path.join(folder, n))
+                sign.append((folder, n, st.st_mtime_ns, st.st_size))
+            except OSError:
+                sign.append((folder, n, 0, 0))
+    key = tuple(sign)
+    if key in _SEEN:
+        return list(_SEEN[key])
+    out, budget = [], [VISIT_MAX - len(tops)]
+    for folder, names in tops:
+        for n in names:
+            p = os.path.join(folder, n)
+            try:
+                if _linked(p):
+                    continue
+                if os.path.isdir(p):
+                    for cycle, rel in _menus_in_folder(p, budget):
+                        out.append({'kind': 'folder', 'path': p, 'name': n, 'cycle': cycle, 'base': rel, 'mtime': os.path.getmtime(p)})
+                elif n.lower().endswith('.zip') and os.path.isfile(p):
+                    with zip_guard.open_zip(p) as zf:
+                        for i in zf.infolist():
+                            m = MENU.fullmatch(i.filename.replace('\\', '/'))
+                            if m:
+                                out.append({'kind': 'zip', 'path': p, 'name': n, 'cycle': m.group(2), 'base': f'{m.group(1)}AIRAC-{m.group(2)}/', 'mtime': os.path.getmtime(p)})
+            except (OSError, ValueError, zipfile.BadZipFile):
+                continue
+    out = [c for c in out if proc_sia.CYCLE_DIR.fullmatch(c['cycle'])]
+    _SEEN.clear()
+    _SEEN[key] = tuple(out)
+    return list(out)
+
+
+def _vac_prefix(base):
+    """The VAC atlas of the same disc (<disc>/Atlas-VAC/…), when the AIRAC folder is under <disc>/FRANCE/ ; None otherwise."""
+    parts = base.rstrip('/').split('/')
+    if len(parts) < 2 or parts[-2] != 'FRANCE':
+        return None
+    disc = '/'.join(parts[:-2])
+    return (disc + '/' if disc else '') + VAC_DIR
+
+
+def _write(path, body):
+    tmp = path.with_suffix('.tmp')
+    tmp.write_bytes(body)
+    tmp.replace(path)
+
+
+def take(data, dirs, calendar, icaos=None):
+    """Copies the most recent package in force (cycle ≤ `calendar`) into data/local/eaip/<its cycle>/: the menu, the AD 2 pages and the PDFs proc_sia reads, for every aerodrome of the menu or for `icaos` only.
+    Returns None without a package in force, else { name (the file or folder name, never a path), cycle, copied, unchanged, bytes, aerodromes, vac }. ValueError if the package cannot be read."""
+    found = [c for c in candidates(dirs) if c['cycle'] <= calendar]
+    if not found:
+        return None
+    pick = max(found, key=lambda c: (c['cycle'], c['mtime']))
+    cache = Path(data) / 'local' / 'eaip' / pick['cycle']
+    cache.mkdir(parents=True, exist_ok=True)
+    html = pick['base'] + 'html/eAIP/'
+    copied = unchanged = total = 0
+    try:
+        with (_ZipSource(pick['path']) if pick['kind'] == 'zip' else _FolderSource(pick['path'])) as src:
+            menu = src.read(html + proc_sia.MENU_NAME, PAGE_MAX)
+            if menu is None:
+                raise ValueError('no-menu')
+            total += len(menu)
+            if (cache / proc_sia.MENU_NAME).is_file():
+                unchanged += 1
+            else:
+                _write(cache / proc_sia.MENU_NAME, menu)
+                copied += 1
+            codes = proc_sia.icao_list(menu.decode('utf-8', 'replace'))[:MAX_AERODROMES]
+            if icaos is not None:
+                codes = sorted({str(i) for i in icaos if proc_sia.ICAO_RE.fullmatch(str(i))})
+            done = 0
+            for icao in codes:
+                dest = cache / proc_sia.page_name(icao)
+                if dest.is_file():
+                    page, unchanged = dest.read_bytes(), unchanged + 1
+                else:
+                    page = src.read(html + proc_sia.page_name(icao), PAGE_MAX)
+                    if page is None:
+                        continue
+                    total += len(page)
+                    if total > TOTAL_MAX:
+                        raise ValueError('too-large')
+                    _write(dest, page)
+                    copied += 1
+                done += 1
+                try:
+                    wanted = proc_sia.procedure_files(proc_sia.pdf_names(icao, page.decode('utf-8', 'replace')))
+                except ValueError:                        # more than 64 final charts: the page is left to the reader, which says it
+                    continue
+                for name in wanted:
+                    target = safe_path(cache, name)
+                    if target.is_file():
+                        unchanged += 1
+                        continue
+                    body = src.read(f'{html}Cartes/{icao}/{name}', PDF_MAX)
+                    if body is None:                      # not in the package: the reader asks the network for it
+                        continue
+                    total += len(body)
+                    if total > TOTAL_MAX:
+                        raise ValueError('too-large')
+                    _write(target, body)
+                    copied += 1
+            vac = []
+            prefix = _vac_prefix(pick['base'])
+            if prefix:
+                vac = sorted({m.group(1) for m in (VAC_NAME.fullmatch(n) for n in src.names(prefix)) if m})
+            if vac:
+                _write(cache / proc_sia.VAC_INDEX, (json.dumps({'schema': 1, 'cycle': pick['cycle'], 'icaos': vac}) + '\n').encode('utf-8'))
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # a damaged zip (bad deflate data), deflate64 (Windows' Explorer) or an encrypted one: said as unreadable
+        raise ValueError(f'unreadable: {type(e).__name__}') from None
+    return {'name': pick['name'], 'cycle': pick['cycle'], 'copied': copied, 'unchanged': unchanged, 'bytes': total, 'aerodromes': done, 'vac': len(vac)}

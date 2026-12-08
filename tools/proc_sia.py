@@ -1456,6 +1456,92 @@ def page_name(icao):
     return f'FR-AD-2.{icao}-fr-FR.html'
 
 
+# ---- une source locale passe avant le réseau (frame/aerodb/DECISIONS.md, 9 Dec 2026) : la page AD 2, le menu et les PDF sont pris dans le cache du cycle s'ils y sont, demandés sinon puis gardés ;
+# le cycle lu est le plus récent du disque qui ne dépasse pas celui du calendrier ; la carte VAC est dite d'après le disque quand la page vient du disque.
+MENU_NAME = 'FR-menu-fr-FR.html'          # le menu de l'eAIP de la France (la liste des terrains, icao_list), gardé dans le cache du cycle comme les pages
+PAGE_RE = re.compile(r'FR-AD-2\.[A-Z0-9]{4}-fr-FR\.html', re.A)
+CYCLE_DIR = re.compile(r'(\d{4})-(\d{2})-(\d{2})', re.A)
+VAC_INDEX = 'vac-index.json'              # les terrains dont le paquet eAIP repris porte la carte VAC (eaip_fr_package), écrit par le lanceur dans le cache du cycle
+VAC_INDEX_MAX = 64 * 1024
+
+
+def cache_page(cache, name, url, get):
+    """Les octets d'une page de l'eAIP (`name` : un nom fixe ou contrôlé par l'appelant) : le cache du cycle d'abord, sans aucune demande ; sinon `get(url)`, gardée dans le cache (un .tmp remplacé).
+    Rend (octets, True si la page vient du disque)."""
+    p = Path(cache) / name
+    if p.is_file():
+        return p.read_bytes(), True
+    body = get(url)
+    tmp = p.with_suffix('.tmp')
+    tmp.write_bytes(body)
+    tmp.replace(p)
+    return body, False
+
+
+def cycles_on_disk(root):
+    """Les cycles du cache du poste (<root>/<AAAA-MM-JJ>/, root = data/local/eaip), du plus récent au plus ancien ; un nom qui n'est pas une date, un lien ou un fichier est ignoré."""
+    out = []
+    try:
+        entries = list(Path(root).iterdir())
+    except OSError:
+        return []
+    for p in entries:
+        m = CYCLE_DIR.fullmatch(p.name)
+        if not m or p.is_symlink() or not p.is_dir():
+            continue
+        try:
+            datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            continue
+        out.append(p.name)
+    return sorted(out, reverse=True)
+
+
+def local_cycle(root, calendar, icao=None):
+    """Le cycle le plus récent présent sur le disque qui ne dépasse pas `calendar` (le cycle en vigueur du calendrier ; jamais un cycle à venir) et qui porte la page AD 2 de `icao` — sans `icao`, au moins
+    une page AD 2. None s'il n'y en a pas (le réseau est alors la source)."""
+    for c in cycles_on_disk(root):
+        if c > calendar:
+            continue
+        folder = Path(root) / c
+        if icao:
+            if (folder / page_name(icao)).is_file():
+                return c
+        elif any(PAGE_RE.fullmatch(p.name) for p in folder.iterdir()):
+            return c
+    return None
+
+
+def vac_local(cache, icao):
+    """La carte VAC d'un terrain est-elle connue SANS le réseau ? Oui si elle est dans le cache des cartes VAC du même cycle (data/local/vac/<cycle>/AD-2.<OACI>.pdf, à côté de data/local/eaip/<cycle>/)
+    ou si le paquet eAIP repris des Téléchargements la porte (vac-index.json du cycle) ; non sinon (jamais une demande)."""
+    cache = Path(cache)
+    if (cache.parent.parent / 'vac' / cache.name / f'AD-2.{icao}.pdf').is_file():
+        return True
+    p = cache / VAC_INDEX
+    try:
+        if p.stat().st_size > VAC_INDEX_MAX:
+            return False
+        doc = json.loads(p.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and isinstance(doc.get('icaos'), list) and icao in doc['icaos']
+
+
+def cache_complete(cache):
+    """Le cache d'un cycle est-il COMPLET (aucune demande à faire) ? Le menu, la page AD 2 de chaque terrain du menu, et les PDF que chaque page demande (procedure_files). Lecture du disque seule."""
+    cache = Path(cache)
+    try:
+        icaos = icao_list((cache / MENU_NAME).read_bytes().decode('utf-8', 'replace'))
+        for icao in icaos:
+            files = pdf_names(icao, (cache / page_name(icao)).read_bytes().decode('utf-8', 'replace'))
+            if not all(safe_path(cache, n).is_file() for n in procedure_files(files)):
+                return False
+    except (OSError, ValueError):
+        return False
+    return bool(icaos)
+
+
 def procedure_files(files):
     """DATA, coding tables and final ILS/LOC IACs of one aerodrome; never all charts."""
     from proc_fr_iac import is_final_chart
@@ -1477,16 +1563,8 @@ def download_aerodrome(eaip, icao, cache, get=None):
     if not ICAO_RE.fullmatch(str(icao)):
         raise ValueError(f'code OACI refusé : {icao!r} (quatre lettres ou chiffres)')
     get, cache = get or fetch, Path(cache)
-    fetched = unchanged = 0
-    page_file = cache / page_name(icao)
-    if page_file.is_file():
-        page, unchanged = page_file.read_bytes(), unchanged + 1
-    else:
-        page = get(f'{eaip}/html/eAIP/{page_name(icao)}')
-        tmp = page_file.with_suffix('.tmp')
-        tmp.write_bytes(page)
-        tmp.replace(page_file)
-        fetched += 1
+    page, local = cache_page(cache, page_name(icao), f'{eaip}/html/eAIP/{page_name(icao)}', get)
+    fetched, unchanged = (0, 1) if local else (1, 0)
     files = pdf_names(icao, page.decode('utf-8', 'replace'))
     wanted = procedure_files(files)
     if not wanted:
@@ -1513,17 +1591,23 @@ def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, st
     get(url) reads bytes (fetch by default; proc/build supplies cache-only access);
     step reports progress, resolve supplies en-route positions, vac_exists checks VAC.
     cycle is the source disc cycle, including for overseas regional publication dates.
+    A local source comes first (9 Dec 2026): the AD 2 page and the PDFs are read from the
+    cycle cache when present, asked otherwise and kept there; without vac_exists, the VAC
+    is said from the disk (vac_local), and asked by HEAD only when the page was asked too.
     Missing dependencies propagate; unread IACs remain in formats/warnings."""
     if not ICAO_RE.fullmatch(str(icao)):
         raise ValueError(f'code OACI refusé : {icao!r} (quatre lettres ou chiffres)')
-    get, vac_exists = get or fetch, vac_exists or url_exists
+    get = get or fetch
     cycle = AIRAC_IN_URL.search(eaip) if not cycle else re.fullmatch(r'(\d{4}-\d{2}-\d{2})', str(cycle))
     if not cycle:
         raise ValueError('adresse sans « AIRAC-AAAA-MM-JJ »: cycle inconnu')
     cache = Path(cache)
     if step:
         step(f'{icao}: page AD 2', 0, 0)
-    page = get(f'{eaip}/html/eAIP/{page_name(icao)}').decode('utf-8', 'replace')
+    page, local = cache_page(cache, page_name(icao), f'{eaip}/html/eAIP/{page_name(icao)}', get)
+    page = page.decode('utf-8', 'replace')
+    if vac_exists is None:                               # la page lue du disque : la VAC aussi, jamais une demande ; demandée (HEAD) seulement quand la page l'a été
+        vac_exists = (lambda url: vac_local(cache, icao)) if local else (lambda url: vac_local(cache, icao) or url_exists(url))
     skipped = []
     files = pdf_names(icao, page, skipped)
     for n in skipped:
@@ -1634,7 +1718,7 @@ def main(argv=None):
     if wrong:
         raise SystemExit(f'code OACI refusé : {wrong[0]!r} (quatre lettres ou chiffres, comme LFBD)')
     if a.all:
-        codes = icao_list(fetch(f'{a.eaip}/html/eAIP/FR-menu-fr-FR.html').decode('utf-8', 'replace'))
+        codes = icao_list(cache_page(cache, MENU_NAME, f'{a.eaip}/html/eAIP/{MENU_NAME}', fetch)[0].decode('utf-8', 'replace'))
     if not codes:
         raise SystemExit('aucun terrain: donner des codes OACI ou --all')
     for n, icao in enumerate(codes):

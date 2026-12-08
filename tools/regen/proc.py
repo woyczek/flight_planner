@@ -63,12 +63,19 @@ def _read_eaip(env):
     au statut « doubt » avec son code, jamais retirée). Rend { docs, formats, warnings, dropped, extra } ou un résultat final (la page du terrain ne cite aucune table : 'no-tables')."""
     import proc_ead
     import proc_sia
-    cycle = proc_ead.lib_cycle(env.data)                 # cycle en vigueur (la date du dossier AIRAC de l'eAIP)
+    calendar = proc_ead.lib_cycle(env.data)              # cycle en vigueur (la date du dossier AIRAC de l'eAIP)
+    root = os.path.join(env.data, 'local', 'eaip')
+    cycle = proc_sia.local_cycle(root, calendar, env.icao)       # une source locale d'abord (9 déc. 2026) : le cycle le plus récent du disque qui porte la page de ce terrain
+    if not cycle and proc_sia.region_of(env.icao) in (None, 'FRANCE') and _take_package(env.job, env.data, env.ctx, calendar, [env.icao]):
+        cycle = proc_sia.local_cycle(root, calendar, env.icao)  # le paquet eAIP du SIA laissé dans un dossier du lanceur, repris pour ce terrain
+    cycle = cycle or calendar
+    if cycle != calendar:
+        env.say(f'{env.icao}: cycle {cycle} lu du disque (le cycle en vigueur est le {calendar})')
     region = proc_sia.region_of(env.icao) or 'FRANCE'     # SOG-0054 : l'eAIP du SIA de la région du terrain (FRANCE, PAC-P, PAC-N, RUN, CAR-SAM-NAM) ; le disque est celui du cycle, la date du dossier celle de la région
     eaip = proc_sia.region_eaip(cycle, region)
     if not eaip:
         raise OSError(f'the SIA eAIP of {region} is not readable (home page of the region): try again later')
-    cache = os.path.join(env.data, 'local', 'eaip', cycle)
+    cache = os.path.join(root, cycle)
     base = os.path.join(env.data, 'sia', 'base', 'fr', cycle)
     env.cycle = cycle
     os.makedirs(cache, exist_ok=True)
@@ -82,6 +89,20 @@ def _read_eaip(env):
         return {'ok': False, 'reason': 'no-tables'}
     dropped = [d.get('reason') or 'name' for d in doc.pop('dropped', [])]      # vraiment retirées (build_aerodrome) : un bloc sans titre qui répète une procédure nommée
     return {'docs': [doc], 'formats': doc.get('formats', []), 'warnings': list(doc.get('warnings', [])), 'dropped': dropped, 'extra': {'cycle': cycle}}
+
+
+def _take_package(job, data, ctx, calendar, icaos=None):
+    """Le paquet eAIP du SIA laissé dans un dossier que le lanceur connaît (ctx['downloads'] : Téléchargements…, jamais un chemin venu de la page), reconnu par sa forme et recopié dans le cache du cycle
+    (eaip_fr_package.take) ; None sans paquet en vigueur, ou s'il ne se lit pas (dit au journal : le réseau reste la source)."""
+    import eaip_fr_package
+    dirs = list((ctx.get('downloads') or (lambda: []))())
+    if not dirs:
+        return None
+    try:
+        return eaip_fr_package.take(data, dirs, calendar, icaos)
+    except (OSError, ValueError) as e:
+        job.log(f'paquet eAIP non repris : {str(e)[:60] if isinstance(e, ValueError) else type(e).__name__}')
+        return None
 
 
 def _explain_eaip(env, e):
@@ -567,16 +588,30 @@ def _ead_states():
         return []
 
 
+def _built_current(data, states, cycle):
+    """Les États dont les procédures du cycle en vigueur sont déjà CONSTRUITES (data/proc/<cycle>/index.json, venu de ce poste ou du dépôt des données) : { préfixe: nombre de terrains }.
+    C'est ce que la ligne de l'État dit « à jour » (state_records) : rien n'est à télécharger ni à reconstruire pour lui."""
+    try:
+        _cy, recs = state_records(data, [s for s in states if s in STATES], cycle)
+    except (OSError, ValueError):
+        return {}
+    return {s: r['built']['aerodromes'] for s, r in recs.items() if r['state'] == 'up-to-date' and r.get('built') and r['built'].get('cycle') == cycle}
+
+
 def states_fetch(job, args, ctx):
     """Verbe proc/fetch (voir l'en-tête de cette partie)."""
     import proc_sia
     data, cycle = ctx['data'], _cycle(ctx['data'])
     view, ead = _States(job, args['states']), set(_ead_states())
     fetched = unchanged = 0
-    failed = []
+    failed, current = [], _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
             break
+        if s in current:      # une source « à jour » ne fait AUCUNE requête pour son État (9 déc. 2026) : ses procédures du cycle en vigueur sont déjà construites
+            view.set(s, state='done', upToDate=True)
+            job.log(f'{s} : à jour, procédures du cycle {cycle} déjà construites ({current[s]} terrain(s)) ; rien à télécharger')
+            continue
         if s in ead:
             failed.append({'state': s, 'error': 'ead-per-aerodrome'})
             view.set(s, state='failed', error='ead-per-aerodrome')
@@ -609,7 +644,12 @@ def states_fetch(job, args, ctx):
                 eaip = proc_sia.eaip_url(cycle)
                 cache = os.path.join(data, 'local', 'eaip', cycle)
                 os.makedirs(cache, exist_ok=True)
-                icaos = proc_sia.icao_list(GET(f'{eaip}/html/eAIP/FR-menu-fr-FR.html').decode('utf-8', 'replace'))
+                took = _take_package(job, data, ctx, cycle)      # une source locale d'abord : le paquet eAIP du SIA laissé dans un dossier du lanceur, recopié dans le cache
+                if took:
+                    job.log(f"{s}: paquet eAIP {took['name']} (cycle {took['cycle']}) : {took['copied']} fichier(s) repris, {took['unchanged']} déjà là")
+                menu, local = proc_sia.cache_page(cache, proc_sia.MENU_NAME, f'{eaip}/html/eAIP/{proc_sia.MENU_NAME}', GET)      # le menu gardé dans le cache : un cache complet ne fait aucune demande
+                fetched += 0 if local else 1
+                icaos = proc_sia.icao_list(menu.decode('utf-8', 'replace'))
                 view.set(s, total=len(icaos))
                 bad = 0
                 for n, icao in enumerate(icaos):
@@ -635,7 +675,7 @@ def states_fetch(job, args, ctx):
     job.log(f'{cycle} : {fetched} fichier(s) téléchargé(s), {unchanged} déjà là, {len(failed)} État(s) en échec')
     ok_states = [s for s in args['states'] if job.data['states'][s]['state'] == 'done']
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not ok_states else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed}
+    res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'upToDate': sorted(current)} if current else {})}
     if reason:
         res['reason'] = reason
     return res
@@ -664,7 +704,8 @@ def states_build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
-    built, commits, failed = {}, {}, []
+    built, commits, failed, cycles = {}, {}, [], {}
+    current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
             break
@@ -672,6 +713,10 @@ def states_build(job, args, ctx):
         if not kind:
             failed.append({'state': s, 'error': 'no-source'})
             view.set(s, state='failed', error='no-source')
+            continue
+        if s in current and _cached_of(data, s, cycle)['state'] == 'missing':      # déjà construit pour le cycle en vigueur (venu du dépôt des données) et rien à relire ici : à jour, pas un échec
+            view.set(s, state='done', upToDate=True)
+            job.log(f'{s} : à jour, procédures du cycle {cycle} déjà construites ({current[s]} terrain(s)) ; rien à construire')
             continue
         view.set(s, state='building')
         try:
@@ -686,9 +731,14 @@ def states_build(job, args, ctx):
                 built[s] = len({n for n in os.listdir(out) if n.endswith('.json') and n != 'index.json'} - before) if os.path.isdir(out) else 0
                 view.set(s, done=1, total=1)
             else:
-                n_ok = _build_eaip(job, view, s, data, cycle, out)
+                import proc_sia
+                at = proc_sia.local_cycle(os.path.join(data, 'local', 'eaip'), cycle) or cycle      # une source locale d'abord : le cycle le plus récent du disque (jamais un cycle à venir)
+                if at != cycle:
+                    job.log(f'{s}: cycle {at} lu du disque (le cycle en vigueur est le {cycle})')
+                n_ok = _build_eaip(job, view, s, data, at, os.path.join(data, 'proc', at))
                 built[s] = n_ok
-            c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycle}/'], f'Procédures {s} du cycle {cycle} ({job.author or "?"})')
+                cycles[s] = at
+            c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
                 job.log(f'{s}: git: {c["warning"]}')
@@ -698,7 +748,8 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed}
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}),
+           **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
     return res
@@ -712,7 +763,6 @@ def _build_eaip(job, view, s, data, cycle, out):
     if not pages:
         raise FileNotFoundError('no-cache')
     eaip = proc_sia.eaip_url(cycle)
-    vac_dir = os.path.join(data, 'local', 'vac', cycle)
 
     def offline(url):  # le cache seul : un document absent est une erreur de ce terrain, jamais un appel
         p = os.path.join(cache, url.rsplit('/', 1)[-1])
@@ -733,7 +783,7 @@ def _build_eaip(job, view, s, data, cycle, out):
         job.step(f'{s}: {icao}', n, len(pages), 'aerodromes')
         try:
             d = proc_sia.read_aerodrome(eaip, icao, cache, resolve, lambda *t: job.log(' '.join(map(str, t))), get=offline,
-                                        vac_exists=lambda url, i=icao: os.path.isfile(os.path.join(vac_dir, f'AD-2.{i}.pdf')))
+                                        vac_exists=lambda url, i=icao: proc_sia.vac_local(cache, i))      # la VAC d'après le disque : le cache des cartes VAC du cycle, ou le paquet eAIP repris
         except (OSError, ValueError, SystemExit) as e:
             job.log(f'{icao}: {e.__class__.__name__}')
             d = None
