@@ -168,7 +168,9 @@
           const r = await launcher.job('regen/job', {
             set: 'ground',
             verb: 'fetch',
-            auto: auto === true && dry !== true || undefined,
+            ...(auto === true && dry !== true ? {
+              auto: true
+            } : {}), // la clé n'existe que pour une lecture sans geste (K85 : un geste envoie le corps sans « auto »)
             args: dry === true ? {
               icao: k,
               dry: true
