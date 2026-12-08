@@ -13503,7 +13503,9 @@ def d377(c):
 
 # ---------------------------------------------------------------- the group « Selon le vol » and the pelican sites (the ergonomist, 7 Dec 2026)
 # INVENTED sites (invented names and XX codes, positions around the synthetic mission of the fixture): never the user's file.
-_PEL_SITES = [{'name': 'Base Essai Nord', 'icao': 'XXPA', 'category': 'principal', 'lat': 45.62, 'lon': 2.78, 'status': 'actif'},
+# the west site stands in a free corner, away from the target of the mission (45.6, 2.8), its zone and the route: both labels read on the
+# capture, and both sites stay in the view of D378 (the ergonomist, 8 Dec 2026)
+_PEL_SITES = [{'name': 'Base Essai Ouest', 'icao': 'XXPA', 'category': 'principal', 'lat': 45.38, 'lon': 2.70, 'status': 'actif'},
               {'name': 'Base Essai Sud', 'icao': 'XXPB', 'category': 'à confirmer', 'lat': 45.45, 'lon': 2.92, 'status': 'à vérifier'}]
 _PEL_JS = """() => { const S = window.__mp.S, g = document.querySelector('.mp-layer-mission'), r = document.querySelector('[data-layers-reset]'),
   boxes = [...document.querySelectorAll('.mp-layers input[data-layer]')].filter(i => window.__t.shown(i)), last = boxes[boxes.length - 1],
@@ -13556,7 +13558,7 @@ def d378(c):
     c.tap('.f-sheet-close')
     c.js("() => { window.__mp.S.map.jumpTo({ center: [2.85, 45.54], zoom: 9.5 }); return true }")
     c.until("() => (window.__mp.S.pelHits || []).length === 2", timeout=12000, what='the two pelican sites are drawn')
-    _pel_tap(c, 'Base Essai Sud')   # (the north one is under the mission window at 390 px)
+    _pel_tap(c, 'Base Essai Sud')
     c.until("() => !window.__mp.S.cardEl.hidden && !!window.__mp.S.cardEl.querySelector('[data-pelican]')", timeout=6000, what='the card of the site')
     k = c.js(_PEL_CARD_JS)
     c.eq(k['rows'], ['Base Essai Sud', 'XXPB · à confirmer · à vérifier', _PEL_WARN], 'the name, then the code, the category and the status, then the warning once', what='card')
@@ -13564,6 +13566,29 @@ def d378(c):
     c.shot(f'D378_{c.width}.png')
     c.check_errors()
 
+
+
+_PIX_JS = """([x, y]) => { const S = window.__mp.S, c = S.canvas, r = c.getBoundingClientRect(), b = S.box.getBoundingClientRect(), k = c.width / r.width,
+  d = c.getContext('2d').getImageData(Math.round((b.left + x - r.left) * k), Math.round((b.top + y - r.top) * k), 1, 1).data;
+  return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('') }"""
+
+
+@case('D379', 'A pelican site on the target of a fire mission is drawn UNDER the mission objects: the round of the target stays on top of the drop', 'D',
+      tags=('maps',), designs=('standard',), screens=False,
+      rule="the ergonomist, 8 Dec 2026, on the capture of D378 (an invented site over « Cible »): the object of the mission comes in front of a supplementary layer; no avoidance mechanism made for it, the drawing order only (one line). Red before: the drop was painted after the mission, over the round of the target. The file is INVENTED.")
+def d379(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, ['pelicandromes/fr.json', _pel_file([{'name': 'Base Sur Cible', 'icao': 'XXPE', 'category': 'principal', 'lat': 45.6, 'lon': 2.8, 'status': 'actif'}])])
+    _themed(c, 'F_FIRE', 'FEU1', 'maps?mission=FEU1&map=carte_cible.png')
+    c.until("() => !!window.__mp.S.map && window.__mp.S.map.loaded()", timeout=12000, what='the map of the mission')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [2.8, 45.6], zoom: 9.5 }); return true }")
+    c.until("() => (window.__mp.S.pelHits || []).length === 1", timeout=12000, what='the site on the target is drawn')
+    c.wait(800)
+    h = c.js(_PEL_HITS_JS)[0]
+    px = c.js(_PIX_JS, [h['x'], h['y']])
+    c.ok(px != '#0277bd', px, 'the centre of the target is not the blue of the drop (#0277bd): the mission is drawn over the pelican site')
+    c.eq(px, '#ffffff', 'the centre of the target is the white of its round', what='the round of the target')
+    c.check_errors()
 
 @case('D373', 'Layers « Selon le vol » on a flight: without a pelican file there is no box for it; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
       tags=('maps',), designs=('standard',),
