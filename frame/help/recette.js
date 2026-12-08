@@ -11,6 +11,10 @@
   const STORE = 'device/recette.json';
   const ID = /^SOG-\d{4}$/;
   const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+  // lot (C) (Sécurisation, 8 déc. 2026) : une entrée du dépôt datée de plus de 5 min dans le futur n'est ni montrée ni versée (comptée et dite) — sinon elle l'emporterait jusqu'à 24 h (le plafond
+  // de la lecture) sur la réponse donnée ensuite au poste ; elle n'est pas ramenée à « maintenant + 5 min » : ce plafond avance avec l'heure, l'entrée reprendrait le dessus à chaque lecture
+  const AHEAD_MS = 5 * 60 * 1000;
+  const ahead = v => !!v && typeof v.at === 'string' && Date.parse(v.at) > Date.now() + AHEAD_MS;
   const DELIVERED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/; // la date de livraison d'une fiche : UTC, à la seconde
   const VERDICTS = ['ok', 'ko',
       'reserve'
@@ -166,10 +170,10 @@
       'No hay carpeta «organisation» en este equipo: las respuestas y los veredictos salen por el repositorio de datos.'
     ],
     // un verdict du dépôt pour un test que cette liste ne porte pas n'est ni montré ni versé : compté, et dit (la règle des réponses)
-    ignored: ['{n} verdict(s) du dépôt ignoré(s) : test inconnu de cette liste.',
-      '{n} verdict(s) from the repository ignored: test unknown to this list.',
-      '{n} Urteil(e) aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt.',
-      '{n} veredicto(s) del repositorio ignorado(s): prueba desconocida en esta lista.'
+    ignored: ['{n} verdict(s) du dépôt ignoré(s) : test inconnu de cette liste, ou daté de plus de 5 min dans le futur.',
+      '{n} verdict(s) from the repository ignored: test unknown to this list, or dated more than 5 min ahead.',
+      '{n} Urteil(e) aus dem Datenarchiv ignoriert: Test in dieser Liste unbekannt oder mehr als 5 Min. in der Zukunft datiert.',
+      '{n} veredicto(s) del repositorio ignorado(s): prueba desconocida en esta lista, o fechada más de 5 min en el futuro.'
     ],
     noWrite: ['Le lanceur n’a pas pu écrire les verdicts : ils restent sur cet appareil.',
       'The launcher could not write the verdicts: they stay on this device.',
@@ -253,10 +257,10 @@
     'El repositorio de datos no recibió las respuestas: se quedan en este dispositivo y volverán a salir.'
   ];
   // une réponse du dépôt à une question fermée ou inconnue de cette liste n'est ni montrée ni versée : elle est comptée, et dite
-  T.dIgnored = ['{n} réponse(s) du dépôt ignorée(s) : question fermée ou inconnue.',
-    '{n} answer(s) from the repository ignored: closed or unknown question.',
-    '{n} Antwort(en) aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage.',
-    '{n} respuesta(s) del repositorio ignorada(s): pregunta cerrada o desconocida.'
+  T.dIgnored = ['{n} réponse(s) du dépôt ignorée(s) : question fermée ou inconnue, ou datée de plus de 5 min dans le futur.',
+    '{n} answer(s) from the repository ignored: closed or unknown question, or dated more than 5 min ahead.',
+    '{n} Antwort(en) aus dem Datenarchiv ignoriert: geschlossene oder unbekannte Frage oder mehr als 5 Min. in der Zukunft datiert.',
+    '{n} respuesta(s) del repositorio ignorada(s): pregunta cerrada o desconocida, o fechada más de 5 min en el futuro.'
   ];
   // l'envoi a échoué dans la page elle-même (une exception) : la réponse est gardée, le geste le dit au lieu de se taire
   T.dRetry = ['Réponse gardée sur cet appareil, pas envoyée : rechargez la page pour réessayer.',
@@ -636,7 +640,8 @@
       file: {},
       // les verdicts écrits par le lanceur
       fileRead: false,
-      repo: {}, // SOG-0357 : les verdicts du fichier du dépôt (pilot/<trigramme>/recette/verdicts.json), entrée non fiable
+      repo: {}, // SOG-0357 : les verdicts du fichier du dépôt (pilot/<trigramme>/recette/verdicts.json), entrée non fiable — lot (C) : ceux des tests de cette liste, pas datés dans le futur
+      repoAll: {}, // le même fichier entier (aux règles) : ce qui est réécrit, rien n'y est perdu
       repoRead: false,
       ignored: 0, // lot (B) : ses verdicts pour un test inconnu de cette liste, comptés et dits, jamais versés
       noOrg: false, // lot (B) : le lanceur de ce poste a répondu « no-organisation » : réponses et verdicts partent par le dépôt des données
@@ -1249,8 +1254,9 @@
           return false; // lot (B) : avant, 4 s sans réponse valaient un fichier vide, et l'envoi suivant effaçait les verdicts des autres appareils
         const doc = R.readDoc(r?.value ?? r?.text ?? null),
           ids = new Set(tests.map(x => x.id));
-        ui.repo = doc.items;
-        ui.ignored = Object.keys(doc.items).filter(k => !ids.has(k)).length;
+        ui.repoAll = doc.items;
+        ui.repo = Object.fromEntries(Object.entries(doc.items).filter(([k, v]) => ids.has(k) && !ahead(v)));
+        ui.ignored = Object.keys(doc.items).length - Object.keys(ui.repo).length;
         ui.repoRead = true;
         return true;
       } catch {
@@ -1271,7 +1277,7 @@
           ...ui.local
         },
         all = {
-          ...ui.repo
+          ...ui.repoAll
         };
       for (const [k, v] of Object.entries(mine)) {
         if (v) all[k] = v;
@@ -1501,7 +1507,7 @@
           mine = {};
         let ignored = 0;
         for (const k of Object.keys(all)) {
-          if (ids.has(k)) mine[k] = all[k];
+          if (ids.has(k) && !ahead(all[k])) mine[k] = all[k];
           else ignored++;
         }
         ui.drepoAll = all;
