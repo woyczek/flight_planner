@@ -2311,7 +2311,7 @@ def l17(c):
     ids = c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item]')].map(i => i.dataset.item).sort()")
     c.eq(ids, ['K', 'LF'], 'the States offered: those with a bulk source (France: the SIA\'s eAIP, the US: the FAA\'s CIFP); the EAD States are never listed', what='proc items')
     c.eq(c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item]')].map(i => i.checked)"), [False] * 2, 'none ticked by default', what='proc ticked')
-    c.eq(_line(c, '[data-set-panel=proc] [data-ead-note]'), norm(T('eadNote')), 'the line about the States read by EAD Basic, one aerodrome at a time', what='ead note')
+    c.eq(c.count('[data-set-panel=proc] [data-ead-note]'), 0, 'no State ticked: no line about EAD Basic (L253: only for a ticked State read by EAD)', what='ead note')
     c.eq(c.js("(() => { const s = document.querySelector('[data-set-panel=proc] label.d-opt:has([data-item=LF]) > span').cloneNode(true); s.querySelector('[data-held]')?.remove(); return s.textContent.trim() })()"), name('LF'), 'named in the language (the line of its aerodromes held is another element)', what='proc name')
     c.eq([_pv(c, 'proc'), _preasons(c, 'proc'), _line(c, '[data-set-panel=proc] [data-reason]')], [['download:off', 'build:off', 'purge:off'], ['no-state'], norm(T('no-state', 'greyReason: {'))],
          'no State ticked: grey, « Cochez au moins un État »', what='proc no state')
@@ -2605,7 +2605,7 @@ def l17(c):
     st3['views'], st3['i'], st3['start'] = [ead], 0, (200, {'job': 'e1'})
     c.tap('[data-set-panel=proc] [data-verb=download]')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result][data-op=fetch]')", timeout=8000, what='the proc download ends')
-    c.eq(_line(c, '[data-set-panel=proc] [data-item-state=LF]'), norm(f"{name('LF')} : {T('failed', 'fetchState: {').replace('{r}', T('eadNote'))}"), 'ead-per-aerodrome: the sentence « un terrain à la fois »', what='ead error')
+    c.eq(_line(c, '[data-set-panel=proc] [data-item-state=LF]'), norm(f"{name('LF')} : {T('failed', 'fetchState: {').replace('{r}', T('ead-per-aerodrome', 'itemError: {'))}"), 'ead-per-aerodrome: the sentence « un terrain à la fois »', what='ead error')
     _all_open(c)
     _panels_ok(c, 'after the VAC points')
     c.check_errors()
@@ -4260,22 +4260,63 @@ def l34(c):
     c.check_errors()
 
 
-@case('L35', 'Données: the address #data?source=eurocontrol_rad (the link of Fuel\u2019s Route step) opens the procedures group and the route row, and brings it on screen', 'L', tags=('data',),
-      designs=('standard',), screens=False, night=False,
-      rule='SOG-0125: Fuel\u2019s Route step links to the RAD\u2019s line in Maintenance (?app=maintenance#data?source=eurocontrol_rad); without the query the group and the row stay as they were')
+@case('L35', 'Données: the address #data?source=eurocontrol_rad (the link of Fuel\u2019s Route step) opens the procedures group and the route row, brings it on screen, keeps it there while the screen grows above it, and marks it', 'L', tags=('data',),
+      designs=('standard',), night=False,
+      rule='SOG-0125: Fuel\u2019s Route step links to the RAD\u2019s line in Maintenance (?app=maintenance#data?source=eurocontrol_rad); without the query the group and the row stay as they were. '
+           'The user\u2019s report of 8 Dec 2026: he landed in front of the procedures panel (just above the row) and started its download: the readings that arrive after '
+           'the first drawing redraw the screen without moving the scroll, so what they add above pushed the row down. The row is brought back until the first gesture, and it '
+           'carries the mark of a link target (data-target, the outline of the sheet shown by #roadmap?fiche=)')
 def l35(c):
     cfg, _ = _fixture()
     c.page.add_init_script(_stub(cfg))
     c.open('data?source=eurocontrol_rad', docs=LEVEL3, wait=False, app='maintenance')
     c.until("!!document.querySelector('[data-module=data] [data-set=route]')", timeout=20000, what='the route row')
     c.settle()
-    c.eq(c.js("(() => { const r = document.querySelector('[data-set=route]'); const b = r.getBoundingClientRect(); return [r.open, r.closest('details.f-group').open, b.top >= 0 && b.top < innerHeight] })()"), [True, True, True],
+    seen = "(() => { const r = document.querySelector('[data-set=route]'), b = r.getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight })()"
+    c.eq(c.js("(() => { const r = document.querySelector('[data-set=route]'); return [r.open, r.closest('details.f-group').open] })()") + [c.js(seen)], [True, True, True],
          'the row is open, in an open group, on screen', what='link target')
+    c.eq(c.js("(() => { const m = document.querySelector('[data-module=data] [data-target]'); return m ? [m.dataset.set, getComputedStyle(m).outlineStyle] : null })()"), ['route', 'solid'],
+         'the first marked element of the screen is the route row, outlined', what='mark')
+    # a reading that arrives later adds 1500 px above the row (the state of the zones, the lines of a fresh install), drawn as render() draws: inside keepScroll, which
+    # puts the scroll back where it was (a bare insertion would be held by the browser's scroll anchoring, which a real redraw defeats): the row is brought back
+    grow = """async () => { const { keepScroll } = await import('/frame/lib/dom.js'), box = document.querySelector('[data-module=data]');
+      keepScroll(box, () => { const d = document.createElement('div'); d.style.height = '1500px'; box.querySelector('[data-data-head]').append(d) }); return true }"""
+    c.js(grow)
+    c.wait(400)
+    c.eq(c.js(seen), True, 'the screen grew above the row after the first drawing: the row is still on screen', what='after growth')
+    # the first gesture gives the scroll back to the hand: a later growth no longer moves the page
+    c.js("() => { window.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 })); return true }")
+    y = c.js('() => Math.round(document.scrollingElement.scrollTop)')
+    c.js(grow)
+    c.wait(400)
+    c.eq(c.js('() => Math.round(document.scrollingElement.scrollTop)'), y, 'after a gesture the page is the hand\u2019s: a growth does not scroll it', what='after a gesture')
     # without the query: the row stays folded, the group as it was
     c.open('data', docs=LEVEL3, wait=False, app='maintenance')
     c.until("!!document.querySelector('[data-module=data] [data-set=route]')", timeout=20000, what='the route row, no query')
     c.settle()
-    c.eq(c.js("document.querySelector('[data-set=route]').open"), False, 'no query: the row stays folded', what='no query')
+    c.eq([c.js("document.querySelector('[data-set=route]').open"), c.count('[data-module=data] [data-target]')], [False, 0], 'no query: the row stays folded, nothing marked', what='no query')
+    c.check_errors()
+
+
+@case('L253', 'Données: the line about EAD Basic under the procedures panel is written only when a ticked State is read through EAD Basic, and it names it; France and the United States ticked: no line', 'L', tags=('data',),
+      designs=('standard',), night=False,
+      rule='The user\u2019s report of 8 Dec 2026 (« annoncé téléchargé via l\u2019EAD, alors que ça devrait être pris dans l\u2019eaip »): the line was always written, though France (the SIA\u2019s eAIP) and the '
+           'United States (the FAA\u2019s CIFP) never go through EAD. The same sentence, with the names of the ticked States that coverageByState() says read by EAD (reason « ead »)')
+def l253(c):
+    cfg, _ = _fixture()
+    _open(c, cfg)
+    _all_open(c)
+    for p in ('LF', 'K'):
+        c.tap(f'[data-set-panel=proc] [data-item={p}]')
+    c.eq(c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item]')].filter(i => i.checked).map(i => i.dataset.item).sort()"), ['K', 'LF'], 'France and the United States ticked', what='ticked')
+    c.eq(c.count('[data-set-panel=proc] [data-ead-note]'), 0, 'neither goes through EAD Basic: no line about it', what='no note')
+    # an invented answer of coverageByState(): the United States read through EAD Basic (never so in aerodb), to see the line and its name
+    c.js("() => { window.__stub.states.K = { level: 'orange', reason: 'ead', label: ['ead-fr', 'ead-en', 'ead-de', 'ead-es'], names: ['États-Unis', 'United States', 'Vereinigte Staaten', 'Estados Unidos'], held: 0 }; for (const f of window.__stub.fns) f({ coverage: true }); return true }")
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-ead-note]')", timeout=8000, what='the line about EAD Basic')
+    c.eq(norm(c.text('[data-set-panel=proc] [data-ead-note]')), norm('États lus par EAD Basic (États-Unis) : un terrain à la fois, par « Relire » dans Carburant ou sur la Carte'),
+         'the same sentence, naming the ticked State read through EAD Basic', what='note')
+    c.tap('[data-set-panel=proc] [data-item=K]')
+    c.eq(c.count('[data-set-panel=proc] [data-ead-note]'), 0, 'untick it: the line goes', what='unticked')
     c.check_errors()
 
 

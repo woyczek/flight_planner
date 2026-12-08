@@ -351,6 +351,11 @@ export const BULK_NAMES = {
 };
 /** Le nom d'un État en bloc dans la langue (index li) : celui de coverageByState(), sinon BULK_NAMES, sinon le préfixe. */
 export const bulkName = (byState, id, li = 0) => own(byState, id)?.names?.[li] || own(BULK_NAMES, id)?.[li] || id;
+/** Les États cochés des procédures que coverageByState() dit lus par EAD Basic (motif « ead ») : leurs noms dans la langue (index li), dans l'ordre de `ids` ;
+ *  [] quand aucun ne l'est (la France lit l'eAIP du SIA, les États-Unis le CIFP de la FAA : ni l'un ni l'autre ne passe par l'EAD ; rapport du 08/12). */
+export function eadPicked(byState, ids, li = 0) {
+  return [...(ids || [])].filter(id => own(byState, id)?.reason === 'ead').map(id => bulkName(byState, id, li));
+}
 /** Les États à proposer pour les procédures : ceux qui ont une source en bloc (BULK_STATES), [{ id (le préfixe), name, level (celui de
  *  coverageByState(), sinon null) }] dans l'ordre des noms ; aucun n'est coché d'office (le module le décide). */
 export function procItems(byState, li = 0) {

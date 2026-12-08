@@ -863,7 +863,7 @@ function choiceHtml(set, busy) {
     ${S.codesBad.length ? `<p class="f-warn" data-codes-error>${esc(tt(TX.codesBad, { c: S.codesBad.join(', ') }))}</p>` : ''}</div>`;
 }
 /** Ce qui est propre à l'habillage du panneau de chaque jeu : l'attribut qui le repère (la base garde `data-build`, les autres `data-set-panel`), son titre, celui de ses éléments (la base garde ses textes
- *  d'origine : TX.buildTitle, TX.buildZones) et la ligne d'aide sous ses boutons ([attribut, texte]). */
+ *  d'origine : TX.buildTitle, TX.buildZones) et la ligne d'aide sous ses boutons ([attribut, texte], ou une fonction qui rend [attribut, texte écrit] ou null). */
 const PANEL_UI = {
   base: {
     attr: 'data-build',
@@ -873,7 +873,14 @@ const PANEL_UI = {
   proc: {
     title: TX.setTitle.proc,
     items: TX.setItems.proc,
-    hint: ['data-ead-note', TX.eadNote]
+    // la note EAD : seulement quand un État coché est lu par EAD Basic, et elle le nomme ; rien pour la France et les États-Unis (rapport de l'utilisateur du 08/12 :
+    // « annoncé téléchargé via l'EAD, alors que ça devrait être pris dans l'eaip »)
+    hint: () => {
+      const names = M.eadPicked(S.d?.byState, selection('proc').ids, li());
+      return names.length ? ['data-ead-note', tt(TX.eadNote, {
+        s: names.join(', ')
+      })] : null;
+    }
   },
   vfr: {
     title: TX.setTitle.vfr,
@@ -885,6 +892,11 @@ const PANEL_UI = {
     hint: ['data-hint', TX.aircraftHint]
   }
 };
+/** La ligne d'aide sous les boutons d'un panneau : [attribut, texte] ; une fonction rend [attribut, texte écrit] ou null (pas de ligne). */
+function hintHtml(hint) {
+  const h = typeof hint === 'function' ? hint() : hint ? [hint[0], tt(hint[1])] : null;
+  return h ? `<p class="f-muted" ${h[0]}>${esc(h[1])}</p>` : '';
+}
 /** Le jeu (ou « sheets ») d'un panneau dessiné : celui de `data-set-panel`, sinon la base (son panneau porte `data-build`). */
 export const panelId = box => box.dataset.setPanel || 'base';
 /** L'intérieur du panneau d'un jeu, base comprise, ou des fiches publiées : le titre, le choix (avec la carte des zones pour les jeux qui en ont une), les boutons et leur raison (une seule), la ligne d'aide,
@@ -910,7 +922,7 @@ function setInner(panel) {
     ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
-    ${ui.hint ? `<p class="f-muted" ${ui.hint[0]}>${esc(tt(ui.hint[1]))}</p>` : ''}
+    ${hintHtml(ui.hint)}
     ${panel === 'base' ? '' : opAreaHtml(panel)}`;
 }
 /** La carte de la coche « Je certifie utiliser les données pour mon usage personnel » (SOG-0834) : les sources sous licence personnelle que les pays cochés proposent, UNE seule case dans toute la page, jamais repliée ; elle est au pied de la base, juste au-dessus de « Pays définis ». Sans source personnelle à proposer
