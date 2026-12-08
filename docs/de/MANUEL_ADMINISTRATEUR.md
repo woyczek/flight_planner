@@ -588,7 +588,7 @@ Die Suite wird von einem kleinen lokalen Server bereitgestellt, der mitgeliefert
 ### Suite starten
 
 - **Windows**: Doppelklicken Sie auf `lancer.cmd`. **macOS / Linux**: `sh lancer.sh`. Beide rufen `tools/launch.py` auf, das drei Schritte durchläuft:
-  1. **Python**: wird gesucht und bei Bedarf installiert (mindestens Version 3.8).
+  1. **Python**: wird gesucht und bei Bedarf installiert (Versionen 3.11 bis 3.14; unter macOS wird ein älteres Python durch `brew install python@3.14` ersetzt; eine 3.15 startet die Suite mit einer Warnung, ohne OCR). Die OCR der Rechner-Builder verlangt vorerst Python 3.11 oder 3.12.
   2. **Daten**: Ist `data/` vorhanden, wird es ohne `git pull` aktualisiert: Die auf diesem Rechner geänderten Dateien des Pools werden zuerst committet („Modifications du poste <TRI>“), dann wird der entfernte Zweig wie beim Knopf „Synchronisieren“ Datensatz für Datensatz zusammengeführt, ohne etwas zu senden. Eine lokal geänderte Datei außerhalb des Pools (zum Beispiel `sia/mora.csv`) bleibt unverändert; würde die Aktualisierung sie überschreiben, wird sie verschoben und die Konsole nennt sie. Die Konsole sagt, was getan wurde (committete und empfangene Dateien, verschobener Empfang und warum); nie blockierend. Andernfalls wird ein neben dem Starter abgelegtes `.zip`-Archiv entpackt; fehlt auch dieses, wird das Datenrepository geklont.
   3. **Server und Browser**: Der Server startet auf `http://127.0.0.1`, am ersten freien Port ab 8000, dann öffnet sich der Browser. Läuft die Suite bereits, öffnet sich nur der Browser.
 - Lassen Sie das Fenster des Starters während der Nutzung offen; schließen Sie es (oder Strg+C), um die Suite zu beenden.

@@ -26,6 +26,7 @@ if HERE not in sys.path:
 
 import optional_libs  # noqa: E402
 import pdf_guard  # noqa: E402
+import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
 
 INDEX = 'https://pypi.org/simple'
 PIP_FLAGS = ('--only-binary', ':all:', '--index-url', INDEX, '--no-input', '--disable-pip-version-check', '--no-warn-script-location')      # --no-warn-script-location : pip avertit que des PROGRAMMES (scripts) installés sont dans un dossier hors du PATH ; la suite n'en lance aucun, elle importe des bibliothèques
@@ -62,6 +63,12 @@ M = {      # [fr, en, de, es]
     'nothing': ('Groupe « {title} » : rien à installer.', 'Group “{title}”: nothing to install.', 'Gruppe „{title}“: nichts zu installieren.', 'Grupo «{title}»: nada que instalar.'),
     'pip_failed': ('L’installation du groupe « {title} » a échoué (code {code}) : lisez les lignes de pip ci-dessus.', 'The installation of the group “{title}” failed (code {code}): read the pip lines above.',
                    'Die Installation der Gruppe „{title}“ ist fehlgeschlagen (Code {code}): lesen Sie die pip-Zeilen oben.', 'La instalación del grupo «{title}» ha fallado (código {code}): lea las líneas de pip de arriba.'),
+    'python_range': ('Groupe « {title} » : il demande pour l’instant Python {lo} ou {hi} (ici {v}) ; il n’est pas proposé. Pour l’OCR, lancez la suite et ce script avec Python {hi}.',
+                     'Group “{title}”: it needs Python {lo} or {hi} for now (here {v}); it is not offered. For the OCR, run the suite and this script with Python {hi}.',
+                     'Gruppe „{title}“: sie verlangt vorerst Python {lo} oder {hi} (hier {v}); sie wird nicht angeboten. Für die OCR starten Sie die Suite und dieses Skript mit Python {hi}.',
+                     'Grupo «{title}»: por ahora pide Python {lo} o {hi} (aquí {v}); no se ofrece. Para el OCR, lance la suite y este script con Python {hi}.'),
+    'python_old': ('Python {v} est trop ancien : la suite demande Python 3.11 à 3.14. Rien n’est installé.', 'Python {v} is too old: the suite needs Python 3.11 to 3.14. Nothing is installed.',
+                   'Python {v} ist zu alt: die Suite verlangt Python 3.11 bis 3.14. Es wird nichts installiert.', 'Python {v} es demasiado antiguo: la suite pide Python 3.11 a 3.14. No se instala nada.'),
     'after': ('Versions visibles maintenant :', 'Versions visible now:', 'Jetzt sichtbare Versionen:', 'Versiones visibles ahora:'),
     'ready': ('Groupe « {title} » : prêt.', 'Group “{title}”: ready.', 'Gruppe „{title}“: bereit.', 'Grupo «{title}»: listo.'),
     'notready': ('Groupe « {title} » : pas prêt.', 'Group “{title}”: not ready.', 'Gruppe „{title}“: nicht bereit.', 'Grupo «{title}»: no listo.'),
@@ -141,7 +148,7 @@ def scripts_directory():
     return sysconfig.get_path('scripts', scheme=scheme)
 
 
-def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None):
+def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None):
     ap = argparse.ArgumentParser(description='Installe les bibliothèques Python en option de la suite (tools/requirements-optional.txt).')
     ap.add_argument('--dry-run', action='store_true', help='affiche ce qui serait lancé, ne lance rien')
     ap.add_argument('--allow-pip-config', action='store_true', help='lève --isolated : pip lit alors sa configuration et ses variables PIP_*')
@@ -153,7 +160,11 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     def say(key, **kw):
         out(M[key][L].format(**kw))
 
-    out(M['python'][L].format(py=sys.executable, v='.'.join(map(str, sys.version_info[:3]))))
+    version = tuple(version or sys.version_info)
+    out(M['python'][L].format(py=sys.executable, v='.'.join(map(str, version[:3]))))
+    if version[:2] < python_floor.MIN_PYTHON:      # I79 : Pillow 13 demande la 3.11
+        say('python_old', v='.'.join(map(str, version[:3])))
+        return 2
     if (is_admin() if admin is None else admin):
         say('admin')
         return 2
@@ -179,12 +190,16 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         say('group', title=title)
         for pkg, ver, state, todo in rows:
             out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
+        lo, hi = python_floor.OCR_PYTHON
+        if g['id'] == 'ocr' and not lo <= version[:2] <= hi:      # I79 : le groupe OCR (rapidocr-onnxruntime, requires_python <3.13) ne s'installerait pas : il n'est pas proposé
+            say('python_range', title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))
+            continue
         specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
         if not specs:
             say('nothing', title=title)
             continue
         say('source', index=INDEX)
-        cmd = pip_command(specs, isolated=isolated)
+        cmd = pip_command(specs, isolated=isolated, version=version)
         if args.dry_run:
             say('dry')
             out('  ' + ' '.join(f'"{x}"' if any(ch in x for ch in ' <>') else x for x in cmd))      # pour l'AFFICHAGE seulement (copiable) : la commande lancée est la liste, jamais passée à un shell

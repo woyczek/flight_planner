@@ -18,6 +18,9 @@ Arrêt : fermer la fenêtre, ou Ctrl+C.
 import atexit, argparse, base64, datetime, fnmatch, glob, hashlib, http.server, io, json, math, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
 import http.client, http.cookies, ipaddress, posixpath, ssl, urllib.parse, urllib.request, webbrowser, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import python_floor  # Python 3.11 à 3.14, contrôlé AVANT les modules de la suite et les options : la phrase n'est jamais cachée (I79)
+if __name__ == '__main__':
+    python_floor.check()   # trop ancien : la phrase et la sortie 1 ; plus récent que 3.14 : l'avertissement (pas d'OCR), la suite démarre
 import data_sync  # synchronisation git du pool de données (bouton « Synchroniser ») ; git durci (data_sync.git_cmd)
 import data_guard  # .js de data/ : servis seulement s'ils suivent le format des fichiers de données
 import data_inventory  # inventaire en lecture seule de ce que « data » recouvre sur ce poste (SOG-0010, lot E2)
@@ -4722,9 +4725,6 @@ def main():
     if a.data:  # autre dossier de données (copie d'essai) : servi sous /data/, ni clone ni mise à jour au démarrage
         DATA = os.path.abspath(a.data)
         a.no_data = True
-    if sys.version_info < (3, 8):
-        say('Python 3.8 ou plus récent est nécessaire : https://www.python.org/downloads/')
-        return 1
     say('X-Plane Web Suite — lanceur')
     say(f'Dossier : {ROOT}')
     if a.data:

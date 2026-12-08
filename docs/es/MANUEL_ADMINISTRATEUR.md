@@ -585,7 +585,7 @@ La suite la sirve un pequeño servidor local, incluido con ella. Los datos está
 ### Iniciar la suite
 
 - **Windows**: haga doble clic en `lancer.cmd`. **macOS / Linux**: `sh lancer.sh`. Ambos llaman a `tools/launch.py`, que sigue tres pasos:
-  1. **Python**: se busca y, si es necesario, se instala (versión 3.8 como mínimo).
+  1. **Python**: se busca y, si es necesario, se instala (versiones 3.11 a 3.14; en macOS, un Python más antiguo se sustituye con `brew install python@3.14`; una 3.15 arranca la suite con un aviso, sin OCR). El OCR de los constructores del equipo pide por ahora Python 3.11 o 3.12.
   2. **Datos**: si `data/` está presente, se actualiza sin `git pull`: los archivos del pool modificados en este equipo se confirman primero («Modifications du poste <TRI>»), luego la rama remota se fusiona registro por registro como con el botón «Sincronizar», sin enviar nada. Un archivo fuera del pool modificado localmente (por ejemplo `sia/mora.csv`) se deja tal cual; si la actualización lo sobrescribiera, se aplaza y la consola lo nombra. La consola dice lo que se hizo (archivos confirmados, recibidos, recepción aplazada y por qué); nunca bloquea. Si no, se extrae un archivo `.zip` dejado junto al lanzador; en su defecto, se clona el repositorio de datos.
   3. **Servidor y navegador**: el servidor arranca en `http://127.0.0.1`, en el primer puerto libre a partir de 8000, y después se abre el navegador. Si la suite ya está en marcha, solo se abre el navegador.
 - Deje abierta la ventana del lanzador mientras use la suite; ciérrela (o pulse Ctrl+C) para detener la suite.
