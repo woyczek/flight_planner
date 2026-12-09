@@ -1,6 +1,7 @@
 """Conservative automatic candidates for local SIA PDFs; no per-AD vector IDs."""
 from __future__ import annotations
-import copy,hashlib,itertools,math,re
+import copy,hashlib,itertools,math,re,unicodedata
+from datetime import date
 from pathlib import Path
 from vac_parser import normalise,read,write,sha,stamp,make_vertex,sample_path,stitch_occlusions,sync_routes
 
@@ -249,7 +250,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=1
+CIRCUIT_READING=2
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -387,6 +388,55 @@ def circuit_rows(objects,labels,text,code,kind,page,sha256=None):
  return {'circuits':rows,'unread':unread,'stats':stats}
 
 
+# Closed lexical indicators. A match is evidence to review, never a permission.
+CIRCUIT_TEXT_TERMS=(
+ ('tour-de-piste',r"\btours?\s+de\s+piste\b"),
+ ('tdp',r"\btdp\b"),
+ ('circuit',r"\bcircuits?\b"),
+ ('main',r"\bmains?\s+(?:a\s+)?(?:droites?|gauches?)\b"),
+ ('hand',r"\b(?:left|right)[ -]+hand\b"),
+ ('east-west-runway',r"\ba\s+l[' ](?:est|ouest)\s+de\s+la\s+piste\b"),
+ ('east-west-runway-en',r"\b(?:east|west)\s+of\s+(?:the\s+)?runway\b"),
+ ('traffic-pattern',r"\btraffic\s+patterns?\b"),
+)
+CIRCUIT_TEXT_PATTERNS=tuple((name,re.compile(pattern)) for name,pattern in CIRCUIT_TEXT_TERMS)
+MAX_CIRCUIT_ASSESSMENT_PAGES=2000
+MAX_CIRCUIT_TEXT_TOTAL=2000000
+MAX_CIRCUIT_TEXT_MATCHES=256
+
+def circuit_assessment(pages,expected_pages,native_pages,source_sha,cycle=None):
+    """Evidence for reviewing absence. No absence certificate is issued yet."""
+    cycle_ok=False
+    if isinstance(cycle,str) and re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',cycle):
+        try:date.fromisoformat(cycle);cycle_ok=True
+        except ValueError:pass
+    if not cycle_ok:cycle=None
+    reasons=['vector-planche-unverified','runway-base-crosscheck-missing','detector-coverage-incomplete','family-reference-proofs-incomplete']
+    if cycle is None:reasons.append('cycle-missing')
+    complete=type(expected_pages)is int and type(native_pages)is int and 1<=expected_pages<=MAX_CIRCUIT_ASSESSMENT_PAGES and expected_pages==native_pages==len(pages) and [p.get('pdfPage') for p in pages]==list(range(1,expected_pages+1))
+    if not complete:reasons.append('all-pages-not-read')
+    mentions=[];scanned=[];total=0;scan_ok=True;evidence=[]
+    if len(pages)>MAX_CIRCUIT_ASSESSMENT_PAGES:scan_ok=False
+    for p in pages[:MAX_CIRCUIT_ASSESSMENT_PAGES]:
+        n=p.get('pdfPage');text=p.get('text')
+        evidence.append({'page':n,'nativePathCount':p.get('nativePathCount'),'rasterImageCount':p.get('rasterImageCount')})
+        if not isinstance(text,str) or len(text)>200000 or total+len(text)>MAX_CIRCUIT_TEXT_TOTAL:scan_ok=False;continue
+        total+=len(text);scanned.append(n)
+        text=''.join(c for c in unicodedata.normalize('NFKD',text.casefold()) if not unicodedata.combining(c)).replace('’',"'")
+        for term,pattern in CIRCUIT_TEXT_PATTERNS:
+            for m in pattern.finditer(text):
+                if len(mentions)>=MAX_CIRCUIT_TEXT_MATCHES:scan_ok=False;break
+                mentions.append({'page':n,'term':term})
+    if not scan_ok:reasons.append('text-scan-incomplete')
+    indications=sum(len(p.get('circuits',[])) for p in pages)
+    if mentions:reasons.append('text-mentions-uninterpreted')
+    if mentions and not indications:reasons.append('text-without-read-drawing')
+    return {'status':'check','cycle':cycle,'reader':{'name':'vac_auto','version':CIRCUIT_READING},'sha256':source_sha,
+        'expectedPages':expected_pages,'readPages':len(pages),'allPagesRead':complete,'pageEvidence':evidence,
+        'textScan':{'complete':scan_ok and complete,'pages':scanned,'mentions':mentions},'indicationsRead':indications,
+        'families':{'drawn-loop':'not-implemented','final-fork':'indications' if indications else'no-indication','direction-arrows':'not-implemented','written-mention':'lexical-only'},'reasons':reasons}
+
+
 def circuit_source_sha(path):
     digest=hashlib.sha256();size=0
     with Path(path).open('rb') as stream:
@@ -405,8 +455,9 @@ def automatic_seed(entry):
     for kind,source in entry['sources'].items():
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];arp=None
+        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages)
         with pdfplumber.open(source['file'])as pdf:
+            native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
                 text,records=text_records(raw,p.height);texts.append(text)
                 if arp is None:arp=arp_position(text)or reference_arp
@@ -426,13 +477,14 @@ def automatic_seed(entry):
 
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
                     'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
-                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats']})
+                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[row for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
         if fato:audit['sources'][kind]['fatoElevationFt']=int(fato[1])
+        audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,source.get('cycle'))
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
-    audit['vac']={'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['vac']={'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
     return audit
 
 def extract_automatic(entry):
@@ -441,7 +493,7 @@ def extract_automatic(entry):
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':stamp(),'points':[],'routes':[],'notes':[],
         'vac':{'schemaVersion':'1.0','sources':entry['sources'],'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
-            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
+            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():
         source=entry['sources'][kind];pages=[]
         a['vac']['circuits'].extend(copy.deepcopy(chart['circuits']))

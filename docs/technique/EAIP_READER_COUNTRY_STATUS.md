@@ -1,5 +1,9 @@
 # Reader completion ledger by country
 
+## France VAC absence qualification
+
+The fourteen user-selected reference VACs, including difficult LFSB and the human negative reference LFPB, are listed in the roadmap. Current automatic absence remains to verify: no empty output is certified while the required vector/runway/base/family/reference/cycle proofs are incomplete. Existing positive final-turn attributes remain review-required; France VFR trace stage remains partial. Whole-source page and closed-term evidence is retained for review, separately from invented cases and active datasets.
+
 ## France automatic VFR circuit attributes — 9 December 2026
 
 A narrow automatic-reader fix recognizes positioned runway/QFU labels and the black forked-final turn glyph, retaining both published hands with original-byte/page evidence. It feeds automatic_seed and extract_automatic without manual selections. Full geographic circuits, altitude assignments and conditions remain unread; reviewed seeds and calage are preserved. Prior automatic snapshots are invalidated once. Retained-source replay confirms the measured visual-landing form, but no national stage advances and no new AeroDB circuit consumer or source profile is registered. The overall France VFR trace family remains partial.
