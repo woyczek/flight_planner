@@ -2692,3 +2692,79 @@ def k1575(c):
         c.eq(L.read_manifest(d.root)['read'], {}, 'an epoch that is not the one of this build: the file of local sources is not trusted at all', what='wrong epoch')
     finally:
         d.close()
+
+
+
+@case('K1576', "base/charts { action: 'circuits', icao }: the circuit rows that the author's tool read on the VAC of an aerodrome, read-only (no PDF read, no network, nothing written), from the file of local sources revalidated by lot (a) — rows (runway, hand, page, method, status), the unread reasons, the cycle, the hash; `not-read`, `obsolete` or `unreadable` when the VAC was not read with this circuit reading, changed since, or cannot be trusted; a runway without a row is never an absence; the arguments are exactly { action, icao }",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="SOG-0855 route (B) (b) (the relay, 9 Dec 2026): « base/charts { action: 'circuits', icao } en lecture seule, sans verbe neuf » ; « une piste sans ligne = unread, jamais absent » (the user: l'absence se prouve)")
+def k1576(c):
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    check = RJ.REGISTRY[('base', 'charts')][1]
+    c.eq([check(a) for a in ({'action': 'circuits', 'icao': 'LFZZ'}, {'action': 'circuits'}, {'action': 'circuits', 'icao': 'lfzz'}, {'action': 'circuits', 'icao': 'LFZZ', 'x': 1}, {'action': 'circuits', 'icao': ''})],
+         [{'action': 'circuits', 'icao': 'LFZZ'}, None, None, None, None], 'the arguments are exactly { action: circuits, icao } with an ICAO code', what='args')
+    d = Data()
+    try:
+        today = _today()
+        c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'no VAC on the disk: not-read (never a statement about the aerodrome)', what='nothing')
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        read = lambda o, cancelled: {'native': {}, 'pages': {x: (2 if x == hv else 1) for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+        c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'a VAC on the disk, not read: not-read', what='unread')
+
+        def row(runway, hand, page):
+            return {'id': f'LFZZ:{runway}:{hand}:auto-p{page}', 'runway': runway, 'hand': hand, 'page': page, 'sha256': hv, 'handMethod': 'published_final_turn_glyph', 'status': 'check'}
+
+        def auto(o, cancelled):
+            cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+            return {hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'circuits': {'reading': 1, 'rows': [], 'unread': ['circuit-unread']}},
+                         {'page': 2, 'size': [420.0, 595.0], 'cal': None, 'circuits': {'reading': 1, 'rows': [row('05', 'MG', 2), row('05', 'MD', 2), row('23', 'MG', 2)], 'unread': []}}]}, []
+        A.build(d.root, reader=read, auto=auto)
+        before = tree(d.root)
+        got = L.circuits(d.root, 'LFZZ', today)
+        c.eq((got['ok'], got['icao'], got['cycle'], got['outdated'], got['sha256'], got['reading'], got['pages'], got['read'], got['unread']), (True, 'LFZZ', d.cycle, False, hv, 1, 2, 2, ['circuit-unread']),
+             'a VAC read with the circuit reading: its cycle, its hash, the pages read, the unread reasons', what='read')
+        c.eq([(r['runway'], r['hand'], r['page']) for r in got['rows']], [('05', 'MG', 2), ('05', 'MD', 2), ('23', 'MG', 2)], 'the rows of the reader, as attributes (both hands of a runway: two rows)', what='rows')
+        c.eq(sorted(got['rows'][0]), ['hand', 'handMethod', 'page', 'runway', 'status'], 'a row has no id, no hash and no source', what='fields')
+        c.ok(tree(d.root) == before, '', 'nothing written, nothing created')
+        c.eq([x['runway'] for x in got['rows'] if x['runway'] == '09'], [], 'a runway the reader gave no row for is not in the answer: the answer says nothing about its absence', what='no row')
+        c.eq(L.circuits(d.root, 'LFYY', today), {'ok': False, 'reason': 'not-read'}, 'an aerodrome with no VAC on the disk: not-read', what='other')
+        for bad in ('lfzz', 'LFZ', 'LFZZZZ', '', None, 5, ['LFZZ']):
+            c.eq(L.circuits(d.root, bad, today), {'ok': False, 'reason': 'unreadable'}, f'an ICAO out of form is unreadable: {bad!r}', what='bad icao')
+        c.eq(RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'circuits', 'icao': 'LFZZ'}, {'data': d.root})['rows'][0]['runway'], '05', 'the verb base/charts answers it', what='verb')
+        # the VAC changed since the read: the hash of the bytes is not the one that was read
+        path = os.path.join(d.root, 'local', 'vac', d.cycle, 'AD-2.LFZZ.pdf')
+        stat = os.stat(path)
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 60_000_000_000))
+        c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'obsolete'}, 'a file changed since its reading: obsolete', what='changed')
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'obsolete'}, 'other readers: obsolete', what='tool')
+        finally:
+            L.tool_print = real
+        # a read made before the circuit reading: not-read
+        man = os.path.join(d.root, *L.MANIFEST)
+        doc = json.loads(open(man, encoding='utf-8').read())
+        old = json.loads(json.dumps(doc))
+        del old['read'][hv]['circuitReading']
+        open(man, 'w', encoding='utf-8').write(json.dumps(old))
+        c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'a read without circuitReading: not-read (it is read once more by the next build)', what='epoch')
+        # a page whose circuits were not understood: said as failed, never an absence
+        part = json.loads(json.dumps(doc))
+        del part['read'][hv]['auto'][1]['circuits']
+        open(man, 'w', encoding='utf-8').write(json.dumps(part))
+        got = L.circuits(d.root, 'LFZZ', today)
+        c.eq((got['ok'], got['unread'], got['rows']), (True, ['circuit-unread', 'failed'], []), 'a page without circuits: failed, and no row', what='page')
+        # a hostile file of local sources: nothing is trusted
+        open(man, 'w', encoding='utf-8').write(json.dumps(dict(doc, stopped='yes')))
+        c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'a tampered file of local sources: nothing', what='tampered')
+        open(man, 'w', encoding='utf-8').write(json.dumps(doc))
+        c.eq(L.circuits(d.root, 'LFZZ', today)['ok'], True, 'restored: served again', what='restored')
+        # an old cycle: still said, marked outdated
+        c.eq(L.circuits(d.root, 'LFZZ', '2099-01-01').get('outdated'), True, 'a cycle older than the one in force: served, marked outdated', what='outdated')
+    finally:
+        d.close()

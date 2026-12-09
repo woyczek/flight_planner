@@ -29,14 +29,14 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' } or { action: 'page', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'page', icao } or { action: 'circuits', icao } and nothing else."""
     if not isinstance(a, dict):
         return None
     if a.get('action') in ('status', 'local') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
-    if a.get('action') == 'page' and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
-        return {'action': 'page', 'icao': icao}
+    if a.get('action') in ('page', 'circuits') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
+        return {'action': a['action'], 'icao': icao}
     return None
 
 
@@ -93,15 +93,16 @@ def _take_package(job, ctx):
 
 
 def read(job, args, ctx):
-    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), or the pages of one aerodrome."""
+    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, or the circuit rows that the author's tool read on its VAC (`circuits`)."""
     import aero_charts
     try:
         if args['action'] == 'status':
             return aero_charts.status(ctx['data'], cancelled=job.cancelled)
-        if args['action'] == 'local':
+        if args['action'] in ('local', 'circuits'):
             import datetime
             import aero_chart_local
-            return aero_chart_local.state(ctx['data'], datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
+            today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+            return aero_chart_local.state(ctx['data'], today) if args['action'] == 'local' else aero_chart_local.circuits(ctx['data'], args['icao'], today)
         return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}
