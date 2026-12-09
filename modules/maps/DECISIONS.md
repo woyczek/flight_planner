@@ -4031,7 +4031,7 @@ Case D366 (1280; invented):
 - **Next lot** (not in this one): a doubt on a runway takes state 3, per runway, « Tour de piste {piste} : lecture incertaine. Consultez la carte et
   signalez le défaut. » with « Signaler », the closed reason in the prefilled report only; then the rest of table A.
 
-## 10 December 2026 — SOG-0857: the runway above the taxiways (D388)
+## 10 December 2026 — SOG-0857: the runway above the taxiways (D390)
 
 - **The need (the user):** « défaut ergonomique. la piste disparaît sous le contraste des twy. » **The rule (the ergonomist):** on an aerodrome the RUNWAY is the strongest element at any zoom, the taxiway next, the parking last; the runway is above the taxiways, wider, with the strongest contrast; its number stays readable; the taxiways are thinner and less contrasted; their labels never cover the runway or its number; day and night.
 - **Done in `ground.js` only:** a band per pair of threshold records of `S.runways` (a runway and its opposite): `runwayStrips`, 30 m real width bounded to 7..16 px, `paintStrips` (halo, ink, inverted dashed axis; flat ends so the number behind the threshold stays whole; the raw context: the theme does not retouch the ink). Taxiways: `TWY_PX` 1.4, `TWY_ALPHA` .5 (the light drawing of a gesture too). The strip and the taxiways are painted with `destination-over`, i.e. BEHIND what the Map pass has already drawn: the order from the bottom is the taxiways, the band, the route, the aerodrome name, the numbers — without touching draw.js/render.js (a note to the reader: if the pass changes its order, this goes).
