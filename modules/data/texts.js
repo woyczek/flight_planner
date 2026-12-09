@@ -2159,6 +2159,9 @@ export const TX = {
   sumCancelled: ['Construction arrêtée ; zones déjà construites : {n}', 'Build stopped; zones already built: {n}',
     'Aufbau angehalten; bereits erstellte Zonen: {n}', 'Construcción detenida; zonas ya construidas: {n}'
   ],
+  // SOG-0864 (l’ergonome, 9 déc.) : une construction des procédures faite sans la base SIA de son cycle laisse des points en route à placer ; une notification à la fin de « Construire », en français seul (la phrase d’AeroDB ;
+  // dette SOG-0680 : en, de, es retombent sur le français)
+  procNoBase: ['Base du cycle {c} absente : {n} point(s) en route non placé(s). Construisez la base, puis les procédures.'],
   // SOG-0837 : une erreur qui arrête TOUTE la construction se dit une fois, en tête ; les pays que la construction n’a pas atteints n’ont pas échoué (leur ligne : « à reconstruire »)
   sumStopped: [
     'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire.',

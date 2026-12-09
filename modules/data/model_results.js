@@ -728,6 +728,8 @@ export function setOutcome(set, verb, final) {
       unchanged: countOf(r.unchanged)
     };
   }
+  if (set === 'proc' && verb === 'build') out.noBase = noBaseOf(obj(v
+    ?.result)); // SOG-0864 : les États construits sans la base SIA de leur cycle
   if (set === 'vfr' && verb === 'build') { // sans trigramme le lanceur ne commite pas (commit null, warning) : la page le dit
     const r = obj(v?.result);
     out.commit = typeof r.commit === 'string' && r.commit ? r.commit : null;
@@ -737,6 +739,22 @@ export function setOutcome(set, verb, final) {
     verb,
     out
   };
+}
+/** `noBase` du résultat de proc/build (AeroDB 463a7e153, SOG-0864) : les États construits sans la base SIA de leur cycle, [{ state, cycle (AAAA-MM-JJ), unplaced (points en route non placés), aerodromes }] ; entrée non fiable :
+ *  un État de la forme d'un préfixe, une date de cycle, des nombres entiers bornés ; le reste est écarté ; [] sans. */
+export function noBaseOf(result) {
+  const out = [];
+  for (const [state, v] of Object.entries(obj(obj(result).noBase)).slice(0, 20)) {
+    const e = obj(v),
+      n = x => Number.isInteger(x) && x >= 0 && x <= 1e7 ? x : 0;
+    if (/^[A-Z0-9]{1,4}$/.test(state) && day(e.cycle)) out.push({
+      state,
+      cycle: e.cycle,
+      unplaced: n(e.unplaced),
+      aerodromes: n(e.aerodromes)
+    });
+  }
+  return out;
 }
 /** Une entrée du journal pour une opération d'un jeu : celle de la base (journalEntry, fetchEntry, purgeEntry : le verbe de téléchargement s'écrit
  *  « download ») ; pour un autre jeu, `set` à sa valeur et les éléments sous `items` (au lieu de `zones`). `ids` : les éléments du travail. */
