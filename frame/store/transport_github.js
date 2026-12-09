@@ -159,6 +159,17 @@
       limit: guard,
       id: 'github',
       kind: 'remote',
+      /** SOG-0879 : ce jeton peut-il ÉCRIRE dans ce dépôt ? true / false, null si le serveur ne le dit pas. Le droit du compte sur le dépôt (`permissions.push`) ET, pour un jeton « classique », ses cases
+       *  (en-tête X-OAuth-Scopes : « repo » ou « public_repo ») ; un jeton à grain fin ne dit pas les siennes : seul le droit du compte se lit (un jeton à grain fin en lecture seule d'un compte qui peut écrire
+       *  n'est vu qu'à la première écriture, qui le dit). Une seule lecture du dépôt, même jeton, même hôte, mêmes erreurs que le reste. */
+      async canWrite() {
+        const r = await call(repo),
+          j = await r.json(),
+          sc = r.headers.get('X-OAuth-Scopes');
+        if (typeof j?.permissions?.push !== 'boolean') return null;
+        if (sc !== null && !sc.split(',').map(s => s.trim()).some(s => s === 'repo' || s === 'public_repo')) return false;
+        return j.permissions.push;
+      },
       /** Tête de la branche (sha du dernier commit). */
       async head() {
         const r = await call(`${repo}/git/ref/heads/${encodeURIComponent(branch)}`, {

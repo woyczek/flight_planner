@@ -142,6 +142,20 @@
           expiresAt
         };
       },
+      /** SOG-0879 : ce jeton peut-il ÉCRIRE dans ce projet ? Le rôle du compte ou du jeton sur le projet (Developer, 30, ou plus : `permissions` du projet) ET une portée qui écrit (`api` ou
+       *  `write_repository`) quand les portées se lisent ; false sinon. Une branche protégée qui refuse les Developers n'est vue qu'à la première écriture, qui le dit. Même jeton, même hôte, mêmes erreurs que le reste. */
+      async canWrite() {
+        const p = await (await call(project)).json(),
+          role = Math.max(p?.permissions?.project_access?.access_level || 0, p?.permissions?.group_access?.access_level || 0);
+        if (role < 30) return false;
+        let w = null;
+        try {
+          w = await self.whoami();
+        } catch (e) {
+          if (e?.offline) throw e;
+        }
+        return !(Array.isArray(w?.scopes) && !w.scopes.some(s => s === 'api' || s === 'write_repository'));
+      },
       /** Tête de la branche (sha du dernier commit). */
       async head() {
         const j = await (await call(`${project}/repository/branches/${encodeURIComponent(branch)}`, {
