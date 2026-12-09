@@ -3,7 +3,7 @@
 Un verbe, `roadmap/priorities` { action, items? } (ce poste seulement, comme tous les travaux), deux actions :
   · `get` : lit organisation/PRIORITES.json (à la racine de la suite) et rend { ok, action, schema, updated, items, dropped, exists } ;
   · `set` { items } : REMPLACE le contenu par `items` (la page envoie la carte complète : ce qu'elle a lu, plus le geste) et rend { ok, action, count, updated }.
-Forme du fichier : { "schema": "sog-priorities/1", "updated": "<ISO UTC>", "items": { "SOG-0046": { "milestone": "6.0.0-alpha.5", "rank": 1 }, … } } — 500 entrées au plus,
+Forme du fichier : { "schema": "sog-priorities/1", "updated": "<ISO UTC>", "items": { "SOG-0046": { "milestone": "6.0.0-alpha.5", "rank": 1 }, … } } — 5000 entrées au plus (SOG-0870 : le backlog compte plus de 800 fiches ; au-delà `set` est refusé, jamais coupé),
 un identifiant ^SOG-\\d{4}$, un jalon de la liste de frame/help/roadmap.json, un rang entier de 1 à 99999 ; une entrée porte l'un ou l'autre, ou les deux. C'est l'entrée de priorité de
 l'utilisateur : tools/roadmap_build.py la lit à chaque régénération (jalon forcé, rang).
 Règles : le dossier organisation/ absent → { ok: false, reason: 'no-organisation' } (rien n'est créé) ; `set` refuse en bloc ({ ok: false, reason: 'bad-items', bad: [identifiants, 20 au plus] })
@@ -19,7 +19,7 @@ ROOT = os.path.dirname(TOOLS)
 SCHEMA = 'sog-priorities/1'
 FILE = 'PRIORITES.json'
 ID = re.compile(r'SOG-\d{4}')
-MAX_ITEMS = 500
+MAX_ITEMS = 5000   # le même plafond que frame/help/roadmap.js (SOG-0870) : le backlog compte plus de 800 fiches ; au-delà `set` est refusé (400), l'écran le dit
 MAX_RANK = 99999
 FILE_MAX = 1024 * 1024
 BAD_MAX = 20
