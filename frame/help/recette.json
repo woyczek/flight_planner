@@ -7482,6 +7482,32 @@
  ],
  "decisions": [
   {
+   "id": "Q-0355",
+   "fiche": "",
+   "app": "",
+   "question": "Fuel Phase Monitor passé en V3 (Statistiques › « Mesures de carburant ») : l'export CSV de la sélection de la page V2, on le reprend ou on l'abandonne ?",
+   "context": "Beta 1, migration des fonctions de la page V2 FuelDashboard (SOG-0869). Le tableau de couverture la range dans les fonctions de faible valeur. Les autres fonctions non reprises le sont pour des raisons techniques (règles de la V3).",
+   "options": [
+    "Le reprendre",
+    "L'abandonner (recommandé)"
+   ],
+   "since": "2026-12-09",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0357",
+   "fiche": "SOG-0866",
+   "app": "pilote",
+   "question": "Procédures d'un terrain : un fichier que tu as installé à la main et celui de l'eAIP du SIA existent tous les deux. Lequel garder à la construction ?",
+   "context": "Aujourd'hui, la construction depuis l'eAIP écrase sans un mot un fichier de procédures posé à la main ; les lecteurs CIFP et DFS, eux, le gardent. L'ergonome recommande de garder le tien : ton geste est délibéré.",
+   "options": [
+    "Celui installé à la main (c'est dit au Journal) (recommandé)",
+    "Celui de l'eAIP (l'ancien gardé à côté)"
+   ],
+   "since": "2026-12-09",
+   "state": "todo"
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
@@ -7657,23 +7683,6 @@
    "at": "2026-12-01T08:26:48Z"
   },
   {
-   "id": "Q-0166",
-   "fiche": "SOG-0754",
-   "app": "pilote",
-   "question": "Vue « Périmètre » de Données (maquette) : est-ce ce que tu attendais ?",
-   "context": "La maquette, sur une page (données inventées) : http://127.0.0.1:8000/organisation/captures_maquette_perimetre/index.html — ou une image à la fois : http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_1280_fiche_maroc.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_1280_procedures.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_1280_voies.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_fiche_maroc.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_nil.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_reprendre.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_lt_sections.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_procedures.png ; http://127.0.0.1:8000/organisation/captures_maquette_perimetre/perimetre_390_voies.png. Rien ne se code avant ta réponse.",
-   "options": [
-    "Oui, à coder",
-    "Oui, mais je voulais surtout l'avancement des LECTEURS à écrire, pas l'état des données du poste",
-    "À revoir, je précise"
-   ],
-   "since": "2026-12-01",
-   "state": "answered",
-   "choice": 1,
-   "text": "Je voulais, sur la même carte, l’avancement des lecteurs. avec un disclaimer pour afficher l’état de collecte. 1/ pour moi, savoir sur quoi mettre l’accent 2/ pour les users, pour qu’ils sachent ce qui est réellement collecté.",
-   "at": "2026-12-01T10:24:22Z"
-  },
-  {
    "id": "Q-0167",
    "fiche": "SOG-0742",
    "app": "maintenance",
@@ -7707,23 +7716,6 @@
    "choice": 0,
    "text": "c’est en cours pour le prochain commit.",
    "at": "2026-12-01T15:36:29Z"
-  },
-  {
-   "id": "Q-0171",
-   "fiche": "SOG-0754",
-   "app": "pilote",
-   "question": "Vue « Périmètre » : la couleur dit l'avancement des lecteurs, le point ce qui est lu sur ce poste.",
-   "context": "Suite de ta réponse à Q-0166 (« sur la même carte, l'avancement des lecteurs, avec un disclaimer pour l'état de collecte »). Maquette sur des données inventées, sauf les états de « Voies et points », tirés du relevé des lecteurs : http://127.0.0.1:8000/organisation/captures_maquette_perimetre/index.html — Couleur : À jour, À reprendre, À faire, Pas de source, par couche (Voies et points | Procédures). Point sombre : l'État est lu sur ce poste. Une ligne fixe sous le sélecteur dit : « Cette vue dit ce que la suite sait lire, pas ce qui est lu sur ce poste. » La fiche d'un pays sépare trois lignes : ce que lit le lecteur (« Lues / Non lues »), la référence de ton atlas (« Référence : … »), et ce poste (« Sur ce poste : … »). Sous la carte, la liste des lecteurs à reprendre ou à écrire, avec ce qui manque.",
-   "options": [
-    "Oui, à coder",
-    "Oui, sans le point : l'état du poste reste dans « Mise à jour »",
-    "L'état de collecte, c'est autre chose : je précise"
-   ],
-   "since": "2026-12-01",
-   "state": "answered",
-   "choice": 2,
-   "text": "En substance, un calque pour les données à jour, genre bouton radio, un calque pour l’existance d’un lecteur, et sa completion.  Actuellement, les hachures pour les SID, sont demain simplement un type de lecteur. Dans les lecteurs, on a SID/STAR/ILS/APPROCHES, sol, airspaces, airways (dont nats), fra, zones P R D, VAC/VACH, j’en oublie. Chaque lecteur fini. apporte un degré de saturation de la couleur. Par ex, un pays à jour, mais que les SID, sol, sans les VAC ni les AWY, sera à 50% de saturation (vert pâle). Un pays qui est non lu, est gris. un pays en cours de lecture est bleu. chaque item lu force le bleu. ça donne directement un % de réalisation. un pays vert, peut-être plus ou moins foncé selon sa complétion. Un pays hachuré vert/orange est partiellement à jour, partiellement à refaire. un pays hachuré vert/blanc est un pays dont le lecteur ajoute des fonctionnalités non encore appliquées. relecture impérative par l’ergonome.",
-   "at": "2026-12-01T15:35:21Z"
   },
   {
    "id": "Q-0172",
@@ -7858,23 +7850,6 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-05T14:52:41Z"
-  },
-  {
-   "id": "Q-0219",
-   "fiche": "SOG-0699",
-   "app": "pilote",
-   "question": "Dans « Mes signalements », vous avez écrit qu'il manque « drop ». Que doit faire ce geste ?",
-   "context": "Aujourd'hui, un signalement ne peut qu'être repris : aucun geste ne le fait sortir d'une liste. Votre demande est du 14/11 ; la maquette des états de « Mes signalements » attend votre réponse pour ce geste.",
-   "options": [
-    "Abandonner un bug à vérifier : je ne le vérifierai pas, il sort de ma liste",
-    "Retirer un signalement que j'ai émis et qui n'est pas encore traité",
-    "Les deux"
-   ],
-   "since": "2026-12-04",
-   "state": "answered",
-   "choice": 2,
-   "text": "",
-   "at": "2026-12-07T08:24:42Z"
   },
   {
    "id": "Q-0220",
@@ -8236,10 +8211,29 @@
   {
    "id": "Q-0353",
    "file": "tools/report-vfr/vac_auto.py",
-   "question": "Pour conclure à l'absence de signe de tour de piste (ta règle du 09/12 : rien de publié = MG réglementaire), ton lecteur doit rendre, par piste, un verdict fermé : main-gauche, main-droite, deux-mains, absence, doute. L'absence se prouve, et tout échec rend « doute » : (a) toutes les pages lues, planche vectorielle (une planche en image = doute) ; (b) piste retrouvée et recoupée avec les seuils de la base ; (c) un détecteur par famille de signe (boucle, fourche de la finale, flèches, mention écrite), joué autour de la piste, tous à « rien » ; (d) termes fermés cherchés dans le texte (tour de piste, TDP, circuit, main droite, main gauche, à l'est / ouest / nord / sud de la piste), et un texte qui en parle sans dessin lu = doute ; (e) une paire de cas fabriqués par détecteur, plus ta liste de référence de terrains réels ; (f) verdict daté du cycle de la VAC et de la version du lecteur. Motifs fermés du doute : page-image, piste-non-trouvee, texte-et-dessin-en-conflit, plusieurs-candidats, detecteur-en-echec, page-illisible.",
+   "question": "Pour conclure à l'absence de signe de tour de piste (ta règle du 09/12 : rien de publié = MG réglementaire), ton lecteur doit rendre, par piste, un verdict fermé : main-gauche, main-droite, deux-mains, absence, doute. L'absence se prouve, et tout échec rend « doute » : (a) toutes les pages lues, planche vectorielle (une planche en image = doute) ; (b) piste retrouvée et recoupée avec les seuils de la base ; (c) un détecteur par famille de signe (boucle, fourche de la finale, flèches, mention écrite), joué autour de la piste, tous à « rien » ; (d) termes fermés cherchés dans le texte (tour de piste, TDP, circuit, main droite, main gauche, à l'est / ouest / nord / sud de la piste), et un texte qui en parle sans dessin lu = doute ; (e) une paire de cas fabriqués par détecteur, plus ta liste de référence de terrains réels (LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE, LFMX, LFSB, avec pour chacun le verdict attendu ; et LFPB, verdict attendu « absence ») ; (f) verdict daté du cycle de la VAC et de la version du lecteur. Un tracé de départ ou d'arrivée VFR n'est pas un tour de piste (sinon « doute ») ; les tours d'hélicoptère sur FATO sont une famille à part. Motifs fermés du doute : page-image, piste-non-trouvee, texte-et-dessin-en-conflit, plusieurs-candidats, detecteur-en-echec, page-illisible.",
    "closes": "Un commit fix où le lecteur rend, par piste, un verdict fermé (main-gauche, main-droite, deux-mains, absence, doute), avec un motif fermé pour « doute » et la preuve. « absence » n'est rendue que si les six conditions sont prouvées. Chaque détecteur a sa paire de cas fabriqués, et ta liste de référence de terrains réels compte au moins un terrain par famille, absence comprise.",
+   "state": "redelivered",
+   "blocks": "L'état « main gauche (réglementaire, rien de publié) » sur un terrain qui a une VAC. En attendant, ces terrains disent « non lu » ; les terrains sans carte disent déjà MG réglementaire.",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-09T16:33:06Z"
+  },
+  {
+   "id": "Q-0354",
+   "file": "tools/report-vfr/vac_parser.py",
+   "question": "Sans urgence, pas de relivraison demandée tout de suite : ton lecteur réutilise sa sortie précédente sur la seule version (parserVersion, vac_parser.py vers les lignes 341-347). Un changement de calage sans montée de version est donc réutilisé tel quel. Peux-tu monter la version à chaque changement de calage ?",
+   "closes": "Un commit fix où toute modification du calage monte parserVersion.",
    "state": "todo",
-   "blocks": "L'état « main gauche (réglementaire, rien de publié) » sur un terrain qui a une VAC. En attendant, ces terrains disent « non lu » ; les terrains sans carte disent déjà MG réglementaire."
+   "blocks": "Rien de bloquant aujourd'hui : c'est une garde contre un ancien résultat réutilisé après un correctif."
+  },
+  {
+   "id": "Q-0356",
+   "file": "tools/report-vfr/refresh_vfr.py",
+   "question": "Sans urgence : refresh_vfr relit data/vfr-compiled.json et le réécrit dans la même famille (plus history/). Relire sa sortie précédente est permis à un outil qui n'écrit pas dans la famille qu'il lit (garde-fou, point 9) ; ici, lecture et écriture sont à séparer.",
+   "closes": "Un commit fix où refresh_vfr n'écrit plus dans la famille qu'il lit.",
+   "state": "todo",
+   "blocks": "Rien de bloquant aujourd'hui."
   }
  ],
  "paths": {
