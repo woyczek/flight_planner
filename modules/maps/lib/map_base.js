@@ -393,6 +393,14 @@ export function zonesLayer(map, features, {
       /* style pas encore chargé */
     }
   };
+  /** Le rapport de pixels qui annule l'étirement du motif par la bibliothèque (SOG-0842) : MapLibre ancre un `fill-pattern` sur le niveau de zoom ENTIER
+   *  de la tuile et l'étire entre deux niveaux (× 2^(partie fractionnaire du zoom), puis retour à × 1 au niveau suivant) ; un motif posé avec ce rapport
+   *  a le même pas à l'écran (8 px CSS) à tout zoom où la carte s'arrête. Pendant un geste l'image s'étire : elle se pose à `zoomend`. */
+  const zoomRatio = () => {
+    const z = map.getZoom();
+    return Number.isFinite(z) ? 2 ** (z - Math.floor(z)) : 1;
+  };
+  let hatchRatio = 1; // le rapport du motif posé
   /** Le motif des hachures : 8 × 8 px, une bande oblique de la teinte `ok` (celle de « à jour »), le reste transparent. */
   const hatchImage = () => {
     const [r, g, b] = (String(cols.ok || cols.line || '').match(/[\d.]+/g) || [26, 127, 55]).slice(0, 3).map(Number),
@@ -427,7 +435,12 @@ export function zonesLayer(map, features, {
       }
     });
     // l'image d'abord : addImage déclenche « styledata » (add reprend de façon réentrante) ; la couche n'est posée que si elle manque encore
-    if (!map.hasImage(hatch)) map.addImage(hatch, hatchImage());
+    if (!map.hasImage(hatch)) {
+      hatchRatio = zoomRatio();
+      map.addImage(hatch, hatchImage(), {
+        pixelRatio: hatchRatio
+      });
+    }
     if (!map.getLayer(hatch)) map.addLayer({
       id: hatch,
       type: 'fill',
@@ -460,6 +473,17 @@ export function zonesLayer(map, features, {
       }
     });
   };
+  /** Le pas des hachures revient à 8 px là où la carte s'arrête (zoomend) : le motif est reposé avec le rapport du zoom, seulement s'il a changé. */
+  const settleHatch = () => {
+    if (!map.hasImage?.(hatch)) return;
+    const r = zoomRatio();
+    if (Math.abs(r - hatchRatio) < .005) return;
+    hatchRatio = r;
+    map.removeImage(hatch);
+    map.addImage(hatch, hatchImage(), {
+      pixelRatio: r
+    });
+  };
   const tap = e => {
     if (!onTap || !map.getLayer(fill)) return;
     // un point touché (pointsLayer) passe avant la zone dessous
@@ -473,6 +497,7 @@ export function zonesLayer(map, features, {
   map.on('style.load', add);
   map.on('styledata', add);
   map.on('click', tap);
+  map.on('zoomend', settleHatch);
   add();
   return {
     update(next, nextColors) {
@@ -484,7 +509,9 @@ export function zonesLayer(map, features, {
         if (map.getLayer(id)) map.setPaintProperty(id, id === fill ? 'fill-color' : 'line-color', tone());
       if (map.hasImage?.(hatch)) { // la teinte `ok` a changé (le design) : le motif est refait
         map.removeImage(hatch);
-        map.addImage(hatch, hatchImage());
+        map.addImage(hatch, hatchImage(), {
+          pixelRatio: hatchRatio
+        });
       }
     },
     fit(padding = 24, bounds = null) {
@@ -501,6 +528,7 @@ export function zonesLayer(map, features, {
       map.off('style.load', add);
       map.off('styledata', add);
       map.off('click', tap);
+      map.off('zoomend', settleHatch);
       for (const id of [dash, line, hatch, fill])
         if (map.getLayer(id)) map.removeLayer(id);
       if (map.hasImage?.(hatch)) map.removeImage(hatch);

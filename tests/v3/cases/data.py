@@ -17531,3 +17531,45 @@ def l271(c):
         c.shot('L271_390.png')
     c.check_errors()
 
+
+
+# SOG-0842 (suite): the pitch of a hatch on the States map of Procédures, measured on the canvas along one row, in CSS pixels
+_L274_PITCH_JS = """async ([z]) => { const m = window.__zm.proc; m.jumpTo({ center: [2.5, 46.5], zoom: z });
+  await new Promise(r => m.once('idle', r)); await new Promise(r => setTimeout(r, 250));
+  const url = await new Promise(r => { m.once('render', () => r(m.getCanvas().toDataURL())); m.triggerRepaint() });
+  const img = new Image(); img.src = url; await img.decode();
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+  const k = img.width / m.getCanvas().clientWidth, y = Math.round(img.height / 2), half = Math.round(70 * k), x0 = Math.round(img.width / 2) - half, w = 2 * half;
+  const d = cx.getImageData(x0, y, w, 1).data, lum = []; for (let i = 0; i < w; i++) lum.push((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3);
+  const lo = Math.min(...lum), hi = Math.max(...lum), cut = (lo + hi) / 2, edges = [];
+  for (let i = 1; i < w; i++) if (lum[i - 1] >= cut && lum[i] < cut) edges.push(i);
+  const gaps = edges.slice(1).map((e, i) => e - edges[i]);
+  return { zoom: Math.round(m.getZoom() * 100) / 100, stripes: edges.length, pitch: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length / k * 10) / 10 : 0, contrast: Math.round(hi - lo) } }"""
+
+
+@case('L274', 'Données: a hatch of the States map of Procédures keeps ONE pitch on the screen at any zoom once the map is at rest (SOG-0842, suite) — the library stretches a pattern between two whole zoom levels, the page lays it again where the map stops', 'L',
+      tags=('data',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0842 (the user, 7 Dec 2026: « il faut avoir les mêmes hachures, soit recalculées au zoom, soit une fois pour toutes, à un niveau de zoom fixe »; the ergonomist: a FIXED PITCH ON THE SCREEN, recomputed at the zoom, never the pitch of a reference zoom; during a gesture the picture may stretch, at rest the pitch comes back): France is up to date and read by hand only, so the map hatches it; measured along one row of the canvas, the stripes are 8 px apart at a whole zoom, at a zoom of half a level, and again after a second jump')
+def l274(c):
+    cur = _cycles()[1]
+    hand = {'state': 'up-to-date', 'cached': {'state': 'present', 'files': 14}, 'built': None, 'held': {'aerodromes': 14, 'cycle': cur.isoformat(), 'older': 0}, 'reasons': []}
+    us = {'state': 'up-to-date', 'cached': {'state': 'present', 'files': 1}, 'built': {'cycle': cur.isoformat(), 'aerodromes': 3069}, 'held': None, 'reasons': []}
+    scen = {'ok': True, 'cycle': cur.isoformat(), 'states': {'LF': hand, 'K': us}, 'counts': {'up-to-date': 2}}
+    c.page.add_init_script(_ZHOOK_JS)
+    _l102_open(c, extra_verbs=['proc/status', 'proc/fetch', 'proc/build', 'proc/purge'], setstate={'proc': lambda args: scen})
+    c.until("!!document.querySelector('[data-zone-map=proc]')", timeout=30000, what='the States map of Procédures')
+    c.js("() => { const g = document.querySelector('[data-body] > details.f-group[data-group=proc]'); if (g) { g.open = true; g.scrollIntoView({ block: 'start' }) } }")
+    _zmap_ready(c, 'proc')
+    c.eq(c.js("(m => m ? m.dataset.partial : null)(document.querySelector('[data-zone-map=proc]'))"), 'LF', 'France is hatched (up to date, read by hand only)', what='partial')
+    if c.width == 390:   # the capture first: it is taken even when a measure below is red (the ergonomist compares it before / after)
+        c.js("() => { const m = window.__zm.proc; m.jumpTo({ center: [2.5, 46.5], zoom: 6.5 }) }")
+        c.wait(900)
+        c.js("document.querySelector('[data-zone-map=proc] .d-map-host').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot('L274_390.png')
+    got = {z: c.js(_L274_PITCH_JS, [z]) for z in (6, 6.5, 6.25, 7.4, 6)}
+    for z, r in got.items():
+        c.ok(r['stripes'] >= 6 and r['contrast'] >= 12, f'{z}: {r}', f'the stripes of France are seen on the canvas at the zoom {z} (the measure means something)')
+    pitches = {z: r['pitch'] for z, r in got.items()}
+    c.ok(all(abs(p - 8) <= 1.2 for p in pitches.values()), f'{pitches}', 'the pitch of the hatch is 8 px on the screen at a whole zoom, at half a level, at a quarter and at 7.4, and again at 6 after the jumps')
+    c.check_errors()
