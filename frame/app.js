@@ -410,6 +410,10 @@
       id: 'hello',
       label: ['Exemple', 'Example', 'Beispiel', 'Ejemplo'],
       icon: 'target'
+    }, { // SOG-0874 : le même, en page gardée (meta.keepAlive, suspend, resume ; INTEGRATION § 6.2)
+      id: 'keepdemo',
+      label: ['Page gardée', 'Kept page', 'Gehaltene Seite', 'Página guardada'],
+      icon: 'target'
     });
   } catch {
     /* stockage indisponible : pas de poste de développement */
@@ -4287,8 +4291,10 @@
     restoring =
     null; // l'adresse que le cadre vient de remettre en traversant l'historique : le hashchange qui suit n'est pas une navigation
   /** Vrai quand un module dit avoir des changements non enregistrés (la fonction qu'il a déclarée répond vrai). Une fonction qui jette compte pour « non modifié ». */
-  const unsavedEntry = () => {
-    for (const u of unsavedBy.values()) {
+  const unsavedEntry = (forLeave = false) => {
+    for (const [key, u] of unsavedBy) {
+      // SOG-0874 : une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne)
+      if (forLeave && (kept.has(key) || current?.keep && current.ready && key === current.id)) continue;
       try {
         if (u.fn()) return u;
       } catch (e) {
@@ -4297,7 +4303,7 @@
     }
     return null;
   };
-  const unsavedNow = () => !!unsavedEntry();
+  const unsavedNow = (forLeave = false) => !!unsavedEntry(forLeave);
   /** Pose la question de sortie. Oui : l'adresse demandée est rejouée sans question. Non : l'adresse d'avant est remise, sans rien démonter — en
    *  traversant l'historique jusqu'à l'entrée quittée (API Navigation : « précédent » refusé rend l'entrée, la pile ne change pas, un second
    *  « précédent » repose la question) ; sans cette API, par replaceState (l'entrée où le navigateur était allé est réécrite). */
@@ -4336,11 +4342,102 @@
     restoring = null;
     history.replaceState(history.state, '', back);
   }
+  // ---------------------------------------------------------------- pages gardées (SOG-0874, cause 4 ; frame/INTEGRATION.md § 6.2)
+  // Un module qui le déclare (meta.keepAlive: true, et exporte suspend() et resume()) n'est pas démonté quand on le quitte : sa page est SUSPENDUE (retirée de la vue, gardée en mémoire,
+  // l'état intact : plis, champs, brouillons) puis REPRISE au retour, sans remontage. Suspendue, elle ne fait RIEN : les avis du cadre à son adaptateur de données (watch, onStatus) et à
+  // ctx.live.watch sont retenus puis remis d'un coup à la reprise ; le reste (minuteurs, écouteurs, requêtes, ctx.live.want) est ce que suspend() arrête. Au plus KEEP_MAX pages gardées
+  // (la plus anciennement quittée est démontée pour de bon) ; un changement de réglages (mountSig : identité, langue, niveau, compagnie…) ou une nouvelle version les démonte toutes.
+  const kept = new Map(), // id → { c (l'entrée current), nodes, sig, at, scroll }
+    KEEP_MAX = matchMedia('(max-width: 760px)').matches ? 2 : 3,
+    heldLives = new WeakSet(); // les signaux de vie des pages suspendues : ctx.live.watch ne leur remet rien
+
+  /** Démonte pour de bon une page gardée. */
+  function dropKept(key) {
+    const k = kept.get(key);
+    if (!k) return;
+    kept.delete(key);
+    unsavedBy.delete(key);
+    k.c.life.abort();
+    try {
+      k.c.mod.unmount?.();
+    } catch (e) {
+      console.error(e);
+    }
+    dropOverlays(k.c.el);
+  }
+  /** Suspend la page courante c (gardée) : rien de plus ne tourne de son fait dans le cadre ; sa vue est retirée par l'appelant. */
+  function suspendKept(c, nodes, key = c.id) {
+    c.ctx.data.hold?.(true);
+    heldLives.add(c.life.signal);
+    try {
+      c.mod.suspend?.();
+    } catch (e) {
+      console.error(e);
+    }
+    kept.set(key, {
+      c,
+      nodes,
+      sig: mountSig(),
+      at: Date.now(),
+      scroll: scrollY
+    });
+    while (kept.size > KEEP_MAX) dropKept(kept.keys().next().value); // la plus anciennement quittée
+  }
+  /** Les avis retenus pendant la suspension de c lui sont remis (les chemins changés ; le dernier relevé manqué de ctx.live.watch) ; rend les chemins changés. */
+  function releaseKept(c) {
+    heldLives.delete(c.life.signal);
+    for (const w of [...fixWatchers])
+      if (w.life === c.life.signal && w.missed) try {
+        const f = w.missed;
+        w.missed = null;
+        w.fn(f);
+      } catch (e) {
+        console.warn('live.watch', e);
+      }
+    return c.ctx.data.hold?.(false) || [];
+  }
+  /** Reprend une page gardée : sa vue revient, les avis retenus lui sont remis, resume() relit ce qui a changé. Faux quand la reprise a échoué (la page est démontée, le montage ordinaire suit). */
+  async function resumeKept(k, entry, h, view, tok) {
+    kept.delete(entry.id);
+    const c = k.c;
+    view.append(...k.nodes);
+    current = c;
+    paintCo();
+    lastScreen = {
+      id: entry.id,
+      hash: location.hash
+    };
+    const changed = releaseKept(c);
+    try {
+      await c.mod.resume?.(ctxFor(entry, c.meta, h.query, c.el, false, c.life.signal), {
+        query: h.query,
+        changed,
+        away: Date.now() - k.at
+      });
+    } catch (e) {
+      console.error(e);
+      c.life.abort();
+      try {
+        c.mod.unmount?.();
+      } catch (e2) {
+        console.error(e2);
+      }
+      view.replaceChildren();
+      current = null;
+      return false;
+    }
+    if (tok !== navSeq) return true;
+    scrollTo(0, k.scroll);
+    paintPaneButton(entry);
+    const want = paneWanted(entry, h.query);
+    if (want && want !== entry.id && current?.id === entry.id) openPane(entry, want);
+    return true;
+  }
+  const MOUNT_SETTLE_MS =
+    16; // SOG-0874 : UNE image : les changements d'adresse d'un même cycle d'affichage sont regroupés (voir route) ; un minuteur, pas requestAnimationFrame (qui ne tourne pas dans un onglet caché)
   /** Affiche l'écran de l'adresse (#module, #module?…, #conflicts, #settings) ; démonte le module précédent. Une seule
    *  navigation à la fois : chaque appel prend un jeton, et une reprise après un await dont le jeton n'est plus le dernier
    *  abandonne sans rien écrire (la vue est déjà vidée par la navigation suivante, qui a démonté le module en cours de montage). */
-  const MOUNT_SETTLE_MS =
-    16; // SOG-0874 : UNE image : les changements d'adresse d'un même cycle d'affichage sont regroupés (voir route) ; un minuteur, pas requestAnimationFrame (qui ne tourne pas dans un onglet caché)
   async function route(ev, leaveOk = false) {
     if (restoring !== null) { // SOG-0458 : le cadre vient de remettre l'adresse d'avant (refus de quitter) : rien à router
       const was = restoring;
@@ -4377,7 +4474,8 @@
     if (over && location.hash === over.returnHash) return closeOver();
     if (SCREENS.includes(id) && (current || over)) return openOver(id, h);
     if (!leaveOk) {
-      if (unsavedNow()) return askLeave(); // SOG-0458 : le module a des changements non enregistrés : la question avant tout démontage
+      if (unsavedNow(true))
+        return askLeave(); // SOG-0458 : le module a des changements non enregistrés : la question avant tout démontage
     }
     if (over) closeOver(false);
     const tok = ++navSeq;
@@ -4387,21 +4485,27 @@
       const tb = tabOf(id);
       if (tb) lastInTab[tb.id] = id; // le toucher de l'onglet y reviendra
     }
-    current?.life?.abort();
-    if (current?.mod?.unmount) try {
-      current.mod.unmount();
-    } catch (e) {
-      console.error(e);
+    const leaving0 = current,
+      keepIt = !!(leaving0?.keep && leaving0.ready && !leaving0.life.signal.aborted && isModule(id) && id !== leaving0.id);
+    const keepNodes = keepIt ? [...$('fView').childNodes] : null; // la page et ce que le cadre lui a ajouté (aide, carte d'accueil)
+    if (!keepIt) {
+      current?.life?.abort();
+      if (current?.mod?.unmount) try {
+        current.mod.unmount();
+      } catch (e) {
+        console.error(e);
+      }
     }
     current = null;
     for (const k in helpAnchors) delete helpAnchors[k]; // l'ancre du module démonté ne vaut plus
-    closePane();
+    closePane(true);
     // retour : ce module est-il ouvert par passage d'un autre ? (avant de noter l'écran courant)
     origin = originOf(id, h.query);
     paintBack();
     const view = $('fView');
     dropOverlays();
     view.replaceChildren();
+    if (keepIt) suspendKept(leaving0, keepNodes);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
     paintPaneButton(null);
@@ -4411,6 +4515,13 @@
     const entry = APP.modules.find(m => m.id === id) || APP.modules[0];
     if (!entry) return renderSettings(view);
     paintFixed(entry.id); // vue fixe connue d'avance : pas de saut de mise en page à l'arrivée du module
+    const k0 = kept.get(entry.id);
+    if (k0) {
+      if (k0.sig === mountSig() && await resumeKept(k0, entry, h, view, tok))
+        return; // page gardée : reprise tout de suite, sans montage
+      if (kept.has(entry.id)) dropKept(entry.id); // réglages changés depuis : démontée, le montage ordinaire suit
+      if (tok !== navSeq) return;
+    }
     // SOG-0874 (cause 3) : les changements d'adresse d'un même cycle d'affichage (une redirection faite par le code, un lien profond qui renvoie aussitôt ailleurs) ne montent que la page du dernier. Le toucher a déjà tout montré de l'écran du cadre (onglet, titre, vue fixe) ; le module, lui, n'est
     // chargé ni monté qu'après MOUNT_SETTLE_MS (une image) sans autre changement d'adresse : sans cela chaque page traversée lançait ses lectures, ses requêtes et ses minuteurs, qui allaient
     // au bout même la page quittée (six clics en 0,4 s : 32 requêtes, 1 200 lectures, 6,6 s). Le premier chargement de la page n'attend pas.
@@ -4433,8 +4544,13 @@
       current = {
         id: entry.id,
         mod,
-        life
+        life,
+        meta,
+        el,
+        keep: meta.keepAlive === true && typeof mod.suspend === 'function' && typeof mod.resume === 'function',
+        ready: false
       };
+      const mine = current;
       paintCo(); // la compagnie du travail montré est celle du module affiché
       moduleFixed[entry.id] = meta.fixed === true;
       if (Array.isArray(meta.title)) moduleTitle[entry.id] = meta.title;
@@ -4444,8 +4560,10 @@
         id: entry.id,
         hash: location.hash
       };
-      await mod.mount(el, ctxFor(entry, meta, h.query, el, false, life.signal));
+      mine.ctx = ctxFor(entry, meta, h.query, el, false, life.signal);
+      await mod.mount(el, mine.ctx);
       if (tok !== navSeq) return; // la navigation suivante a démonté ce module et vidé la vue
+      mine.ready = true; // monté jusqu'au bout : seule une page entière est gardée
       moduleHelp(entry, meta, el, view);
       // vue double : volet demandé par l'adresse (#fuel?with=maps) ou gardé pour ce module (device/layout.json)
       paintPaneButton(entry);
@@ -4473,8 +4591,18 @@
     layout = {};
   /** Ferme le volet ; son module n'est démonté que s'il est arrivé (une navigation pendant son import le trouve à null :
    *  openPane voit alors le volet fermé et ne le monte pas). */
-  function closePane() {
+  function closePane(keep = false) {
     if (!pane) return;
+    // SOG-0874 : un volet dont le module est gardé (meta.keepAlive) est suspendu, pas démonté, quand on le quitte en changeant de page ; fermé au geste (×, bascule) il est démonté pour de bon
+    if (keep && pane.keep && pane.ready && !pane.life.signal.aborted) {
+      const p = pane;
+      pane = null;
+      p.el.remove();
+      $('fView').classList.remove('f-split');
+      suspendKept(p, [p.el], `${p.id}#pane`);
+      layoutChanged();
+      return;
+    }
     unsavedBy.delete(`${pane.id}#pane`);
     pane.life?.abort();
     try {
@@ -4501,7 +4629,38 @@
   async function openPane(entry, paneId) {
     const p = APP.modules.find(m => m.id === paneId);
     if (!p || !wide.matches || pane?.id === paneId) return;
-    closePane();
+    closePane(true);
+    const kk = kept.get(`${paneId}#pane`);
+    if (kk) { // le volet de ce module est gardé : il revient sans remontage
+      kept.delete(`${paneId}#pane`);
+      if (kk.sig === mountSig()) {
+        const q = kk.c;
+        pane = q;
+        $('fView').classList.add('f-split');
+        $('fView').append(q.el);
+        layoutChanged();
+        const changed = releaseKept(q);
+        try {
+          await q.mod.resume?.(ctxFor(p, q.meta, Object.freeze({
+            pane: '1'
+          }), q.sec, true, q.life.signal), {
+            query: Object.freeze({
+              pane: '1'
+            }),
+            changed,
+            away: Date.now() - kk.at
+          });
+          paintPaneButton(entry);
+          return;
+        } catch (e) {
+          console.error(e);
+          closePane(); // la reprise a échoué : le volet est démonté, le montage ordinaire suit
+        }
+      } else {
+        kept.set(`${paneId}#pane`, kk);
+        dropKept(`${paneId}#pane`);
+      }
+    }
     const el = document.createElement('aside'),
       sec = document.createElement('section');
     el.className = 'f-pane';
@@ -4526,8 +4685,12 @@
       id: p.id,
       mod: null,
       el,
-      life: new AbortController()
+      sec,
+      life: new AbortController(),
+      ready: false,
+      keep: false
     };
+    const mine = pane;
     $('fView').classList.add('f-split');
     $('fView').append(el);
     layoutChanged();
@@ -4536,9 +4699,13 @@
       if (pane?.el !== el) return; // fermé entre-temps
       pane.mod = mod;
       if (mod.meta?.fixed === true) sec.dataset.fixed = ''; // module de vue fixe : le cadre lui donne la hauteur du volet (--f-pane-h)
-      await mod.mount(sec, ctxFor(p, mod.meta || {}, Object.freeze({
+      mine.meta = mod.meta || {};
+      mine.keep = mine.meta.keepAlive === true && typeof mod.suspend === 'function' && typeof mod.resume === 'function';
+      mine.ctx = ctxFor(p, mine.meta, Object.freeze({
         pane: '1'
-      }), sec, true, pane.life.signal));
+      }), sec, true, mine.life.signal);
+      await mod.mount(sec, mine.ctx);
+      mine.ready = true;
     } catch (e) {
       notify(t(T.loadErr, {
         m: p.id,
@@ -4951,6 +5118,7 @@
         writes: meta.writes || []
       }),
       aerodb,
+      signal: life, // SOG-0874 : le signal de VIE de ce montage (aborté au démontage, jamais à la suspension) : les requêtes lui passent leur signal, un montage abandonné s'arrête ; null pour un ctx sans montage
       t,
       lang,
       notify,
@@ -5672,7 +5840,8 @@
   function watchFixes(fn, life) {
     if (typeof fn !== 'function' || fixWatchers.size >= WATCH_MAX || life?.aborted) return () => {};
     const w = {
-      fn
+      fn,
+      life
     };
     fixWatchers.add(w);
     const off = () => fixWatchers.delete(w);
@@ -5735,6 +5904,10 @@
         ...a
       });
       for (const w of [...fixWatchers]) try {
+        if (w.life && heldLives.has(w.life)) { // page suspendue : rien ne lui est remis, le dernier relevé l'attend à la reprise
+          w.missed = frozen;
+          continue;
+        }
         w.fn(frozen);
       } catch (e) {
         console.warn('live.watch', e); // un abonné en échec ne gêne ni les autres ni le suivi
