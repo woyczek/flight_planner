@@ -44,63 +44,287 @@
     --accent-bg: #112a45;
   }
 }
-* { box-sizing: border-box }
-html { -webkit-text-size-adjust: 100% }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif }
-.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 56px }
-h1 { font-size: 22px; line-height: 1.2; margin: 14px 0 4px }
-h2 { font-size: 17px; margin: 0 0 4px }
-p { margin: 4px 0 }
-code { font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere }
-.muted { color: var(--muted) }
-.crumb { font-size: 14px; color: var(--muted); padding-top: 12px }
-.states { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; padding: 8px; background: var(--soft); border: 1px dashed var(--line) }
-.states button { font: inherit; font-size: 13px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
-.states button[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent) }
-.states .lbl { font-size: 13px; color: var(--muted); align-self: center }
-.card { border: 1px solid var(--line); background: var(--bg); margin: 12px 0; padding: 12px }
-.card h2 + p { margin-bottom: 8px }
-.banner { border: 1px solid; padding: 10px 12px; margin: 10px 0; display: flex; gap: 10px; align-items: flex-start }
-.banner.ok { background: var(--ok-bg); border-color: var(--ok-line) }
-.banner.warn { background: var(--warn-bg); border-color: var(--warn-line) }
-.banner.bad { background: var(--bad-bg); border-color: var(--bad-line) }
-.banner.info { background: var(--accent-bg); border-color: var(--accent) }
-.banner .x { margin-left: auto; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px }
-.row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); min-height: 48px }
-.row:first-of-type { border-top: 0 }
-.row .main { flex: 1; min-width: 0 }
-.row .t { font-weight: 600; overflow-wrap: anywhere }
-.row .s { font-size: 14px; color: var(--muted); overflow-wrap: anywhere }
-.arrow { color: var(--muted); padding: 0 4px }
-.tag { display: inline-block; font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); background: var(--soft); margin-right: 4px }
-.tag.chg { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn) }
-.btn { font: inherit; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
-.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff }
-.btn.small { min-height: 44px; padding: 6px 12px; font-size: 14px }
-.btn[disabled] { opacity: .5; cursor: not-allowed }
-.why { font-size: 13px; color: var(--muted); margin-top: 4px }
-.field { margin: 10px 0 }
-.field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px }
-.field input, .field select { font: inherit; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
-.field.bad input { border-color: var(--bad); background: var(--bad-bg) }
-.field .base { font-size: 13px; color: var(--muted); margin-top: 2px }
-.field .err { font-size: 13px; color: var(--bad); margin-top: 2px }
-.field .live { font-size: 13px; color: var(--ok); margin-top: 2px }
-.grid2 { display: grid; grid-template-columns: 1fr; gap: 0 14px }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
-.sheet { border: 2px solid var(--accent); background: var(--bg); padding: 12px; margin: 12px 0 }
-.hint { font-size: 14px; color: var(--muted) }
-.add { display: grid; grid-template-columns: 1fr; gap: 6px }
-.layout { display: flex; flex-direction: column }
-.layout > #side { order: -1 }      /* à 390 : la fiche d'édition passe AVANT les listes (jamais au pied d'une page longue) */
-@media (min-width: 900px) {
-  .layout > #side { order: 0 }
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start }
-  .grid2 { grid-template-columns: 1fr 1fr }
-  .add { grid-template-columns: 1fr auto 1fr auto; align-items: end }
-  .sheet { position: sticky; top: 12px; margin-top: 12px }
+* {
+  box-sizing: border-box
 }
-.hide { display: none !important }
+html {
+  -webkit-text-size-adjust: 100%
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px 56px
+}
+h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 14px 0 4px
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 4px
+}
+p {
+  margin: 4px 0
+}
+code {
+  font: 13px/1.4 ui-monospace, Consolas, monospace;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 1px 4px;
+  border-radius: 3px;
+  overflow-wrap: anywhere
+}
+.muted {
+  color: var(--muted)
+}
+.crumb {
+  font-size: 14px;
+  color: var(--muted);
+  padding-top: 12px
+}
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 8px;
+  background: var(--soft);
+  border: 1px dashed var(--line)
+}
+.states button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer
+}
+.states button[aria-pressed=true] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent)
+}
+.states .lbl {
+  font-size: 13px;
+  color: var(--muted);
+  align-self: center
+}
+.card {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  margin: 12px 0;
+  padding: 12px
+}
+.card h2+p {
+  margin-bottom: 8px
+}
+.banner {
+  border: 1px solid;
+  padding: 10px 12px;
+  margin: 10px 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start
+}
+.banner.ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-line)
+}
+.banner.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-line)
+}
+.banner.bad {
+  background: var(--bad-bg);
+  border-color: var(--bad-line)
+}
+.banner.info {
+  background: var(--accent-bg);
+  border-color: var(--accent)
+}
+.banner .x {
+  margin-left: auto;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-height: 48px
+}
+.row:first-of-type {
+  border-top: 0
+}
+.row .main {
+  flex: 1;
+  min-width: 0
+}
+.row .t {
+  font-weight: 600;
+  overflow-wrap: anywhere
+}
+.row .s {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere
+}
+.arrow {
+  color: var(--muted);
+  padding: 0 4px
+}
+.tag {
+  display: inline-block;
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  margin-right: 4px
+}
+.tag.chg {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn)
+}
+.btn {
+  font: inherit;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer
+}
+.btn.pri {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff
+}
+.btn.small {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 14px
+}
+.btn[disabled] {
+  opacity: .5;
+  cursor: not-allowed
+}
+.why {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px
+}
+.field {
+  margin: 10px 0
+}
+.field label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 2px
+}
+.field input,
+.field select {
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink)
+}
+.field.bad input {
+  border-color: var(--bad);
+  background: var(--bad-bg)
+}
+.field .base {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px
+}
+.field .err {
+  font-size: 13px;
+  color: var(--bad);
+  margin-top: 2px
+}
+.field .live {
+  font-size: 13px;
+  color: var(--ok);
+  margin-top: 2px
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 14px
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px
+}
+.sheet {
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  padding: 12px;
+  margin: 12px 0
+}
+.hint {
+  font-size: 14px;
+  color: var(--muted)
+}
+.add {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px
+}
+.layout {
+  display: flex;
+  flex-direction: column
+}
+.layout>#side {
+  order: -1
+}
+/* à 390 : la fiche d'édition passe AVANT les listes (jamais au pied d'une page longue) */
+@media (min-width: 900px) {
+  .layout>#side {
+    order: 0
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 18px;
+    align-items: start
+  }
+  .grid2 {
+    grid-template-columns: 1fr 1fr
+  }
+  .add {
+    grid-template-columns: 1fr auto 1fr auto;
+    align-items: end
+  }
+  .sheet {
+    position: sticky;
+    top: 12px;
+    margin-top: 12px
+  }
+}
+.hide {
+  display: none !important
+}
 </style>
 </head>
 <body>
@@ -162,34 +386,60 @@ code { font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--soft)
 
 <script>
 const D = {
-  aliases: [['TOUCAN', 'C172', 'ajouté le 3 déc. par ABC'], ['MOUETTE', 'DR40', 'ajouté le 28 nov. par DEF']],
-  records: [
-    { code: 'DR40', title: 'Robin DR400 Remorqueur', changed: ['Nom', 'Voilure'], by: 'DEF, 28 nov.' },
-    { code: 'ZZ01', title: 'Planeur Exemple', changed: ['Classe OACI'], by: 'ABC, 2 déc.' }
-  ]
+  aliases: [
+    ['TOUCAN', 'C172', 'ajouté le 3 déc. par ABC'],
+    ['MOUETTE', 'DR40', 'ajouté le 28 nov. par DEF']
+  ],
+  records: [{
+    code: 'DR40',
+    title: 'Robin DR400 Remorqueur',
+    changed: ['Nom', 'Voilure'],
+    by: 'DEF, 28 nov.'
+  }, {
+    code: 'ZZ01',
+    title: 'Planeur Exemple',
+    changed: ['Classe OACI'],
+    by: 'ABC, 2 déc.'
+  }]
 };
 let state = 'liste';
 const $ = id => document.getElementById(id);
-const E = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const E = (s) => String(s).replace(/[&<>"]/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;'
+} [c]));
 
 function banners() {
   const ro = state === 'lecture';
   let h = '';
-  if (state === 'enregistre') h = '<div class="banner ok"><span>Enregistré dans le dépôt des données (fichier du 9 déc., 14 h 02). Appliqué à la prochaine mise à jour de la base.</span><span class="x" title="Fermer">×</span></div>';
-  if (state === 'conflit') h = '<div class="banner warn"><span><b>Le fichier a changé depuis votre lecture</b> (DEF, il y a 2 min : 1 alias ajouté). Rien n’a été écrit. <button class="btn small" style="margin-left:6px">Relire et reprendre</button></span></div>';
-  if (ro) h = '<div class="banner info"><span><b>Lecture seule.</b> Les corrections s’écrivent depuis un poste dont l’accès au dépôt des données permet l’écriture (réglé dans Paramètres › Données).</span></div>';
+  if (state === 'enregistre') h =
+    '<div class="banner ok"><span>Enregistré dans le dépôt des données (fichier du 9 déc., 14 h 02). Appliqué à la prochaine mise à jour de la base.</span><span class="x" title="Fermer">×</span></div>';
+  if (state === 'conflit') h =
+    '<div class="banner warn"><span><b>Le fichier a changé depuis votre lecture</b> (DEF, il y a 2 min : 1 alias ajouté). Rien n’a été écrit. <button class="btn small" style="margin-left:6px">Relire et reprendre</button></span></div>';
+  if (ro) h =
+    '<div class="banner info"><span><b>Lecture seule.</b> Les corrections s’écrivent depuis un poste dont l’accès au dépôt des données permet l’écriture (réglé dans Paramètres › Données).</span></div>';
   $('banners').innerHTML = h;
 }
 
 function aliasRows() {
   const ro = state === 'lecture';
-  $('alrows').innerHTML = D.aliases.map(a => `<div class="row"><div class="main"><div class="t">${E(a[0])} <span class="arrow">→</span> ${E(a[1])}</div><div class="s">${E(a[2])}</div></div><button class="btn small" ${ro ? 'disabled' : ''}>Retirer</button></div>`).join('')
-    + (state === 'enregistre' ? '<div class="row"><div class="main"><div class="t">PELICAN-X <span class="arrow">→</span> ZZ01</div><div class="s">ajouté à l’instant par vous</div></div><button class="btn small">Retirer</button></div>' : '');
-  $('al-add').disabled = ro; $('al-name').disabled = ro; $('al-code').disabled = ro; $('rec-find').disabled = ro; $('rec-open').disabled = ro; $('rebuild').disabled = ro;
+  $('alrows').innerHTML = D.aliases.map(a => `<div class="row"><div class="main"><div class="t">${E(a[0])} <span class="arrow">→</span> ${E(a[1])}</div><div class="s">${E(a[2])}</div></div><button class="btn small" ${ro ? 'disabled' : ''}>Retirer</button></div>`).join('') +
+    (state === 'enregistre' ?
+      '<div class="row"><div class="main"><div class="t">PELICAN-X <span class="arrow">→</span> ZZ01</div><div class="s">ajouté à l’instant par vous</div></div><button class="btn small">Retirer</button></div>' :
+      '');
+  $('al-add').disabled = ro;
+  $('al-name').disabled = ro;
+  $('al-code').disabled = ro;
+  $('rec-find').disabled = ro;
+  $('rec-open').disabled = ro;
+  $('rebuild').disabled = ro;
   $('al-name').value = state === 'alias' ? 'PELICAN-X' : '';
   $('al-code').value = state === 'alias' ? 'ZZ01' : '';
   $('al-live').textContent = state === 'alias' ? 'Dans la base : Planeur Exemple (ZZ01)' : '';
-  $('rebuild-why').textContent = ro ? 'Grisé : lecture seule.' : 'Disponible sur ce poste (lanceur détecté). Sur un téléphone, le bouton est absent et la phrase dit pourquoi.';
+  $('rebuild-why').textContent = ro ? 'Grisé : lecture seule.' :
+    'Disponible sur ce poste (lanceur détecté). Sur un téléphone, le bouton est absent et la phrase dit pourquoi.';
 }
 
 function recRows() {
@@ -198,7 +448,10 @@ function recRows() {
 }
 
 function side() {
-  if (state !== 'type' && state !== 'refus') { $('side').innerHTML = ''; return; }
+  if (state !== 'type' && state !== 'refus') {
+    $('side').innerHTML = '';
+    return;
+  }
   const bad = state === 'refus';
   $('side').innerHTML = `<div class="sheet"><h2>DR40 · Robin DR400 Remorqueur</h2>
     <p class="hint">Vide = la valeur de la base. Seuls les champs remplis sont écrits.</p>
@@ -216,12 +469,24 @@ function side() {
 
 function render() {
   document.querySelectorAll('#states button[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
-  banners(); aliasRows(); recRows(); side();
+  banners();
+  aliasRows();
+  recRows();
+  side();
   if (location.hash.slice(1) !== state) history.replaceState(null, '', '#' + state);
 }
-$('states').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { state = b.dataset.s; render(); } });
-$('banners').addEventListener('click', e => { if (e.target.classList.contains('x')) $('banners').innerHTML = ''; });
-state = ['liste', 'alias', 'type', 'refus', 'enregistre', 'conflit', 'lecture'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'liste';
+$('states').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]');
+  if (b) {
+    state = b.dataset.s;
+    render();
+  }
+});
+$('banners').addEventListener('click', e => {
+  if (e.target.classList.contains('x')) $('banners').innerHTML = '';
+});
+state = ['liste', 'alias', 'type', 'refus', 'enregistre', 'conflit', 'lecture'].includes(location.hash.slice(1)) ? location.hash.slice(1) :
+  'liste';
 render();
 </script>
 </body>
