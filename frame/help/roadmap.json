@@ -380,162 +380,6 @@
  ],
  "lanes": [
   {
-   "id": "pilote-autre",
-   "app": "pilote",
-   "label": {
-    "fr": "",
-    "en": "",
-    "de": "",
-    "es": ""
-   },
-   "items": [
-    {
-     "id": "SOG-0845",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
-     "en": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
-     "de": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
-     "es": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes"
-    },
-    {
-     "id": "SOG-0847",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
-     "en": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
-     "de": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
-     "es": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt"
-    },
-    {
-     "id": "SOG-0848",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
-     "en": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
-     "de": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
-     "es": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt"
-    },
-    {
-     "id": "SOG-0851",
-     "kind": "feature",
-     "state": "later",
-     "fr": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
-     "en": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
-     "de": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
-     "es": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête"
-    },
-    {
-     "id": "SOG-0852",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Calage des cartes d'approche par la graticule",
-     "en": "Calage des cartes d'approche par la graticule",
-     "de": "Calage des cartes d'approche par la graticule",
-     "es": "Calage des cartes d'approche par la graticule"
-    },
-    {
-     "id": "SOG-0855",
-     "kind": "feature",
-     "state": "later",
-     "fr": "VAC : le sens du tour de piste publié n'est pas affiché",
-     "en": "VAC : le sens du tour de piste publié n'est pas affiché",
-     "de": "VAC : le sens du tour de piste publié n'est pas affiché",
-     "es": "VAC : le sens du tour de piste publié n'est pas affiché"
-    },
-    {
-     "id": "SOG-0856",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Signalement : pas de capture d'écran sans lanceur",
-     "en": "Signalement : pas de capture d'écran sans lanceur",
-     "de": "Signalement : pas de capture d'écran sans lanceur",
-     "es": "Signalement : pas de capture d'écran sans lanceur"
-    },
-    {
-     "id": "SOG-0859",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Données : ajouter un paquet entier depuis la ligne du paquet",
-     "en": "Données : ajouter un paquet entier depuis la ligne du paquet",
-     "de": "Données : ajouter un paquet entier depuis la ligne du paquet",
-     "es": "Données : ajouter un paquet entier depuis la ligne du paquet"
-    },
-    {
-     "id": "SOG-0860",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Données, carte du monde : le survol n'allume pas un pays actif",
-     "en": "Données, carte du monde : le survol n'allume pas un pays actif",
-     "de": "Données, carte du monde : le survol n'allume pas un pays actif",
-     "es": "Données, carte du monde : le survol n'allume pas un pays actif"
-    },
-    {
-     "id": "SOG-0861",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
-     "en": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
-     "de": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
-     "es": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause"
-    },
-    {
-     "id": "SOG-0862",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
-     "en": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
-     "de": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
-     "es": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)"
-    },
-    {
-     "id": "SOG-0863",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
-     "en": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
-     "de": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
-     "es": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes"
-    },
-    {
-     "id": "SOG-0864",
-     "kind": "feature",
-     "state": "later",
-     "fr": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
-     "en": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
-     "de": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
-     "es": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille"
-    },
-    {
-     "id": "SOG-0865",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Repli silencieux sur un cycle plus ancien",
-     "en": "Repli silencieux sur un cycle plus ancien",
-     "de": "Repli silencieux sur un cycle plus ancien",
-     "es": "Repli silencieux sur un cycle plus ancien"
-    },
-    {
-     "id": "SOG-0866",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Auto-lectures de proc/ et des cartes (après la semaine)",
-     "en": "Auto-lectures de proc/ et des cartes (après la semaine)",
-     "de": "Auto-lectures de proc/ et des cartes (après la semaine)",
-     "es": "Auto-lectures de proc/ et des cartes (après la semaine)"
-    },
-    {
-     "id": "SOG-0867",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
-     "en": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
-     "de": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
-     "es": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur"
-    }
-   ]
-  },
-  {
    "id": "pilote-aerodb-catalogue-des-types-degagements",
    "app": "pilote",
    "label": {
@@ -686,6 +530,33 @@
      "es": "Tutorial «Unirse a la compañía» reescrito para GitLab (token recibido del administrador, sin cuenta que crear), capturas rehechas",
      "rank": 2,
      "test": true
+    },
+    {
+     "id": "SOG-0847",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
+     "en": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
+     "de": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt",
+     "es": "Recette : la provenance de chaque réponse ou verdict versé depuis le dépôt"
+    },
+    {
+     "id": "SOG-0848",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
+     "en": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
+     "de": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt",
+     "es": "Recette : un verdict d'un autre appareil pouvait être effacé du dépôt"
+    },
+    {
+     "id": "SOG-0867",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
+     "en": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
+     "de": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
+     "es": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur"
     }
    ]
   },
@@ -3631,6 +3502,15 @@
      "milestone": "6.0.0-alpha.6"
     },
     {
+     "id": "SOG-0845",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
+     "en": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
+     "de": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes",
+     "es": "Couches de la Carte : des cases plus petites quand leur libellé tient sur deux lignes"
+    },
+    {
      "id": "SOG-0854",
      "kind": "feature",
      "state": "later",
@@ -4756,6 +4636,33 @@
      "es": "Acceso directo a la carta del procedimiento (VAC, SID, STAR, omni) y a la pista desde Procedimientos o En vuelo",
      "milestone": "6.0.0-alpha.4",
      "rank": 83
+    },
+    {
+     "id": "SOG-0851",
+     "kind": "feature",
+     "state": "later",
+     "fr": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
+     "en": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
+     "de": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête",
+     "es": "La ligne VAC tirée de l'index des pages, et les cas sans VAC dits en tête"
+    },
+    {
+     "id": "SOG-0852",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Calage des cartes d'approche par la graticule",
+     "en": "Calage des cartes d'approche par la graticule",
+     "de": "Calage des cartes d'approche par la graticule",
+     "es": "Calage des cartes d'approche par la graticule"
+    },
+    {
+     "id": "SOG-0855",
+     "kind": "feature",
+     "state": "later",
+     "fr": "VAC : le sens du tour de piste publié n'est pas affiché",
+     "en": "VAC : le sens du tour de piste publié n'est pas affiché",
+     "de": "VAC : le sens du tour de piste publié n'est pas affiché",
+     "es": "VAC : le sens du tour de piste publié n'est pas affiché"
     }
    ]
   },
@@ -5489,6 +5396,36 @@
      "de": "Flugplan: ein als „F205“ geschriebener Höhenwechsel wird von Eurocontrol abgelehnt (SYN101, ungültige Flugfläche in der Route)",
      "es": "Plan de vuelo: un cambio de nivel escrito «F205» es rechazado por Eurocontrol (SYN101, nivel inválido en la ruta)",
      "rank": 421
+    }
+   ]
+  },
+  {
+   "id": "pilote-procedures",
+   "app": "pilote",
+   "label": {
+    "fr": "Procédures",
+    "en": "Procedures",
+    "de": "Verfahren",
+    "es": "Procedimientos"
+   },
+   "items": [
+    {
+     "id": "SOG-0864",
+     "kind": "feature",
+     "state": "later",
+     "fr": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
+     "en": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
+     "de": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille",
+     "es": "proc/ : sorties estampillées, la garde « à jour » compare l'estampille"
+    },
+    {
+     "id": "SOG-0866",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Auto-lectures de proc/ et des cartes (après la semaine)",
+     "en": "Auto-lectures de proc/ et des cartes (après la semaine)",
+     "de": "Auto-lectures de proc/ et des cartes (après la semaine)",
+     "es": "Auto-lectures de proc/ et des cartes (après la semaine)"
     }
    ]
   },
@@ -9763,6 +9700,24 @@
      "de": "Erzeugung der Datenbanken (SIA nach Zone, MORA, Luftfahrzeugbasis): heute nur durch die V2 am Arbeitsplatz; wahrscheinlich wird ein Desktop-Client nötig sein, sofern nichts Besseres gefunden wird; andernfalls bleibt dieser Teil der V2",
      "es": "Generación de las bases (SIA por zona, MORA, base de aeronaves): hoy solo la hace la V2, en el puesto; probablemente hará falta un cliente de escritorio, salvo algo mejor; a falta de algo mejor, se conserva esa parte de la V2",
      "rank": 204
+    },
+    {
+     "id": "SOG-0862",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
+     "en": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
+     "de": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)",
+     "es": "Lecteurs et AeroDB : pas de référence circulaire (lecteurs en étages)"
+    },
+    {
+     "id": "SOG-0863",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
+     "en": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
+     "de": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
+     "es": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes"
     }
    ]
   },
@@ -11549,6 +11504,42 @@
      "en": "Data: every day, during the first refresh, “colourless” countries suggest there is work to do",
      "de": "Daten: Jeden Tag lassen „farblose“ Länder während der ersten Aktualisierung glauben, es gäbe etwas zu tun",
      "es": "Datos: cada día, durante el primer refresco, países «sin color» hacen creer que hay algo que hacer"
+    },
+    {
+     "id": "SOG-0859",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : ajouter un paquet entier depuis la ligne du paquet",
+     "en": "Données : ajouter un paquet entier depuis la ligne du paquet",
+     "de": "Données : ajouter un paquet entier depuis la ligne du paquet",
+     "es": "Données : ajouter un paquet entier depuis la ligne du paquet"
+    },
+    {
+     "id": "SOG-0860",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Données, carte du monde : le survol n'allume pas un pays actif",
+     "en": "Données, carte du monde : le survol n'allume pas un pays actif",
+     "de": "Données, carte du monde : le survol n'allume pas un pays actif",
+     "es": "Données, carte du monde : le survol n'allume pas un pays actif"
+    },
+    {
+     "id": "SOG-0861",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
+     "en": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
+     "de": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause",
+     "es": "Données : un PDF déposé pour un pays qui se prend par un paquet est refusé sans cause"
+    },
+    {
+     "id": "SOG-0865",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Repli silencieux sur un cycle plus ancien",
+     "en": "Repli silencieux sur un cycle plus ancien",
+     "de": "Repli silencieux sur un cycle plus ancien",
+     "es": "Repli silencieux sur un cycle plus ancien"
     }
    ]
   },
@@ -13402,6 +13393,15 @@
      "de": "Ausführung am Windows-Arbeitsplatz (Playwright und Chromium zu installieren); bis dahin der Cloud-Runner",
      "es": "Ejecución en el puesto Windows (Playwright y Chromium por instalar); mientras tanto, el runner en la nube",
      "rank": 306
+    },
+    {
+     "id": "SOG-0856",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Signalement : pas de capture d'écran sans lanceur",
+     "en": "Signalement : pas de capture d'écran sans lanceur",
+     "de": "Signalement : pas de capture d'écran sans lanceur",
+     "es": "Signalement : pas de capture d'écran sans lanceur"
     }
    ]
   },
