@@ -16772,7 +16772,8 @@ MEASURE = """([sel]) => {
   const rgb = col => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = col; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3) };
   const lum = c => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b };
   const L1 = lum(rgb(getComputedStyle(ic).color)), L2 = lum(rgb(getComputedStyle(pill).backgroundColor));
-  return { pill: L2, icon: L1, ratio: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) };
+  const L3 = lum(rgb(getComputedStyle(document.getElementById('fTabs')).backgroundColor));
+  return { pill: L2, icon: L1, ratio: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05), bar: (Math.max(L2, L3) + .05) / (Math.min(L2, L3) + .05), ring: getComputedStyle(pill).boxShadow, night: document.documentElement.dataset.tone === 'night' };
 }"""
 
 
@@ -16799,6 +16800,9 @@ def a474(c):
             m = c.page.evaluate(MEASURE, [sel])
             if sel == cur:  # a pastille at rest exists only on the chosen tab
                 c.ok(m['pill'] < rest_l, m, f'the pressed pastille of {what} is darker than at rest', what=what)
+            # the pastille of a tab that is NOT chosen must stand out of the bar: 1.5:1, or at night a 1 px ring (SOG-0874, the ergonomist)
+            if sel == other:
+                c.ok(m['bar'] >= 1.5 or (m['night'] and m['ring'] != 'none'), m, f'the pressed pastille stands out of the bar (contrast {round(m["bar"], 2)}, at least 1.5:1, or a 1 px ring at night)', what=what)
             c.ok(m['ratio'] >= 3, m, f'the icon of {what} reads on the pressed pastille (contrast {round(m["ratio"], 2)}, at least 3:1)', what=what)
         c.page.mouse.move(2, 2)
         c.page.mouse.up()
