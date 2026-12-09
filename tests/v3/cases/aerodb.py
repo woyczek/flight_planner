@@ -28839,9 +28839,9 @@ console.log(JSON.stringify({
     c.eq(t['covered'], {'minRunwayLengthFt': 'landing', 'cruise.ceilingFt': 'simbrief', 'cruise.fuelFlowPerHour': 'simbrief', 'cruise.tasKt': 'simbrief', 'usableFuel': 'simbrief'},
          'what the catalogue gives instead is told by a closed source code (the runway: the landing distance)', what='covered')
     u = g['unknown']['rows'][0]
-    c.eq((u['covered'], u['blocks'], u['degrades']), ({}, ['level-auto', 'altn-proposal', 'altn-runway-check', 'fuel-quote'],
-         ['runway-type', 'crosswind-limit', 'ceiling-bound', 'cruise-speed', 'autonomy', 'mass-check-takeoff', 'mass-check-landing']),
-         'a type the catalogue does not know: nothing covers, the alternate and the fuel quote stop, the rest falls back', what='unknown')
+    c.eq((u['covered'], u['blocks'], u['degrades']), ({}, ['level-auto', 'fuel-quote'],
+         ['altn-proposal', 'altn-runway-check', 'runway-type', 'crosswind-limit', 'ceiling-bound', 'cruise-speed', 'autonomy', 'mass-check-takeoff', 'mass-check-landing']),
+         'a type the catalogue does not know: nothing covers, the automatic level and the fuel quote stop; the alternate (proposed, runway not verified) falls back with the rest', what='unknown')
     c.eq(g['complete']['rows'], [], 'a complete sheet of a type with masses: no row', what='complete')
     p = g['partial']['rows'][0]
     c.eq((p['missing'], p['covered'], p['blocks']), (['runwayType', 'maxCrosswindKt', 'cruise.ceilingFt', 'cruise.fuelFlowPerHour', 'usableFuel'],
@@ -28887,7 +28887,7 @@ def k1573(c):
     }
     effects = {
         'level-auto': [('modules/fuel/module.js', 'levelAutoNoSheet')],
-        'altn-proposal': [('modules/fuel/module.js', "done('noSheet')")],
+        'altn-proposal': [('modules/fuel/module.js', 'P.noLen = ')],      # SOG-0858 (2)+(b): no more `done('noSheet')`: the alternates are proposed, each « runway not verified » (the effect degrades, it does not stop)
         'altn-runway-check': [('modules/fuel/altn_check.js', 'rwyNoSheet')],
         'runway-type': [('modules/fuel/altn_check.js', "type || 'HARD'")],
         'crosswind-limit': [('modules/fuel/module.js', 'crossLimit')],
