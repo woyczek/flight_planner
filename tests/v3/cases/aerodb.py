@@ -29182,7 +29182,7 @@ def k1585(c):
         (folder / 'points.json').write_text(json.dumps({'data': [{'id': i, 'lat': 48.0 + k / 100, 'lon': 2.0} for k, i in enumerate(ids[:-1])]}), encoding='utf-8')
         res = S.base_resolver(folder)
         sighted = build(res)
-        c.eq((sighted['reader']['base'], sighted['reader']['unplaced']), ({'cycle': CY, 'points': len(ids) - 1}, 1), 'with the base: its cycle (the name of the folder read) and how many points it gave; the one the base does not know is counted', what='stamp sighted')
+        c.eq((sighted['reader']['base'], sighted['reader']['unplaced']), ({'cycle': CY, 'points': len(ids) - 1, 'sig': res.sig}, 1), 'with the base: its cycle (the name of the folder read) and how many points it gave; the one the base does not know is counted', what='stamp sighted')
         c.ok(not any(w.startswith('Base du cycle') for w in sighted['warnings']), sighted['warnings'][-3:], 'no « base absent » warning when the base was read', what='no warning')
         c.eq(S.index_of({'LFPO': sighted}, CY)['aerodromes']['LFPO']['base'], CY, 'the entry of the index names the base read', what='entry sighted')
         c.eq((res('NOPE'), res(ids[0])), (None, (48.0, 2.0)), 'the resolver is still called as a function: a position or None', what='resolver')
@@ -29581,4 +29581,67 @@ def k1592(c):
     want = {'refreshed': False, 'busy': True, 'ok': None, 'retryAt': None, 'running': None, 'expired': True}
     c.eq((r['a'], r['b']), (want, want), 'a 409 code-changed on the automatic nat update: not-now (busy, no failure, no retry lock), twice in a row', what='silent')
     c.eq(r['calls'], 2, 'not locked for 5 minutes as a failure would be: the next call (a minute later) asks again, so the read resumes by itself once the launcher is restarted', what='no lock')
+
+
+@case('K1598', "Procedures, SOG-0862 fragility 7: a State of the eAIP built on a SIA base that was REBUILT since with other positions is `stale` with the closed reason `base-changed { count, expected }`: the print `reader.base.sig` / `baseSig` of the index entry is that of the positions of points and navaids that the procedures read "
+      "(nothing else: the same positions rebuilt, or an airway file added, say nothing); only when the station can build again (the cache of the State is there) and the base of the cycle has a readable point now; an entry without a print keeps the existing rule; « Construire » (a build) puts the print back and the reason goes out",
+      'K', static=True, tags=('aerodb',),
+      rule="The ergonomist (9 Dec 2026, through the relay): « l'empreinte est celle du CONTENU que les procédures lisent : les familles de la base dont elles tirent leurs positions. Ni la base entière ni une date » ; « le poste peut reconstruire, et un tampon sans empreinte garde la règle existante »")
+def k1598(c):
+    import importlib
+    import json
+    import tempfile
+    from pathlib import Path
+    P, fx, rows = _eaip(c)
+    S, R = importlib.import_module('proc_sia'), importlib.import_module('regen.proc')
+    names = _eaip_names(c, 'LFPO', 'AD_2_LFPO_DATA_*')
+    files = [n + '.pdf' for n in names]
+    CY = '2026-10-29'
+    build = lambda resolve: P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), 'https://example.org/AIRAC-' + CY, CY, resolve, None, None)
+    ids = sorted({q['id'] for p in build(None)['procedures'] for q in p['points'] if q['id'] and q['lat'] is None})
+    points = lambda shift=0.0: {'data': [{'id': i, 'lat': 48.0 + k / 100 + shift, 'lon': 2.0} for k, i in enumerate(ids)]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'sia' / 'base' / 'fr' / CY
+        folder.mkdir(parents=True)
+        put = lambda doc: (folder / 'points.json').write_text(json.dumps(doc), encoding='utf-8')
+        put(points())
+        proc = data / 'proc' / CY
+        proc.mkdir(parents=True)
+        index = lambda entry: (proc / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': CY, 'aerodromes': {'LFPO': entry}}), encoding='utf-8')
+        entry_of = lambda: S.index_of({'LFPO': build(S.base_resolver(folder))}, CY)['aerodromes']['LFPO']
+        saved = R._cycle
+        R._cycle = lambda d: CY
+        read = lambda: (lambda v: (v['state'], [(x['code'], x.get('count'), x.get('expected')) for x in v['reasons']]))(R.state_records(str(data), ['LF'], CY)[1]['LF'])
+        cache = data / 'local' / 'eaip' / CY
+        try:
+            e = entry_of()
+            c.ok(isinstance(e.get('baseSig'), str) and len(e['baseSig']) == 16, e, 'the entry of the index carries the print of the positions read (16 hexadecimal signs)', what='stamp')
+            same = S.base_resolver(folder).sig
+            c.eq(e['baseSig'], same, 'and it is the print of the base of the cycle', what='print')
+            cache.mkdir(parents=True)
+            (cache / 'FR-AD-2.LFPO-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            index(e)
+            c.eq(read(), ('up-to-date', []), 'built on this very content, the station can build again: up to date', what='same')
+            put(points())
+            c.eq(read(), ('up-to-date', []), 'the base file written again with the same positions (rebuilt, identical): nothing to say', what='identical')
+            (folder / 'airways.json').write_text('{"data": [{"id": "UL1"}]}', encoding='utf-8')
+            c.eq(read(), ('up-to-date', []), 'another family of the base changed (an airway file appeared): the procedures do not read it, nothing to say', what='elsewhere')
+            put(points(0.5))
+            c.eq(read(), ('stale', [('base-changed', 1, 1)]), 'the positions that the procedures read changed: stale, `base-changed`, one aerodrome out of one', what='changed')
+            c.eq(S.base_resolver(folder).sig != same, True, 'the print differs', what='differs')
+            index(entry_of())
+            c.eq(read(), ('up-to-date', []), 'a build of the procedures puts the new print back: the reason goes out', what='cleared')
+            put(points(0.9))
+            (cache / 'FR-AD-2.LFPO-fr-FR.html').unlink()
+            c.eq(read(), ('up-to-date', []), 'the cache of the State is gone (the station cannot build again): no reason, the state stays what it is', what='no sources')
+            (cache / 'FR-AD-2.LFPO-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            index({k: v for k, v in entry_of().items() if k != 'baseSig'})
+            put(points(0.1))
+            c.eq(read(), ('up-to-date', []), 'an entry with no print (built before): the existing rule, nothing is guessed', what='no print')
+            index({**entry_of(), 'baseSig': 'x'})
+            (folder / 'points.json').write_text('not json', encoding='utf-8')
+            c.eq(read(), ('up-to-date', []), 'the base of the cycle has no readable point now: nothing to compare, no reason', what='no base')
+        finally:
+            R._cycle = saved
 

@@ -962,7 +962,41 @@ def _built_reasons(data, s, built, mine_ids, can_rebuild=True):
                 came = False
             if came:
                 out.append({'code': 'base-came', 'count': blind, 'expected': len(entries)})
+        # SOG-0862 (fragility 7, the ergonomist): `base-changed` — the base of the cycle was REBUILT since, with other positions than those the procedures were built on. Only an entry that carries the
+        # print of the positions it read (`baseSig`) counts (an entry without one keeps the existing rule: nothing is guessed), only when the station can build again (`can_rebuild`: the cache of the
+        # State is there), and only when the base of the cycle has a readable point NOW (the same test as the build's: a rebuild reads that very folder, so the reason goes out after « Construire »).
+        stamped = [e for e in entries.values() if isinstance(e.get('baseSig'), str)]
+        if stamped and can_rebuild:
+            now = _base_sig(base)
+            changed = sum(1 for e in stamped if e['baseSig'] != now) if now else 0
+            if changed:
+                out.append({'code': 'base-changed', 'count': changed, 'expected': len(entries)})
     return out
+
+
+_BASE_SIG = {}      # (folder, size and date of the two files) -> print: the guard is asked often, the base is read again only when its files changed
+
+
+def _base_sig(base):
+    """The print of the positions that a build now would read in the folder of the base (None without a readable point: nothing to compare)."""
+    key = [base]
+    for n in ('navaids.json', 'points.json'):
+        try:
+            st = os.stat(os.path.join(base, n))
+            key.append((n, st.st_size, st.st_mtime_ns))
+        except OSError:
+            key.append((n, None))
+    key = tuple(key)
+    if key not in _BASE_SIG:
+        import proc_sia
+        try:
+            r = proc_sia.base_resolver(base) if os.path.isdir(base) else None
+        except (OSError, ValueError, AttributeError, TypeError):
+            r = None
+        if len(_BASE_SIG) > 32:
+            _BASE_SIG.clear()
+        _BASE_SIG[key] = getattr(r, 'sig', None)
+    return _BASE_SIG[key]
 
 
 def _cached_of(data, s, cycle):
