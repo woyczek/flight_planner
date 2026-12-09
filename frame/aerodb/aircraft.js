@@ -562,7 +562,7 @@
     },
     minRunwayLengthFt: {
       effects: ['altn-proposal', 'altn-runway-check'],
-      stop: true
+      stop: false // SOG-0858 (2)+(b) (Features, 19d5a1021): sans longueur de piste mini, les dégagements sont proposés quand même, chacun « piste non vérifiée » : l'effet se dégrade, il ne s'arrête plus
     },
     runwayType: {
       effects: ['runway-type'],
