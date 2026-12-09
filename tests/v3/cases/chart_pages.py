@@ -3255,6 +3255,7 @@ def k1607(c):
     if not pdf_guard.status().get('ready', {}).get('text'):
         c.skip('the isolated PDF library is not usable here (PDF preview unavailable)')
         return
+    c.eq((H.row_of('X ٣٤٥ LFH٣٤٥ LF٣٤٥'), H.row_of('X LFH901 LF٣٤٥'), H.EDITION.fullmatch('2025-06-١٢')), (None, None, None), 'digits of other scripts are not digits of the list (the JS side refuses them)', what='digits')
     c.eq((H.edition_of(H.LIST_NAME), H.edition_of('x_1_janvier_2026.pdf'), H.edition_of('nothing.pdf'), H.edition_of('a_31_fevrier_2026.pdf'), H.edition_of('a_32_mars_2026.pdf')),
          ('2025-06-12', '2026-01-01', None, '2026-02-31', None), 'the edition is the date that the address says (French month, no accent); an address without one gives none', what='edition')
     head = [['Page 1 / 2'], ['Metropole / Mainland France'], ['Nom en clair de l\'heliport', 'Ancien identifiant', 'Ancien nom VAC H', 'Nouvel identifiant']]
@@ -3278,16 +3279,37 @@ def k1607(c):
         plan = V.run(Job(), {'dry': True}, ctx)
         c.eq((plan['ok'], plan['edition'], plan['listed'], plan['hospital'], plan['duplicates'], plan['rejected'], plan['written'], os.path.exists(out)), (True, '2025-06-12', 10, 5, 1, 0, False, False),
              'the plan reads the document in the real child: 10 rows, the 5 hospital ones (one of the 6 matches is a duplicate), nothing written; the header, the page lines and the blank are not rows', what='plan')
-        c.eq((V.run(Job(), {'dry': False}, ctx)['reason'], V.run(Job(), {'dry': False, 'file': {'name': 'helistations-sia.pdf', 'size': 1}}, ctx)['reason'], os.path.exists(out)), ('not-shown', 'changed', False),
+        c.eq((V.run(Job(), {'dry': False}, ctx)['reason'], V.run(Job(), {'dry': False, 'file': {**plan['file'], 'size': 1}}, ctx)['reason'], os.path.exists(out)), ('not-shown', 'changed', False),
              'a take without the file the plan showed, or with another size: refused, nothing written', what='take refused')
-        res = V.run(Job(), {'dry': False, 'file': plan['file'] and {'name': plan['file']['name'], 'size': plan['file']['size']}}, ctx)
+        c.eq((V.run(Job(), {'dry': False, 'file': {**plan['file'], 'sha256': '0' * 64}}, ctx)['reason'], os.path.exists(out)), ('changed', False),
+             'a take with the right name and size but another sha256 (the file was replaced after the plan): refused, nothing written', what='take sha')
+        res = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
         doc = json.load(open(out, encoding='utf-8'))
         c.eq((res['ok'], res['written'], res['commit'], commits[0][0], H.check(doc) is doc), (True, True, 'abc1234', ['helistations/fr.json'], True), 'a take that shows the file writes it and commits it (ONE commit), and the file passes the strict check', what='take')
         c.eq((doc['edition'], doc['country'], doc['helistations']), ('2025-06-12', 'fr', [
             {'id': 'LF901', 'alias': 'LFH901', 'name': 'VILLEA CENTRE HOSPITALIER'}, {'id': 'LF902', 'alias': 'LFH902', 'name': 'VILLEB HOPITAL MILITAIRE'},
             {'id': 'LF906', 'alias': 'LFH906', 'name': 'VILLEF CENTRE HOSPITALIER UNIVERSITAIRE SUD 1'}, {'id': 'LF907', 'name': 'VILLEG CENTRE HOSPITALIER'}, {'id': 'LF908', 'alias': 'LFH908', 'name': 'VILLEH HOSPITALIER'}]),
              'the file keeps the new identifier, the former one as an alias (absent when the list gives none), the published name, the edition: no position, no VAC H name, no other row (clinic, CHU, « hopitaux », « hospitalieres » are not the pattern)', what='file')
-        again = V.run(Job(), {'dry': False, 'file': {'name': plan['file']['name'], 'size': plan['file']['size']}}, ctx)
+        os.remove(out)
+        link = out + '.tmp'
+        try:
+            os.symlink(os.path.join(d.root, 'victim.txt'), link)
+        except (OSError, NotImplementedError):
+            link = None
+        if link:
+            open(os.path.join(d.root, 'victim.txt'), 'w').write('keep')
+            res2 = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
+            c.eq((open(os.path.join(d.root, 'victim.txt')).read(), res2['written'], os.path.islink(link)), ('keep', True, False),
+                 'a link put at the name of the temporary file is removed, never followed: the file it pointed at is not written', what='tmp link')
+            commits.pop()
+        else:
+            os.makedirs(out + '.tmp', exist_ok=True)      # no link here: a left-over directory at that name is the failure case
+            res2 = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
+            c.eq((res2['ok'], res2.get('reason')), (False, 'failed'), 'the temporary name cannot be freed: failed, said', what='tmp blocked')
+            os.rmdir(out + '.tmp')
+            V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
+            commits.pop()
+        again = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
         c.eq((again['ok'], again['written'], len(commits)), (True, False, 1), 'the same bytes again: nothing written, no commit', what='again')
         for bad, why in (({**doc, 'extra': 1}, 'a key more'), ({**doc, 'country': 'es'}, 'another country'), ({**doc, 'edition': '2025-6-1'}, 'an edition out of its form'),
                          ({**doc, 'helistations': [{'id': 'LF9011', 'name': 'X'}]}, 'an identifier out of its form'), ({**doc, 'helistations': [doc['helistations'][0]] * 2}, 'a duplicate'),
@@ -3308,8 +3330,11 @@ def k1607(c):
             c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'too-large', 'a document over the bound is not read', what='too large')
         finally:
             V.MAX_BYTES = was
-        c.eq((V.check({}), V.check({'dry': False}), V.check({'dry': 'yes'}), V.check({'x': 1}), V.check({'file': {'name': 'other.pdf', 'size': 1}})),
-             ({'dry': True}, {'dry': False}, None, None, None), 'the arguments: a boolean `dry`, a file named as the launcher names it, nothing else', what='args')
+        c.eq((V.check({}), V.check({'dry': False}), V.check({'dry': 'yes'}), V.check({'x': 1}), V.check({'file': {'name': 'other.pdf', 'size': 1, 'sha256': '0' * 64}}),
+              V.check({'file': {'name': 'helistations-sia.pdf', 'size': 1}}), V.check({'file': {'name': 'helistations-sia.pdf', 'size': 1, 'sha256': 'G' * 64}}),
+              V.check({'file': {'name': 'helistations-sia.pdf', 'size': 1, 'sha256': 'a' * 64}})),
+             ({'dry': True}, {'dry': False}, None, None, None, None, None, {'dry': True, 'file': {'name': 'helistations-sia.pdf', 'size': 1, 'sha256': 'a' * 64}}),
+             'the arguments: a boolean `dry`, a file named as the launcher names it WITH its sha256 (64 hexadecimal signs), nothing else', what='args')
     finally:
         RJ.commit_outputs = saved
         V.regen_jobs.commit_outputs = saved
