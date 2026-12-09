@@ -1816,7 +1816,7 @@ def k1542(c):
         c.eq(asked, [sorted(h.values())], 'the readers are asked for the local originals (page count, geometry)', what='asked')
         by = {e['sha256']: e for e in A.pages(d.root, 'LFZZ')['pages']}
         c.eq({by[s]['bytes'] for s in h.values()} == {len(b) for b in bodies.values()}, True, 'each entry carries the size of its original', what='bytes')
-        c.eq(A.status(d.root)['inputs']['local'], {'present': True, 'files': 3, 'entries': 4}, 'the inputs say what the local source gave', what='inputs')
+        c.eq(A.status(d.root)['inputs']['local'], {'present': True, 'files': 3, 'entries': 4, 'listed': 3}, 'the inputs say what the local source gave', what='inputs')
         man = L.read_manifest(d.root)
         c.eq((sorted(man['files']), sorted(v['sha256'] for v in man['files'].values()), man['tool'] == L.tool_print()),
              (['eaip/2026-11-26/AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf', 'eaip/2026-11-26/AD_2_LFZZ_SID_RWY09_RNAV.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], sorted(h.values()), True),
@@ -3005,5 +3005,41 @@ def k1584(c):
             c.eq((s['read'], s['stale'], s['stopped'], s['complete']), (1, 0, True, False), 'after the stop the manifest holds only what the current readers read: « 1 lue sur 3, lecture arrêtée » (the existing words, true), the two others are to read; the chart file still serves them', what='after the stop')
         finally:
             L.tool_print = real
+    finally:
+        d.close()
+
+
+@case('K1594', "Chart pages, the local charts recorded AND compared (SOG-0866, E16): the file records `inputs.local.listed` (how many charts the rule of the two places lists on this workstation, no PDF read) and `status()` says `outdated` when it is no more the number on the disk — "
+      "a chart put there, or taken away, since the build; a file of before the field says nothing of the kind; the field is validated (a whole number, 0 to a billion)",
+      'K', tags=('chart-pages',), static=True,
+      rule="The audit of the circularity (SOG-0862, 9 Dec 2026, E16): `inputs.local` was stored and never compared: a chart put on the disk after the build left the file « à jour »")
+def k1594(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        vac = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+        full = lambda o, cancelled: {'native': {}, 'pages': {x: (2 if x == vac else 1) for x in o}, 'geometry': {}, 'counts': []}
+        auto = lambda o, cancelled: ({x: [{'page': 1, 'size': [420, 595], 'cal': cal, 'circuits': {'reading': 1, 'rows': [], 'unread': []}}] for x in o}, [])
+        A.build(d.root, reader=full, auto=auto)
+        st = A.status(d.root)
+        c.eq((st['present'], st['inputs']['local']['listed'], st['outdated']), (True, 3, False), 'built: the number of charts listed is recorded (3), and the file is up to date', what='recorded')
+        d.write_bytes(('local', 'eaip', d.cycle, 'AD_2_LFZZ_IAC_RWY27_FNA_ILS_Z.pdf'), _blank_pdf(1, 'new'))
+        c.eq(A.status(d.root)['outdated'], True, 'a chart put on the disk since the build: outdated', what='added')
+        os.remove(os.path.join(d.root, 'local', 'eaip', d.cycle, 'AD_2_LFZZ_IAC_RWY27_FNA_ILS_Z.pdf'))
+        c.eq(A.status(d.root)['outdated'], False, 'and taken away again: up to date', what='back')
+        os.remove(os.path.join(d.root, 'local', 'eaip', d.cycle, 'AD_2_LFZZ_SID_RWY09_RNAV.pdf'))
+        c.eq(A.status(d.root)['outdated'], True, 'a chart taken away since the build: outdated', what='removed')
+        # a file of before the field: no `listed`, nothing is said of the charts of the workstation
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        doc = json.loads(open(path, 'rb').read())
+        del doc['inputs']['local']['listed']
+        open(path, 'wb').write(A.serialise(doc))
+        c.eq(A.status(d.root)['outdated'], False, 'a file written before the field: no comparison', what='old file')
+        for bad in (-1, 10 ** 9 + 1, '3', True, 1.5):
+            doc['inputs']['local']['listed'] = bad
+            open(path, 'wb').write(A.serialise(doc))
+            c.eq(A.status(d.root), {'ok': True, 'present': False, 'refused': 'bad-value'}, f'a bad field ({bad!r}) refuses the file', what=f'bad {bad!r}')
     finally:
         d.close()

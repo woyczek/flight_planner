@@ -226,11 +226,13 @@ def _check_inputs(inp):
     _exact(inp, ('catalogue', 'review', 'native', 'previous'), ('local',))
     if 'local' in inp:
         v = inp['local']
-        _exact(v, ('present', 'files', 'entries'))
+        _exact(v, ('present', 'files', 'entries'), ('listed',))
         if type(v['present']) is not bool:
             raise Refused('bad-value')
         _int(v['files'], 0, 10 ** 9)
         _int(v['entries'], 0, 10 ** 9)
+        if 'listed' in v:
+            _int(v['listed'], 0, 10 ** 9)
     for k in ('catalogue', 'review'):
         v = inp[k]
         _exact(v, ('present', 'entries', 'size', 'mtime'))
@@ -984,7 +986,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
            'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
                       'review': {k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
                       'native': {'present': bool(native), 'pdfs': len({k[0] for k in (native or {})}), 'pages': len(native or {})},
-                      'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local)},
+                      'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local), 'listed': len(L.listing(data, _stamp(now)[:10], Counts()))},
                       'previous': pinfo},
            'refused': counts.listing(), 'pages': pages}
     raw = serialise(doc)
@@ -1216,7 +1218,14 @@ def _load(data, cancelled=None):
 
 
 def _outdated(data, inputs):
-    """size and mtime of the inputs against what the file recorded: never the content of the author's batch."""
+    """size and mtime of the inputs against what the file recorded: never the content of the author's batch. E16 (SOG-0866): the charts of this workstation
+    (`inputs.local`, recorded and now COMPARED): a chart put on the disk, or taken away, since the build makes the file outdated (the number of names listed by the
+    rule of the two places, without reading any PDF); a file of before this field (no `listed`) says nothing of the kind."""
+    listed = (inputs.get('local') or {}).get('listed')
+    if listed is not None:
+        import aero_chart_local as L
+        if len(L.listing(os.path.realpath(data), _stamp(None)[:10], Counts())) != listed:
+            return True
     for sub, key in ((CATALOGUE, 'catalogue'), (REVIEW + ('index.json',), 'review')):
         now = _lstat_file(os.path.join(os.path.realpath(data), *sub), 1 << 40)
         rec = inputs[key]
