@@ -20,12 +20,28 @@
     hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 
   /** Le refus de la route lu borné (un petit JSON { error }) : un code de la liste fermée, sinon « refused » (403) ou
-   *  « unavailable ». */
+   *  « unavailable ». Le corps est lu par morceaux et la lecture s'arrête à MAX_ERROR octets : un corps plus long est refusé
+   *  sans être lu en entier. */
   async function refusal(res) {
     let code = '';
     try {
-      const text = (await res.text()).slice(0, MAX_ERROR),
-        body = JSON.parse(text);
+      const reader = res.body.getReader(),
+        out = new Uint8Array(MAX_ERROR);
+      let n = 0;
+      for (;;) {
+        const {
+          done,
+          value
+        } = await reader.read();
+        if (done) break;
+        if (n + value.length > MAX_ERROR) {
+          reader.cancel().catch(() => {});
+          throw new Error('too long');
+        }
+        out.set(value, n);
+        n += value.length;
+      }
+      const body = JSON.parse(new TextDecoder().decode(out.subarray(0, n)));
       code = body && typeof body.error === 'string' ? body.error : '';
     } catch {
       code = '';
