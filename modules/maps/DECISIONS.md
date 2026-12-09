@@ -3959,3 +3959,6 @@ Case D366 (1280; invented):
 - **D386 plays the VAC end to end** through the real AeroDB of the frame (its reader empty, its launcher invented: the jobs « page » and « local »),
   the form of K1565: the fold « Départ » shows the atlas VAC of the cycle of its folder and « Superposer » for its calibrated page; red on
   c7fad14fc (before AeroDB's change): no fold.
+- **« AD-2.<OACI> » is not a title** (the ergonomist, 9 Dec, after D387): the index names the atlas VAC by its file; `indexTitle` ignores a title of
+  that exact form for its aerodrome and the row keeps « Approche à vue (VAC) »; AeroDB makes up no title. A readable title of the index is still
+  taken as is (D386, red on f3f66f390: « AD-2.LFRS »).
