@@ -2274,3 +2274,8 @@ The AIRAC cycle must be read from an explicit printed AIRAC[/EFFECTIVE/EFFECTIF/
 ### Exact reader-cache identity
 
 The assembler may reuse a complete reader result only when vac.cacheKey equals the current reader_cache_key and the stored readerStamp identifies the same reader/version. The key hashes canonical explicit source parameters, actual bytes of every primary/supplementary source, reader name/version, stamp schema and interpretation parameters (including the selected review parameters). Parameter order has no effect; changed content, a changed version or a changed parameter invalidates the cache. Automatic and reviewed reader identities remain distinct. A prior unkeyed result is rebuilt once. Reuse never supplies partial old points/routes/notes to interpretation and never merges a new reading with old facts. Force replay and cache reuse produce identical reader-product bytes; job timestamps stay outside those facts. The key helper reads only explicitly supplied originals, never products.
+
+
+### No same-family refresh audit copy
+
+The VAC assembler writes its newly read fact product directly. It does not open a previous target just to compare/copy it under the same product family's history directory. A malformed old target cannot affect source reading or replacement with the newly assembled facts. Any independent audit consuming products must write to a different audit family. Exact keyed whole-result caching remains the separately specified exception; neither audit history nor legacy products are source-reader inputs.

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp,reader_cache_key
 
-VERSION = '0.2.5'
+VERSION = '0.2.6'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -334,7 +334,6 @@ def build(source, output, legacy, codes, seeds_file=None, all_mode=False, force=
             'aerodromes':sorted(entries.values(),key=lambda a:(test_order.index(a['icao'])if a['icao']in test_order else len(test_order),a['icao'])),'errors':failures}
     write(output/'index.json',index_result(False))
     def save_snapshot(path,value,code,label):
-        if path.exists()and read(path)!=value:write(output/'history'/code/('refresh-'+label+'-'+stamp().replace(':','-')+'.json'),read(path))
         write(path,value)
     for code in order:
         if code not in entries: failures.append({'icao':code,'error':'Source absente'}); continue

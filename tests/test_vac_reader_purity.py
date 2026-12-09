@@ -81,4 +81,13 @@ class CacheIdentity(unittest.TestCase):
    with patch.object(V,'inventory',side_effect=lambda source:{'ZZZZ':copy.deepcopy(entry)}),patch.object(A,'extract_automatic',wraps=A.extract_automatic) as parser,contextlib.redirect_stdout(io.StringIO()):
     V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);first=(output/'base/ZZZZ.json').read_bytes();V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);self.assertEqual(parser.call_count,1);V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review,force=True);self.assertEqual(parser.call_count,2);self.assertEqual(first,(output/'base/ZZZZ.json').read_bytes());entry['sources']['VAC']['name']='new-published-name.pdf';V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);self.assertEqual(parser.call_count,3);self.assertEqual(V.read(output/'base/ZZZZ.json')['source']['name'],'new-published-name.pdf')
 
+class SeparateAuditFamily(unittest.TestCase):
+ def test_target_is_written_from_facts_without_reading_or_copying_it_to_history(self):
+  import contextlib,io
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);review=root/'review.json';V.write(review,{'aerodromes':{}});output=root/'products'
+   with patch.object(V,'inventory',side_effect=lambda source:{'ZZZZ':copy.deepcopy(entry)}),contextlib.redirect_stdout(io.StringIO()):
+    V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);expected=(output/'ZZZZ.json').read_bytes();(output/'ZZZZ.json').write_text('{broken old target',encoding='utf-8');V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review)
+   self.assertEqual(expected,(output/'ZZZZ.json').read_bytes());self.assertFalse((output/'history').exists())
+
 if __name__=='__main__':unittest.main()
