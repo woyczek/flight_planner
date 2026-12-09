@@ -3963,6 +3963,25 @@ Case D366 (1280; invented):
   that exact form for its aerodrome and the row keeps « Approche à vue (VAC) »; AeroDB makes up no title. A readable title of the index is still
   taken as is (D386, red on f3f66f390: « AD-2.LFRS »).
 
+## 9 December 2026 — the block of the charts redrawn, the same on the card and in the panel (SOG-0850; case D389)
+
+- **What**: the user, on version 2 of the mock-up, then « non, tu peux y aller sans maquette »; the ergonomist's rules of 9 Dec and the sketch
+  `esquisse_plis_390.png` are the contract; the content and the order stay those of ebdc7a472. The fold block of lot 1 (the « Carte » button and
+  « Superposer » in words pushed under the title, boxes in boxes) is replaced in the same lot, before any train.
+- **One block**: `flight_charts.js` reads (`foldData`: the direct rows of the place, then the other procedures of the aerodrome by kind) and draws
+  (`termBody`, `listHtml`, `rowHtml`) for both places; `ad_charts.js` keeps the card's state and gestures. The panel gains the sub-folds of the
+  mock-up (« Autres approches · n » when an approach is chosen); its folds count all their charts.
+- **The symbol**: `map` of `frame/lib/icons.js` (the suite's set, filled variant available): outline « Superposer », filled and tinted « Retirer ».
+  `layers` had the meaning but is the « Couches » button of the sheet: rejected to keep one meaning per icon. The ergonomist decides on the
+  captures; no new icon.
+- **Sizes**: 38 px a line on a phone (the ergonomist's number), 32 px with a mouse like the other lists of the column; the symbol 32 px, 28 px with a
+  mouse so that the line keeps its height.
+- **« périmé » and the symbol**: independent (the ergonomist, 9 Dec). The old code already kept « Superposer » on an old calibrated page
+  (`overlayOf` does not filter the cycle): D389 guards it; its red-before on cde6291ac comes from the section of the card and the sub-fold of the
+  panel, absent there.
+- **Cases**: D380, D384, D386, D388 amended (the link is the title; the symbol read by its accessible name; the new levels); D389 new, at 390 and
+  1280.
+
 ## 9 December 2026 — « Cartes » on the aerodrome card, and its title (SOG-0850 lot 1; case D388)
 
 - **What**: the user's words « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking,
