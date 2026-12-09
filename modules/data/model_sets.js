@@ -292,6 +292,13 @@ export const SHEETS = {
   panel: 'sheets',
   group: 'aircraft'
 };
+/** SOG-0843 : la lecture des cartes du poste (base/charts-build), lancée par « Lire les cartes » / « Reprendre la lecture » de la ligne « Cartes du poste » ;
+ *  sa marche est dans le panneau des procédures. */
+export const CHARTS = {
+  set: 'base',
+  verb: 'charts-build',
+  panel: 'proc'
+};
 /** Les verbes que connaît un lanceur ancien (avant `regen/verbs`) : ceux du jeu « base » seulement. */
 export const OLD_VERBS = ['base/fetch', 'base/build', 'base/purge'];
 /** Les clés sous lesquelles un lanceur peut nommer l'élément d'un échec ou d'une source manuelle (la base dit `zone`). */
@@ -299,9 +306,13 @@ const ITEM_KEYS = ['zone', 'state', 'code', 'type', 'cycle', 'item'];
 /** Le verbe du lanceur « set/verb » d'un jeu et d'un verbe. */
 export const verbKey = (set, verb) => `${set}/${verb}`;
 /** Le panneau de l'écran qui montre une opération : 'base' (le panneau d'origine), 'proc', 'vfr', 'aircraft' ou 'sheets' (aircraft/publish). */
-export const panelOf = (set, verb) => set === SHEETS.set && verb === SHEETS.verb ? SHEETS.panel : set;
+export const panelOf = (set, verb) => set === SHEETS.set && verb === SHEETS.verb ? SHEETS.panel : set === CHARTS.set && verb === CHARTS
+  .verb ?
+  CHARTS.panel : set;
 /** Le groupe de l'écran qui porte le panneau d'un jeu (ou 'sheets'). */
-export const groupOf = (set, verb) => set === SHEETS.set && verb === SHEETS.verb ? SHEETS.group : SETS[set]?.group || 'base';
+export const groupOf = (set, verb) => set === SHEETS.set && verb === SHEETS.verb ? SHEETS.group : set === CHARTS.set && verb === CHARTS
+  .verb ?
+  SETS.proc.group : SETS[set]?.group || 'base';
 /** Les verbes que le lanceur dit connaître, d'après la réponse de `regen/verbs` ({ verbs: ['base/build', …] }) : la liste des « jeu/verbe »
  *  lisibles ; sans réponse, sur un 404 ou un refus, ou sans liste : un lanceur ancien, qui ne connaît que base/fetch, base/build et base/purge. */
 export function knownVerbs(r) {
@@ -412,6 +423,10 @@ export function viewOp(v) {
   if (v.set === PICKUP.set && v.verb === PICKUP.verb) return {
     set: PICKUP.set,
     verb: PICKUP.verb
+  };
+  if (v.set === CHARTS.set && v.verb === CHARTS.verb) return {
+    set: CHARTS.set,
+    verb: CHARTS.verb
   };
   const zones = !!v.zones && typeof v.zones === 'object' && !Array.isArray(v.zones);
   return zones && !v.verb ? {

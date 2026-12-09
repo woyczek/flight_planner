@@ -2028,11 +2028,27 @@ export const TX = {
   purge: ['Purger', 'Purge', 'Bereinigen', 'Purgar'],
   stop: ['Arrêter', 'Stop', 'Anhalten', 'Detener'],
   stopping: ['Arrêt en cours…', 'Stopping…', 'Wird angehalten…', 'Deteniendo…'],
-  // SOG-0843 (condition de l'ergonome pour le train du 9 déc.) : sous « Arrêter », pendant la phase des cartes seulement (l'index des cartes à la fin de « Construire ») ; français seul,
-  // en, de et es reprennent le français (dette : à traduire avec le lot d'après le train, qui rend la reprise vraie)
+  // SOG-0843 (condition de l'ergonome pour le train du 9 déc.) : sous « Arrêter », pendant la phase des cartes seulement (l'index des cartes à la fin de « Construire », ou la lecture lancée
+  // seule) ; la phrase nomme « Reprendre la lecture » de la ligne « Cartes du poste » (l'ergonome, 9 déc.) ; français seul, en, de et es reprennent le français (dette SOG-0680)
   chartsStop: [
-    'Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où elle s\'est arrêtée. Les procédures restent construites.'
+    'Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s\'est arrêtée. Les procédures restent construites.'
   ],
+  // SOG-0843 (les mots de l'ergonome du 9 déc. 2026, ligne « Cartes du poste » du panneau Procédures : l'état des cartes de CE poste, lu sans lire de PDF) ; français seul,
+  // en, de et es reprennent le français (dette SOG-0680). `partial` (lues en partie sans arrêt : des cartes arrivées depuis) attend le mot de l'ergonome.
+  chartsLine: {
+    none: ['Cartes du poste : pas encore téléchargées.'],
+    unread: ['Cartes du poste : pas encore lues. La première lecture est longue : vous pouvez l\'arrêter et la reprendre.'],
+    stopped: ['Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée.'],
+    partial: ['Cartes du poste : {r} lue(s) sur {n}.'],
+    read: ['Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e}'],
+    cal: ['dont {k} calée(s)'],
+    cal0: ['dont aucune calée'],
+    end: ['.'],
+    old: [' (périmées).'],
+    old1: [' (périmée).'],
+    go: ['Lire les cartes'],
+    resume: ['Reprendre la lecture']
+  },
   // raisons du bouton gris, écrites une fois sous le panneau
   greyReason: {
     'no-launcher': ['Il faut le lanceur du poste', 'The workstation launcher is needed', 'Der Starter des Rechners wird benötigt',

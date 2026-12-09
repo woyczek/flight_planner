@@ -8,6 +8,9 @@ import {
   eadPlanHtml
 } from './ead.js';
 import {
+  chartsLineHtml
+} from './charts.js';
+import {
   beName
 } from './belgium.js';
 import {
@@ -309,7 +312,8 @@ function zoneLineHtml(r, verb = 'build', set = 'base') {
 /** « 12 terrains » : le nombre fait, avec le nom de ce que le travail compte (la vue dit son unité : aerodromes, steps…) ; la base compte des zones ; un
  *  jeu dont l'unité est inconnue donne le nombre seul. */
 export function runUnit(set, view, n) {
-  if (set === 'base') return count('zone', n);
+  if (set === 'base' && view?.unit !== 'charts' && view?.unit !== 'aerodromes') return count('zone',
+    n); // la lecture des cartes (base/charts-build) compte des cartes
   const u = M.own({
     steps: 'step',
     aerodromes: 'aerodrome',
@@ -921,6 +925,7 @@ function setInner(panel) {
   return `<h2${panel === 'base' ? ' class="f-sr"' : ''}>${esc(tt(ui.title))}</h2>
     ${panel === 'base' ? stateHeadHtml() : `<h3>${esc(tt(ui.items))}</h3>`}
     ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
+    ${panel === 'proc' ? chartsLineHtml() : ''}
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
     ${hintHtml(ui.hint)}
