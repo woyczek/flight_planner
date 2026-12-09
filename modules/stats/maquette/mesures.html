@@ -117,7 +117,7 @@ h1 {
 .fl {
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas: "a v" "b v";
+  grid-template-areas: "a v" "b b";
   gap: 0 10px;
   width: 100%;
   min-height: 56px;
@@ -135,11 +135,14 @@ h1 {
 .fl .b {
   grid-area: b;
   color: var(--muted);
-  font-size: 14px
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
 }
 .fl .v {
   grid-area: v;
-  align-self: center;
+  align-self: start;
   text-align: right
 }
 .fl .cols {
@@ -245,13 +248,29 @@ details.src p {
   vertical-align: middle;
   margin-right: 4px
 }
-.ctl {
+.under {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 4px
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 4px 0 0
 }
-.ctl .hint {
+.under .note {
+  margin: 8px 0
+}
+.lnk {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline
+}
+.lnk[hidden] {
+  display: none
+}
+.under .hint {
   display: none;
   margin-left: auto;
   font-size: 14px;
@@ -399,7 +418,7 @@ table.ph td.dot span {
   .lh span:nth-child(5) {
     text-align: right
   }
-  .ctl .hint {
+  .under .hint {
     display: block
   }
 }
@@ -409,7 +428,7 @@ table.ph td.dot span {
   }
 }
 @media (hover: none) {
-  .ctl .hint {
+  .under .hint {
     display: none
   }
 }
@@ -455,18 +474,19 @@ table.ph td.dot span {
       <svg class="prof" id="v-prof" role="img" aria-label="Profil du vol : altitude et débit de carburant"></svg>
       <div class="legend"><span><i style="background:var(--alt)"></i>Altitude</span><span><i style="background:var(--flow)"></i>Débit (kg/h)</span></div>
       <div class="note" id="v-gap"></div>
-      <div class="ctl">
-        <button class="chip" type="button" id="v-all" aria-pressed="true">Tout le vol</button>
+      <div class="band" id="v-band" role="group" aria-label="Phases du vol"></div>
+      <div class="under">
+        <span class="note">Phases : celles du fichier de mesures.</span>
+        <button class="lnk" type="button" id="v-all" hidden>Tout le vol</button>
         <span class="hint">Ctrl + molette : zoom</span>
       </div>
-      <div class="band" id="v-band" role="group" aria-label="Phases du vol"></div>
-      <div class="note">Phases : celles du fichier de mesures.</div>
     </div>
     <div class="card">
       <table class="ph" id="v-tab">
         <thead><tr><th>Phase</th><th>Durée</th><th>Carburant</th><th class="wide">Débit moyen</th><th>Fiche</th></tr></thead>
         <tbody></tbody>
       </table>
+      <p class="note" id="v-cover"></p>
     </div>
   </section>
 
@@ -478,7 +498,7 @@ table.ph td.dot span {
 
   // ------------------------------------------------------------------ données inventées
   const FLIGHTS = [
-    { id: 'A', date: '07/12', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 228, kg: 296, dev: 4,    route: 'LFMY → LFKC' },
+    { id: 'A', date: '07/12', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 228, kg: 296, dev: 'partial', route: 'LFMY → LFKC' },
     { id: 'B', date: '06/12', reg: 'F-ZQAA', type: 'TBM9', fl: 250, nm: 412, kg: 388, dev: 9,    route: 'LFBO → LFRN' },
     { id: 'C', date: '04/12', reg: 'F-ZBMG', type: 'PC12', fl: 120, nm: 96,  kg: 142, dev: -3,   route: 'LFMY → LFMN' },
     { id: 'D', date: '02/12', reg: 'F-ZSOG', type: 'C208', fl: 80,  nm: 143, kg: 168, dev: -8,   route: 'LFMN → LFTH' },
@@ -486,15 +506,16 @@ table.ph td.dot span {
     { id: 'F', date: '28/11', reg: 'F-ZQAA', type: 'TBM9', fl: 230, nm: 505, kg: 470, dev: 2,    route: 'LFRN → LFPG' },
     { id: 'G', date: '26/11', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 61,  kg: 118, dev: 11,   route: 'LFKC → LFMY' }
   ];
-  const TOL = 5;
-  const verdict = d => d === null ? ['no', 'pas de fiche'] : Math.abs(d) <= TOL ? ['ok', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % · dans la fiche`] : d > 0 ? ['hi', `+${d} % · au-dessus`] : ['lo', `−${Math.abs(d)} % · en dessous`];
+  const TOL = 5; // UNE tolérance, celle que `compare` utilise déjà (pas de seuil propre à cet écran) : 5 est ici une valeur de maquette
+  const num = d => typeof d === 'number';
+  const verdict = d => d === null ? ['no', 'pas de fiche'] : d === 'partial' ? ['no', 'fiche partielle'] : Math.abs(d) <= TOL ? ['ok', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % · dans la fiche`] : d > 0 ? ['hi', `+${d} % · au-dessus`] : ['lo', `−${Math.abs(d)} % · en dessous`];
 
   // le vol A, minute par minute : phases écrites par le module simulateur (jamais devinées), un trou de 3 min en croisière
   const PH = [
     { k: 'TAXI', n: 'Roulage', short: 'Roul.', from: 0, to: 6, kg: 7, sheet: 8, col: '--ph-taxi' },
     { k: 'TAKEOFF', n: 'Décollage', short: 'Déc.', from: 6, to: 7, kg: 3, sheet: 3, col: '--ph-takeoff' },
     { k: 'CLIMB', n: 'Montée', short: 'Mont.', from: 7, to: 21, kg: 48, sheet: 45, col: '--ph-climb' },
-    { k: 'CRUISE', n: 'Croisière', short: 'Croi.', from: 21, to: 79, kg: 172, sheet: 164, extrapolated: true, col: '--ph-cruise' },
+    { k: 'CRUISE', n: 'Croisière', short: 'Croi.', from: 21, to: 79, kg: 172, sheet: null, col: '--ph-cruise' },
     { k: 'DESCENT', n: 'Descente', short: 'Desc.', from: 79, to: 96, kg: 38, sheet: 41, col: '--ph-descent' },
     { k: 'APPROACH', n: 'Approche', short: 'Appr.', from: 96, to: 105, kg: 24, sheet: 22, col: '--ph-approach' },
     { k: 'LANDING', n: 'Atterrissage', short: 'Att.', from: 105, to: 107, kg: 4, sheet: null, col: '--ph-landing' }
@@ -522,8 +543,8 @@ table.ph td.dot span {
 
   // ------------------------------------------------------------------ (a) la liste
   function drawList() {
-    const rows = FLIGHTS.filter(f => st.filter === 'all' ? true : st.filter === 'out' ? (f.dev !== null && Math.abs(f.dev) > TOL) : f.reg === st.filter);
-    const out = FLIGHTS.filter(f => f.dev !== null && Math.abs(f.dev) > TOL).length;
+    const rows = FLIGHTS.filter(f => st.filter === 'all' ? true : st.filter === 'out' ? (num(f.dev) && Math.abs(f.dev) > TOL) : f.reg === st.filter);
+    const out = FLIGHTS.filter(f => num(f.dev) && Math.abs(f.dev) > TOL).length;
     $('l-sum').textContent = `${FLIGHTS.length} vols mesurés · ${out} hors de la fiche · ${FLIGHTS.filter(f => f.dev === null).length} sans fiche`;
     const chips = [['all', `Tous <b>${FLIGHTS.length}</b>`], ['out', `Hors fiche <b>${out}</b>`], ...[...new Set(FLIGHTS.map(f => f.reg))].map(r => [r, r])];
     $('l-chips').innerHTML = chips.map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${st.filter === k}">${l}</button>`).join('');
@@ -544,14 +565,16 @@ table.ph td.dot span {
     $('v-title').textContent = `${f0.date}/2026 · ${f0.reg} · ${f0.type}`;
     $('v-facts').innerHTML = `<span>${f0.route}</span><span>FL${f0.fl}</span><span>${f0.nm} NM</span><span>${hm(107)}</span><span><b>${f0.kg} kg</b></span><span class="verd ${c}">${t}</span>`;
     const sel = st.phase;
-    $('v-all').setAttribute('aria-pressed', String(!sel));
+    $('v-all').hidden = !sel; // « Tout le vol » n'existe que lorsque le profil est calé sur une phase
     $('v-band').innerHTML = PH.map(p => `<button type="button" data-k="${p.k}" aria-pressed="${sel === p.k}" style="background:var(${p.col});flex-grow:${p.to - p.from}" aria-label="${p.n}, ${dur(p)}">${p.short}<small>${dur(p)}</small></button>`).join('');
     const rows = PH.map(p => {
       const d = p.sheet === null ? null : Math.round((p.kg - p.sheet) / p.sheet * 100);
-      const cell = p.sheet === null ? '<span class="muted">—</span>' : p.extrapolated ? `<span class="xtr">≈ ${p.sheet} kg<small>extrapolé</small></span>` : `${p.sheet} kg · <span class="verd ${verdict(d)[0]}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} %</span>`;
+      const cell = p.sheet === null ? '<span class="muted">—</span>' : `${p.sheet} kg · <span class="verd ${verdict(d)[0]}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} %</span>`;
       return `<tr data-k="${p.k}" aria-selected="${sel === p.k}"><td class="dot"><span style="background:var(${p.col})"></span>${p.n}</td><td>${dur(p)}</td><td>${p.kg} kg</td><td class="wide">${Math.round(p.kg / ((p.to - p.from) / 60))} kg/h</td><td>${cell}</td></tr>`;
     }).join('');
     document.querySelector('#v-tab tbody').innerHTML = rows;
+    const cov = PH.filter(p => p.sheet !== null), tot = PH.reduce((s, p) => s + p.kg, 0), got = cov.reduce((s, p) => s + p.kg, 0);
+    $('v-cover').textContent = `Écart calculé sur les phases que la fiche couvre : ${got} kg sur ${tot} kg.`;
     drawProfile();
   }
   function drawProfile() {
@@ -572,7 +595,7 @@ table.ph td.dot span {
     s += `<path d="${path('alt')}" fill="none" stroke="#2a6fb0" stroke-width="2.4"/><path d="${path('flow')}" fill="none" stroke="#c8620a" stroke-width="2"/>`;
     if (GAP[0] < b && GAP[1] > a) s += `<line x1="${X(GAP[0])}" x2="${X(GAP[0])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/><line x1="${X(GAP[1])}" x2="${X(GAP[1])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/>`;
     svg.innerHTML = s;
-    $('v-gap').textContent = GAP[0] < b && GAP[1] > a ? `Trou de ${GAP[1] - GAP[0]} min sans mesure (${GAP[0]}′ à ${GAP[1]}′) : laissé vide, jamais comblé.` : '';
+    $('v-gap').textContent = GAP[0] < b && GAP[1] > a ? `Pas de mesure de ${GAP[0]}′ à ${GAP[1]}′ (${GAP[1] - GAP[0]} min).` : '';
   }
   function pick(k) {
     st.phase = k;
