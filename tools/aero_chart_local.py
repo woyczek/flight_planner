@@ -5,8 +5,9 @@ Two places under data/local/ (never published, never synchronised):
   * `eaip/<cycle>/`, the cache of the French procedure reader (tools/proc_sia.py: the AD 2 pages, the coding tables, the final ILS / LOC approach charts). Only the files whose PUBLISHED name says
     a chart kind of the closed list are listed: `AD_2_<ICAO>_<KIND>_….pdf` with KIND in ADC APDC GMC SID STAR IAC VAC. The coding tables (`DATA`) and anything else are not charts and are not listed;
   * `vac/<cycle>/`, the VAC of the VFR atlas (tools/regen/vfr.py, the eAIP package): `AD-2.<ICAO>.pdf`, genre VAC.
-For each place, ONE cycle: the folder `AAAA-MM-JJ` of the cycle in force (the 28-day calendar of proc_ead.lib_cycle, AIRAC 2401 = 2024-01-25). A cycle downloaded ahead is not yet in force; an older
-one is never read, even when the cycle in force is missing (an outdated chart is never laid on the map). Every folder on the way is a real folder and
+For each place, ONE cycle: the most recent folder `AAAA-MM-JJ` that is not later than the cycle in force (the 28-day calendar of proc_ead.lib_cycle, AIRAC 2401 = 2024-01-25) and holds at least one
+chart of the closed form — the rule of the procedures (92cd8ddc6; the ergonomist's decision of 9 Dec 2026: one rule for the charts and the procedures). A cycle downloaded ahead is not yet in force;
+an older one is read when it is the most recent on the disk, and each of its entries says its `cycle`, so that the page marks it « périmé ». Every folder on the way is a real folder and
 every file a real file (no link, no junction, no reparse point) of at most 32 MB; at most MAX_FILES names are listed per folder.
 The title of an entry is the published file name without `.pdf` (`titleFrom: 'file'`), its genre the kind that this name says (`genreFrom: 'published'`). Nothing is calibrated here except a VAC:
   * a VAC goes through `automatic_seed` of the author's `vac_auto` (tools/report-vfr, called as it is, never changed) in a bounded child (`tools/pdf_vac_child.py`, through pdf_guard: a hashed owned
@@ -71,35 +72,48 @@ def in_force(today):
     return (ref + datetime.timedelta(days=28 * ((day - ref).days // 28))).isoformat()
 
 
-def _cycle_dir(data, root, today):
-    """The folder data/local/<root>/<cycle in force> when it is a real folder (every link of the chain), or None."""
-    cycle = in_force(today)
-    parts = ('local', root, cycle)
-    return cycle if A._chain_ok(data, parts) and A._real_dir(os.path.join(data, *parts)) else None
+def _names(path, counts):
+    """The names of a real folder, at most MAX_FILES (counted `source-too-large` beyond); None when it cannot be listed."""
+    names = []
+    try:
+        with os.scandir(path) as it:
+            for i, e in enumerate(it):
+                if i >= MAX_FILES:
+                    counts.add('local', 'source-too-large')
+                    break
+                names.append(e.name)
+    except OSError:
+        return None
+    return names
+
+
+def _cycles(data, root, today, counts):
+    """The cycle folders of data/local/<root>/ not later than the cycle in force, the most recent first (real folders only, every link of the chain)."""
+    top = ('local', root)
+    if not (A._chain_ok(data, top) and A._real_dir(os.path.join(data, *top))):
+        return []
+    names = _names(os.path.join(data, *top), counts) or []
+    last = in_force(today)
+    return sorted((n for n in names if CYCLE.fullmatch(n) and n <= last and A._chain_ok(data, top + (n,)) and A._real_dir(os.path.join(data, *top, n))), reverse=True)
 
 
 def listing(data, today, counts):
-    """[(rel, icao, kind, title)] of the charts of the cycle in force in the two places, sorted by rel."""
+    """[(rel, icao, kind, title)] of the charts of the two places, each from its most recent cycle not later than the one in force that holds a chart, sorted by rel."""
     out = []
     for root in ROOTS:
-        cycle = _cycle_dir(data, root, today)
-        if cycle is None:
-            continue
-        names = []
-        try:
-            with os.scandir(os.path.join(data, 'local', root, cycle)) as it:
-                for i, e in enumerate(it):
-                    if i >= MAX_FILES:
-                        counts.add('local', 'source-too-large')
-                        break
-                    names.append(e.name)
-        except OSError:
-            counts.add('local', 'source-unreadable')
-            continue
-        for name in sorted(names):
-            m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
-            if m:
-                out.append((f'{root}/{cycle}/{name}', m.group(1), m.group(2) if root == 'eaip' else 'VAC', name[:-4]))
+        for cycle in _cycles(data, root, today, counts):
+            names = _names(os.path.join(data, 'local', root, cycle), counts)
+            if names is None:
+                counts.add('local', 'source-unreadable')
+                continue
+            found = []
+            for name in sorted(names):
+                m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
+                if m:
+                    found.append((f'{root}/{cycle}/{name}', m.group(1), m.group(2) if root == 'eaip' else 'VAC', name[:-4]))
+            if found:
+                out += found
+                break
     return out
 
 
@@ -125,7 +139,7 @@ def _digest(path, known):
 
 
 def scan(data, today, manifest, counts):
-    """(rows, files): rows [(sha256, icao, kind, title, path)] of the charts on the disk, files { rel: { sha256, size, mtime } } for the file of local sources."""
+    """(rows, files): rows [(sha256, icao, kind, title, path, cycle)] of the charts on the disk, files { rel: { sha256, size, mtime } } for the file of local sources."""
     rows, files = [], {}
     for rel, icao, kind, title in listing(data, today, counts):
         if not A._chain_ok(data, ('local',) + tuple(rel.split('/')[:2])):
@@ -137,7 +151,7 @@ def scan(data, today, manifest, counts):
             counts.add('local', 'source-unreadable')
             continue
         files[rel] = {'sha256': got[0], 'size': got[1], 'mtime': got[2]}
-        rows.append((got[0], icao, kind, title, path))
+        rows.append((got[0], icao, kind, title, path, rel.split('/')[1]))
     return rows, files
 
 
@@ -350,9 +364,9 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
 # ------------------------------------------------------------------------------------------------ what the build takes
 def entries(rows, read, frames):
     """The entries of the local charts: one per page of each PDF (its page count read, else page 1), genre and title as published, the author's automatic calage on the pages of a VAC that it
-    calibrated (`frames` is filled with its frame, put in the frame of the drawn page by the build). The same PDF in the two places gives one entry per page."""
+    calibrated (`frames` is filled with its frame, put in the frame of the drawn page by the build), and the `cycle` of its folder. The same PDF in the two places gives one entry per page."""
     out, seen = [], set()
-    for sha, icao, kind, title, _path in rows:
+    for sha, icao, kind, title, _path, cycle in rows:
         if sha in seen:
             continue
         seen.add(sha)
@@ -360,7 +374,7 @@ def entries(rows, read, frames):
         total = r.get('pages') if type(r.get('pages')) is int else 1
         auto = {p['page']: p for p in r.get('auto') or []} if kind == 'VAC' else {}
         for page in range(1, total + 1):
-            e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None}
+            e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
             if a and a['cal']:
                 e['georef'] = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}

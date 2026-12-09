@@ -1041,6 +1041,68 @@
       const chart = proc.source?.kind === 'ukpkg' ? proc.source.chart : null;
       return typeof chart === 'string' && NATS_CHART_PATH.test(chart) && items.some(i => i.path === chart) ? base + chart : null;
     }
+    /** Le cycle d'une VAC de l'atlas du SIA lu dans son adresse (…/eAIP_29_OCT_2026/Atlas-VAC/…) : « AAAA-MM-JJ », ou null. */
+    function vacCycle(url) {
+      const m = /\/eAIP_(\d{2})_(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)_(\d{4})\//.exec(url);
+      return m ? `${m[3]}-${String('JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1).padStart(2, '0')}-${m[1]}` : null;
+    }
+    /** chartUrl (voir son commentaire) : { url, cycle } de la carte trouvée, ou null ; `cycle` celui du fichier d'où vient l'adresse. */
+    async function chartFind(proc) {
+      const k = String(proc?.icao || '').trim().toUpperCase();
+      await api.sources().catch(() => null);
+      if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return {
+        url: await natsChartUrl(k, proc),
+        cycle: null
+      };
+      if (!window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
+      let e;
+      try {
+        e = await procEntry(k);
+      } catch {
+        return null;
+      }
+      const {
+        pub,
+        manual
+      } = e.files || {}, mine = (f, lists) => f && lists.some(p => p && p.id === proc.id), cycle = proc.source?.cycle;
+      const sheet = ['VAC', 'GMC', 'APDC'].includes(proc.kind) ? proc.kind : '',
+        listed = f => (sheet === 'VAC' ? f?.charts?.vac : f?.charts?.items?.length);
+      const file = proc.kind === 'RWY' || sheet ? [pub, manual].find(listed) :
+        mine(pub, e.lists.pub) ? pub : mine(manual, e.lists.manual) ? manual : [pub, manual].find(f => f && cycle && f.cycle ===
+          cycle);
+      const base = file?.charts?.base;
+      if (!file || typeof base !== 'string' || !SIA_EAIP_BASE.test(base) || base.includes('..')) return null;
+      const P = await procLib(),
+        path = P.chartFor({
+          ...proc,
+          icao: k
+        }, file.charts.items),
+        at = p => `${base}Cartes/${k}/${encodeURIComponent(p.split('/').pop())}`;
+      if (sheet && sheet !== 'VAC') {
+        const named = /^Cartes\/[A-Z0-9]{4}\/[A-Za-z0-9._ -]+\.pdf$/,
+          own = file.charts.items.filter(i => i?.kind === sheet && named.test(i.path) && i.path.startsWith(`Cartes/${k}/`));
+        return own.length === 1 ? {
+          url: at(own[0].path),
+          cycle: file.cycle
+        } : null;
+      }
+      if (path && !sheet) return {
+        url: at(path),
+        cycle: file.cycle
+      };
+      if (proc.kind === 'RWY' || sheet === 'VAC') {
+        const vac = file.charts.vac;
+        return typeof vac === 'string' && /^https:\/\/www\.sia\.aviation-civile\.gouv\.fr\/[A-Za-z0-9._~%/-]+\.pdf$/.test(vac) && !
+          vac.includes('..') ? {
+            url: vac,
+            cycle: vacCycle(vac)
+          } : null;
+      }
+      return {
+        url: withSourceUrl(k, file, proc)?.source?.url || null,
+        cycle: file.cycle
+      };
+    }
 
     /** chartOnly pour un aérodrome EG… (SOG-0374, lot B) : les cartes de la sorte demandée ('IAC', 'STAR', 'SID') que le fichier du
      *  terrain liste, { name: son libellé « AD 2.EGXX-n-n », runway: '', url: base NATS + son chemin }, triées par libellé ; pour 'SID',
@@ -3109,47 +3171,19 @@
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce même fichier. Rien n'est lu ni téléchargé de la carte.
        *  Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement, NATS_EAIP_BASE) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier (natsChartUrl).
        *  Une carte du terrain sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier, qu'il ait une carte d'aérodrome ou non ; GMC / APDC = la SEULE carte
-       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée). */
-      async chartUrl(proc) {
-        const k = String(proc?.icao || '').trim().toUpperCase();
-        await api.sources().catch(() => null);
-        if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return natsChartUrl(k, proc);
-        if (!window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
-        let e;
-        try {
-          e = await procEntry(k);
-        } catch {
-          return null;
-        }
-        const {
-          pub,
-          manual
-        } = e.files || {}, mine = (f, lists) => f && lists.some(p => p && p.id === proc.id), cycle = proc.source?.cycle;
-        const sheet = ['VAC', 'GMC', 'APDC'].includes(proc.kind) ? proc.kind : '',
-          listed = f => (sheet === 'VAC' ? f?.charts?.vac : f?.charts?.items?.length);
-        const file = proc.kind === 'RWY' || sheet ? [pub, manual].find(listed) :
-          mine(pub, e.lists.pub) ? pub : mine(manual, e.lists.manual) ? manual : [pub, manual].find(f => f && cycle && f.cycle ===
-            cycle);
-        const base = file?.charts?.base;
-        if (!file || typeof base !== 'string' || !SIA_EAIP_BASE.test(base) || base.includes('..')) return null;
-        const P = await procLib(),
-          path = P.chartFor({
-            ...proc,
-            icao: k
-          }, file.charts.items),
-          at = p => `${base}Cartes/${k}/${encodeURIComponent(p.split('/').pop())}`;
-        if (sheet && sheet !== 'VAC') {
-          const named = /^Cartes\/[A-Z0-9]{4}\/[A-Za-z0-9._ -]+\.pdf$/,
-            own = file.charts.items.filter(i => i?.kind === sheet && named.test(i.path) && i.path.startsWith(`Cartes/${k}/`));
-          return own.length === 1 ? at(own[0].path) : null;
-        }
-        if (path && !sheet) return at(path);
-        if (proc.kind === 'RWY' || sheet === 'VAC') {
-          const vac = file.charts.vac;
-          return typeof vac === 'string' && /^https:\/\/www\.sia\.aviation-civile\.gouv\.fr\/[A-Za-z0-9._~%/-]+\.pdf$/.test(vac) && !
-            vac.includes('..') ? vac : null;
-        }
-        return withSourceUrl(k, file, proc)?.source?.url || null;
+       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée).
+       *  `{ detail: true }` (SOG-0843, pour toutes ces formes) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse rendue (le fichier du terrain ; pour une VAC
+       *  de l'atlas, le cycle de l'atlas lu dans son adresse), null s'il n'est pas connu ; `outdated` : ce cycle est antérieur au cycle en vigueur. */
+      async chartUrl(proc, o = {}) {
+        const r = await chartFind(proc);
+        if (!r?.url) return null;
+        if (o?.detail !== true) return r.url;
+        const cycle = typeof r.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.cycle) ? r.cycle : null;
+        return {
+          url: r.url,
+          cycle,
+          outdated: !!cycle && cycle < airacCycles(1, now())[0]
+        };
       },
       /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts,
        *  lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu entier dans le titre ; la page à
@@ -3166,7 +3200,7 @@
         await loadOwn('chart_pages.js', 'AeroDBChartPages');
         const CP = window.AeroDBChartPages,
           r = await CP.read(body => Promise.resolve(launcher.job('regen/job', body)).then(x => x?.result), k);
-        return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => [])) : r;
+        return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => []), airacCycles(1, now())[0]) : r;
       },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.
