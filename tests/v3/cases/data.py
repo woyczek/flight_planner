@@ -6849,7 +6849,7 @@ def l88(c):
     ouest = ' · '.join([CW('sumOk').replace('{n}', '1').replace('{m}', '3'), CW('sumTodo').replace('{n}', '1'), CW('sumErr').replace('{n}', '1'), CW('sumOut').replace('{n}', '2')])
     c.eq(sum('ouest'), norm(_agree(ouest, lang)), 'Western Europe: 1 of its 3 countries in the coverage up to date, one to do, one failed, two outside the coverage', what='summary ouest')
     c.eq(sum('amerique'), norm(CW('sumOk').replace('{n}', '2').replace('{m}', '2')), 'North America: 2 of 2 up to date', what='summary amerique')
-    c.eq(sum('asie'), norm(CW('sumNoCov') + ' · ' + CW('sumOut').replace('{n}', '1')), 'Asia: no country in the coverage, its one country outside it', what='summary asie')
+    c.eq(sum('asie'), norm(_agree(CW('sumNoCov') + ' · ' + CW('sumOut').replace('{n}', '1'), lang)), 'Asia: no country in the coverage, its one country outside it', what='summary asie')
     c.eq(c.count('[data-group-body]'), 0, 'none is open at the start', what='closed')
     c.tap('[data-group-id=ouest] [data-act=grp-toggle]')
     c.until("document.querySelectorAll('[data-group-body]').length === 1", timeout=4000, what='the pack opens')
@@ -17345,5 +17345,64 @@ def l263(c):
     c.tap(f'{w} [data-act=pack-add]')
     c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='a notification')
     c.eq(note(), want(len(gone), nameW), 'the second pack says it the same way (« 1 pays » for a single country)', what='second notice')
+    c.check_errors()
+
+
+@case('L264', 'Données (SOG-0859, agreement): the summary of a pack agrees « non défini(s) » with its number — « 1 non défini » (Western Europe, one country outside the coverage), « 14 non définis » — and « 1 fallida » in Spanish', 'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (9 Dec 2026): the summary of the pack wrote « 1 non définis »; TX.cw.sumOut agrees by its marks (the number is a number there), in French and Spanish, like the sentences of the notifications; sumErr in Spanish too (« fallida(s) »)')
+def l264(c):
+    lang = c.lang
+    pk = json.loads((ROOT / 'frame/aerodb/packs.json').read_text(encoding='utf-8'))
+    geo, _, cover = _l102_world()
+    east = next(r['zones'] for r in pk['regions'] if r['id'] == 'europe-west')
+    gone = [z for z in east if z in geo and z not in cover]
+    _l102_open(c)
+    # written in clear (not read back from the texts, which would agree with whatever they say)
+    one = {'fr': '1 non défini', 'en': '1 not defined', 'de': '1 nicht festgelegt', 'es': '1 no definido'}[lang]
+    many = {'fr': 'non définis', 'en': 'not defined', 'de': 'nicht festgelegt', 'es': 'no definidos'}[lang]
+    c.until("!!document.querySelector('[data-group-id=europe-west] [data-group-sum]')", timeout=8000, what='the summary of Western Europe')
+    got = norm(c.text('[data-group-id=europe-west] [data-group-sum]'))
+    c.eq(len(gone), 1, 'Western Europe has ONE country outside the coverage in this fixture', what='fixture')
+    c.ok(re.search(re.escape(one) + r'(?!\w)', got) is not None, got, f'the summary says « {one} » (singular)')
+    sums = [norm(g) for g in c.js("() => [...document.querySelectorAll('[data-group-sum]')].map(e => e.textContent)")]
+    c.ok(any(re.search(r'(?<!\d)(1[0-9]|[2-9]\d?) ' + re.escape(many), g) for g in sums), f'{sums}', f'a pack with several countries outside the coverage says « n {many} » (plural)')
+    c.check_errors()
+
+
+@case('L265', 'Données (SOG-0859, words): the notification of removing a whole pack says « pays » like the one of adding it — « 4 pays retirés des pays définis (Europe de l’Ouest) : décochés, rien n’est purgé. » — the participles agreed with the number, four languages', 'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (9 Dec 2026): the notification of adding said « pays » and the one of removing said « zones »; one word for both, the participles agreed with the number (the framework agrees from a number: `{x}`)')
+def l265(c):
+    lang = c.lang
+    PT = lambda key: _trow(key, lang, after='  packs: {')
+    st = _launcher(c, [], verbs=_VERBS)
+    st['status'] = _ALL_OK()
+    cfg = _packs_cfg()
+    cfg['outlines'] = _outlines()
+    _open(c, cfg)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length === 4", timeout=15000, what='the world map')
+    c.until("!!document.querySelector('[data-pack-switch=ouest]')", timeout=8000, what='the switches')
+    c.js("document.querySelector('[data-packs-fold]').open = true")   # « Paquets de pays » is folded when the screen opens (SOG-0228)
+    hl = lambda z: c.js(f"document.querySelector('[data-wmap] path[data-zone={z}]').hasAttribute('data-hl')")   # the zones of a pack lit on the world map: the accent border (data-hl)
+    tone = lambda z: c.js(f"document.querySelector('[data-wmap] path[data-zone={z}]').dataset.tone")
+    def tapsw():   # nothing floating may cover the switch (a note, the tab bar): notes closed, the pack scrolled to the middle
+        c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+        c.until("!document.querySelector('.f-modal')", timeout=8000, what='no question left on the screen (it locks the page scroll while it closes)')
+        c.until("(() => { const f = document.querySelector('[data-packs-fold]'); if (!f.open) f.open = true; const e = document.querySelector('[data-pack-switch=ouest]'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e })()", timeout=8000, what='the switch is in view and uncovered (the page can still be settling: scrolled again until it is)')
+        c.tap('[data-pack-switch=ouest]')
+    unit = lambda n: {'fr': 'pays', 'en': 'country' if n == 1 else 'countries', 'de': 'Land' if n == 1 else 'Länder', 'es': 'país' if n == 1 else 'países'}[lang]
+    c.js("document.querySelector('[data-pack=ouest]').scrollIntoView({ block: 'center' })")
+    tapsw()   # half on → on: adds the missing countries
+    c.until("document.querySelector('[data-pack-switch=ouest]').checked", timeout=6000, what='the pack is in the coverage')
+    tapsw()   # on → off: a question
+    q = _ask_text(c)
+    n = int(re.search(r'\d+', q['text']).group())
+    c.page.click('.f-modal [data-ok]')
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='a notification')
+    got = norm(c.text('#fNotes .f-note')).rstrip('✕').strip()
+    name = re.search(r'\(([^)]+)\)', got).group(1)   # the pack's name, as the notification wrote it (the sentence around it is what is judged)
+    want = norm(PT('removed').replace('{x}', 's' if n > 1 else '').replace('{n}', f'{n} {unit(n)}').replace('{p}', name))
+    c.ok(n >= 2, str(n), 'the pack removes several countries (the plural is the agreement under test)')
+    c.eq(got, want, f'the notification of the removal says « {unit(n)} » with the participles agreed', what='removal notice')
     c.check_errors()
 
