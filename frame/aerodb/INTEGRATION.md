@@ -75,6 +75,7 @@ const places = await aerodb.find('TOUL', 10);        // ranked: codes, aerodrome
 const ac = await aerodb.aircraft();
 ac.classify('A400M').category;                      // 'turboprop'
 ac.estimate('TBM9');                                // { kgPerHour, tasKt, basis, … } or null
+ac.minRunway('A320', sheet);                         // { ft, origin: 'pilot' | 'landing' | 'takeoff' } or { ft: null, origin: null } (SOG-0858)
 aerodb.on('change', () => redraw());                // a zone loaded, a published file changed
 ```
 

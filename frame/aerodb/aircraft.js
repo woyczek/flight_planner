@@ -4,7 +4,7 @@
   // d'interface, porté de shared/aircraft_catalog.js (canonical, related, record, classify, codeOf, displayName) et de
   // shared/fuel_reference.js (estimate) ; opère sur les objets lus (base OACI, performances), jamais sur des globales.
   // API : window.AeroDBAircraft.create({ db, perf, fleet }) → { canonical, related, record, classify, codeOf,
-  //   displayName, label, perf, estimate, search, size } ; db : base des types ({ CODE: fiche, __aliases }) ; perf :
+  //   displayName, label, perf, minRunway, estimate, search, size } ; db : base des types ({ CODE: fiche, __aliases }) ; perf :
   //   performances ({ CODE: fiche EUROCONTROL / SimBrief / Airframe DB }) ; fleet : [{ type, variant }] facultative.
   if (window.AeroDBAircraft) return;
   /** Texte réduit à ses lettres et chiffres en majuscules, accents retirés (« Phénix » → PHENIX). */
@@ -385,6 +385,53 @@
         label: label(code)
       }));
     }
+    // SOG-0858 lot 1 : la longueur de piste minimale d'un type (pieds), d'où elle vient (code fermé). Ordre : la valeur saisie par le pilote, puis la
+    // distance d'ATTERRISSAGE du catalogue (SimBrief landingM, sinon la distance d'atterrissage de l'APD EUROCONTROL), puis, en repli, la distance de
+    // DÉCOLLAGE (SimBrief takeoffM, sinon l'APD) ; rien sinon. Les mètres sont convertis tels quels (aucun coefficient).
+    const FT_PER_M = 3.28084,
+      metres = v => Number.isFinite(+v) && +v > 0 ? +v : 0;
+    /** Les distances du catalogue pour un code, en pieds : { landing, takeoff } (0 si absente) ; la première valeur des fiches équivalentes. */
+    const catalogRunway = code => {
+      const rows = related(code).map(k => perf[k]).filter(Boolean),
+        first = pick => {
+          for (const r of rows) {
+            const m = metres(pick(r));
+            if (m) return Math.round(m * FT_PER_M);
+          }
+          return 0;
+        };
+      return {
+        landing: first(r => r.simbrief?.landingM) || first(r => r.landing?.distanceM),
+        takeoff: first(r => r.simbrief?.takeoffM) || first(r => r.takeoff?.distanceM)
+      };
+    };
+    /** `{ ft, origin }` : la longueur de piste minimale de `code` et son origine, 'pilot' | 'landing' | 'takeoff', ou `{ ft: null, origin: null }`.
+     *  `sheet` (facultative) : la fiche, { minRunwayLengthFt, minRunwayOrigin }. Une valeur de la fiche l'emporte ; son origine n'est dite catalogue que
+     *  si `minRunwayOrigin` vaut 'landing' ou 'takeoff' ET que le catalogue donne encore cette valeur (le pilote a pu la retoucher : 'pilot'). */
+    const minRunway = (code, sheet) => {
+      const own = metres(sheet?.minRunwayLengthFt),
+        cat = catalogRunway(code),
+        from = sheet?.minRunwayOrigin;
+      if (own) {
+        const ft = Math.round(own);
+        return {
+          ft,
+          origin: (from === 'landing' || from === 'takeoff') && cat[from] === ft ? from : 'pilot'
+        };
+      }
+      if (cat.landing) return {
+        ft: cat.landing,
+        origin: 'landing'
+      };
+      if (cat.takeoff) return {
+        ft: cat.takeoff,
+        origin: 'takeoff'
+      };
+      return {
+        ft: null,
+        origin: null
+      };
+    };
     return {
       canonical,
       related,
@@ -394,6 +441,7 @@
       displayName,
       label,
       perf: perfOf,
+      minRunway,
       estimate,
       search,
       size: () => Object.keys(db).filter(k => !k.startsWith('__')).length
@@ -406,6 +454,7 @@
     displayName,
     USAGE,
     TYPES,
-    CLASSES
+    CLASSES,
+    RUNWAY_ORIGINS: ['pilot', 'landing', 'takeoff'] // les origines de minRunway, code fermé
   };
 })();

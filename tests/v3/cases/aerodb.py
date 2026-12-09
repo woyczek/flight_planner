@@ -28729,3 +28729,76 @@ def k1540(c):
     finally:
         restore()
 
+
+@case('K1570', 'SOG-0858 lot 1: the minimal runway length of a type comes from the LANDING distance of the catalogue, with its origin in a closed code: the pilot\'s value, then landing (SimBrief, else the APD), then take-off as a fallback, else nothing',
+      'K', static=True, tags=('aerodb', 'aircraft'),
+      rule='the ergonomist (SOG-0858, 9 Dec 2026, through the relay): an aircraft chosen by its type has no minimal runway, so no alternate is proposed at the start of a flight plan; the length is the landing distance as the catalogue gives it, no invented coefficient; `aircraft().minRunway(code, sheet?)` -> { ft, origin } with origin pilot | landing | takeoff')
+def k1570(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = """
+global.window = {};
+require(process.argv[1]);
+const db = { AAAA: { tdesig: 'AAAA' }, BBBB: { tdesig: 'BBBB' }, CCCC: { tdesig: 'CCCC' }, DDDD: { tdesig: 'DDDD' }, EEEE: { tdesig: 'EEEE' } };
+const perf = {
+  AAAA: { simbrief: { fuelflowKgh: 500, landingM: 1000, takeoffM: 1500 }, takeoff: { distanceM: 1700 }, landing: { distanceM: 900 } },
+  BBBB: { simbrief: { fuelflowKgh: 500, takeoffM: 1500 } },
+  CCCC: { takeoff: { distanceM: 1200 }, landing: { distanceM: 800 } },
+  DDDD: { takeoff: { distanceM: 1200 } }
+};
+const A = window.AeroDBAircraft.create({ db, perf });
+console.log(JSON.stringify({
+  land: A.minRunway('AAAA'), takeSb: A.minRunway('BBBB'), apdLand: A.minRunway('CCCC'), apdTake: A.minRunway('DDDD'), none: A.minRunway('EEEE'), unknown: A.minRunway('ZZZZ'),
+  pilot: A.minRunway('AAAA', { minRunwayLengthFt: 4000 }), stored: A.minRunway('AAAA', { minRunwayLengthFt: 3281, minRunwayOrigin: 'landing' }),
+  edited: A.minRunway('AAAA', { minRunwayLengthFt: 3300, minRunwayOrigin: 'landing' }), wrong: A.minRunway('BBBB', { minRunwayLengthFt: 4921, minRunwayOrigin: 'landing' }),
+  blank: A.minRunway('AAAA', { minRunwayLengthFt: 0 }), origins: window.AeroDBAircraft.RUNWAY_ORIGINS
+}));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'aircraft.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    got = json.loads(r.stdout)
+    c.eq(got['land'], {'ft': 3281, 'origin': 'landing'}, 'the landing distance of the catalogue (SimBrief landingM 1000 m), not the take-off one, in feet without any coefficient', what='landing')
+    c.eq((got['apdLand'], got['takeSb'], got['apdTake']), ({'ft': 2625, 'origin': 'landing'}, {'ft': 4921, 'origin': 'takeoff'}, {'ft': 3937, 'origin': 'takeoff'}),
+         'a type with only the APD landing distance: landing; with only a take-off distance (SimBrief or APD): take-off, kept as the fallback', what='fallbacks')
+    c.eq((got['none'], got['unknown']), ({'ft': None, 'origin': None}, {'ft': None, 'origin': None}), 'no distance, or a type the catalogue does not know: nothing, never a default', what='absent')
+    c.eq((got['pilot'], got['blank']), ({'ft': 4000, 'origin': 'pilot'}, {'ft': 3281, 'origin': 'landing'}), 'the value of the pilot wins over the catalogue; a blank or zero value is not a value', what='pilot')
+    c.eq((got['stored'], got['edited'], got['wrong']), ({'ft': 3281, 'origin': 'landing'}, {'ft': 3300, 'origin': 'pilot'}, {'ft': 4921, 'origin': 'pilot'}),
+         'a sheet that carries origin landing keeps it only while the catalogue still gives that value: retouched by the pilot, or an origin the catalogue does not give, it is the pilot\'s', what='stale origin')
+    c.eq(got['origins'], ['pilot', 'landing', 'takeoff'], 'the origins are a closed list', what='closed')
+
+
+@case('K1571', 'SOG-0858 lot 1: the sheet built from the SimBrief type carries the minimal runway from the landing distance and its origin; without the landing distance, the take-off one, as before',
+      'K', static=True, tags=('aerodb', 'aircraft'),
+      rule='the ergonomist (SOG-0858, 9 Dec 2026): « la fiche SimBrief de type l\'utilise » — `profileFromSimbriefType` read only the take-off distance (frame/aerodb/sheets.js), whereas the criterion of an alternate is a landing one; the origin travels with the sheet so that the screen can say it')
+def k1571(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = """
+global.window = {};
+const dir = process.argv[1];
+require(dir + '/aircraft.js');
+require(dir + '/sheets.js');
+const sb = { fuelflowKgh: 500, landingM: 1000, takeoffM: 1500, ceilingFt: 30000, mach: 0.7 };
+const perf = { AAAA: { simbrief: sb }, BBBB: { simbrief: { fuelflowKgh: 400, takeoffM: 1200, mach: 0.7 } } };
+const A = window.AeroDBAircraft.create({ db: { AAAA: { tdesig: 'AAAA' }, BBBB: { tdesig: 'BBBB' } }, perf });
+window.AeroDBSheets.configure({ aircraft: A });
+const F = window.AeroDBSheets, pick = p => [p.minRunwayLengthFt, p.minRunwayOrigin];
+console.log(JSON.stringify({ land: pick(F.profileFromSimbriefType('AAAA', sb)), take: pick(F.profileFromSimbriefType('BBBB', perf.BBBB.simbrief)),
+  bare: pick(F.profileFromSimbriefType('ZZZZ', { fuelflowKgh: 300, landingM: 900, mach: 0.6 })), none: pick(F.profileFromSimbriefType('ZZZZ', { fuelflowKgh: 300, mach: 0.6 })) }));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    got = json.loads(r.stdout)
+    c.eq(got['land'], [3281, 'landing'], 'a SimBrief type with a landing distance: the sheet takes it (1000 m = 3281 ft), origin landing', what='landing')
+    c.eq(got['take'], [3937, 'takeoff'], 'without a landing distance: the take-off distance as before (1200 m = 3937 ft), origin takeoff', what='take-off')
+    c.eq(got['bare'], [2953, 'landing'], 'a type the catalogue does not know: the SimBrief record handed over is used (900 m, landing)', what='record only')
+    c.eq(got['none'], [None, None], 'no distance: no length and no origin', what='none')
+

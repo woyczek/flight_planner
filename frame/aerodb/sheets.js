@@ -39,6 +39,7 @@
   ENV.catalog = () => ENV.aircraft ? {
     related: c => ENV.aircraft.related(c),
     classify: c => ENV.aircraft.classify(c),
+    minRunway: (c, f) => ENV.aircraft.minRunway?.(c, f),
     defaTypes: () => ENV.fleet() || []
   } : null;
   ENV.kit = () => ({
@@ -1080,6 +1081,18 @@
    *  piste, masses et moteurs en description ; identifiant « SB_TYPE_<code> », unité kg. */
   function profileFromSimbriefType(code, sb) {
     const c = aKey(code),
+      // SOG-0858 lot 1 : la longueur de piste minimale vient de la distance d'atterrissage du catalogue, en repli de celle de décollage ; son origine
+      // (code fermé) est portée par la fiche ; la fiche SimBrief reçue sert quand le catalogue des types ne connaît pas ce code.
+      runway = (r => r?.ft ? r : sb.landingM > 0 ? {
+        ft: Math.round(sb.landingM * 3.28084),
+        origin: 'landing'
+      } : sb.takeoffM > 0 ? {
+        ft: Math.round(sb.takeoffM * 3.28084),
+        origin: 'takeoff'
+      } : {
+        ft: null,
+        origin: null
+      })(ENV.catalog()?.minRunway?.(c)),
       ceil = +sb.ceilingFt || null,
       ref = sb.mach ? Math.min(ceil || 35000, 35000) : Math.round((ceil || 10000) * 0.6 / 1000) * 1000,
       climbIas = +String(sb.climb?.[0] || "").split("/")[1] || +String(sb.climb?.[0] || "").split("/")[0] || null,
@@ -1100,7 +1113,8 @@
       simbrief: true,
       simbriefType: structuredClone(sb),
       usableFuel: sb.maxFuelKg || undefined,
-      minRunwayLengthFt: sb.takeoffM ? Math.round(sb.takeoffM * 3.28084) : undefined,
+      minRunwayLengthFt: runway.ft || undefined,
+      minRunwayOrigin: runway.ft ? runway.origin : undefined,
       cruise: {
         fuelFlowPerHour: sb.fuelflowKgh,
         tasKt: isaTas(ref, {
