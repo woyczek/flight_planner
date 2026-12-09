@@ -16635,3 +16635,47 @@ def a456(c):
     c.js("document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]').scrollIntoView({block: 'center'})")
     c.shot(f'A456_{c.width}_{c.lang}_filet.png')
     c.check_errors()
+
+
+# SOG-0874 (the user, 9 Dec 2026: « plusieurs tâches se marchent dessus, un manque de réactivité au clic ») : what an opening of a page asks of the local store and
+# of the network, counted from the page itself (a counter on IDBObjectStore.get and on fetch, installed before the frame starts).
+_PERF_PROBE = """(() => {
+  const P = window.__perf = { idb: {}, keys: {}, fetch: [], last: performance.now() };
+  const note = () => { P.last = performance.now() };
+  for (const op of ['get', 'getAll', 'put', 'delete']) {
+    const o = IDBObjectStore.prototype[op];
+    IDBObjectStore.prototype[op] = function (...a) {
+      note(); P.idb[this.name + '.' + op] = (P.idb[this.name + '.' + op] || 0) + 1;
+      if (op === 'get' && typeof a[0] === 'string') P.keys[this.name + ' ' + a[0]] = (P.keys[this.name + ' ' + a[0]] || 0) + 1;
+      const w = op === 'put' ? a[0] && a[0].path : op === 'delete' ? a[0] : null;
+      if (typeof w === 'string') P.keys['write ' + w] = (P.keys['write ' + w] || 0) + 1;
+      return o.apply(this, a);
+    };
+  }
+  const f = window.fetch;
+  window.fetch = function (u, ...a) { note(); P.fetch.push(String((u && u.url) || u)); return f.call(this, u, ...a) };
+})()"""
+_PERF_QUIET = "() => performance.now() > 3500 && performance.now() - window.__perf.last > 1500"
+
+
+def _perf_open(c, target='fuel', **kw):
+    """Opens `target` with the probe installed; waits until the page has been quiet (no store access, no request) for 1.5 s; returns the counters."""
+    c.context.add_init_script(_PERF_PROBE)
+    c.open(target, wait=False, **kw)
+    c.until(_PERF_QUIET, timeout=40000, what='the page quiet (no store access, no request) for 1.5 s')
+    return c.js('() => window.__perf')
+
+
+@case('A470', 'Opening Préparer (a flight, the published base, a forecast) asks the local store for each document ONCE: a path is read again only after a write of it (docs.get), the weather ledger once, and at most a fifth of the 587 reads (docs.get + pending.get) the opening made before the lot (SOG-0874, cause 1)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0874 cause 1 (bench of 9 Dec 2026, v3 ab9625cdb): the opening of Préparer read cache/weather/ledger.json 25 times, pilot/ABC/current_flight.json 22 times, airline/settings.json 13 times (each read = docs.get + pending.get; 587 in all in the case, 732 in the bench); a read made or under way during the life of the page is given back to the next asker, and any write of the path forgets it')
+def a470(c):
+    p = _perf_open(c, flight=True, airfields=True, aero=True, forecast=True)
+    gets = p['idb'].get('docs.get', 0) + p['idb'].get('pending.get', 0)
+    c.le(gets, 117, 'at most a fifth of the 587 reads this opening made before the lot', what=f"docs.get + pending.get (top: {sorted(p['keys'].items(), key=lambda kv: -kv[1])[:12]}; ops: {p['idb']})")
+    docs = {k[5:]: n for k, n in p['keys'].items() if k.startswith('docs ')}
+    writes = {k[6:]: n for k, n in p['keys'].items() if k.startswith('write ')}
+    twice = {k: [n, writes.get(k, 0)] for k, n in docs.items() if n > 1 + 2 * writes.get(k, 0)}
+    c.eq(twice, {}, 'a document is read again only after a write of its path, which itself reads it once before writing (reads, writes)', what='paths read more than once without a write between')
+    c.le(docs.get('cache/weather/ledger.json', 0), 1, 'the weather ledger is read once', what='ledger.json reads')
+    c.check_errors()

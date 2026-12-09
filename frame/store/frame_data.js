@@ -109,8 +109,63 @@
       }
     }
   };
-  /** Requête sur un magasin : op (get, getAll, put, delete, clear) ; promesse de son résultat. */
+  // SOG-0874 : la copie locale d'un document (écriture en attente, sinon copie du cache) est lue UNE fois pour tous les demandeurs de la vie de la page — une
+  // lecture en cours est rendue à qui la redemande, une lecture faite aussi — au lieu d'un docs.get + pending.get par demande (ouverture de Préparer :
+  // ledger.json 25 fois, current_flight.json 22 fois). Oubliée à toute écriture de ce chemin par idb() (avant et après), par les autres onglets
+  // (BroadcastChannel, comme les gros « meta ») et à la remise à zéro ; bornée en taille (les plus anciennes d'abord). Les demandeurs ne modifient pas l'enveloppe lue.
+  const DOC_MEM_MAX = 8e6,
+    docMem = new Map(),
+    docMemBC = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`sog-frame-docmem${OWN}`) : null;
+  let docMemSize = 0;
+  /** Oublie la copie gardée d'un chemin (sans chemin : toutes). */
+  const docForget = path => {
+    if (path === undefined) {
+      docMem.clear();
+      docMemSize = 0;
+      return;
+    }
+    const m = docMem.get(path);
+    if (m) {
+      docMemSize -= m.size;
+      docMem.delete(path);
+    }
+  };
+  // Les chemins qui ONT (ou ont eu, pendant la vie de la page) une écriture en attente : un chemin absent de l'ensemble n'a pas de ligne dans « pending », sa lecture
+  // saute le pending.get (la moitié des accès d'une ouverture). Un ensemble en trop ne coûte qu'un accès de plus : seules les écritures y ajoutent (aucun retrait).
+  const pendKeys = new Set();
+  let pendKeysP = null;
+  const pendingKnown = () => pendKeysP ||= idbKeys('pending').then(ks => {
+    for (const k of ks) pendKeys.add(k);
+    return pendKeys;
+  }, () => {
+    pendKeysP = null;
+    return null;
+  });
+  if (docMemBC) docMemBC.onmessage = e => {
+    const {
+      k,
+      s
+    } = e.data;
+    if (s === 'pending' && k !== 0) pendKeys.add(k);
+    docForget(k === 0 ? undefined : k);
+  };
+  /** Requête sur un magasin : op (get, getAll, put, delete, clear) ; promesse de son résultat. Une écriture sur docs ou pending oublie la copie gardée. */
   const idb = async (store, op, arg) => {
+    if (store !== 'docs' && store !== 'pending' || /^get/.test(op)) return idbRun(store, op, arg);
+    const key = op === 'put' ? arg?.path : op === 'delete' ? arg : undefined;
+    if (store === 'pending' && op === 'put' && typeof key === 'string') pendKeys.add(key);
+    docForget(key);
+    try {
+      return await idbRun(store, op, arg);
+    } finally {
+      docForget(key);
+      docMemBC?.postMessage({
+        k: key ?? 0,
+        s: store
+      });
+    }
+  };
+  const idbRun = async (store, op, arg) => {
     const write = !/^get/.test(op),
       tx = await begin(store, write ? 'readwrite' : 'readonly');
     return new Promise((res, rej) => {
@@ -760,8 +815,34 @@
     return value;
   }
   /** Enveloppe d'un fichier : écriture en attente d'abord, sinon copie du cache ; null s'il n'y a ni l'une ni l'autre. */
-  async function local(path) {
-    const [p, d] = await Promise.all([idb('pending', 'get', path), idb('docs', 'get', path)]);
+  function local(path) {
+    const hit = docMem.get(path);
+    if (hit) return hit.p;
+    const entry = {
+      p: null,
+      size: 0
+    };
+    entry.p = localRead(path).then(e => {
+      if (docMem.get(path) === entry) {
+        entry.size = (e?.text?.length || 0) + 200;
+        docMemSize += entry.size;
+        for (const [k, v] of docMem) {
+          if (docMemSize <= DOC_MEM_MAX || k === path) break;
+          docMem.delete(k);
+          docMemSize -= v.size;
+        }
+      }
+      return e;
+    }, err => {
+      if (docMem.get(path) === entry) docMem.delete(path);
+      throw err;
+    });
+    docMem.set(path, entry);
+    return entry.p;
+  }
+  async function localRead(path) {
+    const known = await pendingKnown(),
+      [p, d] = await Promise.all([known && !known.has(path) ? null : idb('pending', 'get', path), idb('docs', 'get', path)]);
     if (p) return p.text === null ? {
       deleted: true
     } : {
@@ -2619,6 +2700,9 @@
       });
       reads.length = rules.length = caches.length = 0;
       metaMem.clear();
+      docForget();
+      pendKeys.clear();
+      pendKeysP = null;
       lastError = '';
       treeNowP = peekP = peek = null;
       treeChecked = false;
