@@ -256,16 +256,17 @@ def calibrated(r):
 
 def state(data, today):
     """What the page says of the charts of this workstation (the line « Cartes du poste » of Données, SOG-0843), WITHOUT reading any PDF: the names listed by the rule of the cycles,
-    their size and date against the file of local sources (a chart is « read » when its file is the one recorded, with the same readers). { ok, onDisk, read, calibrated, cycle,
-    stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } — `cycle` the oldest cycle of the charts listed (null without any), `stopped` true when the last build was stopped
+    their size and date against the file of local sources (a chart is « read » when its file is the one recorded, with the same readers). { ok, onDisk, read, calibrated, vac, cycle,
+    stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } — `vac` how many of the charts on the disk are VACs of the atlas (data/local/vac/, read or not: 0 is « atlas absent de ce poste », SOG-0851), `cycle` the oldest cycle of the charts listed (null without any), `stopped` true when the last build was stopped
     with charts left to read, `complete` when every chart on the disk is read; at most MAX_STATE_AERODROMES aerodromes."""
     counts = A.Counts()
     man = read_manifest(data)
     same = man['tool'] == tool_print()
-    on_disk = done = cal = 0
+    on_disk = done = cal = atlas = 0
     cycles, by = set(), {}
     for rel, icao, _kind, _title in listing(data, today, counts):
         on_disk += 1
+        atlas += rel.startswith('vac/')
         cycles.add(rel.split('/')[1])
         f = man['files'].get(rel)
         st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if f else None
@@ -274,7 +275,7 @@ def state(data, today):
             done += 1
             cal += calibrated(r)
         by.setdefault(icao, []).append(r is not None)
-    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
+    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'vac': atlas, 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
             'complete': on_disk > 0 and done == on_disk, 'aerodromes': {k: 'read' if all(v) else 'unread' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 
 

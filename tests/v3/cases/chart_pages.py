@@ -2535,8 +2535,8 @@ def k1557(c):
     d = Data()
     try:
         today = _today()
-        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
-             'no chart on the disk: « pas encore téléchargées »', what='none')
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'vac': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+             'no chart on the disk: « pas encore téléchargées »; no VAC of the atlas: 0 (the atlas is absent from this workstation)', what='none')
         bodies = _local_tree(d)
         h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
         vac = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
@@ -2544,6 +2544,7 @@ def k1557(c):
         s = L.state(d.root, today)
         c.eq((s['onDisk'], s['read'], s['cycle'], s['stopped'], s['complete'], s['aerodromes'], tree(d.root) == before), (3, 0, d.cycle, False, False, {'LFZZ': 'unread'}, True),
              'charts on the disk, none read: « pas encore lues »; nothing written, no PDF read', what='unread')
+        c.eq(s['vac'], 1, 'the VACs of the atlas on the disk are counted apart (data/local/vac/<cycle>/AD-2.<OACI>.pdf), read or not, calibrated or not: 0 says « atlas absent de ce poste » (SOG-0851)', what='vac')
 
         def stopping(originals, cancelled):
             raise A.Cancelled({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
