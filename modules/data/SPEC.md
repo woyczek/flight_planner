@@ -142,8 +142,8 @@ Other rules:
   operation shows its bar, its step and « Arrêter »; the busy card (which one, since when, « Voir » · « Arrêter » · « Libérer ») is shown
   wherever the refusal happened. **A stop says before the gesture what it does with the work** (SOG-0843, the ergonomist's condition of 9 Dec 2026): while
   « Construire » the procedures ends with the chart index of the workstation, the job says `phase: 'charts'` and both the running bar and the
-  busy card write under « Arrêter »: « Arrêter maintenant : les cartes déjà lues sont gardées, la lecture reprendra là au prochain passage ; les
-  procédures restent construites. » (since the lot after train 1 the reads are kept, case K1554; French only for now, `chartsStop`; cases K1547,
+  busy card write under « Arrêter »: « Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où
+  elle s'est arrêtée. Les procédures restent construites. » (the ergonomist's words, narrow no-break spaces included) (since the lot after train 1 the reads are kept, case K1554; French only for now, `chartsStop`; cases K1547,
   K1548). Its counts are then in charts (`unit: 'charts'`), on the progress line only: the step names the phase with no number (case K1555).
 - **Idempotent**: downloading what is current downloads nothing, building unchanged inputs rewrites nothing, publishing an unchanged tree makes no
   commit; the result says « rien de nouveau ».
