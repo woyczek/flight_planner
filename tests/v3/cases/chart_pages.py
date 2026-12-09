@@ -2580,3 +2580,115 @@ def k1557(c):
         c.eq((got.get('ok'), got.get('onDisk')), (True, 3), 'base/charts answers it', what='verb')
     finally:
         d.close()
+
+
+
+def _vac_child():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import pdf_vac_child
+    return pdf_vac_child
+
+
+def _circuit_row(runway='05', hand='MG', page=2, digest=None, **over):
+    row = {'id': f'LFZZ:{runway}:{hand}:auto-p{page}', 'runway': runway, 'hand': hand, 'altitudeFt': None, 'heightFt': None, 'chartKind': 'VAC', 'page': page, 'sha256': digest or sha('vac'),
+           'handMethod': 'published_final_turn_glyph', 'status': 'check', 'requiresReview': True, 'unread': ['altitude-unassigned'],
+           'source': {'sha256': sha('vac'), 'page': page, 'runwayPdfXY': [10.0, 20.0], 'turnPath': [[1.0, 2.0]], 'path': 'C:/secret/x.pdf'}}
+    row.update(over)
+    return row
+
+
+@case('K1574', "Circuit rows of a VAC, the child: the rows that the author's tool reads per page (runway, hand) leave the child in one reduced closed form — id, runway, hand, page, sha256, handMethod, status — with the unread reasons mapped to a closed list; the source (PDF coordinates, references, paths) is dropped, a row of another method or status or a hostile shape is dropped, at most 32 rows, a tool without circuit reading gives none",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="SOG-0855 route (B) (a) (the relay, 9 Dec 2026): pdf_vac_child returns reduced rows, dropping `source`, the PDF coordinates and the paths; the answer of the child is untrusted and revalidated by the parent")
+def k1574(c):
+    V = _vac_child()
+    good = V.circuits_of({'circuits': [_circuit_row('05', 'MG'), _circuit_row('05', 'MD'), _circuit_row('23', 'MG')], 'circuitUnread': []}, 1)
+    c.eq([(r['runway'], r['hand']) for r in good['rows']], [('05', 'MG'), ('05', 'MD'), ('23', 'MG')], 'both hands of a runway are kept as two rows (never chosen between)', what='rows')
+    c.eq(sorted(good['rows'][0]), sorted(['id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status']), 'a row carries exactly the seven closed fields: the source, the coordinates, the paths, the altitudes are dropped', what='fields')
+    c.ok('secret' not in json.dumps(good) and 'turnPath' not in json.dumps(good), '', 'no path and no PDF coordinate leaves the child')
+    c.eq(V.circuits_of({'circuits': [], 'circuitUnread': ['circuit-unread']}, 1), {'reading': 1, 'rows': [], 'unread': ['circuit-unread']}, 'a page without a row says why: a closed reason', what='unread')
+    c.eq(V.circuits_of({'circuits': [], 'circuitUnread': ['KeyError: /tmp/x', 'page bound exceeded', 'unsupported-circuit-layout']}, 1)['unread'], ['failed', 'page-bound', 'unsupported-circuit-layout'],
+         'an exception text of the tool never leaves: it becomes failed / page-bound / a closed reason', what='mapped')
+    c.eq(V.circuits_of({'circuits': [_circuit_row()]}, None), None, 'a tool without circuit reading (an older one): no circuits at all', what='old tool')
+    bad = [_circuit_row(handMethod='guess'), _circuit_row(status='ok'), _circuit_row('40'), _circuit_row('05', 'MX'), _circuit_row(page='2'), _circuit_row(digest='zz'), _circuit_row(id=7), 'x', None, {'runway': '05'}]
+    c.eq(V.circuits_of({'circuits': bad}, 1)['rows'], [], 'refused one by one: another method, a status that is not check, a runway out of 01-36, another hand, a page that is not a number, a bad hash, a bad id, not a row', what='hostile')
+    c.eq(len(V.circuits_of({'circuits': [_circuit_row(f'{n:02d}', 'MG') for n in range(1, 37)]}, 1)['rows']), V.MAX_ROWS, 'at most 32 rows per page', what='bound')
+    c.eq(len(V.circuits_of({'circuits': [_circuit_row('05', 'MG')] * 3}, 1)['rows']), 1, 'the same runway and hand twice: once', what='duplicate')
+    page = json.loads(V.page_text({'widthPt': 420, 'heightPt': 595, 'calibration': None, 'circuits': [_circuit_row()]}, 1))
+    c.eq((page['size'], page['cal'], len(page['circuits']['rows'])), ([420, 595], None, 1), 'the page of the child keeps the calage and adds the circuits', what='page')
+    c.eq('circuits' in json.loads(V.page_text({'widthPt': 420, 'heightPt': 595, 'calibration': None})), False, 'without a reading the page is the former one', what='former')
+
+
+@case('K1575', "Circuit rows of a VAC, the parent: aero_chart_local revalidates the child's rows field by field (epoch 1, handMethod published_final_turn_glyph, status check, the hash of the PDF that was read, the page of the answer, at most 32 rows, closed unread reasons), keeps the calage when the epoch is another, refuses a page that lies about its hash or page; the file of local sources keeps the epoch and a read without it is read once more",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="SOG-0855 route (B) (a) (the relay, 9 Dec 2026): aero_chart_local revalidates field by field, accepts only circuitReading == 1 and handMethod published_final_turn_glyph, at most 32 rows; a cache without circuitReading is read once")
+def k1575(c):
+    A, L = _mod(), _local()
+    V = _vac_child()
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+    digest = sha('vac')
+
+    def reduced(**kw):
+        return {'reading': 1, 'rows': [V.circuits_of({'circuits': [_circuit_row('05', 'MG', 2, digest)]}, 1)['rows'][0]], 'unread': [], **kw}
+
+    def page(circuits, number=2):
+        return L.auto_of(json.dumps({'size': [420, 595], 'cal': cal, 'circuits': circuits}), number, digest)
+    ok = page(reduced())
+    c.eq((ok['circuits']['rows'][0]['runway'], ok['circuits']['rows'][0]['hand'], ok['cal'] is not None), ('05', 'MG', True), 'a page with its calage and its circuit row', what='good')
+    c.eq(L.auto_of(json.dumps({'size': [420, 595], 'cal': None}), 1).get('circuits'), None, 'a page without the key: no circuits (the former child)', what='absent')
+    other = page(reduced(reading=2))
+    c.eq(('circuits' in other, other['cal'] is not None), (False, True), 'another epoch of the reading: the calage is kept, the circuits are not understood', what='epoch')
+    row = reduced()['rows'][0]
+    bad = [reduced(reading='1'), reduced(reading=True), reduced(rows=[{**row, 'handMethod': 'guess'}]), reduced(rows=[{**row, 'status': 'ok'}]), reduced(rows=[{**row, 'hand': 'mg'}]),
+           reduced(rows=[{**row, 'runway': '5'}]), reduced(rows=[{**row, 'extra': 1}]), reduced(rows=[{**row, 'source': {'path': 'x'}}]), reduced(rows=[{k: v for k, v in row.items() if k != 'id'}]),
+           reduced(rows=[{**row, 'id': 'LFZZ:05:MG:../x'}]), reduced(rows=[{**row, 'page': 0}]), reduced(rows=[{**row, 'sha256': sha('other')}]), reduced(rows=[{**row, 'page': 3}]),
+           reduced(rows=[row, row]), reduced(rows=[{**row, 'runway': f'{n:02d}', 'id': f'LFZZ:{n:02d}:MG:auto-p2'} for n in range(1, 34)]), reduced(unread=['KeyError: x']), reduced(unread=['circuit-unread', 'circuit-unread']),
+           reduced(unread=['unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed', 'failed']), 'x', [], {**reduced(), 'verdict': 'absence'}]
+    refused = []
+    for b in bad:
+        try:
+            page(b)
+            refused.append(str(b)[:50])
+        except ValueError:
+            pass
+    c.eq(refused, [], 'refused: another epoch value, a type that is not an int, another method or status, a hand or runway out of form, a field of more or less, a source, a bad id, a page or a hash that is not the one read, a duplicate, more than 32 rows, an unread text out of the list, an unknown key (a verdict)', what='refused')
+    c.eq([L.check_circuits(reduced())['unread']] + [x for x in [reduced(unread=['failed'])['unread']]], [[], ['failed']], 'the closed reasons are accepted as they are', what='reasons')
+    # the file of local sources: the epoch is kept, one that is not ours refuses the whole file
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        calage = {'lon': cal['longitude'], 'lat': cal['latitude'], 'residual': 0.8}
+        read = lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+        calls = []
+
+        def auto(o, cancelled):
+            calls.append(sorted(o))
+            r = {**reduced(), 'rows': [{**row, 'sha256': hv}]}
+            return {hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': calage, 'circuits': {**r, 'rows': [{**r['rows'][0], 'page': 1, 'id': 'LFZZ:05:MG:auto-p1'}]}}]}, []
+        A.build(d.root, reader=read, auto=auto)
+        man_path = os.path.join(d.root, *L.MANIFEST)
+        doc = json.loads(open(man_path, 'rb').read())
+        c.eq((doc['read'][hv].get('circuitReading'), doc['read'][hv]['auto'][0]['circuits']['rows'][0]['runway']), (1, '05'), 'the read of the VAC keeps the epoch and its circuit rows', what='kept')
+        calls.clear()
+        A.build(d.root, reader=read, auto=auto)
+        c.eq(calls, [], 'a VAC read with the epoch is not read again', what='cached')
+        old = json.loads(json.dumps(doc))
+        del old['read'][hv]['circuitReading']
+        with open(man_path, 'w', encoding='utf-8') as f:
+            f.write(json.dumps(old))
+        A.build(d.root, reader=read, auto=auto)
+        c.eq((calls, json.loads(open(man_path, 'rb').read())['read'][hv].get('circuitReading')), ([[hv]], 1), 'a read without circuitReading is read once more, and then keeps the epoch', what='once')
+        calls.clear()
+        A.build(d.root, reader=read, auto=auto)
+        c.eq(calls, [], '… and only once', what='only once')
+        wrong = json.loads(json.dumps(doc))
+        wrong['read'][hv]['circuitReading'] = 2
+        with open(man_path, 'w', encoding='utf-8') as f:
+            f.write(json.dumps(wrong))
+        c.eq(L.read_manifest(d.root)['read'], {}, 'an epoch that is not the one of this build: the file of local sources is not trusted at all', what='wrong epoch')
+    finally:
+        d.close()

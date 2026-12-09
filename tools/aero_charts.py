@@ -925,17 +925,17 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                 n = pages_of(s)
                 if s not in lread and type(n) is int and 1 <= n <= MAX_PAGE:
                     lread[s] = {'pages': n, 'boxes': {}, 'native': {}}
-        vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' not in lread[r[0]]}
+        vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and ('auto' not in lread[r[0]] or lread[r[0]].get('circuitReading') != L.CIRCUIT_READING)}   # SOG-0855: a read without the circuit epoch is read once more
         if auto is not None and vacs:
             if already is not None:
-                already('vacs', sum(1 for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' in lread[r[0]]))
+                already('vacs', sum(1 for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' in lread[r[0]] and lread[r[0]].get('circuitReading') == L.CIRCUIT_READING))
             try:
                 got, acounts = auto(vacs, cancelled)
             except Cancelled as e:
                 (got, acounts), stopped = (e.partial if isinstance(e.partial, tuple) and len(e.partial) == 2 else ({}, [])), True
             for s, pg in (got or {}).items():
                 if s in vacs:
-                    lread[s] = {**lread[s], 'auto': pg}
+                    lread[s] = {**lread[s], 'auto': pg, 'circuitReading': L.CIRCUIT_READING}
             for source, code, n in acounts:
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
