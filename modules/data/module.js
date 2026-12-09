@@ -60,8 +60,10 @@ import {
   worldInit
 } from './world.js';
 import {
+  chooseHydro,
   hydroInit,
-  startHydro
+  startHydro,
+  startHydroUpload
 } from './hydro.js';
 import {
   startCharts
@@ -390,6 +392,8 @@ function onClick(e) {
 
   if (v.dataset.verb === 'world-build') return startWorld();
   if (v.dataset.verb === 'hydro-read') return startHydro();
+  if (v.dataset.verb === 'hydro-choose')
+    return chooseHydro(); // « Choisir le fichier… » de la ligne des plans d'eau (SOG-0846, le mécanisme de SOG-0199)
   if (v.dataset.verb === 'charts-read')
     return startCharts(); // SOG-0843 : « Lire les cartes » / « Reprendre la lecture » de la ligne « Cartes du poste »
   if (v.dataset.verb === 'route-import') return startRoute();
@@ -511,6 +515,8 @@ function onChange(e) {
       undefined; // le fichier du registre français (registry.js)
     if (S.uploadSource === 'vfr_circuits' && !S.uploadZone) return f ? startToursUpload(f) :
       undefined; // le XML des tours de piste (tours.js)
+    if (S.uploadSource === 'basulm' && !S.uploadZone) return f ? startHydroUpload(f) :
+      undefined; // l'export BASULM de la ligne des plans d'eau (hydro.js)
     // une collection : un ou plusieurs PDF, un par un (collect.js)
     return f ? isCollection(S.uploadSource) ? pickCollect(S.uploadZone, files, S.uploadSource) : startUpload(S.uploadZone, f, S
       .uploadSource) : undefined;

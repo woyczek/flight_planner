@@ -3064,8 +3064,9 @@
        *  l'écran, jamais le libellé de BASULM), `ele` en mètres ou null, `unknown` les hydrosurfaces écartées pour statut inconnu (k) ;
        *  { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. Lu de data/hydro/basulm.json (le travail basulm/import du lanceur l'écrit, « Publier »
        *  le pousse ; sans écrire, sans le lanceur) : au plus 256 ko et 500 sites, champs connus seulement, nombres bornés, textes nettoyés ; le
-       *  consommateur les pose avec `textContent` et dit « © BASULM » et « à vérifier avant le vol ». Le résultat est gelé ; « absent » n'est pas gardé. */
-      async hydrosurfaces() {
+       *  consommateur les pose avec `textContent` et dit « © BASULM » et « à vérifier avant le vol ». Le résultat est gelé ; « absent » n'est pas gardé. `{ fresh: true }` : le fichier vient d'être écrit par le lanceur, hors de la couche de données (sa copie gardée et l'« absent » retenu 30 s sont périmés) : revalidé avant d'être lu. */
+      async hydrosurfaces(o) {
+        if (o?.fresh === true) await Promise.resolve(reader.revalidate?.(['hydro/basulm.json'])).catch(() => null);
         const r = await read('hydro/basulm.json', true);
         if (!r) return {
           ok: false,
@@ -3654,72 +3655,20 @@
         };
       },
       /** Propositions de terrains pour une saisie (SOG-0158) : un code, le début d'un nom ou d'un mot de son nom (la ville : « stockholm » trouve « STOCKHOLM / BROMMA »), ou un PAYS (ses quatre noms, son endonyme et ses sigles : « suède », « sverige », « usa ») qui rend ses
-       *  principaux terrains, les plus grands d'abord (piste en dur la plus longue). Lit seulement l'index léger des terrains de CHAQUE zone publiée (aeroindex : un dixième de aerodromes.json, 438 Ko pour les 71 zones), une fois, gardé en mémoire : aucune zone n'est ouverte en entier.
-       *  → [{ code, name, lat, lon, zone, country, hardLen, type, rank }] (type : AD, AH, HP ou MIL : à rang égal les terrains civils (AD) passent avant les hélistations et les bases militaires ; rank : 0 code exact, 1 début de code, 2 pays, 3 début de nom, 4 début d'un mot du nom, 5 contient) ; n au plus (7 par défaut). `lang` : l'indice du nom du pays dans `country` (0 fr, 1 en, 2 de, 3 es). */
-      async suggest(text, {
-        n = 7,
-        lang = 1
-      } = {}) {
-        const q = fold(text);
-        if (q.length < 2) return [];
-        const pub = (await published()).zones || {};
-        if (nameIndex.p && now() - nameIndex.at > 300000) nameIndex.p =
-          null; // une zone reconstruite change ses terrains : l'index est refait après cinq minutes
-        if (!nameIndex.p) nameIndex.at = now();
-        if (!nameIndex.p) nameIndex.p = (async () => {
-          const out = [];
-          for (const id of Object.keys(pub)) {
-            const z = await loadZone(id).catch(() => null);
-            if (!z) continue;
-            const list = z.split ? await liteAerodromes(z).catch(() => []) : await part(z, 'aerodromes');
-            for (const a of list || []) {
-              if (!a?.icao && !a?.id) continue;
-              const code = String(a.icao || a.id).toUpperCase();
-              if (!/^[A-Z0-9]{3,4}$/.test(code) && !(a.type === 'HP' && /^[A-Z]{2}\d{3}$/.test(code)) || !num(a.lat) || !num(a
-                  .lon)) continue; // SOG-0466 : le code de liste d'une hélistation (« LF418 », 5 signes) est un code
-              out.push({
-                code,
-                name: String(a.name || ''),
-                fold: fold(a.name || ''),
-                lat: +a.lat,
-                lon: +a.lon,
-                zone: id,
-                hardLen: num(a.hardLen) ? +a.hardLen : 0,
-                type: /^(AD|AH|HP|MIL)$/.test(String(a.type || '').toUpperCase()) ? String(a.type).toUpperCase() : 'AD'
-              });
-            }
-          }
-          return out;
-        })();
-        const all = await nameIndex.p,
-          names = id => zones[id]?.n || [id, id, id, id],
-          country = id => names(id)[Math.min(3, Math.max(0, lang))] || id,
-          countries = Object.keys(zones).filter(id => pub[id] && [...names(id), ...(AKA[id] || [])].some(x => fold(x).startsWith(q))),
-          out = [];
-        const row = (a, rank) => ({
-          code: a.code,
-          name: a.name,
-          lat: a.lat,
-          lon: a.lon,
-          zone: a.zone,
-          country: country(a.zone),
-          hardLen: a.hardLen,
-          type: a.type,
-          rank
-        });
-        for (const a of all) {
-          let rank = -1;
-          if (a.code === q.toUpperCase()) rank = 0;
-          else if (a.code.startsWith(q.toUpperCase())) rank = 1;
-          else if (countries.includes(a.zone) && /^[A-Z]{4}$/.test(a.code)) rank = 2;
-          else if (a.fold.startsWith(q)) rank = 3;
-          else if (a.fold.split(/[^A-Z0-9]+/).some(w => w.startsWith(q))) rank = 4;
-          else if (q.length >= 3 && a.fold.includes(q)) rank = 5;
-          if (rank >= 0) out.push(row(a, rank));
-        }
-        return out.sort((a, b) => a.rank - b.rank || (a.type === 'AD' ? 0 : 1) - (b.type === 'AD' ? 0 : 1) || b.hardLen - a.hardLen ||
-          a.name.localeCompare(b.name)).slice(0, Math.max(1, Math
-          .min(50, n)));
+       *  principaux terrains, les plus grands d'abord (piste en dur la plus longue). Lit seulement l'index léger des terrains de CHAQUE zone publiée (aeroindex : un dixième de aerodromes.json, 438 Ko pour les 71 zones), une liste par zone (suggest.js) : aucune zone n'est ouverte en entier ; l'appel n'attend que ~1,5 s puis répond avec les zones lues.
+       *  → [{ code, name, lat, lon, zone, country, hardLen, type, rank }] (type : AD, AH, HP ou MIL : à rang égal les terrains civils (AD) passent avant les hélistations et les bases militaires ; rank : 0 code exact, 1 début de code, 2 pays, 3 début de nom, 4 début d'un mot du nom, 5 contient) ; n au plus (7 par défaut). `lang` : l'indice du nom du pays dans `country` (0 fr, 1 en, 2 de, 3 es). Le tableau porte `state` : 'ready' | 'loading' (des zones se lisent encore : redemander) | 'incomplete' (une zone n'a pas pu être lue). */
+      async suggest(text, o) {
+        await loadOwn('suggest.js', 'AeroDBSuggest');
+        return (suggestIdx ||= window.AeroDBSuggest.create({
+          now,
+          fold,
+          num,
+          zones,
+          aka: AKA,
+          wait: readWait,
+          published: async () => (await published()).zones || {},
+          rows: zoneRows
+        }))(text, o);
       },
       /** Lieux qui répondent au texte (aérodromes, balises, points, VRP des zones ouvertes ; villes de ces zones et grandes
        *  villes du monde), dans cet ordre : code exact ; aérodrome à code OACI dont le nom commence par le texte ; ville
@@ -3830,11 +3779,17 @@
     // d'un terrain { procedures: OACI, coverage: true } (Carburant et la Carte relisent ce terrain). Comme pour la base, seul compte un
     // fichier dont la révision a changé ou que rien n'avait lu (l'écho d'une lecture d'aerodb lui-même ne compte pas).
     const PROC_FILE = /^proc(?:\/(?:manual|local|\d{4}-\d{2}-\d{2})|-seen)\/([A-Z0-9]{3,4}|index)\.json$/;
-    const nameIndex = {
-        p: null,
-        at: 0
-      }, // l'index des noms de terrains de toutes les zones publiées (suggest), construit une fois
-      readGroundAfter = k => groundLib().then(g => g.readGroundAfter(k), () => {}), // frame/aerodb/ground.js
+    let suggestIdx = null; // l'index des noms de terrains de toutes les zones publiées (suggest.js), une liste par zone
+    /** Les terrains d'une zone pour suggest : [] si elle n'en a légitimement pas, 'late' si sa lecture est en retard (elle continue), null si elle a échoué (redemandée). */
+    const zoneRows = async id => {
+      const z = await loadZone(id).catch(() => null),
+        late = () => [...slow.values()].some(e => e.zone === id) ? 'late' : null;
+      if (!z) return missing.has(id) ? [] : late();
+      const list = await (z.split ? liteAerodromes(z) : part(z, 'aerodromes')).catch(() => null);
+      return Array.isArray(list) && !(z.split && z.lite && !z.parts.has('aeroindex:list')) ? list : late();
+    };
+    listeners.add(ev => ev?.zone && suggestIdx?.arrived(ev.zone)); // une zone arrivée : son échec est oublié
+    const readGroundAfter = k => groundLib().then(g => g.readGroundAfter(k), () => {}), // frame/aerodb/ground.js
       fraLocal = {
         p: null,
         failedAt: -Infinity

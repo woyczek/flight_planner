@@ -283,7 +283,7 @@ def _stub(cfg):
     A.refresh = () => { const k = window.__stub.calls = window.__stub.calls || {}; k.refresh = (k.refresh || 0) + 1; window.__stub.memoPub = null };
     if (cfg.nat) { const cnt = n => { const k = window.__stub.calls = window.__stub.calls || {}; k[n] = (k[n] || 0) + 1 }; A.natState = async () => { cnt('natState'); return window.__stub.nat.state }; A.natEnsure = async () => { cnt('natEnsure'); const n = window.__stub.nat; if (n.busy) return { ...n.state, refreshed: false, busy: true, running: n.running }; if (n.ensure && n.ok !== false) n.state = n.ensure; return { ...n.state, refreshed: true, ok: n.ok !== false } } }   // the NAT tracks of aerodb (SOG-0263): natState() says the validity, natEnsure() takes them again
     if (cfg.stale) A.staleOf = async id => { const k = window.__stub.calls = window.__stub.calls || {}; k.staleOf = (k.staleOf || 0) + 1; return cfg.stale[id] ?? null };   // SOG-0735 (2): the kinds of a zone read at an older cycle
-    if ('hydro' in cfg) A.hydrosurfaces = async () => { const k = window.__stub.calls = window.__stub.calls || {}; k.hydrosurfaces = (k.hydrosurfaces || 0) + 1; return window.__stub.hydro };   // SOG-0846: what aerodb reads of data/hydro/basulm.json
+    if ('hydro' in cfg) A.hydrosurfaces = async o => { const k = window.__stub.calls = window.__stub.calls || {}; k.hydrosurfaces = (k.hydrosurfaces || 0) + 1; (k.hydroFresh = k.hydroFresh || []).push(!!(o && o.fresh)); return window.__stub.hydro };   // SOG-0846: what aerodb reads of data/hydro/basulm.json
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
@@ -16716,6 +16716,8 @@ def l252(c):
     meta = c.text('[data-hydro-meta]')
     c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1].split(')')[-1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
     c.eq(len(_notes_with(c, meta)), 1, 'one notification says what was read', what='notified')
+    c.ok('La Carte ne les affiche pas encore.' in meta, meta, 'the line says the Map does not show them yet (lot 2 not delivered; the user: « sans effet » must be said)')
+    c.eq(c.js("window.__stub.calls.hydroFresh.slice(-1)[0]"), True, 'after the job the line is read FRESH: the launcher wrote the file outside the data layer (the user, 9 Dec: « sans effet à la relecture »)', what='fresh')
     # ---- a second read whose export has no unknown status (k = 0): the end of the sentence is not said. No reload: window.__stub is rebuilt from the
     # case's first config at each loading, so a reloaded page would read the absent file again
     c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-08', exportDate: null, count: 7, unknown: 0, sites: [] } }")
@@ -16755,6 +16757,65 @@ def l252(c):
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
 _CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026 (the day « Reprendre la lecture » exists), narrow no-break spaces (U+202F) included      # French only (texts.js chartsStop, debt SOG-0680)
+
+
+@case('L254', 'Données: the BASULM row offers « Choisir le fichier… » (SOG-0846, the mechanism of SOG-0199, the word it already uses): a KML or a GPX is sent as basulm.kml / basulm.gpx, then read like « Lire l’export » (the plan, the take, the line read FRESH); '
+      'a refusal of the launcher, a file that is not a KML or a GPX, and a file over the cap are said by a notification, nothing taken', 'L', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False, phone=False,
+      rule='SOG-0846 (the ergonomist, 9 Dec 2026: « la ligne offre le choix du fichier par le mécanisme SOG-0199, avec le MOT que ce mécanisme emploie déjà » ; un refus en notification flottante). Fabricated bytes only.')
+def l254(c):
+    lang = c.lang
+    plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'file': {'name': 'basulm.kml', 'size': 100, 'sha256': '0' * 64}, 'kind': 'kml', 'sites': 3, 'unknown': 0, 'closed': 0, 'invalid': 0,
+                                                 'exportDate': None, 'written': False, 'commit': None})
+    take = _view('done', step='Terminé', jid='j2', result={**plan['result'], 'dry': False, 'written': True, 'commit': 'abc1234'})
+    st = _launcher(c, [plan, take], verbs=_VERBS + ['basulm/import'])
+    cfg, _ = _fixture()
+    cfg['hydro'] = {'ok': False, 'reason': 'absent'}
+    sent = []
+    answer = {'status': 200, 'body': {'ok': True, 'source': 'basulm', 'zone': '', 'name': 'basulm.kml', 'size': 100}}
+
+    def upload(route):
+        req = route.request
+        sent.append({'method': req.method, 'headers': {k.lower(): v for k, v in req.headers.items()}, 'size': len(req.post_data_buffer or b'')})
+        route.fulfill(status=answer['status'], content_type='application/json', body=json.dumps(answer['body']))
+    c.context.route(re.compile(r'/__setup/base/upload'), upload)
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set=hydro]')", timeout=10000, what='the BASULM row')
+    c.js("document.querySelector('[data-set=hydro]').open = true")
+    word = _trow('choose', lang, after='  up: {')
+    c.eq([norm(c.text('[data-set=hydro] [data-verb=hydro-choose]')), c.js("document.querySelector('[data-set=hydro] [data-verb=hydro-choose]').disabled")], [norm(word), False],
+         'the row offers the gesture with the word the other lines of the screen use', what='button')
+    posts = lambda: [p for p in st['posts'] if p.get('set') == 'basulm']
+
+    def choose(name, data, mime='application/octet-stream'):
+        sent.clear()
+        with c.page.expect_file_chooser() as fc:
+            c.js("document.querySelector('[data-set=hydro] [data-verb=hydro-choose]').click()")
+        fc.value.set_files({'name': name, 'mimeType': mime, 'buffer': data})
+        c.wait(900)
+    c.js("() => { window.__stub.hydro = { ok: true, readAt: '2026-12-09', exportDate: null, count: 3, unknown: 0, sites: [] } }")
+    choose('mon export (1).kml', b'<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"/>')
+    c.until("document.querySelector('[data-set=hydro]').dataset.state === 'ok'", timeout=12000, what='the row read after the choice')
+    c.eq([sent[0]['method'], sent[0]['headers'].get('content-type'), sent[0]['headers'].get('x-sog-name')], ['POST', 'application/octet-stream', 'basulm.kml'],
+         'the bytes sent as they are, under the hint « basulm.kml » (the page names it, whatever the name the user gave)', what='request')
+    c.eq([p['args'] for p in posts()], [{'dry': True}, {'dry': False, 'file': {'name': 'basulm.kml', 'size': 100}}], 'then the plan and the take of the file the plan showed, as « Lire l’export »', what='jobs')
+    c.eq(c.js("window.__stub.calls.hydroFresh.slice(-1)[0]"), True, 'the line is read fresh after the take', what='fresh')
+    c.eq(len(_notes_with(c, c.text('[data-hydro-meta]'))), 1, 'one notification says what was read', what='notified')
+    # ---- the launcher refuses the file: said by a notification, no job posted
+    n0 = len(posts())
+    answer.update(status=422, body={'ok': False, 'reason': 'unrecognised', 'message': 'pas un export BASULM'})
+    choose('autre.kml', b'<?xml version="1.0"?><html/>')
+    c.eq([len(posts()) - n0, len(sent), c.js("document.querySelector('[data-set=hydro]').dataset.phase")], [0, 1, ''], 'a refusal of the launcher: nothing read, the row free again', what='refused')
+    c.eq(len(_notes_with(c, _trow('unrecognised', lang, after='  up: {').split('{s}')[0].strip())), 1, 'said by ONE notification, with the words of the launcher refusals of the screen', what='said')
+    # ---- not a KML or a GPX, or over the cap: nothing sent
+    answer.update(status=200, body={'ok': True, 'source': 'basulm'})
+    choose('export.csv', b'a;b\n1;2\n')
+    c.eq([len(sent), len(_notes_with(c, _HY('type', lang)))], [0, 1], 'a CSV: not sent, said by the sentence of the refusal « type »', what='csv')
+    choose('trop.kml', b'<kml>' + b' ' * (20 * 1048576 + 1) + b'</kml>')
+    c.eq(len(sent), 0, 'over the cap of the reader (20 MB): not sent', what='big')
+    c.check_errors()
+
 
 
 @case('K1547', "Données: while « Construire » the procedures ends with the chart index of the workstation (the job says `phase: 'charts'`), the running bar of the Procédures panel says under « Arrêter », before the "

@@ -1795,6 +1795,8 @@ export const TX = {
     readK: [', {k} écartée(s) pour statut inconnu', ', {k} left out for an unknown status', ', {k} wegen unbekanntem Status ausgelassen',
       ', {k} descartada(s) por estado desconocido'
     ],
+    // SOG-0846 lot 2 pas livré (la Carte ne les affiche pas encore) : la ligne le dit, en français seul (dette SOG-0680) ; la phrase est retirée avec le lot 2
+    mapNot: ['La Carte ne les affiche pas encore.'],
     readZero: ['Lu le {date} : aucune hydrosurface', 'Read on {date}: no water area', 'Gelesen am {date}: keine Wasserfläche',
       'Leído el {date}: ninguna hidrosuperficie'
     ],

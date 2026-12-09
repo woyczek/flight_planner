@@ -28,6 +28,9 @@ import {
 import {
   renderBuild
 } from './panels.js';
+import {
+  outcome
+} from './upload.js';
 
 export const HYDRO_JOB = Object.freeze({
   set: 'basulm',
@@ -35,6 +38,7 @@ export const HYDRO_JOB = Object.freeze({
   key: 'basulm/import'
 });
 const BASULM_URL = 'https://basulm.ffplum.fr/fichiers-kml-gpx.html'; // la page des exports de BASULM (hôte basulm.ffplum.fr)
+const MAX_BYTES = 20 * 1048576; // le plafond du lecteur (tools/regen/basulm.py MAX_BYTES) : un fichier plus gros n'est pas envoyé
 const REASONS = ['no-file', 'type', 'too-large', 'too-many', 'too-many-hydro',
   'unreadable'
 ]; // les refus que la ligne sait dire ; tout autre : « unreadable »
@@ -67,7 +71,8 @@ export function refusalText(r) {
     n: int(r?.n) ?? '?'
   });
 }
-/** Ce que dit l'état lu : « Pas encore lu », « Lu le 8 déc. 2026 : 21 hydrosurfaces », avec « , 2 écartées pour statut inconnu » si k > 0. */
+/** Ce que dit l'état lu : « Pas encore lu », « Lu le 8 déc. 2026 : 21 hydrosurfaces », avec « , 2 écartées pour statut inconnu » si k > 0, puis « . La Carte ne les affiche pas
+ *  encore. » (SOG-0846 lot 2 pas livré : la ligne le dit, l'ergonome du 9 déc. ; la phrase sort dans le train qui livre la case de la Carte). */
 export function stateText(st) {
   if (!st?.ok || !st.readAt) return tt(TX.hydro.none);
   const date = M.dateText(st.readAt, lang()) || st.readAt;
@@ -79,14 +84,16 @@ export function stateText(st) {
     n: st.count
   }) + (st.unknown > 0 ? tt(TX.hydro.readK, {
     k: st.unknown
-  }) : '');
+  }) : '') + '. ' + tt(TX.hydro.mapNot);
 }
-/** Lit l'état du dérivé (aerodb, sans le lanceur) ; silencieux si aerodb ne répond pas. */
-export async function readHydro() {
+/** Lit l'état du dérivé (aerodb, sans le lanceur) ; silencieux si aerodb ne répond pas. `fresh` : le lanceur vient de l'écrire hors de la couche de données, la copie gardée est revalidée. */
+export async function readHydro(fresh = false) {
   const me = S;
   let st = null;
   try {
-    st = await S.ctx.aerodb?.hydrosurfaces?.();
+    st = await S.ctx.aerodb?.hydrosurfaces?.(fresh ? {
+      fresh: true
+    } : undefined);
   } catch {
     st = null;
   }
@@ -115,7 +122,8 @@ export function hydroRowHtml() {
     <p class="f-muted" data-hydro-licence>${esc(tt(TX.hydro.licence))} <span data-hydro-source>${esc(tt(TX.hydro.source))}</span></p>
     <p data-hydro-how>${esc(tt(TX.hydro.how))}</p>
     <p><a class="f-btn" data-hydro-open href="${esc(BASULM_URL)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.hydro.open))}</a>
-      <button type="button" data-verb="hydro-read"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.hydro.read))}</button></p>
+      <button type="button" data-verb="hydro-read"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.hydro.read))}</button>
+      <button type="button" data-verb="hydro-choose"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button></p>
     ${gate.reason && !S.hydro.phase ? `<p class="f-muted" data-reason="${gate.reason}">${greyReasonHtml(gate.reason)}</p>` : ''}
     ${S.hydro.phase === 'running' ? `<div data-hydro-running><span>${esc(S.hydro.step || tt(TX.hydro.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : ''}
     <p class="f-warn" data-hydro-remind>${esc(tt(TX.hydro.remind))}</p>`
@@ -151,6 +159,46 @@ function runJob(args) {
 }
 /** Le résultat d'un travail fini (objet), ou null. */
 const resultOf = final => final?.state === 'done' && final.result !== null && typeof final.result === 'object' ? final.result : null;
+/** « Choisir le fichier… » (le mécanisme de SOG-0199, le même mot) : le sélecteur du système s'ouvre (le champ caché de l'écran) ; la source `basulm` et la zone vide disent à onChange que le fichier est l'export. */
+export function chooseHydro() {
+  if (hydroGate().disabled || S.upload) return;
+  S.uploadZone = '';
+  S.uploadSource = 'basulm';
+  S.body?.querySelector('[data-upload-input]')?.click();
+}
+/** Le fichier choisi : envoyé au lanceur (un KML ou un GPX, sous le nom « basulm.kml » ou « basulm.gpx » : le nom n'est qu'un indice, le lanceur lit la racine), puis lu comme « Lire l'export » (le plan, la prise). Un refus est dit par une notification. */
+export async function startHydroUpload(file) {
+  const me = S,
+    ext = /\.(kml|gpx)$/i.exec(String(file?.name || ''))?.[1]?.toLowerCase();
+  if (!file || hydroGate().disabled || S.upload) return;
+  if (!ext || file.size === 0 || file.size > MAX_BYTES) return S.ctx.notify(refusalText(!ext ? {
+    reason: 'type'
+  } : file.size === 0 ? {
+    reason: 'unreadable'
+  } : {
+    reason: 'too-large',
+    size: file.size,
+    cap: MAX_BYTES
+  }), 'err');
+  S.hydro = {
+    ...S.hydro,
+    phase: 'running',
+    step: ''
+  };
+  renderBuild();
+  renderHydro();
+  const r = await S.ctx.launcher.upload('base/upload', file, {
+    name: `basulm.${ext}`
+  });
+  if (S !== me) return;
+  if (r?.ok && r.body?.ok !== false && r.body?.source === 'basulm') return readExport(me);
+  S.hydro.phase = null;
+  S.ctx.notify(r?.ok && r.body?.ok !== false ? refusalText({
+    reason: 'type'
+  }) : outcome(r).text, 'err');
+  renderBuild();
+  renderHydro();
+}
 /** « Lire l'export » : le plan à blanc (le fichier trouvé, ses comptes), puis la prise de CE fichier (nom et taille), en un geste ; la fin est
  *  dite par une notification (l'état lu, ou la phrase du refus), puis l'état est relu d'aerodb. */
 export async function startHydro() {
@@ -163,6 +211,10 @@ export async function startHydro() {
   };
   renderBuild();
   renderHydro();
+  return readExport(me);
+}
+/** Le plan puis la prise, une fois la phase « en cours » posée par l'appelant (la lecture du dossier, ou l'envoi du fichier choisi). */
+async function readExport(me) {
   let final = await runJob({
     dry: true
   });
@@ -188,7 +240,7 @@ export async function startHydro() {
       n: f.wait
     }), 'err');
   } else if (r?.ok) {
-    await readHydro();
+    await readHydro(true);
     if (S !== me) return;
     S.ctx.notify(stateText(S.hydro.state?.ok ? S.hydro.state : {
       ok: true,
