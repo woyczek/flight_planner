@@ -3086,3 +3086,12 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   modules/aircraft/DECISIONS.md. With SOG-0873 the sheet of the type is found even when the flight names none, so « Compléter » is said for it.
 - **Case F414** amended (part 1: « Créer la fiche » and its address, red before: a button to the Fiches tab; part 2: `&field=`); **M54**: the
   two addresses in Maintenance, the field in view and focused.
+
+## 9 December 2026 — « Avertissements de la lecture (n) » at the level Complet only (the ergonomist; case F418)
+
+- **What**: the raw warnings of the procedure reader (SOG-0203, a fold under the aerodrome's line) were shown at every level, open to any pilot.
+  The ergonomist: a tool of the level Complet, closed; at Découverte and Courant nothing; the cause of a failed reading stays said at every level
+  (the sentence of the reasons, unchanged). The list stays in the fold: no link to Signaler in this lot (its prefill comes from V3 Frame, after
+  SOG-0876, and will serve state 3 of SOG-0855 too).
+- **Done**: `procedures.js` `metaHtml`: the warnings drawn only when `ctx.level >= 3`; the fold keeps `fold()` closed. F141 opens at the level
+  Complet; **F418**: level 2 sees no fold (red before), level 3 the fold closed with its two invented warnings; capture at 390.

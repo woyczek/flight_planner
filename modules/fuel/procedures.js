@@ -890,8 +890,10 @@ export function createProcedures(host) {
     const gap = m.nodata ? `<span data-gap-slot>${host.zoneGap?.(m.icao) || ''}</span>` : '';
     // la lecture du sol (SOG-0135) : hors de la suite des parties, son emplacement se remplit à la réponse d'aerodb
     const ground = m.nodata ? '' : `<span data-ground-slot>${groundHtml(m.icao)}</span>`;
-    // SOG-0203 : les avertissements de la dernière lecture, en texte, repliés (« 2 avertissements » seuls ne disaient rien de LFOE)
-    const wl = adOf(m.icao).warnings || [],
+    // SOG-0203 : les avertissements de la dernière lecture, en texte, repliés (« 2 avertissements » seuls ne disaient rien de LFOE) ; l'ergonome
+    // (09/12) : au niveau Complet seul (ctx.level 3), fermé ; à Découverte et à Courant rien (la cause d'une lecture en échec reste dite à tous les
+    // niveaux, par la phrase des motifs)
+    const wl = +ctx.level >= 3 ? adOf(m.icao).warnings || [] : [],
       warn = wl.length ? foldHtml({
         cls: 'fu-procwarn',
         attrs: {

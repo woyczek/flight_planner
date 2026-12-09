@@ -443,11 +443,11 @@ def to_step(c, n):
     raise Fail(f'the step {n} never held on screen', f'step {n} shown', 'to_step')
 
 
-def open_proc(c, target='fuel', procs=None, started=False, actual=None, aero_extra=None):
+def open_proc(c, target='fuel', procs=None, started=False, actual=None, aero_extra=None, more=()):
     """Opens fuel on the planned flight with the seeded procedures; the published base knows the route's points (and `aero_extra`).  Before the
     start the procedure rows are in the step Route (user, 29 Oct: « star et sid sont route, pas vol »): the step is shown, unless the address
     asks for a step (focus=)."""
-    c.open(target, docs=proc_docs() + proc_flight(procs, started, actual), airfields=True, aero_extra=aero_extra)
+    c.open(target, docs=proc_docs() + proc_flight(procs, started, actual) + list(more), airfields=True, aero_extra=aero_extra)
     if not started and 'focus=' not in target:
         to_step(c, 1)
 
@@ -4464,7 +4464,7 @@ def f141(c):
           return db } } } }) })()""")
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
-        open_proc(c)
+        open_proc(c, more=[['device/level.json', {'level': 3}, 'cache']])   # the fold: the level Complet only (the ergonomist, 9 Dec; F418)
         wait_rows(c, 'arr')
         open_foot(c, 'arr')
         c.tap(f'{FUEL} [data-proc="arr"] [data-do="procfetch"][data-again]')
@@ -4475,6 +4475,39 @@ def f141(c):
         c.js(f"(() => {{ const d = document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]'); d.open = true; d.scrollIntoView({{block: 'center'}}) }})()")
         c.shot(f'F141_{c.design}_{w}_{c.lang}_delivered.png')
 
+
+
+
+@case('F418', 'The fold « Avertissements de la lecture (n) » at the level Complet only, closed; at Courant (the default) nothing — the cause of the '
+      'failed reading stays said', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule='the ergonomist, 9 Dec (by the relay): the raw warnings of the reader are a tool of the level Complet, closed; at Découverte and Courant '
+      'nothing, except the cause of a failed reading; the list stays in the fold (the prefill of Signaler later, V3 Frame); invented warnings')
+def f418(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.page.add_init_script("""(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+        real = v && { ...v, create: (...a) => { const db = v.create(...a);
+          try { db.fetchProcedures = async () => ({ ok: false, reason: 'failed', message: 'no procedure could be read for this aerodrome', stats: { pages: 2, read: 0 },
+            warnings: ['AD_2_TEST_DATA_01.pdf : ligne illisible (9 cellules au lieu de 11)', 'AD_2_TEST_DATA_02.pdf : coordonnées introuvables'] }) } catch (e) {}
+          return db } } } }) })()""")
+    for lv in (2, 3):
+        open_proc(c, more=[['device/level.json', {'level': lv}, 'cache']])
+        wait_rows(c, 'arr')
+        open_foot(c, 'arr')
+        c.tap(f'{FUEL} [data-proc="arr"] [data-do="procfetch"][data-again]')
+        # the reading fails at once (the invented answer); at level 3 the fold comes, at level 2 the line is drawn again without it
+        if lv == 3:
+            c.until(f"!!document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]')", timeout=10000, what='level 3: the fold of the warnings')
+        else:
+            c.wait(2000)
+        got = c.js(f"(() => {{ const d = document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]'); return d ? [d.open, d.querySelectorAll('li').length] : null }})()")
+        if lv == 2:
+            c.eq(got, None, 'level Courant: no fold of the warnings (red before: the fold)', what='level 2')
+        else:
+            c.eq(got, [False, 2], 'level Complet: the fold, closed, its two warnings', what='level 3')
+            c.js(f"document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]').scrollIntoView({{block: 'center'}})")
+            c.wait(300)
+            c.shot('F418_standard_390_fr_complet_ferme.png')
+    c.check_errors()
 
 
 @case('F142', 'A reading of the route is never lost when the flight is taken again meanwhile (another writer, a stored echo): its points reach the record',
