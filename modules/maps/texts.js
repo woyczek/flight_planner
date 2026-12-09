@@ -1007,6 +1007,12 @@ export const TX = {
     'Cartas no georreferenciadas: sin superposición.'
   ],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
+  // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
+  flOther: {
+    app: ['Autres approches', 'Other approaches', 'Weitere Anflüge', 'Otras aproximaciones'],
+    sid: ['Autres départs', 'Other departures', 'Weitere Abflüge', 'Otras salidas'],
+    star: ['Autres arrivées', 'Other arrivals', 'Weitere Ankünfte', 'Otras llegadas']
+  },
   vfrLabel: ['Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi.',
     'Extracted from the VAC charts, to be checked: this is not the published route, the VAC chart prevails.',
     'Aus den VAC-Karten entnommen, zu prüfen: dies ist nicht die veröffentlichte Route, maßgeblich ist die VAC-Karte.',

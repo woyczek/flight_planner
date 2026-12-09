@@ -14,6 +14,12 @@
 // SOG-0851 (le relais, 09/12) : « Cartes VAC absentes de ce poste : à télécharger dans Données. », UNE fois, en tête du bloc, quand l'état des cartes du poste
 // le dit (AeroDB.chartsLocal() : state 'ok' et vac === 0, la forme donnée par AeroDB) ; toute autre réponse (vac null, un autre état, vac > 0) : rien n'est dit.
 // La VAC d'un terrain vient d'AeroDB, de l'index des pages quand le fichier du terrain n'en liste pas (chartUrl, SOG-0851) : rien à changer ici.
+// SOG-0850 (la refonte du bloc, les règles de l'ergonome du 09/12, son esquisse acceptée par l'utilisateur) : CE fichier est le bloc des cartes, le même dans le
+// panneau du vol et sur la fiche d'un terrain (ad_charts.js) — une ligne de 38 px par carte au téléphone, le titre est le lien (plus de bouton « Carte »),
+// « Superposer » un symbole à droite (l'icône « map » de frame/lib/icons.js, pleine quand la carte est posée ; absent sans calage), « périmé » avant lui et
+// indépendant de lui ; trois niveaux sans boîtes emboîtées : le pli d'un terrain (bandeau teinté, en gras), le sous-pli (intertitre léger, sans cadre), les
+// lignes (filets fins) ; le contenu d'un pli décalé à droite avec un filet vertical, le sous-pli une fois de plus. Contenu et ordre : la maquette ebdc7a472
+// (les sous-plis « Approches · n », « Autres approches · n » quand une approche est choisie, la même règle pour la SID et la STAR ; au-delà de sept, par piste).
 
 import {
   S,
@@ -30,6 +36,16 @@ import {
   fold
 } from '../../frame/lib/fold.js';
 import {
+  svg
+} from '../../frame/lib/icons.js'; // SOG-0850 : le symbole « Superposer » (« map »)
+import {
+  isDoubt,
+  appChoices,
+  rwNum,
+  servesAll,
+  servesRwy
+} from '../../frame/lib/procedures.js'; // SOG-0850 : les fiches listées, la règle partagée
+import {
   overlayOf,
   canLay
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
@@ -42,8 +58,11 @@ const SAFE = /^https:\/\/[^\s"'<>]+$/;
 export const ORDER = {
   dep: ['VAC', 'ADC', 'GMC', 'APDC', 'SID'],
   arr: ['VAC', 'STAR', 'APP', 'ADC', 'APDC'],
-  altn: ['VAC', 'ADC', 'APDC']
+  altn: ['VAC', 'ADC', 'APDC'],
+  ad: ['VAC', 'ADC', 'GMC', 'APDC'] // SOG-0850 : la fiche d'un terrain
 };
+/** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */
+const MAX_PLAIN = 7;
 const up = v => String(v || '').trim().toUpperCase();
 const icaoOk = k => /^[A-Z0-9]{4}$/.test(k);
 const urlOf = v => typeof v === 'string' && SAFE.test(v) ? v : null;
@@ -62,12 +81,10 @@ export function detailOf(v) {
     outdated: v.outdated === true
   } : null;
 }
-/** L'atlas VAC est-il absent de ce poste ? Seulement quand l'état des cartes du poste le dit : { state: 'ok', vac: 0 } ; false pour toute autre réponse, une
- *  erreur ou un AeroDB sans chartsLocal (jamais deviné). */
-export const vacAbsent = A => typeof A?.chartsLocal === 'function' ? Promise.resolve().then(() => A.chartsLocal()).then(l => l?.state ===
-  'ok' && l
-  .vac === 0,
-  () => false) : Promise.resolve(false);
+/** L'état des cartes du poste (AeroDB.chartsLocal), demandé une fois par lecture du bloc ; null pour un AeroDB sans lui ou un échec. */
+export const localOf = A => typeof A?.chartsLocal === 'function' ? quiet(() => A.chartsLocal()) : Promise.resolve(null);
+/** L'atlas VAC est-il absent de ce poste (SOG-0851) ? Seulement quand l'état des cartes le dit : { state: 'ok', vac: 0 } ; jamais deviné. */
+export const vacZero = l => l?.state === 'ok' && l.vac === 0;
 /** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
 export const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
   detail: true
@@ -155,11 +172,105 @@ export async function aerodromeChart(A, icao, rwy) {
   };
 }
 
-/** Les lignes d'un pli : [{ kind, title, url, cycle, outdated, lay }] dans l'ordre décidé ; une carte sans adresse n'en a pas. lay : la clé de la carte à
- *  superposer (chart_overlay.js), null quand rien n'est superposable. */
-async function foldRows(A, side, icao, p) {
-  const pages = typeof A?.chartPages === 'function' ? await Promise.resolve().then(() => A.chartPages(icao)).catch(() => null) : null,
-    rwy = side === 'altn' ? '' : p.rwy[side],
+/** La piste d'une fiche ou d'une carte d'approche seule : « 27 », '' quand elle sert toutes les pistes ou n'en nomme pas. */
+const rwyOf = rec => rec && !servesAll({
+  runways: rec.runways || (rec.runway ? [rec.runway] : [])
+}) ? rwNum((rec.runways || [rec.runway])[0]) : '';
+const quiet = f => Promise.resolve().then(f).catch(() => null);
+const safeList = v => Array.isArray(v) ? v : [];
+
+/** Les lignes d'une sorte de procédures (SOG-0850) : une par adresse, dans l'ordre des fiches ; le titre de l'index pour la première fiche de la carte, sinon
+ *  les mots de la sorte avec les noms de toutes ses fiches ; la clé à superposer de la première fiche calée. Une adresse déjà montrée (seen) n'est pas reprise. */
+async function procRows(A, icao, kind, recs, pages, seen) {
+  const got = await Promise.all(recs.map(rec => ask(A, rec))),
+    by = new Map();
+  recs.forEach((rec, i) => {
+    const d = got[i];
+    if (!d || seen.has(d.url)) return;
+    if (!by.has(d.url)) by.set(d.url, {
+      d,
+      recs: []
+    });
+    by.get(d.url).recs.push(rec);
+  });
+  const rows = [];
+  for (const [url, {
+      d,
+      recs: list
+    }] of by) {
+    seen.add(url);
+    const first = list[0],
+      names = [...new Set(list.map(r => String(r?.name || '').trim()).filter(Boolean))];
+    rows.push({
+      kind,
+      icao,
+      url,
+      rwy: rwyOf(first),
+      title: indexTitle(pages, kind, first) || wordsOf(kind, names.length > 1 ? {
+        ...first,
+        name: names.join(', ')
+      } : first),
+      cycle: d.cycle,
+      outdated: d.outdated,
+      lay: canLay() ? list.map(r => overlayOf(pages, kind, r)).find(Boolean) || null : null
+    });
+  }
+  return rows;
+}
+
+/** Les approches que l'AIP ne donne qu'en carte (aerodb.chartOnly : [{ name, runway, url }]) et qu'aucune ligne ne porte déjà. */
+async function chartOnlyRows(A, icao, seen) {
+  if (typeof A?.chartOnly !== 'function') return [];
+  const list = safeList(await quiet(() => A.chartOnly(icao))).filter(x => x && typeof x.url === 'string' && SAFE.test(x.url)).slice(0,
+      40),
+    rows = [];
+  for (const x of list) {
+    if (seen.has(x.url)) continue;
+    seen.add(x.url);
+    rows.push({
+      kind: 'APP',
+      icao,
+      url: x.url,
+      rwy: rwNum(x.runway),
+      title: wordsOf('APP', null, {
+        name: String(x.name || '').trim().slice(0, 80),
+        runway: x.runway
+      }),
+      cycle: null,
+      outdated: false,
+      lay: null // la liste des cartes ne donne ni page ni calage
+    });
+  }
+  return rows;
+}
+
+/** Les sous-plis de chaque pli (la maquette ebdc7a472) : la sorte des fiches, et les mots quand une procédure de cette sorte est choisie (« Autres … »). La fiche
+ *  du terrain (ad) n'a aucun choix : Approches, Départs, Arrivées. */
+const SUBS = {
+  dep: [
+    ['sid', 'SID']
+  ],
+  arr: [
+    ['star', 'STAR'],
+    ['app', 'APP']
+  ],
+  altn: [
+    ['app', 'APP']
+  ],
+  ad: [
+    ['app', 'APP'],
+    ['sid', 'SID'],
+    ['star', 'STAR']
+  ]
+};
+
+/** Ce qu'un pli sait d'un terrain : { icao, rows, subs: [{ key, other, rows }], unread, known }. rows : les lignes directes dans l'ordre décidé (la sorte, puis
+ *  les procédures choisies du vol) ; subs : les autres procédures du terrain, par sorte (other : une procédure de cette sorte est choisie, « Autres … ») ; à
+ *  l'arrivée, celles de la piste choisie d'abord. unread : les cartes du terrain sont sur le disque, pas encore lues (chartsLocal) ; known : le calage est
+ *  connu (l'index lu, « Superposer » offert, les cartes lues), les phrases « non calées » peuvent se dire. local : la réponse de chartsLocal, demandée une fois. */
+export async function foldData(A, side, icao, p, local) {
+  const pages = typeof A?.chartPages === 'function' ? await quiet(() => A.chartPages(icao)) : null,
+    rwy = side === 'dep' || side === 'arr' ? p.rwy[side] : '',
     ad = await aerodromeChart(A, icao, rwy),
     found = {
       VAC: await ask(A, {
@@ -182,9 +293,9 @@ async function foldRows(A, side, icao, p) {
     if (p.recs.APP) found.APP = await ask(A, p.recs.APP);
     else if (p.appChart && typeof A?.chartOnly === 'function') {
       // l'approche choisie par sa carte (SOG-0298) : la carte de la base de même nom et de même piste, comme Carburant
-      const list = await Promise.resolve().then(() => A.chartOnly(icao)).catch(() => []),
-        hit = (Array.isArray(list) ? list : []).find(x => String(x?.name || '').trim() === p.appChart.name && up(x?.runway).replace(/^RW/,
-          '') === p.appChart.runway);
+      const list = await quiet(() => A.chartOnly(icao)),
+        hit = safeList(list).find(x => String(x?.name || '').trim() === p.appChart.name && up(x?.runway).replace(/^RW/, '') === p.appChart
+          .runway);
       found.APP = detailOf(hit?.url); // la liste des cartes ne donne pas de cycle : rien n'est marqué
     }
   }
@@ -206,7 +317,31 @@ async function foldRows(A, side, icao, p) {
       lay: canLay() ? overlayOf(pages, kind, rec) : null
     });
   }
-  return rows;
+  // SOG-0850 : les autres procédures du terrain, sans les fiches douteuses (règle partagée) ; les approches listées une fois (sans les transitions), puis
+  // celles que l'AIP ne donne qu'en carte ; à l'arrivée, celles de la piste choisie d'abord
+  const recs = safeList(typeof A?.procedures === 'function' ? await quiet(() => A.procedures(icao)) : []).filter(r => r && !isDoubt(r)),
+    of = kind => recs.filter(r => r.kind === kind),
+    subs = [];
+  for (const [key, kind] of SUBS[side]) {
+    let list = kind === 'APP' ? appChoices(of('APP')).list : of(kind);
+    if (rwy && side === 'arr') list = [...list.filter(r => !servesAll(r) && servesRwy(r, rwy)), ...list.filter(r => servesAll(r) || !
+      servesRwy(r, rwy))];
+    const got = await procRows(A, icao, kind, list, pages, seen);
+    if (kind === 'APP') got.push(...await chartOnlyRows(A, icao, seen));
+    if (got.length) subs.push({
+      key,
+      other: !!found[kind],
+      rows: got
+    });
+  }
+  const unread = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread';
+  return {
+    icao,
+    rows,
+    subs,
+    unread,
+    known: pages?.state === 'ok' && canLay() && !unread
+  };
 }
 
 /** Ce que le bloc sait : { key, folds: { dep, arr, altn } | null, vacAbsent } ; la lecture est refaite quand les terrains, les choix ou la base changent, puis `done`
@@ -230,24 +365,27 @@ function chartsOf(done) {
       ['arr', p.arr],
       ['altn', p.altn !== p.arr ? p.altn : '']
     ].filter(([, k]) => icaoOk(k));
-    Promise.all([Promise.all(sides.map(([side, k]) => foldRows(A, side, k, p).then(rows => [side, {
-      icao: k,
-      rows
-    }]))), vacAbsent(A)]).then(([list, absent]) => {
-      if (S !== me || S.flCharts?.key !== key) return;
-      S.flCharts = {
-        key,
-        folds: Object.fromEntries(list),
-        vacAbsent: absent
-      };
-      done();
-    }, () => {});
+    // l'état des cartes du poste, demandé une fois : l'atlas VAC absent (SOG-0851), les cartes pas encore lues d'un terrain (SOG-0850)
+    localOf(A).then(local => Promise.all(sides.map(([side, k]) => foldData(A, side, k, p, local).then(d => [side, d]))).then(list => [list,
+        local
+      ]))
+      .then(([list, local]) => {
+        if (S !== me || S.flCharts?.key !== key) return;
+        S.flCharts = {
+          key,
+          folds: Object.fromEntries(list),
+          vacAbsent: vacZero(local)
+        };
+        done();
+      }, () => {});
   }
   return S.flCharts.folds;
 }
 
+/** Toutes les lignes d'un terrain lu (les lignes directes et celles des sous-plis). */
+export const termRows = d => d ? [...d.rows, ...d.subs.flatMap(s => s.rows)] : [];
 /** Toutes les lignes du bloc lu (les trois plis). */
-export const chartRows = () => Object.values(S?.flCharts?.folds || {}).flatMap(f => f?.rows || []);
+export const chartRows = () => Object.values(S?.flCharts?.folds || {}).flatMap(termRows);
 
 /** Le pli ouvert : celui que le pilote a ouvert dans cette phase, sinon celui de la phase. */
 function openFold(phase) {
@@ -264,21 +402,65 @@ export function foldTap(side, phase, done) {
   done();
 }
 
-/** La ligne d'une carte (la maquette ; la même sur la fiche du terrain, SOG-0850) : le titre, « périmé » avec son cycle, « Carte » (l'original, dans un nouvel
- *  onglet), « Superposer » pour une page calée ou « Retirer » pour la carte posée (rien sans clé). */
+/** Toucher l'intertitre d'un sous-pli : il s'ouvre ou se ferme (les autres restent comme ils sont) ; gardé dans l'état de la Carte, le panneau et la fiche
+ *  étant redessinés (id : « portée:terrain:sorte »). */
+export function subTap(id, done) {
+  const o = S.chSubOpen ??= new Set();
+  if (o.has(id)) o.delete(id);
+  else o.add(id);
+  done();
+}
+
+/** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
+ *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « map » de la suite,
+ *  pleine quand la carte est posée) pour une page calée ; « périmé » et le symbole sont indépendants (une page périmée et calée porte les deux). */
 export function rowHtml(r) {
   const on = !!r.lay && S.laid?.id === r.lay.id,
-    // SOG-0843 lot 4 : « Superposer » pour une page calée, « Retirer » pour la carte posée ; rien sans clé
-    lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}">${esc(tt(on ? TX.remove : TX.flLay))}</button>` : '',
+    word = tt(on ? TX.remove : TX.flLay),
+    lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('map', { size: 18, filled: on })}</button>` : '',
     // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
-    old = r.outdated ? ` <span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
+    old = r.outdated ? `<span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : tt(TX.procStale))}</span>` : '';
-  return `<li data-chart-kind="${esc(r.kind)}"><span class="mp-fl-t">${esc(r.title)}${old}</span><span class="mp-fl-acts"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.adProcChart))}</a>${lay}</span></li>`;
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}</li>`;
 }
 
-/** Le bloc « Cartes du vol » (la maquette) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire de l'atlas VAC. */
+/** Les lignes d'une liste : simple jusqu'à sept, au-delà rangées par piste avec un intitulé par groupe (« Piste 27 », dans l'ordre où les pistes paraissent ;
+ *  une carte de toutes les pistes sous « Toutes », en dernier). */
+export function listHtml(rows) {
+  if (rows.length <= MAX_PLAIN) return rows.map(rowHtml).join('');
+  const groups = new Map();
+  for (const r of rows) {
+    const k = r.rwy || '';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const keys = [...groups.keys()].filter(Boolean);
+  if (groups.has('')) keys.push('');
+  return keys.map(k => `<li class="mp-fl-rwy" data-rwy="${esc(k)}">${esc(k ? tt(TX.chRwy, { r: k }) : tt(TX.chAll))}</li>${groups.get(k).map(rowHtml).join('')}`)
+    .join('');
+}
+
+/** Le contenu d'un terrain, le même sur la fiche et dans un pli du panneau (SOG-0850) : décalé à droite avec un filet vertical ; « Cartes pas encore lues. » en
+ *  tête ; les lignes directes ; les sous-plis (un intertitre léger, sans cadre, décalés une fois de plus), « Cartes non calées » au bas d'un sous-pli sans page
+ *  calée quand le terrain en a une ailleurs ; « rien à superposer » au bas quand rien n'est calé. scope : « fl » (le panneau) ou « ad » (la fiche). */
+export function termBody(scope, d) {
+  const all = termRows(d),
+    anyLay = all.some(r => r.lay),
+    open = S.chSubOpen || new Set(),
+    unread = d.unread ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
+    subs = d.subs.map(s => {
+      const id = `${scope}:${d.icao}:${s.key}`,
+        none = d.known && anyLay && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-fold-nolay>${esc(tt(TX.adChFoldNoLay))}</p>` : '';
+      return `<details class="mp-fl-sub" data-sub="${esc(s.key)}"${open.has(id) ? ' open' : ''}><summary data-sub-tap="${esc(id)}">${esc(tt(s.other ? TX.flOther[s.key] : TX.chGrp[s.key]))} <span class="mp-fl-n">· ${s.rows.length}</span></summary><ul class="mp-fl-charts">${listHtml(s.rows)}</ul>${none}</details>`;
+    }).join(''),
+    nolay = d.known && all.length && !anyLay ? `<p class="f-muted mp-fl-say" data-nolay>${esc(tt(TX.adChNoLay))}</p>` : '';
+  return `<div class="mp-fl-in">${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(rowHtml).join('')}</ul>` : ''}${subs}${nolay}</div>`;
+}
+
+/** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire
+ *  de l'atlas VAC. Le nombre d'un pli compte toutes ses cartes, sous-plis compris. */
 export function chartsHtml(phase, done) {
   const folds = chartsOf(done);
   if (!folds) return '';
@@ -288,18 +470,18 @@ export function chartsHtml(phase, done) {
       arr: TX.adProcArr,
       altn: TX.flFoldAltn
     },
-    html = ['dep', 'arr', 'altn'].filter(k => folds[k]?.rows.length).map(k => {
+    html = ['dep', 'arr', 'altn'].filter(k => termRows(folds[k]).length || folds[k]?.unread).map(k => {
       const f = folds[k];
       // le pli commun de la suite (frame/lib/fold.js) ; l'ouverture est celle de ce bloc (openFold), jamais retenue ailleurs
       return fold({
         cls: 'mp-fl-fold',
         key: k,
         open: k === open,
-        head: `${esc(tt(label[k]))} <span class="mp-fl-n">${esc(f.icao)} · ${f.rows.length}</span>`,
+        head: `${esc(tt(label[k]))} <span class="mp-fl-n">${esc(f.icao)} · ${termRows(f).length}</span>`,
         sumAttrs: {
           'data-fold-tap': k
         },
-        body: `<ul class="mp-fl-charts">${f.rows.map(rowHtml).join('')}</ul>`
+        body: termBody('fl', f)
       });
     }).join('');
   // SOG-0851 : la ligne de tête, une seule fois, avant les plis ; le bloc est dessiné pour elle seule quand aucun pli n'a de ligne (sans elle, le pilote devinerait)
