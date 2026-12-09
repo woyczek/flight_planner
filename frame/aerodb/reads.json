@@ -1,0 +1,1148 @@
+{
+ "schema": 1,
+ "what": "The declarations of the tools that touch the base (SOG-0863, the rule of the staged readers, SOG-0862): for each tool the families of the base that it READS and WRITES, drawn from a CLOSED list, so that the graph « reads -> writes » can be checked and has no cycle. Case I80 scans the tools (tests/v3/reads_scan.py) and fails on a family that a tool names and does not declare, on a reading that goes from a higher stage to a lower one, on a self-reading that is not declared with its stamp or its debt, and on a reading of the charts by proc_*, vfr_* or base*. Said once, here: a path built by a variable, by a loop or by a string that the scan does not cut is NOT seen; the declarations below are the judgement of the reader of the code, and the scan only catches a family that is written in full.",
+ "stages": "0 what the publishers and the user give (raw files, caches, uploads, AircraftDB); 1 the ENR sets read from them; 2 the base built from the sets; 3 what is read from pages and charts into procedures, VFR points and the ground layer; 4 the readings of the charts of this workstation; 5 the results of the route engine. A tool reads from its stage or a lower one and writes to its own or a higher one; a reading that only decides WHETHER to work, or words the answer, is a `gate` and never an edge.",
+ "families": {
+  "sia_raw": {
+   "stage": 0,
+   "what": "sia/openaip, sia/geojson, sia/aixm5, sia/dfs, sia/mora.csv: the raw files of the sources"
+  },
+  "sia_zones": {
+   "stage": 1,
+   "what": "sia/zones/<zone>/*: the ENR sets read from each source"
+  },
+  "sia_root": {
+   "stage": 0,
+   "what": "sia/ taken as a whole (listing names, copying): a wildcard, it names no product"
+  },
+  "route_pieces": {
+   "stage": 1,
+   "what": "route/levels_fr.json: the level table of the French routes, a piece read from a publisher"
+  },
+  "local_sources": {
+   "stage": 0,
+   "what": "local/sources/: the raw files moved out of sia/ and the cache of the site readers"
+  },
+  "local_eaip": {
+   "stage": 0,
+   "what": "local/eaip/<cycle>/: the cache of the eAIP pages and charts"
+  },
+  "local_cifp": {
+   "stage": 0,
+   "what": "local/cifp/<cycle>/: the CIFP of the FAA"
+  },
+  "local_vac": {
+   "stage": 0,
+   "what": "local/vac/<cycle>/ and local/vac-text/: the VAC pages and the text read from them (a cache keyed by the sha256 of the PDF)"
+  },
+  "local_ead": {
+   "stage": 0,
+   "what": "local/ead/: what the EAD gives, and the stamps of the attempts"
+  },
+  "local_upload": {
+   "stage": 0,
+   "what": "local/upload/: the files that the user chose"
+  },
+  "local_collections": {
+   "stage": 0,
+   "what": "local/collections/: the reserve of the pieces of a collection"
+  },
+  "aircraft": {
+   "stage": 0,
+   "what": "AircraftDB/ of the workstation and of the data repository"
+  },
+  "sia_base": {
+   "stage": 2,
+   "what": "sia/base/<zone>/<cycle>/* and sia/base/index.json, with the record of the build local/build/<zone>.json (the sha256 of the inputs and the parser version): THE stamped state (the record local/build is part of it)"
+  },
+  "proc": {
+   "stage": 3,
+   "what": "proc/<cycle>/*, proc/manual/*, proc/sia-regions.json, proc-seen/: the procedures and the runways read from the AD 2 pages"
+  },
+  "ground": {
+   "stage": 3,
+   "what": "proc/ground/*: the ground layer (OSM)"
+  },
+  "vfr": {
+   "stage": 3,
+   "what": "sia/vfr/*: the VFR points and circuits read from the VAC"
+  },
+  "charts": {
+   "stage": 4,
+   "what": "local/charts/pages.json: the per-page chart file of this workstation"
+  },
+  "charts_manifest": {
+   "stage": 4,
+   "what": "local/charts/local-sources.json: what was read of each local PDF, with the tool print and the circuit reading"
+  },
+  "chart_review": {
+   "stage": 4,
+   "what": "local/chart-review/: the author's reading of the VAC, kept per aerodrome"
+  },
+  "route": {
+   "stage": 5,
+   "what": "route/rad.json.gz, fra.json.gz, index.json: the results of the route engine"
+  }
+ },
+ "covers": {
+  "sia_root": [
+   "sia_root",
+   "sia_raw",
+   "sia_zones",
+   "sia_base",
+   "vfr"
+  ],
+  "route": [
+   "route",
+   "route_pieces"
+  ],
+  "sia_raw": [
+   "sia_raw",
+   "sia_root"
+  ],
+  "sia_zones": [
+   "sia_zones",
+   "sia_root"
+  ],
+  "sia_base": [
+   "sia_base",
+   "sia_root"
+  ],
+  "local_build": [
+   "sia_base"
+  ],
+  "proc_manual": [
+   "proc"
+  ],
+  "proc_seen": [
+   "proc"
+  ]
+ },
+ "noChartReaders": {
+  "files": [
+   "tools/proc_*.py",
+   "tools/dfs_proc.py",
+   "tools/vfr_*.py",
+   "tools/regen/proc.py",
+   "tools/regen/dfsproc.py",
+   "tools/regen/vfr.py",
+   "tools/regen/base.py",
+   "tools/regen/base_state.py",
+   "tools/regen/base_cycle.py",
+   "tools/regen/base_collect.py",
+   "tools/regen/base_sources.py",
+   "tools/regen/base_package.py",
+   "tools/regen/base_ead.py",
+   "tools/regen/base_publish.py",
+   "tools/base_upload.py",
+   "tools/base_gains.py"
+  ],
+  "families": [
+   "charts",
+   "charts_manifest",
+   "chart_review"
+  ],
+  "except": "tools/regen/base_charts.py is the verb base/charts itself and reads the charts"
+ },
+ "tools": {
+  "tools/aero_fetch.py": {
+   "when": "build",
+   "parts": [
+    {
+     "name": "download",
+     "reads": [
+      "local_upload"
+     ],
+     "gates": [
+      {
+       "family": "sia_zones",
+       "why": "the stamp inside the previous set (DFS sha, pages read of Iceland, keys of the set of Ireland) decides whether the page is read again, never what the new file holds"
+      }
+     ],
+     "writes": [
+      "sia_raw"
+     ]
+    },
+    {
+     "name": "read",
+     "reads": [
+      "sia_raw",
+      "local_upload",
+      "sia_zones",
+      "route_pieces"
+     ],
+     "writes": [
+      "sia_zones",
+      "route_pieces"
+     ],
+     "selfReads": [
+      {
+       "family": "sia_zones",
+       "stamp": "marks written inside the product (the keys of the set of Ireland, the pages read of Iceland, the history of the NAT)",
+       "debt": "SOG-0866"
+      },
+      {
+       "family": "route_pieces",
+       "stamp": "the cycle written in the file"
+      }
+     ]
+    }
+   ]
+  },
+  "tools/aero_cycles.py": {
+   "when": "lib",
+   "reads": [
+    "sia_root",
+    "local_sources"
+   ],
+   "writes": []
+  },
+  "tools/aip_capture.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "local_upload"
+   ],
+   "selfReads": [
+    {
+     "family": "local_upload",
+     "stamp": "a file is named by its sha256"
+    }
+   ]
+  },
+  "tools/aip/ead_run.py": {
+   "when": "build",
+   "reads": [
+    "local_ead"
+   ],
+   "gates": [
+    {
+     "family": "sia_zones",
+     "why": "the names of the sets in force say whether an attempt is made for this cycle, never what the EAD gives"
+    }
+   ],
+   "writes": [
+    "local_ead"
+   ],
+   "selfReads": [
+    {
+     "family": "local_ead",
+     "stamp": "{cycle, day, code} of each source"
+    }
+   ]
+  },
+  "tools/aip/ead_take.py": {
+   "when": "build",
+   "reads": [
+    "local_upload",
+    "local_ead"
+   ],
+   "writes": [
+    "local_upload",
+    "local_ead"
+   ],
+   "selfReads": [
+    {
+     "family": "local_upload",
+     "stamp": "a file is named by its sha256"
+    },
+    {
+     "family": "local_ead",
+     "stamp": "{cycle, day, code} of each source"
+    }
+   ]
+  },
+  "tools/aip/package_fetch.py": {
+   "when": "build",
+   "reads": [
+    "sia_zones"
+   ],
+   "writes": []
+  },
+  "tools/aip/site_collection.py": {
+   "when": "build",
+   "reads": [
+    "sia_zones"
+   ],
+   "writes": []
+  },
+  "tools/aip/progress.py": {
+   "when": "lib",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "sia_raw"
+   ],
+   "why": "a tuple of dataset family names (sia, aixm5): no path"
+  },
+  "tools/base_upload.py": {
+   "when": "build",
+   "parts": [
+    {
+     "name": "receive",
+     "reads": [
+      "local_upload",
+      "local_collections"
+     ],
+     "writes": [
+      "local_upload",
+      "local_collections"
+     ],
+     "gates": [
+      {
+       "family": "sia_base",
+       "why": "known_missing: the routes that the base holds are WORDED in the answer of the assembly, never read into the set that it writes"
+      }
+     ],
+     "selfReads": [
+      {
+       "family": "local_upload",
+       "stamp": "a file is named by its sha256"
+      },
+      {
+       "family": "local_collections",
+       "stamp": "a piece is named by its sha256"
+      }
+     ]
+    },
+    {
+     "name": "assemble",
+     "reads": [
+      "local_upload",
+      "local_collections",
+      "sia_zones"
+     ],
+     "writes": [
+      "sia_zones"
+     ],
+     "selfReads": [
+      {
+       "family": "sia_zones",
+       "stamp": "the collection index of the set (route names, verified)",
+       "debt": "SOG-0866"
+      }
+     ]
+    }
+   ]
+  },
+  "tools/regen/base_collect.py": {
+   "when": "build",
+   "reads": [
+    "local_collections",
+    "sia_zones"
+   ],
+   "writes": [
+    "sia_zones"
+   ],
+   "selfReads": [
+    {
+     "family": "sia_zones",
+     "stamp": "the collection index of the set",
+     "debt": "SOG-0866"
+    }
+   ]
+  },
+  "tools/regen/base_sources.py": {
+   "when": "build",
+   "reads": [
+    "sia_raw",
+    "sia_root",
+    "local_sources",
+    "local_eaip",
+    "local_upload"
+   ],
+   "gates": [
+    {
+     "family": "sia_base",
+     "why": "_pieces_only: the verdict of base/status on the built zone decides WHICH sources are taken again, never what a taken file holds"
+    },
+    {
+     "family": "sia_zones",
+     "why": "the names of the sets in force decide whether a source is taken again"
+    }
+   ],
+   "writes": [
+    "sia_raw",
+    "local_sources",
+    "sia_zones"
+   ],
+   "selfReads": [
+    {
+     "family": "sia_raw",
+     "stamp": "a source is moved by name to local/sources/sia/<cycle>/ (move-sources) and the manifest of the moved sources"
+    },
+    {
+     "family": "local_sources",
+     "stamp": "_manifest.json of the moved sources"
+    }
+   ]
+  },
+  "tools/regen/base_package.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "gates": [
+    {
+     "family": "sia_zones",
+     "why": "the names of the sets in force decide whether the package is taken again"
+    }
+   ],
+   "writes": [
+    "sia_zones"
+   ]
+  },
+  "tools/regen/base_ead.py": {
+   "when": "build",
+   "reads": [
+    "local_ead"
+   ],
+   "gates": [
+    {
+     "family": "sia_zones",
+     "why": "the names of the sets in force decide whether an attempt is made"
+    }
+   ],
+   "writes": [
+    "sia_zones",
+    "local_ead"
+   ],
+   "selfReads": [
+    {
+     "family": "local_ead",
+     "stamp": "{cycle, day, code} of each source"
+    }
+   ]
+  },
+  "tools/eaip_fr_package.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "local_eaip",
+    "local_vac"
+   ]
+  },
+  "tools/faa_nasr.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "sia_raw"
+   ]
+  },
+  "tools/upload_cleanup.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "gates": [
+    {
+     "family": "sia_raw",
+     "why": "the cycle of the installed FAA geojson says which deposits are obsolete and may be removed; it never decides what a file holds"
+    }
+   ],
+   "writes": [
+    "local_upload"
+   ],
+   "selfReads": [
+    {
+     "family": "local_upload",
+     "stamp": "a file is named by its sha256"
+    }
+   ]
+  },
+  "tools/proc_serial_read.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": []
+  },
+  "tools/data_inventory.py": {
+   "when": "screen",
+   "reads": [
+    "sia_root",
+    "aircraft"
+   ],
+   "writes": []
+  },
+  "tools/data_sync.py": {
+   "kind": "transport",
+   "when": "build",
+   "why": "moves the files between the workstation and the data repository (git) without reading what they hold",
+   "reads": [
+    "sia_root"
+   ],
+   "writes": [
+    "sia_root"
+   ]
+  },
+  "tools/zone_publish.py": {
+   "kind": "transport",
+   "when": "build",
+   "why": "plans the publication of the base (git state) without reading what the files hold",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": []
+  },
+  "tools/migrate_v3.py": {
+   "kind": "transport",
+   "when": "build",
+   "why": "maps the paths of the V2 data tree to the V3 one",
+   "reads": [
+    "sia_root",
+    "aircraft"
+   ],
+   "writes": []
+  },
+  "tools/launch.py": {
+   "kind": "transport",
+   "when": "serve",
+   "why": "serves the files, copies AircraftDB to the data repository, commits sia/vfr; it interprets none of them",
+   "reads": [
+    "aircraft",
+    "local_upload",
+    "sia_root",
+    "chart_review"
+   ],
+   "writes": [
+    "aircraft",
+    "vfr"
+   ]
+  },
+  "tools/regen_jobs.py": {
+   "kind": "transport",
+   "when": "serve",
+   "why": "the list of the outputs that a job may commit",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "sia_base",
+    "proc",
+    "vfr",
+    "aircraft",
+    "sia_raw",
+    "route",
+    "sia_root",
+    "local_sources"
+   ]
+  },
+  "tools/regen/aircraft.py": {
+   "when": "build",
+   "reads": [
+    "aircraft"
+   ],
+   "writes": [
+    "aircraft"
+   ],
+   "selfReads": [
+    {
+     "family": "aircraft",
+     "stamp": "the sha256 of each output, compared with the data repository"
+    }
+   ]
+  },
+  "tools/regen/base.py": {
+   "when": "build",
+   "reads": [
+    "sia_root",
+    "sia_zones",
+    "sia_raw",
+    "sia_base"
+   ],
+   "writes": [
+    "sia_base"
+   ],
+   "selfReads": [
+    {
+     "family": "sia_base",
+     "stamp": "local/build/<zone>.json: sha256 of the inputs and parserVersion; meta.json of the previous cycle; the index merged by zone"
+    }
+   ]
+  },
+  "tools/regen/base_state.py": {
+   "when": "screen",
+   "reads": [
+    "sia_zones",
+    "sia_raw",
+    "sia_root",
+    "sia_base"
+   ],
+   "writes": [
+    "sia_base"
+   ],
+   "selfReads": [
+    {
+     "family": "sia_base",
+     "stamp": "local/build/<zone>.json: sha256 of the inputs and parserVersion; meta.json parserVersion"
+    }
+   ],
+   "named": []
+  },
+  "tools/regen/base_cycle.py": {
+   "when": "screen",
+   "reads": [
+    "proc",
+    "vfr",
+    "sia_zones",
+    "sia_root",
+    "aircraft"
+   ],
+   "writes": []
+  },
+  "tools/regen/coverage.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "proc",
+    "ground"
+   ],
+   "writes": []
+  },
+  "tools/scope_table.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "proc",
+    "ground",
+    "vfr"
+   ],
+   "writes": []
+  },
+  "tools/regen/xplane.py": {
+   "when": "build",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": []
+  },
+  "tools/build_aero_packs.py": {
+   "when": "build",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": [],
+   "why": "writes frame/aerodb/packs.json, a file of the code tree, not a family of the base"
+  },
+  "tools/regen/proc.py": {
+   "when": "build",
+   "parts": [
+    {
+     "name": "download",
+     "reads": [
+      "local_upload"
+     ],
+     "gates": [
+      {
+       "family": "proc",
+       "why": "_built_current: an index of the cycle says « up to date » and nothing is asked; it never decides what a file holds"
+      }
+     ],
+     "writes": [
+      "local_eaip",
+      "local_cifp",
+      "local_ead"
+     ]
+    },
+    {
+     "name": "build",
+     "reads": [
+      "sia_base",
+      "local_eaip",
+      "local_cifp",
+      "local_ead",
+      "local_upload",
+      "proc"
+     ],
+     "writes": [
+      "proc"
+     ],
+     "selfReads": [
+      {
+       "family": "proc",
+       "stamp": "none: cycle, updated_at and source.cycle only; the index is merged and the build is skipped when an index exists for the cycle",
+       "debt": "SOG-0864"
+      }
+     ]
+    }
+   ]
+  },
+  "tools/regen/dfsproc.py": {
+   "when": "build",
+   "reads": [
+    "sia_zones",
+    "proc"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "selfReads": [
+    {
+     "family": "proc",
+     "stamp": "none: the file is kept when its source is not the DFS",
+     "debt": "SOG-0864"
+    }
+   ]
+  },
+  "tools/dfs_proc.py": {
+   "when": "build",
+   "reads": [
+    "sia_zones",
+    "proc"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "selfReads": [
+    {
+     "family": "proc",
+     "stamp": "none: the file is kept when its source is not the DFS",
+     "debt": "SOG-0864"
+    }
+   ]
+  },
+  "tools/proc_sia.py": {
+   "when": "build",
+   "reads": [
+    "sia_base",
+    "local_eaip"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "selfReads": []
+  },
+  "tools/proc_manual.py": {
+   "when": "build",
+   "reads": [
+    "proc"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "selfReads": [
+    {
+     "family": "proc",
+     "stamp": "none: merged with the previous file by rank of status",
+     "debt": "SOG-0866"
+    }
+   ]
+  },
+  "tools/proc_cifp.py": {
+   "when": "build",
+   "reads": [
+    "local_cifp",
+    "proc"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "selfReads": [
+    {
+     "family": "proc",
+     "stamp": "none: the file is kept when its source is not the CIFP",
+     "debt": "SOG-0864"
+    }
+   ]
+  },
+  "tools/proc_ead.py": {
+   "when": "build",
+   "reads": [
+    "local_ead"
+   ],
+   "writes": [
+    "proc"
+   ],
+   "why": "installs through proc_manual"
+  },
+  "tools/regen/lnm.py": {
+   "when": "screen",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "proc"
+   ],
+   "why": "the name of the verb (proc, lnm): no path"
+  },
+  "tools/regen/ground.py": {
+   "when": "build",
+   "reads": [
+    "ground"
+   ],
+   "writes": [
+    "ground"
+   ],
+   "selfReads": [
+    {
+     "family": "ground",
+     "stamp": "the index read and written back"
+    }
+   ]
+  },
+  "tools/vfr_import.py": {
+   "when": "build",
+   "reads": [
+    "sia_base",
+    "vfr",
+    "local_vac"
+   ],
+   "writes": [
+    "vfr"
+   ],
+   "selfReads": [
+    {
+     "family": "vfr",
+     "stamp": "the index and the files of the previous run, source.cycle",
+     "debt": "SOG-0863"
+    }
+   ]
+  },
+  "tools/vfr_circuits.py": {
+   "when": "build",
+   "reads": [
+    "vfr",
+    "local_upload"
+   ],
+   "writes": []
+  },
+  "tools/regen/vfr.py": {
+   "when": "build",
+   "parts": [
+    {
+     "name": "fetch",
+     "reads": [
+      "local_vac",
+      "local_upload"
+     ],
+     "gates": [
+      {
+       "family": "sia_base",
+       "why": "base_icaos: the list of the aerodromes to fetch comes from aerodromes.json of the base (itself read from the SIA export); it decides WHICH PDFs are taken, never what one holds"
+      }
+     ],
+     "writes": [
+      "local_vac"
+     ],
+     "selfReads": [
+      {
+       "family": "local_vac",
+       "stamp": "a PDF is named by its aerodrome and its cycle (the folder of the cycle)"
+      }
+     ]
+    },
+    {
+     "name": "build",
+     "reads": [
+      "local_vac",
+      "vfr"
+     ],
+     "gates": [
+      {
+       "family": "sia_base",
+       "why": "base_icaos: which aerodromes are expected"
+      }
+     ],
+     "writes": [
+      "vfr"
+     ],
+     "selfReads": [
+      {
+       "family": "vfr",
+       "stamp": "source.cycle of the files, the state file",
+       "debt": "SOG-0863"
+      }
+     ]
+    }
+   ]
+  },
+  "tools/report-vfr/vfr_core.py": {
+   "when": "build",
+   "reads": [
+    "local_vac"
+   ],
+   "writes": [
+    "local_vac"
+   ],
+   "selfReads": [
+    {
+     "family": "local_vac",
+     "stamp": "the text cache is keyed by the sha256 of the PDF alone, with no reader stamp",
+     "debt": "the author: Q-0354"
+    }
+   ]
+  },
+  "tools/report-vfr/vac_parser.py": {
+   "when": "build",
+   "author": true,
+   "reads": [
+    "vfr",
+    "local_vac",
+    "chart_review"
+   ],
+   "writes": [
+    "chart_review"
+   ],
+   "selfReads": [
+    {
+     "family": "chart_review",
+     "stamp": "parserVersion, sha256 of the source, mode, circuitReading: the calibration can change without a new version",
+     "debt": "the author: Q-0354"
+    }
+   ]
+  },
+  "tools/aero_chart_local.py": {
+   "when": "build",
+   "reads": [
+    "local_eaip",
+    "local_vac",
+    "charts_manifest"
+   ],
+   "writes": [
+    "charts_manifest"
+   ],
+   "selfReads": [
+    {
+     "family": "charts_manifest",
+     "stamp": "the print of the readers (every file that a child loads) and the circuit reading that the child gave"
+    }
+   ]
+  },
+  "tools/aero_charts.py": {
+   "when": "build",
+   "reads": [
+    "charts",
+    "charts_manifest",
+    "chart_review",
+    "local_eaip",
+    "local_vac"
+   ],
+   "writes": [
+    "charts",
+    "charts_manifest"
+   ],
+   "selfReads": [
+    {
+     "family": "charts",
+     "stamp": "the builder and the schema of the previous file; a refused one is renamed",
+     "debt": "SOG-0866"
+    },
+    {
+     "family": "charts_manifest",
+     "stamp": "the print of the readers and the circuit reading"
+    }
+   ]
+  },
+  "tools/regen/base_charts.py": {
+   "when": "build",
+   "parts": [
+    {
+     "name": "take",
+     "reads": [
+      "local_upload"
+     ],
+     "writes": [
+      "local_eaip",
+      "local_vac"
+     ]
+    },
+    {
+     "name": "build",
+     "reads": [
+      "local_eaip",
+      "local_vac",
+      "charts",
+      "charts_manifest",
+      "chart_review"
+     ],
+     "writes": [
+      "charts",
+      "charts_manifest"
+     ],
+     "selfReads": [
+      {
+       "family": "charts_manifest",
+       "stamp": "the print of the readers and the circuit reading"
+      },
+      {
+       "family": "charts",
+       "stamp": "the builder and the schema of the previous file",
+       "debt": "SOG-0866"
+      }
+     ]
+    }
+   ]
+  },
+  "tools/regen/route.py": {
+   "when": "build",
+   "reads": [
+    "sia_base",
+    "sia_zones",
+    "proc",
+    "route_pieces",
+    "route"
+   ],
+   "writes": [
+    "route"
+   ],
+   "selfReads": [
+    {
+     "family": "route",
+     "stamp": "the fingerprint of the inputs in the index"
+    }
+   ]
+  },
+  "tools/fra_routes.py": {
+   "when": "build",
+   "reads": [
+    "sia_base",
+    "sia_zones",
+    "proc",
+    "route_pieces",
+    "route"
+   ],
+   "writes": [
+    "route"
+   ],
+   "selfReads": [
+    {
+     "family": "route",
+     "stamp": "the fingerprint of the inputs in the index"
+    }
+   ]
+  },
+  "tools/route_matrix.py": {
+   "when": "build",
+   "reads": [
+    "sia_base",
+    "sia_zones",
+    "route"
+   ],
+   "writes": [
+    "route"
+   ],
+   "selfReads": [
+    {
+     "family": "route",
+     "stamp": "the fingerprint of the inputs in the index"
+    }
+   ]
+  },
+  "tools/route_engine/engine.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "sia_zones",
+    "route_pieces"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/nat_layer.py": {
+   "when": "screen",
+   "reads": [
+    "sia_zones"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/nat_refresh.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "sia_zones"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/official.py": {
+   "when": "screen",
+   "reads": [
+    "sia_zones",
+    "sia_root"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/plan.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "sia_zones",
+    "proc"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/planning.py": {
+   "when": "screen",
+   "reads": [
+    "sia_root",
+    "aircraft"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/procedures.py": {
+   "when": "screen",
+   "reads": [
+    "proc"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/rad_geometry.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/space_compose.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": []
+  },
+  "tools/route_engine/space_dct.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "sia_root"
+   ],
+   "writes": []
+  },
+  "tools/defa_reference.py": {
+   "when": "lib",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "aircraft"
+   ],
+   "why": "puts AircraftDB/ on the import path (code), no data of the base is read"
+  },
+  "tools/aip/site_cache.py": {
+   "when": "build",
+   "reads": [
+    "local_sources"
+   ],
+   "writes": [
+    "local_sources"
+   ],
+   "selfReads": [
+    {
+     "family": "local_sources",
+     "stamp": "an entry is named by the sha256 of its URL, carries its own manifest and a maximum age; a cache of what the publishers gave, never an aviation database"
+    }
+   ]
+  },
+  "tools/route_engine/base_stamp.py": {
+   "when": "screen",
+   "reads": [
+    "sia_base",
+    "route_pieces"
+   ],
+   "writes": [],
+   "why": "stamps the answers of the engine with the zone, the cycle, the parser version and the print of the meta.json read, and the level table of France"
+  }
+ }
+}

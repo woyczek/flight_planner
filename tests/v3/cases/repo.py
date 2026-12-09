@@ -5044,3 +5044,63 @@ def i79(c):
     c.eq([libs((3, 10, 12)), libs((3, 12, 8)), libs((3, 14, 4)), libs((3, 15, 2))],
          [[2, True, False, False, False], [0, False, True, True, False], [0, False, True, False, True], [0, False, True, False, True]],
          'installer_bibliotheques: a 3.10 is refused; the PDF group from 3.11 on; the OCR group under 3.11 or 3.12 only, otherwise it is said and not offered', what='install_libs')
+
+
+@case('I80', 'Staged readers (SOG-0863): every tool that names a family of the base declares it in frame/aerodb/reads.json (reads, writes, gates, named); the graph « reads -> writes » has no cycle and goes up the stages; a self-reading has its stamp or its debt; no tool of the procedures, of the VFR points or of the base reads the charts — the limit: a path built by a variable or a loop is not seen', 'I', static=True,
+      rule='SOG-0862 audit, then the rules of the ergonomist (9 Dec 2026): (1) a reader declares what it reads and writes by closed families; (2) the graph has no cycle; (3) a reader reads a frozen state and stamps its result; (6) a static case goes red on an undeclared read or cycle. The scan (tests/v3/reads_scan.py) cuts the path expressions made of constant parts: a path built by a variable, by a loop or by a string it does not cut is NOT seen, the declarations are the judgement of the reader of the code')
+def i80(c):
+    import copy
+    import importlib
+    import json
+    if str(c.root / 'tests' / 'v3') not in sys.path:
+        sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    scan = importlib.import_module('reads_scan')
+    decl = json.loads((c.root / 'frame' / 'aerodb' / 'reads.json').read_text(encoding='utf-8'))
+    found = scan.scan(str(c.root), scan.FOLDERS)
+    exists = lambda p: (c.root / p).is_file()
+    c.ok(len(found) >= 40 and 'tools/regen/proc.py' in found and 'tools/aero_charts.py' in found, len(found), 'the scan finds the files that name a family of the base (40 or more, the procedures and the charts among them)', what='scan')
+    problems = scan.check(decl, found, exists)
+    c.eq(problems, [], 'the declarations agree with the tools: ' + '; '.join(problems[:6]), what='declarations')
+
+    # the guard goes red on each fault (proved on a copy of the declarations, so that a weakening of the check shows here)
+    def faults(mutate):
+        d = copy.deepcopy(decl)
+        mutate(d)
+        return scan.check(d, found, exists)
+    no_decl = faults(lambda d: d['tools'].pop('tools/regen/vfr.py'))
+    c.ok(any('tools/regen/vfr.py' in p and 'no declaration' in p for p in no_decl), no_decl[:2], '(a) a tool that names a family and is not declared is refused', what='undeclared tool')
+    no_fam = faults(lambda d: d['tools']['tools/scope_table.py'].update(reads=[f for f in d['tools']['tools/scope_table.py']['reads'] if f != 'vfr']))
+    c.ok(any('scope_table.py' in p and '`vfr`' in p and 'does not declare' in p for p in no_fam), no_fam[:2], '(a) a family that a declared tool names and does not declare is refused', what='undeclared family')
+    unknown = faults(lambda d: d['tools']['tools/scope_table.py']['reads'].append('invented'))
+    c.ok(any('`invented`' in p and 'closed list' in p for p in unknown), unknown[:2], '(a) a family outside the closed list is refused', what='closed list')
+
+    def cycle(d):      # proc -> vfr (a reader of the procedures that writes the VFR points) and vfr -> proc
+        d['tools']['tools/vfr_circuits.py'].update(reads=['proc'], writes=['vfr'])
+        d['tools']['tools/proc_cifp.py'].update(reads=['vfr'], writes=['proc'], selfReads=[])
+    cyc = faults(cycle)
+    c.ok(any('a cycle between the families' in p and 'proc' in p and 'vfr' in p for p in cyc), cyc[:3], '(b) a cycle in the declared graph is refused', what='cycle')
+    down = faults(lambda d: d['tools']['tools/regen/coverage.py'].update(reads=['charts'], writes=['sia_zones']))
+    c.ok(any('a reading that goes down' in p for p in down), down[:2], '(b) a reading that goes from a higher stage to a lower one is refused', what='stage')
+    bare = faults(lambda d: d['tools']['tools/regen/ground.py'].update(selfReads=[]))
+    c.ok(any('ground.py' in p and 'does not declare it with its stamp' in p for p in bare), bare[:2], '(b) a family that a tool reads to write itself, without stamp or debt, is refused', what='self-reading')
+    empty = faults(lambda d: d['tools']['tools/regen/ground.py']['selfReads'][0].update(stamp=''))
+    c.ok(any('neither a stamp nor a debt' in p for p in empty), empty[:2], '(b) a self-reading with an empty stamp and no debt is refused', what='stamp')
+    charts = faults(lambda d: d['tools']['tools/regen/proc.py']['parts'][1]['reads'].append('charts_manifest'))
+    c.ok(any('regen/proc.py' in p and 'never reads the charts' in p for p in charts), charts[:2], '(c) a tool of the procedures that reads the manifest of the charts is refused', what='charts')
+    gate = faults(lambda d: d['tools']['tools/regen/vfr.py']['parts'][1]['gates'].append({'family': 'chart_review', 'why': 'the review'}))
+    c.ok(any('regen/vfr.py' in p and 'never reads the charts' in p for p in gate), gate[:2], '(c) a gate on the charts does not let the VFR points through either', what='charts gate')
+    base_charts = faults(lambda d: d['tools']['tools/base_upload.py']['parts'][0]['reads'].append('charts'))
+    c.ok(any('base_upload.py' in p and 'never reads the charts' in p for p in base_charts), base_charts[:2], '(c) a tool of the base that reads the charts is refused', what='base charts')
+    c.ok('tools/regen/base_charts.py' in decl['tools'] and not any('base_charts.py' in p for p in problems), None, 'the verb base/charts itself reads the charts: it is the only one of the base to do so', what='exception')
+
+    # the reading of the charts by the procedures, by a literal in the code: the scan sees it
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / 'tools'
+        folder.mkdir()
+        (folder / 'proc_probe.py').write_text("import os\n\ndef read(data):\n    return os.path.join(data, 'local', 'charts', 'pages.json'), open(os.path.join(data, 'local', 'local-sources.json'))\n", encoding='utf-8')
+        probe = scan.scan(tmp, ['tools'])
+        c.eq(probe, {'tools/proc_probe.py': {'charts': 1, 'charts_manifest': 1, 'local_other': 1}}, 'a literal path under local/charts is found by the scan', what='scan probe')
+        d = copy.deepcopy(decl)
+        d['tools']['tools/proc_probe.py'] = {'when': 'build', 'reads': ['local_upload'], 'writes': ['proc']}
+        said = scan.check(d, probe, lambda p: True)
+        c.ok(any('proc_probe.py' in p and 'never reads the charts' in p for p in said) and any('proc_probe.py' in p and '`charts`' in p for p in said), said[:3], '(c) the procedures that open local/charts in the code are refused even if the declaration does not say so', what='probe')
