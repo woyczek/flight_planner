@@ -905,7 +905,7 @@
    "selfReads": [
     {
      "family": "charts_manifest",
-     "stamp": "the print of the readers (the name and the bytes of twelve files) and the circuitReading that the child returned (0 when none), each read checked against its pages"
+     "stamp": "the print of the readers (the name and the bytes of fourteen files) and the circuitReading that the child returned (0 when none), each read checked against its pages"
     }
    ]
   },
