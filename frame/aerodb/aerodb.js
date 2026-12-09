@@ -535,8 +535,7 @@
       asked = false, // la base a été demandée au moins une fois
       emptyAt = 0, // quand une liste vide a été reçue (0 : en cours, ou non vide) : redemandée passé EMPTY_RETRY
       listedP = null, // promesse de { zones: { zone: { cycles, split: Set, whole: Set, prefixes } }, source }
-      pubC =
-      null, // SOG-0874 : { key: la liste des zones d'où elle vient, p: promesse de publication() } ; jetée dès que ce qu'elle lit change
+      pubC = null, // SOG-0874 : { key, p } la publication() partagée
       majorP = null, // grandes villes du monde (format découpé)
       worldP = null, // villes du monde entier (ancien format)
       aircraftP = null;
@@ -2884,9 +2883,7 @@
        *  at, count } | null, aircraft: { at, types, files } | null }. at / by : builtAt / builtBy du meta.json écrit par les
        *  constructeurs ; avant eux, at = updated_at du meta.json et by = null. Rien n'est gardé en mémoire de zone. */
       async publication() {
-        // SOG-0874 : le cadre la demande plusieurs fois à l'ouverture d'une page (chartsUrl ×2, le bloc d'état ×2) et chaque appel relisait les mêmes fichiers ;
-        // une réponse par liste de zones, partagée (même en cours de calcul), copiée à chaque appel ; jetée par ce qui la change (watch de la base, des procédures,
-        // de route/, de sia/vfr/ et d'AircraftDB/, refresh) ; jamais gardée si une lecture a manqué la borne (un « absent » provisoire)
+        // SOG-0874 : une réponse par liste de zones, partagée, copiée à chaque appel, jetée par ce qui la change (watchers, refresh), jamais gardée si une lecture a manqué sa borne (SPEC § 5)
         const key = published();
         if (pubC?.key !== key) {
           const late0 = lateN,
@@ -2912,6 +2909,8 @@
         }
         return structuredClone(await pubC.p);
       },
+      /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, lues au poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
+      scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o)),
       /** Les contours des zones (shared/carto/aero_zones_geo.js, chargé une fois à la première demande) : { <zone>: { name:
        *  [fr, en, de, es], rings: [[[lon, lat], …]], box: [w, s, e, n] } }, gelés ; la carte des zones du module Données,
        *  bientôt le fond uni de la Carte (frame/aerodb/INTEGRATION.md). */
@@ -3709,7 +3708,7 @@
         changed: out
       });
     });
-    // SOG-0874 : ce que publication() lit hors de la base et des procédures (le RAD et les points FRA, la compilation VFR) : un changement jette sa réponse gardée
+    // SOG-0874 : ce que publication() lit hors de la base et des procédures
     for (const prefix of ['route/', 'sia/vfr/'])
       reader.watch?.(prefix, () => {
         pubC = null;
@@ -3900,7 +3899,7 @@
       });
     });
     reader.watch?.('AircraftDB/', async paths => {
-      pubC = null; // la liste des fichiers et la date de la base, lues par publication(), ont peut-être changé
+      pubC = null;
       let hit = false;
       for (const p of paths || [])
         if (await changedRev(p)) {

@@ -29720,3 +29720,133 @@ def k1599(c):
     c.eq(r['route'], ['2026-10-29', '2026-11-26'], 'and sees the new file', what='route')
     c.ok(r['refresh'], '', 'refresh() drops it too')
     c.eq(r['late'][1], 1, 'a read that missed its bound is not kept: the next call reads again and finds the file', what='late')
+
+
+_SCOOP_PAGES = [
+    ['Ordre d’opérations national feux de forêt et d’espaces naturels 2024 ', 'Un renvoi au point N 45° de l’annexe : une ligne qui ressemble à une ligne sans en être une', ''],
+    ['Ordre d’opérations national feux de forêt et d’espaces naturels 2024 ', 'Zone  Département Nom Lattitude Longitude ',
+     'OUEST 22-Côte d’Armor LAC DE TEST N 47°30’ W 002°15’ ',
+     "OUEST 35 - Ille et Vilaine ETANG DEUX  N 48°00'   W 001°30' ",
+     'EST 51 - Haute Marne LAC TROIS N 48°10’ E 004°30’ ',
+     "EST 52 - Haute Marne LAC QUATRE – INDISPONIBLE  N 48°20'   E 005°00' ",
+     'SUD-EST 73 – Savoie LAC CINQ (à tester) N 45°30’ E 006°00’ '],
+    ['Ordre d’opérations national : Annexes ', 'Zone Département Nom Latitude Longitude ',
+     "SUD 2A - Corse du Sud BAIE SIX  N 41°50'   E 008°50'' ",
+     "SUD 83 - Var ANSE SEPT (autre mention)  N 43°00'   E 006°00' ",
+     "SUD 83 - Var ANSE HUIT  N 43°10'   E 006°10 ",
+     "SUD 83 - Var ANSE HUIT  N 43°10'   E 006°10' ",
+     "SUD 83 - Var ANSE NEUF  N 43°75'   E 006°00' ",
+     "NORD 59 - Nord LAC DIX  N 50°00'   E 003°00' ",
+     "MARS 59 - Nord LAC ONZE  N 50°00'   E 003°00' ",
+     "EST 99 - Inconnu LAC DOUZE  N 48°00'   E 004°00' ",
+     "SUD 83 - Var <B>BAIE TREIZE  S 12°00'   W 060°00' "],
+    ['14 Modèle fiche de rame ', 'Un modèle de fiche', ''],
+    ["EST 52 - Haute Marne LAC APRES  N 48°20'   E 005°00' "],      # after the annex: never read
+]
+
+
+@case('K1600', "SOG-0849 lot 1: scoop/import reads the text of the national order (ONO FDF) the pilot deposited: the annex is found by the header of its table (the typo « Lattitude » too), never by a page number, and stops at the first page without a row; "
+      "the closed fields, the department from OUR table (a wrong code is ruled by the name written, counted), the marks (INDISPONIBLE: not drawn, counted; « à tester »: drawn and marked; any other: not drawn, counted), the bounds, the duplicate; "
+      "plan then take into data/local/scoop/ono.json ONLY (never committed); scoop/zones reads it back", 'K', static=True,
+      rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Lot 1, AeroDB : le lecteur de l\'ONO. Le pilote dépose le fichier dans Données. Seul le texte est lu, par pypdf, dans un enfant isolé et borné. L\'annexe est trouvée par son titre, jamais par un numéro de page. '
+           'Les champs sont en liste blanche. Bornes. Le résultat reste AU POSTE (data/local) et n\'est pas publié. Les cas tournent sur un fichier fabriqué : AUCUNE des positions réelles. » Fabricated pages only (invented names and round positions).')
+def k1600(c):
+    import datetime
+    import json
+    import os
+    import tempfile
+    RJ = _regen()
+    from regen import scoop as S
+    fn, check = RJ.REGISTRY[('scoop', 'import')]
+    zones = RJ.REGISTRY[('scoop', 'zones')][0]
+    c.eq((check({}), check({'dry': False, 'file': {'name': 'ONO.pdf', 'size': 5}}) is not None, check({'path': '/x'}), check({'file': {'name': '../ONO.pdf', 'size': 1}}), check({'dry': 'no'})),
+         ({'dry': True}, True, None, None, None), 'the closed request: dry by default, the file shown (name, size), nothing else, never a path', what='check')
+    c.ok(('scoop', 'zones') in RJ.READ_ONLY and ('scoop', 'zones') in RJ.PARALLEL and ('scoop', 'import') not in RJ.READ_ONLY and ('scoop', 'import') not in RJ.PARALLEL, '', 'scoop/zones is a parallel read; scoop/import writes: neither')
+    got = S.parse([chr(10).join(p) for p in _SCOOP_PAGES])
+    c.eq((got['read'], len(got['sites']), got['unavailable'], got['other'], got['unreadable'], got['invalid'], got['unsplit'], got['duplicate'], got['conflict'], got['edition']),
+         (13, 9, 1, 1, 1, 1, 1, 1, 1, 2024),
+         'thirteen rows read, nine drawn; INDISPONIBLE and the other mark counted apart; the unknown zone counted as unreadable; the minutes 75 out; one duplicate; one department out of the table; one code wrong for its name; the year of the headers', what='counts')
+    c.eq([(x['zone'], x['dept'], x['name']) for x in got['sites']],
+         [('NORD', '59', 'LAC DIX'), ('OUEST', '22', 'LAC DE TEST'), ('OUEST', '35', 'ETANG DEUX'), ('EST', '52', 'LAC TROIS'), ('EST', '99', 'Inconnu LAC DOUZE'), ('SUD-EST', '73', 'LAC CINQ'),
+          ('SUD', '2A', 'BAIE SIX'), ('SUD', '83', 'ANSE HUIT'), ('SUD', '83', 'BBAIE TREIZE')], 'sorted by zone (the order of the list), department, name; no « < » nor « > » left in a name', what='order')
+    sites = {x['name']: (x['zone'], x['dept'], x['deptName'], x['toTest'], x['lat'], x['lon']) for x in got['sites']}
+    c.eq(sites['LAC DE TEST'], ('OUEST', '22', "Côtes-d'Armor", False, 47.5, -2.25), 'the spelling « Côte d’Armor » is the department 22 of our table, the position is read to the minute, west is negative', what='22')
+    c.eq(sites['LAC TROIS'][:3], ('EST', '52', 'Haute-Marne'), 'under the code 51 the list writes « Haute Marne »: the name rules, and the row is counted as a conflict', what='conflict')
+    c.eq((sites['LAC CINQ'][3], sites['ANSE HUIT'][:3], sites['BAIE SIX'][:3], sites['Inconnu LAC DOUZE'][:3], sites['BBAIE TREIZE'][4:]),
+         (True, ('SUD', '83', 'Var'), ('SUD', '2A', 'Corse-du-Sud'), ('EST', '99', ''), (-12.0, -60.0)),
+         'the mark « à tester » is kept; a missing closing quote is read; 2A; a department out of the table keeps its number, no name, and its written name stays in front of the name of the site; the south is negative', what='forms')
+    c.ok(not any(n in sites for n in ('LAC APRES', 'LAC QUATRE', 'ANSE SEPT', 'ANSE NEUF', 'LAC ONZE')), json.dumps(sorted(sites)),
+         'nothing drawn after the annex, of an unavailable site, of another mark, of a position out of bounds, of an unknown zone')
+    for bad, why in (([['rien']], 'no-annex'), ([['Zone Département Nom Latitude Longitude'] + ["EST 52 - Haute Marne X%d  N 48°00'   E 005°00'" % i for i in range(401)]], 'too-many')):
+        try:
+            S.parse(['\n'.join(p) for p in bad])
+            r = None
+        except S.Refused as e:
+            r = e.reason
+        c.eq(r, why, f'the refusal « {why} »', what=why)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        up = os.path.join(data, 'local', 'upload')
+        os.makedirs(up)
+        ctx = {'data': data, 'today': datetime.date(2026, 12, 9)}
+        run = lambda **a: fn(RJ.Job('scoop', 'import', {}, author='TST'), check(a), ctx)
+        c.eq(run()['reason'], 'no-file', 'nothing deposited: said', what='no file')
+        open(os.path.join(up, 'ONO test.pdf'), 'wb').write(_pdf_of_pages(_SCOOP_PAGES))
+        open(os.path.join(up, 'other.pdf'), 'wb').write(b'%PDF-1.4 not an order')
+        r = run()
+        if not r['ok'] and r.get('reason') == 'pdf':
+            c.skip('the reader of PDF (pypdf, in its isolated child) is not available on this workstation: the end of the case (plan, take, read back) is not run')
+            return
+        c.eq((r['ok'], r['dry'], r['read'], r['sites'], r['unavailable'], r['other'], r['edition'], r['written'], r['file']['name'], os.path.exists(os.path.join(data, 'local', 'scoop'))),
+             (True, True, 13, 9, 1, 1, 2024, False, 'ONO test.pdf', False), 'the plan of the deposited PDF, read through the isolated child: the same counts; nothing written', what='plan')
+        c.eq((run(dry=False)['reason'], run(dry=False, file={'name': 'ONO test.pdf', 'size': 1})['reason']), ('not-shown', 'changed'), 'a take without the plan, or of another file: refused', what='take guard')
+        r2 = run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size']})
+        doc = json.load(open(os.path.join(data, 'local', 'scoop', 'ono.json'), encoding='utf-8'))
+        c.eq((r2['ok'], r2['written'], doc['schema'], doc['version'], doc['edition'], doc['readAt'], doc['read'], len(doc['sites']), doc['file']['sha256'] == r['file']['sha256']),
+             (True, True, 'scoop-ono', 1, 2024, '2026-12-09', 13, 9, True), 'the take writes the file of the workstation', what='take')
+        c.eq(sorted(doc['sites'][0]), ['dept', 'deptName', 'lat', 'lon', 'name', 'toTest', 'zone'], 'the white list of the fields of a site, and nothing else (no file name, no page, no text of the line)', what='white list')
+        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, '.git'))), (['local'], False), 'nothing is written outside data/local/ (never committed, never published)', what='nowhere else')
+        z = zones(None, {}, ctx)
+        c.eq((z['ok'], z['present'], len(z['doc']['sites'])), (True, True, 9), 'scoop/zones gives the file back', what='zones')
+        os.remove(os.path.join(data, 'local', 'scoop', 'ono.json'))
+        open(os.path.join(data, 'local', 'scoop', 'ono.json'), 'w').write('{broken')
+        c.eq(zones(None, {}, ctx), {'ok': True, 'present': True, 'invalid': True}, 'a damaged file is said invalid', what='invalid')
+
+
+@case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order read AT THE WORKSTATION through the launcher's read-only job scoop/zones and cleaned again (the file is not trusted): known fields only, the zone from the closed list, bounded position, "
+      "texts without control characters nor < >, at most 400 sites, the rejected counted; no launcher, no file, a damaged or too big file say so; the answer is kept until a fresh read is asked", 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Les champs sont en liste blanche. Bornes sur le nombre de lignes, les latitudes, les longitudes et la longueur des noms. Le résultat reste AU POSTE (data/local) et n\'est pas publié. » Invented sites only.')
+def k1601(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const site = (o = {}) => ({ zone: 'EST', dept: '52', deptName: 'Haute-Marne', name: 'LAC TEST', lat: 48.5, lon: 5.25, toTest: false, ...o });
+      const doc = (sites, o = {}) => ({ schema: 'scoop-ono', version: 1, edition: 2024, readAt: '2026-12-09', read: 5, unavailable: 1, other: 0, unreadable: 0, invalid: 0, unsplit: 0, duplicate: 0, conflict: 0, sites, ...o });
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} };
+      const mk = (answer, info = { lan: false }) => { const calls = []; return { calls, db: AeroDB.create({ reader, lnmperf: false, launcher: { info: () => info, job: async (route, body) => { calls.push([route, body]); return { result: answer } } } }) }; };
+      const out = {};
+      let m = mk({ ok: true, present: true, doc: doc([site(), site({ name: 'LAC DEUX', toTest: true, extra: 'x', zone: 'SUD-EST' }), site({ zone: 'MARS' }), site({ name: '' }), site({ lat: 99 }), site({ lon: 'x' }),
+        site({ name: '<b>Lac</b>\\u0007 tr\\u00e8s  propre', dept: '2A', toTest: 'oui' })]) });
+      const a = await m.db.scoopZones();
+      out.ok = [a.ok, a.edition, a.readAt, a.counts.read, a.counts.unavailable, a.rejected, a.sites.length, a.source.short];
+      out.sites = a.sites.map(s => [s.zone, s.dept, s.name, s.toTest, Object.keys(s).sort().join()]);
+      out.frozen = [Object.isFrozen(a), Object.isFrozen(a.sites), Object.isFrozen(a.sites[0])];
+      await m.db.scoopZones(); out.keptCalls = m.calls.length;
+      await m.db.scoopZones({ fresh: true }); out.freshCalls = m.calls.length; out.route = m.calls[0];
+      out.many = (await mk({ ok: true, present: true, doc: doc(Array.from({ length: 450 }, (_, i) => site({ name: 'LAC ' + i }))) }).db.scoopZones()).rejected;
+      out.absent = await mk({ ok: true, present: false }).db.scoopZones();
+      out.big = await mk({ ok: true, present: true, tooLarge: true }).db.scoopZones();
+      out.damaged = await mk({ ok: true, present: true, invalid: true }).db.scoopZones();
+      out.alien = await mk({ ok: true, present: true, doc: { schema: 'pelicandromes', version: 1, sites: [] } }).db.scoopZones();
+      out.lan = await mk({ ok: true, present: false }, { lan: true }).db.scoopZones();
+      out.none = await AeroDB.create({ reader, lnmperf: false }).scoopZones();
+      out.failed = await mk(null).db.scoopZones();
+      return out;
+    }""")
+    c.eq(r['ok'], [True, 2024, '2026-12-09', 5, 1, 4, 3, 'ONO FDF'], 'cleaned: the year, the day, the counts of the file, the rejected (a zone out of the list, no name, a latitude out of bounds, a longitude that is not a number) apart, three sites kept, the source fixed here', what='answer')
+    c.eq([s[:4] for s in r['sites']], [['EST', '52', 'LAC TEST', False], ['SUD-EST', '52', 'LAC DEUX', True], ['EST', '2A', 'b Lac /b très propre', False]], 'the zone from the closed list, « toTest » only when it is true (never « oui »), a name without « < » « > » and control characters, white space folded', what='sites')
+    c.ok(all(s[4] == 'dept,deptName,lat,lon,name,toTest,zone' for s in r['sites']), '', 'known fields only: a key the file adds (« extra ») is not kept')
+    c.eq((r['frozen'], r['keptCalls'], r['freshCalls'], r['route']), ([True, True, True], 1, 2, ['regen/job', {'set': 'scoop', 'verb': 'zones', 'args': {}}]), 'the answer is frozen and kept (one read for two questions) until a fresh read is asked; the job is the read-only one of the launcher', what='kept')
+    c.eq(r['many'], 50, 'at most 400 sites are kept; the 50 over are counted as rejected', what='many')
+    c.eq((r['absent'], r['big'], r['damaged'], r['alien'], r['lan'], r['none'], r['failed']),
+         ({'ok': False, 'reason': 'absent'}, {'ok': False, 'reason': 'too-large'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}),
+         'no file, a file too big, a damaged file, another schema, a paired device (lan), no launcher, a failed job: each says why, none throws', what='refusals')
