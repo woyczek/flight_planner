@@ -14,6 +14,7 @@ Les axes finaux ILS/LOC peuvent aussi être construits des positions DATA et AD 
 Les autres morceaux (V3 § 10.29 (b)) : proc_pdf (lecture des PDF), proc_layouts (les dispositions étrangères), proc_records (lignes → fiches), proc_geometry (le contrôle).
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -1062,7 +1063,7 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
         if fam['missing']:
             warnings.append(f'{fam["family"]}: numérotation discontinue, page(s) {", ".join(fam["missing"])} absente(s) de la liste de l\'AIP ({fam["listed"]} page(s) citée(s) : {", ".join(fam["numbers"])}) : une procédure peut manquer')
     unplaced = sorted({q['id'] for p in procs for q in p['points'] if q.get('id') and q.get('lat') is None})
-    reader = {**READER, 'base': {'cycle': getattr(resolve, 'cycle', None), 'points': getattr(resolve, 'points', 0)} if resolve else None, 'unplaced': len(unplaced)}
+    reader = {**READER, 'base': {'cycle': getattr(resolve, 'cycle', None), 'points': getattr(resolve, 'points', 0), 'sig': getattr(resolve, 'sig', None)} if resolve else None, 'unplaced': len(unplaced)}
     if unplaced and not resolve:
         warnings.append(f'Base du cycle {cycle} absente : {len(unplaced)} point(s) en route non placé(s). Construisez la base, puis les procédures.')      # SOG-0864 : la même entrée absente donne une autre sortie, elle le DIT
     doc = {'schema': 1, 'icao': icao, 'cycle': cycle, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'reader': reader,
@@ -1339,7 +1340,8 @@ def index_of(files_by_icao, cycle):
         n = {'SID': 0, 'STAR': 0, 'APP': 0}
         for p in doc['procedures']:
             n[p['kind']] += 1
-        ad[icao] = {**n, 'status': 'check', 'reader': (doc.get('reader') or {}).get('version'), 'base': ((doc.get('reader') or {}).get('base') or {}).get('cycle')}
+        ad[icao] = {**n, 'status': 'check', 'reader': (doc.get('reader') or {}).get('version'), 'base': ((doc.get('reader') or {}).get('base') or {}).get('cycle'),
+                  'baseSig': ((doc.get('reader') or {}).get('base') or {}).get('sig')}
     return {'schema': 1, 'cycle': cycle, 'aerodromes': ad}
 
 
@@ -1405,6 +1407,12 @@ class Resolver:
 
     def __init__(self, pos, cycle):
         self.pos, self.cycle, self.points = pos, cycle, len(pos)
+        # SOG-0862 (fragility 7): the print of the CONTENT that the procedures read — the position of each point and navaid, nothing else (an airway, an airspace or a date changed in the
+        # base moves nothing here; the same positions rebuilt give the same print). 16 hex signs of a SHA-256 over the sorted (identifier, latitude, longitude).
+        h = hashlib.sha256()
+        for k in sorted(pos):
+            h.update(('%s|%r|%r;' % (k, pos[k][0], pos[k][1])).encode('utf-8', 'replace'))
+        self.sig = h.hexdigest()[:16]
 
     def __call__(self, ident):
         return self.pos.get(ident)
