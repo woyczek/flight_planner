@@ -930,17 +930,19 @@ export const TX = {
     'Ich bestätige außerdem, {noms} für meinen persönlichen Gebrauch zu nutzen', 'Certifico también que uso {noms} para mi uso personal'
   ],
   personalAddedOne: [
-    'Source ajoutée depuis votre certification : {noms}. Elle n’est pas lue tant que vous n’avez pas coché.',
-    'Source added since your certification: {noms}. It is not read until you tick the box.',
-    'Seit Ihrer Bestätigung hinzugefügte Quelle: {noms}. Sie wird erst gelesen, wenn Sie das Häkchen setzen.',
-    'Fuente añadida desde su certificación: {noms}. No se lee mientras no marque la casilla.'
+    'Source ajoutée depuis votre certification. Elle n’est pas lue tant que vous n’avez pas coché.',
+    'Source added since your certification. It is not read until you tick the box.',
+    'Seit Ihrer Bestätigung hinzugefügte Quelle. Sie wird erst gelesen, wenn Sie das Häkchen setzen.',
+    'Fuente añadida desde su certificación. No se lee mientras no marque la casilla.'
   ],
   personalAddedMany: [
-    'Sources ajoutées depuis votre certification : {noms}. Elles ne sont pas lues tant que vous n’avez pas coché.',
-    'Sources added since your certification: {noms}. They are not read until you tick the box.',
-    'Seit Ihrer Bestätigung hinzugefügte Quellen: {noms}. Sie werden erst gelesen, wenn Sie das Häkchen setzen.',
-    'Fuentes añadidas desde su certificación: {noms}. No se leen mientras no marque la casilla.'
+    'Sources ajoutées depuis votre certification. Elles ne sont pas lues tant que vous n’avez pas coché.',
+    'Sources added since your certification. They are not read until you tick the box.',
+    'Seit Ihrer Bestätigung hinzugefügte Quellen. Sie werden erst gelesen, wenn Sie das Häkchen setzen.',
+    'Fuentes añadidas desde su certificación. No se leen mientras no marque la casilla.'
   ],
+  // la ligne discrète sous la liste : ce qui est DÉJÀ certifié (jamais redemandé), seulement quand la case ne demande que les nouvelles
+  personalDone: ['Déjà certifiées : {noms}.', 'Already certified: {noms}.', 'Bereits bestätigt: {noms}.', 'Ya certificadas: {noms}.'],
   // décocher retire TOUTE la certification : le geste dit ce qui s'arrête, avec les mots de la case (certifyHint)
   certifyOff: [
     'Décochée, les sources ci-dessous ne sont plus lues par la construction : toutes sont à certifier de nouveau.',
