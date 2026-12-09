@@ -97,7 +97,7 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 
 **The rules of the user** (his words: « une carte est lue. si un tracé MG ou MD est dessiné, elle le récupère. Si on a un doute, on affiche « consulter la carte, et ouvrez un défaut ». s'il n'y a pas de vac mais des cartes IFR, c'est probablement un terrain non prévu vfr. on n'affiche rien. mais c'est MG par défaut. si on n'a pas de carte (exemple, une altisurface, ou un LF12345), ou que la carte affiche clairement qu'il n'y a pas de tdp préférentiel, c'est MG règlementaire. on l'affiche. MG, parce que le pilote est à gauche, il a donc une meilleur visi. définit ce qu'il faut pour durcir le lecteur vfr et permettre de conclure à l'absence de signe. »). Consequence for the reader: the ABSENCE of a published circuit sign is a positive verdict that must be proved, and any failure to prove it is a doubt. The suite shows the regulatory left hand only on an absence concluded by the reader or on an aerodrome with no chart at all; it never invents a circuit, a rectangle or a default hand from a doubt.
 
-**Verdict.** One per runway, in a closed list: `main-gauche`, `main-droite`, `deux-mains`, `absence`, `doute`. Two hands drawn are `deux-mains`, never a choice between them.
+**Verdict.** One per runway, in a closed list: `main-gauche`, `main-droite`, `deux-mains`, `absence`, `doute`. Two hands drawn are `deux-mains`, never a choice between them: the suite shows both drawn circuits (the user, 9 December 2026, afternoon), and the verdict is `deux-mains` with both hands, in the same shape as any other verdict.
 
 **Closed reasons of the doubt:** `page-image`, `piste-non-trouvee`, `texte-et-dessin-en-conflit`, `plusieurs-candidats`, `detecteur-en-echec`, `page-illisible`.
 
@@ -109,7 +109,7 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 - **b.** the runway is found and cross-checked with the thresholds of the base;
 - **c.** one detector per family of sign (loop, fork of the final, arrows, written mention), played in a zone around the runway, and every one returns « nothing »;
 - **d.** closed terms searched in the text, with no result; a text that speaks of the circuit without a drawing read gives `doute`;
-- **e.** a pair of invented cases per detector, and a reference list of real aerodromes kept by the author (at least one per family, absence included); a disagreement gives `doute` for that family;
+- **e.** a pair of invented cases per detector, and a reference list of real aerodromes kept by the author (at least one per family, absence included); a disagreement gives `doute` for that family. The reference list is given by the author (the user, 9 December 2026, afternoon): LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE, LFMX. They are public aerodromes, so the list is written here; their PDF stay with the author, the cases of the repository stay invented, and the expected verdict of each aerodrome comes from the author;
 - **f.** a verdict dated with the cycle of the VAC and the version of the reader.
 
 **Where the suite stands today** (bdd6cd9ba, `circuitReading: 1`): the reader returns, per runway and per hand, an attribute row from the fork of the final (`hand`: `MG` or `MD`, `status: check`); it returns no verdict, no evidence and no absence. The suite reads two rows of one runway as `deux-mains`, a runway without a row as unread (never as an absence), and serves nothing as `absence` until the reader returns it with the six conditions.
