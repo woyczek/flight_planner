@@ -8619,6 +8619,42 @@ def d233(c):
     c.eq(r3, [], 'the chart not read: nothing is said', what=str(r3))
 
 
+
+@case('D390', 'SOG-0855 table A (b): the aerodrome’s card says WHY the traffic circuit is not read — no launcher on this device, the extraction file '
+      'not deposited in Données, the VAC changed since the extraction (obsolete), else the aerodrome absent from the file', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0855 (the user, 9 Dec: « la flèche de TDP n’est pas dessinée. normal ? LFAC. »; the ergonomist: without the cause the user cannot tell whether '
+      'his file is missing, stale, or lacks the aerodrome); the exact words of table A, French only (translation debt); invented launcher answers')
+def d390(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 760})
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
+    # the launcher's answer: none (no launcher), « no-file », or a file where LFXB is obsolete and LFXC absent (invented aerodromes, their VAC read)
+    load = """async (res) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
+      S.ctx = { ...S.ctx, launcher: res === null ? undefined : { job: async (route, body) => (route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: res } : { ok: false }) } };
+      S.ctx.aerodb.vfrRoutes = async icao => ['LFXA', 'LFXB', 'LFXC'].includes(icao) ? { routes: [], points: [], analysis: {} } : null;
+      S.vfr = new Map(); S.circuitsState = null; S.circuits = null; C.loadCircuits();
+      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }"""
+    card = "async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 }); await new Promise(r => setTimeout(r, 700)); return [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuitWhy || '', e.textContent]) }"
+    # (1) no launcher on this device (the frame puts U+202F before « : », French typography)
+    c.js(load, None)
+    c.eq(c.js(card, 'LFXA'), [['nolauncher', 'Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.']],
+         'no launcher: « Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC. » (red before: « non lu pour ce terrain »)', what='no launcher')
+    # (2) the launcher, no file deposited
+    c.js(load, {'ok': False, 'reason': 'no-file', 'message': 'aucun fichier'})
+    c.eq(c.js(card, 'LFXA'), [['nofile', 'Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.']],
+         'no file: « Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC. »', what='no file')
+    # (3) a file: LFXB's VAC changed since the extraction, LFXC absent from the file
+    c.js(load, {'ok': True, 'aerodromes': {'LFXB': {'state': 'obsolete', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'left', 'points': sq(47, -1, .02)}]}}})
+    c.eq(c.js(card, 'LFXB'), [['stale', 'Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.']],
+         'the VAC changed: « Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC. », never its old track', what='stale')
+    c.eq(c.js(card, 'LFXC'), [['unread', 'Tour de piste non lu pour ce terrain. Consultez la VAC.']],
+         'the aerodrome absent from the file: « Tour de piste non lu pour ce terrain. Consultez la VAC. »', what='absent')
+    c.check_errors()
+
+
 @case('D234', 'The flight follow-up, tranche a (SOG-0304, the validated mock-up): for a started flight, never ON the map — under it on a phone (one line closed, the whole when open), a 340 px column to the right of the map from 1 000 px (the map shrinks); the closed line says the next point, the time to it and the heading after it; open: NEXT POINT and the band of three cells (descent, planned at the point, safety); nothing for a flight not started', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='SOG-0304 (the user, 13 Nov: « Écran carte pendant le vol : une popup avec les infos cruciales, et un suivi du vol » ; Q-0051 yes to the mock-up modules/maps/maquette/suivi.html; the ergonomist: tranche a = the sheet / the column, the closed line, the next point, the band; captures against the mock-up): the Map showed the flight\u2019s progress in one note line only')
