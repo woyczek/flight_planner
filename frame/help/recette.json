@@ -7482,32 +7482,19 @@
  ],
  "decisions": [
   {
-   "id": "Q-0348",
-   "fiche": "SOG-0849",
-   "app": "compagnie",
-   "question": "Zones d'écopage : la liste tirée de l'ordre d'opérations 2024 (140 plans d'eau) reste-t-elle sur le poste, ou va-t-elle dans ton dépôt de données ?",
-   "context": "L'ordre d'opérations national 2024 ne porte aucune mention de diffusion restreinte, ni sur sa page de garde, ni dans sa lettre d'envoi. Si la liste n'est pas publiée, un appareil sans lanceur, comme ton téléphone, ne verra jamais la couche « Zones d'écopage ». Tant que tu n'as pas répondu, elle reste sur le poste.",
+   "id": "Q-0350",
+   "fiche": "SOG-0852",
+   "app": "pilote",
+   "question": "Cartes d'approche en surimpression : pour savoir combien le SIA en géoréférence déjà, AeroDB doit lire un vrai paquet eAIP. Lequel ?",
+   "context": "Les VAC sont calées automatiquement ; les cartes d'approche ne le sont pas encore. Avant d'écrire un calage des approches, il faut savoir combien de planches le SIA publie déjà géoréférencées : si c'est presque toutes, ce lot est inutile. La première réponse applique ta règle « une source locale, sans téléchargement ». Elle vaut seulement pour ce paquet, lu en lecture seule. Les SID et les STAR, elles, ne seront pas calées automatiquement.",
    "options": [
-    "Dans le dépôt de données, source citée : visible aussi au téléphone",
-    "Sur le poste seulement"
+    "Le paquet eAIP déjà dans mes Téléchargements : AeroDB le lit sur le poste, sans réseau, et rien ne va au dépôt",
+    "Oui : AeroDB télécharge un paquet du SIA pour mesurer, et rien ne va au dépôt",
+    "Non : je vous lis le compte sur mon poste"
    ],
    "since": "2026-12-09",
    "state": "todo",
    "recommended": 0
-  },
-  {
-   "id": "Q-0349",
-   "fiche": "SOG-0849",
-   "app": "compagnie",
-   "question": "Cercles de rotation du Canadair : la carte ne donne ni rayon ni vitesse pour les 15 minutes. Que fait-on ?",
-   "context": "La carte « Zones d'écopages 2024 » de l'ordre d'opérations entoure chaque plan d'eau d'un cercle « Délai de rotation CL415 inférieur à 15' ». Sa légende ne donne ni le rayon de ces cercles ni la vitesse employée, et nous n'inventons pas ce chiffre. Rien n'est conçu avant ta réponse.",
-   "options": [
-    "Je donne le rayon",
-    "Calculez le temps depuis la cible avec la vitesse de l'appareil du vol",
-    "Laissez tomber les cercles"
-   ],
-   "since": "2026-12-09",
-   "state": "todo"
   },
   {
    "id": "Q-0142",
@@ -8108,6 +8095,40 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-07T11:12:39Z"
+  },
+  {
+   "id": "Q-0348",
+   "fiche": "SOG-0849",
+   "app": "compagnie",
+   "question": "Zones d'écopage : la liste tirée de l'ordre d'opérations 2024 (140 plans d'eau) reste-t-elle sur le poste, ou va-t-elle dans ton dépôt de données ?",
+   "context": "L'ordre d'opérations national 2024 ne porte aucune mention de diffusion restreinte, ni sur sa page de garde, ni dans sa lettre d'envoi. Si la liste n'est pas publiée, un appareil sans lanceur, comme ton téléphone, ne verra jamais la couche « Zones d'écopage ». Tant que tu n'as pas répondu, elle reste sur le poste.",
+   "options": [
+    "Dans le dépôt de données, source citée : visible aussi au téléphone",
+    "Sur le poste seulement"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-09T08:32:40Z"
+  },
+  {
+   "id": "Q-0349",
+   "fiche": "SOG-0849",
+   "app": "compagnie",
+   "question": "Cercles de rotation du Canadair : la carte ne donne ni rayon ni vitesse pour les 15 minutes. Que fait-on ?",
+   "context": "La carte « Zones d'écopages 2024 » de l'ordre d'opérations entoure chaque plan d'eau d'un cercle « Délai de rotation CL415 inférieur à 15' ». Sa légende ne donne ni le rayon de ces cercles ni la vitesse employée, et nous n'inventons pas ce chiffre. Rien n'est conçu avant ta réponse.",
+   "options": [
+    "Je donne le rayon",
+    "Calculez le temps depuis la cible avec la vitesse de l'appareil du vol",
+    "Laissez tomber les cercles"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-09T08:33:09Z"
   }
  ],
  "readers": [
