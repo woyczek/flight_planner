@@ -9267,6 +9267,114 @@ def d385(c):
             what='« × » withdraws the note with the chart')
     c.check_errors()
 
+# SOG-0851: the real AeroDB of the frame (AeroDB.create), its launcher replaced by an invented one (the jobs « page » and « local » of base/charts), no
+# file of the aerodrome: only its chart paths go to the Map (chartUrl, chartPages, chartsLocal, chartOriginal); the rest of the Map keeps the bench's base
+_D386_SET = r"""([vac, pages]) => { const S = window.__mp.S, day = Date.parse('2026-12-09T12:00:00Z'), asked = [];
+  const local = { ok: true, onDisk: 10, read: 6, calibrated: 1, cycle: '2026-11-26', stopped: false, complete: true, aerodromes: { LFRS: 'read' }, vac };
+  const A2 = AeroDB.create({ lnmperf: false, now: () => day,
+    reader: { read: async () => null, list: async () => [], watch: () => () => {} },
+    launcher: { info: () => ({}), request: async () => null, job: async (route, body) => { const a = body?.args || {}; asked.push(a.action || '?');
+      return { state: 'done', result: a.action === 'local' ? local : a.action === 'page' && a.icao === 'LFRS' ? { ok: true, present: true, built: '2026-12-09T08:00:00Z', pages }
+        : { ok: true, present: true, built: '2026-12-09T08:00:00Z', pages: [] } } } } });
+  for (const k of ['chartUrl', 'chartPages', 'chartsLocal', 'chartOriginal']) S.ctx.aerodb[k] = (...x) => A2[k](...x);
+  window.__d386 = asked; S.procs = {}; S.flCharts = null; S.flChartsOpen = { phase: 'cruise', open: 'dep' };
+  return true }"""
+# the VAC of the atlas read on this workstation: published, titled « AD-2.LFRS », calibrated on its whole frame, its size known (invented values)
+_D386_PAGES = [{'sha256': 'e' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['VAC'], 'title': 'AD-2.LFRS', 'titleFrom': 'file', 'genreFrom': 'published',
+                'state': 'current', 'cycle': '2026-11-26', 'bytes': 400000,
+                'georef': {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
+                           'corners': [[-2.60, 46.50], [-0.60, 46.50], [-0.60, 47.50], [-2.60, 47.50]]}}]
+_D386_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details')].map(d => [d.dataset.fold, d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(),
+  [...d.querySelectorAll('li')].map(li => [li.dataset.chartKind, li.querySelector('.mp-fl-t').textContent.trim(), li.querySelector('.mp-fl-open')?.getAttribute('href') || null,
+    li.querySelector('[data-lay]')?.textContent || null])])"""
+
+
+def _d38x_open(c):
+    """The bench's flight LFRS → LFML in cruise, the follow-up opened (the frame of D384)."""
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+
+
+def _d38x_redraw(c, fold=True):
+    """Folded and opened again (the column at 1280 is open: drawn again with the base of the case), or just drawn again."""
+    if c.width >= 1000 and fold:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    if fold:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    else:
+        c.js("async () => { window.__mp.S.flCharts = null; (await import('/modules/maps/follow.js')).followRender(); return true }")
+
+
+@case('D386', 'SOG-0851 end to end: the file of the aerodrome lists no VAC, the index of the pages read on this workstation has it (« AD-2.LFRS », published, calibrated): the fold « Départ » shows its VAC row, the atlas address of the cycle of its folder, and « Superposer »', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0851 (the ergonomist, 9 Dec, on the user's capture: the folds showed no VAC although « Lire les cartes » had read it; AeroDB b1c348f2b: chartUrl takes the VAC "
+           "from the index when the file lists none; the form of K1565): played through the real AeroDB of the frame, its launcher invented")
+def d386(c):
+    _d38x_open(c)
+    c.js(_D386_SET, [3, _D386_PAGES])
+    _d38x_redraw(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li')", timeout=10000, what='the fold Départ and its row (red before: no fold)')
+    c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'AD-2.LFRS',
+                                                          'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf',
+                                                          'Superposer']]]],
+         'no VAC in the file of LFRS: its VAC comes from the index of the pages, the atlas of the cycle of its folder (in force: no « périmé »), calibrated: « Superposer »',
+         what='VAC row')
+    c.eq([c.count('[data-charts-vac-absent]'), 'page' in c.js("() => window.__d386"), 'local' in c.js("() => window.__d386")], [0, True, True],
+         'the atlas is on this workstation (vac 3): no head line; the jobs asked are the read-only « page » and « local »', what='no head line')
+    c.check_errors()
+
+
+_D387_LOCAL = "(l) => { window.__mp.S.ctx.aerodb.chartsLocal = async () => l; return true }"
+_D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-follow-charts]'), l = sec ? [...sec.querySelectorAll('[data-charts-vac-absent]')] : [];
+  return { n: l.length, text: l[0]?.textContent.replace(/[\u00a0\u202f]/g, ' ') || null, second: sec?.children[1]?.matches('[data-charts-vac-absent]') || false,
+    folds: sec ? sec.querySelectorAll('details').length : 0 } }"""
+
+
+@case('D387', 'SOG-0851: « Cartes VAC absentes de ce poste : à télécharger dans Données. », once, at the top of « Cartes du vol », only when the state of the charts of the workstation says the atlas is absent (chartsLocal: state ok, vac 0); the block is drawn for it alone when no fold has a row; nothing for vac null, vac > 0 or another state', 'D',
+      tags=('maps',), designs=('standard',), night=False, langs4=True,
+      rule="SOG-0851 (the relay, 9 Dec; the form given by AeroDB, INTEGRATION.md « The VAC of an aerodrome on this workstation »: l.state === 'ok' && l.vac === 0; any other "
+           "answer says nothing, never guessed)")
+def d387(c):
+    _d38x_open(c)
+    # the atlas absent: no VAC for the flight (neither LFRS's nor LFML's, whose runway chart is a VAC of the atlas in _D380_URLS)
+    urls = {k: v for k, v in _D380_URLS.items() if k not in ('LFRS|VAC', 'LFML|RWY')}
+    c.js(_D384_SET, [urls, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
+    c.js(_D387_LOCAL, {'state': 'ok', 'onDisk': 4, 'read': 4, 'calibrated': 0, 'vac': 0, 'cycle': '2026-11-26', 'aerodromes': {}})
+    _d38x_redraw(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the head line (red before: none)')
+    want = {'fr': 'Cartes VAC absentes de ce poste : à télécharger dans Données.', 'en': 'VAC charts missing from this workstation: download them in Data.',
+            'de': 'VAC-Karten fehlen auf diesem Rechner: in Daten herunterladen.', 'es': 'Cartas VAC ausentes de este equipo: descárguelas en Datos.'}[c.lang]
+    m = c.js(_D387_HEAD)
+    c.eq([m['n'], m['text'], m['second'], m['folds'] > 0], [1, want, True, True], 'the atlas absent: the line once, right under the title, before the folds', what='vac 0')
+    if c.lang == 'fr':
+        if c.width < 1000:
+            c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
+            c.wait(300)
+        c.shot(f'D387_standard_{c.width}_fr_vac_absentes.png')
+        # no chart at all for the flight: the block for the line alone
+        c.js("() => { const A = window.__mp.S.ctx.aerodb; A.chartUrl = async () => null; return true }")
+        _d38x_redraw(c, fold=False)
+        c.until("() => { const s = document.querySelector('.mp-follow [data-follow-charts]'); return !!s && !s.querySelector('details') }", timeout=8000, what='no fold')
+        m = c.js(_D387_HEAD)
+        c.eq([m['n'], m['second'], m['folds']], [1, True, 0], 'no fold has a row: the block is drawn for the line alone (the pilot does not have to guess)', what='alone')
+        # any other answer: nothing said
+        for local, what in (({'state': 'ok', 'vac': 3}, 'vac 3'), ({'state': 'ok', 'vac': None}, 'vac null'), ({'state': 'busy'}, 'busy'), ({'state': 'paired'}, 'paired')):
+            c.js(_D387_LOCAL, local)
+            _d38x_redraw(c, fold=False)
+            c.wait(600)
+            c.eq([c.count('[data-charts-vac-absent]'), c.count('.mp-follow [data-follow-charts]')], [0, 0], f'{what}: no line (and no block without a row)', what=what)
+        c.js("() => { window.__mp.S.ctx.aerodb.chartsLocal = async () => { throw new Error('invented failure') }; return true }")
+        _d38x_redraw(c, fold=False)
+        c.wait(600)
+        c.eq(c.count('[data-charts-vac-absent]'), 0, 'a failure of chartsLocal: nothing said', what='failure')
+    c.check_errors()
+
 
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
