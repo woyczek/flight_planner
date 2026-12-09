@@ -17271,3 +17271,32 @@ def l272(c):
          'Procédures: to do; the State with a record says the cycle of its base (written in clear), the State without one says the phrase without cycle; each under the name of its State, never the code', what='proc line')
     c.check_errors()
 
+
+@case('L262', 'Données (SOG-0859, retouche): the two gestures of an open pack (« Ajouter les pays non définis », « Mettre à jour ce paquet ») are at its HEAD — under its summary line, before the sheets of its countries — and in the first screen of a phone once the pack is opened', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='The ergonomist (9 Dec 2026, on L255): at 390 px the two gestures sat under the 21 sheets of the Mediterranean, off the screen — the gesture of a pack is the first thing to do with it, so it goes first: under the summary line of the pack, before its countries; the order of the document says it (a screen reader meets the gestures first) and the position on the screen too')
+def l262(c):
+    pk = json.loads((ROOT / 'frame/aerodb/packs.json').read_text(encoding='utf-8'))
+    geo, _, cover = _l102_world()
+    med = next(r['zones'] for r in pk['regions'] if r['id'] == 'mediterranean')
+    missing = [z for z in med if z in geo and z not in cover]
+
+    def tweak_world(w):
+        for z in missing:
+            w['zs'][z] = {**_zst('stale', {**_NEWER, 'source': 'sia'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    _l102_open(c, world_tweak=tweak_world)
+    g = '[data-group-id=mediterranean]'
+    if not c.js(f"(e => !!e && e.offsetParent !== null)(document.querySelector('{g} [data-group-body]'))"):
+        c.tap(f'{g} [data-act=grp-toggle]')
+    c.until(f"!!document.querySelector('{g} [data-group-body] [data-act=pack-add]')", timeout=8000, what='the Mediterranean pack is open with its gestures')
+    c.wait(200)
+    r = c.js(f"""(() => {{ const b = document.querySelector('{g} [data-group-body]'), a = b.querySelector('[data-act=pack-add]'), u = b.querySelector('[data-act=update-pack]'), first = b.querySelector('.d-gc li'), h = document.querySelector('{g} .d-gh');
+      const q = e => e.getBoundingClientRect(), f = Node.DOCUMENT_POSITION_FOLLOWING;
+      return {{ addBeforeSheets: !!(a.compareDocumentPosition(first) & f), updBeforeSheets: !!(u.compareDocumentPosition(first) & f), addTop: Math.round(q(a).top - q(h).bottom), updBottomToSheet: Math.round(q(first).top - q(u).bottom),
+        firstChild: b.firstElementChild.className }} }})()""")
+    c.ok(r['addBeforeSheets'] and r['updBeforeSheets'], str(r), 'both gestures come before the first sheet of a country (document order)')
+    c.eq(r['firstChild'], 'd-gup', 'the gestures are the first thing of the body of the pack, right under its summary line', what=str(r))
+    c.ok(0 <= r['addTop'] < 120, str(r), 'the first gesture is within 120 px under the summary line of the pack (it was under all the sheets)')
+    c.ok(r['updBottomToSheet'] >= 0, str(r), 'the sheets start under the gestures')
+    c.shot(f'L262_{c.width}_{c.lang}.png')
+    c.check_errors()
+

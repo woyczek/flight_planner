@@ -446,6 +446,11 @@ const SIGN_OF = {
   unread: '?',
   busy: '…'
 };
+/** Les gestes d'un paquet ouvert (« Ajouter les pays non définis », « Mettre à jour ce paquet ») : EN TÊTE du corps du paquet, sous sa ligne de résumé et avant ses fiches de pays — un paquet de vingt pays les rejetait sous les fiches, hors de l'écran d'un téléphone (SOG-0859, retouche de l'ergonome) ; rien (pas même un paragraphe vide) sans geste. */
+function gesturesHtml(pack, state) {
+  const g = [packAddHtml(pack, state), packUpdateHtml(pack, state)].filter(Boolean);
+  return g.length ? `<p class="d-gup">${g.join(' ')}</p>` : '';
+}
 /** Les paquets : une ligne par paquet (nom, état résumé, chevron), un seul ouvert ; ouvert, ses pays (nom et état en mot, chacun ouvre sa fiche) puis le « Mettre à jour » du paquet. '' sans paquet. */
 function groupsHtml() {
   const packs = packList();
@@ -467,12 +472,11 @@ function groupsHtml() {
     }) => {
       const open = S.cw.grp === pack.id,
         name = pack.names[li()] || pack.names[0];
-      return `<li class="d-gp" data-group-id="${esc(pack.id)}" data-zones="${esc(state.known.filter(z => ZONE_ID.test(z)).join(','))}" data-open="${open}"${tl.inCov ? '' : ' data-nocov'}><button type="button" class="d-gh" data-act="grp-toggle" data-gid="${esc(pack.id)}" aria-expanded="${open}" aria-controls="d-gb-${esc(pack.id)}"><span class="d-gname"><span class="d-gtitle"><b>${esc(name)}</b> <span class="f-muted d-gcount">${esc(count(state.known.every(offCountry) ? 'zone' : 'country', state.known.length))}</span></span> <span class="d-gsum" data-group-sum>${groupSummaryHtml(tl)}</span></span><i class="d-chev" aria-hidden="true"></i></button>${open ? `<div class="d-gb" id="d-gb-${esc(pack.id)}" data-group-body>
+      return `<li class="d-gp" data-group-id="${esc(pack.id)}" data-zones="${esc(state.known.filter(z => ZONE_ID.test(z)).join(','))}" data-open="${open}"${tl.inCov ? '' : ' data-nocov'}><button type="button" class="d-gh" data-act="grp-toggle" data-gid="${esc(pack.id)}" aria-expanded="${open}" aria-controls="d-gb-${esc(pack.id)}"><span class="d-gname"><span class="d-gtitle"><b>${esc(name)}</b> <span class="f-muted d-gcount">${esc(count(state.known.every(offCountry) ? 'zone' : 'country', state.known.length))}</span></span> <span class="d-gsum" data-group-sum>${groupSummaryHtml(tl)}</span></span><i class="d-chev" aria-hidden="true"></i></button>${open ? `<div class="d-gb" id="d-gb-${esc(pack.id)}" data-group-body>${gesturesHtml(pack, state)}
         <ul class="d-gc">${state.known.map(z => {
           const t = tone(z);
           return `<li><button type="button" class="d-gcb" data-act="open-country" data-zone="${esc(z)}" data-hz="${esc(z)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(z) ? ` data-redo="${redoOf(z)}"` : ''}${S.cw.hover === z ? ' data-hover' : ''}${S.cw.sheet === z ? ' aria-current="true"' : ''}><span class="d-gcn">${esc(nameOf(z))}</span> <span class="d-gw"><b aria-hidden="true">${t === 'ok' && redoOf(z) ? '○' : M.own(SIGN_OF, t) || ''}</b> ${esc(tileWord(z, t))}${S.cw.proc?.zones?.[z] ? ` <span class="d-gproc" data-has-proc><i class="d-sw" data-hatch aria-hidden="true"></i>${esc(tt(TX.d2.procShort))}</span>` : ''}</span></button></li>`;
-        }).join('')}</ul>
-        <p class="d-gup">${[packAddHtml(pack, state), packUpdateHtml(pack, state)].filter(Boolean).join(' ')}</p>${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
+        }).join('')}</ul>${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
     });
   return `<section class="d-groups" data-cw-groups><h3 class="d-sh">${esc(tt(TX.cw.groupsTitle))} (${packs.length}) <small>${esc(tt(TX.d2.groupsHelp, { n: count('country', new Set(packs.flatMap(x => x.state.known)).size) }))}</small></h3><ul class="d-gl">${items.join('')}</ul></section>`;
 }
@@ -1945,7 +1949,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-gw{display:block;font-size:.8em;line-height:1.25;color:var(--sog-muted);white-space:normal}
 [data-module="data"] .d-gproc{white-space:nowrap}
 [data-module="data"] .d-gproc .d-sw{margin:0 3px 0 0;width:10px;height:10px;vertical-align:-1px}
-[data-module="data"] .d-gup{margin:6px 0 0}
+[data-module="data"] .d-gup{margin:6px 0 10px}
 /* la fiche d'un pays : une carte (cadre, ombre) ; un bloc par source, bord gauche à la couleur de son état ; les étapes en cellules sur fond teinté ; les gestes en bas, pleine largeur */
 [data-module="data"] .d-sheet,[data-module="data"] .d-sheetph{min-width:0;box-sizing:border-box;border:1px solid var(--sog-border);background:var(--sog-surface);box-shadow:var(--sog-shadow);border-radius:var(--sog-radius-s)}
 [data-module="data"] .d-sheet{display:flex;flex-direction:column;padding:0 12px 12px}
