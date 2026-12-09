@@ -933,9 +933,14 @@ def _built_reasons(data, s, built, mine_ids):
         out.append({'code': 'reader-changed', 'count': old, 'expected': len(entries)})
     if STATES[s] == 'eaip':
         base = os.path.join(data, 'sia', 'base', 'fr', built['cycle'])
-        if any(os.path.isfile(os.path.join(base, n)) for n in ('points.json', 'navaids.json')):
-            blind = sum(1 for e in entries.values() if isinstance(e.get('reader'), int) and e.get('base') is None)
-            if blind:
+        blind = sum(1 for e in entries.values() if isinstance(e.get('reader'), int) and e.get('base') is None)
+        if blind and any(os.path.isfile(os.path.join(base, n)) for n in ('points.json', 'navaids.json')):
+            import proc_sia
+            try:
+                came = proc_sia.base_resolver(base) is not None      # the SAME test as the build's: a base without one readable point is none (else « stale » would never go out after a rebuild)
+            except (OSError, ValueError, AttributeError, TypeError):
+                came = False
+            if came:
                 out.append({'code': 'base-came', 'count': blind, 'expected': len(entries)})
     return out
 
