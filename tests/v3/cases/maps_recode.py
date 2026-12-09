@@ -9013,6 +9013,168 @@ def d383(c):
     c.check_errors()
 
 
+def _d384_pdf():
+    """An invented one-page PDF (SOG-0843 lot 4, Sécurisation's cases): MediaBox 600 x 400, a CropBox that differs from it, /Rotate 90; the calage box
+    [100 100 500 300] filled pale, a red square at its corner (x0, y1) and a blue one at (x1, y0); an /OpenAction JavaScript and a font that is not
+    embedded (no request may leave, the script has no effect)."""
+    content = (b'0.9 0.9 0.9 rg 100 100 400 200 re f\n1 0 0 rg 100 280 20 20 re f\n0 0 1 rg 480 100 20 20 re f\n'
+               b'BT /F1 18 Tf 0 g 260 190 Td (LFRS) Tj ET\n')
+    objs = [b'<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>',
+            b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /CropBox [50 50 550 350] /Rotate 90 /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> >> >>',
+            b'<< /Length %d >>\nstream\n' % len(content) + content + b'endstream',
+            b'<< /S /JavaScript /JS (window.__d384pwn = 1; app.launchURL\\("https://example.invalid/pwn"\\);) >>',
+            b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Invented >>']
+    out, offs = bytearray(b'%PDF-1.7\n'), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+    return bytes(out)
+
+
+_D384_CORNERS = [[-2.60, 46.50], [-0.60, 46.50], [-0.60, 47.50], [-2.60, 47.50]]  # (x0,y0), (x1,y0), (x1,y1), (x0,y1): invented
+
+
+def _d384_pages(size):
+    geo = lambda origin: {'origin': origin, 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300], 'corners': _D384_CORNERS}
+    return {
+        'state': 'ok', 'built': '2026-12-09T10:00:00Z',
+        'pages': [
+            {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['VAC'], 'title': 'NANTES ATLANTIQUE — VAC inventée', 'state': 'current', 'georef': geo('automatic'),
+             'bytes': size, 'cycle': '2026-10-29', 'outdated': True},
+            {'sha256': 'b' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['ADC'], 'title': 'ADC inventée, trop grande', 'state': 'current', 'georef': geo('manual'),
+             'bytes': 32 * 1024 * 1024 + 1, 'cycle': None, 'outdated': False},
+            {'sha256': 'd' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['APDC'], 'title': 'APDC inventée, non calée', 'state': 'current', 'georef': None,
+             'cycle': None, 'outdated': False},
+            {'sha256': 'c' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['SID'], 'title': 'SID RWY 21 — LUGEN 1A, carte inventée', 'state': 'current',
+             'georef': geo('native'), 'bytes': size, 'cycle': '2026-11-26', 'outdated': False},
+        ],
+        'procedures': {'LFRS.SID.LUGEN1A.21': {'pages': [{'sha256': 'c' * 64, 'page': 1, 'by': ['name']}],
+                                               'overlay': {'sha256': 'c' * 64, 'page': 1, 'origin': 'native', 'cycle': '2026-11-26', 'outdated': False}}},
+    }
+
+
+_D384_SET = """([urls, recs, pages, b64]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  window.__d384 = { calls: [], answer: 'ok', busy: 0 };
+  A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
+  A.chartPages = async icao => icao === 'LFRS' ? pages : { state: 'paired' };
+  A.chartOnly = async () => [];
+  A.chartOriginal = async (sha, page, o) => { const D = window.__d384; D.calls.push([sha, page, !!o?.signal]);
+    await new Promise(r => setTimeout(r, 400));
+    if (D.busy > 0) { D.busy--; return { ok: false, error: 'busy' } }
+    if (D.answer !== 'ok' && D.answer !== 'junk') return { ok: false, error: D.answer };
+    const bin = D.answer === 'junk' ? 'not a pdf at all' : atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return { ok: true, bytes: u.buffer } };
+  S.procs = recs; S.flCharts = null; S.flChartsOpen = null; S.laid = null;
+  return true }"""
+_D384_ROWS = r"""() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] li')].map(li => [li.dataset.chartKind, li.querySelector('[data-lay]')?.textContent || null,
+  li.querySelector('[data-lay]')?.getAttribute('aria-pressed') || null])"""
+_D384_LAID = r"""() => { const S = window.__mp.S, m = S.map, src = m?.getSource('sog-chart-laid'), chip = document.querySelector('.mp-lay-chip');
+  const parts = e => e ? [...e.querySelectorAll('.mp-lay-t, .mp-lay-old, .mp-lay-auto, button')].map(x => x.textContent) : null;
+  if (!src) return { on: false, chip: parts(chip), state: chip?.dataset.state || null };
+  const cv = src.canvas, g = cv.getContext('2d'), w = cv.width, h = cv.height, px = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)],
+    at = [[6, 6], [w - 7, 6], [w - 7, h - 7], [6, h - 7]].map(([x, y]) => px(x, y)), co = src.coordinates.map(c => c.map(v => +v.toFixed(4)));
+  const t = chip.querySelector('.mp-lay-t'), tr = t.getBoundingClientRect(), x = chip.querySelector('button').getBoundingClientRect();
+  return { on: true, chip: parts(chip), state: chip.dataset.state, titleW: Math.round(tr.width), titleIn: tr.right <= x.left + 1, w, h, at, co, n: m.getStyle().layers.filter(l => l.source === 'sog-chart-laid').length,
+    opacity: m.getPaintProperty('sog-chart-laid', 'raster-opacity'), last: m.getStyle().layers.at(-1).id } }"""
+
+
+@case('D384', 'In flight, « Superposer » lays one chart of the flight over the Map at 50 % (SOG-0843 lot 4): offered only for a calibrated page with its frame and its size (procedure: its overlay; VAC, ADC: the one calibrated page), the chip with its title at once, « périmé » and « calage automatique, à vérifier » when they hold, « Retirer » and « × »; one chart at a time; the page drawn by pdf.js with its rotation and crop box, each corner of the drawing on its corner of the index; a refusal: « Carte illisible : elle n’est pas superposée. »', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 lot 4 (the user, 8 Dec 07:13: « Où est le bouton permettant d'afficher une carte en semi transparence ? »; the mock-up vol_en_cours.html; the conditions of the "
+           "ergonomist and of Sécurisation, SOG-0843_lot3_conditions.md): the key looked up in the index read on this workstation, the bytes in memory (AeroDB.chartOriginal → "
+           'ArrayBuffer → getDocument({ data })), pdf.js of the repository with no script and no request outside, the corners of the page as pdf.js draws it (an invented PDF: '
+           '/Rotate 90 and a CropBox other than its MediaBox, an /OpenAction JavaScript, a font not embedded)')
+def d384(c):
+    import base64
+    pdf = _d384_pdf()
+    outside = []
+    base = re.compile(r'^https://(tiles\.openfreemap\.org|s3\.amazonaws\.com/elevation-tiles-prod)/')  # the base map of the Map (meta.net), not the chart
+    c.page.on('request', lambda r: outside.append(r.url) if not re.match(r'^(https?://(127\.0\.0\.1|localhost)(:\d+)?/|data:|blob:)', r.url) and not base.match(r.url) else None)
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    if c.width >= 1000:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    c.eq(c.js(_D384_ROWS), [['VAC', 'Superposer', 'false'], ['ADC', None, None], ['APDC', None, None], ['SID', 'Superposer', 'false']],
+         '« Superposer » for the calibrated VAC and the SID (its overlay); none for an original over 32 MB, nor for a page without calage (red before: no button)', what='offered')
+    # lay the VAC: the chip at once (the original still being read), then the chart at 50 %
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => document.querySelector('.mp-lay-chip')?.dataset.state === 'loading'", timeout=3000, what='the chip at once')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the chart laid')
+    m = c.js(_D384_LAID)
+    red, blue = [255, 0, 0], [0, 0, 255]
+    near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
+    k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['NANTES ATLANTIQUE — VAC inventée', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
+         'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 50 %', what='laid')
+    c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
+    c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
+         'of the page as pdf.js draws it put each corner of the box on its corner of the map', what='corner pixels')
+    c.ok(m['titleW'] >= 100 and m['titleIn'], m, 'the title of the chip is read (at least 100 px), before « × »; the marks go under it when room lacks', what='title')
+    c.ok(m['h'] > m['w'] and m['w'] * m['h'] <= 16e6, m, 'the box (400 x 200 points) turned by /Rotate 90 is drawn upright (taller than wide), within 16 Mpx', what='rotation')
+    c.eq(c.js(_D384_ROWS)[0], ['VAC', 'Retirer', 'true'], 'its row says « Retirer »', what='row laid')
+    c.eq(c.js("() => [window.__d384.calls.length, window.__d384.calls[0][0], window.__d384.calls[0][1], window.__d384.calls[0][2], window.__d384pwn ?? null]"),
+         [1, 'a' * 64, 1, True, None], 'the original asked once by its key (sha256, page) with a signal; the script of the PDF had no effect', what='key')
+    c.js("() => { window.__mp.S.map.fitBounds([[-3.2, 46.2], [0, 47.8]], { animate: false }); return true }")  # the shot: the map on the laid chart
+    c.wait(600)
+    c.shot(f'D384_standard_{c.width}_fr_posee.png')
+    # another chart replaces it: one at a time
+    c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
+    c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('SID') }}", timeout=20000, what='the SID laid in its place')
+    m = c.js(_D384_LAID)
+    c.eq([m['chip'], m['n'], c.js(_D384_ROWS)], [['SID RWY 21 — LUGEN 1A, carte inventée', '×'], 1,
+         [['VAC', 'Superposer', 'false'], ['ADC', None, None], ['APDC', None, None], ['SID', 'Retirer', 'true']]],
+         'one chart at a time: the SID replaces the VAC (a current native calage: no mark)', what='replaced')
+    # « × » of the chip, then « Retirer » of the row, take it away
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until(f"() => !({_D384_LAID})().on && !document.querySelector('.mp-lay-chip')", timeout=5000, what='« × » takes it away')
+    c.eq(c.js(_D384_ROWS)[3], ['SID', 'Superposer', 'false'], 'its row says « Superposer » again', what='after ×')
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid again')
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until(f"() => !({_D384_LAID})().on && !document.querySelector('.mp-lay-chip')", timeout=5000, what='« Retirer » takes it away')
+    # « busy » is « not now »: asked again, then laid
+    c.js("() => { window.__d384.busy = 2; window.__d384.calls = []; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='busy twice, then laid')
+    c.eq(c.js("() => window.__d384.calls.length"), 3, 'the busy workstation is asked again, never « illisible »', what='busy')
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    # a refusal, or bytes that are not a PDF: the note, the chip taken away
+    for answer in ('hash-mismatch', 'junk'):
+        c.js("(a) => { window.__d384.answer = a; return true }", answer)
+        c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+        c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what=f'{answer}: the chip at once')
+        c.until("() => !document.querySelector('.mp-lay-chip') && document.body.innerText.replace(/[\\u00a0\\u202f]/g, ' ').includes('Carte illisible : elle n’est pas superposée.')",
+                timeout=20000, what=f'{answer}: « Carte illisible »')
+        c.eq([c.js(_D384_LAID)['on'], c.js(_D384_ROWS)[0]], [False, ['VAC', 'Superposer', 'false']], f'{answer}: nothing laid, the row as before', what=answer)
+    # paired (no index on this device), or no reader of the original: no « Superposer »
+    for pages, what in (({'state': 'paired'}, 'paired'), (_d384_pages(len(pdf)), 'no reader')):
+        c.js(_D384_SET, [_D380_URLS, _D380_RECS, pages, ''])
+        if what == 'no reader':
+            c.js("() => { delete window.__mp.S.ctx.aerodb.chartOriginal; window.__mp.S.flCharts = null; return true }")
+        c.js("async () => { (await import('/modules/maps/follow.js')).followRender(); return true }")
+        c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep]')", timeout=8000, what=what)
+        c.wait(500)
+        c.eq(c.count('.mp-follow [data-lay]'), 0, f'{what}: no « Superposer »', what=what)
+    c.eq(outside, [], 'no request left the workstation (pdf.js of the repository, no font fetched, no link of the PDF followed)', what='outside')
+    c.check_errors()
+
+
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0348 (the user, 14 Nov, accepting SOG-0224 with a reserve: « sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic »)')

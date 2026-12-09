@@ -27,6 +27,10 @@ import {
   fold
 } from '../../frame/lib/fold.js';
 import {
+  overlayOf,
+  canLay
+} from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
+import {
   dayText
 } from './lv.js'; // la date d'un cycle dans la langue de l'écran (« 26/11/2026 »), celle des textes d'espaces
 
@@ -140,7 +144,8 @@ async function aerodromeChart(A, icao, rwy) {
   };
 }
 
-/** Les lignes d'un pli : [{ kind, title, url, cycle, outdated }] dans l'ordre décidé ; une carte sans adresse n'en a pas. */
+/** Les lignes d'un pli : [{ kind, title, url, cycle, outdated, lay }] dans l'ordre décidé ; une carte sans adresse n'en a pas. lay : la clé de la carte à
+ *  superposer (chart_overlay.js), null quand rien n'est superposable. */
 async function foldRows(A, side, icao, p) {
   const pages = typeof A?.chartPages === 'function' ? await Promise.resolve().then(() => A.chartPages(icao)).catch(() => null) : null,
     rwy = side === 'altn' ? '' : p.rwy[side],
@@ -185,7 +190,8 @@ async function foldRows(A, side, icao, p) {
       url,
       title: indexTitle(pages, kind, rec) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
       cycle: got.cycle,
-      outdated: got.outdated
+      outdated: got.outdated,
+      lay: canLay() ? overlayOf(pages, kind, rec) : null
     });
   }
   return rows;
@@ -226,6 +232,9 @@ function chartsOf(done) {
   return S.flCharts.folds;
 }
 
+/** Toutes les lignes du bloc lu (les trois plis). */
+export const chartRows = () => Object.values(S?.flCharts?.folds || {}).flatMap(f => f?.rows || []);
+
 /** Le pli ouvert : celui que le pilote a ouvert dans cette phase, sinon celui de la phase. */
 function openFold(phase) {
   const u = S.flChartsOpen;
@@ -252,6 +261,8 @@ export function chartsHtml(phase, done) {
       altn: TX.flFoldAltn
     },
     word = tt(TX.adProcChart),
+    // SOG-0843 lot 4 : « Superposer » pour une page calée, « Retirer » pour la carte posée ; rien sans clé
+    layBtn = r => r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${S.laid?.id === r.lay.id}">${esc(tt(S.laid?.id === r.lay.id ? TX.remove : TX.flLay))}</button>` : '',
     // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
     old = r => r.outdated ? ` <span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
@@ -268,7 +279,7 @@ export function chartsHtml(phase, done) {
         sumAttrs: {
           'data-fold-tap': k
         },
-        body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}${old(r)}</span><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a></li>`).join('')}</ul>`
+        body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}${old(r)}</span><span class="mp-fl-acts"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a>${layBtn(r)}</span></li>`).join('')}</ul>`
       });
     }).join('');
   return html ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${html}</section>` : '';

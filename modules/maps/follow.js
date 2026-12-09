@@ -33,8 +33,13 @@ import * as AIDS from '../fuel/aids.js'; // SOG-0843 L1 : le bloc « Aides radio
 import * as INS from '../fuel/instruments.js'; // SOG-0843 : la ligne d'instruments, un seul composant avec Carburant (SOG-0048)
 import {
   chartsHtml,
+  chartRows,
   foldTap
 } from './flight_charts.js'; // SOG-0843 L2 : « Cartes du vol »
+import {
+  layTap,
+  chipFit
+} from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer »
 import {
   landSync
 } from './sheet_view.js'; // SOG-0843 (paysage) : le suivi est le contenu au repos de la feuille
@@ -314,6 +319,7 @@ export function followRender() {
   }
   instDraw(); // SOG-0843 : la ligne d'instruments dans sa boîte (neuve après une réécriture)
   landSync(); // SOG-0843 (paysage) : sa place (la feuille ou la carte) et ce que la feuille montre
+  chipFit(); // SOG-0843 lot 4 : la pastille de la carte posée avant les boutons de la carte
 }
 /** Écoute du geste unique du suivi : replier / déplier ; rend l'arrêt. */
 export function followStart() {
@@ -329,6 +335,9 @@ export function followStart() {
       }
       const aid = e.target.closest('[data-aid]');
       if (aid) return aidTap(aid);
+      // SOG-0843 lot 4 : « Superposer » pose la carte (une seule ; une autre la remplace), « Retirer » la retire
+      const layB = e.target.closest('[data-lay]');
+      if (layB) return layTap(layB.dataset.lay, chartRows(), followRender);
       // SOG-0843 L2 : un pli des cartes du vol s'ouvre et ferme les autres (le dessin seul dit lequel est ouvert)
       const fold = e.target.closest('[data-fold-tap]');
       if (fold) {
