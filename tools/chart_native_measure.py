@@ -85,18 +85,17 @@ def _directory_ok(path):
         if at < 0 or len(tail) - at < 22:
             return False
         entries, length = struct.unpack('<HI', tail[at + 10:at + 16])
-        if entries == 0xFFFF or length == 0xFFFFFFFF:
-            loc = tail.rfind(b'PK\x06\x07', 0, at)
-            if loc < 0 or len(tail) - loc < 20:
-                return False
-            (offset,) = struct.unpack('<Q', tail[loc + 8:loc + 16])
+        if at >= 20 and tail[at - 20:at - 16] == b'PK':      # zipfile takes the zip64 record EVERY time its locator is there, saturated end record or not: so do we
+            (offset,) = struct.unpack('<Q', tail[at - 12:at - 4])
             if not 0 <= offset <= size - 56:
                 return False
             f.seek(offset)
             rec = f.read(56)
-            if len(rec) < 56 or rec[:4] != b'PK\x06\x06':
+            if len(rec) < 56 or rec[:4] != b'PK':
                 return False
             entries, length = struct.unpack('<QQ', rec[32:48])
+        elif entries == 0xFFFF or length == 0xFFFFFFFF:      # saturated and no locator right before it: zipfile cannot read it either
+            return False
     return length <= MAX_DIRECTORY and entries <= MAX_MEMBERS * 4
 
 
