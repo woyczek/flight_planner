@@ -15735,3 +15735,65 @@ def f419(c):
     c.eq(late[:6], [], f'Préparer stable {last - first} ms after its first drawing: no change of the module after 500 ms (red before: the route at '
          '~0.6 s, the weather, the winds, the alternate’s criteria and the procedures redrawn at ~2 s)', what=f'stable after {last - first} ms')
     c.check_errors()
+
+
+# F420 / F421: the activity of the page — the DOM changes inside Préparer's section, the requests and the reads of the local store
+_KEEP_HOOK = """(() => { const K = window.__keep = { muts: 0, last: 0, mounts: [] };
+  new MutationObserver(ms => { const t = performance.now();
+    for (const m of ms) { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (m.target.id === 'fView') for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('section.f-module')) K.mounts.push(n.dataset.module + (n.dataset.kept ? '' : ''));
+      if (e?.closest?.('[data-module=fuel]') && !e.closest('[data-send]')) { K.muts++; K.last = t } } })
+    .observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  const f = window.fetch; window.fetch = function (...a) { K.act = performance.now(); return f.apply(this, a) };
+  for (const op of ['get', 'getAll', 'put']) { const o = IDBObjectStore.prototype[op]; IDBObjectStore.prototype[op] = function (...a) { K.act = performance.now(); return o.apply(this, a) } }
+})()"""
+
+
+def _keep_open(c):
+    """Préparer opened and settled (the bench's flight), its section marked."""
+    c.page.add_init_script(_KEEP_HOOK)
+    c.open('fuel', docs=proc_docs() + proc_flight(None), airfields=True)
+    wait_quote(c)
+    c.wait(1500)
+    c.js("() => { window.__fuel = document.querySelector('#fView > section.f-module[data-module=fuel]'); window.__body = window.__fuel.querySelector('[data-body]') }")
+
+
+@case('F420', 'SOG-0874: Préparer is a kept page — left for the Carte it is suspended and does nothing; at the return the same page is back, quiet '
+      'within 300 ms, not redrawn; a flight changed meanwhile elsewhere is put in place', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0874 (the ergonomist, 9 Dec; V3 Frame\'s pages kept, frame/INTEGRATION.md § 6.3): a suspended page does NOTHING; the return '
+           're-reads the CURRENT flight and changes it in place, quiet in 300 ms at most; invented flight (the bench\'s)')
+def f420(c):
+    _keep_open(c)
+    c.js("() => { location.hash = '#maps' }")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]') && !window.__fuel.isConnected", timeout=30000, what='the Carte shown, Préparer out of the view')
+    # while away: nothing written into the hidden page, even when the flight changes elsewhere (the level, written by another module)
+    c.js("() => { window.__keep.muts = 0 }")
+    c.js("""async () => { const a = FrameData.adapter({ id: 'maps', writes: ['pilot/'] }), p = 'pilot/ABC/current_flight.json', f = await a.get(p);
+      await a.put(p, { ...f, level: { ...(f.level || {}), ft: 31000 }, by: 'maps', updated_at: new Date().toISOString() }) }""")
+    c.wait(1500)
+    c.eq(c.js("() => window.__keep.muts"), 0, 'while away not one node of Préparer changed (red before: unmounted, then mounted again)', what='hidden page')
+    # the return: the same page, the level in place, quiet within 300 ms of the address
+    c.js("() => { window.__keep.muts = 0; window.__t0 = performance.now(); location.hash = '#fuel' }")
+    c.until("() => window.__fuel.isConnected", timeout=10000, what='Préparer back')
+    c.wait(1500)
+    got = c.js("""() => [document.querySelector('#fView > section.f-module[data-module=fuel]') === window.__fuel, window.__fuel.querySelector('[data-body]') === window.__body,
+      window.__fuel.querySelector('[data-k=fl]')?.value || '', Math.round(window.__keep.last - window.__t0)]""")
+    c.eq(got[:3], [True, True, '310'], 'the same page and the same body (not mounted again), the level written meanwhile in place', what='identity, level')
+    c.le(got[3], 300, 'Préparer quiet within 300 ms of the return', what='ms from the address to the last change of the page')
+    c.check_errors()
+
+
+@case('F421', 'SOG-0874: a human burst — six clicks 250 ms apart between Préparer and the Carte — ends on ONE page, the last, quiet in less than 1 s',
+      'F', tags=('fuel', 'maps'), designs=('standard',), screens=False,
+      rule='SOG-0874 (the ergonomist, 9 Dec): the burst of a hurried pilot; an abandoned mount launches nothing more (ctx.signal), a kept page is '
+           'suspended; invented flight (the bench\'s)')
+def f421(c):
+    _keep_open(c)
+    c.js("""async () => { const K = window.__keep; K.mounts = []; for (const h of ['#maps', '#fuel', '#maps', '#fuel', '#maps', '#fuel']) {
+      location.hash = h; await new Promise(r => setTimeout(r, 250)) } K.end = performance.now() }""")
+    c.until("() => performance.now() - Math.max(window.__keep.act || 0, window.__keep.last) > 1500", timeout=30000, what='the screen quiet after the burst')
+    k = c.js("() => [document.querySelectorAll('#fView > section.f-module').length, document.querySelector('#fView > section.f-module')?.dataset.module,"
+             " Math.round(Math.max(window.__keep.act || 0, window.__keep.last) - window.__keep.end)]")
+    c.eq(k[:2], [1, 'fuel'], 'one page in the view at the end, the last asked (Préparer)', what='pages in the view')
+    c.le(k[2], 1000, 'quiet in less than 1 s after the last click', what='ms from the last click to the last activity')
+    c.check_errors()

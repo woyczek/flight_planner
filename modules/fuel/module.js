@@ -97,6 +97,7 @@ import {
 import {
   createRouteComplete
 } from './routecomplete.js'; // la complétion au curseur du champ de route (§ 10.31)
+import * as KP from './keep.js'; // SOG-0874 : la page gardée (suspend, resume)
 import {
   svg
 } from '../../frame/lib/icons.js';
@@ -1794,7 +1795,8 @@ const TX = {
   useSheet: ['Utiliser', 'Use', 'Verwenden', 'Usar'],
 };
 // ---------------------------------------------------------------- état du module (un montage à la fois)
-let S = null;
+let S = null,
+  KEPT = null; // SOG-0874 : l'état d'une page gardée, suspendue (S est alors null : keep.js)
 // SOG-0714 (l'ergonome, R2) : au démontage (un aller-retour vers la Carte au téléphone), la proposition de dégagements et l'état de ses
 // plis, pour ce vol ; rendus au montage suivant (altnKeepBack), jamais écrits dans un document
 let ALTN_KEEP = null;
@@ -9886,8 +9888,9 @@ export async function mount(el, ctx) {
   el.querySelector('[data-mpane]').onkeydown = e => e.key === 'Escape' && mPaneClose();
   mChipDraw();
   // fiches changées ailleurs (synchronisation, autre onglet) ; vol courant écrit par maps
-  S.stops.push(ctx.aerodb?.on?.('change', e => self.P.onChange(e)));
-  S.stops.push(ctx.aerodb?.on?.('change', async e => {
+  S.stops.push(ctx.aerodb?.on?.('change', e => S === self ? self.P.onChange(e) : self.aeroMissed?.push(
+    e))); // suspendue : rejoués (keep.js)
+  S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;
     const A = await ctx.aerodb.aircraft().catch(() => S.A);
     if (gone(self)) return;
@@ -9899,11 +9902,11 @@ export async function mount(el, ctx) {
   }));
   // SOG-0279 : l'état de la couche de données (le vol retenu ou parti) suit le bouton « Envoyer ce vol à mes appareils »
   if (typeof ctx.data.onStatus === 'function') S.stops.push(ctx.data.onStatus(st => {
+    self.fdStatus = st; // gardé même suspendue : la reprise le dessine (keep.js)
     if (gone(self)) return;
-    S.fdStatus = st;
     sendDraw();
   }));
-  S.stops.push(ctx.data.watch(pilotPath('current_flight.json'), async () => {
+  S.stops.push(ctx.data.watch(pilotPath('current_flight.json'), self.onFlight = async () => {
     if (gone(self)) return;
     const f = xpRestore(await ctx.data.get(pilotPath(
       'current_flight.json'))); // SOG-0375 : positions d'X-Plane gardées sur ce poste
@@ -9982,7 +9985,7 @@ export async function mount(el, ctx) {
   // première observation, celle de la largeur déjà dessinée, non plus : F369)
   const wide = OB.widthGate(el),
     ro = new ResizeObserver(es => {
-      if (!wide(es)) return;
+      if (S !== self || !wide(es)) return; // SOG-0874 : suspendue (retirée de la vue, largeur nulle), rien
       clearTimeout(S.roTimer);
       S.roTimer = setTimeout(refresh, 150);
     });
@@ -10001,7 +10004,8 @@ export async function mount(el, ctx) {
   // SOG-0413 : les routes NAT relues quand l'écran s'ouvre ou revient au premier plan (la règle d'âge est celle d'aerodb.natEnsure :
   // plus d'une heure, périmées) ; aucune minuterie
   // SOG-0873 : au retour au premier plan, les fiches relues aussi (une fiche complétée dans Maintenance, un autre onglet), l'écran redessiné
-  const onVis = () => document.visibilityState === 'visible' && (natAuto(self), readSheets().then(() => !gone(self) && refresh()));
+  const onVis = () => S === self && document.visibilityState === 'visible' && (natAuto(self), readSheets().then(() => !gone(self) &&
+    refresh()));
   document.addEventListener('visibilitychange', onVis);
   S.stops.push(() => document.removeEventListener('visibilitychange', onVis));
   mtMark('mount'); // SOG-0400 : le premier dessin fait
@@ -10596,6 +10600,7 @@ async function completeMount(self) {
 }
 
 export function unmount() {
+  if (!S && KEPT)[S, KEPT] = [KEPT, null]; // une page gardée démontée pour de bon (SOG-0874)
   if (!S) return;
   if (S.mpane) DW?.stop(); // SOG-0617 : la vue du bloc hébergé dans le volet se décroche avec le module
   for (const f of S.stops) try {
@@ -10612,15 +10617,7 @@ export function unmount() {
     S.altsTimer = null;
     altsSend(true);
   }
-  window.removeEventListener('maps-route-alt-show', S.onAltPick);
-  window.removeEventListener('maps-altn-pick', S.onAltnPick);
-  window.removeEventListener('maps-route-alts-drawn', S.onAltsDrawn);
-  clearInterval(S.rbusyTimer);
-  window.removeEventListener('frame-airline', S.onCoThemes);
-  clearTimeout(S.routeTimer);
-  clearTimeout(S.roTimer);
-  clearTimeout(S.wxTimer);
-  clearTimeout(S.wxAutoTimer);
+  KP.quiet(S); // écouteurs de window, minuteurs d'attente (keep.js, partagé avec la suspension)
   autoStop(); // SOG-0529 : le travail route/levels en cours est annulé
   ALTN_KEEP = S.flight && { // SOG-0714 : gardés pour ce vol (départ, arrivée, aéronef) ; démonté avant le vol lu (F7) : rien à garder
     key: altnPropKey(),
@@ -10630,6 +10627,9 @@ export function unmount() {
   S.body = null;
   S = null;
 }
+const KA = [resolveRoute, wxFetch, refresh, autoStop, sendDraw]; // SOG-0874 : page gardée (keep.js, frame/INTEGRATION.md § 6.3)
+export const suspend = () => void(S && ([KEPT, S] = [KP.suspend(S, KA), null])),
+  resume = (ctx, o) => void(KEPT && ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA)));
 
 // ---------------------------------------------------------------- thème et sous-thème du vol (SOG-0202 T2, § 10.48)
 // L'utilisateur, 10 nov. : « À quel moment je décide de faire une mission fret, passagers, essais en vol… ? » — à l'étape Vol, facultatif,
