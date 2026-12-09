@@ -4478,7 +4478,7 @@ def f141(c):
 
 
 
-@case('F418', 'The fold « Avertissements de la lecture (n) » at the level Complet only, closed; at Courant (the default) nothing — the cause of the '
+@case('F418', 'The fold « Avertissements de la lecture (n) » at the level Complet only, closed; at Découverte and Courant (the default) nothing — the cause of the '
       'failed reading stays said', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
       rule='the ergonomist, 9 Dec (by the relay): the raw warnings of the reader are a tool of the level Complet, closed; at Découverte and Courant '
       'nothing, except the cause of a failed reading; the list stays in the fold (the prefill of Signaler later, V3 Frame); invented warnings')
@@ -4489,7 +4489,7 @@ def f418(c):
           try { db.fetchProcedures = async () => ({ ok: false, reason: 'failed', message: 'no procedure could be read for this aerodrome', stats: { pages: 2, read: 0 },
             warnings: ['AD_2_TEST_DATA_01.pdf : ligne illisible (9 cellules au lieu de 11)', 'AD_2_TEST_DATA_02.pdf : coordonnées introuvables'] }) } catch (e) {}
           return db } } } }) })()""")
-    for lv in (2, 3):
+    for lv in (1, 2, 3):
         open_proc(c, more=[['device/level.json', {'level': lv}, 'cache']])
         wait_rows(c, 'arr')
         open_foot(c, 'arr')
@@ -4500,8 +4500,8 @@ def f418(c):
         else:
             c.wait(2000)
         got = c.js(f"(() => {{ const d = document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]'); return d ? [d.open, d.querySelectorAll('li').length] : null }})()")
-        if lv == 2:
-            c.eq(got, None, 'level Courant: no fold of the warnings (red before: the fold)', what='level 2')
+        if lv < 3:
+            c.eq(got, None, f'level {["Découverte", "Courant"][lv - 1]}: no fold of the warnings (red before: the fold)', what=f'level {lv}')
         else:
             c.eq(got, [False, 2], 'level Complet: the fold, closed, its two warnings', what='level 3')
             c.js(f"document.querySelector('{FUEL} [data-proc=arr] [data-procwarn]').scrollIntoView({{block: 'center'}})")
