@@ -511,6 +511,109 @@
     };
   }
 
+  // SOG-0889 (a) : les tracés relus de l'auteur (base/charts { action: 'traces' }, tools/aero_traces.py). Mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse.
+  // Un tracé n'est rendu que pour une VAC encore en vigueur (`state: 'ok'` de sa carte) : une carte `stale` ne porte aucun tracé, jamais.
+  const TRACE_KINDS = ['circuit', 'report_route', 'helicopter_route'],
+    TRACE_STATES = ['ok', 'none', 'stale'],
+    MAX_TRACES = 64 * 8,
+    MAX_SEGMENTS = 32,
+    MAX_VERTICES = 2000,
+    MAX_ARROWS = 16,
+    lonlat = c => Array.isArray(c) && c.length === 2 && typeof c[0] === 'number' && typeof c[1] === 'number' && Math.abs(c[0]) <= 180 &&
+    Math.abs(c[1]) <= 90;
+
+  function traceOk(t, chart) {
+    if (!plain(t) || Object.keys(t).length !== 10 || !['id', 'kind', 'aircraft', 'runways', 'hand', 'altitudeFt', 'heightFt', 'page',
+        'segments', 'arrows'
+      ].every(k => own(t, k))) return false;
+    if (!text(t.id, 96) || !t.id || !TRACE_KINDS.includes(t.kind) || t.aircraft !== (chart === 'VACH' ? 'rotary' : 'fixed') || ![null, ...
+        CIRCUIT_HANDS
+      ].includes(t.hand)) return false;
+    if (!Array.isArray(t.runways) || t.runways.length > 8 || t.runways.some(r => typeof r !== 'string' || !RUNWAY.test(r)) || (t
+        .altitudeFt !== null && !int(t.altitudeFt, 0, 60000)) ||
+      (t.heightFt !== null && !int(t.heightFt, 0, 60000)) || (t.page !== null && !int(t.page, 1, MAX_PAGE))) return false;
+    if (!Array.isArray(t.segments) || !t.segments.length || t.segments.length > MAX_SEGMENTS || !Array.isArray(t.arrows) || t.arrows
+      .length > MAX_ARROWS) return false;
+    let n = 0;
+    for (const s of t.segments) {
+      if (!Array.isArray(s) || s.length < 2 || (n += s.length) > MAX_VERTICES || !s.every(lonlat)) return false;
+    }
+    return t.arrows.every(a => plain(a) && Object.keys(a).length === 2 && lonlat(a.at) && typeof a.azimuth === 'number' && a.azimuth >=
+      0 && a.azimuth <= 360);
+  }
+
+  /** La réponse de { action: 'traces' } revalidée : { state: 'ok', built, traces: [{ ...trace, chart: 'VAC' | 'VACH' }] } (seulement les cartes `ok`) | { state: 'none' | 'stale' } | l'état d'acceptation (busy, unavailable,
+   *  refused). Le moindre champ hors de sa forme : { state: 'refused', reason: 'bad-shape' }. */
+  function acceptTraces(res) {
+    const bad = {
+      state: 'refused',
+      reason: 'bad-shape'
+    };
+    if (!plain(res)) return accept(res, '');
+    if (res.ok === false) return accept(res, '');
+    if (res.ok !== true || Object.keys(res).some(k => !['ok', 'state', 'built', 'charts'].includes(k)) || !TRACE_STATES.includes(res
+        .state) || !Array.isArray(res.charts) || res.charts.length > 2) return bad;
+    if (res.built !== undefined && (typeof res.built !== 'string' || !BUILT.test(res.built))) return bad;
+    const traces = [];
+    for (const ch of res.charts) {
+      if (!plain(ch) || Object.keys(ch).length !== 5 || !['kind', 'aircraft', 'sha256', 'state', 'traces'].every(k => own(ch, k)) || ![
+          'VAC', 'VACH'
+        ].includes(ch.kind) ||
+        typeof ch.sha256 !== 'string' || !SHA.test(ch.sha256) || !['ok', 'stale'].includes(ch.state) || !Array.isArray(ch.traces) || (ch
+          .state === 'stale' && ch.traces.length) ||
+        ch.aircraft !== (ch.kind === 'VACH' ? 'rotary' : 'fixed') || ch.traces.length > MAX_TRACES) return bad;
+      if (!ch.traces.every(t => traceOk(t, ch.kind))) return bad;
+      traces.push(...ch.traces.map(t => ({
+        ...t,
+        chart: ch.kind
+      })));
+    }
+    if (res.state === 'ok' ? !traces.length : traces.length) return bad;
+    return res.state === 'ok' ? {
+      state: 'ok',
+      built: res.built || null,
+      traces
+    } : {
+      state: res.state
+    };
+  }
+
+  /** Les tracés relus d'un terrain, pour la Carte : acceptTraces(la réponse du lanceur). Un lanceur occupé est redemandé comme pour circuits(). Rien n'est gardé. */
+  async function traces(job, icao, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
+      state: 'refused',
+      reason: 'bad-icao'
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'traces',
+            icao
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = acceptTraces(res);
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
   /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
    *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
   function vacOf(read, icao) {
@@ -538,6 +641,8 @@
     acceptCircuits,
     circuitVerdicts,
     circuits,
+    acceptTraces,
+    traces,
     VERDICTS,
     WHY,
     CHECK,

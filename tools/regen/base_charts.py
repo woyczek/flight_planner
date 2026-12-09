@@ -29,13 +29,13 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'page', icao } or { action: 'circuits', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'page', icao }, { action: 'circuits', icao } or { action: 'traces', icao } and nothing else."""
     if not isinstance(a, dict):
         return None
     if a.get('action') in ('status', 'local', 'published') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
-    if a.get('action') in ('page', 'circuits') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
+    if a.get('action') in ('page', 'circuits', 'traces') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
         return {'action': a['action'], 'icao': icao}
     return None
 
@@ -70,7 +70,22 @@ def build(job, args, ctx):
     except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')
+    if isinstance(result, dict) and result.get('ok'):
+        result['traces'] = _traces(job, ctx)
     return result
+
+
+def _traces(job, ctx):
+    """The reviewed traces of the author's batch, in their side file (tools/aero_traces.py): { ok, present, aerodromes, traces } and never an exception; a failure is said in the journal and does not fail the build."""
+    import aero_traces
+    try:
+        r = aero_traces.build(ctx['data'], cancelled=job.cancelled)
+    except Exception:  # noqa: BLE001
+        job.log('traces relus : fichier non écrit (échec)')
+        return {'ok': False, 'reason': 'failed'}
+    if not r.get('ok') and not r.get('cancelled'):
+        job.log(f"traces relus : fichier non écrit ({str(r.get('reason'))[:40]})")
+    return {k: r[k] for k in ('ok', 'present', 'aerodromes', 'traces', 'reason') if k in r}
 
 
 def _take_package(job, ctx):
@@ -93,7 +108,7 @@ def _take_package(job, ctx):
 
 
 def read(job, args, ctx):
-    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, the circuit rows that the author's tool read on its VAC (`circuits`), or the published list of the eAIP read from the cache of the cycle (`published`)."""
+    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, the circuit rows that the author's tool read on its VAC (`circuits`), the reviewed traces of an aerodrome with their state (`traces`: ok | none | stale, SOG-0889 (a), tools/aero_traces.py), or the published list of the eAIP read from the cache of the cycle (`published`)."""
     import aero_charts
     try:
         if args['action'] == 'status':
@@ -105,6 +120,9 @@ def read(job, args, ctx):
             if args['action'] == 'published':
                 return aero_chart_local.published(ctx['data'], today)
             return aero_chart_local.state(ctx['data'], today) if args['action'] == 'local' else aero_chart_local.circuits(ctx['data'], args['icao'], today)
+        if args['action'] == 'traces':
+            import aero_traces
+            return aero_traces.read(ctx['data'], args['icao'], cancelled=job.cancelled)
         return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}

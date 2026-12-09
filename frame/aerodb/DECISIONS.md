@@ -6081,3 +6081,9 @@ Decided by the ergonomist (9 Dec 2026, « GO lot 1 »): a read in the base, no s
 
 Done: `tools/helistations.py` (reader of the lines from the end, closed hospital pattern, strict check of the file), the verb `helistations/import` (`tools/regen/helistations.py`; PDF read in the bounded child of pdf_guard; plan, take, one commit, same bytes: nothing), `frame/aerodb/heli.js` and `aerodb.hospitalHeliports()`, the prefix `helistations/` in the declaration, the family `helistations` (stage 3) and the tool in `reads.json` (I80), `sw.js`. Not done here: the step that fetches the PDF (host decision), the Données row and the phrase on the screen, the Map layer.
 
+## 10 December 2026 — SOG-0889 (a), the reviewed traces in a side file, read by the Map (cases K1609, K1610)
+
+Decided by the ergonomist (9 Dec 2026): the reviewed trace of the author wins over the extraction file (XML) — provisionally, until the producer of `vfr_circuits.xml` is known (Q-0363) — and a published circuit is never drawn twice. The traces go in a SIDE FILE (`data/local/charts/traces.json`), not in `pages.json`: an entry of the page file stays small (2 048 bytes) and the 32 MB bound of the page file is not shared with the geometry. Built by `base/charts-build` after the page file (a failure of the traces never fails the build), read by `base/charts { action: 'traces' }`, validated whole by the builder and by the reader, and by `chart_pages.js` on the page side. The family is `charts_traces` (stage 4) in `reads.json`.
+
+Rules kept: only reviewed features of a closed kind; sub-paths as published; the hand read, never deduced; corrections by vertex id and hash; a trace is bound to the hash of its VAC and returned only for a current VAC. This lot is the tool and AeroDB side; the Map's replacement rule per runway and per aircraft kind comes in the next commit.
+

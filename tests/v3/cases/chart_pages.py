@@ -3340,3 +3340,120 @@ def k1607(c):
         V.regen_jobs.commit_outputs = saved
         d.close()
 
+
+def _traces_mod():
+    _mod()
+    import aero_traces
+    return aero_traces
+
+
+def _vfeat(sha_, key, kind='circuit', runways=('06',), segs=None, method='reviewed_pdf_vector_selection', arrows=None, page=1, **over):
+    """A feature of the author's base file (FORMAT-VAC.md): segments of vertices with a stable id, the coordinates in [longitude, latitude]."""
+    segs = segs if segs is not None else [[(2.0, 48.0), (2.1, 48.0), (2.1, 48.1)]]
+    f = {'id': 'LFAA:VAC:' + key, 'key': key, 'kind': kind, 'chartKind': 'VAC', 'pdfPage': page, 'sourceSha256': sha_, 'extractionMethod': method, 'runways': list(runways) if runways else None,
+         'segments': [{'id': 'C%d:%d' % (i, i), 'vertices': [{'id': 'LFAA:VAC:p%d:C%d:s0:v%d' % (page, i, j), 'coordinates': list(pt), 'sourceCoordinates': list(pt)} for j, pt in enumerate(seg)]} for i, seg in enumerate(segs)],
+         'directionArrows': arrows or []}
+    f.update(over)
+    return f
+
+
+@case('K1609', 'Reviewed traces (SOG-0889 (a)): the author\'s base file gives traces.json — only reviewed features of a closed kind, the sub-paths as published (never joined or closed), the hand read from his circuit rows when ONE hand is '
+      'published (never from the order of the points), his corrections applied only to the hash of the chart, the arrows he placed, every bound at its value and one beyond; the reader returns them only for a VAC that is still the current one '
+      '(a changed VAC is `stale`, no trace), and refuses a file of the wrong shape',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0889 (a) (the ergonomist, 9 Dec 2026): « le tracé relu valide l\'emporte, sinon le XML » ; a stale trace is never drawn ; the hand is read, never deduced ; bounds 64 traces per page, 32 segments, 2 000 vertices ; invented coordinates only.')
+def k1609(c):
+    A, T = _mod(), _traces_mod()
+    v, h = sha('vac'), sha('vach')
+    d = Data()
+    try:
+        r0 = T.build(d.root)
+        c.eq((r0['ok'], r0['present']), (True, False), 'no batch: no file, no error', what='no batch')
+        c.eq(T.read(d.root, 'LFAA'), {'ok': True, 'state': 'none', 'charts': []}, 'no file: `none`, never an error', what='read none')
+        arrows = [{'anchorVertexRef': 'LFAA:VAC:p1:C0:s0:v2', 'fromVertexRef': 'LFAA:VAC:p1:C0:s0:v1', 'anchorOffsetLonLat': [0.0, 0.01], 'fromOffsetLonLat': [0.0, 0.0]},
+                  {'anchorVertexRef': 'LFAA:VAC:p1:C0:s0:v9', 'fromVertexRef': 'LFAA:VAC:p1:C0:s0:v1', 'anchorOffsetLonLat': [0.0, 0.0], 'fromOffsetLonLat': [0.0, 0.0]}]
+        feats = [_vfeat(v, 'one', segs=[[(2.0, 48.0), (2.1, 48.0), (2.1, 48.1)], [(2.5, 48.5)]], arrows=arrows),
+                 _vfeat(v, 'two', runways=('24',)),
+                 _vfeat(v, 'route', kind='report_route', runways=None),
+                 _vfeat(v, 'cand', method='automatic_track_candidate'),
+                 _vfeat(v, 'unk', kind='mandatory_departure'),
+                 _vfeat(v, 'old', **{'sourceSha256': sha('other')}),
+                 _vfeat(v, 'wide', segs=[[(2.0 + 0.001 * i, 48.0), (2.0 + 0.001 * i, 48.1)] for i in range(33)]),
+                 _vfeat(v, 'deep', segs=[[(2.0 + 0.00001 * i, 48.0 + 0.00001 * i) for i in range(2001)]])]
+        heli = _vfeat(h, 'heli', kind='helicopter_route', runways=None, segs=[[(3.0, 47.0), (3.1, 47.1)]], chartKind='VACH')
+        heli['id'] = 'LFAA:VACH:heli'
+        base = {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': feats}]},
+                                   'VACH': {'status': 'reviewed_selection', 'source': {'sha256': h}, 'pages': [{'pdfPage': 1, 'features': [heli]}]}},
+                         'circuits': [{'runway': '06', 'hand': 'MG', 'altitudeFt': 1000, 'heightFt': 800, 'chartKind': 'VAC', 'sourceSha256': v},
+                                      {'runway': '24', 'hand': 'MG', 'chartKind': 'VAC', 'sourceSha256': v}, {'runway': '24', 'hand': 'MD', 'chartKind': 'VAC', 'sourceSha256': v},
+                                      {'runway': '06', 'hand': 'MD', 'altitudeFt': 9000, 'chartKind': 'VAC', 'sourceSha256': sha('other')}]}}
+        review_tree(A, d, [task('vac', family='VAC', title='VAC LFAA', baseCalibrated=False), task('vach', family='VACH', title='VACH LFAA', baseCalibrated=False)], base=base)
+        d.tmp  # the tasks hash 'vac' and 'vach': the same hashes as v and h
+        d.write_json(A.REVIEW + ('corrections', 'LFAA.json'), {'points': [{'id': 'LFAA:VAC:p1:C0:s0:v1', 'chartKind': 'VAC', 'sourceSha256': v, 'coordinates': [2.12, 48.0]},
+                                                                          {'id': 'LFAA:VAC:p1:C0:s0:v0', 'chartKind': 'VAC', 'sourceSha256': sha('other'), 'coordinates': [9.0, 9.0]},
+                                                                          {'id': 'LFAA:VAC:BAL', 'chartKind': 'VAC', 'sourceSha256': sha('other'), 'coordinates': [9.0, 9.0]}]})
+        c.eq(A.build(d.root)['ok'], True, 'the chart file is built from the batch', what='pages built')
+        r = T.build(d.root, now=None)
+        c.eq((r['ok'], r['present'], r['aerodromes'], r['traces']), (True, True, 1, 4), 'traces.json is written: 4 traces (the circuit, the second circuit, the route, the helicopter route)', what='build')
+        c.eq(sorted((x['code'], x['count']) for x in r['refused']), [('arrow-unplaced', 1), ('correction-stale', 1), ('segment-short', 1), ('trace-candidate', 1), ('trace-kind', 1), ('trace-stale', 1), ('trace-too-large', 2)],
+             'what was not taken is counted by closed codes: the candidate, the unknown kind, the other hash, the two over a bound, the one-vertex sub-path, the arrow that names no vertex, the stale correction (and a point of the author that is not a vertex is not a stale correction)', what='refused')
+        got = T.read(d.root, 'LFAA')
+        by = {t['id'].split(':', 2)[2]: t for ch in got['charts'] for t in ch['traces']}
+        one = by['one']
+        c.eq((got['state'], [(ch['kind'], ch['state'], len(ch['traces'])) for ch in got['charts']]), ('ok', [('VAC', 'ok', 3), ('VACH', 'ok', 1)]), 'a current VAC and a current VACH: both give their traces', what='read ok')
+        c.eq((one['hand'], one['altitudeFt'], one['heightFt'], one['aircraft'], one['runways'], one['page']), ('MG', 1000, 800, 'fixed', ['06'], 1), 'the hand, the altitude and the height are the ones that the author\'s circuit row publishes for the runway of THIS chart (the row of another hash is not read)', what='attributes')
+        c.eq(one['segments'], [[[2.0, 48.0], [2.12, 48.0], [2.1, 48.1]]], 'the sub-path as published, the correction of the author on the vertex (the one of another hash not applied), the one-vertex sub-path dropped, nothing joined and nothing closed (the first and the last differ)', what='segments')
+        c.eq(len(one['arrows']), 1, 'only the arrow that names its vertices is kept', what='arrows')
+        c.eq((one['arrows'][0]['at'], one['arrows'][0]['azimuth']), ([2.1, 48.11], 353.1), 'its position follows the (corrected) vertex plus the author\'s offset; the azimuth comes from his two points, the corrected one included', what='arrow at')
+        c.eq((by['two']['hand'], by['two']['altitudeFt'], by['route']['hand'], by['route']['runways'], by['heli']['aircraft']), (None, None, None, [], 'rotary'),
+             'two hands published for a runway: NO hand (never a choice); a route has no hand; a VACH trace is rotary', what='no hand')
+        # the bounds at their value and one beyond
+        def run(features):
+            b = {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': features}]}}, 'circuits': []}}
+            review_tree(A, d, [task('vac', family='VAC', title='VAC LFAA')], base=b)
+            if os.path.exists(os.path.join(d.root, *A.REVIEW, 'corrections', 'LFAA.json')):
+                os.remove(os.path.join(d.root, *A.REVIEW, 'corrections', 'LFAA.json'))
+            res = T.build(d.root)
+            return res['traces'], [(x['code'], x['count']) for x in res['refused']]
+        plain = lambda n: [_vfeat(v, 't%d' % i, segs=[[(2.0, 48.0 + i * 0.001), (2.1, 48.0 + i * 0.001)]]) for i in range(n)]
+        c.eq((run(plain(64)), run(plain(65))), ((64, []), (64, [('trace-too-large', 1)])), '64 traces on a page are read; the 65th is dropped whole and counted', what='64 traces')
+        wide = lambda n: [_vfeat(v, 'w', segs=[[(2.0 + 0.001 * i, 48.5), (2.0 + 0.001 * i, 48.6)] for i in range(n)])]
+        c.eq((run(wide(32)), run(wide(33))), ((1, []), (0, [('trace-too-large', 1)])), '32 segments in a trace are read; 33: the trace is dropped, never cut', what='32 segments')
+        deep = lambda n: [_vfeat(v, 'd', segs=[[(2.0 + 0.00001 * i, 48.7 + 0.00001 * i) for i in range(n)]])]
+        c.eq((run(deep(2000)), run(deep(2001))), ((1, []), (0, [('trace-too-large', 1)])), '2 000 vertices in a trace are read; 2 001: the trace is dropped, never cut', what='2000 vertices')
+        c.eq(run([_vfeat(v, 'x', segs=[[(2.0, 48.0), (181.0, 48.0)]])]), (0, [('bad-feature', 1)]), 'a longitude out of its bound: the feature is dropped and counted', what='bad coordinate')
+        # a VAC that changed: another hash is the current one, the old traces are stale and never returned
+        review_tree(A, d, [task('vac', family='VAC', title='VAC LFAA'), task('vach', family='VACH', title='VACH LFAA')], base=base)
+        A.build(d.root)
+        T.build(d.root)
+        c.eq(T.read(d.root, 'LFAA')['state'], 'ok', 'the batch again: the traces are current', what='current again')
+        d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': 'LFAA', 'work': [task('vac2', family='VAC', title='VAC LFAA'), task('vach', family='VACH', title='VACH LFAA')]}]})
+        A.build(d.root)
+        st = T.read(d.root, 'LFAA')
+        c.eq((st['state'], [(ch['kind'], ch['state'], len(ch['traces'])) for ch in st['charts']]), ('ok', [('VAC', 'stale', 0), ('VACH', 'ok', 1)]), 'the VAC of the batch is no longer a current page: that chart is `stale` and returns no trace; the VACH, still current, keeps its own', what='stale one')
+        d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': 'LFAA', 'work': [task('vac2', family='VAC', title='VAC LFAA'), task('vach2', family='VACH', title='VACH LFAA')]}]})
+        A.build(d.root)
+        st = T.read(d.root, 'LFAA')
+        c.eq((st['state'], [(ch['kind'], ch['state'], len(ch['traces'])) for ch in st['charts']]), ('stale', [('VAC', 'stale', 0), ('VACH', 'stale', 0)]), 'both VAC changed: the aerodrome is `stale`, no trace at all', what='stale')
+        c.eq(T.read(d.root, 'LFZZ'), {'ok': True, 'state': 'none', 'built': st['built'], 'charts': []}, 'an aerodrome with nothing: `none`', what='none ad')
+        # the file is untrusted
+        path = os.path.join(d.root, *T.FOLDER, T.NAME)
+        good = open(path, encoding='utf-8').read()
+        for old, new, why in (('"hand":"MG"', '"hand":"XX"', 'a hand out of its list'), ('"kind":"circuit"', '"kind":"x"', 'a kind out of its list'), ('"azimuth":0.0', '"azimuth":999', 'an azimuth out of its bound'),
+                              ('"schema":1', '"schema":2', 'another schema'), ('[2.0,48.0]', '[2.0,148.0]', 'a latitude out of its bound')):
+            open(path, 'w', encoding='utf-8').write(good.replace(old, new, 1))
+            c.eq(T.read(d.root, 'LFAA'), {'ok': False, 'reason': 'unreadable'}, why + ': refused, said', what=why)
+        open(path, 'w', encoding='utf-8').write(good.replace('{"aerodromes"', '{"extra":1,"aerodromes"', 1))
+        c.eq(T.read(d.root, 'LFAA'), {'ok': False, 'reason': 'unreadable'}, 'a key more: refused', what='extra key')
+        open(path, 'wb').write(b'not json')
+        c.eq(T.read(d.root, 'LFAA'), {'ok': False, 'reason': 'unreadable'}, 'bytes that are not JSON: refused', what='garbage')
+        c.eq(T.read(d.root, 'lfaa'), {'ok': False, 'reason': 'bad-icao'}, 'an aerodrome that is not an ICAO code: refused', what='icao')
+        # the verb: the action is closed
+        import regen_jobs as RJ
+        RJ.load_verbs()
+        chk = RJ.REGISTRY[('base', 'charts')][1]
+        c.eq((chk({'action': 'traces', 'icao': 'LFAA'}), chk({'action': 'traces'}), chk({'action': 'traces', 'icao': 'LFAA', 'x': 1}), chk({'action': 'traces', 'icao': '../x'})),
+             ({'action': 'traces', 'icao': 'LFAA'}, None, None, None), 'the action `traces` takes an ICAO code and nothing else', what='verb args')
+    finally:
+        d.close()
+
