@@ -34,7 +34,8 @@
     MINE_MAX = 10,
     UNSENT_MAX = 10,
     PILOT_MAX = 60,
-    PILOT_FILE_MAX = 8192;
+    PILOT_FILE_MAX = 8192,
+    CANC_MAX = 300;
   // « Mes signalements » (SOG-0410, frame/help/maquette/signalements.md) : la liste par priorité, la recherche, la fiche d'un signalement
   const GRAV = ['blocking', 'annoying', 'minor'],
     FREQ = ['always', 'often', 'rare'],
@@ -374,6 +375,40 @@
     stRefused: ['Refusé', 'Refused', 'Abgelehnt', 'Rechazado'],
     // SOG-0871 : un signalement ANNULÉ par son auteur (un état dérivé et réversible : la fiche faite ou refusée garde le sien)
     stCancelled: ['Annulé', 'Cancelled', 'Storniert', 'Anulado'],
+    cancelBtn: ['Annuler ce signalement', 'Cancel this report', 'Diese Meldung stornieren', 'Anular este informe'],
+    restoreBtn: ['Rétablir ce signalement', 'Restore this report', 'Diese Meldung wiederherstellen', 'Restablecer este informe'],
+    cancelDone: ['Signalement annulé.', 'Report cancelled.', 'Meldung storniert.', 'Informe anulado.'],
+    restoreDone: ['Signalement rétabli.', 'Report restored.', 'Meldung wiederhergestellt.', 'Informe restablecido.'],
+    restoreAct: ['Rétablir', 'Restore', 'Wiederherstellen', 'Restablecer'],
+    cmRead: ['Lu à la prochaine collecte.', 'Read at the next collection.', 'Wird bei der nächsten Erfassung gelesen.',
+      'Se leerá en la próxima recogida.'
+    ],
+    evtNoTri: [
+      'Posez d’abord votre trigramme dans Réglages › Identité : sans lui, ce signalement ne peut ni être annulé ni commenté ici.',
+      'Set your trigram first in Settings › Identity: without it this report can be neither cancelled nor commented here.',
+      'Legen Sie zuerst Ihr Kürzel unter Einstellungen › Identität fest: Ohne es kann diese Meldung hier weder storniert noch kommentiert werden.',
+      'Fije primero su trigrama en Ajustes › Identidad: sin él este informe no se puede anular ni comentar aquí.'
+    ],
+    evtFull: ['Ce signalement a atteint 64 gestes et commentaires : rien ne peut s’y ajouter. Rien n’a été écrit.',
+      'This report has reached 64 actions and comments: nothing can be added. Nothing was written.',
+      'Diese Meldung hat 64 Aktionen und Kommentare erreicht: Es kann nichts hinzugefügt werden. Nichts wurde geschrieben.',
+      'Este informe ha alcanzado 64 acciones y comentarios: no se puede añadir nada. No se escribió nada.'
+    ],
+    evtLost: ['Votre dernier geste n’a pas été gardé : un autre appareil a écrit en même temps. Recommencez.',
+      'Your last action was not kept: another device wrote at the same time. Try again.',
+      'Ihre letzte Aktion wurde nicht übernommen: Ein anderes Gerät hat gleichzeitig geschrieben. Bitte erneut versuchen.',
+      'Su última acción no se guardó: otro dispositivo escribió al mismo tiempo. Inténtelo de nuevo.'
+    ],
+    evtFail: ['Pas enregistré : l’appareil n’a pas pu écrire. Rien n’a changé.',
+      'Not saved: the device could not write. Nothing changed.',
+      'Nicht gespeichert: Das Gerät konnte nicht schreiben. Nichts wurde geändert.',
+      'No guardado: el dispositivo no pudo escribir. No ha cambiado nada.'
+    ],
+    evtBad: ['Les gestes de ce signalement sont illisibles : rien n’a été écrit.',
+      'The actions of this report are unreadable: nothing was written.',
+      'Die Aktionen dieser Meldung sind nicht lesbar: Nichts wurde geschrieben.',
+      'Las acciones de este informe son ilegibles: no se escribió nada.'
+    ],
     cancelNote: ['La fiche {f} sera close ou gardée à la prochaine collecte.',
       'Card {f} will be closed or kept at the next collection.',
       'Die Karte {f} wird bei der nächsten Erfassung geschlossen oder behalten.',
@@ -507,6 +542,107 @@
     } : {}),
     at
   });
+  // ---------------------------------------------------------------- SOG-0871 : l'ÉVÉNEMENT d'un signalement (pilot/<tri>/signalements/<SIG-id>.evt.json, sog-signalement-evt/1)
+  // Un fichier à part, nommé par l'identifiant du signalement (jamais DANS le signalement), qu'UN SEUL rédacteur écrit : l'appareil de l'auteur. Il dit « annuler », « rétablir » et les commentaires
+  // de l'auteur ; la collecte du poste le lit et l'applique, ce fichier-ci ne change aucun autre document. Tout ce qu'il contient est NON FIABLE (Sécurisation, 9 déc. : dix bornes) : le fichier
+  // ENTIER est refusé au premier écart (schéma, clés exactes, identifiant, plus de 64 événements, sorte inconnue, date, `cid`, texte) ; « le dernier annuler/rétablir » suit l'ORDRE du tableau, jamais `at`.
+  const EVT_SCHEMA = 'sog-signalement-evt/1',
+    EVT_KINDS = ['cancel', 'restore', 'comment'],
+    EVT_MAX = 64,
+    EVT_FILE_MAX = 256 * 1024,
+    CID = /^[A-Za-z0-9_-]{1,24}$/,
+    EVT_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/;
+  const exactKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every(
+    k => Object.prototype.hasOwnProperty.call(o, k));
+  /** Une date ISO UTC stricte, et RÉELLE (le 30 février n'est pas une date) : `at` ne sert qu'à l'affichage. */
+  const realAt = s => typeof s === 'string' && EVT_AT.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 19) +
+    'Z' === s;
+  /** Le document d'événements lu aux règles : { ok: true, events, cancelled, comments } ou { ok: false } (le fichier entier est ignoré). Un `cid` en double : le premier gagne. */
+  const evtParse = (raw, sig) => {
+    const NO = {
+      ok: false
+    };
+    let d = raw;
+    try {
+      if (typeof raw === 'string') {
+        if (raw.length > EVT_FILE_MAX) return NO;
+        d = JSON.parse(raw);
+      } else if (!raw || typeof raw !== 'object' || JSON.stringify(raw).length > EVT_FILE_MAX) return NO;
+    } catch {
+      return NO; // un JSON trop profond (RangeError) ou mal formé (SyntaxError) : rien n'est lu
+    }
+    if (!exactKeys(d, ['schema', 'id', 'events']) || d.schema !== EVT_SCHEMA || d.id !== sig || !SG_ID.test(sig) || !Array.isArray(d
+        .events) || d.events.length > EVT_MAX) return NO;
+    const seen = new Set(),
+      events = [];
+    for (const e of d.events) {
+      if (!e || typeof e !== 'object' || Array.isArray(e) || !EVT_KINDS.includes(e.k) || !realAt(e.at)) return NO;
+      if (e.k === 'comment') {
+        if (!exactKeys(e, ['k', 'at', 'cid', 'text']) || typeof e.cid !== 'string' || !CID.test(e.cid) || typeof e.text !== 'string' ||
+          !e.text.trim() || [...e.text].length > MAX_CM || CTRL.test(e.text)) return NO;
+        if (seen.has(e.cid)) continue;
+        seen.add(e.cid);
+        events.push({
+          k: e.k,
+          at: e.at,
+          cid: e.cid,
+          text: e.text
+        });
+      } else if (!exactKeys(e, ['k', 'at'])) return NO;
+      else events.push({
+        k: e.k,
+        at: e.at
+      });
+    }
+    let cancelled = false;
+    for (const e of events)
+      if (e.k === 'cancel') cancelled = true;
+      else if (e.k === 'restore') cancelled = false;
+    return {
+      ok: true,
+      events,
+      cancelled,
+      comments: events.filter(e => e.k === 'comment').map(e => ({
+        id: `p-${e.cid}`,
+        at: e.at,
+        text: multi(e.text, MAX_CM),
+        file: true
+      }))
+    };
+  };
+  const evtPath = (tri, sig) => `pilot/${tri}/signalements/${sig}.evt.json`;
+  /** Lit l'événement : { ok: true, absent?, … } ; { ok: false } si le fichier est illisible (jamais remplacé) ; { ok: false, failed: true } si la lecture n'a pas répondu (on ne sait pas : rien n'est écrit). */
+  const evtRead = async (c, tri, sig) => {
+    if (!c.data?.read || !TRI.test(tri)) return {
+      ok: false,
+      failed: true
+    };
+    const LATE = {};
+    let r;
+    try {
+      r = await Promise.race([Promise.resolve(c.data.read(evtPath(tri, sig), {
+        wait: true
+      })), new Promise(res => setTimeout(() => res(LATE), 4000))]);
+    } catch {
+      return {
+        ok: false,
+        failed: true
+      };
+    }
+    if (r === LATE) return {
+      ok: false,
+      failed: true
+    };
+    const raw = r?.value ?? r?.text ?? null;
+    return raw == null ? {
+      ok: true,
+      absent: true,
+      events: [],
+      cancelled: false,
+      comments: []
+    } : evtParse(raw, sig);
+  };
   /** SOG-0717 : le MOTIF d'une écriture refusée (le stockage plein, un dépôt qui ne répond pas) est gardé dans le diagnostic de l'appareil (Réglages › À propos › Diagnostic) ; jamais montré tel quel. */
   const keepRefusal = (e, id) => {
     try {
@@ -597,6 +733,8 @@
       poste: s?.poste === true,
       mine,
       unsent,
+      // SOG-0871 : les signalements du POSTE annulés par un geste de cet appareil (ceux du pilote portent `cancelled` sur leur entrée) : la liste du poste les montre « Annulés » avant la collecte
+      canc: (Array.isArray(s?.canc) ? s.canc : []).filter(id => SG_ID.test(id)).slice(0, CANC_MAX),
       draft: {
         kind: KINDS.includes(d.kind) ? d.kind : 'bug',
         title: text(d.title, MAX_TITLE),
@@ -626,6 +764,9 @@
         poste: st.poste,
         mine: st.mine.slice(0, MINE_MAX),
         unsent: st.unsent.slice(0, UNSENT_MAX),
+        ...(st.canc?.length ? {
+          canc: st.canc.slice(0, CANC_MAX)
+        } : {}),
         draft: st.draft
       });
     } catch {
@@ -1164,10 +1305,18 @@
         }
       };
     });
-    const withPill = it => ({
-      ...it,
-      pill: K.pillOf(it, ui.rm)
-    });
+    // SOG-0871 : « annulé » vient du verbe (la collecte) OU d'un geste de cet appareil gardé en attendant (entrée du poste annulée ici)
+    const cancelledHere = () => new Set([...st.mine.filter(m => m.cancelled).map(m => m.id), ...st.canc]);
+    const withPill = it => {
+      const x = {
+        ...it,
+        cancelled: it.cancelled || cancelledHere().has(it.id)
+      };
+      return {
+        ...x,
+        pill: K.pillOf(x, ui.rm)
+      };
+    };
     const hayOf = it => [it.title, it.text || it.excerpt, K.screenName(it.screen), it.fiche, it.answer].filter(Boolean).join('\n');
     const rowHtml = (it, words) => {
       const ex = words.length ? it.excerpt || (it.text ? excerptOf(it.text, words) : '') : '',
@@ -2009,16 +2158,22 @@
   /** La fiche d'un signalement (#signaler?sig=SIG-…, SOG-0410), dans le même écran : sorte, état, titre, contexte noté, texte, captures (leurs noms), fiche liée et réponse ;
    *  sur le poste (verbe signalement/detail), la priorité (deux rangées de trois boutons, signalement/noter) et les commentaires (signalement/commenter). Un pilote : ce que
    *  l'appareil garde, et la table `reports` de roadmap.json. Le brouillon du formulaire n'est pas touché. Tout texte d'un signalement est une donnée : échappé, isolé (<bdi>), jamais un lien. */
-  async function sheet(view, c, sig, mount) {
+  async function sheet(view, c, sig, mount, again = false) {
     const {
       t
     } = c;
     const K = tools(c);
     LAST_SIG = sig;
-    view.innerHTML = `<p class="f-sg-backp"><a href="#signaler" class="f-sg-back" data-back>${esc(t(T.back))}</a></p><div data-sheet="${esc(sig)}" aria-busy="true"><p class="f-muted" data-reading>${esc(t(T.reading))}</p></div>`;
+    if (!again) view.innerHTML = `<p class="f-sg-backp"><a href="#signaler" class="f-sg-back" data-back>${esc(t(T.back))}</a></p><div data-sheet="${esc(sig)}" aria-busy="true"><p class="f-muted" data-reading>${esc(t(T.reading))}</p></div>`;
     const $ = s => view.querySelector(s);
+    // SOG-0871 : la fiche se redessine après un geste (annuler, rétablir) : les écouteurs de la précédente tombent avec elle, jamais deux sur le même toucher
+    view._sgGate?.abort();
+    const gate = view._sgGate = new AbortController();
+    mount.signal.addEventListener('abort', () => gate.abort(), {
+      once: true
+    });
     const on = (type, fn) => view.addEventListener(type, fn, {
-      signal: mount.signal
+      signal: gate.signal
     });
     on('click', e => {
       // ouverte depuis la liste : le retour est celui du navigateur (la liste revient telle qu'elle était, sa ligne au focus) ; sinon l'adresse de la liste
@@ -2035,9 +2190,18 @@
     }]);
     if (mount.signal.aborted) return;
     let it = r.ok ? detailOf(r.item) : null;
-    const poste = !!it && it.id === sig;
-    if (poste) it.pill = K.pillOf(it, rm); // `it.cancelled` (itemOf) : « Annulé » sauf si la fiche est faite ou refusée
-    else {
+    const poste = !!it && it.id === sig,
+      tri = c.trigram?.() || '';
+    let ev = null, // l'événement du signalement (SOG-0871), quand cet appareil peut en écrire un
+      own = false; // un signalement de CET appareil envoyé au dépôt par le pilote (pas celui d'un autre, pas un « non envoyé »)
+    if (poste) {
+      // un signalement né ici (ou repris du dossier de CE trigramme) : son événement dit « annulé » et porte les commentaires que l'appareil de l'auteur y a écrits
+      if (!it.folder || it.folder === tri) ev = await evtRead(c, tri, sig);
+      if (mount.signal.aborted) return;
+      if (ev?.ok && !ev.absent) it.cancelled = ev.cancelled;
+      if (ev?.ok) it.comments = [...it.comments, ...ev.comments].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+      it.pill = K.pillOf(it, rm); // `it.cancelled` : « Annulé » sauf si la fiche est faite ou refusée
+    } else {
       it = null;
       const st = await readStore(c);
       if (mount.signal.aborted) return;
@@ -2047,6 +2211,17 @@
           unsent: true
         } : st.mine.find(x => x.id === sig),
         rep = rm.reports[sig];
+      own = !!m && !m.unsent && m.via === 'pilote';
+      if (own) {
+        ev = await evtRead(c, tri, sig);
+        if (mount.signal.aborted) return;
+        // l'événement est la vérité : l'entrée de l'appareil la suit (un autre appareil du même auteur a pu annuler)
+        if (ev.ok && !ev.absent && !!m.cancelled !== ev.cancelled) {
+          if (ev.cancelled) m.cancelled = true;
+          else delete m.cancelled;
+          await saveStore(c, st);
+        }
+      }
       if (m) it = {
         id: sig,
         kind: m.kind,
@@ -2057,7 +2232,7 @@
         ctx: ctxOf(m.ctx),
         folder: '',
         images: [],
-        comments: [],
+        comments: ev?.ok ? ev.comments : [],
         fiche: rep?.fiche || '',
         answer: rep?.answer || '',
         refused: rep?.refused === true,
@@ -2088,20 +2263,143 @@
     const cd = it.fiche ? rm.cards.get(it.fiche) : null,
       cdState = cd ? cd.state === 'refused' ? t(T.stRefused) : t(T.cst[cd.state] || T.cst.planned) : '',
       fiche = it.fiche || it.answer ? `<section class="f-card f-sg-fiche" data-fiche="${esc(it.fiche)}"${it.pill.k ? ` data-kind="${it.pill.k}"` : ''}><h2>${esc(t(T.linked))}</h2>${it.fiche ? `<p data-ftitle><b>${esc(it.fiche)}</b>${cd ? ` — ${esc(t(cd.title))}` : ''}</p>` : ''}${cdState ? `<p class="f-muted" data-fstate>${esc(cdState)}</p>` : ''}${it.answer ? `<p class="f-sg-ans" data-answer><span class="f-muted">${esc(t(T.answer))}</span> <bdi>${esc(it.answer)}</bdi></p>` : ''}${it.fiche ? `<p><a class="f-sg-open" href="#roadmap?fiche=${esc(it.fiche)}" data-open-rm>${esc(t(T.openRm))}</a></p>` : ''}</section>` : '';
-    const cmLi = cm => `<li data-cm="${esc(cm.id)}"><div class="f-muted f-sg-who">${esc(t(T.you))} · ${esc(K.when(cm.at, true))}</div><div class="f-sg-body"><bdi>${esc(cm.text)}</bdi></div></li>`;
+    // SOG-0871 : les commentaires venus du FICHIER (l'appareil de l'auteur) restent distingués de ceux que l'utilisateur écrit au poste : « depuis le dossier de {tri} »
+    const cmLi = cm => `<li data-cm="${esc(cm.id)}"${cm.file ? ' data-file' : ''}><div class="f-muted f-sg-who">${esc(t(T.you))} · ${esc(K.when(cm.at, true))}${cm.file && poste ? ` · ${esc(t(T.pilotsFrom, { tri }))}` : ''}</div><div class="f-sg-body"><bdi>${esc(cm.text)}</bdi></div></li>`;
     const side = !poste ? '' : `<div class="f-sg-side"><section class="f-card f-sg-prio" data-prio><h2>${esc(t(T.prio))}</h2>
       <p class="f-muted f-sg-axis">${esc(t(T.gravL))}</p><div class="f-sg-seg" role="group" aria-label="${esc(t(T.gravA))}">${GRAV.map(g => `<button type="button" class="f-pill" data-grav="${g}" aria-pressed="${it.gravity === g}">${esc(t(T.grav[g]))}</button>`).join('')}</div>
       <p class="f-muted f-sg-axis">${esc(t(T.freqL))}</p><div class="f-sg-seg" role="group" aria-label="${esc(t(T.freqA))}">${FREQ.map(f => `<button type="button" class="f-pill" data-freq="${f}" aria-pressed="${it.frequency === f}">${esc(t(T.freq[f]))}</button>`).join('')}</div>
       <p class="f-sg-gname" data-gname role="status"><b>${esc(t(T.grp[groupOf(it)]))}</b></p></section>
     </div>`;
     // SOG-0871 : « Commentaires » dans la colonne principale, après le texte et la fiche liée, AVANT « Priorité » (le geste rare, « Annuler », viendra en bas)
-    const cms = !poste ? '' : `<section class="f-card f-sg-cms" data-cms><h2>${esc(t(T.comments))} <small class="f-muted" data-cmn>${it.comments.length}</small></h2>${it.comments.length ? '' : `<p class="f-muted" data-cmnone>${esc(t(T.cmNone))}</p>`}<ol class="f-sg-cmlist" data-cmlist>${it.comments.map(cmLi).join('')}</ol>
-      <label class="f-field">${esc(t(T.cmAdd))}<textarea data-cm-text rows="3" maxlength="${MAX_CM}" placeholder="${esc(t(T.cmHint, { max: MAX_CM }))}"></textarea><small class="f-muted f-rc-count" data-cmcount hidden></small></label>
+    // un signalement dont CET appareil écrit l'événement : celui du poste (sans dossier d'un autre) ou du pilote ; UNE condition, `mayEvt`
+    const mayEvt = poste ? !it.folder || it.folder === tri : own,
+      cms = !poste && !own ? '' : `<section class="f-card f-sg-cms" data-cms><h2>${esc(t(T.comments))} <small class="f-muted" data-cmn>${it.comments.length}</small></h2>${it.comments.length ? '' : `<p class="f-muted" data-cmnone>${esc(t(T.cmNone))}</p>`}<ol class="f-sg-cmlist" data-cmlist>${it.comments.map(cmLi).join('')}</ol>
+      <label class="f-field">${esc(t(T.cmAdd))}<textarea data-cm-text rows="3" maxlength="${MAX_CM}" placeholder="${esc(t(T.cmHint, { max: MAX_CM }))}"></textarea><small class="f-muted f-rc-count" data-cmcount hidden></small></label>${poste ? '' : `<p class="f-muted" data-cmread>${esc(t(T.cmRead))}</p>`}
       <div class="f-row"><button type="button" class="primary" data-cmadd disabled>${esc(t(T.add))}</button></div></section>`;
-    const off = it.pill.off === true;
-    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}${cms}</div>${side}</div>`;
+    const off = it.pill.off === true,
+      cardOpen = it.pill.k !== 'ok' && it.pill.k !== 'err', // une fiche faite ou refusée : plus d'annulation (Sécurisation, point 6)
+      triOk = TRI.test(tri),
+      dis = triOk ? '' : ' disabled',
+      said = mayEvt && !triOk && (off || cardOpen) ? `<p class="f-muted" data-needtri>${esc(t(T.evtNoTri))}</p>` : '',
+      restoreRow = mayEvt && off ? `<div class="f-row" data-restorerow><button type="button" data-restore${dis}>${esc(t(T.restoreBtn))}</button></div>${said}` : '',
+      cancelRow = mayEvt && !off && cardOpen ? `<div class="f-row f-sg-cancel" data-cancelrow><button type="button" data-cancel${dis}>${esc(t(T.cancelBtn))}</button></div>${said}` : '';
+    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
     $('[data-sheet-title]').focus();
-    if (!poste) return;
+    if (!poste && !mayEvt) return;
+    // ---- SOG-0871 : écrire l'événement — relire, ajouter UN événement, revalider le document ENTIER, le remplacer ; jamais sur un fichier illisible, jamais au-delà de 64 événements ; un geste perdu se dit
+    let gBusy = false;
+    const keepEvtRefusal = x => {
+      try {
+        window.SogFrame?.writeFailure?.(x, {
+          head: 'Geste sur un signalement non enregistré',
+          file: `signalements/${sig}.evt.json`
+        });
+      } catch {
+        /* le diagnostic n'est jamais une raison de plus de ne pas écrire */
+      }
+    };
+    /** Rend { state, kept } — l'état RELU après l'écriture et si l'événement y est — ou null (le refus est dit par une notification). */
+    const send = async e => {
+      if (!TRI.test(tri) || !c.data?.put) {
+        c.notify?.(t(T.evtNoTri), 'warn');
+        return null;
+      }
+      const cur = await evtRead(c, tri, sig);
+      if (!cur.ok) {
+        c.notify?.(t(cur.failed ? T.evtFail : T.evtBad),
+          'warn'); // un fichier illisible n'est jamais remplacé ; une lecture sans réponse : on ne sait pas, on n'écrit pas
+        return null;
+      }
+      if (cur.events.length >= EVT_MAX) {
+        c.notify?.(t(T.evtFull), 'warn'); // le 65e n'est pas écrit
+        return null;
+      }
+      const doc = {
+        schema: EVT_SCHEMA,
+        id: sig,
+        events: [...cur.events, e]
+      };
+      if (!evtParse(JSON.stringify(doc), sig).ok) {
+        c.notify?.(t(T.evtFail), 'warn'); // le document entier passe la MÊME lecture que celle de la collecte, ou rien n'est écrit
+        return null;
+      }
+      try {
+        await c.data.put(evtPath(tri, sig), doc);
+      } catch (x) {
+        keepEvtRefusal(x);
+        c.notify?.(t(T.evtFail), 'warn');
+        return null;
+      }
+      const back = await evtRead(c, tri, sig),
+        kept = back.ok && back.events.some(x => x.k === e.k && x.at === e.at && x.cid === e.cid);
+      if (!kept) c.notify?.(t(T.evtLost),
+        'warn'); // deux appareils du même auteur se sont croisés : le dernier gagne, le geste perdu est dit
+      return {
+        state: back,
+        kept
+      };
+    };
+    /** L'entrée de l'appareil suit l'événement : `cancelled` sur celle du pilote, la liste `canc` pour un signalement du poste (en attendant la collecte). */
+    const keepCancelled = async on => {
+      const s = await readStore(c),
+        m = s.mine.find(x => x.id === sig);
+      if (m) {
+        if (on) m.cancelled = true;
+        else delete m.cancelled;
+      }
+      if (poste) s.canc = on ? [...new Set([...s.canc, sig])].slice(-CANC_MAX) : s.canc.filter(x => x !== sig);
+      await saveStore(c, s);
+    };
+    const gesture = async kind => {
+      if (gBusy) return;
+      gBusy = true;
+      const btns = view.querySelectorAll('[data-cancel],[data-restore]');
+      btns.forEach(b => b.disabled = true);
+      const res = await send({
+        k: kind,
+        at: now()
+      });
+      gBusy = false;
+      if (res?.state?.ok) await keepCancelled(res.state.cancelled);
+      if (!mount.signal.aborted) {
+        if (res?.state?.ok) await sheet(view, c, sig, mount, true);
+        else btns.forEach(b => b.disabled = !triOk);
+      }
+      if (res?.kept) c.notify?.(t(kind === 'cancel' ? T.cancelDone : T.restoreDone), 'ok', {
+        key: 'sg-cancel',
+        ms: 15000,
+        ...(kind === 'cancel' ? {
+          action: {
+            label: t(T.restoreAct),
+            run: () => gesture('restore')
+          }
+        } : {})
+      });
+    };
+    /** Le commentaire d'un PILOTE : un événement `comment` du fichier (le poste lit les siens par le verbe, plus bas). */
+    const pilotComment = async body => {
+      const cid = `c${[...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('')}`,
+        e = {
+          k: 'comment',
+          at: now(),
+          cid,
+          text: body
+        },
+        res = await send(e);
+      return res?.kept ? {
+        ok: true,
+        file: true,
+        comment: {
+          id: `p-${cid}`,
+          at: e.at,
+          text: multi(body, MAX_CM),
+          file: true
+        }
+      } : {
+        ok: false,
+        said: true
+      };
+    };
     // ---- la priorité : la mise à jour se voit tout de suite, le verbe l'écrit ; un refus la remet comme avant et le dit
     let chain = Promise.resolve(),
       cmBusy = false;
@@ -2161,19 +2459,21 @@
       if (!body || cmBusy && !again) return;
       cmBusy = true;
       paintCm();
-      const res = await K.call('commenter', {
+      const res = poste ? await K.call('commenter', {
         id: sig,
         text: body
-      });
+      }) : await pilotComment(body);
       if (mount.signal.aborted) return;
       cmBusy = false;
-      const cm = res.ok ? commentOf(res.comment) : null;
+      const cm = res.ok ? res.file ? res.comment : commentOf(res.comment) : null;
       if (cm) {
         it.comments.push(cm);
         $('[data-cmlist]').insertAdjacentHTML('beforeend', cmLi(cm));
         $('[data-cmnone]')?.remove();
         $('[data-cmn]').textContent = String(it.comments.length);
         if (multi(x.value, MAX_CM) === body) x.value = '';
+      } else if (res.said) {
+        /* déjà dit par la notification de l'écriture de l'événement */
       } else if (res.busy) {
         const wait = K.launcher()?.busy;
         if (again) {
@@ -2197,6 +2497,8 @@
       if (p && GRAV.concat(FREQ).includes(p.dataset.grav || p.dataset.freq)) setPrio(p.dataset.grav ? 'gravity' : 'frequency', p
         .dataset.grav || p.dataset.freq);
       else if (e.target.closest('[data-cmadd]')) addCm();
+      else if (e.target.closest('[data-cancel]')) gesture('cancel');
+      else if (e.target.closest('[data-restore]')) gesture('restore');
     });
   }
   let FLUSHING = false;
