@@ -8323,6 +8323,51 @@ def f415(c):
     c.check_errors()
 
 
+# SOG-0873: the base of the types for BN2T (a public type; the model name and the distances invented)
+_BN2T_DB = [['AircraftDB/aircraft_db.json', {'BN2T': {'description': 'L2T', 'model': 'Islander inventé'}}, 'document'],
+            ['AircraftDB/aircraft_perf.json', {'BN2T': {'landing': {'distanceM': 400}, 'takeoff': {'distanceM': 450}}}, 'document']]
+
+
+@case('F417', 'SOG-0873: the minimum runway length known, the alternate never keeps « piste non vérifiée » — (1) a flight chosen by its type BEFORE its '
+      'sheet existed (sheetId empty) reads the sheet of the type created since; (2) without a sheet, the length of the catalogue (aerodb '
+      'minRunway: the landing distance) is used AT ONCE, and the line says where it comes from', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=False,
+      rule='SOG-0873 (the user, 9 Dec evening: « « piste et dégagement » renseignée depuis OACI, BN2T, 1476m. pourtant, un recalcul de dégagement met '
+      'toujours le warning. temps de rafraichissement ? »); the ergonomist: as soon as minRunway gives a value the warning goes at the next '
+      'computation, whatever its origin (pilot, catalogue landing, take-off as a fallback), and the line says the origin; no refresh delay. '
+      'Fuel read sheet.minRunwayLengthFt of the sheet named by the flight only (sheetId), never minRunway (AeroDB 82bced883); invented values')
+def f417(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    B = f'{FUEL} [data-altnchk]'
+    ac = {'type': 'BN2T', 'sheetId': '', 'registration': 'F-XBNT'}
+
+    def propose(what):
+        c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
+        c.tap(f'{B} [data-do=altnpropose]')
+        c.until(f"document.querySelectorAll('{B} [data-altnprop] li[data-cand]').length >= 1", timeout=20000, what=f'{what}: aerodromes proposed')
+        return c.js(f"() => ({{ head: document.querySelectorAll('{B} [data-altnnolen]').length, "
+                    f"unchecked: [...document.querySelectorAll('{B} [data-altnprop] li[data-cand]')].filter(li => /piste non vérifiée/.test(li.textContent)).length, "
+                    f"text: document.querySelector('{B}').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') }})")
+
+    # (1) no sheet at all (first: the bench keeps a sheet written by a later part): the landing distance of the catalogue, 400 m = 1 312 ft, said with its origin
+    _prop_open(c, sheet=False, aircraft=ac, more=_BN2T_DB)
+    m = propose('the catalogue')
+    c.eq([m['head'], m['unchecked']], [0, 0], 'the length of the catalogue is a length: no head line, no « piste non vérifiée » (red before: both)', what='catalogue')
+    c.ok('il en faut 1 312, d’après la distance d’atterrissage du catalogue' in m['text'], m['text'][-400:],
+         'the runway criterion says the origin: « d’après la distance d’atterrissage du catalogue »', what='origin')
+    c.js(f"document.querySelector('{B}').scrollIntoView({{block: 'center'}})")
+    c.shot('F417_standard_390_fr_catalogue.png')
+    # (2) the sheet of BN2T created after the flight chose the type: 1476 m (4 842 ft) filled by the pilot
+    sheet = {'id': 'BN2TX', 'name': 'Islander inventé', 'icao': 'BN2T', 'unit': 'kg', 'usableFuel': 500, 'cruise': {'tasKt': 140, 'fuelFlowPerHour': 90},
+             'runwayType': 'HARD', 'minRunwayLengthFt': 4842}
+    _prop_open(c, sheet=sheet, aircraft=ac, more=_BN2T_DB)
+    m = propose('the sheet created since')
+    c.eq([m['head'], m['unchecked']], [0, 0], 'the sheet of the type is read: no head line « Longueur de piste minimale absente », no row « piste non vérifiée » '
+         '(red before: the flight named no sheet, the warning stayed)', what='sheet of the type')
+    c.ok('la fiche demande 4 842 ft' in m['text'], m['text'][-400:], 'the runway criterion of the chosen alternate says the length of the sheet', what='sheet length')
+    c.check_errors()
+
+
 @case('F262', 'Flight step, « Proposer un dégagement »: the aerodromes 30 to 300 NM from the arrival kept on the RUNWAY and the AIDS, the '
       'three closest listed with distance and alternate fuel, their weather read (an indicator: LIFR red, without « Prendre »), the others '
       '« weather not read »; the local document of the Map (seven at most, ok before warn, never data/); a touch on the Map PROPOSES '

@@ -11,6 +11,20 @@
 //     data-do="altnfillsheet" data-type. h : { esc, tt, TX, link }.
 //   fillSheetIn(body, type, search) → sur l'onglet Fiches dessiné dans body : la ligne « à créer » du type (la flotte de la compagnie)
 //     montrée et son lien focalisé ; sans cette ligne, la recherche d'appareil remplie du type (search(texte) : la recherche de l'onglet).
+//   sheetOfType(sheets, type, A) → SOG-0873 : la fiche enregistrée du type (la plus récente d'abord), ou null — un vol choisi avant que sa
+//     fiche existe garde sheetId '' : la fiche créée ensuite est la sienne.
+//   withRunway(A, type, sheet) → SOG-0873 (l'ergonome, 09/12) : la fiche, sa longueur de piste mini et son origine prises d'aerodb
+//     (A.minRunway(type, sheet) : saisie > atterrissage du catalogue > décollage en repli), dès qu'il en rend une ; inchangée sinon.
+//   withOrigin(c, sheet, tt, row, v) → la phrase du critère de piste dite avec l'origine de la longueur quand elle vient du catalogue
+//     (rwyOk, rwyShort) ; les autres phrases telles quelles. Français seul, dette de traduction.
+
+/** SOG-0873 : la phrase du critère de piste quand la longueur mini vient du catalogue ({o} : la distance) ; français seul. */
+const TX = {
+  rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m}, d’après la distance {o} du catalogue.'],
+  rwyShort: ['Piste : la plus longue piste {s} fait {l} ft, sous les {m} ft de la distance {o} du catalogue.'],
+  landing: ['d’atterrissage'],
+  takeoff: ['de décollage']
+};
 
 /** Le code du type d'une fiche (celui d'une fiche TYPE_<type> compris). */
 const codeOf = sheet => String(sheet?.icao || sheet?.type || String(sheet?.id || '').replace(/^TYPE_/, '') || '');
@@ -49,4 +63,30 @@ export function fillSheetIn(body, type, search) {
   q.value = type;
   q.focus();
   search(type);
+}
+
+/** SOG-0873 : la fiche enregistrée du type (voir l'en-tête). */
+export function sheetOfType(sheets, type, A) {
+  const canon = c => String(A?.canonical?.(c) || c || '').toUpperCase(),
+    k = canon(type);
+  return k && Array.isArray(sheets) ? sheets.find(p => canon(p?.icao || p?.type || p?.id) === k) || null : null;
+}
+
+/** SOG-0873 : la longueur de piste mini d'aerodb et son origine posées sur la fiche (voir l'en-tête). */
+export function withRunway(A, type, sheet) {
+  const r = sheet && typeof A?.minRunway === 'function' ? A.minRunway(type || codeOf(sheet), sheet) : null;
+  if (r && Number.isFinite(+r.ft) && +r.ft > 0) {
+    sheet.minRunwayLengthFt = +r.ft;
+    sheet.minRunwayOrigin = r.origin === 'landing' || r.origin === 'takeoff' ? r.origin : 'pilot';
+  }
+  return sheet;
+}
+
+/** SOG-0873 : la phrase du critère de piste avec l'origine catalogue de la longueur (voir l'en-tête) ; row et v : la phrase et les valeurs de l'écran. */
+export function withOrigin(c, sheet, tt, row, v) {
+  const o = sheet?.minRunwayOrigin;
+  return (o === 'landing' || o === 'takeoff') && c?.k === 'rwy' && TX[c.code] ? tt(TX[c.code], {
+    ...v,
+    o: tt(TX[o])
+  }) : tt(row, v);
 }
