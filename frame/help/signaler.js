@@ -999,6 +999,7 @@
     const shotId = f => shotIds.get(f) || (shotIds.set(f, ++shotSeq), shotSeq);
     const extOf = f => (f.mime || f.type) === 'image/jpeg' ? '.jpg' : (f.mime || f.type) === 'image/webp' ? '.webp' : '.png';
     /** La liste des captures de ce canal : les fichiers du poste, les photos réduites du pilote (SOG-0856 : les deux se voient en vignette et se retirent). */
+    const isPhoto = f => !(f instanceof Blob);
     const shotList = () => ui.ch === 'pilote' ? ui.pshots : ui.shots;
     const shotNames = list => {
       let n = 0;
@@ -1007,7 +1008,8 @@
       }) + extOf(f) : text(f.name, 60));
     };
     const thumbOf = f => {
-      if (!thumbs.has(f)) thumbs.set(f, URL.createObjectURL(f.bytes ? new Blob([f.bytes], {
+      // un File du poste, ou la photo réduite du pilote ({ bytes, mime, w, h } : un File a lui aussi une méthode `bytes`, d'où le test sur le type)
+      if (!thumbs.has(f)) thumbs.set(f, URL.createObjectURL(isPhoto(f) ? new Blob([f.bytes], {
         type: f.mime
       }) : f));
       return thumbs.get(f);
@@ -1091,7 +1093,7 @@
           big.dataset.big = names[i];
           big.setAttribute('aria-label', t(T.bigOpen));
           big.append(img);
-          chip.append(big, `${names[i]}${f.bytes ? ` (${f.w}×${f.h}, ${Math.max(1, Math.round(f.bytes.length / 1024))} Ko)` : ''} `);
+          chip.append(big, `${names[i]}${isPhoto(f) ? ` (${f.w}×${f.h}, ${Math.max(1, Math.round(f.bytes.length / 1024))} Ko)` : ''} `);
           rm.type = 'button';
           rm.className = 'f-sg-shotrm';
           rm.dataset.shotRm = String(i);
