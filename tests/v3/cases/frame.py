@@ -4021,6 +4021,96 @@ def _prio_launcher(c, root, verb=('roadmap', 'priorities'), ctx=None):
     return st
 
 
+@case('A457', 'The roadmap priorities (SOG-0870): a file of 500 entries and a new card dropped on a milestone — the card keeps its milestone after a reload (no silent cut); a delivered card without a milestone leaves the file, one with a milestone stays; at the ceiling the gesture is SAID and the entry stays « not sent »', 'A',
+      designs=('standard',), screens=False, night=False, langs4=False,
+      rule='SOG-0870: the user dropped more than five cards on 6.0.0-beta.1 and only five stayed: send() cut the merged priorities at 500 (the file already held 500, a new card fell last) and cleared « not sent » with the rest. The ceiling is 5000 on both sides (frame/help/roadmap.js, tools/regen/roadmap.py); nothing is cut in silence (the notification says it and the entries stay « not sent »); organisation/PRIORITES.json keeps the OPEN cards (a delivered card leaves it unless it carries a milestone)')
+def a457(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
+    fx = _rm_fixture()
+    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
+    fx['milestones'] += [{'id': 'beta.1', 'label': lab('beta 1', 'beta 1'), 'date': '', 'state': 'later', 'items': []}]
+    for l in fx['lanes']:
+        if l['id'] in ('fuel', 'stat'):
+            l['items'] = [i for i in l['items'] if i.get('id')]
+    data_lane = next(l for l in fx['lanes'] if l['id'] == 'data')
+    for n in (7, 8):
+        data_lane['items'].append({'state': 'later', 'id': f'SOG-000{n}', **lab(f'F{n} plus tard', f'F{n} later')})
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    NOTE = "(w) => (window.__notes || []).some(n => n.replace(/[\\s  ]+/g, ' ').includes(w))"
+    col = '[data-col="backlog"] li[data-id]'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'frame' / 'help').mkdir(parents=True)
+        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
+        (root / 'organisation').mkdir()
+        prio = root / 'organisation' / 'PRIORITES.json'
+        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
+
+        def fill(first, n, extra=None):
+            items = {f'SOG-{k:04d}': {'rank': k - first + 1} for k in range(first, first + n)}
+            items.update(extra or {})
+            prio.write_text(json.dumps({'schema': 'sog-priorities/1', 'updated': '2026-12-09T00:00:00Z', 'items': items}), encoding='utf-8')
+
+        def open_():
+            c.open('roadmap', docs=LEVEL3 + [['device/roadmap.json', {'col': 'backlog', 'view': 'priorities'}, 'cache']])
+            c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the cards with an identifier')
+            c.wait(500)   # the file is read at the opening
+
+        def drop_on_beta1():
+            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
+            c.page.locator(col + ':nth-child(3)').evaluate("el => el.scrollIntoView({ block: 'center' })")
+            c.wait(150)
+            a = c.page.locator(col + ':nth-child(3)').bounding_box()
+            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
+            c.page.mouse.down()
+            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
+            for _ in range(60):
+                c.page.mouse.move(60, 20)
+            c.js("document.querySelector('[data-ms=\"beta.1\"]').scrollIntoView({ block: 'nearest', inline: 'center' })")
+            b = c.page.locator('[data-ms="beta.1"]').bounding_box()
+            c.page.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, steps=10)
+            c.page.mouse.up()
+
+        # ---- 1. the file holds 500 entries (the old ceiling), one of them a delivered card without a milestone, another delivered with its milestone
+        fill(100, 498, {'SOG-0003': {'rank': 499}, 'SOG-0001': {'milestone': 'alpha.4', 'rank': 500}})
+        c.eq(len(written()), 500, 'the file holds 500 entries', what='500 entries')
+        st = _prio_launcher(c, root)
+        open_()
+        ids = c.js("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)")
+        c.eq(ids, ['SOG-0006', 'SOG-0007', 'SOG-0008'], 'the three open cards of the backlog', what='backlog')
+        drop_on_beta1()
+        pri = None
+        for _ in range(40):
+            pri = written()
+            if pri and pri.get('SOG-0008', {}).get('milestone'):
+                break
+            c.wait(250)
+        c.eq((pri or {}).get('SOG-0008', {}).get('milestone'), 'beta.1', 'a new card dropped on a milestone is WRITTEN although the file held 500 entries', what='written')
+        c.eq(('SOG-0003' in pri, 'SOG-0001' in pri, pri['SOG-0001'].get('milestone')), (False, True, 'alpha.4'),
+             'the delivered card without a milestone left the file; the delivered card with its milestone stayed', what='delivered')
+        c.until("document.querySelectorAll('[data-unsent]').length === 0", what='nothing « not sent » left')
+        c.page.reload()
+        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen again')
+        c.until("document.querySelectorAll('[data-col=\"beta.1\"] li[data-id]').length === 1", timeout=15000, what='the card in its milestone')
+        c.eq(c.js("[...document.querySelectorAll('[data-col=\"beta.1\"] li[data-id]')].map(l => l.dataset.id)"), ['SOG-0008'], 'after a reload the card is still in its milestone', what='reload')
+
+        # ---- 2. the ceiling itself: 5000 entries in the file, one more to write — SAID, not cut, the card stays « not sent »
+        fill(1000, 5000)
+        c.eq(len(written()), 5000, 'the file holds 5000 entries', what='5000 entries')
+        before = len(st['posts'])
+        c.page.reload()
+        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen again')
+        c.wait(800)
+        drop_on_beta1()
+        c.until(NOTE, norm(T('noWrite')), what='the ceiling is said')
+        c.eq(len(written()), 5000, 'nothing was written (and nothing cut) at the ceiling', what='file unchanged')
+        c.ok(c.js("document.querySelectorAll('[data-unsent]').length") >= 1, 'the card stays « not sent »', 'unsent kept')
+        c.eq([p['args']['action'] for p in st['posts'][before:]], ['get'], 'no write was asked of the launcher', what='no set')
+
+
 @case('A101', 'The roadmap priorities (SOG-0066): the identifier first and copied (right click, long touch), a card dragged in its column = its rank, dragged onto the strip = its milestone, both written by the launcher; without a launcher kept on the device « not sent » and sent later; a hostile answer ignored', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule='SOG-0066: a card starts with its SOG-nnnn identifier (the text size), copied with its title by a right click or a long touch; dragging (mouse after 6 px, touch after a long press) in a column writes the ranks, dragging onto a milestone writes the milestone, in organisation/PRIORITES.json through the launcher verb roadmap/priorities; no launcher or a failed write: kept in device/roadmap.json and told on the card; what is read from the launcher is filtered')

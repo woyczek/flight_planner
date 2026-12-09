@@ -133,7 +133,7 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
     near the top or bottom edge the page scrolls by itself. The result shows at once, before anything is written;
   - **written by the launcher**: `regen/job { set: 'roadmap', verb: 'priorities', args: { action: 'get' | 'set', items } }`
     (`tools/regen/roadmap.py`) reads and replaces `organisation/PRIORITES.json` at the suite's root: `{ schema: 'sog-priorities/1', updated,
-    items: { 'SOG-0046': { milestone?, rank? } } }`; ids `SOG-nnnn`, milestones of this file, integer ranks 1…99999, 500 entries at most;
+    items: { 'SOG-0046': { milestone?, rank? } } }`; ids `SOG-nnnn`, milestones of this file, integer ranks 1…99999, 5000 entries at most (SOG-0870; the screen sends nothing past it and says so, never cuts), only the OPEN cards (a delivered card leaves the file unless it carries a milestone);
     `set` refuses a bad entry for the whole set (`bad-items`), a missing `organisation/` folder is `no-organisation`; `tools/roadmap_build.py`
     reads it at each regeneration (milestone forced, rank). The screen reads it at the opening (`get`) and lays it over the generated
     file; everything read is filtered again (identifier, known milestone, integer rank);
