@@ -1439,10 +1439,10 @@ export const TX = {
     ],
     sumOk: ['{n} sur {m} à jour', '{n} of {m} up to date', '{n} von {m} aktuell', '{n} de {m} al día'],
     sumTodo: ['{n} à faire', '{n} to do', '{n} zu tun', '{n} por hacer'],
-    sumErr: ['{n} en échec', '{n} failed', '{n} fehlgeschlagen', '{n} fallidas'],
+    sumErr: ['{n} en échec', '{n} failed', '{n} fehlgeschlagen', '{n} fallida(s)'],
     sumBusy: ['{n} en cours', '{n} in progress', '{n} in Arbeit', '{n} en curso'],
     sumNone: ['{n} sans état', '{n} without a state', '{n} ohne Zustand', '{n} sin estado'],
-    sumOut: ['{n} non définis', '{n} not defined', '{n} nicht festgelegt', '{n} no definidos'],
+    sumOut: ['{n} non défini(s)', '{n} not defined', '{n} nicht festgelegt', '{n} no definido(s)'],
     sumNoCov: ['aucun pays défini', 'no defined country', 'kein festgelegtes Land',
       'ningún país definido'
     ],
@@ -1754,10 +1754,10 @@ export const TX = {
       '{n} aus den festgelegten Ländern entfernen ({p}): {z}. Sie werden abgewählt und verschwinden aus der Liste dieses Rechners; nichts wird gelöscht, die Dateien bleiben.',
       'Quitar {n} de los países definidos ({p}): {z}. Se desmarcarán y saldrán de la lista de este puesto; no se purga nada, sus archivos se quedan.'
     ],
-    removed: ['{n} retirée(s) des pays définis ({p}) : décochées, rien n’est purgé.',
+    removed: ['{n} retiré{x} des pays définis ({p}) : décoché{x}, rien n’est purgé.',
       '{n} removed from the defined countries ({p}): unticked, nothing is purged.',
       '{n} aus den festgelegten Ländern entfernt ({p}): abgewählt, nichts wird gelöscht.',
-      '{n} quitada(s) de los países definidos ({p}): desmarcadas, no se purga nada.'
+      '{n} quitado{x} de los países definidos ({p}): desmarcado{x}, no se purga nada.'
     ],
     added: ['{n} ajouté{x} aux pays définis ({p}) : coché{x}, rien n’est construit.',
       '{n} added to the defined countries ({p}): ticked, nothing is built.',

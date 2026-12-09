@@ -193,7 +193,8 @@ export async function togglePack(id, on) {
   if (!yes) return renderBuild();
   const n = removeZones(st.inCoverage);
   if (n) S.ctx.notify(tt(TX.packs.removed, {
-    n: count('zone', n),
+    n: count('country', n), // « pays » comme à l'ajout : le mot de l'interface entière
+    x: sOf(n),
     p: nameOf(p)
   }), 'ok');
 }
@@ -215,7 +216,8 @@ export async function togglePackZone(id, on, packId) {
   if (S !== me) return;
   if (!yes) return renderBuild();
   if (removeZones([id])) S.ctx.notify(tt(TX.packs.removed, {
-    n: count('zone', 1),
+    n: count('country', 1),
+    x: sOf(1),
     p: p ? nameOf(p) : ''
   }), 'ok');
 }
