@@ -11594,7 +11594,7 @@ def _sg_list_launcher(c, items):
                 return True
 
     def opt(i):
-        return {k: i[k] for k in ('fiche', 'answer', 'refused') if i.get(k)} | {k: i[k] for k in ('gravity', 'frequency') if i.get(k)}
+        return {k: i[k] for k in ('fiche', 'answer', 'refused', 'cancelled') if i.get(k)} | {k: i[k] for k in ('gravity', 'frequency') if i.get(k)}
 
     def lister(a):
         words = [w[:60] for w in re.split(r'[\W_]+', fold(a.get('q') or '')) if w][:8]
@@ -11916,6 +11916,129 @@ def a270(c):
     c.until("location.hash === '#signaler' && document.querySelectorAll('[data-mine] li[data-id]').length === 4", timeout=15000, what='back to the list')
     c.eq(c.js('window.__pwn === undefined && !document.querySelector("[data-mine] img")'), True, 'a hostile title on the device is text', what='hostile')
     _sg_no_hscroll(c)
+    c.check_errors()
+
+
+
+def _sg_cancelled_items():
+    """_sg_reports53() with the four cases of a CANCELLED report (SOG-0871): no card, a card in progress (the sentence on the card), a card DONE and a refusal (their state wins)."""
+    items = _sg_reports53()
+    for i in items:
+        if i['id'] in ('SIG-1000000003', 'SIG-1000000001', _SG_SLOW, 'SIG-1000000002'):
+            i['cancelled'] = True
+    return items
+
+
+@case('A458', 'A cancelled report on the workstation (SOG-0871, the display): the list leaves it out of the priority groups into a last group « Annulés », its row grey with the pill « Annulé »; its sheet says « Annulé », greys the title and the text, and — when it has a card — says « La fiche {f} sera close ou gardée à la prochaine collecte. »; a card DONE or a refusal keeps its own state; « Commentaires » comes BEFORE « Priorité » and its field says « … 5000 signes au plus »', 'A',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='SOG-0871 (the ergonomist, mock-up frame/help/maquette/annuler_*, 9 Dec 2026): « Annulé » is a derived, reversible state that never wins over a card done or refused (Sécurisation point 6); the verbs give `cancelled: true`; the user can still comment a cancelled report; the order of the sheet is text, linked card, Commentaires, Priorité')
+def a458(c):
+    L = c.lang
+    reports = {'SIG-1000000001': {'fiche': 'SOG-0368'}, _SG_SLOW: {'fiche': 'SOG-0409'}, 'SIG-1000000002': {'fiche': 'SOG-0447', 'refused': True}}
+    st = _sg_open_list(c, _sg_cancelled_items(), reports)
+    grp = c.js("[...document.querySelectorAll('[data-mine] [data-grp]')].map(s => [s.dataset.grp, [...s.querySelectorAll('li[data-id]')].map(l => l.dataset.id)])")
+    c.eq([g[0] for g in grp], ['now', 'next', 'later', 'unrated', 'off'], 'the four priority groups, then the last one: the cancelled', what='groups')
+    off = dict(grp)['off']
+    c.eq(off, ['SIG-1000000003', 'SIG-1000000001'], 'only the cancelled that no card done and no refusal keeps (the one without card, the card doing), the most recent first', what='off group')
+    c.ok('SIG-1000000001' not in dict(grp)['now'] and _SG_SLOW in dict(grp)['next'], (dict(grp)['now'], dict(grp)['next']), 'the cancelled left « Maintenant »; the report of the card DONE stays where its priority puts it (« Ensuite »)')
+    c.eq(norm(c.text('[data-grp=off] h3')).startswith(_sgt('off', L, after='grp: {')), True, 'the group is named in the language of the run', what='group name')
+    pills = c.js("Object.fromEntries([...document.querySelectorAll('[data-mine] li[data-id] .f-sg-state')].map(b => [b.closest('li').dataset.id, [b.textContent.trim(), b.closest('li').hasAttribute('data-off')]]))")
+    c.eq([norm(pills['SIG-1000000001'][0]), pills['SIG-1000000001'][1]], [_sgt('stCancelled', L), True], 'a cancelled row: the pill « Annulé », the row grey', what='cancelled row')
+    c.eq([norm(pills[_SG_SLOW][0]), pills[_SG_SLOW][1]], [_sgt('stDone', L, f='SOG-0409'), False], 'a card DONE: « Fait », not grey', what='done wins')
+    c.eq([norm(pills['SIG-1000000002'][0]), pills['SIG-1000000002'][1]], [_sgt('stRefused', L), False], 'a refusal: « Refusé », not grey', what='refused wins')
+    _sg_scroll_to(c, '[data-grp=off]')
+    c.shot(f'A458_{c.width}_{c.lang}_list.png')
+    # the sheet of a cancelled report with a card in progress
+    c.tap('[data-grp=off] li[data-id="SIG-1000000001"] a')
+    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-prio]')", timeout=15000, what='the sheet')
+    sheet = c.js("""(() => { const q = s => document.querySelector(s), col = e => getComputedStyle(e).color, main = q('.f-sg-main');
+      return { pill: q('.f-sg-state').textContent.trim(), off: q('.f-sg-sheet').hasAttribute('data-off'), note: q('[data-cancelnote]')?.textContent || '', noteAt: [...main.children].indexOf(q('[data-cancelnote]')),
+               titleMuted: col(q('[data-sheet-title]')) === col(q('[data-ctx]')), bodyMuted: col(q('[data-body]')) === col(q('[data-ctx]')),
+               cmsInMain: !!main.querySelector('[data-cms]'), cmsBeforePrio: !!(q('[data-cms]').compareDocumentPosition(q('[data-prio]')) & Node.DOCUMENT_POSITION_FOLLOWING),
+               fiche: [...main.children].indexOf(q('[data-fiche]')), cms: [...main.children].indexOf(q('[data-cms]')), hint: q('[data-cm-text]').placeholder, prio: document.querySelectorAll('[data-grav],[data-freq]').length } })()""")
+    c.eq((norm(sheet['pill']), sheet['off'], norm(sheet['note'])), (_sgt('stCancelled', L), True, _sgt('cancelNote', L, f='SOG-0368')), 'the pill, the sheet marked, the sentence on the card (its identifier from the report)', what='sheet')
+    c.ok(sheet['titleMuted'] and sheet['bodyMuted'], sheet, 'the title and the text are as grey as the context line')
+    c.ok(sheet['noteAt'] == 1 and 0 <= sheet['fiche'] < sheet['cms'] and sheet['cmsInMain'] and sheet['cmsBeforePrio'], sheet, '« Commentaires » is in the main column after the linked card and BEFORE « Priorité »')
+    c.eq(norm(sheet['hint']), _sgt('cmHint', L, max=5000), 'the field says the limit: « … (5000 signes au plus) »', what='hint')
+    c.ok(sheet['prio'] == 6, sheet, 'the priority can still be chosen on a cancelled report')
+    c.shot(f'A458_{c.width}_{c.lang}_sheet.png')
+    c.tap('[data-back]')
+    c.until("location.hash === '#signaler' && !!document.querySelector('[data-grp=off]')", timeout=15000, what='the list')
+    # without a card: no sentence; a card done: the state of the card, no grey
+    c.tap('[data-grp=off] li[data-id="SIG-1000000003"] a')
+    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-prio]')", timeout=15000, what='the sheet without card')
+    c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), !!document.querySelector('[data-cancelnote]'), document.querySelector('.f-sg-sheet').hasAttribute('data-off')]"),
+         [_sgt('stCancelled', L), False, True], 'cancelled without a card: « Annulé », no sentence about a card', what='no card')
+    c.go(f'signaler?sig={_SG_SLOW}')
+    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-prio]')", timeout=15000, what='the sheet of the card done')
+    c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), !!document.querySelector('[data-cancelnote]'), document.querySelector('.f-sg-sheet').hasAttribute('data-off')]"),
+         [_sgt('stDone', L, f='SOG-0409'), False, False], 'a card done keeps its state, not grey, no sentence', what='done')
+    _sg_no_hscroll(c)
+    c.check_errors()
+
+
+@case('A459', "A cancelled report on the pilot's device (SOG-0871, the display): « Mes signalements » puts it last and grey with the pill « Annulé »; its sheet says « Annulé », greys the title and, when a card is linked in roadmap.json, says « La fiche {f} sera close ou gardée à la prochaine collecte. »; a card DONE keeps « Fait »; no priority and no comment for a pilot", 'A',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule="SOG-0871 (the ergonomist, 9 Dec 2026): a cancelled report stays in the pilot's list, grey, at the end; what the device keeps is `cancelled: true` on its entry; a card done or refused is not hidden by it")
+def a459(c):
+    L = c.lang
+    docs = _sg_pilot_docs()
+    mine = docs[0][1]['mine']
+    mine[0]['cancelled'] = True            # SIG-…a1: the report of the card DONE below
+    mine[1]['cancelled'] = True            # SIG-…a2: a card in progress
+    mine[2]['cancelled'] = True            # SIG-…a4: no card
+    reports = {'SIG-a0000000a1': {'fiche': 'SOG-0409'}, 'SIG-a0000000a2': {'fiche': 'SOG-0301'}}
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap(reports))))
+    c.open('signaler', docs=LEVEL3 + docs)
+    c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 4 && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what="the device's reports")
+    c.until("document.querySelector('[data-mine] li[data-id=\"SIG-a0000000a2\"] [data-st]').textContent.trim().length > 0", timeout=8000, what='the states')
+    rows = c.js("[...document.querySelectorAll('[data-mine] li[data-id]')].map(l => [l.dataset.id, l.querySelector('.f-sg-state').textContent.trim(), l.hasAttribute('data-off')])")
+    c.eq([r[0] for r in rows], ['SIG-a0000000a3', 'SIG-a0000000a1', 'SIG-a0000000a2', 'SIG-a0000000a4'], 'not sent first, the card done (not grey), then the cancelled, last', what='order')
+    c.eq({r[0]: [norm(r[1]), r[2]] for r in rows}['SIG-a0000000a1'], [_sgt('stDone', L, f='SOG-0409'), False], 'a card done: « Fait », not grey', what='done')
+    c.eq({r[0]: [norm(r[1]), r[2]] for r in rows}['SIG-a0000000a2'], [_sgt('stCancelled', L), True], 'a card in progress, cancelled: « Annulé », grey', what='a2')
+    c.eq({r[0]: [norm(r[1]), r[2]] for r in rows}['SIG-a0000000a4'], [_sgt('stCancelled', L), True], 'no card, cancelled: « Annulé », grey', what='a4')
+    c.eq(c.count('[data-mine] [data-grp] h3'), 0, 'one list for a pilot: no « Annulés » group', what='groups')
+    _sg_scroll_to(c, '[data-q]')
+    c.shot(f'A459_{c.width}_{c.lang}_list.png')
+    c.tap('[data-mine] li[data-id="SIG-a0000000a2"] a')
+    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-fiche]')", timeout=15000, what='the sheet')
+    c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), document.querySelector('.f-sg-sheet').hasAttribute('data-off'), document.querySelector('[data-cancelnote]')?.textContent || '']"),
+         [_sgt('stCancelled', L), True, _sgt('cancelNote', L, f='SOG-0301')], 'the sheet: « Annulé », grey, the sentence with the card of roadmap.json', what='sheet')
+    c.eq([c.count('[data-prio]'), c.count('[data-cms]'), c.count('[data-sheet] textarea')], [0, 0, 0], 'no priority, no comment on a pilot sheet in this batch (the gestures come with the writer)', what='controls')
+    c.shot(f'A459_{c.width}_{c.lang}_sheet.png')
+    c.tap('[data-back]')
+    c.until("location.hash === '#signaler' && document.querySelectorAll('[data-mine] li[data-id]').length === 4", timeout=15000, what='back')
+    c.tap('[data-mine] li[data-id="SIG-a0000000a4"] a')
+    c.until("!!document.querySelector('[data-sheet-title]')", timeout=15000, what='the sheet without card')
+    c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), !!document.querySelector('[data-cancelnote]')]"), [_sgt('stCancelled', L), False], 'no card: no sentence', what='no card')
+    c.tap('[data-back]')
+    c.until("location.hash === '#signaler'", timeout=15000, what='back')
+    c.eq(c.js('window.__pwn === undefined'), True, 'a hostile title stays text', what='hostile')
+    _sg_no_hscroll(c)
+    c.check_errors()
+
+
+@case('A460', "A file `<id>.evt.json` beside a pilot's report is not a report (SOG-0871, Sécurisation point 2, the reverse trap): the workstation lists the pilots' reports by the strict name `SIG-<10 hex digits>.json` — `SIG-0123456789.evt.json` and `SIG-0123456789.evt.json.json` are never taken for one, whatever they hold", 'A',
+      tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="SOG-0871, Sécurisation: « the signalement reader must NOT take SIG-….evt.json for a signalement: no *.json and no loose fullmatch »; the reader of signaler.js is anchored (…/SIG-[0-9a-f]{10}\\.json$): a guard that stays green")
+def a460(c):
+    import tempfile
+    from pathlib import Path
+    ok = {'schema': 'sog-signalement/1', 'id': 'SIG-0123456789', 'kind': 'ergonomics', 'title': 'La liste se replie', 'text': 'Quand je tourne le téléphone.', 'screen': 'fuel', 'at': '2026-11-13T10:00:00Z',
+          'ctx': {'lang': 'fr', 'design': 'swiss', 'size': 'phone'}}
+    evt = {'schema': 'sog-signalement-evt/1', 'id': 'SIG-0123456789', 'events': [{'k': 'cancel', 'at': '2026-12-09T10:00:00Z'}]}
+    forged = {**ok, 'id': 'SIG-0123456789', 'title': 'Faux signalement dans un fichier d’événements', 'kind': 'bug'}
+    docs = LEVEL3 + [['pilot/XYZ/signalements/SIG-0123456789.json', ok, 'document'], ['pilot/XYZ/signalements/SIG-0123456789.evt.json', evt, 'document'],
+                     ['pilot/XYZ/signalements/SIG-abcdef0123.evt.json', forged, 'document'], ['pilot/XYZ/signalements/SIG-0123456789.evt.json.json', forged, 'document']]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation' / 'images').mkdir(parents=True)
+        _sg_launcher(c, root, data=False)
+        c.open('signaler', docs=docs)
+        c.until("!!document.querySelector('[data-pilots] [data-plist]')", timeout=25000, what="the pilots' reports")
+        rows = c.js("[...document.querySelectorAll('[data-plist] li')].map(l => l.dataset.p)")
+        c.eq(rows, ['XYZ/SIG-0123456789'], 'one report listed: the files of events and the forged names are not reports', what='rows')
+        c.eq(c.js("document.querySelector('[data-left]').textContent.match(/\\d+/)[0]"), '1', 'the count says one not taken over', what='left')
     c.check_errors()
 
 
