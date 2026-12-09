@@ -824,10 +824,18 @@ def _set_aside(data, cycle, icao, path):
             if os.path.lexists(dest):
                 continue
             try:
-                with open(dest, 'xb') as out:
-                    out.write(raw)
+                out = open(dest, 'xb')
             except FileExistsError:
                 continue
+            try:      # the file is OURS from here: a write that fails (a full disk) must not leave a truncated copy under the name that a later set aside would then pass over
+                with out:
+                    out.write(raw)
+            except OSError:
+                try:
+                    os.unlink(dest)
+                except OSError:
+                    pass
+                return False
             return True
     except OSError:
         pass
