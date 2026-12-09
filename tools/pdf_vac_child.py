@@ -8,6 +8,7 @@ A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages). For eac
 finds vectors, features and texts: dropped here). The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
 file other than the PDF and its output."""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,11 +18,39 @@ from pdf_child import _setup  # noqa: E402
 
 AUTO_PAGES = 12
 KEEP = ('longitude', 'latitude', 'residualPdfPt')
+# SOG-0855 (a): the attributes of the published final turns that `automatic_seed` reads per page (bdd6cd9ba, `circuitReading`): ONLY the runway and the hand of each row and the reason
+# the page was left unread, in closed forms; the source coordinates, the identifiers and the paths of the tool are dropped here, the parent revalidates the rest
+RUNWAY = re.compile(r'(0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+HANDS = ('MG', 'MD')
+MAX_ROWS = 32
+METHOD = 'published_final_turn_glyph'
+SHA = re.compile(r'[0-9a-f]{64}')
+UNREAD = ('unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association')
 
 
-def page_text(p):
+def circuits_of(p, reading):
+    """{ reading, rows: [{ id, runway, hand, page, sha256, handMethod, status }], unread: [reason] } of one page of the tool, in closed forms; None when the tool has no circuit reading (an older one).
+    The source of a row (PDF coordinates, references, paths) is dropped here."""
+    if type(reading) is not int or not isinstance(p, dict):
+        return None
+    rows, seen = [], set()
+    for r in (p.get('circuits') or [])[:MAX_ROWS]:
+        if not isinstance(r, dict):
+            continue
+        runway, hand, key = r.get('runway'), r.get('hand'), (r.get('runway'), r.get('hand'))
+        if isinstance(runway, str) and RUNWAY.fullmatch(runway) and hand in HANDS and key not in seen and r.get('handMethod') == METHOD and r.get('status') == 'check'                 and type(r.get('page')) is int and isinstance(r.get('sha256'), str) and SHA.fullmatch(r['sha256']) and isinstance(r.get('id'), str) and len(r['id']) <= 40:
+            seen.add(key)
+            rows.append({'id': r['id'], 'runway': runway, 'hand': hand, 'page': r['page'], 'sha256': r['sha256'], 'handMethod': METHOD, 'status': 'check'})
+    why = [x if x in UNREAD else ('page-bound' if 'bound' in str(x) else 'failed') for x in (p.get('circuitUnread') or [])[:4] if isinstance(x, str)]
+    return {'reading': reading, 'rows': rows, 'unread': sorted(set(why))}
+
+
+def page_text(p, reading=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
+    circuits = circuits_of(p, reading)
+    if circuits is not None:
+        out['circuits'] = circuits
     try:
         return json.dumps(out, allow_nan=False)
     except (TypeError, ValueError):      # a number that is not finite, an object that is not plain: this page has no calage
@@ -37,7 +66,8 @@ def read_one(PdfReader, path, max_chars):
     import vac_auto
     audit = vac_auto.automatic_seed({'icao': 'ZZZZ', 'sources': {'VAC': {'file': path}}})
     pages = audit['sources']['VAC']['pages']
-    return total, [page_text(p)[:max_chars] for p in pages[:AUTO_PAGES]]
+    reading = (audit.get('vac') or {}).get('circuitReading')
+    return total, [page_text(p, reading)[:max_chars] for p in pages[:AUTO_PAGES]]
 
 
 def main():

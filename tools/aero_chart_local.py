@@ -50,6 +50,13 @@ CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
+CIRCUIT_READING = 1                    # the `circuitReading` of the author's tool (bdd6cd9ba) that this build understands: another epoch keeps the calage and drops the circuits of the page
+CIRCUIT_HANDS = ('MG', 'MD')
+CIRCUIT_UNREAD = ('unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed')
+MAX_CIRCUIT_ROWS = 32
+CIRCUIT_RUNWAY = re.compile(r'(0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+CIRCUIT_METHOD = 'published_final_turn_glyph'
+CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto-p[0-9]{1,2}')
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',))
 
 
@@ -175,13 +182,38 @@ def check_geometry(g):
     return g
 
 
+def check_circuits(c):
+    """The circuit attributes the author's tool read on ONE page (SOG-0855 (a)): { reading: 1, rows: [{ runway, hand }], unread: [reason] }. Attributes only: no coordinate, no identifier,
+    no verdict; a runway without a row is NOT an absence (the reader gives no proof, FORMAT-VAC.md)."""
+    A._exact(c, ('reading', 'rows', 'unread'))
+    if type(c['reading']) is not int or c['reading'] != CIRCUIT_READING or type(c['reading']) is not int:
+        raise A.Refused('bad-value')
+    if not isinstance(c['rows'], list) or len(c['rows']) > MAX_CIRCUIT_ROWS or not isinstance(c['unread'], list) or len(c['unread']) > len(CIRCUIT_UNREAD):
+        raise A.Refused('bad-shape')
+    seen = set()
+    for r in c['rows']:
+        A._exact(r, ('id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status'))
+        if not isinstance(r['runway'], str) or not CIRCUIT_RUNWAY.fullmatch(r['runway']) or r['hand'] not in CIRCUIT_HANDS or (r['runway'], r['hand']) in seen:
+            raise A.Refused('bad-value')
+        if r['handMethod'] != CIRCUIT_METHOD or r['status'] != 'check' or not isinstance(r['id'], str) or not CIRCUIT_ID.fullmatch(r['id']):
+            raise A.Refused('bad-value')
+        A._int(r['page'], 1, AUTO_PAGES)
+        A._text(r['sha256'], A.SHA, 64)
+        seen.add((r['runway'], r['hand']))
+    if len(set(c['unread'])) != len(c['unread']) or any(x not in CIRCUIT_UNREAD for x in c['unread']):
+        raise A.Refused('bad-value')
+    return c
+
+
 def check_auto(pages):
     """The author's calage of the pages of one VAC: [{ page, size: [w, h], cal: { lon, lat, residual? } | None }], at most AUTO_PAGES."""
     if not isinstance(pages, list) or len(pages) > AUTO_PAGES:
         raise A.Refused('bad-shape')
     seen = set()
     for p in pages:
-        A._exact(p, ('page', 'size', 'cal'))
+        A._exact(p, ('page', 'size', 'cal'), ('circuits',))
+        if 'circuits' in p:
+            check_circuits(p['circuits'])
         if A._int(p['page'], 1, AUTO_PAGES) in seen:
             raise A.Refused('bad-value')
         seen.add(p['page'])
@@ -202,7 +234,9 @@ def check_auto(pages):
 
 def check_read(r):
     """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
-    A._exact(r, ('pages', 'boxes', 'native'), ('auto',))
+    A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading'))
+    if 'circuitReading' in r and (type(r['circuitReading']) is not int or r['circuitReading'] != CIRCUIT_READING):
+        raise A.Refused('bad-value')
     A._int(r['pages'], 1, A.MAX_PAGE)
     for key in ('boxes', 'native'):
         if not isinstance(r[key], dict) or len(r[key]) > A.NATIVE_READ_PAGES:
@@ -321,15 +355,27 @@ def rel_of(data, sha):
 
 
 # ------------------------------------------------------------------------------------------------ the author's automatic calage of a VAC (a bounded child)
-def auto_of(text, number):
-    """One page of the answer of the child, revalidated: { page, size, cal } (check_auto); ValueError on anything else."""
+def auto_of(text, number, sha=None):
+    """One page of the answer of the child, revalidated: { page, size, cal, circuits? } (check_auto); ValueError on anything else. `sha`: the hash of the PDF that was read: a circuit row that
+    names another PDF or another page than this one is refused."""
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'cal'}:
+    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits'}:
         raise ValueError('page')
     cal = doc['cal']
     rec = {'page': number, 'size': doc['size'], 'cal': None}
+    circuits = doc.get('circuits')
+    if circuits is not None:
+        if isinstance(circuits, dict) and type(circuits.get('reading')) is int and circuits['reading'] != CIRCUIT_READING:
+            circuits = None      # another epoch of the reading: the calage is kept, the circuits of the page are not understood
+        else:
+            try:
+                rec['circuits'] = check_circuits(circuits)
+            except (A.Refused, TypeError, KeyError):
+                raise ValueError('page') from None
+            if any(r['page'] != number or (sha is not None and r['sha256'] != sha) for r in rec['circuits']['rows']):
+                raise ValueError('page')
     if cal is not None:
         if not isinstance(cal, dict) or set(cal) != {'longitude', 'latitude', 'residualPdfPt'}:
             raise ValueError('page')
@@ -390,7 +436,7 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
         pages = []
         for number, text in enumerate(res['texts'][:AUTO_PAGES], 1):
             try:
-                pages.append(auto_of(text, number))
+                pages.append(auto_of(text, number, sha))
             except ValueError:
                 count('auto-invalid')
         out[sha] = pages

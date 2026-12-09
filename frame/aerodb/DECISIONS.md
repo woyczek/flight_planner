@@ -5949,3 +5949,9 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **The rules** (the user, 9 Dec noon, in the ergonomist's session; the relay's note): a read hand is shown; a doubt says « consulter la carte »; no VAC but IFR charts shows nothing; no chart at all, or a chart that clearly says there is no preferred circuit, is the regulatory left hand, shown (aeroplane only).
 - **The hardening B is written** in `tools/report-vfr/FORMAT-VAC.md` (the spec of the readers) and the contract of the suite in the SPEC: a closed verdict per runway, closed reasons of doubt, the six conditions a to f of an `absence`, any failure a doubt, two hands `deux-mains`.
 - **Not decided here:** the sentences of the screen (the ergonomist's table A, Features) and the lot (a) (the child that carries the reader's rows), waiting for bdd6cd9ba on v3. `vacCircuits` is shaped to carry the verdict; it never serves `absent` before the reader does.
+
+## 9 December 2026 — SOG-0855 route (B) lot (a): the child carries the circuit rows (tools/, cases K1574, K1575)
+
+- `pdf_vac_child.py` returns reduced rows (no source, no PDF coordinate, no path) and closed unread reasons; `aero_chart_local.py` revalidates field by field and keeps `circuitReading` in the read record (a read without it is read once more). Accepted: epoch 1, `published_final_turn_glyph`, status `check`, the hash and the page of the read, at most 32 rows.
+- **No verdict yet:** the rows are the reader's attributes; `vacCircuits` (lot (b)) turns them into per-runway verdicts and serves `absent` only when the reader proves it (FORMAT-VAC.md, a to f). Two rows of a runway are `two-hands`.
+- Replayed here on the author's invented PDF through the real child: two rows (MG and MD) on one runway, revalidated by the parent. No real VAC was read.
