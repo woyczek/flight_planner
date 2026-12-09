@@ -497,29 +497,148 @@ table.ph td.dot span {
   const $ = id => document.getElementById(id);
 
   // ------------------------------------------------------------------ données inventées
-  const FLIGHTS = [
-    { id: 'A', date: '07/12', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 228, kg: 296, dev: 'partial', route: 'LFMY → LFKC' },
-    { id: 'B', date: '06/12', reg: 'F-ZQAA', type: 'TBM9', fl: 250, nm: 412, kg: 388, dev: 9,    route: 'LFBO → LFRN' },
-    { id: 'C', date: '04/12', reg: 'F-ZBMG', type: 'PC12', fl: 120, nm: 96,  kg: 142, dev: -3,   route: 'LFMY → LFMN' },
-    { id: 'D', date: '02/12', reg: 'F-ZSOG', type: 'C208', fl: 80,  nm: 143, kg: 168, dev: -8,   route: 'LFMN → LFTH' },
-    { id: 'E', date: '30/11', reg: 'F-ZSOG', type: 'C208', fl: 90,  nm: 310, kg: 355, dev: null, route: 'LFTH → LFBD' },
-    { id: 'F', date: '28/11', reg: 'F-ZQAA', type: 'TBM9', fl: 230, nm: 505, kg: 470, dev: 2,    route: 'LFRN → LFPG' },
-    { id: 'G', date: '26/11', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 61,  kg: 118, dev: 11,   route: 'LFKC → LFMY' }
-  ];
+  const FLIGHTS = [{
+    id: 'A',
+    date: '07/12',
+    reg: 'F-ZBMG',
+    type: 'PC12',
+    fl: 140,
+    nm: 228,
+    kg: 296,
+    dev: 'partial',
+    route: 'LFMY → LFKC'
+  }, {
+    id: 'B',
+    date: '06/12',
+    reg: 'F-ZQAA',
+    type: 'TBM9',
+    fl: 250,
+    nm: 412,
+    kg: 388,
+    dev: 9,
+    route: 'LFBO → LFRN'
+  }, {
+    id: 'C',
+    date: '04/12',
+    reg: 'F-ZBMG',
+    type: 'PC12',
+    fl: 120,
+    nm: 96,
+    kg: 142,
+    dev: -3,
+    route: 'LFMY → LFMN'
+  }, {
+    id: 'D',
+    date: '02/12',
+    reg: 'F-ZSOG',
+    type: 'C208',
+    fl: 80,
+    nm: 143,
+    kg: 168,
+    dev: -8,
+    route: 'LFMN → LFTH'
+  }, {
+    id: 'E',
+    date: '30/11',
+    reg: 'F-ZSOG',
+    type: 'C208',
+    fl: 90,
+    nm: 310,
+    kg: 355,
+    dev: null,
+    route: 'LFTH → LFBD'
+  }, {
+    id: 'F',
+    date: '28/11',
+    reg: 'F-ZQAA',
+    type: 'TBM9',
+    fl: 230,
+    nm: 505,
+    kg: 470,
+    dev: 2,
+    route: 'LFRN → LFPG'
+  }, {
+    id: 'G',
+    date: '26/11',
+    reg: 'F-ZBMG',
+    type: 'PC12',
+    fl: 140,
+    nm: 61,
+    kg: 118,
+    dev: 11,
+    route: 'LFKC → LFMY'
+  }];
   const TOL = 5; // UNE tolérance, celle que `compare` utilise déjà (pas de seuil propre à cet écran) : 5 est ici une valeur de maquette
   const num = d => typeof d === 'number';
-  const verdict = d => d === null ? ['no', 'pas de fiche'] : d === 'partial' ? ['no', 'fiche partielle'] : Math.abs(d) <= TOL ? ['ok', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % · dans la fiche`] : d > 0 ? ['hi', `+${d} % · au-dessus`] : ['lo', `−${Math.abs(d)} % · en dessous`];
+  const verdict = d => d === null ? ['no', 'pas de fiche'] : d === 'partial' ? ['no', 'fiche partielle'] : Math.abs(d) <= TOL ? ['ok',
+    `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % · dans la fiche`
+  ] : d > 0 ? ['hi', `+${d} % · au-dessus`] : ['lo', `−${Math.abs(d)} % · en dessous`];
 
   // le vol A, minute par minute : phases écrites par le module simulateur (jamais devinées), un trou de 3 min en croisière
-  const PH = [
-    { k: 'TAXI', n: 'Roulage', short: 'Roul.', from: 0, to: 6, kg: 7, sheet: 8, col: '--ph-taxi' },
-    { k: 'TAKEOFF', n: 'Décollage', short: 'Déc.', from: 6, to: 7, kg: 3, sheet: 3, col: '--ph-takeoff' },
-    { k: 'CLIMB', n: 'Montée', short: 'Mont.', from: 7, to: 21, kg: 48, sheet: 45, col: '--ph-climb' },
-    { k: 'CRUISE', n: 'Croisière', short: 'Croi.', from: 21, to: 79, kg: 172, sheet: null, col: '--ph-cruise' },
-    { k: 'DESCENT', n: 'Descente', short: 'Desc.', from: 79, to: 96, kg: 38, sheet: 41, col: '--ph-descent' },
-    { k: 'APPROACH', n: 'Approche', short: 'Appr.', from: 96, to: 105, kg: 24, sheet: 22, col: '--ph-approach' },
-    { k: 'LANDING', n: 'Atterrissage', short: 'Att.', from: 105, to: 107, kg: 4, sheet: null, col: '--ph-landing' }
-  ];
+  const PH = [{
+    k: 'TAXI',
+    n: 'Roulage',
+    short: 'Roul.',
+    from: 0,
+    to: 6,
+    kg: 7,
+    sheet: 8,
+    col: '--ph-taxi'
+  }, {
+    k: 'TAKEOFF',
+    n: 'Décollage',
+    short: 'Déc.',
+    from: 6,
+    to: 7,
+    kg: 3,
+    sheet: 3,
+    col: '--ph-takeoff'
+  }, {
+    k: 'CLIMB',
+    n: 'Montée',
+    short: 'Mont.',
+    from: 7,
+    to: 21,
+    kg: 48,
+    sheet: 45,
+    col: '--ph-climb'
+  }, {
+    k: 'CRUISE',
+    n: 'Croisière',
+    short: 'Croi.',
+    from: 21,
+    to: 79,
+    kg: 172,
+    sheet: null,
+    col: '--ph-cruise'
+  }, {
+    k: 'DESCENT',
+    n: 'Descente',
+    short: 'Desc.',
+    from: 79,
+    to: 96,
+    kg: 38,
+    sheet: 41,
+    col: '--ph-descent'
+  }, {
+    k: 'APPROACH',
+    n: 'Approche',
+    short: 'Appr.',
+    from: 96,
+    to: 105,
+    kg: 24,
+    sheet: 22,
+    col: '--ph-approach'
+  }, {
+    k: 'LANDING',
+    n: 'Atterrissage',
+    short: 'Att.',
+    from: 105,
+    to: 107,
+    kg: 4,
+    sheet: null,
+    col: '--ph-landing'
+  }];
   const GAP = [48, 51]; // minutes sans mesure : laissées vides, jamais interpolées
   const alt = t => {
     if (t <= 6) return 150;
@@ -532,34 +651,65 @@ table.ph td.dot span {
   };
   const flow = t => {
     const p = PH.find(x => t >= x.from && t < x.to) || PH.at(-1);
-    const base = { TAXI: 70, TAKEOFF: 180, CLIMB: 206, CRUISE: 178, DESCENT: 134, APPROACH: 160, LANDING: 120 }[p.k];
+    const base = {
+      TAXI: 70,
+      TAKEOFF: 180,
+      CLIMB: 206,
+      CRUISE: 178,
+      DESCENT: 134,
+      APPROACH: 160,
+      LANDING: 120
+    } [p.k];
     return base + 6 * Math.sin(t * 1.7);
   };
   const SAMPLES = [];
-  for (let t = 0; t <= 107; t += 0.5) if (!(t > GAP[0] && t < GAP[1])) SAMPLES.push({ t, alt: alt(t), flow: flow(t) });
+  for (let t = 0; t <= 107; t += 0.5)
+    if (!(t > GAP[0] && t < GAP[1])) SAMPLES.push({
+      t,
+      alt: alt(t),
+      flow: flow(t)
+    });
 
   // ------------------------------------------------------------------ état
-  const st = { filter: 'all', phase: null, range: [0, 107] };
+  const st = {
+    filter: 'all',
+    phase: null,
+    range: [0, 107]
+  };
 
   // ------------------------------------------------------------------ (a) la liste
   function drawList() {
-    const rows = FLIGHTS.filter(f => st.filter === 'all' ? true : st.filter === 'out' ? (num(f.dev) && Math.abs(f.dev) > TOL) : f.reg === st.filter);
+    const rows = FLIGHTS.filter(f => st.filter === 'all' ? true : st.filter === 'out' ? (num(f.dev) && Math.abs(f.dev) > TOL) : f.reg === st
+      .filter);
     const out = FLIGHTS.filter(f => num(f.dev) && Math.abs(f.dev) > TOL).length;
     $('l-sum').textContent = `${FLIGHTS.length} vols mesurés · ${out} hors de la fiche · ${FLIGHTS.filter(f => f.dev === null).length} sans fiche`;
-    const chips = [['all', `Tous <b>${FLIGHTS.length}</b>`], ['out', `Hors fiche <b>${out}</b>`], ...[...new Set(FLIGHTS.map(f => f.reg))].map(r => [r, r])];
+    const chips = [
+      ['all', `Tous <b>${FLIGHTS.length}</b>`],
+      ['out', `Hors fiche <b>${out}</b>`], ...[...new Set(FLIGHTS.map(f => f.reg))].map(r => [r, r])
+    ];
     $('l-chips').innerHTML = chips.map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${st.filter === k}">${l}</button>`).join('');
     $('l-list').innerHTML = rows.map(f => {
       const [c, t] = verdict(f.dev);
       return `<li><button class="fl" type="button" data-id="${f.id}"><span class="a">${f.date} · ${f.reg}</span><span class="b"><span>${f.type} · FL${f.fl} · ${f.nm} NM · ${f.kg} kg</span><span class="cols"><span class="c">${f.type}</span><span class="c r">FL${f.fl}</span><span class="c r">${f.nm} NM</span><span class="c r">${f.kg} kg</span></span></span><span class="v"><span class="verd ${c}">${t}</span></span></button></li>`;
     }).join('') || '<li class="muted" style="padding:12px 2px">Aucun vol pour ce filtre.</li>';
   }
-  $('l-chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { st.filter = b.dataset.f; drawList(); } });
-  $('l-list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) go('#vol'); });
+  $('l-chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-f]');
+    if (b) {
+      st.filter = b.dataset.f;
+      drawList();
+    }
+  });
+  $('l-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-id]');
+    if (b) go('#vol');
+  });
 
   // ------------------------------------------------------------------ (b) la page d'un vol
   const f0 = FLIGHTS[0];
   const hm = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`;
   const dur = p => `${p.to - p.from} min`;
+
   function drawVol() {
     const [c, t] = verdict(f0.dev);
     $('v-title').textContent = `${f0.date}/2026 · ${f0.reg} · ${f0.type}`;
@@ -573,61 +723,102 @@ table.ph td.dot span {
       return `<tr data-k="${p.k}" aria-selected="${sel === p.k}"><td class="dot"><span style="background:var(${p.col})"></span>${p.n}</td><td>${dur(p)}</td><td>${p.kg} kg</td><td class="wide">${Math.round(p.kg / ((p.to - p.from) / 60))} kg/h</td><td>${cell}</td></tr>`;
     }).join('');
     document.querySelector('#v-tab tbody').innerHTML = rows;
-    const cov = PH.filter(p => p.sheet !== null), tot = PH.reduce((s, p) => s + p.kg, 0), got = cov.reduce((s, p) => s + p.kg, 0);
+    const cov = PH.filter(p => p.sheet !== null),
+      tot = PH.reduce((s, p) => s + p.kg, 0),
+      got = cov.reduce((s, p) => s + p.kg, 0);
     $('v-cover').textContent = `Écart calculé sur les phases que la fiche couvre : ${got} kg sur ${tot} kg.`;
     drawProfile();
   }
+
   function drawProfile() {
-    const svg = $('v-prof'), W = Math.max(280, svg.parentNode.clientWidth - 24), H = Math.round(Math.min(230, W * 0.62)), m = { l: 40, r: 40, t: 8, b: 20 };
+    const svg = $('v-prof'),
+      W = Math.max(280, svg.parentNode.clientWidth - 24),
+      H = Math.round(Math.min(230, W * 0.62)),
+      m = {
+        l: 40,
+        r: 40,
+        t: 8,
+        b: 20
+      };
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('height', H);
-    const [a, b] = st.range, X = t => m.l + (t - a) / (b - a) * (W - m.l - m.r), YA = v => H - m.b - v / 15000 * (H - m.t - m.b), YF = v => H - m.b - v / 250 * (H - m.t - m.b);
+    const [a, b] = st.range, X = t => m.l + (t - a) / (b - a) * (W - m.l - m.r), YA = v => H - m.b - v / 15000 * (H - m.t - m.b), YF = v =>
+      H - m.b - v / 250 * (H - m.t - m.b);
     let s = '';
-    for (const p of PH) { const x0 = Math.max(a, p.from), x1 = Math.min(b, p.to); if (x1 > x0) s += `<rect x="${X(x0).toFixed(1)}" y="${m.t}" width="${(X(x1) - X(x0)).toFixed(1)}" height="${H - m.t - m.b}" fill="var(${p.col})" opacity="${st.phase === p.k ? .45 : .2}"/>`; }
+    for (const p of PH) {
+      const x0 = Math.max(a, p.from),
+        x1 = Math.min(b, p.to);
+      if (x1 > x0) s += `<rect x="${X(x0).toFixed(1)}" y="${m.t}" width="${(X(x1) - X(x0)).toFixed(1)}" height="${H - m.t - m.b}" fill="var(${p.col})" opacity="${st.phase === p.k ? .45 : .2}"/>`;
+    }
     for (const v of [0, 5000, 10000, 15000]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${YA(v)}" y2="${YA(v)}" stroke="#d0d7de" stroke-width="1"/><text x="${m.l - 4}" y="${YA(v) + 4}" font-size="11" text-anchor="end" fill="#59636e">FL${v / 100}</text>`;
     for (const v of [0, 100, 200]) s += `<text x="${W - m.r + 4}" y="${YF(v) + 4}" font-size="11" fill="#c8620a">${v}</text>`;
     const step = (b - a) > 60 ? 20 : (b - a) > 20 ? 5 : 2;
     for (let t = Math.ceil(a / step) * step; t <= b; t += step) s += `<text x="${X(t)}" y="${H - 5}" font-size="11" text-anchor="middle" fill="#59636e">${t}′</text>`;
     // un trou de plus de 60 s : la ligne s'interrompt, rien n'est tracé entre les deux
-    const seg = [[]];
-    SAMPLES.filter(q => q.t >= a - 1 && q.t <= b + 1).forEach((q, i, arr) => { if (i && q.t - arr[i - 1].t > 1) seg.push([]); seg.at(-1).push(q); });
+    const seg = [
+      []
+    ];
+    SAMPLES.filter(q => q.t >= a - 1 && q.t <= b + 1).forEach((q, i, arr) => {
+      if (i && q.t - arr[i - 1].t > 1) seg.push([]);
+      seg.at(-1).push(q);
+    });
     const path = key => seg.filter(g => g.length > 1).map(g => 'M' + g.map(q => `${X(q.t).toFixed(1)},${(key === 'alt' ? YA(q.alt) : YF(q.flow)).toFixed(1)}`).join('L')).join(' ');
     s += `<path d="${path('alt')}" fill="none" stroke="#2a6fb0" stroke-width="2.4"/><path d="${path('flow')}" fill="none" stroke="#c8620a" stroke-width="2"/>`;
     if (GAP[0] < b && GAP[1] > a) s += `<line x1="${X(GAP[0])}" x2="${X(GAP[0])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/><line x1="${X(GAP[1])}" x2="${X(GAP[1])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/>`;
     svg.innerHTML = s;
     $('v-gap').textContent = GAP[0] < b && GAP[1] > a ? `Pas de mesure de ${GAP[0]}′ à ${GAP[1]}′ (${GAP[1] - GAP[0]} min).` : '';
   }
+
   function pick(k) {
     st.phase = k;
     const p = PH.find(x => x.k === k);
     st.range = p ? [Math.max(0, p.from - 1), Math.min(107, p.to + 1)] : [0, 107];
     drawVol();
   }
-  $('v-band').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pick(st.phase === b.dataset.k ? null : b.dataset.k); });
-  document.querySelector('#v-tab tbody').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) pick(st.phase === r.dataset.k ? null : r.dataset.k); });
+  $('v-band').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]');
+    if (b) pick(st.phase === b.dataset.k ? null : b.dataset.k);
+  });
+  document.querySelector('#v-tab tbody').addEventListener('click', e => {
+    const r = e.target.closest('[data-k]');
+    if (r) pick(st.phase === r.dataset.k ? null : r.dataset.k);
+  });
   $('v-all').addEventListener('click', () => pick(null));
   $('v-back').addEventListener('click', () => go('#liste'));
   // au bureau seulement : Ctrl + molette zoome sous le curseur ; au doigt, aucun zoom par glissement
   $('v-prof').addEventListener('wheel', e => {
     if (!e.ctrlKey || !matchMedia('(hover:hover)').matches) return;
     e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect(), [a, b] = st.range, c = a + (e.clientX - r.left) / r.width * (b - a), k = e.deltaY < 0 ? .8 : 1.25;
+    const r = e.currentTarget.getBoundingClientRect(),
+      [a, b] = st.range,
+      c = a + (e.clientX - r.left) / r.width * (b - a),
+      k = e.deltaY < 0 ? .8 : 1.25;
     st.phase = null;
     st.range = [Math.max(0, c - (c - a) * k), Math.min(107, c + (b - c) * k)];
     drawVol();
-  }, { passive: false });
+  }, {
+    passive: false
+  });
   addEventListener('resize', () => !$('v-vol')?.hidden && drawProfile());
 
   // ------------------------------------------------------------------ navigation par l'adresse
-  function go(h) { location.hash = h; }
+  function go(h) {
+    location.hash = h;
+  }
+
   function route() {
     const h = location.hash || '#liste';
     const vol = h.startsWith('#vol');
     $('v-liste').hidden = vol;
     $('v-vol').hidden = !vol;
     $('l-src').open = h === '#sources';
-    if (vol) { st.phase = h === '#vol-montee' ? 'CLIMB' : h === '#vol-croisiere' ? 'CRUISE' : null; st.range = st.phase ? [Math.max(0, PH.find(p => p.k === st.phase).from - 1), Math.min(107, PH.find(p => p.k === st.phase).to + 1)] : [0, 107]; drawVol(); }
-    else drawList();
+    if (vol) {
+      st.phase = h === '#vol-montee' ? 'CLIMB' : h === '#vol-croisiere' ? 'CRUISE' : null;
+      st.range = st.phase ? [Math.max(0, PH.find(p => p.k === st.phase).from - 1), Math.min(107, PH.find(p => p.k === st.phase).to + 1)] : [
+        0, 107
+      ];
+      drawVol();
+    } else drawList();
   }
   addEventListener('hashchange', route);
   route();
