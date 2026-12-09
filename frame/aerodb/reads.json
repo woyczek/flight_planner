@@ -958,7 +958,8 @@
    "when": "build",
    "reads": [
     "charts",
-    "chart_review"
+    "chart_review",
+    "local_upload"
    ],
    "writes": [
     "charts_traces"

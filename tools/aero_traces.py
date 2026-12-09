@@ -326,7 +326,7 @@ def build(data, now=None, cancelled=None):
         return {'ok': False, 'reason': 'invalid-output', 'code': r.code}
     try:
         if A._lstat_file(target, MAX_FILE) is not None and A._read_file(target, MAX_FILE) == raw:
-            return {'ok': True, 'present': True, 'aerodromes': len(out), 'traces': traces, 'refused': tally.listing(), 'same': True}
+            return {'ok': True, 'present': True, 'aerodromes': len(out), 'traces': traces, 'refused': tally.listing(), 'same': True, 'hands': hand_findings(out, xml_circuits(data))}
     except OSError:
         pass
     os.makedirs(folder, exist_ok=True)
@@ -345,7 +345,7 @@ def build(data, now=None, cancelled=None):
             os.remove(temp)
         except OSError:
             pass
-    return {'ok': True, 'present': True, 'aerodromes': len(out), 'traces': traces, 'refused': tally.listing()}
+    return {'ok': True, 'present': True, 'aerodromes': len(out), 'traces': traces, 'refused': tally.listing(), 'hands': hand_findings(out, xml_circuits(data))}
 
 
 def _remove(target):
@@ -354,6 +354,45 @@ def _remove(target):
             os.remove(target)
     except OSError:
         pass
+
+
+# ------------------------------------------------------------------------------------------------ the finding of a hand that the two sources do not give alike
+MAX_XML = 8 * 1024 * 1024
+HAND_WORD = {'MG': 'left', 'MD': 'right'}      # the XML file says left / right (the sense of the points); the author's rows say MG / MD
+
+
+def xml_circuits(data):
+    """{ ICAO: [circuit] } of the extraction file `data/local/upload/vfr_circuits.xml` (the same bounded, strict read as the verb vfr/circuits: a real file, at most its bound, never a link); {} when there is none or it is refused.
+    The circuits of an aerodrome whose VAC changed since the file was read (`obsolete`) are already left out by the parser."""
+    import vfr_circuits
+    path = os.path.join(os.path.realpath(data), 'local', 'upload', 'vfr_circuits.xml')
+    st = A._lstat_file(path, min(MAX_XML, vfr_circuits.MAX_BYTES))
+    if st is None or not A._chain_ok(data, ('local', 'upload')):
+        return {}
+    try:
+        res, _warn = vfr_circuits.parse_bytes(A._read_file(path, vfr_circuits.MAX_BYTES), vfr_circuits.compiled_sha(os.path.realpath(data)))
+    except (OSError, vfr_circuits.Refused):
+        return {}
+    return {icao: v['circuits'] for icao, v in res['aerodromes'].items() if v.get('circuits')}
+
+
+def hand_findings(aerodromes, xml):
+    """{ ICAO: [runway] }: the runways where the hands that the reviewed circuit traces give (MG / MD, read from the author's rows) and the hands that the circuits of the extraction file give, for the same aircraft kind (the
+    file's `both` counts for either), have NOTHING in common. Two published hands on a runway (two traces, or two circuits) are not a gap: a finding needs both sides to give a hand and the sets to be disjoint. Between these two
+    sources ONLY, once per aerodrome and runway."""
+    out = {}
+    for icao, ad in aerodromes.items():
+        relu = {}
+        for ch in ad['charts'].values():
+            for t in ch['traces']:
+                if t['kind'] == 'circuit' and t['hand'] in HAND_WORD:
+                    for r in t['runways']:
+                        relu.setdefault((r, t['aircraft']), set()).add(HAND_WORD[t['hand']])
+        for (r, aircraft), hands in relu.items():
+            seen = {c['hand'] for c in xml.get(icao, []) if c.get('hand') in ('left', 'right') and r in (c.get('runways') or []) and c.get('aircraft') in (aircraft, 'both')}
+            if seen and not hands & seen and r not in out.setdefault(icao, []):
+                out[icao].append(r)
+    return {k: sorted(v) for k, v in out.items() if v}
 
 
 # ------------------------------------------------------------------------------------------------ the read (read only)

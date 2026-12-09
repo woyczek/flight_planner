@@ -3407,6 +3407,41 @@ def k1609(c):
         c.eq((one['arrows'][0]['at'], one['arrows'][0]['azimuth']), ([2.1, 48.11], 353.1), 'its position follows the (corrected) vertex plus the author\'s offset; the azimuth comes from his two points, the corrected one included', what='arrow at')
         c.eq((by['two']['hand'], by['two']['altitudeFt'], by['route']['hand'], by['route']['runways'], by['heli']['aircraft']), (None, None, None, [], 'rotary'),
              'two hands published for a runway: NO hand (never a choice); a route has no hand; a VACH trace is rotary', what='no hand')
+        # the finding of a hand that the two sources do not give alike (journal of the build): between a reviewed trace and the extraction file ONLY
+        def xml(*circuits, sha_=''):
+            body = ''.join('<Circuit id="%s" runways="%s" aircraft="%s" closed="true">%s</Circuit>' % (i, rw, ac, ''.join('<Point seq="%d" lat="%s" lon="%s"/>' % (k, la, lo) for k, (la, lo) in enumerate(pts)))
+                           for i, rw, ac, pts in circuits)
+            d.write_bytes(('local', 'upload', 'vfr_circuits.xml'), ('<?xml version="1.0" encoding="utf-8"?><VfrCircuits airac="2612"><Aerodrome icao="LFAA">%s</Aerodrome></VfrCircuits>' % body).encode())
+        ccw, cw = [(48.0, 2.0), (48.0, 2.1), (48.1, 2.1), (48.1, 2.0)], [(48.0, 2.0), (48.1, 2.0), (48.1, 2.1), (48.0, 2.1)]
+        xml(('a', '06', 'fixed', cw))
+        c.eq(T.xml_circuits(d.root)['LFAA'][0]['hand'], 'right', 'the extraction file is read with the rule of the verb vfr/circuits (the hand is the sense of the points)', what='xml read')
+        got = T.read(d.root, 'LFAA')
+        bu = T.build(d.root)
+        c.eq(bu['hands'], {'LFAA': ['06']}, 'the trace of runway 06 says MG (left) and the file says right: a finding, runway 06', what='finding')
+        xml(('a', '06', 'fixed', ccw))
+        c.eq(T.build(d.root)['hands'], {}, 'the same hand on both sides: nothing', what='same hand')
+        xml(('a', '06', 'fixed', ccw), ('b', '06', 'fixed', cw))
+        c.eq(T.build(d.root)['hands'], {}, 'two published hands in the file, one of them the one of the trace: not a gap', what='two hands')
+        xml(('a', '06', 'rotary', cw))
+        c.eq(T.build(d.root)['hands'], {}, 'a circuit of the other aircraft kind says nothing about this trace', what='other kind')
+        xml(('a', '06', 'both', cw), ('c', '24', 'fixed', cw))
+        c.eq(T.build(d.root)['hands'], {'LFAA': ['06']}, '`both` counts for either kind; the runway 24 trace has no hand (two hands published by the author): no finding there', what='both')
+        xml(('a', '06', 'fixed', cw[:2]))
+        c.eq(T.build(d.root)['hands'], {}, 'a circuit with no hand (two points) says nothing', what='no hand')
+        os.remove(os.path.join(d.root, 'local', 'upload', 'vfr_circuits.xml'))
+        c.eq((T.xml_circuits(d.root), T.build(d.root)['hands']), ({}, {}), 'no extraction file: nothing, never an error', what='no xml')
+        d.write_bytes(('local', 'upload', 'vfr_circuits.xml'), b'<!DOCTYPE x [<!ENTITY a "b">]><VfrCircuits/>')
+        c.eq(T.xml_circuits(d.root), {}, 'a refused file (an entity): nothing', what='refused xml')
+        xml(('a', '06', 'fixed', cw))
+        from regen import base_charts as BC
+        logs = []
+
+        class Job(_Job):
+            def log(self, *a):
+                logs.append(' '.join(map(str, a)))
+        res = BC._traces(Job(), {'data': d.root})
+        c.eq((res['ok'], res['handFindings'], [x for x in logs if 'main' in x]), (True, 1, ["main du fichier d'extraction ≠ tracé relu : LFAA, piste 06"]), 'the verb writes ONE line to the journal of the operation', what='journal')
+        os.remove(os.path.join(d.root, 'local', 'upload', 'vfr_circuits.xml'))
         # the bounds at their value and one beyond
         def run(features):
             b = {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': features}]}}, 'circuits': []}}
