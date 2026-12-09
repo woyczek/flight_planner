@@ -9449,7 +9449,7 @@ _D388_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https
     return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: (o.old || ['APDC']).includes(p.kind) } : u };
   const page = (sha, genres, title, geo) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo });
   const ils = apps.find(r => r.name === 'ILS RWY 27');
-  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-09T08:00:00Z',
+  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : o.pages ? { state: o.pages } : { state: 'ok', built: '2026-12-09T08:00:00Z',
     pages: [page('a', ['VAC'], 'AD-2.LFXA', o.cal.includes('VAC') ? o.geo : null), page('b', ['ADC'], 'LFXA — CARTE D’AÉRODROME INVENTÉE', o.cal.includes('ADC') ? o.geo : null),
       ...(ils ? [page('c', ['APP'], 'ILS RWY 27 — carte inventée', o.cal.includes('ILS') ? o.geo : null)] : [])],
     procedures: ils ? { [ils.id]: { pages: [{ sha256: 'c'.repeat(64), page: 1, by: 'name' }], overlay: o.cal.includes('ILS') ? { sha256: 'c'.repeat(64), page: 1 } : null } } : {} };
@@ -9553,6 +9553,38 @@ def d388(c):
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
          ['Cartes pas encore lues.', 'Cartes VAC absentes de ce poste : à télécharger dans Données.', [], [None, None, None]],
          'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the head line of « Cartes du vol »', what='unread')
+    c.check_errors()
+
+
+
+@case('D393', 'SOG-0850: the aerodrome card never keeps silent on the overlay — the index of the pages not read on this device: « Cartes pas encore '
+      'lues. »; no launcher on this device (or the launcher of another one, paired): « Pas de lanceur sur cet appareil : rien à superposer. »', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='SOG-0850 (the user, 9 Dec: « pas de bouton « superposition » pour les différentes cartes. voulu ? »; the ergonomist: wanted, but the silence '
+      'becomes a sentence, never nothing); invented aerodrome and answers')
+def d393(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    # 1. the index of the pages not read on this device (the launcher here, its file of pages absent)
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'pages': 'absent'})
+    c.eq([m['sec']['nolay'], m['sec']['unread'], any(r[3] for r in m['sec']['direct'])], [['Cartes pas encore lues.'], None, False],
+         'the index not read: « Cartes pas encore lues. » once, at the bottom of the section; no « Superposer » (red before: nothing said)', what='index not read')
+    # 2. no launcher on this device
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'pages': 'no-launcher'})
+    c.eq(m['sec']['nolay'], ['Pas de lanceur sur cet appareil : rien à superposer.'],
+         'no launcher: « Pas de lanceur sur cet appareil : rien à superposer. » (red before: nothing said)', what='no launcher')
+    if c.width < 1000:
+        c.js("() => { document.querySelector('[data-ad-charts] [data-nolay]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'D393_standard_{c.width}_fr_sans_lanceur.png')
+    # 3. a device paired to the launcher of another one: the index is never read here, the same sentence
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'pages': 'paired'})
+    c.eq(m['sec']['nolay'], ['Pas de lanceur sur cet appareil : rien à superposer.'], 'paired: the same sentence', what='paired')
     c.check_errors()
 
 

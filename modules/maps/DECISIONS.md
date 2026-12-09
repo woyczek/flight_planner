@@ -4057,3 +4057,14 @@ Case D366 (1280; invented):
   only, debt SOG-0680). Checked: `obsolete` comes only from the VAC's fingerprint (`tools/vfr_circuits.py`: the sha256 of the XML against the
   compiled `sia/vfr/<OACI>.json` `source.sha256`); a change of reader leaves it unchanged, so « la VAC a changé » is right and no « à relire »
   path exists there. The case renamed D392 (D390 and D391 are BUGS's SOG-0857).
+## 9 December 2026 — the aerodrome's charts never keep silent on the overlay (SOG-0850; case D393)
+
+- **What**: the user: « pas de bouton « superposition » pour les différentes cartes. voulu ? ». Wanted (the symbol only for a calibrated, current
+  page), but the line « rien à superposer » was said only when the calibration was known; without the index of the pages or without a launcher,
+  NOTHING was said. The ergonomist: the silence becomes a sentence, never nothing.
+- **Done** (`flight_charts.js`, the data of a terminal: `noLay`; `termBody`): `chartPages` « no-launcher » or « paired » (a device on the launcher
+  of another one: the index is never read here) → « Pas de lanceur sur cet appareil : rien à superposer. » (`adChNoLauncher`, French only, debt
+  SOG-0680); any other state that is not « ok » (absent, busy, unavailable, refused) → « Cartes pas encore lues. », as it is; when the base already
+  says « Cartes pas encore lues. » at the head (charts on the disk not read), nothing more. The same place as « rien à superposer », the card and
+  the panel alike.
+- **Case D393**: the three states on the invented LFXA; red before (nothing said). D388, D389, D384–D386 stay green.
