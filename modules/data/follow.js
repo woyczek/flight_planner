@@ -47,6 +47,7 @@ import {
   pickupSummary,
   pickupProblems,
   purgeAsk,
+  procWarnings,
   purgeSummary,
   renderBuild,
   selection,
@@ -222,22 +223,9 @@ async function endBuild(final, live, seconds, set = 'base') {
     entry: opEntry(set, 'build', out, final, seconds),
     at: endedAt(final)
   });
-  // SOG-0864 : des procédures construites sans la base SIA de leur cycle (proc/build : noBase) ; une notification par cycle, rien d'autre sur la page
+  // SOG-0864, SOG-0866 : les avertissements d'une construction de Procédures (noBase, indexReset, kept) : une notification chacun, et les mêmes phrases restent sous « Dernière opération » (panels.resultHtml) jusqu'à l'opération suivante
   if (live && !S.zop && set === 'proc')
-    for (const cycle of [...new Set((out.noBase || []).filter(b => b.unplaced > 0).map(b => b.cycle))]) S.ctx.notify(tt(TX.procNoBase, {
-      c: S.airac ? M.cycleName(S.airac, cycle) : cycle,
-      n: out.noBase.filter(b => b.cycle === cycle).reduce((a, b) => a + b.unplaced, 0)
-    }), 'warn');
-  // SOG-0866 (A2, A4) : un index illisible refait (une notification par cycle) et des terrains gardés d'une autre source (une notification, le total) ; rien sans ces champs du résultat
-  if (live && !S.zop && set === 'proc') {
-    for (const cycle of [...new Set((out.indexReset || []).map(r => r.cycle))]) S.ctx.notify(tt(TX.procIndexReset, {
-      c: S.airac ? M.cycleName(S.airac, cycle) : cycle
-    }), 'warn');
-    const kept = (out.kept || []).reduce((a, k) => a + k.count, 0);
-    if (kept) S.ctx.notify(tt(TX.procKept, {
-      n: kept
-    }), 'warn');
-  }
+    for (const w of procWarnings(out)) S.ctx.notify(w, 'warn');
 }
 /** Fin d'un téléchargement : le résumé, les sources manuelles et les lignes dans le panneau ; la notification dit aussi les fichiers hors synchronisation (journal : verbe « download »). */
 async function endFetch(final, live, seconds, set = 'base') {
