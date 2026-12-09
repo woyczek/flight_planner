@@ -821,6 +821,12 @@ export const TX = {
       'Este lanzador aún no conoce el envío: reinícielo con la última versión.'
     ],
     failed: ['L’envoi a échoué.', 'The upload failed.', 'Das Senden ist fehlgeschlagen.', 'El envío falló.'],
+    // SOG-0861 (décision de l'ergonome, 9 déc.) : le lanceur dit que ce pays ne prend PAS un PDF (`form-not-taken`) mais seulement le paquet de l'eAIP ; la phrase est celle de la fiche du pays, qui nomme déjà le pays (aucun article à accorder)
+    packageOnly: ['Ce pays ne se prend pas par un PDF : déposez le paquet complet de l’eAIP (le zip du site de l’éditeur).',
+      'This country is not taken from a PDF: drop the complete eAIP package (the zip from the publisher’s site).',
+      'Dieses Land wird nicht über ein PDF übernommen: Legen Sie das vollständige eAIP-Paket ab (das Zip von der Seite des Herausgebers).',
+      'Este país no se toma de un PDF: deposite el paquete completo del eAIP (el zip del sitio del editor).'
+    ],
     // le lanceur ne dit aucune source prise par l'envoi (`expected` absent) : la phrase n'en nomme aucune
     whyNone: {
       unrecognised: ['Ce fichier ne ressemble à aucune source prise ici.', 'This file looks like no source taken here.',

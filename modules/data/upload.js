@@ -105,6 +105,9 @@ function paint(zone) {
 export function cancelUpload() {
   S.upload?.ctrl.abort();
 }
+/** La source de la ligne d'un pays dont un dépôt demande au lanceur la forme prise (SOG-0861) : un identifiant de source (la forme que le cadre accepte) ; ni la ligne DIRCAM (l'archive du SIA lue en place), ni une collection, ni openAIP, ni BASULM, qui ne sont pas des lignes de pays à profil. */
+const profileSource = source => typeof source === 'string' && /^[a-z0-9_-]{2,24}$/.test(source) && source !== DIRCAM_SOURCE && !
+  isCollection(source) && source !== 'openaip' && source !== 'basulm';
 /** Dit ce que le lanceur a répondu : { kind: 'ok' | 'same' | 'fail', text } — jamais un texte du lanceur tel quel, sauf son `message` borné quand la raison est hors de la liste. */
 export function outcome(r) {
   const body = r?.body && typeof r.body === 'object' ? r.body : {},
@@ -162,9 +165,15 @@ export function outcome(r) {
       given = [r?.expected, body.expected].find(Array.isArray) || [],
       expected = [...new Set(given.filter(x => typeof x === 'string' && SOURCE_ID.test(x)))].slice(0, 10).map(nameOfSource).join(', '),
       directionUnread = reason === 'unrecognised' && (r?.code ?? body.code) === 'unread-direction',
-      row = directionUnread ? TX.up.directionUnread : !expected && Object.hasOwn(TX.up.whyNone, reason) ? TX.up.whyNone[reason] : TX.up.why[
+      // SOG-0861 : le pays ne prend pas cette forme (`form-not-taken`) et ne prend QUE le paquet de l'eAIP (`takes`, liste fermée du profil : 'pdf', 'package', 'pages') : la phrase le dit ; les autres formes n'ont pas encore leur phrase : la phrase générique reste
+      takes = [r?.takes, body.takes].find(Array.isArray) || [],
+      packageOnly = reason === 'unrecognised' && (r?.code ?? body.code) === 'form-not-taken' && takes.length === 1 && takes[0] ===
+      'package',
+      row = packageOnly ? TX.up.packageOnly : directionUnread ? TX.up.directionUnread : !expected && Object.hasOwn(TX.up.whyNone, reason) ?
+      TX.up.whyNone[reason] : TX.up.why[
         reason],
-      said = !directionUnread && reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) ? said0.replace(
+      said = !directionUnread && !packageOnly && reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) ? said0
+      .replace(
         /[\p{Cc}\p{Zl}\p{Zp}]/gu,
         ' ').trim().slice(0, 240) : '';
     return {
@@ -380,6 +389,10 @@ async function sendFile(zone, file, source, note) {
   renderBuild();
   const r = await S.ctx.launcher.upload(ROUTE_UPLOAD, file, {
     name,
+    ...(profileSource(source) ? {
+      source
+    } :
+    {}), // SOG-0861 : la source de la LIGNE d'un pays (le cadre pose l'en-tête X-SOG-Source) : le lanceur dit alors la forme que ce pays prend si le fichier n'est pas de cette forme ; jamais pour un dépôt qui ne part pas d'une ligne de pays
     signal: ctrl.signal,
     onProgress: (loaded, total) => {
       if (S !== me || !S.upload) return;
