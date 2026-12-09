@@ -1008,6 +1008,8 @@ export const TX = {
   ],
   // SOG-0850 (l'ergonome, 09/12) : ni lanceur sur l'appareil, ni lecteur des originaux : le silence devient cette phrase ; français seul, dette SOG-0680
   adChNoLauncher: ['Pas de lanceur sur cet appareil : rien à superposer.'],
+  // un appareil sur le lanceur d'un autre poste (`paired`) : il y a un lanceur, ailleurs (l'ergonome, 09/12) ; français seul, dette SOG-0680
+  adChPaired: ['Les cartes se superposent seulement sur le poste du lanceur.'],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
   flOther: {

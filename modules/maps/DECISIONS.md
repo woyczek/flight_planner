@@ -4068,3 +4068,5 @@ Case D366 (1280; invented):
   says « Cartes pas encore lues. » at the head (charts on the disk not read), nothing more. The same place as « rien à superposer », the card and
   the panel alike.
 - **Case D393**: the three states on the invented LFXA; red before (nothing said). D388, D389, D384–D386 stay green.
+- **`paired`, the same evening** (the ergonomist: « pas de lanceur » would be false, there is one on another device): « Les cartes se superposent
+  seulement sur le poste du lanceur. » (`adChPaired`, French only, debt SOG-0680); D393 part 3.
