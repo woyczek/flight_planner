@@ -1,5 +1,14 @@
 # Reader completion ledger by country
 
+## Mandatory session and source-reader guard
+
+Before every writing iteration reread origin/v3:frame/aerodb/SPEC.md and origin/v3:tests/v3/fixtures/procedure_readers/README.md; read and maintain this roadmap and the country ledger. Rebase on origin/v3 before delivery. Use invented tests only, no noreg/browser run for this author lot. Retained originals/replay proofs stay under data/local and are reused before any explicitly requested refresh. No active installation or push; commits only after all implementation/checks, one discovered defect per commit.
+
+Readers accept supplied published sources and parameters, return deterministic JSON, and never read AeroDB/products, their own prior output or another persisted reader result. The assembler alone performs base consistency and source compilation. Complete caches bind actual source SHA256, single reader version/schema and canonical parameters; no fact merge. Source cycle is read in the original, otherwise unknown. Every source output has a common stamp and a literal input/output-family header. Keep the three invented byte-identity checks (two replays; previous product present/absent; base present/absent). Do not mark an unimplemented/failed detector as source absence.
+
+Current VAC purity scope: source-only automatic reader, separate pure reviewed reader, no legacy fact import, no reader preview writes, no host clock, canonical source ordering, printed-cycle provenance and exact whole-result cache keys. Operational assembly reports remain outside reader facts. The retained 14-AD reference list still requires wider native-family and absence qualification; it is not a nationwide coverage certificate. Other reader families must be audited by this same rule before their next delivery.
+
+
 ## Reader purity guard — no base feedback
 
 The source-only VAC reader no longer consumes procedure files or normalized thresholds. It preserves positioned published observations and leaves runway/base matching and complete absence qualification to the post-reader assembler. The earlier 11/14 procedure-table audit is external historical evidence, not reader coverage or a permitted input. No country stage advances; production absence remains unqualified. Subsequent purity corrections must remain separate per defect and retain the three invented disk-state/replay checks.
@@ -7,7 +16,7 @@ The source-only VAC reader no longer consumes procedure files or normalized thre
 
 ## France closed circuit verdicts — qualification still open
 
-Five per-runway verdicts and six closed doubt reasons are implemented, with the exact selected procedure table as threshold evidence. The 2026-11-26 local check finds tables for 11 of the 14 reference ADs; LFLJ/LFLE/LFMX lack this file. Approximate procedure fixes are not absence evidence. Four family detector reports and invented pairs are present; native candidates still require wider attribution/qualification. Production absence remains disabled until source-cycle, real-map/runway and all-family reference proofs hold. LFPB is a maintained human negative reference, not an automatic absence certificate. France VFR remains at its existing partial stage; no source registry, AeroDB adapter or active data changes.
+Five per-runway verdicts and six closed doubt reasons are implemented, with source-only evidence and the base consistency check left to the assembler. The 2026-11-26 local check finds tables for 11 of the 14 reference ADs; LFLJ/LFLE/LFMX lack this file. Approximate procedure fixes are not absence evidence. Four family detector reports and invented pairs are present; native candidates still require wider attribution/qualification. Production absence remains disabled until source-cycle, real-map/runway and all-family reference proofs hold. LFPB is a maintained human negative reference, not an automatic absence certificate. France VFR remains at its existing partial stage; no source registry, AeroDB adapter or active data changes.
 
 ## France VAC absence qualification
 
