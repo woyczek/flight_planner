@@ -4,7 +4,8 @@
 // lue : RIEN ; (2) lue, aucun tracé extrait : « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855, table A de l'ergonome, 09/12 : l'absence d'un
 // tracé extrait ne prouve pas l'absence de tour de piste publié ; « main gauche » attend un verdict d'absence d'AeroDB) ; (3) un tracé extrait : le tracé (et sa
 // main, déduite de l'ordre des points). L'état (2) dit sa cause (SOG-0855, table A (b)) : pas de lanceur sur l'appareil, fichier d'extraction pas déposé,
-// terrain périmé (sa VAC a changé depuis l'extraction : `obsolete`), sinon terrain absent du fichier (« non lu pour ce terrain »).
+// fichier refusé par le lanceur, terrain périmé (l'empreinte de sa VAC a changé depuis l'extraction : `obsolete`), sinon terrain absent du
+// fichier (« non lu pour ce terrain »).
 // Jamais un rectangle inventé sur une piste. Tout ce que dit le lanceur est une entrée non fiable : bornes (200 terrains, 20 tours, 64 points), nombres finis, textes nettoyés.
 
 import {
@@ -62,7 +63,8 @@ export function circuitsStale(r) {
   return out;
 }
 /** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut).
- *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, '' sinon ; S.circuitsStale : les terrains périmés. */
+ *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, 'refused' fichier refusé, '' sinon ; S.circuitsStale :
+ *  les terrains périmés. */
 export function loadCircuits() {
   if (S.circuitsState) return;
   S.circuitsState = 'loading';
@@ -81,7 +83,8 @@ export function loadCircuits() {
   })).then(fin => {
     if (S !== me) return;
     S.circuits = fin?.state === 'done' ? circuitsSanitize(fin.result) : null;
-    S.circuitsWhy = fin?.state === 'done' && fin.result?.ok === false && fin.result.reason === 'no-file' ? 'nofile' : '';
+    const no = fin?.state === 'done' && fin.result?.ok === false ? fin.result.reason : '';
+    S.circuitsWhy = no === 'no-file' ? 'nofile' : no === 'refused' ? 'refused' : '';
     S.circuitsStale = fin?.state === 'done' ? circuitsStale(fin.result) : new Set();
     S.circuitsState = 'done';
     schedule();
@@ -164,11 +167,12 @@ export function circuitLine(icao, vac) {
   if (!vac) return '';
   const list = circuitsOf(icao);
   if (!list.length) {
-    const why = S.circuitsWhy === 'nolauncher' ? 'nolauncher' : S.circuitsWhy === 'nofile' ? 'nofile' : S.circuitsStale?.has(icao) ?
-      'stale' : 'unread';
+    const why = ['nolauncher', 'nofile', 'refused'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale?.has(icao) ? 'stale' :
+      'unread';
     return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
       nolauncher: TX.circuitNoLauncher,
       nofile: TX.circuitNoFile,
+      refused: TX.circuitRefused,
       stale: TX.circuitStale,
       unread: TX.circuitUnread
     }[why]))}</p>`;

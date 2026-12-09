@@ -4041,7 +4041,7 @@ Case D366 (1280; invented):
 - **Not done:** zoom 11 to 13 (the ground layer starts at 13; the threshold vectors come from procs.js) and the number 27 under the buttons at 390 (layout of the phone) — accepted by the ergonomist.
 
 
-## 9 December 2026 — the circuit line says its cause (SOG-0855, table A (b); case D390)
+## 9 December 2026 — the circuit line says its cause (SOG-0855, table A (b); case D392)
 
 - **What**: the ergonomist, by the relay: without the cause the user cannot tell whether his extraction file is missing, stale, or lacks the aerodrome
   (his question on LFAC). The four sentences of table A (`organisation/BACKLOG.md`, decision (b)), word for word, each followed by « Consultez la VAC. »:
@@ -4050,6 +4050,10 @@ Case D366 (1280; invented):
   does not name).
 - **Where**: `circuits.js` (`S.circuitsWhy`, `circuitsStale`, `circuitLine` with `data-circuit-why`), `texts.js` (`circuitNoLauncher`, `circuitNoFile`,
   `circuitStale`: French only, translation debt; `circuitUnread` keeps its four languages), the help of the Map in French (en, de, es: debt).
-- **Not in this lot**: decision (c) (« main gauche (rien de publié sur la carte) » only when the extraction was read for the aerodrome and gives no hand,
-  aeroplanes only, never for a helicopter). Fact for it: today an extracted circuit without a hand (`hand: ''`) is said « main gauche (tracé extrait) »,
-  rotary wing included (`circuitLine`).
+- **Decision (c) withdrawn** (the user, 9 Dec, by the relay): a helicopter follows the left-hand circuit by default like any aircraft (ICAO);
+  an extracted circuit without a hand said « main gauche » stays as it is.
+- **Retouch, the same day** (the ergonomist's « bon » on the two captures): a file refused by the launcher (`reason: 'refused'`) says « Tour de
+  piste non lu : le fichier d'extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC. » (`circuitRefused`, French
+  only, debt SOG-0680). Checked: `obsolete` comes only from the VAC's fingerprint (`tools/vfr_circuits.py`: the sha256 of the XML against the
+  compiled `sia/vfr/<OACI>.json` `source.sha256`); a change of reader leaves it unchanged, so « la VAC a changé » is right and no « à relire »
+  path exists there. The case renamed D392 (D390 and D391 are BUGS's SOG-0857).
