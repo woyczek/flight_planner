@@ -349,7 +349,7 @@ EXPLAIN = {}
 CODE_VERBS = frozenset({('base', 'build'), ('base', 'update'), ('base', 'charts-build'), ('base', 'ead'), ('base', 'ead-update')})      # SOG-0833 : les verbes de construction et de lecture que la garde du code (tools/code_stamp.py) refuse quand tools/ a changé depuis le démarrage ; jamais un état, un plan ni un téléchargement
 PERSONAL_VERBS = frozenset({('base', 'status'), ('base', 'fetch'), ('base', 'update'), ('base', 'build')})  # SOG-0772 : les verbes dont `args.personal` est une DEMANDE de la page, gardée par la coche du lanceur (personal_use.guard)
 READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('base', 'scope'), ('base', 'cycle'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'compute'), ('route', 'levels'), ('route', 'fra-points'), ('ground', 'state'), ('stats', 'output'), ('proc', 'lnm'), ('signalement', 'lister'), ('signalement', 'detail'),
-             ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('pdf', 'status'), ('base', 'charts')}
+             ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('pdf', 'status'), ('base', 'charts'), ('scoop', 'zones')}
 # SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là
 # était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
 # procédures) part donc à côté d'un travail de BACKGROUND (qui n'écrit que proc/ground/, jamais ce que le calcul lit) : un seul à côté à la fois, jamais à côté d'un autre travail.
@@ -359,7 +359,7 @@ READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('b
 # de Little Navmap, ouverte en lecture seule). Règle : un verbe n'est PARALLEL que s'il n'écrit RIEN, pas même un cache ; chaque verbe a été lu par Sécurisation, ligne à ligne ; et chaque verbe PARALLEL est READ_ONLY (le cas K1461 le lit par ast).
 # weather/world reste à part : son `run` appelle _migrate (déplace et supprime des dossiers) AVANT la branche « status », et PARALLEL est une clé (jeu, verbe), pas une action. proc/lnm : durée non mesurée, il peut tenir une des MAX_READS places jusqu'à READ_ORPHAN_S + READ_GRACE_S.
 PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base', 'coverage'), ('base', 'scope'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'fra-points'), ('ground', 'state'), ('pdf', 'status'), ('signalement', 'lister'), ('signalement', 'detail'),
-            ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts')}
+            ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
 BACKGROUND = {('ground', 'fetch')}
 # SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote
