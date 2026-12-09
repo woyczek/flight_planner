@@ -2236,6 +2236,12 @@ export const TX = {
       'Aktualisierung der Suite läuft: versuchen Sie es nach dem Neustart des Starters erneut',
       'Actualización de la suite en curso: vuelva a intentarlo tras el reinicio del lanzador'
     ],
+    // SOG-0833 (l’ergonome, 9 déc.) : le miroir de « Cette page est plus ancienne que le lanceur » ; une mise à jour de la suite a remplacé les fichiers pendant que le lanceur tournait
+    'code-changed': ['Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.',
+      'This workstation’s launcher is older than its files on the disk: restart it, then start again.',
+      'Der Starter dieses Rechners ist älter als seine Dateien auf dem Datenträger: starten Sie ihn neu und beginnen Sie dann erneut.',
+      'El lanzador de este equipo es más antiguo que sus archivos en el disco: reinícielo y vuelva a empezar.'
+    ],
     tooSoon: ['Réessayez dans {n} s', 'Try again in {n} s', 'Versuchen Sie es in {n} s erneut', 'Vuelva a intentarlo en {n} s'],
     'unknown-route': ['Le lanceur de ce poste ne connaît pas encore cette opération : relancez-le à jour.',
       'This workstation’s launcher does not know this operation yet: restart it up to date.',

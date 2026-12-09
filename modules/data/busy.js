@@ -188,9 +188,9 @@ export function showBusy(running, panel, place) {
   if (!S.following) follow();
 }
 /** Un refus « une autre opération est en cours » lu sur n'importe quel chemin (l'état d'un pays, un plan, un envoi, la reprise des routes NAT) : `r` = { status: 409, reason, running }. La carte se dessine À L'ENDROIT du geste (`place`) ; sans `running` lisible (un lanceur ancien) la phrase seule, au même endroit. Rend vrai quand c'était ce refus
- *  (409 « busy », pas « updating »). */
+ *  (409 « busy », ni « updating » ni « code-changed »). */
 export function refuseBusy(r, place) {
-  if (!r || r.status !== 409 || r.reason === 'updating') return false;
+  if (!r || r.status !== 409 || r.reason === 'updating' || r.reason === 'code-changed') return false;
   const at = place || S.at || 'head',
     running = M.runningOf(r.running);
   if (running) showBusy(running, 'base', at);

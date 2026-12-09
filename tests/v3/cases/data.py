@@ -1070,6 +1070,7 @@ def l8(c):
     _head(c)
     for start, key, want in [((429, {'reason': 'too-soon', 'wait': 12}), 'tooSoon', _trow('tooSoon', 'fr', 'refused: {').replace('{n}', '12')),
                              ((409, {'reason': 'updating', 'message': 'no job starts now (updating)'}), 'updating', _trow('updating', 'fr', 'refused: {')),
+                             ((409, {'reason': 'code-changed', 'message': 'the launcher runs older code than the files on disk'}), 'code-changed', _trow('code-changed', 'fr', 'refused: {')),   # SOG-0833: never « une autre opération est en cours »
                              ((404, {}), 'unknown-route', _trow('unknown-route', 'fr', 'refused: {')),
                              ((400, {'message': 'bad'}), 'bad-args', _trow('bad-args', 'fr', 'refused: {') + ' ' + _trow('refusedWhy', 'fr').replace('{m}', 'bad'))]:   # SOG-0144: the launcher’s reason is relayed
         st['start'] = start
@@ -2049,7 +2050,7 @@ _L16_JS = r"""async () => {
     { zone: 'y', source: 'sia', zip: 'z'.repeat(151), size: 1 }, { zone: 'w', source: 'nats', zip: 'f.zip', size: null }, { zone: 'v', source: 'sia', zip: 'a,b.zip', size: 1 }, null]);
   const pks2 = M.pickupSplit([{ zone: 'fr', source: 'sia', zip: 'a.zip', size: 1 }, { zone: 'fr', source: 'nats', zip: 'é.zip', size: 1 }]);
   out.split = [[pks1.ready.map(t => t.zone), pks1.blocked.map(t => t.zone), pks1.zips, pks1.zones], [pks2.ready.map(t => t.source), pks2.blocked.map(t => t.source), pks2.zips, pks2.zones], M.pickupSplit(null).ready];
-  out.refusals = [{ status: 409, reason: 'updating' }, { status: 409 }, { status: 409, reason: 'other' }, { status: 429, reason: 'too-soon', wait: 3 }, { status: 404 }].map(r => M.refusal(r).key);
+  out.refusals = [{ status: 409, reason: 'updating' }, { status: 409, reason: 'code-changed' }, { status: 409 }, { status: 409, reason: 'other' }, { status: 429, reason: 'too-soon', wait: 3 }, { status: 404 }].map(r => M.refusal(r).key);
   const pz = (...t) => M.pickupZips(t);
   out.zips = [
     pz({ zone: 'fr', source: 'sia', zip: 'a.zip', size: 10 }, { zone: 'gb', source: 'nats', zip: 'b b (1).zip', size: 0 }, { zone: 'x', source: 'sia', zip: 'dup.zip', size: 5 }),
@@ -2162,7 +2163,7 @@ def l16(c):
     c.eq(r['zmApprox'], [[True, True, False], True, False], 'the map features flag the approximate outlines; a zone without ring is drawn as its frame', what='zoneFeatures approx')
     c.eq(r['split'], [[['gb'], ['fr', 'x', 'y', 'w', 'v'], {'nats': {'name': 'ok.zip', 'size': 2}}, ['gb']], [['sia'], ['nats'], {'sia': {'name': 'a.zip', 'size': 1}}, []], []],
          'a zip whose name is outside the rule (accent, [, comma, over 150 characters) or without size is NOT ready: it is not run, and neither is a zone that has such a source', what='pickupSplit')
-    c.eq(r['refusals'], ['updating', 'busy', 'busy', 'tooSoon', 'unknown-route'], 'a 409 with reason updating is its own refusal; the other 409 stays « busy »', what='refusal updating')
+    c.eq(r['refusals'], ['updating', 'code-changed', 'busy', 'busy', 'tooSoon', 'unknown-route'], 'a 409 with reason updating or code-changed is its own refusal (SOG-0833); the other 409 stays « busy »', what='refusal updating')
     c.eq(r['protoKinds'], [[['done', 'done', 'done', 'nothing', 'done', 'done'], ['failed', 'failed', 'failed', 'failed', 'failed', 'failed']]] * 5,
          'a launcher reason that names a member of Object.prototype (constructor, toString, __proto__…) gives each verb its fallback kind: the computed one, or « failed » when the result says ok false',
          what='kindOf prototype')

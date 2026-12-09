@@ -185,7 +185,8 @@ export const journalResult = kind => ['done', 'partial', 'cancelled', 'interrupt
 /** Le refus d'un départ (la forme d'un refus de ctx.launcher) en { key, wait } ; key : busy | tooSoon | unknown-route | bad-args |
  *  offline | refused | failed. */
 export function refusal(r) {
-  const key = r?.status === 409 && r.reason === 'updating' ? 'updating' : r?.status === 409 ? 'busy' : r?.status === 429 && r.reason ===
+  const key = r?.status === 409 && r.reason === 'updating' ? 'updating' : r?.status === 409 && r.reason === 'code-changed' ?
+    'code-changed' : r?.status === 409 ? 'busy' : r?.status === 429 && r.reason ===
     'too-soon' ? 'tooSoon' : r?.status === 404 ? 'unknown-route' :
     r?.status === 400 ? 'bad-args' : r?.refused ? 'refused' : r?.offline ? 'offline' : 'failed';
   // la raison que le lanceur donne (son `message`, au plus 160 signes, sans caractère de commande) : relayée, jamais « arguments invalides » tout court ; les textes sont les siens, pas des phrases de la page
