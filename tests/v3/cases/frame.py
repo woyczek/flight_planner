@@ -16059,3 +16059,31 @@ def a455(c):
     c.eq(r['out']['outline'], [True, '0 0 24 24', '32', 'currentColor', 'overlay', False, 'none', '2', 1, 1, False], 'outline: a 24 × 24 grid, currentColor, stroke 2, no fill, one front square and one dotted path, no script', what='outline')
     c.eq(r['out']['filled'], [True, '0 0 24 24', '32', 'currentColor', 'overlay', True, 'currentColor', '1', 1, 1, False], 'filled variant: the front square filled with currentColor (data-filled), the dotted path kept', what='filled')
     c.check_errors()
+
+
+# SOG-0867 (the user, 9 Dec: « je n'ai vu aucune maquette pour le moment »): read without a launcher (GitHub Pages), a capture cited by its repository path was only a link to a new tab; it must show in the text,
+# at the width of the screen (390 px), as the image the site serves (not an LFS pointer).
+@case('A456', 'In the Recette screen, a capture (.png) of a mock-up written in a question by its repository path SHOWS in the text, inside its link, at most as wide as the screen (390 px), and the browser decodes it; a mock-up page (.html) stays a link', 'A',
+      designs=('standard',), screens=True, night=False,
+      rule='SOG-0867 (the user, 9 Dec 2026: « je n’ai vu aucune maquette pour le moment »): the sheet gave a path, the page a link to a new tab; the ergonomist asked that a pushed capture be shown at 390 px')
+def a456(c):
+    fx = _dq_fixture()
+    shot, page = 'frame/help/maquette/ecran_fiche_390.png', 'frame/help/maquette/recherche.html'
+    fx['decisions'][1].update(context=f'La capture : {shot}. La page : {page}.')
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    c.open('recette', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-tab=decisions]')", timeout=20000, what='the tab « À trancher »')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context] img')", what='the capture shown in the question')
+    c.until("[...document.querySelectorAll('[data-decisions] li[data-q=Q-0002] [data-context] img')].every(i => i.complete)", what='the capture loaded')
+    g = c.js("""() => { const ctx = document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]'), i = ctx.querySelector('img');
+      return { imgs: ctx.querySelectorAll('img').length, inLink: i.parentElement.tagName === 'A' && i.parentElement.hasAttribute('data-mockup'), src: i.src, alt: i.alt, nat: i.naturalWidth,
+        w: Math.round(i.getBoundingClientRect().width), ctxw: Math.round(ctx.getBoundingClientRect().width), vw: innerWidth, over: document.documentElement.scrollWidth - innerWidth,
+        links: [...ctx.querySelectorAll('a')].map(a => [a.href, a.querySelector('img') ? 'img' : 'text']) } }""")
+    c.eq((g['imgs'], g['inLink'], g['src'], g['alt']), (1, True, f"{c.base}/{shot}", shot), 'one image, for the capture only, inside its link, from the suite itself', what='the image')
+    c.ok(g['nat'] > 0, g, 'the browser decodes it (a real image, not an LFS pointer)')
+    c.ok(0 < g['w'] <= g['ctxw'] and g['over'] <= 0, g, 'at most as wide as its text, nothing overflows the screen')
+    c.eq(g['links'], [[f"{c.base}/{shot}", 'img'], [f"{c.base}/{page}", 'text']], 'the page of a mock-up stays a plain link', what='links')
+    c.js("document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]').scrollIntoView({block: 'center'})")
+    c.shot(f'A456_{c.width}_{c.lang}_delivered.png')
+    c.check_errors()

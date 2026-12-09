@@ -520,7 +520,10 @@
         web = /^https?:/.test(raw);
       const href = web ? webUrl(raw) : mockupUrl(raw, root);
       if (!href) continue;
-      out += `${esc(s.slice(i, m.index))}<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${web ? '' : ' data-mockup'}>${esc(raw)}</a>`;
+      // SOG-0867 : la capture (.png) d'une maquette du dépôt se VOIT dans le texte (dans son lien, à la largeur de l'écran, jamais plus large) : sur un téléphone le lien seul
+      // ouvre un onglet que l'utilisateur ne voit pas ; l'image est du même site (img-src 'self'), chargée à la demande
+      const img = !web && raw.endsWith('.png') ? `<img data-mockup-img src="${esc(href)}" alt="${esc(raw)}" loading="lazy" style="display:block;max-width:100%;height:auto;margin:4px 0">` : '';
+      out += `${esc(s.slice(i, m.index))}<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${web ? '' : ' data-mockup'}>${esc(raw)}${img}</a>`;
       i = m.index + raw.length;
     }
     return out + esc(s.slice(i));
