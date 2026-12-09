@@ -3,9 +3,9 @@ from __future__ import annotations
 import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
 from pathlib import Path
-from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp
+from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp,reader_cache_key
 
-VERSION = '0.2.4'
+VERSION = '0.2.5'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -341,7 +341,14 @@ def build(source, output, legacy, codes, seeds_file=None, all_mode=False, force=
         try:
             base_path=output/'base'/f'{code}.json';ad=read(base_path)if base_path.exists()else None
             reviewed=code in seeds['aerodromes'];mode='reviewed_selection'if reviewed else'automatic_candidates'
-            cache_ok=ad is not None and ad.get('vac',{}).get('parserVersion')==VERSION and fingerprints({'sources':ad['vac']['sources']})==fingerprints(entries[code]) and ad['vac'].get('extractionMode')==mode
+            if reviewed:
+                expected_reader={'name':'vac_parser.reviewed','version':VERSION}
+                expected_key=reader_cache_key(entries[code],expected_reader['name'],VERSION,{'selection':seeds['aerodromes'][code]})
+            else:
+                from vac_auto import CIRCUIT_READING
+                expected_reader={'name':'vac_auto','version':CIRCUIT_READING}
+                expected_key=reader_cache_key(entries[code],expected_reader['name'],CIRCUIT_READING)
+            cache_ok=ad is not None and ad.get('vac',{}).get('parserVersion')==VERSION and fingerprints({'sources':ad['vac']['sources']})==fingerprints(entries[code]) and ad['vac'].get('extractionMode')==mode and ad['vac'].get('cacheKey')==expected_key and ad.get('readerStamp',{}).get('reader')==expected_reader
             if reviewed:cache_ok=cache_ok and ad['vac'].get('reviewSha256')==review_digest
             elif cache_ok:
                 from vac_auto import CIRCUIT_READING
@@ -351,7 +358,7 @@ def build(source, output, legacy, codes, seeds_file=None, all_mode=False, force=
                 else:
                     from vac_auto import extract_automatic
                     ad=extract_automatic(entries[code])
-                ad['vac'].update({'parserVersion':VERSION,'extractionMode':mode,'reviewSha256':review_digest if reviewed else None})
+                ad['vac'].update({'parserVersion':VERSION,'extractionMode':mode,'reviewSha256':review_digest if reviewed else None,'cacheKey':expected_key})
                 save_snapshot(base_path,ad,code,'base')
             corrections=output/'corrections'/f'{code}.json'
             if corrections.exists(): ad=apply_corrections(ad,read(corrections))

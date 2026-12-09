@@ -69,4 +69,16 @@ class Provenance(unittest.TestCase):
   from vac_source_contract import source_cycle
   self.assertEqual(source_cycle(['AIRAC EFFECTIVE 2030-01-03\nAIRAC EFFECTIVE 2030-02-28']),(None,'conflict'));self.assertEqual(source_cycle(['AIRAC EFFECTIVE 2030-02-31']),(None,'unread'));self.assertEqual(source_cycle(['AMDT 2030-01-03']),(None,'unread'))
 
+class CacheIdentity(unittest.TestCase):
+ def test_cache_key_binds_bytes_reader_version_and_parameters(self):
+  from vac_source_contract import reader_cache_key
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);key=reader_cache_key(entry,'vac_auto',A.CIRCUIT_READING);reordered={'sources':entry['sources'],'icao':'ZZZZ'};self.assertEqual(key,reader_cache_key(reordered,'vac_auto',A.CIRCUIT_READING));changed=copy.deepcopy(entry);changed['sources']['VAC']['name']='changed.pdf';self.assertNotEqual(key,reader_cache_key(changed,'vac_auto',A.CIRCUIT_READING));self.assertNotEqual(key,reader_cache_key(entry,'vac_auto',A.CIRCUIT_READING+1));self.assertNotEqual(key,reader_cache_key(entry,'vac_auto',A.CIRCUIT_READING,{'selection':1}))
+ def test_assembler_reuses_only_exact_cache_and_force_replays_identical_facts(self):
+  import contextlib,io
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);review=root/'review.json';V.write(review,{'aerodromes':{}});output=root/'products'
+   with patch.object(V,'inventory',side_effect=lambda source:{'ZZZZ':copy.deepcopy(entry)}),patch.object(A,'extract_automatic',wraps=A.extract_automatic) as parser,contextlib.redirect_stdout(io.StringIO()):
+    V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);first=(output/'base/ZZZZ.json').read_bytes();V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);self.assertEqual(parser.call_count,1);V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review,force=True);self.assertEqual(parser.call_count,2);self.assertEqual(first,(output/'base/ZZZZ.json').read_bytes());entry['sources']['VAC']['name']='new-published-name.pdf';V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);self.assertEqual(parser.call_count,3);self.assertEqual(V.read(output/'base/ZZZZ.json')['source']['name'],'new-published-name.pdf')
+
 if __name__=='__main__':unittest.main()
