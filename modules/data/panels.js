@@ -11,6 +11,9 @@ import {
   chartsLineHtml
 } from './charts.js';
 import {
+  correctionsHtml
+} from './corrections.js';
+import {
   beName
 } from './belgium.js';
 import {
@@ -1021,7 +1024,7 @@ export function panelsHtml(group) {
     return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + personalCardHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
   if (group === 'proc') return setPanelHtml('proc');
   if (group === 'vfr') return setPanelHtml('vfr');
-  if (group === 'aircraft') return setPanelHtml('aircraft') + setPanelHtml('sheets');
+  if (group === 'aircraft') return setPanelHtml('aircraft') + correctionsHtml() + setPanelHtml('sheets');
   return '';
 }
 /** Redessine un panneau seul ; ce qui avait le focus (case, champ, bouton) le garde, avec sa sélection de texte. */

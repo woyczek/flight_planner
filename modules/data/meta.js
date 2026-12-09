@@ -30,7 +30,7 @@ export const meta = {
     'model_thread.js',
     'model_readers.js', 'readers.js', 'model_scope.js', 'scope.js',
     '../../frame/aerodb/reader_progress.json', // SOG-0754 : le calque « Lecteurs » (l'avancement des lecteurs officiels)
-    'zoneop.js', 'select.js',
+    'zoneop.js', 'select.js', 'corrections.js', // SOG-0882 : le pli « Corrections (n) » du jeu Aéronefs
     '../../frame/lib/plural.js', '../../frame/lib/untrusted.js', // SOG-0468 (c) : importé par model_sets.js
     '../../frame/lib/sortlist.js', // SOG-0498 : le tri du tableau de couverture (covtable.js)
     '../../frame/lib/fold.js', // SOG-0468 (3) : le pli (fold) et son écouteur (wireFolds) : screen.js, packs.js, panels.js, later.js, todo.js, covtable.js, inventory.js, module.js
