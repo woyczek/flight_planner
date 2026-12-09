@@ -3196,7 +3196,7 @@
         return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => []), airacCycles(1, now())[0]) : r;
       },
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
-       *  { state: 'ok', onDisk, read, calibrated, vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } ou
+       *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
        *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       async chartsLocal() {
         const job = await chartsJob();
