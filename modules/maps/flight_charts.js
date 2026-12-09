@@ -343,9 +343,10 @@ export async function foldData(A, side, icao, p, local) {
     subs,
     unread,
     known: pages?.state === 'ok' && canLay() && !unread,
-    // SOG-0850 (l'ergonome, 09/12) : pourquoi rien ne se dit de la superposition — pas de lanceur ici (ou celui d'un autre poste : `paired`), sinon
-    // l'index des pages pas lu sur ce poste (absent, occupé, indisponible, refusé)
-    noLay: !canLay() || ['no-launcher', 'paired'].includes(pages?.state) ? 'nolauncher' : pages?.state !== 'ok' ? 'unread' : ''
+    // SOG-0850 (l'ergonome, 09/12) : pourquoi rien ne se dit de la superposition — pas de lanceur ici, le lanceur d'un autre poste (`paired`),
+    // sinon l'index des pages pas lu sur ce poste (absent, occupé, indisponible, refusé)
+    noLay: !canLay() || pages?.state === 'no-launcher' ? 'nolauncher' : pages?.state === 'paired' ? 'paired' : pages?.state !== 'ok' ?
+      'unread' : ''
   };
 }
 
@@ -492,6 +493,7 @@ export function termBody(scope, d) {
     // SOG-0850 : sans index lu ni lanceur, la cause en une ligne au même endroit (jamais rien ; « pas encore lues » de la base déjà dite en tête : rien de plus)
     why = !d.known && !d.unread && all.length ? {
       nolauncher: TX.adChNoLauncher,
+      paired: TX.adChPaired,
       unread: TX.adChUnread
     } [d.noLay] : null,
     nolay = d.known && all.length && !anyLay ? `<p class="f-muted mp-fl-say" data-nolay>${esc(tt(TX.adChNoLay))}</p>` : why ?

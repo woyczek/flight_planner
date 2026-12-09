@@ -9558,7 +9558,8 @@ def d388(c):
 
 
 @case('D393', 'SOG-0850: the aerodrome card never keeps silent on the overlay — the index of the pages not read on this device: « Cartes pas encore '
-      'lues. »; no launcher on this device (or the launcher of another one, paired): « Pas de lanceur sur cet appareil : rien à superposer. »', 'D',
+      'lues. »; no launcher on this device: « Pas de lanceur sur cet appareil : rien à superposer. »; the launcher of another one (paired): « Les '
+      'cartes se superposent seulement sur le poste du lanceur. »', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='SOG-0850 (the user, 9 Dec: « pas de bouton « superposition » pour les différentes cartes. voulu ? »; the ergonomist: wanted, but the silence '
       'becomes a sentence, never nothing); invented aerodrome and answers')
@@ -9582,9 +9583,10 @@ def d393(c):
         c.js("() => { document.querySelector('[data-ad-charts] [data-nolay]').scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
         c.shot(f'D393_standard_{c.width}_fr_sans_lanceur.png')
-    # 3. a device paired to the launcher of another one: the index is never read here, the same sentence
+    # 3. a device paired to the launcher of another one: there is a launcher, elsewhere (the ergonomist, 9 Dec: « pas de lanceur » would be false)
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'pages': 'paired'})
-    c.eq(m['sec']['nolay'], ['Pas de lanceur sur cet appareil : rien à superposer.'], 'paired: the same sentence', what='paired')
+    c.eq(m['sec']['nolay'], ['Les cartes se superposent seulement sur le poste du lanceur.'],
+         'paired: « Les cartes se superposent seulement sur le poste du lanceur. » (red before: « Pas de lanceur sur cet appareil »)', what='paired')
     c.check_errors()
 
 
