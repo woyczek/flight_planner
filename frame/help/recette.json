@@ -7508,6 +7508,34 @@
    "state": "todo"
   },
   {
+   "id": "Q-0358",
+   "fiche": "SOG-0855",
+   "app": "pilote",
+   "question": "Tracé complet du tour de piste : il ne vient aujourd'hui que de ton fichier d'extraction déposé dans Données. La lecture automatique des VAC doit-elle le produire aussi ?",
+   "context": "Ta question sur LFRN (« le tracé VFR complexe n'est pas affiché »). Le lecteur des VAC ne garde que le virage final près de la piste, en coordonnées de la page, et il dit lui-même qu'il ne ferme ni ne place un circuit. L'ergonome ne veut pas deux tracés de qualité différente sur la carte.",
+   "options": [
+    "Non, le fichier d'extraction reste la seule source du tracé (recommandé)",
+    "Oui, à terme : le lecteur lira le circuit entier",
+    "Au moins le virage final, sur les VAC calées"
+   ],
+   "since": "2026-12-09",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0359",
+   "fiche": "",
+   "app": "",
+   "question": "Designs de la V2 (console, tactique, aero, ops, registre) en V3 ?",
+   "context": "Le tableau de couverture V2 → V3 (réglages et apparence) : ces designs n'existent pas en V3.",
+   "options": [
+    "Aqua seulement, les autres abandonnés (recommandé)",
+    "Les reprendre après la beta 1",
+    "En reprendre un : lequel"
+   ],
+   "since": "2026-12-09",
+   "state": "todo"
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
