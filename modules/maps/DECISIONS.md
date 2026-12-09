@@ -3933,3 +3933,16 @@ Case D366 (1280; invented):
   superposée. » and take the chip away; `busy` is never « illisible » (asked again while the chip is there; the pilot can take it away); the abort of « Retirer » is silent.
 - **No script, no request outside**: the options of `getDocument` of the note, no annotation drawn, no link followed; D384's PDF carries an /OpenAction JavaScript and a
   font that is not embedded: no effect, no request outside the workstation (the base map's tiles excepted).
+
+## 9 December 2026 — The laid chart: its chip names it, the view never jumps (SOG-0843 lot 4, the relay's three points; case D385)
+
+- **« calage automatique, à vérifier » stays in the chip: a departure from the mock-up**, kept as a security fact. `vol_en_cours.html` shows the chip with its title and
+  « × » only; a calage AeroDB computed itself (`origin: 'automatic'`) has not been checked by a person, and the pilot weighs the chart against the map only when
+  told so. The mark is shown for that origin only (`native` and `manual` carry none), beside « périmé » when the page is of an earlier cycle.
+- **The title starts with what tells the chart apart**: `L.head` = the aerodrome and the kind (« LFRS · VAC »; an approach gives « IAC », the word of the published
+  charts), whole (`flex: none`), then the name, which the ellipsis eats at 390. The two marks sit in their own box (`.mp-lay-m`): on one line together when they fit,
+  else stacked.
+- **The view never jumps by itself** (a laid chart is not a reason to take the pilot away from the aircraft): laid at least partly on the screen (the box of its four
+  corners against `map.getBounds()`), nothing more; wholly off it, a floating note of the frame, « Carte posée hors de l'écran. » with « Voir » (key
+  `maps-chart-away`, one at a time, withdrawn when the chart is taken away). « Voir », or a touch on the chip's title (a button now), fits the view on the chart's
+  corners (`fitBounds`, no animation): a move of the pilot, the same as a move by hand (`S.userMoved`), nothing new for the following of the aircraft.

@@ -187,6 +187,7 @@ async function foldRows(A, side, icao, p) {
     const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null;
     rows.push({
       kind,
+      icao,
       url,
       title: indexTitle(pages, kind, rec) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
       cycle: got.cycle,

@@ -15,6 +15,10 @@
 //   « canvas » de MapLibre : aucune URL, aucune image écrite) ; le canevas borné à 16 Mpx ;
 // - la pastille paraît tout de suite avec son titre ; un échec : « Carte illisible : elle n'est pas superposée. » et la pastille est retirée. « busy » n'est pas
 //   un échec (le poste lit un autre original) : redemandé plus tard tant que la pastille est là.
+// La suite (le relais, 09/12) : le titre de la pastille commence par ce qui distingue la carte (« LFRS · VAC »), le nom ensuite (c'est lui que la coupe
+// mange) ; ses deux marques sur une ligne quand elles tiennent. La vue ne saute jamais seule : une carte posée au moins en partie à l'écran, rien de plus ;
+// entièrement hors de l'écran, la note « Carte posée hors de l'écran. » et son action « Voir » ; toucher le titre de la pastille amène aussi la vue sur la
+// carte. Amener la vue est un geste du pilote (S.userMoved, comme un déplacement à la main) : rien de neuf pour le suivi de l'avion.
 // Ne touche pas la vue de transit des cartes de mission (RTBA + ravitaillement).
 
 import {
@@ -35,6 +39,11 @@ const SRC = 'sog-chart-laid',
   ORIGINS = ['native', 'manual', 'automatic'],
   BUSY_MS = [1000, 2000, 4000, 8000];
 const fin = v => typeof v === 'number' && Number.isFinite(v);
+/** Le mot court d'une sorte, celui des cartes publiées (une approche aux instruments : IAC). */
+const SHORT = {
+  APP: 'IAC'
+};
+const AWAY = 'maps-chart-away';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Le cadre d'une page de l'index est complet et dans ses bornes : frame 'bl', box [x0, y0, x1, y1] (x0 < x1, y0 < y1), quatre coins [lon, lat] finis et
@@ -95,6 +104,7 @@ function lay(row, done) {
   const L = {
     ...row.lay,
     title: row.title,
+    head: [row.icao, SHORT[row.kind] || row.kind].filter(Boolean).join(' · '),
     state: 'loading',
     ctrl: new AbortController(),
     pic: null,
@@ -113,6 +123,7 @@ export function unlay(done) {
   S.laid = null;
   L.ctrl.abort();
   off(S.map);
+  S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
   if (L.pic) L.pic.canvas.width = 0;
   L.pic = null;
   chipDraw();
@@ -159,6 +170,7 @@ async function load(me, L, done) {
     if (!put()) return fail(L, done);
     chipDraw();
     done();
+    awayNote(L);
     return;
   }
 }
@@ -308,16 +320,65 @@ export function chipDraw() {
     el.className = 'mp-lay-chip';
     el.addEventListener('click', e => {
       if (e.target.closest('[data-lay-off]')) unlay(S?.laid?.done);
+      else if (e.target.closest('[data-lay-go]')) layGo();
     });
     box.append(el);
   }
-  const html = `<span class="mp-lay-c"><span class="mp-lay-t">${esc(L.title)}</span>${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${L.origin === 'automatic' ? `<span class="mp-lay-auto">${esc(tt(TX.flLayAuto))}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
+  const marks = `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${L.origin === 'automatic' ? `<span class="mp-lay-auto">${esc(tt(TX.flLayAuto))}</span>` : ''}`,
+    html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${L.head ? `<span class="mp-lay-k">${esc(L.head)}</span> ` : ''}<span class="mp-lay-n">${esc(L.title)}</span></button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
   if (el.dataset.html !== html) {
     el.dataset.html = html;
     el.innerHTML = html;
   }
   chipFit();
+}
+
+/** Les bornes [[ouest, sud], [est, nord]] des quatre coins de la carte posée. */
+function laidBounds(L) {
+  const lo = L.corners.map(c => c[0]),
+    la = L.corners.map(c => c[1]);
+  return [
+    [Math.min(...lo), Math.min(...la)],
+    [Math.max(...lo), Math.max(...la)]
+  ];
+}
+
+/** La carte posée est-elle au moins en partie dans la vue ? (la boîte de ses coins contre celle de la vue) */
+export function laidSeen(L = S?.laid) {
+  const m = S?.map;
+  if (!L || !m?.getBounds) return true;
+  const v = m.getBounds(),
+    [
+      [w, s],
+      [e, n]
+    ] = laidBounds(L);
+  return !(e < v.getWest() || w > v.getEast() || n < v.getSouth() || s > v.getNorth());
+}
+
+/** Amener la vue sur la carte posée : un geste du pilote (la Carte ne revient plus d'elle-même sur le vol, comme après un déplacement à la main). */
+export function layGo() {
+  const L = S?.laid,
+    m = S?.map;
+  if (!L || !m) return;
+  S.userMoved = true;
+  S.ctx?.dismissNote?.(AWAY);
+  m.fitBounds(laidBounds(L), {
+    padding: 30,
+    animate: false
+  });
+}
+
+/** Posée entièrement hors de l'écran : la note flottante et son action « Voir » (la vue ne saute jamais seule). */
+function awayNote(L) {
+  if (S?.laid !== L || laidSeen(L)) return;
+  S.ctx?.notify?.(tt(TX.flLayAway), 'info', {
+    key: AWAY,
+    action: {
+      label: tt(TX.flLaySee),
+      run: () => S?.laid === L && layGo()
+    }
+  });
 }
 
 /** La pastille s'arrête avant le premier bouton visible à sa droite sur sa hauteur (les boutons de la carte, celui du plein écran quand il paraît) : son titre
