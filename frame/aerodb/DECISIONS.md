@@ -5943,3 +5943,9 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **Where:** `frame/aerodb/aircraft.js` (the catalogue and `minRunway` are there; no new file to load). The table field → effects is the exported constant `GAP_RULES`; case K1573 reads modules/fuel and fails when a reader moves.
 - **Two catalogue fields** (`mtowKg`, `mlwKg`) are not in the sheet: they are missing when the catalogue lacks them. They carry the effects `mass-check-takeoff` and `mass-check-landing` the ergonomist added, with crosswind and runway type as « degraded ».
 - **Said:** Fuel never passes `takeoffMass` nor `mtowKg` to the quote, so the mass checks do not exist yet; the codes are ready for the day they do. The first counts per field come from running `gaps` on the workstation (the catalogue is not versioned here).
+
+## 9 December 2026 — SOG-0855: the user rewrites the circuit rules; the verdict of the reader and the chart state, written (no code)
+
+- **The rules** (the user, 9 Dec noon, in the ergonomist's session; the relay's note): a read hand is shown; a doubt says « consulter la carte »; no VAC but IFR charts shows nothing; no chart at all, or a chart that clearly says there is no preferred circuit, is the regulatory left hand, shown (aeroplane only).
+- **The hardening B is written** in `tools/report-vfr/FORMAT-VAC.md` (the spec of the readers) and the contract of the suite in the SPEC: a closed verdict per runway, closed reasons of doubt, the six conditions a to f of an `absence`, any failure a doubt, two hands `deux-mains`.
+- **Not decided here:** the sentences of the screen (the ergonomist's table A, Features) and the lot (a) (the child that carries the reader's rows), waiting for bdd6cd9ba on v3. `vacCircuits` is shaped to carry the verdict; it never serves `absent` before the reader does.
