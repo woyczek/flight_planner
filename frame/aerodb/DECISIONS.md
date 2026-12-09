@@ -5909,3 +5909,8 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **Request** (the ergonomist, on the line « Cartes du poste »): the place that matters is Features' « Cartes du vol »; the API says whether the read of the workstation is complete, and aerodrome by aerodrome since it costs nothing (the launcher state lists them without reading a PDF).
 - **Shape**: the counts are bounded and ordered (calibrated ≤ read ≤ on the disk), the cycle is a date by its form and AeroDB adds `outdated` against the cycle in force (as `chartUrl`); the AIRAC number shown (« 2612 ») is the page's (`cycleName` of Données).
 - **One helper for the guards**: `chartsJob` loads `chart_pages.js` and gives the job of the launcher, or 'no-launcher' / 'paired'; `chartPages` and `chartsLocal` call it (aerodb.js is at its ceiling). The wiring check of K1503 follows it: the same guards are required in the helper, and `read()` turns the reason into its state before asking anything.
+
+## 9 December 2026 — SOG-0851: the launcher counts the VACs of the atlas (case K1557)
+
+- **Request** (the ergonomist, on the user's capture: « LFTW a des cartes VAC », the folds show no VAC line): the block must be able to say « atlas absent de ce poste » without guessing it.
+- **One more count in the state that exists**: `state()` of `tools/aero_chart_local.py` adds `vac`, how many of the charts it lists come from `data/local/vac/` (the atlas), read or not, calibrated or not. No new read, no new route, no file name or path in the answer; the other fields are unchanged. 0 is the atlas absent from this workstation (nothing on the disk, or only eAIP charts); it is not « this aerodrome has no VAC », which the answer does not say.
