@@ -5,7 +5,8 @@
 //
 // API :
 //   isHeliOf(A, sheet) → vrai quand la fiche est celle d'un hélicoptère (A : le catalogue d'aerodb, A.classify(code).category === 'helico').
-//   noLenLine(sheet, A, h) → la ligne de tête (HTML) : la cause, puis « Compléter la fiche » — le lien de l'éditeur de la fiche dans
+//   noLenLine(sheet, A, h) → la ligne de tête (HTML) : la cause, puis EN LIGNE à sa suite « Compléter la fiche » (l'ergonome, 09/12 ; l'écart
+//     des blocs voisins de la proposition, .fu-altnprop) — le lien de l'éditeur de la fiche dans
 //     Maintenance (h.link(id) ; sans champ visé : l'éditeur n'en sait pas viser), ou, pour un type seul (fiche TYPE_…), un bouton
 //     data-do="altnfillsheet" data-type. h : { esc, tt, TX, link }.
 //   fillSheetIn(body, type, search) → sur l'onglet Fiches dessiné dans body : la ligne « à créer » du type (la flotte de la compagnie)
@@ -30,7 +31,7 @@ export function noLenLine(sheet, A, h) {
   const [before, after = ''] = h.tt(h.TX.altnNoLen, {
     type: '\u0000'
   }).split('\u0000');
-  return `<p class="f-row fu-rage f-warn" data-altnnolen><span>${h.esc(before)}<span class="fu-nowrap">${h.esc(name)}</span>${h.esc(after)}</span>${act}</p>`;
+  return `<p class="fu-altnprop f-warn" data-altnnolen><span>${h.esc(before)}<span class="fu-nowrap">${h.esc(name)}</span>${h.esc(after)}</span> ${act}</p>`;
 }
 
 /** « Compléter la fiche » d'un type seul, l'onglet Fiches dessiné (voir l'en-tête). */
