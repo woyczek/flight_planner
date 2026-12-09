@@ -10,6 +10,7 @@ Contrat (frame/aerodb/INTEGRATION.md « Envoi d'un fichier choisi ») :
   · la taille est bornée par Content-Length AVANT toute lecture (MAX_BYTES : 1,5 Go) ; le corps est écrit en flux dans un fichier temporaire de data/local/upload/ (jamais en mémoire), haché au passage ;
   · reconnu par le contenu : un zip par la liste de ses membres (l'annuaire seul est lu), un JSON par son premier signe (+ son nom, pour openAIP) ; sources de base/pickup : sia, nats, lfv, openaip ; un export BASULM (KML ou GPX) par sa racine, sous le nom « basulm.kml » ou « basulm.gpx » que la page donne (SOG-0846) ;
   · réponse { ok: true, source, zone, name (le nom rangé), size, cycle?, replaced, sha256 } — replaced: false : le même fichier était déjà là, rien n'est réécrit — ou { ok: false, reason, message, expected? } ;
+  · `X-SOG-Source` (facultatif, SOG-0861) = l'identifiant de la source dont la ligne a lancé le dépôt (`[a-z0-9_-]{2,24}`, connu de `sources.load()`, sinon ignoré) : il ne sert QU'À choisir le refus ; un PDF ou un zip (les 5 premiers octets du fichier reçu) que l'`intake` de ce profil ne prend pas est refusé `unrecognised` avec `code: 'form-not-taken'` et `takes` (la liste FERMÉE des formes que le profil prend : pdf, package, pages) ; sans l'en-tête rien ne change ;
     `reason` (liste FERMÉE) : too-large (413), empty (400), type (415), unrecognised (422 ; `expected` : les identifiants des sources attendues), busy (409 : un travail tourne), merge-pending (409),
     disk (507), refused (403 : appareil du réseau local, rendu par le lanceur).
 Rien n'est écrit hors de data/local/upload/ ; le fichier temporaire est retiré quoi qu'il arrive."""
@@ -34,6 +35,8 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (ZipFile le charge entier en mémoire avant tout autre contrôle)
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
+TARGET = re.compile(r'[a-z0-9_-]{2,24}')      # SOG-0861 : la forme de l'en-tête `X-SOG-Source`, testée avant tout usage
+FORMS = (('pdf', b'%PDF-', 'deposit-pdf'), ('package', b'PK', 'deposit-package'), ('pages', None, 'deposit-pages'))      # la liste FERMÉE des formes : le nom dit au lecteur, les octets qui la reconnaissent, la voie de l'`intake` qui la prend
 EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
@@ -274,6 +277,23 @@ def _aim_be(path, data, today, texts=None):
     except aim_be_enr.Refusal as r:
         raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
     return {'source': 'aimbe', 'zone': 'be', 'name': aim_be_enr.file_name(eff, dep), 'cycle': aim_be_enr.status(eff, dep, day)['cycle'], 'aimbe': {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
+
+
+def form_not_taken(target, path):
+    """SOG-0861 : la liste des formes que le profil `target` prend (`takes`, tirée de la liste fermée FORMS) quand le fichier `path` est un PDF ou un zip que son `intake` ne prend pas ; None sinon (pas d'en-tête, forme illisible, source inconnue, autre type de fichier, forme prise). Les 5 premiers octets du FICHIER reçu seulement : ni le flux ni le contenu ne sont lus ; l'en-tête ne choisit rien d'autre que ce refus."""
+    if not isinstance(target, str) or not TARGET.fullmatch(target):
+        return None
+    from aip import sources
+    profile = sources.load().get(target)
+    if not profile:
+        return None
+    with open(path, 'rb') as f:
+        head = f.read(5)
+    form = next((name for name, magic, _ in FORMS if magic and head.startswith(magic)), None)
+    if form is None:
+        return None
+    takes = [name for name, _, way in FORMS if way in profile.get('intake', [])]
+    return None if form in takes else takes
 
 
 def recognise(path, hint='', today=None, data=None):
@@ -887,11 +907,11 @@ def _refusal_codes():
     return REFUSAL_FAMILY
 
 
-def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_source=None):
+def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_source=None, target=None):
     """Reçoit `length` octets de rfile, les reconnaît, les pose sous data/local/upload/. Rend (statut HTTP, corps JSON) ; `close` dans le corps (clé « _close ») : le lanceur coupe la connexion (un refus avant lecture du corps).
-    busy() : un travail du lanceur tourne ; merge_pending() : une fusion interrompue attend dans data/."""
-    def no(reason, message='', expected=None, close=False, running=None, code=None):
-        return STATUS[reason], {'ok': False, 'reason': reason, 'message': message or reason, **({'code': code} if code else {}), **({'expected': list(expected)} if expected else {}), **({'running': running} if running else {}), **({'_close': True} if close else {})}
+    busy() : un travail du lanceur tourne ; merge_pending() : une fusion interrompue attend dans data/ ; target : l'en-tête `X-SOG-Source` (SOG-0861, voir form_not_taken)."""
+    def no(reason, message='', expected=None, close=False, running=None, code=None, takes=None):
+        return STATUS[reason], {'ok': False, 'reason': reason, 'message': message or reason, **({'code': code} if code else {}), **({'takes': takes} if takes is not None else {}), **({'expected': list(expected)} if expected else {}), **({'running': running} if running else {}), **({'_close': True} if close else {})}
     if not isinstance(length, int) or length <= 0:
         return no('empty', 'fichier vide', close=True)
     if length > MAX_BYTES:
@@ -934,6 +954,10 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             pdf = os.path.join(folder, f'recv-{secrets.token_hex(6)}.pdf')
             os.replace(tmp, pdf)
             tmp = pdf
+        takes = form_not_taken(target, tmp)      # SOG-0861 : la ligne du pays dit la cible ; la forme du fichier que son profil ne prend pas est refusée avant toute lecture du contenu
+        if takes is not None:
+            _drop(tmp)
+            return no('unrecognised', 'forme de fichier non prise pour cette source', EXPECTED, code='form-not-taken', takes=takes)
         try:
             info = recognise(tmp, clean_hint(hint), data=data)
             if expect_source and info.get('source') != expect_source:      # SOG-0772 : le document pris par l'EAD pour UNE source doit être celui de CETTE source (jamais posé sous une autre)

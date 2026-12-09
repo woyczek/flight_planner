@@ -284,7 +284,7 @@ RULES = [
     ('tools/source-atlas/**', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790', 'K791', 'K792', 'K793'], 'Source atlas interface and visual/data references'),
     ('tests/v3/cases/source_atlas.py', ['K880', 'K881', 'K882', 'K883', 'K884', 'K885', 'K886', 'K887', 'K888', 'K790', 'K791', 'K792', 'K793'], 'Source atlas invented counterexamples'),
     ('tools/aero_cycles.py', ['K', 'I'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
-    ('tools/base_upload.py', ['K', 'I', 'L197', 'K1465'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
+    ('tools/base_upload.py', ['K', 'I', 'L197', 'K1465', 'K1581'], 'Shared PDF-source lifecycle; preserve the full aerodb scope'),
     ('tools/skyguide_enr.py', ['K684', 'K685', 'K686', 'K687', 'K688', 'K717', 'K736', 'I'], 'Swiss airway tables, complete section, direction columns, source lifecycle and personal gates'),
     ('tools/enav_enr.py', ['K717', 'K721', 'K722', 'K723', 'K724', 'K725', 'K736', 'I'], 'ENAV Italy airway tables, complete PDF intake, direction columns and source lifecycle'),
     ('tools/naviair_enr.py', ['K716', 'K717', 'K718', 'K719', 'K720', 'K721', 'K722', 'K723', 'K724', 'K725', 'K684', 'K685', 'K686', 'K687', 'K688', 'K736', 'I'], 'Naviair Denmark reader, direction columns and the geographic distance helper reused by ENAV and Skyguide'),
