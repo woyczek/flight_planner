@@ -9529,7 +9529,7 @@ _D389_FORM = r"""(sel) => { const li = document.querySelector(sel), b = li.query
 @case('D389', 'SOG-0850, the redrawn block of the charts (the same on the aerodrome card and in « Cartes du vol »): one line per chart, the title is the link (no « Carte » button), « Superposer » a symbol on the right; a page of an old cycle AND calibrated keeps both « périmé » and the symbol; in the flight panel the other approaches of the arrival in the sub-fold « Autres approches · n », the chosen one a direct row',
       'D', tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850, the redrawn block (the ergonomist's rules of 9 Dec, the sketch accepted by the user, « tu peux y aller sans maquette »): one line of 38 px per chart on a phone (32 px with a mouse); "
-           "the title is the link; « Superposer » / « Retirer » a symbol (the icon « map » of the suite), absent when the page is not calibrated; « périmé » and the symbol are independent; "
+           "the title is the link; « Superposer » / « Retirer » a symbol (the icon « overlay » of the suite, V3 Frame 170f71298), absent when the page is not calibrated; « périmé » and the symbol are independent; "
            "three levels without nested boxes; the same block on the card and in the panel (the content and order of ebdc7a472: the sub-folds, « Autres approches » when one is chosen)")
 def d389(c):
     f = _legs_flight(start=now() - datetime.timedelta(minutes=40))

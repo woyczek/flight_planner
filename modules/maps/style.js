@@ -86,7 +86,7 @@ export const STYLE = `
 [data-module="maps"] .mp-vfr-h{margin-top:14px}
 /* SOG-0850 : « Superposer » / « Retirer », un symbole de 32 px à droite (plein et teinté quand la carte est posée) ; la pastille de la carte posée en haut à gauche de la carte */
 [data-module="maps"] .mp-fl-lay{flex:none;width:32px;height:32px;min-height:0;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-fg);cursor:pointer}
-[data-module="maps"] .mp-fl-lay[aria-pressed="true"]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-on-accent,#fff)}
+[data-module="maps"] .mp-fl-lay[aria-pressed="true"]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-module="maps"] .mp-lay-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
 /* le titre (un bouton : il amène la vue sur la carte) : ce qui distingue la carte d'abord, entier ; le nom ensuite, que la coupe mange ; les marques sur une ligne quand elles tiennent */

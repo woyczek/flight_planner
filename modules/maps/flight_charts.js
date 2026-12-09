@@ -16,7 +16,7 @@
 // La VAC d'un terrain vient d'AeroDB, de l'index des pages quand le fichier du terrain n'en liste pas (chartUrl, SOG-0851) : rien à changer ici.
 // SOG-0850 (la refonte du bloc, les règles de l'ergonome du 09/12, son esquisse acceptée par l'utilisateur) : CE fichier est le bloc des cartes, le même dans le
 // panneau du vol et sur la fiche d'un terrain (ad_charts.js) — une ligne de 38 px par carte au téléphone, le titre est le lien (plus de bouton « Carte »),
-// « Superposer » un symbole à droite (l'icône « map » de frame/lib/icons.js, pleine quand la carte est posée ; absent sans calage), « périmé » avant lui et
+// « Superposer » un symbole à droite (l'icône « overlay » de frame/lib/icons.js, deux carrés décalés, pleine quand la carte est posée ; absent sans calage), « périmé » avant lui et
 // indépendant de lui ; trois niveaux sans boîtes emboîtées : le pli d'un terrain (bandeau teinté, en gras), le sous-pli (intertitre léger, sans cadre), les
 // lignes (filets fins) ; le contenu d'un pli décalé à droite avec un filet vertical, le sous-pli une fois de plus. Contenu et ordre : la maquette ebdc7a472
 // (les sous-plis « Approches · n », « Autres approches · n » quand une approche est choisie, la même règle pour la SID et la STAR ; au-delà de sept, par piste).
@@ -37,7 +37,7 @@ import {
 } from '../../frame/lib/fold.js';
 import {
   svg
-} from '../../frame/lib/icons.js'; // SOG-0850 : le symbole « Superposer » (« map »)
+} from '../../frame/lib/icons.js'; // SOG-0850 : le symbole « Superposer » (« overlay »)
 import {
   isDoubt,
   appChoices,
@@ -412,12 +412,12 @@ export function subTap(id, done) {
 }
 
 /** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
- *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « map » de la suite,
+ *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « overlay » de la suite,
  *  pleine quand la carte est posée) pour une page calée ; « périmé » et le symbole sont indépendants (une page périmée et calée porte les deux). */
 export function rowHtml(r) {
   const on = !!r.lay && S.laid?.id === r.lay.id,
     word = tt(on ? TX.remove : TX.flLay),
-    lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('map', { size: 18, filled: on })}</button>` : '',
+    lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('overlay', { size: 18, filled: on })}</button>` : '',
     // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
     old = r.outdated ? `<span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
@@ -453,7 +453,19 @@ export function termBody(scope, d) {
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         none = d.known && anyLay && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-fold-nolay>${esc(tt(TX.adChFoldNoLay))}</p>` : '';
-      return `<details class="mp-fl-sub" data-sub="${esc(s.key)}"${open.has(id) ? ' open' : ''}><summary data-sub-tap="${esc(id)}">${esc(tt(s.other ? TX.flOther[s.key] : TX.chGrp[s.key]))} <span class="mp-fl-n">· ${s.rows.length}</span></summary><ul class="mp-fl-charts">${listHtml(s.rows)}</ul>${none}</details>`;
+      // le pli commun de la suite (frame/lib/fold.js), sans clé data-fold (les plis des terrains la portent) ; l'ouverture gardée par subTap
+      return fold({
+        cls: 'mp-fl-sub',
+        attrs: {
+          'data-sub': s.key
+        },
+        open: open.has(id),
+        head: `${esc(tt(s.other ? TX.flOther[s.key] : TX.chGrp[s.key]))} <span class="mp-fl-n">· ${s.rows.length}</span>`,
+        sumAttrs: {
+          'data-sub-tap': id
+        },
+        body: `<ul class="mp-fl-charts">${listHtml(s.rows)}</ul>${none}`
+      });
     }).join(''),
     nolay = d.known && all.length && !anyLay ? `<p class="f-muted mp-fl-say" data-nolay>${esc(tt(TX.adChNoLay))}</p>` : '';
   return `<div class="mp-fl-in">${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(rowHtml).join('')}</ul>` : ''}${subs}${nolay}</div>`;
