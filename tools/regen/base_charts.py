@@ -49,17 +49,24 @@ def build(job, args, ctx):
     import aero_chart_local
     import aero_chart_native
 
+    done_before = {'charts': 0, 'vacs': 0}      # the charts read by an earlier pass (a resume after a stop): counted, so that the page says the whole (« 6 cartes sur 10 »)
+
+    def already(phase, n):
+        done_before[phase] = n
+
     def reader(originals, cancelled):
-        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes', done, total, 'charts'))
+        k = done_before['charts']
+        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes', done + k, total + k, 'charts'))
 
     def auto(originals, cancelled):
-        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done, total, 'charts'))
+        k = done_before['vacs']
+        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done + k, total + k, 'charts'))
     _take_package(job, ctx)
     if job.cancelled():
         return {'ok': False, 'cancelled': True}
     job.step('chart pages', 0, 1, 'steps')
     try:
-        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto)
+        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already)
     except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')

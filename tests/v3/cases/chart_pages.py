@@ -2456,3 +2456,63 @@ def k1555(c):
     c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes'), ('lecture des cartes', 2, 10, 'charts'), ('lecture des cartes VAC', 3, 4, 'charts')],
          'each step names its phase; the count goes as done, total and unit', what='steps')
     c.eq([s[0] for s in steps if any(ch.isdigit() for ch in s[0])], [], 'no number in the name of a step', what='no number')
+
+
+@case('K1556', "charts-build after a stop: the progress counts the WHOLE — the charts read by the earlier pass are counted done (« 6 cartes sur 10 », never « 3 sur 7 »), for the PDFs and for the "
+      "VACs calibrated; a first pass counts from zero",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the ergonomist, relayed for the lot after train 2: « compte TOTAL après une reprise (« 6 cartes sur 10 », jamais « 3 sur 7 ») »)")
+def k1556(c):
+    RJ = _verbs()
+    A = _mod()
+    import aero_chart_local
+    import aero_chart_native
+    saved = [(aero_chart_native, 'read'), (aero_chart_local, 'auto_read'), (RJ, 'merge_pending')]
+    old = [getattr(m, n) for m, n in saved]
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+        second = _blank_pdf(1, 'vac2')
+        d.write_bytes(('local', 'vac', d.cycle, 'AD-2.LFZY.pdf'), second)
+        vac = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        RJ.merge_pending = lambda ctx: False
+        stop = {'pdf': None, 'vac': None}
+
+        def read(data, originals, cancelled=None, progress=None, **k):
+            got = {'native': {}, 'pages': {}, 'geometry': {}, 'counts': []}
+            for i, s in enumerate(sorted(originals)):
+                progress(i, len(originals))
+                if stop['pdf'] is not None and i == stop['pdf']:
+                    raise A.Cancelled(got)
+                got['pages'][s] = 2 if s == vac else 1
+            return got
+
+        def auto(data, originals, cancelled=None, progress=None, **k):
+            got = {}
+            for i, s in enumerate(sorted(originals)):
+                progress(i, len(originals))
+                if stop['vac'] is not None and i == stop['vac']:
+                    raise A.Cancelled((got, []))
+                got[s] = [{'page': 1, 'size': [420, 595], 'cal': None}]
+            return got, []
+        aero_chart_native.read, aero_chart_local.auto_read = read, auto
+
+        def run():
+            job = _Job()
+            RJ.REGISTRY[('base', 'charts-build')][0](job, {}, {'data': d.root, 'downloads': lambda: []})
+            return [s[:3] for s in job.steps if len(s) == 4 and s[0] in ('lecture des cartes', 'lecture des cartes VAC')]
+        stop['pdf'] = 2
+        first = run()
+        c.eq(first, [('lecture des cartes', 0, 4), ('lecture des cartes', 1, 4), ('lecture des cartes', 2, 4)], 'a first pass counts from zero, stopped before the third chart', what='first')
+        stop['pdf'], stop['vac'] = None, 1
+        again = run()
+        c.eq(again, [('lecture des cartes', 2, 4), ('lecture des cartes', 3, 4), ('lecture des cartes VAC', 0, 2), ('lecture des cartes VAC', 1, 2)],
+             'the resume counts the two charts already read: « 2 sur 4 », never « 0 sur 2 »; the VACs from zero, stopped before the second', what='resume')
+        stop['vac'] = None
+        last = run()
+        c.eq(last, [('lecture des cartes VAC', 1, 2)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »', what='resume vac')
+    finally:
+        for (m, n), v in zip(saved, old):
+            setattr(m, n, v)
+        d.close()
