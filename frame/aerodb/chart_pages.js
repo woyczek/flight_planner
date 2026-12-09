@@ -1,7 +1,8 @@
 /* aerodb — les pages de cartes d'un terrain (SPEC § 5 septies, fin du lot 2) : la réponse du verbe base/charts du lanceur
    revalidée, la liaison aux fiches de procédures et la règle « Superposer ». Code pur (ni DOM, ni réseau, ni stockage, ni texte
    d'interface) ; aerodb.js le charge à la première demande et lui donne le travail du lanceur et ses fiches. Définit
-   window.AeroDBChartPages. Rien n'est écrit : la réponse vit le temps de l'appel. */
+   window.AeroDBChartPages. Rien n'est écrit : la réponse vit le temps de l'appel ; seul l'index des `overlay` rendus (la clé et
+   la taille de l'original, SOG-0843 lot 4) reste en mémoire, pour chart_original.js. */
 (() => {
   'use strict';
   if (window.AeroDBChartPages) return;
@@ -29,6 +30,9 @@
     MAX_RESIDUAL = 1000,
     MAX_COORD = 1e6,
     MAX_BYTES = 32 * 1024 * 1024,
+    MAX_DRAWN = 2000,
+    // l'index des pages à superposer rendues par link() : « sha256:page » → la taille de son original (la borne de chartOriginal)
+    DRAWN = new Map(),
     // les mots qui ne nomment pas UNE procédure (codes du programme, pas des phrases) : un nom de fiche égal à l'un d'eux ne lie rien
     GENERIC = new Set(['SID', 'STAR', 'IAC', 'APP', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'ILS', 'LOC', 'VOR', 'NDB', 'DME', 'RNP', 'RNAV',
       'GNSS', 'GPS', 'LPV', 'LNAV', 'VNAV', 'TACAN', 'RWY', 'CAT', 'ARR', 'DEP', 'ICAO', 'OACI', 'CHART', 'CARTE', 'AREA', 'FINAL',
@@ -235,10 +239,15 @@
       // la page à superposer dit aussi son cycle et s'il est périmé (SOG-0843) : la page le marque, elle reste superposable
       const ov = byProc[r.id].overlay,
         at = ov && attached.find(a => a.p.sha256 === ov.sha256 && a.p.page === ov.page);
-      if (at) Object.assign(ov, {
-        cycle: at.p.cycle,
-        outdated: at.p.outdated
-      });
+      if (at) {
+        Object.assign(ov, {
+          cycle: at.p.cycle,
+          outdated: at.p.outdated
+        });
+        DRAWN.delete(`${ov.sha256}:${ov.page}`);
+        DRAWN.set(`${ov.sha256}:${ov.page}`, at.p.bytes);
+        if (DRAWN.size > MAX_DRAWN) DRAWN.delete(DRAWN.keys().next().value);
+      }
     }
     pages.forEach(p => p.procedures.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
     return {
@@ -283,8 +292,12 @@
     };
   }
 
+  /** La taille de l'original d'une page à superposer déjà rendue par link() (l'index), 0 sinon. */
+  const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
+
   window.AeroDBChartPages = {
     GENRES,
+    bound,
     GENERIC,
     accept,
     nameIn,

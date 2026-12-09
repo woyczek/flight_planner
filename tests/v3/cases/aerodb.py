@@ -4456,6 +4456,64 @@ def k1551(c):
     c.eq(o['other'], o['plain'], 'only detail === true changes the answer', what='strict')
 
 
+@case('K1558', "AeroDB.chartOriginal(sha256, page, { signal }) (SOG-0843 lot 4): the bytes of the original of a page to superpose, from the launcher of THIS workstation — the key taken in the index "
+      "of the `overlay` of chartPages (absent: refused without a request), at most the size of the index (more: too-large, the read stops), hashed and compared to the key, refused when paired",
+      'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 lot 4 (the relay, 9 Dec 2026: « Un module n'appelle jamais fetch, et ctx.launcher.call ne rend que du JSON » ; « tampon haché = tampon servi » ; en mémoire seulement)")
+def k1558(c):
+    import hashlib
+    import json
+    body = b'%PDF-1.4\n' + b'x' * 300
+    keys = {t: hashlib.sha256(body + t.encode()).hexdigest() for t in ('big', 'wrong', 'busy')}
+    keys['good'] = hashlib.sha256(body).hexdigest()
+    sizes = {'good': len(body), 'big': len(body) + 3, 'wrong': len(body) + 5, 'busy': len(body) + 4}
+    served = {keys['good']: (200, body), keys['big']: (200, body + b'big' + b'z' * 500), keys['wrong']: (200, b'%PDF-1.4\n' + b'y' * (sizes['wrong'] - 9)),
+              keys['busy']: (503, json.dumps({'error': 'busy'}).encode())}
+    asked = []
+
+    def answer(route):
+        q = dict(p.split('=', 1) for p in route.request.url.split('?', 1)[1].split('&'))
+        asked.append((q['sha256'][:6], route.request.headers.get('x-sog-setup')))
+        st, b = served.get(q['sha256'], (404, b'{"error":"unknown"}'))
+        route.fulfill(status=st, body=b, headers={'Content-Type': 'application/pdf' if st == 200 else 'application/json'})
+    c.page.route('**/__setup/chart-original*', answer)
+    geo = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84', 'frame': 'bl', 'box': [10.0, 20.0, 410.0, 620.0], 'corners': [[1.5, 45.0], [2.5, 45.0], [2.5, 46.0], [1.5, 46.0]]}
+    pages = [{'sha256': keys[t], 'page': 1, 'aerodrome': 'LFPG', 'genres': ['IAC'], 'title': f'ILS {t.upper()} RWY 27R', 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current', 'georef': geo,
+              'bytes': sizes[t]} for t in ('good', 'big', 'wrong', 'busy')]
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async ([pages, keys]) => {
+      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_pages.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      const CP = window.AeroDBChartPages, reader = { read: async () => null, list: async () => [], watch: () => () => {} };
+      const mk = info => AeroDB.create({ reader, lnmperf: false, launcher: info === undefined ? null : { info: () => info, job: async () => null, request: async () => null } });
+      const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+      const before = await mk({}).chartOriginal(keys.good, 1);
+      CP.link(CP.accept({ ok: true, present: true, built: '2026-12-09T08:00:00Z', pages }, 'LFPG'), ['good', 'big', 'wrong', 'busy'].map(t => ({ id: t, name: `ILS ${t.toUpperCase()} RWY 27R` })), '2026-11-26');
+      const db = mk({}), out = { before };
+      const g = await db.chartOriginal(keys.good, 1);
+      out.good = g.ok ? { ok: true, hash: hex(await crypto.subtle.digest('SHA-256', g.bytes)), size: g.bytes.byteLength, buffer: g.bytes instanceof ArrayBuffer } : g;
+      for (const t of ['big', 'wrong', 'busy']) out[t] = await db.chartOriginal(keys[t], 1);
+      out.page2 = await db.chartOriginal(keys.good, 2);
+      out.absent = await db.chartOriginal('f'.repeat(64), 1);
+      out.bad = await db.chartOriginal('nothex', 1);
+      out.paired = await mk({ lan: true }).chartOriginal(keys.good, 1);
+      out.none = await mk(undefined).chartOriginal(keys.good, 1);
+      const ac = new AbortController(); ac.abort();
+      out.aborted = await db.chartOriginal(keys.good, 1, { signal: ac.signal });
+      return out;
+    }""", [pages, keys])
+    c.eq(r['before'], {'ok': False, 'error': 'unknown'}, 'before chartPages gave the page as an overlay, the key is not in the index: refused', what='not indexed')
+    c.eq(r['good'], {'ok': True, 'hash': keys['good'], 'size': len(body), 'buffer': True}, 'the good buffer: an ArrayBuffer whose SHA-256 is the key', what='good')
+    c.eq((r['big'], r['wrong'], r['busy']), ({'ok': False, 'error': 'too-large'}, {'ok': False, 'error': 'hash-mismatch'}, {'ok': False, 'error': 'busy'}),
+         'more bytes than the size of the index: too-large; bytes that do not hash to the key: hash-mismatch; the closed code of the route passes (busy = not now)', what='refused')
+    c.eq((r['page2'], r['absent'], r['bad'], r['paired'], r['none'], r['aborted']),
+         ({'ok': False, 'error': 'unknown'}, {'ok': False, 'error': 'unknown'}, {'ok': False, 'error': 'bad-sha'}, {'ok': False, 'error': 'paired'}, {'ok': False, 'error': 'no-launcher'},
+          {'ok': False, 'error': 'aborted'}),
+         'another page, a key not in the index, a bad key, a paired frame, no launcher, a signal already aborted: refused', what='guards')
+    c.eq(sorted(asked), sorted([(keys[t][:6], '1') for t in ('good', 'big', 'wrong', 'busy')]),
+         'one request for each key of the index only, with X-SOG-Setup; none for the refusals without a request', what='requests')
+    c.check_errors()
+
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util

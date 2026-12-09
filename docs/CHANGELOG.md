@@ -18,6 +18,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
+- **AeroDB: `chartOriginal(sha256, page, { signal })` gives the bytes of the original of a page to superpose** (SOG-0843 lot 4, for Features; case K1558) — only a key `chartPages` gave as an overlay, bounded by its size, hashed and compared to the key, never when paired; memory only.
 - **Chart pages: the launcher says the state of the charts of the workstation** (SOG-0843; case K1557) — `base/charts { action: 'local' }`: on the disk, read, calibrated, the cycle, stopped, complete, aerodrome by aerodrome, without reading a PDF.
 - **Chart pages: the whole count after a resume** (SOG-0843; case K1556) — after « Arrêter », the next « Construire » counts the charts already read: « 6 cartes sur 10 », never « 3 sur 7 ».
 - **Chart pages: a stop keeps the charts already read, and one count** (SOG-0843; cases K1554, K1555, K1547, K1548) — « Arrêter » during the reading of the charts keeps every chart read and the next pass reads only the others; the sentence under « Arrêter » says so. The step names the phase (« lecture des cartes VAC »), the count (« 3 cartes sur 10 ») stays on the progress line.
