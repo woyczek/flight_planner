@@ -925,6 +925,29 @@ export const TX = {
     'Ich bestätige, die Daten für meinen persönlichen Gebrauch zu nutzen',
     'Certifico que uso los datos para mi uso personal'
   ],
+  // SOG-0883 (l'ergonome, 9 déc. 2026) : une source ajoutée APRÈS la certification est redemandée, seule, avec son nom ; on n'accorde pas sur un nom de source
+  certifyMore: ['Je certifie aussi utiliser {noms} pour mon usage personnel', 'I also certify that I use {noms} for my personal use',
+    'Ich bestätige außerdem, {noms} für meinen persönlichen Gebrauch zu nutzen', 'Certifico también que uso {noms} para mi uso personal'
+  ],
+  personalAddedOne: [
+    'Source ajoutée depuis votre certification : {noms}. Elle n’est pas lue tant que vous n’avez pas coché.',
+    'Source added since your certification: {noms}. It is not read until you tick the box.',
+    'Seit Ihrer Bestätigung hinzugefügte Quelle: {noms}. Sie wird erst gelesen, wenn Sie das Häkchen setzen.',
+    'Fuente añadida desde su certificación: {noms}. No se lee mientras no marque la casilla.'
+  ],
+  personalAddedMany: [
+    'Sources ajoutées depuis votre certification : {noms}. Elles ne sont pas lues tant que vous n’avez pas coché.',
+    'Sources added since your certification: {noms}. They are not read until you tick the box.',
+    'Seit Ihrer Bestätigung hinzugefügte Quellen: {noms}. Sie werden erst gelesen, wenn Sie das Häkchen setzen.',
+    'Fuentes añadidas desde su certificación: {noms}. No se leen mientras no marque la casilla.'
+  ],
+  // décocher retire TOUTE la certification : le geste dit ce qui s'arrête, avec les mots de la case (certifyHint)
+  certifyOff: [
+    'Décochée, les sources ci-dessous ne sont plus lues par la construction : toutes sont à certifier de nouveau.',
+    'Unticked, the sources below are no longer read by the build: all of them have to be certified again.',
+    'Ohne Häkchen werden die Quellen unten nicht mehr vom Aufbau gelesen: alle müssen erneut bestätigt werden.',
+    'Sin marca, la construcción ya no lee las fuentes de abajo: hay que certificarlas todas de nuevo.'
+  ],
   certifyHint: [
     'Cochée, les sources ci-dessous sont lues par la construction, et une zone construite avec l’une d’elles est publiée dans VOTRE dépôt de données ; ce qui est propriétaire (X-Plane, EUROCONTROL) reste lu sur ce poste seulement : jamais publié, jamais exporté, coche ou non.',
     'Ticked, the sources below are read by the build, and a zone built with one of them is published in YOUR data repository; what is proprietary (X-Plane, EUROCONTROL) is read on this workstation only: never published, never exported, ticked or not.',

@@ -47,6 +47,7 @@ import {
 import {
   focusStates,
   panelId,
+  personalProposed,
   renderBuild
 } from './panels.js';
 import {
@@ -475,19 +476,34 @@ function onPackDown(e) {
 async function setCertified(want) {
   const me = S,
     before = S.certified,
-    held = S.tickLauncher;
+    beforeSources = S.certSources,
+    held = S.tickLauncher,
+    // SOG-0883 : cocher couvre les sources déjà certifiées ET toutes celles que les pays cochés proposent ; décocher retire toute la certification (le geste le dit)
+    sources = want ? [...new Set([...(before ? S.certSources : []), ...personalProposed()])] : [];
   S.certified = want;
+  S.certSources = sources;
   // SOG-0834 : si la lecture du lanceur à l'ouverture n'a pas abouti (S.tickLauncher faux), la case peut être cochée dans le cache de la page sans que le lanceur ait la déclaration : le geste la lui dit quand même ; sa réponse, si elle vient, fait foi
   if (held || S.ctx.launcher?.call) {
-    const r = await S.ctx.launcher.call(PERSONAL_ROUTE, {
-      certified: want
+    let r = await S.ctx.launcher.call(PERSONAL_ROUTE, {
+      certified: want,
+      sources
     }).catch(() => null);
+    if (S !== me) return;
+    if (r && r.ok === false) r = await S.ctx.launcher.call(
+      PERSONAL_ROUTE, { // un lanceur d'avant (corps strict { certified }) : la coche seule, comme avant
+        certified: want
+      }).catch(() => null);
     if (S !== me) return;
     if (r && r.ok !== false && typeof r.certified === 'boolean') {
       S.certified = r.certified;
+      S.certSources = r.certified ? (Array.isArray(r.sources) ? M.keptSources({
+        certified: true,
+        sources: r.sources
+      }) : sources) : [];
       S.tickLauncher = true;
     } else if (held) {
       S.certified = before;
+      S.certSources = beforeSources;
       S.ctx.notify(tt(TX.tickRefused), 'warn');
       return renderBuild();
     }
@@ -496,6 +512,7 @@ async function setCertified(want) {
     for (const [z, m] of [...S.zoneMsg]) {
       if (m.awaitsTick) S.zoneMsg.delete(z); // « cochez la case » : elle est cochée, la ligne ne le dit plus
     }
+  if (!want && before) S.ctx.notify(tt(TX.certifyOff), 'warn'); // décocher dit ce qui s'arrête (SOG-0883)
   xplaneRefresh(); // la ligne « X-Plane (personnel, local) » n'existe qu'avec la coche : elle se lit (ou disparaît) avec elle
   savePersonal();
   if (S.d?.cov?.ids) refreshStatus(S.d.cov
@@ -616,6 +633,7 @@ export async function mount(el, ctx) {
     ticked: null, // « toute la couverture » (SOG-0262 : plus aucune sélection à la main ; les verbes de la base la lisent)
     cw: cwInit(), // la carte du monde, les paquets et la fiche d'un pays (countries.js) : survol, paquet ouvert, fiche ouverte, vue, lectures du lanceur
     xp: xpInit(), // la ligne « X-Plane (personnel, local) » : état lu du lanceur et dernier message (xplane.js ; le chemin n'est jamais gardé)
+    certSources: [], // SOG-0883 : les sources que la certification couvre (leurs identifiants) ; vide tant que `certified` est faux
     certified: false, // sources sous licence personnelle cochées : celles mémorisées sur ce poste (cache/data/personal.json), aucune la première fois
     reread: false, // SOG-0568 : le travail en cours est une relecture (« Relire tous les pays ») : la marche dit « Relecture », sans téléchargement
     status: null, // l'état par zone que le lanceur a dit (base/status, M.statusOf) : { current, parserVersion, zones: { id: { state, reasons, buildable } } } ; null : jamais lu

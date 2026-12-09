@@ -682,10 +682,12 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 st['personal_posts'].append(b)
                 if st['personal_refuse']:
                     code, body = 500, {'ok': False}
+                elif st.get('personal_old') and 'sources' in b:   # SOG-0883: a launcher of before (strict body { certified })
+                    code, body = 400, {'ok': False, 'message': 'corps invalide : { certified: true | false }'}
                 elif b.get('migrated') and st['personal'].get('at'):
                     code, body = 409, {'ok': False, 'reason': 'exists'}
                 else:
-                    st['personal'] = {'certified': b.get('certified') is True, 'at': '2026-11-11T10:00:00Z'}
+                    st['personal'] = {'certified': b.get('certified') is True, 'at': '2026-11-11T10:00:00Z', **({'sources': b['sources']} if 'sources' in b and b.get('certified') is True else {})}
                     body = {'ok': True, **st['personal']}
             elif st.get('personal_get_fail'):   # SOG-0834: the first reading fails, the write still works
                 code, body = 500, {'ok': False}
@@ -3942,7 +3944,7 @@ def l82(c):
     # ---- a click posts the strict body, the launcher answers, the cache follows
     _tap_certify(c)
     c.until_doc('cache/data/personal.json', lambda d: bool(d) and d.get('certified') is False, what='the cache follows the launcher')
-    c.eq([st['personal_posts'], box()], [[{'certified': False}], False], 'the click posts { certified: false } and nothing else; the box follows the answer', what='click post')
+    c.eq([st['personal_posts'], box()], [[{'certified': False, 'sources': []}], False], 'the click posts { certified: false, sources: [] } and nothing else (SOG-0883: the list of the sources covered; none when unticked); the box follows the answer', what='click post')
     # ---- a refusal of the launcher: the box comes back as it was, said
     st['personal_refuse'] = True
     _tap_certify(c)
@@ -3962,7 +3964,7 @@ def l82(c):
     c.eq([box(), st['personal_posts']], [False, []], 'the launcher says « not declared »: the box is drawn EMPTY whatever the cache says, nothing is posted at the opening (no migration)', what='no migration')
     _tap_certify(c)
     c.until("document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked by the pilot')
-    c.eq(st['personal_posts'], [{'certified': True}], 'the click gives the launcher the strict body, and only the click', what='the gesture')
+    c.eq(st['personal_posts'], [{'certified': True, 'sources': ['enaire', 'nats', 'xplane']}], 'the click gives the launcher the strict body { certified, sources } (SOG-0883: the sources the ticked countries propose), and only the click', what='the gesture')
     c.page.reload()
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen once more')
     c.settle()
@@ -7290,7 +7292,7 @@ def l91(c):
     hits = c.js("""async () => { const { TX } = await import('/modules/data/texts.js'), re = /coch|s[ée]lection|ticked|untick|selection|selected|angekreuzt|abgekreuzt|ausgewählt|auswahl|marcad|desmarc|selecci/i, out = [];
       (function walk(o, p) { if (Array.isArray(o) && o.length === 4 && typeof o[0] === 'string') { if (o.some(s => re.test(s))) out.push(p); return } if (o && typeof o === 'object') for (const k of Object.keys(o)) walk(o[k], p ? p + '.' + k : k) })(TX, '');
       return out }""")
-    allowed = ('up.tick', 'certifyHint', 'tickOnStation', 'tickRefused', 'bal.personal', 'toCertify', 'zr.', 'upd.planTick', 'packs.', 'personalKept', 'greyReason.no-set', 'greyReason.no-state', 'zoneMap.', 'mapLegendNote',
+    allowed = ('up.tick', 'certifyHint', 'certifyOff', 'personalAdded', 'tickOnStation', 'tickRefused', 'bal.personal', 'toCertify', 'zr.', 'upd.planTick', 'packs.', 'personalKept', 'greyReason.no-set', 'greyReason.no-state', 'zoneMap.', 'mapLegendNote',
                'pickupUnread', 'pk.fixUnread', 'cwb.waitsTick', 'lc.addPersonal', 'sn.personal', 'now.tick',
                'xp.reason.notPersonal', 'xp.netFail.not-personal',   # the X-Plane line: « Cochez d'abord l'usage personnel » speaks of the « personnel » box, which exists
                'cwb.unreadNoTick', 'sn.r_inputs-first-read')   # SOG-0773 : la case « personnel », qui existe (exact keys; zr.inputs-first-read and zr.inputs-changed-first-read are under 'zr.')
@@ -16449,7 +16451,7 @@ def l241(c):
     before = len(st['posts'])
     c.tap('[data-certify]')
     c.until("!document.querySelector('[data-state-names=personal]')", timeout=12000, what='once ticked the countries no longer wait')
-    c.eq(st['personal_posts'], [{'certified': True}], 'the tick is given to the launcher', what='posted')
+    c.eq([[p['certified'], len(p['sources']) >= 10 and set(p['sources']) <= set(_aero_personal_ids())] for p in st['personal_posts']], [[True, True]], 'the tick is given to the launcher, with the list of the sources it covers (SOG-0883: the sources the ticked countries propose, all known sources of the table)', what='posted')
     c.tap('[data-act=zone-filter][data-filter=rebuild]')
     c.until("!!document.querySelector('[data-state-open=rebuild]')", timeout=8000, what='the countries to rebuild')
     c.eq(sorted(z for z in ('es', 'gb', 'it') if c.count(f'[data-state-open=rebuild] [data-zone-row={z}]')), ['es', 'gb', 'it'], 'they pass « à reconstruire »', what='to rebuild')
@@ -16502,7 +16504,7 @@ def l243(c):
         c.eq([box(), c.count('[data-personal-kept]'), st['personal_posts']], [False, 0, []], f'{what}, the cache says ticked: the box is EMPTY, no « Mémorisé », nothing declared by itself', what=f'empty ({get_fails})')
         c.tap('[data-certify]')
         c.until("!document.querySelector('[data-state-names=personal]')", timeout=12000, what='once ticked the countries no longer wait')
-        c.eq([box(), st['personal_posts']], [True, [{'certified': True}]], 'one tap: the launcher receives the strict body', what=f'tap ({get_fails})')
+        c.eq([box(), [[p['certified'], len(p['sources']) >= 10 and set(p['sources']) <= set(_aero_personal_ids())] for p in st['personal_posts']]], [True, [[True, True]]], 'one tap: the launcher receives the strict body { certified, sources } (SOG-0883)', what=f'tap ({get_fails})')
         c.tap('[data-act=zone-filter][data-filter=rebuild]')
         c.until("!!document.querySelector('[data-state-open=rebuild] [data-zone-row=gb]')", timeout=8000, what='the countries to rebuild')
         c.eq(sorted(z for z, _s in waiting if c.count(f'[data-state-open=rebuild] [data-zone-row={z}]')), ['es', 'gb'], 'the countries pass « à reconstruire »', what=f'rebuild ({get_fails})')
@@ -17574,3 +17576,99 @@ def l274(c):
     pitches = {z: r['pitch'] for z, r in got.items()}
     c.ok(all(abs(p - 8) <= 1.2 for p in pitches.values()), f'{pitches}', 'the pitch of the hatch is 8 px on the screen at a whole zoom, at half a level, at a quarter and at 7.4, and again at 6 after the jumps')
     c.check_errors()
+
+
+@case('L276', 'Launcher: the certification of personal use says WHICH sources it covers (SOG-0883, `sources` of data/local/personal_use.json): the body { certified, sources } is strict and bounded, GET gives the list back, and the guard lets only the covered sources leave; a file of before (no list) covers everything, as before',
+      'L', tags=('data',), static=True,
+      rule='SOG-0883 (the ergonomist, 9 Dec 2026: « une licence acceptée en silence n\'est pas acceptée »): the certification keeps the LIST of the sources it covered; a source added later to a ticked country is not covered and its reading waits; an old boolean (a file with no list) covers all the sources present on the day of the migration (the page writes the list), and the launcher reads it as before')
+def l276(c):
+    import importlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(c.root / 'tools'))
+    PU = importlib.import_module('personal_use')
+    c.eq(PU.check({'certified': True}), {'certified': True, 'migrated': False}, 'the body of before is read as before', what='boolean body')
+    c.eq(PU.check({'certified': True, 'sources': ['nats', 'enaire', 'nats']}), {'certified': True, 'migrated': False, 'sources': ['nats', 'enaire']},
+         'the body { certified: true, sources: [...] }: no doublon', what='sources body')
+    c.eq([PU.check(b) for b in ({'certified': True, 'sources': 'nats'}, {'certified': True, 'sources': None}, {'certified': False, 'sources': ['nats']}, {'certified': True, 'sources': ['x'] * 61},
+                                 {'certified': True, 'sources': [], 'x': 1}, {'certified': True, 'sources': [], 'migrated': True})], [None] * 6,
+         'a list that is not a list, a list when unticked, more than sixty, another field, a migration with a list: refused', what='strict')
+    c.eq(PU.check({'certified': False, 'sources': []}), {'certified': False, 'migrated': False, 'sources': []}, 'unticked with an empty list: allowed', what='untick')
+    c.eq(PU.sources_of(['nats', 'N A', 3, '../x', 'a' * 41, 'enaire']), ['nats', 'enaire'], 'only the identifiers of the permitted form are kept', what='form')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        c.eq(PU.read(td), {'certified': False, 'at': None}, 'no file: not certified, no list', what='none')
+        PU.write(td, True)
+        r = PU.read(td)
+        c.eq(('sources' in r, r['certified']), (False, True), 'a file written without a list (the launcher of before): certified, no list — it covers everything', what='legacy')
+        c.eq(PU.guard({'personal': ['nats', 'enaire'], 'icao': 'X'}, td), {'personal': ['nats', 'enaire'], 'icao': 'X'}, 'the guard lets everything through, as before', what='guard legacy')
+        PU.write(td, True, sources=['nats'])
+        r = PU.read(td)
+        c.eq((r['certified'], r['sources']), (True, ['nats']), 'a file written with a list gives it back', what='list')
+        c.eq(PU.guard({'personal': ['nats', 'enaire'], 'icao': 'X'}, td), {'personal': ['nats'], 'icao': 'X'}, 'the guard lets only the covered sources leave: the one added later waits for the gesture', what='guard list')
+        c.eq(PU.guard({'personal': True}, td), {'personal': True}, 'a `personal: true` (Little Navmap, one reading) is left as before', what='guard true')
+        PU.write(td, True, sources=[])
+        c.eq(PU.guard({'personal': ['nats']}, td), {'personal': []}, 'certified with an empty list: nothing leaves', what='guard empty')
+        PU.write(td, False, sources=['nats'])
+        r = PU.read(td)
+        c.eq(('sources' in r, r['certified'], PU.guard({'personal': ['nats']}, td)), (False, False, {'personal': []}), 'unticked: no list is kept, nothing leaves', what='unticked')
+        (Path(td) / 'local' / 'personal_use.json').write_text(json.dumps({'certified': True, 'sources': 'nats', 'at': 'x'}), encoding='utf-8')
+        c.eq('sources' in PU.read(td), False, 'a list that is not a list in the file reads as a file of before', what='broken list')
+
+
+@case('L275', 'Données: a source ADDED after the certification is asked again, alone, by name (SOG-0883) — the box comes back unticked with « Je certifie aussi utiliser {noms} pour mon usage personnel », the sources already certified are neither listed nor asked again, the added one is not read until the box is ticked, unticking says what stops, a launcher of before is read as before',
+      'L', tags=('data',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0883 (the ergonomist, 9 Dec 2026: « une licence acceptée en silence n\'est pas acceptée »; the words decided): the certification keeps the LIST of the sources it covered (`sources` of data/local/personal_use.json); a source added later to a ticked country is not covered, its reading waits, and the box asks again naming only the new one(s) with their licence; an old boolean covers the sources present on the day of the migration; unticking removes the whole certification and says what stops')
+def l275(c):
+    lang = c.lang
+    cfg, _ = _fixture()
+    box = lambda: c.js("document.querySelector('[data-certify]').checked")
+    label = lambda: norm(c.text('[data-personal-box] label.d-opt'))
+    rows = lambda: c.js("[...document.querySelectorAll('[data-personal-row]')].map(r => r.dataset.personalRow)")
+    named = lambda: c.js("[...document.querySelectorAll('[data-personal-row] b')].map(b => b.textContent.trim())")
+    T = lambda k: tx('modules/data/texts.js', k, lang)
+    # ---- the launcher says: certified for NATS and X-Plane; the ticked countries also bring ENAIRE (added since)
+    st = _launcher(c, [], personal={'certified': True, 'at': '2026-11-10T09:00:00Z', 'sources': ['nats', 'xplane']})
+    _open(c, cfg)
+    c.until("!!document.querySelector('[data-personal-box]')", timeout=8000, what='the personal box')
+    c.eq([box(), rows()], [False, ['enaire']], 'certified for NATS and X-Plane: the box is UNTICKED and lists the added source alone (NATS, certified, is not listed again)', what='added source')
+    name = named()[0]
+    c.eq(label(), norm(T('certifyMore').replace('{noms}', name)), 'the box says « Je certifie aussi utiliser {noms} pour mon usage personnel » with the name of the added source', what='label')
+    c.eq(norm(c.text('[data-personal-added]')), norm(T('personalAddedOne').replace('{noms}', name)), 'one line says the source was added since the certification and that it is not read until the box is ticked (singular)', what='line')
+    if c.width == 390:
+        c.js("document.querySelector('[data-personal-box]').scrollIntoView({ block: 'center' })")
+        c.shot(f'L275_390_{lang}_added.png')
+    # ---- the added source is NOT read: the build leaves with NATS only
+    st['views'] = [_view('error', jid='j7', zones={}, result={'ok': False, 'reason': 'xplane-in-page'})]
+    st['i'] = 0
+    st['start'] = (200, {'job': 'j7'})
+    c.js("document.querySelectorAll('details[data-my-coverage]').forEach(d => { d.open = true })")
+    c.tap('[data-verb=build]')
+    c.wait(900)
+    c.eq(st['posts'][-1]['args']['personal'] if st['posts'] else None, ['nats'], 'the build is sent with NATS only: the added source waits for the gesture of the pilot', what='build body')
+    # ---- ticked: the launcher is given the list (the sources already certified and the added one); the box is ticked
+    _tap_certify(c)
+    c.until("document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked')
+    post = st['personal_posts'][-1]
+    c.eq([post['certified'], sorted(post['sources'])], [True, sorted(['nats', 'enaire', 'xplane'])], 'the click gives the launcher the list: what was certified, the added source, and what the ticked countries propose', what='post list')
+    c.eq([label(), c.count('[data-personal-added]'), sorted(rows())], [norm(T('certify')), 0, ['enaire', 'nats', 'xplane']], 'everything covered: the first wording, no line, the whole list', what='covered')
+    # ---- unticked: the whole certification goes, and the gesture SAYS what stops
+    n0 = len(_notes_with(c, T('certifyOff')))
+    _tap_certify(c)
+    c.until("!document.querySelector('[data-certify]').checked", timeout=8000, what='the box unticked')
+    c.eq(st['personal_posts'][-1], {'certified': False, 'sources': []}, 'unticking posts { certified: false, sources: [] }', what='untick body')
+    c.wait(500)
+    c.eq(len(_notes_with(c, T('certifyOff'))) - n0, 1, 'unticking says what stops (« Décochée, les sources ci-dessous ne sont plus lues par la construction »), in a floating notification', what='untick says')
+    # ---- a launcher of before: its strict body refuses the list, the page gives the box alone, as before
+    st['personal_old'] = True
+    st['personal_posts'].clear()
+    _tap_certify(c)
+    c.until("document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked with a launcher of before')
+    c.eq(st['personal_posts'], [{'certified': True, 'sources': ['enaire', 'nats', 'xplane']}, {'certified': True}], 'a launcher that refuses the list is given the box alone (the strict body of before)', what='old launcher')
+    c.check_errors()
+
+
+def _aero_personal_ids():
+    """The identifiers of the personal-licence sources (the table of the page is compared to the file by L1): what a certification covers when every country is ticked."""
+    return list(_aero_personal())

@@ -10,6 +10,9 @@ import {
 import {
   setTickProbe
 } from './model_status.js';
+import {
+  covers
+} from './model_sets.js';
 
 export const COVERAGE = 'cache/data/coverage.json'; // { zones: [id], updated_at } : la couverture de ce poste (SPEC § 3.2)
 export const PERSONAL_ROUTE =
@@ -32,6 +35,8 @@ export const VERBS_ROUTE = 'regen/verbs'; // { verbs: ['base/build', …] } : le
 export const STATUS_ROUTE = 'sync-status?fresh=1'; // l'état de data/ (fichiers modifiés, commits à envoyer, fusion) ; relevé refait
 const LANGS = ['fr', 'en', 'de', 'es'];
 export let S = null;
+/** La source est-elle couverte par la certification d'usage personnel (SOG-0883) ? Une source que la page ne tient pas dans sa liste (l'EAD) suit la certification. */
+export const certifiedFor = id => S?.certified === true && covers(S.certSources, id);
 setTickProbe(() => S?.certified === true); // la coche d'usage personnel, lue par les bilans (SOG-0772 : la coche avant l'EAD)
 /** Échappe un texte pour le HTML. */
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

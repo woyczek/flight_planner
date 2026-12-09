@@ -345,6 +345,8 @@ export async function load(fresh = false) {
   if (!S.personalRead) {
     S.personalRead = true;
     S.certified = M.keptPersonal(kept); // la coche unique (SOG-0162), migrée des anciennes cases par source
+    S.certSources = M.keptSources(
+      kept); // SOG-0883 : les sources qu'elle couvre (un fichier d'avant : toutes celles présentes au jour de la migration)
     await readLauncherTick(me);
     if (S !== me) return;
   }
@@ -460,15 +462,21 @@ async function readLauncherTick(me) {
     r = await S.ctx.launcher?.call?.(PERSONAL_ROUTE).catch(() => null);
   if (S !== me || !r || r.ok === false || typeof r.certified !== 'boolean') return;
   S.tickLauncher = true;
+  const was = S.certSources.join(',');
   S.certified = r.certified;
-  if (S.certified !== cached) savePersonal(); // le cache de la page suit le fichier du lanceur
+  // SOG-0883 : la liste du lanceur ; un fichier d'avant (sans liste) couvre les sources présentes au jour de la migration : celles que le cache gardait, sinon toutes celles que cette version connaît
+  S.certSources = !S.certified ? [] : Array.isArray(r.sources) ? M.keptSources({
+    certified: true,
+    sources: r.sources
+  }) : cached && S.certSources.length ? S.certSources : Object.keys(M.PERSONAL);
+  if (S.certified !== cached || S.certSources.join(',') !== was) savePersonal(); // le cache de la page suit le fichier du lanceur
 }
 /** Mémorise la coche « je certifie utiliser les données pour mon usage personnel » (cache/data/personal.json, ce poste) : écrite à chaque changement, pour que la prochaine ouverture la retrouve cochée et que « Construire » envoie les
  *  sources à usage personnel sans qu'on y pense (SOG-0079, SOG-0162). `sources` est gardé (les sources que la coche débloquait) pour qu'un poste plus ancien relise la même chose. */
 export function savePersonal() {
   S.ctx.data.put(PERSONAL, {
     certified: S.certified === true,
-    sources: S.certified === true ? Object.keys(M.PERSONAL) : [],
+    sources: S.certified === true ? S.certSources : [], // SOG-0883 : les sources couvertes (avant : toutes les connues)
     updated_at: new Date().toISOString()
   }).catch(() => {});
 }
