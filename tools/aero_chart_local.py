@@ -313,7 +313,43 @@ def state(data, today):
             'complete': on_disk > 0 and done == on_disk, 'aerodromes': {k: 'read' if all(v) else 'unread' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 
 
-ICAO = re.compile(r'[A-Z0-9]{4}')
+MAX_MENU = 4 * 1024 * 1024
+MAX_PUBLISHED = 5000
+_PUBLISHED = {}      # { (cycle, folder mtime, menu size, menu mtime): complete }: cache_complete reads every AD 2 page, so a cycle that has not changed is not read again
+
+
+def published(data, today):
+    """The published list of the French eAIP on this workstation (SOG-0855, the aerodromes with no chart): { ok: True, cycle, outdated, complete, aerodromes: [ICAO] } read from the cache of the
+    cycle (`data/local/eaip/<cycle>/`, the most recent not later than the one in force that holds an AD 2 page) and NOTHING else: no network, nothing written. `complete` is `proc_sia.cache_complete`
+    (the menu, the AD 2 page of every aerodrome of the menu, and the PDF that each page asks for): only then is an aerodrome absent from `aerodromes` an aerodrome the AIP does not publish. No cycle
+    on the disk, an unreadable menu or a menu of more than MAX_PUBLISHED aerodromes: `aerodromes` is empty and `complete` false (never a list that may be partial); { ok: False } on a failure."""
+    import proc_sia as S
+    none = {'ok': True, 'cycle': None, 'outdated': False, 'complete': False, 'aerodromes': []}
+    try:
+        top = ('local', 'eaip')
+        if not (A._chain_ok(data, top) and A._real_dir(os.path.join(data, *top))):
+            return none
+        cycle = S.local_cycle(os.path.join(os.path.realpath(data), *top), in_force(today))
+        if cycle is None or not CYCLE.fullmatch(cycle) or not A._chain_ok(data, top + (cycle,)):
+            return none
+        folder = os.path.join(os.path.realpath(data), *top, cycle)
+        menu = A._lstat_file(os.path.join(folder, S.MENU_NAME), MAX_MENU)
+        out = {**none, 'cycle': cycle, 'outdated': cycle < in_force(today)}
+        if menu is None:
+            return out
+        icaos = S.icao_list(A._read_file(os.path.join(folder, S.MENU_NAME), MAX_MENU).decode('utf-8', 'replace'))
+        if not icaos or len(icaos) > MAX_PUBLISHED:
+            return out
+        key = (cycle, os.stat(folder).st_mtime_ns, menu.st_size, menu.st_mtime_ns)
+        if key not in _PUBLISHED:
+            _PUBLISHED.clear()
+            _PUBLISHED[key] = bool(S.cache_complete(folder))
+        return {**out, 'complete': _PUBLISHED[key], 'aerodromes': icaos}
+    except (OSError, ValueError, ImportError):
+        return {'ok': False, 'reason': 'unreadable'}
+
+
+ICAO = re.compile(r'[A-Z0-9]{4,5}')
 CIRCUIT_STATES = ('not-read', 'obsolete', 'unreadable')
 
 

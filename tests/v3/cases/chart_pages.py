@@ -2731,6 +2731,7 @@ def k1576(c):
         c.ok(tree(d.root) == before, '', 'nothing written, nothing created')
         c.eq([x['runway'] for x in got['rows'] if x['runway'] == '09'], [], 'a runway the reader gave no row for is not in the answer: the answer says nothing about its absence', what='no row')
         c.eq(L.circuits(d.root, 'LFYY', today), {'ok': False, 'reason': 'not-read'}, 'an aerodrome with no VAC on the disk: not-read', what='other')
+        c.eq(L.circuits(d.root, 'LF418', today), {'ok': False, 'reason': 'not-read'}, 'a code of a heliport (five characters) is a code like another: no VAC, not-read', what='heliport')
         for bad in ('lfzz', 'LFZ', 'LFZZZZ', '', None, 5, ['LFZZ']):
             c.eq(L.circuits(d.root, bad, today), {'ok': False, 'reason': 'unreadable'}, f'an ICAO out of form is unreadable: {bad!r}', what='bad icao')
         c.eq(RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'circuits', 'icao': 'LFZZ'}, {'data': d.root})['rows'][0]['runway'], '05', 'the verb base/charts answers it', what='verb')
@@ -2766,5 +2767,67 @@ def k1576(c):
         c.eq(L.circuits(d.root, 'LFZZ', today)['ok'], True, 'restored: served again', what='restored')
         # an old cycle: still said, marked outdated
         c.eq(L.circuits(d.root, 'LFZZ', '2099-01-01').get('outdated'), True, 'a cycle older than the one in force: served, marked outdated', what='outdated')
+    finally:
+        d.close()
+
+
+
+@case('K1578', "base/charts { action: 'published' }: the published list of the French eAIP read from the cache of the cycle on the disk (the menu), with `complete` = cache_complete (the menu, the AD 2 page of every aerodrome of the menu, the PDF each page asks for) — read-only (nothing written, no network, no PDF read), a cycle not later than the one in force, an INCOMPLETE menu (a page or a PDF missing) is never `complete`, an unreadable or oversized menu gives no list, the check is not made again for a cycle that did not change; the arguments are exactly { action: published }",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="SOG-0855 route (B) (the relay, 9 Dec 2026): « base/charts { action: 'published' }, en lecture seule, sur le disque, avec cache_complete, sans réseau ni écriture » ; « un menu incomplet ne donne jamais none »")
+def k1578(c):
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    check = RJ.REGISTRY[('base', 'charts')][1]
+    c.eq([check(a) for a in ({'action': 'published'}, {'action': 'published', 'icao': 'LFZZ'}, {'action': 'published', 'x': 1})], [{'action': 'published'}, None, None],
+         'the arguments are exactly { action: published }', what='args')
+    d = Data()
+    try:
+        today = _today()
+        c.eq(L.published(d.root, today), {'ok': True, 'cycle': None, 'outdated': False, 'complete': False, 'aerodromes': []}, 'nothing on the disk: no list, not complete', what='none')
+        cycle = L.in_force(today)
+        folder = ('local', 'eaip', cycle)
+        menu = '<a href="FR-AD-2.LFZZ-fr-FR.html">LFZZ</a><a href="FR-AD-2.LFZY-fr-FR.html">LFZY</a><a href="FR-AD-2.LFZX-fr-FR.html">LFZX</a>'
+        d.write_bytes(folder + ('FR-menu-fr-FR.html',), menu.encode())
+        d.write_bytes(folder + ('FR-AD-2.LFZZ-fr-FR.html',), b'<html>Cartes/LFZZ/AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf</html>')
+        d.write_bytes(folder + ('FR-AD-2.LFZY-fr-FR.html',), b'<html></html>')
+        before = tree(d.root)
+        got = L.published(d.root, today)
+        c.eq((got['ok'], got['cycle'], got['outdated'], got['complete'], got['aerodromes']), (True, cycle, False, False, ['LFZX', 'LFZY', 'LFZZ']),
+             'a menu with a page missing (LFZX) is NOT complete: the list is given, but nothing can be said of an aerodrome that is not on it', what='incomplete page')
+        c.ok(tree(d.root) == before, '', 'nothing written')
+        d.write_bytes(folder + ('FR-AD-2.LFZX-fr-FR.html',), b'<html></html>')
+        c.eq(L.published(d.root, today)['complete'], False, 'a PDF that a page asks for and the disk does not have: not complete', what='incomplete pdf')
+        d.write_bytes(('local', 'eaip', cycle, 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf'), _blank_pdf(1, 'iac'))
+        got = L.published(d.root, today)
+        c.eq((got['complete'], got['aerodromes']), (True, ['LFZX', 'LFZY', 'LFZZ']), 'the menu, every AD 2 page and every PDF they ask for: complete', what='complete')
+        import proc_sia as S
+        real, calls = S.cache_complete, []
+        S.cache_complete = lambda f: (calls.append(f), real(f))[1]
+        try:
+            L.published(d.root, today)
+            L.published(d.root, today)
+        finally:
+            S.cache_complete = real
+        c.eq(len(calls), 0, 'a cycle that did not change is not checked again (cache_complete reads every AD 2 page)', what='memo')
+        os.remove(os.path.join(d.root, 'local', 'eaip', cycle, 'FR-AD-2.LFZX-fr-FR.html'))
+        c.eq(L.published(d.root, today)['complete'], False, 'a page that disappears: not complete again (the folder changed)', what='changed')
+        # a cycle in force on the disk older than the calendar's: served, outdated; a cycle ahead of the calendar: never read
+        c.eq(L.published(d.root, '2099-01-01')['outdated'], True, 'a cycle older than the one in force is marked outdated', what='outdated')
+        d2 = Data()
+        try:
+            f2 = ('local', 'eaip', '2099-01-01')
+            d2.write_bytes(f2 + ('FR-menu-fr-FR.html',), menu.encode())
+            d2.write_bytes(f2 + ('FR-AD-2.LFZZ-fr-FR.html',), b'<html></html>')
+            c.eq(L.published(d2.root, today)['cycle'], None, 'a cycle ahead of the calendar is never read', what='ahead')
+            # a menu that is not a menu, then an oversized one
+            f3 = ('local', 'eaip', cycle)
+            d2.write_bytes(f3 + ('FR-menu-fr-FR.html',), b'<html>no aerodrome</html>')
+            c.eq(L.published(d2.root, today)['aerodromes'], [], 'a menu without an aerodrome: no list', what='empty')
+            d2.write_bytes(f3 + ('FR-menu-fr-FR.html',), b'x' * (L.MAX_MENU + 1))
+            c.eq((L.published(d2.root, today)['aerodromes'], L.published(d2.root, today)['complete']), ([], False), 'an oversized menu: no list, not complete', what='oversized')
+        finally:
+            d2.close()
+        c.eq(RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'published'}, {'data': d.root})['aerodromes'], ['LFZX', 'LFZY', 'LFZZ'], 'the verb base/charts answers it', what='verb')
     finally:
         d.close()
