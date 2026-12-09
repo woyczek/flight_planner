@@ -4018,3 +4018,15 @@ Case D366 (1280; invented):
   the same aerodrome stays pinned (the pilot can lower it).
 - **D388** plays the invented aerodrome LFXA end to end (AeroDB's answers invented: `chartUrl`, `chartPages`, `procedures`, `chartsLocal`,
   `chartOriginal`), at 390 and 1280: red on cde6291ac (no section).
+
+## 9 December 2026 — « Tour de piste non lu pour ce terrain. Consultez la VAC. » instead of « main gauche » (SOG-0855, first line of table A; case D233)
+
+- **What**: the ergonomist's decision, by the relay, for the midnight train: where the aerodrome's content said « Tour de piste : main gauche (rien de
+  publié sur la carte) » (the VAC read, no circuit extracted), it says « Tour de piste non lu pour ce terrain. Consultez la VAC. ». No extracted circuit
+  proves nothing about what the chart publishes; the user's rule of 9 Dec (no published sign = regulatory left-hand) needs a proof of absence, which
+  AeroDB does not serve yet (`absent`, epoch 8). The rule of 13 Nov (« c'est MG si on ne trouve rien ») is amended accordingly; « rien » when the chart
+  is not read stays.
+- **Where**: `circuits.js` (`circuitLine`, `data-circuit="unread"`), `texts.js` (`circuitUnread`, four languages: the screen is translated), the help
+  of the Map in four languages. Fuel shows no circuit line: nothing to change there.
+- **Next lot** (not in this one): a doubt on a runway takes state 3, per runway, « Tour de piste {piste} : lecture incertaine. Consultez la carte et
+  signalez le défaut. » with « Signaler », the closed reason in the prefilled report only; then the rest of table A.

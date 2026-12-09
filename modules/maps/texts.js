@@ -1124,9 +1124,12 @@ export const TX = {
   followPlan: ['D’après le plan — GPS ou réseau non activé', 'From the plan — GPS or network not enabled',
     'Nach dem Plan — GPS oder Netz nicht aktiviert', 'Según el plan — GPS o red no activados'
   ],
-  circuitDefault: ['Tour de piste : main gauche (rien de publié sur la carte)',
-    'Traffic circuit: left-hand (nothing published on the chart)', 'Platzrunde: Linksrunde (nichts auf der Karte veröffentlicht)',
-    'Circuito de tránsito: mano izquierda (nada publicado en la carta)'
+  // SOG-0855 (table A, l'ergonome 09/12) : la VAC lue sans tracé extrait ne prouve pas l'absence de tour de piste publié : « non lu », jamais
+  // « main gauche » tant qu'aucun verdict d'absence (époque 8 d'AeroDB) n'est servi
+  circuitUnread: ['Tour de piste non lu pour ce terrain. Consultez la VAC.',
+    'Traffic circuit not read for this aerodrome. Check the VAC.',
+    'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.',
+    'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'
   ],
   circuitHand: ['Tour de piste : main {h} (tracé extrait)', 'Traffic circuit: {h}-hand (extracted track)',
     'Platzrunde: {h} (extrahierter Verlauf)', 'Circuito de tránsito: mano {h} (trazado extraído)'
