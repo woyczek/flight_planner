@@ -520,9 +520,9 @@
         web = /^https?:/.test(raw);
       const href = web ? webUrl(raw) : mockupUrl(raw, root);
       if (!href) continue;
-      // SOG-0867 : la capture (.png) d'une maquette du dépôt se VOIT dans le texte (dans son lien, à la largeur de l'écran, jamais plus large) : sur un téléphone le lien seul
+      // SOG-0867 : la capture (.png) d'une maquette du dépôt se VOIT dans le texte (dans son lien, à la largeur de l'écran, jamais plus large ; un filet de 1 px du jeton --sog-border et un peu d'air : l'image d'un écran de l'appli ne se confond pas avec la page) : sur un téléphone le lien seul
       // ouvre un onglet que l'utilisateur ne voit pas ; l'image est du même site (img-src 'self'), chargée à la demande
-      const img = !web && raw.endsWith('.png') ? `<img data-mockup-img src="${esc(href)}" alt="${esc(raw)}" loading="lazy" style="display:block;max-width:100%;height:auto;margin:4px 0">` : '';
+      const img = !web && raw.endsWith('.png') ? `<img data-mockup-img src="${esc(href)}" alt="${esc(raw)}" loading="lazy" style="display:block;box-sizing:border-box;max-width:100%;height:auto;margin:4px 0;padding:4px;border:1px solid var(--sog-border)">` : '';
       out += `${esc(s.slice(i, m.index))}<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${web ? '' : ' data-mockup'}>${esc(raw)}${img}</a>`;
       i = m.index + raw.length;
     }
