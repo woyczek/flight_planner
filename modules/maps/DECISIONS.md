@@ -3963,6 +3963,20 @@ Case D366 (1280; invented):
   that exact form for its aerodrome and the row keeps « Approche à vue (VAC) »; AeroDB makes up no title. A readable title of the index is still
   taken as is (D386, red on f3f66f390: « AD-2.LFRS »).
 
+## 9 December 2026 — « périmé » said once, and the words of the suite for a known genre (SOG-0850, the ergonomist's retouches; cases D383, D386, D388, D389)
+
+- **What**: the ergonomist's « bon » on the form of the redrawn block, with two retouches before the final one. (1) The mark « périmé · cycle du … » on every
+  row ate the titles at 390 (« ILS RWY 27 — c… »): « périmé » is said ONCE, at the highest level wholly out of date of ONE cycle — every chart of the aerodrome:
+  a line under « Cartes »; else a whole sub-fold: its heading (« · périmées », the cycle when it fits); else the row: « périmé » alone, the cycle in the tooltip.
+  Neither the whole mark kept (a) nor « périmé 26/11 » (c). The chip of the laid chart keeps the word and its cycle. (2) A chart whose genre is known keeps
+  the words of the suite, like the VAC: the raw index title (« LFXA — CARTE D'AÉRODROME INVENTÉE », in capitals) only for what tells a procedure apart.
+- **Where**: `flight_charts.js` — `oldCycle(rows)` (the common cycle of rows all out of date, null otherwise), `termBody` (the head line, the heading of a sub-fold,
+  `rowHtml(r, said)`); the choice of the title in `chartsOf` (`TX.flChartKind[kind]` first). The heading of a sub-fold is one line high (`overflow: hidden`,
+  wrapping): the cycle that does not fit drops to the hidden second line, never cut.
+- **Cases**: D389 (a sub-fold all old: its heading, its rows unmarked; every chart old: one line, no mark — red before), D388 (the ADC in the words of the suite),
+  D383 (« périmé » alone, the cycle in the tooltip), D386 (a readable VAC index title is not the title — it was taken as is), D384 and D385 (the chip's name).
+- **Words**: `flOldAll`, `flOldAll0`, `flOldSub`, `flOldCyc` in French only, translation debt.
+
 ## 9 December 2026 — the block of the charts redrawn, the same on the card and in the panel (SOG-0850; case D389)
 
 - **What**: the user, on version 2 of the mock-up, then « non, tu peux y aller sans maquette »; the ergonomist's rules of 9 Dec and the sketch

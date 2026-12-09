@@ -311,7 +311,9 @@ export async function foldData(A, side, icao, p, local) {
       kind,
       icao,
       url,
-      title: indexTitle(pages, kind, rec) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
+      // SOG-0850 (l'ergonome, 09/12) : une carte dont le GENRE est connu (VAC, ADC, GMC, APDC) garde les mots de la suite ; le titre de l'index ne
+      // sert que pour ce qui distingue une procédure
+      title: (TX.flChartKind[kind] ? '' : indexTitle(pages, kind, rec)) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
       cycle: got.cycle,
       outdated: got.outdated,
       lay: canLay() ? overlayOf(pages, kind, rec) : null
@@ -411,25 +413,35 @@ export function subTap(id, done) {
   done();
 }
 
+/** SOG-0850 (l'ergonome, 09/12) : le cycle commun de lignes TOUTES périmées, '' pour un cycle inconnu ; null quand une ligne ne l'est pas, ou
+ *  que deux cycles diffèrent (« périmé » se dit alors plus bas). */
+function oldCycle(rows) {
+  if (!rows.length || !rows.every(r => r.outdated)) return null;
+  const c = new Set(rows.map(r => String(r.cycle || '')));
+  return c.size === 1 ? [...c][0] : null;
+}
+
 /** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
  *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « overlay » de la suite,
  *  pleine quand la carte est posée) pour une page calée ; « périmé » et le symbole sont indépendants (une page périmée et calée porte les deux). */
-export function rowHtml(r) {
+export function rowHtml(r, said = false) {
   const on = !!r.lay && S.laid?.id === r.lay.id,
     word = tt(on ? TX.remove : TX.flLay),
     lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('overlay', { size: 18, filled: on })}</button>` : '',
-    // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
-    old = r.outdated ? `<span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
+    // SOG-0843 « périmé » ; SOG-0850 (l'ergonome, 09/12) : le mot seul sur la ligne, le cycle et le sens dans l'infobulle ; rien quand le terrain ou
+    // le sous-pli le dit déjà (said)
+    old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
-    }) : tt(TX.procStale))}</span>` : '';
+    }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
   return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}</li>`;
 }
 
 /** Les lignes d'une liste : simple jusqu'à sept, au-delà rangées par piste avec un intitulé par groupe (« Piste 27 », dans l'ordre où les pistes paraissent ;
  *  une carte de toutes les pistes sous « Toutes », en dernier). */
-export function listHtml(rows) {
-  if (rows.length <= MAX_PLAIN) return rows.map(rowHtml).join('');
+export function listHtml(rows, said = false) {
+  const row = r => rowHtml(r, said);
+  if (rows.length <= MAX_PLAIN) return rows.map(row).join('');
   const groups = new Map();
   for (const r of rows) {
     const k = r.rwy || '';
@@ -438,7 +450,7 @@ export function listHtml(rows) {
   }
   const keys = [...groups.keys()].filter(Boolean);
   if (groups.has('')) keys.push('');
-  return keys.map(k => `<li class="mp-fl-rwy" data-rwy="${esc(k)}">${esc(k ? tt(TX.chRwy, { r: k }) : tt(TX.chAll))}</li>${groups.get(k).map(rowHtml).join('')}`)
+  return keys.map(k => `<li class="mp-fl-rwy" data-rwy="${esc(k)}">${esc(k ? tt(TX.chRwy, { r: k }) : tt(TX.chAll))}</li>${groups.get(k).map(row).join('')}`)
     .join('');
 }
 
@@ -449,10 +461,17 @@ export function termBody(scope, d) {
   const all = termRows(d),
     anyLay = all.some(r => r.lay),
     open = S.chSubOpen || new Set(),
+    // SOG-0850 (l'ergonome, 09/12) : « périmé » se dit UNE fois, au niveau le plus haut entièrement périmé d'un même cycle — toutes les cartes du
+    // terrain : une ligne en tête ; sinon tout un sous-pli : son intertitre ; sinon la ligne seule
+    allOld = oldCycle(all),
+    head = allOld === null ? '' : `<p class="mp-fl-say mp-fl-oldall" data-charts-old>${esc(allOld ? tt(TX.flOldAll, { c: dayText(allOld) }) : tt(TX.flOldAll0))}</p>`,
     unread = d.unread ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
-        none = d.known && anyLay && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-fold-nolay>${esc(tt(TX.adChFoldNoLay))}</p>` : '';
+        none = d.known && anyLay && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-fold-nolay>${esc(tt(TX.adChFoldNoLay))}</p>` : '',
+        subOld = allOld === null ? oldCycle(s.rows) : null,
+        // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)
+        oldHead = subOld === null ? '' : ` <span class="mp-fl-subold" data-sub-old>· ${esc(tt(TX.flOldSub))}</span>${subOld ? `<span class="mp-fl-cyc"> · ${esc(tt(TX.flOldCyc, { c: dayText(subOld) }))}</span>` : ''}`;
       // le pli commun de la suite (frame/lib/fold.js), sans clé data-fold (les plis des terrains la portent) ; l'ouverture gardée par subTap
       return fold({
         cls: 'mp-fl-sub',
@@ -460,15 +479,15 @@ export function termBody(scope, d) {
           'data-sub': s.key
         },
         open: open.has(id),
-        head: `${esc(tt(s.other ? TX.flOther[s.key] : TX.chGrp[s.key]))} <span class="mp-fl-n">· ${s.rows.length}</span>`,
+        head: `${esc(tt(s.other ? TX.flOther[s.key] : TX.chGrp[s.key]))} <span class="mp-fl-n">· ${s.rows.length}</span>${oldHead}`,
         sumAttrs: {
           'data-sub-tap': id
         },
-        body: `<ul class="mp-fl-charts">${listHtml(s.rows)}</ul>${none}`
+        body: `<ul class="mp-fl-charts">${listHtml(s.rows, allOld !== null || subOld !== null)}</ul>${none}`
       });
     }).join(''),
     nolay = d.known && all.length && !anyLay ? `<p class="f-muted mp-fl-say" data-nolay>${esc(tt(TX.adChNoLay))}</p>` : '';
-  return `<div class="mp-fl-in">${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(rowHtml).join('')}</ul>` : ''}${subs}${nolay}</div>`;
+  return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${subs}${nolay}</div>`;
 }
 
 /** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire

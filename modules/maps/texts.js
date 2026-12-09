@@ -1054,6 +1054,12 @@ export const TX = {
   flChartStar: ['STAR — {n}', 'STAR — {n}', 'STAR — {n}', 'STAR — {n}'],
   // SOG-0843 « périmé » : une carte d'un cycle ancien, montrée et marquée ({w} : le mot procStale, {c} : la date du cycle) ; le sens dans l'infobulle
   flChartCycle: ['{w} · cycle du {c}', '{w} · cycle of {c}', '{w} · Zyklus vom {c}', '{w} · ciclo del {c}'],
+  // SOG-0850 (l'ergonome, 09/12) : « périmé » dit une fois au niveau le plus haut entièrement périmé d'un même cycle ({c} : la date du cycle) ;
+  // français seul, dette de traduction
+  flOldAll: ['Cartes périmées : cycle du {c}.'],
+  flOldAll0: ['Cartes périmées.'],
+  flOldSub: ['périmées'],
+  flOldCyc: ['cycle du {c}'],
   flChartOld: ['Carte d’un cycle antérieur au cycle en vigueur', 'Chart of a cycle earlier than the current one',
     'Karte eines früheren Zyklus als des gültigen', 'Carta de un ciclo anterior al vigente'
   ],
