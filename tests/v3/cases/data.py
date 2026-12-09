@@ -5339,7 +5339,7 @@ def l62(c):
     one = r"'((?:[^'\\]|\\.)*)'"
     unq = lambda x: re.sub(r"\\(.)", r"\1", x)
     # the buttons (and the boxes) of the screen: the keys whose 4 strings are a label; every occurrence of a key counts
-    labels = ['download', 'build', 'purge', 'pickup', 'publish', 'stop', 'addZone', 'pickupReplan', 'updateAll', 'update', 'recompute', 'certify', 'licencesLink', 'retry', 'choose', 'add', 'install', 'drop']   # « Choisir le fichier… » (SOG-0199: the button on the line of a zone that waits for a file or whose download was refused)
+    labels = ['download', 'build', 'purge', 'pickup', 'publish', 'stop', 'addZone', 'pickupReplan', 'updateAll', 'update', 'recompute', 'certify', 'licencesLink', 'retry', 'choose', 'add', 'install', 'drop', 'resume']   # « Choisir le fichier… » (SOG-0199: the button on the line of a zone that waits for a file or whose download was refused)
     allowed = set()
     for k in labels:
         for m in re.finditer(r"^\s*" + k + r": \[\s*" + one + r",\s*" + one + r",\s*" + one + r",\s*" + one, src, re.M):

@@ -1110,3 +1110,6 @@ above the button, a notification per PDF).
   (`.d-charts`), so the gap above the three buttons is the same with the button as without it (K1562 measures it for every state).
 - **Point (d)**, asked now: the line of a held aerodrome on the Procédures map (`zonemap.js` showInfo) adds « · cartes pas encore lues » from `aerodromes` of the state
   already read for the line (`chartsPoint`), never another read; nothing added when they are read (case K1564).
+- **The two buttons of the line in four languages** (the relay, train 4 red on L62): « Lire les cartes » and « Reprendre la lecture » are button names of a translated
+  screen, so they are in four languages and « Reprendre la lecture » is in the list of buttons of L62; the sentence under « Arrêter » keeps naming it (the ergonomist's
+  words) and stays French (debt SOG-0680).

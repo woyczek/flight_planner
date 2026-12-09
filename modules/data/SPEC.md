@@ -156,7 +156,7 @@ Other rules:
   the group), grey while any operation runs; it starts `base/charts-build` with no argument, followed like the other
   operations (its running bar in the Procédures panel, counted in charts, « Arrêter » and the sentence under it); its end rewrites the line, a failure seen live is a
   notification. The line of a held aerodrome on the Procédures map adds « · cartes pas encore lues » when the charts of that aerodrome are on the disk and not read
-  (`aerodromes` of the same state, no other read; nothing when they are read; case K1564). French only (`chartsLine`, debt SOG-0680); typographic apostrophes.
+  (`aerodromes` of the same state, no other read; nothing when they are read; case K1564). French only (`chartsLine`, debt SOG-0680), except the names of the two buttons, « Lire les cartes » and « Reprendre la lecture », in four languages (button names of a translated screen; the sentence under « Arrêter » that names « Reprendre la lecture » stays French; case L62); typographic apostrophes.
 - **Idempotent**: downloading what is current downloads nothing, building unchanged inputs rewrites nothing, publishing an unchanged tree makes no
   commit; the result says « rien de nouveau ».
 - **Plan before change**: « Tout mettre à jour » shows ONE plan (the AIRAC cycle, what will be touched, the size) and asks once; « Publier la base »
