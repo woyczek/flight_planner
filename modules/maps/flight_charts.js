@@ -62,12 +62,12 @@ export function detailOf(v) {
     outdated: v.outdated === true
   } : null;
 }
-/** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
 /** L'atlas VAC est-il absent de ce poste ? Seulement quand l'état des cartes du poste le dit : { state: 'ok', vac: 0 } ; false pour toute autre réponse, une
  *  erreur ou un AeroDB sans chartsLocal (jamais deviné). */
 const vacAbsent = A => typeof A?.chartsLocal === 'function' ? Promise.resolve().then(() => A.chartsLocal()).then(l => l?.state === 'ok' && l
   .vac === 0,
   () => false) : Promise.resolve(false);
+/** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
 const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
   detail: true
 })).then(detailOf, () => null) : Promise.resolve(null);
@@ -99,13 +99,15 @@ function plan() {
 }
 
 /** Le titre d'une ligne d'après l'index des pages (AeroDB.chartPages lu sur ce poste) : celui de la seule page courante de la fiche (une procédure) ou de
- *  la sorte (VAC, ADC, GMC, APDC) ; null sinon (aucune, plusieurs titres, l'index absent ou refusé). */
+ *  la sorte (VAC, ADC, GMC, APDC) ; null sinon (aucune, plusieurs titres, l'index absent ou refusé). SOG-0851 (l'ergonome, 09/12) : un titre de la forme
+ *  EXACTE « AD-2.<OACI> » de son terrain (le nom du fichier de l'atlas VAC) n'est pas un titre : il est ignoré, la ligne garde les mots de la sorte. */
 export function indexTitle(read, kind, rec) {
   if (read?.state !== 'ok' || !Array.isArray(read.pages)) return null;
   const linked = rec?.id ? (read.procedures?.[rec.id]?.pages || []).map(l => read.pages.find(p => p.sha256 === l.sha256 && p.page === l
       .page)) : read.pages.filter(p => Array.isArray(p.genres) && p.genres.includes(kind)),
-    titles = [...new Set(linked.filter(p => p && p.state === 'current' && typeof p.title === 'string' && p.title.trim()).map(p => p.title
-      .trim()))];
+    titles = [...new Set(linked.filter(p => p && p.state === 'current' && typeof p.title === 'string' && p.title.trim() && p.title
+      .trim() !==
+      `AD-2.${p.aerodrome}`).map(p => p.title.trim()))];
   return titles.length === 1 ? titles[0] : null;
 }
 

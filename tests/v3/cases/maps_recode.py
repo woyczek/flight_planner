@@ -9320,13 +9320,21 @@ def d386(c):
     c.js(_D386_SET, [3, _D386_PAGES])
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li')", timeout=10000, what='the fold Départ and its row (red before: no fold)')
-    c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'AD-2.LFRS',
+    c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'Approche à vue (VAC)',
                                                           'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf',
                                                           'Superposer']]]],
-         'no VAC in the file of LFRS: its VAC comes from the index of the pages, the atlas of the cycle of its folder (in force: no « périmé »), calibrated: « Superposer »',
-         what='VAC row')
+         'no VAC in the file of LFRS: its VAC comes from the index of the pages, the atlas of the cycle of its folder (in force: no « périmé »), calibrated: « Superposer »; '
+         'its index title « AD-2.LFRS » (the name of the atlas file) is not a title: the words of the kind (red before the retouch: « AD-2.LFRS »)', what='VAC row')
     c.eq([c.count('[data-charts-vac-absent]'), 'page' in c.js("() => window.__d386"), 'local' in c.js("() => window.__d386")], [0, True, True],
          'the atlas is on this workstation (vac 3): no head line; the jobs asked are the read-only « page » and « local »', what='no head line')
+    # a readable title of the index (another VAC page of LFRS, invented) is still taken as is; « AD-2.LFRS » still gives the address
+    readable = dict(_D386_PAGES[0], sha256='f' * 64, title='NANTES ATLANTIQUE — VAC inventée', georef=None)
+    c.js(_D386_SET, [3, _D386_PAGES + [readable]])
+    _d38x_redraw(c, fold=False)
+    c.until("() => document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t')?.textContent.trim() === 'NANTES ATLANTIQUE — VAC inventée'",
+            timeout=10000, what='a readable index title taken as is')
+    c.eq(c.js(_D386_ROWS)[0][2][0][2:], ['https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf', 'Superposer'],
+         'the same address and « Superposer » (the one calibrated VAC page)', what='readable')
     c.check_errors()
 
 
