@@ -90,3 +90,26 @@ The coordinates of a page (`widthPt`, `heightPt`, `calibration.longitude` / `lat
 - The workbench (`chart-review-ui.js`, `chart-workbench.js`) takes the clicks on the picture of the page rendered by **pdfium**, which is the **CropBox after /Rotate**, stretched to `widthPt` x `heightPt`.
 
 The two are the same frame only when the CropBox equals the MediaBox. A viewer (pdf.js, the Map) draws the CropBox after /Rotate. The suite does not change these files: at the build of its per-page chart file (`tools/aero_charts.py`, `author_frame`) it puts both calages in PDF user space with the geometry of the page (MediaBox, CropBox, /Rotate) read by its own child (`tools/pdf_geo_child.py`, first three pages). A reader that writes page coordinates in the future should write them in PDF user space, or name its frame.
+
+## The verdict of a published circuit (added by the suite, 9 December 2026, SOG-0855, line Q-0353)
+
+*Amended on our side, on the user's words of 9 December 2026 at noon (see the rules below); the tool is asked for the hardening, not changed by us.*
+
+**The rules of the user** (his words: « une carte est lue. si un tracé MG ou MD est dessiné, elle le récupère. Si on a un doute, on affiche « consulter la carte, et ouvrez un défaut ». s'il n'y a pas de vac mais des cartes IFR, c'est probablement un terrain non prévu vfr. on n'affiche rien. mais c'est MG par défaut. si on n'a pas de carte (exemple, une altisurface, ou un LF12345), ou que la carte affiche clairement qu'il n'y a pas de tdp préférentiel, c'est MG règlementaire. on l'affiche. MG, parce que le pilote est à gauche, il a donc une meilleur visi. définit ce qu'il faut pour durcir le lecteur vfr et permettre de conclure à l'absence de signe. »). Consequence for the reader: the ABSENCE of a published circuit sign is a positive verdict that must be proved, and any failure to prove it is a doubt. The suite shows the regulatory left hand only on an absence concluded by the reader or on an aerodrome with no chart at all; it never invents a circuit, a rectangle or a default hand from a doubt.
+
+**Verdict.** One per runway, in a closed list: `main-gauche`, `main-droite`, `deux-mains`, `absence`, `doute`. Two hands drawn are `deux-mains`, never a choice between them.
+
+**Closed reasons of the doubt:** `page-image`, `piste-non-trouvee`, `texte-et-dessin-en-conflit`, `plusieurs-candidats`, `detecteur-en-echec`, `page-illisible`.
+
+**Evidence** carried with the verdict: the pages read, the detectors played, what each found.
+
+**`absence` requires ALL of the following:**
+
+- **a.** every page is read, and the sheet is a vector sheet (an image sheet gives `doute`);
+- **b.** the runway is found and cross-checked with the thresholds of the base;
+- **c.** one detector per family of sign (loop, fork of the final, arrows, written mention), played in a zone around the runway, and every one returns « nothing »;
+- **d.** closed terms searched in the text, with no result; a text that speaks of the circuit without a drawing read gives `doute`;
+- **e.** a pair of invented cases per detector, and a reference list of real aerodromes kept by the author (at least one per family, absence included); a disagreement gives `doute` for that family;
+- **f.** a verdict dated with the cycle of the VAC and the version of the reader.
+
+**Where the suite stands today** (bdd6cd9ba, `circuitReading: 1`): the reader returns, per runway and per hand, an attribute row from the fork of the final (`hand`: `MG` or `MD`, `status: check`); it returns no verdict, no evidence and no absence. The suite reads two rows of one runway as `deux-mains`, a runway without a row as unread (never as an absence), and serves nothing as `absence` until the reader returns it with the six conditions.
