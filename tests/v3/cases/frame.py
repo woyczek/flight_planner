@@ -14271,9 +14271,10 @@ def a419(c):
         c.eq(c.js("[...document.querySelectorAll('[data-shotslist] .f-sg-shot img')].map(i => [i.naturalHeight > 0, Math.round(i.getBoundingClientRect().height), i.src.startsWith('blob:')])"), [[True, 40, True]] * 3, 'each label shows a thumbnail of 40 px, chosen or pasted', what='thumbnails')
         c.eq(c.count('[data-shotslist] .f-sg-shot'), 3, 'one list only', what='one list')
         c.shot(f'A419_form_{c.width}_{lang}_pasted.png')
-        # a fourth: the chosen files that do not fit are refused, the first one in excess is named
+        # a fourth: the chosen files that do not fit are not attached and a notification says so (SOG-0856: the sentence the ergonomist decided, with no file name)
         c.page.set_input_files('[data-shots]', files=[{'name': 'b.png', 'mimeType': 'image/png', 'buffer': small()}, {'name': 'c.png', 'mimeType': 'image/png', 'buffer': small()}])
-        c.until("/b\\.png/.test(document.querySelector('[data-note]').textContent)", what='the file in excess is named')
+        c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /Trois captures au plus|Three screenshots at most|Höchstens drei Screenshots|Tres capturas como máximo/.test(n.textContent))", what='the file in excess is not attached and the notification says it')
+        c.ok('b.png' not in norm(c.text('#fNotes .f-note')), c.text('#fNotes .f-note'), 'the notification names no file')
         c.eq([len(c.js(lst)), c.js("document.querySelector('[data-shots]').value")], [3, ''], 'three at most: the list stays at three, the field is empty again', what='three')
         # the removal: the pasted ones are renumbered, the thumbnail address is freed
         url = c.js("document.querySelector('[data-shotslist] .f-sg-shot img').src")
