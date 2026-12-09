@@ -2522,7 +2522,31 @@
     const guard = path => {
       if (!allowed(path)) throw new Error(`frame/store: ${decl.id || 'module'} may not write ${path} (not in its declared writes)`);
     };
-    return {
+    // SOG-0874 (cause 4, page gardée) : le cadre peut RETENIR les avis de cet adaptateur pendant que la page du module est suspendue (cachée, gardée en mémoire) : un avis de watch /
+    // onStatus qui arrive alors n'est pas remis ; les chemins changés sont gardés (fusionnés par abonné) et remis d'un coup à la reprise. Une page suspendue ne fait ainsi AUCUN accès par ce chemin.
+    let held = false;
+    const pendingPaths = new Map(), // fn → Set de chemins
+      pendingStatus = new Map(); // fn → dernier état
+    const watchHeld = (prefix, fn) => {
+      const off = watch(prefix, paths => {
+        if (!held) return fn(paths);
+        let s = pendingPaths.get(fn);
+        if (!s) pendingPaths.set(fn, s = new Set());
+        for (const x of paths) s.add(x);
+      });
+      return () => {
+        off();
+        pendingPaths.delete(fn);
+      };
+    };
+    const onStatusHeld = fn => {
+      const off = onStatus(s => held ? void pendingStatus.set(fn, s) : fn(s));
+      return () => {
+        off();
+        pendingStatus.delete(fn);
+      };
+    };
+    const api = {
       get,
       read,
       list,
@@ -2544,9 +2568,9 @@
         list.forEach(guard);
         return sendNow(list);
       },
-      watch,
+      watch: watchHeld,
       status,
-      onStatus,
+      onStatus: onStatusHeld,
       // { gesture: true } : le geste de l'utilisateur dans le module (« Publier ») — un passage 'manual', comme le bouton de
       // l'en-tête (sia/base part aussi) ; sinon un passage de fond du module. Le compte rendu de l'échange : result.exchange
       sync: Object.assign((o = {}) => sync({
@@ -2555,6 +2579,37 @@
         gesture: true // le module sait que le cadre prend le geste (sinon « Publier » reste gris, jamais de repli sans geste)
       })
     };
+    // pas énumérable : le module ne la voit pas parmi ses outils ; le cadre la tient (ctx.data.hold(true) à la suspension, hold(false) à la reprise → les chemins changés entre-temps)
+    Object.defineProperty(api, 'hold', {
+      value(on) {
+        if (on) {
+          held = true;
+          return [];
+        }
+        held = false;
+        const all = new Set();
+        for (const [fn, s] of [...pendingPaths]) {
+          pendingPaths.delete(fn);
+          const ps = [...s];
+          for (const x of ps) all.add(x);
+          try {
+            fn(ps);
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        for (const [fn, s] of [...pendingStatus]) {
+          pendingStatus.delete(fn);
+          try {
+            fn(s);
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        return [...all];
+      }
+    });
+    return api;
   }
 
   // ---------------------------------------------------------------- la compagnie courante (V3_SPECIFICATION § 10.38, étape 1)

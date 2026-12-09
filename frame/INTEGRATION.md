@@ -472,6 +472,30 @@ Modules ask each other things only through the address (no event between modules
 
 A module that needs the pelican sites (Missions' workshop, the map) asks the frame: `await ctx.aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })`. **It never reads `data/pelicandromes/<country>.json` itself** (the file is published by the job `pelican/import`; it is an untrusted input and AeroDB is the one reader). The answer is frozen: `{ ok: true, country, datum: 'WGS84', note, total, count, rejected, sites: [{ name, icao, category, lat, lon, cap, status, country, distanceNm? }] }` (`cap`: the orientation of the berthing, an integer from 0 to 359, `null` when unknown), or `{ ok: false, reason }` with `reason` one of `country` (not two lower-case letters), `near`, `absent` (not published, not read: the next call reads again), `too-large`, `invalid`. `lat` / `lon` are the **loading positions**, checked by hand: show the `note` wherever they are shown, never use them for real navigation; set the texts with `textContent`. The contract, the bounds and the reading guards are in `frame/aerodb/INTEGRATION.md` (« The pelican sites: `pelicandromes()` »); case K398.
 
+### 6.3 Kept pages (`meta.keepAlive`, `suspend()`, `resume()`, `ctx.signal`; SOG-0874 cause 4)
+
+A page that costs a lot to build (Préparer, the Carte) need not be built again each time the user comes back to it. A module may ask the frame to **keep** its page:
+
+```js
+// meta.js
+export const meta = { id: 'fuel', /* … */ keepAlive: true };
+// module.js
+export function suspend() { /* stop everything this page runs by itself */ }
+export async function resume(ctx, { query, changed, away }) { /* re-read the CURRENT values and put them in place */ }
+```
+
+What the frame does:
+
+- **Leaving** (another module is shown): instead of `unmount()` and emptying the view, the page is *suspended*: taken out of the view whole (nodes, folds, fields, drafts), `suspend()` is called, the frame holds the notices of the module's data adapter (`ctx.data.watch`, `ctx.data.onStatus`) and of `ctx.live.watch`. A page is kept only if it was mounted to the end (a page still mounting when left is aborted, as before) and if the module exports both `suspend` and `resume`.
+- **Returning**: the page is put back at once (no import, no `mount()`), the held notices are delivered in one go (the changed paths of each watcher, merged; the last missed live fix), then `resume(ctx, { query, changed, away })` is called with a fresh `ctx` (for `ctx.consume` and `ctx.query` of this address), the list of the paths changed meanwhile and the milliseconds spent away. `resume()` re-reads the CURRENT flight and values and changes them **in place**: it does not redraw the page. The frame restores the scroll.
+- **A suspended page does nothing.** What the frame can hold, it holds (the data notices, the live fixes). What the module started itself (timers, intervals, window or document listeners, a `ctx.live.want`, requests in flight, a watcher on a map or a socket) is what `suspend()` stops, and `resume()` restarts. A page that does something while hidden breaks the rule (case A475 measures that nothing is written into the hidden page).
+- **Dropped for good** (the module's `unmount()` is then called): when more than `KEEP_MAX` pages are kept (2 on a phone of 760 px or less, 3 elsewhere; the one left longest ago goes first), when the settings that the page was built with change (identity, language, level, company: the same signature that remounts the current module), when the new version is loaded.
+- **The question before leaving** (`ctx.unsaved`) is not asked when the page is kept: nothing is lost by leaving it. The browser's warning at closing the tab still counts it.
+- **The pane** (a kept module shown beside another, the Carte pane of Préparer at 1200 px): suspended and resumed the same way when the page changes; closed by the gesture (×, the toggle) it is unmounted for good.
+- **`ctx.signal`** (every module, kept or not): the signal of the life of this mount, aborted at `unmount()` or when the mount is left before its end, never by a suspension. A module passes it to its requests and checks `signal.aborted` after each `await` of `mount()`: an abandoned mount launches nothing more. A request that must stop at a suspension takes its own `AbortController`, which `suspend()` aborts.
+
+What a module does with it: `modules/keepdemo/` is the smallest example (dev workstation only, case A475, pane case A476). Memory: a kept page costs what it holds: measured on the bench, Préparer ≈ 5 MB of JS heap and ≈ 550 DOM nodes, the Carte ≈ 5 MB and ≈ 130 nodes **plus its WebGL context and tiles outside the JS heap** (not measurable here): the Carte should release its map in `suspend()` (or not ask to be kept) on a phone.
+
 ## 7. What a module must not do
 
 - No `fetch` at all (use `ctx.net`), no `localStorage` or IndexedDB of its own (use the `cache` policy), no token

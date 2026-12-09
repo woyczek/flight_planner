@@ -16804,3 +16804,61 @@ def a474(c):
         c.page.mouse.up()
         c.ok(pressed != rest, {'rest': rest, 'pressed': pressed}, f'the entry for {what} looks different while it is pressed', what=what)
     c.check_errors()
+
+
+@case('A475', 'A page kept alive (meta.keepAlive: the keepdemo example module) is suspended when left and resumed when shown again: the same page, its draft intact, doing nothing while hidden, the note changed meanwhile in place at the return (SOG-0874, cause 4)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0874 cause 4 (the ergonomist, 9 Dec 2026: « page kept / suspended / resumed »; conditions: a suspended page does NOTHING, the return re-reads the CURRENT value and changes it in place): a module declaring meta.keepAlive and exporting suspend() / resume() is not unmounted by route() but taken out of the view whole (the draft, the folds, the nodes), its data notices held by the frame and replayed at the return; a changed address setting (language, level, company) or KEEP_MAX pages drop it for good")
+def a475(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # le module d'exemple (modules/keepdemo)
+    c.open('keepdemo', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]')", timeout=30000, what='the example page shown')
+    c.js("""() => { const s = document.querySelector('section[data-module=keepdemo]'); window.__sec = s; window.__area = s.querySelector('[data-note]'); window.__area.value = 'brouillon'; window.__muts = 0;
+      new MutationObserver(ms => { window.__muts += ms.length }).observe(s, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['value', 'class', 'hidden'] }) }""")
+    c.eq(c.js("() => window.__sec.dataset.kept || ''"), '', 'a page just mounted is not marked kept', what='kept mark at mount')
+    c.js("() => document.querySelector('#fMenu a[data-id=fuel]').click()")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__sec.isConnected", timeout=30000, what='the other page shown, the example page out of the view')
+    c.eq(c.js("() => window.__sec.dataset.kept"), 'suspended', 'the example page was suspended, not unmounted (its module was told)', what='kept mark after leaving')
+    # the note changes while the page is hidden (another tab, a synchronisation): its watcher is held, nothing is written into the hidden page
+    c.js("() => { window.__muts = 0 }")
+    c.js("() => FrameData.adapter({ id: 'keepdemo', writes: ['pilot/'] }).put('pilot/ABC/keepdemo.json', { pilote: 'ABC', note: 'venue pendant ce temps', updated_at: new Date().toISOString() })")
+    c.js("() => new Promise(res => setTimeout(res, 1200))")
+    c.eq(c.js("() => [window.__area.value, window.__muts]"), ['brouillon', 0], 'while hidden the page does nothing: its draft is untouched and not one node of it changed', what='the hidden page')
+    c.js("() => document.querySelector('#fMenu a[data-id=keepdemo]').click()")
+    c.until("() => document.querySelector('section[data-module=keepdemo] [data-note]')?.value === 'venue pendant ce temps'", timeout=10000, what='the note changed meanwhile is in place at the return')
+    c.eq(c.js("() => [document.querySelector('section[data-module=keepdemo]') === window.__sec, document.querySelector('[data-note]') === window.__area, window.__sec.dataset.kept]"), [True, True, 'resumed'],
+         'it is the same page (same nodes), resumed, not mounted again', what='identity at the return')
+    # a draft typed after the return is kept the next time too, when nothing was saved meanwhile
+    c.js("() => { window.__area.value = 'second brouillon' }")
+    c.js("() => document.querySelector('#fMenu a[data-id=fuel]').click()")
+    c.until("!window.__sec.isConnected && !!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='away again')
+    c.js("() => document.querySelector('#fMenu a[data-id=keepdemo]').click()")
+    c.until("() => window.__sec.isConnected", timeout=10000, what='back again')
+    c.eq(c.js("() => window.__area.value"), 'second brouillon', 'the draft survives a second round trip', what='draft')
+    c.check_errors()
+
+
+@case('A476', 'The pane of a kept module (meta.keepAlive) is suspended when the page changes and resumed with the same nodes when it is wanted again: no second full mount of the pane (SOG-0874, cause 4; the Carte pane of Préparer at 1200 px)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0874 cause 4 (Features: « le volet Carte ouvert d'office à 1 200 px monte la Carte en plus de Préparer »): closePane(true) on a change of page suspends a pane whose module is kept instead of unmounting it; openPane takes it back; a pane closed by the gesture (×, toggle) is unmounted for good")
+def a476(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # le module d'exemple (modules/keepdemo)
+    c.open('maps', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='Carte shown')
+    c.js("() => { location.hash = '#maps?with=keepdemo' }")
+    c.until("!!document.querySelector('.f-pane [data-note]')", timeout=30000, what='the example page in the pane')
+    c.js("() => { const a = document.querySelector('.f-pane [data-note]'); window.__pane = a.closest('aside'); window.__area = a; a.value = 'brouillon du volet' }")
+    c.js("() => document.querySelector('#fMenu a[data-id=fuel]').click()")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__pane.isConnected", timeout=30000, what='the other page shown, the pane out of the view')
+    c.eq(c.js("() => window.__pane.querySelector('section').dataset.kept"), 'suspended', 'the pane was suspended, not unmounted', what='pane kept mark')
+    c.js("() => { location.hash = '#maps?with=keepdemo' }")
+    c.until("() => window.__pane.isConnected", timeout=30000, what='the pane back')
+    c.eq(c.js("() => [document.querySelector('.f-pane') === window.__pane, document.querySelector('.f-pane [data-note]') === window.__area, window.__area.value, window.__pane.querySelector('section').dataset.kept]"),
+         [True, True, 'brouillon du volet', 'resumed'], 'the same pane, the same nodes, the draft, resumed', what='pane identity')
+    # closed by the gesture: unmounted for good (a new pane at the next opening)
+    c.js("() => document.querySelector('.f-pane-close').click()")
+    c.until("!document.querySelector('.f-pane')", timeout=10000, what='the pane closed')
+    c.js("() => { location.hash = '#maps?with=keepdemo' }")
+    c.until("!!document.querySelector('.f-pane [data-note]')", timeout=30000, what='the pane opened again')
+    c.eq(c.js("() => document.querySelector('.f-pane') === window.__pane"), False, 'a pane closed by the gesture is mounted afresh', what='fresh pane')
+    c.check_errors()
