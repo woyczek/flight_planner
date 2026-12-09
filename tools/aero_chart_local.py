@@ -313,6 +313,44 @@ def state(data, today):
             'complete': on_disk > 0 and done == on_disk, 'aerodromes': {k: 'read' if all(v) else 'unread' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 
 
+ICAO = re.compile(r'[A-Z0-9]{4}')
+CIRCUIT_STATES = ('not-read', 'obsolete', 'unreadable')
+
+
+def circuits(data, icao, today):
+    """What the author's tool read of the circuits of ONE aerodrome's VAC of the atlas (data/local/vac/), WITHOUT reading any PDF and without network (SOG-0855 route (B) (b)):
+    { ok: True, icao, cycle, outdated, sha256, reading, pages, read, rows: [{ runway, hand, page, handMethod, status }], unread: [reason] } or { ok: False, reason } with a closed reason —
+    `not-read` (no VAC of this aerodrome on the disk, or not read with the circuit reading of this build), `obsolete` (the file or the readers changed since the read: its hash is not the one
+    that was read, so nothing is said), `unreadable` (the file of local sources or the file on the disk cannot be trusted). The rows are the reader's attributes, never a verdict: no row
+    for a runway says nothing about its absence."""
+    if not isinstance(icao, str) or not ICAO.fullmatch(icao):
+        return {'ok': False, 'reason': 'unreadable'}
+    man = read_manifest(data)
+    rel = next((r for r, i, kind, _t in listing(data, today, A.Counts()) if i == icao and kind == 'VAC' and r.startswith('vac/')), None)
+    f = man['files'].get(rel) if rel else None
+    if f is None:
+        return {'ok': False, 'reason': 'not-read'}
+    st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if A._chain_ok(data, ('local',) + tuple(rel.split('/')[:2])) else None
+    if st is None:
+        return {'ok': False, 'reason': 'unreadable'}
+    if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['tool'] != tool_print():
+        return {'ok': False, 'reason': 'obsolete'}
+    r = man['read'].get(f['sha256'])
+    if r is None or 'auto' not in r or r.get('circuitReading') != CIRCUIT_READING:
+        return {'ok': False, 'reason': 'not-read'}
+    rows, unread = [], set()
+    for p in r['auto']:
+        c = p.get('circuits')
+        if c is None:      # a page whose circuits were not understood (another epoch of the tool): said, never an absence
+            unread.add('failed')
+            continue
+        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status']} for x in c['rows']]
+        unread.update(c['unread'])
+    cycle = rel.split('/')[1]
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_READING, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+            'unread': sorted(unread)}
+
+
 def write_manifest(data, doc):
     """Replace the file of local sources (its folder is the one of the chart file); nothing to list removes it. Written only when its bytes change."""
     folder = os.path.join(os.path.realpath(data), *MANIFEST[:-1])
