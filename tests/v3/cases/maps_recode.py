@@ -14574,7 +14574,7 @@ _RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canv
 
 
 @case('D390', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
-      'D', tags=('maps',), designs=('standard',), night=True,
+      'D', tags=('maps',), designs=('standard',), night=False,
       rule='the user (SOG-0857): « défaut ergonomique. la piste disparaît sous le contraste des twy. » The ergonomist: the runway is the strongest element at any zoom, drawn ABOVE the taxiways, wider, with the strongest contrast; the taxiways thinner and less contrasted; the route of the pilot and the name of the aerodrome stay above the band; the labels never cover the runway and its number, and a label only drops for lack of room (B2 keeps its sign, off the band)')
 def d390(c):
     ground, runways, lat0, lon0 = _ground_0857()
@@ -14601,6 +14601,11 @@ def d390(c):
     c.eq(r['missing'], [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here)', what=f'{r}')
     c.shot(f'D390_runway_{c.width}_{c.tone}.png')
     c.check_errors()
+
+@case('D391', 'SOG-0857, NIGHT: the runway band against a dark basemap — near white, above the taxiways, under the route (the twin of D390, tone forced to night: the `night` flag only adds a run in area A)', 'D', tags=('maps',), designs=('standard',), night=False, tone='night',
+      rule='SOG-0857 (the ergonomist asked for day AND night): D390 plays the day only; this case plays the same measures on the dark simulated basemap, at 390 and 1280')
+def d391(c):
+    d390(c)
 
 
 def _basemap_0857(tone, ground, runways):
