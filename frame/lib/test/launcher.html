@@ -788,6 +788,25 @@
           running: 'x'
         })
       });
+      const tk = async v => (await up({
+        status: 422,
+        text: JSON.stringify({
+          reason: 'unrecognised',
+          code: 'form-not-taken',
+          takes: v,
+          secret: 'never'
+        })
+      }).M.upload('base/upload', file));
+      const t1 = await tk(['pdf', 'package']);
+      ck('upload : `takes` valide (pdf, package, pages ; trois au plus) → recopié avec le refus, rien d’autre du corps (SOG-0861)', J(t1
+          .takes) === '["pdf","package"]' && J((await tk(['pdf', 'package', 'pages'])).takes) === '["pdf","package","pages"]' && t1
+        .code === 'form-not-taken' && !('secret' in t1), J(t1));
+      ck('upload : `takes` hors liste, trop long ou pas un tableau → écarté', !('takes' in await tk(['pdf', 'exe'])) && !('takes' in
+        await tk(['pdf', 'package', 'pages', 'pdf'])) && !('takes' in await tk('pdf')) && !('takes' in await tk({
+        0: 'pdf'
+      })) && !('takes' in await tk([
+        ['pdf']
+      ])), '');
       ck('upload : `running` hostile (texte) → rien', !('running' in await U.M.upload('base/upload', file)));
       ck('upload : 404 → « unknown route » (lanceur plus ancien)', (await up({
         status: 404,
