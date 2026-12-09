@@ -19,6 +19,9 @@ import {
   launcherSetState
 } from './setstate.js';
 import {
+  chartsPoint
+} from './charts.js';
+import {
   mapSize,
   startTiles,
   styleFor,
@@ -156,6 +159,7 @@ function showInfo(kind, icao) {
     w: word,
     d: String(p.cov?.read_at || '').slice(0, 10) || '?'
   });
+  m.info = chartsPoint(m.info, icao); // SOG-0843 : « · cartes pas encore lues » (l'ergonome, 9 déc.)
   const line = S.body?.querySelector(`[data-zone-map="${CSS.escape(kind)}"] [data-point-info]`);
   if (line) line.textContent = m.info;
 }

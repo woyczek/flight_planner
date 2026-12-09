@@ -1105,3 +1105,8 @@ above the button, a notification per PDF).
 - **No line** on a launcher that does not say `base/charts` (regen/verbs): the panel is as before. A busy launcher is « not now », the line is asked again.
 - **The sixth state** (read in part with no stop: charts came since the last read) has no approved words: « Cartes du poste : 6 lues sur 10. » + « Lire les cartes » is
   shown as a proposal, sent to the ergonomist with the captures.
+- **Three more tweaks** (the ergonomist's « bon » on the captures, same day): the sixth state says what is left without guessing why (« 6 lues sur 10, 4 à lire. »,
+  « 1 à lire ») and never the sentence of the first read; typographic apostrophes (« l’arrêter », « s’est »); the line is a block with the gap of a paragraph below it
+  (`.d-charts`), so the gap above the three buttons is the same with the button as without it (K1562 measures it for every state).
+- **Point (d)**, asked now: the line of a held aerodrome on the Procédures map (`zonemap.js` showInfo) adds « · cartes pas encore lues » from `aerodromes` of the state
+  already read for the line (`chartsPoint`), never another read; nothing added when they are read (case K1564).

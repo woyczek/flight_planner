@@ -16754,7 +16754,7 @@ def l252(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
-_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s'est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026 (the day « Reprendre la lecture » exists), narrow no-break spaces (U+202F) included      # French only (texts.js chartsStop, debt SOG-0680)
+_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026 (the day « Reprendre la lecture » exists), narrow no-break spaces (U+202F) included      # French only (texts.js chartsStop, debt SOG-0680)
 
 
 @case('K1547', "Données: while « Construire » the procedures ends with the chart index of the workstation (the job says `phase: 'charts'`), the running bar of the Procédures panel says under « Arrêter », before the "
@@ -16867,22 +16867,24 @@ def _charts_shot(c, name):
       "ergonomist's words — not downloaded, not read (with « Lire les cartes »), read in part and stopped (with « Reprendre la lecture »), all read with the calibrated ones and the "
       "AIRAC cycle, « (périmées) » for an old cycle — its button aligned left like the line and the three buttons",
       'K', tags=('data',), designs=('standard',), screens=False, night=False,
-      rule="SOG-0843, the ergonomist's « bon » of 9 Dec 2026 with its five tweaks (the five states and their words; the button aligned left); the sixth state (read in part, not stopped) is a proposal")
+      rule="SOG-0843, the ergonomist's « bon » of 9 Dec 2026 with its five tweaks (the five states and their words; the button aligned left), then three more: the sixth state says what is left (« 6 lues sur 10, 4 à lire »), the typographic apostrophe, the same gap above the three buttons with or without the button")
 def k1562(c):
     N = '\u202f'
     _, cur, prev, _ = _cycles()
     head = f'Cartes du poste{N}: '
     cases = [
         ('none', _charts_state(0, 0, 0, None), head + 'pas encore téléchargées.', None),
-        ('unread', _charts_state(10, 0, 0, cur.isoformat()), head + f"pas encore lues. La première lecture est longue{N}: vous pouvez l'arrêter et la reprendre.", 'Lire les cartes'),
+        ('unread', _charts_state(10, 0, 0, cur.isoformat()), head + f"pas encore lues. La première lecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
         ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), head + '6 lues sur 10, lecture arrêtée.', 'Reprendre la lecture'),
         ('read', _charts_state(10, 10, 3, cur.isoformat()), head + f'10 cartes lues, dont 3 calées, cycle {_airac_id(cur)}.', None),
         ('read0', _charts_state(10, 10, 0, cur.isoformat()), head + f'10 cartes lues, dont aucune calée, cycle {_airac_id(cur)}.', None),
         ('one', _charts_state(1, 1, 1, cur.isoformat()), head + f'1 carte lue, dont 1 calée, cycle {_airac_id(cur)}.', None),
         ('old', _charts_state(10, 10, 3, prev.isoformat()), head + f'10 cartes lues, dont 3 calées, cycle {_airac_id(prev)} (périmées).', None),
-        ('partial', _charts_state(10, 6, 2, cur.isoformat()), head + '6 lues sur 10.', 'Lire les cartes'),
+        ('partial', _charts_state(10, 6, 2, cur.isoformat()), head + '6 lues sur 10, 4 à lire.', 'Lire les cartes'),
+        ('partial1', _charts_state(10, 9, 2, cur.isoformat()), head + '9 lues sur 10, 1 à lire.', 'Lire les cartes'),
     ]
     st = _charts_open(c, cases[0][1])
+    gaps = {}
     for name, state, text, button in cases:
         st['charts_local'] = state
         c.js(_CHARTS_REREAD)
@@ -16895,7 +16897,12 @@ def k1562(c):
               b = p.querySelector('[data-charts-line] button').getBoundingClientRect().left, v = p.querySelector('[data-verb=build]').parentElement.querySelector('button').getBoundingClientRect().left;
               return [Math.round(b - l), Math.round(v - l)] })()""")
             c.eq(lefts, [0, 0], 'the button aligned left like the line and the three buttons of the panel', tol=1, what=f'{name}: aligned left')
-        _charts_shot(c, name)
+        gaps[name] = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), line = p.querySelector('[data-charts-line]').getBoundingClientRect().bottom,
+          trio = p.querySelector('[data-verb=build]').getBoundingClientRect().top; return Math.round(trio - line) })()""")
+        if name != 'partial1':
+            _charts_shot(c, name)
+    c.eq(sorted(set(gaps.values())), [gaps['old']], 'the same gap above « Télécharger · Construire · Purger » with the button of the line as without it: the button is not a fourth of the group (the ergonomist, 9 Dec)', tol=1, what='gap')
+    c.ok(gaps['old'] >= 12, gaps, 'a gap that reads as a separation (at least 12 px)', what='gap size')
     order = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), items = p.querySelector('[data-items], [data-no-items]'), line = p.querySelector('[data-charts-line]'),
       build = p.querySelector('[data-verb=build]'); return [!!(items.compareDocumentPosition(line) & 4), !!(line.compareDocumentPosition(build) & 4)] })()""")
     c.eq(order, [True, True], 'under the States, before the three buttons', what='place')
@@ -16926,4 +16933,44 @@ def k1563(c):
     c.eq(c.js("(() => document.querySelector('[data-set-panel=proc] [data-verb=charts-read]')?.disabled ?? null)()"), True, 'while the read runs, « Reprendre la lecture » is grey (one operation at a time)', what='no second gesture')
     c.until(f"document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent?.includes('10 cartes lues')", timeout=15000, what='the line says the new state')
     c.eq(c.count('[data-set-panel=proc] [data-charts-line] button'), 0, 'all read: no button', what='after')
+    c.check_errors()
+
+
+@case('K1564', "Données: the line of a held aerodrome on the Procédures map adds « · cartes pas encore lues » when its charts are on the disk and not read yet — from the same state of the launcher "
+      "as the line « Cartes du poste », no other read; nothing added when they are read", 'K', tags=('data',), designs=('standard',), screens=False, night=False,
+      rule="SOG-0843, the ergonomist (9 Dec 2026), point (d): « LFBO : procédures, cycle 2612 · cartes pas encore lues ». Rien d'ajouté quand elles sont lues")
+def k1564(c):
+    _, cur, _, _ = _cycles()
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda r: r.fulfill(status=200, content_type='application/json', body=_ZSTYLE))
+    cfg, _ = _fixture()
+    cfg['outlines'] = _outlines()
+    cfg['aero'] = [{'icao': 'LFAA', 'lat': 45.5, 'lon': 6.5}, {'icao': 'LFBB', 'lat': 45.5, 'lon': 5.5}]
+    cfg['cov'] = {'LFAA': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None},
+                  'LFBB': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None}}
+    st = _launcher(c, verbs=_CHARTS_VERBS)
+    st['charts_local'] = {**_charts_state(10, 6, 2, cur.isoformat(), stopped=True), 'aerodromes': {'LFAA': 'unread', 'LFBB': 'read'}}
+    c.page.add_init_script(_ZHOOK_JS)
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-text]')", timeout=10000, what='the state of the charts is read')
+    reads = st.get('charts_reads', 0)
+    _zmap_ready(c, 'proc')
+    c.js('window.__pts = ' + _ZPTS_JS)
+    cover = c.js("async () => (await import('/modules/maps/lib/map_base.js?v=0')).COVER_ZOOM")
+    c.js("(z) => window.__zm.proc.jumpTo({ center: [6, 45.5], zoom: z + 0.25 })", cover)
+    c.until("window.__pts().length === 2", timeout=10000, what='the held aerodromes are points')
+    cycle = c.js("(d) => window.AeroAirac.cycleOf(d).id", cfg['publication']['proc']['inForce'])
+    c.js("document.querySelector('[data-zone-map=proc] .d-map-host').scrollIntoView({ block: 'center' })")
+    c.wait(300)
+    x, y = c.js(_ZXY_JS, ['proc', 6.5, 45.5])
+    c.page.mouse.click(x, y)
+    c.until("document.querySelector('[data-zone-map=proc] [data-point-info]')?.textContent.includes('LFAA')", timeout=6000, what='the line says LFAA')
+    tone = _trow('ok', 'fr', 'mapTone: {')
+    base = _trow('ptInfo', 'fr').replace('{i}', 'LFAA').replace('{w}', tone).replace('{c}', cycle)
+    c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(base + ' · cartes pas encore lues'), 'its charts are on the disk, not read: « · cartes pas encore lues »', what='unread')
+    x, y = c.js(_ZXY_JS, ['proc', 5.5, 45.5])
+    c.page.mouse.click(x, y)
+    c.until("document.querySelector('[data-zone-map=proc] [data-point-info]')?.textContent.includes('LFBB')", timeout=6000, what='the line says LFBB')
+    c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(_trow('ptInfo', 'fr').replace('{i}', 'LFBB').replace('{w}', tone).replace('{c}', cycle)), 'its charts are read: nothing added', what='read')
+    c.eq(st.get('charts_reads', 0), reads, 'no other read of the launcher for the points: the same state as the line', what='no read')
     c.check_errors()
