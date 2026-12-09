@@ -459,9 +459,6 @@
     }
   };
   const sizeOf = r => (r?.text ?? (typeof r?.value === 'string' ? r.value : '')).length || 0;
-  const PELICAN_MAX_BYTES = 262144; // pelicandromes() : au-delà, le fichier n'est pas lu (nettoyage : pelican.js)
-  const BASULM_MAX_BYTES =
-    262144; // hydrosurfaces() : 500 sites au plus en font moins de 100 ko ; au-delà, le fichier n'est pas lu (nettoyage : basulm.js)
   const ownKey = (o, k) => o !== null && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] :
     undefined;
 
@@ -1844,8 +1841,6 @@
     }
 
     // ---- base des types (JSON en V3 ; .js de la V2 lu comme littéral tant que le lanceur l'écrit)
-    const pelicanKept = new Map(); // pays → { rev, clean } : le fichier nettoyé, tant que la révision lue est la même
-    let basulmKept = null; // { rev, clean } : data/hydro/basulm.json nettoyé, tant que la révision lue est la même
     let aircraftBusy = false; // registre en cours de lecture
     let fleetMoved = false; // la compagnie a changé pendant cette lecture : le registre lu l'est de l'ancienne flotte, le suivant relit
     function aircraft() {
@@ -2976,34 +2971,13 @@
        *  plus 256 ko et 500 sites, champs connus seulement, nombres bornés, textes nettoyés ; le consommateur les pose avec `textContent`, jamais en HTML. Le
        *  résultat est gelé ; une réponse « absent » n'est pas gardée (la question suivante relit). */
       async pelicandromes(q) {
-        const country = typeof ownKey(q, 'country') === 'string' ? ownKey(q, 'country') : ownKey(q, 'country') === undefined ? 'fr' :
-          '';
-        if (!/^[a-z]{2}$/.test(country)) return {
-          ok: false,
-          reason: 'country'
-        };
-        const path = `pelicandromes/${country}.json`,
-          r = await read(path, true);
-        if (!r) return {
-          ok: false,
-          reason: 'absent'
-        };
-        if (sizeOf(r) > PELICAN_MAX_BYTES) return {
-          ok: false,
-          reason: 'too-large'
-        };
         await loadOwn('pelican.js', 'AeroDBPelican');
-        const P = window.AeroDBPelican;
-        const key = r.rev || '';
-        let hit = pelicanKept.get(country);
-        if (!hit || hit.rev !== key || !key) {
-          hit = {
-            rev: key,
-            clean: P.clean(valueOf(r), country)
-          };
-          pelicanKept.set(country, hit);
-        }
-        return hit.clean.ok ? P.select(hit.clean, ownKey(q, 'near'), ownKey(q, 'limit'), distNm) : hit.clean;
+        return window.AeroDBPelican.answer({
+          read,
+          sizeOf,
+          valueOf,
+          distNm
+        }, q);
       },
       /** Les hydrosurfaces de BASULM (SOG-0846, lot 1) : `await aerodb.hydrosurfaces()` → { ok: true, readAt, exportDate, count, unknown, copyright, url,
        *  sites: [{ code, name, lat, lon, ele, status }] } ; `status` est une clé de la table close (HROO, HPOO, HOOO, HAOV, HCOF : ses mots sont ceux de
@@ -3013,22 +2987,12 @@
        *  consommateur les pose avec `textContent` et dit « © BASULM » et « à vérifier avant le vol ». Le résultat est gelé ; « absent » n'est pas gardé. `{ fresh: true }` : le fichier vient d'être écrit par le lanceur, hors de la couche de données (sa copie gardée et l'« absent » retenu 30 s sont périmés) : revalidé avant d'être lu. */
       async hydrosurfaces(o) {
         if (o?.fresh === true) await Promise.resolve(reader.revalidate?.(['hydro/basulm.json'])).catch(() => null);
-        const r = await read('hydro/basulm.json', true);
-        if (!r) return {
-          ok: false,
-          reason: 'absent'
-        };
-        if (sizeOf(r) > BASULM_MAX_BYTES) return {
-          ok: false,
-          reason: 'too-large'
-        };
         await loadOwn('basulm.js', 'AeroDBBasulm');
-        const key = r.rev || '';
-        if (!basulmKept || basulmKept.rev !== key || !key) basulmKept = {
-          rev: key,
-          clean: window.AeroDBBasulm.clean(valueOf(r))
-        };
-        return basulmKept.clean;
+        return window.AeroDBBasulm.answer({
+          read,
+          sizeOf,
+          valueOf
+        });
       },
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */
