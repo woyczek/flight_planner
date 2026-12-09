@@ -17406,3 +17406,60 @@ def l265(c):
     c.eq(got, want, f'the notification of the removal says « {unit(n)} » with the participles agreed', what='removal notice')
     c.check_errors()
 
+@case('L269', 'Données (SOG-0859, words): the QUESTION that precedes removing a whole pack says « pays » — « Retirer 4 pays des pays définis (Europe de l’Ouest) : … Ils seront décochés … » — not « zones », in the four languages', 'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (9 Dec 2026): « pays » everywhere in the pack gestures: the button, the notification of adding, the one of removing, and the question that asks before removing; the pronoun follows the word (« Ils seront décochés », not « Elles »)')
+def l269(c):
+    lang = c.lang
+    PT = lambda key: _trow(key, lang, after='  packs: {')
+    st = _launcher(c, [], verbs=_VERBS)
+    st['status'] = _ALL_OK()
+    cfg = _packs_cfg()
+    cfg['outlines'] = _outlines()
+    _open(c, cfg)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length === 4", timeout=15000, what='the world map')
+    c.until("!!document.querySelector('[data-pack-switch=ouest]')", timeout=8000, what='the switches')
+    c.js("document.querySelector('[data-packs-fold]').open = true")   # « Paquets de pays » is folded when the screen opens (SOG-0228)
+    hl = lambda z: c.js(f"document.querySelector('[data-wmap] path[data-zone={z}]').hasAttribute('data-hl')")   # the zones of a pack lit on the world map: the accent border (data-hl)
+    tone = lambda z: c.js(f"document.querySelector('[data-wmap] path[data-zone={z}]').dataset.tone")
+    def tapsw():   # nothing floating may cover the switch (a note, the tab bar): notes closed, the pack scrolled to the middle
+        c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+        c.until("!document.querySelector('.f-modal')", timeout=8000, what='no question left on the screen (it locks the page scroll while it closes)')
+        c.until("(() => { const f = document.querySelector('[data-packs-fold]'); if (!f.open) f.open = true; const e = document.querySelector('[data-pack-switch=ouest]'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e })()", timeout=8000, what='the switch is in view and uncovered (the page can still be settling: scrolled again until it is)')
+        c.tap('[data-pack-switch=ouest]')
+    c.js("document.querySelector('[data-pack=ouest]').scrollIntoView({ block: 'center' })")
+    tapsw()   # half on → on: adds the missing countries
+    c.until("document.querySelector('[data-pack-switch=ouest]').checked", timeout=6000, what='the pack is in the coverage')
+    tapsw()   # on → off: the question
+    q = norm(_ask_text(c)['text'])
+    head = {'fr': 'Retirer 4 pays des pays définis (', 'en': 'Remove 4 countries from the defined countries (', 'de': '4 Länder aus den festgelegten Ländern entfernen (', 'es': 'Quitar 4 países de los países definidos ('}[lang]
+    pron = {'fr': 'Ils seront décochés', 'en': 'They will be unticked', 'de': 'Sie werden abgewählt', 'es': 'Se desmarcarán'}[lang]
+    c.ok(q.startswith(norm(head)) and norm(pron) in q, q, f'the question starts « {head}… » and says « {pron} » (written in clear)')
+    c.page.click('.f-modal [data-no]')
+    c.check_errors()
+
+
+@case('L270', 'Données (SOG-0859, words): the question that precedes unticking ONE country of a theme says « 1 pays » and the singular — « Retirer 1 pays des pays définis (Îles) : Japon. Il sera décoché … » — four languages', 'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (9 Dec 2026): « pays » in the question, and the pronoun agreed with the one country (`removeAskOne`: « Il sera décoché et disparaîtra … ses fichiers restent »)')
+def l270(c):
+    lang = c.lang
+    cfg = _packs_cfg()
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-packs]')", timeout=8000, what='the packs block')
+    c.js("document.querySelector('[data-packs-fold]').open = true")
+    c.tap('[data-pack-tab=themes]')
+    c.js("document.querySelectorAll('[data-pack-theme=iles]').forEach(e => { e.open = true })")
+    c.js("document.querySelector('[data-pack=iles] [data-pack-cov=jp]').scrollIntoView({ block: 'center' })")
+    c.tap('[data-pack=iles] [data-pack-cov=jp]')
+    c.until_doc('cache/data/coverage.json', lambda d: bool(d and 'jp' in (d.get('zones') or [])), what='jp added to the coverage')
+    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+    c.js("document.querySelector('[data-pack=iles] [data-pack-cov=jp]').scrollIntoView({ block: 'center' })")
+    c.tap('[data-pack=iles] [data-pack-cov=jp]')
+    q = norm(_ask_text(c)['text'])
+    head = {'fr': 'Retirer 1 pays des pays définis (', 'en': 'Remove 1 country from the defined countries (', 'de': '1 Land aus den festgelegten Ländern entfernen (', 'es': 'Quitar 1 país de los países definidos ('}[lang]
+    pron = {'fr': 'Il sera décoché', 'en': 'It will be unticked', 'de': 'Es wird abgewählt', 'es': 'Se desmarcará'}[lang]
+    c.ok(q.startswith(norm(head)) and norm(pron) in q, q, f'the question starts « {head}… » and says « {pron} » (written in clear)')
+    c.page.click('.f-modal [data-no]')
+    c.check_errors()
+
