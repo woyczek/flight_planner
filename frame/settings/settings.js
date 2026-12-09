@@ -194,10 +194,27 @@
       '¿Fusionar la copia del {d}? Nada de este dispositivo se pierde: solo se retoma lo que falta aquí o es más antiguo aquí.'
     ],
     replaceAsk: [
-      'Remplacer tout ce qui est sur cet appareil par la sauvegarde du {d} ? Copies, écritures en attente et conflits d’ici seront effacés.',
-      'Replace everything on this device with the backup of {d}? This device’s copies, pending writes and conflicts will be erased.',
-      'Alles auf diesem Gerät durch die Sicherung vom {d} ersetzen? Kopien, ausstehende Änderungen und Konflikte dieses Geräts werden gelöscht.',
-      '¿Sustituir todo lo de este dispositivo por la copia del {d}? Se borrarán las copias, escrituras pendientes y conflictos de aquí.'
+      'Remplacer tout ce qui est sur cet appareil par la sauvegarde du {d} ? Copies, écritures en attente et conflits d’ici seront remplacés ; l’état actuel est d’abord gardé dans une archive datée de cet appareil (les trois dernières sont gardées), que vous pourrez exporter.',
+      'Replace everything on this device with the backup of {d}? This device’s copies, pending writes and conflicts will be replaced; the current state is first kept in a dated archive on this device (the last three are kept), which you can export.',
+      'Alles auf diesem Gerät durch die Sicherung vom {d} ersetzen? Kopien, ausstehende Änderungen und Konflikte dieses Geräts werden ersetzt; der aktuelle Stand wird zuerst in einem datierten Archiv auf diesem Gerät gesichert (die letzten drei bleiben erhalten), das Sie exportieren können.',
+      '¿Sustituir todo lo de este dispositivo por la copia del {d}? Las copias, escrituras pendientes y conflictos de aquí se sustituirán; el estado actual se guarda antes en un archivo con fecha en este dispositivo (se conservan los tres últimos), que podrá exportar.'
+    ],
+    replaced: ['Appareil remplacé par la sauvegarde du {d} : {a} fichier(s), {p} écriture(s) en attente, {c} conflit(s).',
+      'Device replaced by the backup of {d}: {a} file(s), {p} pending write(s), {c} conflict(s).',
+      'Gerät durch die Sicherung vom {d} ersetzt: {a} Datei(en), {p} ausstehende Änderung(en), {c} Konflikt(e).',
+      'Dispositivo sustituido por la copia del {d}: {a} fichero(s), {p} escritura(s) pendiente(s), {c} conflicto(s).'
+    ],
+    replacedArchive: [' L’ancien état est gardé dans l’archive du {t} (les trois dernières sont gardées).',
+      ' The previous state is kept in the archive of {t} (the last three are kept).',
+      ' Der bisherige Stand ist im Archiv vom {t} gesichert (die letzten drei bleiben erhalten).',
+      ' El estado anterior se guarda en el archivo del {t} (se conservan los tres últimos).'
+    ],
+    archiveExport: ['Exporter l’archive', 'Export the archive', 'Archiv exportieren', 'Exportar el archivo'],
+    archiveFail: [
+      'Remplacement annulé : l’état actuel de cet appareil n’a pas pu être gardé dans une archive, rien n’a été remplacé.',
+      'Replacement cancelled: the current state of this device could not be kept in an archive, nothing was replaced.',
+      'Ersetzen abgebrochen: Der aktuelle Stand dieses Geräts konnte nicht archiviert werden, nichts wurde ersetzt.',
+      'Sustitución cancelada: no se pudo guardar el estado actual de este dispositivo en un archivo, no se sustituyó nada.'
     ],
     imported: ['Sauvegarde reprise : {a} ajouté(s), {u} mis à jour, {k} gardé(s) tels quels, {c} conflit(s).',
       'Backup taken: {a} added, {u} updated, {k} kept as they were, {c} conflict(s).',

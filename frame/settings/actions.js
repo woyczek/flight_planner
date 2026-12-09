@@ -106,16 +106,47 @@
       r = await c.FD.load(d, {
         mode
       });
-    } catch {
-      return c.notify(c.t(T.badFile), 'err');
+    } catch (e) {
+      return c.notify(c.t(e?.archive ? T.archiveFail : T.badFile), 'err'); // SOG-0875 : une archive non écrite arrête le remplacement
     }
     await c.reload();
-    c.notify(window.SogSettingsKit.agreeT(c.t)(T.imported, {
+    const say = window.SogSettingsKit.agreeT(c.t);
+    if (mode !== 'replace') return c.notify(say(T.imported, {
       a: r.added,
       u: r.updated,
       k: r.kept,
       c: r.conflicts
     }), 'ok');
+    // SOG-0875 : le remplacement dit où est l'ancien état (archive datée) et en donne l'export, dans la forme de l'export (reprenable par « Importer »)
+    const when = r.archiveAt ? new Date(r.archiveAt).toLocaleString(document.documentElement.lang || undefined) : '';
+    c.notify(say(T.replaced, {
+      d: day,
+      a: r.added,
+      p: r.pending,
+      c: r.conflicts
+    }) + (r.archive ? say(T.replacedArchive, {
+      t: when
+    }) : ''), 'ok', r.archive ? {
+      action: {
+        label: c.t(T.archiveExport),
+        run: () => exportArchive(c, r.archive)
+      }
+    } : {});
+  }
+  /** SOG-0875 : exporte une archive d'avant remplacement, dans la forme de l'export d'un appareil (le même fichier que « Exporter », reprenable par « Importer »). */
+  async function exportArchive(c, path) {
+    const a = await c.own.get(path);
+    if (!a?.export) return;
+    const link = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([JSON.stringify(a.export)], {
+        type: 'application/json'
+      })),
+      download: `sog-appareil-avant-remplacement-${String(a.at || '').slice(0, 10)}.json`
+    });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1e4);
   }
 
   /** Répartiteur des clics de l'écran (view.onclick) ; env : le contexte de l'écran (settings.js), card / val / say / again / paintIvaoApp compris. */

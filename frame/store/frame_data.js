@@ -2329,7 +2329,12 @@
   // la table de l'état de CE poste par type de document (cache/data/scope.json, SOG-0754 lot 2 : lue du lanceur, clé builtAt par zone) : relisible, propre à ce poste,
   // jamais dans une sauvegarde ni reprise d'une sauvegarde (un autre poste la relirait de son lanceur)
   const SCOPE = 'cache/data/scope.json';
-  const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER);
+  // SOG-0875 : l'état de l'appareil gardé AVANT un remplacement (load mode « replace »), un document « cache » par remplacement, les ARCHIVE_KEEP derniers : dans la
+  // forme de l'export (champ « export »), donc reprenable tel quel ; jamais dans une sauvegarde ni reprise d'une sauvegarde (un fichier déposé ne peut pas en planter un), gardé
+  // par un remplacement
+  const ARCHIVE = 'device/archive/',
+    ARCHIVE_KEEP = 3;
+  const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
    *  clé (device/keys.json laissé de côté), ni l'état du transport (meta, propre à l'appareil). */
@@ -2357,6 +2362,40 @@
         conflicts: conflicts.length,
         bytes: bytesOf(text)
       }
+    };
+  }
+  /** SOG-0875 : garde l'état actuel de l'appareil (la forme de l'export) dans device/archive/<date>.json ; rend { path, at } (path '' si l'appareil n'a rien à perdre) ; lève une erreur
+   *  marquée { archive: true } si l'archive n'a pas pu être écrite (le remplacement ne part alors pas). Les ARCHIVE_KEEP plus récentes restent. */
+  async function archiveDevice() {
+    const old = await dump();
+    if (!old.counts.docs && !old.counts.pending && !old.counts.conflicts) return {
+      path: '',
+      at: ''
+    };
+    const at = new Date().toISOString(),
+      path = `${ARCHIVE}${at.replace(/[:.]/g, '-')}.json`;
+    try {
+      await put(path, {
+        schema: 'sog-device-archive/1',
+        at,
+        reason: 'replace',
+        counts: old.counts,
+        export: JSON.parse(old.text)
+      }, {
+        policy: 'cache',
+        force: true
+      });
+      const stale = (await idbKeys('docs', rangeOf(ARCHIVE))).sort().slice(0, -ARCHIVE_KEEP);
+      for (const k of stale) await idb('docs', 'delete', k);
+    } catch (e) {
+      throw Object.assign(new Error('frame/store: the device archive could not be written'), {
+        archive: true,
+        cause: e
+      });
+    }
+    return {
+      path,
+      at
     };
   }
   /** Reprend une sauvegarde (texte, File ou objet de dump). mode 'merge' (défaut) : rien de cet appareil n'est
@@ -2392,6 +2431,10 @@
       r.device = n - docs.length - pend.length;
     }
     if (mode === 'replace') {
+      // SOG-0875 : l'état d'ici est gardé AVANT d'être remplacé (la V2 copiait les fichiers remplacés dans _avant_restauration/<date>/) ; sans archive, pas de remplacement
+      const kept = await archiveDevice();
+      r.archive = kept.path;
+      r.archiveAt = kept.at;
       // les clés et la réserve météo de cet appareil ne sont pas dans une sauvegarde : gardées
       const own = (await idb('docs', 'getAll')).filter(d => !saved(d.path));
       metaMem.clear();

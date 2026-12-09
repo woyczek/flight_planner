@@ -16692,3 +16692,52 @@ def a471(c):
     again = {u[:90]: wx.count(u) for u in set(wx) if wx.count(u) > 1}
     c.eq(again, {}, 'each weather address is asked once per opening', what='weather addresses asked more than once')
     c.check_errors()
+
+
+_ARCH_KEYS = "() => new Promise(res => { const r = indexedDB.open(FrameData.database); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.filter(k => k.startsWith('device/archive/')).sort()) } } })"
+
+
+@case('A472', "Replacing the device by a backup (Settings › Backup › Replace) first keeps the old state in a dated archive in the form of the export (device/archive/<date>.json, the last three kept, never in an export nor taken from a file), the question and the final note say so with a button to export it; a refused file archives nothing (SOG-0875)", 'A',
+      designs=('standard',), screens=True, phone=False, night=False, tags=('backup',),
+      rule="SOG-0875 (the ergonomist, 9 Dec 2026): importDevice(…, 'replace') called FrameData.load(…, { mode: 'replace' }), which erased the copies, pending writes and conflicts of the device with no copy first (the V2 copied the replaced files into _avant_restauration/<date>/): against « on ne perd jamais ce que le pilote avait »")
+def a472(c):
+    cover = {'zones': ['lf', 'eg'], 'updated_at': '2026-12-01T10:00:00Z'}
+    c.open('settings', docs=[['device/level.json', {'level': 3}, 'cache'], ['cache/data/coverage.json', cover, 'cache']])
+    c.until("!!window.FrameData && !!window.FrameData.dump && !!document.querySelector('[data-file]')", what='the frame data and the backup card')
+    other = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'pending': [], 'conflicts': [], 'docs': [
+        {'path': 'cache/data/coverage.json', 'policy': 'cache', 'at': 9, 'text': '{"zones":["lf"],"updated_at":"2026-12-02T09:00:00Z"}'},
+        {'path': 'device/archive/planted.json', 'policy': 'cache', 'at': 9, 'text': '{"export":{}}'}]}
+    c.eq(c.js(_ARCH_KEYS), [], 'no archive before any replacement', what='archives at the start')
+    # the gesture of the screen: the file chosen in « replace » mode, the question, the answer
+    c.js("document.querySelector('[data-file]').dataset.mode = 'replace'")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(other).encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question before replacing')
+    ask = c.text('.f-modal')
+    c.ok('archive' in ask.lower() and 'trois' in ask, ask, 'the question says that the current state is first kept in an archive (the last three)')
+    c.eq(c.js(_ARCH_KEYS), [], 'nothing is archived before the answer', what='archives before the answer')
+    c.tap('.f-modal [data-ok]')
+    c.until("!![...document.querySelectorAll('#fNotes .f-note')].find(n => /remplac/i.test(n.textContent))", what='the final note')
+    note = c.js("() => { const n = [...document.querySelectorAll('#fNotes .f-note')].find(x => /remplac/i.test(x.textContent)); return { text: n.textContent.replace(/\s+/g, ' ').trim(), buttons: [...n.querySelectorAll('button')].map(b => b.textContent.trim()) } }")
+    c.ok('archive' in note['text'].lower(), note, 'the final note says where the old state is')
+    c.ok(any('archive' in b.lower() for b in note['buttons']), note, 'and gives a button to export the archive')
+    keys = c.js(_ARCH_KEYS)
+    c.eq(len(keys), 1, 'one archive after the replacement', what='archives')
+    arc = c.doc(keys[0])
+    old = [d for d in arc['export']['docs'] if d['path'] == 'cache/data/coverage.json']
+    c.eq([json.loads(d['text'])['zones'] for d in old], [['lf', 'eg']], 'the archive holds the file as it was, in the form of the export', what='archived coverage')
+    c.eq((arc['schema'], arc['export']['format']), ('sog-device-archive/1', 'sog-frame-export/1'), 'the form of the export, as a whole', what='archive form')
+    c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'the device now holds the backup', what='coverage after')
+    c.eq(c.js(_ARCH_KEYS), keys, 'the archive planted by the file was not taken (it is not in a backup)', what='archives after a planted one')
+    # the archive is never in an export, and a refused file archives nothing
+    got = c.js("FrameData.dump().then(d => JSON.parse(d.text).docs.map(x => x.path))")
+    c.ok(not any(p.startswith('device/archive/') for p in got), got, 'the export holds no archive')
+    refused = c.js("() => FrameData.load({ format: 'x', docs: [] }, { mode: 'replace' }).then(() => 'taken', e => 'refused')")
+    c.eq((refused, c.js(_ARCH_KEYS)), ('refused', keys), 'a file that is not a backup is refused and archives nothing', what='refused file')
+    # the last three are kept
+    for i in range(4):
+        c.js("([b, i]) => FrameData.load({ ...b, docs: [{ path: 'cache/data/coverage.json', policy: 'cache', at: 9, text: JSON.stringify({ zones: ['z' + i], updated_at: '2026-12-03T0' + i + ':00:00Z' }) }] }, { mode: 'replace' })", [other, i])
+    left = c.js(_ARCH_KEYS)
+    c.eq(len(left), 3, 'only the last three archives are kept', what='archives after four more')
+    newest = c.doc(left[-1])
+    c.eq([json.loads(d['text'])['zones'] for d in newest['export']['docs'] if d['path'] == 'cache/data/coverage.json'], [['z2']], 'the newest holds the state just before the last replacement', what='newest archive')
+    c.check_errors()

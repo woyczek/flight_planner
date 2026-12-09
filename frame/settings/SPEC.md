@@ -100,9 +100,16 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    "Export (one file)" downloads the dump (`{ name, text, counts }`: copies, pending writes, conflicts; never a token;
    reference bases left out; neither the weather cache nor `cache/data/scope.json`, the state of this workstation read from its launcher) and says how many files, pending writes and bytes. "Import (merge)…" asks, then loads
    in `merge` mode: nothing of this device is lost, only what is missing here or older here is taken. "Replace from a
-   file…" asks, saying that this device's copies, pending writes and conflicts will be erased, then loads in `replace`
-   mode. A file that is not a device backup is refused with a notification; the result says added, updated, kept
-   and conflicts.
+   file…" asks, saying that this device's copies, pending writes and conflicts will be replaced and that the current state is
+   first kept in a dated archive on this device (the last three kept), then loads in `replace` mode. **The archive**
+   (SOG-0875, case A472): `FrameData.load(…, { mode: 'replace' })` first writes `device/archive/<ISO date>.json`, a `cache`
+   document `{ schema: 'sog-device-archive/1', at, reason: 'replace', counts, export }` whose `export` is the dump in the form of
+   the export (the same file as « Export », taken back by « Import »); an archive that cannot be written (full disk) stops the
+   replacement (error `{ archive: true }`, said in the notification), a device with nothing in it archives nothing, a file that
+   is not a backup is refused before anything is archived. The archives are in no export and no file can plant one (`saved()`
+   leaves `device/archive/` out); they survive a replacement like the keys. The final note says what was replaced, where the old
+   state is (« archive of <date> ») and offers « Export the archive » (the download of its `export`). A file that is not a device
+   backup is refused with a notification; a merge says added, updated, kept and conflicts.
 6. **Data access** (always): on a launcher, one sentence (no token here) and a second that says where the repository and its
    provider are, « Dépôt et fournisseur (GitHub ou GitLab) : Administration › Dépôt distant de data/ », a link to
    `#settings?card=admin&panel=remote` (user, 31 Oct 2026: the provider is no setting, and was not found); the panel's own
