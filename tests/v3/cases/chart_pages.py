@@ -2831,3 +2831,120 @@ def k1578(c):
         c.eq(RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'published'}, {'data': d.root})['aerodromes'], ['LFZX', 'LFZY', 'LFZZ'], 'the verb base/charts answers it', what='verb')
     finally:
         d.close()
+
+
+@case('K1583', "Local charts, the print and the epoch of the readers (SOG-0863, E14 and E15): the print of the readers covers everything a read of a PDF loads (the import closure of the two children, the readers that revalidate their answer, the guard) and changes with ONE byte of any of those files and with the name of a file; the manifest stamps the `circuitReading` that the CHILD returned (an epoch this build does not understand keeps the calage, marks the page and is stamped as it is, without a read again, its circuits not-read; no epoch from an older tool is stamped 0), the epoch understood by this build is not the stamp, equals the author's constant (red on a drift), and the cycle in force is the function of aero_cycles",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0862 audit E14 and E15 and the ergonomist's fiche SOG-0863 (9 Dec 2026): `tool_print` hashes every file a read loads; the manifest takes the circuitReading returned by the child, not the copy of the launcher; no calendar of its own")
+def k1583(c):
+    import ast
+    import shutil
+    A, L = _mod(), _local()
+    tools = ROOT / 'tools'
+    # (a) the files of the print exist, and cover the import closure of the children (what a child process loads) and of the readers that revalidate its answer
+    c.eq([p for p in L.TOOL_FILES if not (tools.joinpath(*p)).is_file()], [], 'every file of the print exists', what='exists')
+    local = lambda name: next((tools / d / f'{name}.py' for d in ('', 'report-vfr') if (tools / d / f'{name}.py').is_file()), None)
+    stop = {'aero_charts', 'aip_capture', 'chart_catalogue', 'proc_sia', 'aero_cycles'}      # the builder, the staging copy, the catalogue, the folder picking and the calendar: none of them changes what a PDF says
+    seen, todo = {}, [tools / n for n in ('pdf_vac_child.py', 'pdf_geo_child.py', 'aero_chart_native.py', 'aero_chart_local.py', 'pdf_guard.py')]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen[f] = True
+        for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
+            for m in [a.name.split('.')[0] for a in n.names] if isinstance(n, ast.Import) else [n.module.split('.')[0]] if isinstance(n, ast.ImportFrom) and n.module and not n.level else []:
+                if m not in stop and local(m) is not None:
+                    todo.append(local(m))
+    closure = sorted(f.relative_to(tools).as_posix() for f in seen)
+    held = sorted('/'.join(p) for p in L.TOOL_FILES)
+    c.eq([f for f in closure if f not in held], [], 'what a child (and the readers that revalidate its answer) imports is in the print; a new import of a child is a red case until it is added', what='closure')
+    # the print changes with one byte of a file of the list, and with a name
+    with tempfile.TemporaryDirectory() as tmp:
+        for p in L.TOOL_FILES:
+            dest = Path(tmp).joinpath(*p)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tools.joinpath(*p), dest)
+        real = L.TOOLS
+        L.TOOLS = tmp
+        try:
+            base = L.tool_print()
+            moved = {}
+            for p in L.TOOL_FILES:
+                path = Path(tmp).joinpath(*p)
+                body = path.read_bytes()
+                path.write_bytes(body + b'\n')
+                moved['/'.join(p)] = L.tool_print() != base
+                path.write_bytes(body)
+            c.eq([k for k, v in moved.items() if not v], [], 'one byte of any file of the print changes the print (the six that were not hashed too: pdf_child, ground_geo, pdf_guard, safe_json, low_priority, optional_libs)', what='bytes')
+            c.eq(L.tool_print(), base, 'and the print comes back when the byte does', what='stable')
+            gone = Path(tmp) / 'ground_geo.py'
+            gone.rename(Path(tmp) / 'ground_geo.bak')
+            c.ok(L.tool_print() != base, '', 'a file that disappears changes the print', what='missing')
+        finally:
+            L.TOOLS = real
+    # (b) the epoch: the manifest stamps what the child returned
+    def run(epoch_pages):
+        d = Data()
+        try:
+            bodies = _local_tree(d)
+            hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+            geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+            cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+            row = {'id': 'LFZZ:05:MG:auto-p1', 'runway': '05', 'hand': 'MG', 'page': 1, 'sha256': hv, 'handMethod': 'published_final_turn_glyph', 'status': 'check'}
+            read = lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+            calls = []
+
+            def auto(o, cancelled):
+                calls.append(sorted(o))
+                page = {'page': 1, 'size': [420.0, 595.0], 'cal': cal}
+                if epoch_pages == 'understood':
+                    page['circuits'] = {'reading': 1, 'rows': [row], 'unread': []}
+                elif isinstance(epoch_pages, int):
+                    page['epoch'] = epoch_pages
+                return {hv: [page]}, []
+            A.build(d.root, reader=read, auto=auto)
+            stamp = json.loads(open(os.path.join(d.root, *L.MANIFEST), 'rb').read())['read'][hv]
+            first = len(calls)
+            A.build(d.root, reader=read, auto=auto)
+            return stamp, (first, len(calls)), L.circuits(d.root, 'LFZZ', _today())
+        finally:
+            d.close()
+    st, ncalls, circ = run('understood')
+    c.eq((st.get('circuitReading'), ncalls, circ.get('ok'), circ.get('reading'), len(circ.get('rows') or [])), (1, (1, 1), True, 1, 1), 'the epoch the child returned (1, understood) is stamped and read once; its circuit row is served', what='understood')
+    st, ncalls, circ = run(2)
+    c.eq((st.get('circuitReading'), st['auto'][0].get('epoch'), 'circuits' in st['auto'][0], st['auto'][0]['cal'] is not None, ncalls, circ),
+         (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'not-read'}),
+         'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « not-read », never an absence', what='other epoch')
+    st, ncalls, circ = run(None)
+    c.eq((st.get('circuitReading'), ncalls, circ), (0, (1, 1), {'ok': False, 'reason': 'not-read'}), 'a child that returned no epoch (an older tool): stamped 0, read once, the circuits are « not-read »', what='no epoch')
+    # the stamp and its pages must agree (a stamp of this build's own would not)
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Data()
+        try:
+            bodies = _local_tree(d)
+            hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+            geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+            A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []},
+                    auto=lambda o, cancelled: ({hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': None, 'epoch': 3}]}, []))
+            path = os.path.join(d.root, *L.MANIFEST)
+            doc = json.loads(open(path, 'rb').read())
+            c.eq(hv in L.read_manifest(d.root)['read'], True, 'a read whose stamp is the epoch of its pages is trusted', what='agree')
+            doc['read'][hv]['circuitReading'] = 1
+            open(path, 'w', encoding='utf-8').write(json.dumps(doc))
+            c.eq(L.read_manifest(d.root)['read'], {}, 'a stamp that its pages contradict: the file of local sources is not trusted', what='contradict')
+            for bad in ({'page': 1, 'size': [420.0, 595.0], 'cal': None, 'epoch': 1}, {'page': 1, 'size': [420.0, 595.0], 'cal': None, 'epoch': 0}, {'page': 1, 'size': [420.0, 595.0], 'cal': None, 'epoch': True}):
+                try:
+                    L.check_auto([bad])
+                    c.ok(False, bad, 'an epoch marker that is the understood one, 0 or not an int is refused', what='marker')
+                except A.Refused:
+                    pass
+        finally:
+            d.close()
+    # (c) the epoch this build understands equals the author's
+    text = (tools / 'report-vfr' / 'vac_auto.py').read_text(encoding='utf-8')
+    mine = re.search(r'^CIRCUIT_READING\s*=\s*(\d+)', text, re.M)
+    c.eq((int(mine.group(1)) if mine else None, L.CIRCUIT_UNDERSTOOD, hasattr(L, 'CIRCUIT_READING')), (L.CIRCUIT_UNDERSTOOD, L.CIRCUIT_UNDERSTOOD, False),
+         "the epoch understood by this build is the author's (vac_auto.CIRCUIT_READING): a drift is red here, and the launcher has no other copy under the old name", what='drift')
+    # (d) the cycle in force is the function of aero_cycles
+    import aero_cycles
+    c.eq((L.in_force('2026-10-28'), L.in_force('2026-10-29'), L.in_force(_today())), (aero_cycles.airac_start('2026-10-28'), aero_cycles.airac_start('2026-10-29'), aero_cycles.airac_start()), 'in_force is aero_cycles.airac_start', what='in force')

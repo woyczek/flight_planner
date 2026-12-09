@@ -50,20 +50,26 @@ CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
-CIRCUIT_READING = 1                    # the `circuitReading` of the author's tool (bdd6cd9ba) that this build understands: another epoch keeps the calage and drops the circuits of the page
+CIRCUIT_UNDERSTOOD = 1                 # the `circuitReading` epoch of the author's tool (bdd6cd9ba) that this build UNDERSTANDS: another epoch keeps the calage and drops the circuits of the page. It decides what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); tests/v3 case K1583 is red when it differs from vac_auto.CIRCUIT_READING
 CIRCUIT_HANDS = ('MG', 'MD')
 CIRCUIT_UNREAD = ('unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed')
 MAX_CIRCUIT_ROWS = 32
+MAX_EPOCH = 999                        # the bound of an epoch of the circuit reading, the one the child returned or the one stamped
 CIRCUIT_RUNWAY = re.compile(r'(0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 CIRCUIT_METHOD = 'published_final_turn_glyph'
 CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto-p[0-9]{1,2}')
-TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',))
+# Everything that decides what a read of a PDF gives (SOG-0863, E14): the two children and what they load (the author's tool, pdf_child), the two readers that revalidate their answer (native, local) with the geometry
+# they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
+# do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
+TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
+              ('ground_geo.py',), ('pdf_guard.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',))
 
 
 def tool_print():
-    """The hash of the readers: a change of the author's tool or of a child reads every PDF again."""
+    """The hash of the readers: a change of the author's tool, of a child or of anything it loads (TOOL_FILES) reads every PDF again. The name of each file is part of the hash."""
     h = hashlib.sha256()
     for parts in TOOL_FILES:
+        h.update('/'.join(parts).encode('utf-8') + b'\0')
         try:
             with open(os.path.join(TOOLS, *parts), 'rb') as f:
                 h.update(hashlib.sha256(f.read()).digest())
@@ -74,10 +80,9 @@ def tool_print():
 
 # ------------------------------------------------------------------------------------------------ the files on the disk
 def in_force(today):
-    """The first day of the AIRAC cycle in force on `today` ('AAAA-MM-JJ'), by the 28-day calendar (the same as proc_ead.lib_cycle)."""
-    import datetime
-    ref, day = datetime.date(2024, 1, 25), datetime.date.fromisoformat(today)
-    return (ref + datetime.timedelta(days=28 * ((day - ref).days // 28))).isoformat()
+    """The first day of the AIRAC cycle in force on `today` ('AAAA-MM-JJ'): aero_cycles.airac_start, the one function of the cycle in force (SOG-0863, D13)."""
+    import aero_cycles
+    return aero_cycles.airac_start(today)
 
 
 def _names(path, counts):
@@ -186,7 +191,7 @@ def check_circuits(c):
     """The circuit attributes the author's tool read on ONE page (SOG-0855 (a)): { reading: 1, rows: [{ runway, hand }], unread: [reason] }. Attributes only: no coordinate, no identifier,
     no verdict; a runway without a row is NOT an absence (the reader gives no proof, FORMAT-VAC.md)."""
     A._exact(c, ('reading', 'rows', 'unread'))
-    if type(c['reading']) is not int or c['reading'] != CIRCUIT_READING or type(c['reading']) is not int:
+    if type(c['reading']) is not int or c['reading'] != CIRCUIT_UNDERSTOOD:
         raise A.Refused('bad-value')
     if not isinstance(c['rows'], list) or len(c['rows']) > MAX_CIRCUIT_ROWS or not isinstance(c['unread'], list) or len(c['unread']) > len(CIRCUIT_UNREAD):
         raise A.Refused('bad-shape')
@@ -211,9 +216,12 @@ def check_auto(pages):
         raise A.Refused('bad-shape')
     seen = set()
     for p in pages:
-        A._exact(p, ('page', 'size', 'cal'), ('circuits',))
+        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch'))
         if 'circuits' in p:
             check_circuits(p['circuits'])
+        if 'epoch' in p:      # the child read this page at an epoch that this build does not understand: the calage is kept, the circuits are not (and the manifest says which epoch it was)
+            if 'circuits' in p or A._int(p['epoch'], 1, MAX_EPOCH) == CIRCUIT_UNDERSTOOD:
+                raise A.Refused('bad-value')
         if A._int(p['page'], 1, AUTO_PAGES) in seen:
             raise A.Refused('bad-value')
         seen.add(p['page'])
@@ -235,8 +243,8 @@ def check_auto(pages):
 def check_read(r):
     """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
     A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading'))
-    if 'circuitReading' in r and (type(r['circuitReading']) is not int or r['circuitReading'] != CIRCUIT_READING):
-        raise A.Refused('bad-value')
+    if 'circuitReading' in r:      # the epoch the CHILD returned for this read (epoch_of), whatever it is: the launcher understands one (CIRCUIT_UNDERSTOOD) and says the others as « not understood »
+        A._int(r['circuitReading'], 0, MAX_EPOCH)      # 0: the child gave no epoch (an older tool) or its pages disagree: the read is kept, nothing of its circuits is understood
     A._int(r['pages'], 1, A.MAX_PAGE)
     for key in ('boxes', 'native'):
         if not isinstance(r[key], dict) or len(r[key]) > A.NATIVE_READ_PAGES:
@@ -250,6 +258,8 @@ def check_read(r):
                 raise A.Refused('bad-value')
     if 'auto' in r:
         check_auto(r['auto'])
+        if 'circuitReading' in r and (epoch_of(r['auto']) or 0) != r['circuitReading']:      # the stamp is what the child returned: the pages that it kept must say the same (a stamp of this build's own would not)
+            raise A.Refused('bad-value')
     return r
 
 
@@ -372,7 +382,7 @@ def circuits(data, icao, today):
     if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['tool'] != tool_print():
         return {'ok': False, 'reason': 'obsolete'}
     r = man['read'].get(f['sha256'])
-    if r is None or 'auto' not in r or r.get('circuitReading') != CIRCUIT_READING:
+    if r is None or 'auto' not in r or r.get('circuitReading') != CIRCUIT_UNDERSTOOD:      # a read with no epoch (an older file: the next build reads it again), whose child gave none (0) or gave one this build does not understand: said as not read, never a reading
         return {'ok': False, 'reason': 'not-read'}
     rows, unread = [], set()
     for p in r['auto']:
@@ -383,7 +393,7 @@ def circuits(data, icao, today):
         rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status']} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
-    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_READING, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_UNDERSTOOD, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
             'unread': sorted(unread)}
 
 
@@ -428,6 +438,13 @@ def rel_of(data, sha):
     return ('local',) + tuple(rel.split('/')) if rel else None
 
 
+def epoch_of(pages):
+    """The `circuitReading` epoch that the CHILD returned for the pages of one VAC (SOG-0863, E15): the one that the pages agree on, read from the circuits it kept or from the epoch it marked (a page that says nothing does not vote); None when no page
+    says (an older tool) or when they disagree; the manifest then stamps 0 (« the child gave no epoch »), a read that is kept and not read again."""
+    found = {p['circuits']['reading'] if 'circuits' in p else p.get('epoch') for p in pages or []} - {None}      # a page that says nothing (no circuits, no epoch) is said « not understood » by circuits(), it does not vote
+    return found.pop() if len(found) == 1 else None
+
+
 # ------------------------------------------------------------------------------------------------ the author's automatic calage of a VAC (a bounded child)
 def auto_of(text, number, sha=None):
     """One page of the answer of the child, revalidated: { page, size, cal, circuits? } (check_auto); ValueError on anything else. `sha`: the hash of the PDF that was read: a circuit row that
@@ -441,8 +458,11 @@ def auto_of(text, number, sha=None):
     rec = {'page': number, 'size': doc['size'], 'cal': None}
     circuits = doc.get('circuits')
     if circuits is not None:
-        if isinstance(circuits, dict) and type(circuits.get('reading')) is int and circuits['reading'] != CIRCUIT_READING:
-            circuits = None      # another epoch of the reading: the calage is kept, the circuits of the page are not understood
+        if isinstance(circuits, dict) and type(circuits.get('reading')) is int and circuits['reading'] != CIRCUIT_UNDERSTOOD:
+            if not 1 <= circuits['reading'] <= MAX_EPOCH:
+                raise ValueError('page')
+            rec['epoch'] = circuits['reading']
+            circuits = None      # another epoch of the reading: the calage is kept, the circuits of the page are not understood, and the epoch is kept to be said
         else:
             try:
                 rec['circuits'] = check_circuits(circuits)
