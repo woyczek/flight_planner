@@ -16679,3 +16679,16 @@ def a470(c):
     c.eq(twice, {}, 'a document is read again only after a write of its path, which itself reads it once before writing (reads, writes)', what='paths read more than once without a write between')
     c.le(docs.get('cache/weather/ledger.json', 0), 1, 'the weather ledger is read once', what='ledger.json reads')
     c.check_errors()
+
+
+@case('A471', 'Opening Préparer asks each weather address ONCE (METAR, Open-Meteo run and forecast), though several readers of the page want it at the same time and the network refuses (SOG-0874, cause 2)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0874 cause 2 (bench of 9 Dec 2026, v3 ab9625cdb): the opening of Préparer sent the same METAR address 4 times, the Open-Meteo run file 4 times and the forecast 4 times (21 requests); an address in flight is given to the next asker, and an answer that failed is given again for 3 s instead of being asked again')
+def a471(c):
+    p = _perf_open(c, flight=True, airfields=True, aero=True)
+    ext = [u for u in p['fetch'] if re.match(r'https?://', u) and not re.match(r'https?://(127\.0\.0\.1|localhost)', u)]
+    wx = [u for u in ext if re.search(r'metar\.vatsim\.net|aviationweather\.gov|api\.open-meteo\.com', u)]
+    c.ok(len(wx) >= 2, wx, 'the opening does ask the weather (otherwise the case measures nothing)', what='weather requests')
+    again = {u[:90]: wx.count(u) for u in set(wx) if wx.count(u) > 1}
+    c.eq(again, {}, 'each weather address is asked once per opening', what='weather addresses asked more than once')
+    c.check_errors()

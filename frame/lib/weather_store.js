@@ -169,8 +169,42 @@ export function weatherStore({
     return p;
   };
   const path = (model, cell, day) => `${PREFIX}${model}/${cell}/${day}.json`;
-  /** Réponse d'un appel sortant ; hors ligne, injoignable ou refusé : erreur marquée. */
+  // SOG-0874 : une même adresse (lecture GET, mêmes en-têtes, sans signal d'abandon) n'est demandée qu'une fois à la fois, et un échec est rendu tel quel aux demandeurs
+  // des SHARE_FAIL_MS suivantes au lieu de repartir (METAR et prévisions demandés 4 fois chacun à l'ouverture de Préparer, hors ligne ou injoignable). Chaque demandeur
+  // lit sa propre copie de la réponse (clone) ; le temps est le vrai (Date.now), jamais l'horloge injectée.
+  const inflight = new Map(),
+    failed = new Map(),
+    SHARE_FAIL_MS = 3000;
+  /** Réponse d'un appel sortant, partagée entre demandeurs de la même adresse (voir ci-dessus). */
   async function call(url, init) {
+    if (init?.signal || init?.body || init?.method && String(init.method).toUpperCase() !== 'GET') return callRun(url, init);
+    const key = `${url}
+${JSON.stringify(init?.headers || {})}`,
+      f = failed.get(key);
+    if (f) {
+      if (Date.now() - f.at < SHARE_FAIL_MS) throw f.err;
+      failed.delete(key);
+    }
+    let p = inflight.get(key);
+    if (!p) {
+      p = callRun(url, init).catch(err => {
+        failed.set(key, {
+          at: Date.now(),
+          err
+        });
+        throw err;
+      });
+      inflight.set(key, p);
+      const done = () => {
+        if (inflight.get(key) === p) inflight.delete(key);
+      };
+      p.then(done, done);
+    }
+    const r = await p;
+    return typeof r?.clone === 'function' ? r.clone() : r;
+  }
+  /** Réponse d'un appel sortant ; hors ligne, injoignable ou refusé : erreur marquée. */
+  async function callRun(url, init) {
     const r = await net.fetch(url, init),
       why = r.headers?.get?.('x-sog-reason') ||
       ''; // la raison du lanceur (busy, timeout, reset, refused, unreachable, http-<code>), rendue telle quelle
