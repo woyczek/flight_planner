@@ -6054,3 +6054,10 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **E17** (choice (a)): `inputs.review.bases` = `{ parserVersion: [..], circuitReading: [..] }`, sorted, distinct, at most 16 each, what is not of the form ignored; nothing is refused (the manual calage of the review does not depend on the version of the reader).
 - Names for BUGS (the notifications at the end of « Construire »): `indexReset` and `kept`, in the result of `proc/build` (`frame/INTEGRATION.md`).
 
+## 9 December 2026 — SOG-0862, small lot on the debts of the readers (case K367 extended)
+
+- **`epoch`**: already the true field since 874ac875b (`epoch`, 1 to 99, from the child's `circuitReading`); `reading: 1` stays as the declared form of the answer (the debt of the shape, not of the value).
+- **`dfs_proc` is stamped** (`READER = { name: 'dfs_proc', version: 1 }`, in each file and in its index entry, kept by the merge of the old index): closes the debt `SOG-0864` of `reads.json` for the German procedures. `State` `DE` is still not judged by `state_records` (no entry in `STATES`): the stamp is recorded, nothing asks a rebuild from it yet.
+- **`reads.json`, the debts re-read**: the chart file's self-reading (`aero_charts`, `base_charts`) has a real stamp since E16/E17 (builder, schema, `inputs.local.listed`, versions of the author's files; `retain` keeps an old page only while its original is on the disk): the debt is closed. The three self-readings of the sets of `sia/zones` (`aero_fetch`, `base_upload`, `base_collect`) keep a debt, now named `SOG-0862 (rest)`: their marks live inside the product and are not versioned.
+- **What the constat's 21 items leave open** (to the credit of the code: items 2-6, 12-17 done by SOG-0863/0864/0866; 11 is said on the screen by `z.stale`): 7 (the cycle of `proc/` is not compared with that of the base: `noBase`/`base-came` cover the absent base only), 9-10 (the marks inside the sets and `mora.csv`, outside the cycle: debts above), 18 (`retain`, documented D7), 19-21 (the author's readers, Q-0354).
+

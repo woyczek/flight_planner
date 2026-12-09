@@ -179,7 +179,7 @@
       {
        "family": "sia_zones",
        "stamp": "marks written inside the product (the keys of the set of Ireland, the pages read of Iceland, the history of the NAT)",
-       "debt": "SOG-0866"
+       "debt": "SOG-0862 (rest): the marks inside the product are not versioned"
       },
       {
        "family": "route_pieces",
@@ -321,7 +321,7 @@
       {
        "family": "sia_zones",
        "stamp": "the collection index of the set (route names, verified)",
-       "debt": "SOG-0866"
+       "debt": "SOG-0862 (rest): the marks inside the product are not versioned"
       }
      ]
     }
@@ -340,7 +340,7 @@
     {
      "family": "sia_zones",
      "stamp": "the collection index of the set",
-     "debt": "SOG-0866"
+     "debt": "SOG-0862 (rest): the marks inside the product are not versioned"
     }
    ]
   },
@@ -684,8 +684,7 @@
    "selfReads": [
     {
      "family": "proc",
-     "stamp": "none: the file is kept when its source is not the DFS",
-     "debt": "SOG-0864"
+     "stamp": "SOG-0862: `reader` (dfs_proc.READER, defined once) in each file and its index entry, kept when the index is merged; the file is kept when its source is not the DFS"
     }
    ]
   },
@@ -701,8 +700,7 @@
    "selfReads": [
     {
      "family": "proc",
-     "stamp": "none: the file is kept when its source is not the DFS",
-     "debt": "SOG-0864"
+     "stamp": "SOG-0862: `reader` (dfs_proc.READER, defined once) in each file and its index entry, kept when the index is merged; the file is kept when its source is not the DFS"
     }
    ]
   },
@@ -924,8 +922,7 @@
    "selfReads": [
     {
      "family": "charts",
-     "stamp": "the builder and the schema of the previous file; a refused one is renamed",
-     "debt": "SOG-0866"
+     "stamp": "the builder and the schema of the previous file; a refused one is renamed; `retain` keeps an old page only while its original is on the disk, never as the source of a current page (D7)"
     },
     {
      "family": "charts_manifest",
@@ -966,8 +963,7 @@
       },
       {
        "family": "charts",
-       "stamp": "the builder and the schema of the previous file",
-       "debt": "SOG-0866"
+       "stamp": "the builder and the schema of the previous file; `retain` keeps an old page only while its original is on the disk, never as the source of a current page (D7)"
       }
      ]
     }

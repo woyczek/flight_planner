@@ -18240,10 +18240,12 @@ def k367(c):
         idx = json.load(open(os.path.join(out, '2026-10-29', 'index.json'), encoding='utf-8'))
         c.eq((res, files, json.load(open(os.path.join(out, '2026-10-29', 'EDXB.json')))['procedures'][0]['id']), ({'aerodromes': 1, 'procedures': 8, 'kept': ['EDXB']}, ['EDXA.json', 'EDXB.json', 'index.json'], 'EDXB.SID.X.RWALL'),
              'one file per aerodrome and the index; the file of ANOTHER source (EDXB, eaip) is kept as it is and said', what='write')
-        c.eq((doc['schema'], doc['cycle'], doc['procedures'][0]['source']['cycle'], doc['procedures'][0]['source']['at'], idx['aerodromes']['EDXA'], 'DFS' in doc['notice']), (1, '2026-10-29', '2026-10-29', '2026-10-29', {'SID': 2, 'STAR': 1, 'APP': 2, 'status': 'official'}, True),
-             'the file: schema 1, the date of entry into force as cycle, source and date on each procedure, the counts in the index, the credit of the DFS in the notice', what='file')
+        c.eq((doc['schema'], doc['cycle'], doc['procedures'][0]['source']['cycle'], doc['procedures'][0]['source']['at'], idx['aerodromes']['EDXA'], 'DFS' in doc['notice']), (1, '2026-10-29', '2026-10-29', '2026-10-29', {'SID': 2, 'STAR': 1, 'APP': 2, 'status': 'official', 'reader': D.READER['version']}, True),
+             'the file: schema 1, the date of entry into force as cycle, source and date on each procedure, the counts and the reader version in the index, the credit of the DFS in the notice', what='file')
+        c.eq(doc['reader'], {'name': 'dfs_proc', 'version': D.READER['version']}, 'the file says its reader and its version (SOG-0862: the same stamp as proc_sia, proc_cifp, proc_manual)', what='reader stamp')
         res2 = D.write(out, docs, '2026-10-29', stats)
         c.eq(res2['aerodromes'], 1, 'written again: the file of the same source is replaced, nothing else', what='again')
+        c.eq(json.load(open(os.path.join(out, '2026-10-29', 'index.json'), encoding='utf-8'))['aerodromes']['EDXA'].get('reader'), D.READER['version'], 'and the stamp of its entry is kept when the index is merged again', what='kept stamp')
         # the data/proc folder is synchronised: the files already there are untrusted inputs
         open(os.path.join(out, '2026-10-29', 'index.json'), 'w').write('[' * 100000)
         res3 = D.write(out, docs, '2026-10-29', stats)
