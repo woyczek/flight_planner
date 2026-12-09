@@ -1788,7 +1788,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             size = 0
         code, out = base_upload.receive(self.rfile, size, self.headers.get('X-SOG-Name', ''), DATA, busy=lambda: (REGEN.running() or None) if REGEN is not None else None,
-                                        merge_pending=lambda: regen_jobs.merge_pending({'data': DATA}))
+                                        merge_pending=lambda: regen_jobs.merge_pending({'data': DATA}), target=self.headers.get('X-SOG-Source', ''))
         if out.pop('_close', False):
             self.close_connection = True       # le corps n'a pas été lu : cette connexion ne sert plus
         return self._json(out, code)

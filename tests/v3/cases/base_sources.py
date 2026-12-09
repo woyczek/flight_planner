@@ -4912,3 +4912,58 @@ def k1360(c):
     c.ok(not [a for a in asked if 'AIP_OFFLINE' in a], str(asked)[:300], 'the Swedish card takes nothing from Downloads (the panel kept only XML files of that archive, which has none)')
     if c.lang == 'fr':
         c.shot(f'K1360_{c.width}_fr_carte.png')
+
+
+
+@case('K1581', "Sources de ce pays, the form of a dropped file (SOG-0861): the optional header `X-SOG-Source` names the source whose row started the drop and serves ONLY to choose the refusal — a PDF or a zip (the first 5 bytes of the received file) that the `intake` of that profile does not take is refused `unrecognised` with `code: 'form-not-taken'` and `takes` (a CLOSED list: pdf, package, pages, drawn from `intake`, never from the header); a file of the right form that nothing recognises keeps `unrecognised` alone; without the header, with a malformed or an unknown one, nothing changes; the bounds of `receive` (empty, too large) stay before it and nothing is written",
+      'K', static=True, tags=('airways-readers',),
+      rule="SOG-0861 (the ergonomist, 9 Dec 2026: « un fichier déposé dont la FORME n'est pas dans `intake` du profil du pays … un code de refus fermé, un seul … sans lire le fichier ») and the four conditions of Sécurisation (the header chooses only the refusal; its form is tested before any use; 5 bytes read without consuming the stream; `takes` from a closed list)")
+def k1581(c):
+    import io
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import base_upload as BU
+    from aip import sources
+    pdf = b'%PDF-1.4\n% invented\n%%EOF\n'
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('invented/readme.txt', 'an invented archive that no source owns')
+    zipped = buf.getvalue()
+    saved = (BU._pdf_first, BU._profiled_pdf, BU._aim_be)
+    BU._pdf_first, BU._profiled_pdf, BU._aim_be = (lambda path, data: ([], 0)), (lambda *a: None), (lambda *a: None)      # an invented PDF is not read by a subprocess here
+    try:
+        def drop(body, target=None, hint='x', length=None):
+            with tempfile.TemporaryDirectory() as td:
+                stream = io.BytesIO(body)
+                code, out = BU.receive(stream, len(body) if length is None else length, hint, td, **({'target': target} if target is not None else {}))
+                left = sorted(os.listdir(os.path.join(td, 'local', 'upload'))) if os.path.isdir(os.path.join(td, 'local', 'upload')) else []
+                return code, {k: v for k, v in out.items() if k != 'message'}, left, stream.tell()
+        code, out, left, pos = drop(pdf, 'eans')
+        c.eq((code, out.get('reason'), out.get('code'), out.get('takes'), left), (422, 'unrecognised', 'form-not-taken', ['package'], []), 'a PDF dropped on the row of Estonia (a profile that takes a package): refused with the code and the form it takes, nothing is kept', what='pdf for a package')
+        code, out, left, pos = drop(zipped, 'eans')
+        c.eq((code, out.get('reason'), out.get('code'), 'takes' in out), (422, 'unrecognised', None, False), 'a zip that no source owns, dropped for Estonia: the generic refusal, unchanged (the form is the right one)', what='zip not recognised')
+        c.eq(drop(zipped, 'aimbe')[1].get('takes'), ['pdf'], 'a zip for a profile that takes a PDF: takes [pdf]', what='zip for pdf')
+        c.eq((drop(zipped, 'avians')[1].get('takes'), drop(pdf, 'lgs')[1].get('takes'), drop(zipped, 'lgs')[1].get('takes')), (['pages'], [], []), 'the pages of Iceland; a profile that takes nothing by deposit (fetch only) gives an EMPTY list, not an absent one', what='pages and none')
+        base = {'pdf': drop(pdf)[1], 'zip': drop(zipped)[1]}
+        c.eq(('takes' in base['pdf'], base['pdf'].get('code'), 'takes' in base['zip'], base['zip'].get('code')), (False, None, False, None), 'without the header nothing changes: no `takes`, no new code', what='no header')
+        ignored = ['zz9', 'EANS', 'e', 'x' * 25, 'eans ', '../eans', 'eans\n', 'ea ns', 'é' + 'ans', '']
+        c.eq([drop(pdf, t)[1] for t in ignored], [base['pdf']] * len(ignored), 'a header outside its form (capitals, one sign, 25, a space, a path, a line break, an accent, empty) or a source that no profile has is ignored: the answer of the drop without it', what='ignored')
+        c.eq(drop(pdf, 'aimbe')[1], base['pdf'], 'a PDF for a profile that takes a PDF: the form is not judged, the ordinary recognition decides (the same answer as without the header)', what='right form')
+        closed, drawn = {'pdf', 'package', 'pages'}, {}
+        for sid, prof in sources.load().items():
+            for body in (pdf, zipped):
+                t = drop(body, sid)[1].get('takes')
+                if t is not None:
+                    drawn[(sid, body[:2])] = t
+                    want = [f for f in ('pdf', 'package', 'pages') if {'pdf': 'deposit-pdf', 'package': 'deposit-package', 'pages': 'deposit-pages'}[f] in prof['intake']]
+                    c.ok(set(t) <= closed and t == want, t, want, f'`takes` of {sid} is drawn from its intake, in the order of the closed list', what='takes of ' + sid)
+        c.ok(len(drawn) >= 10, len(drawn), '>= 10', 'the loop met refusals for many profiles', what='loop')
+        code, out, left, pos = drop(pdf, 'eans', length=len(pdf) + 50)
+        c.eq((code, out.get('reason'), out.get('code')), (400, 'empty', None), 'the body that stops before its length is refused as before (the bounds of `receive` come first); the header changes nothing', what='short body')
+        code, out, left, pos = drop(b'', 'eans', length=BU.MAX_BYTES + 1)
+        c.eq((code, out.get('reason')), (413, 'too-large'), 'a body larger than the bound is refused before any read, header or not', what='too large')
+        code, out, left, pos = drop(pdf, 'eans')
+        c.eq(pos, len(pdf), 'the whole body is read once, by `receive`: the form is read from the file received, never from the stream', what='stream')
+        c.eq(drop(b'%P', 'eans')[1], drop(b'%P')[1], 'a file shorter than the five bytes is not judged by its form', what='short file')
+    finally:
+        BU._pdf_first, BU._profiled_pdf, BU._aim_be = saved
