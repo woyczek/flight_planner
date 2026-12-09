@@ -34,7 +34,8 @@ import * as INS from '../fuel/instruments.js'; // SOG-0843 : la ligne d'instrume
 import {
   chartsHtml,
   chartRows,
-  foldTap
+  foldTap,
+  subTap
 } from './flight_charts.js'; // SOG-0843 L2 : « Cartes du vol »
 import {
   layTap,
@@ -338,6 +339,12 @@ export function followStart() {
       // SOG-0843 lot 4 : « Superposer » pose la carte (une seule ; une autre la remplace), « Retirer » la retire
       const layB = e.target.closest('[data-lay]');
       if (layB) return layTap(layB.dataset.lay, chartRows(), followRender);
+      // SOG-0850 : un sous-pli (Approches, Autres approches…) s'ouvre ou se ferme, gardé (le panneau est redessiné) ; avant le pli qui le contient
+      const sub = e.target.closest('[data-sub-tap]');
+      if (sub) {
+        e.preventDefault();
+        return subTap(sub.dataset.subTap, followRender);
+      }
       // SOG-0843 L2 : un pli des cartes du vol s'ouvre et ferme les autres (le dessin seul dit lequel est ouvert)
       const fold = e.target.closest('[data-fold-tap]');
       if (fold) {

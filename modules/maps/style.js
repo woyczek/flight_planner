@@ -61,26 +61,32 @@ export const STYLE = `
 @media (hover:hover) and (pointer:fine){
   [data-module="maps"] .mp-fl-aid:hover{background:var(--sog-hover,rgba(127,127,127,.12))}
 }
-/* SOG-0843 L2 : « Cartes du vol », trois plis (la maquette) : le titre du pli et « terrain · nombre » ; une ligne : le titre publié, « Carte » à droite */
-[data-module="maps"] .mp-fl-fold{border:1px solid var(--sog-border);margin-bottom:6px}
+/* SOG-0843 L2, SOG-0850 (la refonte du bloc, 09/12) : trois niveaux sans boîtes emboîtées — le pli d'un terrain (un bandeau teinté, en gras), le sous-pli (un
+   intertitre léger, sans cadre), les lignes (des filets fins) ; le contenu d'un pli décalé à droite avec un filet vertical, le sous-pli une fois de plus */
+[data-module="maps"] .mp-fl-fold{margin-bottom:6px}
 /* le chevron du pli est celui de la suite (frame/design/primitives.css, summary::before) */
-[data-module="maps"] .mp-fl-fold>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-weight:600;list-style:none}
+[data-module="maps"] .mp-fl-fold>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-weight:700;list-style:none;background:color-mix(in srgb,var(--sog-fg) 7%,var(--sog-surface));border:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-in{margin-left:10px;border-left:3px solid color-mix(in srgb,var(--sog-fg) 22%,var(--sog-surface))}
+[data-module="maps"] .mp-ad-charts>.mp-fl-in{margin-left:0}
+[data-module="maps"] .mp-fl-sub>summary{min-height:38px;display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;list-style:none;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted);font-weight:600;border-bottom:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-sub>.mp-fl-charts{margin-left:12px;border-left:1px dashed color-mix(in srgb,var(--sog-fg) 30%,var(--sog-surface))}
 [data-module="maps"] .mp-fl-n{color:var(--sog-muted);font-weight:400}
 /* SOG-0851 : la ligne de tête « Cartes VAC absentes de ce poste » : l'avertissement des marques (périmé), sans cadre */
 [data-module="maps"] .mp-fl-vac0{margin:0 0 8px;color:var(--sog-warn,#7d4e00);font-weight:600}
-[data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
-[data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0}
+/* une ligne par carte, 38 px au téléphone : le titre (le lien, la cible : toute la ligne hors du symbole) coupé à la fin, « périmé », le symbole */
+[data-module="maps"] .mp-fl-row{display:flex;align-items:center;gap:8px;min-height:38px;box-sizing:border-box;padding:0 4px 0 10px;border-bottom:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-row>.mp-fl-open{flex:1 1 auto;min-width:0;align-self:stretch;display:flex;align-items:center;color:var(--sog-accent);text-decoration:none}
+[data-module="maps"] .mp-fl-row .mp-fl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* SOG-0850 : la section « Cartes » de la fiche d'un terrain (la maquette validée) : l'intitulé de piste d'un pli de plus de sept cartes, les lignes « non calées » et « pas encore lues », l'intertitre « Points de report VFR » */
-[data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}
+[data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;border-bottom:1px solid var(--sog-border);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}
 [data-module="maps"] .mp-ad-charts{margin-top:6px}
-[data-module="maps"] .mp-dbody .mp-ad-ch-line{margin:6px 10px 8px}
-[data-module="maps"] .mp-dbody .mp-ad-ch-unread{margin:4px 0 8px}
+[data-module="maps"] .mp-fl-say,[data-module="maps"] .mp-dbody .mp-fl-say{margin:6px 10px 8px;font-size:14px}
 [data-module="maps"] .mp-dbody .mp-ad-charts .mp-fl-vac0{margin:0 0 8px}
 [data-module="maps"] .mp-vfr-h{margin-top:14px}
-[data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}
-/* SOG-0843 lot 4 (la maquette) : « Carte » et « Superposer » / « Retirer » côte à côte à droite ; la pastille de la carte posée en haut à gauche de la carte */
-[data-module="maps"] .mp-fl-acts{display:flex;gap:8px;margin-left:auto}
-[data-module="maps"] .mp-fl-lay{min-height:var(--sog-touch,44px);padding:0 12px;font:inherit;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);cursor:pointer;white-space:nowrap}
+/* SOG-0850 : « Superposer » / « Retirer », un symbole de 32 px à droite (plein et teinté quand la carte est posée) ; la pastille de la carte posée en haut à gauche de la carte */
+[data-module="maps"] .mp-fl-lay{flex:none;width:32px;height:32px;min-height:0;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-fg);cursor:pointer}
+[data-module="maps"] .mp-fl-lay[aria-pressed="true"]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-on-accent,#fff)}
 [data-module="maps"] .mp-lay-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
 /* le titre (un bouton : il amène la vue sur la carte) : ce qui distingue la carte d'abord, entier ; le nom ensuite, que la coupe mange ; les marques sur une ligne quand elles tiennent */
@@ -92,8 +98,7 @@ export const STYLE = `
 [data-module="maps"] .mp-lay-old,[data-module="maps"] .mp-lay-auto{flex:none;padding:1px 6px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:13px;font-weight:600;white-space:nowrap}
 [data-module="maps"] .mp-lay-chip [data-lay-off]{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);border:0;border-left:1px solid var(--sog-border);background:none;color:inherit;font:inherit;font-size:20px;cursor:pointer}
 /* SOG-0843 « périmé » : la marque de la maquette (vol_en_cours_perime_390.png), un contour ambré et le mot, à la suite du titre */
-[data-module="maps"] .mp-fl-old{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
-[data-module="maps"] .mp-fl-open{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center;margin-left:auto;padding:0 12px;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);text-decoration:none;white-space:nowrap}
+[data-module="maps"] .mp-fl-old{flex:none;display:inline-block;padding:0 5px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
 @media (min-width:1000px){
   [data-module="maps"] .mp-main{flex-direction:row}
   [data-module="maps"] .mp-main>.mp-box{flex:1 1 0;min-width:0}
@@ -114,7 +119,9 @@ export const STYLE = `
 html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;border-top:0}
 [data-module="maps"] .mp-follow.mp-fl-away{display:none}
 @media (min-width:1000px) and (pointer:fine){
-  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary,[data-module="maps"] .mp-fl-open,[data-module="maps"] .mp-fl-lay{min-height:32px}
+  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary{min-height:32px}
+  [data-module="maps"] .mp-fl-row,[data-module="maps"] .mp-fl-sub>summary{min-height:32px}
+  [data-module="maps"] .mp-fl-lay{width:28px;height:28px}
   [data-module="maps"] .mp-lay-chip [data-lay-off]{min-width:32px;min-height:32px}
   [data-module="maps"] .mp-lay-chip .mp-lay-t{min-width:0}
 }
