@@ -11660,11 +11660,11 @@ def _sg_list_launcher(c, items):
     return st
 
 
-def _sg_open_list(c, items=None, reports=None, docs=()):
+def _sg_open_list(c, items=None, reports=None, docs=(), **kw):
     """The Signaler screen of the ergonomist's workstation over the 53 reports; waits for the list of the launcher (its groups)."""
     c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap(reports))))
     st = _sg_list_launcher(c, items or _sg_reports53())
-    c.open('signaler', docs=LEVEL3 + list(docs))
+    c.open('signaler', docs=LEVEL3 + list(docs), **kw)
     c.until("!!document.querySelector('[data-mine] [data-grp=now]')", timeout=20000, what='the list of the workstation, in groups')
     return st
 
@@ -11909,7 +11909,7 @@ def a270(c):
     c.tap('[data-mine] li[data-id="SIG-a0000000a1"] a')
     c.until("!!document.querySelector('[data-sheet-title]')", timeout=15000, what='the sheet')
     c.ok('Corrigé dans la prochaine version.' in c.text('[data-answer]') and c.attr('[data-open-rm]', 'href') == '#roadmap?fiche=SOG-0301', c.text('[data-sheet]'), 'the answer and the linked card')
-    c.eq([c.count('[data-prio]'), c.count('[data-cms]'), c.count('[data-sheet] textarea'), c.count('[data-grav]')], [0, 1, 1, 0], 'no priority for a pilot; he comments on his OWN report (SOG-0871: an event of the file)', what='controls')
+    c.eq([c.count('[data-prio]'), c.count('[data-cms]'), c.count('[data-sheet] textarea'), c.count('[data-grav]')], [0, 0, 0, 0], 'no priority, no comment card for a pilot of a trigram other than RBR (SOG-0871: only the folder RBR is collected, so nothing is drawn for the others)', what='controls')
     c.ok('La réserve change' in c.text('[data-body]'), c.text('[data-body]'), 'the text kept on the device')
     c.shot(f'ecran_pilote_fiche_{c.width}_{c.lang}.png')
     c.tap('[data-back]')
@@ -12004,7 +12004,7 @@ def a459(c):
     c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-fiche]')", timeout=15000, what='the sheet')
     c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), document.querySelector('.f-sg-sheet').hasAttribute('data-off'), document.querySelector('[data-cancelnote]')?.textContent || '']"),
          [_sgt('stCancelled', L), True, _sgt('cancelNote', L, f='SOG-0301')], 'the sheet: « Annulé », grey, the sentence with the card of roadmap.json', what='sheet')
-    c.eq([c.count('[data-prio]'), c.count('[data-cms]'), c.count('[data-sheet] textarea')], [0, 1, 1], 'no priority on a pilot sheet; the comment card of his own report (SOG-0871)', what='controls')
+    c.eq([c.count('[data-prio]'), c.count('[data-cms]'), c.count('[data-sheet] textarea')], [0, 0, 0], 'no priority, no comment card on the sheet of a pilot of a trigram other than RBR (SOG-0871)', what='controls')
     c.shot(f'A459_{c.width}_{c.lang}_sheet.png')
     c.tap('[data-back]')
     c.until("location.hash === '#signaler' && document.querySelectorAll('[data-mine] li[data-id]').length === 4", timeout=15000, what='back')
@@ -12053,7 +12053,7 @@ def _sg_evt(c, tri, sig):
     return json.loads(s) if s else None
 
 
-_SG_IDENT = ['device/identity.json', {'trigram': 'ABC'}, 'cache']
+_SG_IDENT = ['device/identity.json', {'trigram': 'RBR'}, 'cache']
 
 
 def _sg_pilot_one(sig='SIG-a0000000b1', **kw):
@@ -12063,9 +12063,9 @@ def _sg_pilot_one(sig='SIG-a0000000b1', **kw):
                                                            'at': '2026-12-08T09:00:00Z', 'via': 'pilote', **kw}]}, 'cache']]
 
 
-def _sg_open_sheet(c, sig, docs, reports=None):
+def _sg_open_sheet(c, sig, docs, reports=None, trigram='RBR'):
     c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap(reports or {}))))
-    c.open(f'signaler?sig={sig}', docs=LEVEL3 + docs)
+    c.open(f'signaler?sig={sig}', docs=LEVEL3 + docs, trigram=trigram)
     c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-cms]')", timeout=20000, what='the sheet of the pilot report')
 
 
@@ -12084,12 +12084,12 @@ def a461(c):
     c.eq(c.js("!!(document.querySelector('[data-cms]').compareDocumentPosition(document.querySelector('[data-cancel]')) & Node.DOCUMENT_POSITION_FOLLOWING)"), True, '« Annuler » comes AFTER « Commentaires »', what='order')
     c.eq(norm(c.text('[data-cancel]')), _sgt('cancelBtn', L), 'its words', what='label')
     c.eq(norm(c.text('[data-cmread]')), _sgt('cmRead', L), '« Lu à la prochaine collecte. »', what='read line')
-    c.eq(_sg_evt(c, 'ABC', sig), None, 'nothing written before the gesture', what='no file')
+    c.eq(_sg_evt(c, 'RBR', sig), None, 'nothing written before the gesture', what='no file')
     c.shot(f'A461_{c.width}_{c.lang}_open.png')
     c.eq(c.js("[document.querySelector('[data-cancel]').disabled, !!document.querySelector('[data-needtri]')]"), [False, False], 'the button is available: the trigram of the device is known', what='tri')
     c.tap('[data-cancel]')
     c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='the sheet redrawn « Annulé »')
-    d = _sg_evt(c, 'ABC', sig)
+    d = _sg_evt(c, 'RBR', sig)
     c.ok(d and d['schema'] == 'sog-signalement-evt/1' and d['id'] == sig and set(d) == {'schema', 'id', 'events'} and len(d['events']) == 1 and d['events'][0]['k'] == 'cancel'
          and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', d['events'][0]['at']) and set(d['events'][0]) == {'k', 'at'}, d, 'one event `cancel`, strict date, exactly its keys')
     c.eq(c.js("[document.querySelector('.f-sg-state').textContent.trim(), !!document.querySelector('[data-cancel]'), document.querySelector('.f-sg-sheet').hasAttribute('data-off')]"),
@@ -12109,7 +12109,7 @@ def a461(c):
     c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='the sheet')
     c.tap('[data-restore]')
     c.until("!!document.querySelector('[data-cancel]') && !document.querySelector('[data-restore]')", timeout=15000, what='restored')
-    d = _sg_evt(c, 'ABC', sig)
+    d = _sg_evt(c, 'RBR', sig)
     c.eq([e['k'] for e in d['events']], ['cancel', 'restore'], 'a second event, the first one kept: the state follows the ORDER of the array', what='events')
     c.eq(c.js("document.querySelector('.f-sg-state').textContent.trim() !== %s" % json.dumps(_sgt('stCancelled', L))), True, 'not « Annulé » any more', what='state')
     # a comment
@@ -12117,7 +12117,7 @@ def a461(c):
     c.until("!document.querySelector('[data-cmadd]').disabled", what='the button')
     c.tap('[data-cmadd]')
     c.until("document.querySelectorAll('[data-cmlist] li').length === 1", timeout=10000, what='the comment listed')
-    d = _sg_evt(c, 'ABC', sig)
+    d = _sg_evt(c, 'RBR', sig)
     cm = d['events'][-1]
     c.ok(cm['k'] == 'comment' and re.fullmatch(r'[A-Za-z0-9_-]{1,24}', cm['cid']) and cm['text'] == 'Même chose sur la tablette.\nAprès la mise à jour.' and set(cm) == {'k', 'at', 'cid', 'text'}, cm,
          'an event `comment`: its cid, its text, exactly its keys')
@@ -12128,9 +12128,24 @@ def a461(c):
     c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='cancelled again')
     c.js("document.querySelector('#fNotes [data-act]')?.click()")
     c.until("!!document.querySelector('[data-cancel]') && !document.querySelector('[data-restore]')", timeout=15000, what='restored by the floating note')
-    c.eq([e['k'] for e in _sg_evt(c, 'ABC', sig)['events']], ['cancel', 'restore', 'comment', 'cancel', 'restore'], 'five events in the order of the gestures', what='five')
+    c.eq([e['k'] for e in _sg_evt(c, 'RBR', sig)['events']], ['cancel', 'restore', 'comment', 'cancel', 'restore'], 'five events in the order of the gestures', what='five')
     _sg_no_hscroll(c)
     c.check_errors()
+
+
+def _a462_nearly_full(sig):
+    """A file of events whose size in BYTES is 30 under 256 KiB, written as the data layer writes it (JSON, one blank of indentation, a line feed), made of characters of three bytes:
+    in UTF-16 units it is far under the limit, so a count in units lets the next event pass and the collection then ignores the whole file."""
+    def size(d):
+        return len((json.dumps(d, indent=1, ensure_ascii=False) + '\n').encode('utf-8'))
+    cm = lambda cid, text: {'k': 'comment', 'at': '2026-12-09T10:00:00Z', 'cid': cid, 'text': text}
+    evs = [cm(f'c{i}', '\u20ac' * 5000) for i in range(17)] + [cm('x1', 'x' * 5000)]
+    doc = {'schema': 'sog-signalement-evt/1', 'id': sig, 'events': evs + [cm('last', 'y')]}
+    k = 262144 - 30 - size(doc)
+    assert 0 <= k < 5000, k
+    doc['events'][-1]['text'] = 'y' * (1 + k)
+    assert size(doc) == 262144 - 30
+    return doc
 
 
 @case('A462', "What the pilot's writer refuses (SOG-0871, Sécurisation points 4 and 7): a file with 64 events gets no 65th (the screen says so, the file is untouched); a file the reader refuses is NEVER replaced (the screen says the actions are unreadable); a card DONE or a report REFUSED has no « Annuler »; without a trigram the button is off and the cause is said", 'A',
@@ -12140,31 +12155,39 @@ def a462(c):
     L = c.lang
     full = {'schema': 'sog-signalement-evt/1', 'id': 'SIG-a0000000b1', 'events': [{'k': 'cancel' if i % 2 == 0 else 'restore', 'at': f'2026-12-09T{10 + i // 60:02d}:{i % 60:02d}:00Z'} for i in range(64)]}
     bad = {'schema': 'sog-signalement-evt/1', 'id': 'SIG-a0000000b2', 'events': [{'k': 'delete', 'at': '2026-12-09T10:00:00Z'}]}
-    ids = ['SIG-a0000000b1', 'SIG-a0000000b2', 'SIG-a0000000b3', 'SIG-a0000000b4', 'SIG-a0000000b5']
+    ids = ['SIG-a0000000b1', 'SIG-a0000000b2', 'SIG-a0000000b3', 'SIG-a0000000b4', 'SIG-a0000000b5', 'SIG-a0000000b6']
     reports = {'SIG-a0000000b3': {'fiche': 'SOG-0409'}, 'SIG-a0000000b4': {'fiche': 'SOG-0447', 'refused': True}, 'SIG-a0000000b5': {'fiche': 'SOG-0368'}}
     mine = [{'id': s, 'kind': 'bug', 'title': f'Signalement {s[-2:]}', 'text': 'Texte.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'via': 'pilote'} for s in ids]
     dev = ['device/signaler.json', {'poste': False, 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}, 'mine': mine}, 'cache']
-    docs = [_SG_IDENT, dev, ['pilot/ABC/signalements/SIG-a0000000b1.evt.json', full, 'document'], ['pilot/ABC/signalements/SIG-a0000000b2.evt.json', bad, 'document']]
+    docs = [_SG_IDENT, dev, ['pilot/RBR/signalements/SIG-a0000000b1.evt.json', full, 'document'], ['pilot/RBR/signalements/SIG-a0000000b2.evt.json', bad, 'document'],
+            ['pilot/RBR/signalements/SIG-a0000000b6.evt.json', _a462_nearly_full('SIG-a0000000b6'), 'document']]
     c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap(reports))))
     c.js("window.__sgn = []")
 
     def sheet(sig):
         c.go(f'signaler?sig={sig}')
         c.until(f"document.querySelector('[data-sheet]')?.dataset.sheet === '{sig}' && !!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-cms]')", timeout=20000, what=f'the sheet {sig}')
-    c.open('signaler', docs=LEVEL3 + docs)
+    c.open('signaler', docs=LEVEL3 + docs, trigram='RBR')
     sheet('SIG-a0000000b1')
     c.tap('[data-cancel]')
     c.until("document.querySelector('#fNotes')?.innerText.length > 20", timeout=8000, what='the note')
     c.ok(_sgt('evtFull', L) in norm(c.js("document.querySelector('#fNotes').innerText")), c.js("document.querySelector('#fNotes').innerText"), 'the screen says the report has 64 events: nothing is written')
-    c.eq(_sg_evt(c, 'ABC', 'SIG-a0000000b1'), full, 'the file is untouched: 64 events, no 65th', what='untouched')
+    c.eq(_sg_evt(c, 'RBR', 'SIG-a0000000b1'), full, 'the file is untouched: 64 events, no 65th', what='untouched')
     c.eq(c.js("!document.querySelector('[data-cancel]').disabled"), True, 'the button is available again', what='button')
+    # a file just under 256 KiB in BYTES (characters of three bytes: far fewer UTF-16 units): the event that would pass it is refused and said, the file is untouched
+    sheet('SIG-a0000000b6')
+    before = _sg_evt(c, 'RBR', 'SIG-a0000000b6')
+    c.js("document.querySelector('#fNotes')?.querySelectorAll('[data-close],button').forEach(b => b.click())")
+    c.tap('[data-cancel]')
+    c.until("document.querySelector('#fNotes')?.innerText.includes(%s)" % json.dumps(_sgt('evtBig', L)[:30]), timeout=8000, what='the note: the size')
+    c.eq(_sg_evt(c, 'RBR', 'SIG-a0000000b6'), before, 'the file of 256 KiB in bytes is untouched', what='big untouched')
     # an unreadable file: not cancelled on screen, and NEVER replaced
     sheet('SIG-a0000000b2')
     c.eq(c.js("document.querySelector('.f-sg-sheet').hasAttribute('data-off')"), False, 'a file the reader refuses says nothing: not cancelled', what='not off')
     c.js("document.querySelector('#fNotes')?.querySelectorAll('[data-close],button').forEach(b => b.click())")
     c.tap('[data-cancel]')
     c.until("document.querySelector('#fNotes')?.innerText.includes(%s)" % json.dumps(_sgt('evtBad', L)[:20]), timeout=8000, what='the note: unreadable')
-    c.eq(_sg_evt(c, 'ABC', 'SIG-a0000000b2'), bad, 'the unreadable file is NEVER replaced', what='bad untouched')
+    c.eq(_sg_evt(c, 'RBR', 'SIG-a0000000b2'), bad, 'the unreadable file is NEVER replaced', what='bad untouched')
     # a card DONE or a report REFUSED: no « Annuler » ; a card in progress: offered
     sheet('SIG-a0000000b3')
     c.eq([c.count('[data-cancel]'), c.count('[data-restore]')], [0, 0], 'a card DONE (SOG-0409): no « Annuler »', what='done')
@@ -12175,15 +12198,31 @@ def a462(c):
     c.check_errors()
 
 
-@case('A466', "A pilot without a trigram cannot cancel or comment, and the screen says why (SOG-0871): the button « Annuler ce signalement » is off and the sentence « Posez d'abord votre trigramme dans Réglages › Identité… » stands under it; nothing is written", 'A',
-      tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
-      rule="SOG-0871: the event file lives under pilot/<trigram>/ ; without a trigram the gesture is not offered as if it worked (the prerequisite, said, with its way out)")
+@case('A466', "A trigram other than RBR gets no cancel, no restore and no comment by event, and no .evt.json is written (SOG-0871, decision of the ergonomist, 9 Dec 2026): the collection reads the folder RBR only; nothing is drawn that the pilot cannot make work, and nothing is said about it; what existed before (the comment card of the workstation, through the verb) is unchanged", 'A',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule="Sécurisation (the folder RBR is fixed in code) + the ergonomist: way (a), no switched-off button, no new word; a pilot's device of another trigram: no card of comments, no gesture; the workstation of another trigram keeps its comment card by the verb and gets no gesture")
 def a466(c):
-    L = c.lang
+    sig = 'SIG-a0000000b1'
     c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_sg_roadmap({}))))
-    c.open('signaler?sig=SIG-a0000000b1', docs=LEVEL3 + _sg_pilot_one('SIG-a0000000b1')[1:], trigram='')
-    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-cms]')", timeout=20000, what='the sheet without a trigram')
-    c.eq([c.js("document.querySelector('[data-cancel]').disabled"), norm(c.text('[data-needtri]'))], [True, _sgt('evtNoTri', L)], 'no trigram: the button is off and the cause is said (Réglages › Identité)', what='no tri')
+    evt = {'schema': 'sog-signalement-evt/1', 'id': sig, 'events': [{'k': 'cancel', 'at': '2026-12-09T10:00:00Z'}]}
+    # a pilot of another trigram: his own sent report, an event file in his folder that nobody reads
+    for tri in ('ABC', ''):
+        c.open(f'signaler?sig={sig}', docs=LEVEL3 + _sg_pilot_one(sig)[1:] + ([[f'pilot/{tri}/signalements/{sig}.evt.json', evt, 'document']] if tri else []), trigram=tri)
+        c.until("!!document.querySelector('[data-sheet-title]')", timeout=20000, what=f'the sheet of the pilot (trigram « {tri} »)')
+        c.eq([c.count('[data-cancel]'), c.count('[data-restore]'), c.count('[data-cms]'), c.count('[data-sheet] textarea'), c.count('[data-needtri]')], [0, 0, 0, 0, 0],
+             f'trigram « {tri} »: no button, no card of comments, no field, no sentence', what='pilot')
+        c.eq(c.js("document.querySelector('.f-sg-sheet').hasAttribute('data-off')"), False, 'the event file of his folder is not read: not cancelled', what='not read')
+        if tri:
+            c.shot(f'A466_{c.width}_{c.lang}.png')
+    c.eq(_sg_evt(c, 'ABC', sig), evt, 'nothing was written in his folder', what='untouched')
+    # the workstation of another trigram: the card of comments by the verb stays, the gesture is not drawn, the comments of the file are not read
+    items = _sg_reports53()
+    other = 'SIG-1000000001'
+    evt2 = {'schema': 'sog-signalement-evt/1', 'id': other, 'events': [{'k': 'comment', 'at': '2026-12-09T09:30:00Z', 'cid': 'tel1', 'text': 'Écrit depuis le téléphone.'}]}
+    _sg_open_list(c, items, {}, docs=[['pilot/ABC/signalements/SIG-1000000001.evt.json', evt2, 'document']], trigram='ABC')
+    c.go(f'signaler?sig={other}')
+    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-prio]') && !!document.querySelector('[data-cms]')", timeout=20000, what='the sheet of the workstation')
+    c.eq([c.count('[data-cancel]'), c.count('[data-restore]'), c.count('[data-cms]'), c.count('[data-cmlist] [data-file]')], [0, 0, 1, 0], 'the workstation of another trigram: the card of comments stays, no gesture, no comment of the file', what='poste')
     c.check_errors()
 
 
@@ -12215,6 +12254,7 @@ def _a463_variants():
     add(13, 'a date with an offset', lambda s: doc(s, [{'k': 'cancel', 'at': '2026-12-09T10:00:00+01:00'}]), 'plain')
     add(14, 'a cid that is not allowed', lambda s: doc(s, _A463_BASE + [cm('a b', 'x')]), 'plain')
     add(15, 'a markup comment is text', lambda s: doc(s, _A463_BASE + [cm('m1', '<img src=x onerror=window.__pwn=7>')]), 'cancelled', ['<img src=x onerror=window.__pwn=7>'])
+    add(17, 'a file under 256 KiB in characters but over it in BYTES (three-byte characters)', lambda s: doc(s, _A463_BASE + [cm(f'c{i}', '\u20ac' * 5000) for i in range(40)]), 'plain')
     add(16, 'a JSON 10 000 levels deep', lambda s: '[' * 10000 + ']' * 10000, 'plain')
     return v
 
@@ -12230,8 +12270,8 @@ def a463(c):
         mine = [{'id': s, 'kind': 'bug', 'title': f'Signalement {s[-2:]}', 'text': 'Texte.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'via': 'pilote'} for s, *_ in part]
         docs = [_SG_IDENT, ['device/signaler.json', {'poste': False, 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}, 'mine': mine}, 'cache']]
         for s, what, d, want, cms in part:
-            docs.append([f'pilot/ABC/signalements/{s}.evt.json', d, 'document'])
-        c.open('signaler', docs=LEVEL3 + docs)
+            docs.append([f'pilot/RBR/signalements/{s}.evt.json', d, 'document'])
+        c.open('signaler', docs=LEVEL3 + docs, trigram='RBR')
         c.until("!!document.querySelector('[data-mine]')", timeout=20000, what='the list')
         for s, what, d, want, cms in part:
             c.go(f'signaler?sig={s}')
@@ -12242,7 +12282,7 @@ def a463(c):
     c.check_errors()
 
 
-@case('A464', "The workstation can cancel a report born here and shows the comments of the file apart (SOG-0871, Sécurisation addendum): « Annuler ce signalement » is offered for a report WITHOUT a folder (or of this trigram), never for another pilot's; the event is written under pilot/<tri>/ by the same writer; the sheet says « Annulé » at once and the list shows the report under « Annulés » before the collection; a comment from the file is marked « depuis le dossier de ABC », the user's own comment is not", 'A',
+@case('A464', "The workstation can cancel a report born here and shows the comments of the file apart (SOG-0871, Sécurisation addendum): « Annuler ce signalement » is offered for a report WITHOUT a folder (or of this trigram), never for another pilot's; the event is written under pilot/<tri>/ by the same writer; the sheet says « Annulé » at once and the list shows the report under « Annulés » before the collection; a comment from the file is marked « depuis le dossier de RBR », the user's own comment is not", 'A',
       tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
       rule="Sécurisation addendum 9 Dec: a target is an entry without `from`, or `from: pilote` with the folder of this trigram; never another pilot; the comments that come from the file stay distinct from the user's own, even on an entry born at the workstation")
 def a464(c):
@@ -12251,18 +12291,18 @@ def a464(c):
     next(i for i in items if i['id'] == 'SIG-1000000003')['folder'] = 'XYZ'
     next(i for i in items if i['id'] == 'SIG-1000000001')['comments'] = [{'id': 'COM-00000000a1', 'at': '2026-12-09T09:00:00Z', 'text': 'Mon commentaire au poste.'}]
     evt = {'schema': 'sog-signalement-evt/1', 'id': 'SIG-1000000001', 'events': [{'k': 'comment', 'at': '2026-12-09T09:30:00Z', 'cid': 'tel1', 'text': 'Écrit depuis le téléphone.'}]}
-    _sg_open_list(c, items, {}, docs=[_SG_IDENT, ['pilot/ABC/signalements/SIG-1000000001.evt.json', evt, 'document']])
+    _sg_open_list(c, items, {}, docs=[_SG_IDENT, ['pilot/RBR/signalements/SIG-1000000001.evt.json', evt, 'document']], trigram='RBR')
     c.go('signaler?sig=SIG-1000000001')
     c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-prio]') && document.querySelectorAll('[data-cmlist] li').length === 2", timeout=20000, what='the sheet with both comments')
     cms = c.js("[...document.querySelectorAll('[data-cmlist] li')].map(l => [l.hasAttribute('data-file'), l.querySelector('.f-sg-who').textContent, l.querySelector('.f-sg-body').textContent])")
     c.eq([[x[0], x[2]] for x in cms], [[False, 'Mon commentaire au poste.'], [True, 'Écrit depuis le téléphone.']], 'the two comments in time order, the one of the file marked', what='comments')
-    c.ok(norm(cms[1][1]).endswith(_sgt('pilotsFrom', L, tri='ABC')) and not norm(cms[0][1]).endswith(_sgt('pilotsFrom', L, tri='ABC')), cms, "the comment from the file says where it comes from (the folder of ABC); the user's own does not")
+    c.ok(norm(cms[1][1]).endswith(_sgt('pilotsFrom', L, tri='RBR')) and not norm(cms[0][1]).endswith(_sgt('pilotsFrom', L, tri='RBR')), cms, "the comment from the file says where it comes from (the folder of ABC); the user's own does not")
     c.eq(c.count('[data-cancel]'), 1, 'a report born here: « Annuler » offered', what='cancel')
     c.eq(c.js("!!(document.querySelector('[data-prio]').compareDocumentPosition(document.querySelector('[data-cancel]')) & Node.DOCUMENT_POSITION_FOLLOWING)"), True, '« Annuler » comes after « Priorité » too', what='order')
     c.tap('[data-cancel]')
     c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='cancelled')
     c.page.wait_for_timeout(2500)
-    d = _sg_evt(c, 'ABC', 'SIG-1000000001')
+    d = _sg_evt(c, 'RBR', 'SIG-1000000001')
     c.eq([e['k'] for e in d['events']], ['comment', 'cancel'], 'the event is added after the one of the phone', what='events')
     c.eq(c.js("document.querySelector('.f-sg-state').textContent.trim()"), _sgt('stCancelled', L), '« Annulé » at once', what='pill')
     # another pilot's report: no button
@@ -12280,12 +12320,16 @@ def a464(c):
 _SI_EVT_JS = """async (url) => {
   const SI = await import(url), out = {}, id = 'SIG-0123456789';
   const at = '2026-12-09T10:00:00Z', doc = (events, x = {}) => ({ schema: 'sog-signalement-evt/1', id, events, ...x });
-  const w = (p, v, t = 'ABC') => { const k = SI.checkWrite(p, v, t); return k.ok ? 'ok' : k.why };
-  const P = `pilot/ABC/signalements/${id}.evt.json`, cm = (cid, text = 'Un texte.') => ({ k: 'comment', at, cid, text });
+  const w = (p, v, t = 'RBR') => { const k = SI.checkWrite(p, v, t); return k.ok ? 'ok' : k.why };
+  const P = `pilot/RBR/signalements/${id}.evt.json`, cm = (cid, text = 'Un texte.') => ({ k: 'comment', at, cid, text });
   out.good = w(P, doc([{ k: 'cancel', at }, { k: 'restore', at }, cm('c1')]));
   out.goodText = w(P, JSON.stringify(doc([{ k: 'cancel', at }])));
   out.empty = w(P, doc([]));
   out.sixtyFour = w(P, doc(Array.from({ length: 64 }, (_, i) => cm('c' + i))));
+  out.bytesBig = w(P, doc(Array.from({ length: 40 }, (_, i) => cm('b' + i, '\\u20ac'.repeat(5000)))));
+  out.bytesOk = w(P, doc(Array.from({ length: 14 }, (_, i) => cm('b' + i, '\\u20ac'.repeat(5000)))));
+  out.bytesStringBig = w(P, JSON.stringify(doc(Array.from({ length: 40 }, (_, i) => cm('b' + i, '\\u20ac'.repeat(5000))))));
+  out.otherFolder = w(`pilot/ABC/signalements/${id}.evt.json`, doc([{ k: 'cancel', at }]), 'ABC');
   out.sixtyFive = w(P, doc(Array.from({ length: 65 }, (_, i) => cm('c' + i))));
   out.bigFile = w(P, doc([cm('a', 'x'.repeat(5000)), ...Array.from({ length: 60 }, (_, i) => cm('b' + i, 'y'.repeat(5000)))]));
   out.unknownKind = w(P, doc([{ k: 'delete', at }]));
@@ -12306,10 +12350,10 @@ _SI_EVT_JS = """async (url) => {
   out.noText = w(P, doc([{ k: 'comment', at, cid: 'c1' }]));
   out.notJson = w(P, '{not json');
   out.otherTri = w(`pilot/XYZ/signalements/${id}.evt.json`, doc([{ k: 'cancel', at }]));
-  out.badName = w(`pilot/ABC/signalements/SIG-1.evt.json`, doc([{ k: 'cancel', at }]));
-  out.nested = w(`pilot/ABC/signalements/${id}/x.evt.json`, doc([{ k: 'cancel', at }]));
-  out.looseName = w(`pilot/ABC/signalements/${id}.evt.json.bak`, doc([{ k: 'cancel', at }]));
-  out.report = w(`pilot/ABC/signalements/${id}.json`, { schema: 'sog-signalement/1', id });
+  out.badName = w(`pilot/RBR/signalements/SIG-1.evt.json`, doc([{ k: 'cancel', at }]));
+  out.nested = w(`pilot/RBR/signalements/${id}/x.evt.json`, doc([{ k: 'cancel', at }]));
+  out.looseName = w(`pilot/RBR/signalements/${id}.evt.json.bak`, doc([{ k: 'cancel', at }]));
+  out.report = w(`pilot/RBR/signalements/${id}.json`, { schema: 'sog-signalement/1', id });
   return out }"""
 
 
@@ -12320,7 +12364,7 @@ def a465(c):
     c.open('fuel', docs=LEVEL3)
     url = c.js(_SI_JS)
     r = c.js(_SI_EVT_JS, url)
-    want = {'good': 'ok', 'goodText': 'ok', 'empty': 'ok', 'sixtyFour': 'ok', 'sixtyFive': 'events', 'bigFile': 'size', 'unknownKind': 'kind', 'otherId': 'shape', 'extraDocKey': 'shape',
+    want = {'good': 'ok', 'goodText': 'ok', 'empty': 'ok', 'sixtyFour': 'ok', 'sixtyFive': 'events', 'bytesBig': 'size', 'bytesOk': 'ok', 'bytesStringBig': 'size', 'otherFolder': 'tri', 'bigFile': 'size', 'unknownKind': 'kind', 'otherId': 'shape', 'extraDocKey': 'shape',
             'extraEvtKey': 'keys', 'badSchema': 'shape', 'notReal': 'at', 'offset': 'at', 'millis': 'at', 'badCid': 'cid', 'longCid': 'cid', 'dupCid': 'cid', 'control': 'text', 'blank': 'text',
             'tooLongText': 'text', 'exactText': 'ok', 'noText': 'keys', 'notJson': 'json', 'otherTri': 'path', 'badName': 'path', 'nested': 'path', 'looseName': 'path', 'report': 'ok'}
     c.eq(r, want, 'the writer of the frame accepts only a well-formed file of events, and each refusal says why', what='guards')

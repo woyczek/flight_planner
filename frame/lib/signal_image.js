@@ -180,9 +180,12 @@ export function checkDoc(doc, want = {}) {
 export const EVT_SCHEMA = 'sog-signalement-evt/1';
 export const EVT_LIMITS = {
   events: 64,
-  bytes: 256 * 1024,
+  bytes: 256 *
+    1024, // en OCTETS, ceux du fichier tel que la couche de données l'écrit (JSON à un blanc d'indentation + un retour à la ligne)
   text: 5000
 };
+export const EVT_TRI = 'RBR'; // le seul dossier que la collecte lit (Sécurisation, 9 déc. 2026) : un autre trigramme n'écrit pas ce fichier
+const utf8 = s => new TextEncoder().encode(s).length;
 const EVT_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
   EVT_CID = /^[A-Za-z0-9_-]{1,24}$/,
   EVT_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/,
@@ -197,7 +200,7 @@ export function checkEvents(doc, id) {
   });
   let size = 0;
   try {
-    size = JSON.stringify(doc).length;
+    size = utf8(`${JSON.stringify(doc, null, 1)}\n`);
   } catch {
     return bad('json');
   }
@@ -233,9 +236,13 @@ export function checkWrite(path, value, tri) {
   const rest = path.slice(base.length);
   let m = /^(SIG-[0-9a-f]{10})\.evt\.json$/.exec(rest);
   if (m) {
+    if (tri !== EVT_TRI) return {
+      ok: false,
+      why: 'tri'
+    };
     let doc = value;
     if (typeof value === 'string') {
-      if (value.length > EVT_LIMITS.bytes) return {
+      if (utf8(value) > EVT_LIMITS.bytes) return {
         ok: false,
         why: 'size'
       };
