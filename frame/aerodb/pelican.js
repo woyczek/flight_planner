@@ -97,8 +97,39 @@
     });
   }
 
+  const MAX_BYTES = 262144; // le fichier plus gros n'est pas lu
+  const kept = new WeakMap(); // lecteur → { pays → { rev, clean } } : le fichier nettoyé, tant que la révision lue est la même
+  /** La réponse de aerodb.pelicandromes(q) (SPEC et INTEGRATION d'aerodb) ; `ctx` : { read, sizeOf, valueOf, distNm } de l'instance d'aerodb. */
+  async function answer(ctx, q) {
+    const country = typeof ownKey(q, 'country') === 'string' ? ownKey(q, 'country') : ownKey(q, 'country') === undefined ? 'fr' : '';
+    if (!/^[a-z]{2}$/.test(country)) return {
+      ok: false,
+      reason: 'country'
+    };
+    const r = await ctx.read(`pelicandromes/${country}.json`, true);
+    if (!r) return {
+      ok: false,
+      reason: 'absent'
+    };
+    if (ctx.sizeOf(r) > MAX_BYTES) return {
+      ok: false,
+      reason: 'too-large'
+    };
+    const mine = kept.get(ctx.read) || kept.set(ctx.read, new Map()).get(ctx.read),
+      key = r.rev || '';
+    let hit = mine.get(country);
+    if (!hit || hit.rev !== key || !key) {
+      hit = {
+        rev: key,
+        clean: clean(ctx.valueOf(r), country)
+      };
+      mine.set(country, hit);
+    }
+    return hit.clean.ok ? select(hit.clean, ownKey(q, 'near'), ownKey(q, 'limit'), ctx.distNm) : hit.clean;
+  }
   window.AeroDBPelican = {
     clean,
-    select
+    select,
+    answer
   };
 })();

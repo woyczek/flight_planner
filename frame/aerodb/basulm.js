@@ -66,8 +66,30 @@
     });
   }
 
+  const MAX_BYTES = 262144; // 500 sites au plus en font moins de 100 ko ; au-delà, le fichier n'est pas lu
+  const kept = new WeakMap(); // lecteur → { rev, clean } : data/hydro/basulm.json nettoyé, tant que la révision lue est la même
+  /** La réponse de aerodb.hydrosurfaces() (INTEGRATION d'aerodb) ; `ctx` : { read, sizeOf, valueOf } de l'instance d'aerodb. */
+  async function answer(ctx) {
+    const r = await ctx.read('hydro/basulm.json', true);
+    if (!r) return {
+      ok: false,
+      reason: 'absent'
+    };
+    if (ctx.sizeOf(r) > MAX_BYTES) return {
+      ok: false,
+      reason: 'too-large'
+    };
+    const key = r.rev || '';
+    let hit = kept.get(ctx.read);
+    if (!hit || hit.rev !== key || !key) kept.set(ctx.read, hit = {
+      rev: key,
+      clean: clean(ctx.valueOf(r))
+    });
+    return hit.clean;
+  }
   window.AeroDBBasulm = {
     clean,
+    answer,
     STATUS: BASULM.STATUS
   };
 })();
