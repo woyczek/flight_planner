@@ -117,6 +117,8 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 1. **A VFR departure or arrival route is not a circuit.** The reader recognises it by its label (`DEP` / `ARR`) or by a path that does not come back to the runway; otherwise it is `doute`, never a hand.
 2. **Helicopter circuits on a FATO form a family of their own**, rendered with the kind of aircraft (the same verdict list, the aircraft kind next to the verdict).
 
+**A preferred hand (the user, 9 December 2026, afternoon).** `deux-mains` may carry a PREFERRED hand (`MG` or `MD`) when the chart marks it, including a cardinal side (« south-east ») that the reader turns into a hand by the QFU of the runway. If the translation is not sure, there is no preference (`null`), never a guess. The preference does not change the verdict: both circuits are still drawn.
+
 **Expected verdicts of the reference list** (given by the author, the user, 9 December 2026, afternoon; MG = left hand, MD = right hand). Their PDF stay with the author (the extract of the LFRN VAC stays out of the repository) and the cases of the repository stay invented:
 
 - LFPB: `absence` (no circuit published).
@@ -127,6 +129,13 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 - LFPN: runway 07L/R MD; runway 25R/L MG.
 - LFBD: MG everywhere.
 - LFLJ: no expected verdict, `doute` is accepted.
-- To come from the author: LFSB, LFLC, LFMI, LFMD, LFLE, LFMX.
+- LFSB: runway 33 MD; runway 15 both hands.
+- LFLC: runways 26, 26R and 01 MD; runways 19, 08 and 08L MG.
+- LFMI: both hands, preferred hand MD on runway 15 and MG on runway 33; helicopters: published circuit to follow.
+- LFMD: runway 17 MG; runway 35 MD; runway 04 MD; runway 22 MG.
+- LFLE: both hands, preferred hand MG on runway 14 and MD on runway 32.
+- LFMX: « compliqué »: both hands, preferred direction to the south-east.
+
+The list of the reference aerodromes is now complete (the author, 9 December 2026, afternoon).
 
 **Where the suite stands today** (bdd6cd9ba, `circuitReading: 1`): the reader returns, per runway and per hand, an attribute row from the fork of the final (`hand`: `MG` or `MD`, `status: check`); it returns no verdict, no evidence and no absence. The suite reads two rows of one runway as `deux-mains`, a runway without a row as unread (never as an absence), and serves nothing as `absence` until the reader returns it with the six conditions.
