@@ -17034,7 +17034,7 @@ def a482(c):
     c.check_errors()
 
 
-@case('A479', 'Settings › Access: « Enregistrer » never stays silent when the access it saved does not answer or only reads (SOG-0879): the access is saved all the same, and the card and a notification say it — a repository that does not answer, offline, a token whose role or scopes only read (« vous lirez, sans écrire »); nothing is said when it all works',
+@case('A479', 'Settings › Access: « Enregistrer » never stays silent when the access it saved does not answer or only reads (SOG-0879): the access is saved all the same, and the card and a notification say it — a repository that does not answer, offline, a token whose role or scopes only read; nothing is said when it all works',
       'A', designs=('standard',), screens=False, night=False, tags=('settings',),
       rule='SOG-0879 (the ergonomist; Sécurisation reads: tokens): saving still saves, but a non-answering access or a read-only token is SAID (words of the Test button and of the token texts), never a silent success; the check is one read of the branch and one read of the project, same token, same host')
 def a479(c):
@@ -17087,7 +17087,7 @@ def a479(c):
     down = save('down')
     c.ok(down['saved'], down, 'the repository does not answer: the access is saved all the same', what='down saved')
     want = norm(tx(access_file, 'saveNoAnswer', c.lang).replace('{m}', '').strip())[:24]
-    c.ok(want in down['msg'] and 'boom' in down['msg'], down, 'the card says it does not answer and gives the server\u2019s word', what='down said')
+    c.ok(want in down['msg'] and 'boom. ' in down['msg'], down, 'the card says it does not answer, gives the server\u2019s word', what='down said')
     c.ok(want in down['notes'], down, 'and so does a notification', what='down note')
     off = save('offline')
     c.ok(off['saved'], off, 'offline: saved all the same', what='offline saved')
@@ -17096,5 +17096,5 @@ def a479(c):
         got = save(m)
         c.ok(got['saved'], got, what + ': saved all the same', what=m + ' saved')
         c.ok(norm(tx(access_file, 'saveReadOnly', c.lang)) in got['msg'] and norm(tx(access_file, 'saveReadOnly', c.lang)) in got['notes'], got,
-             what + ': « vous lirez, sans écrire » in the card and in a notification', what=m + ' said')
+             what + ': the sentence « this token reads, it does not write » in the card and in a notification', what=m + ' said')
     c.check_errors()
