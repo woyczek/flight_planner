@@ -19,6 +19,7 @@ import zlib
 from pathlib import Path
 
 import proc_sia
+import safe_json
 import zip_guard
 from proc_pdf import safe_path
 
@@ -302,8 +303,8 @@ def _done(eaip, vac, sig):
         path = eaip.parent / DONE_NAME
         if not path.is_file() or path.is_symlink() or path.stat().st_size > DONE_MAX:
             return None
-        doc = json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))
-        if not isinstance(doc, dict) or set(doc) != {'package', 'eaip', 'vac'} or doc['package'] != sig:
+        doc, why = safe_json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))      # the common reader: a text nested too deep, NaN… are unreadable, never an exception
+        if why or not isinstance(doc, dict) or set(doc) != {'package', 'eaip', 'vac'} or doc['package'] != sig:
             return None
         lists = ((eaip, doc['eaip'], CHART_NAME), (vac, doc['vac'], VAC_NAME))
         if not all(isinstance(names, list) and len(names) <= MAX_AERODROMES * MAX_CHARTS and all(isinstance(x, str) and form.fullmatch(x) for x in names) for _f, names, form in lists):
