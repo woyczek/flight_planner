@@ -428,6 +428,8 @@ function segRectGap(a, b, r) {
     y: r.y1
   }].map(k => distSeg(k.x, k.y, a, b)));
 }
+/** La marge (px) entre le trait d'un point d'attente (3 px de large) et un cartouche de voie. */
+const HOLD_GAP_PX = 3;
 /** Un cartouche de demi-largeur w/2 et de demi-hauteur hh centré en p touche-t-il une bande (son liseré compris) ? */
 const onStrip = (strips, p, w, hh) => strips.some(st => segRectGap(st.a, st.b, {
   x0: p.x - w / 2,
@@ -590,6 +592,8 @@ export function groundLayout(toC, zReal, W, H) {
         if (s.it.kind === 'twy')
           for (let k = 1; k < s.pts.length; k++) twySegs.push([s.pts[k - 1], s.pts[k]]);
       let holdMarks = 0;
+      const
+        holdBars = []; // SOG-0857 : le trait de chaque point d'attente dessiné (segment, ou petit carré) — un cartouche de voie ne le recouvre jamais
       for (const s of shown)
         if (s.it.kind ===
           'hold'
@@ -597,6 +601,13 @@ export function groundLayout(toC, zReal, W, H) {
           const p = s.pts[0],
             bar = holdBar(p, twySegs);
           c.globalAlpha = grpOf(s.it) === hl ? 1 : .95;
+          holdBars.push(bar || [{
+            x: p.x - 3,
+            y: p.y - 3
+          }, {
+            x: p.x + 3,
+            y: p.y + 3
+          }]);
           if (bar) stroke(c, bar, 3, '#d6173f');
           else {
             c.fillStyle = '#d6173f';
@@ -639,9 +650,15 @@ export function groundLayout(toC, zReal, W, H) {
       const drawn = new Map(),
         signs = [],
         placedHolds = [],
-        put = (key, ids, spots, w, hh = 7) => {
-          // SOG-0857 : un cartouche ne se pose jamais sur une bande de piste ; il saute seulement faute de place, comme avant
+        put = (key, ids, spots, w, hh = 7, avoid = []) => {
+          // SOG-0857 : un cartouche ne se pose jamais sur une bande de piste ni sur le trait d'un point d'attente (l'information de sécurité du sol passe avant le nom de la voie) ; il saute seulement faute de place, comme avant
           if (strips.length) spots = spots.filter(p => !onStrip(strips, p, w, hh));
+          if (avoid.length) spots = spots.filter(p => !avoid.some(b => segRectGap(b[0], b[1], {
+            x0: p.x - w / 2,
+            y0: p.y - hh,
+            x1: p.x + w / 2,
+            y1: p.y + hh
+          }) < HOLD_GAP_PX));
           if (!spots.length) {
             for (const id of ids) drawn.set(id, false);
             return null;
@@ -791,9 +808,10 @@ export function groundLayout(toC, zReal, W, H) {
           const at3 = [.5, .25, .75].map(f => best.pts[Math.min(best.pts.length - 1, Math.floor((best.pts.length - 1) * f))]);
           if (placed.some(q => q.name === name && at3.some(a => Math.hypot(q.x - a.x, q.y - a.y) < 140))) continue;
           // les places du nom : les sommets d'abord (comme avant), puis, quand une bande de piste en prend, d'autres places le long du tronçon (B2, qui traverse la piste, garde son nom de part et d'autre de la bande)
-          const got = put(`gnd:${grpOf(list[0].it)}`, list.map(s => s.it.id), strips.length ? [...at3, ...alongAt(best.pts, [.5, .25, .75, .38, .62, .12, .88,
+          const got = put(`gnd:${grpOf(list[0].it)}`, list.map(s => s.it.id), strips.length || holdBars.length ? [...at3, ...alongAt(best.pts, [.5, .25, .75,
+            .38, .62, .12, .88,
             .06, .94
-          ])] : at3, w, 8);
+          ])] : at3, w, 8, holdBars);
           if (got) {
             writeBox(got, name, w);
             placed.push({
@@ -881,6 +899,7 @@ export function groundLayout(toC, zReal, W, H) {
       }
       c.restore();
       g.drawn = drawn;
+      g.holdBars = holdBars; // les traits de points d'attente de ce dessin ([a, b] en px de la vue) : les cas les mesurent
       g.strips = strips; // les bandes de piste de ce dessin ({ a, b, wpx } en px de la vue) : les cas les mesurent
       g.signs = signs;
       g.holdMarks = holdMarks; // les traits rouges dessinés (un par point d'attente montré, nommé ou non)

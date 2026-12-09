@@ -14565,12 +14565,15 @@ _RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canv
   if (nm) for (let y = Math.floor(nm.r.y0); y <= nm.r.y1; y++) for (let x = Math.floor(nm.r.x0); x <= nm.r.x1; x++) {
     const d = Math.abs((x - st.a.x) * (st.b.y - st.a.y) - (y - st.a.y) * (st.b.x - st.a.x)) / Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y);
     if (d < st.wpx / 2 - 1) { onb++; const p = px(x, y); if (p.a > 200 && p.b > p.g + 40 && p.r > p.g + 40) namePurple++ } }
+  // the hold bars (red, drawn first): each must still show its red along its length — a taxiway name never covers one (the safety information comes before the name)
+  const red = p => p.a > 200 && p.r > p.g + 70 && p.r > p.b + 40, bars = g.holdBars || [];
+  const seen = bars.filter(b => { let n = 0; for (let i = 0; i <= 8; i++) { const t = i / 8; if (red(px(b[0].x + (b[1].x - b[0].x) * t, b[0].y + (b[1].y - b[0].y) * t))) n++ } return n >= 7 }).length;
   // the labels of the taxiways keep their place off the band: rectangle against the band's axis
   const dx = st.b.x - st.a.x, dy = st.b.y - st.a.y, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
   const onBand = (g.signs || []).filter(s => s.kind === 'twy').filter(s => { const d = Math.abs((s.x - st.a.x) * nx + (s.y - st.a.y) * ny), ext = Math.abs(nx) * s.w / 2 + Math.abs(ny) * s.h / 2;
     const t = ((s.x - st.a.x) * dx + (s.y - st.a.y) * dy) / (l * l); return t > -.05 && t < 1.05 && d < st.wpx / 2 + ext }).map(s => s.id);
   const r = [...g.cache.values()].find(x => x.items), named = r.items.filter(i => i.kind === 'twy' && i.name).map(i => [i.name, g.drawn.get(i.id) === true]);
-  return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, nameOnBand: onb, namePurple, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
+  return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, holds: bars.length, holdsSeen: seen, nameOnBand: onb, namePurple, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
 
 
 @case('D390', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
@@ -14597,6 +14600,8 @@ def d390(c):
     c.ok(r['purple'] > 0, f'{r["purple"]}', 'the route of the flight is drawn ABOVE the band (purple pixels inside it)')
     c.ok(r['nameOnBand'] > 0, f'{r}', 'the name of the aerodrome overlaps the band here (the case means something)')
     c.ok(r['namePurple'] > 0, f'{r}', 'the name of the aerodrome is drawn ABOVE the band (its purple shows on it)')
+    c.eq(r['holds'], 6, 'the six hold bars of the ground file are drawn', what=f'{r}')
+    c.eq(r['holdsSeen'], 6, 'all six hold bars are visible: no taxiway name covers one (it slides along its stretch, or drops)', what=f'{r}')
     c.eq(r['onBand'], [], 'no taxiway name sits on the band', what=f'{r}')
     c.eq(r['missing'], [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here)', what=f'{r}')
     c.shot(f'D390_runway_{c.width}_{c.tone}.png')
