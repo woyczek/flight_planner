@@ -427,33 +427,37 @@
     };
   }
 
-  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
+  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why, check }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
    *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee`
-   *  (une piste demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la base ne connaît pas : le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur), `plusieurs-candidats`
-   *  (`ambiguous-turn-association`), `detecteur-en-echec` (`failed`), `page-illisible` (`page-bound`, ou moins de pages lues que de pages) ; les deux autres motifs de la liste de l'utilisateur (page-image,
-   *  texte-et-dessin-en-conflit) demandent un verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture
-   *  touche toutes les pistes. `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes de la base du terrain (les seuils : étage 2), dans l'ordre demandé ; avec cette liste, une piste lue sur la VAC
-   *  et absente de la base est `unread` / `piste-non-trouvee` (jamais servie) ; sans liste, les pistes que le lecteur a lues. */
-  const WHY = ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'];
+   *  (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
+   *  `detecteur-en-echec` (`failed`), `page-illisible` (`page-bound`, ou moins de pages lues que de pages) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un
+   *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes. `proof` : null.
+   *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) :
+   *  lue ET dans la base : servie ; dans la base, PAS lue : `unread` ; lue, PAS dans la base, ET la base tient la liste officielle du terrain (`known.official`) : `unread` / `piste-non-trouvee` ; lue, PAS dans la base, SANS liste
+   *  officielle : SERVIE avec sa main, `check: 'non-recoupee'`. `check` (liste fermée CHECK) : `recoupee` (la base a pu dire) ou `non-recoupee` (elle n'a rien dit de cette piste : l'écran ne doit pas y voir un recoupement fait).
+   *  `asked` : les pistes que l'appelant veut voir ; `known` : { ids, official } de la base du terrain (les seuils : étage 2). */
+  const WHY = ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'],
+    CHECK = ['recoupee', 'non-recoupee'];
 
-  function circuitVerdicts(read, runways) {
+  function circuitVerdicts(read, asked, known = {}) {
     const why = [...(read.read < read.pages || read.unread.includes('page-bound') ? ['page-illisible'] : []), ...(read.unread.includes(
           'failed') ? ['detecteur-en-echec'] : []),
         ...(read.unread.includes('ambiguous-turn-association') ? ['plusieurs-candidats'] : [])
       ],
-      doubt = why.length > 0,
-      asked = Array.isArray(runways) ? runways.filter(r => typeof r === 'string' && RUNWAY.test(r)) : [],
-      names = [...new Set([...asked, ...read.rows.map(r => r.runway)])];
+      ok = list => (Array.isArray(list) ? list : []).filter(r => typeof r === 'string' && RUNWAY.test(r)),
+      inBase = new Set(ok(known.ids)),
+      names = [...new Set([...ok(asked), ...inBase, ...read.rows.map(r => r.runway)])];
     return names.map(runway => {
-      const hands = asked.length && !asked.includes(runway) ? [] : CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway ===
-          runway && r.hand === h)),
-        reasons = doubt ? why : !hands.length ? ['piste-non-trouvee'] : [];
+      const hands = CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h)),
+        crossed = inBase.has(runway),
+        reasons = why.length ? why : !hands.length || !crossed && known.official === true ? ['piste-non-trouvee'] : [];
       return {
         runway,
         verdict: reasons.length ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
         hands: reasons.length ? [] : hands,
         proof: null,
-        why: reasons
+        why: reasons,
+        check: crossed || known.official === true ? 'recoupee' : 'non-recoupee'
       };
     });
   }
@@ -487,11 +491,18 @@
         };
       }
       const a = acceptCircuits(res, icao);
-      if (a.state === 'ok') return {
-        ...a,
-        runways: circuitVerdicts(a, Array.isArray(o.runways) ? o.runways : typeof base === 'function' ? (await Promise.resolve().then(
-          () => base(icao)).catch(() => [])).map(r => r?.id).filter(Boolean) : [])
-      };
+      if (a.state === 'ok') {
+        // la base du terrain (les pistes et leur origine : `approx: false` = liste officielle du terrain, AD 2.12 ou CIFP) ; illisible ou vide : rien n'est recoupé, et `check` le dit
+        const rows = typeof base === 'function' ? await Promise.resolve().then(() => base(icao)).catch(() => []) : [],
+          list = (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.id === 'string');
+        return {
+          ...a,
+          runways: circuitVerdicts(a, o.runways, {
+            ids: list.map(r => r.id),
+            official: list.some(r => r.approx === false)
+          })
+        };
+      }
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
@@ -529,6 +540,7 @@
     circuits,
     VERDICTS,
     WHY,
+    CHECK,
     vacOf
   };
 })();
