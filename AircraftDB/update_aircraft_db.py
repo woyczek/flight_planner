@@ -285,10 +285,83 @@ def save_js_db(path, obj):
     replace_retry(tmp, path)
 
 
+# ---- corrections manuelles (data/references/aircraft_overrides.json) : un fichier NON FIABLE ----
+# Le dépôt des données est écrit par n'importe quel pilote : ce fichier arrive tel quel dans le build, et le patch d'un enregistrement est recopié dans la base.
+# Il est donc lu en un passage borné (safe_json), ne garde que des objets, au plus 200 alias et 200 types, et pour chaque type QUATRE champs seulement, avec
+# les règles de frame/aerodb/overrides.js (module de l'écran) : le cas K1604 compare les deux lectures du même fichier.
+OVERRIDES_MAX_BYTES = 262144
+OVERRIDES_MAX = 200
+OVERRIDES_SCAN = 250  # entrées examinées par sorte (le reste est écarté) : la même borne que le module de l'écran
+OVERRIDE_NAME = (2, 24)
+OVERRIDE_CODE = (2, 8)
+OVERRIDE_MODEL_MAX = 80
+OVERRIDE_WTC = ("L", "M", "H", "J")
+OVERRIDE_WINGS = ("low", "mid", "high", "rotor", "none")
+OVERRIDE_BAD_TEXT = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f<>\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufff9-\ufffb\ufeff]")
+OVERRIDE_CLASS = re.compile(r"^[A-Z0-9]{3}$")
+
+
+def _override_fields(raw):
+    """Les quatre champs que l'écran peut corriger, chacun selon sa règle ; un champ hors règle ou inconnu est écarté (jamais gardé tel quel)."""
+    out = {}
+    if not isinstance(raw, dict):
+        return out
+    model = raw.get("model")
+    if isinstance(model, str) and not OVERRIDE_BAD_TEXT.search(model):
+        model = " ".join(model.split())
+        if 0 < len(model) <= OVERRIDE_MODEL_MAX:
+            out["model"] = model
+    description = raw.get("description")
+    if isinstance(description, str) and OVERRIDE_CLASS.match(description.strip().upper()):
+        out["description"] = description.strip().upper()
+    wtc = raw.get("wtc")
+    if isinstance(wtc, str) and wtc.strip().upper() in OVERRIDE_WTC:
+        out["wtc"] = wtc.strip().upper()
+    wing = raw.get("wing_position")
+    if isinstance(wing, str) and wing.strip().lower() in OVERRIDE_WINGS:
+        out["wing_position"] = wing.strip().lower()
+    return out
+
+
+def clean_overrides(doc):
+    """Le fichier des corrections, nettoyé : {"__aliases": {NOM: CODE}, "__records": {CODE: {champs}}} ; tout ce qui sort des bornes est écarté, jamais une exception."""
+    aliases, records = {}, {}
+    if not isinstance(doc, dict):
+        return {"__aliases": aliases, "__records": records}
+    raw_aliases, raw_records = doc.get("__aliases"), doc.get("__records")
+    for key, value in list(raw_aliases.items())[:OVERRIDES_SCAN] if isinstance(raw_aliases, dict) else []:
+        name, code = normalize_key(key), normalize_key(value) if isinstance(value, str) else ""
+        if (len(aliases) < OVERRIDES_MAX and OVERRIDE_NAME[0] <= len(name) <= OVERRIDE_NAME[1]
+                and OVERRIDE_CODE[0] <= len(code) <= OVERRIDE_CODE[1] and name != code and name not in aliases):
+            aliases[name] = code
+    for key, value in list(raw_records.items())[:OVERRIDES_SCAN] if isinstance(raw_records, dict) else []:
+        code = normalize_key(key)
+        fields = _override_fields(value)
+        if len(records) < OVERRIDES_MAX and OVERRIDE_CODE[0] <= len(code) <= OVERRIDE_CODE[1] and fields and code not in records:
+            records[code] = fields
+    return {"__aliases": aliases, "__records": records}
+
+
 def load_overrides(path):
-    if not path or not Path(path).exists():
-        return {"__aliases": {}, "__records": {}}
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    """Les corrections manuelles : lues en un passage borné (256 ko, objets, bornes, quatre champs) ; un fichier absent, trop gros ou illisible n'en donne aucune
+    (le journal le dit) : le build ne s'arrête pas et n'applique rien de ce qu'il n'a pas pu juger."""
+    empty = {"__aliases": {}, "__records": {}}
+    if not path:
+        return empty
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("safe_json_overrides", Path(__file__).resolve().parent.parent / "tools" / "safe_json.py")
+        safe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(safe)
+    except Exception as exc:  # noqa: BLE001  (la lecture bornée manque : rien n'est lu plutôt qu'un fichier lu sans garde)
+        print(f"[overrides] lecture bornée introuvable ({exc.__class__.__name__}) : corrections ignorées")
+        return empty
+    doc, why = safe.read(str(path), OVERRIDES_MAX_BYTES)
+    if why:
+        if why != "missing":
+            print(f"[overrides] {Path(path).name} ignoré ({why})")
+        return empty
+    return clean_overrides(doc)
 
 
 def designators_from_csv(csv_paths):
