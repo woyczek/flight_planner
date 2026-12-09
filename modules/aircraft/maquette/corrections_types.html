@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appareils : corrections manuelles de la base des types (maquette SOG-0882)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --ok: #1a7f37;
+  --ok-bg: #e6f6ea;
+  --ok-line: #9bd3a8;
+  --warn: #7d4e00;
+  --warn-bg: #fff4d1;
+  --warn-line: #d4a72c;
+  --bad: #b42318;
+  --bad-bg: #ffebe9;
+  --bad-line: #f0b4ae;
+  --accent: #0b5cad;
+  --accent-bg: #eaf2fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --ink: #e6e9ed;
+    --muted: #9aa5b1;
+    --line: #333b44;
+    --soft: #1c2229;
+    --ok: #5fcf80;
+    --ok-bg: #12301c;
+    --ok-line: #276b3a;
+    --warn: #f2c14e;
+    --warn-bg: #3a2e0c;
+    --warn-line: #8a6a12;
+    --bad: #ff8a80;
+    --bad-bg: #3b1714;
+    --bad-line: #7a2a24;
+    --accent: #6cb2ff;
+    --accent-bg: #112a45;
+  }
+}
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 56px }
+h1 { font-size: 22px; line-height: 1.2; margin: 14px 0 4px }
+h2 { font-size: 17px; margin: 0 0 4px }
+p { margin: 4px 0 }
+code { font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere }
+.muted { color: var(--muted) }
+.crumb { font-size: 14px; color: var(--muted); padding-top: 12px }
+.states { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; padding: 8px; background: var(--soft); border: 1px dashed var(--line) }
+.states button { font: inherit; font-size: 13px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
+.states button[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent) }
+.states .lbl { font-size: 13px; color: var(--muted); align-self: center }
+.card { border: 1px solid var(--line); background: var(--bg); margin: 12px 0; padding: 12px }
+.card h2 + p { margin-bottom: 8px }
+.banner { border: 1px solid; padding: 10px 12px; margin: 10px 0; display: flex; gap: 10px; align-items: flex-start }
+.banner.ok { background: var(--ok-bg); border-color: var(--ok-line) }
+.banner.warn { background: var(--warn-bg); border-color: var(--warn-line) }
+.banner.bad { background: var(--bad-bg); border-color: var(--bad-line) }
+.banner.info { background: var(--accent-bg); border-color: var(--accent) }
+.banner .x { margin-left: auto; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); min-height: 48px }
+.row:first-of-type { border-top: 0 }
+.row .main { flex: 1; min-width: 0 }
+.row .t { font-weight: 600; overflow-wrap: anywhere }
+.row .s { font-size: 14px; color: var(--muted); overflow-wrap: anywhere }
+.arrow { color: var(--muted); padding: 0 4px }
+.tag { display: inline-block; font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); background: var(--soft); margin-right: 4px }
+.tag.chg { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn) }
+.btn { font: inherit; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff }
+.btn.small { min-height: 44px; padding: 6px 12px; font-size: 14px }
+.btn[disabled] { opacity: .5; cursor: not-allowed }
+.why { font-size: 13px; color: var(--muted); margin-top: 4px }
+.field { margin: 10px 0 }
+.field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px }
+.field input, .field select { font: inherit; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
+.field.bad input { border-color: var(--bad); background: var(--bad-bg) }
+.field .base { font-size: 13px; color: var(--muted); margin-top: 2px }
+.field .err { font-size: 13px; color: var(--bad); margin-top: 2px }
+.field .live { font-size: 13px; color: var(--ok); margin-top: 2px }
+.grid2 { display: grid; grid-template-columns: 1fr; gap: 0 14px }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.sheet { border: 2px solid var(--accent); background: var(--bg); padding: 12px; margin: 12px 0 }
+.hint { font-size: 14px; color: var(--muted) }
+.add { display: grid; grid-template-columns: 1fr; gap: 6px }
+.layout { display: flex; flex-direction: column }
+.layout > #side { order: -1 }      /* à 390 : la fiche d'édition passe AVANT les listes (jamais au pied d'une page longue) */
+@media (min-width: 900px) {
+  .layout > #side { order: 0 }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start }
+  .grid2 { grid-template-columns: 1fr 1fr }
+  .add { grid-template-columns: 1fr auto 1fr auto; align-items: end }
+  .sheet { position: sticky; top: 12px; margin-top: 12px }
+}
+.hide { display: none !important }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">Paramètres › Maintenance › Appareils</div>
+  <h1>Corrections des types d’aéronefs</h1>
+  <p class="muted">Ce que la base des types (OACI Doc 8643) ne sait pas, ou sait mal. Écrit dans le dépôt des données, lu par tous les pilotes.</p>
+
+  <div class="states" id="states">
+    <span class="lbl">État de la maquette :</span>
+    <button data-s="liste" aria-pressed="true">Liste</button>
+    <button data-s="alias">Ajouter un alias</button>
+    <button data-s="type">Corriger un type</button>
+    <button data-s="refus">Valeur refusée</button>
+    <button data-s="enregistre">Enregistré</button>
+    <button data-s="conflit">Fichier changé</button>
+    <button data-s="lecture">Lecture seule</button>
+  </div>
+
+  <div id="banners"></div>
+
+  <div class="layout">
+    <div>
+      <div class="card" id="aliases">
+        <h2>Noms d’usage (alias)</h2>
+        <p class="hint">Un nom que les missions ou les fiches emploient, rattaché au code OACI du type. Jamais un code OACI réel : « C172 » ne peut pas être détourné.</p>
+        <div class="add" id="addrow">
+          <div class="field" style="margin:0"><label for="al-name">Nom d’usage</label><input id="al-name" value="" placeholder="ex. TOUCAN"></div>
+          <span class="arrow" style="align-self:center">→</span>
+          <div class="field" style="margin:0"><label for="al-code">Code OACI du type</label><input id="al-code" value="" placeholder="ex. C172"><div class="live" id="al-live"></div></div>
+          <button class="btn pri" id="al-add">Ajouter</button>
+        </div>
+        <div id="alrows" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" id="records">
+        <h2>Types corrigés</h2>
+        <p class="hint">Une correction remplace la valeur de la base pour ce type, champ par champ. Les autres champs restent ceux de la base.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div class="field" style="margin:0;flex:1;min-width:200px"><label for="rec-find">Corriger un type</label><input id="rec-find" placeholder="Code OACI ou nom, ex. DR40"></div>
+          <button class="btn" id="rec-open" style="align-self:end">Corriger</button>
+        </div>
+        <div id="recrows"></div>
+      </div>
+
+      <div class="card">
+        <h2>Prise en compte</h2>
+        <p>Les corrections sont appliquées par-dessus la base à sa <b>prochaine mise à jour</b>, sur un poste avec lanceur. Elles ne changent pas la base déjà publiée.</p>
+        <div class="actions"><button class="btn" id="rebuild">Mettre à jour la base appareils maintenant</button></div>
+        <p class="why" id="rebuild-why"></p>
+      </div>
+    </div>
+
+    <div id="side"></div>
+  </div>
+
+  <p class="hint" style="margin-top:24px">Maquette : données inventées. Aucune de ces valeurs n’existe dans la base.</p>
+</div>
+
+<script>
+const D = {
+  aliases: [['TOUCAN', 'C172', 'ajouté le 3 déc. par ABC'], ['MOUETTE', 'DR40', 'ajouté le 28 nov. par DEF']],
+  records: [
+    { code: 'DR40', title: 'Robin DR400 Remorqueur', changed: ['Nom', 'Voilure'], by: 'DEF, 28 nov.' },
+    { code: 'ZZ01', title: 'Planeur Exemple', changed: ['Classe OACI'], by: 'ABC, 2 déc.' }
+  ]
+};
+let state = 'liste';
+const $ = id => document.getElementById(id);
+const E = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function banners() {
+  const ro = state === 'lecture';
+  let h = '';
+  if (state === 'enregistre') h = '<div class="banner ok"><span>Enregistré dans le dépôt des données (fichier du 9 déc., 14 h 02). Appliqué à la prochaine mise à jour de la base.</span><span class="x" title="Fermer">×</span></div>';
+  if (state === 'conflit') h = '<div class="banner warn"><span><b>Le fichier a changé depuis votre lecture</b> (DEF, il y a 2 min : 1 alias ajouté). Rien n’a été écrit. <button class="btn small" style="margin-left:6px">Relire et reprendre</button></span></div>';
+  if (ro) h = '<div class="banner info"><span><b>Lecture seule.</b> Les corrections s’écrivent depuis un poste dont l’accès au dépôt des données permet l’écriture (réglé dans Paramètres › Données).</span></div>';
+  $('banners').innerHTML = h;
+}
+
+function aliasRows() {
+  const ro = state === 'lecture';
+  $('alrows').innerHTML = D.aliases.map(a => `<div class="row"><div class="main"><div class="t">${E(a[0])} <span class="arrow">→</span> ${E(a[1])}</div><div class="s">${E(a[2])}</div></div><button class="btn small" ${ro ? 'disabled' : ''}>Retirer</button></div>`).join('')
+    + (state === 'enregistre' ? '<div class="row"><div class="main"><div class="t">PELICAN-X <span class="arrow">→</span> ZZ01</div><div class="s">ajouté à l’instant par vous</div></div><button class="btn small">Retirer</button></div>' : '');
+  $('al-add').disabled = ro; $('al-name').disabled = ro; $('al-code').disabled = ro; $('rec-find').disabled = ro; $('rec-open').disabled = ro; $('rebuild').disabled = ro;
+  $('al-name').value = state === 'alias' ? 'PELICAN-X' : '';
+  $('al-code').value = state === 'alias' ? 'ZZ01' : '';
+  $('al-live').textContent = state === 'alias' ? 'Dans la base : Planeur Exemple (ZZ01)' : '';
+  $('rebuild-why').textContent = ro ? 'Grisé : lecture seule.' : 'Disponible sur ce poste (lanceur détecté). Sur un téléphone, le bouton est absent et la phrase dit pourquoi.';
+}
+
+function recRows() {
+  const ro = state === 'lecture';
+  $('recrows').innerHTML = D.records.map(r => `<div class="row"><div class="main"><div class="t">${E(r.code)} · ${E(r.title)}</div><div class="s">${r.changed.map(c => `<span class="tag chg">${E(c)}</span>`).join('')} ${E(r.by)}</div></div><button class="btn small" ${ro ? 'disabled' : ''}>Modifier</button></div>`).join('');
+}
+
+function side() {
+  if (state !== 'type' && state !== 'refus') { $('side').innerHTML = ''; return; }
+  const bad = state === 'refus';
+  $('side').innerHTML = `<div class="sheet"><h2>DR40 · Robin DR400 Remorqueur</h2>
+    <p class="hint">Vide = la valeur de la base. Seuls les champs remplis sont écrits.</p>
+    <div class="field"><label for="f-model">Nom</label><input id="f-model" value="Robin DR400 Remorqueur"><div class="base">Base : Robin DR 400</div></div>
+    <div class="grid2">
+      <div class="field"><label for="f-desc">Classe OACI</label><input id="f-desc" value="" placeholder="L1P"><div class="base">Base : L1P</div></div>
+      <div class="field ${bad ? 'bad' : ''}"><label for="f-wtc">Turbulence de sillage</label><input id="f-wtc" value="${bad ? 'X' : ''}" placeholder="L"><div class="base">Base : L</div>${bad ? '<div class="err">Refusé : L, M, H ou J seulement.</div>' : ''}</div>
+    </div>
+    <div class="field"><label for="f-wing">Voilure</label><select id="f-wing"><option>Basse (base : basse)</option><option selected>Haute</option><option>Rotor</option></select></div>
+    ${bad ? '<div class="banner bad"><span>1 valeur refusée. Rien n’est écrit tant qu’elle n’est pas corrigée.</span></div>' : ''}
+    <div class="actions"><button class="btn pri" ${bad ? 'disabled' : ''}>Enregistrer</button><button class="btn">Annuler</button><button class="btn">Retirer la correction</button></div>
+    ${bad ? '<p class="why">Enregistrer grisé : une valeur est refusée (ci-dessus).</p>' : ''}
+  </div>`;
+}
+
+function render() {
+  document.querySelectorAll('#states button[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
+  banners(); aliasRows(); recRows(); side();
+  if (location.hash.slice(1) !== state) history.replaceState(null, '', '#' + state);
+}
+$('states').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { state = b.dataset.s; render(); } });
+$('banners').addEventListener('click', e => { if (e.target.classList.contains('x')) $('banners').innerHTML = ''; });
+state = ['liste', 'alias', 'type', 'refus', 'enregistre', 'conflit', 'lecture'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'liste';
+render();
+</script>
+</body>
+</html>
