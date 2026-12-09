@@ -383,16 +383,16 @@
     cmRead: ['Lu à la prochaine collecte.', 'Read at the next collection.', 'Wird bei der nächsten Erfassung gelesen.',
       'Se leerá en la próxima recogida.'
     ],
-    evtNoTri: [
-      'Posez d’abord votre trigramme dans Réglages › Identité : sans lui, ce signalement ne peut ni être annulé ni commenté ici.',
-      'Set your trigram first in Settings › Identity: without it this report can be neither cancelled nor commented here.',
-      'Legen Sie zuerst Ihr Kürzel unter Einstellungen › Identität fest: Ohne es kann diese Meldung hier weder storniert noch kommentiert werden.',
-      'Fije primero su trigrama en Ajustes › Identidad: sin él este informe no se puede anular ni comentar aquí.'
-    ],
     evtFull: ['Ce signalement a atteint 64 gestes et commentaires : rien ne peut s’y ajouter. Rien n’a été écrit.',
       'This report has reached 64 actions and comments: nothing can be added. Nothing was written.',
       'Diese Meldung hat 64 Aktionen und Kommentare erreicht: Es kann nichts hinzugefügt werden. Nichts wurde geschrieben.',
       'Este informe ha alcanzado 64 acciones y comentarios: no se puede añadir nada. No se escribió nada.'
+    ],
+    evtBig: [
+      'Ce signalement a atteint la taille maximale de ses gestes et commentaires : rien ne peut s’y ajouter. Rien n’a été écrit.',
+      'This report has reached the maximum size of its actions and comments: nothing can be added. Nothing was written.',
+      'Diese Meldung hat die maximale Größe ihrer Aktionen und Kommentare erreicht: Es kann nichts hinzugefügt werden. Nichts wurde geschrieben.',
+      'Este informe ha alcanzado el tamaño máximo de sus acciones y comentarios: no se puede añadir nada. No se escribió nada.'
     ],
     evtLost: ['Votre dernier geste n’a pas été gardé : un autre appareil a écrit en même temps. Recommencez.',
       'Your last action was not kept: another device wrote at the same time. Try again.',
@@ -549,10 +549,15 @@
   const EVT_SCHEMA = 'sog-signalement-evt/1',
     EVT_KINDS = ['cancel', 'restore', 'comment'],
     EVT_MAX = 64,
-    EVT_FILE_MAX = 256 * 1024,
+    EVT_FILE_MAX = 256 * 1024, // en OCTETS (ce que la collecte mesure sur le disque), pas en unités UTF-16
+    EVT_TRI =
+    'RBR', // le seul dossier que la collecte lit (Sécurisation) : un autre trigramme n'écrit ni n'affiche rien ici (miroir de frame/lib/signal_image.js)
     CID = /^[A-Za-z0-9_-]{1,24}$/,
     EVT_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
     CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/;
+  const byteLen = s => new TextEncoder().encode(s).length,
+    /** Les octets du fichier tel que la couche de données l'écrit : JSON à un blanc d'indentation et un retour à la ligne (frame_data.js, textOf). */
+    evtBytes = d => byteLen(`${JSON.stringify(d, null, 1)}\n`);
   const exactKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every(
     k => Object.prototype.hasOwnProperty.call(o, k));
   /** Une date ISO UTC stricte, et RÉELLE (le 30 février n'est pas une date) : `at` ne sert qu'à l'affichage. */
@@ -566,9 +571,9 @@
     let d = raw;
     try {
       if (typeof raw === 'string') {
-        if (raw.length > EVT_FILE_MAX) return NO;
+        if (byteLen(raw) > EVT_FILE_MAX) return NO;
         d = JSON.parse(raw);
-      } else if (!raw || typeof raw !== 'object' || JSON.stringify(raw).length > EVT_FILE_MAX) return NO;
+      } else if (!raw || typeof raw !== 'object' || evtBytes(raw) > EVT_FILE_MAX) return NO;
     } catch {
       return NO; // un JSON trop profond (RangeError) ou mal formé (SyntaxError) : rien n'est lu
     }
@@ -2196,7 +2201,7 @@
       own = false; // un signalement de CET appareil envoyé au dépôt par le pilote (pas celui d'un autre, pas un « non envoyé »)
     if (poste) {
       // un signalement né ici (ou repris du dossier de CE trigramme) : son événement dit « annulé » et porte les commentaires que l'appareil de l'auteur y a écrits
-      if (!it.folder || it.folder === tri) ev = await evtRead(c, tri, sig);
+      if (tri === EVT_TRI && (!it.folder || it.folder === tri)) ev = await evtRead(c, tri, sig);
       if (mount.signal.aborted) return;
       if (ev?.ok && !ev.absent) it.cancelled = ev.cancelled;
       if (ev?.ok) it.comments = [...it.comments, ...ev.comments].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
@@ -2211,7 +2216,7 @@
           unsent: true
         } : st.mine.find(x => x.id === sig),
         rep = rm.reports[sig];
-      own = !!m && !m.unsent && m.via === 'pilote';
+      own = tri === EVT_TRI && !!m && !m.unsent && m.via === 'pilote';
       if (own) {
         ev = await evtRead(c, tri, sig);
         if (mount.signal.aborted) return;
@@ -2272,17 +2277,14 @@
     </div>`;
     // SOG-0871 : « Commentaires » dans la colonne principale, après le texte et la fiche liée, AVANT « Priorité » (le geste rare, « Annuler », viendra en bas)
     // un signalement dont CET appareil écrit l'événement : celui du poste (sans dossier d'un autre) ou du pilote ; UNE condition, `mayEvt`
-    const mayEvt = poste ? !it.folder || it.folder === tri : own,
+    const mayEvt = tri === EVT_TRI && (poste ? !it.folder || it.folder === tri : own),
       cms = !poste && !own ? '' : `<section class="f-card f-sg-cms" data-cms><h2>${esc(t(T.comments))} <small class="f-muted" data-cmn>${it.comments.length}</small></h2>${it.comments.length ? '' : `<p class="f-muted" data-cmnone>${esc(t(T.cmNone))}</p>`}<ol class="f-sg-cmlist" data-cmlist>${it.comments.map(cmLi).join('')}</ol>
       <label class="f-field">${esc(t(T.cmAdd))}<textarea data-cm-text rows="3" maxlength="${MAX_CM}" placeholder="${esc(t(T.cmHint, { max: MAX_CM }))}"></textarea><small class="f-muted f-rc-count" data-cmcount hidden></small></label>${poste ? '' : `<p class="f-muted" data-cmread>${esc(t(T.cmRead))}</p>`}
       <div class="f-row"><button type="button" class="primary" data-cmadd disabled>${esc(t(T.add))}</button></div></section>`;
     const off = it.pill.off === true,
       cardOpen = it.pill.k !== 'ok' && it.pill.k !== 'err', // une fiche faite ou refusée : plus d'annulation (Sécurisation, point 6)
-      triOk = TRI.test(tri),
-      dis = triOk ? '' : ' disabled',
-      said = mayEvt && !triOk && (off || cardOpen) ? `<p class="f-muted" data-needtri>${esc(t(T.evtNoTri))}</p>` : '',
-      restoreRow = mayEvt && off ? `<div class="f-row" data-restorerow><button type="button" data-restore${dis}>${esc(t(T.restoreBtn))}</button></div>${said}` : '',
-      cancelRow = mayEvt && !off && cardOpen ? `<div class="f-row f-sg-cancel" data-cancelrow><button type="button" data-cancel${dis}>${esc(t(T.cancelBtn))}</button></div>${said}` : '';
+      restoreRow = mayEvt && off ? `<div class="f-row" data-restorerow><button type="button" data-restore>${esc(t(T.restoreBtn))}</button></div>` : '',
+      cancelRow = mayEvt && !off && cardOpen ? `<div class="f-row f-sg-cancel" data-cancelrow><button type="button" data-cancel>${esc(t(T.cancelBtn))}</button></div>` : '';
     box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
     $('[data-sheet-title]').focus();
     if (!poste && !mayEvt) return;
@@ -2300,10 +2302,7 @@
     };
     /** Rend { state, kept } — l'état RELU après l'écriture et si l'événement y est — ou null (le refus est dit par une notification). */
     const send = async e => {
-      if (!TRI.test(tri) || !c.data?.put) {
-        c.notify?.(t(T.evtNoTri), 'warn');
-        return null;
-      }
+      if (tri !== EVT_TRI || !c.data?.put) return null; // jamais écrit ailleurs que sous le dossier que la collecte lit
       const cur = await evtRead(c, tri, sig);
       if (!cur.ok) {
         c.notify?.(t(cur.failed ? T.evtFail : T.evtBad),
@@ -2319,6 +2318,10 @@
         id: sig,
         events: [...cur.events, e]
       };
+      if (evtBytes(doc) > EVT_FILE_MAX) {
+        c.notify?.(t(T.evtBig), 'warn'); // les OCTETS du fichier tel qu'il serait écrit : plus que la collecte ne lira
+        return null;
+      }
       if (!evtParse(JSON.stringify(doc), sig).ok) {
         c.notify?.(t(T.evtFail), 'warn'); // le document entier passe la MÊME lecture que celle de la collecte, ou rien n'est écrit
         return null;
@@ -2363,7 +2366,7 @@
       if (res?.state?.ok) await keepCancelled(res.state.cancelled);
       if (!mount.signal.aborted) {
         if (res?.state?.ok) await sheet(view, c, sig, mount, true);
-        else btns.forEach(b => b.disabled = !triOk);
+        else btns.forEach(b => b.disabled = false);
       }
       if (res?.kept) c.notify?.(t(kind === 'cancel' ? T.cancelDone : T.restoreDone), 'ok', {
         key: 'sg-cancel',
