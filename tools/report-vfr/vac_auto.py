@@ -3,7 +3,8 @@ from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
-from vac_parser import normalise,read,write,sha,make_vertex,sample_path,stitch_occlusions,sync_routes
+from vac_source_contract import canonical,reader_parameters
+from vac_parser import normalise,make_vertex,sample_path,stitch_occlusions,sync_routes
 
 def rgb(color):
     if color is None:return None
@@ -250,7 +251,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=5
+CIRCUIT_READING=6
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -642,7 +643,8 @@ def automatic_seed(entry):
     """Return transient selections, based on graphics and graticules only. Never mark these as reviewed."""
     import pdfplumber
     from pypdf import PdfReader
-    result={};audit={'sources':{},'candidateCount':0};reference_arp=None
+    entry=reader_parameters(entry)
+    result={};audit={'sources':{},'candidateCount':0}
     if any(key in entry for key in ('procedureFile','runwayThresholds')):raise ValueError('VAC reader accepts published sources only; base crosscheck belongs to the assembler')
     for kind,source in entry['sources'].items():
         digest=circuit_source_sha(source['file'])
@@ -652,8 +654,7 @@ def automatic_seed(entry):
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
                 text,records=text_records(raw,p.height);texts.append(text)
-                if arp is None:arp=arp_position(text)or reference_arp
-                if arp is not None:reference_arp=arp
+                if arp is None:arp=arp_position(text)
                 # Only map pages carry a usable calibrated graticule; tables and profiles are not map geometry.
                 vertical,horizontal=ticks(p)
                 if len(vertical)>=2 and len(horizontal)>=2:records.extend(coordinate_records(p,raw))
@@ -685,10 +686,11 @@ def automatic_seed(entry):
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
     audit['vac']={'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
-    return audit
+    return canonical(audit)
 
 def extract_automatic(entry):
     from vac_parser import extract_points
+    entry=reader_parameters(entry)
     audit=automatic_seed(entry);code=entry['icao'];a={'schema':2,'ad':code,'status':'candidate','label':'Extraction automatique, à relire',
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':None,'points':[],'routes':[],'notes':[],
@@ -722,4 +724,4 @@ def extract_automatic(entry):
         a['vac']['quality'].setdefault('circuitUnread',[]).extend({'chartKind':kind,'page':p['pdfPage'],'reasons':p['circuitUnread']} for p in chart['pages'] if p['circuitUnread'])
         a['vac']['charts'][kind]={'status':'automatic_candidate','source':source,'pages':pages,'notes':['Tracés détectés par couleur et épaisseur ; identité et restrictions à contrôler.'],'displayColor':'#181818'if kind=='VAC'else'#009c48'}
     sync_routes(a)
-    return a
+    return canonical(a)

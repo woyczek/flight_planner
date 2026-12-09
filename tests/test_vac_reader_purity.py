@@ -44,4 +44,12 @@ class ByteIdenticalReadings(unittest.TestCase):
    with patch('builtins.open',opened),patch.object(pathlib.Path,'open',pathopened):second=self.run_readers(root,entry,seeds)
    self.assertEqual(first,second);self.assertIn(p.resolve(),seen)
 
+class SourceOrdering(unittest.TestCase):
+ def test_dictionary_order_does_not_change_reader_bytes(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);entry['sources']['VACH']=dict(entry['sources']['VAC']);reverse={'sources':dict(reversed(list(entry['sources'].items()))),'icao':'ZZZZ'};self.assertEqual(encoded(A.automatic_seed(entry)),encoded(A.automatic_seed(reverse)));self.assertEqual(encoded(A.extract_automatic(entry)),encoded(A.extract_automatic(reverse)));self.assertEqual(encoded(V.extract_one(entry,seeds,root/'legacy')),encoded(V.extract_one(reverse,seeds,root/'legacy')))
+ def test_another_pdf_never_silently_supplies_a_missing_arp(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);extra=root/'with-arp.pdf';v=fixture();v['extraLines']=['LAT: 23 10 20 N LONG: 030 20 30 E'];extra.write_bytes(invented_pdf(v));entry['sources']['VAC']={'file':str(extra)};entry['sources']['VACH']={'file':str(p)};audit=A.automatic_seed(entry);self.assertIsNotNone(audit['sources']['VAC']['arp']);self.assertIsNone(audit['sources']['VACH']['arp'])
+
 if __name__=='__main__':unittest.main()
