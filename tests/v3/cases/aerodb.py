@@ -29759,8 +29759,8 @@ def k1600(c):
     from regen import scoop as S
     fn, check = RJ.REGISTRY[('scoop', 'import')]
     zones = RJ.REGISTRY[('scoop', 'zones')][0]
-    c.eq((check({}), check({'dry': False, 'file': {'name': 'ONO.pdf', 'size': 5}}) is not None, check({'path': '/x'}), check({'file': {'name': '../ONO.pdf', 'size': 1}}), check({'dry': 'no'})),
-         ({'dry': True}, True, None, None, None), 'the closed request: dry by default, the file shown (name, size), nothing else, never a path', what='check')
+    c.eq((check({}), check({'dry': False, 'file': {'name': 'ONO.pdf', 'size': 5, 'sha256': 'a' * 64}}) is not None, check({'dry': False, 'file': {'name': 'ONO.pdf', 'size': 5}}), check({'path': '/x'}), check({'file': {'name': '../ONO.pdf', 'size': 1, 'sha256': 'a' * 64}}), check({'dry': 'no'})),
+         ({'dry': True}, True, None, None, None, None), 'the closed request: dry by default, the file of the plan (name, size, sha256), nothing else, never a path', what='check')
     c.ok(('scoop', 'zones') in RJ.READ_ONLY and ('scoop', 'zones') in RJ.PARALLEL and ('scoop', 'import') not in RJ.READ_ONLY and ('scoop', 'import') not in RJ.PARALLEL, '', 'scoop/zones is a parallel read; scoop/import writes: neither')
     got = S.parse([chr(10).join(p) for p in _SCOOP_PAGES])
     c.eq((got['read'], len(got['sites']), got['unavailable'], got['other'], got['unreadable'], got['invalid'], got['unsplit'], got['duplicate'], got['conflict'], got['edition']),
@@ -29771,7 +29771,8 @@ def k1600(c):
           ('SUD', '2A', 'BAIE SIX'), ('SUD', '83', 'ANSE HUIT'), ('SUD', '83', 'BBAIE TREIZE')], 'sorted by zone (the order of the list), department, name; no « < » nor « > » left in a name', what='order')
     sites = {x['name']: (x['zone'], x['dept'], x['deptName'], x['toTest'], x['lat'], x['lon']) for x in got['sites']}
     c.eq(sites['LAC DE TEST'], ('OUEST', '22', "Côtes-d'Armor", False, 47.5, -2.25), 'the spelling « Côte d’Armor » is the department 22 of our table, the position is read to the minute, west is negative', what='22')
-    c.eq(sites['LAC TROIS'][:3], ('EST', '52', 'Haute-Marne'), 'under the code 51 the list writes « Haute Marne »: the name rules, and the row is counted as a conflict', what='conflict')
+    c.eq((sites['LAC TROIS'][:3], [x['listedDept'] for x in got['sites'] if x['name'] == 'LAC TROIS'], [x['listedDept'] for x in got['sites'] if x['name'] != 'LAC TROIS']), (('EST', '52', 'Haute-Marne'), ['51'], [''] * 8),
+         'under the code 51 the list writes « Haute Marne »: the name rules, counted as a conflict, and BOTH values stay in the row (listedDept: a finding, not a correction); no other row has one', what='conflict')
     c.eq((sites['LAC CINQ'][3], sites['ANSE HUIT'][:3], sites['BAIE SIX'][:3], sites['Inconnu LAC DOUZE'][:3], sites['BBAIE TREIZE'][4:]),
          (True, ('SUD', '83', 'Var'), ('SUD', '2A', 'Corse-du-Sud'), ('EST', '99', ''), (-12.0, -60.0)),
          'the mark « à tester » is kept; a missing closing quote is read; 2A; a department out of the table keeps its number, no name, and its written name stays in front of the name of the site; the south is negative', what='forms')
@@ -29784,6 +29785,12 @@ def k1600(c):
         except S.Refused as e:
             r = e.reason
         c.eq(r, why, f'the refusal « {why} »', what=why)
+    try:
+        S.parse([chr(10).join(["Annexe 14", "EST 52 - Haute Marne LAC QUATRE  N 48°20'   E 005°00' "])])
+        r = None
+    except S.Refused as e:
+        r = (e.reason, e.extra.get('message'))
+    c.eq(r, ('no-annex', 'scooping-water annex not found in this file'), 'without the header of the table the refusal is SAID, with its words; never a fallback on a page number (rows in the text are not read)', what='no annex said')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         up = os.path.join(data, 'local', 'upload')
@@ -29799,18 +29806,36 @@ def k1600(c):
             return
         c.eq((r['ok'], r['dry'], r['read'], r['sites'], r['unavailable'], r['other'], r['edition'], r['written'], r['file']['name'], os.path.exists(os.path.join(data, 'local', 'scoop'))),
              (True, True, 13, 9, 1, 1, 2024, False, 'ONO test.pdf', False), 'the plan of the deposited PDF, read through the isolated child: the same counts; nothing written', what='plan')
-        c.eq((run(dry=False)['reason'], run(dry=False, file={'name': 'ONO test.pdf', 'size': 1})['reason']), ('not-shown', 'changed'), 'a take without the plan, or of another file: refused', what='take guard')
-        r2 = run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size']})
+        c.eq((run(dry=False)['reason'], run(dry=False, file={'name': 'ONO test.pdf', 'size': 1, 'sha256': 'f' * 64})['reason']), ('not-shown', 'changed'), 'a take without the plan, or of another file: refused', what='take guard')
+        sha = r['file']['sha256']
+        c.eq(run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size'], 'sha256': 'f' * 64})['reason'], 'changed', 'same name and size, another content: refused (the sha256 of the plan is compared)', what='sha')
+        os.makedirs(os.path.join(data, 'local', 'scoop'))
+        open(os.path.join(data, 'local', 'scoop', 'ono.json.tmp'), 'w').write('left over')
+        r2 = run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha})
         doc = json.load(open(os.path.join(data, 'local', 'scoop', 'ono.json'), encoding='utf-8'))
         c.eq((r2['ok'], r2['written'], doc['schema'], doc['version'], doc['edition'], doc['readAt'], doc['read'], len(doc['sites']), doc['file']['sha256'] == r['file']['sha256']),
              (True, True, 'scoop-ono', 1, 2024, '2026-12-09', 13, 9, True), 'the take writes the file of the workstation', what='take')
-        c.eq(sorted(doc['sites'][0]), ['dept', 'deptName', 'lat', 'lon', 'name', 'toTest', 'zone'], 'the white list of the fields of a site, and nothing else (no file name, no page, no text of the line)', what='white list')
-        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, '.git'))), (['local'], False), 'nothing is written outside data/local/ (never committed, never published)', what='nowhere else')
+        c.eq(sorted(doc['sites'][0]), ['dept', 'deptName', 'lat', 'listedDept', 'lon', 'name', 'toTest', 'zone'], 'the white list of the fields of a site, and nothing else (no file name, no page, no text of the line)', what='white list')
+        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, '.git')), sorted(os.listdir(os.path.join(data, 'local', 'scoop')))), (['local'], False, ['ono.json']), 'nothing is written outside data/local/ (never committed, never published); the left-over .tmp is gone', what='nowhere else')
         z = zones(None, {}, ctx)
         c.eq((z['ok'], z['present'], len(z['doc']['sites'])), (True, True, 9), 'scoop/zones gives the file back', what='zones')
         os.remove(os.path.join(data, 'local', 'scoop', 'ono.json'))
         open(os.path.join(data, 'local', 'scoop', 'ono.json'), 'w').write('{broken')
         c.eq(zones(None, {}, ctx), {'ok': True, 'present': True, 'invalid': True}, 'a damaged file is said invalid', what='invalid')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td3:      # data/local/scoop is a LINK to a folder outside data: the take is refused, nothing is written behind it
+        data3, outside = os.path.join(td3, 'data'), os.path.join(td3, 'outside')
+        os.makedirs(os.path.join(data3, 'local', 'upload'))
+        os.makedirs(outside)
+        try:
+            os.symlink(outside, os.path.join(data3, 'local', 'scoop'), target_is_directory=True)
+        except (OSError, NotImplementedError):      # Windows without the right to make a symbolic link: a junction does the same
+            import subprocess
+            made = os.name == 'nt' and subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.join(data3, 'local', 'scoop'), outside], capture_output=True).returncode == 0
+            if not made:
+                return      # no link can be made on this workstation: that part of the case is not run
+        open(os.path.join(data3, 'local', 'upload', 'ONO test.pdf'), 'wb').write(_pdf_of_pages(_SCOOP_PAGES))
+        r3 = fn(RJ.Job('scoop', 'import', {}, author='TST'), check({'dry': False, 'file': {'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha}}), {'data': data3, 'today': datetime.date(2026, 12, 9)})
+        c.eq((r3.get('reason'), os.listdir(outside)), ('failed', []), 'a link at data/local/scoop: the take is refused and nothing is written behind the link', what='link')
 
 
 @case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order read AT THE WORKSTATION through the launcher's read-only job scoop/zones and cleaned again (the file is not trusted): known fields only, the zone from the closed list, bounded position, "
@@ -29844,7 +29869,7 @@ def k1601(c):
     }""")
     c.eq(r['ok'], [True, 2024, '2026-12-09', 5, 1, 4, 3, 'ONO FDF'], 'cleaned: the year, the day, the counts of the file, the rejected (a zone out of the list, no name, a latitude out of bounds, a longitude that is not a number) apart, three sites kept, the source fixed here', what='answer')
     c.eq([s[:4] for s in r['sites']], [['EST', '52', 'LAC TEST', False], ['SUD-EST', '52', 'LAC DEUX', True], ['EST', '2A', 'b Lac /b très propre', False]], 'the zone from the closed list, « toTest » only when it is true (never « oui »), a name without « < » « > » and control characters, white space folded', what='sites')
-    c.ok(all(s[4] == 'dept,deptName,lat,lon,name,toTest,zone' for s in r['sites']), '', 'known fields only: a key the file adds (« extra ») is not kept')
+    c.ok(all(s[4] == 'dept,deptName,lat,listedDept,lon,name,toTest,zone' for s in r['sites']), '', 'known fields only: a key the file adds (« extra ») is not kept')
     c.eq((r['frozen'], r['keptCalls'], r['freshCalls'], r['route']), ([True, True, True], 1, 2, ['regen/job', {'set': 'scoop', 'verb': 'zones', 'args': {}}]), 'the answer is frozen and kept (one read for two questions) until a fresh read is asked; the job is the read-only one of the launcher', what='kept')
     c.eq(r['many'], 50, 'at most 400 sites are kept; the 50 over are counted as rejected', what='many')
     c.eq((r['absent'], r['big'], r['damaged'], r['alien'], r['lan'], r['none'], r['failed']),

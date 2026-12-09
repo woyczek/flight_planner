@@ -22,7 +22,7 @@
     v.replace(/[؜​‎‏‪-‮⁠-⁤⁦-⁯￹-￻﻿]/g, '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ')
     .trim().slice(0, n) : '';
   /** Le fichier compilé, nettoyé : { ok: true, edition, readAt, counts: { read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict }, rejected, source,
-   *  sites: [{ zone, dept, deptName, name, lat, lon, toTest }] } ou { ok: false, reason: 'invalid' }. Un site dont le nom, la zone ou la position manque ou sort des bornes est écarté
+   *  sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] } ou { ok: false, reason: 'invalid' }. Un site dont le nom, la zone ou la position manque ou sort des bornes est écarté
    *  et compté (`rejected`) ; `sites` ne compte que ce qui est gardé ici, jamais le mot du fichier. Aucun axe : « de préférence face au vent » est le mot de l'écran. */
   function clean(doc) {
     if (ownKey(doc, 'schema') !== 'scoop-ono' || ownKey(doc, 'version') !== 1 || !Array.isArray(ownKey(doc, 'sites'))) return {
@@ -35,6 +35,7 @@
       const name = text(ownKey(s, 'name')),
         zone = ownKey(s, 'zone'),
         dept = text(ownKey(s, 'dept'), 3).toUpperCase(),
+        listed = text(ownKey(s, 'listedDept'), 3).toUpperCase(),
         lat = boundedNum(ownKey(s, 'lat'), -25, 52),
         lon = boundedNum(ownKey(s, 'lon'), -65, 60);
       if (!name || !SCOOP.ZONES.includes(zone) || lat === null || lon === null) {
@@ -44,6 +45,8 @@
       sites.push(Object.freeze({
         zone,
         dept: /^(\d{2,3}|2[AB])$/.test(dept) ? dept : '',
+        listedDept: /^(\d{2,3}|2[AB])$/.test(listed) ? listed :
+        '', // le code que la liste a écrit, quand il contredit le nom : un constat, jamais une correction
         deptName: text(ownKey(s, 'deptName'), 40),
         name,
         lat: Math.round(lat * 1e5) / 1e5,
