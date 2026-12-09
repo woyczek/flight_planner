@@ -7482,21 +7482,6 @@
  ],
  "decisions": [
   {
-   "id": "Q-0350",
-   "fiche": "SOG-0852",
-   "app": "pilote",
-   "question": "Cartes d'approche en surimpression : pour savoir combien le SIA en géoréférence déjà, AeroDB doit lire un vrai paquet eAIP. Lequel ?",
-   "context": "Les VAC sont calées automatiquement ; les cartes d'approche ne le sont pas encore. Avant d'écrire un calage des approches, il faut savoir combien de planches le SIA publie déjà géoréférencées : si c'est presque toutes, ce lot est inutile. La première réponse applique ta règle « une source locale, sans téléchargement ». Elle vaut seulement pour ce paquet, lu en lecture seule. Les SID et les STAR, elles, ne seront pas calées automatiquement.",
-   "options": [
-    "Le paquet eAIP déjà dans mes Téléchargements : AeroDB le lit sur le poste, sans réseau, et rien ne va au dépôt",
-    "Oui : AeroDB télécharge un paquet du SIA pour mesurer, et rien ne va au dépôt",
-    "Non : je vous lis le compte sur mon poste"
-   ],
-   "since": "2026-12-09",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
@@ -8095,6 +8080,24 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-07T11:12:39Z"
+  },
+  {
+   "id": "Q-0350",
+   "fiche": "SOG-0852",
+   "app": "pilote",
+   "question": "Cartes d'approche en surimpression : pour savoir combien le SIA en géoréférence déjà, AeroDB doit lire un vrai paquet eAIP. Lequel ?",
+   "context": "Les VAC sont calées automatiquement ; les cartes d'approche ne le sont pas encore. Avant d'écrire un calage des approches, il faut savoir combien de planches le SIA publie déjà géoréférencées : si c'est presque toutes, ce lot est inutile. La première réponse applique ta règle « une source locale, sans téléchargement ». Elle vaut seulement pour ce paquet, lu en lecture seule. Les SID et les STAR, elles, ne seront pas calées automatiquement.",
+   "options": [
+    "Le paquet eAIP déjà dans mes Téléchargements : AeroDB le lit sur le poste, sans réseau, et rien ne va au dépôt",
+    "Oui : AeroDB télécharge un paquet du SIA pour mesurer, et rien ne va au dépôt",
+    "Non : je vous lis le compte sur mon poste"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "tout va dans le dépot. c’est un dépot privé. si c’est lu depuis le sia, on ajoute !",
+   "at": "2026-12-09T09:09:07Z"
   }
  ],
  "readers": [
@@ -8229,6 +8232,14 @@
    "choice": 1,
    "text": "",
    "at": "2026-12-08T06:03:22Z"
+  },
+  {
+   "id": "Q-0351",
+   "file": "tools/report-vfr/vac_auto.py",
+   "question": "Ton mode automatique (vac_auto.automatic_seed, celui que la suite appelle) ne rend pas le tour de piste : vac.circuits reste vide et circuitCandidates n'a ni piste ni sens ; ton mode relu (vac_parser) le sait faire sur des sélections manuelles. Tes lecteurs de tracés vfr_circuit_vectors et vfr_source_traces n'ont aucun appelant, et le premier ne lit qu'une famille de dessin.",
+   "closes": "Un commit fix où le mode automatique remplit vac.circuits (piste, sens) pour la forme que ta VAC de LFST publie, avec un cas sur cette forme.",
+   "state": "todo",
+   "blocks": "Rien : remarque non bloquante. En attendant, la fiche du terrain dira « Tour de piste non lu » au lieu d'un sens par défaut."
   }
  ],
  "paths": {
