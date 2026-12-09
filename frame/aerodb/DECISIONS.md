@@ -5895,3 +5895,9 @@ Publisher cache persistence follows validation, is confined before directory cre
 
 - **Decision** (the ergonomist, relayed for the lot after train 2): after a stop the count is the whole, « 6 cartes sur 10 », never « 3 sur 7 ». The earlier entry left it open.
 - **How**: `aero_charts.build` tells `already('charts' | 'vacs', n)` how many local charts an earlier pass read (or calibrated) before it asks the readers; the verb adds n to `done` and `total` of its steps. The readers are unchanged.
+
+## 9 December 2026 — SOG-0843 lot 4: AeroDB gives the bytes of the original (case K1558)
+
+- **Request** (the relay, for Features' « Superposer »): a module never calls the network and `ctx.launcher.call` answers JSON only; AeroDB gives the bytes of `/__setup/chart-original`.
+- **Where**: `chart_original.js`, loaded at the first call, because `aerodb.js` is at its ceiling (SOG-0678); `aerodb.js` only hands it the launcher (present, paired), the bound of the index and its own read of the network. The internal return of `chartFind` became a pair to keep the file under its ceiling (no change of behaviour, K1541, K1551).
+- **The index** is the `overlay` that `chartPages` returned on this page, kept in memory by `chart_pages.js` (key → size of the original): only a page the Map was told it may superpose is asked; its size is the bound of the read. The bytes are hashed and compared to the key before they are given.

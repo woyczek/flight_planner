@@ -1046,14 +1046,11 @@
       const m = /\/eAIP_(\d{2})_(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)_(\d{4})\//.exec(url);
       return m ? `${m[3]}-${String('JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1).padStart(2, '0')}-${m[1]}` : null;
     }
-    /** chartUrl (voir son commentaire) : { url, cycle } de la carte trouvée, ou null ; `cycle` celui du fichier d'où vient l'adresse. */
+    /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
     async function chartFind(proc) {
       const k = String(proc?.icao || '').trim().toUpperCase();
       await api.sources().catch(() => null);
-      if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return {
-        url: await natsChartUrl(k, proc),
-        cycle: null
-      };
+      if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return [await natsChartUrl(k, proc), null];
       if (!window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
       let e;
       try {
@@ -1081,27 +1078,15 @@
       if (sheet && sheet !== 'VAC') {
         const named = /^Cartes\/[A-Z0-9]{4}\/[A-Za-z0-9._ -]+\.pdf$/,
           own = file.charts.items.filter(i => i?.kind === sheet && named.test(i.path) && i.path.startsWith(`Cartes/${k}/`));
-        return own.length === 1 ? {
-          url: at(own[0].path),
-          cycle: file.cycle
-        } : null;
+        return own.length === 1 ? [at(own[0].path), file.cycle] : null;
       }
-      if (path && !sheet) return {
-        url: at(path),
-        cycle: file.cycle
-      };
+      if (path && !sheet) return [at(path), file.cycle];
       if (proc.kind === 'RWY' || sheet === 'VAC') {
         const vac = file.charts.vac;
         return typeof vac === 'string' && /^https:\/\/www\.sia\.aviation-civile\.gouv\.fr\/[A-Za-z0-9._~%/-]+\.pdf$/.test(vac) && !
-          vac.includes('..') ? {
-            url: vac,
-            cycle: vacCycle(vac)
-          } : null;
+          vac.includes('..') ? [vac, vacCycle(vac)] : null;
       }
-      return {
-        url: withSourceUrl(k, file, proc)?.source?.url || null,
-        cycle: file.cycle
-      };
+      return [withSourceUrl(k, file, proc)?.source?.url || null, file.cycle];
     }
 
     /** chartOnly pour un aérodrome EG… (SOG-0374, lot B) : les cartes de la sorte demandée ('IAC', 'STAR', 'SID') que le fichier du
@@ -3175,15 +3160,25 @@
        *  `{ detail: true }` (SOG-0843, pour toutes ces formes) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse rendue (le fichier du terrain ; pour une VAC
        *  de l'atlas, le cycle de l'atlas lu dans son adresse), null s'il n'est pas connu ; `outdated` : ce cycle est antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
-        const r = await chartFind(proc);
-        if (!r?.url) return null;
-        if (o?.detail !== true) return r.url;
-        const cycle = typeof r.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.cycle) ? r.cycle : null;
+        const [url, c] = (await chartFind(proc)) || [];
+        if (!url) return null;
+        if (o?.detail !== true) return url;
+        const cycle = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
         return {
-          url: r.url,
+          url,
           cycle,
           outdated: !!cycle && cycle < airacCycles(1, now())[0]
         };
+      },
+      /** L'original d'une page à superposer (SOG-0843 lot 4, chart_original.js) : { ok: true, bytes: ArrayBuffer } | { ok: false, error } ; la clé est prise dans l'index des `overlay` de chartPages. */
+      async chartOriginal(sha256, page, o = {}) {
+        await Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_original.js', 'AeroDBChartOriginal')]);
+        return window.AeroDBChartOriginal.get(sha256, page, o, {
+          here: typeof launcher?.job === 'function' && !!launcher.info?.(),
+          lan: !!launcher?.info?.()?.lan,
+          bound: window.AeroDBChartPages.bound,
+          get: (u, x) => fetch(new URL(u, new URL('../../', HERE)), x)
+        });
       },
       /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts,
        *  lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu entier dans le titre ; la page à
