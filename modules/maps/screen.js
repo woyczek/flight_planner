@@ -42,6 +42,9 @@ import {
   baseNames
 } from './draw.js';
 import {
+  layRestore
+} from './chart_overlay.js'; // SOG-0843 lot 4 : la carte posée reposée sur un nouveau style
+import {
   toggleModes,
   closePanels,
   toggleLayers,
@@ -583,6 +586,7 @@ export async function startTiles() {
     onStyleLoad: map => {
       if (S?.map !== map) return;
       mapBase(map);
+      layRestore(); // SOG-0843 lot 4 : un nouveau style perd ses sources, la carte posée y est reposée
       mapSize();
       relief();
       // nouveau style : ses couches de noms de lieux sont à relever et à régler de nouveau
@@ -616,6 +620,7 @@ export async function startTiles() {
       S.map = map;
       S.mapNew = null;
       mapBase(map);
+      layRestore(); // SOG-0843 lot 4 : une carte posée avant le chargement de la carte
       // le cadre a pu changer de taille pendant le chargement des tuiles : recadré alors (frameFlight ne pose une caméra que si elle
       // change ; la même taille : rien)
       mapSize();

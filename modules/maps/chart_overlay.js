@@ -1,0 +1,338 @@
+// V3 maps — « Superposer » : une carte du vol posée sur la Carte en semi-transparence (SOG-0843 lot 4 ; la maquette validée modules/maps/maquette/vol_en_cours.html :
+// la carte posée à 50 %, sa pastille titre + « × », « Retirer » dans sa ligne, la variante « périmé » ; une seule carte posée, en poser une autre la remplace).
+// L'utilisateur, 08/12 07:13 : « Où est le bouton permettant d'afficher une carte en semi transparence ? ».
+// Les conditions de l'ergonome et de Sécurisation (SOG-0843_lot3_conditions.md, la note partagée de l'ergonome) :
+// - le poste seul : la clé vient de l'index des pages lu sur CE poste (AeroDB.chartPages ; appairé : « paired », aucun bouton) ;
+// - la clé (sha256, page) est CHERCHÉE dans l'index, jamais un chemin ni un nom : une procédure prend procedures[id].overlay (la seule page courante calée qui
+//   lui est liée), une VAC, une ADC, une GMC ou une APDC la seule page courante calée de cette sorte ; sans cadre complet ou sans taille connue (bytes, au plus
+//   32 Mio), « Superposer » n'est pas dessiné (« Carte » reste) — jamais un refus au toucher ;
+// - les octets en mémoire de la page : AeroDB.chartOriginal(sha256, page) les donne (un ArrayBuffer), remis tels quels à pdf.js (getDocument({ data })), jamais
+//   une URL, aucune copie (ni cache du service worker, ni IndexedDB) ; seul le dessin rogné reste, le temps de la pose ;
+// - pdf.js 4.10.38 du dépôt (shared/vendor/pdfjs/, jamais édité, jamais un CDN), sans script ni requête dehors : les options de getDocument de la note, le
+//   worker de même origine, aucun calque d'annotations ni de texte, aucun lien suivi ;
+// - les coins de la page telle que pdf.js la dessine : le cadre de l'index (frame 'bl', box en points de l'espace utilisateur) posé sur le canevas par
+//   viewport.convertToViewportPoint (rotation, rognage et UserUnit compris), puis cette partie du canevas placée sur la carte par ses quatre coins (une source
+//   « canvas » de MapLibre : aucune URL, aucune image écrite) ; le canevas borné à 16 Mpx ;
+// - la pastille paraît tout de suite avec son titre ; un échec : « Carte illisible : elle n'est pas superposée. » et la pastille est retirée. « busy » n'est pas
+//   un échec (le poste lit un autre original) : redemandé plus tard tant que la pastille est là.
+// Ne touche pas la vue de transit des cartes de mission (RTBA + ravitaillement).
+
+import {
+  S,
+  esc,
+  tt
+} from './state.js';
+import {
+  TX
+} from './texts.js';
+
+export const MAX_BYTES = 32 * 1024 * 1024,
+  MAX_PX = 16e6,
+  MAX_SCALE = 3,
+  OPACITY = .5;
+const SRC = 'sog-chart-laid',
+  SHA = /^[0-9a-f]{64}$/,
+  ORIGINS = ['native', 'manual', 'automatic'],
+  BUSY_MS = [1000, 2000, 4000, 8000];
+const fin = v => typeof v === 'number' && Number.isFinite(v);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Le cadre d'une page de l'index est complet et dans ses bornes : frame 'bl', box [x0, y0, x1, y1] (x0 < x1, y0 < y1), quatre coins [lon, lat] finis et
+ *  bornés, la taille de l'original connue (1 octet à 32 Mio). */
+function frameOk(p) {
+  const g = p?.georef,
+    b = g?.box,
+    c = g?.corners;
+  return !!g && g.frame === 'bl' && Array.isArray(b) && b.length === 4 && b.every(fin) && b[0] < b[2] && b[1] < b[3] && Array.isArray(c) &&
+    c.length === 4 && c
+    .every(q => Array.isArray(q) && q.length === 2 && fin(q[0]) && fin(q[1]) && Math.abs(q[0]) <= 180 && Math.abs(q[1]) <= 90) && Number
+    .isInteger(p.bytes) &&
+    p.bytes >= 1 && p.bytes <= MAX_BYTES;
+}
+
+/** La clé de la carte à poser pour une ligne, cherchée dans l'index lu (chartPages) : { id, sha256, page, origin, cycle, outdated, box, corners }, ou null (rien à
+ *  superposer : pas d'index sur ce poste, pas de page calée, deux, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une procédure. */
+export function overlayOf(read, kind, rec) {
+  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return null;
+  const cur = p => !!p && p.state === 'current' && frameOk(p) && typeof p.sha256 === 'string' && SHA.test(p.sha256) && Number.isInteger(p
+    .page) && p.page >= 1;
+  let page = null;
+  if (rec?.id) {
+    const k = read.procedures?.[rec.id]?.overlay;
+    page = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page) || null : null;
+  } else {
+    const cal = read.pages.filter(p => cur(p) && Array.isArray(p.genres) && p.genres.includes(kind));
+    page = cal.length === 1 ? cal[0] : null;
+  }
+  if (!cur(page)) return null;
+  const g = page.georef;
+  return {
+    id: `${page.sha256}:${page.page}`,
+    sha256: page.sha256,
+    page: page.page,
+    origin: ORIGINS.includes(g.origin) ? g.origin : '',
+    cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
+    outdated: page.outdated === true,
+    box: g.box.slice(),
+    corners: g.corners.map(q => [q[0], q[1]])
+  };
+}
+
+/** Superposer est offert : AeroDB sait donner l'original (le poste, non appairé : chartPages l'a déjà dit en répondant « ok »). */
+export const canLay = () => typeof S?.ctx?.aerodb?.chartOriginal === 'function';
+
+/** Toucher « Superposer » ou « Retirer » d'une ligne (rows : les lignes du bloc, { title, lay }) : la même carte retirée, une autre posée à sa place. */
+export function layTap(id, rows, done) {
+  const row = rows.find(r => r.lay?.id === id);
+  if (!row) return;
+  if (S.laid?.id === id) return unlay(done);
+  unlay();
+  lay(row, done);
+}
+
+/** Poser une carte : la pastille tout de suite, puis l'original lu, dessiné et placé. */
+function lay(row, done) {
+  const L = {
+    ...row.lay,
+    title: row.title,
+    state: 'loading',
+    ctrl: new AbortController(),
+    pic: null,
+    done // le redessin du bloc (« Superposer » ou « Retirer » de la ligne)
+  };
+  S.laid = L;
+  chipDraw();
+  done();
+  load(S, L, done);
+}
+
+/** Retirer la carte posée (la source et sa couche, le dessin rendu à la mémoire, la pastille). */
+export function unlay(done) {
+  const L = S?.laid;
+  if (!L) return;
+  S.laid = null;
+  L.ctrl.abort();
+  off(S.map);
+  if (L.pic) L.pic.canvas.width = 0;
+  L.pic = null;
+  chipDraw();
+  done?.();
+}
+
+/** L'échec : la pastille retirée et la note du cadre, une fois. */
+function fail(L, done) {
+  if (S?.laid !== L) return;
+  unlay(done);
+  S.ctx?.notify?.(tt(TX.flLayBad), 'warn', {
+    key: 'maps-chart-laid'
+  });
+}
+
+/** Lire l'original (AeroDB.chartOriginal), le dessiner et le poser ; « busy » redemandé plus tard tant que la pastille est là. */
+async function load(me, L, done) {
+  const A = me.ctx?.aerodb;
+  for (let n = 0;; n++) {
+    if (S !== me || S.laid !== L) return;
+    const r = canLay() ? await Promise.resolve().then(() => A.chartOriginal(L.sha256, L.page, {
+      signal: L.ctrl.signal
+    })).catch(() => null) : null;
+    if (S !== me || S.laid !== L) return;
+    if (r?.ok === false && r.error === 'busy') {
+      await sleep(BUSY_MS[Math.min(n, BUSY_MS.length - 1)]);
+      continue;
+    }
+    if (r?.ok !== true || !(r.bytes instanceof ArrayBuffer) || !r.bytes.byteLength || r.bytes.byteLength > MAX_BYTES) return fail(L,
+      done);
+    let pic = null;
+    try {
+      pic = await render(r.bytes, L);
+    } catch {
+      pic = null;
+    }
+    if (S !== me || S.laid !== L) {
+      if (pic) pic.canvas.width = 0;
+      return;
+    }
+    if (!pic) return fail(L, done);
+    L.pic = pic;
+    L.state = 'on';
+    if (!put()) return fail(L, done);
+    chipDraw();
+    done();
+    return;
+  }
+}
+
+/** pdf.js du dépôt, chargé à la demande (le poste seul : jamais dans le service worker). */
+async function pdfjs() {
+  const base = new URL('../../shared/vendor/pdfjs/', import.meta.url).href,
+    lib = await import(`${base}pdf.min.mjs`);
+  if (lib.GlobalWorkerOptions.workerSrc !== `${base}pdf.worker.min.mjs`) lib.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  return lib;
+}
+
+/** Les octets dessinés par pdf.js, le cadre de l'index posé sur le canevas par la transformation de la page, puis cette partie rognée : { canvas, coordinates }
+ *  (les coins [lon, lat] du haut-gauche, haut-droit, bas-droit et bas-gauche du dessin, ce que veut une source « canvas »). */
+export async function render(bytes, L) {
+  const lib = await pdfjs(),
+    task = lib.getDocument({
+      data: bytes,
+      isEvalSupported: false,
+      enableScripting: false,
+      enableXfa: false,
+      disableAutoFetch: true,
+      disableStream: true,
+      disableRange: true,
+      useSystemFonts: false,
+      stopAtErrors: true
+    });
+  try {
+    const doc = await task.promise;
+    if (L.page > doc.numPages) return null;
+    const page = await doc.getPage(L.page),
+      one = page.getViewport({
+        scale: 1
+      }),
+      scale = Math.min(MAX_SCALE, Math.sqrt(MAX_PX / Math.max(1, one.width * one.height))),
+      vp = page.getViewport({
+        scale
+      }),
+      cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.floor(vp.width));
+    cv.height = Math.max(1, Math.floor(vp.height));
+    await page.render({
+      canvasContext: cv.getContext('2d'),
+      viewport: vp,
+      annotationMode: lib.AnnotationMode?.DISABLE ?? 0
+    }).promise;
+    // le cadre : (x0, y0), (x1, y0), (x1, y1), (x0, y1) de l'espace utilisateur, dans l'ordre des coins de l'index
+    const [x0, y0, x1, y1] = L.box,
+      pts = [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1]
+      ].map(([x, y]) => vp.convertToViewportPoint(x, y)),
+      xs = pts.map(p => p[0]),
+      ys = pts.map(p => p[1]),
+      left = Math.max(0, Math.floor(Math.min(...xs))),
+      top = Math.max(0, Math.floor(Math.min(...ys))),
+      right = Math.min(cv.width, Math.ceil(Math.max(...xs))),
+      bottom = Math.min(cv.height, Math.ceil(Math.max(...ys))),
+      w = right - left,
+      h = bottom - top;
+    if (!(w >= 2 && h >= 2)) {
+      cv.width = 0;
+      return null;
+    }
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    out.getContext('2d').drawImage(cv, left, top, w, h, 0, 0, w, h);
+    cv.width = 0;
+    // chaque coin du dessin rogné reçoit le coin de l'index qui y tombe (la rotation de la page les a peut-être permutés)
+    const nearest = (cx, cy) => pts.reduce((b, p, i) => Math.hypot(p[0] - cx, p[1] - cy) < Math.hypot(pts[b][0] - cx, pts[b][1] - cy) ?
+        i : b, 0),
+      at = [nearest(left, top), nearest(right, top), nearest(right, bottom), nearest(left, bottom)];
+    if (new Set(at).size !== 4) {
+      out.width = 0;
+      return null;
+    }
+    return {
+      canvas: out,
+      coordinates: at.map(i => L.corners[i].slice())
+    };
+  } finally {
+    task.destroy();
+  }
+}
+
+/** La carte posée dans MapLibre (une source « canvas » et sa couche à 50 %, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
+ *  Carte) ; vrai si elle est posée (ou attend la carte), faux si MapLibre la refuse. */
+export function put() {
+  const m = S?.map,
+    L = S?.laid;
+  if (!L?.pic) return true;
+  if (!m) return true; // la carte n'est pas encore là : posée à son chargement (layRestore)
+  try {
+    off(m);
+    m.addSource(SRC, {
+      type: 'canvas',
+      canvas: L.pic.canvas,
+      coordinates: L.pic.coordinates,
+      animate: false
+    });
+    m.addLayer({
+      id: SRC,
+      type: 'raster',
+      source: SRC,
+      paint: {
+        'raster-opacity': OPACITY,
+        'raster-fade-duration': 0
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Un nouveau style (le fond change : ses sources sont perdues) : la carte posée y est reposée. */
+export function layRestore() {
+  if (S?.laid?.pic && !put()) fail(S.laid, S.laid.done);
+}
+
+/** Retirer la source et la couche de la carte posée, s'il y en a. */
+function off(m) {
+  try {
+    if (m?.getLayer?.(SRC)) m.removeLayer(SRC);
+    if (m?.getSource?.(SRC)) m.removeSource(SRC);
+  } catch {
+    /* la carte est déjà démontée */
+  }
+}
+
+/** La pastille de la carte posée, en haut à gauche de la carte (la maquette) : son titre, « périmé » s'il l'est, « calage automatique, à vérifier » pour un calage
+ *  automatique (les marques passent sous le titre quand la place manque), « × » qui la retire. */
+export function chipDraw() {
+  const box = S?.box;
+  if (!box) return;
+  let el = box.querySelector(':scope > .mp-lay-chip');
+  const L = S.laid;
+  if (!L) {
+    el?.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'mp-lay-chip';
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-lay-off]')) unlay(S?.laid?.done);
+    });
+    box.append(el);
+  }
+  const html = `<span class="mp-lay-c"><span class="mp-lay-t">${esc(L.title)}</span>${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${L.origin === 'automatic' ? `<span class="mp-lay-auto">${esc(tt(TX.flLayAuto))}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
+  el.dataset.state = L.state;
+  if (el.dataset.html !== html) {
+    el.dataset.html = html;
+    el.innerHTML = html;
+  }
+  chipFit();
+}
+
+/** La pastille s'arrête avant le premier bouton visible à sa droite sur sa hauteur (les boutons de la carte, celui du plein écran quand il paraît) : son titre
+ *  se coupe (« … ») plutôt que de passer dessous ; refait à chaque dessin du suivi. */
+export function chipFit() {
+  const el = S?.box?.querySelector(':scope > .mp-lay-chip');
+  if (!el) return;
+  const r = el.getBoundingClientRect(),
+    b = S.box.getBoundingClientRect();
+  let right = b.right - 10;
+  for (const x of document.querySelectorAll('button, a[href], [role="button"]')) {
+    if (el.contains(x) || !x.offsetParent) continue;
+    const q = x.getBoundingClientRect();
+    if (q.bottom > r.top && q.top < r.top + 48 && q.left > r.left + 40 && q.left < right && q.right > b.left) right = q.left;
+  }
+  const w = `${Math.max(120, Math.floor(right - 8 - r.left))}px`;
+  if (el.style.maxWidth !== w) el.style.maxWidth = w;
+}

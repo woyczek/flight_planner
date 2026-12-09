@@ -1037,6 +1037,16 @@ export const TX = {
   flChartOld: ['Carte d’un cycle antérieur au cycle en vigueur', 'Chart of a cycle earlier than the current one',
     'Karte eines früheren Zyklus als des gültigen', 'Carta de un ciclo anterior al vigente'
   ],
+  // SOG-0843 lot 4 : « Superposer » (la maquette), la pastille de la carte posée, l'échec (les mots de l'ergonome)
+  flLay: ['Superposer', 'Overlay', 'Überlagern', 'Superponer'],
+  flLayOff: ['Retirer la carte posée', 'Remove the overlaid chart', 'Überlagerte Karte entfernen', 'Quitar la carta superpuesta'],
+  flLayAuto: ['calage automatique, à vérifier', 'automatic georeferencing, to be checked', 'automatische Georeferenzierung, zu prüfen',
+    'georreferenciación automática, por verificar'
+  ],
+  flLayBad: ['Carte illisible : elle n’est pas superposée.', 'Unreadable chart: it is not overlaid.',
+    'Karte nicht lesbar: Sie wird nicht überlagert.',
+    'Carta ilegible: no se superpone.'
+  ],
   flChartApp: ['Approche {n}', 'Approach {n}', 'Anflug {n}', 'Aproximación {n}'],
   followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',
     'Las más cercanas a su posición.'

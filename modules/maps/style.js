@@ -69,6 +69,14 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
 [data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}
+/* SOG-0843 lot 4 (la maquette) : « Carte » et « Superposer » / « Retirer » côte à côte à droite ; la pastille de la carte posée en haut à gauche de la carte */
+[data-module="maps"] .mp-fl-acts{display:flex;gap:8px;margin-left:auto}
+[data-module="maps"] .mp-fl-lay{min-height:var(--sog-touch,44px);padding:0 12px;font:inherit;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);cursor:pointer;white-space:nowrap}
+[data-module="maps"] .mp-lay-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
+[data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
+[data-module="maps"] .mp-lay-t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+[data-module="maps"] .mp-lay-old,[data-module="maps"] .mp-lay-auto{flex:none;padding:1px 6px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:13px;font-weight:600;white-space:nowrap}
+[data-module="maps"] .mp-lay-chip button{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);border:0;border-left:1px solid var(--sog-border);background:none;color:inherit;font:inherit;font-size:20px;cursor:pointer}
 /* SOG-0843 « périmé » : la marque de la maquette (vol_en_cours_perime_390.png), un contour ambré et le mot, à la suite du titre */
 [data-module="maps"] .mp-fl-old{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
 [data-module="maps"] .mp-fl-open{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center;margin-left:auto;padding:0 12px;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);text-decoration:none;white-space:nowrap}
@@ -92,7 +100,8 @@ export const STYLE = `
 html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;border-top:0}
 [data-module="maps"] .mp-follow.mp-fl-away{display:none}
 @media (min-width:1000px) and (pointer:fine){
-  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary,[data-module="maps"] .mp-fl-open{min-height:32px}
+  [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary,[data-module="maps"] .mp-fl-open,[data-module="maps"] .mp-fl-lay{min-height:32px}
+  [data-module="maps"] .mp-lay-chip button{min-width:32px;min-height:32px}
 }
 [data-module="maps"] .mp-box{position:relative;flex:1 1 0;min-height:0;border:solid var(--sog-border);border-width:1px 0;overflow:hidden;background:var(--mp-base,var(--sog-bg));touch-action:none}
 [data-module="maps"] .mp-map{position:absolute;inset:0}

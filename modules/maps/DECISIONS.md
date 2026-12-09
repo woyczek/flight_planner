@@ -3912,3 +3912,24 @@ Case D366 (1280; invented):
   `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }`) gives the cycle of the file the address comes from and `outdated` against the cycle in force, computed at the reading (a
   chart becomes « périmé » by itself when the cycle changes). The Map reads it within its bounds and never computes a cycle. A string answer (a base before it) marks
   nothing and breaks nothing (D380 plays that form).
+
+## 9 December 2026 — « Superposer »: one chart of the flight laid over the Map at 50 % (SOG-0843 lot 4; case D384)
+
+- **The user's question** (8 Dec 07:13): « Où est le bouton permettant d'afficher une carte en semi transparence ? ». The contract: the mock-up `vol_en_cours.html`
+  (the chart laid at 50 %, its chip title + « × », « Retirer » in its row, the « périmé » variant, one chart laid) and the conditions of the ergonomist and of Sécurisation
+  (`SOG-0843_lot3_conditions.md`, the ergonomist's shared notes).
+- **The bytes come from AeroDB** (the relay's choice (a), 9 Dec): a module never calls `fetch` and `ctx.launcher.call` gives JSON only, so `AeroDB.chartOriginal(sha256, page,
+  { signal })` (AeroDB b126dd1a2, 19e39371d) reads `/__setup/chart-original` for the Map; it serves only a key `chartPages` gave (a current page with its frame and size,
+  linked to a procedure or not: the VAC, the ADC). The Map never builds a path, a name or a URL.
+- **Which row is superposable is the Map's rule**: a procedure by its `overlay` (the one calibrated page AeroDB links to it), a VAC, ADC, GMC or APDC by the ONE current
+  calibrated page of that kind (as its title, `indexTitle`); two such pages: none chosen, no button.
+- **The corners are the page's as pdf.js draws it** (the ergonomist's condition 5): the index's frame is in PDF user space (`frame: 'bl'`, before /Rotate and the crop
+  box); pdf.js puts it on its canvas (`convertToViewportPoint`), the Map crops that part and gives each corner of the cropped drawing the index corner that falls there. D384
+  plays an invented PDF with /Rotate 90 and a CropBox other than its MediaBox, a red square at the corner (x0, y1) and a blue one at (x1, y0): the pixel at each corner of
+  the source is checked against its coordinates.
+- **A MapLibre `canvas` source** (no URL, no image written; the CSP is not widened): its raster layer at 50 % sits above the base and under the Map's own drawing (the
+  route stays readable on top). A new style (the network back: the plain background replaced) loses its sources: the chart is laid again (`layRestore`).
+- **Failure and waiting**: the chip shows at once (« loading »); a refusal, bytes that are not a PDF or a page that cannot be drawn give « Carte illisible : elle n'est pas
+  superposée. » and take the chip away; `busy` is never « illisible » (asked again while the chip is there; the pilot can take it away); the abort of « Retirer » is silent.
+- **No script, no request outside**: the options of `getDocument` of the note, no annotation drawn, no link followed; D384's PDF carries an /OpenAction JavaScript and a
+  font that is not embedded: no effect, no request outside the workstation (the base map's tiles excepted).
