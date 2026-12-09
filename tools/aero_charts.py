@@ -946,7 +946,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         # the reads of the local charts made before the stop are kept in the file of local sources (whole PDFs only): the next pass reads only the others. The chart file itself is
         # left as it was (no half-built file).
         if lread:
-            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}})
+            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}, 'stopped': True})
         return {'ok': False, 'cancelled': True, 'kept': len(lread)}
     lframes = {}
     local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
