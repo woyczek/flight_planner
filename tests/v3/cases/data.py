@@ -17463,3 +17463,50 @@ def l270(c):
     c.page.click('.f-modal [data-no]')
     c.check_errors()
 
+
+def _proc_build_end(c, extra, ok=True):
+    """The end of « Construire » for Procédures with the given fields added to the result of proc/build; returns the cycle date of the fixture."""
+    _, cur, _, _ = _cycles()
+    cfg, _ = _fixture()
+    run1 = _sview('proc', 'build', 'states', {'LF': _zs('building', 1, 3)}, step='État LF', done=0, total=1, unit='states')
+    end1 = _sview('proc', 'build', 'states', {'LF': _zs('built', 3, 3)}, state='done', step='Terminé', done=1, total=1, unit='states',
+                  result={'ok': ok, 'cycle': cur.isoformat(), 'built': {'LF': 12}, 'commits': {'LF': 'abc1234'}, 'failed': [], **extra(cur.isoformat())})
+    _launcher(c, [run1, run1, end1], verbs=BASE3 + PROC3)
+    _open(c, cfg)
+    _all_open(c)
+    c.tap('[data-set-panel=proc] [data-item=LF]')
+    c.tap('[data-set-panel=proc] [data-verb=build]')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result]')", timeout=15000, what='the end of the build of Procédures')
+    c.wait(300)
+    return cur
+
+
+@case('L266', 'Données: the end of « Construire » for Procédures says, in ONE notification per cycle, that the index of procedures of that cycle was unreadable and is rebuilt with the States of this build only (`indexReset` of proc/build, SOG-0866)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0866 (the ergonomist, 9 Dec 2026, French only, debt SOG-0680): AeroDB 5701abf8b: `indexReset: { <State>: <cycle> }` — « L’index des procédures du cycle {cycle} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États. »; absent: nothing is shown')
+def l266(c):
+    cur = _proc_build_end(c, lambda cy: {'indexReset': {'LF': cy, 'ZZ<': cy, 'LG': 'not a date'}})
+    want = 'L’index des procédures du cycle ' + _name(cur) + ' était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.'
+    c.eq(len(_notes_with(c, want)), 1, 'one notification for the cycle (the entry of a State that is not a prefix, and the one without a date, are dropped)', what='indexReset note')
+    c.check_errors()
+
+
+@case('L267', 'Données: the end of « Construire » for Procédures says, in ONE notification, how many aerodromes kept their file of another source and were not replaced by the eAIP — the total of `kept` of proc/build, « voir le Journal » (SOG-0866)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0866 (the ergonomist, 9 Dec 2026, French only, debt SOG-0680): AeroDB 5701abf8b: `kept: { <State>: { count, aerodromes: [20 at most], sources } }` — « {n} terrain(s) gardé(s) d’une autre source, non remplacé(s) par l’eAIP : voir le Journal. » with n = the sum of the counts (the aerodromes and the sources are in the journal, not on the page); absent: nothing is shown')
+def l267(c):
+    _proc_build_end(c, lambda cy: {'kept': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE'], 'sources': ['cifp', 'manual']}, 'LG': {'count': 3, 'aerodromes': ['EGAA'], 'sources': ['dfs']},
+                                 'ZZ<': {'count': 9, 'aerodromes': [], 'sources': []}, 'LH': {'count': 0, 'aerodromes': [], 'sources': []}}})
+    want = '5 terrains gardés d’une autre source, non remplacés par l’eAIP : voir le Journal.'
+    c.eq(len(_notes_with(c, want)), 1, 'one notification: 5 = 2 + 3 (a State that is not a prefix and a count of 0 are dropped), plural agreed', what='kept note')
+    c.check_errors()
+
+
+@case('L268', 'Données: a build of Procédures whose result has neither `indexReset` nor `kept` says nothing of the two (SOG-0866)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0866 (the ergonomist, 9 Dec 2026): « Une construction sans ces champs n’affiche rien. » The two notifications are conditioned by the fields of the result, never by the build alone')
+def l268(c):
+    _proc_build_end(c, lambda cy: {})
+    c.eq(len(_notes_with(c, 'était illisible')) + len(_notes_with(c, 'gardé')), 0, 'no notification of the unreadable index nor of the kept files', what='no note')
+    c.check_errors()
+
