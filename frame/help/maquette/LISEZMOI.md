@@ -52,3 +52,28 @@ Adresses : sur le poste, `http://127.0.0.1:8000/frame/help/maquette/recherche.ht
 - **La phrase honnête**, pas d'index de plus : « n'est pas dans vos zones installées » seulement pour ce que le catalogue connaît (les terrains) ; sinon « Rien pour « UN858 » dans vos zones installées (France, Espagne…) ».
 - **Sans accès à Maintenance** : la phrase seule, sans bouton.
 - Les voies et les procédures n'ont pas encore de fournisseur (tranches 2 et 3) : leurs groupes apparaissent quand ils existent ; « / » seulement hors d'un champ de saisie, Ctrl+K retenu par la page quand elle a le focus, aucun raccourci au téléphone.
+
+---
+
+# Frame mock-up: cancelling a report, and a pilot's comments (SOG-0871) — mock-up only, no code
+
+Files: the captures `annuler_sans_fiche_*`, `annuler_fiche_*`, `annuler_annule_*`, `annuler_annule_notification_*`, `annuler_poste_*` (390 and 1280). They are the REAL sheet of a report (`signaler.js`, invented reports, nothing from a user's data) with what the batch adds drawn on top by a throw-away script that is not committed; the full-page captures show the fixed bottom bar once, in the middle (a screenshot artefact).
+
+## What the captures show
+- **The gesture**: one quiet button (not the primary one) under the linked card, « Annuler ce signalement ». After it: the report goes grey, the pill reads « Annulé », and « La fiche SOG-0301 sera close ou gardée à la prochaine collecte. » says what happens to the card; the button becomes « Rétablir ce signalement ». The floating notification says « Signalement annulé. » with « Rétablir » (`AppFramework.notify`, with action). The button is NOT drawn on a report whose card is « Fait » or « Refusé ».
+- **Comments**: the card « Commentaires » moves BEFORE « Priorité » (on a phone: right after the text and the linked card; at 1280 it stays in the left column under the card, « Priorité » alone on the right). A pilot sees it too, with « Lu à la prochaine collecte. » under the field: it says honestly that the workstation reads it later.
+- **Texts** (four languages, `K.t`): « Annuler ce signalement », « Rétablir ce signalement », « Signalement annulé. » + « Rétablir », pill « Annulé », « La fiche {f} sera close ou gardée à la prochaine collecte. », « Lu à la prochaine collecte. ».
+
+## The event (proposal for Sécurisation, to read with the captures)
+- **File**: `pilot/<TRI>/signalements/<SIG-id>.evt.json`, beside the report `<SIG-id>.json` (never inside it: the report stays as sent). **Single writer: the author's device.** Schema `sog-signalement-evt/1`:
+  `{ "schema": "sog-signalement-evt/1", "id": "SIG-…", "events": [ { "k": "cancel" | "restore" | "comment", "at": "<ISO UTC>", "cid": "COM-…" (comment only), "text": "1–5000 characters" (comment only) } ] }`
+- **Attachment to the report**: by `id` (the file name and the `id` field must be the same SIG- id of an existing report of the same pilot; otherwise ignored). The state is the LAST `cancel` / `restore`; comments are listed in order.
+- **Bounds** (the same as the rest of the repository files): 64 events at most, 5000 characters per comment, 256 KiB per file, schema checked, unknown keys dropped, `cid` made on the device (`COM-` and ten hex digits), no image, no HTML: every text is shown as text.
+- **The workstation** (the collect, `tools/regen/signalement.py`, not here) reads the file, applies « Annulé » to the report and adds the comments to `SIGNALEMENTS_NOTES.json` (`from: pilote`); it never writes the pilot's file. A cancelled report leaves the priority groups of the list; the card is closed or kept by the ergonomist at the next collect.
+- **Not in this batch**: deleting a report, editing its text, cancelling after a card is « Fait ».
+
+## Questions for the ergonomist
+1. Cancel on every state except « Fait » / « Refusé », or only before a card is linked?
+2. A cancelled report stays in « Mes signalements » of the pilot (grey, at the end) or disappears from the list after the next collect?
+3. The comment of a pilot on a report he did not write: not offered (as drawn).
+
